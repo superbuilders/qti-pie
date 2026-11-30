@@ -9,9 +9,13 @@
  * The field is MathLive's custom element, made once the island mounts, from MathLive's module
  * loaded then as Alpha loads it, once a page (`#plate/alpha/math-entry/mathlive.ts`): a page with
  * no math entry loads none of it, and the server's markup holds the field's place, an empty span.
- * It is set up by `setUpField` with plate's settings and keyboard, the settings and keys the
- * field's suite holds plate to (`#specimen/alpha/math-entry.test.ts` in qti-pie's specimen).
- * Nothing loads from another host.
+ * Plate's imports map gives that module to a page alone, under `browser`; a server's build, under
+ * `react-server`, `edge-light`, `workerd` or `worker` ahead of `browser`, or under `node` without
+ * `browser`, gets one that loads nothing of
+ * MathLive's (`#plate/alpha/math-entry/no-mathlive.ts`), so the island renders on a server whose
+ * module graph never reaches MathLive's browser build. It is set up by `setUpField` with plate's
+ * settings and keyboard, the settings and keys the field's suite holds plate to
+ * (`#specimen/alpha/math-entry.test.ts` in qti-pie's specimen). Nothing loads from another host.
  *
  * @module
  */
@@ -77,13 +81,13 @@ const makeField = async (
   hooks: FieldHooks,
   made: (field: MathfieldElement) => void,
 ): Promise<void> => {
-  const { Field } = await import("#plate/alpha/math-entry/mathlive.ts");
+  const { madeField } = await import("#plate/alpha/math-entry/mathlive.ts");
 
   if (gone.aborted) {
     return;
   }
 
-  const field = new Field();
+  const field = madeField();
 
   field.value = hooks.opened;
   field.dataset["slot"] = "alpha-math-entry-field";

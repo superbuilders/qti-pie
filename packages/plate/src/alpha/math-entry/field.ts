@@ -66,6 +66,14 @@ import type {
 export const mathEntryClass = "alpha-math-entry";
 
 /**
+ * Make one of plate's math fields: MathLive's field element, made in a page MathLive is set up for.
+ * It is the one export of the module plate's imports map gives for
+ * `#plate/alpha/math-entry/mathlive.ts`, the page's (`mathlive.ts`) and the server's
+ * (`no-mathlive.ts`) alike, each typed by it, so the island's one call fits either.
+ */
+export type FieldMaker = () => MathfieldElement;
+
+/**
  * The options AlphaTest's player set on each math field, each by the property it assigned, which
  * {@link setUpField} assigns in turn, with MathLive's default for the one it left alone that plate
  * changes:

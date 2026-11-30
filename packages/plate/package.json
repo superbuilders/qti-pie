@@ -5,6 +5,15 @@
   "type": "module",
   "sideEffects": false,
   "imports": {
+    "#plate/alpha/math-entry/mathlive.ts": {
+      "react-server": "./src/alpha/math-entry/no-mathlive.ts",
+      "edge-light": "./src/alpha/math-entry/no-mathlive.ts",
+      "workerd": "./src/alpha/math-entry/no-mathlive.ts",
+      "worker": "./src/alpha/math-entry/no-mathlive.ts",
+      "browser": "./src/alpha/math-entry/mathlive.ts",
+      "node": "./src/alpha/math-entry/no-mathlive.ts",
+      "default": "./src/alpha/math-entry/mathlive.ts"
+    },
     "#plate/*": "./src/*"
   },
   "exports": {

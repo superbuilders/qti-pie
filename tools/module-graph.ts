@@ -78,6 +78,12 @@ interface RuntimeLoad {
    */
   readonly line: number;
   /**
+   * The names the code takes from the loaded module, where it destructures it at once
+   * (`const { a, b } = await import("…")`); none where it holds the module whole or reads it any
+   * other way, so its names are not known.
+   */
+  readonly names: readonly string[] | undefined;
+  /**
    * The module specifier, without its quotes.
    */
   readonly specifier: string;
@@ -97,10 +103,10 @@ interface ModuleImports {
 }
 
 /**
- * How a module is parsed: as TypeScript, as TypeScript with JSX, or as JavaScript, ES module or
- * CommonJS as its syntax says.
+ * How a module is parsed: as TypeScript, as TypeScript with JSX, as JavaScript with JSX, or as
+ * JavaScript, ES module or CommonJS as its syntax says.
  */
-type Language = "js" | "ts" | "tsx";
+type Language = "js" | "jsx" | "ts" | "tsx";
 
 /**
  * The prefix of plate's own import alias, which resolves to its `src/`.
@@ -248,9 +254,14 @@ const readImports = (source: string, lang: Language): ModuleImports => {
   }));
   const loads: RuntimeLoad[] = [];
   const computed: number[] = [];
+  const destructured = new Map<number, readonly string[]>();
   const load = (specifier: Argument, at: number) => {
     if (specifier.type === "Literal" && isText(specifier.value)) {
-      loads.push({ line: lineOf(source, at), specifier: specifier.value });
+      loads.push({
+        line: lineOf(source, at),
+        names: destructured.get(at),
+        specifier: specifier.value,
+      });
     } else {
       computed.push(lineOf(source, at));
     }
@@ -271,6 +282,25 @@ const readImports = (source: string, lang: Language): ModuleImports => {
     ImportExpression: (node) => {
       load(node.source, node.start);
     },
+    VariableDeclarator: (node) => {
+      const { id, init } = node;
+
+      if (
+        id.type === "ObjectPattern" &&
+        init?.type === "AwaitExpression" &&
+        init.argument.type === "ImportExpression"
+      ) {
+        const names = id.properties.flatMap((property) =>
+          property.type === "Property" && !property.computed && property.key.type === "Identifier"
+            ? [property.key.name]
+            : [],
+        );
+
+        if (names.length === id.properties.length) {
+          destructured.set(init.argument.start, names);
+        }
+      }
+    },
   }).visit(program);
 
   return {
@@ -289,14 +319,19 @@ const readImports = (source: string, lang: Language): ModuleImports => {
  * Give the language a module is parsed in, by its file's extension.
  *
  * @param module The module's path.
- * @returns `"tsx"` for `.tsx`, `"ts"` for `.ts` and `.mts`, and `"js"` for any other.
+ * @returns `"tsx"` for `.tsx`, `"ts"` for `.ts`, `.mts` and `.cts`, `"jsx"` for `.jsx`, and `"js"`
+ *   for any other.
  */
 const languageOf = (module: string): Language => {
   if (module.endsWith(".tsx")) {
     return "tsx";
   }
 
-  return module.endsWith(".ts") || module.endsWith(".mts") ? "ts" : "js";
+  if (module.endsWith(".jsx")) {
+    return "jsx";
+  }
+
+  return regex("\\.[cm]?ts$", "u").test(module) ? "ts" : "js";
 };
 
 /**
@@ -454,34 +489,6 @@ export const valueClosure = (
 ): readonly string[] => closureOf(plateGraph(modules), roots).reached;
 
 /**
- * Plate's graph as a host's bundler walks it from an entry: every load that brings a module at run
- * time, a declaration that is not type-only as a whole and a dynamic `import()` or a `require` of a
- * written specifier alike, each `#plate/` specifier to its module and any other outside plate. A
- * load of a specifier the code computes is the walk's unreadable line, since no bundler can follow
- * it either.
- *
- * @param modules The modules' sources, by path under the package (`src/<x>`).
- * @returns The graph.
- */
-const hostGraph = (modules: ReadonlyMap<string, string>): Graph => ({
-  ...plateGraph(modules),
-  follows: (load) => !load.typeOnly,
-});
-
-/**
- * Walk plate's graph from the roots as a host's bundler loads them ({@link hostGraph}).
- *
- * @param modules The modules' sources, by path under the package (`src/<x>`).
- * @param roots The paths to start from.
- * @returns The closure: the paths reached, the specifiers that lead outside plate, and every line
- *   the walk could not read and specifier it could not follow.
- */
-export const hostClosure = (
-  modules: ReadonlyMap<string, string>,
-  roots: readonly string[],
-): Closure => closureOf(hostGraph(modules), roots);
-
-/**
  * Name the package a bare specifier loads from: its first segment, or its first two where it is
  * scoped (`@scope/name`); a Node built-in by its own specifier.
  *
@@ -495,31 +502,59 @@ const packageNameOf = (specifier: string): string => {
 };
 
 /**
- * Name the packages outside plate the roots load at run time, as a host's bundler loads them
- * ({@link hostClosure}): every package a module of their closure loads, by a declaration or a
- * dynamic `import()` or `require` of a written specifier, so a host that imports the roots from
- * plate's sources installs exactly these, and a package reached only through `import type` is not
- * one.
- *
- * @param modules The modules' sources, by path under the package (`src/<x>`).
- * @param roots The paths to start from.
- * @returns The packages' names, each once, sorted.
- */
-export const packagesLoaded = (
-  modules: ReadonlyMap<string, string>,
-  roots: readonly string[],
-): readonly string[] =>
-  [
-    ...new Set(
-      hostClosure(modules, roots).outside.map(({ specifier }) => packageNameOf(specifier)),
-    ),
-  ].toSorted();
-
-/**
  * The export conditions Node resolves an `import` under: of a package's conditional exports, the
  * first of an object's keys, in the object's order, that is one of them wins.
  */
 const importConditions: ReadonlySet<string> = new Set(["node", "import", "module-sync", "default"]);
+
+/**
+ * The export conditions each of a host's builds resolves an `import` under, the walk's model of a
+ * host:
+ *
+ * - `page`, a browser bundler's client build (Next.js's, Vite's), under `browser` and never `node`;
+ * - `electron-renderer`, a page run by Electron or NW.js and built by webpack's `electron-renderer`
+ *   or `nwjs` target, under `browser` and `node` both;
+ * - `server`, a Node server's, as Node does ({@link importConditions}), as Next.js's server build
+ *   resolves the modules it renders a page's client islands from;
+ * - `edge`, Next.js's edge runtime's, `edge-light` with its web target's conditions, `browser` among
+ *   them;
+ * - `worker`, a Cloudflare worker's (workerd), `workerd` and `worker` with `browser`;
+ * - `react-server`, a React Server Components layer's, `react-server` ahead of Node's.
+ *
+ * The model need not hold every condition a bundler sets: a conditional entry of plate's imports
+ * map is held to one closed, ordered form (`#tools/module-graph.test.ts`), each server runtime's
+ * own key ahead of `browser` and `node` after it, so no other condition can choose for it; the
+ * walks show each server build takes the server's module under that form, and each page build,
+ * one that sets `node` too among them, the page's.
+ *
+ * @see https://nodejs.org/api/packages.html#conditional-exports
+ * @see https://nextjs.org/docs/app/api-reference/edge
+ * @see https://developers.cloudflare.com/workers/wrangler/bundling/
+ */
+export const buildConditions: Readonly<Record<Build, ReadonlySet<string>>> = {
+  edge: new Set(["edge-light", "browser", "module", "import", "production", "default"]),
+  "electron-renderer": new Set(["browser", "node", "electron", "import", "production", "default"]),
+  page: new Set(["browser", "module", "import", "production", "default"]),
+  "react-server": new Set(["react-server", "node", "import", "default"]),
+  server: importConditions,
+  worker: new Set(["workerd", "worker", "browser", "import", "default"]),
+};
+
+/**
+ * The builds that run on a server ({@link buildConditions}): every one but the page's.
+ */
+export const serverBuilds: readonly Build[] = ["server", "edge", "worker", "react-server"];
+
+/**
+ * The builds that run in a page ({@link buildConditions}): a browser's, and Electron's or NW.js's
+ * renderer, which also sets `node`.
+ */
+export const pageBuilds: readonly Build[] = ["page", "electron-renderer"];
+
+/**
+ * Every build of the model ({@link buildConditions}): the pages', then the servers'.
+ */
+const builds: readonly Build[] = [...pageBuilds, ...serverBuilds];
 
 /**
  * Whether a path names a file.
@@ -548,40 +583,75 @@ const fileAt = (file: string): Resolution => {
 };
 
 /**
- * Give the target a package's exports or imports entry names under {@link importConditions}: a
- * path, or the first entry of a condition object whose key is a condition, read in turn.
+ * What an exports or imports entry gives under some conditions: a path; a withheld subpath (a
+ * `null` target), which ends the search; or nothing, where no condition applies.
+ */
+type Resolved =
+  | { readonly kind: "none" }
+  | { readonly kind: "path"; readonly path: string }
+  | { readonly kind: "withheld" };
+
+/**
+ * Resolve a package's exports or imports entry under some conditions as Node's
+ * PACKAGE_TARGET_RESOLVE does: a path; `null`, which withholds the subpath and ends the search; or,
+ * of a condition object's entries in its order whose key is one of them, the first that gives a
+ * path or withholds, a branch that gives neither passing to the next.
  *
  * @param target The entry's value, as package.json holds it.
- * @returns The path, or none where the entry withholds the subpath or no condition applies.
+ * @param conditions The conditions.
+ * @returns What the entry gives ({@link Resolved}).
+ * @see https://nodejs.org/api/esm.html#resolution-algorithm-specification
  */
-const targetOf = (target: ManifestTarget): string | undefined => {
+const resolvedTarget = (target: ManifestTarget, conditions: ReadonlySet<string>): Resolved => {
   if (isText(target)) {
-    return target;
+    return { kind: "path", path: target };
   }
 
   if (target === null) {
-    return undefined;
+    return { kind: "withheld" };
   }
 
-  const applies = Object.entries(target).find(([condition]) => importConditions.has(condition));
+  return (
+    Object.entries(target)
+      .filter(([condition]) => conditions.has(condition))
+      .map(([, branch]) => resolvedTarget(branch, conditions))
+      .find((found) => found.kind !== "none") ?? { kind: "none" }
+  );
+};
 
-  return applies === undefined ? undefined : targetOf(applies[1]);
+/**
+ * Give the path a package's exports or imports entry names under some conditions
+ * ({@link resolvedTarget}).
+ *
+ * @param target The entry's value, as package.json holds it.
+ * @param conditions The conditions.
+ * @returns The path, or none where the entry withholds the subpath or no condition applies.
+ */
+const targetOf = (target: ManifestTarget, conditions: ReadonlySet<string>): string | undefined => {
+  const resolved = resolvedTarget(target, conditions);
+
+  return resolved.kind === "path" ? resolved.path : undefined;
 };
 
 /**
  * Match a subpath against a package's exports or imports map: its own key, or a key with one `*`
  * whose text around the star the subpath begins and ends with, the star's match put in the
- * target's.
+ * target's, under some conditions.
  *
  * @param map The map.
  * @param subpath The subpath (`.`, `./x`, `#x`).
+ * @param conditions The conditions a condition object's entry is chosen under.
  * @returns The target path, or none where no key matches.
  */
-const matchedIn = (map: ManifestMap, subpath: string): string | undefined => {
+const matchedIn = (
+  map: ManifestMap,
+  subpath: string,
+  conditions: ReadonlySet<string>,
+): string | undefined => {
   const exact = map[subpath];
 
   if (exact !== undefined) {
-    return targetOf(exact);
+    return targetOf(exact, conditions);
   }
 
   for (const [key, target] of Object.entries(map)) {
@@ -594,7 +664,7 @@ const matchedIn = (map: ManifestMap, subpath: string): string | undefined => {
       subpath.endsWith(tail) &&
       subpath.length >= head.length + tail.length
     ) {
-      return targetOf(target)?.replace(
+      return targetOf(target, conditions)?.replace(
         "*",
         subpath.slice(head.length, subpath.length - tail.length),
       );
@@ -720,7 +790,7 @@ export const nodeResolve = (specifier: string, from: string): Resolution => {
 
   if (specifier.startsWith("#")) {
     const folder = packageOf(from);
-    const target = matchedIn(manifestIn(folder).imports ?? {}, specifier);
+    const target = matchedIn(manifestIn(folder).imports ?? {}, specifier, importConditions);
 
     return target === undefined ? { kind: "unresolved" } : fileAt(path.join(folder, target));
   }
@@ -740,10 +810,155 @@ export const nodeResolve = (specifier: string, from: string): Resolution => {
     return fileAt(path.join(folder, subpath === "." ? (main ?? "index.js") : subpath));
   }
 
-  const target = matchedIn(exportsMap(exports), subpath);
+  const target = matchedIn(exportsMap(exports), subpath, importConditions);
 
   return target === undefined ? { kind: "unresolved" } : fileAt(path.join(folder, target));
 };
+
+/**
+ * One of a host's builds ({@link buildConditions}): its page's, which runs in the browser, or one
+ * that runs on a server and renders each page's client islands as well as its server components.
+ */
+export type Build = "edge" | "electron-renderer" | "page" | "react-server" | "server" | "worker";
+
+/**
+ * The folder of plate's package.
+ */
+const plateFolder = fileURLToPath(new URL("../packages/plate/", import.meta.url));
+
+/**
+ * Name the module a path under plate's package gives, normalized (`src/<x>`), or unresolved where
+ * plate's maps give no path.
+ *
+ * @param target The path, `./src/<x>` as a map writes it or a joined relative path.
+ * @returns The resolution.
+ */
+const at = (target: string | undefined): Resolution =>
+  target === undefined
+    ? { kind: "unresolved" }
+    : { kind: "module", module: path.posix.normalize(target) };
+
+/**
+ * Give the module a specifier leads to from one of plate's modules in a build, by path under the
+ * package: a relative path from the module's folder; a `#plate/` specifier through plate's imports
+ * map, and plate's own name (`@qti-pie/plate`, `@qti-pie/plate/<x>`) through its exports map, under
+ * the build's conditions. Any other specifier leads outside plate.
+ *
+ * @param manifest Plate's package.json, as the resolution reads it.
+ * @param specifier The specifier.
+ * @param from The module's path under the package.
+ * @param conditions The build's conditions.
+ * @returns The module's path, outside, or unresolved where plate's maps give it none.
+ */
+const plateTargetOf = (
+  manifest: typeof ManifestSchema.Type,
+  specifier: string,
+  from: string,
+  conditions: ReadonlySet<string>,
+): Resolution => {
+  const { name } = manifest;
+
+  if (specifier.startsWith("./") || specifier.startsWith("../")) {
+    return at(path.posix.join(path.posix.dirname(from), specifier));
+  }
+
+  if (specifier.startsWith(plateAlias)) {
+    return at(matchedIn(manifest.imports ?? {}, specifier, conditions));
+  }
+
+  if (name !== undefined && (specifier === name || specifier.startsWith(`${name}/`))) {
+    return at(
+      manifest.exports === undefined
+        ? undefined
+        : matchedIn(exportsMap(manifest.exports), `.${specifier.slice(name.length)}`, conditions),
+    );
+  }
+
+  return { kind: "outside" };
+};
+
+/**
+ * Plate's graph as a host's bundler walks it from an entry in one of its builds: every load that
+ * brings a module at run time, a declaration that is not type-only as a whole and a dynamic
+ * `import()` or a `require` of a written specifier alike, each specifier to the plate module
+ * {@link plateTargetOf} gives it under the build's conditions ({@link buildConditions}), and any
+ * other outside plate. A plate module the sources do not hold is unresolved, as a bundler refuses
+ * it, never reached unread: an imports-map target that is not there, or a file of a kind
+ * {@link plateModules} does not read. A load of a specifier the code computes is the walk's
+ * unreadable line, since no bundler can follow it either.
+ *
+ * @param modules The modules' sources, by path under the package (`src/<x>`).
+ * @param build The build whose conditions resolve plate's specifiers.
+ * @returns The graph.
+ */
+const hostGraph = (modules: ReadonlyMap<string, string>, build: Build): Graph => {
+  const manifest = manifestIn(plateFolder);
+
+  return {
+    follows: (load) => !load.typeOnly,
+    resolve: (specifier, from) => {
+      const target = plateTargetOf(manifest, specifier, from, buildConditions[build]);
+
+      return target.kind === "module" && !modules.has(target.module)
+        ? { kind: "unresolved" }
+        : target;
+    },
+    sourceOf: (module) => modules.get(module),
+  };
+};
+
+/**
+ * Walk plate's graph from the roots as a host's bundler loads them in one of its builds
+ * ({@link hostGraph}).
+ *
+ * @param modules The modules' sources, by path under the package (`src/<x>`).
+ * @param roots The paths to start from.
+ * @param build The build.
+ * @returns The closure: the paths reached, the specifiers that lead outside plate, and every line
+ *   the walk could not read and specifier it could not follow, a plate module the sources do not
+ *   hold among them; a root the sources do not hold (an export whose file lies outside `src/`, the
+ *   one folder the walk reads) is unresolved too, as its own specifier, never an empty start.
+ */
+export const hostClosure = (
+  modules: ReadonlyMap<string, string>,
+  roots: readonly string[],
+  build: Build,
+): Closure => {
+  const closure = closureOf(hostGraph(modules, build), roots);
+
+  return {
+    ...closure,
+    unresolved: [
+      ...roots
+        .filter((root) => !modules.has(root))
+        .map((root) => ({ module: root, specifier: root })),
+      ...closure.unresolved,
+    ],
+  };
+};
+
+/**
+ * Name the packages outside plate the roots load at run time, as a host's bundler loads them in any
+ * of its builds ({@link hostClosure}): every package a module of any build's closure loads, by a
+ * declaration or a dynamic `import()` or `require` of a written specifier, so a host that imports
+ * the roots from plate's sources installs exactly these, and a package reached only through `import
+ * type` is not one.
+ *
+ * @param modules The modules' sources, by path under the package (`src/<x>`).
+ * @param roots The paths to start from.
+ * @returns The packages' names, each once, sorted.
+ */
+export const packagesLoaded = (
+  modules: ReadonlyMap<string, string>,
+  roots: readonly string[],
+): readonly string[] =>
+  [
+    ...new Set(
+      builds.flatMap((build) =>
+        hostClosure(modules, roots, build).outside.map(({ specifier }) => packageNameOf(specifier)),
+      ),
+    ),
+  ].toSorted();
 
 /**
  * The folder of crust's package.
@@ -766,7 +981,7 @@ export const crustRuntime = (planted: ReadonlyMap<string, string>): Closure => {
   const roots = Object.entries(exports === undefined ? {} : exportsMap(exports))
     .filter(([subpath]) => !subpath.startsWith("./test/"))
     .flatMap(([, target]) => {
-      const file = targetOf(target);
+      const file = targetOf(target, importConditions);
 
       return file === undefined ? [] : [realpathSync(path.join(crustFolder, file))];
     });
@@ -782,6 +997,234 @@ export const crustRuntime = (planted: ReadonlyMap<string, string>): Closure => {
     roots,
   );
 };
+
+/**
+ * Name what one export of a module exports under: its name, `default` for a default export, and
+ * `*` for an `export *`, which names nothing of its own.
+ *
+ * @param exported The export's name, as Oxc's parser gives it.
+ * @returns The name.
+ */
+const exportedName = (exported: { readonly kind: string; readonly name: string | null }): string =>
+  exported.name ?? (exported.kind === "Default" ? "default" : "*");
+
+/**
+ * Give the names a module exports as values: every `export` that is not type-only, by the name it
+ * exports under ({@link exportedName}: `default`, and `*` for an `export *`), each once, sorted.
+ *
+ * @param module The module's path, which says how to parse it.
+ * @param source Its source.
+ * @returns The names.
+ */
+export const valueExportsOf = (module: string, source: string): readonly string[] => {
+  const lang = languageOf(module);
+  const { module: read } = parseSync(`module.${lang}`, source, {
+    lang,
+    sourceType: lang === "js" ? "unambiguous" : "module",
+  });
+
+  return [
+    ...new Set(
+      read.staticExports.flatMap(({ entries }) =>
+        entries.flatMap((entry) => (entry.isType ? [] : [exportedName(entry.exportName)])),
+      ),
+    ),
+  ].toSorted();
+};
+
+/**
+ * What reading a JSON text's keys found: the keys it writes twice in one object, or that the text
+ * does not parse, so its keys were not all read.
+ */
+export type KeyReading =
+  | { readonly kind: "read"; readonly repeated: readonly string[] }
+  | { readonly kind: "unread"; readonly lines: readonly number[] };
+
+/**
+ * Name the keys a JSON text writes twice in one object, at any depth: JSON.parse keeps the last
+ * value of a repeated key, a parser may keep the first, so a document that repeats one means two
+ * things. Read from the text itself, by Oxc's parser, as a JavaScript object literal; a text that
+ * does not parse as one (one cut short, say) is refused as unread, never read as repeating nothing.
+ *
+ * @param text The JSON text.
+ * @returns Each repeated key, once per object it is repeated in, in source order; or the lines of
+ *   the parser's errors.
+ */
+export const repeatedKeysOf = (text: string): KeyReading => {
+  const source = `(${text});`;
+  const { errors, program } = parseSync("document.js", source, {
+    lang: "js",
+    sourceType: "script",
+  });
+
+  if (errors.length > 0) {
+    return {
+      kind: "unread",
+      lines: errors.map((error) => lineOf(source, error.labels[0]?.start ?? 0)),
+    };
+  }
+
+  const repeated: string[] = [];
+
+  new Visitor({
+    ObjectExpression: (node) => {
+      const keys = node.properties.flatMap((property) =>
+        property.type === "Property" &&
+        property.key.type === "Literal" &&
+        isText(property.key.value)
+          ? [property.key.value]
+          : [],
+      );
+
+      for (const [index, key] of keys.entries()) {
+        if (keys.indexOf(key) !== index) {
+          repeated.push(key);
+        }
+      }
+    },
+  }).visit(program);
+
+  return { kind: "read", repeated };
+};
+
+/**
+ * What the one walk of plate's `src/` found: the files it reads, by path under the package
+ * (`src/<x>`), in path order; and what it refuses to enter or read, each by its path and why: a
+ * symbolic link (whose target a bundler would read by its real path, in another package scope or
+ * none), a `node_modules` folder (where a bundler compiles no TypeScript and TypeScript resolves no
+ * `#` import), and a `package.json` (a package scope of its own, whose imports map a bundler would
+ * read for the modules below it); both names in any letter case, as a case-insensitive file system
+ * resolves them.
+ */
+export interface PlateTree {
+  readonly files: readonly string[];
+  readonly refused: readonly {
+    readonly path: string;
+    readonly reason: "node_modules" | "package.json" | "symlink";
+  }[];
+}
+
+/**
+ * Walk plate's `src/`, the one walk every reader of plate's modules shares ({@link plateModules})
+ * and the package-scope check reads: every folder it enters is one whose files it reads, so the
+ * check sees every folder the reader reads. It follows no symbolic link and enters no
+ * `node_modules`, and refuses both, and a `package.json`, rather than skip them
+ * ({@link PlateTree}).
+ *
+ * @returns What the walk read and refused.
+ */
+export const plateTree = (): PlateTree => {
+  const refused: { path: string; reason: "node_modules" | "package.json" | "symlink" }[] = [];
+
+  /**
+   * Walk one folder under the package.
+   *
+   * @param under The folder's path under the package (`src`, `src/<x>`).
+   * @returns The files read in it and below.
+   */
+  const within = (under: string): readonly string[] =>
+    readdirSync(path.join(plateFolder, under), { withFileTypes: true }).flatMap((entry) => {
+      const entryPath = path.posix.join(under, entry.name);
+
+      if (entry.isSymbolicLink()) {
+        refused.push({ path: entryPath, reason: "symlink" });
+
+        return [];
+      }
+
+      if (entry.isDirectory()) {
+        if (entry.name.toLowerCase() === "node_modules") {
+          refused.push({ path: entryPath, reason: "node_modules" });
+
+          return [];
+        }
+
+        return within(entryPath);
+      }
+
+      if (entry.name.toLowerCase() === "package.json") {
+        refused.push({ path: entryPath, reason: "package.json" });
+
+        return [];
+      }
+
+      return [entryPath];
+    });
+  const files = within("src").toSorted();
+
+  return {
+    files,
+    refused: refused.toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
+  };
+};
+
+/**
+ * Give the package scope a file of plate's is resolved in, as Node and every bundler find it: the
+ * folder of the nearest package.json above the file's real path, by path from plate's folder
+ * (empty for plate's own); none where none stands below the filesystem's root.
+ *
+ * @param file The file's path under plate's package.
+ * @returns The scope's folder, relative to plate's, or none.
+ */
+export const scopeOf = (file: string): string | undefined => {
+  /**
+   * Find the nearest folder at or above one that holds a package.json.
+   *
+   * @param folder The folder.
+   * @returns It, or the nearest above it, or none.
+   */
+  const nearest = (folder: string): string | undefined => {
+    if (isFile(path.join(folder, "package.json"))) {
+      return folder;
+    }
+
+    return folder === path.dirname(folder) ? undefined : nearest(path.dirname(folder));
+  };
+  const found = nearest(path.dirname(realpathSync(path.join(plateFolder, file))));
+
+  return found === undefined
+    ? undefined
+    : path.relative(realpathSync(plateFolder), found).split(path.sep).join("/");
+};
+
+/**
+ * One module's import of names from a specifier: the names it takes as values, or none where it
+ * takes the module whole (`import * as`, `export * from`, a dynamic `import()` it does not
+ * destructure at once), so its names are not known.
+ */
+export interface NamedImport {
+  readonly module: string;
+  readonly names: readonly string[] | undefined;
+}
+
+/**
+ * Collect every import of a specifier among some modules, by a declaration that is not type-only
+ * as a whole or a dynamic `import()`, each with the value names it takes ({@link NamedImport}).
+ *
+ * @param sources The modules' sources, by path under the package.
+ * @param specifier The specifier, as written.
+ * @returns The imports, in the modules' order, then source order.
+ */
+export const importsNaming = (
+  sources: ReadonlyMap<string, string>,
+  specifier: string,
+): readonly NamedImport[] =>
+  [...sources].flatMap(([module, source]) => {
+    const read = importsOf(module, source);
+
+    return [
+      ...read.imports
+        .filter((declaration) => declaration.specifier === specifier && !declaration.typeOnly)
+        .map((declaration): NamedImport => {
+          const names = declaration.names.filter((name) => !name.typeOnly).map(({ name }) => name);
+
+          return { module, names: names.includes("*") ? undefined : names };
+        }),
+      ...read.loads
+        .filter((load) => load.specifier === specifier)
+        .map((load): NamedImport => ({ module, names: load.names })),
+    ];
+  });
 
 /**
  * Give the lines of a module that name an identifier: a reference, a binding, a property's or a
@@ -814,12 +1257,15 @@ export const linesNaming = (module: string, source: string, name: string): reado
 /**
  * A module's leading `"use client"` directive, after any comments: what a React Server Components
  * bundler reads to cut the server's module graph there and ship the module, with everything it
- * imports, to the browser.
+ * imports, to the browser. A block comment's body is read as holding no star followed by a slash,
+ * so each comment ends at its first close and the match is linear in the module's leading text: a
+ * lazy body may end at any later close, and a module of many comments that is no client module is
+ * then tried every way, tens of seconds for one of the generated PCI modules.
  *
  * @see https://react.dev/reference/rsc/use-client
  */
 const useClient = regex(
-  "^(?:\\s|//[^\n]*\n|/\\*[\\s\\S]*?\\*/)*(?<quote>[\"'])use client\\k<quote>",
+  "^(?:\\s|//[^\n]*\n|/\\*(?:[^*]|\\*(?!/))*\\*/)*(?<quote>[\"'])use client\\k<quote>",
   "u",
 );
 
@@ -836,30 +1282,30 @@ export const clientModules = (sources: ReadonlyMap<string, string>): readonly st
   );
 
 /**
- * Read plate's modules, tests included, from disk: its TypeScript sources, the UI's `.tsx` among
- * them, and its JSON files, which a source imports `with { type: "json" }`.
+ * Read plate's modules, tests included, from disk: every source a bundler loads, TypeScript and
+ * JavaScript of every extension (`.ts`, `.mts`, `.cts`, `.tsx`, `.js`, `.mjs`, `.cjs`, `.jsx`), the
+ * UI's `.tsx` and the generated PCI modules among them, and its JSON files, which a source imports
+ * `with { type: "json" }`. Reading every kind, not refusing some, is what keeps a walk whole: a
+ * module of any kind a walk reaches is read for what it loads, and {@link hostClosure} counts any
+ * plate module the map does not hold as unresolved.
  *
  * A `.tsx` module is read as any other: its imports precede its JSX, so {@link readImports} reads
  * them, and every rule that walks the graph walks through the UI (`src/ui/`). A JSON module reads
  * as a module with no import declarations, so a walk reaches it and stops there, and a `#plate/`
  * import of one is not a missing module.
  *
- * @returns Each `.ts`, `.tsx` and `.json` file under plate's `src/`, by path under the package
- *   (`src/<x>`), in path order.
+ * The files are those of the one walk of `src/` ({@link plateTree}), which the package-scope check
+ * also reads, so every module read here is one whose scope is checked.
+ *
+ * @returns Each such file under plate's `src/`, by path under the package (`src/<x>`), in path
+ *   order.
  */
-export const plateModules = (): ReadonlyMap<string, string> => {
-  const root = new URL("../packages/plate/src/", import.meta.url);
-
-  return new Map(
-    readdirSync(root, { encoding: "utf-8", recursive: true })
-      .filter((file) => regex("\\.(?:json|tsx?)$", "u").test(file))
-      .toSorted()
-      .map((file) => [
-        `src/${file.split(path.sep).join("/")}`,
-        readFileSync(new URL(file, root), "utf-8"),
-      ]),
+export const plateModules = (): ReadonlyMap<string, string> =>
+  new Map(
+    plateTree()
+      .files.filter((file) => regex("\\.(?:json|[cm]?[jt]s|[jt]sx)$", "u").test(file))
+      .map((file) => [file, readFileSync(path.join(plateFolder, file), "utf-8")]),
   );
-};
 
 /**
  * Tell whether a module of plate is the UI's own: a module under `src/ui/`, or a React module of

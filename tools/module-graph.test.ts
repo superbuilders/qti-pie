@@ -16,6 +16,33 @@
  *   cannot read and no plate module it reaches that plate does not hold. A planted crust import,
  *   static or dynamic, the value model's lexical reading planted back into the responses context, a
  *   computed `import()` and a plate module plate does not hold are each found.
+ * - MathLive's browser build, which holds its field element, is loaded by no module of any server
+ *   build of a host's (Node's, an edge runtime's, a worker's, React Server Components'), each
+ *   walked from every entry of plate's exports map under its own conditions (`buildConditions` in
+ *   `#tools/module-graph.ts`): the math entry's island loads the module that loads it
+ *   (`#plate/alpha/math-entry/mathlive.ts`) through plate's imports map, which gives a page, under
+ *   `browser`, that module and every server a module that loads nothing of MathLive's. Under `node`
+ *   MathLive's own entry is its server build, which has no field element, so a server build that
+ *   reached a named import of it would refuse to build. Each page build, a browser's and Electron's
+ *   or NW.js's renderer (which sets `node` too), loads it from that module alone. Rather than model
+ *   every condition a bundler sets, the suite holds what a bundler must get right to one form, each
+ *   a refusal:
+ *
+ *   - Every conditional entry of plate's imports map is exactly `react-server`, `edge-light`, `workerd`
+ *     and `worker` to the server's module, `browser` to the page's, `node` to the server's and
+ *     `default` to the page's, in that order;
+ *   - No pattern of plate's maps but the imports map's `#plate/*` may match it;
+ *   - Every module the reader reads has plate's package.json as the nearest above its real path, and
+ *     the one walk of `src/` that the reader and this check share meets no symbolic link,
+ *     `node_modules` folder or package.json, so every `#` specifier has the one scope the walk reads;
+ *     and that package.json writes no key twice, so every parser reads it alike;
+ *   - Each conditional specifier has one importer, its island (`conditionalImporters`);
+ *   - Every name any module imports from it, statically or by destructuring an `import()`, is a named
+ *     export of every module it gives, none of which exports `*`.
+ *
+ *   An import of MathLive or of the page's module by a relative path, a JavaScript module
+ *   re-exporting MathLive, and the server's module missing are each found by a case of its own: a
+ *   walk reads every kind of source and counts a plate module the sources do not hold as unresolved.
  *
  * @module
  */
@@ -23,12 +50,20 @@ import { regex } from "arkregex";
 import { readFileSync } from "node:fs";
 import { assert, describe, it } from "@effect/vitest";
 import { Schema } from "effect";
+import type { Closure } from "#tools/module-graph.ts";
 import {
   hostClosure,
+  importsNaming,
+  pageBuilds,
+  plateTree,
+  repeatedKeysOf,
+  scopeOf,
   packagesLoaded,
   plateClientModulesOf,
   plateModules,
+  serverBuilds,
   valueClosure,
+  valueExportsOf,
 } from "#tools/module-graph.ts";
 
 /**
@@ -217,29 +252,37 @@ describe("the Hotspot's island and the responses context, as a host outside qti-
     assert.deepStrictEqual(packagesLoaded(modules, roots), hotspotHostPackages);
   });
 
-  it("are walked whole: every line read, every specifier followed, every plate module reached held", () => {
-    const walked = hostClosure(modules, hotspotHostRoots());
+  it("are walked whole in the server's build and the page's: every line read, every specifier followed, every plate module reached held", () => {
+    const page = hostClosure(modules, hotspotHostRoots(), "page");
+    const server = hostClosure(modules, hotspotHostRoots(), "server");
 
-    assert.deepStrictEqual([walked.unreadable, walked.unresolved], [[], []]);
     assert.deepStrictEqual(
-      walked.reached.filter((module) => !modules.has(module)),
+      [
+        [...page.unreadable, ...server.unreadable],
+        [...page.unresolved, ...server.unresolved],
+      ],
+      [[], []],
+    );
+    assert.deepStrictEqual(
+      [...page.reached, ...server.reached].filter((module) => !modules.has(module)),
       [],
     );
   });
 
-  it("reach a plate module plate does not hold once the island imports one (the plant)", () => {
+  it("refuse a plate module plate does not hold once the island imports one, as unresolved (the plant)", () => {
     const walked = hostClosure(
       planted(
         "src/ui/picks/picks-group.tsx",
         'import { absent } from "#plate/absent.ts";\nabsent;',
       ),
       hotspotHostRoots(),
+      "page",
     );
 
-    assert.deepStrictEqual(
-      walked.reached.filter((module) => !modules.has(module)),
-      ["src/absent.ts"],
-    );
+    assert.deepStrictEqual(walked.unresolved, [
+      { module: "src/ui/picks/picks-group.tsx", specifier: "#plate/absent.ts" },
+    ]);
+    assert.notInclude([...walked.reached], "src/absent.ts");
   });
 
   it("read no line a computed import() stands on (the plant)", () => {
@@ -249,6 +292,7 @@ describe("the Hotspot's island and the responses context, as a host outside qti-
         'const at = ["@qti-pie", "crust/text.ts"].join("/");\nvoid import(at);',
       ),
       hotspotHostRoots(),
+      "page",
     );
 
     assert.deepStrictEqual(
@@ -308,6 +352,320 @@ describe("the Hotspot's island and the responses context, as a host outside qti-
         ),
       ],
       ["@qti-pie/crust"],
+    );
+  });
+});
+
+/**
+ * The module that loads MathLive's browser build, its field element among it, and sets MathLive up
+ * for the page, once (`#plate/alpha/math-entry/mathlive.ts`).
+ */
+const mathLiveModule = "src/alpha/math-entry/mathlive.ts";
+
+/**
+ * The module every server build takes in {@link mathLiveModule}'s place, which loads nothing of
+ * MathLive's.
+ */
+const serverModule = "src/alpha/math-entry/no-mathlive.ts";
+
+/**
+ * Plate's package folder, as a URL.
+ */
+const plateFolderUrl = new URL("../packages/plate/", import.meta.url);
+
+/**
+ * The specifier the island loads {@link mathLiveModule} by, which plate's imports map gives each
+ * build's module.
+ */
+const mathLiveSpecifier = "#plate/alpha/math-entry/mathlive.ts";
+
+/**
+ * The one form of a conditional entry of plate's imports map, its keys in order. The server
+ * runtimes' own keys come first: React Server Components', Next.js's edge runtime's and a worker's
+ * (workerd's own, then the common one), each ahead of `browser`, which edge runtimes and workers
+ * also set. Then `browser`, which every page build sets, Electron's and NW.js's renderers among
+ * them, though they set `node` too; then `node`, which a Node server sets without `browser`; then
+ * `default`. No other key may stand in the entry, so no condition a build sets beside these
+ * (`production`, `module`, `development`) can choose for it.
+ */
+const entryKeys: readonly string[] = [
+  "react-server",
+  "edge-light",
+  "workerd",
+  "worker",
+  "browser",
+  "node",
+  "default",
+];
+
+/**
+ * The keys of {@link entryKeys} that name the server's module.
+ */
+const serverKeys: readonly string[] = ["react-server", "edge-light", "workerd", "worker", "node"];
+
+/**
+ * The keys of {@link entryKeys} that name the page's module.
+ */
+const pageKeys: readonly string[] = ["browser", "default"];
+
+/**
+ * The one importer each conditional specifier of plate's imports map may have, the rule the
+ * parity case holds besides parity: a conditional module is a seam of one island's, so a second
+ * importer by the conditional specifier is a new seam that needs its own review, never one that
+ * rides on this one. Another spelling (a relative path, `#plate/…/../…`) reaches no conditional
+ * seam at all but the page's module itself, which the server walks refuse.
+ */
+const conditionalImporters: Readonly<Record<string, readonly string[]>> = {
+  "#plate/alpha/math-entry/mathlive.ts": ["src/alpha/math-entry/math-entry.tsx"],
+};
+
+/**
+ * Alpha's math entry island, which loads {@link mathLiveModule} by `import()` once it mounts.
+ */
+const mathEntryIsland = "src/alpha/math-entry/math-entry.tsx";
+
+/**
+ * The specifiers of MathLive's a server may load: its server build, `mathlive/ssr`, and its two
+ * style sheets. Any other, `mathlive` itself and every other subpath, is its browser build or loads
+ * it.
+ */
+const serverMathLive: ReadonlySet<string> = new Set([
+  "mathlive/fonts.css",
+  "mathlive/ssr",
+  "mathlive/static.css",
+]);
+
+/**
+ * The part of plate's `package.json` the condition cases read: its imports map, each entry a path
+ * or a condition object.
+ */
+const ImportsManifest = Schema.Struct({
+  imports: Schema.Record(
+    Schema.String,
+    Schema.Union([Schema.String, Schema.Record(Schema.String, Schema.String)]),
+  ),
+});
+
+/**
+ * Read plate's imports map.
+ *
+ * @returns Each specifier with its target or its condition object.
+ */
+const plateImports = () =>
+  Schema.decodeUnknownSync(ImportsManifest)(
+    JSON.parse(readFileSync(new URL("../packages/plate/package.json", import.meta.url), "utf-8")),
+  ).imports;
+
+/**
+ * The modules of every entry of plate's exports map a host's server may import: every script entry,
+ * its test support (`./test/*`) among them, since a host's server shell loads test support too
+ * (specimen's `src/ui/clients.ts` loads `@qti-pie/plate/test/modules`); all but its style sheets.
+ *
+ * @returns Their paths under the package, in the map's order.
+ */
+const servedRoots = (): readonly string[] =>
+  Object.entries(plateExports())
+    .filter(([, module]) => !module.endsWith(".css"))
+    .map(([, module]) => module.replace(regex("^\\./", "u"), ""));
+
+/**
+ * Name the modules of a walk that load MathLive's browser build: every load that brings `mathlive`
+ * or a subpath of it at run time but those {@link serverMathLive} names. Under `node` MathLive's
+ * own entry is its server build, which has no field element, so only a page's module may load it.
+ *
+ * @param walked The walk.
+ * @returns The modules, each once, in the order the walk followed their loads.
+ */
+const mathLiveLoaders = (walked: Closure): readonly string[] => [
+  ...new Set(
+    walked.outside
+      .filter(
+        ({ specifier }) =>
+          regex("^mathlive(?:/|$)", "u").test(specifier) && !serverMathLive.has(specifier),
+      )
+      .map(({ module }) => module),
+  ),
+];
+
+/**
+ * Walk every server build of the model from plate's served entries ({@link serverBuilds}), in turn.
+ *
+ * @param sources The modules' sources, by path under the package (`src/<x>`).
+ * @returns Each build's walk, in the model's order.
+ */
+const serverWalks = (sources: ReadonlyMap<string, string>): readonly Closure[] =>
+  serverBuilds.map((build) => hostClosure(sources, servedRoots(), build));
+
+describe("MathLive's browser build, as a host's server builds and its page load plate's entries", () => {
+  it("is reached by no module of any server build (Node's, an edge runtime's, a worker's, React Server Components'), each rendering the math entry's island and walked whole", () => {
+    const walks = serverWalks(modules);
+
+    assert.deepStrictEqual(
+      walks.flatMap(({ unreadable, unresolved }) => [...unreadable, ...unresolved]),
+      [],
+    );
+    assert.isTrue(walks.every(({ reached }) => reached.includes(mathEntryIsland)));
+    assert.isTrue(walks.every(({ reached }) => reached.includes(serverModule)));
+    assert.isFalse(walks.some(({ reached }) => reached.includes(mathLiveModule)));
+    assert.deepStrictEqual(walks.flatMap(mathLiveLoaders), []);
+  });
+
+  it("is loaded in each page build (a browser's, and Electron's or NW.js's renderer, which sets node too) by the module the island imports once it mounts, and by no other", () => {
+    const walks = pageBuilds.map((build) => hostClosure(modules, servedRoots(), build));
+
+    assert.deepStrictEqual(
+      walks.flatMap(({ unreadable, unresolved }) => [...unreadable, ...unresolved]),
+      [],
+    );
+    assert.isTrue(
+      walks.every(
+        ({ reached }) => reached.includes(mathEntryIsland) && reached.includes(mathLiveModule),
+      ),
+    );
+    assert.isFalse(walks.some(({ reached }) => reached.includes(serverModule)));
+    assert.deepStrictEqual(
+      walks.map(mathLiveLoaders),
+      pageBuilds.map(() => [mathLiveModule]),
+    );
+  });
+
+  it("is chosen by plate's imports map in one closed, ordered form: the server runtimes' keys to the server's module, then browser to the page's, node to the server's and default to the page's", () => {
+    const forms = Object.entries(plateImports()).flatMap(([specifier, target]) =>
+      Schema.is(Schema.String)(target)
+        ? []
+        : [
+            {
+              keys: Object.keys(target),
+              page: [...new Set(pageKeys.map((key) => target[key]))],
+              server: [...new Set(serverKeys.map((key) => target[key]))],
+              specifier,
+            },
+          ],
+    );
+
+    assert.deepStrictEqual(forms, [
+      {
+        keys: [...entryKeys],
+        page: [`./${mathLiveModule}`],
+        server: [`./${serverModule}`],
+        specifier: mathLiveSpecifier,
+      },
+    ]);
+  });
+
+  it("is matched by no pattern of plate's maps but the imports map's #plate/*, which its exact key outranks, so no resolver's ranking of patterns can differ from the walk's", () => {
+    assert.deepStrictEqual(
+      [...Object.keys(plateImports()), ...Object.keys(plateExports())].filter((key) =>
+        key.includes("*"),
+      ),
+      ["#plate/*"],
+    );
+  });
+
+  it("is resolved in the one package scope the walk reads: the walk of src/ that reads every module meets no symbolic link, node_modules folder or package.json, and every module it reads has plate's package.json as the nearest above its real path", () => {
+    const { files, refused } = plateTree();
+
+    assert.deepStrictEqual(refused, []);
+    assert.deepStrictEqual(
+      files.filter((file) => scopeOf(file) !== ""),
+      [],
+    );
+    assert.includeMembers([...files], [mathEntryIsland, mathLiveModule, serverModule]);
+  });
+
+  it("is chosen by a package.json that writes no key twice in an object, so every parser reads it alike", () => {
+    assert.deepStrictEqual(
+      repeatedKeysOf(readFileSync(new URL("package.json", plateFolderUrl), "utf-8")),
+      { kind: "read", repeated: [] },
+    );
+  });
+
+  it("is imported through a conditional specifier by its one island alone (conditionalImporters)", () => {
+    assert.deepStrictEqual(
+      Object.fromEntries(
+        Object.entries(plateImports()).flatMap(([specifier, target]) =>
+          Schema.is(Schema.String)(target)
+            ? []
+            : [[specifier, importsNaming(modules, specifier).map(({ module }) => module)]],
+        ),
+      ),
+      conditionalImporters,
+    );
+  });
+
+  it("is replaced on a server by a module that exports, by name, every name an importer takes from it, as the page's does, and neither exports *", () => {
+    const entries = Object.entries(plateImports()).flatMap(([specifier, target]) =>
+      Schema.is(Schema.String)(target)
+        ? []
+        : [
+            {
+              specifier,
+              targets: [...new Set(Object.values(target))].map((module) =>
+                module.replace(regex("^\\./", "u"), ""),
+              ),
+            },
+          ],
+    );
+    const missing = entries.flatMap(({ specifier, targets }) =>
+      importsNaming(modules, specifier).flatMap(({ module, names }) =>
+        targets.flatMap((target) => {
+          const exported = valueExportsOf(target, modules.get(target) ?? "");
+
+          return names === undefined
+            ? [`${module} takes ${specifier} whole`]
+            : names
+                .filter((name) => !exported.includes(name))
+                .map((name) => `${target} lacks ${name}, which ${module} imports`);
+        }),
+      ),
+    );
+    const starred = entries.flatMap(({ targets }) =>
+      targets.filter((target) => valueExportsOf(target, modules.get(target) ?? "").includes("*")),
+    );
+
+    assert.includeDeepMembers(
+      [...importsNaming(modules, mathLiveSpecifier)],
+      [{ module: mathEntryIsland, names: ["madeField"] }],
+    );
+    assert.deepStrictEqual([missing, starred], [[], []]);
+  });
+
+  it("is reached by the server builds once the island imports MathLive's field element itself (the plant)", () => {
+    assert.deepStrictEqual(
+      serverWalks(
+        planted(mathEntryIsland, 'import { MathfieldElement } from "mathlive";\nMathfieldElement;'),
+      ).map(mathLiveLoaders),
+      serverBuilds.map(() => [mathEntryIsland]),
+    );
+  });
+
+  it("is reached by the server builds once the island imports the page's module by a relative path (the plant)", () => {
+    assert.isTrue(
+      serverWalks(planted(mathEntryIsland, 'void import("./mathlive.ts");')).every(({ reached }) =>
+        reached.includes(mathLiveModule),
+      ),
+    );
+  });
+
+  it("is reached by the server builds once a module they reach loads a JavaScript file that re-exports MathLive (the plant)", () => {
+    const sources = new Map([
+      ...planted(mathEntryIsland, 'import { Eager } from "#plate/alpha/eager.js";\nEager;'),
+      ["src/alpha/eager.js", 'export { MathfieldElement as Eager } from "mathlive/vue";\n'],
+    ]);
+
+    assert.deepStrictEqual(
+      serverWalks(sources).map(mathLiveLoaders),
+      serverBuilds.map(() => ["src/alpha/eager.js"]),
+    );
+  });
+
+  it("refuse the server builds a module plate's imports map names that the sources do not hold (the plant)", () => {
+    const withoutStub = new Map([...modules].filter(([module]) => module !== serverModule));
+
+    assert.isTrue(
+      serverWalks(withoutStub).every(({ unresolved }) =>
+        unresolved.some(({ specifier }) => specifier === "#plate/alpha/math-entry/mathlive.ts"),
+      ),
     );
   });
 });
