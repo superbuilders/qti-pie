@@ -2230,7 +2230,6 @@ export const bootFrame = (own: string): void => {
       slope > -1 &&
       slope < 0 &&
       Math.abs(sample.content - sample.at) >= step() &&
-      !height.crossed &&
       !height.signalled
     ) {
       height.fit = {
@@ -2603,6 +2602,17 @@ export const bootFrame = (own: string): void => {
       );
 
   /**
+   * Tell two of the viewport's heights, as measured, apart: by more than the 1/64 px a range query
+   * matches beyond its value (`measured`), so a viewport the host did not move reads as where it
+   * stood. The one tolerance of every comparison of measured viewports (`fixedAt`).
+   *
+   * @param one A height measured.
+   * @param other Another.
+   * @returns Whether they are apart.
+   */
+  const apart = (one: number, other: number): boolean => Math.abs(one - other) > 2 * layoutUnit;
+
+  /**
    * Tell whether the viewport still stands where the frame last judged it, or at another height
    * measured before, as measured, past the 1/64 px a range query matches beyond its value
    * (`measured`).
@@ -2812,7 +2822,7 @@ export const bootFrame = (own: string): void => {
   const fixedAt = (sample: Echoed, before: number, stood: number, pixels: number): void => {
     const { slope } = height;
 
-    if (Math.abs(sample.at - stood) > 2 * layoutUnit) {
+    if (apart(sample.at, stood)) {
       sampled({ at: stood, content: before, viewport: sample.viewport }, sample);
       rejudged(sample, pixels);
       answered(sample);
@@ -2827,7 +2837,7 @@ export const bootFrame = (own: string): void => {
       !short.deferred &&
       slope !== undefined &&
       slope < 1 &&
-      Math.abs(sample.at - short.at) > 2 * layoutUnit
+      apart(sample.at, short.at)
     ) {
       height.short = { ...short, deferred: true };
 

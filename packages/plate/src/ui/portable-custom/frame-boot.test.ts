@@ -5708,6 +5708,90 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
+  it("posts the fixed point of content that shrinks as the frame grows only where the content is a step off the frame and no change came with the echo, and goes back to where the content stood shown where the echo leaves the line: CLEAN i10r's venture", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const ventured = (start: number, signalAt: number): string => {
+      let block = start;
+      const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => ({
+        block,
+        screens: -0.1,
+      }));
+
+      followed(booting, layout, iframe.firstHeight, iframe.firstHeight);
+
+      const stop = heightsOf(booting.island).at(-1) ?? 0;
+      const first = heightsOf(booting.island).length;
+      let before = stop;
+
+      block += 200;
+      booting.mutated();
+      layout.layOut(stop);
+      booting.later();
+
+      for (const round of Array.from({ length: 20 }, (_, each) => each)) {
+        const heights = heightsOf(booting.island);
+        const height = heights.at(-1) ?? 0;
+
+        if (heights.length - first === signalAt) {
+          block += 3;
+          booting.mutated();
+          booting.later();
+        }
+
+        if (height !== before) {
+          layout.layOut(height);
+          booting.landed(height, before, height, 1);
+          booting.resized();
+        }
+
+        booting.later();
+        before = height;
+
+        if (heightsOf(booting.island).length === heights.length || round === 19) {
+          break;
+        }
+      }
+
+      const end = layout.viewport();
+
+      return `${heightsOf(booting.island).join(", ")}; frame ${String(end)} for ${String(Math.ceil(layout.layOut(end).block))}`;
+    };
+    const flipped = (): string[] => {
+      let shown = 0;
+      const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => ({
+        block: 323 + shown,
+        queries: [{ height: 23 + shown, minHeight: 400 }],
+        screens: 0.4,
+      }));
+      const host: Host = { applied: (posted) => posted };
+      const frame = { height: iframe.firstHeight };
+
+      layout.layOut(iframe.firstHeight);
+      booting.later();
+      hostFollowed(booting, layout, host, frame);
+
+      return Array.from({ length: 4 }, () => {
+        shown = 40 - shown;
+        booting.mutated();
+        layout.layOut(frame.height);
+        booting.later();
+        hostFollowed(booting, layout, host, frame);
+
+        return `${String(frame.height)} for ${String(Math.ceil(layout.layOut(frame.height).block))}`;
+      });
+    };
+
+    assert.deepStrictEqual(
+      { flipped: flipped(), signalled: ventured(314, 2), within: ventured(300, -1) },
+      {
+        flipped: ["502 for 280", "435 for 213", "481 for 272", "432 for 212"],
+        signalled: "300, 500, 480, 485; frame 485 for 485",
+        within: "286, 288, 470; frame 470 for 469",
+      },
+      "`calc(300px − 10vh)`, a slope of −0.1, stops at 288, its content less than a step off the frame, so no fixed point is posted; 200 px more chains to 470, which fits. Posted there, the fixed point stood at 288 for good, 288 for 488. 200 px more with 3 px more in the chain's second post's flight is no line: the chain goes on, 485, which fits; taken as one, its fixed point stood at 484 for 485. A flip at 400 px beside content growing 0.4 px a pixel, toggled by 40 px, which no height fits, ends each toggle where its content stood shown, blank below: the line its echoes give has a fixed point below where the content stood shown, and refitted there, it stood at 266 for 446",
+    );
+  });
+
   it("takes no change seen where the frame stood, its post acknowledged but its viewport not yet moved, as that post's echo", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
     let content: Content = { block: 72, screens: 1 };
