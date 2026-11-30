@@ -6745,12 +6745,17 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
                 insertRule: (rule: string) => {
                   probes.count += 1;
 
-                  const declared = rule.slice(rule.indexOf("height:") + "height:".length);
+                  const element = rule.startsWith("@layer{html{") ? "root" : "body";
+                  const body = rule.slice(rule.indexOf("{", "@layer{".length) + 1, -"}}".length);
 
-                  probed.set(
-                    `${rule.startsWith("@layer{html{") ? "root" : "body"}:height`,
-                    declared.slice(0, declared.indexOf("!important")),
-                  );
+                  for (const declaration of body.split(";")) {
+                    const colon = declaration.indexOf(":");
+                    const value = declaration.slice(colon + 1, declaration.indexOf("!important"));
+
+                    if (value !== "") {
+                      probed.set(`${element}:${declaration.slice(0, colon)}`, value);
+                    }
+                  }
 
                   return 0;
                 },
@@ -7995,8 +8000,9 @@ const toggledLife = async (run: Run): Promise<void> => {
 /**
  * Drive a run whose PCI's script, once the frame has posted a height, gives the body's position an
  * `!important` of its own, which outranks the pins: the root's display and minimum height read as
- * their pins, the latter as an engine that resolves `auto` reads it, then the body's position as
- * the script left it, at the next observation and at one after.
+ * their pins, the latter as an engine that resolves `auto` reads it, and its zoom as an engine
+ * might spell its `1`, `100%`, which the pin's own value moves; then the body's position as the
+ * script left it, at the next observation and at one after.
  *
  * @param run The run, its script evaluated.
  * @returns Once the run has been driven.
@@ -8011,8 +8017,9 @@ const unpinnedLater = async (run: Run): Promise<void> => {
   dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
   run.computed.set("root:display", "block");
   run.computed.set("root:min-height", "0px");
+  run.computed.set("root:zoom", "100%");
   observe([{ borderBoxSize: [{ blockSize: 300, inlineSize: 600 }] }]);
-  run.computed.set("body:position", "fixed");
+  run.outranked.set("body:position", "fixed");
   observe([{ borderBoxSize: [{ blockSize: 0, inlineSize: 600 }] }]);
   observe([{ borderBoxSize: [{ blockSize: 0, inlineSize: 600 }] }]);
   await setImmediate();
@@ -8846,6 +8853,40 @@ describe("the frame's boot, run", () => {
       { overflowing: await counted(bodyOutranked), tween: await counted(tweenPaused) },
       { overflowing: 2, tween: 0 },
       "each observation reads the pins' computed values; the height, whose resolved value is its used one, is read by moving it, which lays the document out once more, and only where an element's content overflows it, the only place an outranked height hides any: through a host's tween's posts and its pause, never; beside a body that overflows, at each of its two observations, the pin holding at the first and outranked at the second",
+    );
+  });
+
+  it("has another value for every pin it probes by effect: COLD's note on FP's overscroll-behavior-x", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const script = scriptOf(page.html);
+    const sheet = script.slice(
+      script.indexOf("@layer{html{"),
+      script.indexOf("}}", script.indexOf("@layer{html{")),
+    );
+    const pinned = new Set(
+      sheet
+        .replaceAll("{", ";")
+        .replaceAll("}", ";")
+        .split(";")
+        .filter((declaration) => declaration.includes(":"))
+        .map((declaration) => declaration.slice(0, declaration.indexOf(":")).trim())
+        .filter((property) => property !== "" && !["height", "margin"].includes(property)),
+    );
+    const table = script.slice(
+      script.indexOf("new Map(["),
+      script.indexOf("]);", script.indexOf("new Map([")),
+    );
+    const others = new Set(
+      table
+        .split('["')
+        .slice(1)
+        .map((entry) => entry.slice(0, entry.indexOf('"'))),
+    );
+
+    assert.deepStrictEqual(
+      [...pinned].filter((property) => !others.has(property)),
+      [],
+      "each pinned property but the height, which moves by the element's own height, and the margins, by 1px, has another value the boot sets for a moment (`others`); one without would be set to nothing, and its pin read as outranked wherever its computed value reads otherwise than the pin's text, failing every PCI on the page",
     );
   });
 

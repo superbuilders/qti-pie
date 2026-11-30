@@ -358,10 +358,13 @@ interface Judged {
 }
 
 /**
- * A pin of the frame page's root or body: a property the boot's pins hold on it, and the value
- * they hold it at, as its computed value reads.
+ * A pin of the frame page's root or body: a property the boot's pins hold on it, the value they
+ * hold it at, as its computed value reads, and another value of the property, whose computed
+ * value differs from the pin's in every engine, which the boot sets for a moment to see whether
+ * the pin holds (`unmoved`).
  */
 interface Pin {
+  readonly other: string;
   readonly property: string;
   readonly value: string;
 }
@@ -712,9 +715,38 @@ export const bootFrame = (own: string): void => {
   document.head.prepend(pins);
 
   /**
+   * For each pinned property, another value the boot sets for a moment to see whether the pin
+   * holds (`unmoved`): one every engine of the floor supports, and whose computed value is no
+   * spelling of the pin's, so where the pin holds the property's computed value moves, however an
+   * engine serializes either. The height's is the element's height now and 100 px more
+   * (`sizedByPin`).
+   */
+  const others = new Map([
+    ["contain", "paint"],
+    ["content-visibility", "hidden"],
+    ["display", "flow-root"],
+    ["margin-bottom", "1px"],
+    ["margin-left", "1px"],
+    ["margin-right", "1px"],
+    ["margin-top", "1px"],
+    ["max-height", "1px"],
+    ["min-height", "1px"],
+    ["offset-path", 'path("M 0 0 H 1")'],
+    ["overflow-y", "scroll"],
+    ["overscroll-behavior-x", "contain"],
+    ["position", "relative"],
+    ["rotate", "1deg"],
+    ["scale", "2"],
+    ["transform", "scale(2)"],
+    ["translate", "1px"],
+    ["writing-mode", "vertical-lr"],
+    ["zoom", "2"],
+  ]);
+
+  /**
    * The pins on one element, read from their own text (`pinSheet`), so this list and the sheet
    * are one: each declaration's property and value, `margin` as its four sides, each `0px` as the
-   * computed value reads it.
+   * computed value reads it, and the other value the boot sets to see whether it holds (`others`).
    *
    * @param declarations The element's declarations in the pins.
    * @returns The pins.
@@ -734,10 +766,11 @@ export const bootFrame = (own: string): void => {
 
       return property === "margin"
         ? ["top", "right", "bottom", "left"].map((side) => ({
+            other: "1px",
             property: `margin-${side}`,
             value: "0px",
           }))
-        : [{ property, value }];
+        : [{ other: others.get(property) ?? "", property, value }];
     });
   const [rootPins = "", bodyPins = ""] = pinSheet
     .slice("@layer{html{".length, -"}}".length)
@@ -795,15 +828,60 @@ export const bootFrame = (own: string): void => {
   };
 
   /**
+   * Find, among pins whose computed value reads otherwise than the pin's text, those that do not
+   * hold, by their effect, as `sizedByPin` finds the height's: a layer before the pins' own sets
+   * each such property to another value (`others`), the element's computed values are read, and
+   * the layer is taken out again in the same task. Where the pin holds, the property's value
+   * moves; where a declaration outranks it, it reads as it did. Each verdict compares an engine's
+   * reading of a property with its own reading of the same property a moment before, so no
+   * spelling of a value, an engine's or the pin's, decides it.
+   *
+   * @param element The element.
+   * @param selector The element's selector in the pins.
+   * @param suspects The pins to try.
+   * @returns The pins a declaration outranks.
+   * @constraint Read against the pins' text, a pin whose value an engine spells otherwise would fail
+   *   every PCI in that engine: Chrome 158 already reads `min-height: auto` on the root and the
+   *   body as `0px`, and Safari 18.1 and Firefox 126 serialize computed values themselves (COLD
+   *   i10).
+   */
+  const unmoved = (
+    element: Element,
+    selector: string,
+    suspects: readonly Pin[],
+  ): readonly Pin[] => {
+    if (suspects.length === 0) {
+      return [];
+    }
+
+    const computed = getComputedStyle(element);
+    const before = suspects.map(({ property }) => computed.getPropertyValue(property));
+    const declarations = suspects.map(({ other, property }) => `${property}:${other}!important`);
+
+    pins.sheet?.insertRule(`@layer{${selector}{${declarations.join(";")}}}`, 0);
+
+    const still = suspects.filter(
+      ({ property }, at) => computed.getPropertyValue(property) === before[at],
+    );
+
+    pins.sheet?.deleteRule(0);
+
+    return still;
+  };
+
+  /**
    * Find a pinned property that the root or the body does not take at its pin: an `!important`
    * declaration in its own `style` attribute, which a host's frame page writes or a PCI's script
    * sets (`setProperty(…, "important")`), sorts before every layer (CSS Cascade 5, §6.1), and a
    * shadow root's `:host` rule before that, so either outranks the pins, and the root's border box
-   * is no longer the extent the document paints. Each pin's computed value is read against it, a
-   * shorthand's, a logical property's or an alias's declaration among the rest resolved by the
-   * engine itself; the height last, by its effect (`sizedByPin`), where the element's content
-   * overflows it, the only place an outranked height hides any: an element as tall as its content
-   * or taller cuts nothing, whatever sizes it. The body is the document's body now.
+   * is no longer the extent the document paints. Each pin's computed value is read, a shorthand's,
+   * a logical property's or an alias's declaration among the rest resolved by the engine itself,
+   * and where it reads otherwise than the pin's text, the pin is tried by its effect (`unmoved`):
+   * the reading against the text only chooses what to try, and where an outranking value reads as
+   * the pin's text, or as `0px` for its `auto`, it is the pin's value, which moves no box; the
+   * height last, by its effect (`sizedByPin`), where the element's content overflows it, the only
+   * place an outranked height hides any: an element as tall as its content or taller cuts nothing,
+   * whatever sizes it. The body is the document's body now.
    *
    * @returns Why no height the frame posts could be trusted, by its closed cause, naming the
    *   element and the property, none where the pins hold.
@@ -823,17 +901,18 @@ export const bootFrame = (own: string): void => {
   const unpinned = (): UnpinnedFailure | undefined => {
     for (const { element, name, pins: held, selector } of pinned()) {
       const computed = getComputedStyle(element);
-      const won =
-        held.find(({ property, value }) => {
-          const now = computed.getPropertyValue(property);
+      const suspects = held.filter(({ property, value }) => {
+        const now = computed.getPropertyValue(property);
 
-          return (
-            property !== "height" &&
-            now !== "" &&
-            now !== value &&
-            !(value === "auto" && now === "0px")
-          );
-        }) ??
+        return (
+          property !== "height" &&
+          now !== "" &&
+          now !== value &&
+          !(value === "auto" && now === "0px")
+        );
+      });
+      const won =
+        unmoved(element, selector, suspects)[0] ??
         held.find(
           ({ property }) =>
             property === "height" &&
