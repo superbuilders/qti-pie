@@ -800,6 +800,45 @@ export const bootFrame = (own: string): void => {
   ];
 
   /**
+   * Read an element with declarations of the boot's own put in a layer before the pins', in their
+   * sheet, for the read alone, all in one task, so no rendering sees them: the layer also sets the
+   * element's `transition` to `none`, so each read is the cascade's result and no tween's, and
+   * stays there while the declarations come out and the element's style is read once more, so
+   * their going starts no transition either.
+   *
+   * @param element The element.
+   * @param selector The element's selector in the pins.
+   * @param declarations The declarations, each `!important`.
+   * @param read The read.
+   * @returns What the read gave.
+   * @constraint A transition outranks every declaration, and with `interpolate-size:
+   *   allow-keywords` a height transition on the root or the body runs from `auto`: the boot's own
+   *   100 px move started one, the height read unmoved, and the frame failed "a declaration
+   *   outranks it" with nothing outranking anything (CLEAN i10r).
+   * @see https://drafts.csswg.org/css-cascade-5/#cascade-origin
+   * @see https://drafts.csswg.org/css-values-5/#interpolate-size
+   */
+  const probed = <Read>(
+    element: Element,
+    selector: string,
+    declarations: readonly string[],
+    read: () => Read,
+  ): Read => {
+    const still = "transition:none!important";
+
+    pins.sheet?.insertRule(`@layer{${selector}{${[...declarations, still].join(";")}}}`, 0);
+
+    const result = read();
+
+    pins.sheet?.deleteRule(0);
+    pins.sheet?.insertRule(`@layer{${selector}{${still}}}`, 0);
+    getComputedStyle(element).getPropertyValue("height");
+    pins.sheet?.deleteRule(0);
+
+    return result;
+  };
+
+  /**
    * Tell whether the pins' `height` for an element wins its cascade, by its effect: put a layer
    * before the pins' own, in their sheet, that sets the element's height 100 px above its height
    * now, `!important`, read the element's height, and take the layer out again, all in one task, so
@@ -826,13 +865,12 @@ export const bootFrame = (own: string): void => {
     };
     const before = heightOf();
 
-    pins.sheet?.insertRule(`@layer{${selector}{height:${String(before + 100)}px!important}}`, 0);
-
-    const moved = heightOf();
-
-    pins.sheet?.deleteRule(0);
-
-    return moved > before + 50;
+    return probed(
+      element,
+      selector,
+      [`height:${String(before + 100)}px!important`],
+      () => heightOf() > before + 50,
+    );
   };
 
   /**
@@ -864,17 +902,14 @@ export const bootFrame = (own: string): void => {
 
     const computed = getComputedStyle(element);
     const before = suspects.map(({ property }) => computed.getPropertyValue(property));
-    const declarations = suspects.map(({ other, property }) => `${property}:${other}!important`);
 
-    pins.sheet?.insertRule(`@layer{${selector}{${declarations.join(";")}}}`, 0);
-
-    const still = suspects.filter(
-      ({ property }, at) => computed.getPropertyValue(property) === before[at],
+    return probed(
+      element,
+      selector,
+      suspects.map(({ other, property }) => `${property}:${other}!important`),
+      () =>
+        suspects.filter(({ property }, at) => computed.getPropertyValue(property) === before[at]),
     );
-
-    pins.sheet?.deleteRule(0);
-
-    return still;
   };
 
   /**

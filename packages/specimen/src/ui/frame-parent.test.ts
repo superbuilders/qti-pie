@@ -1694,6 +1694,30 @@ describe("plate's PCI frame page in Chrome", () => {
   );
 
   it.live(
+    "posts no failure for a page whose root and body transition their height, `interpolate-size` letting it run from `auto`, since the boot's own reads of its pins start no transition: CLEAN i10r",
+    () =>
+      Effect.gen(function* tweened() {
+        const page = yield* Effect.promise(() =>
+          Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto))),
+        );
+        const laid = yield* laidIn(
+          page.html.replace(
+            "<title></title>",
+            "<title></title><style>:root{interpolate-size:allow-keywords}html,body{transition:height 1s}</style>",
+          ),
+          page.headers,
+          contracting,
+        );
+
+        assert.deepStrictEqual(
+          { ends: endOf(laid), failure: failureIn(laid) },
+          { ends: "632 for 632, posted 632 last, at most 3 posts after ready", failure: "" },
+          "the contracting PCI's 300 px and 50vh overflow the frame on the way to their fixed point, so the boot moves its own height for the root to see whether its pin holds, and sets the root's and the body's transition to none while it does and while the move comes out: no transition starts, the height read is the cascade's, and the frame reaches 632 with no failure. Moved with the page's transition in force, the root's height ran a tween from auto, read unmoved, and the frame failed by name with nothing outranking its pins (CLEAN i10r)",
+        );
+      }),
+  );
+
+  it.live(
     "holds the body in the root's flow and sized by its content, and the root a block, by the boot's pins: RED's frame pages with the body fixed or absolute with insets 0, a column-flex or grid app shell, and the body's size contained",
     () =>
       Effect.gen(function* inFlow() {

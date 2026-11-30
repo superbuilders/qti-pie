@@ -6743,10 +6743,12 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
                   probed.clear();
                 },
                 insertRule: (rule: string) => {
-                  probes.count += 1;
-
                   const element = rule.startsWith("@layer{html{") ? "root" : "body";
                   const body = rule.slice(rule.indexOf("{", "@layer{".length) + 1, -"}}".length);
+
+                  if (!body.startsWith("transition:")) {
+                    probes.count += 1;
+                  }
 
                   for (const declaration of body.split(";")) {
                     const colon = declaration.indexOf(":");
@@ -8311,6 +8313,25 @@ const probedLife = async (run: Run): Promise<void> => {
 };
 
 /**
+ * Drive a run whose root and body read `min-height` as `0px`, as Chrome reads their pin's `auto`,
+ * at an observation.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const zeroMinimum = async (run: Run): Promise<void> => {
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.computed.set("root:min-height", "0px");
+  run.computed.set("body:min-height", "0px");
+
+  for (const observer of run.observers) {
+    observer([{ borderBoxSize: [{ blockSize: 300, inlineSize: 600 }] }]);
+  }
+
+  await setImmediate();
+};
+
+/**
  * Every run the coverage test drives: a frame with no nonce, which does nothing, each life above, a
  * change in a host's tween's pause, a page whose policy refuses the boot's inline pins, a page
  * whose root's height a declaration outranks, its content overflowing it, a body whose content
@@ -8931,9 +8952,13 @@ describe("the frame's boot, run", () => {
     };
 
     assert.deepStrictEqual(
-      { overflowing: await counted(bodyOutranked), tween: await counted(tweenPaused) },
-      { overflowing: 2, tween: 0 },
-      "each observation reads the pins' computed values; the height, whose resolved value is its used one, is read by moving it, which lays the document out once more, and only where an element's content overflows it, the only place an outranked height hides any: through a host's tween's posts and its pause, never; beside a body that overflows, at each of its two observations, the pin holding at the first and outranked at the second",
+      {
+        overflowing: await counted(bodyOutranked),
+        tween: await counted(tweenPaused),
+        zero: await counted(zeroMinimum),
+      },
+      { overflowing: 2, tween: 0, zero: 0 },
+      "each observation reads the pins' computed values, and tries by its effect only a pin that reads otherwise than its text, `0px` for `auto` reading as the pin's, as Chrome reads `min-height` on the root and the body, so it moves nothing there; the height, whose resolved value is its used one, is read by moving it, which lays the document out once more, and only where an element's content overflows it, the only place an outranked height hides any: through a host's tween's posts and its pause, never; beside a body that overflows, at each of its two observations, the pin holding at the first and outranked at the second",
     );
   });
 
