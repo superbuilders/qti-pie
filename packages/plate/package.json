@@ -16,6 +16,8 @@
     "./alpha/pci-modules": "./src/alpha/pci-modules.ts",
     "./alpha/styles/base.css": "./src/alpha/styles/base.css",
     "./alpha/styles/theme.css": "./src/alpha/styles/theme.css",
+    "./alpha/checks": "./src/alpha/checks.ts",
+    "./alpha/mastery-gate": "./src/alpha/mastery-gate.ts",
     "./alpha/test-part-modes": "./src/alpha/test-part-modes.ts",
     "./codec": "./src/codec/values.ts",
     "./rich-text": "./src/rich-text/xhtml.ts",
