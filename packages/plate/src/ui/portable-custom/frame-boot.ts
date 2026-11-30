@@ -2269,13 +2269,42 @@ export const bootFrame = (own: string): void => {
   };
 
   /**
+   * Take a host's own move of the frame as a sample of the content's line, where no slope is kept:
+   * the viewport moved and nothing else did, as at the frame's own probe, so the content where the
+   * frame last judged it and where the move left it give the slope, kept with no post, for the
+   * changes that follow (`changed`), and for the echo judged short that a later rest of the
+   * viewport at the post judges again (`rejudged`).
+   *
+   * @param before The content where the frame last judged it, at the viewport it stood in.
+   * @param after The content now, at the viewport the host set.
+   * @constraint A chain keeps its slope only at its second echo, and under a host that tweens each
+   *   post in 100 ms steps over 600 ms each echo comes at the tween's rest, so a change every
+   *   1200 ms came before any slope was kept and started a chain from the content there, which
+   *   re-added the overflow of two full-height panels at each change, to 275,456 px in 9 s (RED
+   *   i7‴'s step-tween host, P5, Chrome 158).
+   */
+  const sampled = (before: Echoed, after: Echoed): void => {
+    const { short, slope } = height;
+
+    if (slope !== undefined) {
+      return;
+    }
+
+    const kept = slopeOf(before, after);
+
+    height.slope = kept;
+    height.short = short === undefined ? undefined : { ...short, slope: kept };
+  };
+
+  /**
    * Take an observation made where the frame's last post had already been echoed: a change of the
    * content at a fixed viewport, followed by the kept slope (`changed`), or a chain where no slope
    * is kept; or, where the viewport moved since, as measured, a host's own move of the frame, which
    * is no echo and no change: it posts nothing, the frame's line now standing where the content
-   * stands (`observed`), unless it brings the viewport to a post whose echo was judged short of it
-   * (`rejudged`). So no answer of a host's to a post is answered again, and each change costs the
-   * posts its own chain makes, whatever the host does with them.
+   * stands (`observed`), and, where no slope is kept, it gives one (`sampled`), unless it brings
+   * the viewport to a post whose echo was judged short of it (`rejudged`). So no answer of a host's
+   * to a post is answered again, and each change costs the posts its own chain makes, whatever the
+   * host does with them.
    *
    * @param sample The content now, at the viewport it stands in.
    * @param before The content at the last observation, unrounded.
@@ -2294,6 +2323,7 @@ export const bootFrame = (own: string): void => {
     const { slope } = height;
 
     if (Math.abs(sample.at - stood) > 2 * layoutUnit) {
+      sampled({ at: stood, content: before, viewport: sample.viewport }, sample);
       rejudged(sample, pixels);
 
       return;
@@ -3106,6 +3136,44 @@ export const bootFrame = (own: string): void => {
       holder.releasePointerCapture(message.pointerId);
     }
   };
+
+  /**
+   * Take a move of the frame's viewport once the last post's echo has been judged, in a task after
+   * its `resize`: the viewport stands where it now is, so the next change of the content is one at
+   * a fixed viewport (`fixedAt`). Where that is within a step of a post whose echo was judged short
+   * of it, the host's tween has reached the post, and the echo is judged there once more
+   * (`rejudged`). A host's own move beside content that does not depend on the viewport's height
+   * raises no observation of the root's box, and only this tells the frame of it. Not while a box
+   * is deferred or a transition that can move one runs: that box's own observation takes the move
+   * once the transition ends.
+   *
+   * @constraint Taken only at the next observation, a host's move that raised none came with the
+   *   content's next change, which read as the host's move and posted nothing: under a host adding
+   *   13 px after each post, the flip with 300 px added at 2 s stood at 490 for 1177 for good (RED i7‴'s SH10, Chrome 158); and under a host tweening each post in 100 ms steps a tween whose late steps changed no box, past the last threshold of content in steps, never had its rest at the post judged: RED's staircase stood at 1430 for 814, and the flip with its block removed at 877 for 477.
+   * @constraint Taken at the `resize` while a transition on a viewport length still ran, the move made that transition's end read as a change at a fixed viewport, and two full-height panels chained at each of a tween's posts, to 169,968 px in 9 s (RED i7‴'s TR4 under the step tween, Chrome 158).
+   */
+  const resized = (): void => {
+    setTimeout(() => {
+      const { atPosted, block, deferred, early, posted } = height;
+
+      if (
+        !atPosted ||
+        early ||
+        posted === undefined ||
+        deferred !== undefined ||
+        transitions().length > 0
+      ) {
+        return;
+      }
+
+      const at = measured();
+
+      height.stood = at;
+      rejudged({ at, content: block, viewport: posted }, Math.ceil(block));
+    }, 0);
+  };
+
+  window.addEventListener("resize", resized);
 
   /**
    * Act on a message from the island: only one from the parent window the frame booted under
