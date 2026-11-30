@@ -3315,26 +3315,25 @@ export const bootFrame = (own: string): void => {
    * a fixed viewport (`fixedAt`). Where that is within a step of a post whose echo was judged short
    * of it, the host's tween has reached the post, and the echo is judged there once more
    * (`rejudged`). A host's own move beside content that does not depend on the viewport's height
-   * raises no observation of the root's box, and only this tells the frame of it. Not while a box
-   * is deferred or a transition that can move one runs: that box's own observation takes the move
-   * once the transition ends.
+   * raises no observation of the root's box, and only this tells the frame of it. Not while a
+   * transition that can move a box runs: the box's own observation takes the move once the
+   * transition ends. A box deferred for a transition that has ended is judged where this move
+   * stands, as a change at a fixed viewport.
    *
    * @constraint Taken only at the next observation, a host's move that raised none came with the
    *   content's next change, which read as the host's move and posted nothing: under a host adding
    *   13 px after each post, the flip with 300 px added at 2 s stood at 490 for 1177 for good (RED i7‴'s SH10, Chrome 158); and under a host tweening each post in 100 ms steps a tween whose late steps changed no box, past the last threshold of content in steps, never had its rest at the post judged: RED's staircase stood at 1430 for 814, and the flip with its block removed at 877 for 477.
    * @constraint Taken at the `resize` while a transition on a viewport length still ran, the move made that transition's end read as a change at a fixed viewport, and two full-height panels chained at each of a tween's posts, to 169,968 px in 9 s (RED i7‴'s TR4 under the step tween, Chrome 158).
+   * @constraint Left alone while a box deferred for a transition that had ended still waited for its
+   *   judgment, a host's move in that wait set the box's change aside as the host's: 50 px added
+   *   to 400 px of content as a transition on it ended, with the host moving the frame from 416 to
+   *   316, was never posted, the frame cut (RED i10's N18).
    */
   const resized = (): void => {
     setTimeout(() => {
-      const { atPosted, block, deferred, early, posted } = height;
+      const { atPosted, block, early, posted } = height;
 
-      if (
-        !atPosted ||
-        early ||
-        posted === undefined ||
-        deferred !== undefined ||
-        transitions().length > 0
-      ) {
+      if (!atPosted || early || posted === undefined || transitions().length > 0) {
         return;
       }
 

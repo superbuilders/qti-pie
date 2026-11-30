@@ -5541,6 +5541,120 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
+  it("stands a host's move where its layout ends, read in a task after the move's resize, so a change there is one at a fixed viewport: RED i10's N21", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    let grown = 0;
+    const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => ({
+      block: 400 + grown,
+    }));
+
+    followed(booting, layout, iframe.firstHeight, iframe.firstHeight);
+
+    const stop = heightsOf(booting.island).at(-1) ?? 0;
+
+    layout.moveTo(stop - 40);
+    booting.resized();
+    layout.layOut(stop - 116);
+    booting.later();
+    grown = 20;
+    booting.mutated();
+    layout.layOut(stop - 116);
+    booting.later();
+
+    assert.deepStrictEqual(
+      { posts: heightsOf(booting.island), stop },
+      { posts: [416, 436], stop: 416 },
+      "400 px of content stops at 416; a host moves the frame to 300, its `resize` dispatched at 376, on the way, and its layout ending at 300 after; 20 px added then are a change at the viewport the move left, posted, 436. Read at the `resize` itself, the move stood at 376, and the change, 76 px off it, read as a host's move and posted nothing",
+    );
+  });
+
+  it("takes a host's move of a tenth of a pixel, shown at ten times its size, as the host's: RED i10's N20", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const moved = (by: number): string => {
+      const { booting, layout } = zoomedOn(
+        page.html,
+        { body: "", root: "" },
+        () => ({ block: 300, screens: 0.5 }),
+        { ratio: 1, zoom: 10 },
+      );
+
+      followed(booting, layout, iframe.firstHeight, iframe.firstHeight);
+
+      const stop = heightsOf(booting.island).length;
+      const at = layout.viewport();
+
+      layout.layOut(at + by);
+      booting.resized();
+      booting.later();
+
+      return `${heightsOf(booting.island).slice(0, stop).join(", ")} | ${heightsOf(booting.island).slice(stop).join(", ")}`;
+    };
+
+    assert.deepStrictEqual(
+      [moved(0.1), moved(-0.1), moved(0.3)],
+      ["466, 549, 632 | ", "466, 549, 632 | ", "466, 549, 632 | "],
+      "50vh over 300 px, shown at ten times its size, reaches its fixed point, 632; a host's move of the frame by 0.1 px, 6.4 layout units, up or down, or by 0.3, moves the content along its line and is the host's own, which posts nothing. Taken as no move below 8 layout units, the 0.1 px moves read as a change at a fixed viewport, followed by a post, 633",
+    );
+  });
+
+  it("judges a host's tween at its rest at the post, never at a pause one step short of it: RED i10's N09", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const short: Mover = { held: true, moves: (posted) => [posted - 1, posted] };
+    const tweened = async (content: Content): Promise<string> => {
+      const motion: Moving = { at: 1, from: 0, runs: false, target: () => 0, to: 0 };
+      const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => content);
+      const run = { change: () => {}, changes: 0, height: unsizedFrameHeight };
+
+      layout.layOut(unsizedFrameHeight);
+      booting.later();
+      await movedBy(booting, layout, short, motion, run, 30);
+
+      return `${heightsOf(booting.island).join(", ")}; frame ${String(run.height)} for ${String(Math.ceil(layout.layOut(run.height).block))}`;
+    };
+
+    assert.deepStrictEqual(
+      [
+        await tweened({ block: 300, screens: 0.5 }),
+        await tweened({ block: 72, screens: 1 }),
+        await tweened({ block: 0, screens: 2 }),
+      ],
+      [
+        "391, 512, 632; frame 632 for 632",
+        "238, 326; frame 326 for 414",
+        "316, 648, 1312; frame 1312 for 2640",
+      ],
+      "a host holds the frame where it stood until its tween's first step, then moves it to the post less a step, 1 px, then to the post: the island settles each post where the frame stood, its echo judged short and kept, and the tween's rest at the post is judged as the echo, so 50vh over 300 px reaches 632, a heading over 100vh its stop, 326, and two full-height panels stop at their chain's second post, 1312. Judged also at the pause a step short, each echo was judged twice, once through a viewport off the post: 511 and 325 posted for 512 and 326, and the panels stood at 648 for 1312",
+    );
+  });
+
+  it("leaves a host's move made while a box waits for a transition's end to that box's own judgment: RED i10's N18", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    let grown = 0;
+    const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => ({
+      block: 400 + grown,
+    }));
+
+    followed(booting, layout, iframe.firstHeight, iframe.firstHeight);
+
+    const stop = heightsOf(booting.island).at(-1) ?? 0;
+
+    booting.animations.push(runningOn("height"));
+    grown = 50;
+    booting.mutated();
+    layout.layOut(stop);
+    layout.layOut(stop - 100);
+    booting.resized();
+    endAll(booting.animations);
+    await setImmediate();
+    booting.later();
+
+    assert.deepStrictEqual(
+      heightsOf(booting.island),
+      [416, 466],
+      "400 px of content stops at 416; 50 px are added as a transition on the content runs, so the box waits for its end, and the host moves the frame to 316 meanwhile; the transition ended, the box is judged where the move stands, a change at a fixed viewport, and posted, 466. Left alone while the box waited, the move set the change aside as the host's, and the frame stood at 316 for 466",
+    );
+  });
+
   it("takes no change seen where the frame stood, its post acknowledged but its viewport not yet moved, as that post's echo", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
     let content: Content = { block: 72, screens: 1 };
