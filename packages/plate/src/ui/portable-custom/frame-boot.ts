@@ -2697,6 +2697,31 @@ export const bootFrame = (own: string): void => {
   };
 
   /**
+   * Stop waiting for the viewport's rest at the last post, where that post's echo was judged short
+   * of it (`judged`), once the viewport stands farther from the post than it did at that judgment:
+   * a host's tween comes nearer its rest at each step, or pauses, and one that moves the viewport
+   * away from the post brings no rest there, so the wait would never end. A change that waited for
+   * that rest is then taken where the viewport stands, as any change at a fixed viewport is.
+   *
+   * @param sample The content now, at the viewport it stands in.
+   * @constraint Under a host that grows the frame 0.025 px a frame for ever, the echo of
+   *   `calc(900px − 50vh)`'s fixed point, 624, was judged at 625, short of the post; the viewport
+   *   never came back to 624, so a 300 px block added two seconds on waited for that rest for good,
+   *   and the frame stood at 638 for 917 of content, where I6 fits it (I10R's SH9 under RED's drift,
+   *   Chrome 158).
+   */
+  const receded = (sample: Echoed): void => {
+    const { short } = height;
+
+    if (
+      short !== undefined &&
+      Math.abs(sample.at - sample.viewport) > Math.abs(short.at - sample.viewport)
+    ) {
+      height.short = undefined;
+    }
+  };
+
+  /**
    * Take a host's own move of the frame that brings the viewport to within a step of the last post,
    * where that post's echo was judged short of it and posted nothing (`judged`), and no change at
    * a fixed viewport came since: the host's tween has reached the post, so this is the post's echo,
@@ -2821,6 +2846,8 @@ export const bootFrame = (own: string): void => {
    */
   const fixedAt = (sample: Echoed, before: number, stood: number, pixels: number): void => {
     const { slope } = height;
+
+    receded(sample);
 
     if (apart(sample.at, stood)) {
       sampled({ at: stood, content: before, viewport: sample.viewport }, sample);

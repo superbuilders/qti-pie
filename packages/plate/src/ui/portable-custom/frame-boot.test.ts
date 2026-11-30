@@ -5792,6 +5792,38 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
+  it("stops waiting for the viewport's rest at a post once a host moves it farther from the post, so a change that waited for that rest is taken: I10R's SH9 under RED's drift", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const drifted = (host: Host): string => {
+      let block = 0;
+      const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => ({
+        block: 920 + block,
+        screens: -0.5,
+      }));
+      const frame = { height: iframe.firstHeight };
+
+      layout.layOut(iframe.firstHeight);
+      booting.later();
+      hostFollowed(booting, layout, host, frame);
+
+      const first = heightsOf(booting.island).length;
+
+      block = 300;
+      booting.mutated();
+      layout.layOut(frame.height);
+      booting.later();
+      hostFollowed(booting, layout, host, frame);
+
+      return `${heightsOf(booting.island).slice(0, first).join(", ")} | ${heightsOf(booting.island).slice(first).join(", ")}; frame ${String(frame.height)} for ${String(Math.ceil(layout.layOut(frame.height).block))}`;
+    };
+
+    assert.deepStrictEqual(
+      [drifted({ applied: (posted) => posted + 1, later: (posted) => posted + 3 })],
+      ["786, 543, 624 | 923, 774, 824; frame 827 for 823"],
+      "`calc(900px − 50vh)` and 20 px reach their fixed point, 624, under a host that sets the frame a pixel past each post and then 3 px past it: the echo is judged at 625, a step off the post, so the frame waits for the viewport's rest at 624, as a host's tween brings it; the host then moves it to 627, farther from the post, so no such rest is coming, and 300 px added there is taken as a change, its chain ending at 824, which fits under the host's 3 px. Waiting on, the change waited for good, and the frame stood at 627 for 923 (Chrome: 638 for 917 under RED's drift, where I6 fits)",
+    );
+  });
+
   it("takes no change seen where the frame stood, its post acknowledged but its viewport not yet moved, as that post's echo", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
     let content: Content = { block: 72, screens: 1 };
