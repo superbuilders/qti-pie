@@ -8316,6 +8316,58 @@ const rootTweened = async (run: Run): Promise<void> => {
 };
 
 /**
+ * Drive a run under a host that moves the frame between its stop and a pixel past it for ever:
+ * 50vh over 300 px reaches its fixed point, 632; the host's move to 633 is its own, the move back
+ * to 632 a viewport seen since the post with the content as it was there, nothing; then 300 px
+ * more, seen at 633 again, a change at a viewport seen since the post, followed.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const jitteredBackLife = async (run: Run): Promise<void> => {
+  const observe = (blockSize: number): void => {
+    for (const observer of run.observers) {
+      observer([{ borderBoxSize: [{ blockSize, inlineSize: 600 }] }]);
+    }
+
+    ranOut(run);
+  };
+  const land = (pixels: number, from: number): void => {
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { from, height: pixels, kind: "landed", nonce, pixels, ratio: 1 }),
+    );
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { height: pixels, kind: "settled", nonce, pixels }),
+    );
+    ranOut(run);
+  };
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = 150;
+  observe(391);
+  land(391, 150);
+  run.viewport.height = 391;
+  observe(511.5);
+  land(512, 391);
+  run.viewport.height = 512;
+  observe(572);
+  land(632, 512);
+  run.viewport.height = 632;
+  observe(632);
+  run.viewport.height = 633;
+  observe(632.5);
+  run.viewport.height = 632;
+  observe(632);
+  run.viewport.height = 633;
+  observe(932.5);
+  await setImmediate();
+};
+
+/**
  * Drive a run whose body pulses its background for ever, beside an animation with no keyframe
  * effect, while its height a declaration outranks holds it at 200 px over what overflows it: at
  * an observation.
@@ -8892,6 +8944,13 @@ const lives: readonly {
     styled: true,
   },
   {
+    drive: jitteredBackLife,
+    hash: `#${nonce}`,
+    name: "a host moving the frame to a viewport seen since the post",
+    outranked: "",
+    styled: true,
+  },
+  {
     drive: bodyPulsed,
     hash: `#${nonce}`,
     name: "the body pulsing for ever beside its height outranked",
@@ -9303,6 +9362,7 @@ describe("the frame's boot, run", () => {
       "a host's own moves beside a contracting slope: booted, height 450, height 525, height 600, height 600, height 640",
       "the root's height tweened past the boot's own transition: booted, height 300",
       "the body animated as the frame observes it: booted, height 300",
+      "a host moving the frame to a viewport seen since the post: booted, height 391, height 512, height 632, height 1232",
       'the body pulsing for ever beside its height outranked: booted, failed {"cause":"unpinned","element":"body","property":"height"}',
       'the body\'s height outranked above its content: booted, failed {"cause":"unpinned","element":"body","property":"height"}',
       'the root\'s height outranked with no observation: booted, height 300, failed {"cause":"unpinned","element":"root","property":"height"}',

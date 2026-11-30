@@ -303,22 +303,22 @@ type Fit =
  * viewport stood at it when the frame last looked; the root's block size, unrounded, and inline
  * size at the last observation; the stage of the line it fits to its echoes since the last post
  * that was no echo's (`Fit`), none before the first; the height of an echo it dropped, for the next
- * content signal to post, none where there is none to post; whether a content signal has come
- * since the last post; the slope of its content in the viewport's height that its last line
- * measured, kept until the frame's width changes or its content is found off it, none before;
- * whether the chain started because a post's echo was off that slope; whether a signal has posted
- * a dropped echo since the last post that was no echo's; the viewport's height, as measured
- * (`measured`), where the frame last judged it; the frame element's height before the last post
- * as the island's acknowledgment gave it, none before it comes, whether the island has said the
- * last post settled (`PageSettled`), and whether the element's height it settled at is another,
- * the viewport and the root's block size the last look since it settled found, and the side of the
- * post the first look found the viewport on,
- * and the island's device pixel ratio, as its last acknowledgment gave it;
+ * content signal to post, none where there is none to post; whether a content signal has come since
+ * the last post; the slope of its content in the viewport's height that its last line measured,
+ * kept until the frame's width changes or its content is found off it, none before; whether the
+ * chain started because a post's echo was off that slope; whether a signal has posted a dropped
+ * echo since the last post that was no echo's; the viewport's height, as measured (`measured`),
+ * where the frame last judged it; the frame element's height before the last post as the island's
+ * acknowledgment gave it, none before it comes, whether the island has said the last post settled
+ * (`PageSettled`), and whether the element's height it settled at is another, the viewport and the
+ * root's block size the last look since it settled found, and the side of the post the first look
+ * found the viewport on, and the island's device pixel ratio, as its last acknowledgment gave it;
  * the frame's resolution and the island's ratio at the last observation, which a line holds for;
- * whether a change was seen while a post was on its way, and whether one was seen with the
- * viewport still where it stood, since the last post; and, where the last post's echo was judged
- * with the viewport a step or more off that post and posted nothing, what that judgment was made
- * from (`Judged`), none otherwise.
+ * whether a change was seen while a post was on its way, and whether one was seen with the viewport
+ * still where it stood, since the last post; and, where the last post's echo was judged with the
+ * viewport a step or more off that post and posted nothing, what that judgment was made from
+ * (`Judged`), none otherwise; and each viewport, as measured, an observation stood at since the
+ * last post, with the root's block size there (`fixedAt`).
  */
 interface Followed {
   atPosted: boolean;
@@ -338,6 +338,7 @@ interface Followed {
   ratio: number;
   rechained: boolean;
   scale: string | undefined;
+  seen: Map<number, number>;
   settled: boolean;
   short: Judged | undefined;
   signalled: boolean;
@@ -1977,6 +1978,7 @@ export const bootFrame = (own: string): void => {
     ratio: 1,
     rechained: false,
     scale: undefined,
+    seen: new Map(),
     settled: false,
     short: undefined,
     signalled: false,
@@ -2041,6 +2043,7 @@ export const bootFrame = (own: string): void => {
     height.moved = false;
     height.settled = false;
     height.short = undefined;
+    height.seen.clear();
     post({ kind: "height", nonce, pixels: clamped });
   };
 
@@ -2829,7 +2832,10 @@ export const bootFrame = (own: string): void => {
    * short of it and the host has moved the viewport since, a tween's pause, beside a kept slope
    * below 1, is judged at the tween's rest at the post (`rejudged`), once for each post: the
    * estimate a contracting slope gives needs the content at the post's viewport, and the change may
-   * have moved the slope.
+   * have moved the slope. A move back to a viewport an observation stood at since the post is no
+   * host's move: where the content stands there as it stood, nothing; where not, the content
+   * changed, a change at that viewport, taken as one, so a host that moves the frame back and forth
+   * for ever cannot hide a change as its own move.
    *
    * @param sample The content now, at the viewport it stands in.
    * @param before The content at the last observation, unrounded.
@@ -2842,18 +2848,35 @@ export const bootFrame = (own: string): void => {
    *   transition, toggled between `20vh` and `60vh` every 1200 ms, to 304,140 px in 9 s under the
    *   tenth and 263,623 px in 30 s under the 13 px (RED i7‴): each post the frame made answered the
    *   host's answer to the last. A change that lands in the observation of a host's move is not posted until the content next changes at a fixed viewport.
+   * @constraint Under a host that sets the frame to its post and a pixel past it in alternate frames
+   *   for ever, every observation was a host's move, and a change of the content, a 100vh splash
+   *   replaced by 1500 px, landed in one and was never followed: the frame stood at 182 for 1516 in
+   *   10 runs of 10, and STR at 326 for 1516 in 7, where landed I10L fits both (COLD i10r4's SC2
+   *   and STR under rafjitter, Chrome 158).
    * @constraint A tween's pause is no viewport the frame stands at: the 25vh block of RED's P4 (50vh over 300 px), removed while a host's tween rested at 1214 on the way to the estimate 1264, made a slope of 0.5 where 0.75 was kept, and the kept slope through the content there put the fixed point at 50: the frame collapsed to it, 37 for 335 at the end of 9 s (Chrome 158). Content that grows at least as fast is probed and goes back to its stop, which re-adds nothing, so its change is followed at once.
    */
   const fixedAt = (sample: Echoed, before: number, stood: number, pixels: number): void => {
-    const { slope } = height;
+    const { seen, slope } = height;
+    const back = [...seen].find(([at]) => !apart(at, sample.at));
+
+    if (!seen.has(stood)) {
+      seen.set(stood, before);
+    }
 
     receded(sample);
 
-    if (apart(sample.at, stood)) {
+    if (apart(sample.at, stood) && back === undefined) {
+      seen.set(sample.at, sample.content);
       sampled({ at: stood, content: before, viewport: sample.viewport }, sample);
       rejudged(sample, pixels);
       answered(sample);
 
+      return;
+    }
+
+    const [, was = before] = back ?? [];
+
+    if (apart(sample.at, stood) && !apart(sample.content, was)) {
       return;
     }
 
