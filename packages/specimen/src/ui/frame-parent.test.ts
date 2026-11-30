@@ -128,8 +128,9 @@ window.openFrame = (hash) => {
  * The test's page for the presence beacon: the island, as {@link host} is, with plate's beacon
  * (`runPresenceBeacon`) running on a clock the test moves, `virtual`, its ticks run when the test
  * says (`tick`), and each post recorded at the clock's time; each `touched` the frame posts is
- * handed to the beacon's `touch` where `relay` holds. The frame covers the page, so every input the
- * test makes lands in the frame's document, none in the page's.
+ * handed to the beacon's `touch` where `relay` holds, and each height it posts is landed as
+ * plate's island lands it (`landHeight`). The frame spans the page's width from its top, as tall as
+ * its content, so every input the test makes lands in the frame's document, none in the page's.
  */
 const beaconHost = `<!doctype html><html><body style="margin:0"><script>
 window.posts = [];
@@ -142,6 +143,7 @@ const presenceInputEvents = ${JSON.stringify(presenceInputEvents)};
 const presenceIdleMillis = ${String(presenceIdleMillis)};
 const presenceBeaconPeriodMillis = ${String(presenceBeaconPeriodMillis)};
 const runPresenceBeacon = ${String(runPresenceBeacon)};
+const landHeight = ${String(landHeight)};
 const beacon = runPresenceBeacon(() => { window.beaconPosts.push(window.virtual); }, {
   document,
   now: () => window.virtual,
@@ -153,10 +155,13 @@ addEventListener("message", (event) => {
   window.posts.push(event.data);
   if (event.data.kind === "booted") window.send(window.life);
   if (event.data.kind === "touched" && window.relay) beacon.touch();
+  if (event.data.kind === "height") {
+    landHeight(frame, event.data.pixels, event.data.pixels, (landing) => window.send({ ...landing, nonce: event.data.nonce }));
+  }
 });
 window.openFrame = (hash) => {
   const frame = document.createElement("iframe");
-  frame.setAttribute("style", "border:0;position:fixed;left:0;top:0;width:100vw;height:100vh");
+  frame.setAttribute("style", "border:0;position:fixed;left:0;top:0;width:100vw");
   frame.src = "/frame.html" + hash;
   document.body.append(frame);
 };
@@ -171,7 +176,7 @@ define(["qtiCustomInteractionContext"], function (context) {
   context.register({
     getInstance: function (dom, configuration) {
       var instance = { getResponse: function () { return null; }, getState: function () { return ""; } };
-      dom.innerHTML = '<div data-part="pad" style="height:400px"></div><div data-part="scroller" style="height:100px;overflow:auto"><div style="height:1000px"></div></div>';
+      dom.innerHTML = '<div data-part="pad" style="height:400px"></div><div data-part="scroller" style="height:100px;overflow:auto"><div style="height:1000px"></div></div><textarea data-part="text"></textarea>';
       configuration.onready(instance, "");
       return instance;
     },
@@ -1052,9 +1057,15 @@ const lived = (browser: Browser, page: FramePage, life: Life) =>
 const presenceSteps = { by: 60_000, rest: 6, work: 7 } as const;
 
 /**
- * Host the filling PCI on {@link beaconHost} and live the child's presence: first the PCI's own
+ * Host the filling PCI on {@link beaconHost} and live the child's presence: first the frame's
+ * content grows and the frame settles its height, which the page lands, then the PCI's own
  * script clicks, dispatches a pointerdown and scrolls a box 25 times, then fires a change, whose
  * `changed` the frame posts after any `touched` those made, and the `touched` posts are counted;
+ * then text is inserted into the PCI's text box as dictation inserts it, with no key and no
+ * pointer (`Input.insertText`, its box focused by script), and the `touched` it makes counted up to
+ * a mark the frame posts once its box holds the text: the frame posts in order, so a `touched` the
+ * text made comes before the mark, and the count ends on the mark, never on a post that may not
+ * come;
  * then, in each working step, clicks inside the frame until it has posted `touched` for one, which
  * it does once a beacon period has passed since the last, then moves the clock one step on and
  * runs the beacon's tick; then the resting steps with no input. Give the clock's time at each post
@@ -1063,8 +1074,8 @@ const presenceSteps = { by: 60_000, rest: 6, work: 7 } as const;
  * @param html The frame page's HTML.
  * @param headers The frame page's response headers.
  * @param relay Whether the page hands each `touched` to the beacon.
- * @returns The beacon's posts, by the clock's time, and how many `touched` the PCI's own script
- *   made the frame post.
+ * @returns The beacon's posts, by the clock's time, how many `touched` the PCI's own script made
+ *   the frame post, and how many the dictated text did.
  */
 const presentIn = (html: string, headers: Readonly<Record<string, string>>, relay: boolean) =>
   Effect.scoped(
@@ -1138,6 +1149,21 @@ const presentIn = (html: string, headers: Readonly<Record<string, string>>, rela
       });
 
       const scripted = yield* Effect.promise(async () => {
+        const heights = await tab.evaluate(
+          () => window.posts.filter(({ kind }) => kind === "height").length,
+        );
+
+        await frameOf(tab)?.evaluate(() => {
+          const grown = document.createElement("div");
+
+          grown.style.height = "300px";
+          document.body.append(grown);
+        });
+        await tab.waitForFunction(
+          (before) => window.posts.filter(({ kind }) => kind === "height").length > before,
+          heights,
+          { timeout: 0 },
+        );
         await frameOf(tab)?.evaluate(async () => {
           const scroller = document.querySelector('[data-part="scroller"]');
           const pressed = document.querySelector<HTMLElement>('[data-part="pad"]');
@@ -1175,6 +1201,36 @@ const presentIn = (html: string, headers: Readonly<Record<string, string>>, rela
           () => window.posts.filter(({ kind }) => kind === "touched").length,
         );
       });
+      const dictated = yield* Effect.promise(async () => {
+        const before = await tab.evaluate(
+          () => window.posts.filter(({ kind }) => kind === "touched").length,
+        );
+        const input = await tab.context().newCDPSession(tab);
+
+        await frameOf(tab)?.evaluate(() => {
+          document.querySelector<HTMLTextAreaElement>('[data-part="text"]')?.focus();
+        });
+        await input.send("Input.insertText", { text: "seven" });
+        await input.detach();
+        await frameOf(tab)?.evaluate(() => {
+          parent.postMessage(
+            {
+              kind: "dictated",
+              text: document.querySelector<HTMLTextAreaElement>('[data-part="text"]')?.value,
+            },
+            "*",
+          );
+        });
+        await tab.waitForFunction(() => window.posts.some(({ kind }) => kind === "dictated"), {
+          timeout: 0,
+        });
+
+        return await tab.evaluate((seen) => {
+          const at = window.posts.findIndex(({ kind }) => kind === "dictated");
+
+          return window.posts.slice(0, at).filter(({ kind }) => kind === "touched").length - seen;
+        }, before);
+      });
       const pad = tab.locator("iframe").contentFrame().locator('[data-part="pad"]');
       const touchedOnce = async (touches: number): Promise<void> => {
         await pad.click();
@@ -1211,7 +1267,7 @@ const presentIn = (html: string, headers: Readonly<Record<string, string>>, rela
 
       const posts = yield* Effect.promise(() => tab.evaluate(() => window.beaconPosts ?? []));
 
-      return { posts, scripted };
+      return { dictated, posts, scripted };
     }),
   );
 
@@ -1458,7 +1514,11 @@ describe("plate's PCI frame page in Chrome", () => {
         const page = yield* Effect.promise(() =>
           Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto))),
         );
-        const { posts: relayed, scripted } = yield* presentIn(page.html, page.headers, true);
+        const {
+          dictated,
+          posts: relayed,
+          scripted,
+        } = yield* presentIn(page.html, page.headers, true);
         const { posts: dropped } = yield* presentIn(page.html, page.headers, false);
         const every = (until: number): readonly number[] =>
           Array.from(
@@ -1475,7 +1535,12 @@ describe("plate's PCI frame page in Chrome", () => {
         assert.strictEqual(
           scripted,
           0,
-          "the PCI's own script, an element.click(), a dispatched pointerdown and 25 scrolls of a box, posts no touched: only the user's input is presence",
+          "the frame settling its own height as its content grows, and the PCI's own script, an element.click(), a dispatched pointerdown and 25 scrolls of a box, post no touched: only the user's input is presence",
+        );
+        assert.strictEqual(
+          dictated,
+          1,
+          "text inserted as dictation inserts it, with no key and no pointer (Input.insertText), posts touched once, by its beforeinput",
         );
         assert.deepStrictEqual(
           dropped,

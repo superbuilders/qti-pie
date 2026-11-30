@@ -1,0 +1,826 @@
+/**
+ * What an interaction's content says as text, read from its body nodes as the page shows them:
+ * whether a chip's or a choice's content shows any text, the text a select's typeahead finds, an
+ * image's alternative text, and whether a label's content names anything. The server names a part
+ * from these when its content alone would leave it nameless.
+ *
+ * Two readers are told apart. The placement primitive's announcements and a select's typeahead read
+ * a part's text, as `textContent` gives it, then its `aria-label`, and never an image's `alt`, so a
+ * chip whose content is a picture needs a `label` of its own ({@link showsText}). A label element,
+ * an Inline Choice's `qti-label`, names its control through the accessible-name computation, which
+ * does read `alt` and `aria-label` ({@link namesSomething}).
+ *
+ * @module
+ * @see https://www.w3.org/TR/accname-1.2/#comp_name_from_content
+ */
+import { regex } from "arkregex";
+import { Option } from "effect";
+import { fractionName, mixedName } from "#plate/content/fraction-names.ts";
+import {
+  largeOperandWord,
+  largeOperatorNames,
+  largeOperatorWords,
+  multiscriptWords,
+  powerWords,
+  quantityWords,
+  rootEndWords,
+  rootWords,
+  scriptWords,
+  subscriptEndWords,
+  subscriptWord,
+  superscriptEndWords,
+} from "#plate/content/script-names.ts";
+import type { Order, ScriptPair } from "#plate/content/script-names.ts";
+import { message, numeral } from "#plate/messages.ts";
+import type { Locale } from "#plate/messages.ts";
+import { bodyAttributeOf } from "#plate/model/attributes.ts";
+import type { MathChild } from "#plate/content/mathml.ts";
+import type { BodyAttribute, RedactedNode } from "#plate/model/item.ts";
+import { collapsedText } from "#plate/model/whitespace.ts";
+
+/**
+ * Tell whether an element is hidden from assistive technology, with all below it.
+ *
+ * @param attributes The element's attributes.
+ * @returns Whether it carries `aria-hidden="true"`.
+ */
+const hidden = (attributes: readonly BodyAttribute[]): boolean =>
+  Option.contains(bodyAttributeOf(attributes, "aria-hidden"), "true");
+
+/**
+ * Decimal digits, and nothing else.
+ */
+const digits = regex("^[0-9]+$", "u");
+
+/**
+ * A `linethickness` of zero, a number of zero with or without a unit ("0", "0px", "0.0em"): an
+ * `mfrac` drawn with no line is no fraction but a binomial coefficient or a stacked pair, as TeX's
+ * `\binom` writes one (MathML 3 §3.3.2.2, `linethickness`), so its tokens are said as written.
+ */
+const noLine = regex("^[+-]?(?:0+(?:\\.0*)?|\\.0+)[a-z%]*$", "iu");
+
+/**
+ * Give the whole number an operand of a fraction writes: an `mn`, alone or as the one child of an
+ * `mrow`, whose text is decimal digits alone; none for any other operand.
+ *
+ * @param operand The operand.
+ * @returns The number, undefined where it writes none.
+ */
+const wholeOf = (operand: MathChild<unknown> | undefined): number | undefined => {
+  if (operand?.kind !== "element") {
+    return undefined;
+  }
+
+  const inner = operand.children.filter(
+    (child) => !(child.kind === "text" && child.text.trim() === ""),
+  );
+
+  if (operand.local === "mrow") {
+    return inner.length === 1 ? wholeOf(inner[0]) : undefined;
+  }
+
+  const text = inner.length === 1 && inner[0]?.kind === "text" ? inner[0].text.trim() : "";
+
+  return operand.local === "mn" && digits.test(text) ? Number(text) : undefined;
+};
+
+/**
+ * Give an `mfrac`'s numerator and denominator where it is a common fraction: two operands, each a
+ * whole number ({@link wholeOf}), drawn with a line ({@link noLine}).
+ *
+ * @param fraction The `mfrac`.
+ * @param fraction.attributes Its attributes.
+ * @param fraction.children Its children.
+ * @returns Its numerator and denominator, undefined where it is no common fraction.
+ */
+const fractionTerms = (fraction: {
+  readonly attributes: readonly { readonly name: string; readonly value: string }[];
+  readonly children: readonly MathChild<unknown>[];
+}): readonly [number, number] | undefined => {
+  const operands = fraction.children.filter((child) => child.kind !== "text");
+  const [numerator, denominator] = operands.map(wholeOf);
+  const thickness = fraction.attributes.find(({ name }) => name === "linethickness")?.value;
+
+  return operands.length === 2 &&
+    numerator !== undefined &&
+    denominator !== undefined &&
+    !(thickness !== undefined && noLine.test(thickness.trim()))
+    ? [numerator, denominator]
+    : undefined;
+};
+
+/**
+ * Name an `mfrac` by its children, a common fraction's numerator and denominator, as one says it
+ * (`fractionName` in `#plate/content/fraction-names.ts`): "three fourths" for 3 over 4, where its
+ * tokens would say "3 4". None for one whose operands are not each a whole number the table names,
+ * and none for one drawn with no line ({@link noLine}), a binomial, which is no fraction.
+ *
+ * @param fraction The `mfrac`.
+ * @param fraction.attributes Its attributes.
+ * @param fraction.children Its children.
+ * @returns The name, undefined where the table names none.
+ */
+const fractionNameOf = (fraction: {
+  readonly attributes: readonly { readonly name: string; readonly value: string }[];
+  readonly children: readonly MathChild<unknown>[];
+}): string | undefined => {
+  const terms = fractionTerms(fraction);
+
+  return terms === undefined ? undefined : fractionName(terms[0], terms[1]);
+};
+
+/**
+ * Tell whether a child of a MathML element is text of spaces alone, which separates nothing.
+ *
+ * @param child The child.
+ * @returns Whether it is such text.
+ */
+const blank = (child: MathChild<unknown>): boolean =>
+  child.kind === "text" && child.text.trim() === "";
+
+/**
+ * Give a mixed number's name where children begin with one: an `mn` of a whole number whose next
+ * sibling but spaces is a common fraction, with no operator between, which MathML writes a mixed
+ * number as and a listener hears as "two and three fourths" (`mixedName` in
+ * `#plate/content/fraction-names.ts`), never "2 three fourths", which could be 2 times three
+ * fourths; with the children after the fraction.
+ *
+ * @param first The first child.
+ * @param rest The children after it.
+ * @returns The name and the children after the fraction, undefined where the children begin with
+ *   no mixed number the table names.
+ */
+const mixedAt = (
+  first: MathChild<unknown>,
+  rest: readonly MathChild<unknown>[],
+): readonly [string, readonly MathChild<unknown>[]] | undefined => {
+  const whole = first.kind === "element" && first.local === "mn" ? wholeOf(first) : undefined;
+  const at = rest.findIndex((child) => !blank(child));
+  const next = rest[at];
+  const terms =
+    whole !== undefined && next?.kind === "element" && next.local === "mfrac"
+      ? fractionTerms(next)
+      : undefined;
+  const named =
+    whole === undefined || terms === undefined ? undefined : mixedName(whole, terms[0], terms[1]);
+
+  return named === undefined ? undefined : [named, rest.slice(at + 1)];
+};
+
+/**
+ * The MathML elements whose children are a row's terms, read one after another, among which a whole
+ * number and a fraction may form a mixed number: `mrow`, the elements that lay out their content as
+ * one inferred row (`mstyle`, `mpadded`, `mphantom`, `menclose`, `msqrt`, `merror`, `mtd`; MathML 3
+ * §3.1.3.1), and the `math` element itself. Every other element's children are a schema's
+ * positional operands (`msup`'s base and exponent, `mfrac`'s numerator and denominator, `mroot`'s
+ * radicand and index, a script's base and scripts), or tokens' text.
+ */
+const rowElements: ReadonlySet<string> = new Set([
+  "menclose",
+  "merror",
+  "mpadded",
+  "mphantom",
+  "mrow",
+  "msqrt",
+  "mstyle",
+  "mtd",
+]);
+
+/**
+ * Read the words of MathML children, as {@link tokensOf} reads them, whether a row's terms.
+ */
+type Reader = (children: readonly MathChild<unknown>[], row: boolean) => readonly string[];
+
+/**
+ * The MathML token elements, each of which says its own text.
+ */
+const tokenElements: ReadonlySet<string> = new Set(["mi", "mn", "mo", "ms", "mtext"]);
+
+/**
+ * A single letter, an identifier an order names by "-th" ("the n-th root", "to the n-th power").
+ */
+const letter = regex("^[A-Za-z]$", "u");
+
+/**
+ * A negative whole number written in one `mn`, its minus a hyphen-minus or U+2212: "-3".
+ */
+const negativeDigits = regex("^[-\u2212](?<magnitude>[0-9]+)$", "u");
+
+/**
+ * Give the text of a token element, its spaces trimmed, empty for any other node.
+ *
+ * @param child The node.
+ * @param local The token's local name.
+ * @returns The text.
+ */
+const tokenText = (child: MathChild<unknown> | undefined, local: string): string => {
+  if (child?.kind !== "element" || child.local !== local) {
+    return "";
+  }
+
+  const [only, ...rest] = child.children.filter((each) => !blank(each));
+
+  return rest.length === 0 && only?.kind === "text" ? only.text.trim() : "";
+};
+
+/**
+ * Tell whether MathML children are said as one word or one fraction's name, a token or a common
+ * fraction (or an `mrow` of one), which need no "the quantity" before them as a base and no end
+ * after them as a subscript or a radicand: ClearSpeak's simple operand, where speech pauses
+ * briefly.
+ *
+ * @param children The children.
+ * @returns Whether they are one such operand.
+ */
+const sayAlone = (children: readonly MathChild<unknown>[]): boolean => {
+  const [only, ...rest] = children.filter((each) => !blank(each));
+
+  if (only?.kind !== "element" || rest.length > 0) {
+    return false;
+  }
+
+  if (only.local === "mrow") {
+    return sayAlone(only.children);
+  }
+
+  return (
+    tokenElements.has(only.local) || (only.local === "mfrac" && fractionNameOf(only) !== undefined)
+  );
+};
+
+/**
+ * Tell whether an exponent is a power or a row holding one, which ClearSpeak says "raised to the
+ * exponent … end exponent".
+ *
+ * @param operand The exponent.
+ * @returns Whether it is or holds a power.
+ */
+const holdsPower = (operand: MathChild<unknown>): boolean =>
+  operand.kind === "element" &&
+  (["msup", "msubsup"].includes(operand.local) ||
+    (operand.local === "mrow" &&
+      operand.children.some(
+        (each) => each.kind === "element" && ["msup", "msubsup"].includes(each.local),
+      )));
+
+/**
+ * Read an exponent or an index as its words decide (`Order` in `#plate/content/script-names.ts`):
+ * a whole number ({@link wholeOf}); a negative one, an `mn` of "-3" or an `mrow` of a minus `mo`
+ * and a whole number; a single letter, an `mi`; one that is or holds a power by its own words, as
+ * an exponent; anything else by its own words.
+ *
+ * @param operand The exponent or the index.
+ * @param read The reader of the words of anything else.
+ * @returns Its order.
+ */
+const orderOf = (operand: MathChild<unknown>, read: Reader): Order => {
+  const whole = wholeOf(operand);
+
+  if (whole !== undefined) {
+    return { kind: "whole", n: whole };
+  }
+
+  const name = tokenText(operand, "mi");
+
+  if (letter.test(name)) {
+    return { kind: "letter", letter: name };
+  }
+
+  const written = negativeDigits.exec(tokenText(operand, "mn"))?.groups.magnitude;
+
+  if (written !== undefined) {
+    return { kind: "negative", n: Number(written) };
+  }
+
+  const inner =
+    operand.kind === "element" && operand.local === "mrow"
+      ? operand.children.filter((each) => !blank(each))
+      : [];
+  const [sign, magnitude, ...rest] = inner;
+  const n = rest.length === 0 ? wholeOf(magnitude) : undefined;
+
+  if (n !== undefined && ["-", "\u2212"].includes(tokenText(sign, "mo"))) {
+    return { kind: "negative", n };
+  }
+
+  return {
+    kind: holdsPower(operand) ? "exponent" : "words",
+    words: read([operand], false),
+  };
+};
+
+/**
+ * Pair one side of an `mmultiscripts`'s scripts, a subscript then a superscript each.
+ *
+ * @param side The side's scripts.
+ * @returns The pairs, undefined for an odd number of scripts.
+ */
+const paired = (
+  side: readonly MathChild<unknown>[],
+): readonly (readonly [MathChild<unknown>, MathChild<unknown>])[] | undefined =>
+  side.length % 2 === 0
+    ? side.flatMap((sub, at) => {
+        const sup = side[at + 1];
+
+        return at % 2 === 0 && sup !== undefined ? [[sub, sup] as const] : [];
+      })
+    : undefined;
+
+/**
+ * Pair an `mmultiscripts`'s scripts, a subscript then a superscript each: its postscripts, then,
+ * after `mprescripts`, its prescripts.
+ *
+ * @param scripts The children after the base.
+ * @returns The pairs, undefined where a side holds an odd number of scripts.
+ */
+const scriptPairs = (
+  scripts: readonly MathChild<unknown>[],
+):
+  | {
+      readonly post: readonly (readonly [MathChild<unknown>, MathChild<unknown>])[];
+      readonly pre: readonly (readonly [MathChild<unknown>, MathChild<unknown>])[];
+    }
+  | undefined => {
+  const split = scripts.findIndex(
+    (each) => each.kind === "element" && each.local === "mprescripts",
+  );
+  const post = split === -1 ? scripts : scripts.slice(0, split);
+  const pre = split === -1 ? [] : scripts.slice(split + 1);
+  const postPairs = paired(post);
+  const prePairs = paired(pre);
+
+  return postPairs === undefined || prePairs === undefined
+    ? undefined
+    : { post: postPairs, pre: prePairs };
+};
+
+/**
+ * Give the name of a large operator with limits (`largeOperatorNames` in
+ * `#plate/content/script-names.ts`): an `munderover` or an `msubsup` of three operands, or an
+ * `munder` or an `msub` of two, whose base is an `mo` of a large operator.
+ *
+ * @param element The element.
+ * @param element.children Its children.
+ * @param element.local Its local name.
+ * @returns The operator's name's words, undefined where it is no such element.
+ */
+const largeOperatorOf = (element: {
+  readonly children: readonly MathChild<unknown>[];
+  readonly local: string;
+}): readonly string[] | undefined => {
+  const operands = element.children.filter((each) => each.kind === "element");
+  const limits = ["munderover", "msubsup"].includes(element.local) ? 2 : 1;
+  const scripted = ["munderover", "msubsup", "munder", "msub"].includes(element.local);
+
+  return scripted && operands.length === limits + 1
+    ? largeOperatorNames.get(tokenText(operands[0], "mo"))
+    : undefined;
+};
+
+/**
+ * Give the words of a power, a root or a script by its spoken structure
+ * (`#plate/content/script-names.ts`): a power's base then its power words, a subscript's base,
+ * "sub" and its subscript, a root's words before its radicand, an under- or overscript's base then
+ * "with … below" or "with … above", pre- and postscripts after their base; a base of more than one
+ * token said "the quantity" first, a subscript or a radicand of more than one token ended "end sub"
+ * or "end root", and the subscript of such a base ended "end sub" where a power follows it, so the
+ * power belongs to the whole and not to a subscript inside the quantity; none for any other
+ * element, or one whose children are not the operands its schema takes, which is read token by
+ * token.
+ *
+ * @param element The element.
+ * @param element.children Its children.
+ * @param element.local Its local name.
+ * @param read The reader of its operands' words.
+ * @returns The words, undefined where it is no such schema.
+ */
+const scriptedTokens = (
+  element: { readonly children: readonly MathChild<unknown>[]; readonly local: string },
+  read: Reader,
+): readonly string[] | undefined => {
+  const operands = element.children.filter((each) => each.kind === "element");
+  const wordsOf = (operand: MathChild<unknown>): readonly string[] => read([operand], false);
+  const baseOf = (operand: MathChild<unknown>): readonly string[] =>
+    sayAlone([operand]) ? wordsOf(operand) : [...quantityWords, ...wordsOf(operand)];
+  const ended = (
+    children: readonly MathChild<unknown>[],
+    end: readonly string[],
+    row: boolean,
+  ): readonly string[] =>
+    sayAlone(children) ? read(children, row) : [...read(children, row), ...end];
+  const subscriptOf = (sub: MathChild<unknown>, bounded: boolean): readonly string[] => [
+    subscriptWord,
+    ...(bounded ? [...wordsOf(sub), ...subscriptEndWords] : ended([sub], subscriptEndWords, false)),
+  ];
+  const scriptOf = (
+    script: MathChild<unknown>,
+    end: readonly string[],
+  ): readonly string[] | undefined =>
+    script.kind === "element" && script.local === "none" ? undefined : ended([script], end, false);
+  const pairOf = ([sub, sup]: readonly [MathChild<unknown>, MathChild<unknown>]): ScriptPair => [
+    scriptOf(sub, subscriptEndWords),
+    scriptOf(sup, superscriptEndWords),
+  ];
+
+  if (element.local === "msqrt") {
+    return [...rootWords({ kind: "whole", n: 2 }), ...ended(element.children, rootEndWords, true)];
+  }
+
+  const limited = largeOperatorOf(element);
+
+  if (limited !== undefined) {
+    const [, lower, upper] = operands;
+
+    if (lower === undefined) {
+      return undefined;
+    }
+
+    return upper === undefined
+      ? largeOperatorWords(limited, { lower: wordsOf(lower) })
+      : largeOperatorWords(limited, { lower: wordsOf(lower), upper: wordsOf(upper) });
+  }
+
+  /**
+   * Each schema's words, by its local name, from its operands, none where it holds other than the
+   * operands its schema takes.
+   */
+  const schemata = {
+    mmultiscripts: ([base, ...scripts]) => {
+      const pairs = scriptPairs(scripts);
+
+      return base === undefined || pairs === undefined
+        ? undefined
+        : [
+            ...baseOf(base),
+            ...multiscriptWords({ post: pairs.post.map(pairOf), pre: pairs.pre.map(pairOf) }),
+          ];
+    },
+    mover: ([base, over, ...rest]) =>
+      base === undefined || over === undefined || rest.length > 0
+        ? undefined
+        : [...baseOf(base), ...scriptWords({ over: wordsOf(over) })],
+    mroot: ([radicand, index, ...rest]) =>
+      radicand === undefined || index === undefined || rest.length > 0
+        ? undefined
+        : [...rootWords(orderOf(index, read)), ...ended([radicand], rootEndWords, false)],
+    msub: ([base, sub, ...rest]) =>
+      base === undefined || sub === undefined || rest.length > 0
+        ? undefined
+        : [...baseOf(base), ...subscriptOf(sub, false)],
+    msubsup: ([base, sub, sup, ...rest]) =>
+      base === undefined || sub === undefined || sup === undefined || rest.length > 0
+        ? undefined
+        : [
+            ...baseOf(base),
+            ...subscriptOf(sub, !sayAlone([base])),
+            ...powerWords(orderOf(sup, read)),
+          ],
+    msup: ([base, exponent, ...rest]) =>
+      base === undefined || exponent === undefined || rest.length > 0
+        ? undefined
+        : [...baseOf(base), ...powerWords(orderOf(exponent, read))],
+    munder: ([base, under, ...rest]) =>
+      base === undefined || under === undefined || rest.length > 0
+        ? undefined
+        : [...baseOf(base), ...scriptWords({ under: wordsOf(under) })],
+    munderover: ([base, under, over, ...rest]) =>
+      base === undefined || under === undefined || over === undefined || rest.length > 0
+        ? undefined
+        : [...baseOf(base), ...scriptWords({ over: wordsOf(over), under: wordsOf(under) })],
+  } satisfies Readonly<
+    Record<string, (operands: readonly MathChild<unknown>[]) => readonly string[] | undefined>
+  >;
+
+  return Object.entries(schemata).find(([name]) => name === element.local)?.[1](operands);
+};
+
+/**
+ * Give the words of a formula's tokens, in document order, which is the order MathML reads them in:
+ * each text collapsed, one of spaces alone dropped, a no-break space among them (TeX's `\ `). An
+ * `annotation` and an `annotation-xml` are another encoding of the formula, never read, an
+ * `maction` says the child its `selection` names (MathML 3 §3.7.1, from 1, the first by default),
+ * the child it draws, a common fraction says its name ({@link fractionNameOf}), and, among the
+ * terms of a row alone ({@link rowElements}), a whole number right before one says a mixed number's
+ * ({@link mixedAt}): never among a schema's positional operands, where 2 and one half below an
+ * `msup` are a base and its exponent, "2 to the one half", and below an `mfrac` a numerator and its
+ * denominator. Among a row's terms, too, a large operator with limits ({@link largeOperatorOf})
+ * says "of" before the term after it, "the sum from i = 1 to n of i".
+ *
+ * @param children The children.
+ * @param row Whether they are a row's terms: the `math` element's, or a {@link rowElements}' own.
+ * @returns The words.
+ */
+const tokensOf = (children: readonly MathChild<unknown>[], row: boolean): readonly string[] => {
+  const [child, ...rest] = children;
+
+  if (child === undefined) {
+    return [];
+  }
+
+  const mixed = row ? mixedAt(child, rest) : undefined;
+
+  if (mixed !== undefined) {
+    return [mixed[0], ...tokensOf(mixed[1], row)];
+  }
+
+  const own = ((): readonly string[] => {
+    if (child.kind === "text") {
+      const text = collapsedText(child.text);
+
+      return text.trim() === "" ? [] : [text];
+    }
+
+    if (child.kind !== "element" || child.local === "annotation") {
+      return [];
+    }
+
+    if (child.local === "mfrac") {
+      const named = fractionNameOf(child);
+
+      return named === undefined ? tokensOf(child.children, false) : [named];
+    }
+
+    const scripted = scriptedTokens(child, tokensOf);
+
+    if (scripted !== undefined) {
+      return scripted;
+    }
+
+    if (child.local !== "maction") {
+      return tokensOf(child.children, rowElements.has(child.local));
+    }
+
+    const selection = Number(
+      child.attributes.find(({ name }) => name === "selection")?.value ?? "1",
+    );
+    const selected = child.children.filter((each) => each.kind === "element")[selection - 1];
+
+    return selected === undefined ? [] : tokensOf([selected], row);
+  })();
+  const operand =
+    row &&
+    child.kind === "element" &&
+    largeOperatorOf(child) !== undefined &&
+    rest.some((each) => each.kind === "element")
+      ? [largeOperandWord]
+      : [];
+
+  return [...own, ...operand, ...tokensOf(rest, row)];
+};
+
+/**
+ * Give the text a formula says: its `alttext`, collapsed and not blank, the text MathML gives a
+ * formula for a reader that does not render it (MathML 3 §2.2.1); else its tokens' words, one space
+ * between each, a common fraction said by its name, "three fourths", as its recording says it,
+ * never by its digits, "3 4". It is plate's own text of a formula, and never set on the formula
+ * itself: the rendered `math` carries no `aria-label` (`content` in
+ * `#plate/ui/item/contents/mathml.tsx`), since a label overrides what a MathML-aware screen reader
+ * generates, its speech and its braille. Chrome reads no MathML into a name computed from content,
+ * `alttext` included, so every part whose name comes from content holding a formula, an option, a
+ * chip, a target, a group its prompt names, an element another's `aria-labelledby` names, takes its
+ * name from this text on the part itself ({@link formulaName}, {@link chipName}).
+ *
+ * @param formula The formula's `math` element.
+ * @param formula.attributes Its attributes.
+ * @param formula.children Its children.
+ * @returns The text, empty for a formula that says nothing.
+ */
+export const formulaText = (formula: {
+  readonly attributes: readonly { readonly name: string; readonly value: string }[];
+  readonly children: readonly MathChild<unknown>[];
+}): string => {
+  const alttext = collapsedText(
+    formula.attributes.find(({ name }) => name === "alttext")?.value ?? "",
+  );
+
+  return alttext === "" ? tokensOf(formula.children, true).join(" ") : alttext;
+};
+
+/**
+ * How a reading of content takes its formulas: `said`, each as the text it says
+ * ({@link formulaText}); `unread`, as nothing, as Chrome reads a name from content, which takes no
+ * MathML, `alttext` included.
+ */
+type Formulas = "said" | "unread";
+
+/**
+ * Give the text nodes show, at any depth, as the page writes them: each text as written, a notice
+ * as plate's Notice part writes it, a formula as its reading takes it, set apart by spaces, nothing
+ * below an element hidden from assistive technology, and nothing of an interaction's or another
+ * content module's node, which no choice's content holds.
+ *
+ * @param nodes The content, as the redacted body holds it.
+ * @param locale The locale a notice's text is written in.
+ * @param formulas How the reading takes a formula.
+ * @returns The text, concatenated, its whitespace as written.
+ */
+const textOf = (nodes: readonly RedactedNode[], locale: Locale, formulas: Formulas): string =>
+  nodes
+    .map((node) => {
+      if (node.kind === "text") {
+        return node.text;
+      }
+
+      if (node.kind === "element") {
+        return hidden(node.attributes) ? "" : textOf(node.children, locale, formulas);
+      }
+
+      if (node.kind === "content" && node.element === "math") {
+        return formulas === "said" ? ` ${formulaText(node.node)} ` : "";
+      }
+
+      return node.kind === "unsupported"
+        ? message(locale, "notice", { feature: node.feature })
+        : "";
+    })
+    .join("");
+
+/**
+ * Give the text content shows, collapsed as a name is, each formula as it says it: what the
+ * placement primitive and a select's typeahead read of a part holding it, where the server names
+ * the part by it.
+ *
+ * @param nodes The content.
+ * @param locale The locale a notice's text is written in.
+ * @returns The text, collapsed; empty when the content shows none, a picture alone.
+ */
+export const shownText = (nodes: readonly RedactedNode[], locale: Locale): string =>
+  collapsedText(textOf(nodes, locale, "said"));
+
+/**
+ * Tell whether content shows text a name computed from it reads, so the part holding it is named
+ * by it: none from a formula, which Chrome reads into no such name.
+ *
+ * @param nodes The content.
+ * @param locale The locale a notice's text is written in.
+ * @returns Whether the content shows text outside its formulas.
+ */
+const showsText = (nodes: readonly RedactedNode[], locale: Locale): boolean =>
+  collapsedText(textOf(nodes, locale, "unread")) !== "";
+
+/**
+ * Give the alternative text of the first image the content shows that has one: an `img`'s `alt`,
+ * collapsed and not blank, below no element hidden from assistive technology.
+ *
+ * @param nodes The content.
+ * @returns The alternative text, undefined when no image shown has one.
+ */
+export const imageText = (nodes: readonly RedactedNode[]): string | undefined => {
+  for (const node of nodes) {
+    if (!(node.kind === "element" && !hidden(node.attributes))) {
+      continue;
+    }
+
+    const alt =
+      node.tag === "img"
+        ? Option.match(bodyAttributeOf(node.attributes, "alt"), {
+            onNone: () => "",
+            onSome: collapsedText,
+          })
+        : "";
+    const found = alt === "" ? imageText(node.children) : alt;
+
+    if (found !== undefined) {
+      return found;
+    }
+  }
+
+  return undefined;
+};
+
+/**
+ * Give the first `aria-label` an element the content shows carries, collapsed and not blank, below
+ * no element hidden from assistive technology.
+ *
+ * @param nodes The content.
+ * @returns The label, undefined when no element shown carries one.
+ */
+const labelText = (nodes: readonly RedactedNode[]): string | undefined => {
+  for (const node of nodes) {
+    if (!(node.kind === "element" && !hidden(node.attributes))) {
+      continue;
+    }
+
+    const label = Option.match(bodyAttributeOf(node.attributes, "aria-label"), {
+      onNone: () => "",
+      onSome: collapsedText,
+    });
+    const found = label === "" ? labelText(node.children) : label;
+
+    if (found !== undefined) {
+      return found;
+    }
+  }
+
+  return undefined;
+};
+
+/**
+ * Tell whether content names what it labels through the accessible-name computation: it shows
+ * text outside its formulas, or an element shown in it carries an `aria-label`, or an image an
+ * `alt`, that is not blank. A formula names nothing there: Chrome reads no MathML, its `alttext`
+ * included, into a name it computes from content.
+ *
+ * @param nodes The content, such as an Inline Choice's `qti-label`.
+ * @param locale The locale a notice's text is written in.
+ * @returns Whether a name computed from the content is not empty.
+ */
+export const namesSomething = (nodes: readonly RedactedNode[], locale: Locale): boolean =>
+  showsText(nodes, locale) || imageText(nodes) !== undefined || labelText(nodes) !== undefined;
+
+/**
+ * A choice's place among its set as presented: `n`, from 1, of `count`.
+ */
+export interface Place {
+  readonly count: number;
+  readonly n: number;
+}
+
+/**
+ * Give the text a choice is known by: its content's text, each formula as it says it; else, for
+ * content that shows none, its `object-label`, else its image's alternative text, else the
+ * `aria-label` an element of it carries, else "Choice n of count", `n` its place among its set as
+ * presented. A select's typeahead finds an Inline Choice's choice by it, and a review's
+ * "Right answer: …" names one by it.
+ *
+ * @param content The choice's content.
+ * @param objectLabel A `qti-gap-img`'s `object-label`, none for any other choice.
+ * @param place The choice's place among its set as presented.
+ * @param locale The locale of plate's own text.
+ * @returns The text, never empty.
+ */
+export const choiceText = (
+  content: readonly RedactedNode[],
+  objectLabel: Option.Option<string>,
+  place: Place,
+  locale: Locale,
+): string => {
+  const text = shownText(content, locale);
+  const label = collapsedText(Option.getOrElse(objectLabel, () => ""));
+
+  if (text !== "") {
+    return text;
+  }
+
+  if (label !== "") {
+    return label;
+  }
+
+  return (
+    imageText(content) ??
+    labelText(content) ??
+    message(locale, "choiceOf", {
+      count: numeral(locale, place.count),
+      n: numeral(locale, place.n),
+    })
+  );
+};
+
+/**
+ * Tell whether content shows a formula, below no element hidden from assistive technology.
+ *
+ * @param nodes The content.
+ * @returns Whether it does.
+ */
+export const holdsFormula = (nodes: readonly RedactedNode[]): boolean =>
+  nodes.some(
+    (node) =>
+      (node.kind === "content" && node.element === "math") ||
+      (node.kind === "element" && !hidden(node.attributes) && holdsFormula(node.children)),
+  );
+
+/**
+ * Give the name a part takes from content that shows a formula: the content's text with each
+ * formula said by {@link formulaText} ({@link shownText}), for the part to carry as its own
+ * `aria-label`, since a name Chrome computes from the content reads no MathML, `alttext` included,
+ * and the rendered `math` carries no label of its own. None for content that shows no formula,
+ * whose name a computation from content reads whole.
+ *
+ * @param nodes The content.
+ * @param locale The locale of plate's own text.
+ * @returns The name, undefined where the content shows no formula.
+ */
+export const formulaName = (nodes: readonly RedactedNode[], locale: Locale): string | undefined =>
+  holdsFormula(nodes) ? shownText(nodes, locale) : undefined;
+
+/**
+ * Name a chip or a target whose content shows no text, as UI SDK's announcements read a part's
+ * text and never an image's `alt`, or shows a formula, whose text on the page runs its tokens
+ * together ("1250×24×60" for a fraction): its {@link choiceText}, which says each formula as
+ * {@link formulaText} does.
+ *
+ * @param content The choice's content.
+ * @param objectLabel A `qti-gap-img`'s `object-label`, none for any other choice.
+ * @param place The choice's place among its set as presented.
+ * @param locale The locale of plate's own text.
+ * @returns The name, undefined where the content shows text and no formula, which names the part.
+ */
+export const chipName = (
+  content: readonly RedactedNode[],
+  objectLabel: Option.Option<string>,
+  place: Place,
+  locale: Locale,
+): string | undefined =>
+  showsText(content, locale) && !holdsFormula(content)
+    ? undefined
+    : choiceText(content, objectLabel, place, locale);
