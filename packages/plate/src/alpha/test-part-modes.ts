@@ -150,17 +150,54 @@ export type TestPartModesVerdict =
     };
 
 /**
- * An unprefixed attribute's value as written, `undefined` where the element has none.
+ * An unprefixed attribute's value as written, `undefined` where the element has none: the one way
+ * Alpha's test laws read an attribute.
  */
-const attributeOf = (element: Element, local: string): string | undefined =>
+export const attributeOf = (element: Element, local: string): string | undefined =>
   element.attributes.find((attribute) => attribute.namespace === "" && attribute.local === local)
     ?.value;
 
 /**
- * Whether an element is QTI's `local`.
+ * Whether an element is QTI's `local`, in QTI 3.0.1's assessment namespace: the one way Alpha's
+ * test laws name an element.
  */
-const isQti = (element: Element, local: string): boolean =>
+export const isQti = (element: Element, local: string): boolean =>
   element.namespace === asiNamespace && element.local === local;
+
+/**
+ * An element's own QTI children named `local`, in document order.
+ */
+export const qtiChildrenOf = (element: Element, local: string): readonly Element[] =>
+  element.children.filter(
+    (child): child is Element => child.kind === "element" && isQti(child, local),
+  );
+
+/**
+ * A test part as written: its element, its place among the test's parts (from 0), and its
+ * identifier and two modes as written, `undefined` where absent.
+ */
+export interface WrittenTestPart {
+  readonly element: Element;
+  readonly identifier: string | undefined;
+  readonly navigationMode: string | undefined;
+  readonly position: number;
+  readonly submissionMode: string | undefined;
+}
+
+/**
+ * A test document's parts as written, the one reader of them: the root's own `qti-test-part`
+ * children in document order, or `undefined` where the root is no `qti-assessment-test`.
+ */
+export const testPartsOf = (root: Element): readonly WrittenTestPart[] | undefined =>
+  isQti(root, "qti-assessment-test")
+    ? qtiChildrenOf(root, "qti-test-part").map((element, position) => ({
+        element,
+        identifier: attributeOf(element, "identifier"),
+        navigationMode: attributeOf(element, "navigation-mode"),
+        position,
+        submissionMode: attributeOf(element, "submission-mode"),
+      }))
+    : undefined;
 
 /**
  * A parsed test document's root, a `qti-assessment-test`, judged part by part in document order:
@@ -168,21 +205,16 @@ const isQti = (element: Element, local: string): boolean =>
  * assessment test, or a test with no part, is refused whole.
  */
 export const testPartModesOf = (root: Element): TestPartModesVerdict => {
-  if (!isQti(root, "qti-assessment-test")) {
+  const parts = testPartsOf(root);
+
+  if (parts === undefined) {
     return { admitted: false, refusals: [{ code: "not-an-assessment-test", root: root.qname }] };
   }
 
-  const parts = root.children.filter(
-    (child): child is Element => child.kind === "element" && isQti(child, "qti-test-part"),
-  );
   const admitted: AdmittedTestPart[] = [];
   const refusals: TestPartModesRefusal[] = [];
-  for (const [position, part] of parts.entries()) {
-    const identifier = attributeOf(part, "identifier");
-    const verdict = partModesOf(
-      attributeOf(part, "navigation-mode"),
-      attributeOf(part, "submission-mode"),
-    );
+  for (const { identifier, navigationMode, position, submissionMode } of parts) {
+    const verdict = partModesOf(navigationMode, submissionMode);
     if (verdict.admitted) {
       admitted.push({ identifier, modes: verdict.modes, position });
     } else {
