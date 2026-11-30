@@ -1,5 +1,5 @@
 import { regex } from "arkregex";
-import { Effect, Option, Result } from "effect";
+import { Effect, Option, Predicate, Result } from "effect";
 import { SaxesParser } from "saxes";
 import { decode } from "#crust/decode.ts";
 import { HIDDEN, PREDEFINED, lexProlog, substitute, undeclaredEntity } from "#crust/dtd.ts";
@@ -445,7 +445,7 @@ const parse = (
         : new WellFormednessError({
             column: parser.column,
             line: parser.line,
-            message: Error.isError(error) ? error.message : String(error),
+            message: Predicate.isError(error) ? error.message : String(error),
           }),
     try: () => {
       const open: OpenElement[] = [];

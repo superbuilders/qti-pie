@@ -655,6 +655,7 @@ export default defineConfig(
           "packages/plate/src/model/body.ts",
           "packages/plate/src/model/interactions.ts",
           "packages/plate/src/model/regex.ts",
+          "packages/plate/src/speech/said.ts",
           "packages/plate/src/test/admitted.ts",
           "packages/plate/src/ui/item/content.tsx",
           "packages/plate/src/ui/item/contents/catalog.tsx",
