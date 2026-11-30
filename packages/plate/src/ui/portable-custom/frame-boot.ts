@@ -2051,6 +2051,41 @@ export const bootFrame = (own: string): void => {
   };
 
   /**
+   * Whether a `resize` of the frame's has been dispatched in this rendering of the frame's and its
+   * animation frame callbacks have not run yet: the resize steps come before them in the same
+   * rendering, with nothing between, so a mutation made then is a page's answer to the resize.
+   *
+   * @see https://html.spec.whatwg.org/multipage/webappapis.html#update-the-rendering
+   */
+  let resizing = false;
+
+  /**
+   * Note whether a mutation of the document moved the content off the line kept through the last
+   * observation, read where the viewport stands now: the root's height then and the kept slope
+   * from there give the height the content would have here, and a step or more off it is a change
+   * the mutation made, which a host's move landing with it cannot hide (`fixedAt`). A mutation
+   * that moves no layout, a digit that ticks, marks nothing; nor does one made in the task of a
+   * `resize` of the frame's (`resizing`), a page's own answer to the viewport's move, so content a
+   * resize listener writes is content that follows the viewport, as content sized from it is.
+   *
+   * @constraint Marked at every mutation, a resize listener writing an attribute beside RED's
+   *   staircase under a host tweening in steps took each pause's move for a change, and the
+   *   staircase settled at 616 for 814 in 3 runs of 3, a ticking digit at 634 for 832 in 2 of 3,
+   *   where af8d4d08 and I6 fit (RED i10r6's B13, M1 and M4).
+   */
+  const markedChange = (): void => {
+    const { block, slope, stood } = height;
+
+    height.mutated ||=
+      !resizing &&
+      slope !== undefined &&
+      Math.abs(
+        document.documentElement.getBoundingClientRect().height -
+          (block + slope * (measured() - stood)),
+      ) >= step();
+  };
+
+  /**
    * Note a mutation of the document, a content signal that comes before the observation of the
    * layout it changes, in the microtask after the script that mutated: it posts no dropped echo,
    * since the change it signals is observed itself, after it; it only marks that a signal came
@@ -3791,7 +3826,7 @@ export const bootFrame = (own: string): void => {
   new MutationObserver(() => {
     keepPinsFirst();
     noted();
-    height.mutated = true;
+    markedChange();
     checkedSoon();
   }).observe(document, {
     attributes: true,
@@ -3888,6 +3923,10 @@ export const bootFrame = (own: string): void => {
    *   316, was never posted, the frame cut (RED i10's N18).
    */
   const resized = (): void => {
+    resizing = true;
+    requestAnimationFrame(() => {
+      resizing = false;
+    });
     setTimeout(() => {
       const { atPosted, block, early, posted } = height;
 

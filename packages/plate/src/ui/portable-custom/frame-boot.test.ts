@@ -6556,6 +6556,7 @@ interface Run {
   readonly outranked: Map<string, string>;
   readonly overflows: Set<string>;
   readonly probes: { count: number };
+  readonly framing: { frames: (() => void)[]; held: boolean };
   readonly elements: RunElement[];
   readonly evaluate: (source: string) => void;
   readonly ranAs: (source: string, as: RunElement | undefined) => void;
@@ -6731,6 +6732,8 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
     ...(name === "body" ? running : []),
   ];
   const probes = { count: 0 };
+  const frames: (() => void)[] = [];
+  const framing = { frames, held: false };
   const scrolled = <Element extends object>(name: string, element: Element): Element =>
     Object.defineProperties(element, {
       clientHeight: { value: 1 },
@@ -6887,7 +6890,11 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
       matches: mediaMatches(query, viewport.height, viewport.resolution),
     }),
     requestAnimationFrame: (rendered: () => void) => {
-      rendered.call(sandbox);
+      if (framing.held) {
+        framing.frames.push(rendered);
+      } else {
+        rendered.call(sandbox);
+      }
     },
     setTimeout: (later: () => void) => {
       timed += 1;
@@ -7070,6 +7077,7 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
     evaluate: (source) => {
       runInContext(source, context, { filename: "module.js" });
     },
+    framing,
     global: sandbox,
     held,
     island,
@@ -8462,6 +8470,121 @@ const mutatedMoveLife = async (run: Run): Promise<void> => {
   run.viewport.height = 632;
   observe(632);
   run.viewport.height = 640;
+  run.boxes.set("root", { height: 336, top: 0 });
+
+  for (const mutated of run.mutations) {
+    mutated();
+  }
+
+  observe(336);
+  await setImmediate();
+};
+
+/**
+ * Drive a run whose host moves the frame from its stop, 632, to 640, a page's resize listener
+ * taking 300 px away in the resize's own task: a change the viewport's move brought, so the move is
+ * the host's own, and nothing is posted.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const resizeMutationLife = async (run: Run): Promise<void> => {
+  const observe = (blockSize: number): void => {
+    for (const observer of run.observers) {
+      observer([{ borderBoxSize: [{ blockSize, inlineSize: 600 }] }]);
+    }
+
+    ranOut(run);
+  };
+  const land = (pixels: number, from: number): void => {
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { from, height: pixels, kind: "landed", nonce, pixels, ratio: 1 }),
+    );
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { height: pixels, kind: "settled", nonce, pixels }),
+    );
+    ranOut(run);
+  };
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = 150;
+  observe(391);
+  land(391, 150);
+  run.viewport.height = 391;
+  observe(511.5);
+  land(512, 391);
+  run.viewport.height = 512;
+  observe(572);
+  land(632, 512);
+  run.viewport.height = 632;
+  observe(632);
+  run.viewport.height = 640;
+  run.boxes.set("root", { height: 336, top: 0 });
+  run.framing.held = true;
+  dispatch(run.on, "resize", {});
+
+  for (const mutated of run.mutations) {
+    mutated();
+  }
+
+  run.framing.held = false;
+
+  for (const rendered of run.framing.frames.splice(0)) {
+    rendered();
+  }
+
+  observe(336);
+  await setImmediate();
+};
+
+/**
+ * Drive a run whose host moves the frame from its stop, 632, to 640 as a mutation moves no layout,
+ * the root as tall as the kept line puts it there, 636, and then 300 px fewer stand: no change the
+ * mutation made, so the move is the host's own, and nothing is posted.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const stillMutationLife = async (run: Run): Promise<void> => {
+  const observe = (blockSize: number): void => {
+    for (const observer of run.observers) {
+      observer([{ borderBoxSize: [{ blockSize, inlineSize: 600 }] }]);
+    }
+
+    ranOut(run);
+  };
+  const land = (pixels: number, from: number): void => {
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { from, height: pixels, kind: "landed", nonce, pixels, ratio: 1 }),
+    );
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { height: pixels, kind: "settled", nonce, pixels }),
+    );
+    ranOut(run);
+  };
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = 150;
+  observe(391);
+  land(391, 150);
+  run.viewport.height = 391;
+  observe(511.5);
+  land(512, 391);
+  run.viewport.height = 512;
+  observe(572);
+  land(632, 512);
+  run.viewport.height = 632;
+  observe(632);
+  run.viewport.height = 640;
+  run.boxes.set("root", { height: 636, top: 0 });
 
   for (const mutated of run.mutations) {
     mutated();
@@ -9055,6 +9178,20 @@ const lives: readonly {
     styled: true,
   },
   {
+    drive: stillMutationLife,
+    hash: `#${nonce}`,
+    name: "a mutation moving no layout as a host moves the frame",
+    outranked: "",
+    styled: true,
+  },
+  {
+    drive: resizeMutationLife,
+    hash: `#${nonce}`,
+    name: "a resize listener's mutation as a host moves the frame",
+    outranked: "",
+    styled: true,
+  },
+  {
     drive: mutatedMoveLife,
     hash: `#${nonce}`,
     name: "a mutation landing in a host's move",
@@ -9481,6 +9618,8 @@ describe("the frame's boot, run", () => {
       "the root's height tweened past the boot's own transition: booted, height 300",
       "the body animated as the frame observes it: booted, height 300",
       "a host moving the frame back to near where it stood, the content less: booted, height 391, height 512, height 632, height 432",
+      "a mutation moving no layout as a host moves the frame: booted, height 391, height 512, height 632",
+      "a resize listener's mutation as a host moves the frame: booted, height 391, height 512, height 632",
       "a mutation landing in a host's move: booted, height 391, height 512, height 632, height 32",
       "a host moving the frame to a viewport seen since the post: booted, height 391, height 512, height 632, height 1232",
       'the body pulsing for ever beside its height outranked: booted, failed {"cause":"unpinned","element":"body","property":"height"}',
