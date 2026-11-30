@@ -4,8 +4,11 @@
  * is the law's, never a second statement of it: `test-part-modes` is
  * `#plate/alpha/test-part-modes.ts`'s; `record-no-custom-keys` is `#plate/alpha/record-keys.ts`'s,
  * run on every record (no navigation marker, notepad, resume or toolsEnabled key: BACK-BUTTON's
- * contract, amendment of 2026-12-01 03:1xZ); and the two gate checks are
- * `#plate/alpha/mastery-gate.ts`'s, run only on a subject its host declares a gate.
+ * contract, amendment of 2026-12-01 03:1xZ); the two gate checks are
+ * `#plate/alpha/mastery-gate.ts`'s, run only on a subject its host declares a gate; and
+ * `record-readable` is the check ETL's own, run at its boundary on every record before any other: a
+ * record whose document crust cannot read, or whose metadata is no JSON object, is refused there
+ * ({@link recordReadableRowOf}), and no other check runs on it.
  *
  * A subject is what the ETL loads for one stored test: its identifier, its test document parsed by
  * crust, its store record's custom keys as stored (in its metadata and among its own fields), and
@@ -37,6 +40,19 @@ import type { TestPartModesRefusal } from "#plate/alpha/test-part-modes.ts";
 import { testPartModesOf, testPartModesRefusalCodes } from "#plate/alpha/test-part-modes.ts";
 
 /**
+ * Every code of `record-readable`: a document crust cannot read, and metadata that is no JSON
+ * object.
+ */
+export const recordReadableCodes = ["document-unreadable", "metadata-not-object"] as const;
+
+/**
+ * Why a record is unreadable, as the ETL's boundary found it.
+ */
+export type Unreadable =
+  | { readonly code: "document-unreadable"; readonly reason: string }
+  | { readonly code: "metadata-not-object"; readonly json: string };
+
+/**
  * Every check's closed set of codes, the registry itself: its keys are the checks ({@link checkIds}
  * gives the order a subject's rows are written in).
  */
@@ -44,6 +60,7 @@ export const checkCodes = {
   "gate-allow-review": gateAllowReviewCodes,
   "gate-part-modes": gatePartModesCodes,
   "record-no-custom-keys": ["custom-key-present"],
+  "record-readable": recordReadableCodes,
   "test-part-modes": testPartModesRefusalCodes,
 } as const;
 
@@ -53,16 +70,32 @@ export const checkCodes = {
 export type CheckId = keyof typeof checkCodes;
 
 /**
- * A tuple of checks that names every check of the registry, which the type refuses otherwise.
+ * Whether a tuple of checks names one check twice.
+ */
+type Repeats<Ids extends readonly CheckId[]> = Ids extends readonly [
+  infer Head extends CheckId,
+  ...infer Rest extends readonly CheckId[],
+]
+  ? Head extends Rest[number]
+    ? true
+    : Repeats<Rest>
+  : false;
+
+/**
+ * A tuple of checks that names every check of the registry, each once, which the type refuses
+ * otherwise.
  */
 const everyCheck = <const Ids extends readonly CheckId[]>(
-  ids: Ids & ([Exclude<CheckId, Ids[number]>] extends [never] ? unknown : never),
+  ids: Ids &
+    ([Exclude<CheckId, Ids[number]>] extends [never] ? unknown : never) &
+    (Repeats<Ids> extends true ? never : unknown),
 ): Ids => ids;
 
 /**
  * Every check, in the registry's order, each once.
  */
 export const checkIds = everyCheck([
+  "record-readable",
   "test-part-modes",
   "record-no-custom-keys",
   "gate-part-modes",
@@ -278,11 +311,13 @@ interface Run {
 }
 
 /**
- * Every check run on a subject, in the registry's order, the one statement of what runs: the
- * test-part law and the custom-keys law on every subject, and the gate's two rules on a subject
- * declared a gate.
+ * Every check run on a subject, in the registry's order, the one statement of what runs:
+ * `record-readable`, which a subject passes by construction, since the ETL builds one only of a
+ * record its boundary read; the test-part law and the custom-keys law on every subject, and the
+ * gate's two rules on a subject declared a gate.
  */
 const runsOf = ({ gate, keys, root, test }: CheckSubject): readonly Run[] => [
+  { check: "record-readable", rows: () => [] },
   {
     check: "test-part-modes",
     rows: () => {
@@ -318,3 +353,30 @@ export const checksRunOn = (subject: CheckSubject): readonly CheckId[] =>
  */
 export const checkRowsOf = (subject: CheckSubject): readonly CheckRow[] =>
   runsOf(subject).flatMap(({ rows }) => rows());
+
+/**
+ * The row of `record-readable` for a record its ETL's boundary refused: at the document's whole
+ * (path empty), or at the metadata.
+ */
+export const recordReadableRowOf = (test: string, unreadable: Unreadable): CheckRow => {
+  switch (unreadable.code) {
+    case "document-unreadable": {
+      return {
+        check: "record-readable",
+        code: unreadable.code,
+        path: "",
+        test,
+        why: `crust cannot read the document: ${unreadable.reason}`,
+      };
+    }
+    case "metadata-not-object": {
+      return {
+        check: "record-readable",
+        code: unreadable.code,
+        path: "metadata",
+        test,
+        why: `the record's metadata is ${unreadable.json}, no JSON object`,
+      };
+    }
+  }
+};

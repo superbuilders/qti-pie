@@ -381,7 +381,8 @@ const processingTests: ReadonlyArray<string> = [
  * narrower scope restates what of a wider one's it keeps. Core first (every file refuses `alpha/`),
  * then each package's own lists, then plate's narrower places (its UI data entry, its digest, its
  * tests, the modules a page loads), then the `alpha/` folders, which keep their package's lists
- * without the `alpha/` ban, and last the places inside them.
+ * without the `alpha/` ban, and the check ETL (`packages/checks/`), Alpha's whole, which runs
+ * Alpha's check registry, and last the places inside them.
  */
 const restrictions: ReadonlyArray<Restriction> = [
   importsOn(["./"], coreRefusesAlpha),
@@ -450,6 +451,7 @@ const restrictions: ReadonlyArray<Restriction> = [
   ),
   importsOn(plateClientModules, joined(coreRefusesAlpha, plateCore, pageLoadsLittle)),
   ...pathsOf("packages/*/src/alpha").map((folder) => alphaFolder(`${folder}/`)),
+  importsOn(["packages/checks/"], nothing),
   {
     ...importsOn(["packages/processing/src/registry.ts"], effectFreeImports),
     restrictedGlobals: effectFreeGlobals,

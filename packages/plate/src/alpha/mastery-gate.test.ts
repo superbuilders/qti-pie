@@ -17,7 +17,13 @@ import { boxHolds } from "#plate/test/box.ts";
 import { readXml } from "@qti-pie/crust/read.ts";
 import type { Element } from "@qti-pie/crust/tree.ts";
 import type { CheckSubject } from "#plate/alpha/checks.ts";
-import { checkCodes, checkIds, checkRowsOf, checksRunOn } from "#plate/alpha/checks.ts";
+import {
+  checkCodes,
+  checkIds,
+  checkRowsOf,
+  checksRunOn,
+  recordReadableRowOf,
+} from "#plate/alpha/checks.ts";
 import type { CustomRecordKey, RecordCustomKeys, StoredValue } from "#plate/alpha/record-keys.ts";
 import { customKeyPlaces, customRecordKeys } from "#plate/alpha/record-keys.ts";
 import {
@@ -465,7 +471,11 @@ describe("a record's custom keys", () => {
 describe("the check registry", () => {
   it("passes an ordinary test whose parts state an Alpha pair, whatever its review or settings", () => {
     assert.deepStrictEqual(checkRowsOf(subject({})), []);
-    assert.deepStrictEqual(checksRunOn(subject({})), ["test-part-modes", "record-no-custom-keys"]);
+    assert.deepStrictEqual(checksRunOn(subject({})), [
+      "record-readable",
+      "test-part-modes",
+      "record-no-custom-keys",
+    ]);
   });
 
   it("holds every test to the test-part law, naming each missing attribute on its part's path", () => {
@@ -512,7 +522,11 @@ describe("the check registry", () => {
       checkRowsOf(marked).map(({ check, code, path }) => [check, code, path]),
       [["record-no-custom-keys", "custom-key-present", "metadata.navigation"]],
     );
-    assert.deepStrictEqual(checksRunOn(marked), ["test-part-modes", "record-no-custom-keys"]);
+    assert.deepStrictEqual(checksRunOn(marked), [
+      "record-readable",
+      "test-part-modes",
+      "record-no-custom-keys",
+    ]);
   });
 
   it("runs a gate's rules only on a subject declared a gate, and says so", () => {
@@ -566,5 +580,43 @@ describe("the check registry", () => {
 
       assert.include(codes, row.code);
     }
+  });
+});
+
+/**
+ * The words of every row a Grade 1 gate's checks write of its one part under the control given.
+ */
+const whyOf = (control: string): readonly string[] =>
+  checkRowsOf(
+    subject({
+      gate: { grade: "1" },
+      keys: gateRecord,
+      root: testDocument(partUnder("p", linear, section("s", ref("i1")), control)),
+    }),
+  ).map((row) => row.why);
+
+describe("a gate's review, in words", () => {
+  it("words review-allowed by what the part's own control states", () => {
+    assert.deepStrictEqual(whyOf(""), [
+      "Alpha's subset requires the part's own qti-item-session-control to state allow-review false; it states none",
+    ]);
+    assert.deepStrictEqual(whyOf(review("true")), [
+      "Alpha's subset requires the part's own qti-item-session-control to state allow-review false; it states \"true\", which is true",
+    ]);
+  });
+});
+
+describe("a record the ETL's boundary refused", () => {
+  it("is one row of record-readable per code, at the document or the metadata", () => {
+    assert.deepStrictEqual(
+      [
+        recordReadableRowOf("t", { code: "document-unreadable", reason: "no root element" }),
+        recordReadableRowOf("t", { code: "metadata-not-object", json: "[1]" }),
+      ].map(({ check, code, path, test }) => [check, code, path, test]),
+      [
+        ["record-readable", "document-unreadable", "", "t"],
+        ["record-readable", "metadata-not-object", "metadata", "t"],
+      ],
+    );
   });
 });

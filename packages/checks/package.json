@@ -1,0 +1,41 @@
+{
+  "name": "@qti-pie/checks",
+  "private": true,
+  "description": "Alpha's check ETL mechanism: the Checks grizzle level, what a host's pulls of a content store saw and what plate's check registry (`@qti-pie/plate/alpha/checks`) found, insert-only, with the current state derived; and loadOf, the pure step from a host's read of a store to one pull's facts.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "imports": {
+    "#checks/*": "./src/*",
+    "#migrations/*": "./migrations/*"
+  },
+  "exports": {
+    "./*": "./src/*"
+  },
+  "scripts": {
+    "typecheck": "toolchain-typecheck",
+    "grizzle": "grizzle",
+    "grizzle:check": "grizzle check grizzle.config.ts",
+    "test": "node --experimental-import-meta-resolve src/registry.generate.ts --check && grizzle check grizzle.config.ts && mkdir -p work/.vp-tmp && TMPDIR=\"$PWD/work/.vp-tmp\" NODE_OPTIONS=\"$NODE_OPTIONS --disable-proto=delete --disable-sigusr1\" vitest run",
+    "generate": "node --experimental-import-meta-resolve src/registry.generate.ts",
+    "generate:check": "node --experimental-import-meta-resolve src/registry.generate.ts --check"
+  },
+  "dependencies": {
+    "@bjornpagen/grizzle": "workspace:*",
+    "@effect/platform-node": "catalog:",
+    "@qti-pie/crust": "workspace:*",
+    "@qti-pie/pantry": "workspace:*",
+    "@qti-pie/plate": "workspace:*",
+    "arkregex": "catalog:",
+    "effect": "catalog:",
+    "pg": "catalog:"
+  },
+  "devDependencies": {
+    "@bjornpagen/devtools": "workspace:*",
+    "@bjornpagen/testing": "workspace:*",
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "@types/pg": "catalog:",
+    "vitest": "catalog:"
+  }
+}
