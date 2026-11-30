@@ -55,12 +55,14 @@ export type Checked<M extends FrameToPage> = Brand.Branded<M, "FrameChecked">;
 
 /**
  * The digest of the frame page a host serves: the SHA-256, in lowercase hexadecimal, of the page's
- * HTML as `framePage` (`#plate/ui/portable-custom/frame-page.ts`) writes it in the host's own
- * build, its own digest written as the empty string. The page writes it into its boot, the host
- * hands it to the island beside the page's URL (`PciHostFacts` in `#plate/pci/host.ts`), and the
- * island loads the page under it and sends it in its `load`, which the boot holds to its own. The
- * brand is in the type alone, and `framePage` is its one maker, so no host can hand the island a
- * digest it did not take from the page it serves.
+ * HTML as the host's build writes it (`framePage` in `#plate/ui/portable-custom/frame-page.ts`, or
+ * a host's own page), its own digest written as the empty string. The page writes it into its boot,
+ * the host hands it to the island beside the page's URL (`PciHostFacts` in `#plate/pci/host.ts`),
+ * and the island loads the page under it and sends it in its `load`, which the boot holds to its
+ * own. The brand is in the type alone, and `frameDigestOf`
+ * (`#plate/ui/portable-custom/frame-boot.ts`) is its one maker: the one rule, which `framePage` and
+ * every host's own page follow, the SHA-256 of the page's HTML with its boot written by
+ * `frameScriptOf("")`, so no host can hand the island a digest of another rule.
  */
 export type FrameDigest = Brand.Branded<string, "FrameDigest">;
 

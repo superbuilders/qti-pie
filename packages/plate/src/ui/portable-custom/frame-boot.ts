@@ -85,7 +85,11 @@ import type {
   ScriptUrl,
   ThrewFailure,
 } from "#plate/pci/frame-protocol.ts";
-import type { BoundConfiguration, PageMessage } from "#plate/ui/portable-custom/protocol.ts";
+import type {
+  BoundConfiguration,
+  FrameDigest,
+  PageMessage,
+} from "#plate/ui/portable-custom/protocol.ts";
 import type { presenceBeaconPeriodMillis, presenceInputEvents } from "#plate/ui/presence/beacon.ts";
 
 /**
@@ -3017,4 +3021,35 @@ export const bootFrame = (own: string): void => {
 
   window.addEventListener("message", onMessage);
   post({ kind: "booted", nonce });
+};
+
+/**
+ * Write the boot as a frame page writes it, the one way every host's page does: the function's
+ * source text, run once in strict mode, as the PCI contract asks of the context a PCI's code runs
+ * in, handed the page's digest. The text holds no `</script` and no `<!--`, which would end or bend
+ * the script element: the boot's source has neither, and a digest is hexadecimal. A page written
+ * with `frameScriptOf("")` is the page with its own digest written empty, whose SHA-256 is the
+ * page's digest ({@link frameDigestOf}).
+ *
+ * @param digest The page's digest, or the empty string for the page its digest is taken of.
+ * @returns The script's text.
+ */
+export const frameScriptOf = (digest: string): string =>
+  `"use strict";(${String(bootFrame)})(${JSON.stringify(digest)});`;
+
+/**
+ * Give a frame page's digest, the one rule every host's page and the island it hands it to follow:
+ * the SHA-256 of the page's HTML with its boot written by `frameScriptOf("")`, in lowercase
+ * hexadecimal. The host computes the SHA-256 with the digest it has (plate's `framePage` with the
+ * host's `Digest` service, a page in a browser with `crypto.subtle`), and this is the one maker of
+ * a {@link FrameDigest}, so no host hands the island a digest of another shape.
+ *
+ * @param sha256 The SHA-256 of the page's HTML, its own digest written empty.
+ * @returns The digest.
+ */
+export const frameDigestOf = (sha256: Uint8Array): FrameDigest => {
+  const hex = Array.from(sha256, (byte) => byte.toString(16).padStart(2, "0")).join("");
+
+  // SAFETY: the brand is in the type alone, and this is its one maker: the hex is a page's SHA-256.
+  return hex as FrameDigest;
 };

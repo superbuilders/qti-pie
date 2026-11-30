@@ -25,10 +25,12 @@
  * host hands the island beside the page's URL (`PciHostFacts` in `#plate/pci/host.ts`) and the
  * island loads the page under and sends in its `load`: a boot refuses a `load` with another digest,
  * or none, by the closed cause `stale`, so a tab open across a deploy that changed the page fails
- * by name and asks the child to reload, never runs a protocol it half speaks. The boot is written
- * only here, with its digest as its argument: the package exports `framePage`, never the boot, and
- * the digest's type (`FrameDigest`) has `framePage` for its one maker, so no host writes the boot
- * without its digest or hands an island one that is not its page's.
+ * by name and asks the child to reload, never runs a protocol it half speaks. The boot's call and
+ * the digest follow the one rule, `frameScriptOf` and `frameDigestOf` in
+ * `#plate/ui/portable-custom/frame-boot.ts`, which this page and a host's own page (AlphaTest's
+ * player writes its frame page as a `data:` URL) both use: `frameDigestOf` is the digest's
+ * (`FrameDigest`) one maker, so no host writes the boot without its digest or hands an island one
+ * of another rule.
  *
  * The boot fetches every module script in CORS mode (`crossOrigin = "anonymous"`), so an error a
  * module throws reaches the frame with its message, file and line rather than masked: a host
@@ -62,10 +64,10 @@
  * @see https://www.w3.org/TR/css-color-adjust-1/#color-scheme-effect
  * @see https://html.spec.whatwg.org/multipage/semantics.html#meta-color-scheme
  */
-import { Brand, Effect } from "effect";
+import { Effect } from "effect";
 import { Digest } from "effect/crypto";
-import { Base64, Hex } from "effect/encoding";
-import { bootFrame } from "#plate/ui/portable-custom/frame-boot.ts";
+import { Base64 } from "effect/encoding";
+import { frameDigestOf, frameScriptOf } from "#plate/ui/portable-custom/frame-boot.ts";
 import type { FrameDigest } from "#plate/ui/portable-custom/protocol.ts";
 
 export type { FrameDigest } from "#plate/ui/portable-custom/protocol.ts";
@@ -94,18 +96,6 @@ export interface FramePage {
    */
   readonly html: string;
 }
-
-/**
- * Write the boot as the page writes it: the function's source text, run once in strict mode, as
- * the PCI contract asks of the context a PCI's code runs in, handed the page's digest. The text
- * holds no `</script` and no `<!--`, which would end or bend the script element: the boot's source
- * has neither, and a digest is hexadecimal.
- *
- * @param digest The page's digest, as JSON.
- * @returns The script's text.
- */
-const scriptOf = (digest: string): string =>
-  `"use strict";(${String(bootFrame)})(${JSON.stringify(digest)});`;
 
 /**
  * Write the frame page's content-security policy, with the boot's hash as its one script source.
@@ -145,12 +135,6 @@ const htmlOf = (script: string): string =>
   `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title></title></head><body><script>${script}</script></body></html>`;
 
 /**
- * Brand a page's hexadecimal SHA-256 as its digest: Effect's unchecked constructor, used by
- * {@link framePage} alone.
- */
-const digestOf = Brand.nominal<FrameDigest>();
-
-/**
  * Give the frame page a host serves for every Portable Custom Interaction, at the URL it names as
  * the `loader` of its `pci` facts: the HTML, and the headers to serve it with. The page is the
  * same on every call, so a host may cache it by its whole URL, query included, and serves it to any
@@ -170,10 +154,10 @@ export const framePage: Effect.Effect<FramePage, never, Digest.Digest> = Effect.
     const digests = yield* Digest.Digest;
     const unsigned = yield* digests.digest(
       Digest.sha256,
-      new TextEncoder().encode(htmlOf(scriptOf(""))),
+      new TextEncoder().encode(htmlOf(frameScriptOf(""))),
     );
-    const digest = digestOf(Hex.encode(unsigned));
-    const script = scriptOf(digest);
+    const digest = frameDigestOf(unsigned);
+    const script = frameScriptOf(digest);
     const hash = yield* digests.digest(Digest.sha256, new TextEncoder().encode(script));
 
     return {
