@@ -109,6 +109,57 @@ describe("a test part's modes, Alpha's subset", () => {
     assert.isFalse(partModesOf("linear", "").admitted);
   });
 
+  it("compares a document's values as written, never trimmed or case-folded", () => {
+    assert.deepStrictEqual(
+      testPartModesOf(
+        testDocument(
+          part("p1", 'navigation-mode="Linear" submission-mode="individual"'),
+          part("p2", 'navigation-mode="linear " submission-mode="individual"'),
+        ),
+      ),
+      {
+        admitted: false,
+        refusals: [
+          {
+            code: "modes-outside-subset",
+            identifier: "p1",
+            navigationMode: "Linear",
+            position: 0,
+            submissionMode: "individual",
+          },
+          {
+            code: "modes-outside-subset",
+            identifier: "p2",
+            navigationMode: "linear ",
+            position: 1,
+            submissionMode: "individual",
+          },
+        ],
+      },
+    );
+  });
+
+  it("reads only a part's unprefixed attributes, never one in a namespace", () => {
+    assert.deepStrictEqual(
+      testPartModesOf(
+        testDocument(
+          part("p1", 'xmlns:x="urn:x" x:navigation-mode="linear" submission-mode="individual"'),
+          part(
+            "p2",
+            'xmlns:qti="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" navigation-mode="nonlinear" qti:submission-mode="simultaneous"',
+          ),
+        ),
+      ),
+      {
+        admitted: false,
+        refusals: [
+          { code: "navigation-mode-missing", identifier: "p1", position: 0 },
+          { code: "submission-mode-missing", identifier: "p2", position: 1 },
+        ],
+      },
+    );
+  });
+
   it("admits linear with individual", () => {
     assert.deepStrictEqual(
       testPartModesOf(
@@ -227,5 +278,26 @@ describe("a test part's modes, Alpha's subset", () => {
       admitted: false,
       refusals: [{ code: "test-part-missing" }],
     });
+  });
+
+  it("reads only the root's own children as parts, never a part nested below another element", () => {
+    assert.deepStrictEqual(
+      testPartModesOf(
+        testDocument(
+          part("p1", 'navigation-mode="linear" submission-mode="individual"'),
+          `<x:wrap xmlns:x="urn:x">${part("n1", 'navigation-mode="nonlinear" submission-mode="individual"')}</x:wrap>`,
+        ),
+      ),
+      {
+        admitted: true,
+        parts: [
+          {
+            identifier: "p1",
+            modes: { navigationMode: "linear", submissionMode: "individual" },
+            position: 0,
+          },
+        ],
+      },
+    );
   });
 });
