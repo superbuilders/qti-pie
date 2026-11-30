@@ -194,7 +194,7 @@ const partScore = recordedOperator({
   result: { base: "float", cardinality: "single" },
 });
 
-const testOperators = new Map<string, CustomOperator>(
+const testOperators: ReadonlyMap<string, CustomOperator> = new Map(
   [wholeItemScore, partScore].map((operator) => [operator.key.definition, operator] as const),
 );
 
@@ -418,7 +418,7 @@ describe("the scoring law", () => {
       ]),
       [set("SCORE", one)],
     );
-    const lawOf = (rules: readonly XmlElement[], declared: readonly XmlElement[] = []) =>
+    const lawOf = (rules: readonly XmlElement[], declared: readonly XmlElement[]) =>
       codeOf(
         itemOf(
           [
@@ -441,17 +441,17 @@ describe("the scoring law", () => {
       [],
     );
 
-    assert.strictEqual(lawOf([when(isSixteen, [feedback]), matched]), "ok");
+    assert.strictEqual(lawOf([when(isSixteen, [feedback]), matched], []), "ok");
     assert.strictEqual(
-      lawOf([
-        element("qti-response-processing-fragment", {}, [when(isSixteen, [feedback])]),
-        matched,
-      ]),
+      lawOf(
+        [element("qti-response-processing-fragment", {}, [when(isSixteen, [feedback])]), matched],
+        [],
+      ),
       "ok",
     );
-    assert.strictEqual(lawOf([when(isSixteen, [set("SCORE", one)])]), "undeclared-scoring");
+    assert.strictEqual(lawOf([when(isSixteen, [set("SCORE", one)])], []), "undeclared-scoring");
     assert.strictEqual(
-      lawOf([when(isSixteen, [feedback]), set("SCORE", mapped)]),
+      lawOf([when(isSixteen, [feedback]), set("SCORE", mapped)], []),
       "undeclared-scoring",
     );
     assert.strictEqual(
@@ -512,7 +512,7 @@ describe("the scoring law", () => {
       "undeclared-scoring",
     );
     assert.strictEqual(
-      lawOf([element("qti-lookup-outcome-value", { identifier: "SCORE" }, [mapped])]),
+      lawOf([element("qti-lookup-outcome-value", { identifier: "SCORE" }, [mapped])], []),
       "undeclared-scoring",
     );
     assert.strictEqual(
@@ -544,15 +544,18 @@ describe("the scoring law", () => {
       "undeclared-scoring",
     );
     assert.strictEqual(
-      lawOf([
-        when(isSixteen, [
-          set(
-            "FEEDBACK",
-            element("qti-custom-operator", { definition: "https://grader.example/feedback" }, []),
-          ),
-        ]),
-        matched,
-      ]),
+      lawOf(
+        [
+          when(isSixteen, [
+            set(
+              "FEEDBACK",
+              element("qti-custom-operator", { definition: "https://grader.example/feedback" }, []),
+            ),
+          ]),
+          matched,
+        ],
+        [],
+      ),
       "undeclared-scoring",
     );
     assert.strictEqual(
@@ -596,30 +599,36 @@ describe("the scoring law", () => {
     );
 
     assert.strictEqual(
-      lawOf([
-        element("qti-response-condition", {}, [
-          element("qti-response-if", {}, [isSixteen, feedback]),
-          element("qti-response-else-if", {}, [
-            element("qti-gt", {}, [
-              drawn,
-              element("qti-base-value", { "base-type": "float" }, [text("2")]),
+      lawOf(
+        [
+          element("qti-response-condition", {}, [
+            element("qti-response-if", {}, [isSixteen, feedback]),
+            element("qti-response-else-if", {}, [
+              element("qti-gt", {}, [
+                drawn,
+                element("qti-base-value", { "base-type": "float" }, [text("2")]),
+              ]),
             ]),
           ]),
-        ]),
-        set("SCORE", drawn),
-      ]),
+          set("SCORE", drawn),
+        ],
+        [],
+      ),
       "undeclared-scoring",
     );
     assert.strictEqual(
-      lawOf([
-        when(isSixteen, [
-          set(
-            "completionStatus",
-            element("qti-base-value", { "base-type": "identifier" }, [text("bogus")]),
-          ),
-        ]),
-        matched,
-      ]),
+      lawOf(
+        [
+          when(isSixteen, [
+            set(
+              "completionStatus",
+              element("qti-base-value", { "base-type": "identifier" }, [text("bogus")]),
+            ),
+          ]),
+          matched,
+        ],
+        [],
+      ),
       "undeclared-scoring",
     );
     assert.strictEqual(
@@ -628,51 +637,63 @@ describe("the scoring law", () => {
     );
 
     assert.strictEqual(
-      lawOf([
-        element("qti-response-condition", {}, [
-          element("qti-response-else", {}, [set("SCORE", one)]),
-          element("qti-response-if", {}, [isSixteen, feedback]),
-        ]),
-      ]),
+      lawOf(
+        [
+          element("qti-response-condition", {}, [
+            element("qti-response-else", {}, [set("SCORE", one)]),
+            element("qti-response-if", {}, [isSixteen, feedback]),
+          ]),
+        ],
+        [],
+      ),
       "undeclared-scoring",
     );
 
     assert.strictEqual(
-      lawOf([
-        element("qti-response-condition", {}, [
-          element("qti-response-if", {}, [
-            element("qti-match", {}, [
-              element("qti-variable", { identifier: "RESPONSE" }, []),
-              element("qti-correct", { identifier: "RESPONSE" }, []),
+      lawOf(
+        [
+          element("qti-response-condition", {}, [
+            element("qti-response-if", {}, [
+              element("qti-match", {}, [
+                element("qti-variable", { identifier: "RESPONSE" }, []),
+                element("qti-correct", { identifier: "RESPONSE" }, []),
+              ]),
+              set("SCORE", one),
             ]),
-            set("SCORE", one),
+            element("qti-response-else-if", {}, [isSixteen, feedback]),
           ]),
-          element("qti-response-else-if", {}, [isSixteen, feedback]),
-        ]),
-      ]),
+        ],
+        [],
+      ),
       "ok",
     );
     assert.strictEqual(
-      lawOf([
-        element("qti-response-condition", {}, [
-          element("qti-response-if", {}, [isSixteen, feedback]),
-          element("qti-response-else", {}, [set("SCORE", one)]),
-        ]),
-      ]),
+      lawOf(
+        [
+          element("qti-response-condition", {}, [
+            element("qti-response-if", {}, [isSixteen, feedback]),
+            element("qti-response-else", {}, [set("SCORE", one)]),
+          ]),
+        ],
+        [],
+      ),
       "undeclared-scoring",
     );
 
     assert.strictEqual(
-      lawOf([when(isSixteen, [feedback, element("qti-exit-response", {}, [])]), matched]),
+      lawOf([when(isSixteen, [feedback, element("qti-exit-response", {}, [])]), matched], []),
       "undeclared-scoring",
     );
     assert.strictEqual(
-      lawOf([
-        element("qti-response-condition", {}, [
-          element("qti-response-if", {}, [isSixteen, feedback]),
-          element("qti-response-else", {}, [set("SCORE", one)]),
-        ]),
-      ]),
+      lawOf(
+        [
+          element("qti-response-condition", {}, [
+            element("qti-response-if", {}, [isSixteen, feedback]),
+            element("qti-response-else", {}, [set("SCORE", one)]),
+          ]),
+        ],
+        [],
+      ),
       "undeclared-scoring",
     );
   });

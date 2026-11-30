@@ -179,15 +179,15 @@ describe("com.alpha-1edtech.AlgebraicEquivalence", () => {
       no,
     );
     assert.deepStrictEqual(applied(single("boolean", true), textValue("string", "1")), no);
-    // The service held a pair, a directed pair and a point as their text: two names side by side
-    // read as a product, two numbers side by side as no expression.
     assert.deepStrictEqual(
       applied(single("pair", { first: text("A"), second: text("B") }), textValue("string", "B*A")),
       yes,
+      "the service held a pair as its text: two names side by side read as a product",
     );
     assert.deepStrictEqual(
       applied(single("point", { x: 3n, y: 4n }), textValue("string", "12")),
       no,
+      "the service held a point as its text: two numbers side by side read as no expression",
     );
     assert.deepStrictEqual(applied(single("duration", 2.5), textValue("string", "5/2")), yes);
     assert.deepStrictEqual(
@@ -196,6 +196,7 @@ describe("com.alpha-1edtech.AlgebraicEquivalence", () => {
         textValue("string", "x*y"),
       ),
       yes,
+      "the service held a directed pair as its text: two names side by side read as a product",
     );
     assert.deepStrictEqual(
       applied(nullOf({ base: "string", cardinality: "single" }), textValue("string", "1")),

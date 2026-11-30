@@ -325,13 +325,13 @@ const readLiteral = (operand: XmlElement): XmlElement => {
 
 /**
  * Fallback `text-entry-keys`: the keys a text-entry's text is compared with read as that text is.
+ * The interactions are the item body's alone, as the binding reads them (`compile/document.ts`,
+ * `interactionsOf(childNamed(root, "qti-item-body"))`): one in a modal feedback binds nothing.
  *
  * @param root - The item.
  * @returns The item, those keys read.
  */
 export const textEntryKeys = (root: XmlElement): XmlElement => {
-  // The item body's interactions alone, as the binding reads them (`compile/document.ts`,
-  // `interactionsOf(childNamed(root, "qti-item-body"))`): one in a modal feedback binds nothing.
   const bound = new Set(
     qtiChildren(root)
       .filter((child) => child.local === "qti-item-body")

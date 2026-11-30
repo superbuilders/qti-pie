@@ -108,9 +108,7 @@ const placePast = (element: XmlElement): number => {
 export const stringNumberComparison = (root: XmlElement): XmlElement => {
   const strings = singleStrings(root);
   let next = placePast(root);
-  let wrapped = false;
   const wrap = (operand: XmlElement): XmlElement => {
-    wrapped = true;
     const start = next;
     next += 1;
 
@@ -125,22 +123,19 @@ export const stringNumberComparison = (root: XmlElement): XmlElement => {
   };
   const visit = (element: XmlElement): XmlElement => {
     const comparison = element.namespace === qtiNamespace && numericComparisons.has(element.local);
-    let changed = false;
     const children = element.children.map((child): XmlNode => {
       if (child.kind !== "element") {
         return child;
       }
 
       const visited = visit(child);
-      const read = comparison && isSingleString(visited, strings) ? wrap(visited) : visited;
-      changed ||= read !== child;
 
-      return read;
+      return comparison && isSingleString(visited, strings) ? wrap(visited) : visited;
     });
+    const changed = children.some((child, index) => child !== element.children[index]);
 
     return changed ? { ...element, children } : element;
   };
-  const tree = visit(root);
 
-  return wrapped ? tree : root;
+  return visit(root);
 };

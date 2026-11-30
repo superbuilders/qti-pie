@@ -292,7 +292,9 @@ export const asyncScoreHandoff = (root: XmlElement): XmlElement => {
  * NULL, and the operator's own where neither is NULL. The two differ under `qti-not` alone: an
  * unanswered response is not equivalent, so `qti-not` of it is true, as the old service graded it.
  * An operator that also writes a `definition` is left as written: the core refuses a class that
- * disagrees with a definition (reading `class-keyed-operators`).
+ * disagrees with a definition (reading `class-keyed-operators`). An operand holding a custom
+ * operator gets no guard and is not copied, so an outside grader inside it is demanded once; its
+ * value is never NULL (the reply decoders always answer), so it needs none.
  *
  * @param root - The item.
  * @returns The item, its AlgebraicEquivalence operators NULL-safe and of two operands.
@@ -321,9 +323,6 @@ export const algebraicEquivalenceOperands = (root: XmlElement): XmlElement => {
       ]);
     }
 
-    // An operand holding a custom operator is not copied, so an outside grader inside it is
-    // demanded once; its value is never NULL (the reply decoders always answer), so it needs no
-    // guard.
     const guards = [first, second]
       .filter(
         (operand) =>

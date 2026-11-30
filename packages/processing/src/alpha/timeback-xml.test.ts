@@ -9,7 +9,12 @@
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { exhaust } from "@bjornpagen/testing/explore";
+import { requiredInSpace } from "@bjornpagen/testing/features";
+import { array, element, map } from "@bjornpagen/testing/gen";
+import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
+import { Duration, Effect, Formatter } from "effect";
 import {
   codemodContent,
   codemodTimeBack,
@@ -436,31 +441,51 @@ describe("TimeBack's dated content readings", () => {
     assert.strictEqual(wrong.kind === "graded" ? wrong.correct : undefined, false);
   });
 
-  it("grade a multiple-declared text entry as the one text it posts, right on any accepted text", () => {
-    const compiled = timeBack(
-      cases.find((each) => each.name.startsWith("a text entry bound to a multiple string"))?.xml ??
-        "",
-    );
-    const answer = (text: string) => {
-      const graded = gradedOnce(
-        compiled,
-        new Map([["RESPONSE", textValue("string", text)]]),
-        new Map(),
+  it.effect(
+    "grade a multiple-declared text entry as the one text it posts, right on any accepted text",
+    (ctx) => {
+      const compiled = timeBack(
+        cases.find((each) => each.name.startsWith("a text entry bound to a multiple string"))
+          ?.xml ?? "",
       );
 
-      return "failure" in graded
-        ? assert.fail("graded")
-        : summaryOf(compiled, graded.result, noGraderFeedback);
-    };
-    for (const [text, correct] of [
-      ["1.5", true],
-      ["1.50", true],
-      ["2", false],
-    ] as const) {
-      const summary = answer(text);
-      assert.strictEqual(summary.kind === "graded" ? summary.correct : undefined, correct, text);
-    }
-  });
+      return searched(
+        ctx,
+        exhaust(
+          {
+            box: "every text of one to four characters of 1, ., 5, 0 and 2, the item's two accepted texts 1.5 and 1.50 among them",
+            caseHang: Duration.seconds(30),
+            coverage: requiredInSpace<"right" | "wrong">(["right", "wrong"]),
+            generator: map(
+              array(element(["1", ".", "5", "0", "2"]), { max: 4, min: 1 }),
+              (characters) => characters.join(""),
+            ),
+            literal: Formatter.format,
+            oracle: {
+              kind: "specification",
+              name: "the item's rules as the old service ran them: SCORE 1, so right, where the posted text is one of the texts its qti-or matches, 1.5 and 1.50, each compared as text; else wrong",
+            },
+            suite: "processing/alpha/timeback-xml-multiple-text-entry",
+          },
+          (text, c) =>
+            Effect.sync(() => {
+              const right = text === "1.5" || text === "1.50";
+              c.note(right ? "right" : "wrong");
+              const graded = gradedOnce(
+                compiled,
+                new Map([["RESPONSE", textValue("string", text)]]),
+                new Map(),
+              );
+              const summary =
+                "failure" in graded
+                  ? assert.fail("graded")
+                  : summaryOf(compiled, graded.result, noGraderFeedback);
+              assert.strictEqual(summary.kind === "graded" ? summary.correct : undefined, right);
+            }),
+        ),
+      );
+    },
+  );
 
   it("grade a choice interaction written with QTI 2's responseIdentifier as its response's", () => {
     const compiled = timeBack(

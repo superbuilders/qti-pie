@@ -693,7 +693,8 @@ export const asyncScoreOperator = recordedOperator({
  * Each outside grader's scale, by the name its demands carry: what its score is out of as its
  * contract states it (the census row's `scale`, GRADER-FAMILY's registry), 1 or 100. Every
  * instance of the family has its census row (`outside-graders.census.test.ts` holds both ways), so
- * an instance with none is a defect of this module, refused where it loads.
+ * an instance with none is a defect of this module, refused where it loads. Several instances may
+ * share a generic name; they must share its scale, which the name keys.
  */
 const scales: ReadonlyMap<string, 1 | 100> = (() => {
   const byName = new Map<string, 1 | 100>();
@@ -709,7 +710,6 @@ const scales: ReadonlyMap<string, 1 | 100> = (() => {
       .map((row): readonly [string, 1 | 100] => [row.class, row.scale]),
   ];
   for (const [name, scale] of named) {
-    // Several instances may share a generic name; they must share its scale, which the name keys.
     invariant(
       (byName.get(name) ?? scale) === scale,
       `outside graders named ${name} share one scale`,

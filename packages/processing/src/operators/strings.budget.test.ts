@@ -16,7 +16,7 @@
 import type { Profiler } from "node:inspector";
 import { Session } from "node:inspector/promises";
 import { Matcher } from "@bjornpagen/grizzle-text/regex/match";
-import { afterEach, assert, describe, it, vi } from "vitest";
+import { assert, describe, it } from "vitest";
 import { compiledFrom, gradedOnce } from "#processing/test/xml.ts";
 import { textValue } from "#processing/value.ts";
 
@@ -66,6 +66,39 @@ const callsOf = async <A>(
   return [value, counted.map((site) => callsIn(result, site))];
 };
 
+/**
+ * The matchers a compiled item holds, each once: every `Matcher` its values reach, through its
+ * arrays, maps, sets and objects, as grading reads them.
+ *
+ * @param compiled - The compiled item.
+ * @returns Its matchers.
+ */
+const matchersIn = (compiled: unknown): readonly Matcher[] => {
+  const found = new Set<Matcher>();
+  const seen = new Set<unknown>();
+  const pending: unknown[] = [compiled];
+  while (pending.length > 0) {
+    const next = pending.pop();
+    if (next instanceof Matcher) {
+      found.add(next);
+      continue;
+    }
+
+    if (typeof next !== "object" || next === null || seen.has(next)) {
+      continue;
+    }
+
+    seen.add(next);
+    const members: Iterable<unknown> =
+      next instanceof Map || next instanceof Set ? next.values() : Object.values(next);
+    for (const member of members) {
+      pending.push(member);
+    }
+  }
+
+  return [...found];
+};
+
 const ns = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
 
 /**
@@ -91,11 +124,13 @@ const oneEditSpellings = (word: string): readonly string[] => {
   for (const [i] of letters.entries()) {
     out.add(spelled(letters.filter((_, j) => j !== i).map(either)));
     out.add(spelled(letters.map((l, j) => (j === i ? "[A-Za-z]" : either(l)))));
-    if (i + 1 < letters.length) {
-      const swapped = [...letters];
-      [swapped[i], swapped[i + 1]] = [letters[i + 1] ?? "", letters[i] ?? ""];
-      out.add(spelled(swapped.map(either)));
+    if (i + 1 >= letters.length) {
+      continue;
     }
+
+    const swapped = [...letters];
+    [swapped[i], swapped[i + 1]] = [letters[i + 1] ?? "", letters[i] ?? ""];
+    out.add(spelled(swapped.map(either)));
   }
 
   return [...out];
@@ -175,10 +210,6 @@ const answers: readonly string[] = [
 ];
 
 describe("qti-pattern-match's work budget", () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   it("reads, builds and determinizes each literal pattern once, at compile, and none of it at any grading", async () => {
     const session = new Session();
     session.connect();
@@ -187,7 +218,6 @@ describe("qti-pattern-match's work budget", () => {
     const once = patterns.length;
     const none = [0, 0, 0];
 
-    const made = vi.spyOn(Matcher, "of");
     const [compiled, compiling] = await callsOf(session, () => compiledFrom(item));
     assert.ok(compiled.ok, "the item compiles");
     assert.deepStrictEqual(
@@ -211,9 +241,7 @@ describe("qti-pattern-match's work budget", () => {
     assert.deepStrictEqual(grading, none, "no grading reads a pattern, builds an NFA or a matcher");
     assert.ok(new Set(scores).size > 1, "the patterns decide: the answers do not all score alike");
 
-    const matchers = made.mock.results.map((result) =>
-      result.type === "return" ? result.value : assert.fail("Matcher.of threw"),
-    );
+    const matchers = matchersIn(compiled.value);
     assert.strictEqual(matchers.length, once, "one matcher a pattern, each read at grading");
 
     const spent = (): number => matchers.reduce((n, matcher) => n + matcher.spent, 0);

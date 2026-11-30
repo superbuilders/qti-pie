@@ -150,7 +150,10 @@ const unscoredReply = (demand: Demand): GraderReply => ({
 /**
  * Decode an ExternalApiScore grader's reply: its `outcomes` object's score, the member named for
  * the outcome the operator sets, else `SCORE`, else `score`, a finite number; its feedback
- * `FEEDBACK` else `feedback` where it is non-empty text.
+ * `FEEDBACK` else `feedback` where it is non-empty text. A score that is no JSON number is read as
+ * the old service read it, through ECMAScript's Number (external-api-score.ts:186, "A score that is
+ * not a number compares as JavaScript compares it with a number"): "0.85" is 0.85, "85" 85, true 1,
+ * "" and false 0, "abc" and an object NaN.
  *
  * @param reply - The parsed body of the grader's 2xx answer, or `undefined` where there is none.
  * @param demand - The operator's demand.
@@ -170,10 +173,6 @@ export const externalApiReply = (reply: unknown, demand: Demand): GraderReply =>
 
   const feedback = present(member(outcomes, "FEEDBACK")) ?? present(member(outcomes, "feedback"));
 
-  // A score that is no JSON number is read as the old service read it, through ECMAScript's
-  // Number (external-api-score.ts:186, "A score that is not a number compares as JavaScript
-  // compares it with a number"): "0.85" is 0.85, "85" 85, true 1, "" and false 0, "abc" and an
-  // object NaN.
   return scoredReply(
     demand,
     Number(score),
@@ -210,7 +209,8 @@ const rationaleText = (rationale: unknown): string => {
 /**
  * Decode the free-response grader's reply: its `score`, a finite number; its feedback the
  * `rationale` of each member of its `outcomes`, one a line, where `outcomes` is a non-empty array
- * of objects (a rationale that is no text, number or boolean an empty line).
+ * of objects (a rationale that is no text, number or boolean an empty line). Rationales that join
+ * to no text but line breaks are no feedback, as a grader's empty text is none.
  *
  * @param reply - The parsed body of the grader's 2xx answer, or `undefined` where there is none.
  * @param demand - The operator's demand.
@@ -230,8 +230,6 @@ export const frqGraderReply = (reply: unknown, demand: Demand): GraderReply => {
         )
       : undefined;
 
-  // Rationales that join to no text but line breaks are no feedback, as a grader's empty text is
-  // none.
   const said = rationales?.join("\n");
 
   return scoredReply(demand, score, said === undefined || said.trim() === "" ? noFeedback : said);

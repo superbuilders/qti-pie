@@ -98,14 +98,32 @@ const itemXml = (responseType: string, declarations: string, rules: string): str
   `<qti-assessment-item xmlns="${ns}" identifier="scale-1" title="T" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="${responseType}"/>${declarations}<qti-item-body><p>Q <qti-text-entry-interaction response-identifier="RESPONSE"/></p></qti-item-body><qti-response-processing>${rules}</qti-response-processing></qti-assessment-item>`;
 
 /**
- * SCORE's declaration, out of `maximum`, mastered at `mastery` where given.
+ * SCORE's declaration, out of `maximum`, writing the attributes given after its normal-maximum.
  *
  * @param maximum - Its normal-maximum.
- * @param mastery - Its mastery-value, or none.
+ * @param attributes - Its further attributes, each with its leading space, or empty.
  * @returns The declaration.
  */
-const scoreOutOf = (maximum: number, mastery?: number): string =>
-  `<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-minimum="0" normal-maximum="${String(maximum)}"${mastery === undefined ? "" : ` mastery-value="${String(mastery)}"`}/>`;
+const scoreDeclaration = (maximum: number, attributes: string): string =>
+  `<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-minimum="0" normal-maximum="${String(maximum)}"${attributes}/>`;
+
+/**
+ * SCORE's declaration, out of `maximum`, with no mastery-value.
+ *
+ * @param maximum - Its normal-maximum.
+ * @returns The declaration.
+ */
+const scoreOutOf = (maximum: number): string => scoreDeclaration(maximum, "");
+
+/**
+ * SCORE's declaration, out of `maximum`, mastered at `mastery`.
+ *
+ * @param maximum - Its normal-maximum.
+ * @param mastery - Its mastery-value.
+ * @returns The declaration.
+ */
+const scoreMasteredOutOf = (maximum: number, mastery: number): string =>
+  scoreDeclaration(maximum, ` mastery-value="${String(mastery)}"`);
 
 /**
  * SCORE set straight from an operator.
@@ -212,7 +230,7 @@ const typed = (maximum: number, mastery: number | undefined): CompiledItem =>
   timeBack(
     itemXml(
       "float",
-      scoreOutOf(maximum, mastery),
+      mastery === undefined ? scoreOutOf(maximum) : scoreMasteredOutOf(maximum, mastery),
       `<qti-set-outcome-value identifier="SCORE"><qti-variable identifier="RESPONSE"/></qti-set-outcome-value>`,
     ),
   );
@@ -222,7 +240,12 @@ describe("the outside graders' scales", () => {
     const external = censusOperators.filter(
       (row) => row.class === "com.alpha-1edtech.ExternalApiScore",
     );
-    assert.deepStrictEqual([...new Set(external.map((row) => row.scale))], [1]);
+    assert.isNotEmpty(external, "the census lists ExternalApiScore instances");
+    assert.deepStrictEqual(
+      external.filter((row) => row.scale !== 1),
+      [],
+      "every ExternalApiScore is out of 1",
+    );
     for (const entry of outsideGraders) {
       const name = entry.key.kind === "sha256" ? entry.key.name : assert.fail("keyed by digest");
       const row = censusOperators.find(
@@ -270,13 +293,16 @@ describe("the outside graders' scales", () => {
 
 describe("an outside-graded item's reply, by the one reply rule", () => {
   it("replies an AP item out of 7 points 7 of 7 for the grader's full credit, the vendored content rule grader-points scaling the grader's verdict", () => {
+    /**
+     * The rules as stored: the grader's verdict straight into SCORE; STORE-DECLARE's grader-points,
+     * in the vendored codemod, scales it to the item's 7 points.
+     */
+    const stored = scoreFrom(scorer);
     const item = timeBack(
       itemXml(
         "string",
         `${scoreOutOf(7)}<qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>7</qti-value></qti-default-value></qti-outcome-declaration>`,
-        // As stored: the grader's verdict straight into SCORE; STORE-DECLARE's grader-points, in
-        // the vendored codemod, scales it to the item's 7 points.
-        scoreFrom(scorer),
+        stored,
       ),
     );
     const scored = (score: number): Reply =>
@@ -285,12 +311,17 @@ describe("an outside-graded item's reply, by the one reply rule", () => {
       );
     assert.deepStrictEqual(scored(1), [7, 7, true, "Correct"]);
     assert.deepStrictEqual(scored(0.5), [3.5, 7, false, "Incorrect"]);
-    // The vendored outside-grader-mastery states the old 0.7 in the item's points by the scaling's
-    // own arithmetic, so a grader's 0.7 lands on it exactly and is mastered; 0.69 is not.
-    assert.deepStrictEqual(scored(0.7), [(0.7 * 7) / 1, 7, true, "Correct"]);
-    assert.deepStrictEqual(scored(0.69), [(0.69 * 7) / 1, 7, false, "Incorrect"]);
-    // A reply past the grader's contract is held to it: never a score-bound failure, never 422.
-    assert.deepStrictEqual(scored(85), [7, 7, true, "Correct"]);
+    assert.deepStrictEqual(
+      scored(0.7),
+      [(0.7 * 7) / 1, 7, true, "Correct"],
+      "the vendored outside-grader-mastery states the old 0.7 in the item's points by the scaling's own arithmetic, so a grader's 0.7 lands on it exactly and is mastered",
+    );
+    assert.deepStrictEqual(scored(0.69), [(0.69 * 7) / 1, 7, false, "Incorrect"], "0.69 is not");
+    assert.deepStrictEqual(
+      scored(85),
+      [7, 7, true, "Correct"],
+      "a reply past the grader's contract is held to it: never a score-bound failure, never 422",
+    );
   });
 
   it("replies a grader's 0.5 on an item out of 1 as 0.5 of 1, short of full credit", () => {
@@ -347,7 +378,7 @@ describe("an outside-graded item's reply, by the one reply rule", () => {
           suite: "processing/alpha/timeback-grader-mastery",
         },
         ([score, correct]) => {
-          const item = timeBack(itemXml("string", scoreOutOf(1, 0.7), scoreFrom(scorer)));
+          const item = timeBack(itemXml("string", scoreMasteredOutOf(1, 0.7), scoreFrom(scorer)));
           const got = gradedThrough(item, (demand) =>
             externalApiReply({ outcomes: { SCORE: score } }, demand),
           );

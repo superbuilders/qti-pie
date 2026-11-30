@@ -121,14 +121,24 @@ const verdict = (compiled: CompiledItem, posted: string | readonly string[]): st
   return summary.correct ? "right" : "wrong";
 };
 
+/**
+ * Hold that a graph widget the core refuses for want of an image compiles on TimeBack's entry,
+ * where the codemod's `ggm-image` gives it one.
+ *
+ * @param xml - The widget's item.
+ * @param name - The widget, for the failure's message.
+ */
+const imagedOnTimeBack = (xml: string, name: string): void => {
+  const core = compiledFrom(xml);
+  assert.strictEqual(core.ok ? "compiled" : core.refusal.code, "element", name);
+  assert.strictEqual(timeBack(xml).kind, "item", name);
+  assert.include(codemodTimeBack(xml)?.fired ?? [], "ggm-image", name);
+};
+
 describe("TimeBack's graph widgets", () => {
   it("compile on TimeBack's entry where the core refuses them for want of an image", () => {
-    for (const xml of [point, line]) {
-      const core = compiledFrom(xml);
-      assert.strictEqual(core.ok ? "compiled" : core.refusal.code, "element");
-      assert.strictEqual(timeBack(xml).kind, "item");
-      assert.include(codemodTimeBack(xml)?.fired ?? [], "ggm-image");
-    }
+    imagedOnTimeBack(point, "the point widget");
+    imagedOnTimeBack(line, "the line widget");
   });
 
   it("grade the key right as one pair and as a list, another hotspot wrong, an undeclared one refused", () => {

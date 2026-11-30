@@ -145,7 +145,7 @@ const shown = (value: Value | undefined): string => {
 const outcomeOf = (
   compiled: CompiledItem,
   posted: Readonly<Record<string, string | readonly string[]>>,
-  outcome = "SCORE",
+  outcome: string,
 ): string => {
   const read = timeBackResponses(compiled, posted);
   if (read.kind !== "responses") {
@@ -160,6 +160,18 @@ const outcomeOf = (
   return shown(grade.result.outcomes.get(outcome));
 };
 
+/**
+ * The SCORE an answer, posted as TimeBack posts it, leaves.
+ *
+ * @param compiled - The item.
+ * @param posted - The posted responses.
+ * @returns Its value, shown.
+ */
+const scoreOf = (
+  compiled: CompiledItem,
+  posted: Readonly<Record<string, string | readonly string[]>>,
+): string => outcomeOf(compiled, posted, "SCORE");
+
 describe("the dated fallbacks over response processing's operands", () => {
   it("numeric-match-literal: a float response matched with a string literal compares numbers", () => {
     const compiled = timeBack(
@@ -171,11 +183,10 @@ describe("the dated fallbacks over response processing's operands", () => {
         ),
       ),
     );
-    // old: 21952 and 21,952 credited, a wrong number and no answer not
-    assert.strictEqual(outcomeOf(compiled, { RESPONSE: "21952" }), "1");
-    assert.strictEqual(outcomeOf(compiled, { RESPONSE: "21,952" }), "1");
-    assert.strictEqual(outcomeOf(compiled, { RESPONSE: "2224" }), "0");
-    assert.strictEqual(outcomeOf(compiled, {}), "0");
+    assert.strictEqual(scoreOf(compiled, { RESPONSE: "21952" }), "1", "old: 21952 credited");
+    assert.strictEqual(scoreOf(compiled, { RESPONSE: "21,952" }), "1", "old: 21,952 credited");
+    assert.strictEqual(scoreOf(compiled, { RESPONSE: "2224" }), "0", "old: a wrong number not");
+    assert.strictEqual(scoreOf(compiled, {}), "0", "old: no answer not");
   });
 
   it("numeric-match-literal: a string match of a float response compares numbers", () => {
@@ -188,9 +199,9 @@ describe("the dated fallbacks over response processing's operands", () => {
         ),
       ),
     );
-    assert.strictEqual(outcomeOf(compiled, { RESPONSE: "50" }), "1");
-    assert.strictEqual(outcomeOf(compiled, { RESPONSE: "50.00" }), "1");
-    assert.strictEqual(outcomeOf(compiled, { RESPONSE: "5" }), "0");
+    assert.strictEqual(scoreOf(compiled, { RESPONSE: "50" }), "1");
+    assert.strictEqual(scoreOf(compiled, { RESPONSE: "50.00" }), "1");
+    assert.strictEqual(scoreOf(compiled, { RESPONSE: "5" }), "0");
   });
 
   it("numeric-match-literal: a string response matched with an integer literal compares its text", () => {
@@ -201,8 +212,8 @@ describe("the dated fallbacks over response processing's operands", () => {
         scoredIf(`<qti-match>${variable}${literal("integer", "2")}</qti-match>`),
       ),
     );
-    assert.strictEqual(outcomeOf(compiled, { RESPONSE: "2" }), "1");
-    assert.strictEqual(outcomeOf(compiled, { RESPONSE: "3" }), "0");
+    assert.strictEqual(scoreOf(compiled, { RESPONSE: "2" }), "1");
+    assert.strictEqual(scoreOf(compiled, { RESPONSE: "3" }), "0");
   });
 
   it("numeric-match-literal: a string literal no number spells stays refused", () => {
@@ -224,9 +235,9 @@ describe("the dated fallbacks over response processing's operands", () => {
         ),
       ),
     );
-    assert.strictEqual(outcomeOf(compiled, { RESPONSE: "39" }), "1");
-    assert.strictEqual(outcomeOf(compiled, { RESPONSE: "38" }), "0");
-    assert.strictEqual(outcomeOf(compiled, {}), "0");
+    assert.strictEqual(scoreOf(compiled, { RESPONSE: "39" }), "1");
+    assert.strictEqual(scoreOf(compiled, { RESPONSE: "38" }), "0");
+    assert.strictEqual(scoreOf(compiled, {}), "0");
   });
 
   it("match-operand-run: a match of several literals credits each spelling of the key", () => {
@@ -239,11 +250,18 @@ describe("the dated fallbacks over response processing's operands", () => {
         ),
       ),
     );
-    // old: "-3" alone (the first two operands); the run's other spellings now earn it too
-    assert.strictEqual(outcomeOf(compiled, { RESPONSE: "-3" }), "1");
-    assert.strictEqual(outcomeOf(compiled, { RESPONSE: "-3.00" }), "1");
-    assert.strictEqual(outcomeOf(compiled, { RESPONSE: "3" }), "0");
-    assert.strictEqual(outcomeOf(compiled, {}), "0");
+    assert.strictEqual(
+      scoreOf(compiled, { RESPONSE: "-3" }),
+      "1",
+      "old: -3 alone, the first two operands, credited",
+    );
+    assert.strictEqual(
+      scoreOf(compiled, { RESPONSE: "-3.00" }),
+      "1",
+      "the run's other spellings now earn it too",
+    );
+    assert.strictEqual(scoreOf(compiled, { RESPONSE: "3" }), "0");
+    assert.strictEqual(scoreOf(compiled, {}), "0");
   });
 
   it("match-container-member: a multiple response matched with one choice reads membership", () => {
@@ -256,11 +274,11 @@ describe("the dated fallbacks over response processing's operands", () => {
         ),
       ),
     );
-    assert.strictEqual(outcomeOf(compiled, { RESPONSE: ["A", "B"] }), "1");
-    assert.strictEqual(outcomeOf(compiled, { RESPONSE: ["B", "A"] }), "1");
-    assert.strictEqual(outcomeOf(compiled, { RESPONSE: ["A", "B", "C"] }), "0");
-    assert.strictEqual(outcomeOf(compiled, { RESPONSE: ["A"] }), "0");
-    assert.strictEqual(outcomeOf(compiled, {}), "0");
+    assert.strictEqual(scoreOf(compiled, { RESPONSE: ["A", "B"] }), "1");
+    assert.strictEqual(scoreOf(compiled, { RESPONSE: ["B", "A"] }), "1");
+    assert.strictEqual(scoreOf(compiled, { RESPONSE: ["A", "B", "C"] }), "0");
+    assert.strictEqual(scoreOf(compiled, { RESPONSE: ["A"] }), "0");
+    assert.strictEqual(scoreOf(compiled, {}), "0");
   });
 
   it("member-single-container: membership in a single response reads it as a container of one", () => {
@@ -271,9 +289,9 @@ describe("the dated fallbacks over response processing's operands", () => {
         scoredIf(`<qti-member>${literal("identifier", "B")}${variable}</qti-member>`),
       ),
     );
-    assert.strictEqual(outcomeOf(compiled, { RESPONSE: "B" }), "1");
-    assert.strictEqual(outcomeOf(compiled, { RESPONSE: "A" }), "0");
-    assert.strictEqual(outcomeOf(compiled, {}), "0");
+    assert.strictEqual(scoreOf(compiled, { RESPONSE: "B" }), "1");
+    assert.strictEqual(scoreOf(compiled, { RESPONSE: "A" }), "0");
+    assert.strictEqual(scoreOf(compiled, {}), "0");
   });
 
   it("single-into-container-outcome: a multiple outcome set to a single value holds that value", () => {
@@ -284,7 +302,7 @@ describe("the dated fallbacks over response processing's operands", () => {
         `${scoredIf(`<qti-match>${variable}<qti-correct identifier="RESPONSE"/></qti-match>`)}<qti-set-outcome-value identifier="FEEDBACK_INLINE">${variable}</qti-set-outcome-value>`,
       ),
     );
-    assert.strictEqual(outcomeOf(compiled, { RESPONSE: "B" }), "1");
+    assert.strictEqual(scoreOf(compiled, { RESPONSE: "B" }), "1");
     assert.strictEqual(outcomeOf(compiled, { RESPONSE: "A" }, "FEEDBACK_INLINE"), "A");
   });
 
@@ -296,9 +314,9 @@ describe("the dated fallbacks over response processing's operands", () => {
         `<qti-response-condition>${branch("if", "1000", "1")}${branch("if", "1,000", "1")}<qti-response-else><qti-set-outcome-value identifier="SCORE">${literal("float", "0")}</qti-set-outcome-value></qti-response-else></qti-response-condition>`,
       ),
     );
-    assert.strictEqual(outcomeOf(compiled, { RESPONSE: "1000" }), "1");
-    assert.strictEqual(outcomeOf(compiled, { RESPONSE: "1,000" }), "1");
-    assert.strictEqual(outcomeOf(compiled, { RESPONSE: "100" }), "0");
+    assert.strictEqual(scoreOf(compiled, { RESPONSE: "1000" }), "1");
+    assert.strictEqual(scoreOf(compiled, { RESPONSE: "1,000" }), "1");
+    assert.strictEqual(scoreOf(compiled, { RESPONSE: "100" }), "0");
   });
 
   it("fractional-point: plotted points in halves compare as the old service's text", () => {
@@ -309,8 +327,8 @@ describe("the dated fallbacks over response processing's operands", () => {
         scoredIf(`<qti-match>${variable}<qti-correct identifier="RESPONSE"/></qti-match>`),
       ),
     );
-    assert.strictEqual(outcomeOf(compiled, { RESPONSE: ["3.5 -2", "-4 1.5", "0 -3"] }), "1");
-    assert.strictEqual(outcomeOf(compiled, { RESPONSE: ["0 -3", "3.5 -2", "-4 1.5"] }), "1");
-    assert.strictEqual(outcomeOf(compiled, { RESPONSE: ["3.5 -2", "-4 1.5"] }), "0");
+    assert.strictEqual(scoreOf(compiled, { RESPONSE: ["3.5 -2", "-4 1.5", "0 -3"] }), "1");
+    assert.strictEqual(scoreOf(compiled, { RESPONSE: ["0 -3", "3.5 -2", "-4 1.5"] }), "1");
+    assert.strictEqual(scoreOf(compiled, { RESPONSE: ["3.5 -2", "-4 1.5"] }), "0");
   });
 });

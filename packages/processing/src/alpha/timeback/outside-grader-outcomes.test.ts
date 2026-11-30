@@ -6,7 +6,13 @@
  * (no live grader URL, no stored item), each expectation the old service's (beyond-qti-2 0f3d7b96,
  * `external-api-score.ts`, `context.ts`'s `scoredBy`, `process.ts`'s `summarize`).
  */
+import { exhaust } from "@bjornpagen/testing/explore";
+import { requiredInSpace } from "@bjornpagen/testing/features";
+import { constant, element, oneOf } from "@bjornpagen/testing/gen";
+import type { Gen } from "@bjornpagen/testing/gen";
+import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
+import { Duration, Effect, Formatter, Option } from "effect";
 import { externalApiReply } from "#processing/alpha/operators/grader-replies.ts";
 import type { GraderReply } from "#processing/alpha/operators/grader-replies.ts";
 import { outsideGrader } from "#processing/alpha/operators/outside-graders.ts";
@@ -165,7 +171,9 @@ const replied = (item: CompiledItem, reply: GraderBody): Summary | string => {
  */
 const oneRuleSummary = (score: number | undefined, feedback: string | undefined): Summary => {
   const read = Math.min(Math.max(score ?? 0, 0), 1);
-  // Mastered at the old service's passing mark, which outside-grader-mastery declares: 0.7 of 1.
+  /**
+   * Mastered at the old service's passing mark, which outside-grader-mastery declares: 0.7 of 1.
+   */
   const correct = read >= 0.7;
 
   return {
@@ -208,9 +216,6 @@ const answers: readonly Answer[] = [
 ];
 
 /**
- * Every form under every answer.
- */
-/**
  * A grader's scores out of 100, which the forms that leave SCORE NULL or a record take as the old
  * service took them: its verdict stands, whatever SCORE's maximum.
  */
@@ -223,7 +228,7 @@ const hundreds: readonly Answer[] = [69, 70, 85, 100].map((score) => ({
 /**
  * Every form under every answer it takes as the old service did.
  */
-const [firstCase, ...otherCases] = [
+const formCases: readonly (Answer & { readonly xml: string })[] = [
   ...[lowercaseItem, fieldAttributeItem].flatMap((xml) =>
     [...answers, ...hundreds].map((answer) => ({ ...answer, xml })),
   ),
@@ -252,7 +257,7 @@ describe("TimeBack's AP essays, through the outside-grader outcome fallbacks", (
       ctx,
       {
         box: "each form × no reply, no score, both sides of 0.7, the scale's ends, a score under SCORE and under score, feedback, and (where SCORE is left NULL) scores out of 100",
-        members: [firstCase ?? assert.fail("a case"), ...otherCases],
+        members: [formCases[0] ?? assert.fail("a case"), ...formCases.slice(1)],
         oracle:
           "main's binding ruling 2026-11-29 (reading reply-summary); the grader's reply read as beyond-qti-2 0f3d7b96's external-api-score.ts read it",
         suite: "processing/alpha/timeback-ap-essays",
@@ -267,6 +272,23 @@ describe("TimeBack's AP essays, through the outside-grader outcome fallbacks", (
     ),
   );
 });
+
+/**
+ * A SCORE declaration of the null-score box: none, or one of a cardinality (empty for none written)
+ * and a base type.
+ */
+const scoreDeclarations: Gen<
+  Option.Option<{ readonly base: string; readonly cardinality: string }>
+> = oneOf([
+  constant(Option.none()),
+  (source) =>
+    Option.some({
+      base: source.draw(
+        element(["float", "integer", "string", "identifier", "boolean", "duration"]),
+      ),
+      cardinality: source.draw(element(["", "single", "multiple", "ordered"])),
+    }),
+]);
 
 /**
  * An item with no outside grader, its defaults and rules like the essays'.
@@ -459,21 +481,51 @@ describe("outside-grader-null-score and outside-grader-record-field on every pat
     });
   });
 
-  it("adds no rule to an item whose SCORE is no single number", () => {
-    for (const declaration of [
-      `<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="string"/>`,
-      `<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="identifier"/>`,
-      `<qti-outcome-declaration identifier="SCORE" cardinality="multiple" base-type="float"/>`,
-    ]) {
-      const root = rootOf(
-        itemXml(
-          `<qti-outcome-declaration identifier="API_RESPONSE" cardinality="record"/>${declaration}`,
-          askGrader,
+  it.effect(
+    "adds its rule to an item whose SCORE is a single number, and none to any other",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "SCORE undeclared, or declared with no cardinality or each of single, multiple and ordered, and each base type of float, integer, string, identifier, boolean and duration",
+            caseHang: Duration.seconds(30),
+            coverage: requiredInSpace<"added" | "left">(["added", "left"]),
+            generator: scoreDeclarations,
+            literal: Formatter.format,
+            oracle: {
+              kind: "specification",
+              name: "reading dated-timeback-fallbacks (outside-grader-null-score): the rule is added only where SCORE is declared a single float or integer, a declaration with no cardinality single (QTI 3.0.1 outcome declaration, cardinality single by default)",
+            },
+            suite: "processing/alpha/timeback-null-score-declarations",
+          },
+          (declaration, c) =>
+            Effect.sync(() => {
+              const root = rootOf(
+                itemXml(
+                  `<qti-outcome-declaration identifier="API_RESPONSE" cardinality="record"/>${Option.match(
+                    declaration,
+                    {
+                      onNone: () => "",
+                      onSome: ({ base, cardinality }) =>
+                        `<qti-outcome-declaration identifier="SCORE"${cardinality === "" ? "" : ` cardinality="${cardinality}"`} base-type="${base}"/>`,
+                    },
+                  )}`,
+                  askGrader,
+                ),
+              );
+              const numberScore = Option.exists(
+                declaration,
+                ({ base, cardinality }) =>
+                  (cardinality === "" || cardinality === "single") &&
+                  (base === "float" || base === "integer"),
+              );
+              c.note(numberScore ? "added" : "left");
+              assert.strictEqual(outsideGraderNullScore(root) === root, !numberScore);
+            }),
         ),
-      );
-      assert.strictEqual(outsideGraderNullScore(root), root);
-    }
-  });
+      ),
+  );
 });
 
 describe("outside-grader-unread-default and a later qti-default", () => {
@@ -486,15 +538,27 @@ describe("outside-grader-unread-default and a later qti-default", () => {
   });
 });
 
+/**
+ * Hold that the outside grader's fallbacks read an item once: applied to TimeBack's tree of it,
+ * which they have already read, they change nothing.
+ *
+ * @param xml - The item.
+ * @param form - Its form, for the failure's message.
+ */
+const appliedOnce = (xml: string, form: string): void => {
+  const once = timeBackTree(xml, rootOf);
+  assert.deepStrictEqual(
+    outsideGraderNullScore(outsideGraderUnreadDefault(outsideGraderRecordField(once))),
+    once,
+    form,
+  );
+};
+
 describe("the outside grader's fallbacks", () => {
   it("read an item once: a second application changes nothing", () => {
-    for (const xml of [lowercaseItem, emptyFieldItem, fieldAttributeItem]) {
-      const once = timeBackTree(xml, rootOf);
-      assert.deepStrictEqual(
-        outsideGraderNullScore(outsideGraderUnreadDefault(outsideGraderRecordField(once))),
-        once,
-      );
-    }
+    appliedOnce(lowercaseItem, "the first form, SCORE set to the field `score`");
+    appliedOnce(emptyFieldItem, "the second form, its defaults empty");
+    appliedOnce(fieldAttributeItem, "the third form, SCORE read by a `field` attribute");
   });
 });
 
@@ -512,11 +576,11 @@ describe("outside-grader-null-score and outside-grader-record-field", () => {
         `<qti-modal-feedback outcome-identifier="FEEDBACK_VISIBILITY" identifier="VISIBLE" show-hide="show"><math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mn>1</mn><mo>+</mo><mn>1</mn></mrow></math></qti-modal-feedback></qti-assessment-item>`,
       ),
     );
-    const places = (element: XmlElement): readonly number[] => [
-      element.start,
-      ...element.children.flatMap((child) => (child.kind === "element" ? places(child) : [])),
+    const places = (tree: XmlElement): readonly number[] => [
+      tree.start,
+      ...tree.children.flatMap((child) => (child.kind === "element" ? places(child) : [])),
     ];
-    const before = Math.max(...places(root));
+    const before = places(root).reduce((last, place) => Math.max(last, place));
     const after = places(
       outsideGraderNullScore(outsideGraderUnreadDefault(outsideGraderRecordField(root))),
     );

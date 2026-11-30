@@ -6,7 +6,13 @@
  * score contract of 2026-11-29 where it supersedes it. No grader URL of a live service appears
  * here: the outside graders are a synthetic instance of the family, in a test table.
  */
+import { exhaust } from "@bjornpagen/testing/explore";
+import { noCoverage, requiredInSpace } from "@bjornpagen/testing/features";
+import { boolean, constant, element, oneOf } from "@bjornpagen/testing/gen";
+import type { Gen } from "@bjornpagen/testing/gen";
+import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
+import { Duration, Effect, Formatter, Option } from "effect";
 import {
   externalApiReply,
   frqGraderReply,
@@ -176,10 +182,10 @@ const onlyDemand = (item: CompiledItem): Demand => {
  * some of TimeBack's stored items do: SCORE 1 where the answer is 4.6, else 0.
  *
  * @param attributes - The attributes each `qti-value` writes.
- * @param maximum - SCORE's `normal-maximum` attribute, written with its leading space, if any.
+ * @param maximum - SCORE's `normal-maximum` attribute, written with its leading space, or empty.
  * @returns The item's text.
  */
-const valued = (attributes: string, maximum = ""): string =>
+const valued = (attributes: string, maximum: string): string =>
   itemXml(
     `<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"${maximum}/>`,
     `<qti-response-condition><qti-response-if><qti-match><qti-variable identifier="RESPONSE"/><qti-value${attributes}>4.6</qti-value></qti-match><qti-set-outcome-value identifier="SCORE"><qti-value${attributes.replace("string", "float")}>1</qti-value></qti-set-outcome-value></qti-response-if><qti-response-else><qti-set-outcome-value identifier="SCORE"><qti-value${attributes.replace("string", "float")}>0</qti-value></qti-set-outcome-value></qti-response-else></qti-response-condition>`,
@@ -331,7 +337,7 @@ describe("the dated TimeBack fallbacks", () => {
     assert.strictEqual(core.ok ? undefined : core.refusal.code, "element");
 
     const item = compileTimeBackItem(
-      valued(' base-type="string"'),
+      valued(' base-type="string"', ""),
       rootOf,
       {
         sha256: "5".repeat(64),
@@ -366,7 +372,7 @@ describe("the dated TimeBack fallbacks", () => {
     });
 
     const untyped = compileTimeBackItem(
-      valued(""),
+      valued("", ""),
       rootOf,
       { sha256: "5".repeat(64) },
       graderHosts,
@@ -437,7 +443,9 @@ describe("com.alpha-1edtech.ExternalApiScore", () => {
             new Map([[demand.place, reply.answer]]),
           );
           const result = "failure" in grade ? grade : grade.result;
-          // The rules read the score held to the grader's scale, [0, 1]; the item is out of 1.
+          /**
+           * The score the rules read, held to the grader's scale, [0, 1]; the item is out of 1.
+           */
           const read = Math.min(score ?? 0, 1);
           assert.strictEqual(result.kind, "done");
           assert.deepStrictEqual(timeBackSummary(item, result, new Map([[demand.place, reply]])), {
@@ -772,25 +780,14 @@ const equivalence = (operands: string): string =>
   `<qti-custom-operator class="com.alpha-1edtech.AlgebraicEquivalence">${operands}</qti-custom-operator>`;
 
 /**
- * The SCORE an item's grade leaves for an answer, or for none.
+ * The SCORE an item's grade leaves for a response.
  *
  * @param item - The item.
- * @param answer - The response's text; none where it is unanswered.
+ * @param response - The response's value.
  * @returns SCORE.
  */
-const scoreFor = (item: CompiledItem, answer?: string): number | undefined => {
-  const grade = gradedOnce(
-    item,
-    new Map([
-      [
-        "RESPONSE",
-        answer === undefined
-          ? nullOf({ base: "string", cardinality: "single" })
-          : textValue("string", answer),
-      ],
-    ]),
-    new Map(),
-  );
+const scoreOfResponse = (item: CompiledItem, response: Value): number | undefined => {
+  const grade = gradedOnce(item, new Map([["RESPONSE", response]]), new Map());
   if ("failure" in grade) {
     return assert.fail(`failed: ${grade.failure.kind}`);
   }
@@ -801,7 +798,26 @@ const scoreFor = (item: CompiledItem, answer?: string): number | undefined => {
 };
 
 /**
- * An item handed off to the grader at a definition (none where undefined), a second AsyncScore
+ * The SCORE an item's grade leaves for an answer.
+ *
+ * @param item - The item.
+ * @param answer - The response's text.
+ * @returns SCORE.
+ */
+const scoreFor = (item: CompiledItem, answer: string): number | undefined =>
+  scoreOfResponse(item, textValue("string", answer));
+
+/**
+ * The SCORE an item's grade leaves where its response is unanswered.
+ *
+ * @param item - The item.
+ * @returns SCORE.
+ */
+const unansweredScore = (item: CompiledItem): number | undefined =>
+  scoreOfResponse(item, nullOf({ base: "string", cardinality: "single" }));
+
+/**
+ * An item handed off to the grader at a definition (none where it writes none), a second AsyncScore
  * after it, compiled as TimeBack's service compiles it.
  *
  * @param definition - The first AsyncScore's definition, as written.
@@ -809,18 +825,124 @@ const scoreFor = (item: CompiledItem, answer?: string): number | undefined => {
  * @returns The compiled item, or its refusal.
  */
 const handingOff = (
-  definition: string | undefined,
-  hosts: (host: string) => boolean = graderHosts,
+  definition: Option.Option<string>,
+  hosts: (host: string) => boolean,
 ): Checked<CompiledItem> =>
   compileTimeBackItem(
     itemXml(
       scoreOutOfOne,
-      `<qti-set-outcome-value identifier="SCORE"><qti-custom-operator class="com.alpha-1edtech.AsyncScore"${definition === undefined ? "" : ` definition="${definition}"`}/></qti-set-outcome-value><qti-set-outcome-value identifier="SCORE"><qti-custom-operator class="com.alpha-1edtech.AsyncScore" definition="https://grader.example/second"/></qti-set-outcome-value>`,
+      `<qti-set-outcome-value identifier="SCORE"><qti-custom-operator class="com.alpha-1edtech.AsyncScore"${Option.match(definition, { onNone: () => "", onSome: (written) => ` definition="${written}"` })}/></qti-set-outcome-value><qti-set-outcome-value identifier="SCORE"><qti-custom-operator class="com.alpha-1edtech.AsyncScore" definition="https://grader.example/second"/></qti-set-outcome-value>`,
     ),
     rootOf,
     { sha256: "6".repeat(64) },
     hosts,
   );
+
+/**
+ * A SCORE declaration of the hand-off box: none, or one of a cardinality and a base type.
+ */
+const scoreDeclarations: Gen<
+  Option.Option<{ readonly base: string; readonly cardinality: string }>
+> = oneOf([
+  constant(Option.none()),
+  (source) =>
+    Option.some({
+      base: source.draw(element(["float", "integer", "string", "identifier", "boolean"])),
+      cardinality: source.draw(element(["single", "multiple", "ordered"])),
+    }),
+]);
+
+/**
+ * A case of the grader-URL box: the first AsyncScore's definition, and whether the service hands
+ * off to every host, so a refusal there is the URL's own, never the host list's.
+ */
+interface GraderCase {
+  readonly definition: Option.Option<string>;
+  readonly everyHost: boolean;
+}
+
+/**
+ * A definition of the grader-URL box: none, an empty one, a text that is no URL, or a scheme,
+ * credentials, a host, a port and a path.
+ */
+const graderDefinitions: Gen<Option.Option<string>> = oneOf([
+  constant(Option.none()),
+  constant(Option.some("")),
+  constant(Option.some("no url")),
+  (source) =>
+    Option.some(
+      [
+        source.draw(element(["https", "HTTPS", "http"])),
+        "://",
+        source.draw(element(["", "user@"])),
+        source.draw(
+          element([
+            "grader.example",
+            "a.grader-host.example",
+            "unlisted.example",
+            "grader",
+            "10.0.0.1",
+            "127.1",
+            "0x7f.0.0.1",
+            "[::1]",
+            "LocalHost",
+            " grader.example",
+          ]),
+        ),
+        source.draw(element(["", ":443", ":99999"])),
+        source.draw(element(["/async", ""])),
+      ].join(""),
+    ),
+]);
+
+/**
+ * Draw a case of the grader-URL box.
+ */
+const graderCases: Gen<GraderCase> = (source) => ({
+  definition: source.draw(graderDefinitions),
+  everyHost: source.draw(boolean),
+});
+
+/**
+ * Whether a label is a decimal number, as the WHATWG URL parser writes each label of an IPv4
+ * address.
+ *
+ * @param label - The label.
+ * @returns Whether it is.
+ */
+const isDecimal = (label: string): boolean => label !== "" && Number.isSafeInteger(Number(label));
+
+/**
+ * Whether the old service handed an attempt off to a definition's grader, the rule read from its
+ * grader-urls.ts apart from the code under test: the definition is a URL by the WHATWG parser
+ * (which refuses a space in the host and a port past 65535, lower-cases the host and writes every
+ * IPv4 spelling in decimal), https, with no credentials, its host no IP address (no IPv6 literal,
+ * not every label a decimal), not localhost, of two labels or more, and one the service hands off
+ * to.
+ *
+ * @param written - The definition, none where the operator writes none.
+ * @param hosts - The hosts the service hands off to.
+ * @returns Whether it is handed off.
+ */
+const handedOff = (written: Option.Option<string>, hosts: (host: string) => boolean): boolean => {
+  const definition = Option.getOrElse(written, () => "");
+  if (!URL.canParse(definition)) {
+    return false;
+  }
+
+  const { hostname, password, protocol, username } = new URL(definition);
+
+  return (
+    protocol === "https:" &&
+    username === "" &&
+    password === "" &&
+    !hostname.startsWith("[") &&
+    !hostname.split(".").every(isDecimal) &&
+    hostname !== "localhost" &&
+    hostname.includes(".") &&
+    hosts(hostname)
+  );
+};
 
 describe("the old service's reading of its own operators", () => {
   it("drops AsyncScore's and FRQGraderScore's operands, which the old service never read", () => {
@@ -844,8 +966,10 @@ describe("the old service's reading of its own operators", () => {
 
   it("hands an AsyncScore item off to its first AsyncScore's grader, whatever else it holds", () => {
     const first = "https://grader.example/first";
-    // Rules the core refuses (no SCORE above 0 is ever set: undeclared-scoring), a second grader,
-    // and the hand-off unreachable: the old service handed off before it read any of them.
+    /**
+     * Rules the core refuses (no SCORE above 0 is ever set: undeclared-scoring), a second grader,
+     * and the hand-off unreachable: the old service handed off before it read any of them.
+     */
     const xml = itemXml(
       `<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>`,
       `<qti-response-condition><qti-response-if><qti-is-null><qti-base-value base-type="string">x</qti-base-value></qti-is-null><qti-set-outcome-value identifier="SCORE"><qti-custom-operator class="com.alpha-1edtech.AsyncScore" definition="${first}"><qti-variable identifier="RESPONSE"/></qti-custom-operator></qti-set-outcome-value></qti-response-if></qti-response-condition><qti-response-condition><qti-response-if><qti-not><qti-match><qti-custom-operator class="com.alpha-1edtech.AsyncScore" definition="https://grader.example/second"/><qti-variable identifier="UNDECLARED"/></qti-match></qti-not><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value></qti-response-if></qti-response-condition>`,
@@ -857,50 +981,75 @@ describe("the old service's reading of its own operators", () => {
     assert.strictEqual(demand.operator, "com.alpha-1edtech.AsyncScore");
   });
 
-  it("hands off whatever SCORE the item declares, or none", () => {
-    const url = "https://grader.example/async";
-    const rules = `<qti-set-outcome-value identifier="SCORE"><qti-custom-operator class="com.alpha-1edtech.AsyncScore" definition="${url}"/></qti-set-outcome-value>`;
-    for (const declarations of [
-      "",
-      `<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="integer"/>`,
-      `<qti-outcome-declaration identifier="SCORE" cardinality="multiple" base-type="string"/>`,
-    ]) {
-      const demand = onlyDemand(timeBack(itemXml(declarations, rules)));
-      assert.strictEqual(demand.site.definition, url);
-    }
-  });
+  it.effect("hands off whatever SCORE the item declares, or none", (ctx) =>
+    searched(
+      ctx,
+      exhaust(
+        {
+          box: "SCORE undeclared, or declared of each cardinality (single, multiple, ordered) and each base type (float, integer, string, identifier, boolean)",
+          caseHang: Duration.seconds(30),
+          coverage: noCoverage,
+          generator: scoreDeclarations,
+          literal: Formatter.format,
+          oracle: {
+            kind: "specification",
+            name: "beyond-qti-2 async-score.ts `asyncScoreHandoff`: the old service handed off before it read any declaration, so every item holding an AsyncScore is handed off to its first AsyncScore's grader",
+          },
+          suite: "processing/alpha/timeback-handoff-declarations",
+        },
+        (declaration) =>
+          Effect.sync(() => {
+            const url = "https://grader.example/async";
+            const rules = `<qti-set-outcome-value identifier="SCORE"><qti-custom-operator class="com.alpha-1edtech.AsyncScore" definition="${url}"/></qti-set-outcome-value>`;
+            const declarations = Option.match(declaration, {
+              onNone: () => "",
+              onSome: ({ base, cardinality }) =>
+                `<qti-outcome-declaration identifier="SCORE" cardinality="${cardinality}" base-type="${base}"/>`,
+            });
+            const demand = onlyDemand(timeBack(itemXml(declarations, rules)));
+            assert.strictEqual(demand.site.definition, url);
+          }),
+      ),
+    ),
+  );
 
-  it("refuses at compile each grader URL the old service refused before it handed off", () => {
-    for (const refused of [
-      undefined,
-      "",
-      "no url",
-      "http://grader.example/async",
-      "https://10.0.0.1/async",
-      "https://[::1]/async",
-      "https://LocalHost/async",
-      "https://127.1/async",
-      "https://0x7f.0.0.1/async",
-      "https://user@grader.example/async",
-      "https:// grader.example/async",
-      "https://unlisted.example/async",
-      "https://grader.example:99999/async",
-    ]) {
-      // Every host allowed, so each refusal is the URL's own, never the host list's.
-      const item = handingOff(
-        refused,
-        refused?.includes("unlisted") === true ? graderHosts : () => true,
-      );
-      assert.strictEqual(item.ok ? "compiled" : item.refusal.code, "attribute", String(refused));
-      assert.strictEqual(item.ok ? undefined : refusalStatus(item.refusal.code), 422);
-    }
-
-    const named = handingOff("https://grader.example/async");
-    assert.strictEqual(
-      named.ok ? named.value.handoff?.site.definition : undefined,
-      "https://grader.example/async",
-    );
-  });
+  it.effect(
+    "refuses at compile each grader URL the old service refused before it handed off, and hands off to every other",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "no definition, an empty one, no URL, and every URL of a scheme (https, HTTPS, http), credentials or none, a host (two listed, one unlisted, one label, three IPv4 spellings, an IPv6 literal, localhost in capitals, a space before the name), no port, 443 or 99999, and /async or no path; each under the service's host list and under every host allowed",
+            caseHang: Duration.seconds(30),
+            coverage: requiredInSpace<"handed off" | "refused">(["handed off", "refused"]),
+            generator: graderCases,
+            literal: Formatter.format,
+            oracle: {
+              kind: "specification",
+              name: "beyond-qti-2 grader-urls.ts `graderUrlRefusal`, read through the WHATWG URL parser: refused where there is no URL, it is not https, or its host is an IP address, localhost or off the host list; and the odd forms no grader writes refused too (credentials, white space, one label); a refusal is a 422",
+            },
+            suite: "processing/alpha/timeback-grader-urls",
+          },
+          ({ definition, everyHost }, c) =>
+            Effect.sync(() => {
+              const hosts = everyHost ? () => true : graderHosts;
+              const item = handingOff(definition, hosts);
+              if (handedOff(definition, hosts)) {
+                c.note("handed off");
+                assert.strictEqual(
+                  item.ok ? item.value.handoff?.site.definition : item.refusal.code,
+                  Option.getOrElse(definition, () => assert.fail("a handed-off case writes a URL")),
+                );
+              } else {
+                c.note("refused");
+                assert.strictEqual(item.ok ? "compiled" : item.refusal.code, "attribute");
+                assert.strictEqual(item.ok ? undefined : refusalStatus(item.refusal.code), 422);
+              }
+            }),
+        ),
+      ),
+  );
 
   it("is false, never NULL, where an AlgebraicEquivalence operand is NULL", () => {
     const not = timeBack(
@@ -911,8 +1060,11 @@ describe("the old service's reading of its own operators", () => {
         ),
       ),
     );
-    // Unanswered: not equivalent, so its negation holds, as the old service graded it.
-    assert.strictEqual(scoreFor(not), 1);
+    assert.strictEqual(
+      unansweredScore(not),
+      1,
+      "unanswered: not equivalent, so its negation holds, as the old service graded it",
+    );
     assert.strictEqual(scoreFor(not, "3(m+7)"), 0);
     assert.strictEqual(scoreFor(not, "3m+7"), 1);
 
@@ -926,7 +1078,7 @@ describe("the old service's reading of its own operators", () => {
         ),
       ),
     );
-    assert.strictEqual(scoreFor(plain), 0);
+    assert.strictEqual(unansweredScore(plain), 0);
     assert.strictEqual(scoreFor(plain, "3(m+7)"), 1);
 
     const second = timeBack(
@@ -937,7 +1089,7 @@ describe("the old service's reading of its own operators", () => {
         ),
       ),
     );
-    assert.strictEqual(scoreFor(second), 1);
+    assert.strictEqual(unansweredScore(second), 1);
     assert.strictEqual(scoreFor(second, "3(m+7)"), 0);
   });
 

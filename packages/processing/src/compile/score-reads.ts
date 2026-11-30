@@ -157,7 +157,9 @@ const elementsUnder = (roots: readonly XmlElement[]): readonly XmlElement[] => {
   const pending = [...roots];
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
     found.push(next);
-    pending.push(...qtiChildren(next));
+    for (const child of qtiChildren(next)) {
+      pending.push(child);
+    }
   }
 
   return found;
@@ -254,13 +256,15 @@ export const scoreReadMappings = (
     grown = false;
     for (const site of sites) {
       const reaches = !inert(site) || (site.target !== undefined && reaching.has(site.target));
-      if (!relevant.has(site) && reaches) {
-        relevant.add(site);
-        grown = true;
-        for (const element of elementsUnder([...site.evaluated, ...site.guards])) {
-          for (const name of namesRead(element)) {
-            reaching.add(name);
-          }
+      if (relevant.has(site) || !reaches) {
+        continue;
+      }
+
+      relevant.add(site);
+      grown = true;
+      for (const element of elementsUnder([...site.evaluated, ...site.guards])) {
+        for (const name of namesRead(element)) {
+          reaching.add(name);
         }
       }
     }

@@ -56,14 +56,16 @@ const closureOf = (entries: readonly string[]): ReadonlyMap<string, string> => {
   const sources = new Map<string, string>();
   const pending = [...entries];
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    if (!sources.has(next)) {
-      const source = readFileSync(next, "utf8");
-      sources.set(next, source);
-      for (const match of source.matchAll(specifier)) {
-        const file = resolved(next, match[1] ?? "");
-        if (file !== undefined) {
-          pending.push(file);
-        }
+    if (sources.has(next)) {
+      continue;
+    }
+
+    const source = readFileSync(next, "utf8");
+    sources.set(next, source);
+    for (const match of source.matchAll(specifier)) {
+      const file = resolved(next, match[1] ?? "");
+      if (file !== undefined) {
+        pending.push(file);
       }
     }
   }

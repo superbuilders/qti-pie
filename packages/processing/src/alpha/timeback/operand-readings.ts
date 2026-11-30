@@ -45,10 +45,11 @@
  *
  * @module
  */
+import { regex } from "arkregex";
 import { typedNumber } from "#processing/alpha/timeback-responses.ts";
 import { readValue, writeValue } from "#processing/lexical.ts";
 import { attributeOf, qtiChildren, qtiNamespace, textOf } from "#processing/xml.ts";
-import type { XmlAttribute, XmlElement, XmlNode } from "#processing/xml.ts";
+import type { XmlElement, XmlNode } from "#processing/xml.ts";
 
 /**
  * A variable's declared type.
@@ -170,11 +171,7 @@ const placePast = (element: XmlElement): number => {
 /**
  * A maker of new QTI elements, each at its own place past the tree's.
  */
-type Make = (
-  local: string,
-  children: readonly XmlNode[],
-  attributes?: readonly XmlAttribute[],
-) => XmlElement;
+type Make = (local: string, children: readonly XmlNode[]) => XmlElement;
 
 /**
  * A maker of new elements for a tree.
@@ -185,11 +182,11 @@ type Make = (
 const makerFor = (root: XmlElement): Make => {
   let next = placePast(root);
 
-  return (local, children, attributes = []) => {
+  return (local, children) => {
     const start = next;
     next += 1;
 
-    return { attributes, children, kind: "element", local, namespace: qtiNamespace, start };
+    return { attributes: [], children, kind: "element", local, namespace: qtiNamespace, start };
   };
 };
 
@@ -202,17 +199,10 @@ const makerFor = (root: XmlElement): Make => {
  * @returns The tree.
  */
 const mapped = (element: XmlElement, map: (element: XmlElement) => XmlElement): XmlElement => {
-  let changed = false;
-  const children = element.children.map((child): XmlNode => {
-    if (child.kind !== "element") {
-      return child;
-    }
-
-    const next = mapped(child, map);
-    changed ||= next !== child;
-
-    return next;
-  });
+  const children = element.children.map((child): XmlNode =>
+    child.kind === "element" ? mapped(child, map) : child,
+  );
+  const changed = children.some((child, index) => child !== element.children[index]);
 
   return map(changed ? { ...element, children } : element);
 };
@@ -626,18 +616,34 @@ const readAsText = (root: XmlElement, identifier: string): boolean => {
 };
 
 /**
+ * The white space between a point's two coordinates.
+ */
+const coordinateSpace = regex("\\s+", "u");
+
+/**
+ * A coordinate that is a number: a sign, then digits with an optional point and fraction, or a
+ * point and a fraction.
+ */
+const numberCoordinate = regex("^[+-]?(?:\\d+\\.?\\d*|\\.\\d+)$", "u");
+
+/**
+ * A coordinate that is an integer: a sign, then digits.
+ */
+const integerCoordinate = regex("^[+-]?\\d+$", "u");
+
+/**
  * Whether a point's text holds a coordinate that is a number but no integer.
  *
  * @param text - The text.
  * @returns Whether it does.
  */
 const fractional = (text: string): boolean => {
-  const parts = text.trim().split(/\s+/u);
+  const parts = text.trim().split(coordinateSpace);
 
   return (
     parts.length === 2 &&
-    parts.every((part) => /^[+-]?(?:\d+\.?\d*|\.\d+)$/u.test(part)) &&
-    parts.some((part) => !/^[+-]?\d+$/u.test(part))
+    parts.every((part) => numberCoordinate.test(part)) &&
+    parts.some((part) => !integerCoordinate.test(part))
   );
 };
 
@@ -672,7 +678,6 @@ const customBound = (root: XmlElement, identifier: string): boolean => {
 export const fractionalPoint = (root: XmlElement): XmlElement => {
   const values = (element: XmlElement): readonly XmlElement[] =>
     qtiChildren(element).flatMap((child) => (isQti(child, "qti-value") ? [child] : values(child)));
-  let changed = false;
   const children = root.children.map((child): XmlNode => {
     if (
       child.kind !== "element" ||
@@ -688,8 +693,6 @@ export const fractionalPoint = (root: XmlElement): XmlElement => {
       return child;
     }
 
-    changed = true;
-
     return {
       ...child,
       attributes: child.attributes.map((attribute) =>
@@ -699,6 +702,7 @@ export const fractionalPoint = (root: XmlElement): XmlElement => {
       ),
     };
   });
+  const changed = children.some((child, index) => child !== root.children[index]);
 
   return changed ? { ...root, children } : root;
 };

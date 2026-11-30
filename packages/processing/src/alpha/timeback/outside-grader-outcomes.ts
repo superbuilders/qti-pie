@@ -215,9 +215,9 @@ export const outsideGraderUnreadDefault = (root: XmlElement): XmlElement => {
  * @returns The place.
  */
 const lastPlace = (element: XmlElement): number =>
-  Math.max(
+  element.children.reduce(
+    (last, child) => Math.max(last, child.kind === "element" ? lastPlace(child) : 0),
     element.start,
-    ...element.children.map((child) => (child.kind === "element" ? lastPlace(child) : 0)),
   );
 
 /**
@@ -314,8 +314,10 @@ export const outsideGraderNullScore = (root: XmlElement): XmlElement => {
     return root;
   }
 
-  // Places past every node's of the document (pantry numbers its text and other nodes too), so no
-  // place the item names moves or is shared.
+  /**
+   * Places past every node's of the document (pantry numbers its text and other nodes too), so no
+   * place the item names moves or is shared.
+   */
   let past = Math.max(lastPlace(root), root.start + nodeCount(root));
   const zeroRule = (): XmlElement => {
     const at = past;
@@ -331,9 +333,12 @@ export const outsideGraderNullScore = (root: XmlElement): XmlElement => {
     ]);
   };
 
-  // Every path of the processing ends at a `qti-exit-response` or at its end: the rule stands
-  // before each exit, at any depth (in a condition's branches and in a fragment), and last, once
-  // each (so a second application adds none).
+  /**
+   * Every path of the processing ends at a `qti-exit-response` or at its end: the rule stands
+   * before each exit, at any depth (in a condition's branches and in a fragment), and last, once
+   * each (so a second application adds none). A fragment's rules run in its place (the core's
+   * `spliced`, the old service's response-rules.ts), so an exit inside it ends the processing too.
+   */
   const guarded = (rules: readonly XmlNode[], last: boolean): readonly XmlNode[] => {
     const out: XmlNode[] = [];
     const previous = (): XmlNode | undefined => out.findLast((node) => node.kind === "element");
@@ -342,13 +347,11 @@ export const outsideGraderNullScore = (root: XmlElement): XmlElement => {
         out.push(node);
       } else if (node.local === "qti-exit-response") {
         const before = previous();
-        out.push(
-          ...(before?.kind === "element" && isNullScoreRule(before) ? [] : [zeroRule()]),
-          node,
-        );
+        if (!(before?.kind === "element" && isNullScoreRule(before))) {
+          out.push(zeroRule());
+        }
+        out.push(node);
       } else if (node.local === "qti-response-processing-fragment") {
-        // A fragment's rules run in its place (the core's `spliced`, the old service's
-        // response-rules.ts), so an exit inside it ends the processing too.
         out.push({ ...node, children: guarded(node.children, false) });
       } else if (node.local === "qti-response-condition") {
         out.push({
@@ -425,8 +428,10 @@ export const outsideGraderRecordField = (root: XmlElement): XmlElement => {
     return root;
   }
 
-  // Each element is read with the rules that run from its top-level rule on, its own among them:
-  // the rules that can read what it sets.
+  /**
+   * Each element is read with the rules that run from its top-level rule on, its own among them:
+   * the rules that can read what it sets.
+   */
   const read = (element: XmlElement, from: readonly XmlElement[]): XmlElement => {
     if (isFieldRead(element, records)) {
       return {
