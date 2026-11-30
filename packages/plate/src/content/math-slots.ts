@@ -30,12 +30,18 @@
  * "Slots sized in the formula's em are AlphaTest parity, and 38 px is above WCAG 2.5.8's 24 px
  * floor").
  *
+ * Which interactions and gaps a formula draws is one rule, {@link slotRun}, read by every reader
+ * of a page alike: the server shell's walk, which draws them (`slotsIn` in
+ * `#plate/ui/item/content.tsx`, over the redacted body: `redactedSlots` in
+ * `#plate/ui/item/reach.ts`); read-aloud's references, which stand no control beside one
+ * (`#plate/read-aloud/references.ts`); and the said parts, which say a drawn box nowhere it is
+ * written (`#plate/speech/said.ts`, over the source). Each reader gives the rule its own tree
+ * through a {@link SlotTree}, which says what each node is to the rule and decides nothing.
+ *
  * @module
  */
 import { Array as Arr, Option } from "effect";
-import type { MathElement } from "#plate/content/mathml.ts";
 import type { BodyElement, Interaction, RedactedLevel, RedactedNode } from "#plate/model/item.ts";
-import { isInteraction } from "#plate/model/interactions.ts";
 
 /**
  * A slot's size in MathJax's em: its width, and how far it reaches above and below the baseline.
@@ -125,40 +131,6 @@ export type SlotTarget =
 export type SlotScope = "body" | "owned";
 
 /**
- * Count the slots formulas hold, by the `id` each names: every `mspace` whose `xref` names an id,
- * at any depth.
- *
- * @param formulas The formulas, each its `math` element.
- * @returns How many slots name each id.
- */
-export const slotNames = (
-  formulas: readonly MathElement<unknown>[],
-): ReadonlyMap<string, number> => {
-  const named = new Map<string, number>();
-  const visit = (element: MathElement<unknown>): void => {
-    for (const child of element.children) {
-      if (child.kind !== "element") {
-        continue;
-      }
-
-      const xref = child.attributes.find(({ name }) => name === "xref")?.value;
-
-      if (child.local === "mspace" && xref !== undefined) {
-        named.set(xref, (named.get(xref) ?? 0) + 1);
-      }
-
-      visit(child);
-    }
-  };
-
-  for (const formula of formulas) {
-    visit(formula);
-  }
-
-  return named;
-};
-
-/**
  * Count the characters of body nodes' text, at any depth below elements, its ends trimmed.
  *
  * @param nodes The nodes.
@@ -179,74 +151,304 @@ const textLengthOf = (nodes: readonly RedactedNode[]): number => {
 };
 
 /**
- * Find what among body nodes a formula can draw in its slot, where they stand: in a body, each Text
- * Entry and Inline Choice with an `id`; in an interaction's own content, each `qti-gap` with an
- * `id`; each with its slot's size. Below elements and containers, never in an interaction's own
- * content, whose own walk finds its own.
+ * Give the box a formula of a body can draw that an interaction of the redacted body is, with its
+ * slot's size: a Text Entry or an Inline Choice that writes an `id`.
  *
- * @param nodes The body nodes.
- * @param scope Where they stand.
- * @returns Each target's id and the target.
+ * @param node The interaction.
+ * @returns Its `id` and its target, none for an interaction of any other kind or with no `id`.
  */
-export const slotTargets = (
-  nodes: readonly RedactedNode[],
-  scope: SlotScope,
-): readonly (readonly [string, SlotTarget])[] =>
-  nodes.flatMap((node): readonly (readonly [string, SlotTarget])[] => {
-    if (isInteraction(node)) {
-      if (scope !== "body" || Option.isNone(node.id)) {
-        return [];
-      }
+export const boxTarget = (
+  node: Interaction<RedactedLevel>,
+): readonly [id: string, target: SlotTarget] | undefined => {
+  if (Option.isNone(node.id)) {
+    return undefined;
+  }
 
-      if (node.kind === "inline-choice") {
-        const longest = Arr.reduce(
-          node.choices.map(({ content }) => textLengthOf(content)),
-          0,
-          (most, each) => Math.max(most, each),
-        );
+  if (node.kind === "inline-choice") {
+    const longest = Arr.reduce(
+      node.choices.map(({ content }) => textLengthOf(content)),
+      0,
+      (most, each) => Math.max(most, each),
+    );
 
-        return [[node.id.value, { kind: "interaction", node, size: inlineChoiceSlot(longest) }]];
-      }
+    return [node.id.value, { kind: "interaction", node, size: inlineChoiceSlot(longest) }];
+  }
 
-      return node.kind === "text-entry"
-        ? [[node.id.value, { kind: "interaction", node, size: textEntrySlot(node.expectedLength) }]]
-        : [];
-    }
+  return node.kind === "text-entry"
+    ? [node.id.value, { kind: "interaction", node, size: textEntrySlot(node.expectedLength) }]
+    : undefined;
+};
 
-    if (node.kind === "container") {
-      return slotTargets(node.children, scope);
-    }
+/**
+ * A formula's elements as the slot rule reads them: each element's children that are elements
+ * (none inside an `annotation-xml`, whose content is body content), its local name, and the
+ * `xref` it writes.
+ *
+ * @template M The formula's element.
+ */
+export interface MathView<M> {
+  readonly children: (element: M) => readonly M[];
+  readonly local: (element: M) => string;
+  readonly xref: (element: M) => string | undefined;
+}
 
-    if (node.kind !== "element") {
-      return [];
-    }
+/**
+ * Give the `id`s a formula's slots name, one for each slot, in document order: every `mspace`
+ * below it that writes an `xref`, at any depth.
+ *
+ * @template M The formula's element.
+ * @param formula The formula's `math` element.
+ * @param view How its elements are read.
+ * @returns The ids, one for each slot.
+ */
+export const slotsOf = <M>(formula: M, view: MathView<M>): readonly string[] =>
+  view.children(formula).flatMap((child) => {
+    const xref = view.xref(child);
 
-    const id = node.attributes.find(({ name }) => name === "id")?.value;
-    const own: readonly (readonly [string, SlotTarget])[] =
-      scope === "owned" && node.tag === "qti-gap" && id !== undefined
-        ? [[id, { kind: "gap", node, size: gapSlot }]]
-        : [];
-
-    return [...own, ...slotTargets(node.children, scope)];
+    return [
+      ...(view.local(child) === "mspace" && xref !== undefined ? [xref] : []),
+      ...slotsOf(child, view),
+    ];
   });
 
 /**
- * Plan the slots of a run of content: each target of the run ({@link slotTargets}) that exactly one
- * slot of the run's formulas names ({@link slotNames}). One named by no slot stays where it stands;
- * one named by two or more stays there too, as AlphaTest's player kept its standalone box for a
- * token written twice, and its slots stay empty.
+ * What one node of a tree is to the slot rule, as its reader's {@link SlotTree} tells it; the rule
+ * decides the rest ({@link slotRun}):
  *
- * @param formulas The run's formulas, at any depth.
- * @param nodes The run's body nodes.
- * @param scope Where they stand.
- * @returns Each target a formula draws, by the id its slot names.
+ * - `formula`: a `math`, with the body content inside it (an `annotation-xml`'s);
+ * - `interaction`: an interaction, its own content, the box it is where it is one
+ *   ({@link boxTarget}), and its gapped content where its own content holds gaps (a Gap Match's);
+ * - `element`: an element, its children, whether the walk writes it (below one it drops, no formula
+ *   is drawn), and the gap it is where it is a `qti-gap` with an `id`;
+ * - `region`: what holds content the walk writes in its place, both a formula's and a box's: a
+ *   module's container, a prompt, a choice, a content body;
+ * - `content`: a content module's node that holds body content, a rubric block: its formulas are
+ *   drawn, but it holds no box a formula draws;
+ * - `conditional`: content an attempt's values show or hide, a feedback's or a template's, which only
+ *   a source tree holds; a redacted tree has settled each;
+ * - `none`: anything else, which holds neither.
+ *
+ * @template N The tree's node.
+ * @template M The formula's element.
+ * @template T What the reader keeps of a box or a gap.
  */
-export const slotPlan = (
-  formulas: readonly MathElement<unknown>[],
-  nodes: readonly RedactedNode[],
-  scope: SlotScope,
-): ReadonlyMap<string, SlotTarget> => {
-  const named = slotNames(formulas);
+export type SlotStep<N, M, T> =
+  | {
+      readonly box: readonly [id: string, target: T] | undefined;
+      readonly content: readonly N[];
+      readonly gapped: readonly N[] | undefined;
+      readonly kind: "interaction";
+    }
+  | {
+      readonly children: readonly N[];
+      readonly gap: readonly [id: string, target: T] | undefined;
+      readonly kind: "element";
+      readonly written: boolean;
+    }
+  | { readonly children: readonly N[]; readonly kind: "conditional" | "content" | "region" }
+  | { readonly kind: "formula"; readonly math: M; readonly within: readonly N[] }
+  | { readonly kind: "none" };
 
-  return new Map(slotTargets(nodes, scope).filter(([id]) => named.get(id) === 1));
+/**
+ * A tree as the slot rule reads it: what each node is ({@link SlotStep}) and how its formulas are
+ * read ({@link MathView}).
+ *
+ * @template N The tree's node.
+ * @template M The formula's element.
+ * @template T What the reader keeps of a box or a gap.
+ */
+export interface SlotTree<N, M, T> {
+  readonly math: MathView<M>;
+  readonly step: (node: N) => SlotStep<N, M, T>;
+}
+
+/**
+ * The slots of one run of content ({@link slotRun}): each box or gap a formula of the run draws,
+ * by its `id`; each whose drawing depends on conditional content; and the gapped content of each
+ * interaction of the run, each a run of its own.
+ *
+ * @template N The tree's node.
+ * @template T What the reader keeps of a box or a gap.
+ */
+export interface SlotRun<N, T> {
+  readonly drawn: ReadonlyMap<string, T>;
+  readonly gapped: readonly (readonly N[])[];
+  readonly unsettled: ReadonlySet<string>;
+}
+
+/**
+ * How far a run's walk reaches where it stands: whether a formula here is drawn (none is below an
+ * element the walk drops), whether a box or a gap here is the run's (none is in an interaction's
+ * own content, nor in a content module's), and the conditional content it stands inside, each by
+ * its number in the run.
+ */
+interface Reach {
+  readonly conditions: readonly number[];
+  readonly formulas: boolean;
+  readonly targets: boolean;
+}
+
+/**
+ * Decide the slots of a run of content, the one rule every reader of a page reads: a box (in a
+ * body, a Text Entry or an Inline Choice that writes an `id`) or a gap (in an interaction's own
+ * content, a `qti-gap` that writes one) is drawn in a formula of the run exactly when one slot of
+ * the run's formulas names it: an `mspace` whose `xref` is its `id`, at any depth of the formula,
+ * whatever silence or stated reading stands over it, since the page draws the slot all the same.
+ * One named by no slot stays where it stands; one named by two or more stays there too, as
+ * AlphaTest's player kept its standalone box for a token written twice, and its slots stay empty.
+ * The run's formulas are those its walk draws: below every element it writes, in each
+ * interaction's own content and in each content module's body content; its boxes and gaps are
+ * those below its elements and containers, none in an interaction's own content or a content
+ * module's.
+ *
+ * A source tree holds conditional content, whose slots the page holds only while an attempt's
+ * values show it. A slot counts toward a box wherever the page holds the box, so a slot in
+ * conditional content counts only where the box stands inside the same content. A box any other
+ * slot in conditional content names, and that no two unconditional slots name, is unsettled: it
+ * is drawn in a formula for some attempts and where it stands for others, so it is neither drawn
+ * nor not. A redacted tree, its conditional content settled, holds none.
+ *
+ * @template N The tree's node.
+ * @template M The formula's element.
+ * @template T What the reader keeps of a box or a gap.
+ * @param nodes The run's nodes.
+ * @param scope Where they stand.
+ * @param tree What each node is to the rule.
+ * @returns The run's slots.
+ */
+export const slotRun = <N, M, T>(
+  nodes: readonly N[],
+  scope: SlotScope,
+  tree: SlotTree<N, M, T>,
+): SlotRun<N, T> => {
+  const slots = new Map<string, (readonly number[])[]>();
+  const targets: {
+    readonly conditions: readonly number[];
+    readonly id: string;
+    readonly target: T;
+  }[] = [];
+  const gapped: (readonly N[])[] = [];
+  let conditionals = 0;
+  const visitFormula = (formula: M, conditions: readonly number[]): void => {
+    for (const xref of slotsOf(formula, tree.math)) {
+      slots.set(xref, [...(slots.get(xref) ?? []), conditions]);
+    }
+  };
+  const visit = (each: readonly N[], reach: Reach): void => {
+    for (const node of each) {
+      const step = tree.step(node);
+
+      switch (step.kind) {
+        case "formula": {
+          if (reach.formulas) {
+            visitFormula(step.math, reach.conditions);
+          }
+
+          visit(step.within, { ...reach, targets: false });
+          break;
+        }
+        case "interaction": {
+          if (scope === "body" && reach.targets && step.box !== undefined) {
+            targets.push({ conditions: reach.conditions, id: step.box[0], target: step.box[1] });
+          }
+
+          if (step.gapped !== undefined) {
+            gapped.push(step.gapped);
+          }
+
+          visit(step.content, { ...reach, targets: false });
+          break;
+        }
+        case "element": {
+          if (scope === "owned" && reach.targets && step.gap !== undefined) {
+            targets.push({ conditions: reach.conditions, id: step.gap[0], target: step.gap[1] });
+          }
+
+          visit(step.children, { ...reach, formulas: reach.formulas && step.written });
+          break;
+        }
+        case "region": {
+          visit(step.children, reach);
+          break;
+        }
+        case "content": {
+          visit(step.children, { ...reach, targets: false });
+          break;
+        }
+        case "conditional": {
+          conditionals += 1;
+          visit(step.children, { ...reach, conditions: [...reach.conditions, conditionals] });
+          break;
+        }
+        case "none": {
+          break;
+        }
+      }
+    }
+  };
+
+  visit(nodes, { conditions: [], formulas: true, targets: true });
+
+  const drawn = new Map<string, T>();
+  const unsettled = new Set<string>();
+
+  for (const { conditions, id, target } of targets) {
+    const naming = slots.get(id) ?? [];
+    const held = naming.filter((slot) => slot.every((each) => conditions.includes(each))).length;
+    const varying = naming.length - held;
+
+    if (varying === 0 && held === 1) {
+      drawn.set(id, target);
+    } else if (varying > 0 && held <= 1) {
+      unsettled.add(id);
+    }
+  }
+
+  return { drawn, gapped, unsettled };
+};
+
+/**
+ * The runs of a body, as {@link slotsDrawnIn} reads them: the body's own, then the gapped content
+ * of each interaction in it, each a run of its own.
+ *
+ * @template N The tree's node.
+ * @template M The formula's element.
+ * @template T What the reader keeps of a box or a gap.
+ * @param nodes The run's nodes.
+ * @param scope Where they stand.
+ * @param tree What each node is to the rule.
+ * @returns The runs.
+ */
+const runsOf = <N, M, T>(
+  nodes: readonly N[],
+  scope: SlotScope,
+  tree: SlotTree<N, M, T>,
+): readonly SlotRun<N, T>[] => {
+  const run = slotRun(nodes, scope, tree);
+
+  return [run, ...run.gapped.flatMap((content) => runsOf(content, "owned", tree))];
+};
+
+/**
+ * Decide every slot of a body, an item's or a stimulus's, by {@link slotRun}: the ids of the boxes
+ * and gaps a formula draws, in the body's own run or in an interaction's gapped content, and the
+ * ids of those whose drawing depends on conditional content.
+ *
+ * @template N The tree's node.
+ * @template M The formula's element.
+ * @template T What the reader keeps of a box or a gap.
+ * @param body The body's nodes.
+ * @param tree What each node is to the rule.
+ * @returns The drawn ids and the unsettled ids.
+ */
+export const slotsDrawnIn = <N, M, T>(
+  body: readonly N[],
+  tree: SlotTree<N, M, T>,
+): { readonly drawn: ReadonlySet<string>; readonly unsettled: ReadonlySet<string> } => {
+  const runs = runsOf(body, "body", tree);
+
+  return {
+    drawn: new Set(runs.flatMap((run) => [...run.drawn.keys()])),
+    unsettled: new Set(runs.flatMap((run) => [...run.unsettled])),
+  };
 };

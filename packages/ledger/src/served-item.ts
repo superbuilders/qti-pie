@@ -54,6 +54,7 @@ import type {
 } from "@qti-pie/plate";
 import { noSupports } from "@qti-pie/afa-pnp/supports.ts";
 import type { Supports } from "@qti-pie/afa-pnp/supports.ts";
+import type { SpeechKey } from "@qti-pie/plate/speech/key";
 import type { AnswerMark, Credit, Graded, ItemProps, PartMark } from "@qti-pie/plate/ui/props";
 import { compileItem, processingSeed, startOf, takeItem } from "@qti-pie/processing";
 import type { CompiledItem, Declaration, Take } from "@qti-pie/processing";
@@ -70,8 +71,10 @@ import type { CellBase, ValueRows } from "#ledger/value-cells.ts";
 /**
  * What an application serves differently, which every opening of an item names: the address a page
  * loads a package file from, by the SHA-256 of its bytes (edullm's media CDN, metis's
- * `/media/<digest>`), the 32 raw bytes, which the host renders in its address as it writes it,
- * and the page every Portable Custom Interaction's frame loads, plate's frame page
+ * `/media/<digest>`), the 32 raw bytes, which the host renders in its address as it writes it;
+ * the address a page plays a said sentence's recording from, by its key (plate's `SpeechKey`, the
+ * SHA-256 of its script, `@qti-pie/plate/speech/key`), a WebM file of Opus, which the voicing job
+ * stored there; and the page every Portable Custom Interaction's frame loads, plate's frame page
  * (`@qti-pie/plate/ui/pci-frame`): where the application serves it, and the digest `framePage` gave
  * it in the build that serves it. The server reads a file's bytes
  * from the application's `MediaStore`, never at its address.
@@ -79,6 +82,7 @@ import type { CellBase, ValueRows } from "#ledger/value-cells.ts";
 export interface Host {
   readonly mediaUrlOf: (digest: g.Sha256) => string;
   readonly pciFrame: Pick<PciHostFacts, "digest" | "loader">;
+  readonly speechUrlOf: (key: SpeechKey) => string;
 }
 
 /**
@@ -284,20 +288,18 @@ export type Review = SessionProps & { readonly shows: ReviewShows };
 
 /**
  * Give the supports an item session enables for its candidate, from whether it reads aloud (the
- * database's `ReadAloud`): where it does, the Access for All PNP's `spoken` support at the reading
- * type `computer-read-aloud`, which activates each item's spoken catalog cards for that reading
- * type, so plate plays their recordings.
+ * database's `ReadAloud`): where it does, the Access for All PNP's `spoken` reading type
+ * `computer-read-aloud`, under which plate draws a read-aloud control on each said part of the page
+ * while the child answers, playing its recording at the host's `speechUrlOf`; no catalog support,
+ * since plate plays no catalog's spoken card.
  *
  * @param readAloud Whether the item session reads aloud.
- * @returns The `spoken` support at `computer-read-aloud` where it does, no support where it does
- *   not.
- * @see QTI 3.0.1 information model §5.29: "A candidate's profile (or assessment program settings) will indicate
- *   whether the candidate should be presented any of the possible supports included within the CatalogInfo".
+ * @returns The reading type `computer-read-aloud` where it does, no support where it does not.
+ * @see QTI 3.0.1 implementation guide §5.2.1: "In QTI 3, any text or alternative text (including WAI-ARIA content)
+ *   is by default expected to be read aloud to spoken candidates".
  */
 export const supportsOf = (readAloud: boolean): Supports =>
-  readAloud
-    ? { ...noSupports, catalog: new Set(["spoken"]), readAloud: Option.some("computer-read-aloud") }
-    : noSupports;
+  readAloud ? { ...noSupports, readAloud: Option.some("computer-read-aloud") } : noSupports;
 
 /**
  * Plate refused an item the database holds: its content is not one plate renders. Content is
@@ -1147,8 +1149,10 @@ export const asksNothing = ({ item }: ServedItem): boolean =>
 /**
  * Give the item in plate's answering mode, as `record` shows it under the session's control
  * ({@link showingOf}): each interaction its island, holding no correct response, which reads and
- * writes the responses the host's `<Responses>` holds, and each Portable Custom Interaction run by
- * the host facts `pciFactsOf` gives for the item's rows. Only this mode reads the PCI facts:
+ * writes the responses the host's `<Responses>` holds, each Portable Custom Interaction run by
+ * the host facts `pciFactsOf` gives for the item's rows, and, where the session reads aloud
+ * (`supportsOf`), each said part's read-aloud control playing its recording at the host's
+ * `speechUrlOf`, which only this mode draws. Only this mode reads the PCI facts:
  * plate's review and solution show a PCI's response as text, with no frame, so neither a review nor
  * a solution reads a configuration file.
  *
@@ -1171,7 +1175,7 @@ export const answeringOf = Effect.fn("qti.item.answering")(function* answeringOf
   return {
     ...served,
     ...showingOf(served, record),
-    host: facts,
+    host: { ...facts, speech: host.speechUrlOf },
     mode: "answering",
   } satisfies SessionProps;
 });

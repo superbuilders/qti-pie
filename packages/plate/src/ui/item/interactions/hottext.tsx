@@ -18,7 +18,7 @@ import type { HottextPart } from "#plate/interactions/hottext.ts";
 import type { PayloadOf } from "#plate/model/interactions.ts";
 import type { Paired } from "#plate/payload.ts";
 import { Hottext } from "#plate/ui/hottext/hottext.tsx";
-import { elementsIn } from "#plate/ui/item/content.tsx";
+import { elementsIn } from "#plate/ui/item/reach.ts";
 import type { IslandContext, ReviewContext } from "#plate/ui/item/context.ts";
 import { spokenOf } from "#plate/ui/item/interactions/answering.tsx";
 import {

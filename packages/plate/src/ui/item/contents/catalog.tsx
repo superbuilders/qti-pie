@@ -12,22 +12,11 @@
  *   is flow content, which a `p` cannot hold, so it follows the term's enclosing block, the nearest
  *   element at a flow position at or above the term, in focus order (2.4.3); the term names it with
  *   `aria-details`. Plate writes no `open` and moves no focus (3.2.1).
- * - **Read aloud**: a `spoken` card that gives audio (`spokenAudioOf` in
- *   `#plate/content/catalog-info.ts`) is the recording of the part of the item that references its
- *   catalog, "the audio as an alternative to the written text provided in the default content"
- *   (implementation guide §5.2.8.3). While the candidate answers, it is presented as read-aloud's
- *   control (`ReadAloud` in `#plate/ui/read-aloud/read-aloud.tsx`) once per catalog, beside the
- *   first part in body order that references it where a control can stand ({@link readAloudOf},
- *   placed by `planOf` in `#plate/read-aloud/placement.ts`): before an element of the body at a
- *   flow position, at the top of what it reads, after the words of an element at any other
- *   position, after an interaction's prompt, and beside a choice: a Choice's, a Hot Text's in its
- *   line, a Match's group, a Graphic Gap Match's hotspot in its row, and every other choice beside
- *   its chip in the bank, never an Inline Choice's. A review and a solution present it nowhere,
- *   since their page ships no island but a Media's replay. No spoken card is ever drawn on the
- *   page, one that gives audio or one that holds only text for a speech engine plate does not have
- *   (`listedCards` in `#plate/content/catalog-info.ts`): it is what a candidate hears in place of
- *   the part that references it, a reader's script, and a list of recordings or scripts apart from
- *   what they read presents nothing a candidate can follow.
+ * - **Spoken cards**: no `spoken` card is presented or drawn on the page, one that gives audio or one
+ *   that holds only text for a speech engine (`listedCards` in `#plate/content/catalog-info.ts`):
+ *   read-aloud plays the item's own said sentences, each from the recording the host keeps by its
+ *   script's key (`#plate/ui/read-aloud/speech.ts`), never a catalog's, and a list of recordings or
+ *   scripts apart from what they read presents nothing a candidate can follow.
  * - **The listing**: every other kept card but a spoken one, and the glossary cards of a catalog no
  *   element of the body references (one referenced only from an interaction's own content, where a
  *   disclosure would sit inside a control), are listed after the body in `plate-catalog`, each card
@@ -43,10 +32,10 @@
  *
  * @module
  */
-import { Array as Arr, Option, Result } from "effect";
+import { Option, Result } from "effect";
 import { createElement } from "react";
 import type { Key, ReactNode } from "react";
-import { catalogKey, isGlossary, listedCards, spokenAudioOf } from "#plate/content/catalog-info.ts";
+import { catalogKey, isGlossary, listedCards } from "#plate/content/catalog-info.ts";
 import type {
   CatalogFile,
   CatalogInfoPayload,
@@ -54,19 +43,15 @@ import type {
 } from "#plate/content/catalog-info.ts";
 import { contentNodes, copyContent } from "#plate/content/modules.ts";
 import { scopedId } from "#plate/instance.ts";
-import { message, numeral } from "#plate/messages.ts";
+import { message } from "#plate/messages.ts";
 import type { Locale } from "#plate/messages.ts";
 import { addressUrl, classifyUrl, missingPathOf } from "#plate/model/url.ts";
 import { isInteraction } from "#plate/model/interactions.ts";
 import type { Addressing } from "#plate/ui/item/html.ts";
 import { writtenTag } from "#plate/ui/item/html.ts";
 import { authoredId } from "#plate/ui/item/ids.ts";
-import type { Namer } from "#plate/read-aloud/naming.ts";
-import type { ReadsAloud } from "#plate/ui/item/context.ts";
 import { bodyAttributeOf } from "#plate/model/attributes.ts";
 import type { BodyElement, RedactedLevel, RedactedNode } from "#plate/model/item.ts";
-import { ReadAloud } from "#plate/ui/read-aloud/read-aloud.tsx";
-import type { ReadAloudSource } from "#plate/ui/read-aloud/read-aloud.tsx";
 
 /**
  * What the glossary gives a term of the body: the id its disclosure carries, which the term names
@@ -190,63 +175,6 @@ const fileLink = (file: CatalogFile, addressing: Addressing, key: Key): ReactNod
     { href: Option.getOrUndefined(fileAddress(file, addressing)), key, type: file.mimeType },
     file.href,
   );
-
-/**
- * The read-aloud of a page that presents none: a review's and a solution's, whose page ships no
- * island but a Media's replay.
- */
-export const noReadAloud: ReadsAloud = () => Option.none();
-
-/**
- * Build the read-aloud of a page the candidate answers: each kept catalog whose active `spoken`
- * card gives audio ({@link spokenAudioOf}), by its key, with that audio's files as their
- * addresses in `assets` and their `mime-type`s, in document order. A catalog holds one card of a
- * support at most (information model §5.26.1, "Use only one card for any particular named support
- * in a catalog", which the database holds), so it has one recording at most. Each control it makes
- * takes its name from the page's namer, which every read-aloud of the page shares, the item's and
- * its passages': the part it reads and the next place among the page's controls of that part, so
- * no two controls of the page share a name (spec reading `read-aloud-controls`).
- *
- * @param payloads The payload's `qti-catalog-info` nodes.
- * @param addressing The item's location and the assets.
- * @param namer The page's namer.
- * @param locale The locale of plate's own text.
- * @returns The page's read-aloud.
- */
-export const readAloudOf = (
-  payloads: readonly CatalogInfoPayload[],
-  addressing: Pick<Addressing, "assets" | "document">,
-  namer: Namer,
-  locale: Locale,
-): ReadsAloud => {
-  const recordings = new Map(
-    catalogsOf(payloads).flatMap((catalog) =>
-      catalog.cards.flatMap((card) => {
-        const sources = spokenAudioOf(card).flatMap((file) =>
-          Option.toArray(
-            Option.map(fileAddress(file, addressing), (src): ReadAloudSource => ({
-              src,
-              type: file.mimeType,
-            })),
-          ),
-        );
-
-        return Arr.isReadonlyArrayNonEmpty(sources)
-          ? [[catalogKey(catalog.id), sources] as const]
-          : [];
-      }),
-    ),
-  );
-
-  return (catalog, part, key) =>
-    Option.map(Option.fromUndefinedOr(recordings.get(catalogKey(catalog))), (sources) =>
-      createElement(ReadAloud, {
-        key,
-        label: message(locale, part, { n: numeral(locale, namer.next(part)) }),
-        sources,
-      }),
-    );
-};
 
 /**
  * Find the first file a kept card names that `assets` gives no address, so `<Item>` refuses the

@@ -51,12 +51,11 @@ export const contentOf = (
 
 /**
  * Give read-aloud for a choice of an interaction's own content, which its island writes beside the
- * choice: the control for the catalog the choice references, where the page's plan places it at the
- * choice, named by what the choice is and its place among the page's controls of that part, which
- * the page's namer gives as the island makes the controls of its choices in their order as
- * presented, where the candidate hears it (`IslandContext.spokenChoice`); none where the choice
- * references no catalog, the plan places its catalog's control elsewhere, or the catalog keeps no
- * spoken card that gives audio. Its key is the
+ * choice: the control playing the choice's said part, its whole content, where the page's plan
+ * places it at the choice, named by what the choice is and its place among the page's controls of
+ * that part, which the page's namer gives as the island makes the controls of its choices in their
+ * order as presented, where the candidate hears it (`IslandContext.spokenChoice`); none where the
+ * page presents no read-aloud or the choice says nothing. Its key is the
  * choice's identifier and ` read-aloud`: it stands beside the choice's own part, which the
  * identifier keys, and a space, which no identifier holds, keeps the two keys apart, as React asks
  * of siblings, while the identifier keeps it apart from another choice's control.

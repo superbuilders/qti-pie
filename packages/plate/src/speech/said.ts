@@ -35,6 +35,9 @@
  * A part's text is its content as the page shows it, whitespace collapsed: an image's `alt`, a
  * MathML `math`'s `alttext` (MathML 3 section 2.2.1, the text alternative a voice reads), an
  * inline answer box (a Text Entry, an Inline Choice Interaction) as the blank `__` the child sees,
+ * a Text Entry or a gap a formula draws in its slot (`slotRun` in `#plate/content/math-slots.ts`,
+ * the page's one rule) as nothing where it is written, the formula's `alttext` saying it where the
+ * formula stands,
  * an Inline Choice Interaction's blank followed by its options, an End Attempt as the `title` its
  * button shows, and a `data-ssml` substitution's alias in place of its span's text (section
  * 5.2.1.8; the alias is said verbatim, see `#plate/speech/qc.ts`). A choice inside a part's run (a
@@ -50,11 +53,28 @@
  * @module
  */
 import { regex } from "arkregex";
-import { Result, Schema } from "effect";
+import { Option, Result, Schema } from "effect";
 import { candidateSees } from "#plate/content/rubric.ts";
 import type { SourceChild, SourceDocument, SourceElement } from "#plate/document/source.ts";
 import { mathmlNamespace, qtiNamespace, xmlNamespace } from "#plate/document/source.ts";
+import { slotsDrawnIn, slotsOf } from "#plate/content/math-slots.ts";
+import type { SlotStep, SlotTree } from "#plate/content/math-slots.ts";
+import { hottextTag } from "#plate/interactions/hottext.ts";
+import { containerFor, readerFor } from "#plate/model/interactions.ts";
+import { trimXmlSpace } from "#plate/model/values.ts";
+import {
+  choiceKey,
+  containerKey,
+  elementKey,
+  interactionKey,
+  placeAt,
+  promptKey,
+} from "#plate/read-aloud/placement.ts";
+import type { Seat } from "#plate/read-aloud/placement.ts";
 import { read } from "#plate/speech/read.ts";
+import { writtenTag } from "#plate/ui/item/html.ts";
+import { positionOf, standingBelow } from "#plate/ui/item/reach.ts";
+import type { Standing } from "#plate/ui/item/reach.ts";
 
 /**
  * A part the page says: its element's path (the path `walk` gives, `#plate/document/source.ts`),
@@ -63,10 +83,18 @@ import { read } from "#plate/speech/read.ts";
  * `xml:lang` reaches it, and its element's `identifier` where the part is its element's whole
  * content and the element writes one (a choice's, a hotspot's), none for a run. `end` is the place
  * after the part's last child among its element's children, so a part is exactly the children
- * from `run` to before `end` (all of them for a part that is its element's whole content).
+ * from `run` to before `end` (all of them for a part that is its element's whole content). `host`
+ * names the one place the page stands the part's control.
  */
 export interface SaidPart {
   readonly end: number;
+  /**
+   * The key of the part's host (`referenceKey` in `#plate/read-aloud/placement.ts`): the nearest
+   * seat of the page at or above the part that holds a control, by the one rule of seats
+   * (`placeAt`), or, for a conditional the page shows in place with none above, the first in its
+   * content; empty for a part no seat holds, which the QC level refuses (`host`).
+   */
+  readonly host: string;
   readonly identifier: string | undefined;
   readonly lang: string | undefined;
   readonly path: string;
@@ -108,6 +136,14 @@ export interface SaidPart {
  *   `title` is its button's words;
  * - `lang`: an element inside a said part writes its own `xml:lang` and holds said text, so the
  *   part's words are in that language too (the QC level holds every one to English);
+ * - `slot`: a Text Entry or a gap is drawn in a formula's slot for some attempts and where it is
+ *   written for others, since a slot that names it stands in conditional content apart from it
+ *   (`slotRun` in `#plate/content/math-slots.ts`), so its run's words depend on what the page
+ *   shows; or a said formula draws more boxes than its `alttext` says blanks, so a box is said
+ *   nowhere;
+ * - `host`: a part stands where no seat of the page holds a control: none at or above it, and, for a
+ *   run a body's own children hold, none it begins with (text that stands first among a body's own
+ *   children);
  * - `alias`: a `data-ssml` substitution whose alias is not written as `{"sub":{"alias":"…"}}` with a
  *   nonempty alias.
  */
@@ -129,6 +165,8 @@ export interface Finding {
     | "math"
     | "printed"
     | "script"
+    | "slot"
+    | "host"
     | "whole";
   /**
    * The `xml:lang` an element inside a said part writes, for a `lang` finding.
@@ -385,16 +423,24 @@ const qtiName = (element: SourceElement): string | undefined =>
   element.namespace === qtiNamespace ? element.local : undefined;
 
 /**
- * Whether a child of a body element stands in a run: text, or a phrasing element (MathML `math`
- * among them).
+ * Whether a child of a body element stands in a run: text, or a phrasing element, a MathML `math`
+ * among them, `display="block"` or not, so a formula stays in its sentence's part; only where no
+ * seat above holds the run's control is a formula a part of its own ({@link gatherWithin}).
  *
  * @param child The child.
  * @returns Whether it continues a run.
  */
 const inRun = (child: SourceChild): boolean =>
-  child.kind !== "element" ||
-  (child.namespace === mathmlNamespace && child.local === "math") ||
-  phrasing.has(qtiName(child) ?? "");
+  child.kind !== "element" || isFormula(child) || phrasing.has(qtiName(child) ?? "");
+
+/**
+ * Whether a child is a MathML `math`.
+ *
+ * @param child The child.
+ * @returns Whether it is.
+ */
+const isFormula = (child: SourceChild): child is SourceElement =>
+  child.kind === "element" && child.namespace === mathmlNamespace && child.local === "math";
 
 /**
  * The one form of a `data-ssml` the QC level admits, as JSON text: an object whose one member is
@@ -443,13 +489,23 @@ const collapsed = (text: string): string => text.replaceAll(xmlSpaces, " ").trim
  * The walk's state: the parts and findings found so far, in document order.
  */
 interface Gathered {
+  /**
+   * The `id`s of the boxes and gaps a formula draws in its slot, and of those whose drawing depends
+   * on conditional content, of every body walked so far ({@link sourceSlots}).
+   */
+  readonly drawn: Set<string>;
   readonly findings: Finding[];
+  /**
+   * The document's root, from which a part's host is found by its path ({@link hostOf}).
+   */
+  readonly root: SourceElement;
   readonly parts: SaidPart[];
   readonly scripts: {
     readonly name: "sub" | "sup";
     readonly path: string;
     readonly shown: string;
   }[];
+  readonly unsettled: Set<string>;
 }
 
 /**
@@ -655,9 +711,15 @@ const leafTextOf = (child: SourceElement, name: string, reached: Reached): strin
     return "";
   }
 
-  const id = attributeOf(child, "id")?.trim();
-  if (wordlessBlanks.has(name) && id !== undefined && id !== "") {
-    return ` ${boxMark}${id}${boxMark} `;
+  const id = attributeOf(child, "id");
+  if (wordlessBlanks.has(name) && id !== undefined && gathered.unsettled.has(id)) {
+    gathered.findings.push({ kind: "slot", path });
+  } else if (wordlessBlanks.has(name) && id !== undefined && gathered.drawn.has(id)) {
+    if (hides(child)) {
+      gathered.findings.push({ kind: "hidden", path });
+    }
+
+    return " ";
   }
 
   if (blanks.has(name)) {
@@ -854,14 +916,18 @@ const addWhole = (
   { lang, path }: { readonly lang: string | undefined; readonly path: string },
   text: string,
 ): void => {
-  addPart(gathered, {
-    end: element.children.length,
-    identifier: attributeOf(element, "identifier"),
-    lang,
-    path,
-    run: 0,
-    text,
-  });
+  addPart(
+    gathered,
+    {
+      end: element.children.length,
+      identifier: attributeOf(element, "identifier"),
+      lang,
+      path,
+      run: 0,
+      text,
+    },
+    Option.none(),
+  );
 };
 
 /**
@@ -951,47 +1017,6 @@ const endsWithLetter = regex("(?:^|[^A-Za-z])[A-Za-z]$", "u");
  * An ordinal's suffix.
  */
 const ordinalSuffix = regex("^(?:st|nd|rd|th)$", "u");
-
-/**
- * The mark of a wordless answer box's place in a part's text, around its `id`, until the part is
- * whole ({@link slotsResolved}), U+0003, which no document's text holds.
- */
-const boxMark = "\u0003";
-
-/**
- * The mark of a formula's slot in a part's text, around the `id` its `mspace` names, until the
- * part is whole, U+0004, which no document's text holds.
- */
-const slotMark = "\u0004";
-
-/**
- * A wordless box's place.
- */
-const boxPlace = regex("\u0003([^\u0003]*)\u0003", "gu");
-
-/**
- * A formula's slot.
- */
-const slotPlace = regex("\u0004([^\u0004]*)\u0004", "gu");
-
-/**
- * Resolve each wordless answer box's place in a part's whole text: a box that a formula of the same
- * part draws in its slot
- * (an `mspace` whose `xref` names the box's `id`, MathML 3 section 3.2.7; plate's slots,
- * `#plate/content/math-slots.ts`) is said by that formula's `alttext` and says nothing where it is
- * written; any other is the blank `__` the child sees. A formula of another part, a feedback's, a
- * hidden template's, one under a stated reading or a silence, never says a box of this one.
- *
- * @param text The part's text with its places.
- * @returns The text as said.
- */
-const slotsResolved = (text: string): string => {
-  const slots = new Set([...text.matchAll(slotPlace)].map((slot) => slot[1]));
-
-  return text
-    .replaceAll(slotPlace, "")
-    .replaceAll(boxPlace, (_place, id: string) => (slots.has(id) ? "" : blankShown));
-};
 
 /**
  * Resolve each superscript's and subscript's place in a part's whole text, by what stands before
@@ -1211,11 +1236,14 @@ const runTextOf = (
       return "";
     }
 
-    return said(
-      ` ${alt} ${xrefsIn(child)
-        .map((id) => `${slotMark}${id}${slotMark}`)
-        .join("")}`,
-    );
+    if (
+      blanksSaid(alt) <
+      slotsOf(child, sourceSlots.math).filter((id) => gathered.drawn.has(id)).length
+    ) {
+      gathered.findings.push({ kind: "slot", path });
+    }
+
+    return said(` ${alt} `);
   }
 
   const name = qtiName(child);
@@ -1295,18 +1323,23 @@ const runTextOf = (
  *
  * @param gathered The walk's state.
  * @param part The part.
+ * @param lead The path of the element a run's words begin with, none for a part that is its
+ *   element's whole content or a run that begins with text.
  */
-const addPart = (gathered: Gathered, part: SaidPart): void => {
+const addPart = (
+  gathered: Gathered,
+  part: Omit<SaidPart, "host">,
+  lead: Option.Option<string>,
+): void => {
   const text = collapsed(
-    feedbackChecked(
-      scriptsResolved(slotsResolved(part.text), gathered),
-      part.path,
-      false,
-      gathered,
-    ),
+    feedbackChecked(scriptsResolved(part.text, gathered), part.path, false, gathered),
   );
   if (text !== "") {
-    gathered.parts.push({ ...part, text });
+    gathered.parts.push({
+      ...part,
+      host: hostFound(part.path, Option.getOrUndefined(lead), gathered),
+      text,
+    });
   }
 };
 
@@ -1342,7 +1375,7 @@ const gatherWhole = (
     .join("");
   const own = collapsed(
     feedbackChecked(
-      scriptsResolved(slotsResolved(text), gathered),
+      scriptsResolved(text, gathered),
       path,
       wholeParts.has(qtiName(element) ?? ""),
       gathered,
@@ -1351,6 +1384,7 @@ const gatherWhole = (
   if (own !== "") {
     gathered.parts.splice(at, 0, {
       end: element.children.length,
+      host: hostFound(path, undefined, gathered),
       identifier: attributeOf(element, "identifier"),
       lang,
       path,
@@ -1362,7 +1396,9 @@ const gatherWhole = (
 
 /**
  * Gather the parts among an element's children: each run of text and phrasing children one part,
- * by the place of its first child, and each block child's parts.
+ * by the place of its first child, and each block child's parts. Where no seat at or above the
+ * element holds a control ({@link seatAbove}), a body's or a content body's own children, each
+ * formula is a block, its own part before which its control stands.
  *
  * @param element The element.
  * @param path Its path.
@@ -1376,31 +1412,46 @@ const gatherWithin = (
   gathered: Gathered,
 ): void => {
   const steps = stepsOf(element);
-  let run: { at: number; end: number; start: number; text: string } | undefined;
+  let run:
+    | {
+        at: number;
+        end: number;
+        lead: string | undefined;
+        led: boolean;
+        start: number;
+        text: string;
+      }
+    | undefined;
   const close = (): void => {
     if (run === undefined) {
       return;
     }
 
     const parts = gathered.parts.length;
-    addPart(gathered, {
-      end: run.end,
-      identifier: undefined,
-      lang,
-      path,
-      run: run.start,
-      text: run.text,
-    });
+    addPart(
+      gathered,
+      {
+        end: run.end,
+        identifier: undefined,
+        lang,
+        path,
+        run: run.start,
+        text: run.text,
+      },
+      Option.fromUndefinedOr(run.lead),
+    );
     const added = gathered.parts.length > parts ? gathered.parts.pop() : undefined;
     if (added !== undefined) {
       gathered.parts.splice(run.at, 0, added);
     }
     run = undefined;
   };
+  const rooted = seatAbove(path, gathered) === undefined;
   for (const [index, child] of element.children.entries()) {
     const childPath = child.kind === "element" ? `${path}/${steps.get(child) ?? ""}` : path;
     if (
       inRun(child) &&
+      !(rooted && isFormula(child)) &&
       !(
         child.kind === "element" &&
         !inlineConditionals.has(qtiName(child) ?? "") &&
@@ -1408,8 +1459,22 @@ const gatherWithin = (
           (wholeParts.has(qtiName(child) ?? "") && !saidInRun.has(qtiName(child) ?? "")))
       )
     ) {
-      run ??= { at: gathered.parts.length, end: index, start: index, text: "" };
+      run ??= {
+        at: gathered.parts.length,
+        end: index,
+        lead: undefined,
+        led: false,
+        start: index,
+        text: "",
+      };
       run.end = index + 1;
+      if (
+        !run.led &&
+        (child.kind === "element" || collapsed(child.kind === "text" ? child.text : "") !== "")
+      ) {
+        run.led = true;
+        run.lead = child.kind === "element" ? childPath : undefined;
+      }
       run.text += runTextOf(child, childPath, lang, gathered, false);
     } else {
       close();
@@ -1465,8 +1530,19 @@ const gatherShown = (
 ): void => {
   const name = qtiName(element);
   if (name === undefined) {
-    if (element.namespace === mathmlNamespace && element.local === "math") {
-      gatherWithin({ ...element, children: [element] }, path, lang, gathered);
+    if (isFormula(element)) {
+      addPart(
+        gathered,
+        {
+          end: 1,
+          identifier: undefined,
+          lang,
+          path,
+          run: 0,
+          text: runTextOf(element, path, lang, gathered, false),
+        },
+        Option.none(),
+      );
     }
 
     return;
@@ -1593,6 +1669,594 @@ const testRubricRoot = (parent: SourceElement, child: SourceElement): boolean =>
   candidateSees(child);
 
 /**
+ * A node of a body as the slot rule reads the source ({@link sourceSlots}): the child, and whether
+ * it stands in an interaction's own content, where the module that reads the interaction reads
+ * its prompt and choices by name, each content the page writes in its place, and keeps the elements
+ * it owns, a `qti-hottext` and a `qti-gap`, as elements the page's walk does not write.
+ */
+interface SourceAt {
+  readonly child: SourceChild;
+  readonly within: "body" | "interaction";
+}
+
+/**
+ * The children of a Gap Match that are its gapped content: all but its Prompt and its choices,
+ * which its module reads by name.
+ */
+const gapMatchRead: ReadonlySet<string> = new Set(["qti-prompt", "qti-gap-text", "qti-gap-img"]);
+
+/**
+ * The body content inside a formula: each `annotation-xml`'s, at any depth of it.
+ *
+ * @param element The formula, or an element of it.
+ * @returns The content's nodes, in document order.
+ */
+const annotationsIn = (element: SourceElement): readonly SourceChild[] =>
+  element.children.flatMap((child) => {
+    if (child.kind !== "element") {
+      return [];
+    }
+
+    return child.namespace === mathmlNamespace && child.local === "annotation-xml"
+      ? child.children
+      : annotationsIn(child);
+  });
+
+/**
+ * Tell what one node of a body is to the slot rule, as the item model reads the source and the
+ * page's walk reaches what the model holds (`redactedSlots` in `#plate/ui/item/reach.ts`): a
+ * MathML `math` a formula; a feedback, a template's content or a choice with a template visibility
+ * conditional; an interaction its module reads (`readerFor`), a Text Entry or an Inline Choice
+ * that writes an `id` its box, a Gap Match's content apart from its Prompt and choices its gapped
+ * content; a module's container and a content body regions; a rubric block the candidate sees its
+ * content; an element of the HTML subset written; in an interaction's own content, a `qti-gap` or
+ * a `qti-hottext` an element the walk does not write, the gap with its `id`, and any other QTI
+ * element the region the module reads it as; anything else, an element the model reads as a
+ * notice among them, nothing.
+ *
+ * @param at The node and where it stands.
+ * @returns What it is to the rule.
+ */
+const sourceStep = ({ child, within }: SourceAt): SlotStep<SourceAt, SourceElement, true> => {
+  const none = { kind: "none" } as const;
+  if (child.kind !== "element") {
+    return none;
+  }
+
+  const at = (children: readonly SourceChild[], inside: SourceAt["within"]): readonly SourceAt[] =>
+    children.map((each) => ({ child: each, within: inside }));
+  if (child.namespace === mathmlNamespace) {
+    return child.local === "math"
+      ? { kind: "formula", math: child, within: at(annotationsIn(child), within) }
+      : none;
+  }
+
+  const name = qtiName(child);
+  if (name === undefined) {
+    return none;
+  }
+
+  const id = attributeOf(child, "id");
+  if (feedbacks.has(name) || attributeOf(child, "template-identifier") !== undefined) {
+    return { children: at(child.children, within), kind: "conditional" };
+  }
+
+  if (Option.isSome(readerFor(name))) {
+    return {
+      box:
+        (name === "qti-text-entry-interaction" || name === "qti-inline-choice-interaction") &&
+        id !== undefined
+          ? [id, true]
+          : undefined,
+      content: at(child.children, "interaction"),
+      gapped:
+        name === "qti-gap-match-interaction"
+          ? at(
+              child.children.filter(
+                (each) => each.kind !== "element" || !gapMatchRead.has(qtiName(each) ?? ""),
+              ),
+              "interaction",
+            )
+          : undefined,
+      kind: "interaction",
+    };
+  }
+
+  if (Option.isSome(containerFor(name)) || name === "qti-content-body") {
+    return { children: at(child.children, within), kind: "region" };
+  }
+
+  if (name === "qti-rubric-block") {
+    return candidateSees(child) ? { children: at(child.children, within), kind: "content" } : none;
+  }
+
+  if (writtenTag(name)) {
+    return { children: at(child.children, within), gap: undefined, kind: "element", written: true };
+  }
+
+  if (within === "interaction" && (name === "qti-gap" || name === hottextTag)) {
+    return {
+      children: at(child.children, within),
+      gap: name === "qti-gap" && id !== undefined ? [id, true] : undefined,
+      kind: "element",
+      written: false,
+    };
+  }
+
+  return within === "interaction" ? { children: at(child.children, within), kind: "region" } : none;
+};
+
+/**
+ * The source as the slot rule reads it ({@link sourceStep}), its formulas' elements as the item
+ * model reads them: each element child but an `annotation-xml`, and the `xref` in no namespace,
+ * its name's ASCII capitals lowercased as the model's MathML reading does.
+ */
+const sourceSlots: SlotTree<SourceAt, SourceElement, true> = {
+  math: {
+    children: (element) =>
+      element.children.filter(
+        (child): child is SourceElement =>
+          child.kind === "element" &&
+          !(child.namespace === mathmlNamespace && child.local === "annotation-xml"),
+      ),
+    local: (element) => element.local,
+    xref: (element) =>
+      element.attributes.find(
+        (attribute) => attribute.namespace === "" && attribute.local.toLowerCase() === "xref",
+      )?.value,
+  },
+  step: sourceStep,
+};
+
+/**
+ * Decide which boxes and gaps a formula of a body draws in its slot, and which depend on
+ * conditional content, by the page's one rule (`slotsDrawnIn` in `#plate/content/math-slots.ts`)
+ * over the source ({@link sourceSlots}).
+ *
+ * @param body The body, an item's or a stimulus's.
+ * @returns The ids drawn, and the ids unsettled.
+ */
+export const slotsOfBody = (
+  body: SourceElement,
+): { readonly drawn: ReadonlySet<string>; readonly unsettled: ReadonlySet<string> } =>
+  slotsDrawnIn(
+    body.children.map((child): SourceAt => ({ child, within: "body" })),
+    sourceSlots,
+  );
+
+/**
+ * Note which boxes and gaps a formula of a body draws in its slot, and which depend on conditional
+ * content ({@link slotsOfBody}): the walk then says a drawn one nothing where it is written.
+ *
+ * @param body The body, an item's or a stimulus's.
+ * @param gathered The walk's state.
+ */
+const noteSlots = (body: SourceElement, gathered: Gathered): void => {
+  const slots = slotsOfBody(body);
+  for (const id of slots.drawn) {
+    gathered.drawn.add(id);
+  }
+  for (const id of slots.unsettled) {
+    gathered.unsettled.add(id);
+  }
+};
+
+/**
+ * Where an element of a shown root stands for the page's seats (`Seat` in
+ * `#plate/read-aloud/placement.ts`), as the body's references stand it
+ * (`#plate/read-aloud/references.ts`): its standing, the tags of the written elements above it,
+ * the run it stands in (the body proper, or an interaction's own content outside or inside every
+ * control), the path of the interaction it stands in, and whether it stands where the page holds
+ * no seat at all (inside a formula, below an element the walk drops or reads as a notice).
+ */
+interface Seating {
+  readonly dead: boolean;
+  readonly interaction: SourceElement | undefined;
+  readonly interactionPath: string;
+  readonly run: "body" | "inside" | "outside";
+  readonly standing: Standing;
+  readonly within: readonly string[];
+}
+
+/**
+ * The choices whose whole content is a part of its own beside which their island stands a control,
+ * by their `identifier`: every whole part but a prompt, a disclosure and a Portable Custom
+ * Interaction's markup, a labelled hotspot, and an Inline Choice's option, whose control is none.
+ */
+const choiceSeats: ReadonlySet<string> = new Set([
+  "qti-simple-choice",
+  "qti-gap-text",
+  "qti-gap-img",
+  "qti-hottext",
+  "qti-simple-associable-choice",
+  "qti-hotspot-choice",
+  "qti-associable-hotspot",
+  "qti-inline-choice",
+]);
+
+/**
+ * The elements a body holds whose content stands in their place with no seat of their own: the
+ * conditionals a page shows in place, and a content body.
+ */
+const seatless: ReadonlySet<string> = new Set([
+  "qti-template-block",
+  "qti-template-inline",
+  "qti-feedback-inline",
+  "qti-content-body",
+]);
+
+/**
+ * Give an element's seat, by its key in the page's plan, where it stands, and where its children
+ * stand: the one reading of a source element the page's seats are judged by.
+ *
+ * @param element The element.
+ * @param path Its path.
+ * @param at Where it stands.
+ * @param gathered The walk's state, for the boxes a formula draws.
+ * @returns Its seat, none where it has none, and where its children stand.
+ */
+const seatingOf = (
+  element: SourceElement,
+  path: string,
+  at: Seating,
+  gathered: Gathered,
+): { readonly below: Seating; readonly seat: readonly [key: string, seat: Seat] | undefined } => {
+  const dead: Seating = { ...at, dead: true };
+  if (at.dead) {
+    return { below: dead, seat: undefined };
+  }
+
+  if (isFormula(element)) {
+    return {
+      below: dead,
+      seat:
+        at.run === "body"
+          ? [
+              elementKey(path),
+              { kind: "formula", standing: positionOf(at.standing), within: at.within },
+            ]
+          : undefined,
+    };
+  }
+
+  const name = qtiName(element);
+  if (name === undefined) {
+    return { below: dead, seat: undefined };
+  }
+
+  if (seatless.has(name)) {
+    return { below: at, seat: undefined };
+  }
+
+  if (name === "qti-rubric-block") {
+    return {
+      below: at,
+      seat: [
+        elementKey(path),
+        {
+          kind: "element",
+          run: at.run,
+          standing: positionOf(at.standing),
+          tag: name,
+          within: at.within,
+        },
+      ],
+    };
+  }
+
+  if (name === "qti-feedback-block") {
+    return {
+      below: { ...at, within: [...at.within, name] },
+      seat: [
+        elementKey(path),
+        {
+          kind: "element",
+          run: at.run,
+          standing: positionOf(at.standing),
+          tag: name,
+          within: at.within,
+        },
+      ],
+    };
+  }
+
+  if (Option.isSome(readerFor(name))) {
+    const id = attributeOf(element, "id");
+    const slotted = blanks.has(name) && id !== undefined && gathered.drawn.has(id);
+
+    return {
+      below: {
+        ...at,
+        interaction: element,
+        interactionPath: path,
+        run: "outside",
+        standing: "phrasing",
+      },
+      seat: [
+        interactionKey({ path }),
+        { kind: "interaction", standing: slotted ? "phrasing" : positionOf(at.standing) },
+      ],
+    };
+  }
+
+  if (Option.isSome(containerFor(name))) {
+    return {
+      below: at,
+      seat: [containerKey({ path }), { kind: "container", standing: positionOf(at.standing) }],
+    };
+  }
+
+  if (at.interaction !== undefined && name === "qti-prompt") {
+    return {
+      below: { ...at, run: "inside" },
+      seat: [promptKey({ path: at.interactionPath }), { kind: "prompt" }],
+    };
+  }
+
+  if (at.interaction !== undefined && choiceSeats.has(name)) {
+    return {
+      below: { ...at, run: "inside" },
+      seat: [
+        choiceKey(
+          { path: at.interactionPath },
+          trimXmlSpace(attributeOf(element, "identifier") ?? ""),
+        ),
+        { inline: at.interaction.local === "qti-inline-choice-interaction", kind: "choice" },
+      ],
+    };
+  }
+
+  if (at.interaction !== undefined && name === "qti-interaction-markup") {
+    return { below: { ...at, run: "inside" }, seat: undefined };
+  }
+
+  if (writtenTag(name)) {
+    return {
+      below: {
+        ...at,
+        standing: at.run === "body" ? standingBelow(name, at.standing) : at.standing,
+        within: [...at.within, name],
+      },
+      seat: [
+        elementKey(path),
+        {
+          kind: "element",
+          run: at.run,
+          standing: positionOf(at.standing),
+          tag: name,
+          within: at.within,
+        },
+      ],
+    };
+  }
+
+  return at.interaction === undefined
+    ? { below: dead, seat: undefined }
+    : { below: at, seat: undefined };
+};
+
+/**
+ * Find the chain of elements from a document's root to the element at a path, each with its path,
+ * step by step, since a step of another namespace than QTI's holds its namespace's slashes.
+ *
+ * @param root The document's root.
+ * @param path The element's path.
+ * @returns The chain, root first, none where no element stands at the path.
+ */
+const chainTo = (
+  root: SourceElement,
+  path: string,
+): readonly (readonly [element: SourceElement, path: string])[] | undefined => {
+  const top = stepName(root);
+  if (path !== top && !path.startsWith(`${top}/`)) {
+    return undefined;
+  }
+
+  const chain: (readonly [SourceElement, string])[] = [[root, top]];
+  for (let [parent, at] = [root, top]; at !== path;) {
+    const rest = path.slice(at.length + 1);
+    const next = [...stepsOf(parent)].find(
+      ([, step]) => rest === step || rest.startsWith(`${step}/`),
+    );
+    if (next === undefined) {
+      return undefined;
+    }
+
+    [parent, at] = [next[0], `${at}/${next[1]}`];
+    chain.push([parent, at]);
+  }
+
+  return chain;
+};
+
+/**
+ * Give the seats from a part's shown root down to its element, the element's own last, and where
+ * its children stand: a modal feedback's root its own seat, the Feedback part the page draws it in;
+ * none where the path reaches no element inside a shown root.
+ *
+ * @param path The part's path.
+ * @param gathered The walk's state.
+ * @returns The seats, outermost first, and where the element's children stand.
+ */
+const seatsTo = (
+  path: string,
+  gathered: Gathered,
+):
+  | {
+      readonly below: Seating;
+      readonly element: SourceElement;
+      readonly seats: readonly (readonly [string, Seat])[];
+    }
+  | undefined => {
+  const chain = chainTo(gathered.root, path) ?? [];
+  const start = chain.findIndex(([element]) => shownRoots.has(qtiName(element) ?? ""));
+  const last = chain[chain.length - 1];
+  if (start === -1 || last === undefined) {
+    return undefined;
+  }
+
+  let at: Seating = {
+    dead: false,
+    interaction: undefined,
+    interactionPath: "",
+    run: "body",
+    standing: "flow",
+    within: [],
+  };
+  const shownRoot = chain[start];
+  const seats: (readonly [string, Seat])[] =
+    shownRoot !== undefined && qtiName(shownRoot[0]) === "qti-modal-feedback"
+      ? [
+          [
+            elementKey(shownRoot[1]),
+            {
+              kind: "element",
+              run: "body",
+              standing: "flow",
+              tag: "qti-modal-feedback",
+              within: [],
+            },
+          ],
+        ]
+      : [];
+  for (const [element, elementPath] of chain.slice(start + 1)) {
+    const seating = seatingOf(element, elementPath, at, gathered);
+    if (seating.seat !== undefined) {
+      seats.push(seating.seat);
+    }
+
+    at = seating.below;
+  }
+
+  return { below: at, element: last[0], seats };
+};
+
+/**
+ * Give the key of the nearest seat at or above the element at a path that holds a control, by the
+ * one rule of seats (`placeAt`), none where none does.
+ *
+ * @param path The element's path.
+ * @param gathered The walk's state.
+ * @returns The seat's key.
+ */
+const seatAbove = (path: string, gathered: Gathered): string | undefined =>
+  (seatsTo(path, gathered)?.seats ?? []).findLast(([, seat]) => Option.isSome(placeAt(seat)))?.[0];
+
+/**
+ * Give the key of the first seat below an element, in document order, that holds a control.
+ *
+ * @param element The element.
+ * @param path Its path.
+ * @param at Where its children stand.
+ * @param gathered The walk's state.
+ * @returns The seat's key, none where none does.
+ */
+const seatBelow = (
+  element: SourceElement,
+  path: string,
+  at: Seating,
+  gathered: Gathered,
+): string | undefined => {
+  for (const [child, step] of stepsOf(element)) {
+    const childPath = `${path}/${step}`;
+    const seating = seatingOf(child, childPath, at, gathered);
+    const found =
+      seating.seat !== undefined && Option.isSome(placeAt(seating.seat[1]))
+        ? seating.seat[0]
+        : seatBelow(child, childPath, seating.below, gathered);
+    if (found !== undefined) {
+      return found;
+    }
+  }
+
+  return undefined;
+};
+
+/**
+ * The conditionals a page shows in place, with no element of their own, whose part the first seat
+ * of their content holds where no seat above does.
+ */
+const inPlace: ReadonlySet<string> = new Set([
+  "qti-template-block",
+  "qti-template-inline",
+  "qti-feedback-inline",
+]);
+
+/**
+ * Give the seat an element is, where it stands its control before itself, by its key: the seat
+ * before which a run that the element begins stands its control.
+ *
+ * @param path The element's path.
+ * @param gathered The walk's state.
+ * @returns The seat's key, none where the element is no seat that stands a control before it.
+ */
+const seatBefore = (path: string, gathered: Gathered): string | undefined => {
+  const own = seatsTo(path, gathered)?.seats.at(-1);
+
+  return own?.[0] === path && Option.getOrUndefined(placeAt(own[1])) === "before"
+    ? own[0]
+    : undefined;
+};
+
+/**
+ * Give a part's host, the seat that holds its control: the nearest at or above its element
+ * ({@link seatAbove}); where none is, as for a run a body's, a content body's or a rubric block's
+ * own children hold, the seat its first element is, its control standing before the run
+ * ({@link seatBefore}), as a formula there, its own part, holds its own; or, for a conditional the
+ * page shows in place, the first seat in its content ({@link seatBelow}). A part no seat holds, a
+ * run that begins with text where no seat is above it, is a `host` finding, and its host empty.
+ *
+ * @param path The part's path.
+ * @param lead The path of the element a run's words begin with, none for a whole part or a run
+ *   that begins with text.
+ * @param gathered The walk's state.
+ * @returns The host's key.
+ */
+const hostFound = (path: string, lead: string | undefined, gathered: Gathered): string => {
+  const above = seatAbove(path, gathered);
+  const seats = seatsTo(path, gathered);
+  const host =
+    above ??
+    (lead === undefined ? undefined : seatBefore(lead, gathered)) ??
+    (seats !== undefined && inPlace.has(qtiName(seats.element) ?? "")
+      ? seatBelow(seats.element, path, seats.below, gathered)
+      : undefined);
+  if (host === undefined) {
+    gathered.findings.push({ kind: "host", path });
+
+    return "";
+  }
+
+  return host;
+};
+
+/**
+ * A run of anything but a lowercase letter, which separates a reading's words.
+ */
+const notLetters = regex("[^a-z]+", "gu");
+
+/**
+ * Count the blanks a formula's `alttext` says: the words of its reading that are the word `read`
+ * says the blank the child sees (`__`) as, plate's one blank word. A formula that draws boxes says
+ * one for each box it draws, or a box is said nowhere.
+ *
+ * @param alt The `alttext`.
+ * @returns How many blanks it says, none where `read` refuses it.
+ */
+const blanksSaid = (alt: string): number => {
+  const blank = read(blankShown);
+  const said = read(alt);
+  const word = blank.ok ? blank.script.toLowerCase().replaceAll(notLetters, "") : "";
+
+  return said.ok && word !== ""
+    ? said.script
+        .toLowerCase()
+        .split(notLetters)
+        .filter((each) => each === word).length
+    : 0;
+};
+
+/**
  * Find the outermost shown roots of a document (`qti-item-body`, `qti-modal-feedback`,
  * `qti-stimulus-body`, and a test's or test part's `qti-rubric-block` for the candidate), each with
  * its path and the language that reaches it.
@@ -1622,6 +2286,10 @@ const gatherRoots = (
           gathered.findings.push({ attribute: label, kind: "label", path: childPath });
         }
 
+        if (qtiName(child) !== "qti-modal-feedback") {
+          noteSlots(child, gathered);
+        }
+
         const before = gathered.parts.length;
         gatherWithin(child, childPath, langOf(child) ?? lang, gathered);
         if (hides(child) && gathered.parts.length > before) {
@@ -1643,26 +2311,6 @@ const gatherRoots = (
 };
 
 /**
- * The `xref`s of a formula's `mspace`s, none under a silenced element of it.
- *
- * @param element The formula, or an element of it.
- * @returns Their ids.
- */
-const xrefsIn = (element: SourceElement): readonly string[] =>
-  element.children.flatMap((child) => {
-    if (child.kind !== "element" || silences(child)) {
-      return [];
-    }
-
-    const xref = attributeOf(child, "xref");
-
-    return [
-      ...(child.local === "mspace" && xref !== undefined ? [xref.trim()] : []),
-      ...xrefsIn(child),
-    ];
-  });
-
-/**
  * The parts a document says, in document order, and the findings that keep any from being said.
  * An item's, a stimulus's and a test's alike: the parts of its body, its modal feedback, its
  * stimulus body, and its own and its parts' rubric blocks for the candidate.
@@ -1672,7 +2320,14 @@ const xrefsIn = (element: SourceElement): readonly string[] =>
  */
 export const saidOf = (document: SourceDocument): Said => {
   const { root } = document;
-  const gathered: Gathered = { findings: [], parts: [], scripts: [] };
+  const gathered: Gathered = {
+    drawn: new Set(),
+    findings: [],
+    parts: [],
+    root,
+    scripts: [],
+    unsettled: new Set(),
+  };
   if (!silences(root)) {
     gatherRoots(root, stepName(root), langOf(root), gathered);
   }

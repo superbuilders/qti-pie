@@ -58,7 +58,10 @@ interface ItemFields {
    * What the host knows and plate does not, which the interaction modules that need it read: a
    * Portable Custom Interaction's frame page and module routes (`pci`, `PciHostFacts`), without
    * which a PCI is plate's Notice part. A render input, never item data: none reaches the page but
-   * what a module bakes into its own payload node. None when absent.
+   * what a module bakes into its own payload node. None when absent, as most of plate's own
+   * callers render it (a catalog's, a glossary's, a seed's page): one path all the same, since a
+   * fact absent is a module's Notice part, and read-aloud's controls are drawn only where `speech`
+   * names their recordings' address, as ledger's `Host.speechUrlOf`, which ledger requires, does.
    */
   readonly host?: HostFacts;
   /**

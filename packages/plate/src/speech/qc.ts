@@ -23,7 +23,9 @@
  *   says is refused there), a MathML `math` in it writes its `alttext`, no `qti-printed-variable`
  *   stands in it, whose words only an attempt knows, and no element of it writes a second text a
  *   voice could read in its place (`aria-label`, `title`, `placeholder-text`; a hotspot's
- *   `aria-label` and an End Attempt's `title` are their words).
+ *   `aria-label` and an End Attempt's `title` are their words), and no answer box is drawn in a
+ *   formula's slot only while conditional content shows, so its sentence says it or not by what the
+ *   page shows.
  * - **Stated in words** (`stated`): a stated reading is QTI's SSML substitution in its one form,
  *   `data-ssml='{"sub":{"alias":"…"}}'` (implementation guide 5.2.1.8; 1EdTech's SSML using
  *   `data-ssml`, the Sub class), and its alias is already the words said: a voice says it as
@@ -379,6 +381,22 @@ export const qcOf = (document: SourceDocument): readonly Refusal[] => {
           });
         }
 
+        break;
+      }
+      case "host": {
+        refusals.push({
+          law: "sayable",
+          path: finding.path,
+          why: "said text stands where no read-aloud control can stand",
+        });
+        break;
+      }
+      case "slot": {
+        refusals.push({
+          law: "sayable",
+          path: finding.path,
+          why: "an answer box a formula draws only while conditional content shows, or in a formula whose alttext says fewer blanks than it draws boxes",
+        });
         break;
       }
       case "alias": {

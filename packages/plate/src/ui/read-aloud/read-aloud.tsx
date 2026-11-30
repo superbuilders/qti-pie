@@ -1,19 +1,15 @@
 "use client";
 
 /**
- * Read-aloud's client island: the control that plays a `spoken` catalog card's recording to a
- * candidate whose supports enable the spoken support (`Supports.readAloud` in
- * `@qti-pie/afa-pnp/supports.ts`), beside the part of the item the card's catalog is referenced
- * from.
+ * Read-aloud's client island: the control that plays a said part's recording to a candidate whose
+ * supports read aloud by computer (`Supports.readAloud` in `@qti-pie/afa-pnp/supports.ts`), beside
+ * the part it reads.
  *
- * QTI stores read-aloud as dormant catalog content: "A catalog holds support-specific dormant
- * content that can be made active (a part of the perceivable content presented to the candidate)
- * based on the candidate's PNP information (or an assessment program's settings)" (information
- * model §5.28), and a pre-recorded reading is a `spoken` card's entry whose `qti-file-href`s are
- * the sound files, "the audio as an alternative to the written text provided in the default
- * content" (implementation guide §5.2.8.3). The server shell resolves the card under the
- * candidate's supports and hands this island the chosen entry's audio files
- * (`readAloudOf` in `#plate/ui/item/contents/catalog.tsx`).
+ * "In QTI 3, any text or alternative text (including WAI-ARIA content) is by default expected to be
+ * read aloud to spoken candidates" (implementation guide §5.2.1). The server shell reads each
+ * document the page shows into its said parts (`#plate/speech/said.ts`), each keyed by the SHA-256
+ * of its script (`#plate/speech/key.ts`), and hands this island the recording the host serves at
+ * that key's address (`speechReadAloud` in `#plate/ui/read-aloud/speech.ts`).
  *
  * - **The recording.** An `audio` element with no controls, which a browser does not draw, holds one
  *   `source` per audio file, in document order, each with its `mime-type` as `type`, so the browser

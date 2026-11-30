@@ -5309,53 +5309,53 @@ C2: the oracle's own reader.)
      catalog ("Catalog reference"). This changes no verdict. This is not a case of documents in conflict. (Stated
      2026-11-20 by lane IMPL-READALOUD; its choices widened the same day by lane MM-PLATE-READALOUD.)
 
-237. [`read-aloud-controls`] **Read-aloud presents a `spoken` card's audio as a play control beside the part that references it, while the
-     candidate answers.** A catalog holds "dormant content that can be made active (a part of the perceivable content
-     presented to the candidate) based on the candidate's PNP information (or an assessment program's settings)"
-     (section 5.28), and how an active card is presented is left to the delivery (catalog resolution, step 8). For a
-     pre-recorded reading the implementation guide stores the sound files in a `spoken` card's entry for the
-     `computer-read-aloud` reading type: "The intent of the storage of the audio files is to present the audio as an
-     alternative to the written text provided in the default content" (section 5.2.8.3). So plate presents an active
-     `spoken` card that gives a file whose `mime-type` is `audio/*` (RFC 2045 section 5.1: compared without case) as one
-     play control: a native toggle button whose name says what it reads, the part it reads and its place among the
-     page's controls of that part, from 1 ("Listen to question 2", "Listen to choice 3", "Listen to text 1", "Listen to
-     label 2"), the page's one namer counting across the item and its passages in the order the page writes them, a
-     pane's passages before the question, each control named as the page writes it, never again from 1 at an
-     interaction, a run or a document, so no two controls of the page share a name (WCAG 2.4.6), the page's namer being
-     the host's (`pageNamer`), made once for the page and handed to every `<Item>` and `<Rubric>` it shows, an item's
-     passages and a test's rubric beside the item among them,
-     and whose pressed state says whether it plays,
-     over an `audio` element with one `source` per audio file in document order, among which the browser plays the first
-     format it can (HTML's source selection; the guide's example stores one recording as `audio/mpeg` and `audio/ogg`),
-     so plate picks none (step 7). An item draws one control per catalog, at the first part in body order that
-     references the catalog where a control can stand: a second reference is valid QTI and reads the same card ("A
-     catalog is referenced from a specific portion of the content body by a specific, unique identifier", section
-     5.28), so it keeps its words and draws no second control; body order is document order, an interaction's prompt
-     and its words before its choices, a passage's words before a later hottext. The control stands before an element
-     of the body at a flow position, at the top of what it reads, but for one inside a table cell and one whose parent
-     fixes its place (a `figcaption`, a `dt` or `dd`, a `legend`, a `summary`, a table's structure), where a `span`
-     before it would break its parent's content model; after its own words in every other
-     element that may hold phrasing content and stands inside no element that bars a control (a link, a label, a media
-     element), at any position: at a phrasing position of the body, in a list item, inside a table cell at any depth, as
-     a picture graph's category word or a ruler's unit word holds its play icon, so the word keeps its place in its cell
-     and its row, and in a run of an interaction's own content that stands outside every control of the interaction, its
-     prompt, a Gap Match's sentence and a Hot Text's passage, as a slot's label holds its play icon; each such control is
-     a label's ("Listen to label 1"); before an interaction at a flow position, for the catalog the interaction's own
-     root references; after an interaction's prompt; and beside every choice the
-     child picks, moves, orders or fills, each heard from
-     one place and never inside a control: a Choice's choice in its row, a Hot Text's hottext after it in its line, a
-     Match's group and a Graphic Gap Match's hotspot after its name in its target, and beside its chip in the bank an
-     Order's, a Gap Match's and a Graphic Gap Match's gap text or gap image, a Match's first set, an Associate's choice,
-     and a Graphic Order's and a Graphic Associate's hotspot, and a Hotspot's hotspot beside its row, the K–5 kinds
-     whose options and bins Becky Allen's items record clips for. At any other referencing part (an element of a run
-     an interaction writes inside one of its controls, a choice's content, a chip, a hotspot's image or a Portable
-     Custom Interaction's markup, an element that may hold no phrasing content away from a flow position of the body or
-     that stands inside an element that bars a control, an interaction at a phrasing position, a `qti-gap`, which has
-     no text to read, an Inline Choice's choice, an option of a select where no control can stand, and a hottext its
-     template shows as plain text) it is not presented,
-     and the card is never listed, since a recording heard apart from its text, or a link to it, presents nothing the
-     candidate can follow. The entry's other files (the guide's `application/xml`) are not presented, and a `spoken`
-     card with no audio file is listed as before. A review and a solution present no control: their page ships no island
+237. [`read-aloud-controls`] **Read-aloud presents a play control on every said part the page shows, playing that part's
+     recording, while the candidate answers with the spoken support's `computer-read-aloud` reading type.** "In QTI 3,
+     any text or alternative text (including WAI-ARIA content) is by default expected to be read aloud to spoken
+     candidates" (implementation guide section 5.2.1), and "The default assumption is that candidates have unrestricted
+     spoken access to all content" (section 5.2.1.2), the only silence written, by `data-qti-suppress-tts` (section
+     5.2.1.9). So plate reads each document the page shows, the item and each passage, into its said parts from its
+     source (`#plate/speech/said.ts`): a prompt and each choice the page stands a control beside, its whole content one
+     part, and each run of text and phrasing content among a body element's children, an Inline Choice's options and an
+     End Attempt's title words of the run they stand in, and a `details`'s and a Portable Custom Interaction's markup's
+     whole content one part, since no control can stand inside either. Each part's script is read once and keyed by its
+     SHA-256 (`#plate/speech/key.ts`), and the host serves its recording, WebM of Opus, at the address it gives that
+     key, so one sentence has one recording wherever it stands; a document the read-aloud QC level refuses has no
+     sentences, and the publish law never publishes it. Plate presents each part the page shows as one play control: a
+     native toggle button whose name says what it reads, the part it reads and its place among the page's controls of
+     that part, from 1 ("Listen to question 2", "Listen to choice 3", "Listen to text 1", "Listen to label 2"), the
+     page's one namer counting across the item and its passages in the order the page writes them, a pane's passages
+     before the question, each control named as the page writes it, never again from 1 at an interaction, a run or a
+     document, so no two controls of the page share a name (WCAG 2.4.6), the page's namer being the host's
+     (`pageNamer`), made once for the page and handed to every `<Item>` and `<Rubric>` it shows, an item's passages and
+     a test's rubric beside the item among them, and whose pressed state
+     says whether it plays, over an `audio` element with the recording's one `source`. The control stands before an
+     element of the body at a flow position, at the top of what it reads, one for each run of its own text, but for one
+     inside a table cell and one whose parent fixes its place (a `figcaption`, a `dt` or `dd`, a `legend`, a
+     `summary`, a table's structure), where a `span` before it would break its parent's content model; after its own
+     words in every other element that may hold phrasing content and stands inside no element that bars a control (a
+     link, a label, a media element), at any position: at a phrasing position of the body, in a list item, inside a
+     table cell at any depth, so the word keeps its place in its cell and its row, and in a run of an interaction's own
+     content that stands outside every control of the interaction, a Gap Match's sentence and a Hot Text's passage;
+     each such control is a label's ("Listen to label 1"); before an interaction at a flow position, for the words of
+     its picture and a Portable Custom Interaction's markup, and before a module's container, a Position Object
+     stage's picture; after an interaction's prompt; and beside every choice the child picks, moves, orders or fills,
+     each heard from one place and never inside a control: a Choice's choice in its row, a Hot Text's hottext after it
+     in its line, a Match's group and a Graphic Gap Match's hotspot after its name in its target, and beside its chip in
+     the bank an Order's, a Gap Match's and a Graphic Gap Match's gap text or gap image, a Match's first set, an
+     Associate's choice, and a Graphic Order's and a Graphic Associate's hotspot, and a Hotspot's hotspot beside its
+     row. A feedback block the page shows holds its control before it at a flow position, after its content elsewhere;
+     a feedback inline, a template inline and a template block the page shows, each its own part, hold theirs where
+     the element they stand in holds its own, beside it where that is a prompt or a choice, or, where it holds none (a
+     body's root), before the first element of their content that holds one. An image's long description, a
+     `qti-visually-hidden` element its `aria-details` or `aria-describedby` names (section 5.1.2), is said, visual
+     hiding being no silence, and its controls stand right after the element that names it, beside the picture, never
+     inside the hidden element, where none could be seen; a hidden element nothing names holds its controls before
+     it. The said parts are cut so that each the page shows stands where a control can (plate's
+     `#plate/read-aloud/placement.test.ts` holds it over every fixture item); a part the page does not show, a feedback
+     the record hides, a template's content no template value shows, a part plate renders as its notice, has no
+     control. A catalog's `spoken` card is never presented or listed: read-aloud plays the said parts' own recordings,
+     and a recording heard apart from its text, or a link to it, presents nothing the candidate can follow. A review and a solution present no control: their page ships no island
      but a Media's replay (plate's UI suite's J1). Each control plays its own part alone, and only at its own press: the
      guide stores a recording as the alternative to the written text of the part that references its catalog (section
      5.2.8.3; "A catalog is referenced from a specific portion of the content body", information model section 5.28) and
@@ -5396,9 +5396,12 @@ C2: the oracle's own reader.)
      pin the names. Amended a sixth time the same day by lane FORM-AUDIO on the reviews: a question's control and a
      label's are named as the page writes them, a passage the body places among them where it stands, the voice is held
      in each page, never in plate's module, so two pages one copy of plate serves each have their own, and the names are
-     stated unique within one `<Item>`. Amended 2026-12-01 by lane ISEE-CLOCK on the rubric car's reviews: the namer is
-     the host's, one per page, handed to every `<Item>` and `<Rubric>` the page shows, so a test's rubric beside an
-     item shares its names with no control of the item.)
+     stated unique within one `<Item>`. Amended 2026-11-30 by lane RA-QC, a hard cutover: the control is no longer a
+     catalog's `spoken` card's, one per catalog at its first placed reference, but one per said part the page shows,
+     playing the recording the host keeps by the part's key, under the `computer-read-aloud` reading type, with no
+     catalog support. Amended 2026-12-01 by lane ISEE-CLOCK on the rubric car's reviews: the namer is the host's, one
+     per page, handed to every `<Item>` and `<Rubric>` the page shows, so a test's rubric beside an item shares its
+     names with no control of the item.)
 
 238. [`tolerance-exact-binary`] **Under `tolerance-mode` absolute or relative, a `qti-equal` compares the exact binary values of its floats, the
      ends of its range computed exactly over them.** The information model gives the range, "In absolute mode the result

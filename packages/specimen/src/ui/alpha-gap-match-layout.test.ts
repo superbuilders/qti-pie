@@ -16,8 +16,10 @@
  * - NL2, one row of marked positions: every gap stands on one baseline over the line, the line drawn
  *   across it (an arrow, `::before`) and a tick under each gap (`::after`).
  * - NL3, the labels at the ends: the first label's left edge is the line's left, the last label's
- *   right edge its right, both under the gaps, apart; while the spoken support is on, each label's
- *   last child is its play control.
+ *   right edge its right, both under the gaps, apart; while the child answers with content read
+ *   aloud, the line's one said sentence (its labels and its gaps, read as one) has one play
+ *   control, the line's last child, under the gaps, inside the line, overlapping neither label, and
+ *   in review none.
  * - NL4, the positions evenly spaced and inside the line, at every width: the gaps' centres equally
  *   far apart, each gap between the arrowheads, each at least a target wide, and the page no wider
  *   than the item.
@@ -81,12 +83,13 @@ type Supports = NonNullable<ItemProps["supports"]>;
 const plateSource = path.resolve(import.meta.dirname, "../../../plate/src");
 
 /**
- * The supports of a child who hears content read aloud: the `spoken` catalog support enabled at
- * `computer-read-aloud`, every other support off.
+ * The supports of a child who hears content read aloud: content read aloud by computer, every
+ * other support off. The page's host serves each said sentence's recording (`speech`), so while the
+ * child answers each said part holds its control.
  */
 const spoken: Supports = {
   braille: Option.none(),
-  catalog: new Set(["spoken"]),
+  catalog: new Set(),
   display: { invertDisplayPolarity: false, keywordEmphasis: false, magnification: Option.none() },
   keywordTranslationLanguage: Option.none(),
   readAloud: Option.some("computer-read-aloud"),
@@ -164,7 +167,9 @@ interface Measured {
   readonly dock: Box;
   readonly gapChips: readonly string[];
   readonly gaps: readonly Box[];
-  readonly labels: readonly (Box & { readonly lastIsControl: boolean })[];
+  readonly controlLast: boolean;
+  readonly controls: readonly Box[];
+  readonly labels: readonly Box[];
   readonly numerals: readonly Box[];
   readonly overflow: number;
   readonly ticks: readonly string[];
@@ -218,12 +223,7 @@ const pageOf = (laid: Laid) =>
     const accepted = yield* Effect.orDie(
       Effect.fromOption(acceptedItem(yield* admitted(location, bytes))),
     );
-    const configuration = yield* configure({
-      assets: ["prompt", "least", "greatest"].map(
-        (part) => [`gap-match/media/${part}.mp3`, `https://media.example/${part}.mp3`] as const,
-      ),
-      seed: "alpha-layout",
-    });
+    const configuration = yield* configure({ assets: [], seed: "alpha-layout" });
     const values = {
       RESPONSE: directedPairValue(
         laid.fixture === "comparison" ? "single" : "multiple",
@@ -232,6 +232,7 @@ const pageOf = (laid: Laid) =>
     };
     const shown: ItemProps = {
       configuration,
+      host: { speech: (key) => `https://speech.example/${key}.webm` },
       instance: "layout",
       item: accepted,
       mode: laid.mode,
@@ -270,11 +271,15 @@ type Edges = readonly [left: number, top: number, right: number, bottom: number]
  * What the page reads of itself, each box by its edges: what {@link Measured} holds, before the
  * suite rounds each box.
  */
-interface Read extends Omit<Measured, "block" | "dock" | "gaps" | "labels" | "numerals"> {
+interface Read extends Omit<
+  Measured,
+  "block" | "controls" | "dock" | "gaps" | "labels" | "numerals"
+> {
   readonly block: Edges;
+  readonly controls: readonly Edges[];
   readonly dock: Edges;
   readonly gaps: readonly Edges[];
-  readonly labels: readonly (readonly [edges: Edges, lastIsControl: boolean])[];
+  readonly labels: readonly Edges[];
   readonly numerals: readonly Edges[];
 }
 
@@ -286,7 +291,9 @@ const edits: Readonly<Record<Exclude<Edit, "none">, () => void>> = {
   "five-children": () => {
     const gaps = [...document.querySelectorAll('[data-slot="plate-gap"]')];
 
-    gaps[0]?.closest("p")?.lastElementChild?.before(gaps.at(-1)?.cloneNode(true) ?? "");
+    [...(gaps[0]?.closest("p")?.children ?? [])]
+      .findLast((child) => !child.matches('[data-slot="plate-read-aloud"]'))
+      ?.before(gaps.at(-1)?.cloneNode(true) ?? "");
   },
   "four-digits": () => {
     const sentence = document.querySelector('[data-slot="plate-gap"]')?.closest("p");
@@ -319,10 +326,9 @@ const edits: Readonly<Record<Exclude<Edit, "none">, () => void>> = {
     strong.append(gap ?? "");
   },
   "text-label": () => {
-    document
-      .querySelector('[data-slot="plate-gap"]')
-      ?.closest("p")
-      ?.lastElementChild?.replaceWith(document.createTextNode("greatest"));
+    [...(document.querySelector('[data-slot="plate-gap"]')?.closest("p")?.children ?? [])]
+      .findLast((child) => !child.matches('[data-slot="plate-read-aloud"]'))
+      ?.replaceWith(document.createTextNode("greatest"));
   },
   "two-p": () => {
     const other = document.createElement("p");
@@ -340,12 +346,18 @@ const edits: Readonly<Record<Exclude<Edit, "none">, () => void>> = {
 const readPage = (): Read => {
   const gaps = [...document.querySelectorAll('[data-slot="plate-gap"]')];
   const block = gaps[0]?.closest("p") ?? document.body;
-  const labels = [...block.children].filter((child) => !child.matches('[data-slot="plate-gap"]'));
+  const controls = [...block.children].filter((child) =>
+    child.matches('[data-slot="plate-read-aloud"]'),
+  );
+  const labels = [...block.children].filter(
+    (child) => !child.matches('[data-slot="plate-gap"], [data-slot="plate-read-aloud"]'),
+  );
   const [blockEdges, dockEdges, ...rest] = [
     block,
     document.querySelector('[data-slot="plate-placement-dock"]'),
     ...gaps,
     ...labels,
+    ...controls,
   ].map((each): Edges => {
     const box = each?.getBoundingClientRect() ?? new DOMRect();
 
@@ -370,6 +382,8 @@ const readPage = (): Read => {
     blockDisplay: style.display,
     blockFont: style.fontSize,
     blockWeight: Number(style.fontWeight),
+    controlLast: block.lastElementChild?.matches('[data-slot="plate-read-aloud"]') ?? false,
+    controls: rest.slice(gaps.length + labels.length),
     dock: dockEdges ?? [0, 0, 0, 0],
     gapChips: gaps.flatMap((gap) =>
       [...gap.querySelectorAll('[data-slot="plate-placement-chip"]')].map(
@@ -377,10 +391,7 @@ const readPage = (): Read => {
       ),
     ),
     gaps: rest.slice(0, gaps.length),
-    labels: labels.map((label, at) => [
-      rest[gaps.length + at] ?? [0, 0, 0, 0],
-      label.lastElementChild?.matches('[data-slot="plate-read-aloud"]') ?? false,
-    ]),
+    labels: rest.slice(gaps.length, gaps.length + labels.length),
     numerals: [...block.childNodes]
       .filter(
         (node) =>
@@ -457,9 +468,10 @@ const measured = (browser: Browser, laid: Laid) =>
     return {
       ...read,
       block: boxOf(read.block),
+      controls: read.controls.map(boxOf),
       dock: boxOf(read.dock),
       gaps: read.gaps.map(boxOf),
-      labels: read.labels.map(([edges, lastIsControl]) => ({ ...boxOf(edges), lastIsControl })),
+      labels: read.labels.map(boxOf),
       numerals: read.numerals.map(boxOf),
     } satisfies Measured;
   });
@@ -474,11 +486,25 @@ const brokenOf = (rules: readonly (readonly [name: string, holds: boolean])[]): 
   rules.filter(([, holds]) => !holds).map(([name]) => name);
 
 /**
- * NL3: the labels at the line's two ends, under its gaps and apart, each holding its control last
- * where it should.
+ * Whether two boxes share any area.
+ *
+ * @param one A box.
+ * @param other Another.
+ * @returns Whether they overlap.
+ */
+const overlaps = (one: Box, other: Box): boolean =>
+  one.left < other.right &&
+  other.left < one.right &&
+  one.top < other.bottom &&
+  other.top < one.bottom;
+
+/**
+ * NL3: the labels at the line's two ends, under its gaps and apart; while the child answers, the
+ * line's sentence's one control its last child, under the gaps, inside the line and clear of both
+ * labels, and in review no control.
  *
  * @param seen What the page shows.
- * @param answering Whether each label holds its control.
+ * @param answering Whether the child answers, so the line's sentence holds its control.
  * @returns Whether the page holds it.
  */
 const labelsAtEnds = (seen: Measured, answering: boolean): boolean => {
@@ -495,7 +521,18 @@ const labelsAtEnds = (seen: Measured, answering: boolean): boolean => {
     Math.abs(last.right - seen.block.right) <= 1 &&
     Math.min(first.top, last.top) >= gapsBottom &&
     first.right <= last.left &&
-    (!answering || (first.lastIsControl && last.lastIsControl))
+    (answering
+      ? seen.controlLast &&
+        seen.controls.length === 1 &&
+        seen.controls.every(
+          (control) =>
+            control.top >= gapsBottom &&
+            control.left >= seen.block.left &&
+            control.right <= seen.block.right &&
+            !overlaps(control, first) &&
+            !overlaps(control, last),
+        )
+      : seen.controls.length === 0)
   );
 };
 
@@ -525,8 +562,8 @@ const evenlyInside = (seen: Measured): boolean => {
  * The rules of the number line a page breaks, each by its name (NL1 to NL4 and NL6 in the header).
  *
  * @param seen What the page shows.
- * @param answering Whether the child answers with the spoken support on, so each label holds its
- *   control.
+ * @param answering Whether the child answers with content read aloud, so the line's sentence holds
+ *   its control.
  * @returns Each broken rule's name.
  */
 const numberLineBroken = (seen: Measured, answering: boolean): readonly string[] =>

@@ -137,6 +137,14 @@ export interface RedactedFields {
    */
   readonly modalFeedback: readonly ShownModalFeedback[];
   readonly responses: readonly ResponseBinding[];
+  /**
+   * The paths of the template blocks, template inlines and feedback inlines the page shows, in the
+   * body and in the modal feedback shown, whose content stands in their place with no element of
+   * their own, as {@link printBody} leaves it, so read-aloud's placement can tell a shown one's
+   * said part from a hidden one's (`planOf` in `#plate/read-aloud/placement.ts`). A feedback block
+   * the page shows keeps its own element ({@link feedbackBlockTag}) and is not among them.
+   */
+  readonly shownInPlace: ReadonlySet<string>;
   readonly title: string;
   /**
    * The first printed variable, `param-variable` parameter or `math-variable` MathML token on
@@ -158,12 +166,16 @@ export interface RedactedFields {
 }
 
 /**
- * A modal feedback a redaction shows: its content, settled as the body is, and its `title`, none
- * when it has none. One the record shows holds its content; one whose outcome the record holds no
- * value of holds only its notice, `qti-modal-feedback`.
+ * A modal feedback a redaction shows: its content, settled as the body is, its path, and its
+ * `title`, none when it has none. One the record shows holds its content; one whose outcome the
+ * record holds no value of holds only its notice, `qti-modal-feedback`.
  */
 export interface ShownModalFeedback {
   readonly content: readonly RedactedNode[];
+  /**
+   * Its element's path, the key of the read-aloud control its Feedback part holds.
+   */
+  readonly path: string;
   readonly title: Option.Option<string>;
 }
 
@@ -381,6 +393,10 @@ interface RedactedBody {
    */
   readonly hiddenOnly: ReadonlySet<string>;
   /**
+   * The conditional content shown in place: {@link RedactedFields.shownInPlace}.
+   */
+  readonly shownInPlace: ReadonlySet<string>;
+  /**
    * The first printed variable or `param-variable` parameter on content the page sees whose text
    * passed its bound: {@link RedactedFields.unprinted}. Always none under `"structure"`.
    */
@@ -491,6 +507,10 @@ const printBody = (
   const shownBound = new Set<string>();
   const unseenBound = new Set<string>();
   /**
+   * The paths of the conditional content the page sees whose content stands in its place.
+   */
+  const shownInPlace = new Set<string>();
+  /**
    * The first printed variable or parameter on content the page sees whose text passed its bound;
    * the characters of text the walk has printed there; and whether a text passed what remained of
    * the budget, after which the walk prints nothing more.
@@ -581,15 +601,17 @@ const printBody = (
      * @param feature Its notice's feature.
      * @param seen Whether the page sees where it stands.
      * @param stands What its content stands as in its place when the values show it: the content
-     *   itself, or a feedback block's element holding it ({@link shownBlock}).
+     *   itself, which records its path among those shown in place where the page sees it
+     *   ({@link RedactedFields.shownInPlace}), or a feedback block's element holding it
+     *   ({@link shownBlock}).
      * @returns The nodes the page is given in its place.
      */
     conditional: (
-      part: Pick<TemplateContent, "content" | "path" | "responses">,
+      part: Pick<TemplateContent, "content" | "identifier" | "path" | "responses">,
       decided: Option.Option<boolean>,
       feature: string,
       seen: boolean,
-      stands: (content: Nodes<RedactedLevel>) => Nodes<RedactedLevel>,
+      stands: "block" | "in-place",
     ): Nodes<RedactedLevel> =>
       Option.match(decided, {
         onNone: (): Nodes<RedactedLevel> => {
@@ -605,7 +627,19 @@ const printBody = (
 
           const content = walk.nodes(part.content, seen && visible);
 
-          return visible ? stands(content) : [];
+          if (!visible) {
+            return [];
+          }
+
+          if (stands === "block") {
+            return [shownBlock(part.path, part.identifier, content)];
+          }
+
+          if (seen) {
+            shownInPlace.add(part.path);
+          }
+
+          return content;
         },
       }),
 
@@ -741,7 +775,7 @@ const printBody = (
             shownBy(printing, node.templateVisibility, node.identifier),
             templateNotice[node.kind],
             seen,
-            (content) => content,
+            "in-place",
           );
         }
         case "feedback-block": {
@@ -750,7 +784,7 @@ const printBody = (
             feedbackShownBy(feedbackBy, node.feedbackVisibility, node.identifier),
             feedbackNotice[node.kind],
             seen,
-            (content) => [shownBlock(node.path, node.identifier, content)],
+            "block",
           );
         }
         case "feedback-inline": {
@@ -759,7 +793,7 @@ const printBody = (
             feedbackShownBy(feedbackBy, node.feedbackVisibility, node.identifier),
             feedbackNotice[node.kind],
             seen,
-            (content) => content,
+            "in-place",
           );
         }
         case "text": {
@@ -798,6 +832,7 @@ const printBody = (
         return [
           {
             content: [{ feature: modalNotice, kind: "unsupported", path: feedback.path }],
+            path: feedback.path,
             title: Option.none(),
           },
         ];
@@ -805,7 +840,7 @@ const printBody = (
       onSome: (visible) => {
         const content = walk.nodes(feedback.content, visible);
 
-        return visible ? [{ content, title: feedback.title }] : [];
+        return visible ? [{ content, path: feedback.path, title: feedback.title }] : [];
       },
     });
   });
@@ -822,6 +857,7 @@ const printBody = (
     content,
     hiddenOnly,
     modalFeedback,
+    shownInPlace,
     unprinted,
   };
 };
@@ -1042,7 +1078,7 @@ export interface RedactOptions {
  */
 export const redactItem = (item: Item, options: RedactOptions, showing: Showing): Redacted => {
   const printing = printingOf(showing.record);
-  const { body, content, hiddenOnly, modalFeedback, unprinted } = printBody(
+  const { body, content, hiddenOnly, modalFeedback, shownInPlace, unprinted } = printBody(
     item,
     itemPath,
     printing,
@@ -1060,6 +1096,7 @@ export const redactItem = (item: Item, options: RedactOptions, showing: Showing)
     lang: item.lang,
     modalFeedback,
     responses: bindingsShown(item, hiddenOnly, body, printing),
+    shownInPlace,
     title: item.title,
     unprinted,
   });

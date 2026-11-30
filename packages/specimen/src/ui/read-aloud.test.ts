@@ -1,38 +1,41 @@
 /**
- * Plate's UI suite over read-aloud: the AlphaTest port's read-aloud item, a Choice whose stem
- * block, prompt and each choice name a catalog holding one `spoken` card with a pre-recorded
- * reading (implementation guide §5.2.8.3), opened as content the database admitted and shown while
- * the candidate answers, under the candidate's supports and without them, and in review.
+ * Plate's UI suite over read-aloud: a synthetic Choice item, English throughout and passing the
+ * read-aloud QC level, whose stem, prompt and two choices are its said parts, opened as content the
+ * database admitted and shown while the candidate answers, under the candidate's supports and
+ * without them, and in review; and the same item as an earlier read-aloud wrote it, each part
+ * naming a catalog of one `spoken` card, which the QC level refuses.
  *
  * Each rule is read from the page against the specification it cites, never against plate's code:
  *
- * - RA1, dormant: with no support enabled the page holds no read-aloud control, no recording and no
- *   listing of a card: "Content inside CatalogInfo is considered 'dormant' and is not included for
- *   delivery to candidates by default" (information model §5.29).
- * - RA2, one control per reference: with the `spoken` support at the reading type
- *   `computer-read-aloud`, each part that names a catalog by `data-catalog-idref` has its one
- *   control, and nothing else does: "A catalog is referenced from a specific portion of the content
- *   body by a specific, unique identifier, which matches the catalog's identifier" (§5.28).
- * - RA3, beside what it reads: the stem's control stands before the stem, at its top, as AlphaTest's
- *   player put a question's control, the prompt's follows the prompt, and each choice's stands
- *   beside that choice's option, outside its `label`, which holds no labelable element but its own
- *   control (HTML, the `label` element's content model).
- * - RA4, the recording: each control's `audio` holds one `source` per audio file of its card's entry,
- *   the file's address in the configuration's `assets` and its `mime-type` (§7.15.1), so the
- *   browser plays the file the card names (§5.26.3).
+ * - RA1, off: with no support enabled, or with `computer-read-aloud` but a host that serves no
+ *   recording (`HostFacts.speech` absent), the page holds no read-aloud control and no recording.
+ * - RA2, one control per said part: under the reading type `computer-read-aloud`, with the host's
+ *   speech address, each part of the item the child is shown has its one control, and nothing else
+ *   does: "any text or alternative text ... is by default expected to be read aloud"
+ *   (implementation guide 5.2.1).
+ * - RA3, beside what it reads: the stem's control stands before the stem, at its top, the prompt's
+ *   follows the prompt, and each choice's stands beside that choice's option, outside its `label`,
+ *   which holds no labelable element but its own control (HTML, the `label` element's content
+ *   model).
+ * - RA4, the recording: each control's `audio` holds one `source`, the address the host gives the
+ *   part's key, the lowercase hex SHA-256 of the UTF-8 bytes of its script (RFC 6234), typed
+ *   `audio/webm`, so the browser plays the one recording of those words; the scripts are the parts'
+ *   words as shown, each ending with a mark of a sentence's end.
  * - RA5, operable and named: each control is a native `button`, which Tab reaches and Enter and Space
  *   press (WCAG 2.1.1), with `aria-pressed` for whether it plays (WAI-ARIA 1.2, `button`'s pressed
  *   state) and an accessible name no other control on the page shares (WCAG 2.4.6), by the
  *   Accessible Name computation as HTML-AAM gives it; and the page keeps I1, I2 and A1.
- * - RA6, the entry chosen: under the reading type `screen-reader`, a card whose entry is the default
- *   still gives its recording ("If the CardEntry attribute values do not identify the proper
- *   content for a candidate, use the content designated as default", §5.27.2), and one whose only
- *   entry is for `computer-read-aloud` and no default gives nothing.
+ * - RA6, the computer reads: under the reading type `screen-reader` the candidate's own screen reader
+ *   reads the page, so it holds no read-aloud control.
  * - RA7, review: a review ships no island but a Media's replay (the suite's J1), so it holds no
  *   control and lists no recording.
+ * - RA8, refused: the item as an earlier read-aloud wrote it, its parts naming `spoken` catalog
+ *   cards, breaks the QC level's dialect law, so its page holds no control, nor any card's
+ *   recording, under `computer-read-aloud` and the host's speech address.
  *
  * @module
  */
+import { createHash } from "node:crypto";
 import { regex } from "arkregex";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
@@ -60,6 +63,57 @@ type Supports = NonNullable<ItemProps["supports"]>;
 const instance = "suite";
 
 /**
+ * The synthetic item: a stem, and a Choice of a prompt and two choices.
+ */
+const itemXml = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="read_aloud" title="Read aloud" adaptive="false" time-dependent="false" xml:lang="en-US">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
+    <qti-correct-response><qti-value>B</qti-value></qti-correct-response>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-item-body>
+    <p>Canada and the United States share four of the five Great Lakes.</p>
+    <qti-choice-interaction response-identifier="RESPONSE" max-choices="1">
+      <qti-prompt><p>Which lake is entirely within the United States?</p></qti-prompt>
+      <qti-simple-choice identifier="A"><p>Erie</p></qti-simple-choice>
+      <qti-simple-choice identifier="B"><p>Michigan</p></qti-simple-choice>
+    </qti-choice-interaction>
+  </qti-item-body>
+  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct"/>
+</qti-assessment-item>
+`;
+
+/**
+ * The script of each said part of {@link itemXml}: its words as shown, each ending with a mark of
+ * a sentence's end.
+ */
+const scripts = {
+  optionA: "Erie.",
+  optionB: "Michigan.",
+  prompt: "Which lake is entirely within the United States?",
+  stem: "Canada and the United States share four of the five Great Lakes.",
+} as const;
+
+/**
+ * The address the host serves a said sentence's recording at, by its key.
+ *
+ * @param key The sentence's key.
+ * @returns Its address.
+ */
+const speechAddress = (key: string): string => `https://speech.example.com/${key}.webm`;
+
+/**
+ * The source a control of a part plays: the host's address of the lowercase hex SHA-256 of the
+ * script's UTF-8 bytes, typed `audio/webm`.
+ *
+ * @param script The part's script.
+ * @returns The source's address and type.
+ */
+const recordingOf = (script: string): readonly [string, string] => [
+  speechAddress(createHash("sha256").update(script, "utf8").digest("hex")),
+  "audio/webm",
+];
+
+/**
  * Each recording's package path, `media/` and the SHA-256 of its bytes, as the port's media ETL
  * names it, by the part it reads.
  */
@@ -80,10 +134,10 @@ const addressOf = (path: string): string =>
   `https://cdn.edullm.ai/sha256/${path.slice("media/".length, -".mp3".length)}`;
 
 /**
- * The port's read-aloud item. The stem's card holds its recording for `computer-read-aloud` with no
- * default, and every other card's entry is the default, so RA6 reads both.
+ * The item as an earlier read-aloud wrote it (RA8): each part names a catalog of one `spoken` card,
+ * whose entry holds a pre-recorded reading, the dialect the QC level refuses.
  */
-const itemXml = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="read_aloud" title="Read aloud" adaptive="false" time-dependent="false" xml:lang="en-US">
+const catalogXml = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="read_aloud" title="Read aloud" adaptive="false" time-dependent="false" xml:lang="en-US">
   <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
     <qti-correct-response><qti-value>B</qti-value></qti-correct-response>
   </qti-response-declaration>
@@ -115,21 +169,21 @@ const itemXml = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqti
 `;
 
 /**
- * The item's location in its package, at its root, so each recording's href, resolved against it
+ * The items' location in their package, at its root, so each recording's href, resolved against it
  * (RFC 3986 §5.2), is the recording's own package path.
  */
 const location = "read-aloud.xml";
 
 /**
- * The supports of a candidate who hears content read aloud, at a reading type: the `spoken`
- * catalog support enabled, every other support off.
+ * The supports of a candidate who hears content read aloud, at a reading type, every other support
+ * off.
  *
- * @param readingType The spoken support's reading type.
+ * @param readingType The reading type.
  * @returns The supports.
  */
 const spokenAt = (readingType: "computer-read-aloud" | "screen-reader"): Supports => ({
   braille: Option.none(),
-  catalog: new Set(["spoken"]),
+  catalog: new Set(),
   display: { invertDisplayPolarity: false, keywordEmphasis: false, magnification: Option.none() },
   keywordTranslationLanguage: Option.none(),
   readAloud: Option.some(readingType),
@@ -137,41 +191,58 @@ const spokenAt = (readingType: "computer-read-aloud" | "screen-reader"): Support
 });
 
 /**
- * The item as a host opens it: accepted from the database's admitted set, its recordings' addresses
- * in `assets`, configured once.
+ * An item as a host opens it: accepted from the database's admitted set, configured once, the
+ * catalog item's recordings' addresses in `assets`.
+ *
+ * @param xml The item.
+ * @returns The accepted item and its configuration.
  */
-const opened: Effect.Effect<{
+const opened = (
+  xml: string,
+): Effect.Effect<{
   readonly accepted: Accepted;
   readonly configuration: Configuration;
-}> = Effect.gen(function* openedItem() {
-  const verdict = yield* admitted(location, new TextEncoder().encode(itemXml));
-  const accepted = yield* Effect.fromOption(acceptedItem(verdict));
-  const configuration = yield* configure({
-    assets: Object.values(recordings).map((path) => [path, addressOf(path)] as const),
-    seed: "read-aloud",
-  });
+}> =>
+  Effect.gen(function* openedItem() {
+    const verdict = yield* admitted(location, new TextEncoder().encode(xml));
+    const accepted = yield* Effect.fromOption(acceptedItem(verdict));
+    const configuration = yield* configure({
+      assets: Object.values(recordings).map((path) => [path, addressOf(path)] as const),
+      seed: "read-aloud",
+    });
 
-  return { accepted, configuration };
-}).pipe(Effect.orDie);
+    return { accepted, configuration };
+  }).pipe(Effect.orDie);
 
 /**
- * Render the item and parse its page.
+ * What a page is rendered with: its mode, the supports enabled, none where absent, whether the
+ * host serves recordings, and the item, {@link itemXml} where absent.
+ */
+interface Rendering {
+  readonly mode: "answering" | "review";
+  readonly speech: boolean;
+  readonly supports: Option.Option<Supports>;
+  readonly xml?: string;
+}
+
+/**
+ * Render an item and parse its page.
  *
- * @param mode The mode.
- * @param supports The supports enabled, none where absent.
+ * @param rendering What the page is rendered with.
  * @returns The page's document, its facts and its islands.
  */
-const page = (mode: "answering" | "review", supports: Option.Option<Supports>) =>
+const page = (rendering: Rendering) =>
   Effect.gen(function* rendered() {
-    const { accepted, configuration } = yield* opened;
+    const { accepted, configuration } = yield* opened(rendering.xml ?? itemXml);
     const clients = yield* clientExports;
     const props: ItemProps = {
       configuration,
       instance,
       item: accepted,
-      mode,
+      mode: rendering.mode,
       showFeedback: false,
-      ...Option.match(supports, {
+      ...(rendering.speech ? { host: { speech: speechAddress } } : {}),
+      ...Option.match(rendering.supports, {
         onNone: () => ({}),
         onSome: (enabled) => ({ supports: enabled }),
       }),
@@ -182,7 +253,7 @@ const page = (mode: "answering" | "review", supports: Option.Option<Supports>) =
       renderers: standardRenderers,
     });
     const html = renderToStaticMarkup(
-      mode === "answering"
+      rendering.mode === "answering"
         ? answeringServed(item, heldOf(startingResponses(accepted, props)))
         : item,
     );
@@ -192,7 +263,7 @@ const page = (mode: "answering" | "review", supports: Option.Option<Supports>) =
   });
 
 /**
- * The selector of plate's read-aloud part, the control that plays a spoken card's recording.
+ * The selector of plate's read-aloud part, the control that plays a said part's recording.
  */
 const readAloudPart = '[data-slot="plate-read-aloud"]';
 
@@ -228,30 +299,46 @@ const textOf = (element: Element): string =>
   element.textContent.replaceAll(regex("\\s+", "gu"), " ").trim();
 
 describe("read-aloud", () => {
-  it.effect("RA1: with no support enabled the catalog stays dormant", () =>
-    Effect.gen(function* dormant() {
-      const { document } = yield* page("answering", Option.none());
+  it.effect("RA1: with no support enabled the page reads nothing aloud", () =>
+    Effect.gen(function* unsupported() {
+      const { document } = yield* page({
+        mode: "answering",
+        speech: true,
+        supports: Option.none(),
+      });
 
       assert.deepStrictEqual(controlsOf(document), []);
       assert.strictEqual(document.querySelectorAll("audio").length, 0);
-      assert.strictEqual(document.querySelectorAll('[data-slot="plate-catalog"]').length, 0);
+    }),
+  );
+
+  it.effect("RA1: with no speech address from the host the page reads nothing aloud", () =>
+    Effect.gen(function* unserved() {
+      const { document } = yield* page({
+        mode: "answering",
+        speech: false,
+        supports: Option.some(spokenAt("computer-read-aloud")),
+      });
+
+      assert.deepStrictEqual(controlsOf(document), []);
+      assert.strictEqual(document.querySelectorAll("audio").length, 0);
     }),
   );
 
   it.effect(
-    "RA2-RA5: each referencing part has one named, pressable control beside it, playing its card's file",
+    "RA2-RA5: each said part has one named, pressable control beside it, playing the host's recording of its words",
     () =>
       Effect.gen(function* presented() {
-        const { document, facts } = yield* page(
-          "answering",
-          Option.some(spokenAt("computer-read-aloud")),
-        );
+        const { document, facts } = yield* page({
+          mode: "answering",
+          speech: true,
+          supports: Option.some(spokenAt("computer-read-aloud")),
+        });
         const controls = controlsOf(document);
 
         assert.strictEqual(controls.length, 4, "the stem, the prompt and the two choices");
-        assert.strictEqual(document.querySelectorAll('[data-slot="plate-catalog"]').length, 0);
 
-        const stem = document.querySelector('[data-slot="plate-item"] > div');
+        const stem = document.querySelector('[data-slot="plate-item"] > p');
         const prompt = document.querySelector('[data-slot="plate-prompt"]');
         const rows = [...document.querySelectorAll('[data-slot="plate-choice-row"]')];
 
@@ -259,24 +346,20 @@ describe("read-aloud", () => {
           stem?.previousElementSibling?.matches(readAloudPart),
           "the stem's control precedes it",
         );
-        assert.deepStrictEqual(sourcesOf(stem.previousElementSibling), [
-          [addressOf(recordings.stem), "audio/mpeg"],
-        ]);
+        assert.deepStrictEqual(sourcesOf(stem.previousElementSibling), [recordingOf(scripts.stem)]);
         assert.isTrue(
           prompt?.nextElementSibling?.matches(readAloudPart),
           "the prompt's control follows it",
         );
-        assert.deepStrictEqual(sourcesOf(prompt.nextElementSibling), [
-          [addressOf(recordings.prompt), "audio/mpeg"],
-        ]);
+        assert.deepStrictEqual(sourcesOf(prompt.nextElementSibling), [recordingOf(scripts.prompt)]);
         assert.deepStrictEqual(
           rows.map((row) => [
             textOf(row.querySelector('[data-slot="plate-choice-option"]') ?? row),
             sourcesOf(row.querySelector(readAloudPart) ?? row),
           ]),
           [
-            ["Erie", [[addressOf(recordings.optionA), "audio/mpeg"]]],
-            ["Michigan", [[addressOf(recordings.optionB), "audio/mpeg"]]],
+            ["Erie", [recordingOf(scripts.optionA)]],
+            ["Michigan", [recordingOf(scripts.optionB)]],
           ],
         );
         assert.strictEqual(
@@ -309,30 +392,43 @@ describe("read-aloud", () => {
       }),
   );
 
-  it.effect(
-    "RA6: a screen reader's entry falls back to the default, and no default gives nothing",
-    () =>
-      Effect.gen(function* screenReader() {
-        const { document } = yield* page("answering", Option.some(spokenAt("screen-reader")));
-        const stem = document.querySelector('[data-slot="plate-item"] > div');
+  it.effect("RA6: under a screen reader the page holds no read-aloud control", () =>
+    Effect.gen(function* screenReader() {
+      const { document } = yield* page({
+        mode: "answering",
+        speech: true,
+        supports: Option.some(spokenAt("screen-reader")),
+      });
 
-        assert.strictEqual(controlsOf(document).length, 3, "the prompt and the two choices");
-        assert.isNotTrue(
-          stem?.previousElementSibling?.matches(readAloudPart),
-          "the stem has no control",
-        );
-      }),
+      assert.deepStrictEqual(controlsOf(document), []);
+      assert.strictEqual(document.querySelectorAll("audio").length, 0);
+    }),
   );
 
   it.effect("RA7: a review holds no control and ships no island", () =>
     Effect.gen(function* review() {
-      const { document, islands } = yield* page(
-        "review",
-        Option.some(spokenAt("computer-read-aloud")),
-      );
+      const { document, islands } = yield* page({
+        mode: "review",
+        speech: true,
+        supports: Option.some(spokenAt("computer-read-aloud")),
+      });
 
       assert.deepStrictEqual(controlsOf(document), []);
       assert.deepStrictEqual(islands, []);
+    }),
+  );
+
+  it.effect("RA8: an item of spoken catalog cards, which the QC level refuses, reads nothing", () =>
+    Effect.gen(function* refused() {
+      const { document } = yield* page({
+        mode: "answering",
+        speech: true,
+        supports: Option.some(spokenAt("computer-read-aloud")),
+        xml: catalogXml,
+      });
+
+      assert.deepStrictEqual(controlsOf(document), []);
+      assert.strictEqual(document.querySelectorAll("audio").length, 0);
       assert.strictEqual(document.querySelectorAll('[data-slot="plate-catalog"]').length, 0);
     }),
   );

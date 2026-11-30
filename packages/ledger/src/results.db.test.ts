@@ -6418,13 +6418,14 @@ const holdParts = (run: PartsRun, child: string, note: (situation: PartsSituatio
 /**
  * The application's addresses as a host gives them, for the served pair: each file at
  * `media/<the hex of its SHA-256>`, and its frame page with the digest `framePage` gives it in
- * this build.
+ * this build, and its recordings by their sentences' keys.
  */
 const servedHost = Effect.map(
   framePage.pipe(Effect.provide(DigestService.layerWebCrypto)),
   (framed) => ({
     mediaUrlOf: (digest: { readonly toHex: () => string }) => `media/${digest.toHex()}`,
     pciFrame: { digest: framed.digest, loader: "/pci/frame.html" },
+    speechUrlOf: (key: string) => `speech/${key}.webm`,
   }),
 );
 

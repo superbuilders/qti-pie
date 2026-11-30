@@ -34,11 +34,10 @@
  *    since no reading says which.
  * 8. Presentation: the sources stop at each support's own row. The payload gives the server shell each
  *    kept catalog's active cards and how many body elements reference it, and the shell presents
- *    them: a `glossary-on-screen` card beside each body element that references its catalog, a
- *    `spoken` card that gives audio ({@link spokenAudioOf}) as read-aloud's control beside each
- *    part that references its catalog while the candidate answers (spec reading
- *    `read-aloud-controls`), and every other card in a listing after the body. A body element's, a
- *    prompt's and a choice's references are the body's alike (spec reading
+ *    them: a `glossary-on-screen` card beside each body element that references its catalog, no
+ *    `spoken` card at all (read-aloud plays the item's own said sentences, never a catalog's: spec
+ *    reading `read-aloud-controls`), and every other card in a listing after the body. A body
+ *    element's, a prompt's and a choice's references are the body's alike (spec reading
  *    `prompt-and-choice-catalogs`).
  * 9. Dormant otherwise: a card of a support the host did not enable, an entry not chosen and a catalog
  *    no reference names are in neither the page nor the redacted copy, withheld through the
@@ -46,7 +45,6 @@
  *
  * @module
  */
-import { regex } from "arkregex";
 import { Array as Arr, Option, pipe } from "effect";
 import type { ContentRedactKit, ItemContentModule } from "#plate/content/contract.ts";
 import { qtiNamespace } from "#plate/document/source.ts";
@@ -182,31 +180,6 @@ export const catalogKey = (value: string): string => collapseXmlSpace(value);
 const spokenSupport = "spoken";
 
 /**
- * Tell whether a card's file is audio: its `mime-type`'s top-level type is `audio`, compared
- * without regard to case, as RFC 2045 §5.1 compares a media type ("The type, subtype, and
- * parameter names are not case sensitive").
- *
- * @param file The file.
- * @returns Whether it is audio.
- */
-const isAudio = (file: CatalogFile): boolean => regex("^audio/", "iu").test(file.mimeType);
-
-/**
- * Give the audio an active card gives a candidate who hears content read aloud: a `spoken` card's
- * audio files, in document order, the pre-recorded "alternative to the written text provided in
- * the default content" (implementation guide §5.2.8.3, whose example stores each recording in more
- * than one audio format beside a file of another type). Several are one recording in several
- * formats, among which a browser plays the first it can (HTML's `source` selection), so plate
- * picks none (step 7). Empty for a card of any other support, and for a spoken card with no audio
- * file, whose content is text for a speech engine plate does not have.
- *
- * @param card The active card.
- * @returns Its audio files, in document order.
- */
-export const spokenAudioOf = (card: CatalogCard): readonly CatalogFile[] =>
-  catalogKey(card.support) === spokenSupport ? card.files.filter(isAudio) : [];
-
-/**
  * The support whose cards are presented beside the terms that reference their catalog.
  */
 const glossarySupport = "glossary-on-screen";
@@ -223,11 +196,11 @@ export const isGlossary = (card: CatalogCard): boolean =>
 /**
  * Give the kept cards the page lists after the body, in document order: every kept card but two
  * kinds. A `spoken` card is for spoken support, never drawn on the page: it is the content a
- * candidate hears in place of the part that references its catalog, read aloud where it gives
- * audio ({@link spokenAudioOf}) and presenting nothing where it holds only text for a speech engine
- * plate does not have, so a reader's script, such as a stem's "Add. … blank", never reaches the
- * page as text (edullm-bd, 2026-11-22). A glossary card of a catalog a term of the body references
- * is presented beside that term instead.
+ * candidate would hear in place of the part that references its catalog, which plate never plays
+ * (read-aloud plays the item's own said sentences, `#plate/ui/read-aloud/speech.ts`), so a
+ * reader's script, such as a stem's "Add. … blank", never reaches the page as text (edullm-bd,
+ * 2026-11-22). A glossary card of a catalog a term of the body references is presented beside that
+ * term instead.
  *
  * @param catalogs The kept catalogs, in document order.
  * @param presented The keys ({@link catalogKey}) of the catalogs a term of the body references,

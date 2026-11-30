@@ -11,9 +11,10 @@
  * sections, stimulus, parts/tests) MUST be unique. Be aware that there may be
  * referenced/included/nested content (like a shared stimulus or rubric blocks) that may also
  * include catalogs and could be on the same delivery presentation screen", implementation guide
- * §3.7.10.2), presented as an item's are: a glossary card beside its term, read-aloud's control
- * before each block naming a spoken card that gives audio while the candidate answers, and every
- * other kept card listed after the stimulus's body. Where it stands. "In this example it is left to
+ * §3.7.10.2), presented as an item's are: a glossary card beside its term, and every other kept
+ * card but a spoken one listed after the stimulus's body; and its own said sentences, computed from
+ * its own source, each with read-aloud's control where the item's would stand while the candidate
+ * answers with read-aloud on. Where it stands. "In this example it is left to
  * the delivery platform to determine the stimulus rendering location within the qti-item-body"
  * (guide §3.7.7): plate's is the stimulus pane, `plate-stimuli`, before the item's own content,
  * which then stands in `plate-question`, so the theme lays the passage beside the question with a
@@ -50,7 +51,6 @@ import { trimXmlSpace } from "#plate/model/values.ts";
 import { redactStimulus } from "#plate/redact/walk.ts";
 import type { RedactedStimulus, RedactOptions } from "#plate/redact/walk.ts";
 import {
-  elementsIn,
   headingOffsetOf,
   missingInNodes,
   noSlots,
@@ -58,18 +58,12 @@ import {
   nodesOf,
 } from "#plate/ui/item/content.tsx";
 import type { Holding, Walk } from "#plate/ui/item/content.tsx";
-import {
-  glossaryOf,
-  listing,
-  missingInCatalog,
-  noReadAloud,
-  readAloudOf,
-} from "#plate/ui/item/contents/catalog.tsx";
+import { glossaryOf, listing, missingInCatalog } from "#plate/ui/item/contents/catalog.tsx";
 import { StimulusMissing, UnrenderedNode } from "#plate/ui/item/errors.ts";
 import { takesFlow } from "#plate/ui/item/html.ts";
-import type { Namer } from "#plate/read-aloud/naming.ts";
-import type { ReadsAloud } from "#plate/ui/item/context.ts";
 import type { Addressing } from "#plate/ui/item/html.ts";
+import { elementsIn } from "#plate/ui/item/reach.ts";
+import type { Sentences } from "#plate/speech/voiced.ts";
 import type { RenderMode } from "#plate/payload.ts";
 import { PassageTabs } from "#plate/ui/passages/passage-tabs.tsx";
 import type { AcceptedStimulus } from "#plate/validate/verdict.ts";
@@ -95,6 +89,11 @@ export interface ShownStimulus {
    */
   readonly instance: string;
   readonly redacted: RedactedStimulus;
+  /**
+   * Its said sentences, computed from its source when it was accepted (`said` of
+   * `AcceptedStimulus`), or its QC refusals: what its read-aloud controls play.
+   */
+  readonly said: Sentences;
 }
 
 /**
@@ -119,12 +118,12 @@ export const shownStimuli = (
   instance: string,
 ): readonly ShownStimulus[] => {
   const byDocument = new Map(
-    stimuli.map((accepted) => [accepted.stimulus.document, accepted.stimulus] as const),
+    stimuli.map((accepted) => [accepted.stimulus.document, accepted] as const),
   );
 
   return refs.map((ref, index): ShownStimulus => {
-    const stimulus = byDocument.get(ref.target);
-    if (stimulus === undefined) {
+    const accepted = byDocument.get(ref.target);
+    if (accepted === undefined) {
       throw new StimulusMissing({
         document: item.document,
         item: item.identifier,
@@ -132,7 +131,7 @@ export const shownStimuli = (
       });
     }
 
-    const redacted = redactStimulus(stimulus, options, showFeedback);
+    const redacted = redactStimulus(accepted.stimulus, options, showFeedback);
 
     return {
       catalogs: copyItemContent({
@@ -143,6 +142,7 @@ export const shownStimuli = (
       identifier: ref.identifier,
       instance: scopedId(instance, "stimulus", index),
       redacted,
+      said: accepted.said,
     };
   });
 };
@@ -235,8 +235,8 @@ export interface StimulusSetting {
   readonly locale: Locale;
   readonly mode: RenderMode;
   /**
-   * Give a stimulus's read-aloud controls, one per catalog, and its read-aloud
-   * ({@link stimulusReadAloud}), which makes each.
+   * Give a stimulus's read-aloud controls, one for each of its said sentences the page shows, and
+   * the page's read-aloud, which makes each.
    *
    * @param shown The stimulus.
    * @returns Its holding.
@@ -258,29 +258,6 @@ const addressingOf = (shown: ShownStimulus, assets: Addressing["assets"]): Addre
   instance: shown.instance,
   writing: "original",
 });
-
-/**
- * Give a stimulus's read-aloud: its own catalogs', each recording resolved from the stimulus's own
- * document, each control named by the page's namer, while the candidate answers; none in a review
- * or a solution, whose page ships no island but a Media's replay.
- *
- * @param shown The stimulus.
- * @param page The item's `assets`, the locale, the mode and the page's namer.
- * @param page.namer The page's namer, which the item's read-aloud shares.
- * @returns Its read-aloud.
- */
-export const stimulusReadAloud = (
-  shown: ShownStimulus,
-  {
-    assets,
-    locale,
-    mode,
-    namer,
-  }: Pick<StimulusSetting, "assets" | "locale" | "mode"> & { readonly namer: Namer },
-): ReadsAloud =>
-  mode === "answering"
-    ? readAloudOf(shown.catalogs, addressingOf(shown, assets), namer, locale)
-    : noReadAloud;
 
 /**
  * Write one stimulus: its `plate-stimulus` article, named by its `title` and in its `xml:lang`,

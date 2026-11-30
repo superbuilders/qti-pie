@@ -14,10 +14,12 @@
  *
  * @module
  */
+import { createHash } from "node:crypto";
 import { Data, Effect, Option, Schema } from "effect";
 import type { Scope } from "effect";
 import type { Locator, Page } from "playwright-core";
 import { acceptedItem, acceptedStimulus, configure, startingResponses } from "@qti-pie/plate";
+import type { Accepted } from "@qti-pie/plate";
 import { admitted } from "@qti-pie/plate/test/admitted";
 import { standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
@@ -66,7 +68,7 @@ export type RuleFailure =
 
 /**
  * One item of a page as a rule asks for it: its document, its instance, the address of each of its
- * recordings, by the part it reads, and its passages, each with theirs.
+ * recordings, by the part it reads or the Media's name, and its passages, each with theirs.
  */
 export interface ShowSpec {
   readonly document: Synthetic;
@@ -117,12 +119,11 @@ const entryOf = ({
 }): Entry => ({ frame, hidden, key, slot });
 
 /**
- * The supports of a child who hears content read aloud: the `spoken` catalog support enabled at
- * `computer-read-aloud`, every other support off.
+ * The supports of a child who hears content read aloud by computer, every other support off.
  */
 const spoken: NonNullable<ItemProps["supports"]> = {
   braille: Option.none(),
-  catalog: new Set(["spoken"]),
+  catalog: new Set(),
   display: { invertDisplayPolarity: false, keywordEmphasis: false, magnification: Option.none() },
   keywordTranslationLanguage: Option.none(),
   readAloud: Option.some("computer-read-aloud"),
@@ -130,20 +131,46 @@ const spoken: NonNullable<ItemProps["supports"]> = {
 };
 
 /**
- * Give each recording of a document its address, by its package path.
+ * Give each Media recording of a document its address, by its package path.
  *
  * @param document The document.
- * @param recordings Each recording's address, by the part it reads.
+ * @param recordings Each recording's address, by its name.
  * @returns The `assets` entries.
  */
 const assetsOf = (
   document: Synthetic,
   recordings: Readonly<Record<string, string>>,
 ): readonly (readonly [string, string])[] =>
-  Object.entries(recordings).flatMap(([part, address]) => {
-    const path = document.recordings[part];
+  Object.entries(recordings).flatMap(([name, address]) => {
+    const path = document.media[name];
 
     return path === undefined ? [] : [[path, address] as const];
+  });
+
+/**
+ * Give a said sentence's key as the host's store names it: the lowercase hex SHA-256 of its
+ * script's UTF-8 bytes (RFC 6234).
+ *
+ * @param script The script.
+ * @returns Its key.
+ */
+const keyOf = (script: string): string => createHash("sha256").update(script, "utf8").digest("hex");
+
+/**
+ * Give each said part of a document its recording's address, by its sentence's key.
+ *
+ * @param document The document.
+ * @param recordings Each recording's address, by its part.
+ * @returns The addresses, by key.
+ */
+const speechOf = (
+  document: Synthetic,
+  recordings: Readonly<Record<string, string>>,
+): readonly (readonly [string, string])[] =>
+  Object.entries(recordings).flatMap(([part, address]) => {
+    const script = document.said[part];
+
+    return script === undefined ? [] : [[keyOf(script), address] as const];
   });
 
 /**
@@ -156,8 +183,34 @@ const opened = (document: Synthetic) =>
   admitted(document.location, new TextEncoder().encode(document.xml));
 
 /**
- * Build an item as a host shows it in answering: accepted, its recordings' and its passages'
- * addresses in `assets`, the child hearing content read aloud.
+ * Hold a document's said sentences to the parts it names: the QC level passed it, and its
+ * sentences' scripts are exactly the scripts it names, so every control of the page plays a
+ * recording the rule gave, and a rule's part is one the page says.
+ *
+ * @param document The document.
+ * @param said The sentences plate found in it, or its QC refusals.
+ * @returns Nothing; fails where they differ.
+ */
+const saidAsNamed = (
+  document: Synthetic,
+  said: Accepted["said"],
+): Effect.Effect<void, DrivingFailure> => {
+  const found = said.ok ? said.sentences.map((sentence) => String(sentence.script)).toSorted() : [];
+  const named = Object.values(document.said).toSorted();
+
+  return said.ok && found.join("\n") === named.join("\n")
+    ? Effect.void
+    : Effect.fail(
+        new DrivingFailure({
+          step: `${document.location} says ${said.ok ? JSON.stringify(found) : `nothing, refused: ${JSON.stringify(said.refusals)}`}, not the parts it names, ${JSON.stringify(named)}`,
+        }),
+      );
+};
+
+/**
+ * Build an item as a host shows it in answering: accepted, its Media recordings' addresses in
+ * `assets`, the child hearing content read aloud, and the host serving each said part's recording
+ * of the item and its passages at the address the rule gives it, by its sentence's key.
  *
  * @param show The item.
  * @returns It, in answering.
@@ -172,6 +225,14 @@ const answeringOf = (show: ShowSpec): Effect.Effect<Answering, DrivingFailure> =
         ),
       ),
     );
+
+    yield* saidAsNamed(show.document, item.said);
+    yield* Effect.forEach(
+      (show.stimuli ?? []).map((each, index) => [each.document, stimuli[index]?.said] as const),
+      ([document, said]) => (said === undefined ? Effect.void : saidAsNamed(document, said)),
+      { discard: true },
+    );
+
     const configuration = yield* configure({
       assets: [
         ...assetsOf(show.document, show.recordings),
@@ -179,8 +240,13 @@ const answeringOf = (show: ShowSpec): Effect.Effect<Answering, DrivingFailure> =
       ],
       seed: "read-aloud-browser",
     });
+    const addresses = new Map([
+      ...speechOf(show.document, show.recordings),
+      ...(show.stimuli ?? []).flatMap((each) => speechOf(each.document, each.recordings)),
+    ]);
     const props: ItemProps = {
       configuration,
+      host: { speech: (key) => addresses.get(key) ?? `unsaid:${key}` },
       instance: show.instance,
       item,
       mode: "answering",

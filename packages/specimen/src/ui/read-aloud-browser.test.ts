@@ -1,8 +1,9 @@
 /**
  * Plate's UI suite over read-aloud in headless Google Chrome: plate's own items, rendered by
  * `<Item>` and hydrated as a host hydrates them (`#specimen/ui/hydrated.ts`), the synthetic items
- * of `#specimen/ui/read-aloud-items.ts`, each opened as content the database admitted, driven as a
- * child presses and a host moves between items (`#specimen/ui/read-aloud-scenes.ts`), with
+ * of `#specimen/ui/read-aloud-items.ts`, each opened as content the database admitted, every part
+ * of it said, each control playing the recording the host serves at its sentence's key, driven as
+ * a child presses and a host moves between items (`#specimen/ui/read-aloud-scenes.ts`), with
  * synthetic recordings, sine tones the harness's server answers at once, holds back until a rule
  * releases them, or refuses, nearly every one a tone that never ends. Each rule logs its name as it
  * starts, runs under `<StrictMode>` and without, and also holds that no two recordings ever sounded
@@ -35,8 +36,8 @@
  * - RB2, one at a time in an item: a press of another control stops the first; a press of the control
  *   playing stops it.
  * - RB3, one voice across items: a press in one item stops the recording another item plays.
- * - RB4, leaving the item: once the host moves to the next item, even one that names the same file,
- *   nothing plays.
+ * - RB4, leaving the item: once the host moves to the next item, even one that serves the same
+ *   recording, nothing plays.
  * - RB5, leaving while a play is pending: a control unmounted while its recording loads never sounds
  *   once its data arrives.
  * - RB6 and RB7, a press while another's play is pending: in the same item or another, the pending
@@ -50,8 +51,8 @@
  *   falls silent and shows itself unpressed when shown again, and its next press plays it.
  * - RB11, rapid presses across items: one voice throughout, the last press's.
  * - RB12 and RB14, two presses in one task, across items and in one item: the last one sounds.
- * - RB13, the old item hidden, the next naming the same file: silent, and the next item's control
- *   plays alone.
+ * - RB13, the old item hidden, the next serving the same recording: silent, and the next item's
+ *   control plays alone.
  * - RB15, a Media interaction and the host's own media: a read-aloud press stops the Media and the
  *   host's media playing, and a Media's press stops read-aloud.
  * - RB16, the host's stop of every recording: the control shows itself unpressed, and its next press
@@ -59,9 +60,10 @@
  * - RB17, one place across items: a host that keeps one place and one instance while the next item's
  *   control at the same place has another recording plays nothing of the left item, and the
  *   control's press plays the next item's file.
- * - RB18, a Gap Match's label: the control a label of a Gap Match's sentence holds after its words
- *   plays its own recording at its own press, one voice with the item's other controls and another
- *   item's, and a press of a card and its placement in a gap neither start nor stop a recording.
+ * - RB18, a Gap Match's label and card: the control a Gap Match's sentence holds after its words and
+ *   the control beside a card each play their own recording at their own press, one voice with
+ *   another item's controls, and a press of a card and its placement in a gap neither start nor
+ *   stop a recording.
  * - RB19, a Media interrupted: a Media that another Media's press or a read-aloud press stops
  *   mid-play keeps the one play it counted, and its own press resumes that play and spends none,
  *   under `max-plays` 1 and in loop mode alike; one stopped while it still loads, before it
@@ -99,10 +101,9 @@
  * - RN1 and RN2, one name each: on a page of a picture graph's item and the passage it places last,
  *   every read-aloud control has an accessible name, as Chrome computes it, that no other control
  *   of the page shares (WCAG 2.4.6), the item's two said blocks and the passage's paragraph, the
- *   graph's labels and the passage's, three Choice interactions' questions, the first's on its root
- *   and the second's and third's on their prompts, and their choices among them; each is named by
- *   its part and its place among the page's controls of that part, once, in the order the page
- *   shows them (reading `read-aloud-controls`).
+ *   graph's labels and the passage's, three Choice interactions' questions, each on its prompt, and
+ *   their choices among them; each is named by its part and its place among the page's controls of
+ *   that part, once, in the order the page shows them (reading `read-aloud-controls`).
  * - RM1, a formula drawn once and voiced once: on each formula item, a formula in its said stem, a
  *   table's cell, a Choice's said prompt and choices and a Gap Match's gap text, hydrated and then
  *   re-rendered as a press loads a said part's recording and its control turns pressed, the page
@@ -296,11 +297,10 @@ const recording = {
   broken: finiteName("broken"),
   c: endlessName("c"),
   c2: endlessName("c2"),
+  card: endlessName("card"),
   choice2: endlessName("choice2"),
   deco: endlessName("deco"),
-  greatest: endlessName("greatest"),
   host: endlessName("host"),
-  least: endlessName("least"),
   left: endlessName("left"),
   m1: endlessName("m1"),
   m2: endlessName("m2"),
@@ -311,6 +311,7 @@ const recording = {
   pears: endlessName("pears"),
   prompt0: finiteName("prompt0"),
   same: endlessName("same"),
+  sentence: endlessName("sentence"),
   short: finiteName("short"),
   stem: endlessName("stem"),
   text1: endlessName("text1"),
@@ -444,12 +445,12 @@ const rapidPresses: Gen<readonly Control[]> = array(element(rapid), { max: 3, mi
 const RAPID = 3 ** 2 + 3 ** 3;
 
 /**
- * RB18's controls: the first and the second label of the Gap Match `gm`'s sentence, and the text of
- * the said item `i1`, each a recording of its own.
+ * RB18's controls: the label of the Gap Match `gm`'s sentence, the first of its cards, the numeral
+ * 3, and the text of the said item `i1`, each a recording of its own.
  */
 const gapMatchLabels: Arr.NonEmptyReadonlyArray<Control> = [
-  { label: recording.least, name: named.label1, part: "least", show: "gm" },
-  { label: recording.greatest, name: named.label2, part: "greatest", show: "gm" },
+  { label: recording.sentence, name: named.label1, part: "sentence", show: "gm" },
+  { label: recording.card, name: named.choice1, part: "n3", show: "gm" },
   { label: recording.stem, name: named.text1, part: "stem", show: "i1" },
 ];
 
@@ -515,7 +516,7 @@ const showOf = (
   document,
   instance,
   recordings: Object.fromEntries(
-    Object.keys(document.recordings).map((part) => [
+    Object.keys({ ...document.said, ...document.media }).map((part) => [
       part,
       given[part] ?? recordings.endless(endlessName(`${instance}-${part}`)),
     ]),
@@ -1815,7 +1816,7 @@ layer(PagesLayer, { excludeTestServices: true })("read-aloud in Chrome", (it) =>
   );
 
   it.effect(
-    "RB4: once the host moves to the next item, one naming the same file included, nothing plays",
+    "RB4: once the host moves to the next item, one serving the same recording included, nothing plays",
     () =>
       holds(
         "RB4",
@@ -2131,7 +2132,7 @@ layer(PagesLayer, { excludeTestServices: true })("read-aloud in Chrome", (it) =>
   );
 
   it.effect(
-    "RB13: the old item hidden while the next names the same file is silent, and the next item's control plays alone",
+    "RB13: the old item hidden while the next serves the same recording is silent, and the next item's control plays alone",
     () =>
       holds(
         "RB13",
@@ -2287,7 +2288,7 @@ layer(PagesLayer, { excludeTestServices: true })("read-aloud in Chrome", (it) =>
   );
 
   it.effect(
-    `RB18: a Gap Match's label control plays its own recording at its own press, one voice with the item's other label and another item's control, and a card's press and placement start and stop nothing: every sequence of three presses of the two labels and the other item's text, ${String(GAP_MATCH_LABELLED)}`,
+    `RB18: a Gap Match's label control and a card's control play their own recordings at their own press, one voice with another item's control, and a card's press and placement start and stop nothing: every sequence of three presses of the label, the card's control and the other item's text, ${String(GAP_MATCH_LABELLED)}`,
     (ctx) =>
       Effect.gen(function* gapMatchLabelRule() {
         yield* boxHolds(gapMatchPresses, GAP_MATCH_LABELLED);
@@ -2296,7 +2297,7 @@ layer(PagesLayer, { excludeTestServices: true })("read-aloud in Chrome", (it) =>
           ctx,
           exhaust(
             {
-              box: "every sequence of three presses, each of the first or the second label of the Gap Match gm or the text of i1, each a recording of its own, each press heard before the next, then the card 3 pressed and placed in gm's gap",
+              box: "every sequence of three presses, each of the sentence's label or the card 3's control of the Gap Match gm or the text of i1, each a recording of its own, each press heard before the next, then the card 3 pressed and placed in gm's gap",
               caseHang,
               coverage: noCoverage,
               generator: gapMatchPresses,
@@ -3837,6 +3838,8 @@ layer(PagesLayer, { excludeTestServices: true })("read-aloud in Chrome", (it) =>
               "Listen to text 2",
               "Listen to label 1",
               "Listen to label 2",
+              "Listen to label 3",
+              "Listen to label 4",
               "Listen to question 1",
               "Listen to choice 1",
               "Listen to choice 2",
@@ -3847,7 +3850,8 @@ layer(PagesLayer, { excludeTestServices: true })("read-aloud in Chrome", (it) =>
               "Listen to choice 5",
               "Listen to choice 6",
               "Listen to text 3",
-              "Listen to label 3",
+              "Listen to label 5",
+              "Listen to label 6",
             ];
             const shared = names.filter((name, index) => names.indexOf(name) !== index);
 

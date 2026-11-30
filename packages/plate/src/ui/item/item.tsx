@@ -37,17 +37,14 @@ import {
   noSpoken,
   nodesOf,
   spokenBeside,
-  spokenIn,
+  spokenBefore,
 } from "#plate/ui/item/content.tsx";
-import { choiceKey, promptKey } from "#plate/read-aloud/placement.ts";
+import { choiceKey, elementKey, planOf, promptKey } from "#plate/read-aloud/placement.ts";
+import type { Reference } from "#plate/read-aloud/placement.ts";
+import { modalReferences, referencesIn } from "#plate/read-aloud/references.ts";
+import type { Sentences } from "#plate/speech/voiced.ts";
 import type { Holding, InteractionAt, VerdictAt, Walk } from "#plate/ui/item/content.tsx";
-import {
-  glossaryOf,
-  listing,
-  missingInCatalog,
-  noReadAloud,
-  readAloudOf,
-} from "#plate/ui/item/contents/catalog.tsx";
+import { glossaryOf, listing, missingInCatalog } from "#plate/ui/item/contents/catalog.tsx";
 import {
   companionMaterials,
   missingInMaterials,
@@ -68,13 +65,13 @@ import {
   shownStimuli,
   stimulusArticle,
   stimulusPane,
-  stimulusReadAloud,
 } from "#plate/ui/item/stimuli.tsx";
 import type { ShownStimulus, StimulusSetting } from "#plate/ui/item/stimuli.tsx";
 import type { Renderers } from "#plate/ui/registry/contract.ts";
 import type { ItemProps } from "#plate/ui/props.ts";
 import { ReadAloudItem } from "#plate/ui/read-aloud/session.tsx";
 import { contentRootOf } from "#plate/ui/attributes.ts";
+import { speechReadAloud } from "#plate/ui/read-aloud/speech.ts";
 import { carriedClass } from "#plate/vocabulary.ts";
 
 /**
@@ -208,13 +205,15 @@ const classOf = (paired: PairedInteraction): Option.Option<string> => paired.pay
  *   the configuration's `headingLevel`, each run of a table's rows in a `tbody`;
  * - `plate-notice`, a note in place of each part plate does not render;
  * - `plate-glossary`, the disclosure of a catalog's `glossary-on-screen` card after the block of each
- *   term of the body that references the catalog, `plate-read-aloud`, in `answering`, read-aloud's
- *   control for a catalog's `spoken` card that gives audio, after each element of the body at a
- *   flow position, each prompt and beside each choice that references the catalog, every one of the
- *   item's in one read-aloud session keyed by the instance, in which each plays its own part alone
- *   at its own press (`#plate/ui/read-aloud/session.tsx`), and `plate-catalog`, after the body, the
- *   listing of every other card the supports the host enabled keep but a spoken card, which is
- *   never drawn on the page (`#plate/ui/item/contents/catalog.tsx`);
+ *   term of the body that references the catalog, `plate-read-aloud`, in `answering` where the
+ *   candidate's supports read aloud by computer and the host gives `HostFacts.speech`, read-aloud's
+ *   control on each said part the page shows of the item, its modal feedback and its passages,
+ *   playing the part's recording at the host's address of its key (`#plate/read-aloud/placement.ts`
+ *   says where each stands), every one of the item's in one read-aloud session keyed by the
+ *   instance, in which each plays its own part alone at its own press
+ *   (`#plate/ui/read-aloud/session.tsx`), and `plate-catalog`, after the body, the listing of every
+ *   other card the supports the host enabled keep but a spoken card, which is never drawn on the
+ *   page (`#plate/ui/item/contents/catalog.tsx`);
  * - Each interaction, through its kind's renderer in `renderers`: in `answering` its island inside
  *   its own `<Suspense fallback={null}>`, a hydration unit that suspends on nothing; in `review`
  *   and `solution` its server markup, with no boundary;
@@ -306,37 +305,52 @@ export const Item = (
   const catalogs = itemContent["qti-catalog-info"];
   const { namer } = props;
   /**
-   * Read-aloud presents a spoken card's recording while the candidate answers alone: a review's and
-   * a solution's page ships no island but a Media's replay.
+   * Read-aloud plays its recordings while the candidate answers alone, a review's and a solution's
+   * page shipping no island but a Media's replay, where the candidate's supports read aloud by
+   * computer (`Supports.readAloud`, the Access for All PNP's `spoken` reading type) and the host
+   * serves the recordings (`HostFacts.speech`); else the page presents none.
    */
-  const readAloud =
-    mode === "answering"
-      ? readAloudOf(catalogs, addressing, namer, configuration.locale)
-      : noReadAloud;
-  const stimulusReadings = new Map(
-    stimuli.map((shown) => [
-      shown,
-      stimulusReadAloud(shown, {
-        assets: configuration.assets,
-        locale: configuration.locale,
-        mode,
-        namer,
-      }),
-    ]),
-  );
+  const speech =
+    mode === "answering" &&
+    Option.exists(supports.readAloud, (reading) => reading === "computer-read-aloud")
+      ? Option.fromUndefinedOr(props.host?.speech)
+      : Option.none();
   /**
-   * The read-aloud controls of each document of the page, the item's and each passage's, one per
-   * catalog: the walk of each makes a control as it writes the part it stands at, so the page's
-   * namer names them in the order the page shows them.
+   * The read-aloud controls of one document of the page, the item's or a passage's: a control for
+   * each of its said sentences, computed from its source when it was accepted (`said` of
+   * `Accepted`), at the part of its body or its modal feedback that shows it (`planOf` in
+   * `#plate/read-aloud/placement.ts`), and none for a document whose sentences the QC level
+   * refused, which the publish law never publishes. The walk of each makes a control as it writes
+   * the part it stands at, so the page's namer names them in the order the page shows them.
+   *
+   * @param references The parts of the document's body and modal feedback, as the page shows
+   *   them, that may hold a control (`referencesIn`, `modalReferences`).
+   * @param inPlace The paths of the conditionals the page shows in place (`shownInPlace` of
+   *   `Redacted`): none for a passage, which shows none.
+   * @param said The document's said sentences, or its QC refusals.
+   * @returns The document's holding.
    */
-  const spoken: Holding = { plan: spokenIn(redacted.body), readAloud };
+  const holdingOf = (
+    references: readonly Reference[],
+    inPlace: ReadonlySet<string>,
+    said: Sentences,
+  ): Holding =>
+    Option.match(speech, {
+      onNone: () => noSpoken,
+      onSome: (urlOf) => ({
+        plan: planOf(references, said.ok ? said.sentences : [], inPlace),
+        readAloud: speechReadAloud(urlOf, namer, configuration.locale),
+      }),
+    });
+  const spoken = holdingOf(
+    [...referencesIn(redacted.body), ...redacted.modalFeedback.flatMap(modalReferences)],
+    redacted.shownInPlace,
+    item.said,
+  );
   const stimulusHoldings = new Map(
     stimuli.map((shown) => [
       shown,
-      {
-        plan: spokenIn(shown.redacted.body),
-        readAloud: stimulusReadings.get(shown) ?? noReadAloud,
-      } satisfies Holding,
+      holdingOf(referencesIn(shown.redacted.body), new Set(), shown.said),
     ]),
   );
   const content = (nodes: readonly RedactedNode[], options: ContentOptions): ReactNode => {
@@ -431,25 +445,6 @@ export const Item = (
     setting,
   );
   /**
-   * The verdict after the body, where no feedback block of the body holds it: at the head of the
-   * modal feedback, else alone.
-   */
-  const verdictAfter = Option.isSome(verdictAt) ? [] : Option.toArray(verdict);
-  const after = [
-    ...verdictAfter,
-    ...redacted.modalFeedback.flatMap((feedback, index) =>
-      feedbackBlockOf(
-        "section",
-        index,
-        false,
-        feedback.title,
-        configuration.locale,
-        nodesOf(feedback.content, outside),
-      ),
-    ),
-  ];
-
-  /**
    * The item's body, written before what each interaction writes after it, so the page makes its
    * controls, and its namer names them, in the order the page shows them: each interaction's
    * context, its prompt's control with it, made first by the body's walk.
@@ -484,6 +479,27 @@ export const Item = (
           return renderAfter(renderers, paired, contextOf(paired), `after-${String(index)}`);
         })
       : [];
+  /**
+   * The verdict after the body, where no feedback block of the body holds it: at the head of the
+   * modal feedback, else alone. The modal feedback is written after the body, so the page's namer
+   * names its read-aloud controls after the body's.
+   */
+  const verdictAfter = Option.isSome(verdictAt) ? [] : Option.toArray(verdict);
+  const after = [
+    ...verdictAfter,
+    ...redacted.modalFeedback.flatMap((feedback, index) => [
+      ...spokenBefore(elementKey(feedback.path), { spoken }),
+      ...feedbackBlockOf(
+        "section",
+        index,
+        false,
+        feedback.title,
+        configuration.locale,
+        nodesOf(feedback.content, { ...outside, spoken }),
+      ),
+    ]),
+  ];
+
   /**
    * The item's own content: its companion materials, its body, its catalog's listing and its
    * feedback, which stand in `plate-question` beside the stimulus pane where the item shows one.

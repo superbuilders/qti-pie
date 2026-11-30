@@ -57,7 +57,15 @@
  * 253 earlier digests. The seven synthetic items of specimen's glossary disclosure suite
  * (`#specimen/ui/glossary-disclosure.test.ts`), one glossary term inside each block a body writes
  * words in, collected alone, were admitted by one run at qti-pie
- * b457daa9a4078b85cb98265a09123c1c221e840c's laws: 7 judged, 7 admitted. Do not edit it: run the
+ * b457daa9a4078b85cb98265a09123c1c221e840c's laws: 7 judged, 7 admitted. The synthetic documents
+ * read-aloud's second car opens (plate's placement suite's feedback and long-description items,
+ * `fixtures/read-aloud/items/`, and specimen's read-aloud, read-aloud placement and browser suites'
+ * and Alpha's Gap Match layout suite's items), collected alone, were admitted by one run at qti-pie
+ * 16993ce22c68c8eb4218ae472d49db11008539fb's laws: 88 judged, 88 admitted, 15 of them new to this
+ * set; and its fix, the read-aloud placement suite's item once its slotted formula's alttext says
+ * the blank (`#specimen/ui/read-aloud-placement.dictionary.ts`), collected alone, by one run at
+ * qti-pie main e295107f49d444b1a8a277a8e38ea5febdc91eb4's laws with that car's change (wxtwzztl): 1
+ * judged, 1 admitted, new to this set. Do not edit it: run the
  * admission again when a document a suite opens changes, and when a law lands that moves a verdict
  * (follow-up 5's template needs, the normative half of G1, refuse 1EdTech's slider-1, which this
  * set admits).
@@ -95,6 +103,37 @@ export const admittedDocuments: ReadonlyMap<
   ["00ea5a7db2722f0365325f7beeafe1ec2c49ee046d847345e13bfcad8c9c64a2", []],
   ["01096977e30b7a88aafc06cba840beef23e802b9390a9b312dddcb13b210f852", []],
   ["01151a1852733e2b9390022d72f782e96d67a794df899723e2628f0a6b581b0e", []],
+  [
+    "0121e56be280e2b7c8ba59c5e93266539488e197ab84f1a4f5137fa6d3e86b39",
+    [
+      [13, "", "data-probe"],
+      [14, "", "data-probe"],
+      [16, "", "data-probe"],
+      [17, "", "data-probe"],
+      [25, "", "data-probe"],
+      [28, "", "data-probe"],
+      [30, "", "data-probe"],
+      [33, "", "data-probe"],
+      [36, "", "data-probe"],
+      [37, "", "data-probe"],
+      [41, "", "data-probe"],
+      [43, "", "data-probe"],
+      [44, "", "data-probe"],
+      [46, "", "data-probe"],
+      [47, "", "data-probe"],
+      [48, "", "data-probe"],
+      [50, "", "data-probe"],
+      [52, "", "data-probe"],
+      [59, "", "data-probe"],
+      [61, "", "data-probe"],
+      [63, "", "data-probe"],
+      [64, "", "data-probe"],
+      [66, "", "data-probe"],
+      [72, "", "data-probe"],
+      [76, "", "data-probe"],
+      [80, "", "data-probe"],
+    ],
+  ],
   ["0122d1c2974ade24fa0000b6c51218ecf458d5ab129393ffe0ae1c56e5c55e47", []],
   ["01261f1edd2d23a15f0e3ca64a47953eaffadbc0d1e6f286f72bb8a290f492c5", []],
   ["0154f1357cf2982a683410aeb82c2bd9bfc22e37ceeb78a19b867260d893017c", []],
@@ -398,6 +437,7 @@ export const admittedDocuments: ReadonlyMap<
   ["079838c5071eec5a0ff16a69f9c8b79e7ccd2e1523501b1e850985a7f56bbb1a", []],
   ["079d2215a025817cdb452aa0857398079086de08f61898edd102b0244c2c6753", []],
   ["07a0bba758dc7cc01f22dca3c82bd5ff08ec0e26aab382a0c7e901a1c7a1f9b5", []],
+  ["07a5ba223e9328e07a652fd133fdeb064bd499ceb47362301c0ab325bb1d3d07", []],
   ["07a6ef524364830ded728d8ad735bbca57dbef5a0f6385485beb380d962c4f1d", []],
   ["07bcefa07124ebd0d2a4fa648a0eaa0b03f615c015e7752ad9930f28279b28a1", []],
   ["080218d9f5c5b5497b563d7c669dc4976e749472308dc3b97eb5705863234f3a", []],
@@ -1533,6 +1573,7 @@ export const admittedDocuments: ReadonlyMap<
   ["1d74648d1b51efdf350c298a86fe9b1d6b5f419e603ec290deb2e5eb17139702", []],
   ["1d7782b4d5562c22b50f1a926b803a3b48ff0d2428300625c78f65667182715b", []],
   ["1d7c6fa1f9f7ad2aaf768d388cf77981d02e0e3281450c68e5f74a5fc5db7f38", []],
+  ["1d8683c0ad6b840fc4bcd4635143b93db99b3a5926cded77b2a403147dc52df1", []],
   ["1d9efe654713fbfcf0ae439bb144113f5fff41a401c93e7863a639bfedfec49c", []],
   ["1da12f19bb671b65cedb7b309a12944613db399ac83d59fb5e9d04d910ed0619", []],
   ["1dd4411f9f89e82efe1b91dddae94636438288b287d2047fb294e5ce4ae0537c", []],
@@ -1973,6 +2014,7 @@ export const admittedDocuments: ReadonlyMap<
       [96, "", "data-reading-type"],
     ],
   ],
+  ["27f49e448804bb3d809cdabdf7d0a06d718ec4ef0acf960535c208a5eb639e33", []],
   ["27ff8d89c8b703dcfee5ed8d3af5b3723334cc8948d018f4271ced0778844aec", []],
   [
     "282b7ff1ea5837f1a76d549e3441f7c828af4318efc98f36e712460bb426c329",
@@ -2301,6 +2343,37 @@ export const admittedDocuments: ReadonlyMap<
   ],
   ["2dd85952eb657ba84b185a65ed91cdb5eb2bfe0a846b91d750bb5a8e47885142", []],
   ["2de122d4ff791501af2cd2beb274897cd53b79792f93b7cd7f90574b9cc67112", []],
+  [
+    "2e1b3c254a71c8f68587d7125f8589901de4c3d839f3963edcd4d207272a9fec",
+    [
+      [13, "", "data-probe"],
+      [14, "", "data-probe"],
+      [16, "", "data-probe"],
+      [17, "", "data-probe"],
+      [25, "", "data-probe"],
+      [28, "", "data-probe"],
+      [30, "", "data-probe"],
+      [33, "", "data-probe"],
+      [36, "", "data-probe"],
+      [37, "", "data-probe"],
+      [41, "", "data-probe"],
+      [43, "", "data-probe"],
+      [44, "", "data-probe"],
+      [46, "", "data-probe"],
+      [47, "", "data-probe"],
+      [48, "", "data-probe"],
+      [50, "", "data-probe"],
+      [52, "", "data-probe"],
+      [59, "", "data-probe"],
+      [61, "", "data-probe"],
+      [63, "", "data-probe"],
+      [64, "", "data-probe"],
+      [66, "", "data-probe"],
+      [72, "", "data-probe"],
+      [76, "", "data-probe"],
+      [80, "", "data-probe"],
+    ],
+  ],
   [
     "2e21629f5fbf22c7a4f8a0ee6dc9cbad79b79883c162b4a62e2fca5fa6bbd7e2",
     [
@@ -3503,6 +3576,7 @@ export const admittedDocuments: ReadonlyMap<
     ],
   ],
   ["3edaefc4fc386a86bb391f890d62e650cbec7d6a4220055cc966a3be3de70dbf", []],
+  ["3edec5f5f8d530fa72b688c566419bcebcddc68880cf7d9ec00b69d6cdaf467f", []],
   [
     "3eea5f6e8e992ea310167070b1cbb3e3c7fbde17911379575aba697cffbf224e",
     [
@@ -3632,6 +3706,7 @@ export const admittedDocuments: ReadonlyMap<
   ["40187e4e67035ff7c6a491da8a02d5bc52316b830efbb0b4ec6897ca9b7f9053", []],
   ["401d1045a61998b9c9c58032553d529c9ea69277b26463ff4eddb14aaf7e5f89", []],
   ["40225934e800813ee6e10dfecd684670bedec2ec55f9b67fb35d83a30ef373ec", []],
+  ["403bb5434af8e423d8f8a03f596dc5638d0216a24f2eb2e9c824129ff61c7cd0", []],
   ["40437dc1e9bedee141662e0adf1ade1bc6662db7f50b2d1f8e352a87b470dfe1", []],
   ["4072afc3b09edf462d693ca5db11cfe3beafc3e7015c3b8eab6eb58028a46792", []],
   ["4098cf1f45fc922ea69d855e5efa5a25e6438b48c3b5bc6ec91833da5664b6c4", []],
@@ -4570,6 +4645,7 @@ export const admittedDocuments: ReadonlyMap<
   ["549b4ffefa6c8a4599fadd311dfca31a57d310eb4873bd9476af804301938c33", []],
   ["549dd65c7a1e674be2cdfe29a7cef71c3e2c848b789fc97c640311dcde66bed3", []],
   ["549e3d39d5715043d9e8df6a05797153254049ec4f4ac6e68e3cbee1ef1193c6", []],
+  ["54b016e9f187f4f6040316405a0852d626da51a4ffc595a89a9fc70808939528", []],
   [
     "54d73ae003d25d23c85e44f03e7877b73acdd7ece01f223a9e4c953af65fdf5a",
     [
@@ -7811,6 +7887,7 @@ export const admittedDocuments: ReadonlyMap<
   ["920a93d04da00ceeff3533511c70e080a4661f5e7eea8e221e988657aa98297c", []],
   ["920da0f5c6ce0e33b6c1a3a1161682bb5b45c33f82e8f8e03580d89873f5b9a2", []],
   ["92135998b503898b20c508fa008a7f09df205200f0a923d9d506c8f2bc78e517", []],
+  ["9219bcb24630a8382ef6e4f8fc1969e1d900c06b2c7b2408cf94660b74e95bcb", []],
   ["9219d36537833a5941e6d9601951311708522c34ac0ebf8b688dd2f4fed9766a", []],
   ["9234ca6ca4f87c8996964a1e6877905f47978520395b89c7f164785e79b0778b", []],
   ["92420a632c9bc9cc6892cd49d45d06bae876de59687ea1baa008bcd2afde0194", []],
@@ -8944,8 +9021,13 @@ export const admittedDocuments: ReadonlyMap<
   ],
   ["a2feb62f94d1beec5e793c3bc108e9f5fb5c4cdb4b3b5e6736a07380b8142bb1", []],
   ["a31ff6ac345e8f8c174ca168b24b568a9dc9f963aea2d8a8f25ebcc0666ced1c", []],
+  ["a330247e47ee46b1c1482e9f6dcef52fffe82e3f19ded8d225ce6b7647b2bc9e", []],
   ["a33070cf6eaab75b36655e2bc35d67898ebb6bcf296462e0396fd38130ef2c85", []],
   ["a343bd0a5b3b7c97bba5285bcfe9160f1669ee5b6c49c60c486e1a8f332a67e5", []],
+  [
+    "a34d22f7c516d28716f4cd386fa8f151f0d4fbacad0cea3ec9e815ff9cbc8e9e",
+    [[44, "", "data-stimulus-idref"]],
+  ],
   ["a365df473af8c47817c8e7e0c8aef7ece6830aa545d2f1f192170c218a47cbb2", []],
   ["a369eec96959a72e305030a33d54801aa03a63813e33f2d25498277831a0be47", []],
   ["a37218d24238c4aa4be9528760369b404967ee19edd858ceae22647347594248", []],
@@ -9055,6 +9137,7 @@ export const admittedDocuments: ReadonlyMap<
     ],
   ],
   ["a511d759a37cb9a64293891f3554a2bf57671c274b53e58275ab883ca5706b06", []],
+  ["a533bb937fb34ead7039a56cc4090df50790180005c5c7024730e4a8f1ad9073", []],
   ["a53630fbde86843eca83bb9ab55fac37ad9ee828c13a11e46c1dcb3dc9395587", []],
   ["a54f4666f6b5fc16e86620159b77cf8b980d5a4bf0e32922809bcf0ddd59c5e5", []],
   ["a558e4d8735ce3012939a9af354b77d1cdb8d312f30c9658ec790738b72c9f5c", []],
@@ -9192,6 +9275,7 @@ export const admittedDocuments: ReadonlyMap<
   ["a93b6222f16c74794ac1fba92855c92414196a5694acbecc6944ea7dbc8bfb88", []],
   ["a9b4d560d2599ae2cfe633e72d56e11cc09a74c5dc6662f3bb719e21aadee03a", []],
   ["a9da252460238b7f11fdbb5c15cd06f9fac829d8ffb51d9627c5fae6ea66ddc0", []],
+  ["aa06cf18f18aaf05fa40fe4ff6005df298499b6c6e63c375cee5ee3e370c66f3", []],
   ["aa08300d19109842bbfa0d7dea9327d0555bf72b9b50b6da32040f65c6d7f3b7", []],
   ["aa0c858ce66ae470b364663d7536449d0746be5affec06a7f7429f4defd6c258", []],
   ["aa0f9bf82e7df4d654e99edb6baf266e45276d39746302b187ad99097eff02e2", []],
@@ -10251,6 +10335,7 @@ export const admittedDocuments: ReadonlyMap<
       [96, "", "data-reading-type"],
     ],
   ],
+  ["bee0a1df63e7cc1344265e1372249bcdac316ca6534dca270620aca166dbdb28", []],
   ["beeb3b5c20a40321a73a12348eb19c65221eb8d4aa60e004c01059ae25a99574", []],
   ["bf165b8c0418202b502fd34e8c168c05532c9374e1bb935d05032d25ecaf4808", []],
   ["bf23018aeb1ea01e2a189d599b5da9e582903ab620302190a54f492eb949127a", []],
@@ -10319,6 +10404,7 @@ export const admittedDocuments: ReadonlyMap<
       [96, "", "data-reading-type"],
     ],
   ],
+  ["c11e81a348dd6561db6ebc0de6f21319b8bf9994ce27a919bf18a7862cbde7d9", []],
   ["c14094c3b9e10d2d8d5d569ddb53270e934cd8ab6068492a5b9fd39d2ac7c5bc", []],
   ["c151cf169ffc99504e672f8f505d4d9a248dba923338c9b4237f5b107d0867e9", []],
   ["c162877cb02313cc7614a02bcc3cba3cfa8aea369932b1222dcd6cea2747138a", []],
@@ -13074,6 +13160,7 @@ export const admittedDocuments: ReadonlyMap<
   ["ede813d2339d7e7f0af34abd5fd8dd291e856c8d6f9c3821c0f66a6222f21284", []],
   ["ee101290b2290c98c04e8d5d6d6565b5bbcf71d6f5e798295b7c41219606b385", []],
   ["ee237c7c13e7dae870c0c3d6232aa85e9ae84c24154a58da70b8ce6f6ad5c338", []],
+  ["ee337f1eacd5fdd77cb71ea30e0c9ac619b8fd4a8d45c9df6fbce207e78926af", []],
   [
     "ee50255268b41b2e034a27bdf29104b7300908c8d9f3fced20b6eefb20c48596",
     [

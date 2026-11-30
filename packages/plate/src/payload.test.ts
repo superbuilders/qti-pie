@@ -833,6 +833,7 @@ describe("redactItem", () => {
       "lang",
       "modalFeedback",
       "responses",
+      "shownInPlace",
       "title",
       "unprinted",
     ]);

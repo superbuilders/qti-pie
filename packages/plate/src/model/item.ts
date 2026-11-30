@@ -415,12 +415,13 @@ export interface TemplateVisibility {
 }
 
 /**
- * A choice of an interaction's own content as read-aloud knows it: its identifier, and the catalog
- * it references, its `data-catalog-idref` as written (`ReaderKit.catalog` in
+ * A choice of an interaction's own content as the page knows it apart from its content: its
+ * identifier, by which read-aloud locates the choice's said part and writes its control beside the
+ * choice (`spokenOf` in `#plate/ui/item/interactions/answering.tsx`), and the catalog it
+ * references, its `data-catalog-idref` as written (`ReaderKit.catalog` in
  * `#plate/interactions/contract.ts`), none where it references none (plate's reading
- * `prompt-and-choice-catalogs`). Each module reads it where it reads the choice and its payload
- * carries it as read, so the server shell writes read-aloud's control beside the choice from this
- * alone (`spokenOf` in `#plate/ui/item/interactions/answering.tsx`).
+ * `prompt-and-choice-catalogs`), which the catalog module keeps. Each module reads it where it
+ * reads the choice and its payload carries it as read.
  */
 export interface ReferencingChoice {
   readonly catalog: Option.Option<string>;

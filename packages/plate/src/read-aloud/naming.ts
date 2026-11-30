@@ -4,7 +4,7 @@
  * shows, so it names the item's own content, its passages' and a test's rubric alike: every control
  * as the page makes it, by the part it reads and its place among the page's controls of that part,
  * from 1, so no two controls of the page share a name (WCAG 2.4.6). A control is made only through
- * the page's one read-aloud (`readAloudOf` in `#plate/ui/item/contents/catalog.tsx`), which takes
+ * the page's one read-aloud (`speechReadAloud` in `#plate/ui/read-aloud/speech.ts`), which takes
  * each name from the page's namer: a place never restarts at an interaction, a run or a document.
  * The page makes its controls in document order, the passages a pane shows before the question, so
  * each part's places run in the order the child meets them. Pure, and safe to import on the
@@ -16,9 +16,9 @@ import type { MessageKey } from "#plate/messages.ts";
 
 /**
  * The catalog's names of read-aloud's control, by the part it reads, each with `{n}`, its place
- * among the page's controls of that part: `readAloudPrompt` an interaction's prompt or the catalog
- * its root references; `readAloudText` an element of a body; `readAloudLabel` an element that
- * holds its control after its words, in a table cell or a Gap Match's sentence;
+ * among the page's controls of that part: `readAloudPrompt` an interaction's prompt;
+ * `readAloudText` an element of a body or an interaction's picture; `readAloudLabel` an element
+ * that holds its control after its words, in a table cell or a Gap Match's sentence;
  * `readAloudChoice` an option the child picks, moves or orders; `readAloudGroup` a Match's group;
  * `readAloudRow` and `readAloudColumn` a row's and a column's header of a Match laid out as a
  * table; and `readAloudArea` an area of a graphic interaction's image.

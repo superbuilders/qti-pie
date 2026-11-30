@@ -1217,7 +1217,7 @@
   /* == read aloud == */
 
   /*
-   * Read-aloud's control, UI SDK's toggle that plays a spoken card's recording: a 64 px target, as
+   * Read-aloud's control, UI SDK's toggle that plays a said part's recording: a 64 px target, as
    * every target a child presses on its own, which keeps its place beside what it reads. Its
    * recording, an `audio` with no controls, draws nothing.
    */

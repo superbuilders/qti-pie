@@ -1,5 +1,5 @@
 /**
- * The English texts of read-aloud, the control that plays a `spoken` catalog card's recording
+ * The English texts of read-aloud, the control that plays a said part's recording
  * (`#plate/ui/read-aloud/`). One area of the catalog (`#plate/messages.ts`).
  *
  * @module
@@ -11,8 +11,8 @@
  * controls apart by what each reads, each with `{n}`, its place among the page's controls of that
  * part, the item's own and its passages', from 1, which the page's one namer gives
  * (`#plate/read-aloud/naming.ts`), so no two controls of the page share a name (WCAG 2.4.6):
- * `readAloudPrompt` reads an interaction's prompt, or the catalog its root references,
- * `readAloudText` an element of a body, a stem or a passage's paragraph, `readAloudLabel` an
+ * `readAloudPrompt` reads an interaction's prompt, `readAloudText` an element of a body, a stem
+ * or a passage's paragraph, or the words of an interaction's picture, `readAloudLabel` an
  * element that holds its control after its words, in a Gap Match's sentence (a slot's label,
  * "least") or inside a table cell (a picture graph's category), `readAloudChoice` a choice,
  * `readAloudGroup` a Match's group, `readAloudRow` and `readAloudColumn` a row's and a column's

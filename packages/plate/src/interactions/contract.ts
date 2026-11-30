@@ -185,10 +185,8 @@ export interface ModuleInteraction<K extends ModuleKind> {
    * QTI declares on every interaction as on any body element, and which the body walk records for
    * the catalog module before its prompt's ({@link promptCatalog}), the order the two stand in.
    * None where the root references no catalog. The body walk sets it after the module's `parse`
-   * ({@link Parsed}); a module never reads or writes it, and the server shell presents the
-   * catalog's spoken audio before the interaction as the control for its prompt (`interactionOf`
-   * in `#plate/ui/item/content.tsx`), as AlphaTest's player showed a question's prompt clip
-   * however the question was written.
+   * ({@link Parsed}); a module never reads or writes it, and the catalog module keeps the catalog
+   * it names for the supports it presents.
    */
   readonly catalog: Option.Option<string>;
   /**
@@ -219,8 +217,8 @@ export interface ModuleInteraction<K extends ModuleKind> {
    * interaction holds no `qti-prompt`, as no inline interaction does, or its prompt references no
    * catalog. The body walk sets it after the module's `parse` ({@link Parsed}), from the
    * interaction's first `qti-prompt` child, the one the XSD admits; a module never reads or writes
-   * it, and the server shell presents the catalog's spoken audio beside the prompt
-   * (`spokenPrompt` in `#plate/ui/item/context.ts`).
+   * it, and the catalog module keeps the catalog it names for the supports it presents (spec
+   * reading `prompt-and-choice-catalogs`).
    */
   readonly promptCatalog: Option.Option<string>;
   /**
@@ -605,7 +603,7 @@ export type RegionControls = "inside" | "outside";
  * own element, before its content), or another `part` of the interaction, such as its image or a
  * Gap Match's sentence. So a walk of the regions in document order meets each prompt's and each
  * choice's own reference where the document holds it (`referencesIn` in
- * `#plate/ui/item/content.tsx`).
+ * `#plate/read-aloud/references.ts`).
  */
 export type RegionOf =
   | { readonly identifier: string; readonly kind: "choice" }

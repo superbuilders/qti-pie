@@ -1,8 +1,8 @@
 /**
  * The facts a host knows and plate does not, carried to an interaction module's `redact` through
- * the kit (`RedactKit.host` in `#plate/interactions/contract.ts`): the one seam a module reads
- * what only its host can tell it, such as the URL of a script the host serves. Types only: this
- * module holds no runtime value.
+ * the kit (`RedactKit.host` in `#plate/interactions/contract.ts`), and read by the server shell for
+ * read-aloud: the one seam plate reads what only its host can tell it, such as the URL of a script
+ * or a recording the host serves. Types only: this module holds no runtime value.
  *
  * The facts travel as a page input, through the view's `host` and the payload build, and never as
  * item data: nothing of them reaches the redacted item or the `Payload` itself. A
@@ -13,6 +13,7 @@
  */
 import type { Option } from "effect";
 import type { ModuleFallback } from "#plate/pci/resolve.ts";
+import type { SpeechKey } from "#plate/speech/key.ts";
 import type { FrameDigest } from "#plate/ui/portable-custom/protocol.ts";
 
 /**
@@ -52,8 +53,13 @@ export interface PciHostFacts {
  * without a member here has no host facts, and a module reads only its own member, never
  * another's. The record is a render input, never item data: it never reaches the redacted item or
  * its JSON, and the `Payload` holds none of it. `pci` is the frame host's
- * ({@link PciHostFacts}, issue pci-04).
+ * ({@link PciHostFacts}, issue pci-04); `speech` is read-aloud's, which the server shell reads
+ * (`#plate/ui/item/item.tsx`): the address the host serves a said sentence's recording at, by the
+ * sentence's key (`#plate/speech/key.ts`), so a control plays it there
+ * (`#plate/ui/read-aloud/speech.ts`). A page whose host gives no `speech` draws no read-aloud
+ * control.
  */
 export interface HostFacts {
   readonly pci?: PciHostFacts;
+  readonly speech?: (key: SpeechKey) => string;
 }

@@ -124,8 +124,8 @@
    * number line form closes it: its gapped content one author paragraph whose elements are, in
    * order, the left end's label (a `span`), two to six gaps and the right end's label, with as many
    * cards as gaps, each a single card, never a stack, and beside them no author element. Plate's
-   * own parts (the latest refusal, a paragraph of its own) never count, so a refusal never moves
-   * the line. Each rule below holds only there, so an interaction of the class with any other
+   * own parts (the latest refusal, a paragraph of its own, and read-aloud's control for the line's
+   * sentence, the paragraph's last child) never count, so neither moves the line. Each rule below holds only there, so an interaction of the class with any other
    * content draws as a plain Gap Match, never a guess at a line. A sheet sees elements, not text,
    * so text between them stands in the row as it stands in any sentence. Where the cards stand is
    * the author's (`qti-choices-top` in the form, plate's base sheet).
@@ -134,9 +134,9 @@
    * orders them, never estimates), each a target wide at least and as wide as its column allows up
    * to a slot's width, so the row shrinks with the item down to the gaps' targets side by side;
    * under them a line with an arrowhead at each end and no scale, a tick under each gap; the labels
-   * under the line's two ends, each at most half the line wide, its words, then its read-aloud
-   * control, which drops under the words where the two do not fit, in a band under the line two
-   * rows tall, so the labels never meet; every card a large bold numeral in figures of one width;
+   * under the line's two ends, each at most half the line wide, in a band under the line two rows
+   * tall, so the labels never meet, and a row taller where the line holds read-aloud's control,
+   * which stands centred over the labels; every card a large bold numeral in figures of one width;
    * and a card's place in the bank, once it stands in a gap, an empty frame, so its numeral shows
    * once, where it was put. A number line runs left to right whatever the text's direction. It keys
    * on the gaps' parts alone, so a review draws the same line.
@@ -152,7 +152,7 @@
           > [data-slot="plate-placement"]
             > p:not([data-slot])
             > [data-slot="plate-gap"]
-            + span:last-child:not([data-slot])
+            + span:nth-last-child(1 of :not([data-slot="plate-read-aloud"])):not([data-slot])
         ):not(
           :has(
             > [data-slot="plate-placement"] > p:not([data-slot]) ~ p:not([data-slot]),
@@ -162,10 +162,21 @@
               > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"]),
             > [data-slot="plate-placement"]
               > p:not([data-slot])
-              > :not(:first-child, :last-child, [data-slot="plate-gap"])
+              > :not(
+                :first-child,
+                :nth-last-child(1 of :not([data-slot="plate-read-aloud"])),
+                [data-slot="plate-gap"],
+                [data-slot="plate-read-aloud"]:last-child
+              )
           )
         ):is(
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(4):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(4 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(2 of [data-slot="plate-placement-chip"])
             ):not(
@@ -174,7 +185,13 @@
                   > :nth-child(3 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(5):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(5 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(3 of [data-slot="plate-placement-chip"])
             ):not(
@@ -183,7 +200,13 @@
                   > :nth-child(4 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(6):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(6 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(4 of [data-slot="plate-placement-chip"])
             ):not(
@@ -192,7 +215,13 @@
                   > :nth-child(5 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(7):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(7 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(5 of [data-slot="plate-placement-chip"])
             ):not(
@@ -201,7 +230,13 @@
                   > :nth-child(6 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(8):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(8 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(6 of [data-slot="plate-placement-chip"])
             ):not(
@@ -246,7 +281,7 @@
           > [data-slot="plate-placement"]
             > p:not([data-slot])
             > [data-slot="plate-gap"]
-            + span:last-child:not([data-slot])
+            + span:nth-last-child(1 of :not([data-slot="plate-read-aloud"])):not([data-slot])
         ):not(
           :has(
             > [data-slot="plate-placement"] > p:not([data-slot]) ~ p:not([data-slot]),
@@ -256,10 +291,21 @@
               > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"]),
             > [data-slot="plate-placement"]
               > p:not([data-slot])
-              > :not(:first-child, :last-child, [data-slot="plate-gap"])
+              > :not(
+                :first-child,
+                :nth-last-child(1 of :not([data-slot="plate-read-aloud"])),
+                [data-slot="plate-gap"],
+                [data-slot="plate-read-aloud"]:last-child
+              )
           )
         ):is(
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(4):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(4 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(2 of [data-slot="plate-placement-chip"])
             ):not(
@@ -268,7 +314,13 @@
                   > :nth-child(3 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(5):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(5 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(3 of [data-slot="plate-placement-chip"])
             ):not(
@@ -277,7 +329,13 @@
                   > :nth-child(4 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(6):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(6 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(4 of [data-slot="plate-placement-chip"])
             ):not(
@@ -286,7 +344,13 @@
                   > :nth-child(5 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(7):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(7 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(5 of [data-slot="plate-placement-chip"])
             ):not(
@@ -295,7 +359,13 @@
                   > :nth-child(6 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(8):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(8 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(6 of [data-slot="plate-placement-chip"])
             ):not(
@@ -345,7 +415,7 @@
             > [data-slot="plate-placement"]
               > p:not([data-slot])
               > [data-slot="plate-gap"]
-              + span:last-child:not([data-slot])
+              + span:nth-last-child(1 of :not([data-slot="plate-read-aloud"])):not([data-slot])
           ):not(
             :has(
               > [data-slot="plate-placement"] > p:not([data-slot]) ~ p:not([data-slot]),
@@ -355,11 +425,20 @@
                 > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"]),
               > [data-slot="plate-placement"]
                 > p:not([data-slot])
-                > :not(:first-child, :last-child, [data-slot="plate-gap"])
+                > :not(
+                  :first-child,
+                  :nth-last-child(1 of :not([data-slot="plate-read-aloud"])),
+                  [data-slot="plate-gap"],
+                  [data-slot="plate-read-aloud"]:last-child
+                )
             )
           ):is(
             :has(
-                > [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(4):last-child
+                > [data-slot="plate-placement"]
+                  > p:not([data-slot])
+                  > :nth-child(4 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                    1 of :not([data-slot="plate-read-aloud"])
+                  )
               ):has(
                 [data-slot="plate-placement-bank"]
                   > :nth-child(2 of [data-slot="plate-placement-chip"])
@@ -370,7 +449,11 @@
                 )
               ),
             :has(
-                > [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(5):last-child
+                > [data-slot="plate-placement"]
+                  > p:not([data-slot])
+                  > :nth-child(5 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                    1 of :not([data-slot="plate-read-aloud"])
+                  )
               ):has(
                 [data-slot="plate-placement-bank"]
                   > :nth-child(3 of [data-slot="plate-placement-chip"])
@@ -381,7 +464,11 @@
                 )
               ),
             :has(
-                > [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(6):last-child
+                > [data-slot="plate-placement"]
+                  > p:not([data-slot])
+                  > :nth-child(6 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                    1 of :not([data-slot="plate-read-aloud"])
+                  )
               ):has(
                 [data-slot="plate-placement-bank"]
                   > :nth-child(4 of [data-slot="plate-placement-chip"])
@@ -392,7 +479,11 @@
                 )
               ),
             :has(
-                > [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(7):last-child
+                > [data-slot="plate-placement"]
+                  > p:not([data-slot])
+                  > :nth-child(7 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                    1 of :not([data-slot="plate-read-aloud"])
+                  )
               ):has(
                 [data-slot="plate-placement-bank"]
                   > :nth-child(5 of [data-slot="plate-placement-chip"])
@@ -403,7 +494,11 @@
                 )
               ),
             :has(
-                > [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(8):last-child
+                > [data-slot="plate-placement"]
+                  > p:not([data-slot])
+                  > :nth-child(8 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                    1 of :not([data-slot="plate-read-aloud"])
+                  )
               ):has(
                 [data-slot="plate-placement-bank"]
                   > :nth-child(6 of [data-slot="plate-placement-chip"])
@@ -432,7 +527,7 @@
             > [data-slot="plate-placement"]
               > p:not([data-slot])
               > [data-slot="plate-gap"]
-              + span:last-child:not([data-slot])
+              + span:nth-last-child(1 of :not([data-slot="plate-read-aloud"])):not([data-slot])
           ):not(
             :has(
               > [data-slot="plate-placement"] > p:not([data-slot]) ~ p:not([data-slot]),
@@ -442,11 +537,20 @@
                 > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"]),
               > [data-slot="plate-placement"]
                 > p:not([data-slot])
-                > :not(:first-child, :last-child, [data-slot="plate-gap"])
+                > :not(
+                  :first-child,
+                  :nth-last-child(1 of :not([data-slot="plate-read-aloud"])),
+                  [data-slot="plate-gap"],
+                  [data-slot="plate-read-aloud"]:last-child
+                )
             )
           ):is(
             :has(
-                > [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(4):last-child
+                > [data-slot="plate-placement"]
+                  > p:not([data-slot])
+                  > :nth-child(4 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                    1 of :not([data-slot="plate-read-aloud"])
+                  )
               ):has(
                 [data-slot="plate-placement-bank"]
                   > :nth-child(2 of [data-slot="plate-placement-chip"])
@@ -457,7 +561,11 @@
                 )
               ),
             :has(
-                > [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(5):last-child
+                > [data-slot="plate-placement"]
+                  > p:not([data-slot])
+                  > :nth-child(5 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                    1 of :not([data-slot="plate-read-aloud"])
+                  )
               ):has(
                 [data-slot="plate-placement-bank"]
                   > :nth-child(3 of [data-slot="plate-placement-chip"])
@@ -468,7 +576,11 @@
                 )
               ),
             :has(
-                > [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(6):last-child
+                > [data-slot="plate-placement"]
+                  > p:not([data-slot])
+                  > :nth-child(6 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                    1 of :not([data-slot="plate-read-aloud"])
+                  )
               ):has(
                 [data-slot="plate-placement-bank"]
                   > :nth-child(4 of [data-slot="plate-placement-chip"])
@@ -479,7 +591,11 @@
                 )
               ),
             :has(
-                > [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(7):last-child
+                > [data-slot="plate-placement"]
+                  > p:not([data-slot])
+                  > :nth-child(7 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                    1 of :not([data-slot="plate-read-aloud"])
+                  )
               ):has(
                 [data-slot="plate-placement-bank"]
                   > :nth-child(5 of [data-slot="plate-placement-chip"])
@@ -490,7 +606,11 @@
                 )
               ),
             :has(
-                > [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(8):last-child
+                > [data-slot="plate-placement"]
+                  > p:not([data-slot])
+                  > :nth-child(8 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                    1 of :not([data-slot="plate-read-aloud"])
+                  )
               ):has(
                 [data-slot="plate-placement-bank"]
                   > :nth-child(6 of [data-slot="plate-placement-chip"])
@@ -525,7 +645,7 @@
           > [data-slot="plate-placement"]
             > p:not([data-slot])
             > [data-slot="plate-gap"]
-            + span:last-child:not([data-slot])
+            + span:nth-last-child(1 of :not([data-slot="plate-read-aloud"])):not([data-slot])
         ):not(
           :has(
             > [data-slot="plate-placement"] > p:not([data-slot]) ~ p:not([data-slot]),
@@ -535,10 +655,21 @@
               > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"]),
             > [data-slot="plate-placement"]
               > p:not([data-slot])
-              > :not(:first-child, :last-child, [data-slot="plate-gap"])
+              > :not(
+                :first-child,
+                :nth-last-child(1 of :not([data-slot="plate-read-aloud"])),
+                [data-slot="plate-gap"],
+                [data-slot="plate-read-aloud"]:last-child
+              )
           )
         ):is(
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(4):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(4 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(2 of [data-slot="plate-placement-chip"])
             ):not(
@@ -547,7 +678,13 @@
                   > :nth-child(3 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(5):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(5 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(3 of [data-slot="plate-placement-chip"])
             ):not(
@@ -556,7 +693,13 @@
                   > :nth-child(4 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(6):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(6 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(4 of [data-slot="plate-placement-chip"])
             ):not(
@@ -565,7 +708,13 @@
                   > :nth-child(5 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(7):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(7 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(5 of [data-slot="plate-placement-chip"])
             ):not(
@@ -574,7 +723,13 @@
                   > :nth-child(6 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(8):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(8 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(6 of [data-slot="plate-placement-chip"])
             ):not(
@@ -607,7 +762,7 @@
           > [data-slot="plate-placement"]
             > p:not([data-slot])
             > [data-slot="plate-gap"]
-            + span:last-child:not([data-slot])
+            + span:nth-last-child(1 of :not([data-slot="plate-read-aloud"])):not([data-slot])
         ):not(
           :has(
             > [data-slot="plate-placement"] > p:not([data-slot]) ~ p:not([data-slot]),
@@ -617,10 +772,21 @@
               > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"]),
             > [data-slot="plate-placement"]
               > p:not([data-slot])
-              > :not(:first-child, :last-child, [data-slot="plate-gap"])
+              > :not(
+                :first-child,
+                :nth-last-child(1 of :not([data-slot="plate-read-aloud"])),
+                [data-slot="plate-gap"],
+                [data-slot="plate-read-aloud"]:last-child
+              )
           )
         ):is(
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(4):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(4 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(2 of [data-slot="plate-placement-chip"])
             ):not(
@@ -629,7 +795,13 @@
                   > :nth-child(3 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(5):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(5 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(3 of [data-slot="plate-placement-chip"])
             ):not(
@@ -638,7 +810,13 @@
                   > :nth-child(4 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(6):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(6 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(4 of [data-slot="plate-placement-chip"])
             ):not(
@@ -647,7 +825,13 @@
                   > :nth-child(5 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(7):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(7 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(5 of [data-slot="plate-placement-chip"])
             ):not(
@@ -656,7 +840,13 @@
                   > :nth-child(6 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(8):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(8 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(6 of [data-slot="plate-placement-chip"])
             ):not(
@@ -691,7 +881,7 @@
           > [data-slot="plate-placement"]
             > p:not([data-slot])
             > [data-slot="plate-gap"]
-            + span:last-child:not([data-slot])
+            + span:nth-last-child(1 of :not([data-slot="plate-read-aloud"])):not([data-slot])
         ):not(
           :has(
             > [data-slot="plate-placement"] > p:not([data-slot]) ~ p:not([data-slot]),
@@ -701,10 +891,21 @@
               > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"]),
             > [data-slot="plate-placement"]
               > p:not([data-slot])
-              > :not(:first-child, :last-child, [data-slot="plate-gap"])
+              > :not(
+                :first-child,
+                :nth-last-child(1 of :not([data-slot="plate-read-aloud"])),
+                [data-slot="plate-gap"],
+                [data-slot="plate-read-aloud"]:last-child
+              )
           )
         ):is(
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(4):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(4 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(2 of [data-slot="plate-placement-chip"])
             ):not(
@@ -713,7 +914,13 @@
                   > :nth-child(3 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(5):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(5 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(3 of [data-slot="plate-placement-chip"])
             ):not(
@@ -722,7 +929,13 @@
                   > :nth-child(4 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(6):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(6 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(4 of [data-slot="plate-placement-chip"])
             ):not(
@@ -731,7 +944,13 @@
                   > :nth-child(5 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(7):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(7 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(5 of [data-slot="plate-placement-chip"])
             ):not(
@@ -740,7 +959,13 @@
                   > :nth-child(6 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(8):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(8 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(6 of [data-slot="plate-placement-chip"])
             ):not(
@@ -764,8 +989,7 @@
 
   /*
    * Its end labels, under the line's two ends: the first at the left, the last at the right, each
-   * at most half the line wide, so the two never meet; its words, then its read-aloud control,
-   * under the words where both do not fit.
+   * at most half the line wide, so the two never meet.
    */
   .alpha-open-number-line:where(
       :has(
@@ -778,7 +1002,7 @@
           > [data-slot="plate-placement"]
             > p:not([data-slot])
             > [data-slot="plate-gap"]
-            + span:last-child:not([data-slot])
+            + span:nth-last-child(1 of :not([data-slot="plate-read-aloud"])):not([data-slot])
         ):not(
           :has(
             > [data-slot="plate-placement"] > p:not([data-slot]) ~ p:not([data-slot]),
@@ -788,10 +1012,21 @@
               > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"]),
             > [data-slot="plate-placement"]
               > p:not([data-slot])
-              > :not(:first-child, :last-child, [data-slot="plate-gap"])
+              > :not(
+                :first-child,
+                :nth-last-child(1 of :not([data-slot="plate-read-aloud"])),
+                [data-slot="plate-gap"],
+                [data-slot="plate-read-aloud"]:last-child
+              )
           )
         ):is(
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(4):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(4 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(2 of [data-slot="plate-placement-chip"])
             ):not(
@@ -800,7 +1035,13 @@
                   > :nth-child(3 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(5):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(5 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(3 of [data-slot="plate-placement-chip"])
             ):not(
@@ -809,7 +1050,13 @@
                   > :nth-child(4 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(6):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(6 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(4 of [data-slot="plate-placement-chip"])
             ):not(
@@ -818,7 +1065,13 @@
                   > :nth-child(5 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(7):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(7 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(5 of [data-slot="plate-placement-chip"])
             ):not(
@@ -827,7 +1080,13 @@
                   > :nth-child(6 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(8):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(8 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(6 of [data-slot="plate-placement-chip"])
             ):not(
@@ -840,7 +1099,7 @@
     )
     > [data-slot="plate-placement"]
     > p:not([data-slot])
-    > :is(:first-child, :last-child) {
+    > :is(:first-child, :nth-last-child(1 of :not([data-slot="plate-read-aloud"]))) {
     position: absolute;
     inset-block-end: 0;
     display: flex;
@@ -863,7 +1122,7 @@
           > [data-slot="plate-placement"]
             > p:not([data-slot])
             > [data-slot="plate-gap"]
-            + span:last-child:not([data-slot])
+            + span:nth-last-child(1 of :not([data-slot="plate-read-aloud"])):not([data-slot])
         ):not(
           :has(
             > [data-slot="plate-placement"] > p:not([data-slot]) ~ p:not([data-slot]),
@@ -873,10 +1132,21 @@
               > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"]),
             > [data-slot="plate-placement"]
               > p:not([data-slot])
-              > :not(:first-child, :last-child, [data-slot="plate-gap"])
+              > :not(
+                :first-child,
+                :nth-last-child(1 of :not([data-slot="plate-read-aloud"])),
+                [data-slot="plate-gap"],
+                [data-slot="plate-read-aloud"]:last-child
+              )
           )
         ):is(
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(4):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(4 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(2 of [data-slot="plate-placement-chip"])
             ):not(
@@ -885,7 +1155,13 @@
                   > :nth-child(3 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(5):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(5 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(3 of [data-slot="plate-placement-chip"])
             ):not(
@@ -894,7 +1170,13 @@
                   > :nth-child(4 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(6):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(6 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(4 of [data-slot="plate-placement-chip"])
             ):not(
@@ -903,7 +1185,13 @@
                   > :nth-child(5 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(7):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(7 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(5 of [data-slot="plate-placement-chip"])
             ):not(
@@ -912,7 +1200,13 @@
                   > :nth-child(6 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(8):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(8 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(6 of [data-slot="plate-placement-chip"])
             ):not(
@@ -940,7 +1234,7 @@
           > [data-slot="plate-placement"]
             > p:not([data-slot])
             > [data-slot="plate-gap"]
-            + span:last-child:not([data-slot])
+            + span:nth-last-child(1 of :not([data-slot="plate-read-aloud"])):not([data-slot])
         ):not(
           :has(
             > [data-slot="plate-placement"] > p:not([data-slot]) ~ p:not([data-slot]),
@@ -950,10 +1244,21 @@
               > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"]),
             > [data-slot="plate-placement"]
               > p:not([data-slot])
-              > :not(:first-child, :last-child, [data-slot="plate-gap"])
+              > :not(
+                :first-child,
+                :nth-last-child(1 of :not([data-slot="plate-read-aloud"])),
+                [data-slot="plate-gap"],
+                [data-slot="plate-read-aloud"]:last-child
+              )
           )
         ):is(
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(4):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(4 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(2 of [data-slot="plate-placement-chip"])
             ):not(
@@ -962,7 +1267,13 @@
                   > :nth-child(3 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(5):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(5 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(3 of [data-slot="plate-placement-chip"])
             ):not(
@@ -971,7 +1282,13 @@
                   > :nth-child(4 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(6):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(6 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(4 of [data-slot="plate-placement-chip"])
             ):not(
@@ -980,7 +1297,13 @@
                   > :nth-child(5 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(7):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(7 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(5 of [data-slot="plate-placement-chip"])
             ):not(
@@ -989,7 +1312,13 @@
                   > :nth-child(6 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(8):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(8 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(6 of [data-slot="plate-placement-chip"])
             ):not(
@@ -1002,10 +1331,246 @@
     )
     > [data-slot="plate-placement"]
     > p:not([data-slot])
-    > :last-child {
+    > :nth-last-child(1 of :not([data-slot="plate-read-aloud"])) {
     inset-inline-end: 0;
     justify-content: flex-end;
     text-align: end;
+  }
+
+  /*
+   * The line's read-aloud control, which plate writes as the paragraph's last child where it reads
+   * the line's sentence, its labels and its gaps as one: no label and no position, it stands in the
+   * label band, which grows a row a target tall for it, centred under the line and over the labels'
+   * row, so it never meets a label however wide its words.
+   */
+  .alpha-open-number-line:where(
+      :has(
+          > [data-slot="plate-placement"]
+            > p:not([data-slot])
+            > span:first-child:not([data-slot])
+            + [data-slot="plate-gap"]
+            + [data-slot="plate-gap"]
+        ):has(
+          > [data-slot="plate-placement"]
+            > p:not([data-slot])
+            > [data-slot="plate-gap"]
+            + span:nth-last-child(1 of :not([data-slot="plate-read-aloud"])):not([data-slot])
+        ):not(
+          :has(
+            > [data-slot="plate-placement"] > p:not([data-slot]) ~ p:not([data-slot]),
+            > [data-slot="plate-placement"] > :not([data-slot], p),
+            [data-slot="plate-placement-bank"] > [data-copies],
+            [data-slot="plate-placement-bank"]
+              > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"]),
+            > [data-slot="plate-placement"]
+              > p:not([data-slot])
+              > :not(
+                :first-child,
+                :nth-last-child(1 of :not([data-slot="plate-read-aloud"])),
+                [data-slot="plate-gap"],
+                [data-slot="plate-read-aloud"]:last-child
+              )
+          )
+        ):is(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(4 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
+              [data-slot="plate-placement-bank"]
+                > :nth-child(2 of [data-slot="plate-placement-chip"])
+            ):not(
+              :has(
+                [data-slot="plate-placement-bank"]
+                  > :nth-child(3 of [data-slot="plate-placement-chip"])
+              )
+            ),
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(5 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
+              [data-slot="plate-placement-bank"]
+                > :nth-child(3 of [data-slot="plate-placement-chip"])
+            ):not(
+              :has(
+                [data-slot="plate-placement-bank"]
+                  > :nth-child(4 of [data-slot="plate-placement-chip"])
+              )
+            ),
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(6 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
+              [data-slot="plate-placement-bank"]
+                > :nth-child(4 of [data-slot="plate-placement-chip"])
+            ):not(
+              :has(
+                [data-slot="plate-placement-bank"]
+                  > :nth-child(5 of [data-slot="plate-placement-chip"])
+              )
+            ),
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(7 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
+              [data-slot="plate-placement-bank"]
+                > :nth-child(5 of [data-slot="plate-placement-chip"])
+            ):not(
+              :has(
+                [data-slot="plate-placement-bank"]
+                  > :nth-child(6 of [data-slot="plate-placement-chip"])
+              )
+            ),
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(8 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
+              [data-slot="plate-placement-bank"]
+                > :nth-child(6 of [data-slot="plate-placement-chip"])
+            ):not(
+              :has(
+                [data-slot="plate-placement-bank"]
+                  > :nth-child(7 of [data-slot="plate-placement-chip"])
+              )
+            )
+        )
+    )
+    > [data-slot="plate-placement"]
+    > p:not([data-slot]):has(> [data-slot="plate-read-aloud"]:last-child) {
+    --alpha-line-labels: calc(
+      1lh + var(--plate-gap) * 2 + var(--plate-target-size) * 2 + var(--alpha-line-head)
+    );
+  }
+
+  .alpha-open-number-line:where(
+      :has(
+          > [data-slot="plate-placement"]
+            > p:not([data-slot])
+            > span:first-child:not([data-slot])
+            + [data-slot="plate-gap"]
+            + [data-slot="plate-gap"]
+        ):has(
+          > [data-slot="plate-placement"]
+            > p:not([data-slot])
+            > [data-slot="plate-gap"]
+            + span:nth-last-child(1 of :not([data-slot="plate-read-aloud"])):not([data-slot])
+        ):not(
+          :has(
+            > [data-slot="plate-placement"] > p:not([data-slot]) ~ p:not([data-slot]),
+            > [data-slot="plate-placement"] > :not([data-slot], p),
+            [data-slot="plate-placement-bank"] > [data-copies],
+            [data-slot="plate-placement-bank"]
+              > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"]),
+            > [data-slot="plate-placement"]
+              > p:not([data-slot])
+              > :not(
+                :first-child,
+                :nth-last-child(1 of :not([data-slot="plate-read-aloud"])),
+                [data-slot="plate-gap"],
+                [data-slot="plate-read-aloud"]:last-child
+              )
+          )
+        ):is(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(4 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
+              [data-slot="plate-placement-bank"]
+                > :nth-child(2 of [data-slot="plate-placement-chip"])
+            ):not(
+              :has(
+                [data-slot="plate-placement-bank"]
+                  > :nth-child(3 of [data-slot="plate-placement-chip"])
+              )
+            ),
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(5 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
+              [data-slot="plate-placement-bank"]
+                > :nth-child(3 of [data-slot="plate-placement-chip"])
+            ):not(
+              :has(
+                [data-slot="plate-placement-bank"]
+                  > :nth-child(4 of [data-slot="plate-placement-chip"])
+              )
+            ),
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(6 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
+              [data-slot="plate-placement-bank"]
+                > :nth-child(4 of [data-slot="plate-placement-chip"])
+            ):not(
+              :has(
+                [data-slot="plate-placement-bank"]
+                  > :nth-child(5 of [data-slot="plate-placement-chip"])
+              )
+            ),
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(7 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
+              [data-slot="plate-placement-bank"]
+                > :nth-child(5 of [data-slot="plate-placement-chip"])
+            ):not(
+              :has(
+                [data-slot="plate-placement-bank"]
+                  > :nth-child(6 of [data-slot="plate-placement-chip"])
+              )
+            ),
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(8 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
+              [data-slot="plate-placement-bank"]
+                > :nth-child(6 of [data-slot="plate-placement-chip"])
+            ):not(
+              :has(
+                [data-slot="plate-placement-bank"]
+                  > :nth-child(7 of [data-slot="plate-placement-chip"])
+              )
+            )
+        )
+    )
+    > [data-slot="plate-placement"]
+    > p:not([data-slot])
+    > [data-slot="plate-read-aloud"]:last-child {
+    position: absolute;
+    inset-block-end: calc(var(--plate-target-size) + var(--plate-gap));
+    inset-inline-start: 50%;
+    max-inline-size: 100%;
+    min-block-size: var(--plate-target-size);
+    translate: -50% 0;
   }
 
   /* Its cards, in the bank and in the gaps: large bold numerals, in figures of one width. */
@@ -1020,7 +1585,7 @@
           > [data-slot="plate-placement"]
             > p:not([data-slot])
             > [data-slot="plate-gap"]
-            + span:last-child:not([data-slot])
+            + span:nth-last-child(1 of :not([data-slot="plate-read-aloud"])):not([data-slot])
         ):not(
           :has(
             > [data-slot="plate-placement"] > p:not([data-slot]) ~ p:not([data-slot]),
@@ -1030,10 +1595,21 @@
               > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"]),
             > [data-slot="plate-placement"]
               > p:not([data-slot])
-              > :not(:first-child, :last-child, [data-slot="plate-gap"])
+              > :not(
+                :first-child,
+                :nth-last-child(1 of :not([data-slot="plate-read-aloud"])),
+                [data-slot="plate-gap"],
+                [data-slot="plate-read-aloud"]:last-child
+              )
           )
         ):is(
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(4):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(4 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(2 of [data-slot="plate-placement-chip"])
             ):not(
@@ -1042,7 +1618,13 @@
                   > :nth-child(3 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(5):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(5 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(3 of [data-slot="plate-placement-chip"])
             ):not(
@@ -1051,7 +1633,13 @@
                   > :nth-child(4 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(6):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(6 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(4 of [data-slot="plate-placement-chip"])
             ):not(
@@ -1060,7 +1648,13 @@
                   > :nth-child(5 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(7):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(7 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(5 of [data-slot="plate-placement-chip"])
             ):not(
@@ -1069,7 +1663,13 @@
                   > :nth-child(6 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(8):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(8 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(6 of [data-slot="plate-placement-chip"])
             ):not(
@@ -1102,7 +1702,7 @@
           > [data-slot="plate-placement"]
             > p:not([data-slot])
             > [data-slot="plate-gap"]
-            + span:last-child:not([data-slot])
+            + span:nth-last-child(1 of :not([data-slot="plate-read-aloud"])):not([data-slot])
         ):not(
           :has(
             > [data-slot="plate-placement"] > p:not([data-slot]) ~ p:not([data-slot]),
@@ -1112,10 +1712,21 @@
               > :not([data-slot="plate-placement-chip"], [data-slot="plate-placement-slot"]),
             > [data-slot="plate-placement"]
               > p:not([data-slot])
-              > :not(:first-child, :last-child, [data-slot="plate-gap"])
+              > :not(
+                :first-child,
+                :nth-last-child(1 of :not([data-slot="plate-read-aloud"])),
+                [data-slot="plate-gap"],
+                [data-slot="plate-read-aloud"]:last-child
+              )
           )
         ):is(
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(4):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(4 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(2 of [data-slot="plate-placement-chip"])
             ):not(
@@ -1124,7 +1735,13 @@
                   > :nth-child(3 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(5):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(5 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(3 of [data-slot="plate-placement-chip"])
             ):not(
@@ -1133,7 +1750,13 @@
                   > :nth-child(4 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(6):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(6 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(4 of [data-slot="plate-placement-chip"])
             ):not(
@@ -1142,7 +1765,13 @@
                   > :nth-child(5 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(7):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(7 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(5 of [data-slot="plate-placement-chip"])
             ):not(
@@ -1151,7 +1780,13 @@
                   > :nth-child(6 of [data-slot="plate-placement-chip"])
               )
             ),
-          :has(> [data-slot="plate-placement"] > p:not([data-slot]) > :nth-child(8):last-child):has(
+          :has(
+              > [data-slot="plate-placement"]
+                > p:not([data-slot])
+                > :nth-child(8 of :not([data-slot="plate-read-aloud"])):nth-last-child(
+                  1 of :not([data-slot="plate-read-aloud"])
+                )
+            ):has(
               [data-slot="plate-placement-bank"]
                 > :nth-child(6 of [data-slot="plate-placement-chip"])
             ):not(

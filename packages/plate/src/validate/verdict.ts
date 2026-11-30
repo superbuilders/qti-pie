@@ -52,6 +52,8 @@ import type {
 } from "#plate/model/item.ts";
 import { classifyUrlAt, formatUrl, urlContextOf, urlValueOf } from "#plate/model/url.ts";
 import { trimXmlSpace } from "#plate/model/values.ts";
+import { saidSentences } from "#plate/speech/voiced.ts";
+import type { Sentences } from "#plate/speech/voiced.ts";
 import {
   attributeName,
   governingTables,
@@ -88,6 +90,13 @@ interface AcceptedFields {
    * securing removed, and each URL dropped.
    */
   readonly item: Item;
+  /**
+   * The said sentences of the document as the database holds it, its source before securing
+   * (`saidSentences` in `#plate/speech/voiced.ts`), or its QC refusals: the parts the page's
+   * read-aloud controls play, each by the key the publish law held recorded, computed from the
+   * source alone, so the page and the publish law read the same sentences at the same paths.
+   */
+  readonly said: Sentences;
 }
 
 /**
@@ -145,6 +154,11 @@ interface StimulusFields {
    * The document's location as the host named it.
    */
   readonly document: string;
+  /**
+   * The said sentences of the stimulus as the database holds it, or its QC refusals, as an item's
+   * ({@link AcceptedFields}).
+   */
+  readonly said: Sentences;
   /**
    * The stimulus built from the secured source (`buildStimulus` in `#plate/model/item.ts`), with
    * each URL notice placed in its body, and as its `unsupported` every feature not delivered, in
@@ -872,7 +886,7 @@ const checkItem = (source: SourceDocument, visits: readonly Visit[], tables: Tab
   const document = source.location;
   const secured = secure(source, visits, tables);
   const item = complete(buildItem(admittedDocument(secured.source)), secured, visits);
-  const accepted = accept({ document, item });
+  const accepted = accept({ document, item, said: saidSentences(source) });
 
   return item.unsupported.length > 0
     ? { accepted, document, kind: "item", verdict: "accepted-with-unsupported" }
@@ -914,7 +928,7 @@ const checkStimulus = (
   };
 
   return {
-    accepted: acceptStimulus({ document, stimulus }),
+    accepted: acceptStimulus({ document, said: saidSentences(source), stimulus }),
     document,
     kind: "stimulus",
     verdict: "accepted-with-unsupported",
@@ -1035,12 +1049,14 @@ export const checkAdmitted = (source: SourceDocument, tables: Tables): Verdict =
 /**
  * Construct an {@link Accepted} from a hand-built item: the one named seam through which tests
  * reach `redact` and `score` without a source. Nothing outside a test calls it; it secures
- * nothing, so it must never take an item a host built from untrusted content.
+ * nothing, so it must never take an item a host built from untrusted content. With no source it
+ * has no said sentence, so its page draws no read-aloud control.
  *
  * @param item The hand-built item.
  * @returns The item accepted as it is, with its own unsupported features.
  */
-export const acceptForTest = (item: Item): Accepted => accept({ document: item.document, item });
+export const acceptForTest = (item: Item): Accepted =>
+  accept({ document: item.document, item, said: { ok: true, sentences: [] } });
 
 /**
  * Read the accepted item out of a verdict: the one way a caller reads one.

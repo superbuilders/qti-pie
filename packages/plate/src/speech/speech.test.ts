@@ -654,6 +654,150 @@ describe("qcOf", () => {
   );
 });
 
+/**
+ * A formula of slots naming the box `box`, said "three plus blank" or by its `alttext` as given.
+ *
+ * @param count How many slots name the box.
+ * @param around What stands around the slots inside the formula, the slots at its `$`.
+ * @returns The formula's markup.
+ */
+const slotFormula = (count: number, around: string): string =>
+  `<math xmlns="http://www.w3.org/1998/Math/MathML" alttext="three plus blank"><mn>3</mn><mo>+</mo>${around.replace("$", '<mspace xref="box"/>'.repeat(count))}</math>`;
+
+/**
+ * Where a formula that draws the box stands, apart from the box's paragraph: what the body or the
+ * modal feedback holds there, how many such formulas, what the document says of them, and whether
+ * the page's slot rule reads them in the body's run (`body`), only while an attempt's values show
+ * them (`conditional`), or never (`outside`, a modal feedback's run plans no slot).
+ */
+interface ProbeStand {
+  readonly body: (count: number) => string;
+  readonly copies: number;
+  readonly modal: (count: number) => string;
+  readonly name: string;
+  readonly said: readonly string[];
+  readonly where: "body" | "conditional" | "outside";
+}
+
+/**
+ * The places a formula naming the box stands in, RED's probes among them: a paragraph, two
+ * paragraphs, a silenced paragraph, a silenced `mrow` inside the formula, a stated reading, a
+ * choice, an inline feedback, a template block, and a modal feedback.
+ */
+const probeStands: readonly ProbeStand[] = [
+  ...[
+    { around: "$", name: "a paragraph", said: ["Find three plus blank"], silence: "" },
+    {
+      around: "$",
+      name: "a silenced paragraph",
+      said: [],
+      silence: ' data-qti-suppress-tts="all"',
+    },
+    {
+      around: '<mrow data-qti-suppress-tts="all">$</mrow>',
+      name: "a silenced mrow",
+      said: ["Find three plus blank"],
+      silence: "",
+    },
+  ].map(({ around, name, said, silence }): ProbeStand => ({
+    body: (count) => `<p${silence}>Find ${slotFormula(count, around)}</p>`,
+    copies: 1,
+    modal: () => "",
+    name,
+    said,
+    where: "body",
+  })),
+  {
+    body: (count) => `<p>Find ${slotFormula(count, "$")}</p><p>Then ${slotFormula(count, "$")}</p>`,
+    copies: 2,
+    modal: () => "",
+    name: "two paragraphs",
+    said: ["Find three plus blank", "Then three plus blank"],
+    where: "body",
+  },
+  {
+    body: (count) =>
+      `<p>Read <span data-ssml='{"sub":{"alias":"the sum"}}'>${slotFormula(count, "$")}</span> now.</p>`,
+    copies: 1,
+    modal: () => "",
+    name: "a stated reading",
+    said: ["Read the sum now."],
+    where: "body",
+  },
+  {
+    body: (count) =>
+      `<qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-simple-choice identifier="a">${slotFormula(count, "$")}</qti-simple-choice></qti-choice-interaction>`,
+    copies: 1,
+    modal: () => "",
+    name: "a choice",
+    said: ["three plus blank"],
+    where: "body",
+  },
+  {
+    body: (count) =>
+      `<p>Done. <qti-feedback-inline outcome-identifier="F" identifier="x" show-hide="show">See ${slotFormula(count, "$")}</qti-feedback-inline></p>`,
+    copies: 1,
+    modal: () => "",
+    name: "an inline feedback",
+    said: ["Done.", "See three plus blank"],
+    where: "conditional",
+  },
+  {
+    body: (count) =>
+      `<qti-template-block template-identifier="T" identifier="x" show-hide="show"><p>See ${slotFormula(count, "$")}</p></qti-template-block>`,
+    copies: 1,
+    modal: () => "",
+    name: "a template block",
+    said: ["See three plus blank"],
+    where: "conditional",
+  },
+  {
+    body: () => "",
+    copies: 1,
+    modal: (count) =>
+      `<qti-modal-feedback outcome-identifier="F" identifier="x" show-hide="show"><p>See ${slotFormula(count, "$")}</p></qti-modal-feedback>`,
+    name: "a modal feedback",
+    said: ["See three plus blank"],
+    where: "outside",
+  },
+];
+
+/**
+ * A drawn box's own marks, and the laws each breaks: none, and `aria-hidden="true"`, which hides
+ * from assistive technology the box its formula says (the Silence law).
+ */
+const drawnBoxMarks: readonly { readonly attributes: string; readonly laws: readonly string[] }[] =
+  [
+    { attributes: "", laws: [] },
+    { attributes: ' aria-hidden="true"', laws: ["silence"] },
+  ];
+
+/**
+ * A formula's `alttext`, and how many blanks it says: a formula that draws more boxes than that
+ * says a box nowhere (`sayable`).
+ */
+const drawnAlts: readonly { readonly alt: string; readonly blanks: number }[] = [
+  { alt: "three plus blank plus blank", blanks: 2 },
+  { alt: "three plus blank", blanks: 1 },
+  { alt: "three plus", blanks: 0 },
+];
+
+/**
+ * The elements a sentence with a formula stands in, each holding a control of its own: a
+ * paragraph, a list item, a division.
+ */
+const sentenceHolders: readonly { readonly markup: (sentence: string) => string }[] = [
+  { markup: (sentence) => `<p>${sentence}</p>` },
+  { markup: (sentence) => `<ul><li>${sentence}</li></ul>` },
+  { markup: (sentence) => `<div>${sentence}</div>` },
+];
+
+/**
+ * How many slots each probe's formula holds for the box: one, which draws it, and two, which keep
+ * it where it stands.
+ */
+const probeSlotCounts: readonly number[] = [1, 2];
+
 describe("saidOf", () => {
   it.effect(
     "says a prompt and each choice on its own, an image by its alt, and nothing silenced",
@@ -791,73 +935,170 @@ describe("saidOf", () => {
       }),
   );
 
-  it.effect("says an answer box by its formula only where that formula is in the same part", () =>
-    Effect.gen(function* slots() {
-      const formula =
-        '<math xmlns="http://www.w3.org/1998/Math/MathML" alttext="three plus blank"><mn>3</mn><mo>+</mo><mspace xref="box"/></math>';
-      const box = '<qti-text-entry-interaction response-identifier="RESPONSE" id="box"/>';
-      const texts = (source: SourceDocument): readonly string[] =>
-        saidOf(source).parts.map((part) => part.text);
+  it.effect(
+    "says an answer box nothing where a formula draws it, by the page's one slot rule, and refuses one conditional content draws",
+    () =>
+      Effect.gen(function* slots() {
+        const box =
+          '<p>Type <qti-text-entry-interaction response-identifier="RESPONSE" id="box"/> here.</p>';
+        const outcomes = probeStands.flatMap((stand) =>
+          probeSlotCounts.map((count) => ({ count, stand })),
+        );
+        const said = yield* Effect.forEach(outcomes, ({ count, stand }) =>
+          Effect.map(
+            sourceOf(itemOf(box + stand.body(count), english, stand.modal(count))),
+            (source) => ({
+              name: `${String(count)} slot(s) in ${stand.name}`,
+              slot: saidOf(source).findings.some((finding) => finding.kind === "slot"),
+              texts: saidOf(source).parts.map((part) => part.text),
+            }),
+          ),
+        );
 
-      assert.deepStrictEqual(
-        texts(yield* sourceOf(itemOf(`<p>Solve ${formula} ${box}</p>`, english, ""))),
-        ["Solve three plus blank"],
-      );
-      assert.deepStrictEqual(
-        texts(
-          yield* sourceOf(itemOf(`<p>Solve ${formula}</p><p>Type ${box} here.</p>`, english, "")),
-        ),
-        ["Solve three plus blank", "Type __ here."],
-      );
-      assert.deepStrictEqual(
-        texts(
-          yield* sourceOf(
-            itemOf(
-              `<p>Type ${box} now.</p>`,
-              english,
-              `<qti-modal-feedback outcome-identifier="F" identifier="x" show-hide="show"><p>See ${formula}</p></qti-modal-feedback>`,
+        assert.deepStrictEqual(
+          said,
+          outcomes.map(({ count, stand }) => ({
+            name: `${String(count)} slot(s) in ${stand.name}`,
+            slot: stand.where === "conditional",
+            texts: [
+              stand.where === "body" && count * stand.copies === 1 ? "Type here." : "Type __ here.",
+              ...stand.said,
+            ],
+          })),
+        );
+      }),
+  );
+
+  it.effect(
+    "refuses a drawn box hidden from assistive technology where its formula says it, and a formula that draws more boxes than it says blanks",
+    () =>
+      Effect.gen(function* drawnBoxes() {
+        const cases = drawnBoxMarks.flatMap((mark) =>
+          drawnAlts.flatMap((alt) => [1, 2].map((boxes) => ({ alt, boxes, mark }))),
+        );
+        const laws = yield* Effect.forEach(cases, ({ alt, boxes, mark }) => {
+          const ids = Array.from({ length: boxes }, (_, index) => `box${String(index + 1)}`);
+
+          return Effect.map(
+            sourceOf(
+              itemOf(
+                `<p>Find <math xmlns="http://www.w3.org/1998/Math/MathML" alttext="${alt.alt}"><mn>3</mn>${ids.map((id) => `<mo>+</mo><mspace xref="${id}"/>`).join("")}</math></p>` +
+                  `<p>Type ${ids.map((id) => `<qti-text-entry-interaction response-identifier="RESPONSE" id="${id}"${mark.attributes}/>`).join(" and ")} here.</p>`,
+                english,
+                "",
+              ),
+            ),
+            (source) => lawsOf(qcOf(source)),
+          );
+        });
+
+        assert.deepStrictEqual(
+          laws,
+          cases.map(({ alt, boxes, mark }) =>
+            [...new Set([...(alt.blanks < boxes ? ["sayable"] : []), ...mark.laws])].toSorted(),
+          ),
+        );
+      }),
+  );
+
+  it.effect(
+    "keeps a formula, display block or not, in its sentence's part, and makes each formula a body's own children hold a part of its own",
+    () =>
+      Effect.gen(function* formulaParts() {
+        const formula = (display: string, alt: string): string =>
+          `<math xmlns="http://www.w3.org/1998/Math/MathML"${display} alttext="${alt}"><mi>x</mi><mo>+</mo><mspace xref="box"/></math>`;
+        const cases = sentenceHolders.flatMap((holder) =>
+          ["", ' display="block"'].flatMap((display) =>
+            [".", "?"].flatMap((mark) =>
+              [false, true].map((boxed) => ({ boxed, display, holder, mark })),
             ),
           ),
-        ),
-        ["Type __ now.", "See three plus blank"],
-      );
-      assert.deepStrictEqual(
-        texts(
-          yield* sourceOf(
-            itemOf(
-              `<p>Solve now. <span data-qti-suppress-tts="all">${formula}</span> ${box}</p>`,
-              english,
-              "",
+        );
+        const said = yield* Effect.forEach(cases, ({ boxed, display, holder, mark }) =>
+          Effect.map(
+            sourceOf(
+              itemOf(
+                holder.markup(
+                  `Solve ${formula(display, boxed ? "x plus blank" : "x plus one")}${mark}`,
+                ) +
+                  (boxed
+                    ? '<p>Type <qti-text-entry-interaction response-identifier="RESPONSE" id="box"/> here.</p>'
+                    : ""),
+                english,
+                "",
+              ),
             ),
+            (source) => saidOf(source).parts.map((part) => part.text),
           ),
-        ),
-        ["Solve now. __"],
-      );
-      assert.deepStrictEqual(
-        texts(
-          yield* sourceOf(
-            itemOf(
-              `<p>Done. <qti-feedback-inline outcome-identifier="F" identifier="x" show-hide="show">See ${formula}</qti-feedback-inline></p><p>Type ${box} here.</p><p>Read <span data-ssml='{"sub":{"alias":"the sum"}}'>${formula}</span> now.</p>`,
-              english,
-              "",
+        );
+        const body = yield* Effect.forEach(["", ' display="block"'], (display) =>
+          Effect.map(
+            sourceOf(
+              itemOf(
+                `${formula(display, "x plus one")}${formula(display, "y plus two")}`,
+                english,
+                "",
+              ),
             ),
+            (source) => saidOf(source).parts.map((part) => [part.path, part.text]),
           ),
-        ),
-        ["Done.", "See three plus blank", "Type __ here.", "Read the sum now."],
-      );
-      assert.deepStrictEqual(
-        texts(
-          yield* sourceOf(
-            itemOf(
-              `<p>Solve <math xmlns="http://www.w3.org/1998/Math/MathML" alttext="three plus"><mn>3</mn><mo>+</mo><mrow data-qti-suppress-tts="all"><mspace xref="box"/></mrow></math> ${box}</p>`,
-              english,
-              "",
-            ),
+        );
+
+        assert.deepStrictEqual(
+          { body, said },
+          {
+            body: ["", ' display="block"'].map(() => [
+              [
+                "qti-assessment-item/qti-item-body/{http://www.w3.org/1998/Math/MathML}math[1]",
+                "x plus one",
+              ],
+              [
+                "qti-assessment-item/qti-item-body/{http://www.w3.org/1998/Math/MathML}math[2]",
+                "y plus two",
+              ],
+            ]),
+            said: cases.map(({ boxed, mark }) => [
+              `Solve ${boxed ? "x plus blank" : "x plus one"} ${mark}`,
+              ...(boxed ? ["Type here."] : []),
+            ]),
+          },
+        );
+      }),
+  );
+
+  it.effect(
+    "says the implementation guide's long description (5.1.2), its picture and its Text Entry among the body's own children, each held by a seat",
+    () =>
+      Effect.gen(function* guideExample() {
+        const source = yield* sourceOf(
+          itemOf(
+            '<p>The water cycle is shown.</p><img src="graphics/water_cycle.svg" alt="Picture of the water cycle." aria-describedby="water_cycle_long"/>' +
+              '<div id="water_cycle_long" class="qti-visually-hidden long-description"><p>Water evaporates from the sea.</p><p>It falls again as rain.</p></div>' +
+              '<qti-text-entry-interaction response-identifier="RESPONSE"/>',
+            english,
+            "",
           ),
-        ),
-        ["Solve three plus __"],
-      );
-    }),
+        );
+
+        assert.deepStrictEqual(
+          {
+            hosts: saidOf(source).parts.map((part) => part.host !== ""),
+            refusals: qcOf(source),
+            texts: saidOf(source).parts.map((part) => part.text),
+          },
+          {
+            hosts: [true, true, true, true, true],
+            refusals: [],
+            texts: [
+              "The water cycle is shown.",
+              "Picture of the water cycle.",
+              "Water evaporates from the sea.",
+              "It falls again as rain.",
+              "__",
+            ],
+          },
+        );
+      }),
   );
 
   it.effect("says an image object's text whatever the case of its type", () =>
