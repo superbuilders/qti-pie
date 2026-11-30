@@ -342,10 +342,14 @@ interface Followed {
 /**
  * What judging a post's echo reads and may change, short of a post: the fit, the dropped echo,
  * whether the chain started off the kept slope, the kept slope, and whether a signal spent the
- * drop. Kept from an echo judged where the viewport stood off the post, so the viewport's later
- * rest at the post can be judged as that echo from where the first judgment started (`rejudged`).
+ * drop; and the viewport it was judged at, and whether a change has been held for the rest since.
+ * Kept from an echo judged where the viewport stood off the post, so the viewport's later rest at
+ * the post can be judged as that echo from where the first judgment started (`rejudged`), a change
+ * in a host's tween's pause held for it once (`fixedAt`).
  */
 interface Judged {
+  readonly at: number;
+  readonly deferred: boolean;
   readonly dropped: Echoed | undefined;
   readonly fit: Fit | undefined;
   readonly rechained: boolean;
@@ -2349,7 +2353,7 @@ export const bootFrame = (own: string): void => {
     height.short =
       Math.abs(sample.at - sample.viewport) < step()
         ? undefined
-        : { dropped, fit, rechained, slope, spent };
+        : { at: sample.at, deferred: false, dropped, fit, rechained, slope, spent };
     judge();
   };
 
@@ -2419,7 +2423,11 @@ export const bootFrame = (own: string): void => {
    * stands (`observed`), and, where no slope is kept, it gives one (`sampled`), unless it brings
    * the viewport to a post whose echo was judged short of it (`rejudged`). So no answer of a host's
    * to a post is answered again, and each change costs the posts its own chain makes, whatever the
-   * host does with them.
+   * host does with them. A change at a fixed viewport while the last post's echo stands judged
+   * short of it and the host has moved the viewport since, a tween's pause, beside a kept slope
+   * below 1, is judged at the tween's rest at the post (`rejudged`), once for each post: the
+   * estimate a contracting slope gives needs the content at the post's viewport, and the change may
+   * have moved the slope.
    *
    * @param sample The content now, at the viewport it stands in.
    * @param before The content at the last observation, unrounded.
@@ -2431,8 +2439,8 @@ export const bootFrame = (own: string): void => {
    *   (RED i7′). Following the content's move off the kept line at each such resize still ran that
    *   transition, toggled between `20vh` and `60vh` every 1200 ms, to 304,140 px in 9 s under the
    *   tenth and 263,623 px in 30 s under the 13 px (RED i7‴): each post the frame made answered the
-   *   host's answer to the last. A change that lands in the observation of a host's move is not
-   *   posted until the content next changes at a fixed viewport.
+   *   host's answer to the last. A change that lands in the observation of a host's move is not posted until the content next changes at a fixed viewport.
+   * @constraint A tween's pause is no viewport the frame stands at: the 25vh block of RED's P4 (50vh over 300 px), removed while a host's tween rested at 1214 on the way to the estimate 1264, made a slope of 0.5 where 0.75 was kept, and the kept slope through the content there put the fixed point at 50: the frame collapsed to it, 37 for 335 at the end of 9 s (Chrome 158). Content that grows at least as fast is probed and goes back to its stop, which re-adds nothing, so its change is followed at once.
    */
   const fixedAt = (sample: Echoed, before: number, stood: number, pixels: number): void => {
     const { slope } = height;
@@ -2440,6 +2448,20 @@ export const bootFrame = (own: string): void => {
     if (Math.abs(sample.at - stood) > 2 * layoutUnit) {
       sampled({ at: stood, content: before, viewport: sample.viewport }, sample);
       rejudged(sample, pixels);
+
+      return;
+    }
+
+    const { short } = height;
+
+    if (
+      short !== undefined &&
+      !short.deferred &&
+      slope !== undefined &&
+      slope < 1 &&
+      Math.abs(sample.at - short.at) > 2 * layoutUnit
+    ) {
+      height.short = { ...short, deferred: true };
 
       return;
     }

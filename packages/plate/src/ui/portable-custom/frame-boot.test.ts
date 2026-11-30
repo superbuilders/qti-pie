@@ -4605,6 +4605,88 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
+  it("judges a change made in a host's tween's pause, beside content that contracts, at the tween's rest at the post, never by the kept slope through the pause: RED i7‴'s P4 under a step tween", () => {
+    let viewport: number = iframe.firstHeight;
+    let quarter = true;
+    const seen = reportedFrame(
+      () => viewport,
+      () => 1,
+    );
+    const content = (): number => (quarter ? 0.75 : 0.5) * viewport + 316;
+    const echoed = (pixels: number, from: number, rect: number): void => {
+      seen.booting.landed(pixels, from, rect, 1);
+      viewport = rect;
+      seen.observed(600, content());
+      seen.booting.later();
+    };
+
+    seen.booting.receive(loadOfA, seen.booting.island);
+    seen.observed(600, content());
+    echoed(541, iframe.firstHeight, 541);
+    echoed(722, 541, 722);
+    seen.booting.landed(1264, 722, 722, 1);
+    seen.booting.later();
+    viewport = 1214;
+    seen.observed(600, content());
+    seen.booting.resized();
+    seen.booting.later();
+    quarter = false;
+    seen.observed(600, content());
+    seen.booting.later();
+
+    const paused = heightsOf(seen.booting.island).length;
+
+    viewport = 1264;
+    seen.observed(600, content());
+    seen.booting.resized();
+    seen.booting.later();
+
+    assert.deepStrictEqual(
+      { inPause: paused, posts: heightsOf(seen.booting.island) },
+      { inPause: 3, posts: [541, 722, 1264, 885] },
+      "50vh over 300 px with a 25vh block, its slope 0.75 kept and its fixed point estimated, 1264; a host tweens that post in steps, the island settles it where the element had not moved, and the tween's first step leaves the viewport at 1214; there the 25vh block goes, and the content's slope is now 0.5, which no sample has shown; the kept slope through the content at that pause put the fixed point at 50, and the frame collapsed to it (Chrome 158: 37 for 335 at the end of RED's P4 under the step tween); the change is judged instead at the tween's rest at the post, where the estimate's check refits the line from its own echo, 885, toward 632",
+    );
+  });
+
+  it("holds one change for each post in a host's tween's pause, and follows the next at once, so a tween that never reaches its post holds no more", () => {
+    let viewport: number = iframe.firstHeight;
+    let quarter = true;
+    const seen = reportedFrame(
+      () => viewport,
+      () => 1,
+    );
+    const content = (): number => (quarter ? 0.75 : 0.5) * viewport + 316;
+    const echoed = (pixels: number, from: number, rect: number): void => {
+      seen.booting.landed(pixels, from, rect, 1);
+      viewport = rect;
+      seen.observed(600, content());
+      seen.booting.later();
+    };
+
+    seen.booting.receive(loadOfA, seen.booting.island);
+    seen.observed(600, content());
+    echoed(541, iframe.firstHeight, 541);
+    echoed(722, 541, 722);
+    seen.booting.landed(1264, 722, 722, 1);
+    seen.booting.later();
+    viewport = 1214;
+    seen.observed(600, content());
+    seen.booting.resized();
+    seen.booting.later();
+    quarter = false;
+    seen.observed(600, content());
+    seen.booting.later();
+    quarter = true;
+    seen.observed(600, content());
+    seen.booting.later();
+
+    assert.deepStrictEqual(
+      heightsOf(seen.booting.island),
+      [541, 722, 1264, 1264],
+      "the tween rests at 1214 on its way to 1264; the 25vh block's removal there is held for the tween's rest, and its return in the same pause is followed by the kept slope, back on the line through 1264, which is posted again; held too, a tween that ended off its post would hold every change for good",
+    );
+  });
+
   it("goes back to its stop where a probe's echo finds the viewport moved up, a host's tween still climbing, and judges a post's echo once where the viewport stood at the post, so a host's move within a step after it posts nothing", () => {
     let viewport: number = iframe.firstHeight;
     const seen = reportedFrame(
@@ -7673,11 +7755,59 @@ const unpinnedLater = async (run: Run): Promise<void> => {
 };
 
 /**
- * Every run the coverage test drives: a frame with no nonce, which does nothing, each life above,
- * a page whose policy refuses the boot's inline pins, a page whose root's own `style` attribute
- * sets its block size `!important`, among declarations of other kinds, a PCI's script that
- * outranks a pin once the frame has posted, content that toggles at each of the frame's looks,
- * and a host that moves the frame back and forth every frame, each in a context of its own.
+ * Drive a run through a host's tween whose pause a change lands in: 50vh over 300 px with a 25vh
+ * block, its slope of 0.75 kept and its fixed point estimated, 1264; the island settling that post
+ * where the element had not moved; the tween's first step to 1214, and its `resize`; the block
+ * removed there; and the tween's rest at the post.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const tweenPaused = async (run: Run): Promise<void> => {
+  const observe = (blockSize: number): void => {
+    for (const observer of run.observers) {
+      observer([{ borderBoxSize: [{ blockSize, inlineSize: 600 }] }]);
+    }
+
+    ranOut(run);
+  };
+  const land = (pixels: number, from: number, height: number): void => {
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { from, height, kind: "landed", nonce, pixels, ratio: 1 }),
+    );
+    dispatch(run.on, "message", fromIsland(run, { height, kind: "settled", nonce, pixels }));
+    ranOut(run);
+  };
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = 300;
+  observe(541);
+  land(541, 300, 541);
+  run.viewport.height = 541;
+  observe(721.75);
+  land(722, 541, 722);
+  run.viewport.height = 722;
+  observe(857.5);
+  land(1264, 722, 722);
+  run.viewport.height = 1214;
+  observe(1226.5);
+  dispatch(run.on, "resize", {});
+  ranOut(run);
+  observe(923);
+  run.viewport.height = 1264;
+  observe(948);
+  await setImmediate();
+};
+
+/**
+ * Every run the coverage test drives: a frame with no nonce, which does nothing, each life above, a
+ * change in a host's tween's pause, a page whose policy refuses the boot's inline pins, a page
+ * whose root's own `style` attribute sets its block size `!important`, among declarations of other
+ * kinds, and a PCI's script that outranks a pin once the frame has posted, content that toggles at
+ * each of the frame's looks, and a host that moves the frame back and forth every frame, each in a
+ * context of its own.
  */
 /**
  * A release as the island would send it to the frame, or with one field of the wrong kind, which
@@ -7825,6 +7955,13 @@ const lives: readonly {
     drive: async () => {},
     hash: `#${nonce}`,
     name: "a style attribute outranking the pins",
+    styled: true,
+  },
+  {
+    attribute: "",
+    drive: tweenPaused,
+    hash: `#${nonce}`,
+    name: "a change in a host's tween's pause",
     styled: true,
   },
   {
@@ -8209,6 +8346,7 @@ describe("the frame's boot, run", () => {
       "a drag let go outside the frame: booted",
       'a policy refusing the pins: failed {"cause":"pins"}',
       'a style attribute outranking the pins: failed {"cause":"unpinned","element":"root","property":"height"}',
+      "a change in a host's tween's pause: booted, height 541, height 722, height 1264, height 885",
       'a PCI\'s script outranking a pin: booted, height 300, failed {"cause":"unpinned","element":"body","property":"position"}',
       "content toggled at each look: booted, height 300, height 320",
       "a host moving the frame back and forth: booted, height 300",
