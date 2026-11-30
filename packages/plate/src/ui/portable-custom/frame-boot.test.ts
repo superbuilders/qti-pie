@@ -60,7 +60,7 @@ import {
   reachedMembers,
   removeLaterMembers,
 } from "#plate/test/browser-floor.ts";
-import { presenceBeaconPeriodMillis, presenceInputEvents } from "#plate/ui/presence/beacon.ts";
+import { presenceBeaconPeriodMillis } from "#plate/ui/presence/beacon.ts";
 import type {
   FrameDigest,
   FrameNonce,
@@ -678,6 +678,46 @@ const fallsBackAtItsWait = async (wait: number): Promise<"a limit" | "no limit">
 
   return limit ? "a limit" : "no limit";
 };
+
+/**
+ * The events the browser fires, trusted, only for the child's own action: a pointer's, a key's, a
+ * touch's and a wheel's; `click`, which a screen reader's double tap and switch access send with no
+ * pointer event; and `beforeinput`, which dictation, voice control, an IME's committed text and
+ * autofill send with no key event. The frame's whole roster of what counts as the child's presence.
+ *
+ * @see https://www.w3.org/TR/pointerevents3/#pointer-event-types
+ * @see https://www.w3.org/TR/uievents/#events-keyboard-types
+ * @see https://www.w3.org/TR/touch-events/#list-of-touchevent-types
+ * @see https://www.w3.org/TR/uievents/#events-wheelevents
+ * @see https://w3c.github.io/input-events/#event-type-beforeinput
+ */
+const deviceInput = [
+  "pointerdown",
+  "pointerup",
+  "pointermove",
+  "keydown",
+  "keyup",
+  "touchstart",
+  "touchend",
+  "wheel",
+  "click",
+  "beforeinput",
+] as const;
+
+/**
+ * The events a document's own layout fires as trusted, whatever moved it: a scroll and a resize,
+ * as a frame settling its height fires them.
+ *
+ * @see https://drafts.csswg.org/cssom-view/#scrolling-events
+ * @see https://drafts.csswg.org/cssom-view/#resizing-viewports
+ */
+const layoutEvents = ["scroll", "resize"] as const;
+
+/**
+ * The events a script may make the browser fire as trusted: `input`, which `execCommand` fires with
+ * no `beforeinput` before it.
+ */
+const scriptableInput = ["input"] as const;
 
 describe("a PCI frame's wait for a module script", () => {
   afterEach(() => {
@@ -5409,7 +5449,9 @@ interface RunEvent {
   readonly reason?: Error | string;
   readonly source?: object;
   readonly srcElement?: object;
+  readonly inputType?: string;
   readonly isTrusted?: boolean;
+  readonly repeat?: boolean;
   readonly target?: object;
   readonly timeStamp?: number;
   readonly stopImmediatePropagation?: () => void;
@@ -6614,6 +6656,7 @@ const wholeLife = async (run: Run): Promise<void> => {
   dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
   dispatch(run.on, "pointerdown", atWindow(run, { isTrusted: true, timeStamp: 0 }));
   dispatch(run.on, "keydown", atWindow(run, { isTrusted: true, timeStamp: 10 }));
+  dispatch(run.on, "keydown", atWindow(run, { isTrusted: true, repeat: true, timeStamp: 20 }));
   run.evaluate(changedWith("{}"));
   dispatch(run.onDocument, "pointerup", { view: run.global });
   ranOut(run);
@@ -7254,7 +7297,7 @@ describe("the frame's boot, run", () => {
     );
   });
 
-  it("posts touched on each of the presence beacon's input events the browser fires for the user at its window, but scroll, at most once per beacon period, and none for an event a script fires", async () => {
+  it("posts touched on each event of a device's input the browser fires for the user at its window, at most once per beacon period, and none for an event its own layout fires, a scroll or a resize as it settles its height, nor for one a script fires", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
     const touchesBy = (
       times: readonly number[],
@@ -7278,20 +7321,60 @@ describe("the frame's boot, run", () => {
     const period = presenceBeaconPeriodMillis;
 
     assert.deepStrictEqual(
-      presenceInputEvents.map((kind) => touchesAt([0], [kind])),
-      presenceInputEvents.map((kind) => (kind === "scroll" ? 0 : 1)),
-      "each of the roster's events the user causes at the frame's window posts touched, but scroll, which a script's scrolling fires as trusted too",
+      deviceInput.map((kind) => touchesAt([0], [kind])),
+      deviceInput.map(() => 1),
+      "each event of a pointer, a key, a touch or a wheel the user causes at the frame's window posts touched, and a click with no pointer and a beforeinput with no key, as a screen reader and dictation send them",
+    );
+
+    const sent = (
+      events: readonly { readonly kind: string; readonly event: RunEvent }[],
+    ): number => {
+      const run = ran(scriptOf(page.html), `#${nonce}`, true);
+
+      for (const { event, kind } of events) {
+        dispatch(run.on, kind, atWindow(run, { isTrusted: true, ...event }));
+      }
+
+      return run.posted.filter(({ kind }) => kind === "touched").length;
+    };
+
+    assert.strictEqual(
+      sent([{ event: { inputType: "insertText", timeStamp: 0 }, kind: "beforeinput" }]),
+      1,
+      "text a child dictates, which comes as an insertText beforeinput with no key, posts touched",
+    );
+    assert.strictEqual(
+      sent(
+        Array.from({ length: 20 }, (_unused, step) => ({
+          event: { repeat: step > 0, timeStamp: step * period },
+          kind: "keydown",
+        })),
+      ),
+      1,
+      "a key held down over twenty beacon periods posts touched for its first keydown alone, never for a repeat",
     );
     assert.deepStrictEqual(
-      presenceInputEvents.map((kind) => touchesBy([0], [kind], false)),
-      presenceInputEvents.map(() => 0),
+      [...layoutEvents, ...scriptableInput].map((kind) => touchesAt([0], [kind])),
+      [...layoutEvents, ...scriptableInput].map(() => 0),
+      "a scroll or a resize, which the frame's layout fires as trusted as it settles its height, posts nothing, nor an input, which a script's execCommand fires trusted",
+    );
+    assert.strictEqual(
+      touchesAt(
+        Array.from({ length: 20 }, (_unused, step) => step * period),
+        layoutEvents,
+      ),
+      0,
+      "a frame settling its height across twenty beacon periods, a scroll and a resize each, marks no child present",
+    );
+    assert.deepStrictEqual(
+      deviceInput.map((kind) => touchesBy([0], [kind], false)),
+      deviceInput.map(() => 0),
       "an event a PCI's script fires, element.click() or a dispatched one, posts nothing",
     );
-    assert.strictEqual(touchesAt([0], ["keyup"]), 0, "an event off the roster posts nothing");
     assert.strictEqual(
       touchesAt(
         Array.from({ length: 50 }, (_unused, step) => step * (period / 10)),
-        presenceInputEvents,
+        deviceInput,
       ),
       5,
       "a stream of input, ten events a period for five periods, posts once a period",

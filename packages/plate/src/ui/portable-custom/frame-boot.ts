@@ -34,10 +34,11 @@
  *    as it is when the page navigates away or the island's frame is removed with no time left to
  *    ask. A document the cache keeps may come back, so its PCI stays as it was.
  *
- * The child's input inside the frame counts as the child's presence: on each of the presence
- * beacon's input events at the frame's window (`presenceInputEvents` in
- * `#plate/ui/presence/beacon.ts`, the one roster), it posts `touched`, at most once per beacon
- * period, which the island hands the beacon, whose own listeners are on the page's window alone.
+ * The child's input inside the frame counts as the child's presence: on each event of a device's
+ * own input at the frame's window (a pointer, a key, a touch, a wheel), it posts `touched`, at most
+ * once per beacon period, which the island hands the beacon, whose own listeners are on the page's
+ * window alone. No event that the frame's own layout fires, a `scroll` as it settles its height
+ * above all, is on that roster, so the frame never marks an idle child present.
  *
  * Its height follows its content: a `ResizeObserver` on the document's root element posts the whole
  * pixels of its border box's block size, which the island writes as the frame's `height` attribute.
@@ -91,7 +92,7 @@ import type {
   FrameDigest,
   PageMessage,
 } from "#plate/ui/portable-custom/protocol.ts";
-import type { presenceBeaconPeriodMillis, presenceInputEvents } from "#plate/ui/presence/beacon.ts";
+import type { presenceBeaconPeriodMillis } from "#plate/ui/presence/beacon.ts";
 
 /**
  * Any function a PCI's code hands the loader or the bridge: an AMD factory, a `require` callback,
@@ -351,6 +352,24 @@ interface Fields {
 }
 
 /**
+ * The name of each event of a device's own input the frame relays as the child's presence
+ * ({@link bootFrame}'s `relayedEvents`): a closed union, so no event a document fires of itself,
+ * `scroll`, `scrollend`, `pointerover`, `focus`, `transitionend` and the like, can be written into
+ * the roster.
+ */
+type DeviceInput =
+  | "beforeinput"
+  | "click"
+  | "keydown"
+  | "keyup"
+  | "pointerdown"
+  | "pointermove"
+  | "pointerup"
+  | "touchend"
+  | "touchstart"
+  | "wheel";
+
+/**
  * Run a Portable Custom Interaction's frame: install the AMD loader and the bridge, then load,
  * instantiate, relay and complete the PCI as the island asks (the module doc). It does nothing in
  * a frame whose URL names no nonce, since no message of its could be trusted. It takes only a
@@ -403,20 +422,32 @@ export const bootFrame = (own: string): void => {
   const bridgeId = "qtiCustomInteractionContext";
   const commonJsNames = ["require", "exports", "module"] as const;
   /**
-   * The window events that are the child's input, the presence beacon's one roster
-   * (`presenceInputEvents` in `#plate/ui/presence/beacon.ts`), which the frame relays as
-   * `touched`. Its type is the roster's own, so a roster that gains, loses or reorders an event
-   * fails to compile here until this list is the same: the boot imports no value.
+   * The window events the frame relays as `touched`, each one the browser fires, trusted, only for
+   * the child's own action: a pointer's, a key's, a touch's and a wheel's; `click`, which a screen
+   * reader's double tap and switch access send with no pointer event; and `beforeinput`, which
+   * dictation, voice control, an IME's committed text and autofill send with no key event, and
+   * which a script's `execCommand` never fires. Nothing a document fires of itself is on it: no
+   * `scroll` or `resize`, which the frame's layout fires as trusted whatever moved it, the frame
+   * settling its own height among them (FN-RUN, 2026-11-30: an idle child was marked present so),
+   * and no `input`, which `execCommand` fires trusted with no `beforeinput` (RED, 2026-11-30).
+   *
+   * @see https://www.w3.org/TR/pointerevents3/#pointer-event-types
+   * @see https://www.w3.org/TR/uievents/#events-keyboard-types
+   * @see https://www.w3.org/TR/touch-events/#list-of-touchevent-types
+   * @see https://www.w3.org/TR/uievents/#events-wheelevents
+   * @see https://w3c.github.io/input-events/#event-type-beforeinput
    */
-  const presenceEvents: typeof presenceInputEvents = [
-    "pointermove",
+  const relayedEvents: readonly DeviceInput[] = [
     "pointerdown",
-    "click",
+    "pointerup",
+    "pointermove",
     "keydown",
-    "beforeinput",
-    "input",
-    "scroll",
+    "keyup",
     "touchstart",
+    "touchend",
+    "wheel",
+    "click",
+    "beforeinput",
   ];
   /**
    * The beacon's period (`presenceBeaconPeriodMillis` in `#plate/ui/presence/beacon.ts`), the
@@ -2996,27 +3027,37 @@ export const bootFrame = (own: string): void => {
    * Tell the island the child's input reached the frame, at most once per beacon period, by the
    * input event's own time, until the PCI has completed, after which the frame relays nothing and
    * the island removes it. Only an event the browser fires for the user's own action counts
-   * (`isTrusted`): a PCI's script that calls `click()` or dispatches an event is no child.
+   * (`isTrusted`): a PCI's script that calls `click()` or dispatches an event is no child. A key
+   * held down repeats its `keydown` (`repeat`) for as long as it is held, a book left on the
+   * keyboard as well as a finger, and a repeat is no new action, so it is not relayed.
    *
    * @param event One of the child's input events, at the frame's window.
    * @constraint A frame runs arbitrary PCI code, which the page beside it does not: an
    *   `element.click()` or a dispatched event there would hold the beacon up after the child has
    *   gone, past its idle limit (RED's B3). A `scroll` is trusted whatever moved the scroller,
-   *   a script's `scrollIntoView` or a ticker as well as a finger, so the frame relays none: the
-   *   wheel, the touch and the keys that scroll by hand come with their own roster events.
+   *   a script's `scrollIntoView`, a ticker or the frame settling its height as well as a
+   *   finger, so it is on no roster the frame relays ({@link relayedEvents}): the wheel, the
+   *   touch and the keys that scroll by hand come with their own.
    *   What this does not stop: a PCI's code runs in the frame's realm, reads the nonce in the
    *   frame's URL and can post a `touched` of its own to the island, as it can post any message;
    *   presence relayed from a PCI rests on the PCI's good faith.
    * @see https://dom.spec.whatwg.org/#dom-event-istrusted
    */
   const touched = (event: Event): void => {
-    if (!completed && event.isTrusted && event.timeStamp - touchedAt >= touchPeriodMs) {
+    const repeated = "repeat" in event && event.repeat === true;
+
+    if (
+      !completed &&
+      event.isTrusted &&
+      !repeated &&
+      event.timeStamp - touchedAt >= touchPeriodMs
+    ) {
       touchedAt = event.timeStamp;
       post({ kind: "touched", nonce });
     }
   };
 
-  for (const name of presenceEvents.filter((each) => each !== "scroll")) {
+  for (const name of relayedEvents) {
     window.addEventListener(name, touched, { capture: true, passive: true });
   }
 
