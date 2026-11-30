@@ -21,7 +21,7 @@ import { elementsIn } from "#plate/ui/item/content.tsx";
 import type { ClassRoot, DataRoot, Named, NameAttributes } from "#plate/ui/attributes.ts";
 import type { IslandContext } from "#plate/ui/item/context.ts";
 import { authoredIdrefs } from "#plate/ui/item/ids.ts";
-import { namesSomething } from "#plate/content/text.ts";
+import { formulaName, namesSomething } from "#plate/content/text.ts";
 import { bodyAttributeOf } from "#plate/model/attributes.ts";
 import type { BodyAttribute, Interaction, RedactedLevel, RedactedNode } from "#plate/model/item.ts";
 import type { Prompt, PromptContent } from "#plate/ui/prompt.tsx";
@@ -355,8 +355,9 @@ const isShown = (written: ReactNode): written is PromptContent =>
  * through the shell where flow content stands, with read-aloud's control for it where the context
  * gives one (`spokenPrompt` of `IslandContext`). A prompt whose content names something
  * ({@link namesSomething}) takes one id in every mode, scoped by the instance and the response,
- * which names its group or control; one that names nothing is `silent` (`Prompt` in
- * `#plate/ui/prompt.tsx`).
+ * which names its group or control; one that shows a formula is `said`, its text with each formula
+ * said (`formulaName`) its group's or control's `aria-label`, since a name computed from it would
+ * read no MathML; one that names nothing is `silent` (`Prompt` in `#plate/ui/prompt.tsx`).
  *
  * @param prompt The prompt's body nodes, none when the interaction has none.
  * @param response The response the interaction binds, which scopes the id.
@@ -375,9 +376,16 @@ export const promptAt = (
       Option.flatMap((nodes) =>
         Option.liftPredicate(context.content(nodes, { position: "flow" }), isShown).pipe(
           Option.map((content): Prompt => {
-            const shown: Prompt = namesSomething(nodes, context.locale)
+            const unsaid: Prompt = namesSomething(nodes, context.locale)
               ? { content, id: scopedId(context.instance, response, "prompt"), kind: "naming" }
               : { content, kind: "silent" };
+            const shown: Prompt = Option.match(
+              Option.fromUndefinedOr(formulaName(nodes, context.locale)),
+              {
+                onNone: () => unsaid,
+                onSome: (label): Prompt => ({ content, kind: "said", label }),
+              },
+            );
 
             return Option.match(context.spokenPrompt.pipe(Option.filter(isShown)), {
               onNone: () => shown,
@@ -408,6 +416,10 @@ export const authorsNameOf = (
 ): Option.Option<Named> => {
   if (prompt?.kind === "naming") {
     return Option.some({ "aria-labelledby": prompt.id });
+  }
+
+  if (prompt?.kind === "said") {
+    return Option.some({ "aria-label": prompt.label });
   }
 
   const labelledBy = labelledByOf(names.ariaLabelledby, context);

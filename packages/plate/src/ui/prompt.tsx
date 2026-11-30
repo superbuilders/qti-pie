@@ -21,10 +21,14 @@ export type PromptContent = Exclude<ReactNode, boolean | null | undefined>;
  * read-aloud's control for it (`#plate/ui/read-aloud/read-aloud.tsx`), absent otherwise. A
  * `silent` prompt shows, but a name computed from it would be empty (whitespace, or a picture with
  * no alternative text), so it names nothing and carries no id: the group or control takes the
- * author's names or plate's own, as one with no prompt does.
+ * author's names or plate's own, as one with no prompt does. A `said` prompt shows a formula,
+ * which a name computed from the prompt would not read (Chrome reads no MathML into a name), so it
+ * carries no id either, and its group or control carries the prompt's text with each formula said
+ * (`formulaName` in `#plate/content/text.ts`) as its own `aria-label`.
  */
 export type Prompt = (
   | { readonly content: PromptContent; readonly id: string; readonly kind: "naming" }
+  | { readonly content: PromptContent; readonly kind: "said"; readonly label: string }
   | { readonly content: PromptContent; readonly kind: "silent" }
 ) & { readonly readAloud?: PromptContent };
 

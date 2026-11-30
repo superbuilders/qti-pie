@@ -572,10 +572,13 @@ const tokensOf = (children: readonly MathChild<unknown>[], row: boolean): readon
  * Give the text a formula says: its `alttext`, collapsed and not blank, the text MathML gives a
  * formula for a reader that does not render it (MathML 3 §2.2.1); else its tokens' words, one space
  * between each, a common fraction said by its name, "three fourths", as its recording says it,
- * never by its digits, "3 4". It is every formula's accessible name on the page (`content` in
- * `#plate/ui/item/contents/mathml.tsx`), so a name Chrome computes from content holding a formula,
- * an option's, a label's, a prompt's, says it: Chrome reads no MathML into such a name, `alttext`
- * included, but it reads an element's `aria-label`.
+ * never by its digits, "3 4". It is plate's own text of a formula, and never set on the formula
+ * itself: the rendered `math` carries no `aria-label` (`content` in
+ * `#plate/ui/item/contents/mathml.tsx`), since a label overrides what a MathML-aware screen reader
+ * generates, its speech and its braille. Chrome reads no MathML into a name computed from content,
+ * `alttext` included, so every part whose name comes from content holding a formula, an option, a
+ * chip, a target, a group its prompt names, an element another's `aria-labelledby` names, takes its
+ * name from this text on the part itself ({@link formulaName}, {@link chipName}).
  *
  * @param formula The formula's `math` element.
  * @param formula.attributes Its attributes.
@@ -785,6 +788,20 @@ export const holdsFormula = (nodes: readonly RedactedNode[]): boolean =>
       (node.kind === "content" && node.element === "math") ||
       (node.kind === "element" && !hidden(node.attributes) && holdsFormula(node.children)),
   );
+
+/**
+ * Give the name a part takes from content that shows a formula: the content's text with each
+ * formula said by {@link formulaText} ({@link shownText}), for the part to carry as its own
+ * `aria-label`, since a name Chrome computes from the content reads no MathML, `alttext` included,
+ * and the rendered `math` carries no label of its own. None for content that shows no formula,
+ * whose name a computation from content reads whole.
+ *
+ * @param nodes The content.
+ * @param locale The locale of plate's own text.
+ * @returns The name, undefined where the content shows no formula.
+ */
+export const formulaName = (nodes: readonly RedactedNode[], locale: Locale): string | undefined =>
+  holdsFormula(nodes) ? shownText(nodes, locale) : undefined;
 
 /**
  * Name a chip or a target whose content shows no text, as UI SDK's announcements read a part's

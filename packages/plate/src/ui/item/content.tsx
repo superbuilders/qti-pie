@@ -19,6 +19,7 @@
 import { Array as Arr, Option, Predicate } from "effect";
 import { createElement, Fragment } from "react";
 import type { Attributes, Key, ReactNode } from "react";
+import { formulaName } from "#plate/content/text.ts";
 import type { MathNode } from "#plate/content/mathml.ts";
 import { contentNodes, copyContent } from "#plate/content/modules.ts";
 import type { ContentNode } from "#plate/content/modules.ts";
@@ -1205,7 +1206,7 @@ const spokenBefore = (
  * @param glossed What the glossary gives the term.
  * @returns The props with the term's.
  */
-const termProps = (props: ReturnType<typeof propsOf>, glossed: Glossed) => {
+export const termProps = (props: ReturnType<typeof propsOf>, glossed: Glossed) => {
   const authored = props["aria-details"];
 
   return {
@@ -1215,6 +1216,64 @@ const termProps = (props: ReturnType<typeof propsOf>, glossed: Glossed) => {
       : glossed.details,
     id: glossed.term,
   };
+};
+
+/**
+ * The elements that may stand as the referent of an `aria-labelledby` and be named from what they
+ * hold: text containers, whose role, generic or a paragraph or a label or an inline phrase, takes
+ * no name of its own a reader announces in reading, so a name on them is read only where another
+ * element's `aria-labelledby` names them. A table, a figure, a list, a heading or a picture names
+ * itself, and none of them is labelled from its formulas here.
+ */
+const referentTags: ReadonlySet<string> = new Set([
+  "abbr",
+  "b",
+  "cite",
+  "code",
+  "dfn",
+  "div",
+  "em",
+  "i",
+  "label",
+  "p",
+  "q",
+  "small",
+  "span",
+  "strong",
+  "sub",
+  "sup",
+  "var",
+]);
+
+/**
+ * Name an element that another's `aria-labelledby` may name (it carries an `id`: its author's, or a
+ * glossary term's, which its disclosure's summary names) and whose content shows a formula: its
+ * content's text with each formula said (`formulaName` in `#plate/content/text.ts`), as its own
+ * `aria-label`, never on the `math`. Chrome reads no MathML into a name, `alttext` included, but
+ * it reads a referent's own `aria-label` first (accessible name computation, steps 2B and 2C), so
+ * the labelled element takes the formula's reading. An author's own `aria-label` stands.
+ *
+ * @param props The element's props as written.
+ * @param element The element, as the redacted body holds it.
+ * @param locale The locale of plate's own text.
+ * @returns The props, with the name where it is due.
+ */
+export const referentProps = (
+  props: Readonly<Record<string, boolean | string>>,
+  element: Pick<BodyElement<RedactedLevel>, "children" | "tag">,
+  locale: Locale,
+): Readonly<Record<string, boolean | string>> => {
+  if (
+    !Predicate.isString(props["id"]) ||
+    props["aria-label"] !== undefined ||
+    !referentTags.has(element.tag)
+  ) {
+    return props;
+  }
+
+  const name = formulaName(element.children, locale);
+
+  return name === undefined ? props : { ...props, "aria-label": name };
 };
 
 /**
@@ -1265,10 +1324,14 @@ const elementOf = (element: BodyElement<RedactedLevel>, key: Key, walk: Walk): R
       ? { ...authored, "data-plate-unloaded": message(walk.locale, "pictureUnloaded") }
       : authored;
   const glossed = walk.scope.kind === "body" ? walk.scope.glossary(element) : Option.none();
-  const attributes = Option.match(glossed, {
-    onNone: () => written,
-    onSome: (term) => termProps(written, term),
-  });
+  const attributes = referentProps(
+    Option.match(glossed, {
+      onNone: () => written,
+      onSome: (term) => termProps(written, term),
+    }),
+    element,
+    walk.locale,
+  );
   const tag = tagFor(element.tag, walk.headingOffset);
   const below = (): readonly ReactNode[] =>
     element.tag === "table" ? tableChildren(entries, inner) : renderedOf(entries, inner);

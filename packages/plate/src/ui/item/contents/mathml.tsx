@@ -33,7 +33,6 @@ import { createElement } from "react";
 import type { Key, ReactNode } from "react";
 import type { MathAttribute, MathChild, MathElement } from "#plate/content/mathml.ts";
 import { elementAttributes } from "#plate/content/mathml-attributes.ts";
-import { formulaText } from "#plate/content/text.ts";
 import type { ContentPayload } from "#plate/content/modules.ts";
 import { mathmlNamespace } from "#plate/document/source.ts";
 import { addressUrl, classifyUrl, missingPathOf, urlContextOf } from "#plate/model/url.ts";
@@ -337,21 +336,6 @@ const childrenOf = (
 ): readonly ReactNode[] => children.map((child, index) => childOf(child, index, walk));
 
 /**
- * Give a formula's accessible name: the text it says (`formulaText` in `#plate/content/text.ts`),
- * none for a formula that says nothing, so an option, a label or a prompt holding the formula names
- * it, where Chrome would read none of its MathML into their names. An author's own `aria-label` on
- * the `math` stands over it.
- *
- * @param formula The `math` element.
- * @returns The name, undefined where the formula says nothing.
- */
-const spokenName = (formula: MathContent["payload"]): string | undefined => {
-  const text = formulaText(formula);
-
-  return text === "" ? undefined : text;
-};
-
-/**
  * Write a `math` element's content node as MathML: the `math` element with its attributes, its
  * descendants by their MathML local names, and each `annotation-xml`'s content as the body's.
  *
@@ -393,7 +377,12 @@ const written = (
  *   renders it, in the page's own pixels: the slot's only appearance on the page (`Walk.slots`);
  * - The `math` element with its attributes, its descendants by their MathML local names, and each
  *   `annotation-xml`'s content as the body's, which the base sheet hides from the eye only, so a
- *   screen reader voices and brailles the MathML the author wrote.
+ *   screen reader voices and brailles the MathML the author wrote. It carries no `aria-label`: a
+ *   label overrides what a MathML-aware screen reader generates from the formula, its speech and
+ *   its Nemeth or UEB braille, and every browser of plate's floor (Chrome 131, Safari 18.1, Firefox 126)
+ *   renders MathML Core natively for its screen reader to read. The author's `alttext` stays on the
+ *   `math` as written, which assistive technology that reads no MathML takes natively; plate's own
+ *   text of a formula (`formulaText` in `#plate/content/text.ts`) names nothing here.
  *
  * @param node The node, as the MathML module's `copy` gives it.
  * @param walk Its key, the walk where it stands and the way to write what it holds.
@@ -464,7 +453,7 @@ export const content = (node: MathContent, walk: ContentWalk): ReactNode => {
             ),
           ),
     ),
-    written(node, walk, { "aria-label": spokenName(node.payload) }),
+    written(node, walk, {}),
   );
 };
 
