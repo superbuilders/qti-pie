@@ -929,33 +929,42 @@ const controlOf = (element: XmlElement, control: SessionControl): SessionControl
 };
 
 /**
- * Every item ref of a test with the sections that hold it, in document order.
+ * Every item ref of a test with the test part and the sections that hold it, in document order.
  *
- * @param element - A test part or a section.
+ * @param element - The test, a test part or a section.
+ * @param part - The test part that holds it ("" at the test).
  * @param sections - The sections that hold it.
- * @returns Each item ref element and its sections.
+ * @param control - The item session control in force.
+ * @returns Each item ref element, its part and its sections.
  */
 const itemRefsOf = (
   element: XmlElement,
+  part: string,
   sections: readonly string[],
   control: SessionControl,
 ): readonly {
   readonly element: XmlElement;
+  readonly part: string;
   readonly sections: readonly string[];
   readonly validate: boolean;
 }[] =>
   qtiChildren(element).flatMap((child) => {
     const held = controlOf(child, control);
     if (child.local === "qti-assessment-item-ref") {
-      return [{ element: child, sections, validate: held.individual && held.validate === true }];
+      return [
+        { element: child, part, sections, validate: held.individual && held.validate === true },
+      ];
     }
 
-    return child.local === "qti-assessment-section" || child.local === "qti-test-part"
+    if (child.local === "qti-test-part") {
+      return itemRefsOf(child, collapsed(attributeOf(child, "identifier") ?? ""), sections, held);
+    }
+
+    return child.local === "qti-assessment-section"
       ? itemRefsOf(
           child,
-          child.local === "qti-assessment-section"
-            ? [...sections, collapsed(attributeOf(child, "identifier") ?? "")]
-            : sections,
+          part,
+          [...sections, collapsed(attributeOf(child, "identifier") ?? "")],
           held,
         )
       : [];
@@ -1064,7 +1073,7 @@ export const compileTestWith = <K extends ExpressionKind>(
     placeOf: placeAtStart,
   };
   const itemRefs: CompiledItemRef[] = [];
-  for (const { element, sections, validate } of itemRefsOf(root, [], {
+  for (const { element, part, sections, validate } of itemRefsOf(root, "", [], {
     individual: false,
     validate: undefined,
   })) {
@@ -1113,6 +1122,7 @@ export const compileTestWith = <K extends ExpressionKind>(
         .filter((category) => category !== ""),
       identifier,
       item,
+      part,
       sections,
       templateDefaults,
       validate,

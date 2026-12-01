@@ -210,6 +210,10 @@ export interface CompiledItemRef {
   readonly categories: readonly string[];
   readonly identifier: string;
   readonly item: CompiledItem;
+  /**
+   * The identifier of the test part that holds it, whose end closes its session (§5.159.5).
+   */
+  readonly part: string;
   readonly sections: readonly string[];
   /**
    * Each `qti-template-default`: the template variable it sets and the test-level expression whose

@@ -12,9 +12,11 @@ export { proofOf } from "#processing/grade.ts";
 
 export {
   compileItem,
+  completePart,
   completePending,
   compileTest,
   gradeAnswer,
+  gradePart,
   gradeSitting,
   takeItem,
   templateDefaults,
@@ -52,7 +54,11 @@ export type {
   ItemSession,
   MemberGrade,
   MemberRef,
+  PartCompletionInput,
+  PartGrade,
+  PartInput,
   PendingGrade,
+  PendingPartGrade,
   SittingGrade,
   SittingInput,
   Submitted,
