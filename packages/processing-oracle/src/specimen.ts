@@ -8,7 +8,8 @@
  * @module
  */
 import { floorCases } from "@qti-pie/specimen/floor";
-import { singlesOf, writeValue } from "@qti-pie/processing/value.ts";
+import { singlesOf } from "@qti-pie/processing/value.ts";
+import { writeValue } from "@qti-pie/processing/lexical.ts";
 import type { Single } from "@qti-pie/processing/value.ts";
 import type { Case } from "@qti-pie/specimen/specimen";
 import { anyQuery, sample } from "@qti-pie/specimen/specimen";

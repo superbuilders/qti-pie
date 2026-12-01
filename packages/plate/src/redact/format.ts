@@ -27,8 +27,9 @@
  */
 import { regex } from "arkregex";
 import { Function, Option, pipe } from "effect";
-import { writeValue } from "@qti-pie/processing/value.ts";
-import type { Single, Value, Writable } from "@qti-pie/processing/value.ts";
+import { writeValue } from "@qti-pie/processing/lexical.ts";
+import type { Single, Value } from "@qti-pie/processing/value.ts";
+import type { Writable } from "@qti-pie/processing/lexical.ts";
 import { singleAt, writable } from "#plate/model/values.ts";
 import type { DeliveredBaseType } from "#plate/model/values.ts";
 

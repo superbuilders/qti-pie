@@ -51,7 +51,7 @@ import type {
   UnsupportedFeature,
 } from "#plate/model/item.ts";
 import { classifyUrlAt, formatUrl, urlContextOf, urlValueOf } from "#plate/model/url.ts";
-import { trimXmlSpace } from "#plate/model/values.ts";
+import { trimXmlSpace } from "#plate/model/xml-space.ts";
 import { saidSentences } from "#plate/speech/voiced.ts";
 import type { Sentences } from "#plate/speech/voiced.ts";
 import {

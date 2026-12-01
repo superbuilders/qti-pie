@@ -51,7 +51,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { assert, describe, it } from "@effect/vitest";
-import { Schema } from "effect";
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
+import { closuresAt, repoPathOf } from "@bjornpagen/testing/closure";
+import { Array as Arr, Effect, Option, Schema } from "effect";
 import { mediaPolicy } from "@qti-pie/pantry/qti/media-policy.ts";
 import type { Closure } from "#tools/module-graph.ts";
 import {
@@ -224,10 +226,13 @@ describe("the modules a page loads, derived from the islands' closure", () => {
 /**
  * The packages a host outside qti-pie's workspace installs to render the Hotspot's island from
  * plate's sources, with the responses context that holds its response: UI SDK, effect, arkregex
- * and React, and none of qti-pie's own packages, so neither crust nor, through it, grizzle-text and
- * qti-pie's grizzle submodule.
+ * and React, and processing's value model, the one home of a QTI value (6fb43548), through its
+ * entry that imports nothing (`@qti-pie/processing/value.ts`); never crust, nor grizzle-text and
+ * qti-pie's grizzle submodule, which only the lexical reader and writer load
+ * (`@qti-pie/processing/lexical.ts`, `#plate/model/xml-space.ts`).
  */
 const hotspotHostPackages: readonly string[] = [
+  "@qti-pie/processing",
   "@ui-sdk/core",
   "@ui-sdk/react",
   "arkregex",
@@ -249,8 +254,13 @@ const hotspotHostRoots = (): readonly string[] => {
   );
 };
 
+/**
+ * The repository's root, absolute, where the toolchain's resolver reads the working tree.
+ */
+const repositoryRoot = fileURLToPath(new URL("../", import.meta.url));
+
 describe("the Hotspot's island and the responses context, as a host outside qti-pie's workspace loads them", () => {
-  it("load UI SDK, effect, arkregex and React, and no module of crust's or grizzle-text's", () => {
+  it("load UI SDK, effect, arkregex, React and processing's value model, and no module of crust's or grizzle-text's", () => {
     const roots = hotspotHostRoots();
 
     assert.deepStrictEqual(roots, ["src/ui/hotspot/hotspot.tsx", "src/ui/responses.tsx"]);
@@ -318,11 +328,11 @@ describe("the Hotspot's island and the responses context, as a host outside qti-
     );
   });
 
-  it("load crust once the responses context imports the value model's lexical module by import() (the plant)", () => {
+  it("load crust once the responses context imports XML's whitespace module by import() (the plant)", () => {
     assert.includeMembers(
       [
         ...packagesLoaded(
-          planted("src/ui/responses.tsx", 'void import("#plate/model/values.ts");'),
+          planted("src/ui/responses.tsx", 'void import("#plate/model/xml-space.ts");'),
           hotspotHostRoots(),
         ),
       ],
@@ -345,13 +355,13 @@ describe("the Hotspot's island and the responses context, as a host outside qti-
     );
   });
 
-  it("load crust once the responses context reads the value model's lexical module again (the plant)", () => {
+  it("load crust once the responses context reads XML's whitespace module again (the plant)", () => {
     assert.includeMembers(
       [
         ...packagesLoaded(
           planted(
             "src/ui/responses.tsx",
-            'import { isNullResponse } from "#plate/model/values.ts";\nisNullResponse;',
+            'import { trimXmlSpace } from "#plate/model/xml-space.ts";\ntrimXmlSpace;',
           ),
           hotspotHostRoots(),
         ),
@@ -359,6 +369,30 @@ describe("the Hotspot's island and the responses context, as a host outside qti-
       ["@qti-pie/crust"],
     );
   });
+
+  it.effect(
+    "hold no file of crust's or of the grizzle submodule in the closure the toolchain's resolver gives, processing's sources followed whole",
+    () =>
+      Effect.gen(function* resolved() {
+        const roots = hotspotHostRoots().flatMap((root) =>
+          Option.toArray(repoPathOf(`packages/plate/${root}`)),
+        );
+        if (!Arr.isReadonlyArrayNonEmpty(roots)) {
+          return assert.fail("the island's roots name no file of the repository");
+        }
+
+        const closures = yield* closuresAt(repositoryRoot, roots, ["browser"]).pipe(
+          Effect.provide(NodeFileSystem.layer),
+        );
+        const files = [...closures.values()].flatMap((each) => each.files);
+
+        assert.deepStrictEqual(
+          files.filter((file) => file.startsWith("packages/crust/") || file.startsWith("vendor/")),
+          [],
+        );
+        assert.isTrue(files.some((file) => file.startsWith("packages/processing/")));
+      }),
+  );
 });
 
 /**

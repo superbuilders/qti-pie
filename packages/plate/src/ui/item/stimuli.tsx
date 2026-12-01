@@ -47,7 +47,7 @@ import { message } from "#plate/messages.ts";
 import type { Locale } from "#plate/messages.ts";
 import type { BodyElement, RedactedLevel, RedactedNode } from "#plate/model/item.ts";
 import type { Showing } from "#plate/model/record.ts";
-import { trimXmlSpace } from "#plate/model/values.ts";
+import { trimXmlSpace } from "#plate/model/xml-space.ts";
 import { redactStimulus } from "#plate/redact/walk.ts";
 import type { RedactedStimulus, RedactOptions } from "#plate/redact/walk.ts";
 import {

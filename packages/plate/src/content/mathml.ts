@@ -37,7 +37,7 @@ import { mathmlNamespace } from "#plate/document/source.ts";
 import type { SourceAttribute, SourceChild, SourceElement } from "#plate/document/source.ts";
 import type { ByLevel, ParseContext } from "#plate/interactions/contract.ts";
 import type { BodyNode, Level, ModelLevel, RedactedLevel } from "#plate/model/item.ts";
-import { trimXmlSpace } from "#plate/model/values.ts";
+import { trimXmlSpace } from "#plate/model/xml-space.ts";
 
 /**
  * The MathML element MathML content is read from.

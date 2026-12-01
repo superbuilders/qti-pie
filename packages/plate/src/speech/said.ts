@@ -61,7 +61,7 @@ import { slotsDrawnIn, slotsOf } from "#plate/content/math-slots.ts";
 import type { SlotStep, SlotTree } from "#plate/content/math-slots.ts";
 import { hottextTag } from "#plate/interactions/hottext.ts";
 import { containerFor, readerFor } from "#plate/model/interactions.ts";
-import { trimXmlSpace } from "#plate/model/values.ts";
+import { trimXmlSpace } from "#plate/model/xml-space.ts";
 import {
   choiceKey,
   containerKey,

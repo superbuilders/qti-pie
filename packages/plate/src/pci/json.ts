@@ -54,15 +54,8 @@
 import { regex } from "arkregex";
 import { isNcName } from "@qti-pie/crust/text.ts";
 import { Option, Result } from "effect";
-import {
-  isText,
-  nullOf,
-  readValue,
-  recordOf,
-  single,
-  textValue,
-  writeValue,
-} from "@qti-pie/processing/value.ts";
+import { isText, nullOf, recordOf, single, textValue } from "@qti-pie/processing/value.ts";
+import { readValue, writeValue } from "@qti-pie/processing/lexical.ts";
 import type {
   ContainerCardinality,
   Null,
@@ -71,8 +64,8 @@ import type {
   Single,
   Text,
   Value,
-  Writable,
 } from "@qti-pie/processing/value.ts";
+import type { Writable } from "@qti-pie/processing/lexical.ts";
 import {
   deliveredBaseTypes,
   fromSingles,

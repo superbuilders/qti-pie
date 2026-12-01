@@ -16,7 +16,7 @@ import { message, messageText, numeral } from "#plate/messages.ts";
 import type { Locale, MessageKey } from "#plate/messages.ts";
 import { redactedInteractionsIn } from "#plate/model/interactions.ts";
 import type { ModelOf } from "#plate/model/interactions.ts";
-import { trimXmlSpace } from "#plate/model/values.ts";
+import { trimXmlSpace } from "#plate/model/xml-space.ts";
 import { elementsIn } from "#plate/ui/item/reach.ts";
 import type { ClassRoot, DataRoot, Named, NameAttributes } from "#plate/ui/attributes.ts";
 import type { IslandContext } from "#plate/ui/item/context.ts";

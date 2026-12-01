@@ -345,10 +345,11 @@ const pageLoadsLittle: RestrictedImports = {
         "!#plate/**",
         "!@qti-pie/crust/regex.ts",
         "!@qti-pie/crust/text.ts",
+        "!@qti-pie/processing/lexical.ts",
         "!@qti-pie/processing/value.ts",
       ],
       message:
-        "A page loads this module: load only effect, arkregex (the one form of a regular expression, a typed new RegExp), plate's own modules, crust's re-exports of grizzle-text and @qti-pie/processing's value model.",
+        "A page loads this module: load only effect, arkregex (the one form of a regular expression, a typed new RegExp), plate's own modules, crust's re-exports of grizzle-text, and @qti-pie/processing's value model and its lexical forms.",
     },
   ],
 };

@@ -18,7 +18,7 @@
  */
 import type { ReactNode } from "react";
 import { messageText } from "#plate/messages.ts";
-import { trimXmlSpace } from "#plate/model/values.ts";
+import { trimXmlSpace } from "#plate/model/xml-space.ts";
 import type { Paired } from "#plate/payload.ts";
 import { EndAttempt } from "#plate/ui/end-attempt/end-attempt.tsx";
 import type { Face } from "#plate/ui/end-attempt/end-attempt.tsx";

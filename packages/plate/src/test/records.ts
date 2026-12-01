@@ -18,7 +18,7 @@ import { assert } from "@effect/vitest";
 import type { Cause, Config } from "effect";
 import { Effect, Option, Schema } from "effect";
 import type { ItemRecord } from "#plate/model/record.ts";
-import { readValue } from "@qti-pie/processing/value.ts";
+import { readValue } from "@qti-pie/processing/lexical.ts";
 import type { Single, Value } from "@qti-pie/processing/value.ts";
 import { deliveredBaseTypes, fromSingles } from "#plate/model/values.ts";
 import { goldenDirectory } from "#plate/test/golden.ts";

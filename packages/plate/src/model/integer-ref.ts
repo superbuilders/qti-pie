@@ -5,8 +5,8 @@
  *
  * @module
  */
-import { readValue } from "@qti-pie/processing/value.ts";
-import { trimXmlSpace } from "#plate/model/values.ts";
+import { readValue } from "@qti-pie/processing/lexical.ts";
+import { trimXmlSpace } from "#plate/model/xml-space.ts";
 
 /**
  * An integer attribute that may name a variable: a `literal`, an exact integer at any size (reading

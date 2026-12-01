@@ -14,7 +14,7 @@ import { Option, Result } from "effect";
 import { qtiNamespace } from "#plate/document/source.ts";
 import { addressUrl, classifyUrl, missingPathOf, urlContextOf } from "#plate/model/url.ts";
 import type { Asset, KeptUrl, PackagePath } from "#plate/model/url.ts";
-import { trimXmlSpace } from "#plate/model/values.ts";
+import { trimXmlSpace } from "#plate/model/xml-space.ts";
 import { feedbackBlockTag } from "#plate/redact/walk.ts";
 import { authoredId, authoredIdrefs } from "#plate/ui/item/ids.ts";
 import { isAuthorData } from "#plate/vocabulary.ts";

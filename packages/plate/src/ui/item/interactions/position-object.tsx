@@ -30,7 +30,7 @@ import { message, messageText, numeral } from "#plate/messages.ts";
 import type { Locale } from "#plate/messages.ts";
 import type { ModelOf, PayloadOf } from "#plate/model/interactions.ts";
 import { addressUrl, classifyUrl, urlContextOf } from "#plate/model/url.ts";
-import { trimXmlSpace } from "#plate/model/values.ts";
+import { trimXmlSpace } from "#plate/model/xml-space.ts";
 import { pairedAt } from "#plate/payload.ts";
 import type { Paired, RenderMode, View } from "#plate/payload.ts";
 import type { Labelled } from "#plate/ui/attributes.ts";

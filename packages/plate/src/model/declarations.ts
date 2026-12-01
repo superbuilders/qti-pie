@@ -6,7 +6,8 @@
  *
  * @module
  */
-import { readValue, recordOf } from "@qti-pie/processing/value.ts";
+import { recordOf } from "@qti-pie/processing/value.ts";
+import { readValue } from "@qti-pie/processing/lexical.ts";
 import type {
   ContainerCardinality,
   Null,
@@ -57,12 +58,8 @@ import type {
   TemplateDeclaration,
   UnheldDeclaration,
 } from "#plate/model/item.ts";
-import {
-  deliveredBaseTypes,
-  fromSingles,
-  replaceXmlSpace,
-  trimXmlSpace,
-} from "#plate/model/values.ts";
+import { deliveredBaseTypes, fromSingles } from "#plate/model/values.ts";
+import { replaceXmlSpace, trimXmlSpace } from "#plate/model/xml-space.ts";
 import type { DeliveredBaseType } from "#plate/model/values.ts";
 import {
   areaGeometries,

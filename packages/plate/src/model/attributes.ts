@@ -17,9 +17,10 @@ import { Array as Arr, Data, Option } from "effect";
 import { attributePath, qtiNamespace, xmlNamespace } from "#plate/document/source.ts";
 import type { SourceAttribute, SourceDocument, SourceElement } from "#plate/document/source.ts";
 import type { BodyAttribute } from "#plate/model/item.ts";
-import { readValue } from "@qti-pie/processing/value.ts";
-import type { LexicalRead, Null, Single } from "@qti-pie/processing/value.ts";
-import { trimXmlSpace } from "#plate/model/values.ts";
+import { readValue } from "@qti-pie/processing/lexical.ts";
+import type { Null, Single } from "@qti-pie/processing/value.ts";
+import type { LexicalRead } from "@qti-pie/processing/lexical.ts";
+import { trimXmlSpace } from "#plate/model/xml-space.ts";
 import { xsBooleanValueOf } from "#plate/xs-boolean.ts";
 
 /**
@@ -363,9 +364,9 @@ export { collapsed as collapseXmlSpace } from "@qti-pie/crust/text.ts";
 /**
  * Replace a value's XML whitespace, as XSD's `whiteSpace="replace"` facet reads it: each tab, line
  * feed and carriage return becomes a space, and nothing is trimmed. An `xs:normalizedString` is
- * read this way ({@link replaceXmlSpace} of `#plate/model/values.ts`, the same function).
+ * read this way ({@link replaceXmlSpace} of `#plate/model/xml-space.ts`, the same function).
  */
-export { replaceXmlSpace } from "#plate/model/values.ts";
+export { replaceXmlSpace } from "#plate/model/xml-space.ts";
 
 /**
  * Read an identifier attribute the element must carry, as `identifierOf` reads it.

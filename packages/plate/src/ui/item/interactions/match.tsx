@@ -21,7 +21,7 @@ import { Option } from "effect";
 import type { ReactNode } from "react";
 import { scopedId } from "#plate/instance.ts";
 import { countsOf } from "#plate/interactions/counts.ts";
-import { trimXmlSpace } from "#plate/model/values.ts";
+import { trimXmlSpace } from "#plate/model/xml-space.ts";
 import type { PayloadOf } from "#plate/model/interactions.ts";
 import type { Paired } from "#plate/payload.ts";
 import { flag } from "#plate/ui/attributes.ts";

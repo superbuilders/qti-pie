@@ -34,7 +34,7 @@ import { messageText } from "#plate/messages.ts";
 import type { Locale, MessageKey } from "#plate/messages.ts";
 import type { ModelOf } from "#plate/model/interactions.ts";
 import type { RedactedLevel } from "#plate/model/item.ts";
-import { writeValue } from "@qti-pie/processing/value.ts";
+import { writeValue } from "@qti-pie/processing/lexical.ts";
 import type { ContainerCardinality, Value } from "@qti-pie/processing/value.ts";
 import { deliveredBaseTypes, fromSingles, singlesIn, writable } from "#plate/model/values.ts";
 import type { Paired } from "#plate/payload.ts";

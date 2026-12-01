@@ -25,7 +25,7 @@ import type { ItemContentModule } from "#plate/content/contract.ts";
 import { qtiNamespace } from "#plate/document/source.ts";
 import type { SourceElement } from "#plate/document/source.ts";
 import type { ReaderKit } from "#plate/interactions/contract.ts";
-import { trimXmlSpace } from "#plate/model/values.ts";
+import { trimXmlSpace } from "#plate/model/xml-space.ts";
 import { calculatorTypes } from "@qti-pie/afa-pnp/supports.ts";
 import type { CalculatorType } from "@qti-pie/afa-pnp/supports.ts";
 

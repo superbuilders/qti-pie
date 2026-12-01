@@ -43,8 +43,8 @@ import {
   single,
   textValue,
   valueTypeOf,
-  writeValue,
 } from "@qti-pie/processing/value.ts";
+import { writeValue } from "@qti-pie/processing/lexical.ts";
 import type { BaseType, Text, Value } from "@qti-pie/processing/value.ts";
 import { singlesIn, writable } from "#plate/model/values.ts";
 import type { DeliveredBaseType, Declared } from "#plate/model/values.ts";

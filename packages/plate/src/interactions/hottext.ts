@@ -56,7 +56,7 @@ import type {
   TemplateContent,
   TemplateVisibility,
 } from "#plate/model/item.ts";
-import { writeValue } from "@qti-pie/processing/value.ts";
+import { writeValue } from "@qti-pie/processing/lexical.ts";
 import type { Declared } from "#plate/model/values.ts";
 
 /**

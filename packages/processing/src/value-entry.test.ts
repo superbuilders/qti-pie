@@ -46,10 +46,14 @@ const reachedFrom = (root: string): readonly string[] => {
 };
 
 describe("the value entry", () => {
-  it("reaches the value model and its lexical forms alone, so a page that loads it loads none of the compiler, the evaluator or the grade", () => {
+  it("reaches the value model alone, so a page that loads it loads no text library and none of the compiler, the evaluator or the grade", () => {
+    assertThat(reachedFrom("value-entry.ts"), multisetOf(["value-entry.ts", "value.ts"]));
+  });
+
+  it("the lexical entry reaches the value model and its lexical forms alone", () => {
     assertThat(
-      reachedFrom("value-entry.ts"),
-      multisetOf(["lexical.ts", "value-entry.ts", "value.ts"]),
+      reachedFrom("lexical-entry.ts"),
+      multisetOf(["lexical-entry.ts", "lexical.ts", "value.ts"]),
     );
   });
 });

@@ -79,8 +79,10 @@ import type {
   ItemRecord,
   Responses,
 } from "@qti-pie/plate";
-import { nullOf, valueTypeOf, writeValue } from "@qti-pie/processing/value.ts";
-import type { Value, Writable } from "@qti-pie/processing/value.ts";
+import { nullOf, valueTypeOf } from "@qti-pie/processing/value.ts";
+import { writeValue } from "@qti-pie/processing/lexical.ts";
+import type { Value } from "@qti-pie/processing/value.ts";
+import type { Writable } from "@qti-pie/processing/lexical.ts";
 import { PostedResponses } from "@qti-pie/plate/codec";
 import { recordOf } from "@qti-pie/plate/test/records";
 import type { Graded, ItemProps, Reveals } from "@qti-pie/plate/ui";
