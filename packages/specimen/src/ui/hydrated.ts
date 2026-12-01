@@ -46,7 +46,7 @@ import { solution, startingResponses } from "@qti-pie/plate";
 import { nullOf } from "@qti-pie/processing/value.ts";
 import { PostedResponses } from "@qti-pie/plate/codec";
 import { recordOf } from "@qti-pie/plate/test/records";
-import { Item, standardRenderers } from "@qti-pie/plate/ui";
+import { Item, pageNamer, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps, Renderers } from "@qti-pie/plate/ui";
 import { heldOf } from "@qti-pie/plate/ui/client";
 import { answeringServed, hideable } from "#specimen/ui/answering.tsx";
@@ -240,7 +240,11 @@ const written = (spec: PageSpec, clients: ReadonlyMap<unknown, string>): Written
     answering,
     key,
     tree: toWire(
-      createElement(Item, { ...answering.props, renderers: answering.renderers }),
+      createElement(Item, {
+        ...answering.props,
+        namer: pageNamer(),
+        renderers: answering.renderers,
+      }),
       clients,
       "the root",
     ),

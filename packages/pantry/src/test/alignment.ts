@@ -1072,6 +1072,11 @@ const readingEntries = {
       "O's `Rounding_figures` over the view `RoundingModeFigures`, each rounding operator's `figures` beside its mode in force, written or `qti-equal-rounded`'s default (`src/qti/overlay-queries/expression.ts`); held by `src/qti/attribute-views.db.test.ts`",
     status: "G",
   },
+  "rubric-use-optional": {
+    owner:
+      "pantry's attribute inventory admits a test's, a test part's and a section's `qti-rubric-block` with no `use` and requires it on an item's; plate reads `use` as an option on every block (`#plate/content/rubric.ts`), and `<Rubric>` writes `data-use` only where a block writes one",
+    status: "G",
+  },
   "rubric-view-list": { owner: "AL1 (`viewList`)", status: "G" },
   "schematron-intent": {
     owner:

@@ -23,7 +23,7 @@
  *
  * @module
  */
-import { Option } from "effect";
+import { Array as Arr, Option } from "effect";
 import type {
   ContainerCardinality,
   Null,
@@ -32,6 +32,7 @@ import type {
   Value,
 } from "@qti-pie/processing/value.ts";
 import type { ContentNode, ItemNodesHeld } from "#plate/content/modules.ts";
+import { candidateSees } from "#plate/content/rubric.ts";
 import type { SourceDocument, SourceElement } from "#plate/document/source.ts";
 import type { ContainerKind, ModuleKind } from "#plate/interactions/contract.ts";
 import {
@@ -39,6 +40,7 @@ import {
   elementsOf,
   identifierAttribute,
   inQti,
+  pathOf,
   replaceXmlSpace,
   requiredValue,
   valueOf,
@@ -50,13 +52,13 @@ import {
   modalFeedbackOf,
   noneOwned,
 } from "#plate/model/body.ts";
-import type { ItemContentBuild } from "#plate/model/body.ts";
 import {
   adaptiveOf,
   declarationsOf,
   markElement,
   markUnreadWithin,
   pathsOf,
+  record,
 } from "#plate/model/build.ts";
 import type { Build } from "#plate/model/build.ts";
 import {
@@ -830,6 +832,11 @@ const freshBuild = (
   source: SourceDocument,
   { stimulus }: { readonly stimulus: boolean },
 ): Build => ({
+  content: {
+    "qti-assessment-stimulus-ref": [],
+    "qti-catalog-info": [],
+    "qti-companion-materials-info": [],
+  },
   declarations: declarationsOf(source),
   document: source,
   paths: pathsOf(source),
@@ -906,11 +913,7 @@ export const buildStimulus = (source: AdmittedDocument): Stimulus => {
   const identifier = identifierAttribute(build, root, "identifier");
   const title = replaceXmlSpace(requiredValue(build, root, "title"));
   const body: BodyNode[] = [];
-  const content: ItemContentBuild = {
-    "qti-assessment-stimulus-ref": [],
-    "qti-catalog-info": [],
-    "qti-companion-materials-info": [],
-  };
+  const { content } = build;
 
   for (const part of elementsOf(root).filter((child) => inQti(child))) {
     if (part.local === "qti-stimulus-body") {
@@ -930,6 +933,187 @@ export const buildStimulus = (source: AdmittedDocument): Stimulus => {
     document: source.location,
     identifier,
     lang: valueOf(root, "xml:lang"),
+    title,
+    unsupported: build.unsupported,
+  };
+};
+
+/**
+ * A structure of a test that holds rubric blocks the candidate is shown on entering it: the test
+ * itself, or one of its parts by the part's `identifier`. "Test content rubric block content
+ * (including parts and sections) must be presented to the candidate ... when they initially enter
+ * the structure they are defined in. Test- or Part-level rubric blocks are not required to be
+ * visible after their initial presentation, but must remain available to candidates"
+ * (implementation guide §4.6.1, Rubric Blocks). A section's rubric is shown with each item the
+ * section holds (reading `section-rubric-display`), so it is no structure of this kind.
+ */
+export type TestStructure =
+  | { readonly kind: "test" }
+  | { readonly identifier: string; readonly kind: "test-part" };
+
+/**
+ * A `qti-rubric-block` as the body walk holds it: the Rubric Block module's content node
+ * (`#plate/content/rubric.ts`), the one model of a rubric block an item's body and a test both
+ * hold, which the redaction keeps for the views it names and the server shell writes as one part.
+ */
+export type RubricNode<L extends Level = ModelLevel> = Extract<
+  ContentNode<L>,
+  { readonly element: "qti-rubric-block" }
+>;
+
+/**
+ * The rubric blocks one structure of a test shows the candidate, in document order, one or more,
+ * each a test's `qti-rubric-block` whose `view` names the candidate (information model §5.160,
+ * TestRubricBlock: "The container for the test-level and section-level rubric block content. A
+ * rubric block identifies part of the content that represents instructions to one or more of the
+ * actors that view the test"), read by the Rubric Block module as an item body's block is.
+ *
+ * A block's content holds no interaction and no template content: the database refuses either
+ * there (reading `test-rubric-feedback-content`, pantry's law "N6 ancestry", rule
+ * `ancestry-ban`), so the walk reads it as it reads a stimulus's body ({@link Build.stimulus}),
+ * where an interaction could only be the notice keyed by its element.
+ */
+export interface StructureRubric {
+  /**
+   * The blocks, each the Rubric Block module's node: its `qti-content-body`'s children read as an
+   * item body is read, then its own `qti-printed-variable` (§5.160.6, "This permits the insertion
+   * of data defined as a printed variable"); its `use` as written, none where it writes none
+   * (§5.160.2, multiplicity [0..1]); its views; and its `xml:lang`.
+   */
+  readonly blocks: Arr.NonEmptyReadonlyArray<RubricNode>;
+  readonly structure: TestStructure;
+}
+
+/**
+ * What plate reads of a valid `qti-assessment-test`: the rubric blocks its test and each of its
+ * parts show the candidate, with the document's catalogs, and nothing else of it, since plate
+ * delivers no test. The test is delivered by the QTI database; plate shows the content the
+ * candidate is presented on entering a structure, written from the test's own document, which its
+ * URLs resolve against.
+ */
+export interface TestRubrics {
+  /**
+   * The document's catalogs: each candidate block's `qti-catalog-info`, in document order
+   * (§5.160.5, "The alternative accessibility content that be MAY presented as the test rubric
+   * block is contained by this attribute"), read by the catalog module as an item's is. Catalog ids
+   * are unique in the document ("catalog ids within assessment content files (items, sections,
+   * stimulus, parts/tests) MUST be unique", implementation guide §3.7.10.2), so every structure's
+   * blocks share the one set, and a part's block may name a card the test's block holds.
+   */
+  readonly content: Pick<ItemNodesHeld, "qti-catalog-info">;
+  /**
+   * The document's location as the host named it, its path from the package root.
+   */
+  readonly document: string;
+  /**
+   * The root's `identifier`, its outer XML whitespace removed.
+   */
+  readonly identifier: string;
+  /**
+   * Each structure that holds a block the candidate is shown: the test first where it holds one,
+   * then each part in document order. A structure that holds none is not listed.
+   */
+  readonly rubrics: readonly StructureRubric[];
+  /**
+   * The root's `title`, each tab and line break a space as an `xs:normalizedString` reads.
+   */
+  readonly title: string;
+  /**
+   * The marks and notices the walk recorded, in document order: each block's own marks, a
+   * `qti-stylesheet` among them, each notice of its content, and the mark `qti-rubric-block` of
+   * each section's block for the candidate, which plate does not show ({@link sectionRubricMarks}).
+   */
+  readonly unsupported: readonly UnsupportedFeature[];
+}
+
+/**
+ * Read the blocks one structure shows the candidate: its `qti-rubric-block` children, each read by
+ * the body walk as an item body's child is, which keeps only a block whose `view` names the
+ * candidate and hands it to the Rubric Block module, so a block for another view is in no page
+ * plate writes and is neither read nor marked, as an item's is not.
+ *
+ * @param build The test's build.
+ * @param element The test or the part.
+ * @param structure Which structure it is.
+ * @returns Its rubric, none when it shows the candidate no block.
+ */
+const structureRubric = (
+  build: Build,
+  element: SourceElement,
+  structure: TestStructure,
+): Option.Option<StructureRubric> => {
+  const blocks = bodyNodes(
+    build,
+    element,
+    noneOwned,
+    childrenNamed(element, "qti-rubric-block"),
+  ).flatMap((node) =>
+    node.kind === "content" && node.element === "qti-rubric-block" ? [node] : [],
+  );
+
+  return Arr.isReadonlyArrayNonEmpty(blocks) ? Option.some({ blocks, structure }) : Option.none();
+};
+
+/**
+ * Record a section's rubric blocks for the candidate as marks: "Section rubric is presented to the
+ * candidate with each item contained (directly or indirectly) by the section" (information model
+ * §4.2.14; reading `section-rubric-display`), a page plate does not write, so a host learns from
+ * the test's `unsupported` that it holds instructions plate will not show. A block for another
+ * view is in no page plate writes, so it is no feature not delivered. Each section of the part is
+ * searched, a nested one among them; a `qti-assessment-section-ref`'s section is its own document.
+ *
+ * @param build The test's build.
+ * @param holder A part or a section.
+ */
+const sectionRubricMarks = (build: Build, holder: SourceElement): void => {
+  for (const section of childrenNamed(holder, "qti-assessment-section")) {
+    for (const block of childrenNamed(section, "qti-rubric-block").filter(candidateSees)) {
+      record(build, { feature: "qti-rubric-block", path: pathOf(build, block), shown: "mark" });
+    }
+
+    sectionRubricMarks(build, section);
+  }
+};
+
+/**
+ * Build what plate reads of a valid `qti-assessment-test`, over a fresh build of the document that
+ * reads its rubric blocks as {@link buildStimulus} reads a stimulus's body: the candidate's blocks
+ * of the test's root, then of each `qti-test-part` in document order ({@link structureRubric}),
+ * their catalogs the document's; and the mark of each section's block for the candidate
+ * ({@link sectionRubricMarks}). Nothing else of the test is read; the root's own mark, that plate
+ * delivers no test, is the verdict's (`#plate/validate/verdict.ts`).
+ *
+ * @param source A test document the database admitted, secured as an item is.
+ * @returns The test's rubrics.
+ */
+export const buildTestRubrics = (source: AdmittedDocument): TestRubrics => {
+  const build = freshBuild(source, { stimulus: true });
+  const { root } = source;
+  markElement(build, root, false);
+
+  const identifier = identifierAttribute(build, root, "identifier");
+  const title = replaceXmlSpace(requiredValue(build, root, "title"));
+  const rubrics: StructureRubric[] = [
+    ...Option.toArray(structureRubric(build, root, { kind: "test" })),
+  ];
+
+  for (const part of childrenNamed(root, "qti-test-part")) {
+    const structure: TestStructure = {
+      identifier: identifierAttribute(build, part, "identifier"),
+      kind: "test-part",
+    };
+    for (const rubric of Option.toArray(structureRubric(build, part, structure))) {
+      rubrics.push(rubric);
+    }
+
+    sectionRubricMarks(build, part);
+  }
+
+  return {
+    content: { "qti-catalog-info": build.content["qti-catalog-info"] },
+    document: source.location,
+    identifier,
+    rubrics,
     title,
     unsupported: build.unsupported,
   };
@@ -982,11 +1166,7 @@ export const buildItem = (source: AdmittedDocument): Item => {
   };
   const body: BodyNode[] = [];
   const modalFeedback: ModalFeedback[] = [];
-  const content: ItemContentBuild = {
-    "qti-assessment-stimulus-ref": [],
-    "qti-catalog-info": [],
-    "qti-companion-materials-info": [],
-  };
+  const { content } = build;
   /**
    * A context declaration the model does not hold, of base type `file` or cardinality `record`,
    * is an item part and keeps its `qti-context-declaration` mark.

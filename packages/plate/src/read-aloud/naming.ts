@@ -1,7 +1,8 @@
 /**
- * The names of read-aloud's controls on an item's page (spec reading `read-aloud-controls`): one
- * namer for the whole page, the item's own content and its passages', which names every control as
- * the page makes it, by the part it reads and its place among the page's controls of that part,
+ * The names of read-aloud's controls on a page (spec reading `read-aloud-controls`): one namer for
+ * the whole page, which the host makes once and hands to every `<Item>` and `<Rubric>` the page
+ * shows, so it names the item's own content, its passages' and a test's rubric alike: every control
+ * as the page makes it, by the part it reads and its place among the page's controls of that part,
  * from 1, so no two controls of the page share a name (WCAG 2.4.6). A control is made only through
  * the page's one read-aloud (`readAloudOf` in `#plate/ui/item/contents/catalog.tsx`), which takes
  * each name from the page's namer: a place never restarts at an interaction, a run or a document.
@@ -50,7 +51,8 @@ export interface Namer {
 
 /**
  * Make the namer of one page, which names its controls from 1 in each part. One page, one namer:
- * the item's render makes it once and hands it to every read-aloud of the page.
+ * the host makes it once per page and hands it to every `<Item>` and `<Rubric>` the page shows,
+ * which hand it to every read-aloud they write.
  *
  * @returns The namer.
  */

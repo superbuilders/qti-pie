@@ -80,7 +80,7 @@ import {
 import type { PciModules } from "@qti-pie/plate";
 import type { AlphaPciModule } from "@qti-pie/plate/alpha/pci-modules";
 import { admitted } from "@qti-pie/plate/test/admitted";
-import { Item, standardRenderers } from "@qti-pie/plate/ui";
+import { Item, pageNamer, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
@@ -286,7 +286,7 @@ export const hostedItem = Effect.fn("hostedItem")(function* hostedItem(
     mode: "answering",
     showFeedback: false,
   };
-  const shell = createElement(Item, { ...props, renderers: standardRenderers });
+  const shell = createElement(Item, { ...props, namer: pageNamer(), renderers: standardRenderers });
   const islands = portableIn(shell, yield* clientExports);
   const [island, ...others] = islands;
 

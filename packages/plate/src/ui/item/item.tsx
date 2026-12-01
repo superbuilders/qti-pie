@@ -21,7 +21,7 @@ import type { ItemPayloadsHeld } from "#plate/content/modules.ts";
 import { checkInstance, scopedId } from "#plate/instance.ts";
 import { message } from "#plate/messages.ts";
 import { redactedInteractionsIn } from "#plate/model/interactions.ts";
-import { pageNamer } from "#plate/read-aloud/naming.ts";
+import type { Namer } from "#plate/read-aloud/naming.ts";
 import type { Interaction, RedactedLevel, RedactedNode } from "#plate/model/item.ts";
 import { interactionPayload } from "#plate/payload.ts";
 import type { PairedInteraction, View } from "#plate/payload.ts";
@@ -74,6 +74,7 @@ import type { ShownStimulus, StimulusSetting } from "#plate/ui/item/stimuli.tsx"
 import type { Renderers } from "#plate/ui/registry/contract.ts";
 import type { ItemProps } from "#plate/ui/props.ts";
 import { ReadAloudItem } from "#plate/ui/read-aloud/session.tsx";
+import { contentRootOf } from "#plate/ui/attributes.ts";
 import { carriedClass } from "#plate/vocabulary.ts";
 
 /**
@@ -190,12 +191,14 @@ const classOf = (paired: PairedInteraction): Option.Option<string> => paired.pay
  *
  * The parts it writes:
  *
- * - `plate-item`, the root, a `div` with the scoped id `<instance>-item`, the item's `lang`,
- *   `data-mode` naming the mode, and `data-keyword-emphasis` when the host enabled the candidate's
- *   keyword emphasis (A-23), under which the stylesheet emphasises the body's
- *   `qti-keyword-emphasis` text, and `data-hotspot-list` and `data-hotspot-picks`, the
- *   configuration's `hotspotList` and `hotspotPicks`, by which the stylesheet shows a Hotspot's
- *   list of areas and its picked areas;
+ * - `plate-item`, the root, a `div` carrying a content root's attributes (`contentRootOf` in
+ *   `#plate/ui/attributes.ts`): plate's content-root marker, the item's `lang`, and
+ *   `data-keyword-emphasis` when the host enabled the candidate's keyword emphasis (A-23), under
+ *   which the stylesheet emphasises the body's `qti-keyword-emphasis` text; with the scoped id
+ *   `<instance>-item`, and the interaction states (`interactionStates` there): `data-mode` naming
+ *   the mode, and `data-hotspot-list` and `data-hotspot-picks`, the configuration's `hotspotList`
+ *   and `hotspotPicks`, by which the stylesheet shows a Hotspot's list of areas and its picked
+ *   areas;
  * - `plate-companion-materials`, before the body, an `aside` listing the materials the item says the
  *   candidate may use, each with the data attributes a host reads to supply it
  *   (`#plate/ui/item/contents/companion-materials.tsx`);
@@ -243,6 +246,7 @@ const classOf = (paired: PairedInteraction): Option.Option<string> => paired.pay
  *     configuration={configuration}
  *     instance="sitting-42.1"
  *     mode="answering"
+ *     namer={namer}
  *     renderers={standardRenderers}
  *     showFeedback={false}
  *   />;
@@ -251,7 +255,9 @@ const classOf = (paired: PairedInteraction): Option.Option<string> => paired.pay
  *   with `renderers`, the renderer of every interaction kind as the host composed them once at its
  *   root: plate's `standardRenderers`, or `renderersOf` them with extensions
  *   (`#plate/ui/registry/compose.ts`). It is required, and has no default, so every host names the
- *   renderers it draws with.
+ *   renderers it draws with. And `namer`, the page's one namer of its read-aloud controls
+ *   (`pageNamer`, reading `read-aloud-controls`), which the host makes once for the page and hands
+ *   to every `<Item>` and `<Rubric>` the page shows, so no two controls of the page share a name.
  * @returns The item's root.
  * @throws {InvalidInstance} When the instance breaks a requirement of `checkInstance`.
  * @throws {OutputTooLarge} When a printed variable on content the page shows printed nothing,
@@ -259,10 +265,11 @@ const classOf = (paired: PairedInteraction): Option.Option<string> => paired.pay
  * @throws {AssetMissing} When a package URL in what the page shows names a file the
  *   configuration's `assets` gives no address.
  */
-export const Item = (props: ItemProps & { readonly renderers: Renderers }): ReactNode => {
+export const Item = (
+  props: ItemProps & { readonly namer: Namer; readonly renderers: Renderers },
+): ReactNode => {
   const { configuration, instance, item, mode, renderers } = props;
   const supports = props.supports ?? noSupports;
-  const { keywordEmphasis } = supports.display;
   const redacted = redact(
     item,
     { configuration, supports, view: props.view ?? defaultView },
@@ -297,12 +304,7 @@ export const Item = (props: ItemProps & { readonly renderers: Renderers }): Reac
     configuration.headingLevel,
   );
   const catalogs = itemContent["qti-catalog-info"];
-  /**
-   * The page's one namer, which every read-aloud of the page shares, the item's and its passages':
-   * each control the page makes is named by its part and its place among the page's controls of
-   * that part, so no two share a name.
-   */
-  const namer = pageNamer();
+  const { namer } = props;
   /**
    * Read-aloud presents a spoken card's recording while the candidate answers alone: a review's and
    * a solution's page ships no island but a Media's replay.
@@ -515,13 +517,14 @@ export const Item = (props: ItemProps & { readonly renderers: Renderers }): Reac
 
   return (
     <div
+      {...contentRootOf("plate-item", {
+        keywordEmphasis: supports.display.keywordEmphasis,
+        lang: redacted.lang,
+      })}
       data-hotspot-list={configuration.hotspotList}
       data-hotspot-picks={configuration.hotspotPicks}
-      data-keyword-emphasis={keywordEmphasis ? "" : undefined}
       data-mode={mode}
-      data-slot="plate-item"
       id={scopedId(instance, "item")}
-      lang={Option.getOrUndefined(redacted.lang)}
     >
       {mode === "answering" ? (
         <ReadAloudItem

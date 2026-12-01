@@ -182,10 +182,16 @@
   /* == the item == */
 
   /*
+   * Every rule of a content root keys on `data-plate-content`, which both of plate's content roots
+   * carry: the item's (`plate-item`, `<Item>`) and a test's or test part's rubric
+   * (`plate-test-rubric`, `<Rubric>`), whose content is written as an item body's is.
+   */
+
+  /*
    * The item: text large enough for an early reader, at a line height that leaves room for the
    * controls in it, and no word too long to wrap. Its font is the page's.
    */
-  [data-slot="plate-item"] {
+  [data-plate-content] {
     font-size: var(--plate-text-size);
     line-height: var(--plate-line-height);
     overflow-wrap: break-word;
@@ -1203,7 +1209,7 @@
    * every picture (`data-plate-unloaded`) shows only then, with no script, before any island
    * hydrates and in a review alike.
    */
-  :where([data-slot="plate-item"]) img[data-plate-unloaded]::after {
+  :where([data-plate-content]) img[data-plate-unloaded]::after {
     content: attr(data-plate-unloaded);
     display: block;
   }
@@ -2611,19 +2617,19 @@
    * figure's own lines bounding it, and no check badge is; a review's marks and a row's keyboard
    * focus keep their rings over the fill.
    */
-  :where([data-slot="plate-item"][data-hotspot-picks="fill"] [data-slot="plate-hotspot"])
+  :where([data-plate-content][data-hotspot-picks="fill"] [data-slot="plate-hotspot"])
     [data-slot="plate-graphic-mark"][data-selected]
     > [data-tone="light"] {
     fill: color-mix(in oklab, var(--plate-tone-ink) 55%, transparent);
   }
 
-  :where([data-slot="plate-item"][data-hotspot-picks="fill"] [data-slot="plate-hotspot"])
+  :where([data-plate-content][data-hotspot-picks="fill"] [data-slot="plate-hotspot"])
     [data-slot="plate-graphic-mark"][data-selected]:not([data-mark], [data-focus-visible])
     > [data-tone] {
     stroke: transparent;
   }
 
-  :where([data-slot="plate-item"][data-hotspot-picks="fill"] [data-slot="plate-hotspot"])
+  :where([data-plate-content][data-hotspot-picks="fill"] [data-slot="plate-hotspot"])
     [data-slot="plate-graphic-check"] {
     display: none;
   }
@@ -2639,7 +2645,7 @@
    * it has an overlay: over an image of unknown size the list is the only way to answer, and it
    * shows.
    */
-  [data-slot="plate-item"][data-hotspot-list="visually-hidden"]
+  [data-plate-content][data-hotspot-list="visually-hidden"]
     [data-slot="plate-hotspot"]:has(
       > [data-slot="plate-graphic"] [data-slot="plate-graphic-overlay"]
     ):not(:has([data-slot="plate-read-aloud"] :focus-visible))

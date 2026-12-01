@@ -69,8 +69,9 @@ const breachesOf = {
 };
 
 /**
- * Check an instance token: an opaque token, unique per page, that scopes an item instance's ids
- * and names the entry its End Attempts post in (`endedName`).
+ * Check an instance token: an opaque token, unique per page among every `<Item>` and `<Rubric>` the
+ * page shows, that scopes an item's or a rubric's ids and names the entry an item's End Attempts
+ * post in (`endedName`).
  *
  * A host's own key for the item's use passes, such as `sitting-42.1`, as do React's `useId()`
  * forms `_r_1_` (React 19.2 and later) and `:r1:` (React 18 and 19.0); React 19.1's `«r1»` does

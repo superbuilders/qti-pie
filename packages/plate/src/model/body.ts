@@ -7,10 +7,10 @@
  *
  * @module
  */
-import { regex } from "arkregex";
 import { Array as Arr, Option, pipe } from "effect";
 import type { ItemNodeOf, ItemParseContext } from "#plate/content/contract.ts";
 import { bodyModuleFor, itemModuleFor, parseBodyContent } from "#plate/content/modules.ts";
+import { candidateSees } from "#plate/content/rubric.ts";
 import type { ItemContentElement, ItemModules } from "#plate/content/modules.ts";
 import { attributePath } from "#plate/document/source.ts";
 import type { SourceChild, SourceElement } from "#plate/document/source.ts";
@@ -112,21 +112,16 @@ const bodyAttributes = (element: SourceElement): readonly BodyAttribute[] =>
 /**
  * Report whether a body child belongs in the candidate's view, the only view plate writes: in
  * `answering`, `review` and `solution` alike the page is the candidate's. A `qti-rubric-block` is
- * shown only in "The views in which the rubric block's content are to be shown" (QTI 3.0
- * information model, RubricBlock `view`), a list the XSD requires, so one whose `view` leaves out
- * `candidate`, a scorer's grading rubric among them, is in no page plate writes: it is no feature
- * plate fails to render, so it is neither a node nor a notice, and its content never reaches the
- * item. Every other child belongs.
+ * shown only in the views its `view` names (`candidateSees` in `#plate/content/rubric.ts`), so one
+ * whose `view` leaves out `candidate`, a scorer's grading rubric among them, is in no page plate
+ * writes: it is no feature plate fails to render, so it is neither a node nor a notice, and its
+ * content never reaches the item. Every other child belongs.
  *
  * @param child The child.
  * @returns Whether the candidate's view holds it.
  */
 const inCandidateView = (child: SourceChild): boolean =>
-  child.kind !== "element" ||
-  !isQti(child, "qti-rubric-block") ||
-  Option.exists(valueOf(child, "view"), (views) =>
-    views.split(regex("[\t\n\r ]+", "u")).includes("candidate"),
-  );
+  child.kind !== "element" || !isQti(child, "qti-rubric-block") || candidateSees(child);
 
 /**
  * The `qti-*` elements a module owns inside the content the walk reads for it, by local name: the
@@ -491,6 +486,10 @@ const readerKitOf = (build: Build): ReaderKit => ({
         });
       }
     }
+  },
+  itemContent: (part) => {
+    markElement(build, part, false);
+    collectItemPart(build.content, itemPart(build, part));
   },
   location: build.document.location,
   mark: (marked, feature) => {

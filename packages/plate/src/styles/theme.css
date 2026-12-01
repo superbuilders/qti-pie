@@ -77,7 +77,7 @@
    * margins the host's reset leaves, the first block flush with its container's top and the last
    * with its bottom.
    */
-  :where([data-slot="plate-item"])
+  :where([data-plate-content])
     :where(p, ul, ol, dl, [data-slot="plate-table"], figure, blockquote, pre, hr, video, audio) {
     margin-block: 0 1em;
   }
@@ -88,7 +88,7 @@
    * block holding a picture is not held to it, so the picture takes the item's whole width. A
    * sentence with a picture in it runs that width too: no selector sees its text.
    */
-  :where([data-slot="plate-item"])
+  :where([data-plate-content])
     :where(
       :is(p, ul, ol, dl, blockquote, h1, h2, h3, h4, h5, h6, figcaption):not([data-slot]),
       [data-slot="plate-prompt"]
@@ -96,83 +96,83 @@
     max-inline-size: var(--plate-measure);
   }
 
-  :where([data-slot="plate-item"]) :where(h1, h2, h3, h4, h5, h6) {
+  :where([data-plate-content]) :where(h1, h2, h3, h4, h5, h6) {
     margin-block: 1.25em 0.5em;
     font-weight: 600;
     line-height: 1.25;
   }
 
-  :where([data-slot="plate-item"]) :where(h1) {
+  :where([data-plate-content]) :where(h1) {
     font-size: 1.6em;
   }
 
-  :where([data-slot="plate-item"]) :where(h2) {
+  :where([data-plate-content]) :where(h2) {
     font-size: 1.4em;
   }
 
-  :where([data-slot="plate-item"]) :where(h3) {
+  :where([data-plate-content]) :where(h3) {
     font-size: 1.2em;
   }
 
-  :where([data-slot="plate-item"]) :where(h4, h5, h6) {
+  :where([data-plate-content]) :where(h4, h5, h6) {
     font-size: 1em;
   }
 
-  :where([data-slot="plate-item"]) :where(:first-child) {
+  :where([data-plate-content]) :where(:first-child) {
     margin-block-start: 0;
   }
 
-  :where([data-slot="plate-item"]) :where(:last-child) {
+  :where([data-plate-content]) :where(:last-child) {
     margin-block-end: 0;
   }
 
-  :where([data-slot="plate-item"]) :where(ul, ol) {
+  :where([data-plate-content]) :where(ul, ol) {
     padding-inline-start: 1.5em;
   }
 
-  :where([data-slot="plate-item"]) :where(ul) {
+  :where([data-plate-content]) :where(ul) {
     list-style-type: disc;
   }
 
-  :where([data-slot="plate-item"]) :where(ol) {
+  :where([data-plate-content]) :where(ol) {
     list-style-type: decimal;
   }
 
-  :where([data-slot="plate-item"]) :where(li + li) {
+  :where([data-plate-content]) :where(li + li) {
     margin-block-start: 0.25em;
   }
 
-  :where([data-slot="plate-item"]) :where(strong, b) {
+  :where([data-plate-content]) :where(strong, b) {
     font-weight: 700;
   }
 
-  :where([data-slot="plate-item"]) :where(a) {
+  :where([data-plate-content]) :where(a) {
     color: inherit;
     text-decoration: underline;
     text-underline-offset: 0.2em;
   }
 
-  :where([data-slot="plate-item"]) :where(sub, sup) {
+  :where([data-plate-content]) :where(sub, sup) {
     font-size: 0.75em;
     line-height: 0;
   }
 
-  :where([data-slot="plate-item"]) :where(code, kbd, samp, pre) {
+  :where([data-plate-content]) :where(code, kbd, samp, pre) {
     font-family: var(--ui-font-mono);
     font-size: 0.9em;
   }
 
-  :where([data-slot="plate-item"]) :where(pre) {
+  :where([data-plate-content]) :where(pre) {
     padding: 0.75rem 1rem;
     overflow-x: auto;
   }
 
-  :where([data-slot="plate-item"]) :where(blockquote) {
+  :where([data-plate-content]) :where(blockquote) {
     padding-inline-start: 1rem;
     border-inline-start: 4px solid var(--ui-border);
   }
 
-  :where([data-slot="plate-item"]) :where(hr) {
+  :where([data-plate-content]) :where(hr) {
     height: 0;
     border: 0;
     border-block-start: 1px solid var(--ui-border);
@@ -195,7 +195,7 @@
    * With both `auto`, a picture held by either bound scales both ways to keep its proportions
    * (CSS 2.2, section 10.4).
    */
-  :where([data-slot="plate-item"])
+  :where([data-plate-content])
     :where(
       img:not(
         [data-slot="plate-graphic-image"] > img,
@@ -210,11 +210,11 @@
     vertical-align: middle;
   }
 
-  :where([data-slot="plate-item"]) :where(figure) {
+  :where([data-plate-content]) :where(figure) {
     margin-inline: 0;
   }
 
-  :where([data-slot="plate-item"]) :where(figcaption) {
+  :where([data-plate-content]) :where(figcaption) {
     margin-block-start: 0.5rem;
   }
 
@@ -222,25 +222,25 @@
    * A table: a full grid, since a child reads it cell by cell, its header cells bold and its
    * caption above it.
    */
-  :where([data-slot="plate-item"]) :where(table) {
+  :where([data-plate-content]) :where(table) {
     max-width: 100%;
     border-collapse: collapse;
   }
 
-  :where([data-slot="plate-item"]) :where(caption) {
+  :where([data-plate-content]) :where(caption) {
     padding-block-end: 0.5rem;
     font-weight: 600;
     text-align: start;
   }
 
-  :where([data-slot="plate-item"]) :where(th, td) {
+  :where([data-plate-content]) :where(th, td) {
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--ui-input);
     text-align: start;
     vertical-align: top;
   }
 
-  :where([data-slot="plate-item"]) :where(th) {
+  :where([data-plate-content]) :where(th) {
     font-weight: 600;
   }
 
@@ -249,7 +249,7 @@
    * formula stands apart from the text around it and scrolls sideways rather than widening the
    * item when it is long.
    */
-  :where([data-slot="plate-item"]) :where([data-slot="plate-math"][data-display="block"]) {
+  :where([data-plate-content]) :where([data-slot="plate-math"][data-display="block"]) {
     margin-block: 0.75em;
     max-width: 100%;
     overflow-x: auto;
@@ -257,14 +257,14 @@
   }
 
   /* Media: a video no wider than the item and half a laptop screen tall; a player at its width. */
-  :where([data-slot="plate-item"]) :where(video) {
+  :where([data-plate-content]) :where(video) {
     display: block;
     max-width: 100%;
     height: auto;
     max-height: 24rem;
   }
 
-  :where([data-slot="plate-item"]) :where(audio) {
+  :where([data-plate-content]) :where(audio) {
     display: block;
     width: min(100%, 32rem);
   }
@@ -412,7 +412,7 @@
    * A picture that failed to load: its line under its words, framed as a notice is, in the item's
    * own text size and colour whatever the picture's box.
    */
-  :where([data-slot="plate-item"]) img[data-plate-unloaded]::after {
+  :where([data-plate-content]) img[data-plate-unloaded]::after {
     margin-block-start: 0.25rem;
     padding: 0.5rem 0.75rem;
     border: 2px dashed var(--ui-input);
@@ -447,7 +447,7 @@
     margin-block-end: 0.75rem;
   }
 
-  :where([data-slot="plate-item"]) [aria-details] {
+  :where([data-plate-content]) [aria-details] {
     text-decoration-line: underline;
     text-decoration-style: dotted;
     text-decoration-thickness: 2px;
@@ -1657,7 +1657,7 @@
    * it. What sticks is the bank's dock, plate's box round it. A review's bank, which takes no drag,
    * stays where it stands.
    */
-  :where([data-slot="plate-item"][data-mode="answering"])
+  :where([data-plate-content][data-mode="answering"])
     :is([data-slot="plate-match"], [data-slot="plate-gap-match"], [data-slot="plate-order"])
     > [data-slot="plate-placement"]
     > [data-slot="plate-placement-dock"] {
@@ -1678,7 +1678,7 @@
     margin-block: 1rem 0;
   }
 
-  :where([data-slot="plate-item"][data-mode="answering"])
+  :where([data-plate-content][data-mode="answering"])
     [data-slot="plate-gap-match"].qti-choices-bottom
     > [data-slot="plate-placement"]
     > [data-slot="plate-placement-dock"] {
@@ -2172,7 +2172,7 @@
    * full width rather than half of it. No chip moves there, so nothing gains from the bank beside.
    */
   :where(
-      [data-slot="plate-item"]:not([data-mode="answering"])
+      [data-plate-content]:not([data-mode="answering"])
         [data-slot="plate-order"]:not([data-orientation="horizontal"])
     )
     [data-slot="plate-placement"] {
@@ -2649,25 +2649,25 @@
    * class renders plain, as the vocabulary limits it to "those candidates who have been assigned
    * the keyword-emphasis support". Then underlined, italic, bordered, and a well.
    */
-  :where([data-slot="plate-item"][data-keyword-emphasis]) .qti-keyword-emphasis {
+  :where([data-plate-content][data-keyword-emphasis]) .qti-keyword-emphasis {
     font-weight: 700;
     text-decoration-line: underline;
   }
 
-  :where([data-slot="plate-item"]) .qti-underline {
+  :where([data-plate-content]) .qti-underline {
     text-decoration: underline;
   }
 
-  :where([data-slot="plate-item"]) .qti-italic {
+  :where([data-plate-content]) .qti-italic {
     font-style: italic;
   }
 
-  :where([data-slot="plate-item"]) .qti-bordered {
+  :where([data-plate-content]) .qti-bordered {
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--ui-input);
   }
 
-  :where([data-slot="plate-item"]) .qti-well {
+  :where([data-plate-content]) .qti-well {
     padding: 0.75rem 1rem;
     background: var(--ui-muted);
     color: var(--ui-foreground);
@@ -2679,173 +2679,173 @@
    * of margin before it. Columns and offsets that add up to 12 or less fit one row, each
    * percentage rounded to six places so no pair adds up to more than 100%.
    */
-  :where([data-slot="plate-item"]) .qti-layout-row {
+  :where([data-plate-content]) .qti-layout-row {
     display: flex;
     flex-wrap: wrap;
   }
 
-  :where([data-slot="plate-item"]) .qti-layout-col1 {
+  :where([data-plate-content]) .qti-layout-col1 {
     flex: 0 0 8.333333%;
     max-inline-size: 8.333333%;
     box-sizing: border-box;
   }
 
-  :where([data-slot="plate-item"]) .qti-layout-col2 {
+  :where([data-plate-content]) .qti-layout-col2 {
     flex: 0 0 16.666667%;
     max-inline-size: 16.666667%;
     box-sizing: border-box;
   }
 
-  :where([data-slot="plate-item"]) .qti-layout-col3 {
+  :where([data-plate-content]) .qti-layout-col3 {
     flex: 0 0 25%;
     max-inline-size: 25%;
     box-sizing: border-box;
   }
 
-  :where([data-slot="plate-item"]) .qti-layout-col4 {
+  :where([data-plate-content]) .qti-layout-col4 {
     flex: 0 0 33.333333%;
     max-inline-size: 33.333333%;
     box-sizing: border-box;
   }
 
-  :where([data-slot="plate-item"]) .qti-layout-col5 {
+  :where([data-plate-content]) .qti-layout-col5 {
     flex: 0 0 41.666667%;
     max-inline-size: 41.666667%;
     box-sizing: border-box;
   }
 
-  :where([data-slot="plate-item"]) .qti-layout-col6 {
+  :where([data-plate-content]) .qti-layout-col6 {
     flex: 0 0 50%;
     max-inline-size: 50%;
     box-sizing: border-box;
   }
 
-  :where([data-slot="plate-item"]) .qti-layout-col7 {
+  :where([data-plate-content]) .qti-layout-col7 {
     flex: 0 0 58.333333%;
     max-inline-size: 58.333333%;
     box-sizing: border-box;
   }
 
-  :where([data-slot="plate-item"]) .qti-layout-col8 {
+  :where([data-plate-content]) .qti-layout-col8 {
     flex: 0 0 66.666667%;
     max-inline-size: 66.666667%;
     box-sizing: border-box;
   }
 
-  :where([data-slot="plate-item"]) .qti-layout-col9 {
+  :where([data-plate-content]) .qti-layout-col9 {
     flex: 0 0 75%;
     max-inline-size: 75%;
     box-sizing: border-box;
   }
 
-  :where([data-slot="plate-item"]) .qti-layout-col10 {
+  :where([data-plate-content]) .qti-layout-col10 {
     flex: 0 0 83.333333%;
     max-inline-size: 83.333333%;
     box-sizing: border-box;
   }
 
-  :where([data-slot="plate-item"]) .qti-layout-col11 {
+  :where([data-plate-content]) .qti-layout-col11 {
     flex: 0 0 91.666667%;
     max-inline-size: 91.666667%;
     box-sizing: border-box;
   }
 
-  :where([data-slot="plate-item"]) .qti-layout-col12 {
+  :where([data-plate-content]) .qti-layout-col12 {
     flex: 0 0 100%;
     max-inline-size: 100%;
     box-sizing: border-box;
   }
 
-  :where([data-slot="plate-item"]) .qti-layout-offset1 {
+  :where([data-plate-content]) .qti-layout-offset1 {
     margin-inline-start: 8.333333%;
   }
 
-  :where([data-slot="plate-item"]) .qti-layout-offset2 {
+  :where([data-plate-content]) .qti-layout-offset2 {
     margin-inline-start: 16.666667%;
   }
 
-  :where([data-slot="plate-item"]) .qti-layout-offset3 {
+  :where([data-plate-content]) .qti-layout-offset3 {
     margin-inline-start: 25%;
   }
 
-  :where([data-slot="plate-item"]) .qti-layout-offset4 {
+  :where([data-plate-content]) .qti-layout-offset4 {
     margin-inline-start: 33.333333%;
   }
 
-  :where([data-slot="plate-item"]) .qti-layout-offset5 {
+  :where([data-plate-content]) .qti-layout-offset5 {
     margin-inline-start: 41.666667%;
   }
 
-  :where([data-slot="plate-item"]) .qti-layout-offset6 {
+  :where([data-plate-content]) .qti-layout-offset6 {
     margin-inline-start: 50%;
   }
 
-  :where([data-slot="plate-item"]) .qti-layout-offset7 {
+  :where([data-plate-content]) .qti-layout-offset7 {
     margin-inline-start: 58.333333%;
   }
 
-  :where([data-slot="plate-item"]) .qti-layout-offset8 {
+  :where([data-plate-content]) .qti-layout-offset8 {
     margin-inline-start: 66.666667%;
   }
 
-  :where([data-slot="plate-item"]) .qti-layout-offset9 {
+  :where([data-plate-content]) .qti-layout-offset9 {
     margin-inline-start: 75%;
   }
 
-  :where([data-slot="plate-item"]) .qti-layout-offset10 {
+  :where([data-plate-content]) .qti-layout-offset10 {
     margin-inline-start: 83.333333%;
   }
 
-  :where([data-slot="plate-item"]) .qti-layout-offset11 {
+  :where([data-plate-content]) .qti-layout-offset11 {
     margin-inline-start: 91.666667%;
   }
 
   /* Display: each class sets the display of its name. */
-  :where([data-slot="plate-item"]) .qti-display-inline {
+  :where([data-plate-content]) .qti-display-inline {
     display: inline;
   }
 
-  :where([data-slot="plate-item"]) .qti-display-inline-block {
+  :where([data-plate-content]) .qti-display-inline-block {
     display: inline-block;
   }
 
-  :where([data-slot="plate-item"]) .qti-display-block {
+  :where([data-plate-content]) .qti-display-block {
     display: block;
   }
 
-  :where([data-slot="plate-item"]) .qti-display-flex {
+  :where([data-plate-content]) .qti-display-flex {
     display: flex;
   }
 
-  :where([data-slot="plate-item"]) .qti-display-inline-flex {
+  :where([data-plate-content]) .qti-display-inline-flex {
     display: inline-flex;
   }
 
-  :where([data-slot="plate-item"]) .qti-display-grid {
+  :where([data-plate-content]) .qti-display-grid {
     display: grid;
   }
 
-  :where([data-slot="plate-item"]) .qti-display-inline-grid {
+  :where([data-plate-content]) .qti-display-inline-grid {
     display: inline-grid;
   }
 
-  :where([data-slot="plate-item"]) .qti-display-table {
+  :where([data-plate-content]) .qti-display-table {
     display: table;
   }
 
-  :where([data-slot="plate-item"]) .qti-display-table-cell {
+  :where([data-plate-content]) .qti-display-table-cell {
     display: table-cell;
   }
 
-  :where([data-slot="plate-item"]) .qti-display-table-row {
+  :where([data-plate-content]) .qti-display-table-row {
     display: table-row;
   }
 
-  :where([data-slot="plate-item"]) .qti-display-list-item {
+  :where([data-plate-content]) .qti-display-list-item {
     display: list-item;
   }
 
-  :where([data-slot="plate-item"]) .qti-display-inherit {
+  :where([data-plate-content]) .qti-display-inherit {
     display: inherit;
   }
 
@@ -2854,11 +2854,11 @@
    * wins over every one: `qti-hidden` neither seen nor read by assistive technology,
    * `qti-visually-hidden` hidden from the eye only.
    */
-  :where([data-slot="plate-item"]) .qti-hidden {
+  :where([data-plate-content]) .qti-hidden {
     display: none;
   }
 
-  :where([data-slot="plate-item"]) .qti-visually-hidden {
+  :where([data-plate-content]) .qti-visually-hidden {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -2871,19 +2871,19 @@
   }
 
   /* Flex: the direction of a flex container, and whether a flex item grows. */
-  :where([data-slot="plate-item"]) .qti-flex-direction-column {
+  :where([data-plate-content]) .qti-flex-direction-column {
     flex-direction: column;
   }
 
-  :where([data-slot="plate-item"]) .qti-flex-direction-row {
+  :where([data-plate-content]) .qti-flex-direction-row {
     flex-direction: row;
   }
 
-  :where([data-slot="plate-item"]) .qti-flex-grow-0 {
+  :where([data-plate-content]) .qti-flex-grow-0 {
     flex-grow: 0;
   }
 
-  :where([data-slot="plate-item"]) .qti-flex-grow-1 {
+  :where([data-plate-content]) .qti-flex-grow-1 {
     flex-grow: 1;
   }
 
@@ -2893,368 +2893,368 @@
    * and y both block sides. All sides come first, then the axes, then the single sides, so a side
    * outranks its axis and an axis all sides.
    */
-  :where([data-slot="plate-item"]) .qti-margin-0 {
+  :where([data-plate-content]) .qti-margin-0 {
     margin: 0;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-1 {
+  :where([data-plate-content]) .qti-margin-1 {
     margin: 0.25rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-2 {
+  :where([data-plate-content]) .qti-margin-2 {
     margin: 0.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-3 {
+  :where([data-plate-content]) .qti-margin-3 {
     margin: 1rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-4 {
+  :where([data-plate-content]) .qti-margin-4 {
     margin: 1.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-5 {
+  :where([data-plate-content]) .qti-margin-5 {
     margin: 3rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-auto {
+  :where([data-plate-content]) .qti-margin-auto {
     margin: auto;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-x-0 {
+  :where([data-plate-content]) .qti-margin-x-0 {
     margin-inline: 0;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-x-1 {
+  :where([data-plate-content]) .qti-margin-x-1 {
     margin-inline: 0.25rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-x-2 {
+  :where([data-plate-content]) .qti-margin-x-2 {
     margin-inline: 0.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-x-3 {
+  :where([data-plate-content]) .qti-margin-x-3 {
     margin-inline: 1rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-x-4 {
+  :where([data-plate-content]) .qti-margin-x-4 {
     margin-inline: 1.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-x-5 {
+  :where([data-plate-content]) .qti-margin-x-5 {
     margin-inline: 3rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-x-auto {
+  :where([data-plate-content]) .qti-margin-x-auto {
     margin-inline: auto;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-y-0 {
+  :where([data-plate-content]) .qti-margin-y-0 {
     margin-block: 0;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-y-1 {
+  :where([data-plate-content]) .qti-margin-y-1 {
     margin-block: 0.25rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-y-2 {
+  :where([data-plate-content]) .qti-margin-y-2 {
     margin-block: 0.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-y-3 {
+  :where([data-plate-content]) .qti-margin-y-3 {
     margin-block: 1rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-y-4 {
+  :where([data-plate-content]) .qti-margin-y-4 {
     margin-block: 1.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-y-5 {
+  :where([data-plate-content]) .qti-margin-y-5 {
     margin-block: 3rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-y-auto {
+  :where([data-plate-content]) .qti-margin-y-auto {
     margin-block: auto;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-t-0 {
+  :where([data-plate-content]) .qti-margin-t-0 {
     margin-block-start: 0;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-t-1 {
+  :where([data-plate-content]) .qti-margin-t-1 {
     margin-block-start: 0.25rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-t-2 {
+  :where([data-plate-content]) .qti-margin-t-2 {
     margin-block-start: 0.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-t-3 {
+  :where([data-plate-content]) .qti-margin-t-3 {
     margin-block-start: 1rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-t-4 {
+  :where([data-plate-content]) .qti-margin-t-4 {
     margin-block-start: 1.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-t-5 {
+  :where([data-plate-content]) .qti-margin-t-5 {
     margin-block-start: 3rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-t-auto {
+  :where([data-plate-content]) .qti-margin-t-auto {
     margin-block-start: auto;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-b-0 {
+  :where([data-plate-content]) .qti-margin-b-0 {
     margin-block-end: 0;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-b-1 {
+  :where([data-plate-content]) .qti-margin-b-1 {
     margin-block-end: 0.25rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-b-2 {
+  :where([data-plate-content]) .qti-margin-b-2 {
     margin-block-end: 0.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-b-3 {
+  :where([data-plate-content]) .qti-margin-b-3 {
     margin-block-end: 1rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-b-4 {
+  :where([data-plate-content]) .qti-margin-b-4 {
     margin-block-end: 1.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-b-5 {
+  :where([data-plate-content]) .qti-margin-b-5 {
     margin-block-end: 3rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-b-auto {
+  :where([data-plate-content]) .qti-margin-b-auto {
     margin-block-end: auto;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-s-0 {
+  :where([data-plate-content]) .qti-margin-s-0 {
     margin-inline-start: 0;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-s-1 {
+  :where([data-plate-content]) .qti-margin-s-1 {
     margin-inline-start: 0.25rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-s-2 {
+  :where([data-plate-content]) .qti-margin-s-2 {
     margin-inline-start: 0.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-s-3 {
+  :where([data-plate-content]) .qti-margin-s-3 {
     margin-inline-start: 1rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-s-4 {
+  :where([data-plate-content]) .qti-margin-s-4 {
     margin-inline-start: 1.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-s-5 {
+  :where([data-plate-content]) .qti-margin-s-5 {
     margin-inline-start: 3rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-s-auto {
+  :where([data-plate-content]) .qti-margin-s-auto {
     margin-inline-start: auto;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-e-0 {
+  :where([data-plate-content]) .qti-margin-e-0 {
     margin-inline-end: 0;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-e-1 {
+  :where([data-plate-content]) .qti-margin-e-1 {
     margin-inline-end: 0.25rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-e-2 {
+  :where([data-plate-content]) .qti-margin-e-2 {
     margin-inline-end: 0.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-e-3 {
+  :where([data-plate-content]) .qti-margin-e-3 {
     margin-inline-end: 1rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-e-4 {
+  :where([data-plate-content]) .qti-margin-e-4 {
     margin-inline-end: 1.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-e-5 {
+  :where([data-plate-content]) .qti-margin-e-5 {
     margin-inline-end: 3rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-margin-e-auto {
+  :where([data-plate-content]) .qti-margin-e-auto {
     margin-inline-end: auto;
   }
 
   /* Padding: the margin's steps without auto, on the same sides, in the same order. */
-  :where([data-slot="plate-item"]) .qti-padding-0 {
+  :where([data-plate-content]) .qti-padding-0 {
     padding: 0;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-1 {
+  :where([data-plate-content]) .qti-padding-1 {
     padding: 0.25rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-2 {
+  :where([data-plate-content]) .qti-padding-2 {
     padding: 0.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-3 {
+  :where([data-plate-content]) .qti-padding-3 {
     padding: 1rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-4 {
+  :where([data-plate-content]) .qti-padding-4 {
     padding: 1.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-5 {
+  :where([data-plate-content]) .qti-padding-5 {
     padding: 3rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-x-0 {
+  :where([data-plate-content]) .qti-padding-x-0 {
     padding-inline: 0;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-x-1 {
+  :where([data-plate-content]) .qti-padding-x-1 {
     padding-inline: 0.25rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-x-2 {
+  :where([data-plate-content]) .qti-padding-x-2 {
     padding-inline: 0.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-x-3 {
+  :where([data-plate-content]) .qti-padding-x-3 {
     padding-inline: 1rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-x-4 {
+  :where([data-plate-content]) .qti-padding-x-4 {
     padding-inline: 1.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-x-5 {
+  :where([data-plate-content]) .qti-padding-x-5 {
     padding-inline: 3rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-y-0 {
+  :where([data-plate-content]) .qti-padding-y-0 {
     padding-block: 0;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-y-1 {
+  :where([data-plate-content]) .qti-padding-y-1 {
     padding-block: 0.25rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-y-2 {
+  :where([data-plate-content]) .qti-padding-y-2 {
     padding-block: 0.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-y-3 {
+  :where([data-plate-content]) .qti-padding-y-3 {
     padding-block: 1rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-y-4 {
+  :where([data-plate-content]) .qti-padding-y-4 {
     padding-block: 1.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-y-5 {
+  :where([data-plate-content]) .qti-padding-y-5 {
     padding-block: 3rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-t-0 {
+  :where([data-plate-content]) .qti-padding-t-0 {
     padding-block-start: 0;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-t-1 {
+  :where([data-plate-content]) .qti-padding-t-1 {
     padding-block-start: 0.25rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-t-2 {
+  :where([data-plate-content]) .qti-padding-t-2 {
     padding-block-start: 0.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-t-3 {
+  :where([data-plate-content]) .qti-padding-t-3 {
     padding-block-start: 1rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-t-4 {
+  :where([data-plate-content]) .qti-padding-t-4 {
     padding-block-start: 1.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-t-5 {
+  :where([data-plate-content]) .qti-padding-t-5 {
     padding-block-start: 3rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-b-0 {
+  :where([data-plate-content]) .qti-padding-b-0 {
     padding-block-end: 0;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-b-1 {
+  :where([data-plate-content]) .qti-padding-b-1 {
     padding-block-end: 0.25rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-b-2 {
+  :where([data-plate-content]) .qti-padding-b-2 {
     padding-block-end: 0.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-b-3 {
+  :where([data-plate-content]) .qti-padding-b-3 {
     padding-block-end: 1rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-b-4 {
+  :where([data-plate-content]) .qti-padding-b-4 {
     padding-block-end: 1.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-b-5 {
+  :where([data-plate-content]) .qti-padding-b-5 {
     padding-block-end: 3rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-s-0 {
+  :where([data-plate-content]) .qti-padding-s-0 {
     padding-inline-start: 0;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-s-1 {
+  :where([data-plate-content]) .qti-padding-s-1 {
     padding-inline-start: 0.25rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-s-2 {
+  :where([data-plate-content]) .qti-padding-s-2 {
     padding-inline-start: 0.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-s-3 {
+  :where([data-plate-content]) .qti-padding-s-3 {
     padding-inline-start: 1rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-s-4 {
+  :where([data-plate-content]) .qti-padding-s-4 {
     padding-inline-start: 1.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-s-5 {
+  :where([data-plate-content]) .qti-padding-s-5 {
     padding-inline-start: 3rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-e-0 {
+  :where([data-plate-content]) .qti-padding-e-0 {
     padding-inline-end: 0;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-e-1 {
+  :where([data-plate-content]) .qti-padding-e-1 {
     padding-inline-end: 0.25rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-e-2 {
+  :where([data-plate-content]) .qti-padding-e-2 {
     padding-inline-end: 0.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-e-3 {
+  :where([data-plate-content]) .qti-padding-e-3 {
     padding-inline-end: 1rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-e-4 {
+  :where([data-plate-content]) .qti-padding-e-4 {
     padding-inline-end: 1.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-padding-e-5 {
+  :where([data-plate-content]) .qti-padding-e-5 {
     padding-inline-end: 3rem;
   }
 
@@ -3262,464 +3262,464 @@
    * Height: the block size. A step is that many quarter rems, with p5 adding half a step, 1px for
    * px, a share of the container for a fraction, and auto or the whole container for auto and full.
    */
-  :where([data-slot="plate-item"]) .qti-height-px {
+  :where([data-plate-content]) .qti-height-px {
     block-size: 1px;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-0 {
+  :where([data-plate-content]) .qti-height-0 {
     block-size: 0;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-0p5 {
+  :where([data-plate-content]) .qti-height-0p5 {
     block-size: 0.125rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-1 {
+  :where([data-plate-content]) .qti-height-1 {
     block-size: 0.25rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-1p5 {
+  :where([data-plate-content]) .qti-height-1p5 {
     block-size: 0.375rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-2 {
+  :where([data-plate-content]) .qti-height-2 {
     block-size: 0.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-2p5 {
+  :where([data-plate-content]) .qti-height-2p5 {
     block-size: 0.625rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-3 {
+  :where([data-plate-content]) .qti-height-3 {
     block-size: 0.75rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-3p5 {
+  :where([data-plate-content]) .qti-height-3p5 {
     block-size: 0.875rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-4 {
+  :where([data-plate-content]) .qti-height-4 {
     block-size: 1rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-5 {
+  :where([data-plate-content]) .qti-height-5 {
     block-size: 1.25rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-6 {
+  :where([data-plate-content]) .qti-height-6 {
     block-size: 1.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-7 {
+  :where([data-plate-content]) .qti-height-7 {
     block-size: 1.75rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-8 {
+  :where([data-plate-content]) .qti-height-8 {
     block-size: 2rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-9 {
+  :where([data-plate-content]) .qti-height-9 {
     block-size: 2.25rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-10 {
+  :where([data-plate-content]) .qti-height-10 {
     block-size: 2.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-11 {
+  :where([data-plate-content]) .qti-height-11 {
     block-size: 2.75rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-12 {
+  :where([data-plate-content]) .qti-height-12 {
     block-size: 3rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-14 {
+  :where([data-plate-content]) .qti-height-14 {
     block-size: 3.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-16 {
+  :where([data-plate-content]) .qti-height-16 {
     block-size: 4rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-20 {
+  :where([data-plate-content]) .qti-height-20 {
     block-size: 5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-24 {
+  :where([data-plate-content]) .qti-height-24 {
     block-size: 6rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-28 {
+  :where([data-plate-content]) .qti-height-28 {
     block-size: 7rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-32 {
+  :where([data-plate-content]) .qti-height-32 {
     block-size: 8rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-36 {
+  :where([data-plate-content]) .qti-height-36 {
     block-size: 9rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-40 {
+  :where([data-plate-content]) .qti-height-40 {
     block-size: 10rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-44 {
+  :where([data-plate-content]) .qti-height-44 {
     block-size: 11rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-48 {
+  :where([data-plate-content]) .qti-height-48 {
     block-size: 12rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-52 {
+  :where([data-plate-content]) .qti-height-52 {
     block-size: 13rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-56 {
+  :where([data-plate-content]) .qti-height-56 {
     block-size: 14rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-60 {
+  :where([data-plate-content]) .qti-height-60 {
     block-size: 15rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-64 {
+  :where([data-plate-content]) .qti-height-64 {
     block-size: 16rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-72 {
+  :where([data-plate-content]) .qti-height-72 {
     block-size: 18rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-80 {
+  :where([data-plate-content]) .qti-height-80 {
     block-size: 20rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-96 {
+  :where([data-plate-content]) .qti-height-96 {
     block-size: 24rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-1-2 {
+  :where([data-plate-content]) .qti-height-1-2 {
     block-size: 50%;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-1-3 {
+  :where([data-plate-content]) .qti-height-1-3 {
     block-size: 33.333333%;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-2-3 {
+  :where([data-plate-content]) .qti-height-2-3 {
     block-size: 66.666667%;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-1-4 {
+  :where([data-plate-content]) .qti-height-1-4 {
     block-size: 25%;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-2-4 {
+  :where([data-plate-content]) .qti-height-2-4 {
     block-size: 50%;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-3-4 {
+  :where([data-plate-content]) .qti-height-3-4 {
     block-size: 75%;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-1-5 {
+  :where([data-plate-content]) .qti-height-1-5 {
     block-size: 20%;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-2-5 {
+  :where([data-plate-content]) .qti-height-2-5 {
     block-size: 40%;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-3-5 {
+  :where([data-plate-content]) .qti-height-3-5 {
     block-size: 60%;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-4-5 {
+  :where([data-plate-content]) .qti-height-4-5 {
     block-size: 80%;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-1-6 {
+  :where([data-plate-content]) .qti-height-1-6 {
     block-size: 16.666667%;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-2-6 {
+  :where([data-plate-content]) .qti-height-2-6 {
     block-size: 33.333333%;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-3-6 {
+  :where([data-plate-content]) .qti-height-3-6 {
     block-size: 50%;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-4-6 {
+  :where([data-plate-content]) .qti-height-4-6 {
     block-size: 66.666667%;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-5-6 {
+  :where([data-plate-content]) .qti-height-5-6 {
     block-size: 83.333333%;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-auto {
+  :where([data-plate-content]) .qti-height-auto {
     block-size: auto;
   }
 
-  :where([data-slot="plate-item"]) .qti-height-full {
+  :where([data-plate-content]) .qti-height-full {
     block-size: 100%;
   }
 
   /* Width: the inline size, in the height's steps and also the twelfths. */
-  :where([data-slot="plate-item"]) .qti-width-px {
+  :where([data-plate-content]) .qti-width-px {
     inline-size: 1px;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-0 {
+  :where([data-plate-content]) .qti-width-0 {
     inline-size: 0;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-0p5 {
+  :where([data-plate-content]) .qti-width-0p5 {
     inline-size: 0.125rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-1 {
+  :where([data-plate-content]) .qti-width-1 {
     inline-size: 0.25rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-1p5 {
+  :where([data-plate-content]) .qti-width-1p5 {
     inline-size: 0.375rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-2 {
+  :where([data-plate-content]) .qti-width-2 {
     inline-size: 0.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-2p5 {
+  :where([data-plate-content]) .qti-width-2p5 {
     inline-size: 0.625rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-3 {
+  :where([data-plate-content]) .qti-width-3 {
     inline-size: 0.75rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-3p5 {
+  :where([data-plate-content]) .qti-width-3p5 {
     inline-size: 0.875rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-4 {
+  :where([data-plate-content]) .qti-width-4 {
     inline-size: 1rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-5 {
+  :where([data-plate-content]) .qti-width-5 {
     inline-size: 1.25rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-6 {
+  :where([data-plate-content]) .qti-width-6 {
     inline-size: 1.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-7 {
+  :where([data-plate-content]) .qti-width-7 {
     inline-size: 1.75rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-8 {
+  :where([data-plate-content]) .qti-width-8 {
     inline-size: 2rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-9 {
+  :where([data-plate-content]) .qti-width-9 {
     inline-size: 2.25rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-10 {
+  :where([data-plate-content]) .qti-width-10 {
     inline-size: 2.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-11 {
+  :where([data-plate-content]) .qti-width-11 {
     inline-size: 2.75rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-12 {
+  :where([data-plate-content]) .qti-width-12 {
     inline-size: 3rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-14 {
+  :where([data-plate-content]) .qti-width-14 {
     inline-size: 3.5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-16 {
+  :where([data-plate-content]) .qti-width-16 {
     inline-size: 4rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-20 {
+  :where([data-plate-content]) .qti-width-20 {
     inline-size: 5rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-24 {
+  :where([data-plate-content]) .qti-width-24 {
     inline-size: 6rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-28 {
+  :where([data-plate-content]) .qti-width-28 {
     inline-size: 7rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-32 {
+  :where([data-plate-content]) .qti-width-32 {
     inline-size: 8rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-36 {
+  :where([data-plate-content]) .qti-width-36 {
     inline-size: 9rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-40 {
+  :where([data-plate-content]) .qti-width-40 {
     inline-size: 10rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-44 {
+  :where([data-plate-content]) .qti-width-44 {
     inline-size: 11rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-48 {
+  :where([data-plate-content]) .qti-width-48 {
     inline-size: 12rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-52 {
+  :where([data-plate-content]) .qti-width-52 {
     inline-size: 13rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-56 {
+  :where([data-plate-content]) .qti-width-56 {
     inline-size: 14rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-60 {
+  :where([data-plate-content]) .qti-width-60 {
     inline-size: 15rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-64 {
+  :where([data-plate-content]) .qti-width-64 {
     inline-size: 16rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-72 {
+  :where([data-plate-content]) .qti-width-72 {
     inline-size: 18rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-80 {
+  :where([data-plate-content]) .qti-width-80 {
     inline-size: 20rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-96 {
+  :where([data-plate-content]) .qti-width-96 {
     inline-size: 24rem;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-1-2 {
+  :where([data-plate-content]) .qti-width-1-2 {
     inline-size: 50%;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-1-3 {
+  :where([data-plate-content]) .qti-width-1-3 {
     inline-size: 33.333333%;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-2-3 {
+  :where([data-plate-content]) .qti-width-2-3 {
     inline-size: 66.666667%;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-1-4 {
+  :where([data-plate-content]) .qti-width-1-4 {
     inline-size: 25%;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-2-4 {
+  :where([data-plate-content]) .qti-width-2-4 {
     inline-size: 50%;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-3-4 {
+  :where([data-plate-content]) .qti-width-3-4 {
     inline-size: 75%;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-1-5 {
+  :where([data-plate-content]) .qti-width-1-5 {
     inline-size: 20%;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-2-5 {
+  :where([data-plate-content]) .qti-width-2-5 {
     inline-size: 40%;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-3-5 {
+  :where([data-plate-content]) .qti-width-3-5 {
     inline-size: 60%;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-4-5 {
+  :where([data-plate-content]) .qti-width-4-5 {
     inline-size: 80%;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-1-6 {
+  :where([data-plate-content]) .qti-width-1-6 {
     inline-size: 16.666667%;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-2-6 {
+  :where([data-plate-content]) .qti-width-2-6 {
     inline-size: 33.333333%;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-3-6 {
+  :where([data-plate-content]) .qti-width-3-6 {
     inline-size: 50%;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-4-6 {
+  :where([data-plate-content]) .qti-width-4-6 {
     inline-size: 66.666667%;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-5-6 {
+  :where([data-plate-content]) .qti-width-5-6 {
     inline-size: 83.333333%;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-auto {
+  :where([data-plate-content]) .qti-width-auto {
     inline-size: auto;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-full {
+  :where([data-plate-content]) .qti-width-full {
     inline-size: 100%;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-1-12 {
+  :where([data-plate-content]) .qti-width-1-12 {
     inline-size: 8.333333%;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-2-12 {
+  :where([data-plate-content]) .qti-width-2-12 {
     inline-size: 16.666667%;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-3-12 {
+  :where([data-plate-content]) .qti-width-3-12 {
     inline-size: 25%;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-4-12 {
+  :where([data-plate-content]) .qti-width-4-12 {
     inline-size: 33.333333%;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-5-12 {
+  :where([data-plate-content]) .qti-width-5-12 {
     inline-size: 41.666667%;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-6-12 {
+  :where([data-plate-content]) .qti-width-6-12 {
     inline-size: 50%;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-7-12 {
+  :where([data-plate-content]) .qti-width-7-12 {
     inline-size: 58.333333%;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-8-12 {
+  :where([data-plate-content]) .qti-width-8-12 {
     inline-size: 66.666667%;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-9-12 {
+  :where([data-plate-content]) .qti-width-9-12 {
     inline-size: 75%;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-10-12 {
+  :where([data-plate-content]) .qti-width-10-12 {
     inline-size: 83.333333%;
   }
 
-  :where([data-slot="plate-item"]) .qti-width-11-12 {
+  :where([data-plate-content]) .qti-width-11-12 {
     inline-size: 91.666667%;
   }
 
@@ -3727,35 +3727,35 @@
    * Alignment: the text alignment and the vertical alignment as named, and the full inline size.
    * left and right are the physical sides the class names say.
    */
-  :where([data-slot="plate-item"]) .qti-align-left {
+  :where([data-plate-content]) .qti-align-left {
     text-align: left;
   }
 
-  :where([data-slot="plate-item"]) .qti-align-center {
+  :where([data-plate-content]) .qti-align-center {
     text-align: center;
   }
 
-  :where([data-slot="plate-item"]) .qti-align-right {
+  :where([data-plate-content]) .qti-align-right {
     text-align: right;
   }
 
-  :where([data-slot="plate-item"]) .qti-valign-top {
+  :where([data-plate-content]) .qti-valign-top {
     vertical-align: top;
   }
 
-  :where([data-slot="plate-item"]) .qti-valign-middle {
+  :where([data-plate-content]) .qti-valign-middle {
     vertical-align: middle;
   }
 
-  :where([data-slot="plate-item"]) .qti-valign-baseline {
+  :where([data-plate-content]) .qti-valign-baseline {
     vertical-align: baseline;
   }
 
-  :where([data-slot="plate-item"]) .qti-valign-bottom {
+  :where([data-plate-content]) .qti-valign-bottom {
     vertical-align: bottom;
   }
 
-  :where([data-slot="plate-item"]) .qti-fullwidth {
+  :where([data-plate-content]) .qti-fullwidth {
     inline-size: 100%;
   }
 
@@ -3763,31 +3763,31 @@
    * Floats and clears, as named. The clearfix clears after its own content, so it contains its
    * floated children; it sets no float itself.
    */
-  :where([data-slot="plate-item"]) .qti-float-left {
+  :where([data-plate-content]) .qti-float-left {
     float: left;
   }
 
-  :where([data-slot="plate-item"]) .qti-float-right {
+  :where([data-plate-content]) .qti-float-right {
     float: right;
   }
 
-  :where([data-slot="plate-item"]) .qti-float-none {
+  :where([data-plate-content]) .qti-float-none {
     float: none;
   }
 
-  :where([data-slot="plate-item"]) .qti-float-clear-left {
+  :where([data-plate-content]) .qti-float-clear-left {
     clear: left;
   }
 
-  :where([data-slot="plate-item"]) .qti-float-clear-right {
+  :where([data-plate-content]) .qti-float-clear-right {
     clear: right;
   }
 
-  :where([data-slot="plate-item"]) .qti-float-clear-both {
+  :where([data-plate-content]) .qti-float-clear-both {
     clear: both;
   }
 
-  :where([data-slot="plate-item"]) .qti-float-clearfix::after {
+  :where([data-plate-content]) .qti-float-clearfix::after {
     content: "";
     display: table;
     clear: both;
@@ -3797,19 +3797,19 @@
    * Vertical writing and upright text: the vertical-rl and vertical-lr writing modes, characters
    * stood upright, and a run of characters set in one em-square.
    */
-  :where([data-slot="plate-item"]) .qti-writing-mode-vertical-rl {
+  :where([data-plate-content]) .qti-writing-mode-vertical-rl {
     writing-mode: vertical-rl;
   }
 
-  :where([data-slot="plate-item"]) .qti-writing-mode-vertical-lr {
+  :where([data-plate-content]) .qti-writing-mode-vertical-lr {
     writing-mode: vertical-lr;
   }
 
-  :where([data-slot="plate-item"]) .qti-text-orientation-upright {
+  :where([data-plate-content]) .qti-text-orientation-upright {
     text-orientation: upright;
   }
 
-  :where([data-slot="plate-item"]) .qti-text-combine-upright-all {
+  :where([data-plate-content]) .qti-text-combine-upright-all {
     text-combine-upright: all;
   }
 
@@ -3817,183 +3817,183 @@
    * List styles: the 45 names both sections of the vocabulary list, each class setting the
    * list-style-type of its own name.
    */
-  :where([data-slot="plate-item"]) .qti-list-style-type-arabic-indic {
+  :where([data-plate-content]) .qti-list-style-type-arabic-indic {
     list-style-type: arabic-indic;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-armenian {
+  :where([data-plate-content]) .qti-list-style-type-armenian {
     list-style-type: armenian;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-bengali {
+  :where([data-plate-content]) .qti-list-style-type-bengali {
     list-style-type: bengali;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-cambodian {
+  :where([data-plate-content]) .qti-list-style-type-cambodian {
     list-style-type: cambodian;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-circle {
+  :where([data-plate-content]) .qti-list-style-type-circle {
     list-style-type: circle;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-cjk-earthly-branch {
+  :where([data-plate-content]) .qti-list-style-type-cjk-earthly-branch {
     list-style-type: cjk-earthly-branch;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-cjk-heavenly-stem {
+  :where([data-plate-content]) .qti-list-style-type-cjk-heavenly-stem {
     list-style-type: cjk-heavenly-stem;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-cjk-ideographic {
+  :where([data-plate-content]) .qti-list-style-type-cjk-ideographic {
     list-style-type: cjk-ideographic;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-decimal {
+  :where([data-plate-content]) .qti-list-style-type-decimal {
     list-style-type: decimal;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-decimal-leading-zero {
+  :where([data-plate-content]) .qti-list-style-type-decimal-leading-zero {
     list-style-type: decimal-leading-zero;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-devanagari {
+  :where([data-plate-content]) .qti-list-style-type-devanagari {
     list-style-type: devanagari;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-disc {
+  :where([data-plate-content]) .qti-list-style-type-disc {
     list-style-type: disc;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-georgian {
+  :where([data-plate-content]) .qti-list-style-type-georgian {
     list-style-type: georgian;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-gujarati {
+  :where([data-plate-content]) .qti-list-style-type-gujarati {
     list-style-type: gujarati;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-gurmukhi {
+  :where([data-plate-content]) .qti-list-style-type-gurmukhi {
     list-style-type: gurmukhi;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-hebrew {
+  :where([data-plate-content]) .qti-list-style-type-hebrew {
     list-style-type: hebrew;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-hiragana {
+  :where([data-plate-content]) .qti-list-style-type-hiragana {
     list-style-type: hiragana;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-hiragana-iroha {
+  :where([data-plate-content]) .qti-list-style-type-hiragana-iroha {
     list-style-type: hiragana-iroha;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-khmer {
+  :where([data-plate-content]) .qti-list-style-type-khmer {
     list-style-type: khmer;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-korean-hangul-formal {
+  :where([data-plate-content]) .qti-list-style-type-korean-hangul-formal {
     list-style-type: korean-hangul-formal;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-korean-hanja-formal {
+  :where([data-plate-content]) .qti-list-style-type-korean-hanja-formal {
     list-style-type: korean-hanja-formal;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-korean-hanja-informal {
+  :where([data-plate-content]) .qti-list-style-type-korean-hanja-informal {
     list-style-type: korean-hanja-informal;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-lao {
+  :where([data-plate-content]) .qti-list-style-type-lao {
     list-style-type: lao;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-lower-alpha {
+  :where([data-plate-content]) .qti-list-style-type-lower-alpha {
     list-style-type: lower-alpha;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-lower-armenian {
+  :where([data-plate-content]) .qti-list-style-type-lower-armenian {
     list-style-type: lower-armenian;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-lower-greek {
+  :where([data-plate-content]) .qti-list-style-type-lower-greek {
     list-style-type: lower-greek;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-lower-latin {
+  :where([data-plate-content]) .qti-list-style-type-lower-latin {
     list-style-type: lower-latin;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-lower-roman {
+  :where([data-plate-content]) .qti-list-style-type-lower-roman {
     list-style-type: lower-roman;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-malayalam {
+  :where([data-plate-content]) .qti-list-style-type-malayalam {
     list-style-type: malayalam;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-mongolian {
+  :where([data-plate-content]) .qti-list-style-type-mongolian {
     list-style-type: mongolian;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-myanmar {
+  :where([data-plate-content]) .qti-list-style-type-myanmar {
     list-style-type: myanmar;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-oriya {
+  :where([data-plate-content]) .qti-list-style-type-oriya {
     list-style-type: oriya;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-persian {
+  :where([data-plate-content]) .qti-list-style-type-persian {
     list-style-type: persian;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-simp-chinese-formal {
+  :where([data-plate-content]) .qti-list-style-type-simp-chinese-formal {
     list-style-type: simp-chinese-formal;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-simp-chinese-informal {
+  :where([data-plate-content]) .qti-list-style-type-simp-chinese-informal {
     list-style-type: simp-chinese-informal;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-square {
+  :where([data-plate-content]) .qti-list-style-type-square {
     list-style-type: square;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-telugu {
+  :where([data-plate-content]) .qti-list-style-type-telugu {
     list-style-type: telugu;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-thai {
+  :where([data-plate-content]) .qti-list-style-type-thai {
     list-style-type: thai;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-tibetan {
+  :where([data-plate-content]) .qti-list-style-type-tibetan {
     list-style-type: tibetan;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-trad-chinese-formal {
+  :where([data-plate-content]) .qti-list-style-type-trad-chinese-formal {
     list-style-type: trad-chinese-formal;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-trad-chinese-informal {
+  :where([data-plate-content]) .qti-list-style-type-trad-chinese-informal {
     list-style-type: trad-chinese-informal;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-upper-alpha {
+  :where([data-plate-content]) .qti-list-style-type-upper-alpha {
     list-style-type: upper-alpha;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-upper-armenian {
+  :where([data-plate-content]) .qti-list-style-type-upper-armenian {
     list-style-type: upper-armenian;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-upper-latin {
+  :where([data-plate-content]) .qti-list-style-type-upper-latin {
     list-style-type: upper-latin;
   }
 
-  :where([data-slot="plate-item"]) .qti-list-style-type-upper-roman {
+  :where([data-plate-content]) .qti-list-style-type-upper-roman {
     list-style-type: upper-roman;
   }
 
@@ -4003,7 +4003,7 @@
    * A paragraph's number (`plate-paragraph-number`): a green badge with an edge, set apart from the
    * paragraph's first word, as AlphaTest's passages drew it, so "1" never runs into "Once".
    */
-  :where([data-slot="plate-item"]) .plate-paragraph-number {
+  :where([data-plate-content]) .plate-paragraph-number {
     display: inline-block;
     margin-inline-end: 0.4em;
     padding: 0 0.3em;
@@ -4019,7 +4019,7 @@
    * A highlighted run of text (`plate-highlight`): filled as a highlighter marks it, the text's own
    * colour kept, at 7:1 or more against the fill.
    */
-  :where([data-slot="plate-item"]) .plate-highlight {
+  :where([data-plate-content]) .plate-highlight {
     padding-inline: 0.1em;
     background: oklch(0.95 0.15 105);
     color: oklch(0.15 0 0);
@@ -4051,7 +4051,7 @@
    */
   @media (forced-colors: active) {
     /* A highlight and a paragraph's number in the system's mark colours, which forced colours keep. */
-    :where([data-slot="plate-item"]) :is(.plate-highlight, .plate-paragraph-number) {
+    :where([data-plate-content]) :is(.plate-highlight, .plate-paragraph-number) {
       forced-color-adjust: none;
       background: Mark;
       color: MarkText;

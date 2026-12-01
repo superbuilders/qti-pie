@@ -4,8 +4,8 @@
  *
  * The database is the only judge of a document's validity (pantry's laws): a host opens only what
  * admission accepted, through `openAdmitted`, and {@link checkAdmitted} judges no rule of QTI's. It
- * reads a document's root first, and leaves unchecked every root but an item, a section and a
- * stimulus, a test and a root outside QTI's namespace among them, which plate does not deliver, and
+ * reads a document's root first, and leaves unchecked every root but an item, a section, a
+ * stimulus and a test, a root outside QTI's namespace among them, which plate does not deliver, and
  * then what it cannot render: SSML, an XInclude `include`, an unexpanded entity reference. Every
  * verdict carries the kind of its document's root. On an item it secures the source before it
  * builds the item. Securing removes every attribute only a wildcard admits, except an author
@@ -14,6 +14,8 @@
  * element. Its {@link Accepted} is the only input `redact` and `score` take. A stimulus is secured
  * and built the same way, since plate delivers it with each item that references it
  * ({@link AcceptedStimulus}), and is marked, as a section is, since plate delivers neither alone.
+ * A test is secured the same way and its candidate's test and part rubric blocks built, since
+ * `<Rubric>` shows them ({@link AcceptedTest}); it is marked too, since plate delivers no test.
  * {@link checkAdmitted} is a
  * plain function, with no Effect runtime: a document outside admission's contract is a defect,
  * thrown by the builders, never a verdict.
@@ -39,11 +41,12 @@ import type {
 } from "#plate/document/source.ts";
 import { inadmissible } from "#plate/model/attributes.ts";
 import { mapChildNodes } from "#plate/model/interactions.ts";
-import { buildItem, buildStimulus } from "#plate/model/item.ts";
+import { buildItem, buildStimulus, buildTestRubrics } from "#plate/model/item.ts";
 import type {
   BodyNode,
   Item,
   Stimulus,
+  TestRubrics,
   Unsupported,
   UnsupportedFeature,
 } from "#plate/model/item.ts";
@@ -63,7 +66,7 @@ import type { RootMark } from "#plate/vocabulary.ts";
  * Why a valid document is left unchecked: it holds SSML (reading `ssml-document-is-fragment`),
  * whose validity plate cannot judge, an XInclude `include`, whose inclusion plate neither performs
  * nor judges, an entity reference the reader kept unexpanded, or a root that is not an item, a
- * section or a stimulus, a test among them. `path` is the element or attribute at issue.
+ * section, a stimulus or a test. `path` is the element or attribute at issue.
  */
 export interface UncheckedReason {
   readonly path: string;
@@ -165,6 +168,37 @@ export type AcceptedStimulus = Brand.Branded<StimulusFields, "AcceptedStimulus">
 const acceptStimulus = Brand.nominal<AcceptedStimulus>();
 
 /**
+ * The fields of an accepted test document, which only {@link checkAdmitted} brands.
+ */
+interface TestFields {
+  /**
+   * The document's location as the host named it.
+   */
+  readonly document: string;
+  /**
+   * The test's rubrics built from the secured source (`buildTestRubrics` in
+   * `#plate/model/item.ts`): the candidate's rubric blocks of the test and of each part, each URL
+   * notice placed in its block's content, and as its `unsupported` every feature not delivered, in
+   * document order: the root's mark, `root:qti-assessment-test`, first, since plate delivers no
+   * test, only the rubric blocks `<Rubric>` shows; then the blocks' own marks and notices, each
+   * attribute securing removed, and each URL dropped.
+   */
+  readonly test: TestRubrics;
+}
+
+/**
+ * A test document {@link checkAdmitted} accepted: secured as an item is, its candidate's test and
+ * part rubric blocks built, the only test `<Rubric>` shows. The brand exists only in the type, so
+ * a hand-built {@link TestRubrics} does not type-check where one is expected.
+ */
+export type AcceptedTest = Brand.Branded<TestFields, "AcceptedTest">;
+
+/**
+ * The brand's constructor, kept to this module.
+ */
+const acceptTest = Brand.nominal<AcceptedTest>();
+
+/**
  * The kind of a QTI 3 root, by its local name in QTI's namespace: the item, the test, the section
  * and the stimulus, and the two roots plate leaves unchecked, an outcome declaration and response
  * processing.
@@ -180,7 +214,7 @@ type RootKind =
 /**
  * The kinds of root {@link checkAdmitted} accepts.
  */
-type AcceptedKind = "item" | "section" | "stimulus";
+type AcceptedKind = "item" | "section" | "stimulus" | "test";
 
 /**
  * An accepting verdict's document, by its kind, so that `kind` narrows `accepted`.
@@ -188,19 +222,21 @@ type AcceptedKind = "item" | "section" | "stimulus";
 type AcceptedByKind =
   | { readonly accepted: Accepted; readonly kind: "item" }
   | { readonly accepted: AcceptedSection; readonly kind: "section" }
-  | { readonly accepted: AcceptedStimulus; readonly kind: "stimulus" };
+  | { readonly accepted: AcceptedStimulus; readonly kind: "stimulus" }
+  | { readonly accepted: AcceptedTest; readonly kind: "test" };
 
 /**
  * The verdict on a document, by `verdict`.
  *
- * - `unchecked`: a document plate does not render, with every reason: a root that is no item, section
- *   or stimulus, or content plate cannot render (SSML, an XInclude `include`, an unexpanded entity
- *   reference); never rendered.
+ * - `unchecked`: a document plate does not render, with every reason: a root that is no item,
+ *   section, stimulus or test, or content plate cannot render (SSML, an XInclude `include`, an
+ *   unexpanded entity reference); never rendered.
  * - `accepted-with-unsupported`: valid, with features plate does not render or deliver, each named.
  * - `accepted`: valid, and plate renders or delivers all of it.
  *
- * Every arm carries `kind`: an accepting verdict's is `item`, `section` or `stimulus`, and
- * `accepted` is the {@link Accepted}, {@link AcceptedSection} or {@link AcceptedStimulus} to match,
+ * Every arm carries `kind`: an accepting verdict's is `item`, `section`, `stimulus` or `test`, and
+ * `accepted` is the {@link Accepted}, {@link AcceptedSection}, {@link AcceptedStimulus} or
+ * {@link AcceptedTest} to match,
  * so `kind` narrows it. `unchecked` carries the root's kind. There is no refused verdict: a
  * document plate opens was admitted by the database, the only judge of its validity, so a state
  * outside admission's contract is a defect thrown, never a verdict. Read an accepted item through
@@ -241,10 +277,10 @@ const rootKinds: ReadonlyMap<string, RootKind> = new Map<string, RootKind>([
  * Report whether {@link checkAdmitted} accepts a root of a kind, when nothing leaves it unchecked.
  *
  * @param kind The root's kind.
- * @returns Whether it is an item, a section or a stimulus.
+ * @returns Whether it is an item, a section, a stimulus or a test.
  */
 const isAcceptedKind = (kind: RootKind): kind is AcceptedKind =>
-  kind === "item" || kind === "section" || kind === "stimulus";
+  kind === "item" || kind === "section" || kind === "stimulus" || kind === "test";
 
 /**
  * A source with its attributes secured, and what securing it removed.
@@ -690,7 +726,7 @@ const complete = (built: Item, secured: Secured, visits: readonly Visit[]): Item
  * or with a `parse` other than `xml` never reaches here: admission refuses it (reading
  * `inclusion-cycles`, "an included fragment is read in place, as XML, with no `xpointer`").
  *
- * @param visits The walk of an item, a section or a stimulus.
+ * @param visits The walk of an item, a section, a stimulus or a test.
  * @returns The reasons, empty when plate can judge all of it.
  */
 const uncheckedReasons = (visits: readonly Visit[]): readonly UncheckedReason[] => {
@@ -732,7 +768,7 @@ const uncheckedReasons = (visits: readonly Visit[]): readonly UncheckedReason[] 
 
 /**
  * Give the kind of a document's root where plate renders it, or else the verdict on the document:
- * a QTI root other than an item, a section or a stimulus (a test, an outcome declaration, response
+ * a QTI root other than an item, a section, a stimulus or a test (an outcome declaration, response
  * processing) is `unchecked`, its one reason `root` at the root's path, so plate never renders it.
  *
  * @param source The document.
@@ -886,10 +922,56 @@ const checkStimulus = (
 };
 
 /**
- * Give the verdict on an item, a section or a stimulus, once its root is judged: it is `unchecked`
- * for any of {@link uncheckedReasons}, and is otherwise secured,
- * built and accepted by its kind. The document is walked once, here, and the reasons, the securing
- * and the order of the unsupported features all read that walk.
+ * Give the verdict on a test the database admitted and plate can judge: secure it as an item is,
+ * build its candidate's test and part rubric blocks, place the notices of their dropped URLs in
+ * their content, and accept it, always `accepted-with-unsupported`, its root's mark first
+ * ({@link TestFields}).
+ *
+ * @param source The test.
+ * @param visits The test's walk ({@link walk}).
+ * @param tables The ASI XSD's tables securing reads.
+ * @returns `accepted-with-unsupported`.
+ */
+const checkTest = (source: SourceDocument, visits: readonly Visit[], tables: Tables): Verdict => {
+  const document = source.location;
+  const secured = secure(source, visits, tables);
+  const built = buildTestRubrics(admittedDocument(secured.source));
+  const placed = new Set<string>();
+  const rubrics = built.rubrics.map((rubric) => ({
+    ...rubric,
+    blocks: Arr.map(rubric.blocks, (block) => {
+      const result = placeNodes(block.node.content, secured.drops, placed, false);
+
+      return { ...block, node: { ...block.node, content: [...result.nodes, ...result.lifted] } };
+    }),
+  }));
+  const test: TestRubrics = {
+    ...built,
+    rubrics,
+    unsupported: inDocumentOrder(
+      [
+        rootMarkOf(source, "root:qti-assessment-test"),
+        ...built.unsupported,
+        ...secured.marks,
+        ...droppedFeatures(secured, placed),
+      ],
+      visits,
+    ),
+  };
+
+  return {
+    accepted: acceptTest({ document, test }),
+    document,
+    kind: "test",
+    verdict: "accepted-with-unsupported",
+  };
+};
+
+/**
+ * Give the verdict on an item, a section, a stimulus or a test, once its root is judged: it is
+ * `unchecked` for any of {@link uncheckedReasons}, and is otherwise secured, built and accepted by
+ * its kind. The document is walked once, here, and the reasons, the securing and the order of the
+ * unsupported features all read that walk.
  *
  * @param source The document.
  * @param kind Its root's kind.
@@ -919,18 +1001,22 @@ const judge = (source: SourceDocument, kind: AcceptedKind, tables: Tables): Verd
     case "stimulus": {
       return checkStimulus(source, visits, tables);
     }
+    case "test": {
+      return checkTest(source, visits, tables);
+    }
   }
 };
 
 /**
  * Give the verdict on a document the database admitted, in order:
  *
- * 1. Its root: a root outside QTI's namespace, or a QTI root other than an item, a section or a
- *    stimulus, a test among them, is `unchecked`, its one reason `root` at the root's path. plate
- *    never renders such a document.
+ * 1. Its root: a root outside QTI's namespace, or a QTI root other than an item, a section, a stimulus
+ *    or a test, is `unchecked`, its one reason `root` at the root's path. plate never renders such
+ *    a document.
  * 2. What plate cannot render (SSML, an XInclude `include`, an unexpanded entity reference) leaves the
  *    document `unchecked`.
- * 3. An item and a stimulus are secured through the tables and built; a section is summarised.
+ * 3. An item, a stimulus and a test are secured through the tables and built, a test's candidate
+ *    rubric blocks alone; a section is summarised.
  *
  * It runs no rule of QTI's: the database judged the document before any host serves it, so never
  * give it a document from anywhere else.
@@ -993,6 +1079,9 @@ export const unsupportedFeatures = (verdict: Verdict): readonly UnsupportedFeatu
     case "stimulus": {
       return verdict.accepted.stimulus.unsupported;
     }
+    case "test": {
+      return verdict.accepted.test.unsupported;
+    }
   }
 };
 
@@ -1010,5 +1099,22 @@ export const unsupportedFeatures = (verdict: Verdict): readonly UnsupportedFeatu
 export const acceptedStimulus = (verdict: Verdict): Option.Option<AcceptedStimulus> =>
   (verdict.verdict === "accepted" || verdict.verdict === "accepted-with-unsupported") &&
   verdict.kind === "stimulus"
+    ? Option.some(verdict.accepted)
+    : Option.none();
+
+/**
+ * Read the accepted test out of a verdict: the one way a host reads one, to hand `<Rubric>` as a
+ * candidate enters the test or one of its parts.
+ *
+ * An accepting verdict of kind `test`, always `accepted-with-unsupported` for its root's mark,
+ * gives its {@link AcceptedTest}; `unchecked` gives none, and so does an accepting verdict on an
+ * item, a section or a stimulus.
+ *
+ * @param verdict The verdict, as {@link checkAdmitted} gave it.
+ * @returns The accepted test, or none when the verdict accepts no test.
+ */
+export const acceptedTest = (verdict: Verdict): Option.Option<AcceptedTest> =>
+  (verdict.verdict === "accepted" || verdict.verdict === "accepted-with-unsupported") &&
+  verdict.kind === "test"
     ? Option.some(verdict.accepted)
     : Option.none();

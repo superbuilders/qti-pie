@@ -51,7 +51,10 @@ import type {
   RedactedLevel,
   RedactedNode,
   Stimulus,
+  StructureRubric,
   TemplateContent,
+  TestRubrics,
+  TestStructure,
 } from "#plate/model/item.ts";
 import type { RedactRecord, Showing } from "#plate/model/record.ts";
 import type { ContainerCardinality, Null, RecordValue, Value } from "@qti-pie/processing/value.ts";
@@ -253,6 +256,12 @@ const itemPath = "qti-assessment-item";
  * The path of a stimulus's root, which its catalog's kit names as {@link itemPath} names an item's.
  */
 const stimulusPath = "qti-assessment-stimulus";
+
+/**
+ * The path of a test's root, which its rubric catalogs' kit names as {@link itemPath} names an
+ * item's.
+ */
+const testPath = "qti-assessment-test";
 
 /**
  * What {@link printBody} reads of the document it shows: its body, its modal feedback and its
@@ -1246,5 +1255,109 @@ export const redactStimulus = (
     document: stimulus.document,
     lang: stimulus.lang,
     title: stimulus.title,
+  });
+};
+
+/**
+ * The fields of a structure's rubric the page may know, which {@link redactTestRubric} copies by
+ * name.
+ */
+export interface RedactedTestRubricFields {
+  /**
+   * The rubric blocks the redaction kept, each the Rubric Block module's node at the redacted
+   * level, as an item body's block is kept: in the body walk's order, the structure's blocks in
+   * document order.
+   */
+  readonly body: readonly RedactedNode[];
+  /**
+   * The test's catalogs the redaction kept for the structure's kept blocks, as
+   * `qti-catalog-info`'s module keeps an item's under the supports the host enabled: each card a
+   * kept block's content names, wherever in the test's document the card is held.
+   */
+  readonly content: Pick<ItemNodesKept, "qti-catalog-info">;
+  /**
+   * The test document's location as the host named it, its path from the package root.
+   */
+  readonly document: string;
+  /**
+   * The test's identifier, which a refusal names.
+   */
+  readonly identifier: string;
+  readonly structure: TestStructure;
+  /**
+   * The first printed variable on the rubric whose text passed its bound, as
+   * {@link RedactedFields.unprinted} is the item's; none when every text fits.
+   */
+  readonly unprinted: RedactedFields["unprinted"];
+}
+
+/**
+ * A structure's rubric with every part the page may not know removed: the blocks and catalogs
+ * `<Rubric>` writes as the candidate enters the structure. Branded as {@link Redacted} is, so only
+ * {@link redactTestRubric} makes one.
+ */
+export type RedactedTestRubric = Brand.Branded<RedactedTestRubricFields, "RedactedTestRubric">;
+
+/**
+ * Brand redacted rubric fields, with no run-time check. Only {@link redactTestRubric} calls it.
+ */
+const brandTestRubric = Brand.nominal<RedactedTestRubric>();
+
+/**
+ * Copy the parts of a structure's rubric the page may know: the allowlist, and the only way to
+ * make a {@link RedactedTestRubric}.
+ *
+ * Its blocks are walked as {@link redactItem} walks an item body's, the same walk over the same
+ * Rubric Block module's nodes: each kept for the view the page is shown to where its `view` names
+ * it, its content withheld otherwise. A printed variable prints the test's outcome value it names,
+ * which the host hands as the test session holds it when the page is shown, through `formatPrinted`
+ * within the configuration's output budget as an item's do; one whose value the host does not hand
+ * stays its notice, `qti-printed-variable`. A test rubric holds no template content (reading
+ * `test-rubric-feedback-content`), and the test declares no template variable, so none is printed
+ * from one. Feedback has no place in it: none shows. Its catalogs are resolved under the supports
+ * the host enabled for the candidate, as an item's are, from the document's one set, so a spoken
+ * card reaches the page only where the host enabled the spoken support, and a card is kept only
+ * where a kept block names it. It copies, each by name, the document location, the test's
+ * identifier, the structure, the kept blocks and catalogs, and the first text past its bound.
+ *
+ * @param test The test's rubrics, as an accepted test holds them: its catalogs, its location and its
+ *   identifier.
+ * @param rubric The structure's rubric, one of `test.rubrics`.
+ * @param options The output budget, the supports and the view ({@link RedactOptions}).
+ * @param outcomes The test's outcome values, by identifier, which its printed variables print.
+ * @returns The redacted rubric.
+ */
+export const redactTestRubric = (
+  test: Pick<TestRubrics, "content" | "document" | "identifier">,
+  rubric: StructureRubric,
+  options: RedactOptions,
+  outcomes: RedactRecord["outcomes"],
+): RedactedTestRubric => {
+  const { body, content, unprinted } = printBody(
+    {
+      ...undeclared,
+      body: rubric.blocks,
+      content: {
+        "qti-assessment-stimulus-ref": [],
+        "qti-catalog-info": test.content["qti-catalog-info"],
+        "qti-companion-materials-info": [],
+      },
+      modalFeedback: [],
+    },
+    testPath,
+    Option.some<RedactRecord>({ attempt: "none", defaults: {}, outcomes, templates: {} }),
+    Option.none(),
+    textWithin(options.configuration),
+    options.supports,
+    options.view,
+  );
+
+  return brandTestRubric({
+    body,
+    content: { "qti-catalog-info": content["qti-catalog-info"] },
+    document: test.document,
+    identifier: test.identifier,
+    structure: rubric.structure,
+    unprinted,
   });
 };

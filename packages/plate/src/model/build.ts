@@ -22,6 +22,7 @@ import {
   xsBooleanOf,
 } from "#plate/model/attributes.ts";
 import type { ModelWalk } from "#plate/model/attributes.ts";
+import type { ItemContentBuild } from "#plate/model/body.ts";
 import type { RecordDeclaration, UnsupportedFeature } from "#plate/model/item.ts";
 import { compile } from "#plate/model/regex.ts";
 import { readValue } from "@qti-pie/processing/value.ts";
@@ -33,6 +34,13 @@ import type { Condition, FeatureRule } from "#plate/vocabulary.ts";
  * features found so far, in document order.
  */
 export interface Build extends ModelWalk {
+  /**
+   * The document's item-placed content, by element, in document order, as every walk of the
+   * build reads it: the root's own children an item-placed module reads, and each rubric block's
+   * `qti-catalog-info` (`ReaderKit.itemContent`), so a document's catalogs are one set wherever its
+   * content holds them.
+   */
+  readonly content: ItemContentBuild;
   /**
    * The root's response declarations, keyed by their identifier as `identifierOf` reads it; the
    * last one when two share an identifier. Built once, so binding an interaction does not rescan

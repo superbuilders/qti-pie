@@ -582,6 +582,7 @@ const reservedDataNames: ReadonlySet<string> = new Set([
   "data-picked",
   "data-placed",
   "data-placeholder",
+  "data-plate-content",
   "data-plate-slot",
   "data-plate-unloaded",
   "data-playing",
@@ -592,6 +593,7 @@ const reservedDataNames: ReadonlySet<string> = new Set([
   "data-selected",
   "data-slot",
   "data-strike",
+  "data-structure",
   "data-support",
   "data-system",
   "data-table",
@@ -658,7 +660,11 @@ export const externalScorings = ["externalMachine", "human"] as const;
 export type ExternalScoring = (typeof externalScorings)[number];
 
 /**
- * The marks of a section or a stimulus given as a document's root, which plate accepts and never
- * delivers alone.
+ * The marks of a section, a stimulus or a test given as a document's root, which plate accepts and
+ * never delivers alone: a section and a stimulus only with an item, a test only as the rubric
+ * blocks of its own and its parts' that `<Rubric>` shows.
  */
-export type RootMark = "root:qti-assessment-section" | "root:qti-assessment-stimulus";
+export type RootMark =
+  | "root:qti-assessment-section"
+  | "root:qti-assessment-stimulus"
+  | "root:qti-assessment-test";

@@ -35,7 +35,7 @@ import {
   shownCatalogsXml,
   supportsHeld,
 } from "@qti-pie/plate/test/catalog-shown";
-import { Item, standardRenderers } from "@qti-pie/plate/ui";
+import { Item, pageNamer, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
@@ -90,7 +90,7 @@ const page = Effect.fnUntraced(function* page(supports: Supports) {
     showFeedback: false,
     supports,
   };
-  const item = createElement(Item, { ...props, renderers: standardRenderers });
+  const item = createElement(Item, { ...props, namer: pageNamer(), renderers: standardRenderers });
   const html = renderToStaticMarkup(
     answeringServed(item, heldOf(startingResponses(accepted, props))),
   );

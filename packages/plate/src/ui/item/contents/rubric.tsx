@@ -5,9 +5,11 @@
  * the body is.
  *
  * The part is `plate-rubric`, a `div`. `data-use` carries the block's `use` as written
- * (`instructions`, `scoring`, `navigation` or an `ext:` name), so a host can set instructions apart
- * from the rest, and `lang` the block's `xml:lang` when it wrote one. QTI places a rubric block
- * only where flow content stands, so the `div` stands where the HTML parser keeps it.
+ * (`instructions`, `scoring`, `navigation` or an `ext:` name) when it wrote one, so a host can set
+ * instructions apart from the rest, and `lang` the block's `xml:lang` when it wrote one. An item
+ * body's block and a test's or test part's are written by this one renderer: `<Rubric>`
+ * (`#plate/ui/rubric/rubric.tsx`) walks a test's blocks through the same body walk. QTI places a
+ * rubric block only where flow content stands, so the `div` stands where the HTML parser keeps it.
  *
  * The body walk (`#plate/ui/item/content.tsx`) imports this file, so it imports nothing of the
  * walk: what the node holds is written through {@link ContentWalk.nodes}.
@@ -37,7 +39,7 @@ export const content = (node: RubricContent, walk: ContentWalk): ReactNode =>
     "div",
     {
       "data-slot": "plate-rubric",
-      "data-use": node.payload.use,
+      "data-use": Option.getOrUndefined(node.payload.use),
       key: walk.key,
       lang: Option.getOrUndefined(node.payload.lang),
     },

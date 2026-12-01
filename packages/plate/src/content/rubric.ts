@@ -1,5 +1,5 @@
 /**
- * Rubric Block: an item body's `qti-rubric-block`, read, redacted, copied and coded for the views
+ * Rubric Block: a `qti-rubric-block`, read, redacted, copied and coded for the views
  * its `view` names, and for no other; the server shell writes it as one `div`
  * (`#plate/ui/item/contents/rubric.tsx`).
  *
@@ -14,10 +14,23 @@
  * carries `qti-rubric-discretionary-placement` is placed there too, since the class gives the
  * delivery leave to place the block for its view actors elsewhere and does not oblige it.
  *
- * A rubric's `qti-stylesheet` and `qti-catalog-info` children are read past: each is recorded as a
- * mark on the verdict and renders nothing, since plate applies no stylesheet and resolves only the
- * item's own catalog (`#plate/content/catalog-info.ts`). A test's, a test part's or a section's
- * rubric block is not this module's: it reads the item body's alone.
+ * One reader for every rubric block a document holds: an item body's, a stimulus body's, a test's
+ * and a test part's (`buildTestRubrics` in `#plate/model/item.ts` reads a test's and a part's
+ * through the same body walk, which hands each to this module), and one test of whether a block
+ * is the candidate's ({@link candidateSees}), which the model's walk, the redaction and the said
+ * parts (`#plate/speech/said.ts`) all read, so a block for the candidate is the same block wherever
+ * it stands. What the block holds is read as its document's XSD places it: its `qti-content-body`'s
+ * content, then its own `qti-printed-variable`, which only a test's block may hold (the XSD's
+ * TestRubricBlockDType, information model §5.160.6), so admission decides which blocks have one
+ * and the reader asks nothing of where the block stands. Its `qti-stylesheet` is a mark, as an
+ * item's own is, since plate writes all content under its own stylesheets. Its `qti-catalog-info`
+ * joins its document's catalogs, read by the catalog module as the root's own is: "catalog ids
+ * within assessment content files (items, sections, stimulus, parts/tests) MUST be unique"
+ * (implementation guide §3.7.10.2), so one document's catalogs are one set, and a reference from
+ * any content of the document, a block's or the body's, a part's block or the test's, names a
+ * card of that set wherever the card is held. A section's rubric block is shown with each item the
+ * section holds (reading `section-rubric-display`), which plate does not write yet: an accepted
+ * test marks each one for the candidate.
  *
  * @module
  */
@@ -25,6 +38,8 @@ import { regex } from "arkregex";
 import { Option } from "effect";
 import type { BodyContentModule } from "#plate/content/contract.ts";
 import { qtiNamespace } from "#plate/document/source.ts";
+import type { SourceElement } from "#plate/document/source.ts";
+import { valueOf } from "#plate/model/attributes.ts";
 import type { ByLevel } from "#plate/interactions/contract.ts";
 import type { Level, ModelLevel, Nodes, RedactedLevel } from "#plate/model/item.ts";
 
@@ -40,19 +55,46 @@ const element = "qti-rubric-block";
 const separators = regex("[\t\n\r ]+", "u");
 
 /**
- * A rubric block in the item body: the content of its `qti-content-body` in document order,
- * its `use` as written, the views its `view` names as written, and its `xml:lang`. The redaction
- * keeps the node only for a view among its `views`.
+ * Read the views a rubric block's `view` lists, as written and in order: the one reading of the
+ * XSD's list, `view` of RubricBlockDType and of TestRubricBlockDType alike, which the XSD requires.
  *
- * Its `qti-stylesheet` and `qti-catalog-info` children are not in the node: they are read past and
- * recorded as marks on the verdict.
+ * @param block The `qti-rubric-block`.
+ * @returns The views it names, none when it writes no `view`.
+ */
+export const viewsOf = (block: SourceElement): readonly string[] =>
+  Option.match(valueOf(block, "view"), {
+    onNone: () => [],
+    onSome: (written) => written.split(separators).filter((token) => token !== ""),
+  });
+
+/**
+ * Report whether a rubric block is shown to the candidate: "The views in which the rubric block's
+ * content are to be shown" (information model RubricBlock `view` 5.120.2 and TestRubricBlock `view`
+ * 5.160.1) list `candidate`. An item body's block, a test's and a test part's are judged by this
+ * one test, which reads the same views the redaction keeps the block by.
+ *
+ * @param block The `qti-rubric-block`.
+ * @returns Whether its `view` lists `candidate`.
+ */
+export const candidateSees = (block: SourceElement): boolean =>
+  viewsOf(block).includes("candidate");
+
+/**
+ * A rubric block, an item body's or a test's or test part's: the content of its `qti-content-body`
+ * in document order, then its own `qti-printed-variable`, its `use` as written, the views its
+ * `view` names as written, and its `xml:lang`. The redaction keeps the node only for a view among
+ * its `views`.
+ *
+ * Its `qti-stylesheet` and `qti-catalog-info` children are not in the node: the stylesheet is a
+ * mark on the verdict, and the catalog joins the document's catalogs.
  *
  * @template L The level of its content.
  */
 interface RubricBlock<L extends Level = ModelLevel> {
   /**
-   * The body nodes of the block's `qti-content-body`: flow content, printed variables and template
-   * content, which hold no interaction.
+   * The body nodes of the block's `qti-content-body`, flow content, printed variables and template
+   * content, which hold no interaction, then the block's own `qti-printed-variable`, the XSD's last
+   * child of a test's block, where it stands.
    */
   readonly content: Nodes<L>;
   /**
@@ -60,9 +102,12 @@ interface RubricBlock<L extends Level = ModelLevel> {
    */
   readonly lang: Option.Option<string>;
   /**
-   * The block's `use` as written: `instructions`, `scoring`, `navigation` or an `ext:` name.
+   * The block's `use` as written: `instructions`, `scoring`, `navigation` or an `ext:` name, none
+   * where it writes none. An item's block always writes one (information model 5.120.1,
+   * multiplicity [1]), which admission holds; a test's may write none (5.160.2, multiplicity
+   * [0..1]; reading `rubric-use-optional`).
    */
-  readonly use: string;
+  readonly use: Option.Option<string>;
   /**
    * The views the block's `view` lists, as written and in order: each of `author`, `candidate`,
    * `proctor`, `scorer`, `testConstructor` and `tutor` the block is shown to.
@@ -91,9 +136,10 @@ export interface RubricBlockPayload {
    */
   readonly nodes: Nodes<RedactedLevel>;
   /**
-   * The block's `use` as written, which the server shell writes as `data-use`.
+   * The block's `use` as written, which the server shell writes as `data-use`, none where the
+   * block writes none.
    */
-  readonly use: string;
+  readonly use: Option.Option<string>;
   /**
    * The views the block names, as written and in order.
    */
@@ -103,10 +149,10 @@ export interface RubricBlockPayload {
 /**
  * The Rubric Block module.
  *
- * It reads a `qti-rubric-block` of the item body into a {@link RubricBlock}, keeps it in the
- * redacted item only for the views its `view` names, and gives the page its `use`, its views, its
- * `xml:lang` and its content in document order. A rubric block in another block's content body
- * stands where it is written.
+ * It reads a `qti-rubric-block` of a body, an item's, a stimulus's or a test's, into a
+ * {@link RubricBlock}, keeps it in the redacted item only for the views its `view` names, and gives
+ * the page its `use`, its views, its `xml:lang` and its content in document order. A rubric block
+ * in another block's content body stands where it is written.
  */
 export const rubricModule: BodyContentModule<typeof element, RubricByLevel, RubricBlockPayload> = {
   /**
@@ -134,10 +180,11 @@ export const rubricModule: BodyContentModule<typeof element, RubricByLevel, Rubr
   namespace: qtiNamespace,
   normalise: (source) => source,
   /**
-   * Read a `qti-rubric-block` into its {@link RubricBlock}: the required `use` and `view`, its
-   * `xml:lang`, and the children of its `qti-content-body` as body nodes. Its `qti-stylesheet` and
-   * `qti-catalog-info` children are recorded as marks in document order, as the verdict names them,
-   * and read no further.
+   * Read a `qti-rubric-block` into its {@link RubricBlock}: its `use` where it writes one, its
+   * `view`, its `xml:lang`, the children of its `qti-content-body` as body nodes and then
+   * its own `qti-printed-variable`. Its `qti-stylesheet` children are recorded as marks in document
+   * order, as the verdict names them, and its `qti-catalog-info` is read into the document's
+   * catalogs as the root's is (`ReaderKit.itemContent`).
    *
    * @param source The `qti-rubric-block` element.
    * @param context The body walk's context, whose reader kit reads the element and records its
@@ -146,8 +193,6 @@ export const rubricModule: BodyContentModule<typeof element, RubricByLevel, Rubr
    */
   parse: (source, context) => {
     const { read } = context;
-    const use = read.requiredValue(source, "use");
-    const view = read.requiredValue(source, "view");
 
     read.markElement(source);
     for (const stylesheet of read.childrenNamed(source, "qti-stylesheet")) {
@@ -158,17 +203,20 @@ export const rubricModule: BodyContentModule<typeof element, RubricByLevel, Rubr
 
     read.markElement(body);
 
-    const content = read.nodes(body, {});
+    const content = [
+      ...read.nodes(body, {}),
+      ...read.nodes(source, { children: read.childrenNamed(source, "qti-printed-variable") }),
+    ];
 
     for (const catalog of read.childrenNamed(source, "qti-catalog-info")) {
-      read.mark(catalog, read.nameOf(catalog));
+      read.itemContent(catalog);
     }
 
     return {
       content,
       lang: read.valueOf(source, "xml:lang"),
-      use,
-      views: view.split(separators).filter((token) => token !== ""),
+      use: read.valueOf(source, "use"),
+      views: viewsOf(source),
     };
   },
   placement: "body",

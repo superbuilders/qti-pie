@@ -404,6 +404,17 @@ export interface ReaderKit extends AttributeReaders {
    */
   readonly templateVisibility: (element: SourceElement) => Option.Option<TemplateVisibility>;
   /**
+   * Read an item-placed content element the module's element holds, a rubric block's
+   * `qti-catalog-info`, into the document's item-placed content, as the root's walk reads the
+   * root's own: its marks recorded and its module's node collected after the nodes read before it,
+   * so a reference from any content of the document finds it (implementation guide §3.7.10.2:
+   * "catalog ids within assessment content files (items, sections, stimulus, parts/tests) MUST be
+   * unique").
+   *
+   * @param element The element.
+   */
+  readonly itemContent: (element: SourceElement) => void;
+  /**
    * The location of the document being read, its path from the package root as the host named it,
    * which a URL the element carries is resolved against (`classifyUrlAt` in `#plate/model/url.ts`).
    */

@@ -66,7 +66,7 @@ import type { HostFacts, PciModuleRoute, PciResolution } from "@qti-pie/plate";
 import type { Value } from "@qti-pie/processing/value.ts";
 import { buildWithBlocks } from "@qti-pie/plate/alpha/pci-modules";
 import { admitted } from "@qti-pie/plate/test/admitted";
-import { Item, standardRenderers } from "@qti-pie/plate/ui";
+import { Item, pageNamer, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
@@ -437,7 +437,7 @@ export const blocksHosted = Effect.fn("specimen.blocks.hosted")(function* blocks
     mode: "answering",
     showFeedback: false,
   };
-  const shell = createElement(Item, { ...props, renderers: standardRenderers });
+  const shell = createElement(Item, { ...props, namer: pageNamer(), renderers: standardRenderers });
   const islands = islandsWithin(shell, yield* clientExports);
   const island = islands.find(({ name }) => name.endsWith("#PortableCustom"));
 

@@ -1,5 +1,6 @@
 /**
- * Plate's UI's data, `@qti-pie/plate/ui/props`: the types of what a host hands `<Item>`, of how a
+ * Plate's UI's data, `@qti-pie/plate/ui/props`: the types of what a host hands `<Item>` and
+ * `<Rubric>`, of how a
  * review graded the attempt it shows, and of the responses a host holds while the child answers,
  * with the contract that decides what it posts (`#plate/held.ts`), for server code that builds
  * or reads them, such as the ledger's, without loading the UI. No module this entry reaches renders
@@ -14,13 +15,14 @@
  * @module
  */
 import type { Configuration } from "#plate/configuration.ts";
-import type { Showing } from "#plate/model/record.ts";
+import type { TestStructure } from "#plate/model/item.ts";
+import type { RedactRecord, Showing } from "#plate/model/record.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import type { RenderMode } from "#plate/payload.ts";
 import type { HostFacts } from "#plate/pci/host.ts";
 import type { Supports } from "@qti-pie/afa-pnp/supports.ts";
 import type { Graded } from "#plate/ui/item/context.ts";
-import type { Accepted, AcceptedStimulus } from "#plate/validate/verdict.ts";
+import type { Accepted, AcceptedStimulus, AcceptedTest } from "#plate/validate/verdict.ts";
 import type { OutcomeView } from "#plate/vocabulary.ts";
 
 export type { Credit, Graded, GradedMarks, Reveals } from "#plate/ui/item/context.ts";
@@ -61,7 +63,8 @@ interface ItemFields {
   readonly host?: HostFacts;
   /**
    * The host's name for this use of the item, one per item session: it scopes every id and entry
-   * name the item writes. A token `checkInstance` passes.
+   * name the item writes. A token `checkInstance` passes, unique per page among every `<Item>` and
+   * `<Rubric>` the page shows (`checkInstance`'s rule), so no two share an id.
    */
   readonly instance: string;
   /**
@@ -117,3 +120,47 @@ interface ItemFields {
  * item as it reads with no record.
  */
 export type ItemProps = ItemFields & Showing;
+
+/**
+ * What `<Rubric>` takes: the test, the structure whose rubric it shows, and what it is written
+ * under. Every field is the host's, the database's or plate's own, and none is item data.
+ */
+export interface RubricProps {
+  /**
+   * The configuration `configure` gives: the address of each file the test's rubric blocks name,
+   * resolved against the test's location, in `assets`, the `locale` of plate's own text, the
+   * `headingLevel` the rubric's shallowest heading lands at, and the `outputBudget` its printed
+   * text is held to. `seed` shuffles nothing here: a rubric holds no interaction.
+   */
+  readonly configuration: Configuration;
+  /**
+   * The host's name for this showing of the rubric, one per structure of a test session: it scopes
+   * every id the rubric writes and its read-aloud session. A token `checkInstance` passes, unique
+   * per page among every `<Item>` and `<Rubric>` the page shows (`checkInstance`'s rule), so no
+   * two share an id.
+   */
+  readonly instance: string;
+  /**
+   * The test's outcome values as the test session holds them when the page shows the rubric, by
+   * identifier: what its printed variables print (information model §5.160.6). A printed variable
+   * whose value is not here stays its notice. The values of the test's own outcome declarations
+   * only; the test declares no template variable.
+   */
+  readonly outcomes: RedactRecord["outcomes"];
+  /**
+   * The structure whose rubric is shown: the test, or one of its parts by `identifier`. It must be
+   * one the accepted test's `test.rubrics` lists, else `RubricMissing`.
+   */
+  readonly structure: TestStructure;
+  /**
+   * The accessibility supports the host enabled for the candidate, as `<Item>`'s: the catalog
+   * supports keep the cards the rubric's content names, the spoken support at
+   * `computer-read-aloud` among them, so read-aloud plays its spoken cards, and keyword emphasis
+   * emphasises its `qti-keyword-emphasis` text. None enabled when absent.
+   */
+  readonly supports?: Supports;
+  /**
+   * The test `openAdmitted` accepted, as `acceptedTest` gives it.
+   */
+  readonly test: AcceptedTest;
+}

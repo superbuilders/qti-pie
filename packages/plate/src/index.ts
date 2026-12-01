@@ -95,6 +95,8 @@ export type {
   Written,
 } from "#plate/model/typed-text.ts";
 
+export type { StructureRubric, TestRubrics, TestStructure } from "#plate/model/item.ts";
+
 export type { ItemRecord, Showing } from "#plate/model/record.ts";
 
 export { assetPaths } from "#plate/model/url.ts";
@@ -142,6 +144,11 @@ export { solution } from "#plate/solution.ts";
 
 export { openAdmitted } from "#plate/validate/admitted.ts";
 
-export type { Accepted, AcceptedStimulus, Verdict } from "#plate/validate/verdict.ts";
+export type { Accepted, AcceptedStimulus, AcceptedTest, Verdict } from "#plate/validate/verdict.ts";
 
-export { acceptedItem, acceptedStimulus, unsupportedFeatures } from "#plate/validate/verdict.ts";
+export {
+  acceptedItem,
+  acceptedStimulus,
+  acceptedTest,
+  unsupportedFeatures,
+} from "#plate/validate/verdict.ts";

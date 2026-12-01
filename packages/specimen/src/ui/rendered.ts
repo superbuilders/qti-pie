@@ -20,7 +20,7 @@ import { Children, Component, Fragment, Suspense, createElement, isValidElement 
 import type { JSXElementConstructor, ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Accepted, Responses as ResponseValues } from "@qti-pie/plate";
-import { Item, standardRenderers } from "@qti-pie/plate/ui";
+import { Item, pageNamer, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
@@ -817,6 +817,7 @@ export type Showable =
 export const render = (showable: Showable, clients: ReadonlyMap<unknown, string>): Page => {
   const item: ReactElement = createElement(Item, {
     ...showable.props,
+    namer: pageNamer(),
     renderers: standardRenderers,
   });
   const islands = islandsIn(item, clients);

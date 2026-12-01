@@ -42,7 +42,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { acceptedItem, configure, startingResponses } from "@qti-pie/plate";
 import type { Accepted, Configuration } from "@qti-pie/plate";
 import { admitted } from "@qti-pie/plate/test/admitted";
-import { Item, standardRenderers } from "@qti-pie/plate/ui";
+import { Item, pageNamer, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
@@ -176,7 +176,11 @@ const page = (mode: "answering" | "review", supports: Option.Option<Supports>) =
         onSome: (enabled) => ({ supports: enabled }),
       }),
     };
-    const item = createElement(Item, { ...props, renderers: standardRenderers });
+    const item = createElement(Item, {
+      ...props,
+      namer: pageNamer(),
+      renderers: standardRenderers,
+    });
     const html = renderToStaticMarkup(
       mode === "answering"
         ? answeringServed(item, heldOf(startingResponses(accepted, props)))

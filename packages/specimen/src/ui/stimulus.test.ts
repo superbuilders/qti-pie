@@ -43,7 +43,7 @@ import { parseHTML } from "linkedom";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { solution, startingResponses } from "@qti-pie/plate";
-import { Item, standardRenderers } from "@qti-pie/plate/ui";
+import { Item, pageNamer, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
@@ -197,6 +197,7 @@ const pageOf = (item: SourceItem, showing: ShowingName): Document => {
           createElement(Item, {
             ...shown,
             mode: "answering",
+            namer: pageNamer(),
             renderers: standardRenderers,
           }),
           heldOf(startingResponses(item.accepted, shown)),
@@ -206,6 +207,7 @@ const pageOf = (item: SourceItem, showing: ShowingName): Document => {
         createElement(Item, {
           ...shown,
           mode: "solution",
+          namer: pageNamer(),
           renderers: standardRenderers,
           values: solution(item.accepted, { correct: {} }),
         }),

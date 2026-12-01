@@ -27,9 +27,10 @@
  *   is open, and a Portable Custom Interaction's `qti-interaction-markup`, which its module draws
  *   in its own frame;
  * - Each run of text and phrasing content that stands among the children of any other element of a
- *   body (an item's `qti-item-body`, a stimulus's `qti-stimulus-body`, a modal feedback), from its
- *   first text or phrasing child to the next block child: a paragraph's content, a heading's, a
- *   list item's, a table cell's, a division's own text, an interaction's picture's words.
+ *   body (an item's `qti-item-body`, a stimulus's `qti-stimulus-body`, a modal feedback, a test's
+ *   or a test part's `qti-rubric-block` for the candidate), from its first text or phrasing child
+ *   to the next block child: a paragraph's content, a heading's, a list item's, a table cell's, a
+ *   division's own text, an interaction's picture's words.
  *
  * A part's text is its content as the page shows it, whitespace collapsed: an image's `alt`, a
  * MathML `math`'s `alttext` (MathML 3 section 2.2.1, the text alternative a voice reads), an
@@ -50,6 +51,7 @@
  */
 import { regex } from "arkregex";
 import { Result, Schema } from "effect";
+import { candidateSees } from "#plate/content/rubric.ts";
 import type { SourceChild, SourceDocument, SourceElement } from "#plate/document/source.ts";
 import { mathmlNamespace, qtiNamespace, xmlNamespace } from "#plate/document/source.ts";
 import { read } from "#plate/speech/read.ts";
@@ -222,7 +224,8 @@ const blanks: ReadonlySet<string> = new Set([
 const blankShown = "__";
 
 /**
- * The roots of what a document shows: an item's body and modal feedback, a stimulus's body.
+ * The roots of what a document shows: an item's body and modal feedback, a stimulus's body. A
+ * test's are its own and its parts' rubric blocks for the candidate ({@link testRubricRoot}).
  */
 const shownRoots: ReadonlySet<string> = new Set([
   "qti-item-body",
@@ -341,11 +344,6 @@ export const silences = (element: SourceElement): boolean => {
 };
 
 /**
- * A run of whitespace, which separates a list's tokens.
- */
-const spaces = regex("\\s+", "u");
-
-/**
  * Whether an element writes `aria-hidden="true"`, its token compared ASCII case-insensitively, as
  * HTML's enumerated attributes are.
  *
@@ -376,16 +374,6 @@ const labelsOf = (element: SourceElement, name: string): readonly string[] =>
       !(local === "aria-label" && name === portableCustom) &&
       !(local === "title" && name === "qti-end-attempt-interaction"),
   );
-
-/**
- * Whether a rubric block is shown to the candidate: its `view` lists `candidate` (information model
- * 5.120 RubricBlock, `view`, a list of the views it is for).
- *
- * @param element The rubric block.
- * @returns Whether a candidate sees it.
- */
-const candidateSees = (element: SourceElement): boolean =>
-  (attributeOf(element, "view") ?? "").split(spaces).includes("candidate");
 
 /**
  * A QTI element's local name, or none for an element of another namespace.
@@ -1582,8 +1570,32 @@ const showsText = (element: SourceElement): boolean =>
   });
 
 /**
+ * The structures of a test whose rubric blocks are shown to the candidate as a page of their own,
+ * on entering the structure: "Test content rubric block content (including parts and sections)
+ * must be presented to the candidate ... when they initially enter the structure they are defined
+ * in" (implementation guide §4.6.1). A section's are shown with each item the section holds
+ * (reading `section-rubric-display`), a page plate does not write, so none of a section's is said.
+ */
+const rubricStructures: ReadonlySet<string> = new Set(["qti-assessment-test", "qti-test-part"]);
+
+/**
+ * Report whether a child of a test's structure is a shown root: a `qti-rubric-block` of the test
+ * or of a test part whose `view` names the candidate, which `<Rubric>` shows the candidate as an
+ * item body is shown, so a spoken candidate hears it as an item body's content is heard.
+ *
+ * @param parent The child's parent.
+ * @param child The child.
+ * @returns Whether it is such a block.
+ */
+const testRubricRoot = (parent: SourceElement, child: SourceElement): boolean =>
+  rubricStructures.has(qtiName(parent) ?? "") &&
+  qtiName(child) === "qti-rubric-block" &&
+  candidateSees(child);
+
+/**
  * Find the outermost shown roots of a document (`qti-item-body`, `qti-modal-feedback`,
- * `qti-stimulus-body`), each with its path and the language that reaches it.
+ * `qti-stimulus-body`, and a test's or test part's `qti-rubric-block` for the candidate), each with
+ * its path and the language that reaches it.
  *
  * @param element The element the search is at.
  * @param path Its path.
@@ -1604,7 +1616,7 @@ const gatherRoots = (
     }
 
     const childPath = `${path}/${steps.get(child) ?? ""}`;
-    if (shownRoots.has(qtiName(child) ?? "")) {
+    if (shownRoots.has(qtiName(child) ?? "") || testRubricRoot(element, child)) {
       if (!silences(child)) {
         for (const label of labelsOf(child, qtiName(child) ?? "")) {
           gathered.findings.push({ attribute: label, kind: "label", path: childPath });
@@ -1652,8 +1664,8 @@ const xrefsIn = (element: SourceElement): readonly string[] =>
 
 /**
  * The parts a document says, in document order, and the findings that keep any from being said.
- * An item's and a stimulus's alike: the parts of its body, its modal feedback and its stimulus
- * body.
+ * An item's, a stimulus's and a test's alike: the parts of its body, its modal feedback, its
+ * stimulus body, and its own and its parts' rubric blocks for the candidate.
  *
  * @param document The document's source.
  * @returns Its said parts and findings.

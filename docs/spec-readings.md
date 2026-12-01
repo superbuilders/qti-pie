@@ -1190,10 +1190,22 @@ against it. A reading that is not an information-model-over-XSD case says which 
     part-level rubric need not stay visible after that but must remain available (section 4.6.1, Rubric Blocks). That
     relief names test and part rubric, not section rubric, and showing a section's rubric with each of its items also
     shows it on entry, so the guide's rule is met. This binds plate, which delivers tests; pantry stores rubric blocks
-    and delivers nothing. plate does not show test, part or section rubric yet: it accepts `qti-rubric-block` there and
-    marks it unsupported, and it follows this reading when it shows one. This is not a case of documents in conflict:
-    the two documents' rules hold together, and only the information model says what happens after entry. (The
-    operator's ruling, accepting the renderer's default; 2026-11-04.)
+    and delivers nothing. plate shows a test's and a test part's rubric blocks whose `view` names the candidate through
+    `<Rubric>` (`@qti-pie/plate/ui`), which the host renders as the candidate enters the structure and keeps within the
+    candidate's reach after: plate accepts a test document (`acceptedTest`), holding those blocks alone, each read by
+    the one reader of a rubric block an item body's is read by (`#plate/content/rubric.ts`), redacted by the item's walk
+    and written by the item's renderer under the same root attributes; the document's catalogs are one set, every
+    candidate block's `qti-catalog-info` and, in an item, the root's and each body block's, since catalog ids are unique
+    in a document (implementation guide section 3.7.10.2), so a part's block may name a card the test's block holds; its
+    spoken cards are played by read-aloud as an item body's are, its controls named by the page's one namer (reading
+    `read-aloud-controls`), and its content said (`saidOf`) as an item body's is; a test and a test part write no
+    `xml:lang` admission admits, so a block's language is its own; and a printed variable, in the content or the block's
+    own last child, prints the test outcome the host hands as the test session holds it. plate does not show section
+    rubric yet: a section's block is read by no page, an accepted test marks each section block for the candidate
+    `qti-rubric-block` at its path, so a host learns that the test holds instructions plate will not show, and plate
+    follows this reading when it shows one. This is not a case of documents in conflict: the two documents' rules hold
+    together, and only the information model says what happens after entry. (The operator's ruling, accepting the
+    renderer's default; 2026-11-04. Test and part rubric shown, 2026-11-30; section rubric marked, 2026-12-01.)
 66. [`fixed-child-placement`] **Withdrawn.** It read where a `fixed` child stands after a section's selection and ordering. The placement cutover
     deleted plate's test-delivery engine (plate, 2026-11-17), and pantry stores no test and a bank no selection,
     ordering or `fixed` (reading `tests-stored-as-defined`), so no package this repository admits holds what it read.
@@ -5309,8 +5321,9 @@ C2: the oracle's own reader.)
      page's controls of that part, from 1 ("Listen to question 2", "Listen to choice 3", "Listen to text 1", "Listen to
      label 2"), the page's one namer counting across the item and its passages in the order the page writes them, a
      pane's passages before the question, each control named as the page writes it, never again from 1 at an
-     interaction, a run or a document, so no two controls of the page share a name (WCAG 2.4.6), the page being one
-     `<Item>`'s, its passages with it (two items a host shows on one page are two pages of names, and may share them),
+     interaction, a run or a document, so no two controls of the page share a name (WCAG 2.4.6), the page's namer being
+     the host's (`pageNamer`), made once for the page and handed to every `<Item>` and `<Rubric>` it shows, an item's
+     passages and a test's rubric beside the item among them,
      and whose pressed state says whether it plays,
      over an `audio` element with one `source` per audio file in document order, among which the browser plays the first
      format it can (HTML's source selection; the guide's example stores one recording as `audio/mpeg` and `audio/ogg`),
@@ -5383,7 +5396,9 @@ C2: the oracle's own reader.)
      pin the names. Amended a sixth time the same day by lane FORM-AUDIO on the reviews: a question's control and a
      label's are named as the page writes them, a passage the body places among them where it stands, the voice is held
      in each page, never in plate's module, so two pages one copy of plate serves each have their own, and the names are
-     stated unique within one `<Item>`.)
+     stated unique within one `<Item>`. Amended 2026-12-01 by lane ISEE-CLOCK on the rubric car's reviews: the namer is
+     the host's, one per page, handed to every `<Item>` and `<Rubric>` the page shows, so a test's rubric beside an
+     item shares its names with no control of the item.)
 
 238. [`tolerance-exact-binary`] **Under `tolerance-mode` absolute or relative, a `qti-equal` compares the exact binary values of its floats, the
      ends of its range computed exactly over them.** The information model gives the range, "In absolute mode the result
@@ -6687,3 +6702,16 @@ C2: the oracle's own reader.)
      specification's "must"; it narrows nothing a test may write. This binds the processing package and every host
      that groups a test's outcomes by part. This is not a case of documents in conflict. (Stated 2026-12-01 by lane
      ISEE-LAWS, under ISEE-BUILD's ruling of that day.)
+
+290. [`rubric-use-optional`] **A test's, a test part's and a section's rubric block may leave out `use`.** The
+     implementation guide says "In QTI 3, the use attribute is a required attribute for qti-rubric-block" (section 4.6.1,
+     Rubric Blocks, `impl.txt` line 9692). The information model gives TestRubricBlock's `use` the multiplicity "[0..1]"
+     (section 5.160.2), and the XSD declares it `use="optional"` on TestRubricBlockDType, the type of a test's, a part's
+     and a section's block; an item's rubric block, RubricBlockDType, requires it in both (section 5.120.1, multiplicity
+     [1]; `use="required"`). This follows the information model and the XSD, which agree, and sets aside the guide's
+     sentence, an informative resource that "does not include any normative requirements" (section 1.3), whose own
+     subject there is the rubric block of the item and the test alike. So pantry admits a test's block that writes no
+     `use` (its attribute inventory gives the test block's `use` optional), and plate reads every block's `use` as an
+     option (`#plate/content/rubric.ts`), none where a test's block writes none, when `<Rubric>` writes no `data-use`; an
+     item's block always holds one, as admission requires. This binds pantry and plate alike. (Stated 2026-12-01 by lane
+     ISEE-CLOCK, on the rubric car's review.)

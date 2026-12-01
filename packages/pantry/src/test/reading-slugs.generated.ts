@@ -292,6 +292,7 @@ export const readingSlugs = [
   "declared-outcome-views",
   "results-after-the-test",
   "outcome-part",
+  "rubric-use-optional",
 ] as const;
 
 /**

@@ -49,7 +49,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { acceptedItem, configure, startingResponses } from "@qti-pie/plate";
 import { admitted } from "@qti-pie/plate/test/admitted";
-import { Item, standardRenderers } from "@qti-pie/plate/ui";
+import { Item, pageNamer, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
@@ -125,7 +125,7 @@ const pageOf = (xml: string) =>
     };
     const html = renderToStaticMarkup(
       answeringServed(
-        createElement(Item, { ...props, renderers: standardRenderers }),
+        createElement(Item, { ...props, namer: pageNamer(), renderers: standardRenderers }),
         heldOf(startingResponses(accepted, props)),
       ),
     );

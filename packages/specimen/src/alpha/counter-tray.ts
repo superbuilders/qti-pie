@@ -59,7 +59,7 @@ import {
 import type { Accepted, Configuration, PciHostFacts, PciInteractionModules } from "@qti-pie/plate";
 import { countPlacements } from "@qti-pie/plate/alpha/pci-modules";
 import { recordOf } from "@qti-pie/plate/test/records";
-import { Item, standardRenderers } from "@qti-pie/plate/ui";
+import { Item, pageNamer, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
@@ -621,7 +621,11 @@ const hostIn = (
       mode: "answering",
       showFeedback: false,
     };
-    const element = createElement(Item, { ...props, renderers: standardRenderers });
+    const element = createElement(Item, {
+      ...props,
+      namer: pageNamer(),
+      renderers: standardRenderers,
+    });
     const islands = portableIn(element, clients);
     const [island, ...others] = islands;
 

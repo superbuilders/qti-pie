@@ -53,7 +53,7 @@ import {
 } from "@qti-pie/plate/rich-text";
 import type { Line, LineFormat, Run, RunFormat } from "@qti-pie/plate/rich-text";
 import { admitted } from "@qti-pie/plate/test/admitted";
-import { Item, standardRenderers } from "@qti-pie/plate/ui";
+import { Item, pageNamer, standardRenderers } from "@qti-pie/plate/ui";
 import { ExtendedText, heldOf, RichText } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
 import { boxHolds } from "#specimen/test/box.ts";
@@ -390,6 +390,7 @@ const reviewHtml = (xhtml: string) =>
         instance: "suite",
         item: accepted,
         mode: "review",
+        namer: pageNamer(),
         renderers: standardRenderers,
         showFeedback: false,
         values: {

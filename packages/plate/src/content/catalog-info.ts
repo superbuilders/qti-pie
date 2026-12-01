@@ -1,13 +1,17 @@
 /**
- * Catalog Resources: the item's `qti-catalog-info`, read into the item model as written and
+ * Catalog Resources: a document's `qti-catalog-info`s, read into its model as written and
  * resolved under the supports a host enables; the server shell presents what the resolution keeps
  * (`#plate/ui/item/contents/catalog.tsx`).
  *
- * A catalog is dormant alternative content outside the body. The item root's walk dispatches the
- * element to {@link catalogInfoModule}'s `parse`, which reads every catalog, card, entry and file
- * href as written. The resolution is the module's `redact`, which runs once the body is redacted,
- * a function of the redacted body's references and the supports alone, in the information model's
- * steps:
+ * A catalog is dormant alternative content outside the body. Every walk of a document hands each
+ * `qti-catalog-info` it holds to {@link catalogInfoModule}'s `parse`, which reads every catalog,
+ * card, entry and file href as written, into the document's one set of catalogs: the root's walk
+ * the item's or the stimulus's own, and the Rubric Block module a rubric block's, an item body's or
+ * a test's and its parts' (`ReaderKit.itemContent` in `#plate/interactions/contract.ts`), since
+ * "catalog ids within assessment content files (items, sections, stimulus, parts/tests) MUST be
+ * unique" (implementation guide §3.7.10.2). The resolution is the module's `redact`, which runs
+ * once the body is redacted, a function of the redacted body's references and the supports alone,
+ * in the information model's steps:
  *
  * 1. Supports: `Supports.catalog` names each enabled support, predefined or `ext:`.
  * 2. Reference: a catalog that no part of the redacted body names by `data-catalog-idref`
