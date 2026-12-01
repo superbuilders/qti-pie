@@ -28,7 +28,8 @@ import { writePnpDocument } from "#afa-pnp/write.ts";
 /**
  * The rules under which the reader may refuse a document the XSD validates: the information
  * model's multiplicities the XSD's repeating choices lose (`repeated-element`, and
- * `missing-element` for an IM [1]), IG §5.3.3 and §5.5, and the readings and limits.
+ * `missing-element` for an IM [1]), IG §5.3.3 and §5.5, the profile's prohibitions its header
+ * states and its enumeration does not, and the readings and limits.
  */
 const beyondTheXsd: readonly InvalidPnpRule[] = [
   "repeated-element",
@@ -39,6 +40,7 @@ const beyondTheXsd: readonly InvalidPnpRule[] = [
   "repeated-context",
   "safe-integer",
   "xsi-type",
+  "profile-prohibited",
 ];
 
 /**
@@ -129,6 +131,12 @@ const probes = [
   "flashing",
   "unrestricted",
   "a\tb",
+  " NaN ",
+  "en-abcdefghi",
+  "1e39",
+  "1.0000000596046448",
+  "0.99999999",
+  "sound",
 ] as const;
 
 /**
@@ -228,28 +236,87 @@ const attributeNamed = (qname: string, value: string, namespace: string): Attrib
 });
 
 /**
+ * The PNP elements a container may hold more than once (IM §4.1.5, §4.1.8, §5.17.2, §5.10.1,
+ * §5.1.2, §4.2.1); every other PNP element is [0..1] or [1].
+ */
+const repeating: readonly string[] = [
+  "hazard-avoidance",
+  "language-of-interface",
+  "restriction-type",
+  "font-name",
+  "appointment-id",
+  "access-for-all-pnp-record",
+];
+
+/**
+ * A document's mutants: `texts`, and `once`, those that give an element of multiplicity at most 1
+ * twice, which the reader refuses whatever the XSD's repeating choices admit.
+ */
+interface Mutants {
+  readonly once: readonly string[];
+  readonly texts: readonly string[];
+}
+
+/**
+ * The document libxml2 judges in place of one where it departs from XML Schema (spec reading
+ * `afa-pnp-profile`): each CDATA section written as the text it holds, and the whitespace around
+ * `NaN`, `INF` and `-INF`, in text and in an attribute value, removed, which `xs:float`'s collapse
+ * removes and libxml2 does not.
+ *
+ * @param text The document.
+ * @returns The document libxml2 judges as XML Schema reads the first.
+ */
+const asLibxml2Reads = (text: string): string =>
+  text
+    .split("<![CDATA[")
+    .map((part, at) => {
+      if (at === 0) {
+        return part;
+      }
+
+      const end = part.indexOf("]]>");
+
+      return `${part.slice(0, end).replaceAll("&", "&amp;").replaceAll("<", "&lt;")}${part.slice(end + 3)}`;
+    })
+    .join("")
+    .split(">")
+    .map((part) => {
+      const [value, ...rest] = part.split("<");
+      const trimmed = (value ?? "").trim();
+
+      return ["NaN", "INF", "-INF"].includes(trimmed) ? [trimmed, ...rest].join("<") : part;
+    })
+    .join(">")
+    .split('"')
+    .map((part, at) =>
+      at % 2 === 1 && ["NaN", "INF", "-INF"].includes(part.trim()) ? part.trim() : part,
+    )
+    .join('"');
+
+/**
  * Every mutant of a document: each element removed, given twice, moved first among its siblings,
  * renamed, given an extension, a `replace-access-mode-visual` first and last, stray text, an
  * undeclared attribute and an `xml:lang`; each value replaced by every probe; each attribute
  * removed and given every probe.
  *
  * @param text The document.
- * @returns The mutants' texts.
+ * @returns The mutants' texts, those that give an element of multiplicity at most 1 twice apart.
  */
-const mutantsOf = (text: string): readonly string[] => {
+const mutantsOf = (text: string): Mutants => {
   const document = Effect.runSync(readXml(new TextEncoder().encode(text)));
   const trees: Element[] = [];
+  const once: Element[] = [];
 
   for (const { element, rebuild } of places(document.root)) {
     const kids = elementChildren(element);
     const isValue = kids.length === 0 && element.children.some((child) => child.kind === "text");
 
     if (element !== document.root) {
-      trees.push(
-        rebuild([]),
-        rebuild([element, element]),
-        rebuild([{ ...element, local: "bogus", qname: "bogus" }]),
-      );
+      trees.push(rebuild([]), rebuild([{ ...element, local: "bogus", qname: "bogus" }]));
+      (element.namespace === pnpNamespace && !repeating.includes(element.local)
+        ? once
+        : trees
+      ).push(rebuild([element, element]));
     }
 
     trees.push(
@@ -272,15 +339,23 @@ const mutantsOf = (text: string): readonly string[] => {
     );
 
     if (!isValue) {
-      trees.push(
-        rebuild([
-          {
-            ...element,
-            children: [...element.children, { cdata: false, kind: "text", value: "stray" }],
-          },
-        ]),
-      );
+      for (const stray of ["stray", "\u00A0"]) {
+        trees.push(
+          rebuild([
+            {
+              ...element,
+              children: [...element.children, { cdata: false, kind: "text", value: stray }],
+            },
+          ]),
+        );
+      }
     }
+
+    trees.push(
+      rebuild([
+        { ...element, children: [{ cdata: true, kind: "text", value: "" }, ...element.children] },
+      ]),
+    );
 
     const [first, second] = kids;
 
@@ -341,17 +416,20 @@ const mutantsOf = (text: string): readonly string[] => {
     });
   }
 
-  return trees.map((root) => Result.getOrThrow(writeXmlText({ ...document, root })));
+  const textOf = (root: Element): string => Result.getOrThrow(writeXmlText({ ...document, root }));
+
+  return { once: once.map(textOf), texts: trees.map(textOf) };
 };
 
 /**
- * Check a document's two verdicts agree as this file's laws say, and that a document the reader
- * accepts round-trips.
+ * Check a document's two verdicts agree as this file's laws say: a document the XSD validates is
+ * refused only under a law beyond it, and one it refuses is refused, unless libxml2 departs from
+ * XML Schema there, which the caller judges again ({@link asLibxml2Reads}).
  *
  * @param label The document's name.
  * @param text The document.
  * @param xsd The XSD's verdict.
- * @returns The reader's verdict, for counting.
+ * @returns The reader's verdict.
  */
 const agree = (
   label: string,
@@ -360,12 +438,7 @@ const agree = (
 ): Result.Result<PnpDocument, InvalidPnpRule> => {
   const read = verdictOf(text);
 
-  if (Result.isSuccess(read)) {
-    assert.isTrue(
-      xsd.valid,
-      `${label}: the reader accepts a document the XSD refuses (${xsd.valid ? "" : xsd.message}):\n${text}`,
-    );
-  } else {
+  if (Result.isFailure(read)) {
     assert.isTrue(
       !xsd.valid || beyondTheXsd.includes(read.failure),
       `${label}: the reader refuses under ${read.failure} a document the XSD validates, and ${read.failure} is no law beyond the XSD:\n${text}`,
@@ -373,6 +446,35 @@ const agree = (
   }
 
   return read;
+};
+
+/**
+ * Check that every document the reader accepts and libxml2 refuses is one where libxml2 departs
+ * from XML Schema, and that libxml2 validates it as XML Schema reads it.
+ *
+ * @param name The batch's name.
+ * @param departed The documents.
+ */
+const departsOnly = (
+  name: string,
+  departed: readonly { readonly message: string; readonly text: string }[],
+): void => {
+  const again = departed.map(({ text }) => asLibxml2Reads(text));
+
+  departed.forEach(({ message, text }, at) => {
+    assert.notStrictEqual(
+      again[at],
+      text,
+      `the reader accepts a document the XSD refuses (${message}):\n${text}`,
+    );
+  });
+
+  judge(name, again).forEach((verdict, at) => {
+    assert.isTrue(
+      verdict.valid,
+      `the reader accepts a document the XSD refuses, even as XML Schema reads it (${verdict.valid ? "" : verdict.message}):\n${departed[at]?.text ?? ""}`,
+    );
+  });
 };
 
 describe("readPnpDocument against the XSD", () => {
@@ -406,9 +508,11 @@ describe("readPnpDocument against the XSD", () => {
   });
 
   it("agrees with the XSD on every mutant of the documents that hold every class", () => {
-    const mutants = [...mutantsOf(everyClass), ...mutantsOf(everyRecord)];
+    const all = [mutantsOf(everyClass), mutantsOf(everyRecord)];
+    const mutants = all.flatMap((held) => held.texts);
     const verdicts = judge("mutants", mutants);
     const counts = { accepted: 0, beyond: 0, refused: 0 };
+    const departed: { readonly message: string; readonly text: string }[] = [];
 
     mutants.forEach((text, at) => {
       const xsd = verdicts[at] ?? { message: "no verdict", valid: false };
@@ -416,6 +520,10 @@ describe("readPnpDocument against the XSD", () => {
 
       if (Result.isSuccess(read)) {
         counts.accepted += 1;
+
+        if (!xsd.valid) {
+          departed.push({ message: xsd.message, text });
+        }
       } else if (xsd.valid) {
         counts.beyond += 1;
       } else {
@@ -423,6 +531,7 @@ describe("readPnpDocument against the XSD", () => {
       }
     });
 
+    departsOnly("departed", departed);
     assert.isAbove(mutants.length, 3000);
     assert.isAbove(counts.accepted, 100, "the mutants include documents both accept");
     assert.isAbove(
@@ -433,11 +542,25 @@ describe("readPnpDocument against the XSD", () => {
     assert.isAbove(counts.refused, 1000, "the mutants include documents both refuse");
   });
 
+  it("refuses every element of multiplicity at most 1 given twice (reading `afa-pnp-multiplicity`)", () => {
+    const once = [mutantsOf(everyClass), mutantsOf(everyRecord)].flatMap((held) => held.once);
+
+    assert.isAbove(once.length, 50);
+
+    for (const text of once) {
+      assert.strictEqual(
+        Result.isFailure(verdictOf(text)),
+        true,
+        `the reader accepts an element given twice:\n${text}`,
+      );
+    }
+  });
+
   it("writes every document it accepts as valid canonical XML that reads back as the same value", () => {
     const accepted = [
       ...fixtures.map((fixture) => fixture.text),
-      ...mutantsOf(everyClass),
-      ...mutantsOf(everyRecord),
+      ...mutantsOf(everyClass).texts,
+      ...mutantsOf(everyRecord).texts,
     ].flatMap((text) => {
       const read = verdictOf(text);
 

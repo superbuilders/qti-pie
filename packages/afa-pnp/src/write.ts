@@ -13,12 +13,19 @@
  *
  * @module
  */
-import { Option, Result } from "effect";
+import { Option, Result, Schema } from "effect";
 import type { WriteRefusal } from "@qti-pie/crust/errors.ts";
 import type { Attribute, Child, Element, XmlDocument } from "@qti-pie/crust/tree.ts";
 import { XML_NAMESPACE, XMLNS_NAMESPACE } from "@qti-pie/crust/tree.ts";
 import { writeXmlText } from "@qti-pie/crust/write.ts";
-import { emptyTools, languageSupports, pnpNamespace, replacingSupports } from "#afa-pnp/model.ts";
+import { floatText } from "#afa-pnp/float.ts";
+import {
+  PnpDocument as PnpDocumentSchema,
+  emptyTools,
+  languageSupports,
+  pnpNamespace,
+  replacingSupports,
+} from "#afa-pnp/model.ts";
 import type {
   AccessForAllPnp,
   AccessForAllPnpRecords,
@@ -101,25 +108,6 @@ const text = (value: string): Child => ({ cdata: false, kind: "text", value });
 const valued = (local: string, value: string): Element => element(local, [], [text(value)]);
 
 /**
- * Write a number as an `xs:float` or `xs:integer` reads it back: JavaScript's shortest form, the
- * infinities as `INF` and `-INF` (the reader reads no negative zero).
- *
- * @param value The number.
- * @returns Its text.
- */
-const numberText = (value: number): string => {
-  if (value === Number.POSITIVE_INFINITY) {
-    return "INF";
-  }
-
-  if (value === Number.NEGATIVE_INFINITY) {
-    return "-INF";
-  }
-
-  return String(value);
-};
-
-/**
  * The elements of an optional value, none for none.
  *
  * @param value The value.
@@ -166,7 +154,7 @@ const languageMode = (local: string, mode: LanguageMode): Element =>
  * @returns The element.
  */
 const zoomAmount = (local: string, zoom: ZoomAmount): Element =>
-  element(local, optionalAttribute("zoom-amount", Option.map(zoom.zoomAmount, numberText)), []);
+  element(local, optionalAttribute("zoom-amount", Option.map(zoom.zoomAmount, floatText)), []);
 
 /**
  * An element of another namespace, which declares its own namespace with a prefix of its own and
@@ -190,8 +178,18 @@ const foreign = (extension: ForeignElement): Element => {
 
     return made;
   };
-  const write = (node: ForeignElement, declared: ReadonlySet<string>): Element => {
-    const prefix = prefixOf(node.namespace);
+  const write = (
+    node: ForeignElement,
+    declared: ReadonlySet<string>,
+    defaultIsNone: boolean,
+  ): Element => {
+    const prefix =
+      node.namespace === ""
+        ? ""
+        : node.namespace === XML_NAMESPACE
+          ? "xml"
+          : prefixOf(node.namespace);
+    const undeclaresDefault = node.namespace === "" && !defaultIsNone;
     const attributes: Attribute[] = node.attributes.map((held) => {
       if (held.namespace === "") {
         return attribute(held.local, held.value);
@@ -223,6 +221,18 @@ const foreign = (extension: ForeignElement): Element => {
 
     return {
       attributes: [
+        ...(undeclaresDefault
+          ? [
+              {
+                local: "xmlns",
+                namespace: XMLNS_NAMESPACE,
+                prefix: "",
+                qname: "xmlns",
+                references: [],
+                value: "",
+              },
+            ]
+          : []),
         ...declaring.map((namespace) => ({
           local: prefixOf(namespace),
           namespace: XMLNS_NAMESPACE,
@@ -234,17 +244,19 @@ const foreign = (extension: ForeignElement): Element => {
         ...attributes,
       ],
       children: node.children.map((child) =>
-        "_tag" in child ? text(child.text) : write(child, inScope),
+        "_tag" in child
+          ? text(child.text)
+          : write(child, inScope, defaultIsNone || undeclaresDefault),
       ),
       kind: "element",
       local: node.local,
       namespace: node.namespace,
       prefix,
-      qname: `${prefix}:${node.local}`,
+      qname: prefix === "" ? node.local : `${prefix}:${node.local}`,
     };
   };
 
-  return write(extension, new Set());
+  return write(extension, new Set(), false);
 };
 
 /**
@@ -294,9 +306,9 @@ const profileChildren = (pnp: AccessForAllPnp): readonly Element[] => {
         [
           ...replacing(held.replacesAccessModes),
           held.allowance._tag === "time-multiplier"
-            ? valued("time-multiplier", numberText(held.allowance.multiplier))
+            ? valued("time-multiplier", floatText(held.allowance.multiplier))
             : held.allowance._tag === "fixed-minutes"
-              ? valued("fixed-minutes", numberText(held.allowance.minutes))
+              ? valued("fixed-minutes", String(held.allowance.minutes))
               : element("unlimited", [], []),
         ],
       ),
@@ -345,9 +357,9 @@ const profileChildren = (pnp: AccessForAllPnp): readonly Element[] => {
           ...replacing(held.replacesAccessModes),
           valued("reading-type", held.readingType),
           ...held.restrictionTypes.map((restriction) => valued("restriction-type", restriction)),
-          ...optional(held.speechRate, (rate) => valued("speech-rate", numberText(rate))),
-          ...optional(held.pitch, (pitch) => valued("pitch", numberText(pitch))),
-          ...optional(held.volume, (volume) => valued("volume", numberText(volume))),
+          ...optional(held.speechRate, (rate) => valued("speech-rate", String(rate))),
+          ...optional(held.pitch, (pitch) => valued("pitch", floatText(pitch))),
+          ...optional(held.volume, (volume) => valued("volume", floatText(volume))),
           valued("link-indication", held.linkIndication),
           valued("typing-echo", held.typingEcho),
         ],
@@ -405,7 +417,7 @@ const profileChildren = (pnp: AccessForAllPnp): readonly Element[] => {
           ...replacing(held.replacesAccessModes),
           ...optional(held.backgroundColor, (value) => valued("background-color", value)),
           ...optional(held.fontColor, (value) => valued("font-color", value)),
-          ...optional(held.fontSize, (value) => valued("font-size", numberText(value))),
+          ...optional(held.fontSize, (value) => valued("font-size", floatText(value))),
           ...optional(held.fontFace, (face) =>
             element(
               "font-face",
@@ -416,11 +428,11 @@ const profileChildren = (pnp: AccessForAllPnp): readonly Element[] => {
               ],
             ),
           ),
-          ...optional(held.lineSpacing, (value) => valued("line-spacing", numberText(value))),
-          ...optional(held.lineHeight, (value) => valued("line-height", numberText(value))),
-          ...optional(held.letterSpacing, (value) => valued("letter-spacing", numberText(value))),
+          ...optional(held.lineSpacing, (value) => valued("line-spacing", floatText(value))),
+          ...optional(held.lineHeight, (value) => valued("line-height", floatText(value))),
+          ...optional(held.letterSpacing, (value) => valued("letter-spacing", floatText(value))),
           ...(held.uniformFontSizing ? [element("uniform-font-sizing", [], [])] : []),
-          ...optional(held.wordSpacing, (value) => valued("word-spacing", numberText(value))),
+          ...optional(held.wordSpacing, (value) => valued("word-spacing", floatText(value))),
           ...(held.wordWrapping ? [element("word-wrapping", [], [])] : []),
         ],
       ),
@@ -496,13 +508,12 @@ const indented = (node: Element, depth: number): Element => {
 };
 
 /**
- * Write a PNP document as canonical XML.
+ * Write a checked document.
  *
- * @param document The document.
- * @returns Its text; crust's `WriteRefusal` when a value holds a character no XML can carry, such
- *   as a control character in a font name.
+ * @param document The document, decoded with the model's Schema.
+ * @returns Its text, or crust's refusal, which the Schema's character checks leave no case for.
  */
-export const writePnpDocument = (document: PnpDocument): Result.Result<string, WriteRefusal> => {
+const serialized = (document: PnpDocument): Result.Result<string, WriteRefusal> => {
   const root = element(
     document._tag,
     [
@@ -533,3 +544,40 @@ export const writePnpDocument = (document: PnpDocument): Result.Result<string, W
 
   return Result.map(writeXmlText(xml), (written) => `${written}\n`);
 };
+
+/**
+ * A value the writer refuses: one the model's Schema refuses, so its text would be no valid PNP
+ * document or would read back as another value. `detail` is the Schema's account of the law it
+ * breaks.
+ */
+export class UnwritablePnp extends Schema.TaggedError<UnwritablePnp>()("UnwritablePnp", {
+  detail: Schema.String,
+}) {
+  /**
+   * The law the value breaks, and what to do.
+   */
+  override get message(): string {
+    return `The PNP value cannot be written, because it breaks a law of the model: ${this.detail}. Build the value from readPnpDocument or decode it with PnpDocument first, and fix what the law names.`;
+  }
+}
+
+/**
+ * Write a PNP document as canonical XML. The value is decoded with the model's {@link PnpDocument}
+ * Schema first, so every law the reader holds holds of what the writer writes: no value the
+ * reader would refuse, or read back as another, is written.
+ *
+ * @param document The document.
+ * @returns Its text; an {@link UnwritablePnp} for a value the Schema refuses.
+ */
+export const writePnpDocument = (document: PnpDocument): Result.Result<string, UnwritablePnp> =>
+  Result.flatMap(
+    Result.mapError(
+      Schema.decodeUnknownResult(PnpDocumentSchema)(document),
+      (issue) => new UnwritablePnp({ detail: issue.message }),
+    ),
+    (checked) =>
+      Result.mapError(
+        serialized(checked),
+        (refusal) => new UnwritablePnp({ detail: refusal.message }),
+      ),
+  );

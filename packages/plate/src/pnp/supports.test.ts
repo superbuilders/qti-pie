@@ -128,7 +128,7 @@ describe("pnpSupportsOf", () => {
         if (document._tag === "access-for-all-pnp") {
           assert.deepStrictEqual(
             pnpSupportsOf(document.profile).hazards,
-            new Set(["flashing", "sound", "ext:iowa_reading", "olfactory-hazard"]),
+            new Set(["flashing", "motion-simulation", "ext:iowa_reading", "ext:local_hazard"]),
           );
         }
 

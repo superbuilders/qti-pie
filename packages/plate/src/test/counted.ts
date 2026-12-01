@@ -137,10 +137,15 @@ const building =
   };
 
 /**
- * The hazards a repeated profile's `hazard-avoidance` children name in turn: three of PNP's own and
- * an extension, so the profile repeats each many times.
+ * The hazards a repeated profile's `hazard-avoidance` children name in turn: the QTI profile's two
+ * and two extensions, so the profile repeats each many times.
  */
-const repeatedHazards = ["flashing", "sound", "ext:iowa_reading", "olfactory-hazard"] as const;
+const repeatedHazards = [
+  "flashing",
+  "motion-simulation",
+  "ext:iowa_reading",
+  "ext:local_hazard",
+] as const;
 
 /**
  * An Access for All PNP profile of `count` `hazard-avoidance` children, the four

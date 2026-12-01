@@ -20,6 +20,7 @@ import { readXml } from "@qti-pie/crust/read.ts";
 import type { Element } from "@qti-pie/crust/tree.ts";
 import { XML_NAMESPACE, XMLNS_NAMESPACE } from "@qti-pie/crust/tree.ts";
 import { Effect, Option, Result, Schema } from "effect";
+import { floatValueOf } from "#afa-pnp/float.ts";
 import {
   AccessForAllPnp,
   AccessForAllPnpRecords,
@@ -42,6 +43,7 @@ import {
   mathTypes,
   pnpNamespace,
   profileDroppedAttributes,
+  profileProhibitedHazards,
   prohibitedElsewhere,
   readingTypes,
   repeatedContext,
@@ -93,7 +95,9 @@ import type {
  *   `afa-pnp-additional-time`);
  * - `empty-language`: an `xml:lang` that names no language (spec reading `afa-pnp-language`);
  * - `prohibited-elsewhere`: a prohibited feature listed outside `prohibit-set` (IG §5.3.3);
- * - `repeated-context`: two profiles for one person in one context (IG §5.5).
+ * - `repeated-context`: two profiles for one person in one context (IG §5.5);
+ * - `profile-prohibited`: a term the XSD's header says the QTI 3.0 profile prohibits, which its
+ *   enumeration keeps (`sound` and `olfactory-hazard`; spec reading `afa-pnp-profile`).
  */
 export const invalidPnpRules = [
   "unreadable",
@@ -112,6 +116,7 @@ export const invalidPnpRules = [
   "empty-language",
   "prohibited-elsewhere",
   "repeated-context",
+  "profile-prohibited",
 ] as const;
 
 /**
@@ -459,9 +464,7 @@ const extensibleOf = <const Value extends string>(
  * @param text The value as written.
  * @param path Its place.
  * @param source The section that types it.
- * @returns The number; `INF`, `-INF` and `NaN` are the infinities and NaN, and a negative zero is
- *   0, the value it equals (XML Schema 1.1 Part 2 §3.3.4: "Equality is identity, except that 0 =
- *   −0"), so a value has one form.
+ * @returns The binary32 value it denotes (`#afa-pnp/float.ts`).
  */
 const floatOf = (text: string, path: string, source: string): Read<number> => {
   const value = collapse(text);
@@ -475,17 +478,7 @@ const floatOf = (text: string, path: string, source: string): Read<number> => {
     );
   }
 
-  if (value === "INF") {
-    return Result.succeed(Number.POSITIVE_INFINITY);
-  }
-
-  if (value === "-INF") {
-    return Result.succeed(Number.NEGATIVE_INFINITY);
-  }
-
-  const number = Number(value);
-
-  return Result.succeed(number === 0 ? 0 : number);
+  return Result.succeed(floatValueOf(value));
 };
 
 /**
@@ -1260,7 +1253,7 @@ const spokenOf = (element: Element, path: string): Read<Spoken> =>
         path,
         numberChild("0.5", (text, here) =>
           Result.flatMap(floatOf(text, here, "IM §5.17.5, Volume"), (volume) =>
-            Math.fround(volume) <= 1
+            volume <= 1
               ? Result.succeed(volume)
               : refuse(
                   "lexical",
@@ -1277,7 +1270,10 @@ const spokenOf = (element: Element, path: string): Read<Spoken> =>
 /**
  * The GradeEnum terms as written (IM §9.11, an `xs:string` enumeration), each with its grade.
  */
-const gradeOf = { "1": 1, "2": 2, "3": 3 } as const satisfies Record<string, (typeof grades)[number]>;
+const gradeOf = { "1": 1, "2": 2, "3": 3 } as const satisfies Record<
+  string,
+  (typeof grades)[number]
+>;
 
 /**
  * Read a Braille (IM §5.7).
@@ -1535,7 +1531,7 @@ const foreignOf = (element: Element, path: string): Read<ForeignElement> =>
     for (const child of element.children) {
       if (child.kind === "element") {
         children.push(yield* foreignOf(child, childPath(path, child)));
-      } else if (child.kind === "text") {
+      } else if (child.kind === "text" && child.value !== "") {
         const last = children.at(-1);
 
         if (last !== undefined && "_tag" in last) {
@@ -1722,13 +1718,19 @@ const profileOf = (element: Element, path: string): Read<AccessForAllPnp> =>
       } else {
         switch (name) {
           case "hazard-avoidance": {
-            hazardAvoidance.push(
-              yield* extensibleOf(
-                hazards,
-                yield* plainTextOf(child, here),
+            const hazardText = yield* plainTextOf(child, here);
+
+            if (profileProhibitedHazards.some((term) => term === hazardText)) {
+              return yield* refuse(
+                "profile-prohibited",
                 here,
-                "IM §4.1.5, HazardValue §8.9",
-              ),
+                `the QTI 3.0 profile prohibits the hazard ${hazardText}; write flashing, motion-simulation or an extension`,
+                `${xsd}, its header: the "${hazardText}" attribute of HazardValue "has been prohibited"; IG Appendix A`,
+              );
+            }
+
+            hazardAvoidance.push(
+              yield* extensibleOf(hazards, hazardText, here, "IM §4.1.5, HazardValue §8.9"),
             );
             break;
           }

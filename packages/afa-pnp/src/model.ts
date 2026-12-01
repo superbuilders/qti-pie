@@ -37,6 +37,8 @@
  */
 import { regex } from "arkregex";
 import { Option, Schema } from "effect";
+import { isNcName } from "@qti-pie/crust/text.ts";
+import { isFloatValue } from "#afa-pnp/float.ts";
 
 /**
  * The namespace of every element of the QTI 3.0 profile of AfA PNP 3.0: the XSD's
@@ -103,13 +105,65 @@ export const languagePattern = regex("^[a-zA-Z]{1,8}(?:-[a-zA-Z0-9]{1,8})*$", "u
 export const Language = Schema.String.check(Schema.isPattern(languagePattern));
 
 /**
+ * Whether every character of a text is one XML 1.0 can carry (production [2], `Char`): tab, line
+ * feed, carriage return, U+0020 to U+D7FF, U+E000 to U+FFFD and U+10000 up; a lone surrogate is
+ * none.
+ *
+ * @param text The text.
+ * @returns Whether it is.
+ */
+export const isXmlCharacters = (text: string): boolean => {
+  for (const character of text) {
+    const code = character.codePointAt(0) ?? 0;
+    const legal =
+      code === 0x9 ||
+      code === 0xa ||
+      code === 0xd ||
+      (code >= 0x20 && code <= 0xd7ff) ||
+      (code >= 0xe000 && code <= 0xfffd) ||
+      code >= 0x10000;
+
+    if (!legal) {
+      return false;
+    }
+  }
+
+  return true;
+};
+
+/**
+ * The check that a text holds only characters XML can carry, so the writer can write it.
+ */
+const xmlCharacters = Schema.makeFilter((text: string) =>
+  isXmlCharacters(text)
+    ? undefined
+    : "the text holds a character XML cannot carry (a control character other than tab, line feed and carriage return, U+FFFE, U+FFFF or a lone surrogate); remove it",
+);
+
+/**
+ * A text XML can carry.
+ */
+export const XmlText = Schema.String.check(xmlCharacters);
+
+/**
+ * An XML name without a colon, as Namespaces in XML 1.0 production [4] writes a local name.
+ */
+export const LocalName = Schema.String.check(
+  Schema.makeFilter((name: string) =>
+    isNcName(name)
+      ? undefined
+      : "a local name is an NCName: a letter or _ first, then no space or colon",
+  ),
+);
+
+/**
  * A normalized string, XML Schema's `normalizedString`: no tab, line feed or carriage return
  * (XML Schema 1.0 Part 2 §3.3.1), the type of a person's id, an appointment id, a font name and the
  * environment's descriptions.
  */
 export const NormalizedString = Schema.String.check(
   Schema.isPattern(regex("^[^\\t\\n\\r]*$", "u")),
-);
+).check(xmlCharacters);
 
 /**
  * An `xs:integer` within the integers a JavaScript number holds exactly, the stated limit of spec
@@ -124,10 +178,16 @@ export const SafeInteger = Schema.Number.check(
 );
 
 /**
- * An `xs:float`: any number, the infinities and NaN among them, since XML Schema's float holds
- * them (XML Schema 1.0 Part 2 §3.2.4).
+ * An `xs:float`: a binary32 value, the infinities and NaN among them (XML Schema 1.1 Part 2
+ * §3.3.4; `#afa-pnp/float.ts`), held as the JavaScript number equal to it.
  */
-export const XsdFloat = Schema.Number;
+export const XsdFloat = Schema.Number.check(
+  Schema.makeFilter((value: number) =>
+    isFloatValue(value) && !Object.is(value, -0)
+      ? undefined
+      : "an xs:float here is a binary32 value (Math.fround leaves it as it is), and 0 rather than -0",
+  ),
+);
 
 /**
  * The access modes whose operation a support replaces, one per `replace-access-mode-*` child of
@@ -207,9 +267,20 @@ export const LanguageMode = Schema.Struct({ ...replacing, language: Language });
 export type LanguageMode = typeof LanguageMode.Type;
 
 /**
- * The HazardVocabulary terms (IM §9.12; XSD's `hazard-avoidance` enumeration, in its order).
+ * The HazardVocabulary terms of the QTI 3.0 profile (IM §9.12): the XSD's `hazard-avoidance`
+ * enumeration, in its order, but the two its header says the profile prohibits
+ * ({@link profileProhibitedHazards}); IG Appendix A lists these two alone.
  */
-export const hazards = ["flashing", "sound", "olfactory-hazard", "motion-simulation"] as const;
+export const hazards = ["flashing", "motion-simulation"] as const;
+
+/**
+ * The HazardVocabulary terms the QTI 3.0 profile prohibits, by the XSD's header: 'The
+ * "HazardValue" class/complexType has been modified by:- The "sound" attribute has been prohibited;
+ * The "olfactory-hazard" attribute has been prohibited' (spec reading `afa-pnp-profile`). Its
+ * enumeration keeps them, so libxml2 validates them; the reader refuses them under
+ * `profile-prohibited`.
+ */
+export const profileProhibitedHazards = ["sound", "olfactory-hazard"] as const;
 
 /**
  * A hazard to avoid: a term of HazardVocabulary, or an extension (IM §4.1.5, HazardValue §8.9).
@@ -254,7 +325,7 @@ export type ControlFlexibilityValue = typeof ControlFlexibilityValue.Type;
  */
 export const TestingTimeAllowance = Schema.Union([
   Schema.TaggedStruct("time-multiplier", {
-    multiplier: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(1)),
+    multiplier: XsdFloat.check(Schema.isFinite(), Schema.isGreaterThanOrEqualTo(1)),
   }),
   Schema.TaggedStruct("fixed-minutes", {
     minutes: SafeInteger.check(Schema.isGreaterThanOrEqualTo(0)),
@@ -399,13 +470,11 @@ export const linkIndications = ["speak-link", "different-voice", "sound-effect",
 export const typingEchoes = ["characters", "words", "characters-and-words", "none"] as const;
 
 /**
- * Volume (IM §7.5; XSD `VolumeDType`): a float at most 1.0, compared as XML Schema compares a
- * float, in single precision, so 1.00000001 is 1.0.
+ * Volume (IM §7.5; XSD `VolumeDType`): a float at most 1.0, its value a binary32, so the literal
+ * 1.00000001 is 1.0.
  */
 export const Volume = XsdFloat.check(
-  Schema.makeFilter((value: number) =>
-    Math.fround(value) <= 1 ? undefined : "a volume is at most 1.0",
-  ),
+  Schema.makeFilter((value: number) => (value <= 1 ? undefined : "a volume is at most 1.0")),
 );
 
 /**
@@ -689,10 +758,17 @@ export type LanguageSupport = (typeof languageSupports)[number];
  * its local name and its value.
  */
 export const ForeignAttribute = Schema.Struct({
-  local: Schema.String,
+  local: LocalName,
   namespace: Schema.String,
-  value: Schema.String,
-});
+  value: XmlText,
+}).check(
+  Schema.makeFilter((attribute: { readonly local: string; readonly namespace: string }) =>
+    attribute.namespace !== "http://www.w3.org/2000/xmlns/" &&
+    !(attribute.namespace === "" && attribute.local === "xmlns")
+      ? undefined
+      : "a namespace declaration is no attribute of the element; the writer declares namespaces itself",
+  ),
+);
 
 /**
  * An attribute of an extension element.
@@ -722,15 +798,36 @@ export type ForeignChild = ForeignElement | { readonly _tag: "text"; readonly te
  * its descendants' may be any.
  */
 export const ForeignElement: Schema.Codec<ForeignElement> = Schema.Struct({
-  attributes: Schema.Array(ForeignAttribute),
+  attributes: Schema.Array(ForeignAttribute).check(
+    Schema.makeFilter((attributes: readonly ForeignAttribute[]) =>
+      new Set(attributes.map((attribute) => JSON.stringify([attribute.namespace, attribute.local])))
+        .size === attributes.length
+        ? undefined
+        : "an element names each attribute once (XML 1.0, Well-formedness constraint: Unique Att Spec)",
+    ),
+  ),
   children: Schema.Array(
     Schema.Union([
       Schema.suspend(() => ForeignElement),
-      Schema.TaggedStruct("text", { text: Schema.String }),
+      Schema.TaggedStruct("text", { text: XmlText.check(Schema.isNonEmpty()) }),
     ]),
+  ).check(
+    Schema.makeFilter((children: readonly ForeignChild[]) =>
+      children.every(
+        (child, at) => !("_tag" in child) || at === 0 || !("_tag" in (children[at - 1] ?? child)),
+      )
+        ? undefined
+        : "a run of text is one child, never two side by side",
+    ),
   ),
-  local: Schema.String,
-  namespace: Schema.String,
+  local: LocalName,
+  namespace: Schema.String.check(
+    Schema.makeFilter((namespace: string) =>
+      namespace === "http://www.w3.org/2000/xmlns/"
+        ? "no element is in the namespace of namespace declarations (Namespaces in XML 1.0 §3)"
+        : undefined,
+    ),
+  ),
 });
 
 /**
@@ -1034,8 +1131,8 @@ export const personKey = (person: PersonSourcedId): string =>
  * Find the first context two records of a file both give a person: the universal context (IG
  * §5.5: "there can only be a single universal profile for an individual test taker within the
  * bulk records file") or an appointment ("A bulk records file should never contain multiple
- * profiles for a specific candidate (same person-sourced-id) for the same appointment-id"), a
- * record that names one appointment twice among them.
+ * profiles for a specific candidate (same person-sourced-id) for the same appointment-id"). A
+ * record that names one appointment twice is one profile for it.
  *
  * @param records The records.
  * @returns The person and the context given twice, none when each pair is given once.
@@ -1046,7 +1143,8 @@ export const repeatedContext = (
   const seen = new Set<string>();
 
   for (const record of records) {
-    const contexts = record.appointmentIds.length === 0 ? [undefined] : record.appointmentIds;
+    const contexts =
+      record.appointmentIds.length === 0 ? [undefined] : [...new Set(record.appointmentIds)];
 
     for (const appointmentId of contexts) {
       const key = JSON.stringify([personKey(record.personSourcedId), appointmentId ?? null]);

@@ -74,7 +74,8 @@ already cites. A new reading takes a slug no reading bears and stands at the end
      Lifted only by a larger budget, which `xmllint` does not offer either.
    - **Counts** (`attribute-lexical`): a count attribute and `figures` beyond the signed 64-bit range, a limit XML
      Schema lets a processor document (reading `count-range`).
-   - **PNP `xsi:type`** (`xsi-type`): an `xsi:type` on any element of an AfA PNP document, which `@qti-pie/afa-pnp`
+   - **PNP `xsi:type`** (`xsi-type`): an `xsi:type` on a PNP element of an AfA PNP document (an extension's content is
+     its own schema's), which `@qti-pie/afa-pnp`
      does not follow; the XSD admits one that names the declared type or a type derived from it (reading
      `afa-pnp-profile`). No example the guide gives carries one. Lifted by reading the element as the named type.
    - **PNP integers** (`safe-integer`): an AfA PNP `xs:integer` beyond ±(2^53 − 1) (reading `afa-pnp-safe-integer`).
@@ -93,6 +94,8 @@ already cites. A new reading takes a slug no reading bears and stands at the end
      errors there that the law oracle already refused, typing the fragment in its item, the database now refuses too
      (decisions 465 and 466's limit, lifted 2026-11-20).
    - An `xi:fallback` in wildcard content, until a law holds a fallback to its parent (reading `include-fallback`).
+   - An AfA PNP extension element's content, which its own schema judges under the PNP XSD's strict wildcard and
+     `@qti-pie/afa-pnp` never fetches (reading `afa-pnp-profile`).
    - **Unplaced includes** (`UnplacedInclude`, `src/qti/overlay-queries/tests.ts`): an include of a valid package
      whose result no row places where XInclude's result infoset holds it is admitted and stored as written, and named
      with its cause (`UnplacedCause`), so the Delivery verdict serves an item whose assembly holds one as not
@@ -4141,7 +4144,7 @@ C2: the oracle's own reader.)
      activity." (4.1.49), of `activate-as-option-set` "This attribute is used to define the set of features that MAY
      be activated during the learning activity by the user" (4.1.50), and of `prohibit-set` "This attribute is used to
      define the set of features that MUST be prohibited during initalization of the system i.e. the features that will
-     not be available during the learning activity." (4.1.51). So `readPnp` (`#plate/pnp/read.ts`) reads a feature the
+     not be available during the learning activity." (4.1.51). So `pnpSupportsOf` (`#plate/pnp/supports.ts`) reads a feature the
      at-initialization set names as active, with the Schema's defaults where the profile gives it no element of its
      own; a feature the option set names and the at-initialization set does not as available to the candidate and off
      at start, in `optional` alone, its element's settings unread; a feature the profile assigns and no set names as
@@ -6411,34 +6414,47 @@ C2: the oracle's own reader.)
      as libxml2 judges it (the package's `read.xsd.test.ts` holds the two to agree on every fixture and on more than
      5,000 mutants), and the eight attributes of IM §4.1 the profile does not declare (`access-mode-required` and the
      rest, `profileDroppedAttributes`) are refused as the XSD refuses them. Beside the XSD it holds what the XSD's
-     repeating choices cannot (reading `afa-pnp-multiplicity`), IG §5.3.3's prohibit-set, IG §5.5's records (reading
+     repeating choices lose (reading `afa-pnp-multiplicity`), IG §5.3.3's prohibit-set, IG §5.5's records (reading
      `afa-pnp-records`), and readings `afa-pnp-additional-time` and `afa-pnp-language`. The guide's own examples are
      evidence only: every one is in a namespace the XSD does not declare (`.../xsd/qtiv3p0/...` or
      `.../xsd//qti/qti3p0/...`), and several carry other spellings the XSD lacks (`activate-at-initiation-set`,
      `assignment-id`, `fixed-time`, `color-theme`, `spell-checker`, `ext:iowa-reading`) or are not well-formed (an
      unclosed `<additional-testing-time>`, `<color-theme/>` for `</color-theme>`). Each is refused, never read as the
      schema's spelling; `packages/afa-pnp/src/fixtures/ig-examples.tsv` records every example's verdict as written and
-     with its namespace corrected. An extension element (IM §4.1.52, the XSD's `##other` strict wildcard) is read as
-     written: its validity is its own schema's. An `xsi:type` is refused, a stated limit of reading
-     `nothing-valid-refused`. This follows the profile XSD over the guide's examples. This binds `@qti-pie/afa-pnp` and
-     every reader of a PNP over it (plate's `pnpSupportsOf`). (Stated 2026-12-01 by lane ISEE-AFA, Bjorn's D1:
-     "Implement the AfA PNP 3.0 standard perfectly, to the same fidelity as qti-pie".)
+     with its namespace corrected. The XSD's header lists what the profile changes, and among them "The "HazardValue"
+     class/complexType has been modified by:- The "sound" attribute has been prohibited; The "olfactory-hazard"
+     attribute has been prohibited", while its `hazard-avoidance` enumeration keeps both (IG Appendix A lists
+     `flashing` and `motion-simulation` alone): the header is the stricter normative statement, so the reader refuses
+     both under `profile-prohibited`, and the model's vocabulary holds `flashing` and `motion-simulation`. An extension
+     element (IM §4.1.52, the XSD's `##other` strict wildcard) is read as written: its validity is its own schema's,
+     which the reader never fetches (a limit of reading `nothing-valid-refused` that accepts content without a check).
+     An `xsi:type` on a PNP element is refused, a stated limit of the same reading. Where libxml2 departs from XML
+     Schema, XML Schema decides, and the tests judge the document as XML Schema reads it: libxml2 counts a CDATA
+     section, even an empty one, as character content, where XML Schema reads only the characters (the XML Information
+     Set has no CDATA boundary), and it does not collapse the whitespace around `NaN` and `INF` in an `xs:float`, which
+     the type's `collapse` facet removes (`asLibxml2Reads`, `read.xsd.test.ts`). The writer writes only a value the
+     model's Schema decodes (`writePnpDocument`), so no value it writes breaks a law the reader holds. This follows the profile XSD over the guide's examples. This binds `@qti-pie/afa-pnp` and
+     every reader of a PNP over it (plate's `pnpSupportsOf`). (Stated 2026-12-01.)
 
 279. [`afa-pnp-multiplicity`] **A PNP class's multiplicities are the information model's, where the XSD's repeating
      choices lose them: an attribute of [0..1] is given at most once, and one of [1] is required.** The profile XSD
      writes nearly every class as `<xs:choice minOccurs="0" maxOccurs="unbounded">` over elements each declared
      `maxOccurs="1"` (and `reading-type`, `link-indication`, `typing-echo` and `generic-font-face` `minOccurs="1"`),
      so the choice repeats any element and requires none: libxml2 validates two `spoken` supports and a `spoken` with
-     no child. The information model gives each multiplicity: every attribute of AccessForAllPNP but
+     no child. The XSD's own embedded Schematron, "created to enforce the use of the "Unordered" stereotype ... so
+     that the number of entries in an unordered complexType of an element obey the multiplicity constraints", states
+     each of them (`count(apnp:spoken) = 0 or count(apnp:spoken) = 1`, `count(apnp:link-indication) = 1`,
+     `count(apnp:typing-echo) = 1`, `count(apnp:generic-font-face) = 1`), as the information model gives them: every attribute of AccessForAllPNP but
      `hazard-avoidance` and `language-of-interface` is [0..1] (IM §4.1), Spoken's `reading-type`, `link-indication` and
      `typing-echo` are each [1] (IM §5.17.1, §5.17.6, §5.17.7), FontFace's `generic-font-face` is [1] (IM §5.10.2), and
      each child of a FeatureSet and a ReplacesAccessMode is [0..1] (IM §5.9, §5.16). The information model is normative
      ("Everything else in this specification is normative", IM §1.2) and a profile may only add constraints (IM §10.2),
      so these bind. The guide says otherwise of `spoken`: "the reading-type is the only required parameter for the
      spoken support in a PNP" (IG §5.2.1), and its spoken examples omit `link-indication` and `typing-echo`. That
-     sentence would loosen a [1] the base specification states, which no profile may do, so it is set aside: a `spoken`
-     without `link-indication` or `typing-echo` is refused (`missing-element`). This follows the information model over
-     the XSD's content models and the guide. This binds `@qti-pie/afa-pnp`. (Stated 2026-12-01 by lane ISEE-AFA.)
+     sentence, and IG Appendix A's [0..1], would loosen a [1] the base specification and the Schematron state, which no
+     profile may do, so they are set aside: a `spoken`
+     without `link-indication` or `typing-echo` is refused (`missing-element`). This follows the information model and the
+     XSD's Schematron over its content models and the guide. This binds `@qti-pie/afa-pnp`. (Stated 2026-12-01.)
 
 280. [`afa-pnp-additional-time`] **An additional testing time adds time: a `time-multiplier` is a finite number of at
      least 1, and `fixed-minutes` is at least 0.** The information model says "If a test has a time limit, the user
@@ -6448,24 +6464,26 @@ C2: the oracle's own reader.)
      `xs:integer`, which hold 0.5, -5, `NaN` and `INF`. A multiplier under 1 or negative minutes takes time away, which
      no reading of "additional" allows, and `NaN` or `INF` is no multiple of a time (the unlimited case is its own
      option, `unlimited`). So the reader refuses them under `additional-time`; a multiplier of 1 and 0 minutes add
-     nothing and are kept as written. `maxTimeWithAdditionalTime` (`packages/afa-pnp/src/time.ts`) applies the option to
+     nothing and are kept as written. The multiplier is its `xs:float` value, a binary32 (XML Schema 1.1 Part 2
+     §3.3.4), so `0.99999999` is 1 and `1e39`, past the largest binary32, is infinite. `maxTimeWithAdditionalTime` (`packages/afa-pnp/src/time.ts`) applies the option to
      a max-time alone: max-time × multiplier, max-time + 60 × minutes, no max-time for unlimited (SPEC-ANSWERS D4-ii,
      the part built). It states nothing of a min-time. This binds `@qti-pie/afa-pnp`. This is not a case of documents
-     in conflict. (Stated 2026-12-01 by lane ISEE-AFA.)
+     in conflict. (Stated 2026-12-01.)
 
 281. [`afa-pnp-language`] **A PNP's `xml:lang` names a language: the empty string is refused.** `xml.xsd` types
-     `xml:lang` as the union of `xs:language` and the empty string, which "unsets" an inherited language. A
+     `xml:lang` as the union of `xs:language` and the empty string: "The union allows for the 'un-declaration' of
+     xml:lang with the empty string". A
      LanguageMode's language is [1], "Identification of the language" (IM §5.12.1), and Braille's is "The native
      language ... to which the Braille conversion will be applied" (IM §5.7.1); an empty value identifies none, so the
      reader refuses it under `empty-language`. A tag is read collapsed, as `xs:language`'s whitespace facet reads it.
-     This follows the information model over `xml.xsd`'s union. This binds `@qti-pie/afa-pnp`. (Stated 2026-12-01 by
-     lane ISEE-AFA.)
+     This follows the information model over `xml.xsd`'s union. This binds `@qti-pie/afa-pnp`. (Stated
+     2026-12-01.)
 
 282. [`afa-pnp-safe-integer`] **A PNP integer is at most 2^53 − 1 in magnitude.** `speech-rate` and `fixed-minutes`
      are `xs:integer` (IM §5.17.3, §5.6.2), of no bound; `@qti-pie/afa-pnp` holds them as JavaScript numbers, which
      hold every integer within ±(2^53 − 1) exactly, and refuses one past it under `safe-integer`, a stated limit of
-     reading `nothing-valid-refused`. No speech rate or minute count comes near it. (Stated 2026-12-01 by lane
-     ISEE-AFA.)
+     reading `nothing-valid-refused`. No speech rate or minute count comes near it. (Stated
+     2026-12-01.)
 
 283. [`afa-pnp-records`] **In a bulk records file a person is the pair of `source-system` and id, each person has at
      most one profile per context, and the profile for an appointment replaces the universal one wholesale in that
@@ -6475,11 +6493,11 @@ C2: the oracle's own reader.)
      an assignment-id, the profile is considered a universal profile, and there can only be a single universal profile
      for an individual test taker within the bulk records file" and "A bulk records file should never contain multiple
      profiles for a specific candidate (same person-sourced-id) for the same appointment-id", so the reader refuses a
-     second profile for a person in one context under `repeated-context`, a record that names one appointment twice
-     among them. And "the profile associated with the specific test assignment is intended to override the universal
+     second profile for a person in one context under `repeated-context`; a record that names one appointment twice
+     is one profile for it, and is kept as written. And "the profile associated with the specific test assignment is intended to override the universal
      profile only in the context of that specific test assignment context", with its example's appointment profile
      that "has removed the keyword-translation support": the override is whole, never a merge. So `profileFor`
      (`packages/afa-pnp/src/profile.ts`) gives the record for the appointment when there is one, else the universal
      record, else none, and a record of several appointments applies in each ("the test taker's profile should apply to
      both assessment assignments"). This binds `@qti-pie/afa-pnp` and every host that chooses a profile. This is not a
-     case of documents in conflict. (Stated 2026-12-01 by lane ISEE-AFA.)
+     case of documents in conflict. (Stated 2026-12-01.)
