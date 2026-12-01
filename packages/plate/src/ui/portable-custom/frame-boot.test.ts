@@ -52,6 +52,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import type { FrameFailure, FrameToPage, PciFrameRoute } from "#plate/pci/frame-protocol.ts";
 import { boxHolds } from "#plate/test/box.ts";
 import { unrunBlocks } from "#plate/test/coverage.ts";
+import { stubPromise } from "#plate/test/stub-promise.ts";
 import { bootFrame } from "#plate/ui/portable-custom/frame-boot.ts";
 import { framePage } from "#plate/ui/portable-custom/frame-page.ts";
 import {
@@ -1116,13 +1117,11 @@ interface RunAnimation {
  * @returns The transition.
  */
 const runningOn = (transitionProperty: string): RunAnimation => {
-  const { promise, resolve } = Promise.withResolvers<null>();
+  const { settle, settled } = stubPromise();
 
   return {
-    end: () => {
-      resolve(null);
-    },
-    finished: promise,
+    end: settle,
+    finished: settled,
     playState: "running",
     transitionProperty,
   };
@@ -1136,14 +1135,12 @@ const runningOn = (transitionProperty: string): RunAnimation => {
  * @returns The animation.
  */
 const spinningOn = (animationName: string): RunAnimation => {
-  const { promise, resolve } = Promise.withResolvers<null>();
+  const { settle, settled } = stubPromise();
 
   return {
     animationName,
-    end: () => {
-      resolve(null);
-    },
-    finished: promise,
+    end: settle,
+    finished: settled,
     playState: "running",
   };
 };
@@ -1167,10 +1164,39 @@ interface Made {
 }
 
 /**
- * A frame booted in the test's document under an island: the island and what it was posted, a wait
- * that ends once the frame has posted `registered` or a failure, so a frame that fails ends it, and
- * a test that waits on it fails by name rather than hanging, the frame's window, the elements the
- * frame made in order, and a way to post the frame a message from a window, the island or another,
+ * Wait until the frame has posted a message of a kind, a turn of the event loop at a time, each
+ * turn running whatever work of the frame's is due: its promises' reactions and every task queued.
+ * The frame's timers, its loads and the island's messages come only as the test gives them, so a
+ * turn that posts nothing leaves the frame quiet, with nothing of its own left to do, and the
+ * message unposted then never comes: the wait fails, naming it and what the frame did post, where
+ * an unbounded wait would hang (a member the floor lacks reached in a load, 2026-11-28).
+ *
+ * @param island The island the frame posts to.
+ * @param kind The message's kind.
+ * @returns Once it is posted.
+ */
+const postedBy = async (island: Island, kind: FrameToPage["kind"]): Promise<void> => {
+  const before = island.posted.length;
+
+  if (island.posted.some((message) => message.kind === kind)) {
+    return;
+  }
+
+  await setImmediate();
+
+  if (island.posted.length === before) {
+    assert.fail(
+      `The frame went quiet without posting \`${kind}\`; it posted ${island.posted.map((message) => message.kind).join(", ") || "nothing"}.`,
+    );
+  }
+
+  await postedBy(island, kind);
+};
+
+/**
+ * A frame booted in the test's document under an island: the island and what it was posted (a test
+ * waits for a message only through {@link postedBy}), the frame's window, the elements the frame
+ * made in order, and a way to post the frame a message from a window, the island or another,
  * through the frame's own `message` listener, and one from the island of a shape the protocol
  * refuses; and the frame's other inputs: its `resize`, its timers run, three rounds of them or one,
  * a mutation of its document, a content event at its document, the document's running animations,
@@ -1190,7 +1216,6 @@ interface Booted {
   readonly ran: (at: number, text: () => void) => void;
   readonly receive: (message: PageMessage, source: Elsewhere | Island) => void;
   readonly refused: (data: Omit<PageLanded, "from"> | Omit<PageLoad, "ratio">) => void;
-  readonly registered: Promise<null>;
   readonly resized: () => void;
   readonly signalled: (type: string) => void;
   readonly step: () => void;
@@ -1358,14 +1383,9 @@ const booted = (
   resolution: () => number,
 ): Booted => {
   const posted: FrameToPage[] = [];
-  const registered = Promise.withResolvers<null>();
   const island: Island = {
     postMessage: (message) => {
       posted.push(message);
-
-      if (message.kind === "registered" || message.kind === "failed") {
-        registered.resolve(null);
-      }
     },
     posted,
   };
@@ -1375,8 +1395,8 @@ const booted = (
   const mutations: (() => void)[] = [];
   const timers: (() => void)[] = [];
   const animations: RunAnimation[] = [];
-  const font = Promise.withResolvers<null>();
-  const lateFace: LateFace = { loaded: font.promise, status: "loading" };
+  const font = stubPromise();
+  const lateFace: LateFace = { loaded: font.settled, status: "loading" };
   const faces: LateFace[] = [];
   const frameWindow: FrameWindow = {
     addEventListener: (type, listener) => {
@@ -1440,8 +1460,8 @@ const booted = (
     },
     fontLoaded: async () => {
       lateFace.status = "loaded";
-      font.resolve(null);
-      await font.promise;
+      font.settle();
+      await font.settled;
     },
     island,
     landed: (pixels, from, rect, ratio) => {
@@ -1478,7 +1498,6 @@ const booted = (
     refused: (data) => {
       listeners.get("message")?.({ data, source: island });
     },
-    registered: registered.promise,
     resized: () => {
       listeners.get("resize")?.({});
     },
@@ -1604,7 +1623,7 @@ describe("a PCI that puts its own window in place of the frame's `parent`", () =
       );
     });
     frame.made[1]?.listeners.get("load")?.(new Event("load"));
-    await frame.registered;
+    await postedBy(frame.island, "registered");
     frame.receive(instantiateOf(typeIdentifier), frame.island);
     frame.made[0]?.listeners.get("qti-interaction-changed")?.(
       new CustomEvent("qti-interaction-changed", { detail: { value: response } }),
@@ -2492,7 +2511,7 @@ describe("a PCI that grows its frame's root element's own padding", () => {
       booting.window.define?.(["qtiCustomInteractionContext"], paddingGrowing(typeIdentifier));
     });
     booting.made[1]?.listeners.get("load")?.(new Event("load"));
-    await booting.registered;
+    await postedBy(booting.island, "registered");
     booting.receive(instantiateOf(typeIdentifier), booting.island);
     layout.layOut(410);
 
@@ -9521,8 +9540,8 @@ const stillMutationLife = async (run: Run): Promise<void> => {
 const bodyPulsed = async (run: Run): Promise<void> => {
   dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
   run.running.push(
-    run.animationOf(["backgroundColor"], Promise.withResolvers<null>().promise, "running"),
-    { effect: null, finished: Promise.withResolvers<null>().promise, playState: "running" },
+    run.animationOf(["backgroundColor"], stubPromise().settled, "running"),
+    { effect: null, finished: stubPromise().settled, playState: "running" },
   );
   run.overflows.add("body");
   run.outranked.set("body:height", "200px");
@@ -9544,12 +9563,12 @@ const bodyPulsed = async (run: Run): Promise<void> => {
  * @returns Once the run has been driven.
  */
 const bodyAnimated = async (run: Run): Promise<void> => {
-  const first = Promise.withResolvers<null>();
-  const second = Promise.withResolvers<null>();
+  const first = stubPromise();
+  const second = stubPromise();
 
   dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
   run.running.push(
-    run.transitionOf("height", first.promise, "running"),
+    run.transitionOf("height", first.settled, "running"),
     run.animationOf(["height"], Promise.resolve(null), "finished"),
   );
 
@@ -9558,11 +9577,11 @@ const bodyAnimated = async (run: Run): Promise<void> => {
   }
 
   ranOut(run);
-  run.running.splice(0, 1, run.transitionOf("margin-top", second.promise, "paused"));
-  first.resolve(null);
+  run.running.splice(0, 1, run.transitionOf("margin-top", second.settled, "paused"));
+  first.settle();
   await setImmediate();
   run.running.splice(0, 1);
-  second.resolve(null);
+  second.settle();
   await setImmediate();
 };
 
@@ -10804,11 +10823,11 @@ describe("the frame's boot, run", () => {
   it("probes no pin while the body runs an animation, and probes them once it has ended: CLEAN i10r's fade", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
     const run = ran(scriptOf(page.html), `#${nonce}`, true, "");
-    const fade = Promise.withResolvers<null>();
+    const fade = stubPromise();
 
     dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
     run.overflows.add("body");
-    run.running.push(run.transitionOf("background-color", fade.promise, "running"));
+    run.running.push(run.transitionOf("background-color", fade.settled, "running"));
 
     for (const observer of run.observers) {
       observer([{ borderBoxSize: [{ blockSize: 300, inlineSize: 600 }] }]);
@@ -10819,7 +10838,7 @@ describe("the frame's boot, run", () => {
     const during = run.probes.count;
 
     run.running.splice(0);
-    fade.resolve(null);
+    fade.settle();
     await setImmediate();
     ranOut(run);
 
@@ -10853,16 +10872,16 @@ describe("the frame's boot, run", () => {
     assert.deepStrictEqual(
       {
         background: await failedBeside((run) =>
-          run.animationOf(["backgroundColor"], Promise.withResolvers<null>().promise, "running"),
+          run.animationOf(["backgroundColor"], stubPromise().settled, "running"),
         ),
         height: await failedBeside((run) =>
-          run.animationOf(["height"], Promise.withResolvers<null>().promise, "running"),
+          run.animationOf(["height"], stubPromise().settled, "running"),
         ),
         outline: await failedBeside((run) =>
-          run.animationOf(["outlineWidth"], Promise.withResolvers<null>().promise, "paused"),
+          run.animationOf(["outlineWidth"], stubPromise().settled, "paused"),
         ),
         transition: await failedBeside((run) =>
-          run.transitionOf("background-color", Promise.withResolvers<null>().promise, "running"),
+          run.transitionOf("background-color", stubPromise().settled, "running"),
         ),
       },
       { background: true, height: true, outline: true, transition: false },
@@ -10886,10 +10905,10 @@ describe("the frame's boot, run", () => {
   it("checks the pins a mutation calls for only once the transitions running then have ended: CLEAN i10r4's deferral on the mutation path", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
     const run = ran(scriptOf(page.html), `#${nonce}`, true, "");
-    const fade = Promise.withResolvers<null>();
+    const fade = stubPromise();
 
     dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
-    run.running.push(run.transitionOf("background-color", fade.promise, "running"));
+    run.running.push(run.transitionOf("background-color", fade.settled, "running"));
     run.overflows.add("body");
     run.outranked.set("body:height", "200px");
 
@@ -10906,7 +10925,7 @@ describe("the frame's boot, run", () => {
     };
 
     run.running.splice(0);
-    fade.resolve(null);
+    fade.settle();
     await setImmediate();
 
     assert.deepStrictEqual(

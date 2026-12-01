@@ -283,6 +283,35 @@ const specimenChromeProperties: ReadonlyArray<RestrictedProperty> = [
 }));
 
 /**
+ * The properties frame-parent's and the hydrated PCI's suites never read beside Chrome's: a suite
+ * there waits on a PCI's frame through `#specimen/ui/frame-messages.ts` alone, whose wait an error
+ * the suite did not plant ends by name, so a silenced frame fails rather than hangs (CLEAN's
+ * `Promise.try` kill on frame-parent, stopped at 31 minutes, 2026-11-28).
+ */
+const frameWaitProperties: ReadonlyArray<RestrictedProperty> = [
+  ...specimenChromeProperties,
+  ...[{ property: "waitForFunction" }, { property: "waitForEvent" }].map((restricted) => ({
+    ...restricted,
+    message:
+      "A suite waits on a PCI's frame through #specimen/ui/frame-messages.ts alone, whose wait an error the suite did not plant ends by name, so a silenced frame fails rather than hangs.",
+  })),
+];
+
+/**
+ * The property the boot's vm suite never reads: it waits for a frame's message through `postedBy`
+ * alone, which fails by name once the frame goes quiet without it, and a stub's own promise is
+ * `#plate/test/stub-promise.ts`'s.
+ */
+const bootWaitProperties: ReadonlyArray<RestrictedProperty> = [
+  {
+    message:
+      "The boot's vm suite waits for a frame's message through postedBy alone, which fails by name once the frame goes quiet without it; a stub's own promise is #plate/test/stub-promise.ts's.",
+    object: "Promise",
+    property: "withResolvers",
+  },
+];
+
+/**
  * Plate's modules outside `src/ui/` that a `"use client"` module loads, and so a page, by path from
  * the repository's root, derived as the configuration loads by the root's one reader of plate's
  * module graph (`plateClientModulesOf`): every `"use client"` module, and every module reached from
@@ -403,6 +432,13 @@ const restrictions: ReadonlyArray<Restriction> = [
     restrictedProperties: specimenChromeProperties,
   },
   importsOn(["packages/specimen/src/ui/chrome.ts"], coreRefusesAlpha),
+  {
+    ...importsOn(
+      ["packages/specimen/src/ui/frame-parent.test.ts", "packages/specimen/src/ui/portable-custom.test.ts"],
+      coreRefusesAlpha,
+    ),
+    restrictedProperties: frameWaitProperties,
+  },
   importsOn(["packages/ledger/", "packages/pantry/"], joined(serverRefusesUi, coreRefusesAlpha)),
   {
     ...importsOn(["packages/processing/src/"], joined(coreRefusesAlpha, effectFreeImports)),
@@ -450,6 +486,10 @@ const restrictions: ReadonlyArray<Restriction> = [
     ["packages/plate/src/test/", ...pathsOf("packages/plate/src/**/*.test.{ts,tsx}")],
     coreRefusesAlpha,
   ),
+  {
+    ...importsOn(["packages/plate/src/ui/portable-custom/frame-boot.test.ts"], coreRefusesAlpha),
+    restrictedProperties: bootWaitProperties,
+  },
   importsOn(plateClientModules, joined(coreRefusesAlpha, plateCore, pageLoadsLittle)),
   ...pathsOf("packages/*/src/alpha").map((folder) => alphaFolder(`${folder}/`)),
   importsOn(["packages/checks/"], nothing),

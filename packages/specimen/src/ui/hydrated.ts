@@ -39,6 +39,7 @@ import { Digest } from "effect/crypto";
 import type { BrowserContext, ConsoleMessage, Frame, Page, Request } from "playwright-core";
 import { chromeFor, floorRealm } from "#specimen/ui/chrome.ts";
 import { createElement } from "react";
+import { watched } from "#specimen/ui/frame-messages.ts";
 import { renderToString } from "react-dom/server";
 import type { Responses as ResponseValues } from "@qti-pie/plate";
 import { solution, startingResponses } from "@qti-pie/plate";
@@ -1141,8 +1142,9 @@ const openedAt = (
   address: string,
 ): Effect.Effect<Hydrated, HydrationFailure, Scope.Scope> =>
   Effect.gen(function* opening() {
-    const page = yield* Effect.acquireRelease(launched.page(context), (opened) =>
-      Effect.promise(() => opened.close()),
+    const page = yield* Effect.acquireRelease(
+      Effect.map(launched.page(context), watched),
+      (opened) => Effect.promise(() => opened.close()),
     );
     const thrown: string[] = [];
     /**
