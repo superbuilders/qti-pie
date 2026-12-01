@@ -98,49 +98,6 @@ const interactionName = regex("^qti-[a-z-]+-interaction$");
 const isInteraction = (name: string): boolean => interactionName.test(name);
 
 /**
- * One start, end or empty-element tag: its name as written and without its prefix, where its
- * attributes stand (read only where a reader asks for one, {@link attributeOf}), and where it
- * starts and ends.
- */
-interface Tag {
-  readonly kind: "tag";
-  readonly close: boolean;
-  readonly empty: boolean;
-  readonly qualified: string;
-  readonly name: string;
-  readonly attributesFrom: number;
-  readonly attributesTo: number;
-  readonly start: number;
-  readonly end: number;
-}
-
-/**
- * A CDATA section and its text, or a comment, processing instruction or declaration, which carries
- * nothing any reader reads.
- */
-interface Passage {
-  readonly kind: "cdata" | "passed";
-  readonly text: string;
-  readonly start: number;
-  readonly end: number;
-}
-
-/**
- * Where the markup is not XML: a `<` that opens no tag and no passage, or a passage that never
- * ends, which ends the read.
- */
-interface Broken {
-  readonly kind: "broken";
-  readonly start: number;
-  readonly end: number;
-}
-
-/**
- * One token of markup.
- */
-type Token = Tag | Passage | Broken;
-
-/**
  * Whether the code unit at a place is XML's space: a space, a tab, a line feed or a carriage
  * return.
  */
@@ -180,11 +137,84 @@ const endsAttributeName = (code: number): boolean =>
   code === 0x27;
 
 /**
- * The tag at `start`, a `<` that opens no passage, or `undefined` when none stands there: XML's
- * start, end and empty-element tags, each attribute a name, `=` and a quoted value, separated from
- * the name before it by space. It never reads past the next `<`, which no tag holds.
+ * The kinds of token, each a code: a start tag, an end tag, an empty-element tag, a CDATA section,
+ * a passage every reader passes over (a comment, a processing instruction, a declaration), and
+ * broken markup (a `<` that opens no token, or a passage that never ends).
  */
-function tagAt(xml: string, start: number): Tag | undefined {
+const startTag = 0;
+const endTag = 1;
+const emptyTag = 2;
+const cdataSection = 3;
+const passedOver = 4;
+const broken = 5;
+
+/**
+ * An item's tokens, in order, as columns of numbers: each token's kind, where it starts and ends,
+ * and for a tag where its name as written starts, where its name without its prefix starts, where
+ * its name ends (its attributes start there) and where its attributes end. Numbers, not an object
+ * a token, so a read allocates a few arrays for the whole item and its cost grows with the item
+ * alone, not with the collector's work over many small objects.
+ */
+interface Tokens {
+  readonly count: number;
+  readonly kinds: Uint8Array;
+  readonly starts: Int32Array;
+  readonly ends: Int32Array;
+  readonly names: Int32Array;
+  readonly locals: Int32Array;
+  readonly nameEnds: Int32Array;
+  readonly attributesTo: Int32Array;
+}
+
+/**
+ * Whether a kind of token is a tag.
+ */
+const isTag = (kind: number | undefined): boolean =>
+  kind === startTag || kind === endTag || kind === emptyTag;
+
+/**
+ * Whether token `i` is a tag whose name without its prefix is `name`.
+ */
+const nameIs = (xml: string, tokens: Tokens, i: number, name: string): boolean => {
+  const local = tokens.locals[i] ?? 0;
+  return (
+    isTag(tokens.kinds[i]) &&
+    (tokens.nameEnds[i] ?? 0) - local === name.length &&
+    xml.startsWith(name, local)
+  );
+};
+
+/**
+ * Token `i`'s name without its prefix.
+ */
+const localNameOf = (xml: string, tokens: Tokens, i: number): string =>
+  xml.slice(tokens.locals[i], tokens.nameEnds[i]);
+
+/**
+ * Whether tokens `i` and `j` are tags of the same name as written.
+ */
+function sameName(xml: string, tokens: Tokens, i: number, j: number): boolean {
+  const a = tokens.names[i] ?? 0;
+  const b = tokens.names[j] ?? 0;
+  const length = (tokens.nameEnds[i] ?? 0) - a;
+  if ((tokens.nameEnds[j] ?? 0) - b !== length) {
+    return false;
+  }
+  for (let k = 0; k < length; k += 1) {
+    if (xml.charCodeAt(a + k) !== xml.charCodeAt(b + k)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Where the tag at `start` ends, a `<` that opens no passage, writing its columns into token
+ * `index`, or `-1` when no tag stands there: XML's start, end and empty-element tags, each
+ * attribute a name, `=` and a quoted value, separated from the name before it by space. It never
+ * reads past the next `<`, which no tag holds.
+ */
+function tagAt(xml: string, start: number, tokens: Tokens, index: number): number {
   let at = start + 1;
   const close = xml.charCodeAt(at) === 0x2f;
   if (close) {
@@ -192,13 +222,16 @@ function tagAt(xml: string, start: number): Tag | undefined {
   }
   const nameStart = at;
   if (!isNameStart(xml.charCodeAt(at))) {
-    return undefined;
+    return -1;
   }
+  let local = at;
   while (isNameCharacter(xml.charCodeAt(at))) {
+    if (xml.charCodeAt(at) === 0x3a) {
+      local = at + 1;
+    }
     at += 1;
   }
-  const qualified = xml.slice(nameStart, at);
-  const attributesFrom = at;
+  const nameEnd = at;
   for (;;) {
     const spaced = isSpace(xml.charCodeAt(at));
     while (isSpace(xml.charCodeAt(at))) {
@@ -207,20 +240,17 @@ function tagAt(xml: string, start: number): Tag | undefined {
     const next = xml.charCodeAt(at);
     const empty = next === 0x2f && !close && xml.charCodeAt(at + 1) === 0x3e;
     if (next === 0x3e || empty) {
-      return {
-        attributesFrom,
-        attributesTo: at,
-        close,
-        empty,
-        end: at + (empty ? 2 : 1),
-        kind: "tag",
-        name: qualified.slice(qualified.indexOf(":") + 1),
-        qualified,
-        start,
-      };
+      tokens.kinds[index] = close ? endTag : empty ? emptyTag : startTag;
+      tokens.starts[index] = start;
+      tokens.ends[index] = at + (empty ? 2 : 1);
+      tokens.names[index] = nameStart;
+      tokens.locals[index] = local;
+      tokens.nameEnds[index] = nameEnd;
+      tokens.attributesTo[index] = at;
+      return at + (empty ? 2 : 1);
     }
     if (Number.isNaN(next) || next === 0x3c || close || !spaced) {
-      return undefined;
+      return -1;
     }
     const attributeStart = at;
     while (!endsAttributeName(xml.charCodeAt(at))) {
@@ -231,7 +261,7 @@ function tagAt(xml: string, start: number): Tag | undefined {
       at += 1;
     }
     if (!named || xml.charCodeAt(at) !== 0x3d) {
-      return undefined;
+      return -1;
     }
     at += 1;
     while (isSpace(xml.charCodeAt(at))) {
@@ -239,15 +269,14 @@ function tagAt(xml: string, start: number): Tag | undefined {
     }
     const quote = xml.charCodeAt(at);
     if (quote !== 0x22 && quote !== 0x27) {
-      return undefined;
+      return -1;
     }
-    const valueStart = at + 1;
-    at = valueStart;
+    at += 1;
     while (at < xml.length && xml.charCodeAt(at) !== quote && xml.charCodeAt(at) !== 0x3c) {
       at += 1;
     }
     if (xml.charCodeAt(at) !== quote) {
-      return undefined;
+      return -1;
     }
     at += 1;
   }
@@ -258,15 +287,15 @@ function tagAt(xml: string, start: number): Tag | undefined {
  * text is read, or passed over.
  */
 interface PassageKind {
-  readonly kind: Passage["kind"];
+  readonly kind: typeof cdataSection | typeof passedOver;
   readonly opener: string;
   readonly closer: string;
 }
 
-const comment: PassageKind = { closer: "-->", kind: "passed", opener: "<!--" };
-const cdata: PassageKind = { closer: "]]>", kind: "cdata", opener: "<![CDATA[" };
-const instruction: PassageKind = { closer: "?>", kind: "passed", opener: "<?" };
-const declaration: PassageKind = { closer: ">", kind: "passed", opener: "<!" };
+const comment: PassageKind = { closer: "-->", kind: passedOver, opener: "<!--" };
+const cdata: PassageKind = { closer: "]]>", kind: cdataSection, opener: "<![CDATA[" };
+const instruction: PassageKind = { closer: "?>", kind: passedOver, opener: "<?" };
+const declaration: PassageKind = { closer: ">", kind: passedOver, opener: "<!" };
 
 /**
  * The passage a `<!` or `<?` at `start` opens, or `undefined` where the `<` opens none.
@@ -290,33 +319,46 @@ function passageAt(xml: string, start: number): PassageKind | undefined {
  * Every token of `xml`, in order, in one pass: each found from the last one's end. A `<` that
  * opens no token is broken markup and the scan goes on from the next `<`; a passage that never
  * ends is broken markup that ends the read, since no later passage of its kind could end either.
+ * The columns are as long as the markup has `<`s, the most tokens it can hold.
  */
-function tokensIn(xml: string): ReadonlyArray<Token> {
-  const tokens: Array<Token> = [];
+function tokensIn(xml: string): Tokens {
+  let most = 0;
+  for (let at = xml.indexOf("<"); at !== -1; at = xml.indexOf("<", at + 1)) {
+    most += 1;
+  }
+  const columns = {
+    attributesTo: new Int32Array(most),
+    ends: new Int32Array(most),
+    kinds: new Uint8Array(most),
+    locals: new Int32Array(most),
+    nameEnds: new Int32Array(most),
+    names: new Int32Array(most),
+    starts: new Int32Array(most),
+  };
+  const scratch: Tokens = { ...columns, count: 0 };
+  let count = 0;
   let at = xml.indexOf("<");
   while (at !== -1) {
     const passage = passageAt(xml, at);
     if (passage === undefined) {
-      const tag = tagAt(xml, at);
-      tokens.push(tag ?? { end: at + 1, kind: "broken", start: at });
-      at = xml.indexOf("<", tag === undefined ? at + 1 : tag.end);
+      const end = tagAt(xml, at, scratch, count);
+      if (end === -1) {
+        columns.kinds[count] = broken;
+        columns.starts[count] = at;
+        columns.ends[count] = at + 1;
+      }
+      count += 1;
+      at = xml.indexOf("<", end === -1 ? at + 1 : end);
     } else {
       const closed = xml.indexOf(passage.closer, at + passage.opener.length);
-      if (closed === -1) {
-        tokens.push({ end: xml.length, kind: "broken", start: at });
-        return tokens;
-      }
-      const end = closed + passage.closer.length;
-      tokens.push({
-        end,
-        kind: passage.kind,
-        start: at,
-        text: xml.slice(at + passage.opener.length, closed),
-      });
-      at = xml.indexOf("<", end);
+      columns.kinds[count] = closed === -1 ? broken : passage.kind;
+      columns.starts[count] = at;
+      columns.ends[count] = closed === -1 ? xml.length : closed + passage.closer.length;
+      count += 1;
+      at = closed === -1 ? -1 : xml.indexOf("<", closed + passage.closer.length);
     }
   }
-  return tokens;
+  return { ...columns, count };
 }
 
 /**
@@ -331,10 +373,29 @@ const isXmlCharacter = (point: number): boolean =>
   (point >= 0x10000 && point <= 0x10ffff);
 
 /**
- * The longest reference this reader decodes with its `&` and `;`, `&#x10FFFF;`: a `;` farther
- * from its `&` ends no reference.
+ * Where the reference that the `&` at `amp` opens ends, its `;`, relative to the `&`, or `-1`
+ * where it opens none: `&` then a name, `#` and decimal digits, or `#x` and hexadecimal digits,
+ * then `;`, however many digits it writes. A run of name characters or digits holds no `&`, so the
+ * runs scanned for every `&` of a text are disjoint and the scan is linear in the text.
  */
-const longestReference = 10;
+function referenceEnd(text: string, amp: number): number {
+  let at = amp + 1;
+  const hex = text.startsWith("#x", at);
+  const numeric = hex || text.charCodeAt(at) === 0x23;
+  at += hex ? 2 : numeric ? 1 : 0;
+  const isPart = (code: number): boolean =>
+    hex
+      ? (code >= 0x30 && code <= 0x39) ||
+        (code >= 0x41 && code <= 0x46) ||
+        (code >= 0x61 && code <= 0x66)
+      : numeric
+        ? code >= 0x30 && code <= 0x39
+        : isNameCharacter(code);
+  while (isPart(text.charCodeAt(at))) {
+    at += 1;
+  }
+  return text.charCodeAt(at) === 0x3b ? at - amp : -1;
+}
 
 /**
  * XML's five predefined entities, by name.
@@ -379,13 +440,14 @@ function pointOf(body: string): number | undefined {
 /**
  * Text as XML reads it: its five predefined entities and its character references decoded, any
  * other `&` kept as written; `undefined` when a character reference names no XML character, which
- * makes the text ill-formed. One pass: each `&`'s `;` is looked for within the longest reference.
+ * makes the text ill-formed. One pass: each `&`'s `;` is looked for past the run it opens
+ * ({@link referenceEnd}).
  */
 function decoded(text: string): string | undefined {
   let out = "";
   let cursor = 0;
   for (let amp = text.indexOf("&"); amp !== -1; amp = text.indexOf("&", amp + 1)) {
-    const semicolon = text.slice(amp, amp + longestReference).indexOf(";");
+    const semicolon = referenceEnd(text, amp);
     const body = semicolon === -1 ? "" : text.slice(amp + 1, amp + semicolon);
     const point = pointOf(body);
     if (Number.isNaN(point)) {
@@ -402,18 +464,23 @@ function decoded(text: string): string | undefined {
 }
 
 /**
- * Every attribute of a tag as written, each name and its value still encoded, read from where the
- * tokenizer found them: it admitted only a name, `=` and a quoted value for each, so each is read
- * by those three steps.
+ * Every attribute of tag `i` as written, each name and its value still encoded, read from where
+ * the tokenizer found them: it admitted only a name, `=` and a quoted value for each, so each is
+ * read by those three steps.
  */
-function attributesOf(xml: string, tag: Tag): ReadonlyArray<readonly [string, string]> {
+function attributesOf(
+  xml: string,
+  tokens: Tokens,
+  i: number,
+): ReadonlyArray<readonly [string, string]> {
   const attributes: Array<readonly [string, string]> = [];
-  let at = tag.attributesFrom;
+  const to = tokens.attributesTo[i] ?? 0;
+  let at = tokens.nameEnds[i] ?? 0;
   for (;;) {
     while (isSpace(xml.charCodeAt(at))) {
       at += 1;
     }
-    if (at >= tag.attributesTo) {
+    if (at >= to) {
       return attributes;
     }
     const nameFrom = at;
@@ -434,11 +501,11 @@ function attributesOf(xml: string, tag: Tag): ReadonlyArray<readonly [string, st
 }
 
 /**
- * One attribute of a tag, by its exact name, decoded as XML reads it; `undefined` where the tag has
- * none or its value is ill-formed.
+ * One attribute of tag `i`, by its exact name, decoded as XML reads it; `undefined` where the tag
+ * has none or its value is ill-formed.
  */
-function attributeOf(xml: string, tag: Tag, name: string): string | undefined {
-  const found = attributesOf(xml, tag).find(([attribute]) => attribute === name);
+function attributeOf(xml: string, tokens: Tokens, i: number, name: string): string | undefined {
+  const found = attributesOf(xml, tokens, i).find(([attribute]) => attribute === name);
   return found === undefined ? undefined : decoded(found[1]);
 }
 
@@ -446,7 +513,7 @@ function attributeOf(xml: string, tag: Tag, name: string): string | undefined {
  * Whether the `&` at `amp` opens no character reference, or one that names an XML character.
  */
 function referenceHolds(xml: string, amp: number): boolean {
-  const semicolon = xml.slice(amp, amp + longestReference).indexOf(";");
+  const semicolon = referenceEnd(xml, amp);
   return semicolon === -1 || !Number.isNaN(pointOf(xml.slice(amp + 1, amp + semicolon)));
 }
 
@@ -456,17 +523,17 @@ function referenceHolds(xml: string, amp: number): boolean {
  * The text of a CDATA section, a comment or an instruction holds no reference. One walk of the
  * markup's `&`s beside its tokens.
  */
-function wellFormed(xml: string, tokens: ReadonlyArray<Token>): boolean {
-  if (tokens.some((token) => token.kind === "broken")) {
+function wellFormed(xml: string, tokens: Tokens): boolean {
+  if (tokens.kinds.subarray(0, tokens.count).includes(broken)) {
     return false;
   }
   let next = 0;
   for (let amp = xml.indexOf("&"); amp !== -1; amp = xml.indexOf("&", amp + 1)) {
-    while ((tokens[next]?.end ?? Number.POSITIVE_INFINITY) <= amp) {
+    while (next < tokens.count && (tokens.ends[next] ?? 0) <= amp) {
       next += 1;
     }
-    const token = tokens[next];
-    const passed = token !== undefined && token.kind !== "tag" && token.start <= amp;
+    const passed =
+      next < tokens.count && !isTag(tokens.kinds[next]) && (tokens.starts[next] ?? 0) <= amp;
     if (!passed && !referenceHolds(xml, amp)) {
       return false;
     }
@@ -481,14 +548,16 @@ function wellFormed(xml: string, tokens: ReadonlyArray<Token>): boolean {
 export const ownKey = (record: object, key: string): boolean => Object.hasOwn(record, key);
 
 /**
- * Every catalog a start or empty-element tag among the tokens names with `data-catalog-idref`.
+ * Every catalog a start or empty-element tag among the tokens `indices` names with
+ * `data-catalog-idref`.
  */
-function catalogsOf(xml: string, tokens: Iterable<Token>): Set<string> {
+function catalogsOf(xml: string, tokens: Tokens, indices: Iterable<number>): Set<string> {
   const named = new Set<string>();
-  for (const token of tokens) {
+  for (const i of indices) {
+    const kind = tokens.kinds[i];
     const catalog =
-      token.kind === "tag" && !token.close
-        ? attributeOf(xml, token, "data-catalog-idref")
+      kind === startTag || kind === emptyTag
+        ? attributeOf(xml, tokens, i, "data-catalog-idref")
         : undefined;
     if (catalog !== undefined && catalog !== "") {
       named.add(catalog);
@@ -498,10 +567,21 @@ function catalogsOf(xml: string, tokens: Iterable<Token>): Set<string> {
 }
 
 /**
+ * The indices of every token, in order.
+ */
+function* every(tokens: Tokens): Generator<number> {
+  for (let i = 0; i < tokens.count; i += 1) {
+    yield i;
+  }
+}
+
+/**
  * Every catalog an element of `fragment` names with `data-catalog-idref`.
  */
-export const catalogsNamedIn = (fragment: string): Set<string> =>
-  catalogsOf(fragment, tokensIn(fragment));
+export function catalogsNamedIn(fragment: string): Set<string> {
+  const tokens = tokensIn(fragment);
+  return catalogsOf(fragment, tokens, every(tokens));
+}
 
 /**
  * A recording a player may play: an http(s) URL, and nothing else (javascript:, data:, a relative
@@ -516,7 +596,7 @@ const isPlayable = (url: string): boolean => playable.test(url);
  */
 function spokenOf(
   rawXml: string,
-  tokens: Iterable<Token>,
+  tokens: Tokens,
   ids: ReadonlySet<string>,
 ): Record<string, string> {
   const found: Record<string, string> = {};
@@ -526,13 +606,21 @@ function spokenOf(
   let catalog: string | undefined;
   let spoken = false;
   let file: { readonly from: number; readonly text: string } | undefined;
-  for (const token of tokens) {
+  for (let i = 0; i < tokens.count; i += 1) {
+    const kind = tokens.kinds[i];
+    const start = tokens.starts[i] ?? 0;
+    const end = tokens.ends[i] ?? 0;
     if (file !== undefined) {
-      const text = decoded(rawXml.slice(file.from, token.start));
-      if (token.kind !== "tag" && text !== undefined) {
+      const text = decoded(rawXml.slice(file.from, start));
+      if (!isTag(kind) && text !== undefined) {
         file = {
-          from: token.end,
-          text: file.text + text + (token.kind === "cdata" ? token.text : ""),
+          from: end,
+          text:
+            file.text +
+            text +
+            (kind === cdataSection
+              ? rawXml.slice(start + cdata.opener.length, end - cdata.closer.length)
+              : ""),
         };
         continue;
       }
@@ -549,18 +637,20 @@ function spokenOf(
         spoken = false;
       }
     }
-    if (token.kind !== "tag") {
+    if (!isTag(kind)) {
       continue;
     }
-    if (token.name === "qti-catalog") {
-      const id = token.close ? undefined : attributeOf(rawXml, token, "id");
+    if (nameIs(rawXml, tokens, i, "qti-catalog")) {
+      const id = kind === endTag ? undefined : attributeOf(rawXml, tokens, i, "id");
       catalog = id !== undefined && ids.has(id) && !ownKey(found, id) ? id : undefined;
       spoken = false;
-    } else if (token.name === "qti-card") {
+    } else if (nameIs(rawXml, tokens, i, "qti-card")) {
       spoken =
-        !token.close && catalog !== undefined && attributeOf(rawXml, token, "support") === "spoken";
-    } else if (token.name === "qti-file-href" && !token.close && !token.empty && spoken) {
-      file = { from: token.end, text: "" };
+        kind !== endTag &&
+        catalog !== undefined &&
+        attributeOf(rawXml, tokens, i, "support") === "spoken";
+    } else if (nameIs(rawXml, tokens, i, "qti-file-href") && kind === startTag && spoken) {
+      file = { from: end, text: "" };
     }
   }
   return found;
@@ -594,20 +684,26 @@ interface Span {
 }
 
 /**
- * The feedback spans among the tokens, outermost, disjoint and in order: the tags paired first and
- * only the outermost paired spans kept. A closing tag pairs with the nearest open tag of its kind,
- * and open tags above that one were never closed and pair with nothing, so a feedback element
- * nested in another goes with its parent and an opening tag with no partner stays as written.
+ * The feedback spans among tokens `from` to `to`, outermost, disjoint and in order: the tags paired
+ * first and only the outermost paired spans kept. A closing tag pairs with the nearest open tag of
+ * its kind, and open tags above that one were never closed and pair with nothing, so a feedback
+ * element nested in another goes with its parent and an opening tag with no partner stays as
+ * written.
  */
-function feedbackOf(tokens: ReadonlyArray<Token>): ReadonlyArray<Span> {
+function feedbackOf(xml: string, tokens: Tokens, from: number, to: number): ReadonlyArray<Span> {
   const open: ReadonlyArray<Array<number>> = feedbackKinds.map((): Array<number> => []);
   const spans: Array<Span> = [];
-  for (const token of tokens) {
-    const starts = token.kind === "tag" ? open[feedbackKinds.indexOf(token.name)] : undefined;
-    if (token.kind !== "tag" || starts === undefined) {
+  for (let i = from; i < to; i += 1) {
+    const kind = tokens.kinds[i];
+    const starts = isTag(kind)
+      ? open[feedbackKinds.findIndex((name) => nameIs(xml, tokens, i, name))]
+      : undefined;
+    if (starts === undefined) {
       continue;
     }
-    if (token.close) {
+    const start = tokens.starts[i] ?? 0;
+    const end = tokens.ends[i] ?? 0;
+    if (kind === endTag) {
       const partner = starts.pop();
       if (partner === undefined) {
         continue;
@@ -620,11 +716,11 @@ function feedbackOf(tokens: ReadonlyArray<Token>): ReadonlyArray<Span> {
       while (spans.length > 0 && (spans.at(-1)?.start ?? -1) > partner) {
         spans.pop();
       }
-      spans.push({ end: token.end, start: partner });
-    } else if (token.empty) {
-      spans.push({ end: token.end, start: token.start });
+      spans.push({ end, start: partner });
+    } else if (kind === emptyTag) {
+      spans.push({ end, start });
     } else {
-      starts.push(token.start);
+      starts.push(start);
     }
   }
   return spans;
@@ -632,13 +728,13 @@ function feedbackOf(tokens: ReadonlyArray<Token>): ReadonlyArray<Span> {
 
 /**
  * An item's body as the child is shown it, read from the item's tokens: where its markup starts
- * and ends, its feedback, and its tokens but the feedback's, each in the item's offsets.
+ * and ends, its feedback, and the indices of its tokens but the feedback's.
  */
 interface Shown {
   readonly start: number;
   readonly end: number;
   readonly feedback: ReadonlyArray<Span>;
-  readonly tokens: ReadonlyArray<Token>;
+  readonly kept: Int32Array;
 }
 
 /**
@@ -646,30 +742,42 @@ interface Shown {
  * end tag of a body after it, its feedback and the tokens the feedback does not hold; `undefined`
  * when the item has no body.
  */
-function shownOf(tokens: ReadonlyArray<Token>): Shown | undefined {
-  const open = tokens.findIndex(
-    (token) =>
-      token.kind === "tag" && token.name === "qti-item-body" && !token.close && !token.empty,
-  );
-  const close = tokens.findIndex(
-    (token, at) =>
-      at > open && token.kind === "tag" && token.name === "qti-item-body" && token.close,
-  );
-  const [first, last] = [tokens[open], tokens[close]];
-  if (open === -1 || close === -1 || first === undefined || last === undefined) {
+function shownOf(xml: string, tokens: Tokens): Shown | undefined {
+  let open = -1;
+  let close = -1;
+  for (let i = 0; i < tokens.count && close === -1; i += 1) {
+    if (nameIs(xml, tokens, i, "qti-item-body")) {
+      if (open === -1 && tokens.kinds[i] === startTag) {
+        open = i;
+      } else if (open !== -1 && tokens.kinds[i] === endTag) {
+        close = i;
+      }
+    }
+  }
+  if (close === -1) {
     return undefined;
   }
-  const inside = tokens.slice(open + 1, close);
-  const feedback = feedbackOf(inside);
+  const feedback = feedbackOf(xml, tokens, open + 1, close);
+  const kept = new Int32Array(close - open - 1);
+  let length = 0;
   let next = 0;
-  const kept = inside.filter((token) => {
-    while ((feedback[next]?.end ?? Number.POSITIVE_INFINITY) <= token.start) {
+  for (let i = open + 1; i < close; i += 1) {
+    const start = tokens.starts[i] ?? 0;
+    while ((feedback[next]?.end ?? Number.POSITIVE_INFINITY) <= start) {
       next += 1;
     }
     const span = feedback[next];
-    return span === undefined || token.start < span.start;
-  });
-  return { end: last.start, feedback, start: first.end, tokens: kept };
+    if (span === undefined || start < span.start) {
+      kept[length] = i;
+      length += 1;
+    }
+  }
+  return {
+    end: tokens.starts[close] ?? 0,
+    feedback,
+    kept: kept.subarray(0, length),
+    start: tokens.ends[open] ?? 0,
+  };
 }
 
 /**
@@ -695,100 +803,104 @@ function shownText(rawXml: string, shown: Shown, start: number, end: number): st
  * of the first end tag of a body after it.
  */
 export function shownItemBody(rawXml: string): string | undefined {
-  const shown = shownOf(tokensIn(rawXml));
+  const shown = shownOf(rawXml, tokensIn(rawXml));
   return shown === undefined ? undefined : shownText(rawXml, shown, shown.start, shown.end);
 }
 
 /**
- * A child of the body: its name, its span, the interactions it is or holds, and the outermost
- * ones' spans inside it.
+ * A child of the body that is or holds interactions: whether it is one itself, its span, the
+ * interactions it is or holds (their names without prefix, in order), and the span of the
+ * outermost of them.
  */
-interface Child {
-  readonly name: string;
+interface Holder {
+  readonly interaction: boolean;
   readonly start: number;
   readonly end: number;
   readonly interactions: ReadonlyArray<string>;
-  readonly held: ReadonlyArray<Span>;
+  readonly held: Span | undefined;
 }
 
 /**
- * The body's children from its shown tokens, or `undefined` when its markup does not nest: every
- * end tag closes the element open last, by the name it was opened with (a stack of the open
- * elements' names).
+ * The children of the body that are or hold interactions, from its shown tokens, or `undefined`
+ * when its markup does not nest: every end tag closes the element open last, by the name it was
+ * opened with (a stack of the open elements' tokens). Children that hold no interaction are walked
+ * and kept as nothing.
  */
-function childrenOf(tokens: ReadonlyArray<Token>): ReadonlyArray<Child> | undefined {
-  const children: Array<Child> = [];
-  const opened: Array<string> = [];
-  let open:
-    | { qualified: string; start: number; interactions: Array<string>; held: Array<Span> }
-    | undefined;
+function holdersOf(
+  xml: string,
+  tokens: Tokens,
+  kept: Int32Array,
+): ReadonlyArray<Holder> | undefined {
+  const holders: Array<Holder> = [];
+  const opened = new Int32Array(kept.length);
+  let depth = 0;
+  let child = { interaction: false, interactions: new Array<string>(), start: 0 };
+  let held: Span | undefined;
   let inner: { start: number; depth: number } | undefined;
-  for (const token of tokens) {
-    if (token.kind !== "tag") {
+  for (const i of kept) {
+    const kind = tokens.kinds[i];
+    if (!isTag(kind)) {
       continue;
     }
-    if (token.close) {
-      if (opened.pop() !== token.qualified) {
+    const start = tokens.starts[i] ?? 0;
+    const end = tokens.ends[i] ?? 0;
+    if (kind === endTag) {
+      depth -= 1;
+      if (depth < 0 || !sameName(xml, tokens, opened[depth] ?? 0, i)) {
         return undefined;
       }
-      if (opened.length === inner?.depth) {
-        open?.held.push({ end: token.end, start: inner.start });
+      if (depth === inner?.depth) {
+        held ??= { end, start: inner.start };
         inner = undefined;
       }
-      if (opened.length === 0 && open !== undefined) {
-        children.push({
-          end: token.end,
-          held: open.held,
-          interactions: open.interactions,
-          name: token.name,
-          start: open.start,
-        });
-        open = undefined;
+      if (depth === 0 && child.interactions.length > 0) {
+        holders.push({ ...child, end, held });
       }
       continue;
     }
-    const interaction = isInteraction(token.name);
-    if (opened.length === 0) {
-      if (token.empty) {
-        children.push({
-          end: token.end,
-          held: [],
-          interactions: interaction ? [token.name] : [],
-          name: token.name,
-          start: token.start,
-        });
-      } else {
-        open = {
-          held: [],
-          interactions: interaction ? [token.name] : [],
-          qualified: token.qualified,
-          start: token.start,
-        };
+    const name = localNameOf(xml, tokens, i);
+    const interaction = isInteraction(name);
+    if (depth === 0) {
+      child = { interaction, interactions: interaction ? [name] : [], start };
+      held = undefined;
+      inner = undefined;
+      if (kind === emptyTag && interaction) {
+        holders.push({ ...child, end, held: undefined });
       }
-    } else if (open !== undefined && interaction) {
-      open.interactions.push(token.name);
-      if (inner === undefined) {
-        if (token.empty) {
-          open.held.push({ end: token.end, start: token.start });
+    } else if (interaction) {
+      child.interactions.push(name);
+      if (inner === undefined && held === undefined) {
+        if (kind === emptyTag) {
+          held = { end, start };
         } else {
-          inner = { depth: opened.length, start: token.start };
+          inner = { depth, start };
         }
       }
     }
-    if (!token.empty) {
-      opened.push(token.qualified);
+    if (kind === startTag) {
+      opened[depth] = i;
+      depth += 1;
     }
   }
-  return opened.length === 0 ? children : undefined;
+  return depth === 0 ? holders : undefined;
 }
 
 /**
  * The shown tokens that stand wholly inside one of the spans.
  */
-const tokensWithin = (tokens: ReadonlyArray<Token>, spans: ReadonlyArray<Span>): Array<Token> =>
-  tokens.filter((token) =>
-    spans.some((span) => token.start >= span.start && token.end <= span.end),
-  );
+function* keptWithin(
+  tokens: Tokens,
+  kept: Int32Array,
+  spans: ReadonlyArray<Span>,
+): Generator<number> {
+  for (const i of kept) {
+    const start = tokens.starts[i] ?? 0;
+    const end = tokens.ends[i] ?? 0;
+    if (spans.some((span) => start >= span.start && end <= span.end)) {
+      yield i;
+    }
+  }
+}
 
 /**
  * The body flow of an item: the body around its one interaction, a block one and a child of
@@ -798,23 +910,22 @@ const tokensWithin = (tokens: ReadonlyArray<Token>, spans: ReadonlyArray<Span>):
  * around that child, which is the `holder`. With nothing around the interaction its parts are
  * absent, and the flow still holds it. `undefined` when the item has no body, when its body holds
  * an interaction beside the one a case takes, when no case fits, when the markup does not nest, or
- * when a character reference in it names no XML character.
+ * when the item is not XML as this reader reads it ({@link wellFormed}).
  *
  * The item is read once into tokens, and every part, and every card a part names, is read from
  * those tokens, so the read is one pass over the markup and a walk of its tokens.
  */
 export function bodyFlow(rawXml: string): BodyFlow | undefined {
   const tokens = tokensIn(rawXml);
-  const shown = shownOf(tokens);
+  const shown = shownOf(rawXml, tokens);
   if (shown === undefined || !wellFormed(rawXml, tokens)) {
     return undefined;
   }
-  const children = childrenOf(shown.tokens);
-  if (children === undefined) {
+  const holders = holdersOf(rawXml, tokens, shown.kept);
+  if (holders === undefined) {
     return undefined;
   }
-  const direct = children.filter((child) => isInteraction(child.name));
-  const holders = children.filter((child) => child.interactions.length > 0);
+  const direct = holders.filter((holder) => holder.interaction);
   const [only] = holders;
   const last = holders.at(-1);
   const one =
@@ -823,7 +934,6 @@ export function bodyFlow(rawXml: string): BodyFlow | undefined {
     !inlineInteractions.has(only.interactions[0] ?? "")
       ? only
       : undefined;
-  const [held] = one?.held ?? [];
   let around: Span;
   let inline: Span | undefined;
   let holder: ReadonlyArray<Span> = [];
@@ -839,11 +949,11 @@ export function bodyFlow(rawXml: string): BodyFlow | undefined {
   ) {
     around = { end: last.end, start: only.start };
     inline = around;
-  } else if (one !== undefined && direct.length === 0 && held !== undefined) {
+  } else if (one?.held !== undefined && direct.length === 0) {
     around = one;
     holder = [
-      { end: held.start, start: one.start },
-      { end: one.end, start: held.end },
+      { end: one.held.start, start: one.start },
+      { end: one.end, start: one.held.end },
     ];
   } else {
     return undefined;
@@ -860,10 +970,15 @@ export function bodyFlow(rawXml: string): BodyFlow | undefined {
       ? ""
       : `${text(heldBefore)}${interactionSlot}${text(heldAfter)}`;
   const inlineText = inline === undefined ? "" : text(inline);
-  const named = catalogsOf(rawXml, tokensWithin(shown.tokens, [beforeSpan, ...holder, afterSpan]));
+  const named = catalogsOf(
+    rawXml,
+    tokens,
+    keptWithin(tokens, shown.kept, [beforeSpan, ...holder, afterSpan]),
+  );
   for (const catalog of catalogsOf(
     rawXml,
-    tokensWithin(shown.tokens, inline === undefined ? [] : [inline]),
+    tokens,
+    keptWithin(tokens, shown.kept, inline === undefined ? [] : [inline]),
   )) {
     if (catalog !== stemCatalog) {
       named.add(catalog);

@@ -101,10 +101,11 @@ const feedbacks = [
 const cards = ["plain", "after a refused file", "cdata", "single quotes"] as const;
 
 /**
- * How the caption names its card: by its catalog as written, or with a character reference for
- * one of its characters.
+ * How the caption names its card: by its catalog as written, with a character reference for one
+ * of its characters, or with one that writes its digits after leading zeros, longer than any
+ * reference needs.
  */
-const namings = ["written", "referenced"] as const;
+const namings = ["written", "referenced", "referenced with leading zeros"] as const;
 
 /**
  * One body of the space.
@@ -181,7 +182,11 @@ const partsOf = (body: Body) => {
       : said(
           body.quote,
           "p",
-          body.naming === "written" ? "audio-longest" : "audio&#x2D;longest",
+          body.naming === "written"
+            ? "audio-longest"
+            : body.naming === "referenced"
+              ? "audio&#x2D;longest"
+              : "audio&#x00000002D;longest",
           "longest",
         );
   const placed =
@@ -491,6 +496,7 @@ const flaws = [
   "null reference in an attribute",
   "reference with no digits in an attribute",
   "reference past Unicode in text",
+  "reference past Unicode after leading zeros",
   "bare < in text",
   "< in an attribute's value",
   "unended comment",
@@ -547,15 +553,17 @@ const flawOf = (flaw: (typeof flaws)[number]): string =>
             ? '<span title="&#x;">x</span>'
             : flaw === "reference past Unicode in text"
               ? "<span>&#1114112;</span>"
-              : flaw === "bare < in text"
-                ? "<span>3 < 4</span>"
-                : flaw === "< in an attribute's value"
-                  ? '<span title="a<b">x</span>'
-                  : flaw === "unended comment"
-                    ? "<span>x</span><!-- never ended"
-                    : flaw === "unended CDATA section"
-                      ? "<span>x</span><![CDATA[ never ended"
-                      : "<span>x</span><?pi never ended";
+              : flaw === "reference past Unicode after leading zeros"
+                ? '<span title="&#x0000000110000;">x</span>'
+                : flaw === "bare < in text"
+                  ? "<span>3 < 4</span>"
+                  : flaw === "< in an attribute's value"
+                    ? '<span title="a<b">x</span>'
+                    : flaw === "unended comment"
+                      ? "<span>x</span><!-- never ended"
+                      : flaw === "unended CDATA section"
+                        ? "<span>x</span><![CDATA[ never ended"
+                        : "<span>x</span><?pi never ended";
 
 /**
  * The item a flaw stands in: a well-formed body of the space with the flaw added in its body or
@@ -620,9 +628,16 @@ const refusedOf = (delivery: (typeof refusedDeliveries)[number]): unknown => ({
 
 /**
  * The sizes a hostile body is read at: a quarter of the largest, and the largest. A read linear in
- * the body spends four times the CPU on the larger; a read quadratic in it, sixteen times.
+ * the body spends four times the CPU on the larger; a read quadratic in it, sixteen times. At these
+ * sizes even the cheapest kind that reads its whole body spends several milliseconds on the
+ * smaller, well above the clock's grain.
  */
-const hostileSizes = [50_000, 200_000] as const;
+const hostileSizes = [200_000, 800_000] as const;
+
+/**
+ * The CPU readings taken of each size, the least counted.
+ */
+const hostileReadings = 5;
 
 /**
  * The most a read of the larger hostile body may cost against the smaller, as a ratio of their CPU.
@@ -630,8 +645,8 @@ const hostileSizes = [50_000, 200_000] as const;
  * @limitKind derived
  * @owner this suite (plate/alpha/body-flow/linear)
  * @unit ratio of CPU milliseconds, the larger body's to the smaller's
- * @scope one hostile kind, each size read three times after a read of each to compile the reader,
- *   the least CPU of the three counted
+ * @scope one hostile kind, each size read {@link hostileReadings} times after a read of each to
+ *   compile the reader, the least CPU of them counted
  * @derivation A linear read of a body four times as large costs four times as much (ratio 4); a
  *   quadratic one, sixteen. Six is the linear ratio with half again for a collection or a cache
  *   miss that lands in one read and not the other, and still well under the quadratic sixteen, so
@@ -662,14 +677,21 @@ const timedFloor = 1;
  * @owner this suite (plate/alpha/body-flow/linear)
  * @unit milliseconds of CPU
  * @scope the larger body's read of one hostile kind
- * @derivation A linear read of 200 KB is tens of milliseconds on any machine the suites run on;
- *   the quadratic reader this law replaced spent 8.6 s on 200 KB of `<?` (RED a7e115cf). One second
- *   separates them with room for a machine ten times slower.
+ * @derivation A linear read of 800 KB is under a hundred milliseconds on any machine the suites
+ *   run on; the quadratic reader this law replaced spent 8.6 s on 200 KB of `<?` (RED a7e115cf),
+ *   so minutes on 800 KB. One second separates them with room for a machine ten times slower.
  */
 const hostileCeiling = 1000;
 
 /**
- * The kinds of hostile body: each repeats its piece to a size of {@link hostileSizes}.
+ * The kinds of hostile body, each grown to a size of {@link hostileSizes} after one interaction.
+ * Broken markup drives the tokenizer: an unclosed instruction, comment, CDATA section or
+ * declaration, an open quote, an attribute with no value, a bare ampersand, an unclosed tag, nested
+ * blocks, feedback heads and body heads. A CDATA section or declaration that never ends ends the
+ * read at once, so those two kinds test only {@link hostileCeiling}. Well-formed markup drives the
+ * later passes: many feedback blocks to pair and cut, many said parts whose distinct cards are
+ * looked up among as many catalogs, a holder with many cells each saying its own card, and many
+ * catalogs no part names.
  */
 const hostileKinds = [
   "<?",
@@ -684,13 +706,66 @@ const hostileKinds = [
   "<qti-feedback-block>",
   "</qti-feedback-block>",
   "<qti-item-body>",
+  "feedback blocks",
+  "said parts",
+  "holder cells",
+  "catalogs",
 ] as const;
 
 /**
- * The hostile body of a kind and a size, inside an item with one interaction.
+ * A hostile kind's piece, repeated to a size, its n-th copy written by `piece(n)`.
  */
-const hostileItemOf = (kind: (typeof hostileKinds)[number], size: number): string =>
-  itemOf(plain, `${blockOf("choice")}${kind.repeat(Math.ceil(size / kind.length))}`);
+const grown = (size: number, piece: (n: number) => string): string => {
+  const copies: Array<string> = [];
+  let length = 0;
+  for (let n = 0; length < size; n += 1) {
+    const next = piece(n);
+    copies.push(next);
+    length += next.length;
+  }
+  return copies.join("");
+};
+
+/**
+ * The hostile item of a kind and a size.
+ */
+const hostileItemOf = (kind: (typeof hostileKinds)[number], size: number): string => {
+  const choice = blockOf("choice");
+  if (kind === "feedback blocks") {
+    return itemOf(
+      plain,
+      `${choice}${grown(size, () => `<qti-feedback-block outcome-identifier="FEEDBACK" identifier="shown" show-hide="show">${said('"', "p", "audio-answer", "a")}</qti-feedback-block>`)}`,
+    );
+  }
+  if (kind === "said parts") {
+    const parts = grown(size / 2, (n) => said('"', "p", `audio-said-${String(n)}`, "said"));
+    const count = parts.split("<p ").length - 1;
+    const saidCards = Array.from({ length: count }, (_, n) =>
+      catalogOf("", `audio-said-${String(n)}`, recording(`said-${String(n)}`), "plain"),
+    ).join("");
+    return itemOf(plain, `${parts}${choice}`).replace(
+      "</qti-catalog-info>",
+      `${saidCards}</qti-catalog-info>`,
+    );
+  }
+  if (kind === "holder cells") {
+    const cells = grown(
+      size,
+      (n) => `<td>${said('"', "span", `audio-cell-${String(n)}`, "Pears")}</td>`,
+    );
+    return itemOf(
+      plain,
+      `<table><tbody><tr><td>${blockOf("hotspot")}</td>${cells}</tr></tbody></table>`,
+    );
+  }
+  if (kind === "catalogs") {
+    const unnamed = grown(size, (n) =>
+      catalogOf("", `audio-unnamed-${String(n)}`, recording(`unnamed-${String(n)}`), "plain"),
+    );
+    return itemOf(plain, choice).replace("</qti-catalog-info>", `${unnamed}</qti-catalog-info>`);
+  }
+  return itemOf(plain, `${choice}${kind.repeat(Math.ceil(size / kind.length))}`);
+};
 
 describe("Alpha's body flow", () => {
   it.effect(
@@ -702,7 +777,7 @@ describe("Alpha's body flow", () => {
           ctx,
           exhaust(
             {
-              box: "every body of a said stem or none, a picture or none, one block interaction a child of the body, in a table's cell between the said axis titles or in a layout row, or a text entry in a paragraph, a said caption or none, a feedback block or none, a comment holding a said part or a stale card or none, the item's elements with a prefix or none, and either quote",
+              box: "every body of a said stem or none, a picture or none, one block interaction a child of the body, in a table's cell between the said axis titles or in a layout row, or text entries in one paragraph, in two or in the said stem's own, a said caption named as written or by a reference, a feedback block of four kinds or none, a comment holding a said part or a stale card or none, the item's elements with a prefix or none, the stem's card plain, after a refused file, in CDATA or single-quoted, and either quote",
               caseHang: Duration.seconds(30),
               coverage: requiredInSpace<BodySituation>(bodySituations),
               generator: drawnBody,
@@ -875,7 +950,7 @@ describe("Alpha's body flow", () => {
         ctx,
         exhaust(
           {
-            box: "a body of 50,000 and of 200,000 characters of an unclosed instruction, comment, CDATA section or declaration, an open quote, an attribute with no value, a bare ampersand, an unclosed tag, nested blocks, feedback heads or body heads, after one interaction",
+            box: "a body of 200,000 and of 800,000 characters, after one interaction, of an unclosed instruction, comment, CDATA section or declaration, an open quote, an attribute with no value, a bare ampersand, an unclosed tag, nested blocks, feedback heads or body heads, or of feedback blocks, said parts with as many catalogs, a holder's said cells, or catalogs no part names",
             caseHang: Duration.seconds(60),
             coverage: requiredInSpace<"read">(["read"] as const),
             generator: (source) => source.draw(element(hostileKinds)),
@@ -891,28 +966,28 @@ describe("Alpha's body flow", () => {
                 catalogsNamedIn(item);
                 spokenCards(item, new Set([stemCatalog]));
               };
-              const leastOfThree = (item: string) =>
+              const leastOf = (item: string) =>
                 Effect.gen(function* leastCpu() {
                   readAll(item);
                   let least = Number.POSITIVE_INFINITY;
-                  for (let run = 0; run < 3; run += 1) {
+                  for (let run = 0; run < hostileReadings; run += 1) {
                     const meter = yield* cpuMeter;
                     readAll(item);
                     least = Math.min(least, yield* meter);
                   }
                   return least;
                 });
-              const small = yield* leastOfThree(smaller ?? "");
-              const large = yield* leastOfThree(larger ?? "");
+              const small = yield* leastOf(smaller ?? "");
+              const large = yield* leastOf(larger ?? "");
 
               c.note("read");
 
               assert.isBelow(
                 large / Math.max(small, timedFloor),
                 linearRatio,
-                `CPU of 200 KB over 50 KB of ${kind}: ${String(large)} ms over ${String(small)} ms`,
+                `CPU of 800 KB over 200 KB of ${kind}: ${String(large)} ms over ${String(small)} ms`,
               );
-              assert.isBelow(large, hostileCeiling, `CPU, in ms, for 200 KB of ${kind}`);
+              assert.isBelow(large, hostileCeiling, `CPU, in ms, for 800 KB of ${kind}`);
             }),
         ),
       ),
