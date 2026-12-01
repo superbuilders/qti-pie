@@ -28,7 +28,7 @@ import type { SourceElement } from "#plate/document/source.ts";
 import type { ByLevel, NodeAt, ParseContext, ReaderKit } from "#plate/interactions/contract.ts";
 import type { BodyNode, Level, ModelLevel, Nodes, RedactedLevel } from "#plate/model/item.ts";
 import type { RedactRecord } from "#plate/model/record.ts";
-import type { Supports } from "#plate/supports.ts";
+import type { Supports } from "@qti-pie/afa-pnp/supports.ts";
 import type { OutcomeView } from "#plate/vocabulary.ts";
 
 /**

@@ -905,7 +905,7 @@ const readingEntries = {
   },
   "pnp-sets": {
     owner:
-      "plate reads a PNP's three sets in `pnpSupportsOf` (`#plate/pnp/supports.ts`), over the profile `@qti-pie/afa-pnp` reads, and `PnpSupports` states them (`#plate/supports.ts`); pantry reads no PNP document",
+      "`@qti-pie/afa-pnp` reads a PNP's three sets in `pnpSupportsOf`, over the profile its reader reads, and `PnpSupports` states them (`packages/afa-pnp/src/supports.ts`); pantry reads no PNP document",
     status: "G",
   },
   "prefix-binding": {

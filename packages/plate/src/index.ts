@@ -24,9 +24,8 @@
  * which texts a box takes at all, its `pattern-mask` among what decides it, as a page's boxes
  * refuse the rest. `restore` reads a record's shown values back, and `solution` gives the item's
  * correct responses as its interactions show them. `assetPaths` names the package files an item
- * body's URL attribute names. `Supports` is the accessibility supports a host enables for one
- * candidate, `<Item>`'s `supports`, and `noSupports` enables none, from which a host enables the
- * spoken support at a reading type, as a candidate's read-aloud setting asks.
+ * body's URL attribute names. `<Item>`'s `supports` is `@qti-pie/afa-pnp`'s `Supports`, the
+ * accessibility supports a host enables for one candidate (`@qti-pie/afa-pnp/supports.ts`).
  *
  * A Portable Custom Interaction runs where the host says: `pciModulesIn` gives each PCI of an item
  * with its module facts as written, `resolvePciModules` resolves them against the package's files
@@ -149,10 +148,6 @@ export type { ItemIdentity } from "#plate/seed.ts";
 export { shuffleSeed, stageOrder } from "#plate/seed.ts";
 
 export { solution } from "#plate/solution.ts";
-
-export type { PnpSupports, Supports } from "#plate/supports.ts";
-
-export { noPnpSupports, noSupports, PnpSupportsSchema, SupportsSchema } from "#plate/supports.ts";
 
 export { openAdmitted } from "#plate/validate/admitted.ts";
 

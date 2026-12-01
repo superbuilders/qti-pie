@@ -17,7 +17,7 @@ import type { Attribute, Element } from "@qti-pie/crust/tree.ts";
 import { XML_NAMESPACE } from "@qti-pie/crust/tree.ts";
 import { writeXmlText } from "@qti-pie/crust/write.ts";
 import { Effect, Result, Schema } from "effect";
-import { PnpDocument, PnpDocumentJson, pnpNamespace } from "#afa-pnp/model.ts";
+import { PnpDocument, pnpNamespace } from "#afa-pnp/model.ts";
 import { readPnpDocument } from "#afa-pnp/read.ts";
 import type { InvalidPnpRule } from "#afa-pnp/read.ts";
 import { everyClass, everyRecord, fixtures } from "#afa-pnp/test/fixtures.ts";
@@ -587,13 +587,6 @@ describe("readPnpDocument against the XSD", () => {
 
       assert.deepStrictEqual(again.success, document);
       assert.strictEqual(Result.getOrThrow(writePnpDocument(again.success)), text);
-
-      const json = Schema.encodeSync(PnpDocumentJson)(document);
-
-      assert.deepStrictEqual(
-        Schema.decodeUnknownSync(PnpDocumentJson)(JSON.parse(JSON.stringify(json))),
-        document,
-      );
       assert.deepStrictEqual(Schema.decodeUnknownSync(PnpDocument)(document), document);
     });
   });

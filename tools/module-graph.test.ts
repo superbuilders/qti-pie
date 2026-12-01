@@ -159,9 +159,9 @@ describe("the modules a page loads, derived from the islands' closure", () => {
     assert.include(modules.get(island) ?? "", '"use client"');
     assert.deepStrictEqual(
       plateClientModulesOf(
-        planted(island, 'import { noSupports } from "#plate/supports.ts";\nnoSupports;'),
+        planted(island, 'import { sha256Hex } from "#plate/digest.ts";\nsha256Hex;'),
       ).filter((module) => !before.has(module)),
-      ["packages/plate/src/supports.ts"],
+      ["packages/plate/src/digest.ts"],
     );
   });
 

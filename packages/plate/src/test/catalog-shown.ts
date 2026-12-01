@@ -19,8 +19,8 @@ import type { copyItemContent } from "#plate/content/modules.ts";
 import type { Showing } from "#plate/model/record.ts";
 import type { Value } from "#plate/model/values.ts";
 import type { redact } from "#plate/redact.ts";
-import { noSupports } from "#plate/supports.ts";
-import type { CatalogSupport, Supports } from "#plate/supports.ts";
+import { noSupports } from "@qti-pie/afa-pnp/supports.ts";
+import type { CatalogSupport, Supports } from "@qti-pie/afa-pnp/supports.ts";
 import type { Accepted } from "#plate/validate/verdict.ts";
 
 /**

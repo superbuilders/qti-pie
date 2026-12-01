@@ -4,7 +4,7 @@
  * @module
  */
 import { Option } from "effect";
-import type { AdditionalTestingTime } from "#afa-pnp/model.ts";
+import type { TestingTimeAllowance } from "#afa-pnp/model.ts";
 
 /**
  * Apply a candidate's additional testing time to a max-time.
@@ -20,17 +20,19 @@ import type { AdditionalTestingTime } from "#afa-pnp/model.ts";
  * the additional time does to a min-time is not stated here.
  *
  * @param maxTime The max-time, in seconds.
- * @param additional The candidate's additional testing time, none when the profile gives none.
+ * @param additional The candidate's additional testing time, none when the profile gives none:
+ *   `PnpSupports.additionalTestingTime` (`supports.ts`), which holds it only while the feature is
+ *   active.
  * @returns The max-time the candidate is allowed, in seconds: `maxTime × multiplier`,
  *   `maxTime + 60 × minutes`, `maxTime` without additional time, or none for unlimited.
  */
 export const maxTimeWithAdditionalTime = (
   maxTime: number,
-  additional: Option.Option<AdditionalTestingTime>,
+  additional: Option.Option<TestingTimeAllowance>,
 ): Option.Option<number> =>
   Option.match(additional, {
     onNone: () => Option.some(maxTime),
-    onSome: ({ allowance }) => {
+    onSome: (allowance) => {
       switch (allowance._tag) {
         case "time-multiplier": {
           return Option.some(maxTime * allowance.multiplier);

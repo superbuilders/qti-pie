@@ -20,7 +20,7 @@ import type { ResponseValue } from "#plate/model/values.ts";
 import { interactionPayload } from "#plate/payload.ts";
 import type { View } from "#plate/payload.ts";
 import type { Redacted, RedactOptions } from "#plate/redact/walk.ts";
-import { noSupports } from "#plate/supports.ts";
+import { noSupports } from "@qti-pie/afa-pnp/supports.ts";
 
 /**
  * The options `<Item>` redacts with for a host that sets no `supports` and no `view`: the

@@ -28,7 +28,7 @@
  * an XSD element default applies only to an element written empty (`<speech-rate/>` is 180), as XML
  * Schema applies it, and an attribute default applies to an absent attribute (`hide-visually` is
  * true). The guide's defaults for an omitted preference (IG §5.2.1.4 to §5.2.1.6, §5.2.2) are its
- * reader's to apply, as plate's `pnpSupportsOf` does.
+ * reader's to apply, as `pnpSupportsOf` (`supports.ts`) does.
  *
  * Every Schema here checks the laws its class carries, so a value one decodes is a value the writer
  * can write and the reader reads back as itself.
@@ -37,7 +37,7 @@
  */
 import { regex } from "arkregex";
 import { Option, Schema } from "effect";
-import { isNcName } from "@qti-pie/crust/text.ts";
+import { nameViolation } from "@qti-pie/crust/names.ts";
 import { isFloatValue } from "#afa-pnp/float.ts";
 
 /**
@@ -66,7 +66,7 @@ export const profileDroppedAttributes = [
  * every pattern: `ext:` then one or more ASCII letters, `|`, `.` or `_` (IM §7.2: "The extensions
  * must be strings that start with the sub-string of 'ext:'"). A hyphen or a digit is no part of it.
  */
-export const extensionPattern = regex("^ext:[a-z|A-Z._]+$", "u");
+export const extensionPattern = regex.as<`ext:${string}`>("^ext:[a-z|A-Z._]+$", "u");
 
 /**
  * An extension of an extensible vocabulary (IM §7.2, ExtensionString; XSD
@@ -85,7 +85,7 @@ export type ExtensionString = typeof ExtensionString.Type;
  * The pattern of `HexDType`, `(#)([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})`, anchored (IM §7.3, Hex: "A
  * data-type that constrains the value to a hex number").
  */
-export const hexPattern = regex("^#(?:[A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$", "u");
+export const hexPattern = regex.as<`#${string}`>("^#(?:[A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$", "u");
 
 /**
  * A colour as a hex number, `#` and three or six hex digits (IM §7.3; XSD `HexDType`).
@@ -96,7 +96,7 @@ export const Hex = Schema.String.check(Schema.isPattern(hexPattern));
  * The pattern of XML Schema's `language`, the type of `xml:lang` beside the empty string
  * (`xml.xsd`; XML Schema 1.0 Part 2 §3.3.3).
  */
-export const languagePattern = regex("^[a-zA-Z]{1,8}(?:-[a-zA-Z0-9]{1,8})*$", "u");
+export const languagePattern: RegExp = regex.as("^[a-zA-Z]{1,8}(?:-[a-zA-Z0-9]{1,8})*$", "u");
 
 /**
  * A language tag, the value of an `xml:lang` that names a language (IM §5.12.1, LanguageMode's
@@ -150,7 +150,7 @@ export const XmlText = Schema.String.check(xmlCharacters);
  */
 export const LocalName = Schema.String.check(
   Schema.makeFilter((name: string) =>
-    isNcName(name)
+    Option.isNone(nameViolation(name, "NCName"))
       ? undefined
       : "a local name is an NCName: a letter or _ first, then no space or colon",
   ),
@@ -162,7 +162,7 @@ export const LocalName = Schema.String.check(
  * environment's descriptions.
  */
 export const NormalizedString = Schema.String.check(
-  Schema.isPattern(regex("^[^\\t\\n\\r]*$", "u")),
+  Schema.isPattern(regex.as("^[^\\t\\n\\r]*$", "u")),
 ).check(xmlCharacters);
 
 /**
@@ -1195,12 +1195,6 @@ export const PnpDocument = Schema.Union([
  * A PNP document (IM §3).
  */
 export type PnpDocument = typeof PnpDocument.Type;
-
-/**
- * The JSON form of a {@link PnpDocument} (IM §3), for a host that stores one: Effect's JSON codec
- * of the Schema, whose decoding checks every law the Schema does.
- */
-export const PnpDocumentJson = Schema.toCodecJson(PnpDocument);
 
 /**
  * The profile that asks for nothing: no support, no set, no extension (IM §4.1, every attribute

@@ -8,8 +8,8 @@ import { array, boolean, constant, element, int, map, oneOf } from "@bjornpagen/
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Duration, Effect, Formatter, Option } from "effect";
-import { catalogSupports } from "#plate/supports.ts";
-import type { CatalogSupport, Supports } from "#plate/supports.ts";
+import { catalogSupports } from "@qti-pie/afa-pnp/supports.ts";
+import type { CatalogSupport, Supports } from "@qti-pie/afa-pnp/supports.ts";
 import { boxHolds } from "#plate/test/box.ts";
 import { tables } from "#plate/validate/tables.ts";
 import {

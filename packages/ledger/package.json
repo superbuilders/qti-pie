@@ -22,6 +22,7 @@
   },
   "dependencies": {
     "@bjornpagen/grizzle": "workspace:*",
+    "@qti-pie/afa-pnp": "workspace:*",
     "@qti-pie/pantry": "workspace:*",
     "@qti-pie/plate": "workspace:*",
     "effect": "catalog:"

@@ -20,7 +20,6 @@
     "./alpha/mastery-gate": "./src/alpha/mastery-gate.ts",
     "./alpha/test-part-modes": "./src/alpha/test-part-modes.ts",
     "./codec": "./src/codec/values.ts",
-    "./pnp": "./src/pnp/supports.ts",
     "./rich-text": "./src/rich-text/xhtml.ts",
     "./speech/key": "./src/speech/key.ts",
     "./speech/qc": "./src/speech/qc.ts",

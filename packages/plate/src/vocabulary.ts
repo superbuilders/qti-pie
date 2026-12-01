@@ -18,7 +18,7 @@ import { regex } from "arkregex";
 import { Option } from "effect";
 import { controlCap } from "#plate/control-cap.ts";
 import type { ModuleKind } from "#plate/interactions/contract.ts";
-import type { Supports } from "#plate/supports.ts";
+import type { Supports } from "@qti-pie/afa-pnp/supports.ts";
 
 /**
  * The eleven QTI base types, as the `base-type` attribute spells them.

@@ -3,7 +3,8 @@
 /**
  * Read-aloud's client island: the control that plays a `spoken` catalog card's recording to a
  * candidate whose supports enable the spoken support (`Supports.readAloud` in
- * `#plate/supports.ts`), beside the part of the item the card's catalog is referenced from.
+ * `@qti-pie/afa-pnp/supports.ts`), beside the part of the item the card's catalog is referenced
+ * from.
  *
  * QTI stores read-aloud as dormant catalog content: "A catalog holds support-specific dormant
  * content that can be made active (a part of the perceivable content presented to the candidate)

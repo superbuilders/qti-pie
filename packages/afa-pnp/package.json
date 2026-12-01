@@ -11,6 +11,7 @@
     "./model.ts": "./src/model.ts",
     "./profile.ts": "./src/profile.ts",
     "./read.ts": "./src/read.ts",
+    "./supports.ts": "./src/supports.ts",
     "./time.ts": "./src/time.ts",
     "./write.ts": "./src/write.ts"
   },
@@ -28,6 +29,7 @@
     "@bjornpagen/devtools": "workspace:*",
     "@bjornpagen/testing": "workspace:*",
     "@effect/vitest": "catalog:",
+    "typescript-5.9": "catalog:",
     "vitest": "catalog:"
   }
 }

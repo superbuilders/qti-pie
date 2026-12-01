@@ -50,8 +50,8 @@ import type { SourceElement } from "#plate/document/source.ts";
 import type { ReaderKit } from "#plate/interactions/contract.ts";
 import { bodyAttributeOf, collapseXmlSpace } from "#plate/model/attributes.ts";
 import type { BodyAttribute, BodyNode, Nodes, RedactedLevel } from "#plate/model/item.ts";
-import { catalogSupports } from "#plate/supports.ts";
-import type { CatalogSupport, ExtensionSupport, Supports } from "#plate/supports.ts";
+import { catalogSupports } from "@qti-pie/afa-pnp/supports.ts";
+import type { CatalogSupport, ExtensionSupport, Supports } from "@qti-pie/afa-pnp/supports.ts";
 
 /**
  * The QTI element Catalog Resources is read from.

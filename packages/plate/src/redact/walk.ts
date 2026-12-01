@@ -68,8 +68,8 @@ import {
   shownBy,
 } from "#plate/redact/print.ts";
 import type { Printer } from "#plate/redact/print.ts";
-import { noSupports } from "#plate/supports.ts";
-import type { Supports } from "#plate/supports.ts";
+import { noSupports } from "@qti-pie/afa-pnp/supports.ts";
+import type { Supports } from "@qti-pie/afa-pnp/supports.ts";
 import type { OutcomeView } from "#plate/vocabulary.ts";
 
 /**

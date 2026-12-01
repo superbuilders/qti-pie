@@ -7,7 +7,7 @@
  */
 import { assert, describe, it } from "@effect/vitest";
 import { Option } from "effect";
-import type { AdditionalTestingTime } from "#afa-pnp/model.ts";
+import type { TestingTimeAllowance } from "#afa-pnp/model.ts";
 import { maxTimeWithAdditionalTime } from "#afa-pnp/time.ts";
 
 /**
@@ -16,9 +16,8 @@ import { maxTimeWithAdditionalTime } from "#afa-pnp/time.ts";
  * @param allowance The allowance.
  * @returns The additional testing time.
  */
-const allowed = (
-  allowance: AdditionalTestingTime["allowance"],
-): Option.Option<AdditionalTestingTime> => Option.some({ allowance, replacesAccessModes: [] });
+const allowed = (allowance: TestingTimeAllowance): Option.Option<TestingTimeAllowance> =>
+  Option.some(allowance);
 
 describe("maxTimeWithAdditionalTime", () => {
   it("multiplies the max-time by a time-multiplier", () => {

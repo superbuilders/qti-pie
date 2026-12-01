@@ -178,7 +178,7 @@ const xsd = "imsqtiv3p0_afa3p0pnp_v1p0.xsd";
  * XML's whitespace characters (XML 1.0 production [3]), the only text an element of element-only
  * content may hold.
  */
-const xmlWhitespace = regex("^[ \\t\\n\\r]*$", "u");
+const xmlWhitespace: RegExp = regex.as("^[ \\t\\n\\r]*$", "u");
 
 /**
  * Collapse a value as XML Schema's `collapse` whitespace facet does: each tab, line feed and
@@ -189,7 +189,7 @@ const xmlWhitespace = regex("^[ \\t\\n\\r]*$", "u");
  * @returns The collapsed value.
  */
 const collapse = (text: string): string =>
-  text.replaceAll(regex("[\\t\\n\\r ]+", "gu"), " ").replace(regex("^ | $", "gu"), "");
+  text.replaceAll(regex.as("[\\t\\n\\r ]+", "gu"), " ").replace(regex.as("^ | $", "gu"), "");
 
 /**
  * Replace as XML Schema's `replace` whitespace facet does: each tab, line feed and carriage return
@@ -199,18 +199,21 @@ const collapse = (text: string): string =>
  * @returns The replaced value.
  */
 const replaceWhitespace = (text: string): string =>
-  text.replaceAll(regex("[\\t\\n\\r]", "gu"), " ");
+  text.replaceAll(regex.as("[\\t\\n\\r]", "gu"), " ");
 
 /**
  * The lexical space of `xs:float` (XML Schema 1.0 Part 2 §3.2.4.1): a decimal with an optional
  * exponent, `INF`, `-INF` or `NaN`, after `collapse`.
  */
-const floatForm = regex("^(?:[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?|-?INF|NaN)$", "u");
+const floatForm: RegExp = regex.as(
+  "^(?:[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?|-?INF|NaN)$",
+  "u",
+);
 
 /**
  * The lexical space of `xs:integer` (XML Schema 1.0 Part 2 §3.3.13.1), after `collapse`.
  */
-const integerForm = regex("^[+-]?\\d+$", "u");
+const integerForm: RegExp = regex.as("^[+-]?\\d+$", "u");
 
 /**
  * The PNP's elements by path, for refusals.

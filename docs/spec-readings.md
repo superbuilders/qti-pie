@@ -4144,14 +4144,14 @@ C2: the oracle's own reader.)
      activity." (4.1.49), of `activate-as-option-set` "This attribute is used to define the set of features that MAY
      be activated during the learning activity by the user" (4.1.50), and of `prohibit-set` "This attribute is used to
      define the set of features that MUST be prohibited during initalization of the system i.e. the features that will
-     not be available during the learning activity." (4.1.51). So `pnpSupportsOf` (`#plate/pnp/supports.ts`) reads a feature the
-     at-initialization set names as active, with the Schema's defaults where the profile gives it no element of its
+     not be available during the learning activity." (4.1.51). So `pnpSupportsOf` (`packages/afa-pnp/src/supports.ts`) reads a feature
+     the at-initialization set names as active, with the Schema's defaults where the profile gives it no element of its
      own; a feature the option set names and the at-initialization set does not as available to the candidate and off
      at start, in `optional` alone, its element's settings unread; a feature the profile assigns and no set names as
      active; and a feature `prohibit-set` names as prohibited and in no other field. A feature both activating sets
      name is active and in both. The model says nothing of a feature two sets name; that a prohibition wins is this
-     reading, since a feature that "will not be available" cannot be activated. This binds plate, which reads a PNP;
-     pantry reads none. This is not a case of documents in conflict. (Decided 2026-11-14, ruling D17 adopted.)
+     reading, since a feature that "will not be available" cannot be activated. This binds `@qti-pie/afa-pnp`, which reads a
+     PNP for plate; pantry reads none. This is not a case of documents in conflict. (Decided 2026-11-14, ruling D17 adopted.)
 
 182. [`associate-pairs`] **An associate's or a graphic associate's pair joins two different choices, and a response holds each pair once,
      in either order.** The information model says an associate interaction "presents candidates with a number of
@@ -6434,7 +6434,7 @@ C2: the oracle's own reader.)
      Set has no CDATA boundary), and it does not collapse the whitespace around `NaN` and `INF` in an `xs:float`, which
      the type's `collapse` facet removes (`asLibxml2Reads`, `read.xsd.test.ts`). The writer writes only a value the
      model's Schema decodes (`writePnpDocument`), so no value it writes breaks a law the reader holds. This follows the profile XSD over the guide's examples. This binds `@qti-pie/afa-pnp` and
-     every reader of a PNP over it (plate's `pnpSupportsOf`). (Stated 2026-12-01.)
+     every reader of a PNP over it (its `pnpSupportsOf`). (Stated 2026-12-01.)
 
 279. [`afa-pnp-multiplicity`] **A PNP class's multiplicities are the information model's, where the XSD's repeating
      choices lose them: an attribute of [0..1] is given at most once, and one of [1] is required.** The profile XSD

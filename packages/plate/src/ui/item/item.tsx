@@ -27,7 +27,7 @@ import { interactionPayload } from "#plate/payload.ts";
 import type { PairedInteraction, View } from "#plate/payload.ts";
 import { redact } from "#plate/redact.ts";
 import type { Redacted } from "#plate/redact/walk.ts";
-import { noSupports } from "#plate/supports.ts";
+import { noSupports } from "@qti-pie/afa-pnp/supports.ts";
 import {
   feedbackOf,
   firstFeedbackIn,

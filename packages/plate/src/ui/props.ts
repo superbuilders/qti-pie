@@ -18,7 +18,7 @@ import type { Showing } from "#plate/model/record.ts";
 import type { ResponseValue } from "#plate/model/values.ts";
 import type { RenderMode } from "#plate/payload.ts";
 import type { HostFacts } from "#plate/pci/host.ts";
-import type { Supports } from "#plate/supports.ts";
+import type { Supports } from "@qti-pie/afa-pnp/supports.ts";
 import type { Graded } from "#plate/ui/item/context.ts";
 import type { Accepted, AcceptedStimulus } from "#plate/validate/verdict.ts";
 import type { OutcomeView } from "#plate/vocabulary.ts";

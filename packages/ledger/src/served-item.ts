@@ -27,7 +27,6 @@ import {
   acceptedStimulus,
   assetPaths,
   configure,
-  noSupports,
   openAdmitted,
   pciModulesIn,
   resolvePciModules,
@@ -48,8 +47,9 @@ import type {
   PciModules,
   Responses,
   Showing,
-  Supports,
 } from "@qti-pie/plate";
+import { noSupports } from "@qti-pie/afa-pnp/supports.ts";
+import type { Supports } from "@qti-pie/afa-pnp/supports.ts";
 import type { Graded, ItemProps } from "@qti-pie/plate/ui/props";
 import { Effect, Option, Schema } from "effect";
 import { begunOfRows } from "#ledger/served-values.ts";

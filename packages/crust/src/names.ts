@@ -135,10 +135,15 @@ export const nameViolation = (text: string, production: Production): Option.Opti
     : Option.some(`"${text}" is no XML name ([5] Name)`);
 
 /**
+ * The target `xml` in any case.
+ */
+const reservedTarget: RegExp = regex.as("^xml$", "iu");
+
+/**
  * Whether a processing instruction's target is the one Name XML 1.0's [17] PITarget excludes: `xml`
  * in any case.
  *
  * @param target - The target.
  * @returns Whether it spells `xml`.
  */
-export const isReservedTarget = (target: string): boolean => regex("^xml$", "iu").test(target);
+export const isReservedTarget = (target: string): boolean => reservedTarget.test(target);
