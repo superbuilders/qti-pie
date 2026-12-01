@@ -53,7 +53,7 @@ import { Digest as DigestService } from "effect/crypto";
 import { publicationRowsOf } from "#ledger/publication.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import { MediaStore, memoryMediaStore } from "@qti-pie/pantry/package/media.ts";
-import { mediaPolicy } from "@qti-pie/pantry/qti/media.ts";
+import { mediaPolicy } from "@qti-pie/pantry/qti/media-policy.ts";
 import { Array as Arr, Duration, Effect, FileSystem, Formatter, Option, Result } from "effect";
 import { openServedItem, pciFactsOf } from "#ledger/served-item.ts";
 import { lease, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";

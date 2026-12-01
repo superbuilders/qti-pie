@@ -47,11 +47,16 @@
  * @module
  */
 import { regex } from "arkregex";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { assert, describe, it } from "@effect/vitest";
 import { Schema } from "effect";
+import { mediaPolicy } from "@qti-pie/pantry/qti/media-policy.ts";
 import type { Closure } from "#tools/module-graph.ts";
 import {
+  dataLeafOf,
+  recordRowsIn,
   hostClosure,
   importsNaming,
   pageBuilds,
@@ -667,5 +672,39 @@ describe("MathLive's browser build, as a host's server builds and its page load 
         unresolved.some(({ specifier }) => specifier === "#plate/alpha/math-entry/mathlive.ts"),
       ),
     );
+  });
+});
+
+/**
+ * The file `@qti-pie/pantry/qti/media-policy.ts` names as an application resolves it: through
+ * pantry's exports map, so a remap of the specifier to another module is the module read.
+ */
+const mediaPolicyFile = fileURLToPath(import.meta.resolve("@qti-pie/pantry/qti/media-policy.ts"));
+
+describe("pantry's media policy", () => {
+  it("is a leaf, so an application that reads the policy loads no level and runs nothing: the module @qti-pie/pantry/qti/media-policy.ts resolves to is one exported const object of string keys and string literal values, as const, and nothing else, so no spelling of a load can stand in it", () => {
+    const leaf = dataLeafOf(readFileSync(mediaPolicyFile, "utf-8"));
+
+    assert.strictEqual(leaf.kind, "data");
+    assert.deepStrictEqual(leaf.kind === "data" ? leaf.name : leaf.reason, "mediaPolicy");
+    assert.sameDeepMembers(
+      [...(leaf.kind === "data" ? leaf.rows : [])],
+      Object.entries(mediaPolicy),
+    );
+  });
+
+  it("has one home: no other module of pantry's src/ writes a row of it (an extension with the media type the policy gives it)", () => {
+    const pantrySrc = fileURLToPath(new URL("../packages/pantry/src/", import.meta.url));
+    const copies = readdirSync(pantrySrc, { recursive: true, encoding: "utf-8" })
+      .filter((file) => regex("\\.[cm]?tsx?$", "u").test(file))
+      .map((file) => path.join(pantrySrc, file))
+      .filter((file) => file !== mediaPolicyFile)
+      .flatMap((file) => {
+        const read = recordRowsIn(readFileSync(file, "utf-8"), mediaPolicy);
+
+        return read.kind === "unread" ? [`${file}: unread`] : read.rows.map((row) => `${file}: ${row}`);
+      });
+
+    assert.deepStrictEqual(copies, []);
   });
 });

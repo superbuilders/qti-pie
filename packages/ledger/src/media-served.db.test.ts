@@ -34,7 +34,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
 import { publicationRowsOf } from "#ledger/publication.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
-import { mediaPolicy } from "@qti-pie/pantry/qti/media.ts";
+import { mediaPolicy } from "@qti-pie/pantry/qti/media-policy.ts";
 import { migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
 import {
   Array as Arr,

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased: the media policy is a leaf
+
+- `mediaPolicy` moves, unchanged, from `qti/media.ts` to `qti/media-policy.ts`, a module that imports nothing and
+  declares no schema, so an application that reads the policy (an upload's `Content-Type`, a converted file's name)
+  loads no level at import. `qti/media.ts` no longer exports it: import it from `qti/media-policy.ts`.
+
 ## Unreleased: a media store computes the digest it holds bytes under
 
 - `MediaStore.put` (`package/media.ts`) takes the bytes alone and returns their SHA-256, which it computes itself

@@ -20,6 +20,7 @@ around them. There is no pantry runtime: the application opens its own connectio
 | --- | --- |
 | `qti/schema.ts` | `Qti`, the one schema constant, every relation public and typed on `Qti.relations` |
 | `qti/media.ts` | `QtiMedia`, the package-media level to stack with `schema.extend`; its policy is `MediaType` rows |
+| `qti/media-policy.ts` | `mediaPolicy`, the player's media policy as data alone (each extension and its media type), importing nothing |
 | `qti/roles.ts`, `qti/logins.ts` | `Author`, `AuthorApp` and `insertWrite`, the import's insert-only publish: a package is never changed or removed |
 | `import/read.ts` | `readPackage(dir, name)`: one read under the name the package is stored by, bytes to documents, files by path and referenced paths |
 | `import/program.ts` | `importRowsOf`: the rows a read package is written as, for `insertWrite`, and its media files with their digests |

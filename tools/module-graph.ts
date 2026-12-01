@@ -1331,3 +1331,146 @@ export const plateClientModulesOf = (modules: ReadonlyMap<string, string>): read
     .filter((module) => !isUiModule(module))
     .map((module) => `packages/plate/${module}`)
     .toSorted();
+
+/**
+ * What a data leaf's source states, read by its shape alone: one `export const <name> = { ... } as
+ * const` whose every property is a string key with a string literal value, and nothing else (no
+ * other statement, no call, no identifier reference, no template, no `import.meta`); or why it is
+ * no such leaf. A module of this one shape loads nothing and runs nothing at import, however a load
+ * would be spelled, since it holds no expression that could make one.
+ */
+export type DataLeaf =
+  | {
+      readonly kind: "data";
+      readonly name: string;
+      readonly rows: readonly (readonly [string, string])[];
+    }
+  | { readonly kind: "refused"; readonly reason: string };
+
+/**
+ * Read a data leaf's record from its TypeScript source ({@link DataLeaf}).
+ *
+ * @param source The module's source.
+ * @returns The record's name and its rows in source order, or why the module is no data leaf.
+ */
+export const dataLeafOf = (source: string): DataLeaf => {
+  const { errors, program } = parseSync("leaf.ts", source, { lang: "ts", sourceType: "module" });
+  const refused = (reason: string): DataLeaf => ({ kind: "refused", reason });
+
+  if (errors.length > 0) {
+    return refused("it does not parse");
+  }
+
+  const [statement, ...rest] = program.body;
+
+  if (statement === undefined || rest.length > 0) {
+    return refused("it holds other than one statement");
+  }
+
+  if (statement.type !== "ExportNamedDeclaration" || statement.declaration === null) {
+    return refused("its statement is no exported declaration");
+  }
+
+  const declaration = statement.declaration;
+
+  if (declaration.type !== "VariableDeclaration" || declaration.kind !== "const") {
+    return refused("its declaration is no const");
+  }
+
+  const [declarator, ...others] = declaration.declarations;
+
+  if (declarator === undefined || others.length > 0 || declarator.id.type !== "Identifier") {
+    return refused("it declares other than one name");
+  }
+
+  const init = declarator.init;
+
+  if (
+    init?.type !== "TSAsExpression" ||
+    init.typeAnnotation.type !== "TSTypeReference" ||
+    init.typeAnnotation.typeName.type !== "Identifier" ||
+    init.typeAnnotation.typeName.name !== "const" ||
+    init.expression.type !== "ObjectExpression"
+  ) {
+    return refused("its value is no object literal `as const`");
+  }
+
+  const rows: (readonly [string, string])[] = [];
+
+  for (const property of init.expression.properties) {
+    if (
+      property.type !== "Property" ||
+      property.kind !== "init" ||
+      property.computed ||
+      property.method ||
+      property.shorthand
+    ) {
+      return refused("a property is no plain key and value");
+    }
+
+    const key =
+      property.key.type === "Identifier"
+        ? property.key.name
+        : property.key.type === "Literal" && typeof property.key.value === "string"
+          ? property.key.value
+          : undefined;
+    const value =
+      property.value.type === "Literal" && typeof property.value.value === "string"
+        ? property.value.value
+        : undefined;
+
+    if (key === undefined || value === undefined) {
+      return refused("a property is not a string key with a string literal value");
+    }
+
+    rows.push([key, value]);
+  }
+
+  return { kind: "data", name: declarator.id.name, rows };
+};
+
+/**
+ * Name the rows of a record a module writes as object properties: each property, in any object of
+ * the module, whose key (an identifier or a string) is one of the record's and whose value is the
+ * string literal the record gives that key. A module that writes none of them holds no copy of the
+ * record, however its object is named or nested.
+ *
+ * @param source The module's TypeScript source.
+ * @param record The record whose rows are looked for.
+ * @returns Each row written, as `key: value`, in source order; or the module does not parse.
+ */
+export const recordRowsIn = (
+  source: string,
+  record: Readonly<Record<string, string>>,
+): { readonly kind: "read"; readonly rows: readonly string[] } | { readonly kind: "unread" } => {
+  const { errors, program } = parseSync("module.ts", source, { lang: "ts", sourceType: "module" });
+
+  if (errors.length > 0) {
+    return { kind: "unread" };
+  }
+
+  const rows: string[] = [];
+
+  new Visitor({
+    Property: (property) => {
+      const key =
+        property.key.type === "Identifier"
+          ? property.key.name
+          : property.key.type === "Literal" && isText(property.key.value)
+            ? property.key.value
+            : undefined;
+
+      if (
+        key !== undefined &&
+        Object.hasOwn(record, key) &&
+        property.value.type === "Literal" &&
+        property.value.value === record[key]
+      ) {
+        rows.push(`${key}: ${record[key]}`);
+      }
+    },
+  }).visit(program);
+
+  return { kind: "read", rows };
+};
+
