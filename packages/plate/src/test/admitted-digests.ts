@@ -65,21 +65,25 @@
  * set; and its fix, the read-aloud placement suite's item once its slotted formula's alttext says
  * the blank (`#specimen/ui/read-aloud-placement.dictionary.ts`), collected alone, by one run at
  * qti-pie main e295107f49d444b1a8a277a8e38ea5febdc91eb4's laws with that car's change (wxtwzztl): 1
- * judged, 1 admitted, new to this set. Do not edit it: run the
- * admission again when a document a suite opens changes, and when a law lands that moves a verdict
- * (follow-up 5's template needs, the normative half of G1, refuse 1EdTech's slider-1, which this
- * set admits).
- * The duration box of plate's item suite (`#plate/model/item.test.ts`) after plate's value type is
- * deleted, its documents declaring no file outcome, collected alone, at the car's laws
- * (QP-SITTING-WRITE) with KEYBOUND3's keys: 486 judged, 486 admitted, all 486 new to this set.
- * The ten of them that declare a variable of base-type file or hold an upload interaction are
- * taken out: the database admits them for authoring, but no delivered item declares a file, so
- * plate's reader refuses each (`DeliveredBaseType`) and no suite opens one (QP-SITTING-WRITE).
- * The 329 synthetic documents of plate's test rubric suite (`#plate/model/test-rubrics.test.ts`)
- * and of specimen's content-root and rubric suites (`#specimen/ui/content-root.test.ts`,
- * `#specimen/ui/rubric.test.ts`), tests whose test or parts hold rubric blocks and the items beside
- * them, collected alone, were admitted by one run at qti-pie
- * 20bb29d5e9a7469b880a4fd86258894565ae6480's laws: 329 judged, 329 admitted.
+ * judged, 1 admitted, new to this set. Do not edit it: run the admission again when a document a
+ * suite opens changes, and when a law lands that moves a verdict (follow-up 5's template needs, the
+ * normative half of G1, refuse 1EdTech's slider-1, which this set admits). The duration box of
+ * plate's item suite (`#plate/model/item.test.ts`) after plate's value type is deleted, its
+ * documents declaring no file outcome, collected alone, at the car's laws (QP-SITTING-WRITE) with
+ * KEYBOUND3's keys: 486 judged, 486 admitted, all 486 new to this set. The ten of them that declare
+ * a variable of base-type file or hold an upload interaction are taken out: the database admits
+ * them for authoring, but no delivered item declares a file, so plate's reader refuses each
+ * (`DeliveredBaseType`) and no suite opens one (QP-SITTING-WRITE). The 329 synthetic documents of
+ * plate's test rubric suite (`#plate/model/test-rubrics.test.ts`) and of specimen's content-root
+ * and rubric suites (`#specimen/ui/content-root.test.ts`, `#specimen/ui/rubric.test.ts`), tests
+ * whose test or parts hold rubric blocks and the items beside them, collected alone, were admitted
+ * by one run at qti-pie 20bb29d5e9a7469b880a4fd86258894565ae6480's laws: 329 judged, 329 admitted.
+ * The three documents of specimen's content-root and rubric suites whose figure names
+ * `media/lighthouse.png` (`#specimen/ui/content-root.test.ts`, `#specimen/ui/rubric.test.ts`),
+ * their picture's package path restated off the banned item builder's, collected alone with the
+ * suites' other documents, were admitted by one run at qti-pie
+ * 6e17b3aae59040987ee088fa81a810014308d46f's laws: 48 judged, 48 admitted, the three replacing
+ * their earlier digests.
  *
  * @module
  */
@@ -1067,6 +1071,7 @@ export const admittedDocuments: ReadonlyMap<
   ["16347ae5b73dfe296a356c0b2e4065de9225668817098fe307ac9bcd4ebab5c8", []],
   ["163ef24adc2948e1272da8d72060674434c50bcd869287e0f6ceac231f236d81", []],
   ["166560eb16c128be271446b89afe1d0ae35e6b89dff5b8b3f39907d8ee0c6c8f", []],
+  ["16698ffb5a052d23638792dbc85511cc884a1bb004e0402848aa7ec5197490de", []],
   [
     "1698f109c681e83ec74e9a548e3ce3ead1d89882eacd52daa102ce24f78a2889",
     [
@@ -1581,6 +1586,7 @@ export const admittedDocuments: ReadonlyMap<
   ["1defea42591b8bf32d98b39a173a84906e104a50da003c6f3fd1e05df4d7a19d", []],
   ["1e04e6a43e2e8ad696e5f5bc9ab0b3dbe926a0a3d7c9a6af3828cd33b1a0ea54", []],
   ["1e06b1cb891b122f3469db25b9f11c6ff714708fca7b9eb3d5324a10d708450a", []],
+  ["1e105fd57157787123eb76b46098c364af0cbbf1e4cbe72f3a0cdc0913df90ab", []],
   [
     "1e17f142d085442bb51bf49c314c0965c483e39b92593c52df1b06bc91132078",
     [
@@ -3001,7 +3007,6 @@ export const admittedDocuments: ReadonlyMap<
     ],
   ],
   ["3772de29b627d8eeb42261a3b5b3c9f56f24ad2ce14c0e73ee94308b504d8594", []],
-  ["3774ceb068ac4a845a6e7074782a57f21059d7d0f8b90a0d91ed6b9742da314a", []],
   ["377d83e0c4df2ff35a8b189689181fe4574165e34ec7695dda555ca462e09ebc", []],
   ["3788a9a67b11411a304c33b6234295a21031df54f5b98a92c4a21a6c2c07b373", []],
   [
@@ -6270,7 +6275,6 @@ export const admittedDocuments: ReadonlyMap<
   ["74bc23a8e6e178ebabe4e55059fbca5568d8ec0443e2e5ac53861378309b74b2", []],
   ["74bdb05542e0c7e2921902943970e4b825d395f9e264a2d8f7d7ba01ddb85568", []],
   ["74d2bfc2b6034075f02f6e6eee202ad6df8cde081e29d5e7a9cb9461d7800941", []],
-  ["74daf3031257355edcdfa54a4c086d00c9a66758ba6933ef315ba4828e96ba27", []],
   ["74eb8b3dada102369917ce6443d3054d2d7436b61419b0a1b1595471c662e1d0", []],
   ["74f0b6ee9e6e568e758cc9bfe853ba4f7b9342202958dc13ba5bbc8c868c0503", []],
   [
@@ -6897,7 +6901,6 @@ export const admittedDocuments: ReadonlyMap<
   ["801e0f63ba829c10179df880e56c29f90d9075aa8b75d1de5d4eb843e0a09c7b", []],
   ["80289acb7f44ae6bca9cb766c14957eb36d27830f14fc86a02b878762287bed3", []],
   ["8060f4d8b512d59807aad2ea5304c4cc7724e5164717fdb890467343a49137ed", []],
-  ["80670654d1704df69d85ded4f07e74295b35f3aae4bf06d8c8e62405dd245a16", []],
   ["809f8bdb622cbca947b8de89b3a5e7da67d2279d08285d836989fbcb54493372", []],
   ["80d4af4c7e69f48eec8de93c83caa4a29e96e08dc7941cc1dca69fcdcb186749", []],
   ["80d64253682c1015a5120757b47e255cf13d1a2bb1972b87263fcc66f6230c52", []],
@@ -11751,6 +11754,7 @@ export const admittedDocuments: ReadonlyMap<
   ["d8d24fd7fdf65ab0de35fc98e54e23cef28afa86db4fa7b0d3ecc232f366f2ed", []],
   ["d8dccd04217e89f1cee71e53df7df35ad03dfe0b04453f80b51647ddd5477613", []],
   ["d8e018b7438b39e176c912847805aeaa9699f5b3022c2571f1f2c445dd8939a7", []],
+  ["d8e7a63c6bc5f9b75cf4bab85a6d4e270052f93421deb2a5a721d8526920c788", []],
   ["d8f50d03fb84fed3e44384ef455934a0fe12336e049493be514427ad0bb4996b", []],
   ["d914eb2b158c95e5726168483851b12f56a9110fb37c0f0a8a53b1a1ce49ca77", []],
   ["d938f36244b8b7e6cc6b9524629de62398b24f8e1c4f147698370801bb46e970", []],
