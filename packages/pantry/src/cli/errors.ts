@@ -162,7 +162,6 @@ const kindByTag = {
   MediaUnstored: "io",
   PackageNotFound: "not-found",
   PlatformError: "io",
-  ServedLoadError: "config",
 } as const satisfies Readonly<Record<string, Kind>>;
 
 /**

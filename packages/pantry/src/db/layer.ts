@@ -2,12 +2,8 @@ import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Effect, Layer } from "effect";
 import { installationConnection, primedConnection } from "#pantry/db/connection.ts";
-import { AuthorLogin, ServedLoadError } from "#pantry/db/served.ts";
-
-/**
- * The author login's served module, as the package's imports map names it.
- */
-const servedModule = "#migrations/qti/served/author_app.ts";
+import { AuthorLogin } from "#pantry/db/served.ts";
+import login from "#migrations/qti/served/author_app.ts";
 
 /**
  * The most sessions the author application's pool holds: node-postgres's own default, since
@@ -48,8 +44,9 @@ const authorAppPool: gRuntime.PoolBounds = { max: pgPoolMaxDefault };
  * The author application's pool on the server its `QTI_PIE_PG_*` settings name: the
  * installation's connection (`#pantry/db/connection.ts` `primedConnection`), with the password of
  * the role grizzle signs in as, its pool, and the committed served workload, the served module
- * grizzle generates for the login, imported when the layer is built, so evaluating this module
- * parses none of the served file's megabytes and evaluates no schema module.
+ * grizzle generates for the login (the one form grizzle serves a login in, b7ad3e46), which
+ * evaluates no schema module. Importing this module parses the served file: only the command
+ * line and the tests import it, and an application builds its own author `DbLayer`.
  *
  * It provides the login's `DbLayer`, for the author role, and {@link AuthorLogin}, the served login
  * itself, whose `roles.author` every `Db.open` takes: grizzle opens a `Db` only on a role of the
@@ -60,7 +57,7 @@ const authorAppPool: gRuntime.PoolBounds = { max: pgPoolMaxDefault };
  *
  * Building the layer fails with Effect's `ConfigError` for a missing or malformed setting, with a
  * `ClusterConfigError` (`#pantry/db/connection.ts`) when the CA is unreadable, with a
- * {@link ServedLoadError} when the served module cannot be imported, with the command's
+ * with the command's
  * `PasswordCommandError` where `QTI_PIE_PG_PASSWORD_COMMAND` names one, which the build runs once
  * for the login's role before any connection attempt, and with grizzle's `OpenError` at stage
  * `config` for a file of another login. A missing password file is not found here: it fails each
@@ -68,10 +65,6 @@ const authorAppPool: gRuntime.PoolBounds = { max: pgPoolMaxDefault };
  */
 export const AuthorAppLayer = Layer.unwrap(
   Effect.gen(function* AuthorAppLayer() {
-    const { default: login } = yield* Effect.tryPromise({
-      catch: (reason) => new ServedLoadError({ path: servedModule, reason }),
-      try: () => import("#migrations/qti/served/author_app.ts"),
-    });
     const connection = yield* primedConnection(login);
     const live = gRuntime.LiveSource.layer({ ...(yield* installationConnection), login });
 

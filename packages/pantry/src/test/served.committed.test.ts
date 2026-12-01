@@ -68,7 +68,7 @@ layer(NodeServices.layer)("the committed served files", (live) => {
         );
         assert.include(
           readFileSync(path.join(import.meta.dirname, "..", "db", "layer.ts"), "utf-8"),
-          `import("${layerServed}")`,
+          `from "${layerServed}"`,
           "the author login's DbLayer imports the author login's served module",
         );
         assert.include(

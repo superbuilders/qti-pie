@@ -1,20 +1,17 @@
 /**
  * `AuthorAppLayer` with no database: built from the committed served module and released at once,
- * and the one migration artifact the production path imports is that module, by the layer, when
- * it is built.
+ * and the one migration artifact the production path imports is that module, by the layer alone.
  *
  * The layer imports the author login's served module, `#migrations/qti/served/author_app.ts`, the
- * one form grizzle serves a login in (b7ad3e46), by a dynamic import inside its build
- * (`#pantry/db/layer.ts`), so evaluating a production module parses none of the served file's
- * megabytes. grizzle's `DbLayer.make` loads the module's workloads and compiles nothing, and its
- * pool opens no session until a `Db` asks for one. Test support may import the snapshot as a
- * module, since only a test evaluates it.
+ * one form grizzle serves a login in (b7ad3e46), so only a process that imports the layer, the
+ * command line or a test, parses the served file; an application builds its own author `DbLayer`
+ * over its own served module. grizzle's `DbLayer.make` loads the module's workloads and compiles
+ * nothing, and its pool opens no session until a `Db` asks for one. Test support may import the
+ * snapshot as a module, since only a test evaluates it.
  *
- * Oracle: grizzle's `DbLayer.make`, beside the layer's own `ServedLoadError` for a module it cannot
- * import, such as one whose served file is a git-lfs pointer; and a search of every production
- * module of `src` (no test, no test support under `src/test/`) for a static, type-only or dynamic
- * import, or a re-export, of a `#migrations/` specifier. `import.meta.resolve` only names a path,
- * and is no import.
+ * Oracle: grizzle's `DbLayer.make`; and a search of every production module of `src` (no test, no
+ * test support under `src/test/`) for a static, type-only or dynamic import, or a re-export, of a
+ * `#migrations/` specifier. `import.meta.resolve` only names a path, and is no import.
  */
 import { regex } from "arkregex";
 import { readFileSync, readdirSync } from "node:fs";
@@ -89,10 +86,8 @@ layer(NodeServices.layer)("db/layer.ts, built from the committed served module",
       yield* fs.writeFileString(ca, unusedCa);
 
       /**
-       * The layer's build, with no session. Oracle: grizzle itself, `DbLayer.make`, and the
-       * layer's own `ServedLoadError` for a module it cannot import, such as one whose served
-       * file is a git-lfs pointer. Bound: the one login and its committed served module; residual
-       * none.
+       * The layer's build, with no session. Oracle: grizzle itself, `DbLayer.make`. Bound: the
+       * one login and its committed served module; residual none.
        */
       const exit = yield* Effect.provide(Effect.void, AuthorAppLayer).pipe(
         Effect.provide(
@@ -113,7 +108,7 @@ layer(NodeServices.layer)("db/layer.ts, built from the committed served module",
 });
 
 describe("db/layer.ts, read from disk", () => {
-  it("imports one migration artifact on the production path, the author login's served module, by the layer's dynamic import inside its build", () => {
+  it("imports one migration artifact on the production path, the author login's served module, by the layer alone", () => {
     const imported = readdirSync(sourceRoot, { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile() && entry.name.endsWith(".ts"))
       .map((entry) => path.relative(sourceRoot, path.join(entry.parentPath, entry.name)))
@@ -124,21 +119,9 @@ describe("db/layer.ts, read from disk", () => {
         ),
       );
 
-    const layerText = readFileSync(path.join(sourceRoot, "db", "layer.ts"), "utf-8");
-
     assert.deepStrictEqual(imported, [
       `${path.join("db", "layer.ts")}: #migrations/qti/served/author_app.ts`,
     ]);
-    assert.include(
-      layerText,
-      'import("#migrations/qti/served/author_app.ts")',
-      "the layer imports the served module dynamically, when it is built",
-    );
-    assert.notMatch(
-      layerText,
-      regex("\\bfrom\\s*[\"']#migrations/", "u"),
-      "and imports no migration artifact statically",
-    );
   });
 
   it("finds a planted import of a migration artifact in each form on the production path, and none in test support", () => {
