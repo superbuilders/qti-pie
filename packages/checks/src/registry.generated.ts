@@ -29,6 +29,7 @@ export const rulesFiles = [
   "packages/plate/src/alpha/record-keys.ts",
   "packages/plate/src/alpha/test-part-modes.ts",
   "packages/plate/src/xs-boolean.ts",
+  "vendor/grizzle/packages/text/src/lower.generated.ts",
   "vendor/grizzle/packages/text/src/text.ts",
   "vendor/grizzle/packages/text/src/uri.ts",
 ] as const;
@@ -43,6 +44,6 @@ export const rulesPackages = ["arkregex@0.0.15", "effect@4.1.4", "saxes@6.0.0"] 
  * The closure's hash, 32 bytes: its files, packages, built-ins and Node runtime.
  */
 export const rulesDigest: readonly number[] = [
-  168, 58, 69, 174, 232, 88, 32, 18, 161, 201, 99, 37, 40, 244, 65, 41, 255, 243, 71, 200, 195, 42,
-  170, 37, 81, 201, 229, 236, 117, 89, 160, 28,
+  147, 59, 92, 240, 138, 124, 194, 159, 81, 42, 118, 87, 7, 78, 66, 209, 163, 125, 170, 11, 71, 143,
+  7, 47, 131, 176, 9, 135, 51, 239, 44, 3,
 ];

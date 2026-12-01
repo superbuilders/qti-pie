@@ -382,7 +382,7 @@ const referringKinds = [...new Set(processingReferences.map(({ kind }) => kind))
 const references = g.select(Attribute, (a) =>
   a.and([
     a.in(a.kind, referringKinds),
-    a.eq(g.Bit.subset(g.Bit.singleton(a.name), VariableReference.row(a.kind)), true),
+    g.Bit.subset(g.Bit.singleton(a.name), VariableReference.row(a.kind)),
     a.or([
       a.and([
         a.eq(VariableReference.at("spelling", a.kind, a.name), "bare"),

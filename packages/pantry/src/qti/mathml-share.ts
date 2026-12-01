@@ -179,12 +179,12 @@ export const PlacedShareTarget = g.law(
  * The shares of a document in an assembly, the ones {@link PlacedShareTarget} places once under
  * each instance.
  */
-const assembledShares = g.select(ShareFragment, (f) => f.eq(f.assembled, true));
+const assembledShares = g.select(ShareFragment, (f) => f.assembled);
 
 /**
  * The shares of a document in no assembly, the ones {@link ShareTarget} holds.
  */
-const unassembledShares = g.select(ShareFragment, (f) => f.eq(f.assembled, false));
+const unassembledShares = g.select(ShareFragment, (f) => f.not(f.assembled));
 
 /**
  * A share of a document in no assembly resolves: it has its {@link ShareTarget}, whose target is an

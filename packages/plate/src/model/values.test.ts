@@ -6,6 +6,7 @@
  *
  * @module
  */
+import { allOf, assertThat, isSortedBy, multisetOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it } from "@effect/vitest";
 import { nullOf, recordOf, single, textValue } from "@qti-pie/processing/value.ts";
 import type { SingleOf } from "@qti-pie/processing/value.ts";
@@ -13,7 +14,7 @@ import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { word } from "@bjornpagen/testing/dictionary";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Duration, Effect, Formatter, Option } from "effect";
+import { Duration, Effect, Formatter, Option, Order } from "effect";
 import { valueCardinalities } from "#plate/model/values.dictionary.ts";
 import { deliveredBaseTypes, fromSingles, own, singlesIn } from "#plate/model/values.ts";
 
@@ -55,11 +56,9 @@ describe("deliveredBaseTypes", () => {
       "uri",
     ];
 
-    assert.deepStrictEqual(
+    assertThat(
       [...deliveredBaseTypes],
-      enumerated
-        .filter((base) => base !== "file")
-        .toSorted((left, right) => (left < right ? -1 : 1)),
+      allOf([isSortedBy(Order.String), multisetOf(enumerated.filter((base) => base !== "file"))]),
     );
   });
 });

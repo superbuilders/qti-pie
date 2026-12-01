@@ -18,6 +18,7 @@
  *
  * @module
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -1363,7 +1364,7 @@ describe("a private item builder's draft format and its delivery's files are ban
       "\uFEFFp.bin",
       "p.bin",
     ]);
-    assert.deepStrictEqual([...listing.missing].toSorted(), ["a.txt", "s.txt"]);
+    assertThat([...listing.missing], multisetOf(["a.txt", "s.txt"]));
     assert.deepStrictEqual(
       listing.unnamed.map(({ shown, mayBeMissing }) => `${shown}:${String(mayBeMissing)}`),
       ["o\\xff.b:false", "o\\xfe:true", "o\\xff\\xfd:false", "o\\x5cxff\\xfd:true", "s\\xff:true"],

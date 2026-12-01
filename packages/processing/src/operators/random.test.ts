@@ -21,9 +21,11 @@ const operators = Object.freeze({ ...containersOperators, ...randomOperators, ..
 const caseHang = Duration.seconds(30);
 
 /**
- * How many rotating cases each search compares beside its witnesses.
+ * The floor stream's cases each search compares beside its steered witnesses and its rotating
+ * stream, a quarter of the 1000 rotating cases it stated before its rotating stream ran to its
+ * bound.
  */
-const CASES = 1000;
+const FLOOR = 250;
 
 const integerType: StaticType = { kind: "typed", type: { base: "integer", cardinality: "single" } };
 
@@ -139,10 +141,10 @@ describe("the random family's laws", () => {
               int(-2, 9)(source),
               array(int(0, 4_294_967_295), { max: 8, min: 8 })(source),
             ]),
+            floor: FLOOR,
             kept: [],
             literal: (row) => Formatter.format(row),
             oracle: { kind: "specification", name: "the range's grid and the stream's contract" },
-            runs: CASES,
             shrink: completeShrink,
             steerEvery: 16,
             suite: "processing/random/random-integer",

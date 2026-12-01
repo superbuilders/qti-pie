@@ -1,14 +1,13 @@
 /**
- * Specimen's generator against the database: every case `everyCase` draws, rotating cases a run,
- * written as a one-document package and imported through pantry's importer, is admitted, and plate
- * opens the admitted item. Plate grades nothing: whether the case's response scores as it predicts
- * is the QTI database grader's to say, through the ledger's answer statement (edullm's
- * `packages/data/qti-database/src/specimen-scores.db.test.ts`). Each package is
- * judged through pantry's one admission policy (`admitPackage`): at full width, and a write that
- * met a concurrent one again alone, so contention is never a verdict. A refusal is then a defect of
- * the generator, which drew invalid QTI 3.0.1, and fails with the case's `TEST_SEED` and
- * `TEST_REPLAY`; a failure that recurs alone (`Unjudged`) is the database's, and fails the case
- * too.
+ * Specimen's generator against the database: every case `everyCase` draws, a rotating stream to its
+ * bound, written as a one-document package and imported through pantry's importer, is admitted, and
+ * plate opens the admitted item. Plate grades nothing: whether the case's response scores as it
+ * predicts is the QTI database grader's to say, through the ledger's answer statement (edullm's
+ * `packages/data/qti-database/src/specimen-scores.db.test.ts`). Each package is judged through
+ * pantry's one admission policy (`admitPackage`): at full width, and a write that met a concurrent
+ * one again alone, so contention is never a verdict. A refusal is then a defect of the generator,
+ * which drew invalid QTI 3.0.1, and fails with the case's `TEST_SEED` and `TEST_REPLAY`; a failure
+ * that recurs alone (`Unjudged`) is the database's, and fails the case too.
  *
  * Each run imports under names of its own (`run`), so a `TEST_REPLAY` imports afresh rather than
  * meeting the package an earlier run stored, and the run's scratch packages are deleted when it
@@ -56,7 +55,7 @@ layer(importer, { excludeTestServices: true })(
   "specimen's generator against the database",
   (it) => {
     it.effect(
-      "every case it draws is admitted, and plate opens it: 200 rotating cases a run beside the witnesses",
+      "every case it draws is admitted, and plate opens it: a rotating stream to its bound beside the witnesses",
       (ctx) =>
         Effect.scoped(
           Effect.gen(function* againstTheDatabase() {
@@ -75,13 +74,13 @@ layer(importer, { excludeTestServices: true })(
                    */
                   coverage: noCoverage,
                   draw: drawn(everyCase),
+                  floor: 50,
                   kept: [],
                   literal: Formatter.format,
                   oracle: {
                     kind: "universal",
                     name: "pantry's admission, then plate's open",
                   },
-                  runs: 200,
                   shrink: completeShrink,
                   steerEvery: 16,
                   suite: "specimen/database",

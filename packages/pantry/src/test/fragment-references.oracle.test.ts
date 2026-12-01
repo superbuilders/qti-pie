@@ -256,7 +256,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
                           !databaseJudgedLawNames.has(law),
                       )
                       .map((law) => `oracle-only-law: ${law}`),
-                  ].toSorted();
+                  ];
                   c.note(`${drawn.kind}, ${oracle.size === 0 ? "accepted" : "refused"}`);
                   assert.strictEqual(
                     oracle.size === 0,
@@ -267,7 +267,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
                   assert.deepStrictEqual(
                     shown,
                     [],
-                    `${Formatter.format(drawn)}: ${shown.join("; ")}; the oracle breaks ${[...oracle].toSorted().join(", ") || "no law"}; the import's rows break ${[...broken].toSorted().join(", ") || "no law"}`,
+                    `${Formatter.format(drawn)}: ${shown.join("; ")}; the oracle breaks ${[...oracle].join(", ") || "no law"}; the import's rows break ${[...broken].join(", ") || "no law"}`,
                   );
                 }),
               ),

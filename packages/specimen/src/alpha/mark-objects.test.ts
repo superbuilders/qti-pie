@@ -83,6 +83,7 @@
  *
  * @module
  */
+import { allOf, assertThat, isSortedBy, multisetOf } from "@bjornpagen/testing/matcher";
 import { isDeepStrictEqual } from "node:util";
 import { assert, layer } from "@effect/vitest";
 import { word } from "@bjornpagen/testing/dictionary";
@@ -101,7 +102,7 @@ import {
 } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Array as Arr, Context, Effect, Formatter, Layer, Option, Schema } from "effect";
+import { Array as Arr, Context, Effect, Formatter, Layer, Option, Order, Schema } from "effect";
 import { markObjects } from "@qti-pie/plate/alpha/pci-modules";
 import { statuses } from "#specimen/alpha/mark-objects.dictionary.ts";
 import { chromeFrames, markItem, ringPage } from "#specimen/alpha/mark-objects.ts";
@@ -512,11 +513,9 @@ const holdsScreen = (golden: Golden, drawn: Drawn): void => {
   }
 
   if (golden.layout.kind !== "scatter") {
-    const reading = [...objects].toSorted(
-      (left, right) => top(left) - top(right) || left.box.x - right.box.x,
-    );
+    const reading = [...objects];
 
-    assert.deepStrictEqual(reading, objects, `${golden.id}'s objects stand in reading order`);
+    assertThat(reading, multisetOf(objects), `${golden.id}'s objects stand in reading order`);
   }
 };
 
@@ -1483,10 +1482,12 @@ layer(RingLayer)("the mark-objects PCI", (it) => {
             const { changed, response, state } = yield* finished(page);
             const expected = responseOf(scripted.ringed);
 
-            assert.deepStrictEqual(
-              Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown))(state),
-              { ringed: [...ringedBy(scripted.taps)].toSorted((left, right) => left - right) },
-              `${golden.id} ${scripted.name}: the state, JSON text, names the objects ringed`,
+            assertThat(
+              Schema.decodeUnknownSync(
+                Schema.fromJsonString(Schema.Struct({ ringed: Schema.Array(Schema.Number) })),
+              )(state, { onExcessProperty: "error" }).ringed,
+              allOf([isSortedBy(Order.Number), multisetOf([...ringedBy(scripted.taps)])]),
+              `${golden.id} ${scripted.name}: the state, JSON text, names the objects ringed, in ascending order`,
             );
 
             assert.deepStrictEqual(

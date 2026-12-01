@@ -112,9 +112,10 @@ const elements = (tree: XmlElement): readonly XmlElement[] => [
 ];
 
 /**
- * How many cases the comparison search runs.
+ * The floor stream's cases the comparison search runs beside its rotating stream, a quarter of the
+ * 400 rotating cases it stated before its rotating stream ran to its bound.
  */
-const CASES = 400;
+const FLOOR = 100;
 
 /**
  * The numeric comparisons QTI 3.0.1 types single float or integer (IM 6.9.13-6.9.18), as their
@@ -319,13 +320,13 @@ describe("the dated fallback string-number-comparison", () => {
             caseHang: Duration.seconds(30),
             coverage: noCoverage,
             draw: drawn(comparisonCases),
+            floor: FLOOR,
             kept: [],
             literal: Formatter.format,
             oracle: {
               kind: "specification",
               name: "beyond-qti-2 comparison.ts:233-248 and values.ts:170-187: each operand read with JavaScript's Number(), NaN NULL and a NULL comparison's branch not taken; equal-rounded at 2 significant figures as ECMAScript's toPrecision(2) rounds a double's exact value, a tie up in magnitude (QTI 3.0.1 §2.11.3.4)",
             },
-            runs: CASES,
             shrink: completeShrink,
             steerEvery: 16,
             suite: "processing/alpha/timeback-number-comparisons",

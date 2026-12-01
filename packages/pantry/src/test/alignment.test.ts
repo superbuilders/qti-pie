@@ -21,10 +21,10 @@
  * It reads no cache: the IR is committed, and its fidelity to the pinned XSDs is the deriver's
  * cache-gated tests'. It writes `work/alignment/rules.tsv`, every rule with its status and owner.
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { regex } from "arkregex";
 import path from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { codePointOrder } from "@qti-pie/crust/charset.ts";
 import { assert, describe, layer } from "@effect/vitest";
 import { Console, Effect, FileSystem } from "effect";
 import { census, countsOf, readings, statuses } from "#pantry/test/alignment.ts";
@@ -115,9 +115,9 @@ describe("alignment.test.ts, the census", () => {
           slugs.map((_, at) => at + 1),
           "docs/spec-readings.md numbers its readings by position alone, from 1 in order",
         );
-        assert.deepStrictEqual(
-          [...readings.keys()].toSorted(codePointOrder),
-          slugs.toSorted(codePointOrder),
+        assertThat(
+          [...readings.keys()],
+          multisetOf(slugs),
           "the census holds exactly the readings docs/spec-readings.md states, by slug",
         );
         assert.isAtMost(counts.unowned, unownedCeiling, "the unowned count only goes down");

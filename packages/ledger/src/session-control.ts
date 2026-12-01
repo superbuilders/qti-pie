@@ -215,7 +215,7 @@ export const sessionControlsOf = (ledger: LedgerLevel) => {
     ),
     named(
       "Sitting control from its test",
-      g.check("Sitting_control_from_its_test", SittingStageControl, (c) => c.eq(c.held, true)),
+      g.check("Sitting_control_from_its_test", SittingStageControl, (c) => c.held),
     ),
   ] as const;
 

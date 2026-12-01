@@ -1,3 +1,4 @@
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it } from "@effect/vitest";
 import { compileItemWith, compileTestWith } from "#processing/compile/document.ts";
 import { gradePartWith, gradeSittingWith } from "#processing/grade.ts";
@@ -201,7 +202,7 @@ describe("a test part's end", () => {
             return assert.fail("the part's grade");
           }
 
-          assert.deepStrictEqual(Object.keys(part).toSorted(), ["kind", "members", "unscored"]);
+          assertThat(Object.keys(part), multisetOf(["kind", "members", "unscored"]));
           const [graded] = part.members;
           const result = graded?.result.kind === "done" ? graded.result : assert.fail("done");
           const ended = gradeSittingWith(

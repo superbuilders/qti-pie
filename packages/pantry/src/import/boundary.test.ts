@@ -1,3 +1,4 @@
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { globSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { assert, describe, it } from "@effect/vitest";
@@ -262,12 +263,12 @@ interface Boundary {
  * excluded. A test is not held to the boundary: it moves with the module it tests (S11).
  *
  * @param pattern - A glob relative to `src`.
- * @returns The modules' paths relative to `src`, sorted.
+ * @returns The modules' paths relative to `src`.
  */
 const modules = (pattern: string): readonly string[] =>
-  globSync(pattern, { cwd: sourceRoot })
-    .filter((file) => !file.endsWith(".test.ts") && !file.startsWith("test/"))
-    .toSorted();
+  globSync(pattern, { cwd: sourceRoot }).filter(
+    (file) => !file.endsWith(".test.ts") && !file.startsWith("test/"),
+  );
 
 /**
  * Collect the modules a list of globs matches.
@@ -339,18 +340,17 @@ const crosses = (boundary: Boundary, file: string, found: ModuleImport): boolean
  *
  * @param boundary - The sides.
  * @param read - Reads a module's text by its path relative to `src`.
- * @returns Each crossing as `module: specifier`, once per pair, sorted.
+ * @returns Each crossing as `module: specifier`, once per pair.
  */
-const crossingsOf = (boundary: Boundary, read: (file: string) => string): readonly string[] =>
-  [
-    ...new Set(
-      [...boundary.xml, ...boundary.database].flatMap((file) =>
-        moduleImports(read(file))
-          .filter((found) => crosses(boundary, file, found))
-          .map(({ specifier }) => `${file}: ${specifier}`),
-      ),
+const crossingsOf = (boundary: Boundary, read: (file: string) => string): readonly string[] => [
+  ...new Set(
+    [...boundary.xml, ...boundary.database].flatMap((file) =>
+      moduleImports(read(file))
+        .filter((found) => crosses(boundary, file, found))
+        .map(({ specifier }) => `${file}: ${specifier}`),
     ),
-  ].toSorted();
+  ),
+];
 
 /**
  * Read a module's text by its path relative to `src`.
@@ -362,13 +362,12 @@ const readSourceModule = (file: string): string =>
   readFileSync(path.join(sourceRoot, file), "utf-8");
 
 /**
- * Flatten entries grouped by step into one sorted list.
+ * Flatten entries grouped by step into one list.
  *
  * @param byStep - The entries, by step.
- * @returns Every entry, sorted.
+ * @returns Every entry.
  */
-const entriesOf = (byStep: ByStep): readonly string[] =>
-  byStep.flatMap(([, entries]) => entries).toSorted();
+const entriesOf = (byStep: ByStep): readonly string[] => byStep.flatMap(([, entries]) => entries);
 
 describe("the boundary between the XML side and the PostgreSQL side", () => {
   it("puts every module outside src/test/ on one side, or lists it as on neither", () => {
@@ -376,9 +375,9 @@ describe("the boundary between the XML side and the PostgreSQL side", () => {
       [...live.xml].filter((file) => live.database.has(file)),
       [],
     );
-    assert.deepStrictEqual(
+    assertThat(
       modules("**/*.ts").filter((file) => !live.xml.has(file) && !live.database.has(file)),
-      entriesOf(unsided),
+      multisetOf(entriesOf(unsided)),
     );
   });
 
@@ -396,9 +395,9 @@ describe("the boundary between the XML side and the PostgreSQL side", () => {
   });
 
   it("is crossed only where a step will remove the crossing", () => {
-    assert.deepStrictEqual(
+    assertThat(
       crossingsOf(live, readSourceModule),
-      entriesOf(crossings),
+      multisetOf(entriesOf(crossings)),
       "A crossing the list lacks breaks the boundary: reach the other side through the handoff. An entry whose import is gone is deleted.",
     );
   });
@@ -465,9 +464,9 @@ describe("the boundary between the XML side and the PostgreSQL side", () => {
       ],
     ]);
 
-    assert.deepStrictEqual(
+    assertThat(
       crossingsOf(planted, (file) => (sources.get(file) ?? []).join("\n")),
-      [
+      multisetOf([
         "db/scan.ts: #pantry/derive/xsd.ts",
         "db/scan.ts: saxes",
         "db/schema.ts: #pantry/xml/rows.ts",
@@ -475,7 +474,7 @@ describe("the boundary between the XML side and the PostgreSQL side", () => {
         "xml/rows.ts: #pantry/db/derived.ts",
         "xml/rows.ts: #pantry/host/judge.ts",
         "xml/rows.ts: pg",
-      ],
+      ]),
     );
   });
 });

@@ -23,6 +23,7 @@
  * @see https://github.com/bjornpagen/grizzle/blob/698880ac5644ea918b7ca5c56b0d800da2cf43e9/packages/grizzle/src/adapter/public/compile.ts#L29-L60
  * @see https://github.com/bjornpagen/grizzle/blob/698880ac5644ea918b7ca5c56b0d800da2cf43e9/packages/grizzle/src/cli/check.ts#L274-L320
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import path from "node:path";
 import type * as g from "@bjornpagen/grizzle";
 import * as gCompile from "@bjornpagen/grizzle/compile";
@@ -130,15 +131,17 @@ layer(NodeServices.layer)("the committed served files", (live) => {
       Effect.gen(function* servedFiles() {
         const fs = yield* FileSystem.FileSystem;
         const entries = yield* fs.readDirectory(migrationsDirectory, { recursive: true });
-        const committed = entries
-          .filter((entry) => path.basename(path.dirname(entry)) === "served")
-          .toSorted();
+        const committed = entries.filter(
+          (entry) => path.basename(path.dirname(entry)) === "served",
+        );
 
-        assert.deepStrictEqual(
+        assertThat(
           committed,
-          configured
-            .map(({ login, schema }) => path.join(schema, "served", `${login.name}.json`))
-            .toSorted(),
+          multisetOf(
+            configured.map(({ login, schema }) =>
+              path.join(schema, "served", `${login.name}.json`),
+            ),
+          ),
           `the served files under ${migrationsDirectory} are not one per login of grizzle.config.ts: list a new login in \`configured\` here, or run \`pnpm exec grizzle generate\` in packages/pantry, which removes the file of a login the config no longer lists`,
         );
         assert.include(

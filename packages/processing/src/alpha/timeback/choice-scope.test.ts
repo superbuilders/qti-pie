@@ -7,6 +7,7 @@
  * reading `choice-identifier-scope`). The items here are synthetic: their shape is the store's,
  * their text made up.
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { assert, describe, it } from "@effect/vitest";
@@ -89,7 +90,7 @@ const sources = path.resolve(import.meta.dirname, "..", "..");
  * folder.
  *
  * @param module - The module's import specifier.
- * @returns The importing files, sorted.
+ * @returns The importing files.
  */
 const importersOf = (module: string): readonly string[] =>
   readdirSync(sources, { recursive: true, withFileTypes: true })
@@ -97,8 +98,7 @@ const importersOf = (module: string): readonly string[] =>
     .map((entry) => `${entry.parentPath}/${entry.name}`)
     .filter((file) => file !== import.meta.filename)
     .filter((file) => readFileSync(file, "utf8").includes(`"${module}"`))
-    .map((file) => path.relative(sources, file))
-    .toSorted();
+    .map((file) => path.relative(sources, file));
 
 /**
  * The item on TimeBack's entry; the test fails with its refusal.
@@ -195,9 +195,10 @@ describe("choice-identity-per-interaction (TimeBack's entry alone)", () => {
   });
 
   it("is reached through TimeBack's entry alone, so removing it leaves the core as QTI 3.0.1 says", () => {
-    assert.deepStrictEqual(importersOf("#processing/alpha/timeback/choice-scope.ts"), [
-      "alpha/timeback.ts",
-    ]);
+    assertThat(
+      importersOf("#processing/alpha/timeback/choice-scope.ts"),
+      multisetOf(["alpha/timeback.ts"]),
+    );
   });
 
   it("still refuses a choice no interaction holds that repeats another such choice", () => {

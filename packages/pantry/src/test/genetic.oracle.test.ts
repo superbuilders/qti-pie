@@ -84,19 +84,19 @@ import { settings } from "#pantry/test/settings.ts";
 import { laws } from "#pantry/test/installed-laws.ts";
 
 /**
- * The exploration's budget, which `QTI_PIE_GENETIC=1` runs: `runs` is the rotating stream's runs
- * (the floor stream runs a quarter as many), `budget` each run's, `isolating` its isolation
- * phase's, and `tries` each reduction's.
+ * The exploration's budget, which `QTI_PIE_GENETIC=1` runs: `floor` is the floor stream's runs (a
+ * quarter of the 8 rotating runs it stated before its rotating stream ran to its bound), `budget`
+ * each run's, `isolating` its isolation phase's, and `tries` each reduction's.
  */
 const chosen = {
   budget: { candidates: 600, edits: 4, generation: 1, initial: 12 },
+  floor: 2,
   isolating: { laws: 200, tries: 60 },
-  runs: 8,
   tries: 400,
 } as const satisfies {
   readonly budget: Budget;
+  readonly floor: number;
   readonly isolating: Isolating;
-  readonly runs: number;
   readonly tries: number;
 };
 
@@ -766,6 +766,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
                   }),
                   (drawnRun) => drawnRun,
                 ),
+                floor: chosen.floor,
                 kept: [],
                 literal: (drawnRun) =>
                   `{ run: ${runLiteral(drawnRun.run)}, rotating: ${String(drawnRun.rotating)} }`,
@@ -782,7 +783,6 @@ layer(NodeServices.layer, { excludeTestServices: true })(
                  * the corpus or of the run's population, every other one judged beside a noised
                  * copy.
                  */
-                runs: chosen.runs,
                 shrink: boundedShrink(0),
                 steerEvery: 1,
                 suite: "pantry/genetic-differential",

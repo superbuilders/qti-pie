@@ -12,6 +12,7 @@
  * `binding-and-count-sentences`: a most of 0 binds no limit, so the response must be multiple), and
  * a most of 1 is accepted.
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { element } from "@bjornpagen/testing/gen";
@@ -221,9 +222,9 @@ layer(NodeServices.layer, { excludeTestServices: true })("a count's value", (it)
                 const program = yield* readProgram(dir, nameOf(dir));
                 const label = Formatter.format(drawn);
 
-                assert.deepStrictEqual(
-                  verdict.kind === "accepted" ? [] : [...verdict.rules].toSorted(),
-                  [...rules].toSorted(),
+                assertThat(
+                  verdict.kind === "accepted" ? [] : [...verdict.rules],
+                  multisetOf([...rules]),
                   `${label}: the law oracle`,
                 );
 

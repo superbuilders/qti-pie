@@ -64,9 +64,10 @@ import type {
 const caseHang = Duration.seconds(30);
 
 /**
- * The cases a run draws.
+ * The floor stream's cases a run draws beside its rotating stream, a quarter of the 400 rotating
+ * cases it stated before its rotating stream ran to its bound.
  */
-const CASES = 400;
+const FLOOR = 100;
 
 /**
  * Every base type a cell holds.
@@ -452,7 +453,7 @@ const situationsOf = (value: CellValue): readonly Situation[] => {
 
 describe("the codec between processing's values and the ledger's cells", () => {
   it.effect(
-    `round-trips every value the ledger holds through its rows: ${String(CASES)} rotating cases a run`,
+    `round-trips every value the ledger holds through its rows: a rotating stream to its bound a run`,
     (ctx) =>
       searched(
         ctx,
@@ -462,13 +463,13 @@ describe("the codec between processing's values and the ledger's cells", () => {
             concurrency: availableParallelism(),
             coverage: required(situations, { cases: 2000, sense: notesOnly }),
             draw: drawn(values),
+            floor: FLOOR,
             kept: [],
             literal: Formatter.format,
             oracle: {
               kind: "universal",
               name: "the round trip, a value read back is the value written",
             },
-            runs: CASES,
             shrink: completeShrink,
             steerEvery: 16,
             suite: "ledger/value-cells/round-trip",

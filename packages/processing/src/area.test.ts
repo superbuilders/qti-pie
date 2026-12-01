@@ -14,9 +14,11 @@ import type { Area, Vertex } from "#processing/ir.ts";
 const caseHang = Duration.seconds(30);
 
 /**
- * How many rotating cases each search compares beside its witnesses.
+ * The floor stream's cases each search compares beside its steered witnesses and its rotating
+ * stream, a quarter of the 1000 rotating cases it stated before its rotating stream ran to its
+ * bound.
  */
-const CASES = 1000;
+const FLOOR = 250;
 
 /**
  * A vertex of integers.
@@ -52,10 +54,10 @@ describe("an area's geometry", () => {
               ...Array.from({ length: 6 }, () => int(-8, 8)(source)),
               int(1, 4)(source),
             ]),
+            floor: FLOOR,
             kept: [],
             literal: (row) => Formatter.format(row),
             oracle: { kind: "universal", name: "a rect and the polygon of its corners agree" },
-            runs: CASES,
             shrink: completeShrink,
             steerEvery: 16,
             suite: "processing/area/rect-as-poly",
@@ -111,13 +113,13 @@ describe("an area's geometry", () => {
             draw: drawn((source): readonly number[] =>
               Array.from({ length: 5 }, () => int(-20, 20)(source)),
             ),
+            floor: FLOOR,
             kept: [],
             literal: (row) => Formatter.format(row),
             oracle: {
               kind: "second-implementation",
               name: "the distance over doubles of small integers",
             },
-            runs: CASES,
             shrink: completeShrink,
             steerEvery: 16,
             suite: "processing/area/circle",

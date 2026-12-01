@@ -348,17 +348,3 @@ CREATE TRIGGER "__immutable"
 CREATE TRIGGER "__immutable_truncate"
   BEFORE TRUNCATE ON "checks"."subject_gate"
   FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__immutable_subject_gate_fkus53q6uy"();
-
--- The full violation query of law __pull_done_in_refusal_tally_ak7lc2vgfi.
-DO $$
-BEGIN
-  PERFORM 1 FROM (SELECT "r1"."store", "r1"."source", "r1"."refused" FROM "checks"."pull_done" AS "r1" WHERE NOT EXISTS (SELECT 1 FROM ((SELECT "r3"."c1" AS "c35", "r3"."c2" AS "c36", "r3"."c3" AS "c37" FROM (SELECT "r4"."c16"::bigint, "r4"."c17"::"pg_catalog"."text", "r4"."c18"::bigint FROM (SELECT "r5"."source", "r5"."store", "pg_catalog"."count"(*)::"checks"."__domain_azhscbpabj" FROM "checks"."refused_record" AS "r5" WHERE "r5"."store"::"pg_catalog"."text" = "r1"."store" AND "r5"."source"::bigint = "r1"."source" GROUP BY "r5"."source", "r5"."store") AS "r4"("c16", "c17", "c18") WHERE "r4"."c18"::bigint = "r1"."refused" OFFSET 0::bigint) AS "r3"("c1", "c2", "c3") UNION SELECT "r6"."c1" AS "c35", "r6"."c2" AS "c36", "r6"."c3" AS "c37" FROM (SELECT "r7"."source"::bigint, "r7"."store"::"pg_catalog"."text", (0::bigint)::bigint FROM "checks"."pull" AS "r7" WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r9"."source", "r9"."store" FROM "checks"."refused_record" AS "r9" WHERE "r9"."source" = "r7"."source" AND "r9"."store" = "r7"."store" OFFSET 0) AS "r8"("c28", "c29")) AND "r7"."store"::"pg_catalog"."text" = "r1"."store" AND "r7"."source"::bigint = "r1"."source" AND (0::bigint)::bigint = "r1"."refused" OFFSET 0::bigint) AS "r6"("c1", "c2", "c3"))) AS "r2"("c35", "c36", "c37"))) AS "found"; IF FOUND THEN RAISE EXCEPTION 'law __pull_done_in_refusal_tally_ak7lc2vgfi is violated by existing rows' USING ERRCODE = 'integrity_constraint_violation'::"pg_catalog"."text", CONSTRAINT = '__pull_done_in_refusal_tally_ak7lc2vgfi'::"pg_catalog"."text"; END IF;
-END
-$$;
-
--- The full violation query of law __pull_done_in_test_tally_f5zcza4f7j.
-DO $$
-BEGIN
-  PERFORM 1 FROM (SELECT "r10"."store", "r10"."source", "r10"."tests" FROM "checks"."pull_done" AS "r10" WHERE NOT EXISTS (SELECT 1 FROM ((SELECT "r12"."c1" AS "c35", "r12"."c2" AS "c36", "r12"."c3" AS "c37" FROM (SELECT "r13"."c16"::bigint, "r13"."c17"::"pg_catalog"."text", "r13"."c18"::bigint FROM (SELECT "r14"."source", "r14"."store", "pg_catalog"."count"(*)::"checks"."__domain_azhscbpabj" FROM "checks"."pull_test" AS "r14" WHERE "r14"."store"::"pg_catalog"."text" = "r10"."store" AND "r14"."source"::bigint = "r10"."source" GROUP BY "r14"."source", "r14"."store") AS "r13"("c16", "c17", "c18") WHERE "r13"."c18"::bigint = "r10"."tests" OFFSET 0::bigint) AS "r12"("c1", "c2", "c3") UNION SELECT "r15"."c1" AS "c35", "r15"."c2" AS "c36", "r15"."c3" AS "c37" FROM (SELECT "r16"."source"::bigint, "r16"."store"::"pg_catalog"."text", (0::bigint)::bigint FROM "checks"."pull" AS "r16" WHERE NOT EXISTS (SELECT 1 FROM (SELECT "r18"."source", "r18"."store" FROM "checks"."pull_test" AS "r18" WHERE "r18"."source" = "r16"."source" AND "r18"."store" = "r16"."store" OFFSET 0) AS "r17"("c28", "c29")) AND "r16"."store"::"pg_catalog"."text" = "r10"."store" AND "r16"."source"::bigint = "r10"."source" AND (0::bigint)::bigint = "r10"."tests" OFFSET 0::bigint) AS "r15"("c1", "c2", "c3"))) AS "r11"("c35", "c36", "c37"))) AS "found"; IF FOUND THEN RAISE EXCEPTION 'law __pull_done_in_test_tally_f5zcza4f7j is violated by existing rows' USING ERRCODE = 'integrity_constraint_violation'::"pg_catalog"."text", CONSTRAINT = '__pull_done_in_test_tally_f5zcza4f7j'::"pg_catalog"."text"; END IF;
-END
-$$;

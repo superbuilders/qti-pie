@@ -194,7 +194,8 @@ export const rowFaultOf = (refusal: g.CompileError): RowFault | undefined => {
   }
 
   return reason._tag === "MalformedDescription" &&
-    reason.what === "a handle of the closed relation's roster"
+    reason.what.kind === "prose" &&
+    reason.what.sentence === "a handle of the closed relation's roster"
     ? "outside its roster"
     : undefined;
 };

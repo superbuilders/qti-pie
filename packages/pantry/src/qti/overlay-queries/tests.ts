@@ -436,13 +436,10 @@ const limitSeconds = <Name extends string>(
         .match(values, { package: pkg, path, start, value })
         .match(Node, { kind: timeLimitsKind, package: pkg, parent: scope, path, start })
         .where(
-          r.eq(
-            g.Logic.when(
-              g.Num.within(g.Text.octetLength(value), 0, regexBytes),
-              () => g.Logic.cond(g.Text.matches(value, g.float8Text), yes, no),
-              no,
-            ),
-            true,
+          g.Logic.when(
+            g.Num.within(g.Text.octetLength(value), 0, regexBytes),
+            () => g.Logic.cond(g.Text.matches(value, g.float8Text), yes, no),
+            no,
           ),
         )
         .find({
@@ -589,13 +586,10 @@ const maxAttemptsRows = g.query(QtiBase).rule((r) => {
     .match(attemptValues, { package: pkg, path, start, value })
     .match(Node, { kind: sessionControlKind, package: pkg, parent: scope, path, start })
     .where(
-      r.eq(
-        g.Logic.when(
-          g.Num.within(g.Text.octetLength(value), 0, regexBytes),
-          () => g.Logic.cond(g.Text.matches(value, g.lexicalForm(g.int4)), yes, no),
-          no,
-        ),
-        true,
+      g.Logic.when(
+        g.Num.within(g.Text.octetLength(value), 0, regexBytes),
+        () => g.Logic.cond(g.Text.matches(value, g.lexicalForm(g.int4)), yes, no),
+        no,
       ),
     )
     .find({
@@ -638,13 +632,10 @@ const sectionSelectionRows = g.query(QtiBase).rule((r) => {
     .match(selectValues, { package: pkg, path, start, value })
     .match(Node, { kind: selectionKind, package: pkg, parent: section, path, start })
     .where(
-      r.eq(
-        g.Logic.when(
-          g.Num.within(g.Text.octetLength(value), 0, regexBytes),
-          () => g.Logic.cond(g.Text.matches(value, g.lexicalForm(g.int8)), yes, no),
-          no,
-        ),
-        true,
+      g.Logic.when(
+        g.Num.within(g.Text.octetLength(value), 0, regexBytes),
+        () => g.Logic.cond(g.Text.matches(value, g.lexicalForm(g.int8)), yes, no),
+        no,
       ),
     )
     .find({
@@ -2339,13 +2330,10 @@ export const WeightValue = g.derived(
       .match(weightNameRows, { identifier, package: pkg, path, ref, start })
       .match(weightValues, { package: pkg, path, start, value })
       .where(
-        r.eq(
-          g.Logic.when(
-            g.Num.within(g.Text.octetLength(value), 0, regexBytes),
-            () => g.Logic.cond(g.Text.matches(value, g.float8Text), yes, no),
-            no,
-          ),
-          true,
+        g.Logic.when(
+          g.Num.within(g.Text.octetLength(value), 0, regexBytes),
+          () => g.Logic.cond(g.Text.matches(value, g.float8Text), yes, no),
+          no,
         ),
       )
       .find({

@@ -4,6 +4,7 @@
  * `insertableNamesOf(Qti)`, every relation a builder writes is one the roster names, every relation
  * the roster names is one a builder writes, and the ChangeSet inserts each once.
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import * as g from "@bjornpagen/grizzle";
@@ -33,23 +34,14 @@ const InsertedRelations = Schema.Struct({
 });
 
 /**
- * Sort names by their code points.
- *
- * @param names - The names.
- * @returns The names, sorted.
+ * Every relation an import writes directly, the roster's.
  */
-const sortedNames = (names: Iterable<string>): readonly string[] =>
-  [...names].toSorted((x, y) => (x < y ? -1 : Number(x > y)));
+const writtenNames: readonly string[] = Object.keys(writtenRelations);
 
 /**
- * Every relation an import writes directly, the roster's, in code point order.
+ * Every overlay's relation the roster names.
  */
-const writtenNames = sortedNames(Object.keys(writtenRelations));
-
-/**
- * Every overlay's relation the roster names, in code point order.
- */
-const overlayNames = sortedNames(Object.keys(overlayRelations));
+const overlayNames: readonly string[] = Object.keys(overlayRelations);
 
 /**
  * The every-relation package, read: its program, every overlay builder's parts and each document's
@@ -69,11 +61,11 @@ layer(NodeServices.layer)("the roster", (it) => {
     "lists exactly the relations insertAll takes over Qti, so none is missing and none is stale",
     () =>
       Effect.sync(() => {
-        const insertable = sortedNames(g.insertableNamesOf(Qti));
+        const insertable = [...g.insertableNamesOf(Qti)];
 
-        assert.deepStrictEqual(
+        assertThat<Iterable<string>>(
           [...writtenNames],
-          insertable,
+          multisetOf<string>(insertable),
           "The import's committed roster (src/import/roster.ts writtenRelations) differs from the relations insertAll takes over Qti, as grizzle's insertableNamesOf lists them over the composed schema: list each name the schema adds and delete each it no longer has.",
         );
         assert.includeMembers(
@@ -91,9 +83,9 @@ layer(NodeServices.layer)("the roster", (it) => {
         const { parts } = yield* everyRelation;
         const written = new Set(parts.flatMap((part) => Object.keys(part)));
 
-        assert.deepStrictEqual(
-          sortedNames(written),
-          [...overlayNames],
+        assertThat(
+          [...written],
+          multisetOf([...overlayNames]),
           "the builders return their every relation, empty or not, so the keys of their parts over the every-relation package are the relations they write: a builder relation the roster lacks would be dropped by the merge, and a roster name no builder writes would have no rows to insert",
         );
       }).pipe(Effect.scoped),
@@ -111,8 +103,8 @@ layer(NodeServices.layer)("the roster", (it) => {
           members.map(({ relation }) => relation),
         );
 
-        assert.deepStrictEqual(sortedNames(Object.keys(program.inputs)), [...writtenNames]);
-        assert.deepStrictEqual(sortedNames(inserted), [...writtenNames]);
+        assertThat(Object.keys(program.inputs), multisetOf([...writtenNames]));
+        assertThat([...inserted], multisetOf([...writtenNames]));
         assert.strictEqual(new Set(inserted).size, inserted.length);
       }).pipe(Effect.scoped),
   );

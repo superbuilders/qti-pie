@@ -508,7 +508,7 @@ describe("the LOM level", () => {
     const lawsOf = gCompile.lawsByStatement(QtiLom);
     for (const [law, statements] of Object.entries(lomLawsByName)) {
       for (const statement of statements) {
-        for (const stated of lawsOf(statement)) {
+        for (const { law: stated } of lawsOf(statement)) {
           assert.deepStrictEqual(lawNameOf(stated), Option.some(law), Formatter.format(stated));
         }
       }

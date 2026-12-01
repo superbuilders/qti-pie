@@ -570,11 +570,11 @@ export const registryOf = (qti: typeof QtiLom, roster: Roster) => {
         r.or([
           r.and([
             r.ne(baseType, "any"),
-            r.eq(g.Bit.subset(baseTypeBit, FitBase.row(baseType)), false),
+            g.Logic.not(g.Bit.subset(baseTypeBit, FitBase.row(baseType))),
           ]),
           r.and([
             r.ne(cardinality, "any"),
-            r.eq(g.Bit.subset(cardinalityBit, FitCardinality.row(cardinality)), false),
+            g.Logic.not(g.Bit.subset(cardinalityBit, FitCardinality.row(cardinality))),
           ]),
           r.and([r.ne(form, "any"), g.Logic.not(FormKind.has(form, kind))]),
         ]),
@@ -615,10 +615,10 @@ export const registryOf = (qti: typeof QtiLom, roster: Roster) => {
       })
       .match(Node, { kind, package: pkg, path, start: operand })
       .where(
-        r.or([r.eq(baseType, "any"), r.eq(g.Bit.subset(baseTypeBit, FitBase.row(baseType)), true)]),
+        r.or([r.eq(baseType, "any"), g.Bit.subset(baseTypeBit, FitBase.row(baseType))]),
         r.or([
           r.eq(cardinality, "any"),
-          r.eq(g.Bit.subset(cardinalityBit, FitCardinality.row(cardinality)), true),
+          g.Bit.subset(cardinalityBit, FitCardinality.row(cardinality)),
         ]),
         r.or([r.eq(form, "any"), FormKind.has(form, kind)]),
       )

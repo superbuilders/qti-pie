@@ -1,3 +1,4 @@
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { noCoverage, requiredInSpace } from "@bjornpagen/testing/features";
@@ -825,18 +826,21 @@ describe("redactItem", () => {
     const copied = redactItem(widened, shownToCandidate, feedbackHidden);
 
     assert.notInclude(json(copied), extra);
-    assert.deepStrictEqual(Object.keys(copied).toSorted(), [
-      "body",
-      "content",
-      "document",
-      "identifier",
-      "lang",
-      "modalFeedback",
-      "responses",
-      "shownInPlace",
-      "title",
-      "unprinted",
-    ]);
+    assertThat(
+      Object.keys(copied),
+      multisetOf([
+        "body",
+        "content",
+        "document",
+        "identifier",
+        "lang",
+        "modalFeedback",
+        "responses",
+        "shownInPlace",
+        "title",
+        "unprinted",
+      ]),
+    );
     assert.deepStrictEqual(copied.unprinted, Option.none());
     assert.deepStrictEqual(copied.responses, [
       {

@@ -40,6 +40,7 @@
  * which no row of the schema holds since its views parse them (T3), so none is restated. The
  * search must catch each.
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { regex } from "arkregex";
 import * as g from "@bjornpagen/grizzle";
 import type * as gCompile from "@bjornpagen/grizzle/compile";
@@ -1148,12 +1149,12 @@ describe("qti/interactions.ts and qti/declarations.ts, the double orders", () =>
             },
             (kase) =>
               Effect.sync(() => {
-                assert.deepStrictEqual(
+                assertThat(
                   evaluatedNames(kase),
-                  [
+                  multisetOf([
                     ...installedChecks[kase.relation],
                     ...(kase.level === "plants" ? restatedChecks[kase.relation] : []),
-                  ].toSorted(),
+                  ]),
                   `a ${kase.relation} under the ${kase.level} checks`,
                 );
               }),
@@ -1175,13 +1176,13 @@ describe("qti/interactions.ts and qti/declarations.ts, the double orders", () =>
               sense: notesOnly,
             }),
             draw: drawn(cases),
+            floor: 375,
             kept: [],
             literal: Formatter.format,
             oracle: {
               kind: "specification",
               name: "the reference, XML Schema's collapse, 1.0's lexical space and 1.1's doubleLexicalMap through ECMAScript's Number, exact to 20 significant digits, the order broken where both forms have a value",
             },
-            runs: 1500,
             shrink: completeShrink,
             steerEvery: 16,
             suite: "pantry/qti/double-order",

@@ -12,6 +12,7 @@
  * - Every keyed set is a set: a repeat of one row is one row, two rows at one key a conflict.
  * - Nothing is minted: a package placed twice is the same rows.
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import type * as g from "@bjornpagen/grizzle";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it, layer } from "@effect/vitest";
@@ -545,13 +546,13 @@ describe("rootInsertOf", () => {
               { cases: 300, sense: notesOnly },
             ),
             draw: drawn(documents),
+            floor: 75,
             kept: [],
             literal: Formatter.format,
             oracle: {
               kind: "universal",
               name: "the round trip assemble ∘ draw ∘ (rootInsertOf, documentRowsOf) = id up to the order of each element's attributes and namespace declarations, which are sets (rowSetOf), where draw takes each slot, start, end and parent from the nesting as grizzle's filler does, and every flat row names its node by the start the host wrote; its situations are the tree's features and its nesting situations (nestingSituationsOf), which the nesting reads",
             },
-            runs: 300,
             shrink: completeShrink,
             steerEvery: 16,
             suite: "import/write-root-round-trip",
@@ -585,13 +586,13 @@ describe("rootInsertOf", () => {
               },
             ),
             draw: drawn(documents),
+            floor: 50,
             kept: [],
             literal: Formatter.format,
             oracle: {
               kind: "second-implementation",
               name: "the host fold of model/folds.ts (Q4.01), which derives each node's state through the same content grammar by its own walk, its ancestry, its nearest interaction and the positions of its closed attributes' names",
             },
-            runs: 200,
             shrink: completeShrink,
             steerEvery: 16,
             suite: "import/write-host-fields",
@@ -623,9 +624,9 @@ describe("rootInsertOf", () => {
                 assert.strictEqual(node.nearest, expected.nearest, label);
                 assert.strictEqual(node.nearestKind, expected.nearestKind, label);
                 assert.deepStrictEqual([node.first, node.last], [expected.first, expected.last]);
-                assert.deepStrictEqual(
-                  (slots.get(start) ?? []).toSorted(),
-                  [...expected.attrs].map(String).toSorted(),
+                assertThat(
+                  slots.get(start) ?? [],
+                  multisetOf([...expected.attrs].map(String)),
                   label,
                 );
               }

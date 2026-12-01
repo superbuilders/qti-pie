@@ -361,8 +361,10 @@ export interface WindowRows<Row> {
  * @returns The rows of every window, in order; fails with the first window's read error.
  */
 /**
- * GRIZZLE-PENDING: Q15 (a stream over an ordered query): grizzle reads an ordered query a window at
- * a time and streams none, so the export reads the windows itself.
+ * GRIZZLE-ANSWERED: Q15 (a stream over an ordered query), closed by grizzle as R52 (a) at
+ * 596c99cf0c: closed content reads alike at every snapshot and an answered read is one snapshot
+ * already. grizzle reads an ordered query a window at a time and streams none, so the export reads
+ * the windows itself until lane Q-CUTOVER's cutover.
  */
 export const scannedRows = <Row, E, R>(
   window: (window: gRuntime.Window) => Effect.Effect<WindowRows<Row>, E, R>,

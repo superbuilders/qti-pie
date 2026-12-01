@@ -25,9 +25,11 @@ const operators = Object.freeze({ ...functionsOperators, ...valuesOperators });
 const caseHang = Duration.seconds(30);
 
 /**
- * How many rotating cases each search compares beside its witnesses.
+ * The floor stream's cases each search compares beside its steered witnesses and its rotating
+ * stream, a quarter of the 1000 rotating cases it stated before its rotating stream ran to its
+ * bound.
  */
-const CASES = 1000;
+const FLOOR = 250;
 
 const floatNull = nullOf({ base: "float", cardinality: "single" });
 
@@ -81,13 +83,13 @@ describe("the functions family's laws", () => {
             caseHang,
             coverage: noCoverage,
             draw: drawn(array(int(-1_000_000, 1_000_000), { max: 12, min: 1 })),
+            floor: FLOOR,
             kept: [],
             literal: (members) => Formatter.format(members),
             oracle: {
               kind: "second-implementation",
               name: "the rationals over bigints, divided once by IEEE's correctly rounded division",
             },
-            runs: CASES,
             shrink: completeShrink,
             steerEvery: 16,
             suite: "processing/functions/statistics",

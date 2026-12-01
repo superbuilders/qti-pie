@@ -18,6 +18,7 @@
  * - **The shared syntax.** PostgreSQL's and JavaScript's regular expression grammars, turned into a
  *   checker of the subset both read.
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { regex as arkregex } from "arkregex";
 import { globSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -413,13 +414,13 @@ describe("The whitespace fold", () => {
             concurrency: searchWidth,
             coverage: required(foldFeatures, { cases: 600, sense: notesOnly }),
             draw: drawn(rawCase),
+            floor: 375,
             kept: [],
             literal: Formatter.format,
             oracle: {
               kind: "specification",
               name: "XML Schema Part 2 §4.3.6's normalization, then the domain's exact language (xsdAccepts)",
             },
-            runs: 1500,
             shrink: completeShrink,
             steerEvery: 32,
             suite: "grammar/domains/fold",
@@ -723,9 +724,8 @@ describe("xs:boolean", () => {
         const text = readFileSync(path.join(sourceRoot, file), "utf-8");
 
         return booleanSpellings.some((spelling) => spelling.test(text));
-      })
-      .toSorted();
+      });
 
-    assert.deepStrictEqual(readers, []);
+    assertThat<Iterable<string>>(readers, multisetOf<string>([]));
   });
 });

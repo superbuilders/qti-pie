@@ -823,8 +823,9 @@ const waitsAsStated = (pci: DrawnPci) =>
 const caseHang = Duration.minutes(2);
 
 /**
- * The cases the search draws, and the most its steered phase draws to reach a situation its floor
- * missed.
+ * The most cases the search's steered phase draws to reach a situation its floor missed, four
+ * times its floor stream's (the rotating cases it stated before its rotating stream ran to its
+ * bound).
  */
 const drawnCases = 64;
 
@@ -1139,13 +1140,13 @@ describe.skipIf(Option.isNone(lease))("Module held, on the lease's result databa
                   ],
                   ["refused, a PCI naming its module in neither form", namelessCase],
                 ]),
+                floor: Math.ceil(drawnCases / 4),
                 kept: [],
                 literal: (c) => JSON.stringify(c),
                 oracle: {
                   kind: "specification",
                   name: "verdictOf and fallbackWaitOf: the owner's rule over QTI 3.0.1 §5.106.2, §5.77.1–3 and §7.17.2–3, readings `typed-value-whitespace`, `pci-module-locations`, `pci-configuration-waits` and `pci-wait-before-fallback`, the implementation guide §3.7.12, IMS Content Packaging 1.2 InterchangePackage (d) and the player's media policy (pantry's mediaPolicy), in this module's header",
                 },
-                runs: drawnCases,
                 shrink: completeShrink,
                 steerEvery: 16,
                 suite: "ledger/module-held",

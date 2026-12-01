@@ -84,6 +84,7 @@
  * turn", moving on submitting only there); a name of no member enters nothing; and a save of the
  * member entered at is accepted.
  */
+import { allOf, assertThat, isSortedBy, multisetOf } from "@bjornpagen/testing/matcher";
 import type { SittingKeyValue } from "#ledger/keys.ts";
 import * as gCompile from "@bjornpagen/grizzle/compile";
 import * as g from "@bjornpagen/grizzle";
@@ -1923,10 +1924,10 @@ const controlRefs = controlsMembers
 const controlResponses = 4;
 
 /**
- * The controls search's rotating cases, a run's fresh sample; its floor stream runs a quarter as
- * many.
+ * The controls search's floor stream, a quarter of the 32 rotating cases it stated before its
+ * rotating stream ran to its bound.
  */
-const controlsRuns = 32;
+const controlsFloor = 8;
 
 /**
  * The most cases the controls search's steered phase draws to reach a situation its floor stream
@@ -5188,10 +5189,13 @@ const holdBeacons = (run: BeaconRun, child: string, note: (situation: BeaconSitu
     const days = Arr.fromIterable(
       yield* db.workload.presentTimesOf.once({ facts: {}, params: { child } }),
     ).map((row) => [row.day, BigInt(row.micros.toString())] as const);
-    assert.deepStrictEqual<unknown>(
+    assertThat(
       days,
-      [...credit.entries()].toSorted(([a], [b]) => (a < b ? -1 : 1)),
-      "the present time by UTC day, against the serial reference",
+      allOf([
+        isSortedBy(Order.mapInput(Order.String, ([day]: readonly [string, bigint]) => day)),
+        multisetOf([...credit.entries()]),
+      ]),
+      "the present time by UTC day, in day order, against the serial reference",
     );
 
     if (expected.some(([start, end]) => end - start > 1n)) {
@@ -6504,13 +6508,13 @@ describe.skipIf(Option.isNone(lease))(
                       sense: notesOnly,
                     }),
                     draw: drawnBy(essaySpace),
+                    floor: 8,
                     kept: [],
                     literal: (c) => c.name,
                     oracle: {
                       kind: "specification",
                       name: "essayExpectedOf, the item's rules: rubric-score's contract, the owner's credit, a decline never an input",
                     },
-                    runs: 32,
                     shrink: completeShrink,
                     steerEvery: 8,
                     suite: "ledger/results/essay",
@@ -6548,13 +6552,13 @@ describe.skipIf(Option.isNone(lease))(
                         sense: notesOnly,
                       }),
                       draw: drawnBy(responseSpace),
+                      floor: 8,
                       kept: [],
                       literal: (c) => JSON.stringify(c),
                       oracle: {
                         kind: "specification",
                         name: "responseExpectedOf: inside a candidate session (QTI 3.0.1 §2.2.1), of a member shown (§2.3), arriving, by the database's stamp, within its time and the in-flight grace unless the test allows late submission (Table 7.40.3), the browser's reading deciding nothing",
                       },
-                      runs: 32,
                       shrink: completeShrink,
                       steerEvery: 8,
                       suite: "ledger/results/responses",
@@ -6632,13 +6636,13 @@ describe.skipIf(Option.isNone(lease))(
                         sense: notesOnly,
                       }),
                       draw: drawnBy(presenceSpace),
+                      floor: 6,
                       kept: [],
                       literal: (c) => JSON.stringify(c),
                       oracle: {
                         kind: "specification",
                         name: "presenceExpectedOf: a candidate session is charged up to its last sign of presence (H10), and one whose last sign is past its deadline is refused its suspension (Table 7.40)",
                       },
-                      runs: 24,
                       shrink: completeShrink,
                       steerEvery: 8,
                       suite: "ledger/results/presence",
@@ -6677,13 +6681,13 @@ describe.skipIf(Option.isNone(lease))(
                         sense: notesOnly,
                       }),
                       draw: drawnBy(windowSpace),
+                      floor: 8,
                       kept: [],
                       literal: (c) => JSON.stringify(c),
                       oracle: {
                         kind: "specification",
                         name: "windowExpectedOf: the owner's presence design (2026-11-23), a window grown within 3 s, `[first, last + 1 µs)`, no two overlapping, only an open session's beacon putting one, each visit credited from a window's first beacon to its last within its span, cut at the sitting's next moment",
                       },
-                      runs: 32,
                       shrink: completeShrink,
                       steerEvery: 8,
                       suite: "ledger/results/windows",
@@ -6722,13 +6726,13 @@ describe.skipIf(Option.isNone(lease))(
                         sense: notesOnly,
                       }),
                       draw: drawnBy(beaconRuns),
+                      floor: 16,
                       kept: [],
                       literal: (run) => JSON.stringify(run),
                       oracle: {
                         kind: "second-implementation",
                         name: "windowsOfReadings and creditByDayOf: the readings sorted, each run whose gaps are within the grace one window, credited first beacon to last and split at UTC midnights",
                       },
-                      runs: 64,
                       shrink: completeShrink,
                       steerEvery: 16,
                       suite: "ledger/results/beacons",
@@ -6791,13 +6795,13 @@ describe.skipIf(Option.isNone(lease))(
                       sense: notesOnly,
                     }),
                     draw: aimed(controlsSpace, controlsAims),
+                    floor: controlsFloor,
                     kept: [],
                     literal: (c) => JSON.stringify(c),
                     oracle: {
                       kind: "specification",
                       name: "controlsExpectedOf: validate-responses holds the candidate's answer alone to the word minimum its pattern-mask states (Table 7.19.7, §2.2.4), max-attempts 0 takes an attempt after each (Table 7.19.1), the end submits every presented member in progress unvalidated and none never presented (Tables 7.19.6, 5.115)",
                     },
-                    runs: controlsRuns,
                     shrink: completeShrink,
                     steerEvery: 8,
                     suite: "ledger/results/controls",
@@ -6965,14 +6969,10 @@ describe.skipIf(Option.isNone(lease))(
               accepted(yield* calls.endPart({ ...sitting, part: "first" }), "the first part's end");
 
               const during = yield* read;
-              assert.deepStrictEqual(
-                Arr.sort(
-                  [...during].filter(([, facts]) => facts.session.during).map(([path]) => path),
-                  Order.String,
-                ),
-                Arr.sort(
+              assertThat<Iterable<string>>(
+                [...during].filter(([, facts]) => facts.session.during).map(([path]) => path),
+                multisetOf<string>(
                   partMembers.filter(({ part }) => part === "first").map(({ path }) => path),
-                  Order.String,
                 ),
                 "withheld exactly the members of the simultaneous first part",
               );
@@ -7185,13 +7185,13 @@ describe.skipIf(Option.isNone(lease))(
                       sense: notesOnly,
                     }),
                     draw: drawnBy(shuffleRuns),
+                    floor: 6,
                     kept: [],
                     literal: (run) => JSON.stringify(run),
                     oracle: {
                       kind: "specification",
                       name: "shuffledOrderOf: a shuffling section presents its members in ascending HMAC-SHA-256 under the sitting's decision seed over ordering, package and item ref (§5.98.1, plate's keyed digest), in turn and never back (Table 5.159.4, §2.8.2)",
                     },
-                    runs: 24,
                     shrink: completeShrink,
                     steerEvery: 8,
                     suite: "ledger/results/shuffle",
@@ -7462,13 +7462,13 @@ describe.skipIf(Option.isNone(lease))(
                       sense: notesOnly,
                     }),
                     draw: aimed(partsRuns, partsAims),
+                    floor: Math.ceil(mostCases / 4),
                     kept: [],
                     literal: (run) => JSON.stringify(run),
                     oracle: {
                       kind: "specification",
                       name: "partsModelOf: one sequence of parts in document order (§5.98), each item in turn and never back in a linear part (Table 5.159.4), an individual linear part's item closed at its move on and a skip its one attempt with no response (Tables 7.19.1, 7.19.6, §5.115), a simultaneous part's shown items submitted at its end (Table 5.159.5), nothing of an ended part presented or saved (§5.79, Table 7.19.3), outcome processing once the sitting has ended (§5.102)",
                     },
-                    runs: mostCases,
                     shrink: completeShrink,
                     steerEvery: 16,
                     suite: "ledger/results/parts",

@@ -37,11 +37,11 @@ import { itemFactsOf } from "#specimen/ui/source.ts";
 const caseHang = "30 seconds";
 
 /**
- * How many rotating draws among the floor's cases a run makes, beside the floor stream's and the
- * steered phase's: as many as the specimen's own suite makes, so a run of the UI suite costs about
- * what that one does.
+ * How many draws among the floor's cases the floor stream makes, beside the steered phase's and
+ * the rotating stream, which runs to its bound: a quarter of the 200 rotating draws it stated
+ * before its rotating stream ran to its bound, as many as the specimen's own suite made.
  */
-const runs = 200;
+const floor = 50;
 
 /**
  * How many steered cases the search may run while a required situation is unreached. The search
@@ -96,7 +96,7 @@ const noteSeen = (c: Case<Feature>, held: Specimen, seen: Seen): void => {
 
 describe("plate's UI over the specimen", () => {
   it.effect(
-    `every case of the floor keeps every rule in every showing: ${String(runs)} draws among them a run beside the witnesses`,
+    `every case of the floor keeps every rule in every showing: ${String(floor)} floor draws among them and a rotating stream to its bound beside the witnesses`,
     (ctx) =>
       Effect.gen(function* specimenSuite() {
         const clients = yield* clientExports;
@@ -121,6 +121,7 @@ describe("plate's UI over the specimen", () => {
                 { cases: steeredCases, sense: notesOnly },
               ),
               draw: drawn(floorCase),
+              floor,
               kept: [],
               literal: (held) => JSON.stringify(held.description),
               oracle: {
@@ -129,7 +130,6 @@ describe("plate's UI over the specimen", () => {
                   .map((name) => `${name}: ${rules[name].says}`)
                   .join("; "),
               },
-              runs,
               shrink: completeShrink,
               steerEvery: 16,
               suite: "plate-ui/specimen",

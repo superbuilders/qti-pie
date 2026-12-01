@@ -4,6 +4,7 @@
  * entries are the same keyed sets from a directory and from its zip, and the entries keep the
  * listing's paths, one entry per path, each a document or media with the digest of its bytes.
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { regex } from "arkregex";
 import * as NodeChildProcessSpawner from "@effect/platform-node/NodeChildProcessSpawner";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
@@ -312,15 +313,6 @@ const splitOf = (files: readonly PackageFile[]) => ({
   ),
 });
 
-/**
- * Order rows by their path, so two sets of rows built from two containers compare as sets.
- *
- * @param rows - The rows.
- * @returns The rows, sorted by path.
- */
-const sortedByPath = <A extends { readonly path: string }>(rows: Iterable<A>): readonly A[] =>
-  [...rows].toSorted((left, right) => left.path.localeCompare(right.path));
-
 describe("qti/package.ts", () => {
   it("names every check of the package's laws by an oracle law, and the laws compose with the schema's relations", () => {
     /**
@@ -415,13 +407,13 @@ describe("qti/package.ts", () => {
               sense: notesOnly,
             }),
             draw: drawn(listings),
+            floor: 75,
             kept: [],
             literal: Formatter.format,
             oracle: {
               kind: "second-implementation",
               name: "the listing itself, a set of paths (IMS Content Packaging gives its order no meaning), and each media file's digest by Node's own SHA-256, under the package's name",
             },
-            runs: 300,
             shrink: completeShrink,
             steerEvery: 16,
             suite: "pantry/qti/package-record",
@@ -503,14 +495,14 @@ layer(TestLayer, { excludeTestServices: true })(
             );
             assert.isAbove(fromDirectory.inputs.Entry.size, 1, fixture);
             assert.isAbove(fromDirectory.inputs.Media.size, 0, fixture);
-            assert.deepStrictEqual(
-              sortedByPath(fromDirectory.inputs.Entry.values()),
-              sortedByPath(fromZip.inputs.Entry.values()),
+            assertThat(
+              [...fromDirectory.inputs.Entry.values()],
+              multisetOf([...fromZip.inputs.Entry.values()]),
               `${fixture}, one of 1EdTech's two QTI 3.0.1 packages as published: its directory and its zip, two containers of one package, give one program's entries`,
             );
-            assert.deepStrictEqual(
-              sortedByPath(fromDirectory.inputs.Media.values()),
-              sortedByPath(fromZip.inputs.Media.values()),
+            assertThat(
+              [...fromDirectory.inputs.Media.values()],
+              multisetOf([...fromZip.inputs.Media.values()]),
               `${fixture}: and one program's media rows`,
             );
             for (const { bytes: content, digest, path } of fromDirectory.media) {

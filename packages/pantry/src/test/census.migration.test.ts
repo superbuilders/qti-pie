@@ -9,6 +9,7 @@
  * targets. It lands with the migration it reads, so it is a file of its own: the census's parser
  * and its targets are `census.test.ts`'s, which need no migration.
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { regex } from "arkregex";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
@@ -36,8 +37,8 @@ describe("the committed migration", () => {
   const committedCensus = Effect.gen(function* committedCensus() {
     const fs = yield* FileSystem.FileSystem;
     const entries = (yield* fs.readDirectory(qtiMigrations)).toSorted();
-    const served = (yield* fs.readDirectory(`${qtiMigrations}/served`)).toSorted();
-    const openapi = (yield* fs.readDirectory(`${qtiMigrations}/openapi`)).toSorted();
+    const served = yield* fs.readDirectory(`${qtiMigrations}/served`);
+    const openapi = yield* fs.readDirectory(`${qtiMigrations}/openapi`);
     const held = yield* censusOf(qtiMigrations);
 
     const folders = entries.slice(0, -4);
@@ -52,8 +53,8 @@ describe("the committed migration", () => {
       "served",
       "snapshot.json",
     ]);
-    assert.deepStrictEqual(served, ["author_app.json"], "the author login's one served file");
-    assert.deepStrictEqual(openapi, ["author_app.json"], "the author login's one OpenAPI document");
+    assertThat(served, multisetOf(["author_app.json"]), "the author login's one served file");
+    assertThat(openapi, multisetOf(["author_app.json"]), "the author login's one OpenAPI document");
     assert.deepStrictEqual(
       {
         enums: held.enums,

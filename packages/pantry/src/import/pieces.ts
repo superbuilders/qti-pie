@@ -13,8 +13,10 @@
  * - {@link hrefPiecesOf}: an href's path and its query or fragment;
  * - {@link srcsetCandidatesOf}: a `srcset`'s image candidates, each a URL and its descriptors.
  *
- * GRIZZLE-PENDING: Q7: a total Text split (substring, pattern group or k-th token) generates each
- * piece from its form, and this module goes.
+ * GRIZZLE-ANSWERED: Q7, a total Text split (grizzle's r.tokens e9f70bfa64, r.split 1864517d5d,
+ * r.splitLast 9774a80788, Text.cutBefore and cutFrom fb25f54fe8, r.decodedPath 8d2491fd19,
+ * r.resolvedWithin 07afa9bd98, Compute.resolveReference 5c50ab6f0d; its TODO closed at 596c99cf0c):
+ * each piece is to be generated from its form and this module deleted, lane Q-TOKENS's cutover.
  */
 import { regex } from "arkregex";
 import type * as g from "@bjornpagen/grizzle";

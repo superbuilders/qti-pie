@@ -415,12 +415,12 @@ describe("the hosts' browser floor", () => {
     }
 
     assert.deepStrictEqual(
+      { guarded, unguarded, unresolved },
       {
-        guarded: [...guarded].toSorted(),
-        unguarded: [...unguarded].toSorted(),
-        unresolved: [...unresolved].toSorted(),
+        guarded: new Set(guardedFindings),
+        unguarded: new Set(unguardedFindings),
+        unresolved: new Set(reviewedUnkeyed),
       },
-      { guarded: guardedFindings, unguarded: unguardedFindings, unresolved: reviewedUnkeyed },
       "A CSS feature plate uses must be fully supported at the floor, in the data at the version qti-pie pins: a later one fails here. A feature the data names under no single key needs its key in `#plate/test/browser-floor.ts`.",
     );
   });

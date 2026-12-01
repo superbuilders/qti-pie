@@ -16,6 +16,7 @@
  *   names is one of those rows' fields, and every rule the database would refuse it under is one
  *   the oracle names: one cause, one rule, `key-text-bound` at both seats.
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import * as g from "@bjornpagen/grizzle";
 import { isRegexFlags } from "@bjornpagen/grizzle-text/regex/parse";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -246,9 +247,9 @@ describe("the oracle's key-text list", () => {
       keyCopies.filter(({ by }) => by !== "check").map(({ field, law }) => `${law} → ${field}`),
     );
 
-    assert.deepStrictEqual(
-      [...listed].toSorted(),
-      [...stated].toSorted(),
+    assertThat(
+      [...listed],
+      multisetOf([...stated]),
       "the list against the law table (statedLaws), read independently of key-copies.ts, over every law the schema states that is no check: each stated containment pairing a document field of no matchedText type with a matchedText field, and each concat fold into a matchedText accumulator over a document relation's own rows",
     );
   });
@@ -265,9 +266,9 @@ describe("the oracle's key-text list", () => {
           .map(({ statement }) => statement),
       );
       if (document && law.startsWith("contained ")) {
-        assert.deepStrictEqual(
-          [...listed].toSorted((a, b) => a - b),
-          [...(placesByIdentity.get(law) ?? [])].toSorted((a, b) => a - b),
+        assertThat(
+          [...listed],
+          multisetOf([...(placesByIdentity.get(law) ?? [])]),
           `${copy}: the list holds it at other statements than the schema's own, read independently of key-copies.ts, where each containment or mirrors of the composed Qti whose identity is a stated copy's is one place, and the list holds a copy at each`,
         );
       }
@@ -287,9 +288,9 @@ describe("the oracle's key-text list", () => {
       documentRelations.has(field.split(".")[0] ?? ""),
     );
 
-    assert.deepStrictEqual(
-      documentFields.filter((field) => !held.has(field) && !prefixes.has(field)).toSorted(),
-      [
+    assertThat(
+      documentFields.filter((field) => !held.has(field) && !prefixes.has(field)),
+      multisetOf([
         "Attribute.path",
         "Node.charsAfter",
         "Node.charsWas",
@@ -297,21 +298,20 @@ describe("the oracle's key-text list", () => {
         "Node.parentNearestPath",
         "Node.path",
         "Node.stringValue",
-      ],
+      ]),
       "the document relations' fields of a key text type that are neither a copy's field nor a running accumulator of a concat fold whose end a copy holds: each a text the host writes that the oracle reads where it stands, a document's path, which every entry's is (`Entry.path`, the package's), its nearest interaction's document's and that one's copy on the owner axis, each an entry's path (`#pantry/test/oracle.ts` `keyTexts`), or a running text or the end of the string value's fold, which its axes carry by their digests (node.ts), so no key holds it",
     );
-    assert.deepStrictEqual(
+    assertThat<Iterable<string>>(
       keyCopies
         .filter(({ by }) => by === "check")
-        .map(({ field, reads, source }) => `${source}.${reads} = ${field}`)
-        .toSorted(),
-      [],
+        .map(({ field, reads, source }) => `${source}.${reads} = ${field}`),
+      multisetOf<string>([]),
       "no check equates a document field with a bounded text on one row: an IDREF's tokens are a view of its attribute's form (`Idref`, names.ts), which no row holds, and a member's characters are its string value's step itself (node.ts), held by the fold's accumulators, whose digests its axes carry",
     );
   });
 
   it("lists every copy whose source is no document row: each bounded where it is written, or read by the oracle where its text stands", () => {
-    assert.deepStrictEqual(
+    assertThat(
       [
         ...new Set(
           statedCopies
@@ -320,8 +320,8 @@ describe("the oracle's key-text list", () => {
             .filter(({ held }) => keyTextFieldBounds.get(held) !== entryPathBytes)
             .map(({ held, source }) => `${source} → ${held}`),
         ),
-      ].toSorted(),
-      [
+      ],
+      multisetOf([
         "InteractionAttribute.value → BindingName.identifier",
         "InteractionAttribute.value → BoundVariable.identifier",
         "InteractionAttribute.value → Choice.identifier",
@@ -337,7 +337,7 @@ describe("the oracle's key-text list", () => {
         "LeastCountNode.least → InteractionAttribute.value",
         "MostCountNode.most → InteractionAttribute.value",
         "PlacedReferenceSite.identifier → PlacedVariableRef.identifier",
-      ],
+      ]),
       "the law table's copies, over every law the schema states that is no check, into a field of a narrower bound from a relation the oracle has no rows of. Bounded where its row is written: `LeastCountNode.least` and `MostCountNode.most` are a written count's `LeastCount.least` and `MostCount.most`, which the import writes where it writes its count's row (overlay-queries/interaction.ts). An `m:cn`'s `typeLexical` and `baseLexical` are held to its attributes' lexical forms by their SHA-256s (mathml-cn.ts), and a reference's token to its catalog's id by theirs (overlay-queries/catalog.ts), no copy of a text into a narrower field. A derived relation's column is a codec to grizzle, its bound unread, so a copy from one is listed where its column is a stored field of the target's own type read unchanged: a placed reference site's identifier, its `VariableRef.identifier`. A required SSML property's name is held to a written one by their SHA-256s (queries.ts), no copy of a text into a narrower field, and so is a cell's header token to its table's header's `id` (\"Table headers\"). A copy into an entry path holds an entry's path, which `Entry.path` bounds where the import writes its entry, so none is listed: a file's target in the package is an entry path already (`FilePath.target`), so \"File exists\" narrows no bound. Read by the oracle where its text stands (`#pantry/test/oracle.ts` `keyTexts`): an interaction's binding, a choice's and a hottext's identifier, each its attribute's collapsed value, which `InteractionAttribute` copies. The rest of `InteractionAttribute.value`'s copies into an identifier, a content reference's and a fragment's names, are the oracle's to read where they stand",
     );
   });
@@ -1275,13 +1275,13 @@ layer(NodeServices.layer, { excludeTestServices: true })(
                 sense: notesOnly,
               }),
               draw: drawn(swarmedSketch),
+              floor: 15,
               kept: [],
               literal: ({ sketch }) => Formatter.format(sketch),
               oracle: {
                 kind: "second-implementation",
                 name: "the import's rows (readProgram, every overlay's copy and every concat fold's end) under the schema's own key text types, against the oracle's breaches",
               },
-              runs: 60,
               shrink: completeShrink,
               steerEvery: 16,
               suite: "pantry/test/oracle-keys-swarm",

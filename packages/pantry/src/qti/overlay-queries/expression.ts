@@ -822,35 +822,32 @@ const leastFigures = { decimalPlaces: 0n, significantFigures: 1n } as const;
  * (`matchedTextBytes`) is no form the law can read, and is refused.
  */
 const roundingFigures = g.check("Rounding_figures", RoundingModeFigures, (m) =>
-  m.eq(
-    g.Logic.when(
-      g.Num.within(g.Text.octetLength(m.figures), 0, matchedTextBytes),
-      () =>
-        g.Logic.cond(
-          m.or([
-            m.not(g.Text.matches(m.figures, integerForm)),
-            m.and(
-              roundingModes.map((mode) =>
-                m.or([
-                  m.ne(m.mode, mode),
-                  m.ge(
-                    g.Logic.when(
-                      g.Text.matches(m.figures, integerForm),
-                      (figures) => g.Type.cast(figures, g.int8),
-                      leastFigures[mode],
-                    ),
+  g.Logic.when(
+    g.Num.within(g.Text.octetLength(m.figures), 0, matchedTextBytes),
+    () =>
+      g.Logic.cond(
+        m.or([
+          m.not(g.Text.matches(m.figures, integerForm)),
+          m.and(
+            roundingModes.map((mode) =>
+              m.or([
+                m.ne(m.mode, mode),
+                m.ge(
+                  g.Logic.when(
+                    g.Text.matches(m.figures, integerForm),
+                    (figures) => g.Type.cast(figures, g.int8),
                     leastFigures[mode],
                   ),
-                ]),
-              ),
+                  leastFigures[mode],
+                ),
+              ]),
             ),
-          ]),
-          matched,
-          unmatched,
-        ),
-      unmatched,
-    ),
-    true,
+          ),
+        ]),
+        matched,
+        unmatched,
+      ),
+    unmatched,
   ),
 );
 
@@ -874,21 +871,18 @@ const toleranceFirst = g.contained(
 const toleranceValue = g.check("Equal_tolerance", ToleranceToken, (x) =>
   x.and([
     x.lt(x.at, 2n),
-    x.eq(
-      g.Logic.when(
-        g.Num.within(g.Text.octetLength(x.token), 0, matchedTextBytes),
-        () =>
-          g.Logic.cond(
-            x.or([
-              x.not(g.Text.matches(x.token, doublePattern)),
-              g.Text.matches(x.token, positivePattern),
-            ]),
-            matched,
-            unmatched,
-          ),
-        unmatched,
-      ),
-      true,
+    g.Logic.when(
+      g.Num.within(g.Text.octetLength(x.token), 0, matchedTextBytes),
+      () =>
+        g.Logic.cond(
+          x.or([
+            x.not(g.Text.matches(x.token, doublePattern)),
+            g.Text.matches(x.token, positivePattern),
+          ]),
+          matched,
+          unmatched,
+        ),
+      unmatched,
     ),
   ]),
 );
@@ -2020,14 +2014,14 @@ const expressionLawsByName = {
   "Operand fit": declared("Operand fit", [
     g.check("Operand_fit", OperandOf, (o) =>
       o.and([
-        o.eq(g.Bit.subset(o.baseTypeBit, OperandBase.row(o.operatorKind)), true),
+        g.Bit.subset(o.baseTypeBit, OperandBase.row(o.operatorKind)),
         o.or([
           o.ne(o.rank, 1n),
-          o.eq(g.Bit.subset(o.cardinalityBit, LeadCardinality.row(o.operatorKind)), true),
+          g.Bit.subset(o.cardinalityBit, LeadCardinality.row(o.operatorKind)),
         ]),
         o.or([
           o.le(o.rank, 1n),
-          o.eq(g.Bit.subset(o.cardinalityBit, TailCardinality.row(o.operatorKind)), true),
+          g.Bit.subset(o.cardinalityBit, TailCardinality.row(o.operatorKind)),
         ]),
       ]),
     ),

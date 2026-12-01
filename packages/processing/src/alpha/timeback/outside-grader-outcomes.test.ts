@@ -6,6 +6,7 @@
  * (no live grader URL, no stored item), each expectation the old service's (beyond-qti-2 0f3d7b96,
  * `external-api-score.ts`, `context.ts`'s `scoredBy`, `process.ts`'s `summarize`).
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { constant, element, oneOf } from "@bjornpagen/testing/gen";
@@ -585,9 +586,9 @@ describe("outside-grader-null-score and outside-grader-record-field", () => {
       outsideGraderNullScore(outsideGraderUnreadDefault(outsideGraderRecordField(root))),
     );
     assert.strictEqual(new Set(after).size, after.length);
-    assert.deepStrictEqual(
-      after.filter((place) => place > before).toSorted((left, right) => left - right),
-      [1, 2, 3, 4, 5, 6].map((step) => before + step),
+    assertThat(
+      after.filter((place) => place > before),
+      multisetOf([1, 2, 3, 4, 5, 6].map((step) => before + step)),
     );
   });
 });

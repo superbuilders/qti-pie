@@ -1,3 +1,4 @@
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it } from "@effect/vitest";
 import { expressionKinds } from "#processing/ir.ts";
 import { arithmeticOperators } from "#processing/operators/arithmetic.ts";
@@ -35,7 +36,7 @@ describe("the closed operator table", () => {
     const kinds = families.flatMap((family) => Object.keys(family));
 
     assert.strictEqual(new Set(kinds).size, kinds.length, "no kind is in two families");
-    assert.deepStrictEqual(kinds.toSorted(), [...expressionKinds].toSorted());
-    assert.deepStrictEqual(Object.keys(operatorTable).toSorted(), [...expressionKinds].toSorted());
+    assertThat<Iterable<string>>(kinds, multisetOf([...expressionKinds]));
+    assertThat<Iterable<string>>(Object.keys(operatorTable), multisetOf([...expressionKinds]));
   });
 });

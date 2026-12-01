@@ -29,9 +29,11 @@ const operators = Object.freeze({ ...comparisonOperators, ...valuesOperators });
 const caseHang = Duration.seconds(30);
 
 /**
- * How many rotating cases each search compares beside its witnesses.
+ * The floor stream's cases each search compares beside its steered witnesses and its rotating
+ * stream, a quarter of the 1000 rotating cases it stated before its rotating stream ran to its
+ * bound.
  */
-const CASES = 1000;
+const FLOOR = 250;
 
 const booleanNull = nullOf({ base: "boolean", cardinality: "single" });
 
@@ -256,13 +258,13 @@ describe("the comparison family's laws", () => {
               anyInteger(source),
               anyInteger(source),
             ]),
+            floor: FLOOR,
             kept: [],
             literal: (pair) => Formatter.format(pair),
             oracle: {
               kind: "second-implementation",
               name: "bigint order of the integer and the float's integer",
             },
-            runs: CASES,
             shrink: completeShrink,
             steerEvery: 16,
             suite: "processing/comparison/integer-float-order",
@@ -307,13 +309,13 @@ describe("the comparison family's laws", () => {
               int(1, 400)(source),
               int(1, 400)(source),
             ]),
+            floor: FLOOR,
             kept: [],
             literal: (row) => Formatter.format(row),
             oracle: {
               kind: "second-implementation",
               name: "the range over integers, in sixteenths",
             },
-            runs: CASES,
             shrink: completeShrink,
             steerEvery: 16,
             suite: "processing/comparison/absolute-tolerance",

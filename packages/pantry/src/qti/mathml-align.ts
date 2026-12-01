@@ -118,7 +118,7 @@ export const MathAction = g.law(
         g.generated(
           natural,
           g.Logic.cond(
-            g.Logic.eq(m.selectionWritten, false),
+            g.Logic.not(m.selectionWritten),
             g.Type.literal(natural, 1n),
             g.Logic.when(
               g.Text.matches(g.Text.collapse(m.selectionLexical), integerForm),
@@ -270,7 +270,7 @@ const selectionAttributes = attributesOf("selection", ["m:maction"]);
 /**
  * The {@link MathAction} rows of an action that writes its `selection`.
  */
-const writtenSelections = g.select(MathAction, (m) => m.eq(m.selectionWritten, true));
+const writtenSelections = g.select(MathAction, (m) => m.selectionWritten);
 
 /**
  * The family of a cell's leaves in document order, slot `at` of `MathCell.leaves`.
@@ -326,7 +326,7 @@ export const alignLaws = [
     g.on(selectionAttributes, "package", "path", "start"),
   ),
   g.check("E1_derived", MathAction, (m) =>
-    m.or([m.eq(m.selectionWritten, true), m.eq(m.selectionLexical, "")]),
+    m.or([m.selectionWritten, m.eq(m.selectionLexical, "")]),
   ),
 
   g.contained(

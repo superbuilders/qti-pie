@@ -143,6 +143,7 @@
  *
  * @module
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { availableParallelism } from "node:os";
 import { assert, chai, layer, test } from "@effect/vitest";
 import { regex } from "arkregex";
@@ -1075,9 +1076,9 @@ const staysWhereLetGo = (trays: Trays, played: Played, by: "mouse" | "touch") =>
  */
 const firstCells = (look: Look, where: string): void => {
   assert.strictEqual(look.cells.length, 20, `${where}: CT3, the drawing shows two frames of ten`);
-  assert.deepStrictEqual(
-    look.matCentres.map(pointKey).toSorted(),
-    look.cells.slice(0, look.mat).map(pointKey).toSorted(),
+  assertThat(
+    look.matCentres.map(pointKey),
+    multisetOf(look.cells.slice(0, look.mat).map(pointKey)),
     `${where}: CT3, the counters stand in the first cells`,
   );
 };

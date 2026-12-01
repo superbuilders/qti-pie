@@ -387,12 +387,12 @@ const unadmittedNodes = g.select(Node, (n) => n.not(admitsHere(n)));
 /**
  * The IDs of admitted elements.
  */
-const admittedIds = g.select(DocumentId, (d) => d.eq(d.admitted, true));
+const admittedIds = g.select(DocumentId, (d) => d.admitted);
 
 /**
  * The IDs of elements the grammar does not admit where they stand.
  */
-const unadmittedIds = g.select(DocumentId, (d) => d.eq(d.admitted, false));
+const unadmittedIds = g.select(DocumentId, (d) => d.not(d.admitted));
 
 /**
  * Every element's `xml:lang`, each of whose elements has its {@link CatalogScope}.

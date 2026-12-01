@@ -71,7 +71,18 @@ import {
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { regex } from "arkregex";
-import { Array as Arr, Context, Effect, Equal, Formatter, Layer, Option } from "effect";
+import { allOf, assertThat, isSortedBy, multisetOf } from "@bjornpagen/testing/matcher";
+import {
+  Array as Arr,
+  Context,
+  Effect,
+  Equal,
+  Formatter,
+  Layer,
+  Option,
+  Order,
+  Schema,
+} from "effect";
 import { shadeParts } from "@qti-pie/plate/alpha/pci-modules";
 import { caseName, contractOf, judge } from "#specimen/alpha/pci-contract.ts";
 import type { Written } from "#specimen/alpha/pci-contract.ts";
@@ -1223,10 +1234,15 @@ layer(ShadeLayer)("the shade-parts PCI", (it) => {
               expected,
               `${golden.name} ${scripted.name}: the response`,
             );
-            assert.deepStrictEqual(
-              state,
-              { shaded: [...shadedBy(scripted.taps)].toSorted((left, right) => left - right) },
-              `${golden.name} ${scripted.name}: the state names the parts shaded`,
+            assertThat(
+              Schema.decodeUnknownSync(Schema.Struct({ shaded: Schema.Array(Schema.Number) }))(
+                state,
+                {
+                  onExcessProperty: "error",
+                },
+              ).shaded,
+              allOf([isSortedBy(Order.Number), multisetOf([...shadedBy(scripted.taps)])]),
+              `${golden.name} ${scripted.name}: the state names the parts shaded, in ascending order`,
             );
 
             for (const change of changes) {

@@ -29,9 +29,11 @@ const operators = Object.freeze({ ...stringsOperators, ...valuesOperators });
 const caseHang = Duration.seconds(30);
 
 /**
- * How many rotating cases each search compares beside its witnesses.
+ * The floor stream's cases each search compares beside its steered witnesses and its rotating
+ * stream, a quarter of the 1000 rotating cases it stated before its rotating stream ran to its
+ * bound.
  */
-const CASES = 1000;
+const FLOOR = 250;
 
 const booleanNull = nullOf({ base: "boolean", cardinality: "single" });
 
@@ -152,10 +154,10 @@ describe("the strings family's laws", () => {
               strings(source).join(""),
               int(0, 1)(source) === 1,
             ]),
+            floor: FLOOR,
             kept: [],
             literal: (row) => Formatter.format(row),
             oracle: { kind: "specification", name: "the two operators' directions, and the fold" },
-            runs: CASES,
             shrink: completeShrink,
             steerEvery: 16,
             suite: "processing/strings/directions",

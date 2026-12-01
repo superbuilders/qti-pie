@@ -416,8 +416,8 @@
 				]
 			},
 			{
-				"advice": "SEQ_SCAN(r5@r4) NO_GATHER(r5@r4) NO_GATHER(r4@r3) INDEX_ONLY_SCAN(r9@r8 checks.__refused_record_pk_hed257w7od) NO_GATHER(r9@r8) SEQ_SCAN(r7@r6) NO_GATHER(r7@r6) JOIN_ORDER(r1 r2) NESTED_LOOP_PLAIN(r2) SEQ_SCAN(r1) NO_GATHER(r1) NO_GATHER(r2) SEQ_SCAN(r14@r13) NO_GATHER(r14@r13) NO_GATHER(r13@r12) INDEX_ONLY_SCAN(r18@r17 checks.__pull_test_pk_y46ake5hmw) NO_GATHER(r18@r17) SEQ_SCAN(r16@r15) NO_GATHER(r16@r15) JOIN_ORDER(r10 r11) NESTED_LOOP_PLAIN(r11) SEQ_SCAN(r10) NO_GATHER(r10) NO_GATHER(r11)",
-				"locks": 55,
+				"advice": "",
+				"locks": 45,
 				"name": "04-validate.sql",
 				"steps": [
 					{
@@ -658,14 +658,6 @@
 					},
 					{
 						"digest": "eac1f6c3b8ff10f448f078a79d1f5643acafa7593dee2e6aaff368537307ab47",
-						"kind": "digest"
-					},
-					{
-						"digest": "2aa01e9712a672578feaa245817792001ae7054f2b693ebb1de0e99d2f3af327",
-						"kind": "digest"
-					},
-					{
-						"digest": "1ea6cd50d5cb957acfbef17eb64830d71b6b1336aa853a16b2e0f3b2c6856db3",
 						"kind": "digest"
 					}
 				]
@@ -1360,7 +1352,7 @@
 		"schema": "checks",
 		"schemaName": "Checks",
 		"source": "cf2ea1f6c3e6f18403e389a5f603f70e34485d094efe1ba84533840c921f38c1",
-		"target": "74e2acdcff489e2431373bd6aaf652a9500a81a0eba8ccbe3e43236fdd713234"
+		"target": "421ca1b3f9b7c230d0acc466ed256b713cf0e3dd311752f19f3330af5821ba33"
 	},
-	"seal": "e54009ca8be861320efb5bb1e977e30a6ebde29cfd9a33521a901c5de8883852"
+	"seal": "a10abc900a5407f8d6a53180073008a7a2fa13dddc7dcad0e3723fe1d78d8a08"
 }

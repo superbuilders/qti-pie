@@ -189,17 +189,18 @@ const recursiveCanonicalize = (doc: XmlDocument): Uint8Array => {
 const text = (bytes: Uint8Array): string => new TextDecoder("utf-8", { fatal: true }).decode(bytes);
 
 /**
- * How many rotating cases each run's search compares, beside its floor and steered witnesses, and
- * the bounds each case draws its own within: depth and width small enough for the recursive
- * oracle, nodes enough for every kind and declaration to meet.
+ * The floor stream's cases each run's search compares beside its steered witnesses and its rotating
+ * stream, a quarter of the 400 rotating cases it stated before its rotating stream ran to its
+ * bound, and the bounds each case draws its own within: depth and width small enough for the
+ * recursive oracle, nodes enough for every kind and declaration to meet.
  */
-const CASES = 400;
+const FLOOR = 100;
 
 const CASE_BOUNDS: Bounds = { depth: 12, nodes: 64, width: 6 };
 
 describe("canonicalize gives the recursive canonicalizer's bytes", () => {
   it.effect(
-    `for swarmed documents, each within ${CASE_BOUNDS.nodes} nodes, depth ${CASE_BOUNDS.depth} and width ${CASE_BOUNDS.width}: ${CASES} rotating cases a run beside the witnesses`,
+    `for swarmed documents, each within ${CASE_BOUNDS.nodes} nodes, depth ${CASE_BOUNDS.depth} and width ${CASE_BOUNDS.width}: a rotating stream to its bound beside the witnesses`,
     (ctx) =>
       searched(
         ctx,
@@ -209,13 +210,13 @@ describe("canonicalize gives the recursive canonicalizer's bytes", () => {
             concurrency: availableParallelism(),
             coverage: required(documentSituations, { cases: 200, sense: notesOnly }),
             draw: drawn(generatedDocument(CASE_BOUNDS)),
+            floor: FLOOR,
             kept: [],
             literal: Formatter.format,
             oracle: {
               kind: "second-implementation",
               name: "the recursive canonicalizer of 56330e2c",
             },
-            runs: CASES,
             shrink: completeShrink,
             steerEvery: 16,
             suite: "crust/canonical/documents",

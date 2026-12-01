@@ -675,7 +675,7 @@ const hasDefault = (b: g.RowScalars<typeof CountBoundNode>, defaulted: typeof de
 const leastBounds = (l: g.RowScalars<typeof LeastChoiceBound>) =>
   l.or([
     l.ne(ChoiceBound.at("zero", l.kind), "counted"),
-    l.eq(l.minWritten, false),
+    l.not(l.minWritten),
     l.not(l.in(l.kind, choiceCountKinds)),
     l.le(l.leastValue, g.Type.base(l.choices)),
   ]);
@@ -691,7 +691,7 @@ const leastBounds = (l: g.RowScalars<typeof LeastChoiceBound>) =>
 const mostBounds = (m: g.RowScalars<typeof MostChoiceBound>) =>
   m.or([
     m.ne(ChoiceBound.at("zero", m.kind), "counted"),
-    m.eq(m.minWritten, false),
+    m.not(m.minWritten),
     m.not(m.in(m.kind, choiceCountKinds)),
     m.le(m.mostValue, g.Type.base(m.choices)),
   ]);
@@ -719,7 +719,7 @@ const rangeBounds = (r: g.RowScalars<typeof BoundRange>) =>
     ]),
     r.and([
       r.eq(ChoiceBound.at("zero", r.kind), "counted"),
-      r.or([r.eq(r.minWritten, false), r.le(r.leastValue, r.mostValue)]),
+      r.or([r.not(r.minWritten), r.le(r.leastValue, r.mostValue)]),
     ]),
   ]);
 
@@ -970,7 +970,7 @@ export const interactionOverlayLawsByName = {
     g.contained(
       g.on(
         g.select(CountBoundNode, (b) =>
-          b.and([b.eq(b.minWritten, false), hasDefault(b, defaultedLeast)]),
+          b.and([b.not(b.minWritten), hasDefault(b, defaultedLeast)]),
         ),
         "package",
         "path",
@@ -981,7 +981,7 @@ export const interactionOverlayLawsByName = {
     g.mirrors(
       g.on(integerReadOf(minNames), "package", "path", "start", "name", "value"),
       g.on(
-        g.select(LeastCountNode, (l) => l.eq(l.minWritten, true)),
+        g.select(LeastCountNode, (l) => l.minWritten),
         "package",
         "path",
         "start",
@@ -991,7 +991,7 @@ export const interactionOverlayLawsByName = {
     ),
     g.check("E1_derived", LeastCountNode, (l) =>
       l.or([
-        l.eq(l.minWritten, true),
+        l.minWritten,
         ...defaultedLeast.map(({ kinds, value }) =>
           l.and([l.in(l.kind, kinds), l.eq(l.least, value)]),
         ),
@@ -999,9 +999,7 @@ export const interactionOverlayLawsByName = {
     ),
     g.contained(
       g.on(
-        g.select(CountBoundNode, (b) =>
-          b.and([b.eq(b.maxWritten, false), hasDefault(b, defaultedMost)]),
-        ),
+        g.select(CountBoundNode, (b) => b.and([b.not(b.maxWritten), hasDefault(b, defaultedMost)])),
         "package",
         "path",
         "start",
@@ -1011,7 +1009,7 @@ export const interactionOverlayLawsByName = {
     g.mirrors(
       g.on(integerReadOf(maxNames), "package", "path", "start", "name", "value"),
       g.on(
-        g.select(MostCountNode, (m) => m.eq(m.maxWritten, true)),
+        g.select(MostCountNode, (m) => m.maxWritten),
         "package",
         "path",
         "start",
@@ -1021,7 +1019,7 @@ export const interactionOverlayLawsByName = {
     ),
     g.check("E1_derived", MostCountNode, (m) =>
       m.or([
-        m.eq(m.maxWritten, true),
+        m.maxWritten,
         ...defaultedMost.map(({ kinds, value }) =>
           m.and([m.in(m.kind, kinds), m.eq(m.most, value)]),
         ),
@@ -1069,7 +1067,7 @@ export const interactionOverlayLawsByName = {
         "start",
       ),
       g.on(
-        g.select(CountBound, (b) => b.eq(b.maxWritten, true)),
+        g.select(CountBound, (b) => b.maxWritten),
         "package",
         "path",
         "start",
@@ -1089,7 +1087,7 @@ export const interactionOverlayLawsByName = {
         "start",
       ),
       g.on(
-        g.select(CountBound, (b) => b.eq(b.maxWritten, true)),
+        g.select(CountBound, (b) => b.maxWritten),
         "package",
         "path",
         "start",
@@ -1128,7 +1126,7 @@ export const interactionOverlayLawsByName = {
     ),
   ]),
   "Pattern language": declared("Pattern language", [
-    g.check("Pattern_language", PatternText, (p) => p.eq(g.Xml.isPattern(p.pattern), true)),
+    g.check("Pattern_language", PatternText, (p) => g.Xml.isPattern(p.pattern)),
   ]),
   RecordBindingFit: declared("RecordBindingFit", [
     g.contained(

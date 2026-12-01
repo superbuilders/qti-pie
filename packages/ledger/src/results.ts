@@ -306,7 +306,7 @@ export const resultRelationsOf = (
   const laws = [
     named(
       "Final settled",
-      g.check("Final_settled", UnsettledFinal, (u) => u.eq(u.settled, true)),
+      g.check("Final_settled", UnsettledFinal, (u) => u.settled),
     ),
     named(
       "Unfinal ended",

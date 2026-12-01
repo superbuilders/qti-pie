@@ -21,9 +21,11 @@ const operators = Object.freeze({ ...containersOperators, ...valuesOperators });
 const caseHang = Duration.seconds(30);
 
 /**
- * How many rotating cases each search compares beside its witnesses.
+ * The floor stream's cases each search compares beside its steered witnesses and its rotating
+ * stream, a quarter of the 1000 rotating cases it stated before its rotating stream ran to its
+ * bound.
  */
-const CASES = 1000;
+const FLOOR = 250;
 
 /**
  * An identifier the tests know is not empty.
@@ -182,13 +184,13 @@ describe("the containers family's laws", () => {
               members(source),
               members(source),
             ]),
+            floor: FLOOR,
             kept: [],
             literal: (pair) => Formatter.format(pair),
             oracle: {
               kind: "second-implementation",
               name: "letter counts for multiple, joined texts for ordered",
             },
-            runs: CASES,
             shrink: completeShrink,
             steerEvery: 16,
             suite: "processing/containers/contains",

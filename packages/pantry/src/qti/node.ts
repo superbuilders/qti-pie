@@ -563,11 +563,7 @@ const countedFold = g.fold(
  * caps it (`content.ts`, `cappedBy`), so the key holds the kind to one child of the family.
  */
 const cappedChildren = g.select(Node, (n) =>
-  n.and([
-    member(n),
-    element(n),
-    n.eq(g.Bit.subset(g.Bit.singleton(n.state), Capped.row(n.parentKind)), true),
-  ]),
+  n.and([member(n), element(n), g.Bit.subset(g.Bit.singleton(n.state), Capped.row(n.parentKind))]),
 );
 
 /**
@@ -701,8 +697,8 @@ export const nodeLawsByName = {
           n.and([
             n.ne(n.first, ""),
             n.ne(n.last, ""),
-            n.eq(g.Text.startsWith(n.chars, n.first), true),
-            n.eq(g.Text.endsWith(n.chars, n.last), true),
+            g.Text.startsWith(n.chars, n.first),
+            g.Text.endsWith(n.chars, n.last),
           ]),
         ]),
       ]),
@@ -743,14 +739,9 @@ export const nodeLawsByName = {
       n.or([
         n.not(member(n)),
         n.not(positioned(n)),
-        n.eq(
-          g.Bit.subset(
-            g.Bit.singleton(n.state),
-            FollowMember.row(
-              FollowSetOf.at("set", ContentModelOf.at("model", n.parentKind), n.was),
-            ),
-          ),
-          true,
+        g.Bit.subset(
+          g.Bit.singleton(n.state),
+          FollowMember.row(FollowSetOf.at("set", ContentModelOf.at("model", n.parentKind), n.was)),
         ),
       ]),
     ),
@@ -766,14 +757,11 @@ export const nodeLawsByName = {
           element(n),
           SharedModelOf.has(n.parentKind),
           SymbolSetOf.has(SharedModelOf.at("model", n.parentKind), n.kind),
-          n.eq(
-            g.Bit.subset(
-              g.Bit.singleton(n.state),
-              SymbolMember.row(
-                SymbolSetOf.at("set", SharedModelOf.at("model", n.parentKind), n.kind),
-              ),
+          g.Bit.subset(
+            g.Bit.singleton(n.state),
+            SymbolMember.row(
+              SymbolSetOf.at("set", SharedModelOf.at("model", n.parentKind), n.kind),
             ),
-            true,
           ),
         ]),
       ]),
@@ -789,8 +777,8 @@ export const nodeLawsByName = {
   "N6 ancestry": declared("N6 ancestry", [
     g.check("N6_ancestry", Node, (n) =>
       n.and([
-        n.eq(g.Bit.disjoint(n.parentAncestry, Banned.row(n.kind)), true),
-        n.eq(g.Bit.subset(Needs.row(n.kind), n.parentAncestry), true),
+        g.Bit.disjoint(n.parentAncestry, Banned.row(n.kind)),
+        g.Bit.subset(Needs.row(n.kind), n.parentAncestry),
       ]),
     ),
   ]),
@@ -815,7 +803,7 @@ export const nodeLawsByName = {
     g.check("N7_Last", Node, (n) =>
       n.or([
         n.not(modeled(n)),
-        n.eq(FollowSetOf.at("ends", ContentModelOf.at("model", n.kind), n.lastState), true),
+        FollowSetOf.at("ends", ContentModelOf.at("model", n.kind), n.lastState),
       ]),
     ),
   ]),
@@ -825,7 +813,7 @@ export const nodeLawsByName = {
       n.or([
         n.not(modeled(n)),
         n.not(BarredOf.has(n.kind)),
-        n.eq(g.Bit.disjoint(g.Bit.singleton(BarredOf.at("slot", n.kind)), n.attrs), true),
+        g.Bit.disjoint(g.Bit.singleton(BarredOf.at("slot", n.kind)), n.attrs),
         n.eq(n.barredChildren, 0n),
       ]),
     ),

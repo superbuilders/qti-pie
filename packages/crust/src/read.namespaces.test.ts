@@ -75,10 +75,11 @@ const namesOf = (root: Element): readonly string[] => [
 ];
 
 /**
- * How many rotating cases each run's search reads, beside its floor and steered witnesses, and the
- * bounds each case draws its own within.
+ * The floor stream's cases each run's search reads beside its steered witnesses and its rotating
+ * stream, a quarter of the 400 rotating cases it stated before its rotating stream ran to its
+ * bound, and the bounds each case draws its own within.
  */
-const CASES = 400;
+const FLOOR = 100;
 
 const CASE_BOUNDS: Bounds = { depth: 12, nodes: 64, width: 6 };
 
@@ -194,7 +195,7 @@ const holdsEmptyRun = (root: Element): boolean =>
 
 describe("readXml resolves every namespace as saxes does in its namespace mode", () => {
   it.effect(
-    `and reads back the tree, by the generator's namespace model and XML's information set, for swarmed trees of elements, text, CDATA, comments and processing instructions, each within ${CASE_BOUNDS.nodes} nodes, depth ${CASE_BOUNDS.depth} and width ${CASE_BOUNDS.width}: ${CASES} rotating cases a run beside the witnesses`,
+    `and reads back the tree, by the generator's namespace model and XML's information set, for swarmed trees of elements, text, CDATA, comments and processing instructions, each within ${CASE_BOUNDS.nodes} nodes, depth ${CASE_BOUNDS.depth} and width ${CASE_BOUNDS.width}: a rotating stream to its bound beside the witnesses`,
     (ctx) =>
       searched(
         ctx,
@@ -207,13 +208,13 @@ describe("readXml resolves every namespace as saxes does in its namespace mode",
               sense: notesOnly,
             }),
             draw: drawn(generatedTree(CASE_BOUNDS, roundTripFeatures)),
+            floor: FLOOR,
             kept: [],
             literal: Formatter.format,
             oracle: {
               kind: "universal",
               name: "read ∘ write = id in the information set's form (infosetOf), and saxes's namespace mode resolving the generator's names",
             },
-            runs: CASES,
             shrink: completeShrink,
             steerEvery: 16,
             suite: "crust/read/namespaces",

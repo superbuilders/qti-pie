@@ -2,6 +2,7 @@
  * The identity overlays' free tests: the law oracle's Label tools, DocumentId key and Idref target
  * over typed texts, Document lang and the SSML laws.
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { regex } from "arkregex";
 import { assert, describe, it } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
@@ -126,16 +127,16 @@ describe("test/oracle.ts, Label tools", () => {
                   ? judgment.breaches.filter(({ law }) => law === "Label tools")
                   : assert.fail(`the codec refused the package: ${judgment.rule}`);
 
-              assert.deepStrictEqual(
-                breaches
-                  .map(({ document, keys }) => `${document} ${keys["kind"] ?? ""}`)
-                  .toSorted(),
-                named
-                  ? []
-                  : [
-                      ...(drawn.rootLabel ? ["item.xml qti-assessment-item"] : []),
-                      ...(drawn.bodyLabel ? ["item.xml p"] : []),
-                    ].toSorted(),
+              assertThat(
+                breaches.map(({ document, keys }) => `${document} ${keys["kind"] ?? ""}`),
+                multisetOf(
+                  named
+                    ? []
+                    : [
+                        ...(drawn.rootLabel ? ["item.xml qti-assessment-item"] : []),
+                        ...(drawn.bodyLabel ? ["item.xml p"] : []),
+                      ].toSorted(),
+                ),
                 JSON.stringify(drawn),
               );
             }),
@@ -282,20 +283,18 @@ describe("test/oracle.ts, DocumentId key and Idref target over typed texts (C50)
                   ? judgment.breaches
                   : assert.fail(`the codec refused the package: ${judgment.rule}`);
 
-              assert.deepStrictEqual(
+              assertThat(
                 breaches
                   .filter(({ law }) => law === "DocumentId key")
-                  .map(({ keys }) => `${keys["id"] ?? ""} ${keys["node"] ?? ""}`)
-                  .toSorted(),
-                expectedKey.toSorted(),
+                  .map(({ keys }) => `${keys["id"] ?? ""} ${keys["node"] ?? ""}`),
+                multisetOf(expectedKey),
                 JSON.stringify(drawn),
               );
-              assert.deepStrictEqual(
+              assertThat(
                 breaches
                   .filter(({ law }) => law === "Idref target")
-                  .map(({ keys }) => `${keys["token"] ?? ""} ${keys["node"] ?? ""}`)
-                  .toSorted(),
-                expectedTargets.toSorted(),
+                  .map(({ keys }) => `${keys["token"] ?? ""} ${keys["node"] ?? ""}`),
+                multisetOf(expectedTargets),
                 JSON.stringify(drawn),
               );
             }),

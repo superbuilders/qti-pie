@@ -1,3 +1,4 @@
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { regex } from "arkregex";
 import { globSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -221,23 +222,22 @@ const readSourceModule = (file: string): string =>
  * {@link oracleDataModules} module.
  *
  * @param read - Reads a module's text by its path relative to `src`.
- * @returns Each read as `module: specifier`, sorted.
+ * @returns Each read as `module: specifier`, once.
  */
-const statementReads = (read: (file: string) => string): readonly string[] =>
-  [
-    ...new Set(
-      oracleModules(read).flatMap((file) =>
-        valueSpecifiers(read(file))
-          .filter(
-            (specifier) =>
-              (oracleForbidden.some((prefix) => specifier.startsWith(prefix)) ||
-                reachesGrizzle(specifier)) &&
-              !oracleDataModules.has(specifier),
-          )
-          .map((specifier) => `${file}: ${specifier}`),
-      ),
+const statementReads = (read: (file: string) => string): readonly string[] => [
+  ...new Set(
+    oracleModules(read).flatMap((file) =>
+      valueSpecifiers(read(file))
+        .filter(
+          (specifier) =>
+            (oracleForbidden.some((prefix) => specifier.startsWith(prefix)) ||
+              reachesGrizzle(specifier)) &&
+            !oracleDataModules.has(specifier),
+        )
+        .map((specifier) => `${file}: ${specifier}`),
     ),
-  ].toSorted();
+  ),
+];
 
 /**
  * Decide whether a module may import the law oracle: a test named for it, `*.oracle.test.ts` or
@@ -349,7 +349,7 @@ describe("the test helpers", () => {
   });
 
   it("leave the law oracle reading no statement of the schema, the importer or grizzle", () => {
-    assert.deepStrictEqual(statementReads(readSourceModule), oracleStatementReads);
+    assertThat(statementReads(readSourceModule), multisetOf(oracleStatementReads));
   });
 
   it("find a law of the oracle that reads a schema statement, and no type import or data module", () => {
@@ -391,15 +391,15 @@ describe("the test helpers", () => {
       ],
     ]);
 
-    assert.deepStrictEqual(
+    assertThat(
       statementReads((file) => planted.get(file) ?? ""),
-      [
+      multisetOf([
         "test/oracle-laws.ts: #pantry/qti/tests.ts",
         "test/oracle-laws.ts: #pantry/vocab/data-ssml.ts",
         "test/oracle.ts: #pantry/qti/node.ts",
         "test/oracle.ts: @bjornpagen/grizzle",
         "test/predicates.ts: #pantry/qti/schema.ts",
-      ],
+      ]),
     );
   });
 

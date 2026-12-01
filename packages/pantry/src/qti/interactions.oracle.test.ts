@@ -4,6 +4,7 @@
  * variables the laws read are `BuiltInVariable`'s own rows, under each root
  * (`#pantry/test/built-in-roots.oracle.test.ts`).
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import type * as g from "@bjornpagen/grizzle";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
@@ -160,13 +161,13 @@ describe("qti/interactions.ts, the closed data its laws read", () => {
   });
 
   it("lets the interactions no fit relation names bind any type, and no other", () => {
-    assert.deepStrictEqual(
-      [...anyTypeKinds].toSorted(),
-      [
+    assertThat<Iterable<string>>(
+      [...anyTypeKinds],
+      multisetOf<string>([
         "qti-custom-interaction",
         "qti-order-interaction",
         "qti-portable-custom-interaction",
-      ].toSorted(),
+      ]),
       "the information model's class descriptions: the custom, portable custom and order interactions state no binding, so each binds a response of any type (§5.36, §5.106 and §5.97; spec reading `order-binding`)",
     );
   });

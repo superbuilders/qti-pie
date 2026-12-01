@@ -135,7 +135,8 @@ export const databaseJudgedLawNames: ReadonlySet<string> = new Set<string>(
 );
 
 /**
- * Each statement of a schema beside its laws, as grizzle's `lawsByStatement` names them: each law
+ * Each statement of a schema beside its laws, as grizzle's `lawsByStatement` names them (each
+ * `IdentifiedLaw`'s law, its id left to the refusals that carry it): each law
  * one `lawsOf` lists, in `lawsOf`'s order, a mirrors' two containments and an alternatives law's
  * each its statement's.
  *
@@ -148,7 +149,10 @@ export const databaseJudgedLawNames: ReadonlySet<string> = new Set<string>(
 export const statementLawsOf = (schema: typeof Qti) => {
   const lawsOfStatement = gCompile.lawsByStatement(schema);
 
-  return schema.statements.map((statement) => ({ laws: lawsOfStatement(statement), statement }));
+  return schema.statements.map((statement) => ({
+    laws: lawsOfStatement(statement).map(({ law }) => law),
+    statement,
+  }));
 };
 
 /**

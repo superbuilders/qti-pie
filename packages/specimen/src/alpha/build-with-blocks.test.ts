@@ -89,6 +89,7 @@
  *
  * @module
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { availableParallelism } from "node:os";
 import { isDeepStrictEqual } from "node:util";
 import { assert, layer } from "@effect/vitest";
@@ -855,9 +856,9 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
   (it) => {
     it.effect("the fixture folder holds exactly the specification's items", () =>
       Effect.sync(() => {
-        assert.deepStrictEqual(
+        assertThat(
           blocksItems.map((item) => item.id),
-          Object.keys(specification).toSorted(),
+          multisetOf(Object.keys(specification)),
         );
       }),
     );

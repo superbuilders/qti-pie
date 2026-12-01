@@ -7,6 +7,7 @@
  * The overlay builders' tests (`#pantry/import/overlays/tests.test.ts`) judge the rows the laws
  * read.
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it, layer } from "@effect/vitest";
 import { drawn, exhaust, explore } from "@bjornpagen/testing/explore";
@@ -1058,9 +1059,9 @@ layer(NodeServices.layer, { excludeTestServices: true })(
                     previewRowsOf((yield* readProgram(dir, nameOf(dir))).inputs),
                     judgedLaws(Qti),
                   );
-                  assert.deepStrictEqual(
-                    [...oracle].toSorted(),
-                    expected,
+                  assertThat(
+                    [...oracle],
+                    multisetOf(expected),
                     `${name}: the law oracle breaks ${[...oracle].join(", ") || "no law"}`,
                   );
                   assert.deepStrictEqual(
@@ -1159,13 +1160,13 @@ layer(NodeServices.layer, { excludeTestServices: true })(
               caseHang: Duration.seconds(60),
               coverage: noCoverage,
               draw: drawn(drawnSelection),
+              floor: 10,
               kept: [],
               literal: shownSelection,
               oracle: {
                 kind: "specification",
                 name: 'the information model\'s selection bounds by hand, against the law oracle: §5.129.1, "The number of children to select may exceed the number of child elements defined only if with-replacement is true", each part counted once (reading `selection-without-replacement`); and §4.2.2, "It is an error if a section contains a selection rule that selects fewer child elements than the number of required elements it contains"',
               },
-              runs: 40,
               shrink: completeShrink,
               steerEvery: 16,
               suite: "qti/tests-selection",
@@ -1190,9 +1191,9 @@ layer(NodeServices.layer, { excludeTestServices: true })(
                   const broken = new Set<string>(
                     judgment._tag === "Judged" ? judgment.breaches.map(({ law }) => law) : [],
                   );
-                  assert.deepStrictEqual(
-                    [...broken].toSorted(),
-                    expected,
+                  assertThat(
+                    [...broken],
+                    multisetOf(expected),
                     `${shownSelection(drawnCase)}: the law oracle breaks ${[...broken].join(", ") || "no law"}`,
                   );
                 }),

@@ -6,6 +6,7 @@
  * `xml:base` values the walk meets on its way down. The walk shares no code with the builder,
  * which reads the tree's flat rows (`flatten`) and resolves by `resolveIn`.
  */
+import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { regex } from "arkregex";
 import * as NodeChildProcessSpawner from "@effect/platform-node/NodeChildProcessSpawner";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
@@ -346,15 +347,6 @@ const relationNames = [
 ] as const satisfies readonly (keyof PackageRows)[];
 
 /**
- * List a keyed set's entries in key order, so two sets compare as sets.
- *
- * @param map - The keyed set.
- * @returns Its entries, sorted by key.
- */
-const sortedEntries = (map: ReadonlyMap<string, object>): readonly (readonly [string, object])[] =>
-  [...map].toSorted(([left], [right]) => left.localeCompare(right));
-
-/**
  * A row of the query `UnreadTypeHref`: a resource's node, its package, the path of the manifest
  * that holds it, and the entry path its href names.
  */
@@ -417,27 +409,25 @@ const assertRows = (
   label: string,
 ): void => {
   for (const relation of relationNames) {
-    assert.deepStrictEqual(
-      sortedEntries(rows[relation]),
-      sortedEntries(expected[relation]),
+    assertThat<Iterable<readonly [string, object]>>(
+      rows[relation],
+      setOf([...expected[relation]]),
       `${label} ${relation}`,
     );
   }
 
-  assert.deepStrictEqual(
-    sortedEntries(
-      new Map(
-        typedPathsOf(rows, resourceTypesOf(flatDocumentOf(doc))).map(
-          (typed) => [nodeKey(typed.start), typed] as const,
-        ),
+  assertThat<Iterable<readonly [string, object]>>(
+    new Map(
+      typedPathsOf(rows, resourceTypesOf(flatDocumentOf(doc))).map(
+        (typed) => [nodeKey(typed.start), typed] as const,
       ),
     ),
-    sortedEntries(expected.TypedPath),
+    setOf([...expected.TypedPath]),
     `${label} TypedPath`,
   );
-  assert.deepStrictEqual(
-    sortedEntries(unreadTypeHrefsOf(doc, rows)),
-    sortedEntries(expected.UnreadTypeHref),
+  assertThat<Iterable<readonly [string, object]>>(
+    unreadTypeHrefsOf(doc, rows),
+    setOf([...expected.UnreadTypeHref]),
     `${label} UnreadTypeHref`,
   );
 };
@@ -775,13 +765,13 @@ describe("import/overlays/package.ts", () => {
             { cases: 200, sense: notesOnly },
           ),
           draw: drawn(manifests),
+          floor: 75,
           kept: [],
           literal: Formatter.format,
           oracle: {
             kind: "second-implementation",
             name: "a direct walk of the XDM document that numbers its nodes in document order and reads each element's attributes, against the builder's read of the tree's flat rows, its hrefs by the oracle's RFC 3986 resolver; the type codes against ResourceTypeLexical",
           },
-          runs: 300,
           shrink: completeShrink,
           steerEvery: 16,
           suite: "pantry/import/overlays-package",
@@ -1452,13 +1442,13 @@ describe("import/overlays/package.ts, hrefs and references", () => {
               { cases: 300, sense: notesOnly },
             ),
             draw: drawn(referenceCases),
+            floor: 100,
             kept: [],
             literal: Formatter.format,
             oracle: {
               kind: "second-implementation",
               name: "a second reading of the tree, expectedReferences: the nodes numbered by hand, each value split by RFC 3986's Appendix B and resolved by the law oracle's own RFC 3986 resolver with the xml:base values in scope",
             },
-            runs: 400,
             shrink: completeShrink,
             steerEvery: 16,
             suite: "import/overlays-package-references",
@@ -1470,16 +1460,15 @@ describe("import/overlays/package.ts, hrefs and references", () => {
               const expected = expectedReferences(input, documentIds);
 
               c.noteAll(referenceSituationsOf(input, rows));
-              assert.deepStrictEqual(
-                {
-                  Reference: sortedEntries(rows.Reference),
-                  ReferencePath: sortedEntries(rows.ReferencePath),
-                },
-                {
-                  Reference: sortedEntries(expected.Reference),
-                  ReferencePath: sortedEntries(expected.ReferencePath),
-                },
-                "the document's Reference and ReferencePath rows",
+              assertThat<Iterable<readonly [string, object]>>(
+                rows.Reference,
+                setOf([...expected.Reference]),
+                "the document's Reference rows",
+              );
+              assertThat<Iterable<readonly [string, object]>>(
+                rows.ReferencePath,
+                setOf([...expected.ReferencePath]),
+                "the document's ReferencePath rows",
               );
             }),
         ),
@@ -1547,21 +1536,23 @@ describe("import/overlays/package.ts, hrefs and references", () => {
                 const shown = Formatter.format({ base, kind, value });
 
                 c.note(value === "" ? "empty" : resolution.scope);
-                assert.deepStrictEqual(
-                  sortedEntries(rows.TextReference),
-                  [
+                assertThat<Iterable<readonly [string, object]>>(
+                  rows.TextReference,
+                  setOf([
                     [
                       key,
                       { ...at, kind, scope: resolution.scope, start, ...appendixPieces(value) },
                     ],
-                  ],
+                  ]),
                   shown,
                 );
-                assert.deepStrictEqual(
-                  sortedEntries(rows.TextReferencePath),
-                  resolution.scope === "entry"
-                    ? [[key, { ...at, kind, start, target: resolution.path }]]
-                    : [],
+                assertThat<Iterable<readonly [string, object]>>(
+                  rows.TextReferencePath,
+                  setOf(
+                    resolution.scope === "entry"
+                      ? [[key, { ...at, kind, start, target: resolution.path }]]
+                      : [],
+                  ),
                   shown,
                 );
               }),

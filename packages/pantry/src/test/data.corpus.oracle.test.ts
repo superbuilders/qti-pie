@@ -1,3 +1,4 @@
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { regex } from "arkregex";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, layer } from "@effect/vitest";
@@ -129,9 +130,9 @@ describe.skipIf(!settings.corpusRequested)("data.corpus.oracle.test.ts, the corp
     (it) => {
       it.effect("the corpus holds all five packages", () =>
         Effect.sync(() => {
-          assert.deepStrictEqual(
-            corpus.map(({ member }) => member).toSorted(),
-            dataPackages.toSorted(),
+          assertThat(
+            corpus.map(({ member }) => member),
+            multisetOf(dataPackages),
           );
         }),
       );

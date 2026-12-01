@@ -8,6 +8,7 @@
  * bitmask while SCORE compares it with its correct response, the marks are SCORE's (reading
  * `score-read-mappings`).
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { compileItem, gradeAnswer } from "#processing/entries.ts";
@@ -345,9 +346,9 @@ describe("a response's marks", () => {
               bitmaskItem(shape),
               container("multiple", "identifier", answer.filter(isText)),
             );
-            assert.deepStrictEqual(
-              result.marks.map(([mark, value]) => `${mark} ${value}`).toSorted(),
-              matchedMarks(answer),
+            assertThat(
+              result.marks.map(([mark, value]) => `${mark} ${value}`),
+              multisetOf(matchedMarks(answer)),
             );
             assert.strictEqual(
               result.credit,

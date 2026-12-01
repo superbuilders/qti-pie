@@ -305,7 +305,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
                           !databaseJudgedLawNames.has(law),
                       )
                       .map((law) => `oracle-only-law: ${law}`),
-                  ].toSorted();
+                  ];
                   const unresolved = oracle.has(lawOf[drawn.reference]);
                   c.note(`${drawn.placement}, ${unresolved ? "unresolved" : "resolved"}`);
                   assert.strictEqual(
@@ -316,7 +316,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
                   assert.deepStrictEqual(
                     shown,
                     [],
-                    `${Formatter.format(drawn)}: ${shown.join("; ")}; the oracle breaks ${[...oracle].toSorted().join(", ") || "no law"}; the import's rows break ${[...broken].toSorted().join(", ") || "no law"}`,
+                    `${Formatter.format(drawn)}: ${shown.join("; ")}; the oracle breaks ${[...oracle].join(", ") || "no law"}; the import's rows break ${[...broken].join(", ") || "no law"}`,
                   );
                 }),
               ),

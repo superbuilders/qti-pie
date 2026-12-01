@@ -26,6 +26,7 @@
  *
  * @module
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { createHash } from "node:crypto";
 import { Session } from "node:inspector/promises";
 import { setImmediate } from "node:timers/promises";
@@ -11329,9 +11330,9 @@ describe("the frame's boot, run", () => {
 
     await wholeLife(run);
 
-    assert.deepStrictEqual(
-      [...new Set(run.log)].toSorted(),
-      [
+    assertThat(
+      [...new Set(run.log)],
+      multisetOf([
         "define",
         "frames",
         "length",
@@ -11348,7 +11349,7 @@ describe("the frame's boot, run", () => {
         "status",
         "statusbar",
         "toolbar",
-      ],
+      ]),
       "each planted read is recorded, however it reached the window: COLD's Q1–Q8, RED's six, and RED's four more, a timer's and a listener's `this`, an event's `srcElement` and its `composedPath()`",
     );
   });

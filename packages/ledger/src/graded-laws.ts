@@ -225,7 +225,7 @@ export const gradedLawsOf = (ledger: LedgerLevel) => {
       ),
       named(
         "Graded with its attempt",
-        g.check("Graded_with_attempt", UngradedAttempt, (u) => u.eq(u.graded, true)),
+        g.check("Graded_with_attempt", UngradedAttempt, (u) => u.graded),
       ),
       named(
         "One pending attempt a session",
@@ -237,7 +237,7 @@ export const gradedLawsOf = (ledger: LedgerLevel) => {
       ),
       named(
         "Saved with its admission",
-        g.check("Saved_with_admission", UnadmittedSave, (u) => u.eq(u.admitted, true)),
+        g.check("Saved_with_admission", UnadmittedSave, (u) => u.admitted),
       ),
       named(
         "Saved on its session's latest attempt",

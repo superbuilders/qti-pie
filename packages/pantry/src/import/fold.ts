@@ -260,7 +260,8 @@ export const foldAt = (folds: Folds, start: bigint): Folded => {
  *   a defect of the caller, never of the document.
  */
 /**
- * GRIZZLE-PENDING: Q11, folds stepped by a closed relation, lets the database draw state. ancestry
+ * GRIZZLE-ANSWERED: Q11, folds stepped by a closed relation, by grizzle's chains (0d63f37409; its
+ * TODO closed at 596c99cf0c): the database is to draw state, lane Q-SCHEMA's cutover. ancestry
  * and nearest stay the host's: a document node's are its Document's context, from outside its tree
  * (spec reading `fragment-placement`), and grizzle pins a root's copies at their start.
  */

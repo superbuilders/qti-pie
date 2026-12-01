@@ -2,7 +2,7 @@
  * The import's readings of an attribute's lexical form: its value, the host's twin of
  * `Attribute.value` ({@link attributeValueOf}, and {@link valueAt} at an element), and the one
  * decision that a value names something, for every relation that holds such a name as a written
- * row rather than as a query over `Attribute` (grizzle's Q18 and Q19).
+ * row rather than as a query over `Attribute` (grizzle's Q18 and Q19, answered at 596c99cf0c).
  *
  * The value reads the installed grammar's rows (`#pantry/grammar/install.ts`). Its normalization
  * by class is `normalizedIn` of `#pantry/grammar/domains.ts`, beside `collapse`; the lookup of an
@@ -164,11 +164,13 @@ export const valueAt = (
  * (`#pantry/qti/attributes.ts`), and holds it forward only: each row the selection selects has its
  * row in the relation, and no law refuses a row beyond them. So a row for a form that names nothing
  * would stand and be judged beside the value domain, which reading `ncname-names` rules out, and
- * the decision stays here: a counted family counts each relation, and a family reads stored tables
- * only (Q18), and a query collapses no unbounded text (Q19).
+ * the decision stays here: a counted family counts each relation, and the schema was written when a
+ * family read stored tables only (Q18) and a query collapsed no unbounded text (Q19).
  *
- * GRIZZLE-PENDING: Q18, Q19: each relation above becomes a query over `Attribute` that matches its
- * value, and this gate goes.
+ * GRIZZLE-ANSWERED: Q18, Q19, by grizzle's whole rules with aggregates (0b858f84ea), stored counted
+ * derived relations (fc2c5b5113) and collapse total in a query (bbbb7cd1c2); their TODO closed at
+ * 596c99cf0c: each relation above is to become a query over `Attribute` that matches its value,
+ * and this gate go, lane Q-SCHEMA's cutover.
  *
  * @param value - The attribute's value.
  * @returns The name, none where the value names nothing.

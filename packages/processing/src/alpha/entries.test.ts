@@ -1,3 +1,4 @@
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it } from "@effect/vitest";
 import * as operators from "#processing/alpha/operators-entry.ts";
 import { markupText } from "#processing/alpha/operators/markup-text.ts";
@@ -13,23 +14,26 @@ describe("the Alpha entries", () => {
     assert.strictEqual(operators.markupText, markupText);
     assert.strictEqual(operators.normalizeSpace, normalizeSpace);
     assert.strictEqual(operators.whenPresent, whenPresent);
-    assert.deepStrictEqual(Object.keys(vocabulary).toSorted(), [
-      "glueWords",
-      "ieNouns",
-      "irregularPlurals",
-      "letterUnits",
-      "measureWords",
-      "neverPluralWords",
-      "numberReviewSpellings",
-      "operationWords",
-      "placeValueWords",
-      "stopWords",
-      "unitSpellings",
-      "unitTable",
-      "unitTypoTargets",
-      "unitWords",
-      "verbs",
-    ]);
+    assertThat(
+      Object.keys(vocabulary),
+      multisetOf([
+        "glueWords",
+        "ieNouns",
+        "irregularPlurals",
+        "letterUnits",
+        "measureWords",
+        "neverPluralWords",
+        "numberReviewSpellings",
+        "operationWords",
+        "placeValueWords",
+        "stopWords",
+        "unitSpellings",
+        "unitTable",
+        "unitTypoTargets",
+        "unitWords",
+        "verbs",
+      ]),
+    );
     assert.strictEqual(vocabulary.unitSpellings, units.unitSpellings);
     assert.strictEqual(vocabulary.unitTable, units.unitTable);
     assert.strictEqual(vocabulary.numberReviewSpellings, units.numberReviewSpellings);

@@ -3,6 +3,7 @@
  * measurement is a stopped record naming the part and the call, with no measured number beside it,
  * and the log line and the verdict say so; a stopped repeat measures nothing a verdict reads.
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it } from "@effect/vitest";
 import { stoppedRecordOf } from "#plan-budget/actions.ts";
 import type { ActionRecord, StoppedRecord } from "#plan-budget/actions.ts";
@@ -55,16 +56,10 @@ describe("a stopped record", () => {
       load: 3.5,
       scale: "1x",
     });
-    assert.deepStrictEqual(Object.keys(record).toSorted(), [
-      "action",
-      "call",
-      "child",
-      "cpuMs",
-      "during",
-      "kind",
-      "load",
-      "scale",
-    ]);
+    assertThat(
+      Object.keys(record),
+      multisetOf(["action", "call", "child", "cpuMs", "during", "kind", "load", "scale"]),
+    );
   });
 
   it("logs as the stop it is, against the bar its part is held to, never as a measurement", () => {

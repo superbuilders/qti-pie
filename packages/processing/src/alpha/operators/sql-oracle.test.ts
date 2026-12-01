@@ -13,6 +13,7 @@
  * and rest (all `\N` for NULL); unit-near's words (joined by U+001F), distance and unit (`\N`
  * distance for NULL); phrase-distance's phrases and words (joined by U+001F) and distance.
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { readFileSync } from "node:fs";
 import { assert, describe, it } from "@effect/vitest";
 import { alphaDefinitionPrefix } from "#processing/operator.ts";
@@ -224,17 +225,20 @@ const rows: readonly Row[] = readFileSync(
 
 describe("Alpha's operators against the SQL grader's recorded answers", () => {
   it("records answers for every operator that reads a text", () => {
-    assert.deepStrictEqual([...new Set(rows.map((row) => row.operator))].toSorted(), [
-      "markup-text",
-      "math-canonical",
-      "normalize-space",
-      "numeral-normal",
-      "phrase-distance",
-      "quantity",
-      "read-number",
-      "tex-normal",
-      "unit-near",
-    ]);
+    assertThat(
+      [...new Set(rows.map((row) => row.operator))],
+      multisetOf([
+        "markup-text",
+        "math-canonical",
+        "normalize-space",
+        "numeral-normal",
+        "phrase-distance",
+        "quantity",
+        "read-number",
+        "tex-normal",
+        "unit-near",
+      ]),
+    );
   });
 
   it("answers every recorded text exactly as the SQL grader did", () => {

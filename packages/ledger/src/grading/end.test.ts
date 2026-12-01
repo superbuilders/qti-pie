@@ -16,6 +16,7 @@
  *
  * @module
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { boolean, element, finite } from "@bjornpagen/testing/gen";
@@ -257,19 +258,19 @@ describe("a part's end", () => {
                 each.forced ? [1n, 2n] : [1n],
                 "one read an ended part",
               );
-              assert.deepStrictEqual(
-                params.processed.map(({ path }) => path).toSorted(),
-                paths,
+              assertThat(
+                params.processed.map(({ path }) => path),
+                multisetOf(paths),
                 "the ended parts' members graded, done",
               );
-              assert.deepStrictEqual(
-                params.closedDefaults.map(({ path }) => path).toSorted(),
-                paths.filter((path) => lefts.get(path) === "unsaved"),
+              assertThat(
+                params.closedDefaults.map(({ path }) => path),
+                multisetOf(paths.filter((path) => lefts.get(path) === "unsaved")),
                 "a member left unsaved submitted at its defaults",
               );
-              assert.deepStrictEqual(
-                params.closedSaves.map(({ path }) => path).toSorted(),
-                paths.filter((path) => lefts.get(path) !== "unsaved"),
+              assertThat(
+                params.closedSaves.map(({ path }) => path),
+                multisetOf(paths.filter((path) => lefts.get(path) !== "unsaved")),
                 "a member left saved submitted on its save",
               );
               const scores = yield* Effect.forEach(paths, (path) =>

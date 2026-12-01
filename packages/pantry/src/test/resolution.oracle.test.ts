@@ -491,6 +491,7 @@ describe("import/overlays/package.ts resolveIn against test/resolution.ts", () =
               { cases: 1200, sense: notesOnly },
             ),
             draw: drawn(cases),
+            floor: 375,
             kept: [],
             literal: Formatter.format,
             /**
@@ -507,7 +508,6 @@ describe("import/overlays/package.ts resolveIn against test/resolution.ts", () =
              * rest hrefs of up to 4 segments of 15 kinds under a swarm, in 7 documents, under up to
              * 3 bases.
              */
-            runs: 1500,
             shrink: completeShrink,
             steerEvery: 16,
             suite: "pantry/import/href-resolution",

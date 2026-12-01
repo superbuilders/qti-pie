@@ -1311,7 +1311,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     named(
       "Sitting order",
       g.check("Sitting_order", SittingOrder, (o) =>
-        o.or([o.gt(o.later, o.earlier), o.and([o.eq(o.strict, false), o.eq(o.later, o.earlier)])]),
+        o.or([o.gt(o.later, o.earlier), o.and([o.not(o.strict), o.eq(o.later, o.earlier)])]),
       ),
     ),
     named(

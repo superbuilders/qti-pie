@@ -4,6 +4,7 @@
  *
  * The views read the scale from the attributes where they stand (`#pantry/qti/names.ts`).
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { regex } from "arkregex";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
@@ -557,9 +558,9 @@ describe("qti/declarations.ts, Declaration not reserved", () => {
                 drawn.refused,
                 JSON.stringify(drawn),
               );
-              assert.deepStrictEqual(
-                [...broken].toSorted(),
-                [...oracle].toSorted(),
+              assertThat(
+                [...broken],
+                multisetOf([...oracle]),
                 `${JSON.stringify(drawn)}: the import's rows and the oracle break one set`,
               );
             }),

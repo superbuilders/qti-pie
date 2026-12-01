@@ -112,7 +112,11 @@ const claimers = [
  * built-in `numAttempts`; or `NOPE`, which nothing declares.
  */
 const targets = [
-  ...heldTables.map(({ held, text }) => ({ name: "V", table: text, target: `V holding ${held}` })),
+  ...heldTables.map(({ held, text }) => ({
+    name: "V",
+    table: text,
+    target: `V holding ${held}` as const,
+  })),
   { name: "numAttempts", table: "", target: "the built-in numAttempts" },
   { name: "NOPE", table: "", target: "nothing" },
 ] as const;

@@ -5,6 +5,7 @@
  *
  * The fixtures' verdicts are `#pantry/import/overlays/expressions.test.ts`'s.
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { regex } from "arkregex";
 import { assert, describe, it } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
@@ -72,8 +73,11 @@ describe("qti/expressions.ts, its typing tables", () => {
     const kinds = expressionTypings.map(({ kind }) => kind);
 
     assert.strictEqual(new Set(kinds).size, kinds.length);
-    assert.deepStrictEqual(kinds.toSorted(), OperatorArity.rows.map(({ kind }) => kind).toSorted());
-    assert.deepStrictEqual([...expressionKinds].toSorted(), kinds.toSorted());
+    assertThat<Iterable<string>>(
+      kinds,
+      multisetOf<string>(OperatorArity.rows.map(({ kind }) => kind)),
+    );
+    assertThat<Iterable<string>>([...expressionKinds], multisetOf<string>(kinds));
   });
 
   it("gives every kind that takes operands the unknown base type, and no operand the any base type", () => {
@@ -126,7 +130,7 @@ describe("qti/expressions.ts, its typing tables", () => {
     );
 
     assert.strictEqual(new Set(installed).size, installed.length);
-    assert.deepStrictEqual(installed.toSorted(), stated.toSorted());
+    assertThat(installed, multisetOf(stated));
   });
 
   it("states the declaration kinds of every reference by identifier processing makes, each row cited", () => {
@@ -146,21 +150,21 @@ describe("qti/expressions.ts, its typing tables", () => {
       .filter(({ attribute }) => attribute === "identifier")
       .map(({ kind }) => kind);
 
-    assert.deepStrictEqual(
-      referenceDeclarations.map(({ kind }) => kind).toSorted(),
-      [...new Set(referring)].toSorted(),
+    assertThat(
+      referenceDeclarations.map(({ kind }) => kind),
+      multisetOf([...new Set(referring)]),
     );
     assert.isTrue(referenceDeclarations.every(({ source }) => regex("^§\\d", "u").test(source)));
-    assert.deepStrictEqual(
-      [...setterKinds].toSorted(),
-      [...setKindHandles, lookupKindHandle].toSorted(),
+    assertThat(
+      [...setterKinds],
+      multisetOf([...setKindHandles, lookupKindHandle]),
       "the setters are the rules that set their variable",
     );
-    assert.deepStrictEqual(
-      ReferenceDeclaration.rows
-        .map(({ attribute, declaration, kind }) => `${kind} ${attribute} ${declaration}`)
-        .toSorted(),
-      [...stated].toSorted(),
+    assertThat(
+      ReferenceDeclaration.rows.map(
+        ({ attribute, declaration, kind }) => `${kind} ${attribute} ${declaration}`,
+      ),
+      multisetOf([...stated]),
     );
   });
 
@@ -203,11 +207,11 @@ describe("qti/expressions.ts, its typing tables", () => {
       );
     }
 
-    assert.deepStrictEqual(
-      BaseTypePattern.rows.map(({ baseType }) => baseType).toSorted(),
-      [...BaseType.handles].toSorted(),
+    assertThat(
+      BaseTypePattern.rows.map(({ baseType }) => baseType),
+      multisetOf([...BaseType.handles]),
     );
-    assert.deepStrictEqual([...unjudgedBaseTypes].toSorted(), ["file", "string"]);
+    assertThat([...unjudgedBaseTypes], multisetOf(["file", "string"]));
   });
 
   it("reads reading `boolean-lexical`'s boolean and reading `integer-unbounded`'s integer", () => {

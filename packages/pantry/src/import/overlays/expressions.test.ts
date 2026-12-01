@@ -10,6 +10,7 @@
  * (Q5.10). A guard fixture's rule is another slice's law (P5 is AL3, P28 is N7's `Last`, P30 is
  * N5's `Follow`), so the expression laws accept it.
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { regex } from "arkregex";
 import { readFileSync } from "node:fs";
 import nodePath from "node:path";
@@ -1128,9 +1129,9 @@ describe("import/overlays/expressions.ts, the fixtures' verdicts", () => {
           const expected = source === "guard" || rule === "accepted" ? [] : [rule];
 
           assert.isTrue(source === "guard" || rows.Expression.size > 0, file);
-          assert.deepStrictEqual(
-            [...rules].toSorted(),
-            expected,
+          assertThat(
+            [...rules],
+            multisetOf(expected),
             `${file}: the old processing checker's verdict (src/processing/check.ts at its deletion), run once over every fixture and frozen in verdicts.tsv; a guard fixture's rule is another slice's, so O4's laws accept it`,
           );
         }

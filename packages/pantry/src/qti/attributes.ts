@@ -415,12 +415,9 @@ export const carries = (
   n: g.RowScalars<typeof Node>,
   name: (typeof AttributeName.handles)[number],
 ) =>
-  n.eq(
-    g.Bit.subset(
-      g.Bit.singleton(AttributeGrammar.at("slot", AttributeModelOf.at("model", n.governor), name)),
-      n.attrs,
-    ),
-    true,
+  g.Bit.subset(
+    g.Bit.singleton(AttributeGrammar.at("slot", AttributeModelOf.at("model", n.governor), name)),
+    n.attrs,
   );
 
 /**
@@ -516,7 +513,7 @@ const slotOf = (a: NamedRow) => AttributeGrammar.at("slot", attributeModelOf(a),
  * @returns The predicate.
  */
 const admitted = (a: AttributeRow) =>
-  a.eq(g.Bit.subset(g.Bit.singleton(a.name), AttributeGrammar.row(attributeModelOf(a))), true);
+  g.Bit.subset(g.Bit.singleton(a.name), AttributeGrammar.row(attributeModelOf(a)));
 
 /**
  * State that an open attribute's class is one its element's governor admits, as {@link admitted}
@@ -526,7 +523,7 @@ const admitted = (a: AttributeRow) =>
  * @returns The predicate.
  */
 const openAdmitted = (o: OpenAttributeRow) =>
-  o.eq(g.Bit.subset(g.Bit.singleton(o.class), AttributeGrammar.row(openModelOf(o))), true);
+  g.Bit.subset(g.Bit.singleton(o.class), AttributeGrammar.row(openModelOf(o)));
 
 /**
  * Read an admitted attribute's value domain under its element's governor.
@@ -661,7 +658,7 @@ export const attributeLawsByName = {
   ]),
   "AL3 required": declared("AL3 required", [
     g.check("AL3_required", Node, (n) =>
-      n.eq(g.Bit.subset(Required.row(AttributeModelOf.at("model", n.governor)), n.attrs), true),
+      g.Bit.subset(Required.row(AttributeModelOf.at("model", n.governor)), n.attrs),
     ),
   ]),
   "AL4 data name": declared("AL4 data name", [
@@ -671,7 +668,7 @@ export const attributeLawsByName = {
         o.or([
           o.ne(o.class, "no-namespace"),
           o.in(o.kind, openElementClasses),
-          o.eq(g.Text.startsWith(o.local, "data-"), false),
+          o.not(g.Text.startsWith(o.local, "data-")),
         ]),
       ]),
     ),
@@ -684,13 +681,7 @@ export const attributeLawsByName = {
           declaredDataNames.map((name) =>
             o.or([
               o.ne(o.local, name),
-              o.eq(
-                g.Bit.disjoint(
-                  AttributeGrammar.row(openModelOf(o)),
-                  g.Bit.of(AttributeName, [name]),
-                ),
-                true,
-              ),
+              g.Bit.disjoint(AttributeGrammar.row(openModelOf(o)), g.Bit.of(AttributeName, [name])),
             ]),
           ),
         ),

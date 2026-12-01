@@ -545,7 +545,7 @@ const siteFamily = g.counted(
  * The sites that place their target (`SiteTarget.places`): each include that may stand for its
  * target's root (`IncludeRoot`, reading `include-as-information-model`), whatever its parent.
  */
-const placingSites = g.select(SiteTarget, (s) => s.eq(s.places, true));
+const placingSites = g.select(SiteTarget, (s) => s.places);
 
 /**
  * Each document's sites that place their target, counted into `AssembledDocument.sites`: the
@@ -605,7 +605,7 @@ const documentInstanceFamily = g.counted(
  * The documents in an assembly: each has its `AssembledDocument` row, and its IDREFs resolve per
  * instance (spec reading `fragment-placement`).
  */
-const assembledDocuments = g.select(Document, (d) => d.eq(d.assembled, true));
+const assembledDocuments = g.select(Document, (d) => d.assembled);
 
 /**
  * The instances of an item's assembly, each of which places its document's bindings (Q5.09's
@@ -616,16 +616,14 @@ export const itemInstances = g.select(Instance, (i) => i.eq(i.assemblyKind, item
 /**
  * The hrefs whose path an entry holds.
  */
-const entryPaths = g.select(SitePath, (s) => s.eq(s.entry, true));
+const entryPaths = g.select(SitePath, (s) => s.entry);
 
 /**
  * The includes whose href stays in the package, each with an href that names a path of the package
  * (spec reading `include-target`). An include whose href resolves outside it is stored as written
  * and never fetched, so it names none.
  */
-const includeSites = g.select(Site, (s) =>
-  s.and([s.eq(s.kind, includeKind), s.eq(s.external, false)]),
-);
+const includeSites = g.select(Site, (s) => s.and([s.eq(s.kind, includeKind), s.not(s.external)]));
 
 /**
  * The section refs whose href stays in the package, each with an href that names a path of the
@@ -633,15 +631,13 @@ const includeSites = g.select(Site, (s) =>
  * (spec reading `include-target`), and no section of the package stands for it.
  */
 const sectionRefSites = g.select(Site, (s) =>
-  s.and([s.eq(s.kind, sectionRefKind), s.eq(s.external, false)]),
+  s.and([s.eq(s.kind, sectionRefKind), s.not(s.external)]),
 );
 
 /**
  * The section refs' hrefs whose path an entry holds, each naming a document of the package.
  */
-const sectionRefPaths = g.select(SitePath, (s) =>
-  s.and([s.eq(s.kind, sectionRefKind), s.eq(s.entry, true)]),
-);
+const sectionRefPaths = g.select(SitePath, (s) => s.and([s.eq(s.kind, sectionRefKind), s.entry]));
 
 /**
  * The item refs' `href` references that resolve inside the package, or that the importer resolves
@@ -664,7 +660,7 @@ const includeTargets = g.select(SiteTarget, (s) => s.eq(s.kind, includeKind));
 /**
  * The sites marked external, each proven by its href's {@link externalHrefs} row.
  */
-const externalSites = g.select(Site, (s) => s.eq(s.external, true));
+const externalSites = g.select(Site, (s) => s.external);
 
 /**
  * The `href` references that resolve outside the package, one per element, a constant selection
@@ -692,13 +688,7 @@ type InclusionRow = g.RowScalars<typeof Inclusion>;
 const standsFor = (i: InclusionRow) =>
   i.and([
     IncludeSetOf.has(i.parentKind),
-    i.eq(
-      g.Bit.subset(
-        g.Bit.singleton(i.root),
-        IncludeMember.row(IncludeSetOf.at("set", i.parentKind)),
-      ),
-      true,
-    ),
+    g.Bit.subset(g.Bit.singleton(i.root), IncludeMember.row(IncludeSetOf.at("set", i.parentKind))),
   ]);
 
 /**
@@ -718,12 +708,9 @@ const standsSplit = (i: InclusionRow) =>
   i.and([
     SplitRoot.has(i.root),
     IncludeSetOf.has(i.parentKind),
-    i.eq(
-      g.Bit.subset(
-        g.Bit.singleton(SplitRoot.at("split", i.root)),
-        IncludeMember.row(IncludeSetOf.at("set", i.parentKind)),
-      ),
-      true,
+    g.Bit.subset(
+      g.Bit.singleton(SplitRoot.at("split", i.root)),
+      IncludeMember.row(IncludeSetOf.at("set", i.parentKind)),
     ),
   ]);
 
@@ -822,16 +809,13 @@ export const testLawsByName = {
     g.check("E1_derived", Inclusion, (i) =>
       i.and([
         i.or([
-          i.and([i.eq(i.splices, true), i.in(i.parentKind, splicingParents), standsFor(i)]),
+          i.and([i.splices, i.in(i.parentKind, splicingParents), standsFor(i)]),
           i.and([
-            i.eq(i.splices, false),
+            i.not(i.splices),
             i.or([i.not(i.in(i.parentKind, splicingParents)), i.not(standsFor(i))]),
           ]),
         ]),
-        i.or([
-          i.and([i.eq(i.places, true), standsFor(i)]),
-          i.and([i.eq(i.places, false), i.not(standsFor(i))]),
-        ]),
+        i.or([i.and([i.places, standsFor(i)]), i.and([i.not(i.places), i.not(standsFor(i))])]),
       ]),
     ),
     g.check("E1_derived", Site, (s) =>
@@ -844,10 +828,10 @@ export const testLawsByName = {
       s.or([
         s.ne(s.kind, sectionRefKind),
         s.and([
-          s.eq(s.splices, false),
+          s.not(s.splices),
           s.or([
-            s.and([s.eq(s.places, true), s.eq(s.targetRoot, sectionKind)]),
-            s.and([s.eq(s.places, false), s.ne(s.targetRoot, sectionKind)]),
+            s.and([s.places, s.eq(s.targetRoot, sectionKind)]),
+            s.and([s.not(s.places), s.ne(s.targetRoot, sectionKind)]),
           ]),
         ]),
       ]),
@@ -882,7 +866,7 @@ export const testLawsByName = {
     ),
   ]),
   "File exists": declared("File exists", [
-    g.check("File_exists", SitePath, (s) => s.eq(s.entry, true)),
+    g.check("File_exists", SitePath, (s) => s.entry),
     g.contained(g.on(entryPaths, "package", "target"), g.on(Entry, "package", "path")),
   ]),
   "Include root": declared("Include root", [

@@ -497,11 +497,11 @@ describe("closed relations against a naive tuple-set model", () => {
               sense: notesOnly,
             }),
             draw: drawn(drawnRelation),
+            floor: 150,
             oracle: {
               kind: "second-implementation",
               name: "a naive tuple-set model of the relation (built), which judges no lookup of a relation with a broken row: closed checks no row, grizzle does when it declares the relation (#pantry/test/declared.ts)",
             },
-            runs: 600,
             suite: "grammar/closed/model",
           },
           (drawnCase, c) =>
@@ -661,11 +661,11 @@ describe("rosters and value fields", () => {
               },
             ),
             draw: drawn(array(element(["a", "b", "c", "d"] as const), { max: 5, min: 0 })),
+            floor: 75,
             oracle: {
               kind: "specification",
               name: "a roster's code is a handle's position, it holds its handles and no other string, and a repeated handle has no single one",
             },
-            runs: 300,
             suite: "grammar/closed/roster",
           },
           (handles, c) =>
@@ -718,11 +718,11 @@ describe("rosters and value fields", () => {
               sense: notesOnly,
             }),
             draw: drawn(int(0, 6)),
+            floor: 25,
             oracle: {
               kind: "specification",
               name: "numerals(n)'s handle for code k is k's numeral, for each k below n, and no other string is one",
             },
-            runs: 100,
             suite: "grammar/closed/numerals",
           },
           (size, c) =>
@@ -762,11 +762,11 @@ describe("rosters and value fields", () => {
               sense: notesOnly,
             }),
             draw: drawn(columns),
+            floor: 75,
             oracle: {
               kind: "second-implementation",
               name: "a set of the column sorted by each type's own order: subtraction for numbers, Number() for booleans, code units for strings, bigints by sign of the difference",
             },
-            runs: 300,
             suite: "grammar/closed/value-field",
           },
           (drawnColumn, c) =>

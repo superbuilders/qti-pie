@@ -1,3 +1,4 @@
+import { allOf, assertThat, isSortedBy, multisetOf } from "@bjornpagen/testing/matcher";
 import * as g from "@bjornpagen/grizzle";
 import * as gCompile from "@bjornpagen/grizzle/compile";
 import { assert, describe, it } from "@effect/vitest";
@@ -7,7 +8,17 @@ import { word } from "@bjornpagen/testing/dictionary";
 import { array, constant, element, oneOf } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Array as Arr, Duration, Effect, Formatter, Option, pipe, Schema, Struct } from "effect";
+import {
+  Array as Arr,
+  Duration,
+  Effect,
+  Formatter,
+  Option,
+  Order,
+  pipe,
+  Schema,
+  Struct,
+} from "effect";
 import { ReaderRefusal, WellFormednessError } from "@qti-pie/crust/errors.ts";
 import { lawNameOf, refusalOf, ruleOfLaw, rulesOf } from "#pantry/import/refusal.ts";
 import type { LawName } from "#pantry/import/refusal.ts";
@@ -191,6 +202,7 @@ const scratch = (() => {
   const lawOf = (statement: (typeof built.statements)[number]): g.Law =>
     pipe(
       Arr.head(lawsOfStatement(statement)),
+      Option.map(({ law }) => law),
       Option.getOrThrowWith(() => new Error("a scratch statement grizzle states no law of")),
     );
 
@@ -448,6 +460,13 @@ const lawRules = (laws: readonly g.Law[]): readonly (typeof precedence)[number][
   laws.flatMap((law) => Option.toArray(Option.map(lawNameOf(law), (name) => lawTable[name].rule)));
 
 /**
+ * Rules most specific first, by their place in the precedence.
+ */
+const byPrecedence = Order.mapInput(Order.Number, (rule: string) =>
+  precedence.findIndex((ranked) => ranked === rule),
+);
+
+/**
  * Write rules as one text, so two listings compare by a string's equality.
  *
  * @param named - The rules.
@@ -489,7 +508,11 @@ const assertRules = (laws: Arr.NonEmptyReadonlyArray<g.Law>): void => {
 
   const identities = laws.map((law) => Formatter.format(law)).join(" & ");
   assert.isNotEmpty(rules, identities);
-  assert.deepStrictEqual(rules, expected, identities);
+  assertThat<Iterable<string>>(
+    rules,
+    allOf([isSortedBy(byPrecedence), multisetOf<string>(Arr.dedupe(lawRules(laws)))]),
+    identities,
+  );
   assert.deepStrictEqual(reversed, rules, identities);
   assert.deepStrictEqual(once, rules, identities);
   if (first !== undefined) {
@@ -645,9 +668,9 @@ describe("the law table", () => {
     const owned: ReadonlySet<Rule> = new Set(Object.values(lawTable).map(({ rule }) => rule));
 
     assert.strictEqual(new Set(precedence).size, precedence.length, "a rule ranks twice");
-    assert.deepStrictEqual(
-      [...owned].toSorted(),
-      [...precedence].toSorted(),
+    assertThat<Iterable<string>>(
+      [...owned],
+      multisetOf<string>([...precedence]),
       "the precedence is exactly the rules the laws keep",
     );
     for (const rule of precedence) {
@@ -661,15 +684,15 @@ describe("the law table", () => {
 });
 
 /**
- * Write a set of laws as one value to compare: each law's text, sorted. An axis's laws are a set,
- * the laws one `some` refusal names together, and `lawsOf` lists them in its canonical order, not
- * as the schema declares them.
+ * Write a set of laws as one value to compare: the set of each law's text, which a deep equality
+ * compares in no order. An axis's laws are a set, the laws one `some` refusal names together, and
+ * `lawsOf` lists them in its canonical order, not as the schema declares them.
  *
  * @param laws - The laws.
- * @returns Their texts, sorted.
+ * @returns Their texts, as a set.
  */
-const asSet = (laws: readonly g.Law[]): readonly string[] =>
-  laws.map((law) => Formatter.format(law)).toSorted();
+const asSet = (laws: readonly g.Law[]): ReadonlySet<string> =>
+  new Set(laws.map((law) => Formatter.format(law)));
 
 describe("the merged axes and the laws no row states", () => {
   it("reads every merged axis of the scratch schema as grizzle generates its foreign key", () => {

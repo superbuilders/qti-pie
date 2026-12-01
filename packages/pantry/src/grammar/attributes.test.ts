@@ -21,6 +21,7 @@
  *   row for every text type; `ValueIdentity` derived from the built-in alone; the generator's
  *   refusals as named invalid inputs.
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { regex } from "arkregex";
 import type { TestContext } from "vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -1709,13 +1710,13 @@ describe("The spec readings", () => {
             caseHang: Duration.minutes(1),
             coverage: required<PrintfNote>(printfNotes, { cases: 600, sense: notesOnly }),
             draw: drawn(printfCase),
+            floor: 200,
             kept: [],
             literal: Formatter.format,
             oracle: {
               kind: "specification",
               name: "information model §2.3.4's conversion specifier and C11 §7.21.6.1's format string read character by character (printfSpecifiers, isPrintfFormat), not the pattern",
             },
-            runs: 800,
             shrink: completeShrink,
             steerEvery: 16,
             suite: "grammar/attributes/printf-format",
@@ -1789,11 +1790,11 @@ describe("The spec readings", () => {
     const kept = new Set(
       readDeclarations(attributeDeclarations).map(({ kind, name }) => `${kind} ${name}`),
     );
-    const dropped = [...new Set(attributeDeclarations.map(({ kind, name }) => `${kind} ${name}`))]
-      .filter((declared) => !kept.has(declared))
-      .toSorted();
+    const dropped = [
+      ...new Set(attributeDeclarations.map(({ kind, name }) => `${kind} ${name}`)),
+    ].filter((declared) => !kept.has(declared));
 
-    assert.deepStrictEqual(dropped, ["source role"]);
+    assertThat(dropped, multisetOf(["source role"]));
     assert.isTrue(kept.has("h1 role") && kept.has("video role") && kept.has("source type"));
     assert.isTrue(kept.has("xi:include xpointer"));
   });
@@ -1842,19 +1843,21 @@ describe("The spec readings", () => {
      */
     const declarers = attributeDeclarations
       .filter(({ type }) => type.type === "MimeTypeDType")
-      .map(({ kind, name }) => `${kind}@${name}`)
-      .toSorted();
+      .map(({ kind, name }) => `${kind}@${name}`);
 
-    assert.deepStrictEqual(declarers, [
-      "a@type",
-      "object@type",
-      "param@type",
-      "qti-calculator-info@mime-type",
-      "qti-digital-material@mime-type",
-      "qti-file-href.card@mime-type",
-      "qti-stylesheet@type",
-      "source@type",
-    ]);
+    assertThat(
+      declarers,
+      multisetOf([
+        "a@type",
+        "object@type",
+        "param@type",
+        "qti-calculator-info@mime-type",
+        "qti-digital-material@mime-type",
+        "qti-file-href.card@mime-type",
+        "qti-stylesheet@type",
+        "source@type",
+      ]),
+    );
 
     const checked = new Map<string, readonly string[]>();
     for (const at of declarers) {
@@ -1905,13 +1908,13 @@ describe("The spec readings", () => {
               { cases: 600, sense: notesOnly },
             ),
             draw: drawn(mediaTypeCase),
+            floor: 200,
             kept: [],
             literal: Formatter.format,
             oracle: {
               kind: "specification",
               name: "RFC 2045 §5.1's media type read code point by code point (mediaTypeFault, isMediaTypeList), not the pattern",
             },
-            runs: 800,
             shrink: completeShrink,
             steerEvery: 16,
             suite: "grammar/attributes/media-type",
@@ -1953,15 +1956,17 @@ describe("The spec readings", () => {
     const byHandle = new Map(attributes.domains.map((domain) => [domain.handle, domain]));
     const areaKinds = attributeDeclarations
       .filter(({ domain, name }) => name === "shape" && enumerationOf(domain).includes("default"))
-      .map(({ kind }) => kind)
-      .toSorted();
+      .map(({ kind }) => kind);
 
-    assert.deepStrictEqual(areaKinds, [
-      "qti-area-map-entry",
-      "qti-associable-hotspot",
-      "qti-hotspot-choice",
-      "qti-inside",
-    ]);
+    assertThat(
+      areaKinds,
+      multisetOf([
+        "qti-area-map-entry",
+        "qti-associable-hotspot",
+        "qti-hotspot-choice",
+        "qti-inside",
+      ]),
+    );
 
     const samples = ["15", "5%", "", " 1"] as const;
     const levels: (readonly string[])[] = [samples];
@@ -2174,11 +2179,10 @@ describe("The attribute grammar's structure", () => {
       }
     }
 
-    assert.deepStrictEqual(leafGrammar.identity.rows.map(({ identity }) => identity).toSorted(), [
-      "ID",
-      "IDREF",
-      "IDREFS",
-    ]);
+    assertThat(
+      leafGrammar.identity.rows.map(({ identity }) => identity),
+      multisetOf(["ID", "IDREF", "IDREFS"]),
+    );
   });
 
   it("holds the BaseType roster's members as the XSD's base-type enumeration", () => {
@@ -2186,9 +2190,9 @@ describe("The attribute grammar's structure", () => {
       ({ kind, name }) => kind === "qti-response-declaration" && name === "base-type",
     );
 
-    assert.deepStrictEqual(
-      [...baseTypes].toSorted(),
-      [...(declared === undefined ? [] : enumerationOf(declared.domain))].toSorted(),
+    assertThat(
+      [...baseTypes],
+      multisetOf([...(declared === undefined ? [] : enumerationOf(declared.domain))]),
     );
   });
 });
@@ -2606,7 +2610,7 @@ describe("The Schematron's ARIA role rules", () => {
     );
 
     assert.isAbove(roles.length, 70);
-    assert.deepStrictEqual(allowed.toSorted(), ["heading", "presentation", "tab"]);
+    assertThat(allowed, multisetOf(["heading", "presentation", "tab"]));
     assert.deepStrictEqual(wrong, [], "RULE ARIA ROLE 1b");
   }).pipe(Effect.provide(NodeServices.layer));
 

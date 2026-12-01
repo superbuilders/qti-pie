@@ -1,5 +1,6 @@
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { readFileSync } from "node:fs";
-import { assert, describe, it } from "@effect/vitest";
+import { describe, it } from "@effect/vitest";
 import { regex } from "arkregex";
 
 /**
@@ -27,7 +28,7 @@ const importsOf = (module: string): readonly string[] => {
  * Every module a module reaches through its imports, itself included.
  *
  * @param root - The module's path under `src`.
- * @returns The paths, sorted.
+ * @returns The paths, each once.
  */
 const reachedFrom = (root: string): readonly string[] => {
   const reached = new Set([root]);
@@ -41,15 +42,14 @@ const reachedFrom = (root: string): readonly string[] => {
     }
   }
 
-  return [...reached].toSorted();
+  return [...reached];
 };
 
 describe("the value entry", () => {
   it("reaches the value model and its lexical forms alone, so a page that loads it loads none of the compiler, the evaluator or the grade", () => {
-    assert.deepStrictEqual(reachedFrom("value-entry.ts"), [
-      "lexical.ts",
-      "value-entry.ts",
-      "value.ts",
-    ]);
+    assertThat(
+      reachedFrom("value-entry.ts"),
+      multisetOf(["lexical.ts", "value-entry.ts", "value.ts"]),
+    );
   });
 });

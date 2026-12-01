@@ -1,3 +1,4 @@
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it } from "@effect/vitest";
 import { word } from "@bjornpagen/testing/dictionary";
 import { exhaust } from "@bjornpagen/testing/explore";
@@ -1690,7 +1691,7 @@ describe("buildItem", () => {
       tag: "p",
     });
     assert.deepStrictEqual(built.lang, Option.none());
-    assert.deepStrictEqual([...built.responses.keys()].toSorted(), ["POINT"]);
+    assertThat([...built.responses.keys()], multisetOf(["POINT"]));
     assert.isTrue(built.adaptive);
     assert.deepStrictEqual(built.unsupported, [
       { feature: "xml:base", path: `${body}/p`, shown: "mark" },
@@ -1798,7 +1799,7 @@ describe("buildItem", () => {
 
     assert.deepStrictEqual(childrenOf(built.body[0]), [entry]);
     assert.deepStrictEqual(built.body[1], working);
-    assert.deepStrictEqual([...built.records.keys()].toSorted(), ["NUMBER", "WORKING"]);
+    assertThat([...built.records.keys()], multisetOf(["NUMBER", "WORKING"]));
     assert.deepStrictEqual(built.unsupported, []);
   });
 
@@ -2291,7 +2292,7 @@ describe("buildItem", () => {
       }),
     );
 
-    assert.deepStrictEqual([...built.responses.keys()].toSorted(), ["RESPONSE"]);
+    assertThat([...built.responses.keys()], multisetOf(["RESPONSE"]));
     assert.strictEqual(built.responses.get("RESPONSE")?.identifier, "RESPONSE");
     assert.strictEqual(choiceIn(built.body).response, "RESPONSE");
   });

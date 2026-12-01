@@ -217,13 +217,10 @@ export const attributeDoubles = (
     return r
       .match(values, { package: pkg, path, start, value })
       .where(
-        r.eq(
-          g.Logic.when(
-            g.Num.within(g.Text.octetLength(value), 0, matchedTextBytes),
-            () => g.Logic.cond(g.Text.matches(value, g.float8Text), matched, unmatched),
-            unmatched,
-          ),
-          true,
+        g.Logic.when(
+          g.Num.within(g.Text.octetLength(value), 0, matchedTextBytes),
+          () => g.Logic.cond(g.Text.matches(value, g.float8Text), matched, unmatched),
+          unmatched,
         ),
       )
       .find({

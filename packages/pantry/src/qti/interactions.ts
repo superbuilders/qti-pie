@@ -585,12 +585,12 @@ const hottextNodes = g.select(Node, (n) => n.eq(n.kind, hottextKind));
 /**
  * The attribute forms among the {@link PciModuleForm} rows.
  */
-const attributeForms = g.select(PciModuleForm, (f) => f.eq(f.element, false));
+const attributeForms = g.select(PciModuleForm, (f) => f.not(f.element));
 
 /**
  * The element forms among the {@link PciModuleForm} rows.
  */
-const elementForms = g.select(PciModuleForm, (f) => f.eq(f.element, true));
+const elementForms = g.select(PciModuleForm, (f) => f.element);
 
 /**
  * A hottext, keyed by its place: its identifier collapsed. Its nearest interaction, that
@@ -1213,10 +1213,7 @@ const responseIdentifiers = readOf(["response-identifier"], interactionKinds);
  * interaction enters no `fb`, so its `ancestry` holds `fb` exactly where an ancestor is feedback.
  */
 const outsideFeedback = g.select(Node, (n) =>
-  n.and([
-    n.in(n.kind, interactionKinds),
-    n.eq(g.Bit.disjoint(n.ancestry, Enters.row(feedbackKind)), true),
-  ]),
+  n.and([n.in(n.kind, interactionKinds), g.Bit.disjoint(n.ancestry, Enters.row(feedbackKind))]),
 );
 
 /**
@@ -1550,7 +1547,7 @@ export const interactionLawsByName = {
     g.contained(
       g.on(
         g.select(BoundVariable, (r) =>
-          r.and([r.eq(r.attribute, "response-identifier"), r.eq(r.adaptive, false)]),
+          r.and([r.eq(r.attribute, "response-identifier"), r.not(r.adaptive)]),
         ),
         "package",
         "path",
@@ -1561,7 +1558,7 @@ export const interactionLawsByName = {
     g.contained(
       g.on(
         g.select(PlacedBinding, (r) =>
-          r.and([r.eq(r.attribute, "response-identifier"), r.eq(r.adaptive, false)]),
+          r.and([r.eq(r.attribute, "response-identifier"), r.not(r.adaptive)]),
         ),
         "package",
         "path",
@@ -1664,7 +1661,7 @@ export const interactionLawsByName = {
     g.key(g.on(adaptiveTrue, "package", "path")),
     g.contained(
       g.on(
-        g.select(ItemMode, (m) => m.eq(m.adaptive, true)),
+        g.select(ItemMode, (m) => m.adaptive),
         "package",
         "path",
       ),
@@ -1673,7 +1670,7 @@ export const interactionLawsByName = {
     g.contained(
       g.on(adaptiveTrue, "package", "path"),
       g.on(
-        g.select(ItemMode, (m) => m.eq(m.adaptive, true)),
+        g.select(ItemMode, (m) => m.adaptive),
         "package",
         "path",
       ),
@@ -1717,7 +1714,7 @@ export const interactionLawsByName = {
     g.mirrors(
       g.on(readOf(minNames, boundKinds), "package", "path", "start", "name"),
       g.on(
-        g.select(CountBound, (b) => b.eq(b.minWritten, true)),
+        g.select(CountBound, (b) => b.minWritten),
         "package",
         "path",
         "start",
@@ -1727,7 +1724,7 @@ export const interactionLawsByName = {
     g.mirrors(
       g.on(readOf(maxNames, boundKinds), "package", "path", "start", "name"),
       g.on(
-        g.select(CountBound, (b) => b.eq(b.maxWritten, true)),
+        g.select(CountBound, (b) => b.maxWritten),
         "package",
         "path",
         "start",

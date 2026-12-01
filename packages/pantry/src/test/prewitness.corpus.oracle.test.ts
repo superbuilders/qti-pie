@@ -1,8 +1,9 @@
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { regex } from "arkregex";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { assert, describe, layer } from "@effect/vitest";
+import { describe, layer } from "@effect/vitest";
 import { Console, Effect, Order } from "effect";
 import { readEntries } from "#pantry/package/read.ts";
 import type { PackageReadError } from "#pantry/package/read.ts";
@@ -222,9 +223,9 @@ describe.skipIf(!settings.corpusRequested)("prewitness.corpus.oracle.test.ts, th
             ].join("\n"),
           );
 
-          assert.deepStrictEqual(
-            predictions.map(({ file }) => file).toSorted(Order.String),
-            committed.map(({ file }) => file).toSorted(Order.String),
+          assertThat(
+            predictions.map(({ file }) => file),
+            multisetOf(committed.map(({ file }) => file)),
             "one prediction per corpus zip, the committed file's zips",
           );
         }),

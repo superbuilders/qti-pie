@@ -341,6 +341,7 @@ describe("every law the oracle declares", () => {
               caseHang: Duration.seconds(60),
               coverage: noCoverage,
               draw: drawn(memberCounts),
+              floor: 1,
               kept: Object.entries(keptCases).find(([kept]) => kept === name)?.[1] ?? [],
               literal: JSON.stringify,
               /**
@@ -357,7 +358,6 @@ describe("every law the oracle declares", () => {
                * value, so the run's seed moves every law to another corner: completeness asks for
                * one package per law that raises it, and the eight bases are judged once each.
                */
-              runs: 1,
               shrink: completeShrink,
               steerEvery: 16,
               suite: `pantry/oracle-complete/${name}`,

@@ -16,6 +16,7 @@
  *
  * @module
  */
+import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { execFileSync } from "node:child_process";
 import { isUtf8 } from "node:buffer";
 import {
@@ -671,9 +672,9 @@ describe("reading citations", () => {
           ? [file]
           : [];
       });
-    assert.deepStrictEqual(
-      reading.files.toSorted(),
-      [...new Set(regular)].toSorted(),
+    assertThat(
+      reading.files,
+      setOf([...new Set(regular)]),
       "every regular file git tracks is read, once",
     );
     assert.deepStrictEqual(

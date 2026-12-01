@@ -29,9 +29,11 @@ import {
 const caseHang = Duration.seconds(30);
 
 /**
- * How many rotating cases each search compares beside its witnesses.
+ * The floor stream's cases each search compares beside its steered witnesses and its rotating
+ * stream, a quarter of the 2000 rotating cases it stated before its rotating stream ran to its
+ * bound.
  */
-const CASES = 2000;
+const FLOOR = 500;
 
 /**
  * Any double, every bit pattern alike: NaNs, infinities, zeros of both signs and subnormals among
@@ -163,10 +165,10 @@ describe("the exact kernel rounds once, as IEEE 754 rounds one operation", () =>
           caseHang,
           coverage: noCoverage,
           draw: drawn(pairs),
+          floor: FLOOR,
           kept: [],
           literal: pairLiteral,
           oracle: { kind: "second-implementation", name: "the host's IEEE 754 binary64 addition" },
-          runs: CASES,
           shrink: completeShrink,
           steerEvery: 16,
           suite: "processing/numbers/sum-of-two",
@@ -195,13 +197,13 @@ describe("the exact kernel rounds once, as IEEE 754 rounds one operation", () =>
               finiteDouble(source),
               finiteDouble(source),
             ]),
+            floor: FLOOR,
             kept: [],
             literal: pairLiteral,
             oracle: {
               kind: "second-implementation",
               name: "the host's IEEE 754 binary64 multiply, divide, square root and comparison",
             },
-            runs: CASES,
             shrink: completeShrink,
             steerEvery: 16,
             suite: "processing/numbers/one-operation",
@@ -246,13 +248,13 @@ describe("the exact kernel rounds once, as IEEE 754 rounds one operation", () =>
           caseHang,
           coverage: noCoverage,
           draw: drawn(array(moderateDouble, { max: 8, min: 1 })),
+          floor: FLOOR,
           kept: [],
           literal: (floats) => Formatter.format(floats),
           oracle: {
             kind: "second-implementation",
             name: "Shewchuk's exact partials, rounded once as Python's math.fsum rounds them",
           },
-          runs: CASES,
           shrink: completeShrink,
           steerEvery: 16,
           suite: "processing/numbers/exact-sum",

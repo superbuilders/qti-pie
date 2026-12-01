@@ -1,3 +1,4 @@
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import path from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
@@ -99,11 +100,11 @@ const errorObjectsOf = (stderr: string) =>
   stderr.split("\n").flatMap((line) => Option.toArray(errorObjectOf(line)));
 
 /**
- * The texts of a refusal's laws, as a sorted list: the laws are a set, so their order is no part of
- * what the two refusals must agree on.
+ * The texts of a refusal's laws: the laws are a set, so their order is no part of what the two
+ * refusals must agree on, and the two are compared as multisets.
  */
 const texts = (facts: readonly { readonly text: string }[]): readonly string[] =>
-  facts.map(({ text }) => text).toSorted();
+  facts.map(({ text }) => text);
 
 /**
  * Run one corpus package through the importer: import it under the name its zip's base name gives
@@ -275,9 +276,9 @@ const judge = Effect.fn("cli.corpus.judge")(function* judge(
       (database) => database.laws,
     );
 
-    assert.deepStrictEqual(
+    assertThat(
       texts(errors[0]?.laws ?? []),
-      texts(Option.getOrElse(laws, () => [])),
+      multisetOf(texts(Option.getOrElse(laws, () => []))),
       `${entry.name}: the CLI names the laws the database named`,
     );
     assert.strictEqual(

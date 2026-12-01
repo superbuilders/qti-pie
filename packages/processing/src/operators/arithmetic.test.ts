@@ -35,9 +35,11 @@ const operators = Object.freeze({ ...arithmeticOperators, ...valuesOperators });
 const caseHang = Duration.seconds(30);
 
 /**
- * How many rotating cases each search compares beside its witnesses.
+ * The floor stream's cases each search compares beside its steered witnesses and its rotating
+ * stream, a quarter of the 1000 rotating cases it stated before its rotating stream ran to its
+ * bound.
  */
-const CASES = 1000;
+const FLOOR = 250;
 
 const floatType: StaticType = { kind: "typed", type: { base: "float", cardinality: "single" } };
 
@@ -182,10 +184,10 @@ describe("the arithmetic family's laws", () => {
               anyInteger(source),
               anyInteger(source),
             ]),
+            floor: FLOOR,
             kept: [],
             literal: (pair) => Formatter.format(pair),
             oracle: { kind: "specification", name: "floored division's defining law" },
-            runs: CASES,
             shrink: completeShrink,
             steerEvery: 16,
             suite: "processing/arithmetic/floored-division",
@@ -230,10 +232,10 @@ describe("the arithmetic family's laws", () => {
             caseHang,
             coverage: noCoverage,
             draw: drawn((source): number => finiteDouble(source) / 2 ** int(0, 1060)(source)),
+            floor: FLOOR,
             kept: [],
             literal: (x) => Formatter.format(x),
             oracle: { kind: "specification", name: "the defining intervals, compared exactly" },
-            runs: CASES,
             shrink: completeShrink,
             steerEvery: 16,
             suite: "processing/arithmetic/round-truncate",
@@ -283,13 +285,13 @@ describe("the arithmetic family's laws", () => {
               Math.abs(finiteDouble(source)) % 1e20,
               int(0, 20)(source),
             ]),
+            floor: FLOOR,
             kept: [],
             literal: (pair) => Formatter.format(pair),
             oracle: {
               kind: "second-implementation",
               name: "Number.prototype.toFixed, which reading `format-float-rounding` names",
             },
-            runs: CASES,
             shrink: completeShrink,
             steerEvery: 16,
             suite: "processing/arithmetic/round-to",
@@ -322,10 +324,10 @@ describe("the arithmetic family's laws", () => {
             anyInteger(source),
             anyInteger(source),
           ]),
+          floor: FLOOR,
           kept: [],
           literal: (pair) => Formatter.format(pair),
           oracle: { kind: "universal", name: "the divisor and multiple laws" },
-          runs: CASES,
           shrink: completeShrink,
           steerEvery: 16,
           suite: "processing/arithmetic/gcd-lcm",

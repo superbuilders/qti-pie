@@ -26,6 +26,7 @@
  * order that holds it; and the oracle's former decimal form, which read `+`, `.`, `-.` and the
  * empty text as zero. The search must catch each.
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { regex } from "arkregex";
 import * as g from "@bjornpagen/grizzle";
 import type * as gCompile from "@bjornpagen/grizzle/compile";
@@ -801,7 +802,7 @@ describe("qti/interactions.ts, the ARIA range's decimal order", () => {
      * each set read in name order, as the evaluator's checks are keyed in law order.
      */
     const row = boundsRow(["0", "1"]);
-    assert.deepStrictEqual(
+    assertThat(
       Object.keys(
         insideDomains(
           Result.map(evaluateQti.admit(AriaBounds, row), (admitted) =>
@@ -809,10 +810,10 @@ describe("qti/interactions.ts, the ARIA range's decimal order", () => {
           ),
           "a row",
         ).checks,
-      ).toSorted(),
-      ["Aria_value_range", "Key_text_bound"],
+      ),
+      multisetOf(["Aria_value_range", "Key_text_bound"]),
     );
-    assert.deepStrictEqual(
+    assertThat(
       Object.keys(
         insideDomains(
           Result.map(evaluateFormer.admit(AriaBounds, row), (admitted) =>
@@ -820,8 +821,8 @@ describe("qti/interactions.ts, the ARIA range's decimal order", () => {
           ),
           "a row",
         ).checks,
-      ).toSorted(),
-      ["Aria_value_range", "Former_aria_value_range", "Key_text_bound"],
+      ),
+      multisetOf(["Aria_value_range", "Former_aria_value_range", "Key_text_bound"]),
     );
   });
 
@@ -838,13 +839,13 @@ describe("qti/interactions.ts, the ARIA range's decimal order", () => {
               sense: notesOnly,
             }),
             draw: drawn(cases),
+            floor: 300,
             kept: [],
             literal: Formatter.format,
             oracle: {
               kind: "specification",
               name: "the reference, XML Schema 1.1's decimalLexicalRep, its values ordered by their canonical digits",
             },
-            runs: 1200,
             shrink: completeShrink,
             steerEvery: 16,
             suite: "pantry/qti/decimal-order",

@@ -29,6 +29,7 @@
  *
  * @module
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, expectTypeOf, it } from "@effect/vitest";
 import { regex } from "arkregex";
 import { Effect } from "effect";
@@ -78,8 +79,7 @@ const folderFiles = (): readonly string[] =>
   readdirSync(import.meta.dirname, { recursive: true })
     .map(String)
     .filter((entry) => path.dirname(entry) === "pci-modules")
-    .map((entry) => path.basename(entry))
-    .toSorted();
+    .map((entry) => path.basename(entry));
 
 /**
  * A module file's source: the file beside it named `.ts`.
@@ -511,14 +511,14 @@ describe("Alpha's PCI modules", () => {
   });
 
   it("are the folder's sources and files, each named by its URL", () => {
-    assert.deepStrictEqual(
+    assertThat(
       folderFiles(),
-      alphaPciModules
-        .flatMap(({ path: inPackage }) => [
+      multisetOf(
+        alphaPciModules.flatMap(({ path: inPackage }) => [
           path.basename(inPackage),
           sourceOf(path.basename(inPackage)),
-        ])
-        .toSorted(),
+        ]),
+      ),
     );
 
     for (const { path: inPackage, script } of alphaPciModules) {

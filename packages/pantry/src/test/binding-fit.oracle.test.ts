@@ -449,12 +449,12 @@ describe("a gap match interaction's gaps", () => {
                     !broken.has(law) && !unjudged.has(law) && !databaseJudgedLawNames.has(law),
                 )
                 .map((law) => `oracle-only-law: ${law}`),
-            ].toSorted();
+            ];
 
             assert.deepStrictEqual(
               shown,
               [],
-              `${label}: the oracle breaks ${[...oracle].toSorted().join(", ") || "no law"}; the import's rows break ${[...broken].toSorted().join(", ") || "no law"}`,
+              `${label}: the oracle breaks ${[...oracle].join(", ") || "no law"}; the import's rows break ${[...broken].join(", ") || "no law"}`,
             );
             assert.strictEqual(
               breaches.filter(({ law }) => law === "Binding cardinality").length,

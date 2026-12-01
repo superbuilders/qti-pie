@@ -216,7 +216,7 @@ const IdrefTarget = g.derived("IdrefTarget", idrefTargetRows);
  * The IDREF targets of documents in no assembly, each an id of its own document; an assembled
  * document's resolve per instance ({@link JudgedPlacedIdref}).
  */
-const unassembledTargets = g.select(IdrefTarget, (t) => t.eq(t.assembled, false));
+const unassembledTargets = g.select(IdrefTarget, (t) => t.not(t.assembled));
 
 /**
  * Each id an instance's IDREFs name, its document's {@link idrefTargetRows}, by its assembly and
@@ -262,7 +262,7 @@ const shareSources = g.query(QtiBase).rule((r) => {
 
   return r
     .match(shareSrcs, { package: pkg, path, start, value, valueDigest })
-    .where(r.and([r.eq(g.Text.startsWith(value, "#"), true), r.ne(value, "#")]))
+    .where(r.and([g.Text.startsWith(value, "#"), r.ne(value, "#")]))
     .find({ package: pkg, path, start, value, valueDigest });
 });
 

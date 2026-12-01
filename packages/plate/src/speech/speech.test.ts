@@ -16,6 +16,7 @@
  *
  * @module
  */
+import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { readSource } from "#plate/document/read.ts";
@@ -62,13 +63,14 @@ const sourceOf = (xml: string): Effect.Effect<SourceDocument> =>
   Effect.orDie(readSource("item.xml", utf8.encode(xml)));
 
 /**
- * The laws a document's refusals name, each once, sorted.
+ * The laws a document's refusals name, each once, in no order.
  *
  * @param refusals The refusals.
  * @returns The laws.
  */
-const lawsOf = (refusals: readonly Refusal[]): readonly string[] =>
-  [...new Set(refusals.map((refusal) => refusal.law))].toSorted();
+const lawsOf = (refusals: readonly Refusal[]): readonly string[] => [
+  ...new Set(refusals.map((refusal) => refusal.law)),
+];
 
 /**
  * A construct a body may hold, and the laws it breaks by the specification and the profile.
@@ -595,11 +597,11 @@ describe("qcOf", () => {
             const source = yield* sourceOf(
               itemOf(`<p>Read the question.</p>${first.markup}${second.markup}`, english, ""),
             );
-            const expected = [...new Set([...first.laws, ...second.laws])].toSorted();
+            const expected = [...new Set([...first.laws, ...second.laws])];
 
-            assert.deepStrictEqual(
+            assertThat(
               lawsOf(qcOf(source)),
-              expected,
+              setOf<string>(expected),
               `${first.name} + ${second.name}`,
             );
           }
@@ -609,13 +611,13 @@ describe("qcOf", () => {
 
   it.effect("refuses an item no xml:lang reaches, and one whose root is not English", () =>
     Effect.gen(function* language() {
-      assert.deepStrictEqual(
+      assertThat(
         lawsOf(qcOf(yield* sourceOf(itemOf("<p>Read the question.</p>", "", "")))),
-        ["english"],
+        setOf<string>(["english"]),
       );
-      assert.deepStrictEqual(
+      assertThat(
         lawsOf(qcOf(yield* sourceOf(itemOf("<p>Read the question.</p>", ' xml:lang="de"', "")))),
-        ["english"],
+        setOf<string>(["english"]),
       );
       assert.deepStrictEqual(
         qcOf(yield* sourceOf(itemOf("<p>Read the question.</p>", ' xml:lang="EN-gb"', ""))),
@@ -628,14 +630,17 @@ describe("qcOf", () => {
     Effect.gen(function* dialect() {
       const card =
         '<qti-catalog-info><qti-catalog id="c"><qti-card support="spoken"><qti-html-content>Read.</qti-html-content></qti-card></qti-catalog></qti-catalog-info>';
-      assert.deepStrictEqual(
+      assertThat(
         lawsOf(qcOf(yield* sourceOf(itemOf("<p>Read the question.</p>", english, card)))),
-        ["dialect"],
+        setOf<string>(["dialect"]),
       );
 
       const ssml =
         '<p xmlns:ssml="http://www.w3.org/2001/10/synthesis">Read the <ssml:sub alias="word">word</ssml:sub> aloud.</p>';
-      assert.deepStrictEqual(lawsOf(qcOf(yield* sourceOf(itemOf(ssml, english, "")))), ["dialect"]);
+      assertThat(
+        lawsOf(qcOf(yield* sourceOf(itemOf(ssml, english, "")))),
+        setOf<string>(["dialect"]),
+      );
     }),
   );
 
@@ -1142,13 +1147,13 @@ describe("saidOf", () => {
           ),
         );
         assert.deepStrictEqual(saidOf(silencedBody).parts, []);
-        assert.deepStrictEqual(lawsOf(qcOf(silencedBody)), ["silence"]);
+        assertThat(lawsOf(qcOf(silencedBody)), setOf<string>(["silence"]));
 
         const silencedRoot = yield* sourceOf(
           itemOf("<p>Pay ¤ now</p>", ` data-qti-suppress-tts="computer-read-aloud"${english}`, ""),
         );
         assert.deepStrictEqual(saidOf(silencedRoot).parts, []);
-        assert.deepStrictEqual(lawsOf(qcOf(silencedRoot)), ["silence"]);
+        assertThat(lawsOf(qcOf(silencedRoot)), setOf<string>(["silence"]));
 
         const passage = yield* Effect.orDie(
           readSource(
@@ -1175,7 +1180,7 @@ describe("saidOf", () => {
         const wrapped = yield* sourceOf(
           itemOf('<div data-qti-suppress-tts="all"><p>Pay ¤</p></div>', english, ""),
         );
-        assert.deepStrictEqual(lawsOf(qcOf(wrapped)), ["silence"]);
+        assertThat(lawsOf(qcOf(wrapped)), setOf<string>(["silence"]));
 
         const spanishBody = yield* sourceOf(
           itemOf("<p>Lee la pregunta.</p>", english, "").replace(
@@ -1183,7 +1188,7 @@ describe("saidOf", () => {
             '<qti-item-body xml:lang="es">',
           ),
         );
-        assert.deepStrictEqual(lawsOf(qcOf(spanishBody)), ["english"]);
+        assertThat(lawsOf(qcOf(spanishBody)), setOf<string>(["english"]));
 
         const modal = yield* sourceOf(
           itemOf(
@@ -1203,7 +1208,7 @@ describe("saidOf", () => {
             '<qti-modal-feedback outcome-identifier="FEEDBACK" identifier="x" show-hide="show" title="Well done"><p>Good work.</p></qti-modal-feedback>',
           ),
         );
-        assert.deepStrictEqual(lawsOf(qcOf(titled)), ["sayable"]);
+        assertThat(lawsOf(qcOf(titled)), setOf<string>(["sayable"]));
       }),
   );
 
@@ -1393,7 +1398,7 @@ describe("voiced", () => {
       const source = yield* sourceOf(itemOf('<p data-tts-text-hash="00">Read.</p>', english, ""));
       const verdict = voiced(source, () => true);
 
-      assert.deepStrictEqual(verdict.ok ? [] : lawsOf(verdict.refusals), ["dialect"]);
+      assertThat(verdict.ok ? [] : lawsOf(verdict.refusals), setOf<string>(["dialect"]));
     }),
   );
 });

@@ -7,6 +7,7 @@
  * to 377 (`work/timing/cli-spawn-2026-11-15.tsv`), and past 10 s at load average 380 to 460, where
  * a clock on it decided the verdict the exit code is for.
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it, layer } from "@effect/vitest";
 import * as g from "@bjornpagen/grizzle";
@@ -101,9 +102,9 @@ describe("describeFailure and exitCodeOf", () => {
   });
 
   it("the roster names the three tags grizzle's classes declare", () => {
-    assert.deepStrictEqual(
-      grizzleErrors.map((error) => error.tag).toSorted((a, b) => a.localeCompare(b)),
-      [...grizzleErrorTags].toSorted((a, b) => a.localeCompare(b)),
+    assertThat(
+      grizzleErrors.map((error) => error.tag),
+      multisetOf([...grizzleErrorTags]),
     );
     for (const error of grizzleErrors) {
       assert.strictEqual(error.tag, error.name);

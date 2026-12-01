@@ -166,10 +166,7 @@ export const chardataOverlayLawsByName = {
               openElementClasses.map((kind) =>
                 o.and([
                   o.eq(o.kind, kind),
-                  o.eq(
-                    g.Bit.disjoint(StrictlyHeld.row(o.parentKind), g.Bit.of(NodeKind, [kind])),
-                    false,
-                  ),
+                  o.not(g.Bit.disjoint(StrictlyHeld.row(o.parentKind), g.Bit.of(NodeKind, [kind]))),
                 ]),
               ),
             ),

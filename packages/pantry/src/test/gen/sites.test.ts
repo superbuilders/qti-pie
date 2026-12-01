@@ -11,6 +11,7 @@
  * `File_exists` alone, a CHECK the row meets as it is inserted, whatever its site; and an include
  * that names no document breaks "Include target" alone.
  */
+import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import type * as g from "@bjornpagen/grizzle";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
@@ -283,9 +284,9 @@ const judged = (box: SiteBox, c: Case<Situation>) =>
     for (const name of siteNames) {
       const site = siteOf(program.inputs, name);
       const expected = ruleOfCase(box[name]);
-      assert.deepStrictEqual(
-        [...(broken.get(heldPlaceOf(site)) ?? [])].toSorted(),
-        expected === undefined ? [] : [expected],
+      assertThat(
+        [...(broken.get(heldPlaceOf(site)) ?? [])],
+        multisetOf(expected === undefined ? [] : [expected]),
         `${literal}: ${name} by the schema's statements`,
       );
     }
