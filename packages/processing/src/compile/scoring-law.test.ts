@@ -430,6 +430,127 @@ const mappedUnderMaxScore = (value: string): number | string => {
   return compiled.ok ? (compiled.value.maximum ?? "none") : compiled.refusal.code;
 };
 
+/**
+ * What the tests of a MAXSCORE its response processing sets are checked against: QTI 3.0.1's
+ * OutcomeDeclaration, "Items that declare a maximum score (in multiple response choice
+ * interactions, for example) should do so by declaring the MAXSCORE variable. MAXSCORE MUST be a
+ * float.", read by reading `declared-maximum`: a single float MAXSCORE states the item's maximum by
+ * the constant its default holds, where that is above 0, and by each constant its response
+ * processing sets it to; the item states one maximum where those are one number, and none where
+ * its rules compute MAXSCORE or the numbers differ, which an item whose credit can be partial and
+ * that declares no `normal-maximum` is refused for (`undeclared-scoring`); SCORE's
+ * `normal-maximum`, where declared, governs whatever MAXSCORE is. The two-part item the space
+ * compiles earns 2 at its key, so a stated maximum above 2 is refused `key-short` (G17).
+ */
+const setMaxScoreOracle =
+  "QTI 3.0.1 ASI §4.5 OutcomeDeclaration (declaring the MAXSCORE variable: its default or the constant its response processing sets) and §5.108 (normal-maximum), reading `declared-maximum`; G17";
+
+/**
+ * A set of MAXSCORE to a constant of a base type.
+ *
+ * @param base - The constant's base type.
+ * @param value - The constant, as written.
+ * @returns The rule.
+ */
+const setMaxScore = (base: string, value: string): XmlElement =>
+  set("MAXSCORE", element("qti-base-value", { "base-type": base }, [text(value)]));
+
+/**
+ * A condition on part A's match, setting MAXSCORE to one constant where it holds and another where
+ * it does not.
+ *
+ * @param matched - MAXSCORE where A matches.
+ * @param otherwise - MAXSCORE where it does not.
+ * @returns The rule.
+ */
+const maxScoreByPath = (matched: string, otherwise: string): XmlElement =>
+  element("qti-response-condition", {}, [
+    element("qti-response-if", {}, [
+      element("qti-match", {}, [
+        element("qti-variable", { identifier: "A" }, []),
+        element("qti-correct", { identifier: "A" }, []),
+      ]),
+      setMaxScore("float", matched),
+    ]),
+    element("qti-response-else", {}, [setMaxScore("float", otherwise)]),
+  ]);
+
+/**
+ * How a response processing may set MAXSCORE: its rules, each constant they set it to, and
+ * whether they compute it.
+ */
+interface MaxScoreSetting {
+  readonly computed: boolean;
+  readonly constants: readonly number[];
+  readonly rules: readonly XmlElement[];
+}
+
+/**
+ * The settings the tests cover, by what each is: none; a constant and a smaller one set on every
+ * path (an integer one is no set a float MAXSCORE takes, `set-type`, §5.130); one constant on both
+ * of two paths; two constants on two paths; a sum and a variable, each computed.
+ */
+const maxScoreSettings: Readonly<Record<string, MaxScoreSetting>> = {
+  bothPaths: { computed: false, constants: [2], rules: [maxScoreByPath("2", "2")] },
+  float: { computed: false, constants: [2], rules: [setMaxScore("float", "2")] },
+  none: { computed: false, constants: [], rules: [] },
+  one: { computed: false, constants: [1], rules: [setMaxScore("float", "1")] },
+  sum: {
+    computed: true,
+    constants: [],
+    rules: [
+      set(
+        "MAXSCORE",
+        element("qti-sum", {}, [
+          element("qti-base-value", { "base-type": "float" }, [text("1")]),
+          element("qti-base-value", { "base-type": "float" }, [text("1")]),
+        ]),
+      ),
+    ],
+  },
+  twoPaths: { computed: false, constants: [1, 2], rules: [maxScoreByPath("2", "1")] },
+  variable: {
+    computed: true,
+    constants: [],
+    rules: [set("MAXSCORE", element("qti-variable", { identifier: "SCORE" }, []))],
+  },
+};
+
+/**
+ * MAXSCORE's defaults the tests cover: none, 0 (no maximum), the 2 the float settings set, and 1,
+ * another.
+ */
+const maxScoreDefaults: readonly (string | undefined)[] = [undefined, "0", "1", "2"];
+
+/**
+ * The compiled maximum, or the refusal code, of the two-part item whose SCORE is raised by 1 for
+ * each part, MAXSCORE a single float with the default given, set by the rules given before the
+ * scoring, and SCORE's `normal-maximum` as given.
+ *
+ * @param normalMaximum - SCORE's `normal-maximum`, if written.
+ * @param written - MAXSCORE's default, if written.
+ * @param setting - How the response processing sets MAXSCORE.
+ * @returns The maximum, or the code.
+ */
+const setMaximum = (
+  normalMaximum: string | undefined,
+  written: string | undefined,
+  setting: MaxScoreSetting,
+): number | string => {
+  const compiled = itemOf(
+    [
+      response("A", "a", []),
+      response("B", "b", []),
+      normalMaximum === undefined ? bareScore : score(normalMaximum),
+      maxScoreOf({ base: "float", cardinality: "single", declares: undefined, written }),
+      element("qti-response-processing", {}, [...setting.rules, ...sumOf(["A", "B"]).children]),
+    ],
+    [entry("A"), entry("B")],
+  );
+
+  return compiled.ok ? (compiled.value.maximum ?? "none") : compiled.refusal.code;
+};
+
 describe("the scoring law", () => {
   it("does not judge a writing item, whose verdict is an input (D8)", () => {
     const essay = element(
@@ -1007,5 +1128,89 @@ describe("the scoring law", () => {
 
     assert.strictEqual(mappedUnderMaxScore("1"), 1);
     assert.strictEqual(mappedUnderMaxScore("2"), "undeclared-scoring");
+  });
+
+  it.effect(
+    "takes the constant a response processing sets MAXSCORE to as the item's maximum, as its default is, and refuses a partial-capable item whose MAXSCORE is computed or is two numbers, normal-maximum governing where declared (§4.5, reading `declared-maximum`)",
+    (ctx) => {
+      const settings = Object.values(maxScoreSettings);
+      const [first, ...rest] = [undefined, "2"].flatMap((normalMaximum) =>
+        maxScoreDefaults.flatMap((written) =>
+          settings.map((setting) => ({ normalMaximum, setting, written })),
+        ),
+      );
+
+      return everyMember(
+        ctx,
+        {
+          box: "SCORE's normal-maximum none or 2, by MAXSCORE's default none, 0, 1 or 2, by each way its response processing sets it",
+          members: [first ?? assert.fail("a member is listed"), ...rest],
+          oracle: setMaxScoreOracle,
+          suite: "processing/compile/set-maximum",
+        },
+        ({ normalMaximum, setting, written }) => {
+          const byDefault = written !== undefined && Number(written) > 0 ? [Number(written)] : [];
+          const stated = [...new Set([...byDefault, ...setting.constants])];
+          const [one, ...more] = stated;
+          const maximum =
+            normalMaximum === undefined
+              ? setting.computed || more.length > 0 || one === undefined || !(one > 0)
+                ? undefined
+                : one
+              : Number(normalMaximum);
+          const expected =
+            maximum === undefined ? "undeclared-scoring" : maximum > 2 ? "key-short" : maximum;
+          assert.strictEqual(
+            setMaximum(normalMaximum, written, setting),
+            expected,
+            `normal-maximum ${String(normalMaximum)}, default ${String(written)}, ${JSON.stringify(setting.constants)}${setting.computed ? " computed" : ""}`,
+          );
+        },
+      );
+    },
+  );
+
+  it("takes no maximum from a computed MAXSCORE where the item needs none: an all-or-nothing item's is its award, a writing item has none (§4.5, reading `declared-maximum`)", () => {
+    const computed = maxScoreSettings["sum"] ?? assert.fail("listed");
+    const declared = maxScoreOf({
+      base: "float",
+      cardinality: "single",
+      declares: undefined,
+      written: undefined,
+    });
+    const allOrNothing = itemOf(
+      [
+        response("RESPONSE", "a", []),
+        bareScore,
+        declared,
+        element("qti-response-processing", {}, [
+          ...computed.rules,
+          when(
+            element("qti-match", {}, [
+              element("qti-variable", { identifier: "RESPONSE" }, []),
+              element("qti-correct", { identifier: "RESPONSE" }, []),
+            ]),
+            [set("SCORE", element("qti-base-value", { "base-type": "float" }, [text("1")]))],
+          ),
+        ]),
+      ],
+      [entry("RESPONSE")],
+    );
+    assert.strictEqual(allOrNothing.ok ? allOrNothing.value.maximum : allOrNothing.refusal.code, 1);
+
+    const writing = itemOf(
+      [
+        element(
+          "qti-response-declaration",
+          { "base-type": "string", cardinality: "single", identifier: "RESPONSE" },
+          [],
+        ),
+        bareScore,
+        declared,
+        element("qti-response-processing", {}, computed.rules),
+      ],
+      [element("qti-extended-text-interaction", { "response-identifier": "RESPONSE" }, [])],
+    );
+    assert.strictEqual(writing.ok ? writing.value.maximum : writing.refusal.code, undefined);
   });
 });

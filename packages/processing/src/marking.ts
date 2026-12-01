@@ -1,124 +1,42 @@
 /**
- * How an item's own response processing credits each response, the one reading its marks are made
- * by (METIS-CARRY's G60): a mark comes from the same evaluation as the credit, never from a rule of
- * its own.
+ * How an item's SCORE credits each response, the one reading its marks are made by (METIS-CARRY's
+ * G60): a mark comes from the evaluation SCORE's value comes from, never from a rule of its own and
+ * never from a rule that sets some other outcome (reading `score-read-mappings`). The compiler
+ * fixes it once (`CompiledItem.marking`), from SCORE's own reads (`scoreReadsOf`), the derivation
+ * the scoring law bounds a mapping by, so a feedback bitmask, a mapping only a feedback outcome
+ * reads, cannot be the reading a response is marked by:
  *
- * - `area`: read by `qti-map-response-point` against its area mapping;
- * - `mapped`: read by `qti-map-response` against its mapping;
- * - `matched`: compared with its correct response (`qti-correct`), as `qti-match` and the published
- *   match templates do;
- * - `none`: read some other way (a custom operator, a test of the value alone) or not at all, so no
- *   value of it is marked: only the item's credit says how it did.
+ * - `area`: SCORE reads it by `qti-map-response-point` against its area mapping;
+ * - `mapped`: SCORE reads it by `qti-map-response` against its mapping;
+ * - `matched`: SCORE compares it with its correct response (`qti-correct`), as `qti-match` and the
+ *   published match templates do;
+ * - `none`: SCORE reads it some other way (a custom operator, a test of the value alone) or not at
+ *   all, so no value of it is marked: only the item's credit says how it did.
  *
- * Where rules read a response more than one way, the first of these that holds is its reading.
+ * Where SCORE reads a response more than one way, the first of these that holds is its reading.
  *
  * @module
  */
-import type { AreaMapping, Expression, Mapping, VariableRef } from "#processing/ir.ts";
-import type { CompiledItem, ResponseRule } from "#processing/program.ts";
+import { scoreReadsOf } from "#processing/compile/score-reads.ts";
+import type { Declaration, MarkReading } from "#processing/program.ts";
+import type { XmlElement } from "#processing/xml.ts";
 
 /**
- * A response's marking reading.
- */
-export type MarkReading =
-  | { readonly kind: "area"; readonly mapping: AreaMapping }
-  | { readonly kind: "mapped"; readonly mapping: Mapping }
-  | { readonly kind: "matched" }
-  | { readonly kind: "none" };
-
-/**
- * How each response is read: by area, by mapping, against its correct response.
- */
-interface Reads {
-  readonly area: Set<string>;
-  readonly correct: Set<string>;
-  readonly mapped: Set<string>;
-}
-
-/**
- * The item's own response a reference names, none for a test's reference into a member.
+ * Each response's marking reading, by identifier, from SCORE's reads of it.
  *
- * @param ref - The reference.
- * @returns The identifier, or `undefined`.
- */
-const ownResponse = (ref: VariableRef): string | undefined =>
-  ref.scope === "own" ? ref.identifier : undefined;
-
-/**
- * Note one read.
- *
- * @param into - The reads of one kind.
- * @param ref - The reference read.
- */
-const note = (into: Set<string>, ref: VariableRef): void => {
-  const identifier = ownResponse(ref);
-  if (identifier !== undefined) {
-    into.add(identifier);
-  }
-};
-
-/**
- * Note how an expression and every operand under it read responses.
- *
- * @param expression - The expression.
- * @param reads - The reads so far, added to.
- */
-const readsOfExpression = (expression: Expression, reads: Reads): void => {
-  if (expression.kind === "map-response") {
-    note(reads.mapped, expression.response);
-  } else if (expression.kind === "map-response-point") {
-    note(reads.area, expression.response);
-  } else if (expression.kind === "correct") {
-    note(reads.correct, expression.variable);
-  }
-
-  for (const operand of expression.operands) {
-    readsOfExpression(operand, reads);
-  }
-};
-
-/**
- * Note how rules read responses.
- *
- * @param rules - The rules.
- * @param reads - The reads so far, added to.
- */
-const readsOfRules = (rules: readonly ResponseRule[], reads: Reads): void => {
-  for (const rule of rules) {
-    switch (rule.kind) {
-      case "condition": {
-        for (const branch of rule.branches) {
-          readsOfExpression(branch.when, reads);
-          readsOfRules(branch.rules, reads);
-        }
-
-        readsOfRules(rule.otherwise, reads);
-        break;
-      }
-      case "lookup-outcome":
-      case "set-outcome": {
-        readsOfExpression(rule.expression, reads);
-        break;
-      }
-      case "exit-response": {
-        break;
-      }
-    }
-  }
-};
-
-/**
- * Each response's marking reading, by identifier.
- *
- * @param item - The item.
+ * @param rules - The response processing's rules, as written or as its published template writes
+ *   them.
+ * @param declarations - The item's declarations.
  * @returns The readings.
  */
-export const markingOf = (item: CompiledItem): ReadonlyMap<string, MarkReading> => {
-  const reads: Reads = { area: new Set(), correct: new Set(), mapped: new Set() };
-  readsOfRules(item.responseProcessing, reads);
+export const markingOf = (
+  rules: readonly XmlElement[],
+  declarations: ReadonlyMap<string, Declaration>,
+): ReadonlyMap<string, MarkReading> => {
+  const reads = scoreReadsOf(rules);
 
   return new Map(
-    [...item.declarations.values()]
+    [...declarations.values()]
       .filter((declaration) => declaration.role === "response")
       .map((declaration): readonly [string, MarkReading] => {
         const { areaMapping, identifier, mapping } = declaration;

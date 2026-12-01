@@ -22,6 +22,7 @@ import { testLawsOf } from "#processing/compile/test-laws.ts";
 import { scoreReadMappings } from "#processing/compile/score-reads.ts";
 import type { RulesContext } from "#processing/compile/rules.ts";
 import { readBoolean } from "#processing/lexical.ts";
+import { markingOf } from "#processing/marking.ts";
 import { checked, refused } from "#processing/operators/operator.ts";
 import type {
   Checked,
@@ -164,39 +165,37 @@ const responsesRead = (
 };
 
 /**
- * What a response processing's rules set SCORE to.
+ * What a response processing's rules set an outcome to.
  */
-interface ScoreSettings {
+interface Settings {
   /**
-   * Each constant the rules set SCORE to.
+   * Each constant the rules set it to.
    */
   readonly constants: readonly number[];
   /**
-   * Whether they also set SCORE to anything else or map a response.
+   * Whether they also set it to anything else, or look it up.
    */
   readonly computed: boolean;
 }
 
 /**
- * What a response processing's rules set SCORE to: each constant it sets SCORE to, and whether it
- * also sets SCORE to anything else or maps a response (`qti-map-response`,
- * `qti-map-response-point`, §5.83, §5.84), which makes its score able to fall between its
- * constants.
+ * What a response processing's rules set an outcome to: each constant (`qti-set-outcome-value`
+ * whose one child is a `qti-base-value` naming a finite number), and whether they also set it to
+ * anything else or look it up (`qti-lookup-outcome-value`).
  *
  * @param rules - The rules, as written or as the published template writes them.
- * @returns Its constants and whether it scores by anything else.
+ * @param identifier - The outcome.
+ * @returns Its constants and whether it is set by anything else.
  */
-const scoreSettings = (rules: readonly XmlElement[]): ScoreSettings => {
+const settingsOf = (rules: readonly XmlElement[], identifier: string): Settings => {
   const constants: number[] = [];
   let computed = false;
   const pending = [...rules];
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
     const target = collapsed(attributeOf(next, "identifier") ?? "");
-    if (next.local === "qti-map-response" || next.local === "qti-map-response-point") {
+    if (next.local === "qti-lookup-outcome-value" && target === identifier) {
       computed = true;
-    } else if (next.local === "qti-lookup-outcome-value" && target === "SCORE") {
-      computed = true;
-    } else if (next.local === "qti-set-outcome-value" && target === "SCORE") {
+    } else if (next.local === "qti-set-outcome-value" && target === identifier) {
       const [only, ...rest] = qtiChildren(next);
       const written = only?.local === "qti-base-value" ? Number(textOf(only)) : Number.NaN;
       if (rest.length === 0 && Number.isFinite(written)) {
@@ -212,6 +211,42 @@ const scoreSettings = (rules: readonly XmlElement[]): ScoreSettings => {
   }
 
   return { computed, constants };
+};
+
+/**
+ * Whether rules map a response anywhere (`qti-map-response`, `qti-map-response-point`, §5.83,
+ * §5.84).
+ *
+ * @param rules - The rules.
+ * @returns Whether they do.
+ */
+const mapsResponse = (rules: readonly XmlElement[]): boolean => {
+  const pending = [...rules];
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    if (next.local === "qti-map-response" || next.local === "qti-map-response-point") {
+      return true;
+    }
+
+    for (const child of qtiChildren(next)) {
+      pending.push(child);
+    }
+  }
+
+  return false;
+};
+
+/**
+ * What a response processing's rules set SCORE to: each constant it sets SCORE to, and whether it
+ * also sets SCORE to anything else or maps a response, which makes its score able to fall between
+ * its constants.
+ *
+ * @param rules - The rules, as written or as the published template writes them.
+ * @returns Its constants and whether it scores by anything else.
+ */
+const scoreSettings = (rules: readonly XmlElement[]): Settings => {
+  const settings = settingsOf(rules, "SCORE");
+
+  return { computed: settings.computed || mapsResponse(rules), constants: settings.constants };
 };
 
 /**
@@ -302,44 +337,106 @@ const awardOf = (
 };
 
 /**
- * MAXSCORE where it declares an item's maximum: "Items that declare a maximum score (in multiple
+ * An item's declared maximum, as the scoring law reads it: a number, none, or a MAXSCORE that
+ * states no one maximum (why, as the refusal names it).
+ */
+type DeclaredMaximum =
+  | { readonly kind: "declared"; readonly value: number }
+  | { readonly kind: "none" }
+  | { readonly kind: "unstated"; readonly detail: string };
+
+/**
+ * MAXSCORE where it states an item's maximum: "Items that declare a maximum score (in multiple
  * response choice interactions, for example) should do so by declaring the MAXSCORE variable.
- * MAXSCORE MUST be a float." (QTI 3.0.1, OutcomeDeclaration): a single float outcome whose
- * `qti-default-value` is a finite constant above 0, that constant. Any other MAXSCORE declares no
- * maximum (reading `declared-maximum`).
+ * MAXSCORE MUST be a float." (QTI 3.0.1, OutcomeDeclaration). A single float MAXSCORE states it by
+ * the constant its `qti-default-value` holds, where that is finite and above 0, or by the constant
+ * its response processing sets it to (`qti-set-outcome-value` of one `qti-base-value`); where both
+ * are written they are one number. A MAXSCORE its rules compute (any other expression, or a
+ * lookup), set to two constants on two paths, or set to a constant other than its default above 0,
+ * states no one maximum (reading `declared-maximum`). Any other MAXSCORE (not a single float, or
+ * neither a default above 0 nor a set) declares none, as does a stated constant not above 0.
  *
  * @param declaration - The declaration named MAXSCORE, if any.
- * @returns Its default, or `undefined` where it declares no maximum.
+ * @param rules - The item's response processing, as written or as its template writes it.
+ * @returns What it declares.
  */
-const maxScoreOf = (declaration: Declaration | undefined): number | undefined => {
+const maxScoreOf = (
+  declaration: Declaration | undefined,
+  rules: readonly XmlElement[],
+): DeclaredMaximum => {
   if (
     declaration?.role !== "outcome" ||
     declaration.type.cardinality !== "single" ||
     declaration.type.base !== "float"
   ) {
-    return undefined;
+    return { kind: "none" };
   }
 
   const written = declaration.default;
-
-  return written.kind === "single" &&
+  const byDefault =
+    written.kind === "single" &&
     written.base === "float" &&
     Number.isFinite(written.value) &&
     written.value > 0
-    ? written.value
-    : undefined;
+      ? written.value
+      : undefined;
+  const settings = settingsOf(rules, "MAXSCORE");
+  const set = [...new Set(settings.constants)];
+  if (settings.computed) {
+    return {
+      detail:
+        "state the item's maximum as a constant: its response processing computes MAXSCORE (reading `declared-maximum`)",
+      kind: "unstated",
+    };
+  }
+
+  const [first, ...others] = set;
+  if (
+    others.length > 0 ||
+    (first !== undefined && byDefault !== undefined && first !== byDefault)
+  ) {
+    return {
+      detail: `state one maximum: MAXSCORE is ${[...(byDefault === undefined ? [] : [byDefault]), ...set].map(String).join(" and ")} on different paths (reading \`declared-maximum\`)`,
+      kind: "unstated",
+    };
+  }
+
+  const stated = first ?? byDefault;
+
+  return stated !== undefined && stated > 0
+    ? { kind: "declared", value: stated }
+    : { kind: "none" };
 };
 
 /**
- * An item's declared maximum: SCORE's `normal-maximum` (§5.108), or, failing that, MAXSCORE's
- * default (`maxScoreOf`), QTI's two declarations of an item's maximum. Where it declares both,
- * `normal-maximum` governs, whatever MAXSCORE says (reading `declared-maximum`).
+ * An item's declared maximum: SCORE's `normal-maximum` (§5.108), or, failing that, the maximum
+ * MAXSCORE states (`maxScoreOf`), QTI's two declarations of an item's maximum. Where it declares
+ * both, `normal-maximum` governs, whatever MAXSCORE says (reading `declared-maximum`).
  *
  * @param declarations - The item's declarations.
- * @returns The declared maximum, `undefined` where it declares none.
+ * @param rules - Its response processing, as written or as its template writes it.
+ * @returns What it declares.
  */
-const declaredMaximumOf = (declarations: ReadonlyMap<string, Declaration>): number | undefined =>
-  declarations.get("SCORE")?.normalMaximum ?? maxScoreOf(declarations.get("MAXSCORE"));
+const declaredMaximumOf = (
+  declarations: ReadonlyMap<string, Declaration>,
+  rules: readonly XmlElement[],
+): DeclaredMaximum => {
+  const normalMaximum = declarations.get("SCORE")?.normalMaximum;
+
+  return normalMaximum === undefined
+    ? maxScoreOf(declarations.get("MAXSCORE"), rules)
+    : { kind: "declared", value: normalMaximum };
+};
+
+/**
+ * A maximum where the law takes it as declared or as none: a MAXSCORE that states no one maximum
+ * gives none (reading `declared-maximum`).
+ *
+ * @param declared - The declared maximum.
+ * @returns Its number, if any.
+ */
+const declaredOrNone = (declared: DeclaredMaximum): number | undefined =>
+  declared.kind === "declared" ? declared.value : undefined;
 
 /**
  * A partial-capable item's maximum: its declared maximum (`declaredMaximumOf`), above 0, with
@@ -349,23 +446,28 @@ const declaredMaximumOf = (declarations: ReadonlyMap<string, Declaration>): numb
  * `mapping-bounds`). A mapping SCORE reads by no path moves no credit and keeps its own bounds
  * (reading `score-read-mappings`).
  *
- * @param declared - The item's declared maximum, if any.
+ * @param stated - The item's declared maximum.
  * @param declarations - The item's declarations.
  * @param scored - The responses whose mapping SCORE reads.
  * @param processing - Its `qti-response-processing`.
  * @returns The maximum, or the refusal.
  */
 const partialMaximumOf = (
-  declared: number | undefined,
+  stated: DeclaredMaximum,
   declarations: ReadonlyMap<string, Declaration>,
   scored: ReadonlySet<string>,
   processing: XmlElement,
 ): Checked<number> => {
+  if (stated.kind === "unstated") {
+    return refused("undeclared-scoring", processing.start, stated.detail);
+  }
+
+  const declared = declaredOrNone(stated);
   if (declared === undefined || !(declared > 0)) {
     return refused(
       "undeclared-scoring",
       processing.start,
-      "declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0, or a single float MAXSCORE whose default is above 0 (reading `declared-maximum`)",
+      "declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0, or a single float MAXSCORE stated above 0, by its default or by the constant its response processing sets (reading `declared-maximum`)",
     );
   }
 
@@ -396,9 +498,11 @@ const partialMaximumOf = (
  * alone; the grader infers, defaults and patches none), and the maximum it fixes, the one source of
  * the item's credit:
  *
- * - An item's declared maximum is SCORE's `normal-maximum` (§5.108) or, failing that, MAXSCORE's
- *   default, a single float above 0 (§4.5, OutcomeDeclaration); where both are declared,
- *   `normal-maximum` governs (reading `declared-maximum`).
+ * - An item's declared maximum is SCORE's `normal-maximum` (§5.108) or, failing that, the one
+ *   constant above 0 a single float MAXSCORE holds, by its default or as its response processing
+ *   sets it (§4.5, OutcomeDeclaration); where both are declared, `normal-maximum` governs (reading
+ *   `declared-maximum`). A MAXSCORE computed, or set to different constants on different paths,
+ *   states none: an item that needs it is refused, any other takes no maximum from it.
  * - A writing item, one with an Extended Text interaction, is scored outside the rules of its
  *   response processing (an essay's verdict is an input, D8), so the law does not judge it; its
  *   maximum is its declared maximum, where it declares one (GC-PARTIAL's PARTIAL-1).
@@ -414,10 +518,11 @@ const partialMaximumOf = (
  *   unscored, and they read each part; an operator answered from the item whole (a recorded one
  *   with no operands, an outside grader, whose service is posted every response) reads every part.
  * - An item whose credit can be partial (multi-part, a mapping declared or applied, or SCORE set to
- *   anything but constants, or to two different positive ones) declares its maximum, above 0, and
- *   bounds every mapping SCORE reads within it, a `lower-bound` of 0 or more and an `upper-bound`
- *   of at most that maximum (§5.83; a mapping SCORE reads by no path, such as a feedback bitmask,
- *   moves no credit: reading `score-read-mappings`).
+ *   anything but constants, or to two different positive ones) declares its maximum, above 0, by a
+ *   `normal-maximum` or a MAXSCORE that states one, and bounds every mapping SCORE reads within it,
+ *   a `lower-bound` of 0 or more and an `upper-bound` of at most that maximum (§5.83; a mapping
+ *   SCORE reads by no path, such as a feedback bitmask, moves no credit: reading
+ *   `score-read-mappings`).
  * - An all-or-nothing item (one part, no mapping, SCORE set only to constants, one of them above 0,
  *   as `match_correct` sets 1) takes that constant as its maximum, read from the document; a
  *   `normal-maximum` it also declares is that constant, and a MAXSCORE neither bounds nor refuses
@@ -441,9 +546,10 @@ const scoringOf = (
   declarations: ReadonlyMap<string, Declaration>,
   wholeItem: (element: XmlElement) => boolean,
 ): Checked<number | undefined> => {
-  const declared = declaredMaximumOf(declarations);
+  const written = template === undefined ? rules : qtiChildren(template);
+  const declared = declaredMaximumOf(declarations, written);
   if (interactions.some((interaction) => interaction.kind === "extended-text")) {
-    return checked(declared);
+    return checked(declaredOrNone(declared));
   }
 
   const parts = [
@@ -454,7 +560,7 @@ const scoringOf = (
     ),
   ];
   if (parts.length === 0) {
-    return checked(declared);
+    return checked(declaredOrNone(declared));
   }
 
   if (processing === undefined || (rules.length === 0 && template === undefined)) {
@@ -478,7 +584,6 @@ const scoringOf = (
     return parted;
   }
 
-  const written = template === undefined ? rules : qtiChildren(template);
   const settings = scoreSettings(written);
   const mapped = [...declarations.values()].some(
     (declaration) => declaration.mapping !== undefined || declaration.areaMapping !== undefined,
@@ -908,6 +1013,7 @@ export const compileItemOver = <K extends ExpressionKind>(
         identifier: collapsed(attributeOf(root, "identifier") ?? ""),
         interactions: interactions.value,
         kind: "item",
+        marking: markingOf(template === undefined ? rules : qtiChildren(template), declared),
         maximum: scoring.value,
         responseProcessing: responses.value,
         templateProcessing: templates.value,

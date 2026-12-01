@@ -7,23 +7,24 @@
  *   at the maximum, partial between, what it earned the score itself. A score outside [0, maximum]
  *   is no credit: the item declares it never reaches one, so it is a failure of the content, and
  *   nothing clamps it (QTI never clamps SCORE, §2.2.2.3).
- * - **Marks**: by the reading the item's own processing credits a response by
- *   (`#processing/marking.ts`, METIS-CARRY's G60), so a mark comes from the evaluation the credit
- *   comes from. Matched against its correct response: each value `right` where the correct response
- *   holds it and no given copy before it took that copy, else `wrong`; each copy of the correct
- *   response no given value took `missed`; a single is a multiple of at most one value; an ordered
- *   value is marked place by place; values are the same as `qti-match` compares them. Mapped: each
- *   distinct value `right` where its mapped value is above 0, every other value `wrong`, none
- *   missed. By area (Decision 6): a point in an area mapped above 0 that no point before it (least
- *   first by x, then y) reached is right, every other point wrong, and each such area no point
- *   reached is missed at its least correct point. Read any other way, or a record: no marks.
+ * - **Marks**: by the reading the item's SCORE credits a response by (`#processing/marking.ts`,
+ *   METIS-CARRY's G60, reading `score-read-mappings`), so a mark comes from the evaluation the
+ *   credit comes from, never from a mapping only another outcome reads. Matched against its correct
+ *   response: each value `right` where the correct response holds it and no given copy before it
+ *   took that copy, else `wrong`; each copy of the correct response no given value took `missed`; a
+ *   single is a multiple of at most one value; an ordered value is marked place by place; values
+ *   are the same as `qti-match` compares them. Mapped: each distinct value `right` where its mapped
+ *   value is above 0, every other value `wrong`, none missed. By area (Decision 6): a point in an
+ *   area mapped above 0 that no point before it (least first by x, then y) reached is right, every
+ *   other point wrong, and each such area no point reached is missed at its least correct point.
+ *   Read any other way, or a record: no marks.
  *
  * @module
  */
 import { inside } from "#processing/area.ts";
 import type { AreaMapping, Mapping } from "#processing/ir.ts";
-import type { MarkReading } from "#processing/marking.ts";
 import { mappedResponseOf } from "#processing/operators/mapping.ts";
+import type { MarkReading } from "#processing/program.ts";
 import { single, singleKey, singlesOf } from "#processing/value.ts";
 import type { Point, Single, Value } from "#processing/value.ts";
 
@@ -294,8 +295,9 @@ const mappedMarks = (given: Value, mapping: Mapping): readonly Mark[] => {
 
 /**
  * The marks of one response, by the reading its item's processing credits it by
- * (`#processing/marking.ts`): by area against its area mapping (Decision 6), by its mapping, by
- * `qti-match`'s reading against its correct response, or none; none for a record.
+ * (`CompiledItem.marking`, `#processing/marking.ts`): by area against its area mapping (Decision
+ * 6), by its mapping, by `qti-match`'s reading against its correct response, or none; none for a
+ * record.
  *
  * @param given - The response's value.
  * @param correct - The correct response in force.

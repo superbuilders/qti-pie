@@ -17,7 +17,7 @@
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
       "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else a MAXSCORE stated by its default or the constant its response processing sets (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },
@@ -83,7 +83,7 @@
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
       "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else a MAXSCORE stated by its default or the constant its response processing sets (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },
@@ -94,7 +94,7 @@
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
       "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else a MAXSCORE stated by its default or the constant its response processing sets (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },
@@ -105,18 +105,18 @@
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
       "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else a MAXSCORE stated by its default or the constant its response processing sets (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },
   {
     "field": "compiled",
-    "graded": "\"refused: undeclared-scoring: declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0, or a single float MAXSCORE whose default is above 0 (reading `declared-maximum`)\"",
+    "graded": "\"refused: undeclared-scoring: declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0, or a single float MAXSCORE stated above 0, by its default or by the constant its response processing sets (reading `declared-maximum`)\"",
     "key": "corpus|*",
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
       "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else a MAXSCORE stated by its default or the constant its response processing sets (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },
@@ -138,7 +138,7 @@
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
       "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else a MAXSCORE stated by its default or the constant its response processing sets (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },
@@ -1370,18 +1370,18 @@
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
       "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else a MAXSCORE stated by its default or the constant its response processing sets (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },
   {
     "field": "compiled",
-    "graded": "\"refused: undeclared-scoring: declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0, or a single float MAXSCORE whose default is above 0 (reading `declared-maximum`)\"",
+    "graded": "\"refused: undeclared-scoring: declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0, or a single float MAXSCORE stated above 0, by its default or by the constant its response processing sets (reading `declared-maximum`)\"",
     "key": "pantry-fixtures|*",
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
       "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else a MAXSCORE stated by its default or the constant its response processing sets (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },
@@ -1392,7 +1392,7 @@
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
       "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else a MAXSCORE stated by its default or the constant its response processing sets (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },
@@ -1403,7 +1403,7 @@
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
       "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else a MAXSCORE stated by its default or the constant its response processing sets (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },
@@ -1414,7 +1414,7 @@
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
       "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else a MAXSCORE stated by its default or the constant its response processing sets (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },
@@ -1425,18 +1425,18 @@
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
       "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else a MAXSCORE stated by its default or the constant its response processing sets (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },
   {
     "field": "compiled",
-    "graded": "\"refused: undeclared-scoring: declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0, or a single float MAXSCORE whose default is above 0 (reading `declared-maximum`)\"",
+    "graded": "\"refused: undeclared-scoring: declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0, or a single float MAXSCORE stated above 0, by its default or by the constant its response processing sets (reading `declared-maximum`)\"",
     "key": "plate-fixtures|*",
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
       "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else a MAXSCORE stated by its default or the constant its response processing sets (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },
@@ -1568,18 +1568,18 @@
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
       "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else a MAXSCORE stated by its default or the constant its response processing sets (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },
   {
     "field": "compiled",
-    "graded": "\"refused: undeclared-scoring: declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0, or a single float MAXSCORE whose default is above 0 (reading `declared-maximum`)\"",
+    "graded": "\"refused: undeclared-scoring: declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0, or a single float MAXSCORE stated above 0, by its default or by the constant its response processing sets (reading `declared-maximum`)\"",
     "key": "served|*",
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
       "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else a MAXSCORE stated by its default or the constant its response processing sets (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },
@@ -1645,7 +1645,7 @@
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
       "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else a MAXSCORE stated by its default or the constant its response processing sets (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },

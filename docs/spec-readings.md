@@ -6309,6 +6309,19 @@ C2: the oracle's own reader.)
      it. This is not a case of documents in conflict. (Lane QPW-10, 2026-11-29, main's ruling on STORE-DECLARE's
      question 1: 1,292 of TimeBack's graded items map a feedback bitmask.)
 
+     A response's marks follow the same reads, narrowed to SCORE's own value: they are made by the reading SCORE
+     credits the response by (METIS-CARRY's G60), by area where SCORE reads it by `qti-map-response-point`, by its
+     mapping where SCORE reads it by `qti-map-response`, against its correct response where SCORE reads its
+     `qti-correct`, else not at all. The rules SCORE's value flows from are its assignments, the assignments of every
+     outcome they read (closed as above), lookups into them and exits, each with the conditions that guard it; a rule
+     the law counts only because it could fail the run or move a draw is not among them, so a mapping that FEEDBACK or
+     any other outcome reads, by conditions that set a constant or by the mapped sum itself, never marks a response:
+     an item that maps a feedback bitmask and scores by `qti-match` against the correct response is marked against the
+     correct response. The compiler fixes each response's reading once (`CompiledItem.marking`, from
+     `scoreReadsOf`, `src/marking.ts`), so no grade looks a mapping up by response. This is not a case of documents in
+     conflict. (Lane QP-SITTING-WRITE, 2026-12-01: c13125f3 marked by every mapping the rules read, and CAPTAIN's
+     AlphaTest backtest found 5,833 positions marked right that SCORE marks wrong.)
+
 272. [`condition-order`] **A condition's parts stand in QTI's order: one if, then any else-if, then at most one else, last; any
      other order is refused, and no part is dropped.** The XSD gives each condition one sequence:
      `ResponseConditionDType` is `qti-response-if` (once), `qti-response-else-if` (zero or more), `qti-response-else`
@@ -6508,31 +6521,45 @@ C2: the oracle's own reader.)
      both assessment assignments"). This binds `@qti-pie/afa-pnp` and every host that chooses a profile. This is not a
      case of documents in conflict. (Stated 2026-12-01.)
 
-284. [`declared-maximum`] **An item's declared maximum is SCORE's `normal-maximum` or, failing that, MAXSCORE's
-     default; where both are declared `normal-maximum` governs, and an item whose credit can be partial declares
-     one.** The information model's OutcomeDeclaration (section 4.5) says "Items that declare a maximum score (in
-     multiple response choice interactions, for example) should do so by declaring the MAXSCORE variable. MAXSCORE
-     MUST be a float." (reading `score-rules` holds its float rule), and gives an outcome declaration an optional
-     `normal-maximum` (section 5.108; above 0 by reading `normal-maximum-positive`). So QTI has two declarations of
-     an item's maximum: MAXSCORE, its own mechanism for an item's declared maximum score, and SCORE's
-     `normal-maximum`. The scoring law of 3a19a8e7 (`scoringOf`, `src/compile/document.ts`) read the second alone,
-     and refused an item that declared its maximum by MAXSCORE as `undeclared-scoring`. It reads both now: the
-     declared maximum is SCORE's `normal-maximum`, else the default of a MAXSCORE of cardinality `single` and base
-     type `float` whose `qti-default-value` is a finite constant above 0 (`maxScoreOf`, `declaredMaximumOf`); any
-     other MAXSCORE (an integer, a container, a default of 0, below 0 or infinite, or none) declares no maximum. An
-     item that declares both and disagrees is graded on `normal-maximum`, never refused (Bjorn's decision (b),
-     edullm-bd): the fifteen such items found, each SCORE's `normal-maximum` 1 against MAXSCORE 2 or
-     3, are listed in `~/.cache/qti-pie/sitwrite-work/maxscore-15.txt` for a content review after the cutover, and no
-     live item is refused for it. qti-pie requires an item whose credit can be partial to declare a maximum above 0
-     (Bjorn's ruling of 2026-11-28: credit is declarative, the grader infers, defaults and patches none), and bounds
-     every mapping SCORE reads within it (readings `mapping-bounds` and `score-read-mappings`); a writing item, or
-     one that scores no response, takes it as its maximum. MAXSCORE bounds no all-or-nothing item: its maximum is
-     the one positive constant its rules award, which a `normal-maximum` it declares must equal and a MAXSCORE it
+284. [`declared-maximum`] **An item's declared maximum is SCORE's `normal-maximum` or, failing that, the constant
+     MAXSCORE holds, by its default or as its response processing sets it; where both are declared `normal-maximum`
+     governs, and an item whose credit can be partial declares one.** The information model's OutcomeDeclaration
+     (section 4.5) says "Items that declare a maximum score (in multiple response choice interactions, for example)
+     should do so by declaring the MAXSCORE variable. MAXSCORE MUST be a float." (reading `score-rules` holds its
+     float rule), and gives an outcome declaration an optional `normal-maximum` (section 5.108; above 0 by reading
+     `normal-maximum-positive`). So QTI has two declarations of an item's maximum: MAXSCORE, its own mechanism for
+     an item's declared maximum score, and SCORE's `normal-maximum`. The scoring law of 3a19a8e7 (`scoringOf`,
+     `src/compile/document.ts`) read the second alone, and refused an item that declared its maximum by MAXSCORE as
+     `undeclared-scoring`. It reads both now: the declared maximum is SCORE's `normal-maximum`, else what a MAXSCORE
+     of cardinality `single` and base type `float` states (`maxScoreOf`, `declaredMaximumOf`). "Declaring the
+     MAXSCORE variable" is not only its `qti-default-value`: an item whose response processing sets MAXSCORE to a
+     constant (`qti-set-outcome-value identifier="MAXSCORE"` of one `qti-base-value`), with no default, states its
+     maximum as surely as one that writes it as the default, and its maximum is that constant. A MAXSCORE states
+     one maximum where its default, if it is a finite constant above 0, and every constant its response processing
+     sets it to are one number; a default of 0 or none states nothing, so a default of 0 with a set of 3 states 3.
+     A MAXSCORE states no maximum, the case named **an unstated MAXSCORE**, where its response processing computes
+     it (any expression but one `qti-base-value`, or a `qti-lookup-outcome-value`) or sets it to different
+     constants on different paths, a default above 0 that a set differs from being one such path, since a path that
+     sets nothing leaves the default. An item whose credit can be partial and that declares no `normal-maximum` is
+     refused `undeclared-scoring` for an unstated MAXSCORE, naming which; an item that needs no maximum from it (an
+     all-or-nothing item, a writing item, one that scores no response, one that declares `normal-maximum`) takes
+     none from it and is not refused. Any other MAXSCORE (an integer, a container, a default of 0, below 0 or
+     infinite and no set, or a stated constant not above 0) declares no maximum. An item that declares both and
+     disagrees is graded on `normal-maximum`, never refused (Bjorn's decision (b), edullm-bd): the fifteen such
+     items found, each SCORE's `normal-maximum` 1 against MAXSCORE 2 or 3, are listed in
+     `~/.cache/qti-pie/sitwrite-work/maxscore-15.txt` for a content review after the cutover, and no live item is
+     refused for it. qti-pie requires an item whose credit can be partial to declare a maximum above 0 (Bjorn's
+     ruling of 2026-11-28: credit is declarative, the grader infers, defaults and patches none), and bounds every
+     mapping SCORE reads within it (readings `mapping-bounds` and `score-read-mappings`); a writing item, or one
+     that scores no response, takes it as its maximum. MAXSCORE bounds no all-or-nothing item: its maximum is the
+     one positive constant its rules award, which a `normal-maximum` it declares must equal and a MAXSCORE it
      declares does not move, so such an item whose MAXSCORE differs from its award is neither refused nor graded
      out of MAXSCORE. The law's maximum is the item's maximum (`CompiledItem.maximum`) and its full marks
      (`fullMarksOf`, `src/summary.ts`). This binds the processing package's compiler; pantry, which scores nothing,
      still holds MAXSCORE to a float by reading `score-rules`. This is not a case of documents in conflict. (Stated
-     2026-12-01 by lane QP-SITTING-WRITE, edullm-bd, on Bjorn's reading of OutcomeDeclaration and his decision (b).)
+     2026-12-01 by lane QP-SITTING-WRITE, edullm-bd, on Bjorn's reading of OutcomeDeclaration and his decision (b);
+     a MAXSCORE set by response processing read, on CAPTAIN's AlphaTest-grader backtest, 2,802 requests refused for
+     it on 6fb43548.)
 
 ## A test's scoring laws
 

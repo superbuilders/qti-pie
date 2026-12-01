@@ -20,6 +20,10 @@
  * name a variable), a lookup, an exit, an unknown rule, and anything that is not pure. A fragment's
  * rules are its parent's. A mapping template processing maps counts as read.
  *
+ * A response's marks follow the same closure narrowed to SCORE's value (`scoreReadsOf`): only the
+ * assignments it flows from, the lookups into them and the exits, with their guards, so a mapping
+ * a feedback outcome reads, by a constant or by its sum, never marks a response.
+ *
  * @module
  */
 import { collapsed } from "@bjornpagen/grizzle-text/text";
@@ -230,6 +234,55 @@ const mappedIn = (roots: readonly XmlElement[]): readonly string[] =>
   });
 
 /**
+ * The sites that reach the seeds, closed over every name a reaching site reads: each site `reaches`
+ * holds of, given the names reached so far, and every site that assigns a name reached.
+ *
+ * @param sites - The rules' sites.
+ * @param seeds - The names reached to begin with.
+ * @param reaches - Whether a site reaches, given the names reached so far.
+ * @returns The sites that reach.
+ */
+const reachingSites = (
+  sites: readonly Site[],
+  seeds: readonly string[],
+  reaches: (site: Site, reaching: ReadonlySet<string>) => boolean,
+): ReadonlySet<Site> => {
+  const reaching = new Set<string>(seeds);
+  const relevant = new Set<Site>();
+  for (let grown = true; grown;) {
+    grown = false;
+    for (const site of sites) {
+      if (relevant.has(site) || !reaches(site, reaching)) {
+        continue;
+      }
+
+      relevant.add(site);
+      grown = true;
+      for (const element of elementsUnder([...site.evaluated, ...site.guards])) {
+        for (const name of namesRead(element)) {
+          reaching.add(name);
+        }
+      }
+    }
+  }
+
+  return relevant;
+};
+
+/**
+ * The sites of some rules.
+ *
+ * @param rules - The rules.
+ * @returns Their sites.
+ */
+const sitesOf = (rules: readonly XmlElement[]): readonly Site[] => {
+  const sites: Site[] = [];
+  collectSites(rules, [], sites);
+
+  return sites;
+};
+
+/**
  * The responses whose mapping (`qti-mapping` or `qti-area-mapping`) SCORE reads: each a
  * `qti-map-response` or `qti-map-response-point` names in a site that reaches SCORE, what it
  * evaluates or a condition guarding it (reading `score-read-mappings`).
@@ -247,31 +300,68 @@ export const scoreReadMappings = (
   elsewhere: readonly XmlElement[],
   gated: readonly string[],
 ): ReadonlySet<string> => {
-  const sites: Site[] = [];
-  collectSites(rules, [], sites);
-
-  const reaching = new Set<string>(["SCORE", ...gated]);
-  const relevant = new Set<Site>();
-  for (let grown = true; grown;) {
-    grown = false;
-    for (const site of sites) {
-      const reaches = !inert(site) || (site.target !== undefined && reaching.has(site.target));
-      if (relevant.has(site) || !reaches) {
-        continue;
-      }
-
-      relevant.add(site);
-      grown = true;
-      for (const element of elementsUnder([...site.evaluated, ...site.guards])) {
-        for (const name of namesRead(element)) {
-          reaching.add(name);
-        }
-      }
-    }
-  }
+  const relevant = reachingSites(
+    sitesOf(rules),
+    ["SCORE", ...gated],
+    (site, reaching) => !inert(site) || (site.target !== undefined && reaching.has(site.target)),
+  );
 
   return new Set([
     ...[...relevant].flatMap((site) => mappedIn([...site.evaluated, ...site.guards])),
     ...mappedIn(elsewhere),
   ]);
+};
+
+/**
+ * How SCORE's own value reads each response, the reading a response's marks follow (reading
+ * `score-read-mappings`): by `qti-map-response-point` against its area mapping (`area`), by
+ * `qti-map-response` against its mapping (`mapped`), against its correct response by
+ * `qti-correct` (`correct`).
+ */
+export interface ScoreReads {
+  readonly area: ReadonlySet<string>;
+  readonly correct: ReadonlySet<string>;
+  readonly mapped: ReadonlySet<string>;
+}
+
+/**
+ * The responses some trees name in an element of a kind.
+ *
+ * @param roots - The trees.
+ * @param local - The element's local name.
+ * @returns The responses' identifiers.
+ */
+const namedIn = (roots: readonly XmlElement[], local: string): readonly string[] =>
+  elementsUnder(roots).flatMap((element) => {
+    const identifier = element.local === local ? identifierOf(element) : undefined;
+
+    return identifier === undefined ? [] : [identifier];
+  });
+
+/**
+ * How SCORE's value reads each response: the reads of the sites SCORE's value flows from, each an
+ * assignment of SCORE or of an outcome such a site reads (closed as the law closes it), a lookup
+ * into one, or an exit, which decides whether a later assignment runs, with the conditions that
+ * guard each. Where the law counts a rule as reaching SCORE because it could fail the run or move
+ * a draw, the marks do not: a rule that sets a feedback outcome, constant or computed, from a
+ * mapping moves which outcome the item shows, never how SCORE reads the response, so a feedback
+ * bitmask never marks a response (reading `score-read-mappings`).
+ *
+ * @param rules - The response processing's rules, as written or as its published template writes
+ *   them.
+ * @returns SCORE's reads.
+ */
+export const scoreReadsOf = (rules: readonly XmlElement[]): ScoreReads => {
+  const relevant = reachingSites(sitesOf(rules), ["SCORE"], (site, reaching) =>
+    site.target === undefined
+      ? site.kind === "other"
+      : site.kind !== "guard" && reaching.has(site.target),
+  );
+  const read = [...relevant].flatMap((site) => [...site.evaluated, ...site.guards]);
+
+  return {
+    area: new Set(namedIn(read, "qti-map-response-point")),
+    correct: new Set(namedIn(read, "qti-correct")),
+    mapped: new Set(namedIn(read, "qti-map-response")),
+  };
 };

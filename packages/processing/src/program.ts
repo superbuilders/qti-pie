@@ -39,6 +39,17 @@ export type LookupTable =
     };
 
 /**
+ * How an item's SCORE reads a response, the reading its marks are made by
+ * (`#processing/marking.ts`, reading `score-read-mappings`): by area against its area mapping, by
+ * its mapping, against its correct response, or by none of these.
+ */
+export type MarkReading =
+  | { readonly kind: "area"; readonly mapping: AreaMapping }
+  | { readonly kind: "mapped"; readonly mapping: Mapping }
+  | { readonly kind: "matched" }
+  | { readonly kind: "none" };
+
+/**
  * A declared variable: its identifier, role and type, and the value it starts at.
  *
  * - A response starts NULL whatever it declares (§2.2.2.1); its declared default is its `default`.
@@ -219,9 +230,15 @@ export interface CompiledItem {
   readonly interactions: readonly Interaction[];
   readonly kind: "item";
   /**
+   * How SCORE reads each response, by identifier, fixed when it is compiled from SCORE's own reads
+   * (`markingOf`): the reading each response's marks follow, never a mapping only another outcome
+   * reads (reading `score-read-mappings`).
+   */
+  readonly marking: ReadonlyMap<string, MarkReading>;
+  /**
    * The most the item awards, the one source of its credit, fixed by the scoring law when it is
-   * compiled: its declared maximum (SCORE's `normal-maximum`, else MAXSCORE's default, reading
-   * `declared-maximum`) where its credit can be partial, else the one constant its response
+   * compiled: its declared maximum (SCORE's `normal-maximum`, else the constant MAXSCORE states,
+   * reading `declared-maximum`) where its credit can be partial, else the one constant its response
    * processing awards. For an item the law does not judge (a writing item, or one that scores no
    * response), its declared maximum, none where it declares none.
    */
