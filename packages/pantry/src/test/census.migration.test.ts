@@ -1,13 +1,14 @@
 /**
  * The census of the committed migrations (plan-qti-pie Q6.02): the `_init` folder drafted from
  * nothing, then each folder a change of the live QTI database has added since, in the order grizzle
- * applies them (its repins and schema changes). Beside them stand the snapshot's two files,
- * `served/` and `openapi/`, which hold the author login's served workload (`#pantry/db/served.ts`)
- * and its OpenAPI document as `grizzle generate` writes them. Its census, taken by
- * `#pantry/test/census.ts`, meets fin.md §13's zero targets except the validate files and
- * constraint triggers. The test states no count of tables or triggers, which are the schema's, not
- * targets. It lands with the migration it reads, so it is a file of its own: the census's parser
- * and its targets are `census.test.ts`'s, which need no migration.
+ * applies them (its repins and schema changes). Beside them stand the snapshot's two folders,
+ * `served/` and `openapi/`: the author login's served workload (`#pantry/db/served.ts`), its file
+ * and the typed module grizzle writes beside it, and its OpenAPI document, as `grizzle generate`
+ * writes them. Its census, taken by `#pantry/test/census.ts`, meets fin.md §13's zero targets
+ * except the validate files and constraint triggers. The test states no count of tables or
+ * triggers, which are the schema's, not targets. It lands with the migration it reads, so it is a
+ * file of its own: the census's parser and its targets are `census.test.ts`'s, which need no
+ * migration.
  */
 import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { regex } from "arkregex";
@@ -53,7 +54,11 @@ describe("the committed migration", () => {
       "served",
       "snapshot.json",
     ]);
-    assertThat(served, multisetOf(["author_app.json"]), "the author login's one served file");
+    assertThat(
+      served,
+      multisetOf(["author_app.json", "author_app.ts"]),
+      "the author login's served file and its typed module, the login of its name an application imports whole",
+    );
     assertThat(openapi, multisetOf(["author_app.json"]), "the author login's one OpenAPI document");
     assert.deepStrictEqual(
       {
