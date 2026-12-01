@@ -20,6 +20,7 @@
     ".": "./src/index.ts",
     "./browser-floor": "./src/browser-floor.ts",
     "./alpha": "./src/alpha/renderers.ts",
+    "./alpha/body-flow": "./src/alpha/body-flow.ts",
     "./alpha/math-entry": "./src/alpha/math-entry/field.ts",
     "./alpha/pci-modules": "./src/alpha/pci-modules.ts",
     "./alpha/styles/base.css": "./src/alpha/styles/base.css",
