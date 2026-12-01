@@ -1,8 +1,8 @@
 /**
  * The one framing every digest of the check ETL is taken over: each field its byte length, 8 bytes
  * big-endian, then its bytes. The length prefix makes the encoding injective: no two field lists
- * frame to the same bytes. A subject's digest (`#checks/pull.ts`) and the rules' digest
- * (`#checks/registry.generate.ts`) both frame through it.
+ * frame to the same bytes. A subject's digest and the registry version (`#checks/pull.ts`) frame
+ * through it.
  *
  * @module
  */

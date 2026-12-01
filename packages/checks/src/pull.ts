@@ -13,10 +13,10 @@
  * database computes. An identifier holding U+0000, which no PostgreSQL text holds, or a lone UTF-16
  * surrogate, which no Unicode text holds, refuses its page, as data, naming its line.
  *
- * **The registry version** (`registryVersion`) is the SHA-256 of the framed rules' own digest
- * (`#checks/registry.generated.ts`: the closure of
- * `#checks/check.ts`, the boundary, plate's checks and crust's reader, every file and package that
- * decides a verdict, which `pnpm run generate` writes and the package's test holds), so which rules
+ * **The registry version** (`registryVersion`) is the SHA-256 of the framed rules' closure hash
+ * (`#checks/registry.generated.ts`: the toolchain's closure of `#checks/check.ts`, the boundary,
+ * plate's checks and crust's reader, every file and package that decides a verdict, and the Node
+ * runtime, which `pnpm run generate` writes and `#checks/registry.test.ts` holds), so which rules
  * ran is the rules' content, never a value a host passes. This module's keys, framing and hashing
  * (grizzle's `Sha256`) decide no verdict and stand outside that closure: a change to them re-keys
  * subjects without leaving a stale one.

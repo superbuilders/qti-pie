@@ -1,13 +1,13 @@
 /**
- * The digest of the rules the check ETL runs, written by `#checks/registry.generate.ts`: the
- * SHA-256 of the framed paths and bytes of every file below, by path from the repository's root,
- * then every installed package's name and version. Do not edit; run `pnpm run generate`.
+ * The rules the check ETL runs, written by `#checks/registry.generate.ts`: the closure of
+ * `#checks/check.ts` (the toolchain's `closuresAt`), its files by path from the repository's root,
+ * the packages it names, and its hash. Do not edit; run `pnpm run generate`.
  *
  * @module
  */
 
 /**
- * The files the digest covers, by path from the repository's root, vendored ones among them.
+ * The files the closure holds, by path from the repository's root, vendored ones among them.
  */
 export const rulesFiles = [
   "packages/checks/src/check.ts",
@@ -34,20 +34,15 @@ export const rulesFiles = [
 ] as const;
 
 /**
- * The installed packages the digest covers, each its name and version.
+ * The installed packages the closure names, each its name and version; the hash covers their
+ * lockfile entries.
  */
-export const rulesPackages = [
-  "@ark/util@0.56.9",
-  "arkregex@0.0.15",
-  "effect@4.1.4",
-  "saxes@6.0.0",
-  "xmlchars@2.2.0",
-] as const;
+export const rulesPackages = ["arkregex@0.0.15", "effect@4.1.4", "saxes@6.0.0"] as const;
 
 /**
- * The rules' digest, 32 bytes.
+ * The closure's hash, 32 bytes: its files, packages, built-ins and Node runtime.
  */
 export const rulesDigest: readonly number[] = [
-  189, 232, 194, 214, 77, 88, 149, 60, 98, 20, 220, 211, 60, 191, 13, 150, 111, 206, 13, 134, 230,
-  16, 235, 240, 128, 183, 236, 45, 254, 200, 162, 145,
+  168, 58, 69, 174, 232, 88, 32, 18, 161, 201, 99, 37, 40, 244, 65, 41, 255, 243, 71, 200, 195, 42,
+  170, 37, 81, 201, 229, 236, 117, 89, 160, 28,
 ];

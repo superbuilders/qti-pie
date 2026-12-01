@@ -1,9 +1,12 @@
 /**
- * Writes `#checks/registry.generated.ts` from this repository's tree (`#checks/registry.ts`),
- * formatted by oxfmt's own API under the repository's `.oxfmtrc.json`, so the generator starts no
- * process. With `--check`, it exits 1 where the committed file is not what it would write, which
- * the package's test runs first, so a rule, or a parser under it, changed without its digest
- * fails.
+ * Writes `#checks/registry.generated.ts`: the closure of `#checks/check.ts`, every file and package
+ * that decides a verdict, as the toolchain's one resolver gives it (`@bjornpagen/testing/closure`
+ * closuresAt, the runner's, held to Node's own loader), formatted by oxfmt's own API under the
+ * repository's `.oxfmtrc.json`, so the generator starts no process. The closure's hash is its
+ * files' bytes, its packages' lockfile entries, its built-ins and the Node runtime it runs on, so a
+ * Node upgrade is a new rules version and reruns every check (Bjorn, 2026-12-01, sweep R33 (a):
+ * Node's semantics are part of what judged). `#checks/registry.test.ts` holds the committed file to
+ * the closure.
  *
  * @module
  */
@@ -12,7 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Effect, Schema } from "effect";
 import { format } from "oxfmt";
-import { RegistryStale, ResolverUnparented, registryTextOf } from "#checks/registry.ts";
+import { rulesClosureAt } from "#checks/registry.closure.ts";
 
 /**
  * The repository's root.
@@ -20,13 +23,9 @@ import { RegistryStale, ResolverUnparented, registryTextOf } from "#checks/regis
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 
 /**
- * The tree the digest reads: the rules, and the file the generator writes, which it leaves out.
+ * The file the generator writes, by path from the repository's root.
  */
-const tree = {
-  generated: "packages/checks/src/registry.generated.ts",
-  root,
-  start: "packages/checks/src/check.ts",
-} as const;
+const generated = "packages/checks/src/registry.generated.ts";
 
 /**
  * The repository's formatter settings, as oxfmt's API takes them: `.oxfmtrc.json` but its ignore
@@ -49,32 +48,43 @@ class FormatRefused extends Schema.TaggedError<FormatRefused>()("FormatRefused",
 }) {}
 
 const program = Effect.gen(function* generate() {
-  const flag = "--experimental-import-meta-resolve";
-
-  if (!process.execArgv.includes(flag)) {
-    return yield* new ResolverUnparented({ flag });
-  }
-
   const settings = yield* Schema.decodeUnknownEffect(OxfmtSettings)(
     readFileSync(path.join(root, ".oxfmtrc.json"), "utf8"),
   );
-  const generated = path.join(root, tree.generated);
-  const text = yield* registryTextOf(tree);
-  const result = yield* Effect.promise(async () => format(generated, text, settings));
+  const { digest, files, packages } = yield* rulesClosureAt(root);
+  const text = `/**
+ * The rules the check ETL runs, written by \`#checks/registry.generate.ts\`: the closure of
+ * \`#checks/check.ts\` (the toolchain's \`closuresAt\`), its files by path from the repository's root,
+ * the packages it names, and its hash. Do not edit; run \`pnpm run generate\`.
+ *
+ * @module
+ */
+
+/**
+ * The files the closure holds, by path from the repository's root, vendored ones among them.
+ */
+export const rulesFiles = ${JSON.stringify(files)} as const;
+
+/**
+ * The installed packages the closure names, each its name and version; the hash covers their
+ * lockfile entries.
+ */
+export const rulesPackages = ${JSON.stringify(packages)} as const;
+
+/**
+ * The closure's hash, 32 bytes: its files, packages, built-ins and Node runtime.
+ */
+export const rulesDigest: readonly number[] = ${JSON.stringify(digest)};
+`;
+  const result = yield* Effect.promise(async () =>
+    format(path.join(root, generated), text, settings),
+  );
 
   if (result.errors.length > 0) {
     return yield* new FormatRefused({ errors: JSON.stringify(result.errors) });
   }
 
-  if (process.argv.includes("--check")) {
-    if (readFileSync(generated, "utf8") !== result.code) {
-      yield* new RegistryStale({ file: tree.generated });
-    }
-
-    return;
-  }
-
-  writeFileSync(generated, result.code);
+  writeFileSync(path.join(root, generated), result.code);
 });
 
 if (import.meta.main) {
