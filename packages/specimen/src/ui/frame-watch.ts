@@ -435,6 +435,11 @@ export const frameWatch = (): FrameWatch => {
       { readonly reply: PromiseWithResolvers<unknown>; readonly sessionId: string }
     >();
     const state = { asked: 0, covered: false, finished: false };
+    /**
+     * Ask one of the page's frames a method through the watch's session. The send and the reply
+     * are awaited together, so when the frame leaves first (its send refused, its reply rejected
+     * as it detaches), the reply's rejection is the call's, never one nothing awaits.
+     */
     const call = async <A>(
       sessionId: string,
       method: string,
@@ -446,12 +451,16 @@ export const frameWatch = (): FrameWatch => {
       const reply = Promise.withResolvers<unknown>();
 
       replies.set(state.asked, { reply, sessionId });
-      await session.send("Target.sendMessageToTarget", {
-        message: JSON.stringify({ id: state.asked, method, params }),
-        sessionId,
-      });
 
-      return Schema.decodeUnknownSync(result)(await reply.promise);
+      const [, answer] = await Promise.all([
+        session.send("Target.sendMessageToTarget", {
+          message: JSON.stringify({ id: state.asked, method, params }),
+          sessionId,
+        }),
+        reply.promise,
+      ]);
+
+      return Schema.decodeUnknownSync(result)(answer);
     };
     const takeFrame = async (sessionId: string): Promise<void> => {
       const { result } = await call(sessionId, "Profiler.takePreciseCoverage", {}, Taken);
