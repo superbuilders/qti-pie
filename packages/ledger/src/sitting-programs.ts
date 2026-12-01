@@ -78,11 +78,10 @@
  * (`#ledger/sitting-queries.ts` sittingStandingOf), so a caller maps an `unchanged` outcome in the
  * call's own transaction.
  *
- * Why builders over the delivery level, not a role's: grizzle checks a write against its role
- * (WritableCheck), and that check defers over a role type parameter, so a helper generic over the
- * application's role does not typecheck, and a write-permission token threaded through it was
- * rejected as a second, weaker statement of the role's grants. A ChangeSet over the level below
- * every application's role is one any of them takes; an application's own facts (its decision, its
+ * Builders over the delivery level, grizzle's design for a library's programs (`ChangeSet.over`):
+ * each builds its program over the level below every application's role and is taken over the
+ * role last, by `ChangeSet.over(role, program)` or by a workload, which accepts any level of its
+ * role and judges the role's grants at the member. An application's own facts (its decision, its
  * applied limit, its bookmarks) union in from its own level. A level's rule reads no level above
  * it, so an application's guard enters these statements through the relation parameters it binds
  * (`ChangeSet.bind`), its query run inside each statement with no read before it.

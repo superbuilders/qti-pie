@@ -134,10 +134,9 @@ export const resultRelationsOf = (
    * key), so the latest is the last committed. The attempt a review of the session shows and the
    * one a reader of a sitting's attempts as they stand reads, its values, credit and marks
    * (`#ledger/attempt-rows.ts`) and the prior attempt a grade reads (`#ledger/grading/reads.ts`).
-   * A fold, which grizzle reads at the key set its reads restrict
-   * it at; read at two in one statement, as the review's sitting and the marks' evaluation read it,
-   * it is derived whole for now (measured 2026-11-24: every attempt of the database for a three-row
-   * review), until grizzle keys a fold at the union of its reads' key sets (the ask in DECIDE6).
+   * A fold, which grizzle computes at the keys of the sites that read it: read at two in one
+   * statement, as the review's sitting and the marks' evaluation read it, at the union of their
+   * keys (grizzle 46dd3d8a, whose reproduction is this review's), never derived whole.
    */
   const LatestAttempt = g.derived(
     "LatestAttempt",

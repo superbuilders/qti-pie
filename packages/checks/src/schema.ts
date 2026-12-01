@@ -374,9 +374,8 @@ const openPull = g.ChangeSet.empty(Loader).insert(Pull, []);
  * One page of a pull loaded, all given as the call's facts, one ChangeSet: its subjects, their
  * gates and runs, its pull's subjects, kept-apart records and refusals. A subject an earlier page
  * loaded as given changes nothing; a test a pull already holds under another subject is refused by
- * the key over its named subjects. At the pin, a page of thousands is refused by an open grizzle
- * defect (docs/grizzle-findings.md, "Containment within one stratum at scale"); nothing here works
- * around it, and the package's 5,000-record test pins the refusal until the pin carries the fix.
+ * the key over its named subjects. A page of 5,000 records loads as one ChangeSet
+ * (`load.db.test.ts`, "the 5k page loads").
  */
 const loadPullPage = g.ChangeSet.empty(Loader)
   .insert(Subject, [])
@@ -387,8 +386,9 @@ const loadPullPage = g.ChangeSet.empty(Loader)
   .insert(Refusal, []);
 
 /**
- * A pull closed: its done fact. A host writes no page of a pull after closing it: no law refuses a
- * late page yet (a grizzle hand-off), and one would change what the done pull holds.
+ * A pull closed: its done fact. A page loaded after it is refused by the done pull's tallies
+ * (`PullDone(store, source, tests) in TestTally(store, source, n)` and its refused twin), since it
+ * would change what the done pull holds.
  */
 const closePull = g.ChangeSet.empty(Loader).insert(PullDone, []);
 
