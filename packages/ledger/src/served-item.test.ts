@@ -50,6 +50,8 @@ import {
   savedResponsesOf,
   showingOf,
   solutionOf,
+  staffCorrectOf,
+  staffSolutionOf,
 } from "#ledger/served-item.ts";
 import type {
   Judged,
@@ -418,15 +420,19 @@ describe("what an item session shows is derived from its control and its state",
                   `${named}: the page answered and its solution shown by the record, its feedback where the rule shows it`,
                 );
                 const session = { ...served, ...facts };
-                assert.strictEqual(
-                  Option.isSome(solutionOf(session, records.after)),
-                  shows.solution,
-                  `${named}: the solution mode exists exactly where the rule shows the solution`,
+                assert.deepStrictEqual(
+                  solutionOf(session, records.after),
+                  shows.solution
+                    ? Option.some(staffSolutionOf(session, records.after))
+                    : Option.none(),
+                  `${named}: the candidate's solution mode is the staff one exactly where the rule shows the solution, and none otherwise`,
                 );
-                assert.strictEqual(
-                  Option.isSome(correctOf(session, records.after)),
-                  shows.solution,
-                  `${named}: the correct responses exist exactly where the rule shows the solution`,
+                assert.deepStrictEqual(
+                  correctOf(session, records.after),
+                  shows.solution
+                    ? Option.some(staffCorrectOf(session, records.after))
+                    : Option.none(),
+                  `${named}: the candidate's correct responses are the staff ones exactly where the rule shows the solution, and none otherwise`,
                 );
 
                 const reveals = revealsByRule(shows);

@@ -1069,40 +1069,70 @@ export const resumedOf = (served: SessionItem, record: ItemRecord, saved: Respon
 /**
  * Give the responses that answer the item rightly, plate's `solution` under the record's correct
  * responses in force, those its template processing set among them, laid over the attempt's start
- * ({@link startingOf}): a response with no correct response stays at its start. They exist only
- * where the session's review shows its solution ({@link reviewShowsOf}), so no host can hand a
- * candidate the correct responses the rule withholds: none before the session closed, none under
- * show-solution false, and none for a member of a simultaneous part while its test is taken.
+ * ({@link startingOf}): a response with no correct response stays at its start. Ungated: what a
+ * staff page fills an item with, whatever the session's review shows (an application's admin
+ * preview and lab, behind its own admin gate); a candidate's page reads {@link correctOf}, this
+ * same value gated by the review rule.
+ *
+ * @param served The session's item.
+ * @param record The database's record of the item session.
+ * @returns The responses.
+ */
+export const staffCorrectOf = (served: SessionItem, record: ItemRecord): Responses =>
+  laidOver(startingOf(served, record), solution(served.item, record));
+
+/**
+ * Give the item in plate's solution mode, as `record` shows it under the session's control
+ * ({@link showingOf}): every interaction as server markup showing the item's correct responses in
+ * force, the record's, those its template processing set among them, and its template values.
+ * Ungated, as {@link staffCorrectOf} is; a candidate's page reads {@link solutionOf}.
+ *
+ * @param served The session's item.
+ * @param record The database's record of the item session.
+ * @returns `<Item>`'s props.
+ */
+export const staffSolutionOf = (served: SessionItem, record: ItemRecord): SessionProps => ({
+  ...served,
+  ...showingOf(served, record),
+  mode: "solution",
+  values: solution(served.item, record),
+});
+
+/**
+ * A staff value as a candidate's page may have it: the value, only where the session's review
+ * shows its solution ({@link reviewShowsOf}), so no host can hand a candidate what the rule
+ * withholds: none before the session closed, none under show-solution false, and none for a member
+ * of a simultaneous part while its test is taken. The one difference between a candidate's
+ * solution and a staff page's.
+ *
+ * @param served The session's item.
+ * @param staff The staff value.
+ * @returns The value where the review shows the solution, else none.
+ */
+const whereSolutionShows = <A>(served: SessionItem, staff: () => A): Option.Option<A> =>
+  reviewShowsOf(served).solution ? Option.some(staff()) : Option.none();
+
+/**
+ * Give a candidate the responses that answer the item rightly: {@link staffCorrectOf}, only where
+ * the session's review shows its solution.
  *
  * @param served The session's item.
  * @param record The database's record of the item session.
  * @returns The responses, or none where the session's review shows no solution.
  */
 export const correctOf = (served: SessionItem, record: ItemRecord): Option.Option<Responses> =>
-  reviewShowsOf(served).solution
-    ? Option.some(laidOver(startingOf(served, record), solution(served.item, record)))
-    : Option.none();
+  whereSolutionShows(served, () => staffCorrectOf(served, record));
 
 /**
- * Give the item in plate's solution mode, as `record` shows it under the session's control
- * ({@link showingOf}): every interaction as server markup showing the item's correct responses in
- * force, the record's, those its template processing set among them, and its template values. It
- * exists only where the session's review shows its solution ({@link reviewShowsOf}), as
- * {@link correctOf}'s responses do.
+ * Give a candidate the item in plate's solution mode: {@link staffSolutionOf}, only where the
+ * session's review shows its solution.
  *
  * @param served The session's item.
  * @param record The database's record of the item session.
  * @returns `<Item>`'s props, or none where the session's review shows no solution.
  */
 export const solutionOf = (served: SessionItem, record: ItemRecord): Option.Option<SessionProps> =>
-  reviewShowsOf(served).solution
-    ? Option.some({
-        ...served,
-        ...showingOf(served, record),
-        mode: "solution",
-        values: solution(served.item, record),
-      })
-    : Option.none();
+  whereSolutionShows(served, () => staffSolutionOf(served, record));
 
 /**
  * Tell whether the item asks the child nothing: no interaction it shows writes a response, as a
