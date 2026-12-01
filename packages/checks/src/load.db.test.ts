@@ -411,8 +411,4 @@ describe.skipIf(Option.isNone(lease))("the Checks level, pull after pull", () =>
         assert.deepStrictEqual(yield* testsOf("counted"), [2n]);
       }).pipe(Effect.provide(layer)),
   );
-
-  it.todo(
-    "pending RCFLIP: both logins are read committed (grizzle places check_loader and check_reader under SERIALIZABLE at this pin)",
-  );
 });

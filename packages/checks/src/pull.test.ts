@@ -7,10 +7,15 @@
  *
  * @module
  */
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { assert, describe, it } from "@effect/vitest";
 import * as g from "@bjornpagen/grizzle";
-import type { Schema } from "effect";
-import { Effect, Option } from "effect";
+import { exhaust } from "@bjornpagen/testing/explore";
+import { requiredInSpace } from "@bjornpagen/testing/features";
+import { element } from "@bjornpagen/testing/gen";
+import { searched } from "@bjornpagen/testing/vitest";
+import { Duration, Effect, Formatter, Option, Schema } from "effect";
 import type { Page, PageRecord } from "#checks/pull.ts";
 import {
   closeOf,
@@ -394,8 +399,76 @@ describe("a page's facts", () => {
   );
 });
 
-describe("the loader login", () => {
-  it.todo(
-    "pending RCFLIP: runs read committed, as its served workload states (at grizzle f85914b2 the tally laws place it under SERIALIZABLE)",
+/**
+ * The begins a served file states for its logins' calls, and whether it states SERIALIZABLE
+ * anywhere: a write and a read each begin READ COMMITTED, the read READ ONLY, and a snapshot read
+ * REPEATABLE READ; no statement of the file asks for SERIALIZABLE.
+ */
+const ServedSession = Schema.fromJsonString(
+  Schema.Struct({
+    session: Schema.Struct({
+      begin: Schema.Struct({ read: Schema.String, snapshot: Schema.String, write: Schema.String }),
+    }),
+  }),
+);
+
+/**
+ * Whether a served file runs every call READ COMMITTED: its write and read begins are, its snapshot
+ * read is REPEATABLE READ, and it states SERIALIZABLE nowhere.
+ *
+ * @param text - The served file's text.
+ * @returns Whether it does.
+ */
+const readCommitted = (text: string): boolean => {
+  const { begin } = Schema.decodeUnknownSync(ServedSession)(text).session;
+
+  return (
+    begin.write === "BEGIN ISOLATION LEVEL READ COMMITTED" &&
+    begin.read === "BEGIN ISOLATION LEVEL READ COMMITTED READ ONLY" &&
+    begin.snapshot === "BEGIN ISOLATION LEVEL REPEATABLE READ" &&
+    !text.includes("SERIALIZABLE")
+  );
+};
+
+describe("the loader and reader logins", () => {
+  it.effect(
+    "run every call READ COMMITTED, as their served files state, and a SERIALIZABLE write is no such file: both logins",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "each login of the Checks installation, check_loader and check_reader, by its committed served file",
+            caseHang: Duration.seconds(30),
+            coverage: requiredInSpace<"read committed">(["read committed"] as const),
+            generator: (source) => source.draw(element(["check_loader", "check_reader"] as const)),
+            literal: Formatter.format,
+            oracle: {
+              kind: "specification",
+              name: "the RC flip (grizzle 6efc4282): every role of a login whose laws a key or a foreign key implies runs READ COMMITTED",
+            },
+            suite: "checks/served-isolation",
+          },
+          (login, c) =>
+            Effect.sync(() => {
+              const text = readFileSync(
+                fileURLToPath(import.meta.resolve(`#migrations/checks/served/${login}.json`)),
+                "utf8",
+              );
+
+              c.note("read committed");
+              assert.isTrue(readCommitted(text), `${login}: its served begins`);
+              assert.isFalse(
+                readCommitted(
+                  text.replace(
+                    '"write":"BEGIN ISOLATION LEVEL READ COMMITTED"',
+                    '"write":"BEGIN ISOLATION LEVEL SERIALIZABLE"',
+                  ),
+                ),
+                `${login}: the same file with its writes SERIALIZABLE is refused (the kill)`,
+              );
+            }),
+        ),
+      ),
   );
 });
