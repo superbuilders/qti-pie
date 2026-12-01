@@ -17,12 +17,7 @@ const databaseFiles = globSync("src/**/*.test.ts", { cwd: import.meta.dirname })
 
 export default defineConfig({
   test: {
-    /**
-     * @bjornpagen/testing's setup draws the run seed every searched() test reads, or replays a
-     * given one.
-     */
-    globalSetup: ["@bjornpagen/testing/vitest/global-setup", "./src/test/global-setup.ts"],
-    /**
+    globalSetup: ["@bjornpagen/testing/vitest/global-setup", "./src/test/global-setup.ts"], hookTimeout: 0, /**
      * The free suites and the database suites. No test or hook of either is bounded by the wall
      * clock: each project's testTimeout and hookTimeout are 0, Vitest's none, so a verdict never
      * rests on how long the machine took to let the work run. A search's case is held by its
@@ -51,10 +46,13 @@ export default defineConfig({
           testTimeout: 0,
         },
       },
-    ],
-    reporters: [
+    ], reporters: [
       "default",
       ["@bjornpagen/testing/vitest/reporter", { examples: { kind: "allowed" } }],
-    ],
+    ], /**
+     * @bjornpagen/testing's setup draws the run seed every searched() test reads, or replays a
+     * given one.
+     */
+    testTimeout: 0,
   },
 });
