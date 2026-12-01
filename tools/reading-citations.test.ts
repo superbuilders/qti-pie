@@ -17,14 +17,39 @@
  * @module
  */
 import { execFileSync } from "node:child_process";
-import { readFileSync, statSync } from "node:fs";
+import { isUtf8 } from "node:buffer";
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmdirSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe, it, onTestFinished } from "@effect/vitest";
 
 /**
  * The repository's root, from which git lists the files it tracks.
  */
 const root = path.resolve(import.meta.dirname, "..");
+
+/**
+ * What the walk reads of a text, and all it reads: a string is one, and the budget's counting
+ * reader ({@link counted}) is another, so no character reaches the walk but through these.
+ */
+interface Text {
+  readonly charAt: (at: number) => string;
+  readonly indexOf: (sought: string, from: number) => number;
+  readonly slice: (from: number, to: number) => string;
+  readonly startsWith: (sought: string, at: number) => boolean;
+}
 
 /**
  * Whether a character is a word's: an ASCII letter, a digit or an underscore.
@@ -54,7 +79,7 @@ const digit = (character: string): boolean => character >= "0" && character <= "
  * @param at - The place.
  * @returns The leader's length.
  */
-const leaderAt = (text: string, at: number): number =>
+const leaderAt = (text: Text, at: number): number =>
   ["//", "--", "#", "*"].find(
     (written) => text.startsWith(written, at) && !text.startsWith("*/", at),
   )?.length ?? 0;
@@ -68,7 +93,7 @@ const leaderAt = (text: string, at: number): number =>
  * @param from - Where the gap may start.
  * @returns Where it ends, `from` itself where there is none.
  */
-const pastGap = (text: string, from: number): number => {
+const pastGap = (text: Text, from: number): number => {
   let at = from;
   for (;;) {
     const blank = text.charAt(at);
@@ -102,7 +127,7 @@ interface Ticked {
  * @param from - Where the slug's opening backtick, or its escape, stands.
  * @returns The slug and where its closing backtick ends, or none.
  */
-const tickedAt = (text: string, from: number): Ticked | undefined => {
+const tickedAt = (text: Text, from: number): Ticked | undefined => {
   const open = text.startsWith("\\`", from) ? from + 2 : from + 1;
   if (text.charAt(open - 1) !== "`") {
     return undefined;
@@ -121,11 +146,10 @@ const tickedAt = (text: string, from: number): Ticked | undefined => {
 };
 
 /**
- * One citation: where its word stands, whether the word is plural, whether its form is a citation's
- * alone, whether a digit follows it, and the slugs it names in order.
+ * One citation: whether a digit follows its word, whether its form is a citation's alone, and the
+ * slugs it names in order.
  */
 interface Citation {
-  readonly at: number;
   readonly byNumber: boolean;
   readonly formal: boolean;
   readonly slugs: readonly string[];
@@ -139,7 +163,7 @@ interface Citation {
  * @param from - Where the first slug ends.
  * @returns The slugs that follow, in order.
  */
-const listedAfter = (text: string, from: number): readonly string[] => {
+const listedAfter = (text: Text, from: number): readonly string[] => {
   const comma = text.charAt(from) === ",";
   const afterComma = pastGap(text, comma ? from + 1 : from);
   const conjunction = ["and", "or"].find(
@@ -164,7 +188,7 @@ const listedAfter = (text: string, from: number): readonly string[] => {
  * @param before - The place.
  * @returns Where the spaces start.
  */
-const pastGapBackwards = (text: string, before: number): number => {
+const pastGapBackwards = (text: Text, before: number): number => {
   let at = before;
   while (text.charAt(at - 1) === " " || text.charAt(at - 1) === "\t") {
     at -= 1;
@@ -181,7 +205,7 @@ const pastGapBackwards = (text: string, before: number): number => {
  * @param at - Where `eading` stands.
  * @returns The citation, or none.
  */
-const citationAt = (text: string, at: number): Citation | undefined => {
+const citationAt = (text: Text, at: number): Citation | undefined => {
   const word = at - 1;
   const plural = text.charAt(at + 6) === "s";
   const end = at + (plural ? 7 : 6);
@@ -198,7 +222,6 @@ const citationAt = (text: string, at: number): Citation | undefined => {
   const before = pastGapBackwards(text, word);
 
   return {
-    at: word,
     byNumber: next > end && digit(text.charAt(next)),
     formal:
       plural ||
@@ -209,17 +232,35 @@ const citationAt = (text: string, at: number): Citation | undefined => {
 };
 
 /**
- * Every citation of a text, in order.
+ * A citation and the line, from 1, it stands on.
+ */
+interface Located {
+  readonly citation: Citation;
+  readonly line: number;
+}
+
+/**
+ * Every citation of a text, in order, with its line: one forward walk, which finds each word's tail
+ * (`eading`, from the second character on) once and passes each line break before the last of them
+ * once, so its two searches pass each character once each, and the five after each tail found
+ * once more; what reads around a tail reads the citation there and the gaps beside it.
  *
  * @param text - The text.
- * @returns The citations.
+ * @returns The citations with their lines.
  */
-const citationsIn = (text: string): readonly Citation[] => {
-  const found: Citation[] = [];
+const citationsIn = (text: Text): readonly Located[] => {
+  const found: Located[] = [];
+  let line = 1;
+  let lineEnd = text.indexOf("\n", 0);
   for (let at = text.indexOf("eading", 1); at >= 1; at = text.indexOf("eading", at + 1)) {
+    while (lineEnd !== -1 && lineEnd < at) {
+      line += 1;
+      lineEnd = text.indexOf("\n", lineEnd + 1);
+    }
+
     const cited = citationAt(text, at);
     if (cited !== undefined) {
-      found.push(cited);
+      found.push({ citation: cited, line });
     }
   }
 
@@ -227,25 +268,34 @@ const citationsIn = (text: string): readonly Citation[] => {
 };
 
 /**
- * The slugs the register's readings bear: each line `N. [`slug`] **`.
+ * The slugs the register's readings bear: each line `N. [`slug`] **`, read line by line in one
+ * forward walk.
  *
  * @param register - The register's text.
  * @returns The slugs.
  */
-const slugsOf = (register: string): ReadonlySet<string> =>
-  new Set(
-    register.split("\n").flatMap((line): readonly string[] => {
-      let digits = 0;
-      while (digit(line.charAt(digits))) {
-        digits += 1;
-      }
+const slugsOf = (register: Text): ReadonlySet<string> => {
+  const slugs = new Set<string>();
+  for (let start = 0; start !== -1;) {
+    let digits = 0;
+    while (digit(register.charAt(start + digits))) {
+      digits += 1;
+    }
 
-      const named =
-        digits > 0 && line.startsWith(". [", digits) ? tickedAt(line, digits + 3) : undefined;
+    const named =
+      digits > 0 && register.startsWith(". [", start + digits)
+        ? tickedAt(register, start + digits + 3)
+        : undefined;
+    if (named !== undefined && register.startsWith("] **", named.end)) {
+      slugs.add(named.slug);
+    }
 
-      return named !== undefined && line.startsWith("] **", named.end) ? [named.slug] : [];
-    }),
-  );
+    const lineEnd = register.indexOf("\n", start);
+    start = lineEnd === -1 ? -1 : lineEnd + 1;
+  }
+
+  return slugs;
+};
 
 /**
  * Files vendored byte for byte and pinned by their SHA-256, which a test of their own holds: their
@@ -257,64 +307,650 @@ const vendored: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Every text file git tracks, by its path from the root, with its text: a file whose bytes hold a
- * NUL, or that is not UTF-8, is no text and cites nothing.
+ * The paths `git ls-files -z --stage` lists as regular files (mode 100644 or 100755), never a link
+ * (120000) or a submodule's commit (160000), each once (an unmerged path is listed once a stage),
+ * less the vendored files and the ones the working tree deleted (`git ls-files -z --deleted`: a jj
+ * working copy deletes a file before the index does). One the working tree made a directory is no
+ * deletion: its read fails the law, loudly, until the index follows.
  *
- * @returns The files.
+ * @param staged - The listing: entries `mode object stage<TAB>path`, each ended by NUL.
+ * @param deleted - The deleted paths, each ended by NUL.
+ * @returns The paths, as listed.
  */
-const trackedTexts = (): readonly (readonly [string, string])[] =>
-  execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf-8" })
-    .split("\0")
-    .filter(
-      (file) =>
-        file !== "" &&
-        !vendored.has(file) &&
-        statSync(path.join(root, file), { throwIfNoEntry: false })?.isFile() === true,
-    )
-    .flatMap((file): readonly (readonly [string, string])[] => {
-      const bytes = readFileSync(path.join(root, file));
-      if (bytes.includes(0)) {
-        return [];
-      }
+const regularFilesOf = (staged: string, deleted: string): readonly string[] => {
+  const passed = new Set(deleted.split("\0"));
 
-      const text = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+  return staged.split("\0").flatMap((entry): readonly string[] => {
+    const tab = entry.indexOf("\t");
+    const mode = entry.slice(0, 6);
+    const file = entry.slice(tab + 1);
+    if (
+      tab <= 0 ||
+      (mode !== "100644" && mode !== "100755") ||
+      vendored.has(file) ||
+      passed.has(file)
+    ) {
+      return [];
+    }
 
-      return text.includes("�") ? [] : [[file, text]];
-    });
+    passed.add(file);
+
+    return [file];
+  });
+};
 
 /**
- * The line of a file a position stands on, from 1.
+ * Git's environment for the law: a process's, less every `GIT_` setting (a hook's `GIT_DIR` or
+ * `GIT_INDEX_FILE` would point another repository's), and with no system or global configuration
+ * (a global `core.excludesFile` or `core.fsmonitor` would change what is listed or start a daemon).
  *
- * @param text - The file's text.
- * @param at - The position.
- * @returns The line.
+ * @param environment - The process's environment.
+ * @returns Git's.
  */
-const lineOf = (text: string, at: number): number => text.slice(0, at).split("\n").length;
+const gitEnvironmentOf = (
+  environment: Readonly<Record<string, string | undefined>>,
+): Readonly<Record<string, string | undefined>> => ({
+  ...Object.fromEntries(Object.entries(environment).filter(([name]) => !name.startsWith("GIT_"))),
+  GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_CONFIG_NOSYSTEM: "1",
+});
 
-describe("reading citations", () => {
-  it("cite each reading by a slug the register holds, and none by a number", () => {
-    const files = trackedTexts();
-    const slugs = slugsOf(files.find(([file]) => file === "docs/spec-readings.md")?.[1] ?? "");
-    assert.isAbove(slugs.size, 0, "docs/spec-readings.md names its readings by slug");
+/**
+ * Run git in a repository and read what it writes.
+ *
+ * @param repository - The repository's root.
+ * @param args - Its arguments.
+ * @returns Its output.
+ */
+const git = (repository: string, args: readonly string[]): string =>
+  execFileSync("git", args, {
+    cwd: repository,
+    encoding: "utf-8",
+    env: gitEnvironmentOf(process.env),
+    maxBuffer: Number.POSITIVE_INFINITY,
+  });
 
-    const cited = files.flatMap(([file, text]) =>
-      citationsIn(text).map((citation) => ({
-        citation,
-        where: `${file}:${String(lineOf(text, citation.at))}`,
-      })),
-    );
-    const numbered = cited.filter(({ citation }) => citation.byNumber).map(({ where }) => where);
-    const dangling = cited.flatMap(({ citation, where }) =>
+/**
+ * A file's text: its bytes as UTF-8, none where they hold a NUL or are not UTF-8 (such a file is no
+ * text and cites nothing). A U+FFFD written as UTF-8 is a character of a text like any other.
+ *
+ * @param bytes - The file's bytes.
+ * @returns The text, or none.
+ */
+const textOf = (bytes: Uint8Array): string | undefined =>
+  bytes.includes(0) || !isUtf8(bytes) ? undefined : new TextDecoder("utf-8").decode(bytes);
+
+/**
+ * The characters a walk touches through a reader, by kind: its searches, and what it reads besides.
+ */
+interface Touched {
+  readonly reads: number;
+  readonly searches: number;
+}
+
+/**
+ * A reader of a text that counts the characters the walk touches through it: for a search, every
+ * character from where it starts to the end of what it finds, or to the text's end; for the rest,
+ * one a character read, the sought string's length a prefix compared, and a slice's length.
+ *
+ * @param text - The text.
+ * @returns The reader, and the counts so far.
+ */
+const counted = (text: string): readonly [Text, () => Touched] => {
+  let reads = 0;
+  let searches = 0;
+  const reader: Text = {
+    charAt: (at) => {
+      reads += 1;
+
+      return text.charAt(at);
+    },
+    indexOf: (sought, from) => {
+      const found = text.indexOf(sought, from);
+      searches += Math.max(0, (found === -1 ? text.length : found + sought.length) - from);
+
+      return found;
+    },
+    slice: (from, to) => {
+      const part = text.slice(from, to);
+      reads += part.length;
+
+      return part;
+    },
+    startsWith: (sought, at) => {
+      reads += sought.length;
+
+      return text.startsWith(sought, at);
+    },
+  };
+
+  return [reader, () => ({ reads, searches })];
+};
+
+/**
+ * A text the law read, with what it touched of it.
+ */
+interface Read {
+  readonly file: string;
+  readonly text: string;
+  readonly touched: () => Touched;
+}
+
+/**
+ * What the law may read of a repository: a file's text, by its path, as a counted reader
+ * ({@link counted}), none where it is no text ({@link textOf}). The law is handed this alone, so it
+ * holds no file's bytes or string, and touches none of its characters uncounted.
+ */
+type TextAt = (file: string) => Text | undefined;
+
+/**
+ * A reading of a repository's working tree, for the test: the law's {@link TextAt}, each path it
+ * read, as often as it read it, and each text it was handed with what it touched of it.
+ */
+interface Reading {
+  readonly files: readonly string[];
+  readonly read: readonly Read[];
+  readonly textAt: TextAt;
+}
+
+/**
+ * A reading of a repository's working tree.
+ *
+ * @param repository - The repository's root.
+ * @returns The reading.
+ */
+const readingOf = (repository: string): Reading => {
+  const files: string[] = [];
+  const read: Read[] = [];
+  const walked = (file: string, text: string): Text => {
+    const [reader, touched] = counted(text);
+    read.push({ file, text, touched });
+
+    return reader;
+  };
+
+  return {
+    files,
+    read,
+    textAt: (file) => {
+      files.push(file);
+      const text = textOf(readFileSync(path.join(repository, file)));
+
+      return text === undefined ? text : walked(file, text);
+    },
+  };
+};
+
+/**
+ * Where a citation stands, as the law reports it.
+ *
+ * @param file - The file's path.
+ * @param line - The citation's line.
+ * @returns `file:line`.
+ */
+const placeOf = (file: string, line: number): string => `${file}:${String(line)}`;
+
+/**
+ * What the law finds wrong in a repository, and the slugs its register holds.
+ */
+interface Breaches {
+  readonly dangling: readonly string[];
+  readonly numbered: readonly string[];
+  readonly slugs: ReadonlySet<string>;
+}
+
+/**
+ * The law over a repository: every regular file its index lists ({@link regularFilesOf}) read once
+ * as text ({@link TextAt}), and each citation found in it
+ * ({@link citationsIn}); the ones that name a number, and each slug a formal citation names that
+ * the repository's `docs/spec-readings.md` does not hold, each where it stands.
+ *
+ * @param repository - The repository's root.
+ * @param textAt - How it reads the repository's files.
+ * @returns What it finds.
+ */
+const breachesOf = (repository: string, textAt: TextAt): Breaches => {
+  const files = regularFilesOf(
+    git(repository, ["ls-files", "-z", "--stage"]),
+    git(repository, ["ls-files", "-z", "--deleted"]),
+  ).flatMap((file): readonly (readonly [string, Text])[] => {
+    const text = textAt(file);
+
+    return text === undefined ? [] : [[file, text]];
+  });
+  const register = files.find(([file]) => file === "docs/spec-readings.md")?.[1];
+  const slugs = register === undefined ? new Set<string>() : slugsOf(register);
+  const cited = files.flatMap(([file, text]) =>
+    citationsIn(text).map(({ citation, line }) => ({ citation, where: placeOf(file, line) })),
+  );
+
+  return {
+    dangling: cited.flatMap(({ citation, where }) =>
       citation.formal
         ? citation.slugs.filter((slug) => !slugs.has(slug)).map((slug) => `${where} ${slug}`)
         : [],
-    );
+    ),
+    numbered: cited.filter(({ citation }) => citation.byNumber).map(({ where }) => where),
+    slugs,
+  };
+};
 
+/**
+ * What a text's bounds count of it: its tails, `eading` from the second character on, and its
+ * lines, counted apart from the walk.
+ */
+interface Shape {
+  readonly lines: number;
+  readonly tails: number;
+}
+
+/**
+ * A text's tails and lines, in one pass, a place at a time.
+ *
+ * @param text - The text.
+ * @returns Its shape.
+ */
+const shapeOf = (text: string): Shape => {
+  let lines = 1;
+  let tails = 0;
+  for (let at = 0; at < text.length; at += 1) {
+    if (text.charAt(at) === "\n") {
+      lines += 1;
+    } else if (at >= 1 && text.startsWith("eading", at)) {
+      tails += 1;
+    }
+  }
+
+  return { lines, tails };
+};
+
+/**
+ * The most characters the law's searches touch in a text. The walk's two searches pass each
+ * character once each, plus what a found tail's search and the next overlap (5 a tail, as `eading`
+ * cannot overlap itself): twice the length and 5 a tail. The register's slugs are read in one more
+ * search for its line breaks, which passes each character once.
+ *
+ * @param text - The text.
+ * @param shape - Its tails and lines ({@link shapeOf}).
+ * @param register - Whether it is the register.
+ * @returns The bound.
+ * @limitKind derived
+ * @owner the walk ({@link citationsIn}) and the register's reading ({@link slugsOf})
+ * @unit characters
+ * @scope each text the law reads
+ * @derivation from the code's own searches, as above: 2 a character and 5 a tail, and 1 a
+ *   character more for the register
+ */
+const searchesBound = (text: string, shape: Shape, register: boolean): number =>
+  2 * text.length + 5 * shape.tails + (register ? text.length : 0);
+
+/**
+ * The most characters the law reads in a text besides its searches. Around a tail the walk reads
+ * its citation's word, the gaps beside it and the slugs it names; a character there costs at most
+ * 11 reads, and each tail at most 33 besides. Each count is the most the code can read there.
+ *
+ * A character: a line break in a gap 11 (its own read, the blanks' stop, 2, and a comment leader's
+ * tries, `//` 2, `--` 2, `#` 1 and `*` 1, with the star's closing check, 2); a blank 4 (2 in the
+ * gap before it is read past, 2 by the next tail's look back); a slug's character 3 (its two class
+ * checks and its slice), and in a plural list each slug after the first 17 more (its separator's
+ * read, the gaps' stops, 2, the conjunction's tries, 6: `and` 3 or, failing, `or` 2, and the word
+ * check after the one that matches, the backticks and stops, 8) over its at least four characters.
+ * No other character is read but by the tail it stands in, whose reads are its own.
+ *
+ * A tail: its word's four checks, the gap's stop 1, the first slug's backticks and stops 8, the
+ * look back's stop 2 and the digit's check 1, 16; then a singular word's place before it and
+ * `spec`, 5, or a plural one's first look at its list, 17 (the separator 1, the gap's stop 1, the
+ * conjunction's tries 6, the next gap's stop 1 and a slug that fails after its opening backtick 8:
+ * the backtick's two checks 3, the slug's stop 2 and the closing checks 3, its characters charged
+ * as a slug's), as a plural word is formal without either: at most 33.
+ *
+ * The register's slug lines cost 3 a character (its digits' and slug's checks) and 16 a line (the
+ * digits' stop 1, `. [` 3, the backticks and stops 8 and `] **` 4).
+ *
+ * It is the worst case of any text, so it holds the law to reads linear in each text: work that
+ * grows with a line or a file breaks it, while a fixed amount more at each tail stays under it.
+ * Prose holds few tails, so texts read far less than it allows. Its searches, the walk's one pass,
+ * are held both ways: at least the text's length less one and at most {@link searchesBound}.
+ *
+ * @param text - The text.
+ * @param shape - Its tails and lines ({@link shapeOf}).
+ * @param register - Whether it is the register.
+ * @returns The bound.
+ * @limitKind derived
+ * @owner the walk ({@link citationsIn}) and the register's reading ({@link slugsOf})
+ * @unit characters
+ * @scope each text the law reads
+ * @derivation from the code's own reads, itemized above: 11 a character and 33 a tail, and 3 a
+ *   character and 16 a line more for the register
+ */
+const readsBound = (text: string, shape: Shape, register: boolean): number =>
+  11 * text.length + 33 * shape.tails + (register ? 3 * text.length + 16 * shape.lines : 0);
+
+/**
+ * Where each citation of a text stands, as the law reports it.
+ *
+ * @param file - The file's path.
+ * @param text - Its text.
+ * @returns Each citation's `file:line`, its slugs or `#` where it names a number, and `!` where its
+ *   form is a citation's alone.
+ */
+const reportOf = (file: string, text: string): readonly string[] =>
+  citationsIn(text).map(
+    ({ citation, line }) =>
+      `${placeOf(file, line)} ${citation.byNumber ? "#" : citation.slugs.join(",")}${citation.formal ? " !" : ""}`,
+  );
+
+describe("reading citations", () => {
+  it("cite each reading by a slug the register holds, and none by a number, reading each regular file once in one forward walk", () => {
+    const reading = readingOf(root);
+    const { dangling, numbered, slugs } = breachesOf(root, reading.textAt);
+    assert.isAbove(slugs.size, 0, "docs/spec-readings.md names its readings by slug");
     assert.deepStrictEqual(numbered, [], "a reading is cited by its slug, never by a number");
     assert.deepStrictEqual(
       dangling,
       [],
       "every slug a citation's own form names is one docs/spec-readings.md holds",
     );
+
+    const regular = git(root, ["ls-files", "-z", "--format=%(objectmode) %(path)"])
+      .split("\0")
+      .flatMap((entry): readonly string[] => {
+        const file = entry.slice(entry.indexOf(" ") + 1);
+
+        return (entry.startsWith("100644 ") || entry.startsWith("100755 ")) &&
+          !vendored.has(file) &&
+          lstatSync(path.join(root, file), { throwIfNoEntry: false }) !== undefined
+          ? [file]
+          : [];
+      });
+    assert.deepStrictEqual(
+      reading.files.toSorted(),
+      [...new Set(regular)].toSorted(),
+      "every regular file git tracks is read, once",
+    );
+
+    const over = reading.read.flatMap(({ file, text, touched }) => {
+      const { reads, searches } = touched();
+      const register = file === "docs/spec-readings.md";
+      const shape = shapeOf(text);
+
+      return searches < text.length - 1 ||
+        searches > searchesBound(text, shape, register) ||
+        reads > readsBound(text, shape, register)
+        ? [`${file}: ${String(searches)} searched, ${String(reads)} read`]
+        : [];
+    });
+    assert.deepStrictEqual(over, [], "each text is walked once, within its derived bounds");
+  });
+
+  it("finds, in a repository, the citations of every regular text its index lists, and no other file's", () => {
+    const made = mkdirSync(path.join(root, "work"), { recursive: true });
+    const repository = mkdtempSync(path.join(root, "work", "reading-citations-"));
+    const outer = {
+      GIT_DIR: process.env["GIT_DIR"],
+      GIT_INDEX_FILE: process.env["GIT_INDEX_FILE"],
+    };
+    process.env["GIT_DIR"] = path.join(repository, "no-such-git");
+    process.env["GIT_INDEX_FILE"] = path.join(repository, "no-such-index");
+    onTestFinished(() => {
+      for (const [name, value] of Object.entries(outer)) {
+        if (value === undefined) {
+          Reflect.deleteProperty(process.env, name);
+        } else {
+          process.env[name] = value;
+        }
+      }
+
+      rmSync(repository, { force: true, recursive: true });
+      if (made !== undefined && readdirSync(made).length === 0) {
+        rmdirSync(made);
+      }
+    });
+    const tail = "eading";
+    const write = (file: string, text: string): void => {
+      mkdirSync(path.dirname(path.join(repository, file)), { recursive: true });
+      writeFileSync(path.join(repository, file), text);
+    };
+    write(
+      "docs/spec-readings.md",
+      "1. [`kept`] **Kept.**\n2. [`two-words`] **Two words.**\n- [`near`] **Near.**\n3. [`almost`] Almost.\n. [`no-number`] **No number.**\n",
+    );
+    write("docs/start.md", `spec r${tail} \`start-gone\`\n`);
+    write("forms.sql", `-- (r${tail}\n-- 7)\n`);
+    write("run.sh", `#!/bin/sh\n# spec r${tail} 4\n`);
+    chmodSync(path.join(repository, "run.sh"), 0o755);
+    write("odd.ts", `const x = "�";\n// (r${tail} \`gone\`)\n`);
+    write(
+      "fine.ts",
+      `// (r${tail} \`kept\`) and spec r${tail} \`two-words\`, a relation r${tail} \`free\`\n`,
+    );
+    write(
+      "forms.ts",
+      [
+        `// (r${tail}s \`kept\` and \`lost-later\`)`,
+        `// Spec r${tail} \`cap-gone\``,
+        `// (r${tail} \\\`esc-gone\\\`)`,
+        `// spec r${tail}`,
+        "// 7",
+        `# (r${tail}`,
+        "#   8)",
+        `// spec r${tail}\t9`,
+        `// a relation r${tail} 4`,
+        `// (r${tail}s \`near\` and \`almost\`)`,
+        `// (r${tail} \`no-number\`)`,
+        "",
+      ].join("\n"),
+    );
+    write("binary.bin", `\0spec r${tail} 9`);
+    write("packages/processing/src/alpha/timeback-codemod.js", `// spec r${tail} 5\n`);
+    write("deleted.md", `(r${tail} \`deleted\`)\n`);
+    symlinkSync("run.sh", path.join(repository, "link.sh"));
+    git(repository, ["init", "-q", "--template=", "-b", "main"]);
+    git(repository, ["add", "-A"]);
+    unlinkSync(path.join(repository, "deleted.md"));
+    write("untracked.md", `spec r${tail} 3\n`);
+
+    assert.deepStrictEqual(
+      git(repository, ["ls-files", "-z", "--format=%(objectmode) %(path)"]).split("\0"),
+      [
+        "100644 binary.bin",
+        "100644 deleted.md",
+        "100644 docs/spec-readings.md",
+        "100644 docs/start.md",
+        "100644 fine.ts",
+        "100644 forms.sql",
+        "100644 forms.ts",
+        "120000 link.sh",
+        "100644 odd.ts",
+        "100644 packages/processing/src/alpha/timeback-codemod.js",
+        "100755 run.sh",
+        "",
+      ],
+      "each plant but the untracked file reaches the index, as its kind",
+    );
+
+    const reading = readingOf(repository);
+    const { dangling, numbered } = breachesOf(repository, reading.textAt);
+    assert.deepStrictEqual(
+      reading.files,
+      [
+        "binary.bin",
+        "docs/spec-readings.md",
+        "docs/start.md",
+        "fine.ts",
+        "forms.sql",
+        "forms.ts",
+        "odd.ts",
+        "run.sh",
+      ],
+      "the regular files of the index the working tree holds, the vendored file aside",
+    );
+    assert.deepStrictEqual(
+      numbered,
+      ["forms.sql:1", "forms.ts:4", "forms.ts:6", "forms.ts:8", "forms.ts:9", "run.sh:2"],
+      "numbered citations: past each comment leader and a tab, in the verb's form, and in the executable",
+    );
+    assert.deepStrictEqual(
+      dangling,
+      [
+        "docs/start.md:1 start-gone",
+        "forms.ts:1 lost-later",
+        "forms.ts:2 cap-gone",
+        "forms.ts:3 esc-gone",
+        "forms.ts:10 near",
+        "forms.ts:10 almost",
+        "forms.ts:11 no-number",
+        "odd.ts:2 gone",
+      ],
+      "dangling slugs: after `spec` at a text's start, a plural list's later one, after `Spec`, escaped, two the register's near-miss lines name, and in the text that writes U+FFFD",
+    );
+    assert.isFalse(
+      existsSync(path.join(repository, ".git", "hooks")),
+      "the repository is made from no template",
+    );
+  });
+
+  it("holds its bounds over a single long line of tails, where a walk back to each line's start would not", () => {
+    const tail = "eading";
+    const line = Array.from(
+      { length: 2000 },
+      () => `x (r${tail} \`a\`) and r${tail}s \`b\`, \`c\` y`,
+    ).join("");
+    const [reader, touched] = counted(line);
+    const shape = shapeOf(line);
+    assert.strictEqual(citationsIn(reader).length, 4000, "every citation of the line is found");
+
+    const { reads, searches } = touched();
+    assert.isAtLeast(searches, line.length - 1, "the tail's search passes the whole line");
+    assert.isAtMost(searches, searchesBound(line, shape, false), "the searches pass it once");
+    assert.isAtMost(reads, readsBound(line, shape, false), "the reads stay around the tails");
+  });
+
+  it("counts each character the walk touches, by kind", () => {
+    const [reader, touched] = counted("abcabc");
+    assert.strictEqual(reader.charAt(2), "c");
+    assert.isTrue(reader.startsWith("ab", 3));
+    assert.strictEqual(reader.slice(1, 4), "bca");
+    assert.deepStrictEqual(touched(), { reads: 1 + 2 + 3, searches: 0 });
+    assert.strictEqual(reader.indexOf("ca", 1), 2);
+    assert.strictEqual(reader.indexOf("x", 4), -1);
+    assert.strictEqual(reader.indexOf("x", 9), -1);
+    assert.deepStrictEqual(touched(), { reads: 6, searches: 3 + 2 + 0 });
+  });
+
+  it("reports each citation on the line it stands on, formal where its form is a citation's alone", () => {
+    const tail = "eading";
+    const text = [
+      `r${tail} \`zero\` from the first character`,
+      `A (r${tail} \`one\`)`,
+      "",
+      `  and spec R${tail} 3`,
+      `  * (r${tail}s \`four\`,`,
+      "  * `five` and `six`)",
+      `a relation r${tail} \`seven\``,
+      `Spec r${tail} \`eight-and-a-half\``,
+      `the r${tail}s \`nine\` or \`ten\``,
+      `r${tail} at the start of a line`,
+      `(r${tail} \\\`escaped\\\`)`,
+    ].join("\n");
+    assert.deepStrictEqual(reportOf("f", text), [
+      "f:1 zero",
+      "f:2 one !",
+      "f:4 # !",
+      "f:5 four,five,six !",
+      "f:7 seven",
+      "f:8 eight-and-a-half !",
+      "f:9 nine,ten !",
+      "f:10 ",
+      "f:11 escaped !",
+    ]);
+    assert.deepStrictEqual(reportOf("g", `\n(r${tail} \`a\`)`), ["g:2 a !"]);
+  });
+
+  it("finds no citation inside another word, and reads each gap and list as the law defines them", () => {
+    const tail = "eading";
+    const text = [
+      `threading 1, spreading \`x\`, r${tail}3, r${tail}_x 4, r${tail}X 5`,
+      `spec r${tail}\n\t* 6`,
+      `spec r${tail}\n7`,
+      `spec\tr${tail} \`tabbed\``,
+      `( r${tail} \`spaced\`)`,
+      `(r${tail} \`\`)`,
+      `(r${tail}\`glued\`)`,
+      `r${tail} r${tail} 8`,
+      `r${tail}s \`a\`and \`b\``,
+      `r${tail}s \`c\`, and \`d\``,
+      `r${tail}s \`e\` and\`f\``,
+      `r${tail}s \`g\` andy \`h\``,
+      `r${tail}s \`i\` and  \`j\` or\n// \`k\``,
+      `(r${tail} \`a_b\`) (r${tail} \`float-64\`)`,
+    ].join("\n");
+    assert.deepStrictEqual(reportOf("f", text), [
+      "f:2 # !",
+      "f:4 # !",
+      "f:6 tabbed !",
+      "f:7 spaced",
+      "f:8  !",
+      "f:9  !",
+      "f:10 ",
+      "f:10 #",
+      "f:11 a !",
+      "f:12 c,d !",
+      "f:13 e,f !",
+      "f:14 g !",
+      "f:15 i,j,k !",
+      "f:17 a_b !",
+      "f:17 float-64 !",
+    ]);
+  });
+
+  it("reads git's regular files, executables among them, each once, and no link, submodule or deleted file", () => {
+    const staged = [
+      "100644 0000000000000000000000000000000000000000 0\tdocs/a.md",
+      "100755 0000000000000000000000000000000000000000 0\tscripts/run.sh",
+      "120000 0000000000000000000000000000000000000000 0\t.claude/skills/x",
+      "160000 0000000000000000000000000000000000000000 0\tvendor/grizzle",
+      "100644 0000000000000000000000000000000000000000 0\tpackages/processing/src/alpha/timeback-codemod.js",
+      "100644 0000000000000000000000000000000000000000 0\twith space\tand tab.md",
+      "100644 0000000000000000000000000000000000000000 0\tdocs/gone.md",
+      "100644 0000000000000000000000000000000000000000 1\tdocs/merging.md",
+      "100644 0000000000000000000000000000000000000000 2\tdocs/merging.md",
+      "100644 0000000000000000000000000000000000000000 0\tdocs/b.md",
+      "",
+    ].join("\0");
+    assert.deepStrictEqual(regularFilesOf(staged, "docs/gone.md\0"), [
+      "docs/a.md",
+      "scripts/run.sh",
+      "with space\tand tab.md",
+      "docs/merging.md",
+      "docs/b.md",
+    ]);
+  });
+
+  it("runs git with no GIT_ setting of the process and no system or global configuration", () => {
+    assert.deepStrictEqual(
+      gitEnvironmentOf({
+        GIT_CONFIG_GLOBAL: "/home/someone/.gitconfig",
+        GIT_DIR: "/elsewhere/.git",
+        GIT_INDEX_FILE: "/elsewhere/index",
+        HOME: "/home/someone",
+        PATH: "/usr/bin",
+      }),
+      {
+        GIT_CONFIG_GLOBAL: "/dev/null",
+        GIT_CONFIG_NOSYSTEM: "1",
+        HOME: "/home/someone",
+        PATH: "/usr/bin",
+      },
+    );
+  });
+
+  it("reads a file's bytes as its text, none where they hold a NUL or are not UTF-8", () => {
+    const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
+    const long = "x".repeat(1 << 22);
+    assert.strictEqual(textOf(encode(long)), long, "a text of any length");
+    assert.strictEqual(textOf(encode("a � b")), "a � b");
+    assert.strictEqual(textOf(encode("a\0b")), undefined);
+    assert.strictEqual(textOf(Uint8Array.of(0x61, 0xff, 0x62)), undefined);
   });
 });
