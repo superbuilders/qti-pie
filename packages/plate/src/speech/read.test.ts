@@ -59,9 +59,18 @@ const WORD_VALUES: ReadonlyMap<string, number> = new Map([
 ]);
 
 /**
+ * The value each scale word closes its group of three digits with.
+ */
+const SCALE_VALUES: ReadonlyMap<string, number> = new Map([
+  ["thousand", 1000],
+  ["million", 1_000_000],
+  ["billion", 1_000_000_000],
+]);
+
+/**
  * Read number words back, the rule written apart from the code: each word's value added to its
- * thousand, a "hundred" multiplying what came before it in its thousand, a "thousand" closing the
- * thousand; an unknown word reads as no number.
+ * group, a "hundred" multiplying what came before it in its group, a "thousand", "million" or
+ * "billion" closing the group at its scale; an unknown word reads as no number.
  *
  * @param words The words, lower case, hyphens and spaces between them.
  * @returns The number they say.
@@ -72,8 +81,8 @@ const valueOf = (words: string): number => {
   for (const word of words.replaceAll("-", " ").split(" ")) {
     if (word === "hundred") {
       current *= 100;
-    } else if (word === "thousand") {
-      total += current * 1000;
+    } else if (SCALE_VALUES.has(word)) {
+      total += current * (SCALE_VALUES.get(word) ?? Number.NaN);
       current = 0;
     } else {
       current += WORD_VALUES.get(word) ?? Number.NaN;
@@ -318,12 +327,12 @@ const characterCase: Gen<string> = map(int(0x20, 0x24_ff), (code) => String.from
  * The characters a shown text may hold, the rule written apart: letters, digits, white space, the
  * blank's, the signs said, the grouping symbols and a stacked fraction's braces, the root, the
  * absolute value's bars, the segment's bar, the symbols said, primes and quotation marks, the
- * dashes, a bullet and a zero-width space a voice pauses at, a sentence's marks, the cent's and the
- * dollar's signs, the fraction's slash, the superscript digits and minus, and the non-breaking
- * hyphen.
+ * dashes, a bullet, an ellipsis and a zero-width space a voice pauses at, a sentence's marks, the
+ * cent's and the dollar's signs, the fraction's slash, the superscript digits and minus, the
+ * non-breaking hyphen, and the format characters (Unicode's Cf) that show nothing.
  */
-const ALPHABET = regex(
-  "^(?:[A-Za-z0-9_□☐▢+−×÷=<>≤≥≠–\\-()\\[\\]{}√|∣‾∠△π%°&′'’‘“”\"—•\\u200b.,?!;:¢$\\/⁰¹²³⁴⁵⁶⁷⁸⁹⁻‑]|\\s)$",
+const ALPHABET = regex.as(
+  "^(?:[A-Za-z0-9_□☐▢+−×÷=<>≤≥≠–\\-()\\[\\]{}√|∣‾∠△π%°&′'’‘“”\"—•…\\u200b.,?!;:¢$\\/⁰¹²³⁴⁵⁶⁷⁸⁹⁻‑]|\\s|\\p{Cf})$",
   "u",
 );
 
@@ -471,9 +480,9 @@ describe("a number's words", () => {
       ),
   );
 
-  it("refuses a number of a million or more", () => {
-    refuses("1,000,000", "1000000");
-    refuses("2500000", "2500000");
+  it("refuses a number of a trillion or more", () => {
+    refuses("1,000,000,000,000", "1000000000000");
+    refuses("2500000000000", "2500000000000");
   });
 });
 
@@ -594,7 +603,8 @@ describe("a character", () => {
             (character, c) =>
               Effect.sync(() => {
                 const said = read(`7 ${character} 2`);
-                if (ALPHABET.test(character)) {
+                const inAlphabet: boolean = ALPHABET.test(character);
+                if (inAlphabet) {
                   c.note("in the alphabet");
                   assert.isTrue(!said.ok || isSayable(said.script), JSON.stringify(said));
                 } else {
@@ -810,6 +820,443 @@ const comparisonCase: Gen<ComparisonCase> = (source) => ({
  */
 const COMPARISON_CASES = COMPARED.length * COMPARISONS.length * 2;
 
+/**
+ * The billions a large number is drawn with.
+ */
+const BILLIONS = [0, 1, 21, 999] as const;
+
+/**
+ * The rests below a million a large number ends with.
+ */
+const RESTS = [0, 1, 21, 120_005, 999_999] as const;
+
+/**
+ * Draw a number of the large-number box: every millions group 0 to 999 with each of
+ * {@link BILLIONS} and each of {@link RESTS}.
+ */
+const largeCase: Gen<number> = (source) =>
+  source.draw(element(BILLIONS)) * 1_000_000_000 +
+  source.draw(int(0, 999)) * 1_000_000 +
+  source.draw(element(RESTS));
+
+/**
+ * How many numbers {@link largeCase} draws.
+ */
+const LARGE_CASES = BILLIONS.length * 1000 * RESTS.length;
+
+/**
+ * Write a whole number with its thousands set off by commas, the rule written apart.
+ *
+ * @param n A whole number.
+ * @returns It, grouped.
+ */
+const grouped = (n: number): string => {
+  const digits = `${n}`;
+  const head = digits.length % 3 === 0 ? 3 : digits.length % 3;
+  const groups = Array.from({ length: (digits.length - head) / 3 }, (_, k) =>
+    digits.slice(head + 3 * k, head + 3 * k + 3),
+  );
+
+  return [digits.slice(0, head), ...groups].join(",");
+};
+
+/**
+ * The units read after a number, each written and said for one and for several, the rule written
+ * apart: metric and customary lengths, masses, volumes and times, and speed.
+ */
+const UNIT_READINGS = [
+  ["cm", "centimeter", "centimeters"],
+  ["mm", "millimeter", "millimeters"],
+  ["m", "meter", "meters"],
+  ["km", "kilometer", "kilometers"],
+  ["ft", "foot", "feet"],
+  ["yd", "yard", "yards"],
+  ["mi", "mile", "miles"],
+  ["lb", "pound", "pounds"],
+  ["oz", "ounce", "ounces"],
+  ["g", "gram", "grams"],
+  ["kg", "kilogram", "kilograms"],
+  ["mL", "milliliter", "milliliters"],
+  ["L", "liter", "liters"],
+  ["gal", "gallon", "gallons"],
+  ["qt", "quart", "quarts"],
+  ["min", "minute", "minutes"],
+  ["s", "second", "seconds"],
+  ["h", "hour", "hours"],
+  ["hr", "hour", "hours"],
+  ["mph", "mile per hour", "miles per hour"],
+] as const;
+
+/**
+ * The units a rate is counted per, each written and said.
+ */
+const PER_UNITS = [
+  ["s", "second"],
+  ["h", "hour"],
+  ["min", "minute"],
+  ["mL", "milliliter"],
+] as const;
+
+/**
+ * The counts a unit follows, each written and said, one among them.
+ */
+const COUNTS = [
+  ["1", "one", true],
+  ["5", "five", false],
+  ["2.5", "two point five", false],
+] as const;
+
+/**
+ * A case of the unit box: a count and a unit, alone or counted per another unit.
+ */
+interface UnitCase {
+  readonly count: (typeof COUNTS)[number];
+  readonly unit: (typeof UNIT_READINGS)[number];
+  readonly per: (typeof PER_UNITS)[number] | undefined;
+}
+
+/**
+ * Draw a case of the unit box: every count with every unit, alone and per each of
+ * {@link PER_UNITS}.
+ */
+const unitCase: Gen<UnitCase> = (source) => ({
+  count: source.draw(element(COUNTS)),
+  per: source.draw(element([undefined, ...PER_UNITS] as const)),
+  unit: source.draw(element(UNIT_READINGS)),
+});
+
+/**
+ * How many cases {@link unitCase} draws.
+ */
+const UNIT_CASES = COUNTS.length * UNIT_READINGS.length * (1 + PER_UNITS.length);
+
+/**
+ * The decades of the decade box, from the 1100s to the 2090s, by their first year.
+ */
+const decadeCase: Gen<number> = map(int(110, 209), (tens) => tens * 10);
+
+describe("a large number, a unit and a decade", () => {
+  it.effect(
+    `say every number below a trillion with its millions and billions by their scale: ${String(LARGE_CASES)} numbers`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(largeCase, LARGE_CASES),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "every millions group 0 to 999 with billions 0, 1, 21, 999 and rests 0, 1, 21, 120,005, 999,999, plain and grouped",
+              caseHang,
+              concurrency: availableParallelism(),
+              coverage: requiredInSpace<"millions" | "billions">(["millions", "billions"]),
+              generator: largeCase,
+              literal: String,
+              oracle: {
+                kind: "specification",
+                name: "American English number words: each group of three digits said and closed by its scale, thousand, million, billion, a group of none unsaid",
+              },
+              suite: "plate/speech/read/large-numbers",
+            },
+            (n, c) =>
+              Effect.sync(() => {
+                c.note(n >= 1_000_000_000 ? "billions" : "millions");
+                const said = read(`${n}`);
+                assert.isTrue(said.ok, `${n} is said`);
+                const { script } = said;
+                assert.strictEqual(valueOf(wordsOf(script)), n, `${script} reads back as ${n}`);
+                assert.deepStrictEqual(read(grouped(n)), said, `${grouped(n)} with its commas`);
+              }),
+          ),
+        ),
+      ),
+  );
+
+  it.effect(
+    `say a unit after a count in full, singular after one, and a rate by “per”: ${String(UNIT_CASES)} cases`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(unitCase, UNIT_CASES),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "the counts 1, 5 and 2.5 with 20 units, alone and per second, hour, minute and milliliter",
+              caseHang,
+              concurrency: availableParallelism(),
+              coverage: requiredInSpace<"alone" | "per">(["alone", "per"]),
+              generator: unitCase,
+              literal: (drawn) => JSON.stringify(drawn),
+              oracle: {
+                kind: "specification",
+                name: "English measures: a unit's word in full after its count, singular after one (“1 cm” one centimeter), a rate the counted unit “per” the unit (“5 ft/s” five feet per second)",
+              },
+              suite: "plate/speech/read/units",
+            },
+            ({ count, per, unit }, c) =>
+              Effect.sync(() => {
+                const [written, words, one] = count;
+                const [abbreviation, single, several] = unit;
+                const counted = one ? single : several;
+                if (per === undefined) {
+                  c.note("alone");
+                  says(`It is ${written} ${abbreviation}.`, `It is ${words} ${counted}.`);
+                } else {
+                  c.note("per");
+                  const [perWritten, perSaid] = per;
+                  says(
+                    `It is ${written} ${abbreviation}/${perWritten}.`,
+                    `It is ${words} ${counted} per ${perSaid}.`,
+                  );
+                }
+              }),
+          ),
+        ),
+      ),
+  );
+
+  it.effect(
+    "says every decade from the 1100s to the 2090s as its first year made plural: 100 decades",
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(decadeCase, 100),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "every decade 1100s to 2090s",
+              caseHang,
+              concurrency: availableParallelism(),
+              coverage: requiredInSpace<"decade">(["decade"]),
+              generator: decadeCase,
+              literal: String,
+              oracle: {
+                kind: "specification",
+                name: "English decades: the first year's words with the last made plural (“the 1990s” the nineteen nineties, “the 1900s” the nineteen hundreds)",
+              },
+              suite: "plate/speech/read/decades",
+            },
+            (year, c) =>
+              Effect.sync(() => {
+                c.note("decade");
+                const yearSaid = read(`In the year ${year}`);
+                assert.isTrue(yearSaid.ok, `${year} is said as a year`);
+                const words = yearSaid.script.slice("In the year ".length, -1);
+                const plural = words.endsWith("y") ? `${words.slice(0, -1)}ies` : `${words}s`;
+                says(`In the ${year}s`, `In the ${plural}.`);
+              }),
+          ),
+        ),
+      ),
+  );
+});
+
+/**
+ * The units squared or cubed alone, each written and said in the plural.
+ */
+const MEASURED_ALONE = [
+  ["cm", "centimeters"],
+  ["mm", "millimeters"],
+  ["km", "kilometers"],
+  ["ft", "feet"],
+  ["yd", "yards"],
+  ["mi", "miles"],
+] as const;
+
+/**
+ * A case of the unit-alone box: a unit of {@link UNIT_READINGS} of two letters or more, alone,
+ * squared, cubed or counted per a unit of {@link PER_UNITS}.
+ */
+type AloneCase =
+  | Readonly<{ kind: "unit"; unit: (typeof UNIT_READINGS)[number] }>
+  | Readonly<{ kind: "power"; unit: (typeof MEASURED_ALONE)[number]; power: "²" | "³" }>
+  | Readonly<{
+      kind: "rate";
+      unit: (typeof UNIT_READINGS)[number];
+      per: (typeof PER_UNITS)[number];
+    }>;
+
+/**
+ * Draw a case of the unit-alone box: every unit alone, every measure squared and cubed, every unit
+ * per each of {@link PER_UNITS}.
+ */
+const aloneCase: Gen<AloneCase> = (source) => {
+  const kind = source.draw(element(["unit", "power", "rate"] as const));
+  if (kind === "unit") {
+    return { kind, unit: source.draw(element(UNIT_READINGS)) };
+  }
+
+  if (kind === "power") {
+    return {
+      kind,
+      power: source.draw(element(["²", "³"] as const)),
+      unit: source.draw(element(MEASURED_ALONE)),
+    };
+  }
+
+  return { kind, per: source.draw(element(PER_UNITS)), unit: source.draw(element(UNIT_READINGS)) };
+};
+
+/**
+ * How many cases {@link aloneCase} draws.
+ */
+const ALONE_CASES =
+  UNIT_READINGS.length + MEASURED_ALONE.length * 2 + UNIT_READINGS.length * PER_UNITS.length;
+
+/**
+ * Every full-width form of an ASCII character, U+FF01 to U+FF5E.
+ */
+const fullWidthCase: Gen<number> = int(0xff_01, 0xff_5e);
+
+describe("a unit alone and a full-width form", () => {
+  it.effect(
+    `say a text that is a unit's abbreviation of two letters or more alone by its plural name, squared, cubed or per another: ${String(ALONE_CASES)} cases`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(aloneCase, ALONE_CASES),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "20 units alone, 6 measures squared and cubed, 20 units per second, hour, minute and milliliter",
+              caseHang,
+              concurrency: availableParallelism(),
+              coverage: requiredInSpace<"unit" | "power" | "rate">(["unit", "power", "rate"]),
+              generator: aloneCase,
+              literal: (drawn) => JSON.stringify(drawn),
+              oracle: {
+                kind: "specification",
+                name: "English measures: a choice naming a unit is the unit's plural name (“cm” centimeters, “ft²” square feet, “km/h” kilometers per hour); a letter alone is a letter",
+              },
+              suite: "plate/speech/read/unit-alone",
+            },
+            (drawn, c) =>
+              Effect.sync(() => {
+                c.note(drawn.kind);
+                if (drawn.kind === "power") {
+                  const [written, words] = drawn.unit;
+                  const scale = drawn.power === "²" ? "Square" : "Cubic";
+                  says(`${written}${drawn.power}`, `${scale} ${words}.`);
+                  return;
+                }
+
+                const [written, , several] = drawn.unit;
+                const named = `${several.charAt(0).toUpperCase()}${several.slice(1)}`;
+                if (drawn.kind === "rate") {
+                  const [perWritten, perSaid] = drawn.per;
+                  says(`${written}/${perWritten}`, `${named} per ${perSaid}.`);
+                } else if (written.length > 1) {
+                  says(written, `${named}.`);
+                } else {
+                  says(written, `${written.toUpperCase()}.`);
+                }
+              }),
+          ),
+        ),
+      ),
+  );
+
+  it.effect("reads every full-width form exactly as its ASCII character: 94 characters", (ctx) =>
+    Effect.andThen(
+      boxHolds(fullWidthCase, 0xff_5e - 0xff_01 + 1),
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "every full-width form U+FF01 to U+FF5E, between two numerals",
+            caseHang,
+            concurrency: availableParallelism(),
+            coverage: requiredInSpace<"said" | "refused">(["said", "refused"]),
+            generator: fullWidthCase,
+            literal: String,
+            oracle: {
+              kind: "universal",
+              name: "Unicode's compatibility decomposition (NFKC): a full-width form is its ASCII character",
+            },
+            suite: "plate/speech/read/full-width",
+          },
+          (code, c) =>
+            Effect.sync(() => {
+              const wide = read(`7 ${String.fromCodePoint(code)} 2`);
+              const narrow = read(`7 ${String.fromCodePoint(code - 0xfe_e0)} 2`);
+              c.note(narrow.ok ? "said" : "refused");
+              assert.deepStrictEqual<unknown>(
+                wide.ok ? wide.script : wide.character,
+                narrow.ok ? narrow.script : narrow.character,
+                String.fromCodePoint(code),
+              );
+            }),
+        ),
+      ),
+    ),
+  );
+});
+
+/**
+ * Every numeral the "s" box writes: 0 to 99, a hundred and a thousand.
+ */
+const pluralCase: Gen<number> = (source) =>
+  source.draw(element([true, false] as const))
+    ? source.draw(int(0, 99))
+    : source.draw(element([100, 1000] as const));
+
+/**
+ * Make number words plural by English's rule, written apart: the last word's "y" to "ies", "x" with
+ * "es", else with "s".
+ *
+ * @param words The words.
+ * @returns Them, plural.
+ */
+const englishPlural = (words: string): string => {
+  if (words.endsWith("y")) {
+    return `${words.slice(0, -1)}ies`;
+  }
+
+  return words.endsWith("x") ? `${words}es` : `${words}s`;
+};
+
+describe("an “s” after a numeral", () => {
+  it.effect(
+    "is refused written straight against it (a plural, the variable or seconds), is seconds spaced, and a decade of tens after an apostrophe: 102 numerals",
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(pluralCase, 102),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "every numeral 0 to 99, 100 and 1000, with “s” written against it, spaced, and after an apostrophe",
+              caseHang,
+              concurrency: availableParallelism(),
+              coverage: requiredInSpace<"refused" | "decade">(["refused", "decade"]),
+              generator: pluralCase,
+              literal: String,
+              oracle: {
+                kind: "specification",
+                name: "English: “4s” may be fours, four S or four seconds, and no rule tells which; a spaced “s” after a number is seconds; “the '80s” is the eighties",
+              },
+              suite: "plate/speech/read/plurals",
+            },
+            (n, c) =>
+              Effect.sync(() => {
+                refuses(`Count by ${n}s.`, `${n}s`);
+                says(
+                  `Wait ${n} s.`,
+                  `Wait ${saidWords(`${n}`)} ${n === 1 ? "second" : "seconds"}.`,
+                );
+                if (n >= 10 && n < 100 && n % 10 === 0) {
+                  c.note("decade");
+                  says(`In the '${n}s`, `In the ${englishPlural(saidWords(`${n}`))}.`);
+                } else {
+                  c.note("refused");
+                  refuses(`In the '${n}s`, `${n}s`);
+                }
+              }),
+          ),
+        ),
+      ),
+  );
+});
+
 describe("a minus sign", () => {
   it.effect(
     `is "minus" after every operand, written U+2212 or as a spaced hyphen-minus, and "negative" wherever no operand ends before it: ${String(MINUS_CASES)} cases`,
@@ -977,10 +1424,10 @@ describe("each rule family", () => {
     says("centimeters (cm)", "Centimeters, C M.");
     says("50%", "Fifty percent.");
     says("30° F", "Thirty degrees Fahrenheit.");
-    refuses("5 s", "s");
+    says("5 s", "Five seconds.");
     refuses("3 kg box", "kg");
     refuses("4 in. Then add 2.", "in");
-    refuses("cm", "cm");
+    refuses("Draw cm here.", "cm");
   });
 
   it("says grouping by what it holds", () => {
@@ -1108,7 +1555,7 @@ describe("each rule family", () => {
     says("Add 2ab and 5c.", "Add two A B and five C.");
     says("A rope is 5cm long.", "A rope is five centimeters long.");
     says("Lunch is at 8am.", "Lunch is at eight a.m.");
-    refuses("Drive 3mph.", "mph");
+    says("Drive 3mph.", "Drive three miles per hour.");
     says("Find 2abc.", "Find two A B C.");
     refuses("Buy 3apples.", "3apples");
   });
@@ -1168,6 +1615,89 @@ describe("each rule family", () => {
     says("Put 2 in the box.", "Put two in the box.");
     says("There are 3 in all.", "There are three in all.");
     says("It is 2 in.", "It is two inches.");
+  });
+
+  it("says the answer words in capitals and refuses every other run", () => {
+    says("TRUE or FALSE?", "True or false?");
+    says("Answer YES or NO.", "Answer yes or no.");
+    refuses("Mark NO2.", "NO");
+    refuses("Mark 3YES.", "YES");
+    refuses("Is it OK?", "OK");
+  });
+
+  it("pauses at an ellipsis, saying nothing, and drops format characters", () => {
+    says("Choose…", "Choose.");
+    says("Then…?", "Then?");
+    refuses("Wait… then add 2.", "…");
+    refuses("Count 1, 2, …, 10.", "…");
+    refuses("1 + 2 + … + 10", "…");
+    refuses("Pages 1…5", "…");
+    says("co\u00ADoperate", "Cooperate.");
+    says("7\u2060 + 2", "Seven plus two.");
+  });
+
+  it("refuses “pt” after a number, points or pints", () => {
+    refuses("It is 2 pt.", "pt");
+  });
+
+  it("refuses a unit with no number before it in a text that holds more than it", () => {
+    refuses("a gal", "gal");
+    refuses("Find the mph.", "mph");
+    refuses("Speed ft/s", "ft/s");
+    refuses("and/or", "and/or");
+  });
+
+  it("reads “in” after a grouped number as the word before any word but a dimension", () => {
+    says(
+      "Write 47,615 in expanded form.",
+      "Write forty-seven thousand six hundred fifteen in expanded form.",
+    );
+    refuses("It is 2,000 in tall.", "in");
+    refuses("Kim is 2 in tall.", "in");
+  });
+
+  it("refuses a decade not of a year's tens", () => {
+    refuses("the 1995s", "1995s");
+    refuses("the 0990s", "0990s");
+  });
+
+  it("says a word written with a hyphen at its end as a prefix, the word", () => {
+    says("The prefix re- means again.", "The prefix re means again.");
+    says("pre-, post-", "Pre, post.");
+    says("Add “un-” to it.", "Add un to it.");
+    says("It starts with dis-.", "It starts with dis.");
+    says("The prefix re– means again.", "The prefix re means again.");
+    says("trans- (across)", "Trans, across.");
+    says("a well-known rule", "A well-known rule.");
+  });
+
+  it("refuses a power written flat after a unit", () => {
+    refuses("It is 5 cm2.", "cm");
+    refuses("It is 9.8 m/s2.", "m/s");
+    refuses("It is 9.8 m/s 2.", "m/s");
+    refuses("It is 5 m2.", "m");
+    says("It is 5 m².", "It is five square meters.");
+    refuses("the 200s", "200s");
+  });
+
+  it("refuses a sign standing as an entry of its own", () => {
+    refuses("+, -, x, ÷", "-");
+    refuses("-", "-");
+    refuses("Pick one: 1, −, 3", "−");
+    refuses("+, –, x", "–");
+    says("+", "Plus.");
+    refuses("( - )", "-");
+    refuses("[+, -]", "-");
+    refuses("+; -; x", "-");
+    says("Find 7 − 2.", "Find seven minus two.");
+  });
+
+  it("never drops a dash unsaid", () => {
+    refuses("– 3", "–");
+    says("It most nearly means—", "It most nearly means,.");
+    says("x – 3", "X minus three.");
+    says("pages 4–9", "Pages four to nine.");
+    says("He waited — then left.", "He waited, then left.");
   });
 
   it("refuses a text with nothing to say, naming no character", () => {

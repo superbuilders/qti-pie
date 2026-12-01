@@ -23,6 +23,7 @@
     "./codec": "./src/codec/values.ts",
     "./rich-text": "./src/rich-text/xhtml.ts",
     "./speech/key": "./src/speech/key.ts",
+    "./speech/pictures": "./src/speech/pictures.ts",
     "./speech/qc": "./src/speech/qc.ts",
     "./speech/read": "./src/speech/read.ts",
     "./speech/said": "./src/speech/said.ts",

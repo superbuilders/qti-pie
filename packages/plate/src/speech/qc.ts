@@ -306,6 +306,22 @@ export const qcOf = (document: SourceDocument): readonly Refusal[] => {
         });
         break;
       }
+      case "embed": {
+        refusals.push({
+          law: "sayable",
+          path: finding.path,
+          why: "an iframe shows another page, whose words no reading of this document holds",
+        });
+        break;
+      }
+      case "placeholder": {
+        refusals.push({
+          law: "sayable",
+          path: finding.path,
+          why: "an image's alt is a placeholder, a reference or a file name, no text alternative (WCAG 2.2 F30)",
+        });
+        break;
+      }
       case "object": {
         refusals.push({
           law: "sayable",

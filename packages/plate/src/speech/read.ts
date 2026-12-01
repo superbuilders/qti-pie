@@ -5,8 +5,8 @@
  * the candidate hears.
  *
  * - **Numbers** are said in American English with no "and" and the tens and ones hyphenated ("one
- *   hundred five", "three hundred fifty-eight"), below a million; a year after "year" or "years" by
- *   its hundreds ("nineteen eighty-four"), a day after a month by its ordinal ("May third").
+ *   hundred five", "three hundred fifty-eight"), below a trillion; a year after "year" or "years"
+ *   by its hundreds ("nineteen eighty-four"), a day after a month by its ordinal ("May third").
  * - **Signs**: `+` is "plus", `−` and `-` "minus" between operands and "negative" on a number that
  *   follows none, `×` "times", `÷` "divided by", `=` "equals" ("equal" in a question asked with
  *   "do" or "does"), `<` "is less than", `>` "is greater than", `≤`, `≥` and `≠` in words; a dash
@@ -23,7 +23,14 @@
  * - **Units** in full after a number, singular after one ("1 kg" "one kilogram", "5 mL" "five
  *   milliliters", "4 cm²" "four square centimeters"), and a unit's abbreviation in parentheses
  *   after its words by its letters ("centimeters (cm)" "centimeters, C M"); "in" is inches only
- *   where it ends its sentence or phrase.
+ *   where it ends its sentence or phrase; a rate by "per" ("5 ft/s" "five feet per second").
+ * - **A decade**: of a four-digit year ("1990s" "nineteen nineties"), or of its last two digits after
+ *   an apostrophe ("the '80s" "the eighties"); any other "s" written straight against a number may
+ *   be a plural, the variable or seconds ("4s", "10s"), and is refused, as is a power written flat
+ *   after a unit ("cm2", "m/s2") and a sign standing as an entry of its own ("+, -, x"). The answer
+ *   words in capitals ("TRUE", "FALSE", "YES", "NO"), said as words; an ellipsis ("…") ending a
+ *   text or a sentence after a word is a pause said as nothing (anywhere else it is refused), and a
+ *   format character (a soft hyphen, a joiner) is dropped.
  * - **Grouping**: around mathematics "(" is "open parenthesis", ")" "close parenthesis", "[" "open
  *   bracket", "]" "close bracket", each set off by commas; around words a pause ("Shelf widths
  *   (inches)" is "Shelf widths, inches"); a point "(2, 3)" by its parentheses; a root and an
@@ -152,6 +159,9 @@ interface Pieces {
   readonly pause: { readonly kind: "pause"; readonly text: string };
   readonly phrase: { readonly kind: "phrase"; readonly text: string };
   readonly primed: { readonly kind: "primed"; readonly text: string };
+  readonly rate: { readonly kind: "rate"; readonly text: string };
+  readonly prefix: { readonly kind: "prefix" };
+  readonly decade: { readonly kind: "decade"; readonly text: string; readonly year: number };
   readonly ratio: {
     readonly kind: "ratio";
     readonly text: string;
@@ -169,7 +179,12 @@ interface Pieces {
   readonly symbol: { readonly kind: "symbol"; readonly text: string };
   readonly time: { readonly kind: "time"; readonly hour: number; readonly minute: number };
   readonly variable: { readonly kind: "variable" };
-  readonly word: { readonly kind: "word"; readonly text: string };
+  readonly word: {
+    readonly kind: "word";
+    readonly text: string;
+    readonly flat: boolean;
+    readonly afterDigit: boolean;
+  };
 }
 
 /**
@@ -225,6 +240,9 @@ type PieceName =
   | "phrase"
   | "primed"
   | "ratio"
+  | "rate"
+  | "prefix"
+  | "decade"
   | "root"
   | "segment"
   | "sign"
@@ -293,7 +311,7 @@ interface Place {
  * arkregex's inference of so many groups is too deep to instantiate.
  */
 const PIECE = regex.as<string, { names: PieceNames }>(
-  "(?<time>[0-9]{1,2}:[0-9]{2})(?![0-9])|(?<ordinal>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:[sS][tT]|[nN][dD]|[rR][dD]|[tT][hH]))(?![A-Za-z])|(?<coefficient>[0-9]+(?![ap]m(?![A-Za-z]))[A-RT-Za-rt-z][a-z]*)(?![A-Za-z0-9'’]|-[A-Za-z])|(?<dollars>\\$(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\\.[0-9]+)?)|(?<decimal>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\\.[0-9]+)(?![0-9])|(?<fraction>[0-9]+\\/[0-9]+)|(?<ratio>[0-9]+(?::| : )[0-9]+)(?![0-9])|(?<number>[0-9]{1,3}(?:,[0-9]{3})+(?![0-9])|[0-9]+)|(?<exponent>⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)|(?<blank>_+|[□☐▢])|(?<phrase>e\\.g\\.|i\\.e\\.|etc\\.|vs\\.|(?:[A-Z]\\.){2,}['’]s(?![A-Za-z])|[A-Z][a-z]{0,3}\\.['’]s(?![A-Za-z])|(?:[A-Z]\\.){2,})|(?<optional>(?<=\\ba)\\(n\\)|(?<=[A-Za-z]{2})\\((?:s|es)\\))|(?<hyphen>(?<=[0-9A-Za-z] ?)[\\-‑](?=[A-Za-z]{2})|(?<=[A-Za-z]{2})[\\-‑](?= ?[0-9A-Za-z]))|(?<sign>[+−×÷=<>≤≥≠–\\-])|(?<group>[()\\[\\]])|(?<root>√)|(?<bar>[|∣])|(?<brace>\\}\\/\\{|[{}])|(?<segment>‾[A-Z]+)|(?<symbol>[∠△π%°&])|(?<primed>(?:[A-Z][′'’]?)*[A-Z][′'’](?:[A-Z][′'’]?)*)(?![A-Za-z])|(?<meridiem>[ap]\\.m\\.|(?<=[0-9] ?)[ap]m(?![A-Za-z]))|(?<variable>𝑎)|(?<word>[A-Za-z]+(?:['’‘‑\\-][A-Za-z]+)*|¢)|(?<pause>[“”\"‘’'—•\\u200b])|(?<mark>[.,?!;](?![A-Za-z])|:(?=\\s|$))|(?<space>\\s+)",
+  "(?<time>[0-9]{1,2}:[0-9]{2})(?![0-9])|(?<ordinal>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:[sS][tT]|[nN][dD]|[rR][dD]|[tT][hH]))(?![A-Za-z])|(?<decade>[0-9]+s)(?![A-Za-z'’])|(?<coefficient>[0-9]+(?![ap]m(?![A-Za-z]))[A-RT-Za-rt-z][a-z]*)(?![A-Za-z0-9'’]|-[A-Za-z])|(?<dollars>\\$(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\\.[0-9]+)?)|(?<decimal>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\\.[0-9]+)(?![0-9])|(?<fraction>[0-9]+\\/[0-9]+)|(?<ratio>[0-9]+(?::| : )[0-9]+)(?![0-9])|(?<number>[0-9]{1,3}(?:,[0-9]{3})+(?![0-9])|[0-9]+)|(?<exponent>⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)|(?<blank>_+|[□☐▢])|(?<phrase>e\\.g\\.|i\\.e\\.|etc\\.|vs\\.|(?:[A-Z]\\.){2,}['’]s(?![A-Za-z])|[A-Z][a-z]{0,3}\\.['’]s(?![A-Za-z])|(?:[A-Z]\\.){2,})|(?<optional>(?<=\\ba)\\(n\\)|(?<=[A-Za-z]{2})\\((?:s|es)\\))|(?<prefix>(?<=[A-Za-z]{2})[\\-–](?=\\s+[A-Za-z]|\\s*[(\\[‘“'\"]|[,.’”]|$))|(?<hyphen>(?<=[0-9A-Za-z] ?)[\\-‑](?=[A-Za-z]{2})|(?<=[A-Za-z]{2})[\\-‑](?= ?[0-9A-Za-z]))|(?<sign>[+−×÷=<>≤≥≠–\\-])|(?<group>[()\\[\\]])|(?<root>√)|(?<bar>[|∣])|(?<brace>\\}\\/\\{|[{}])|(?<segment>‾[A-Z]+)|(?<symbol>[∠△π%°&])|(?<primed>(?:[A-Z][′'’]?)*[A-Z][′'’](?:[A-Z][′'’]?)*)(?![A-Za-z])|(?<meridiem>[ap]\\.m\\.|(?<=[0-9] ?)[ap]m(?![A-Za-z]))|(?<variable>𝑎)|(?<rate>[A-Za-z]+\\/[A-Za-z]+)(?![A-Za-z])|(?<word>[A-Za-z]+(?:['’‘‑\\-][A-Za-z]+)*|¢)|(?<pause>[“”\"‘’'—•…\\u200b])|(?<mark>[.,?!;](?![A-Za-z])|:(?=\\s|$))|(?<space>\\s+)",
   "uy",
 );
 
@@ -313,6 +331,40 @@ const LETTER = regex("[A-Za-z]", "u");
  * ("ab", "sum"); a longer run is a word ("apples").
  */
 const LOWER_RUN = regex("^[a-z]{2,3}$", "u");
+
+/**
+ * A format character (Unicode's category Cf: a soft hyphen, a joiner, a direction mark), which
+ * shows nothing and is dropped; the zero-width space and the zero-width no-break space aside, which
+ * part the words they stand between as a pause and as white space do.
+ */
+const FORMAT = regex("(?![\u200b\uFEFF])\\p{Cf}", "gu");
+
+/**
+ * A full-width form of an ASCII character (U+FF01 to U+FF5E: "＄", "＜"), whose compatibility
+ * decomposition (NFKC) is that character.
+ */
+const FULL_WIDTH = regex("[\uFF01-\uFF5E]", "gu");
+
+/**
+ * How far a full-width form stands above the ASCII character it is compatible with.
+ *
+ * @formatConstant
+ */
+const FULL_WIDTH_OFFSET = 0xfe_e0;
+
+/**
+ * A unit's abbreviation written alone, squared or cubed or not ("cm", "ft²", "cm³"), or a rate of
+ * two ("km/h"): a choice that names a unit.
+ */
+const UNIT_ALONE = regex(
+  "^(?<unit>[A-Za-z]{2,})(?<power>[²³]?)$|^(?<rate>[A-Za-z]+/[A-Za-z]+)$",
+  "u",
+);
+
+/**
+ * A digit, which a unit written straight before ("cm2", "m/s2") makes a power written flat.
+ */
+const DIGIT = regex("^[0-9]$", "u");
 
 /**
  * A letter alone, in lower case.
@@ -455,11 +507,24 @@ const TENS = [
 const SUFFIXES = ["th", "st", "nd", "rd"] as const;
 
 /**
- * The least whole number not said: the words read below a million.
+ * The least whole number not said: the words read below a trillion ("nine hundred ninety-nine
+ * billion …").
  *
  * @formatConstant
  */
-const MILLION = 1_000_000;
+const TRILLION = 1_000_000_000_000;
+
+/**
+ * The scales a number's words name its groups of three digits by, largest first, each with its
+ * value.
+ *
+ * @formatConstant
+ */
+const SCALE_WORDS = [
+  [1_000_000_000, "billion"],
+  [1_000_000, "million"],
+  [1000, "thousand"],
+] as const;
 
 /**
  * The most letters written straight after a number that are said as variables, each by its name
@@ -573,6 +638,30 @@ const READ_UNITS: ReadonlyMap<string, readonly [string, string]> = new Map<
   ["in", ["inch", "inches"]],
   ["N", ["newton", "newtons"]],
   ["J", ["joule", "joules"]],
+]);
+
+/**
+ * The units read after a whole number or a decimal alone ("5 s" "five seconds", "2 gal" "two
+ * gallons", "60 mph" "sixty miles per hour"), never after a fraction or a blank, where a lone
+ * letter is a variable's ("__ s").
+ */
+const NUMBER_UNITS: ReadonlyMap<string, readonly [string, string]> = new Map<
+  string,
+  readonly [string, string]
+>([
+  ["s", ["second", "seconds"]],
+  ["h", ["hour", "hours"]],
+  ["gal", ["gallon", "gallons"]],
+  ["qt", ["quart", "quarts"]],
+  ["mph", ["mile per hour", "miles per hour"]],
+]);
+
+/**
+ * Every unit a word after a number is read as: {@link READ_UNITS} and {@link NUMBER_UNITS}.
+ */
+const WORD_UNITS: ReadonlyMap<string, readonly [string, string]> = new Map([
+  ...READ_UNITS,
+  ...NUMBER_UNITS,
 ]);
 
 /**
@@ -1128,6 +1217,30 @@ const ANGLES: ReadonlySet<string> = new Set(["angle", "angles"]);
 const DIGIT_LEADS: ReadonlySet<string> = new Set(["the", "underlined"]);
 
 /**
+ * The answer words written in capitals ("TRUE or FALSE", "YES"), said as words: no acronym is
+ * written so, and every other run of capitals is refused.
+ */
+const ANSWER_WORDS: ReadonlySet<string> = new Set(["TRUE", "FALSE", "YES", "NO"]);
+
+/**
+ * The words after which "in" after a grouped number is inches' measure, never the word: a
+ * dimension ("2,000 in tall") or what joins one.
+ */
+const DIMENSIONS: ReadonlySet<string> = new Set([
+  "tall",
+  "long",
+  "wide",
+  "high",
+  "deep",
+  "thick",
+  "by",
+  "square",
+  "cubic",
+  "across",
+  "around",
+]);
+
+/**
  * The hyphen that joins a number or a word to the word after it ("3-inch" is "three-inch"), said
  * as part of one word; one with a space on either side ("It is -ab.", "3 -inch") is refused, never
  * glued to a word the text sets apart.
@@ -1200,10 +1313,11 @@ const belowThousand = (n: number): string => {
 };
 
 /**
- * Give the words of a whole number below a million: "one thousand", "six hundred seven",
- * "seventy-six".
+ * Give the words of a whole number below a trillion: each group of three digits by its scale
+ * ({@link SCALE_WORDS}), a group of none unsaid: "one thousand", "six hundred seven",
+ * "seventy-six", "two million five", "three billion".
  *
- * @param n A whole number from 0 to 999,999.
+ * @param n A whole number from 0 to 999,999,999,999.
  * @returns Its words.
  */
 const numberWords = (n: number): string => {
@@ -1211,16 +1325,20 @@ const numberWords = (n: number): string => {
     return belowThousand(n);
   }
 
-  const thousands = `${belowThousand(Math.floor(n / 1000))} thousand`;
+  const groups = SCALE_WORDS.flatMap(([value, word]): readonly string[] => {
+    const group = Math.floor(n / value) % 1000;
+    return group === 0 ? [] : [`${belowThousand(group)} ${word}`];
+  });
+  const rest = n % 1000;
 
-  return n % 1000 === 0 ? thousands : `${thousands} ${belowThousand(n % 1000)}`;
+  return [...groups, ...(rest === 0 ? [] : [belowThousand(rest)])].join(" ");
 };
 
 /**
  * Give the words of a whole number's ordinal: its cardinal's words with the last one made ordinal
  * ("21" is "twenty-first", "100" "one hundredth", "12" "twelfth").
  *
- * @param n A whole number from 1 to 999,999.
+ * @param n A whole number from 1 to 999,999,999,999.
  * @returns Its ordinal's words.
  */
 const ordinalWords = (n: number): string => {
@@ -1277,6 +1395,47 @@ const yearWords = (year: number): string => {
   const rest = year % 100;
 
   return `${numberWords(Math.floor(year / 100))} ${rest === 0 ? "hundred" : minutesOf(rest)}`;
+};
+
+/**
+ * Make a number's words plural, its last word as English makes it: "y" to "ies" ("twenties"), "x"
+ * with "es" ("sixes"), else with "s" ("fives", "hundreds").
+ *
+ * @param words The number's words.
+ * @returns Them, plural.
+ */
+const pluralOf = (words: string): string => {
+  if (words.endsWith("y")) {
+    return `${words.slice(0, -1)}ies`;
+  }
+
+  return words.endsWith("x") ? `${words}es` : `${words}s`;
+};
+
+/**
+ * Give a decade's words, its first year's words made plural ("1990s" is "nineteen nineties",
+ * "1900s" "nineteen hundreds", "2000s" "two thousands").
+ *
+ * @param year The decade's first year, 1100 to 2090.
+ * @returns Its words.
+ */
+const decadeWords = (year: number): string => pluralOf(yearWords(year));
+
+/**
+ * Give a rate's units ("ft/s"), the unit counted and the unit it is counted per, where both are
+ * units a word after a number is read as ({@link WORD_UNITS}).
+ *
+ * @param piece The rate.
+ * @returns Its two units' words, or none.
+ */
+const rateUnitsOf = (
+  piece: Readonly<{ text: string }>,
+): readonly [readonly [string, string], readonly [string, string]] | undefined => {
+  const [counted, per] = piece.text.split("/");
+  const top = WORD_UNITS.get(counted ?? "");
+  const bottom = WORD_UNITS.get(per ?? "");
+
+  return top === undefined || bottom === undefined ? undefined : [top, bottom];
 };
 
 /**
@@ -1416,7 +1575,8 @@ const isMonomial = (pieces: readonly Piece[]): boolean =>
  */
 const isOperand = (piece: Piece | undefined): boolean =>
   isTerm(piece) ||
-  (piece?.kind === "word" && (READ_UNITS.has(piece.text) || UNIT_NAMES.has(lowerOf(piece)))) ||
+  (piece?.kind === "word" && (WORD_UNITS.has(piece.text) || UNIT_NAMES.has(lowerOf(piece)))) ||
+  piece?.kind === "rate" ||
   piece?.kind === "exponent" ||
   isClosing(piece) ||
   (piece?.kind === "bar" && !piece.opens) ||
@@ -1576,7 +1736,8 @@ const isUnitName = (word: string): boolean => {
 
 /**
  * Give the unit a word is read as where it stands: an abbreviation of {@link READ_UNITS} right
- * after a number, a decimal, a fraction or a blank ("in" only before a mark or the end).
+ * after a number, a decimal, a fraction or a blank ("in" only before a mark or the end), or of
+ * {@link NUMBER_UNITS} right after a number or a decimal.
  *
  * @param piece The word.
  * @param before The piece before it.
@@ -1587,10 +1748,15 @@ const unitOf = (
   piece: PieceOf<"word">,
   before: Piece | undefined,
   after: Piece | undefined,
-): readonly [string, string] | undefined =>
-  isOf(before, MEASURED) && (piece.text !== "in" || isMarkOrEnd(after))
-    ? READ_UNITS.get(piece.text)
-    : undefined;
+): readonly [string, string] | undefined => {
+  if (!isOf(before, MEASURED) || (piece.text === "in" && !isMarkOrEnd(after))) {
+    return undefined;
+  }
+
+  const afterNumber = before?.kind === "number" || before?.kind === "decimal";
+
+  return READ_UNITS.get(piece.text) ?? (afterNumber ? NUMBER_UNITS.get(piece.text) : undefined);
+};
 
 /**
  * Tell whether a word after a number is the number's unit, which never starts a sentence of its own
@@ -1798,6 +1964,7 @@ const TEXTS: Shown = {
   blank: () => "__",
   brace: (piece) => piece.text,
   coefficient: (piece) => `${piece.value}${piece.letters}`,
+  decade: (piece) => piece.text,
   decimal: (piece) => piece.text,
   digits: (piece) => piece.text,
   dollars: (piece) => piece.text,
@@ -1812,7 +1979,9 @@ const TEXTS: Shown = {
   ordinal: (piece) => `${piece.value}${piece.suffix}`,
   pause: (piece) => piece.text,
   phrase: (piece) => piece.text,
+  prefix: () => "-",
   primed: (piece) => piece.text,
+  rate: (piece) => piece.text,
   ratio: (piece) => piece.text,
   root: (piece) => piece.text,
   segment: (piece) => piece.text,
@@ -1891,9 +2060,10 @@ const isUnreadAbbreviation = (text: string, before: Piece | undefined): boolean 
  * Tell whether "in" may be inches or the word. After a number, a decimal or a fraction it is inches
  * only where it ends its sentence or phrase ({@link unitOf}) or is squared or cubed ("4 in²"), and
  * the word only before a determiner or "all" ({@link IN_LEADS}: "Put 2 in the box.", "3 in all") or
- * a number, which no inches precede ("the 4 in 4,512"); anywhere else there ("2 in tall", "4 in by
- * 6 in") it may be either, and so it is before a mark the unit does not read. Elsewhere it may be
- * either only as a text's one word.
+ * a number, which no inches precede ("the 4 in 4,512"), or, after a number grouped by commas, any
+ * word but a dimension ({@link DIMENSIONS}: "47,615 in expanded form"); anywhere else there ("2 in
+ * tall", "4 in by 6 in") it may be either, and so it is before a mark the unit does not read.
+ * Elsewhere it may be either only as a text's one word.
  *
  * @param text The word.
  * @param around The pieces around it.
@@ -1908,9 +2078,16 @@ const isInchesOrWord = (text: string, around: Around): boolean => {
     return around.words === 1;
   }
 
+  const grouped =
+    around.before?.kind === "number" &&
+    around.before.written.includes(",") &&
+    around.after?.kind === "word" &&
+    !DIMENSIONS.has(lowerOf(around.after));
+
   return (
     isMarkOrEnd(around.after) ||
     (around.after?.kind !== "exponent" &&
+      !grouped &&
       !isOf(around.after, NUMERALS) &&
       !IN_LEADS.has(lowerOf(around.after)))
   );
@@ -1964,10 +2141,131 @@ const isNounAfterMeasure = (after: Piece | undefined): boolean =>
   after?.kind === "word" && !AFTER_AMOUNT.has(lowerOf(after)) && !AFTER_MEASURE.has(lowerOf(after));
 
 /**
+ * Tell whether a word is an answer word standing alone ({@link ANSWER_WORDS}), no digit written
+ * against it ("NO2", "3YES" are runs of capitals, refused).
+ *
+ * @param piece The word.
+ * @returns Whether it is.
+ */
+const isAnswerWord = (piece: PieceOf<"word">): boolean =>
+  ANSWER_WORDS.has(piece.text) && !piece.flat && !piece.afterDigit;
+
+/**
+ * Tell whether an ellipsis stands where it is a pause said as nothing: at the text's end, or right
+ * after a word before a sentence's end ("Choose…", "Then…?"); anywhere else ("1, 2, …, 10", "1 + …
+ *
+ * - 10", "1…5") it stands for terms a voice would have to guess.
+ *
+ * @param before The piece before it.
+ * @param after The piece after it.
+ * @returns Whether it does.
+ */
+const isTrailingEllipsis = (before: Piece | undefined, after: Piece | undefined): boolean =>
+  after === undefined ||
+  (before?.kind === "word" && after.kind === "mark" && SENTENCE_ENDS.has(after.mark));
+
+/**
+ * Tell whether a numeral with "s" written straight against it is a decade: a four-digit year's
+ * tens from 1100 to 2090 ("1990s"), or two digits of tens after an apostrophe ("'80s"). Any other
+ * ("4s", "10s", "1995s") may be a plural, the variable s or seconds.
+ *
+ * @param piece The numeral.
+ * @param before The piece before it.
+ * @returns Whether it is.
+ */
+const isDecade = (piece: PieceOf<"decade">, before: Piece | undefined): boolean => {
+  const digits = piece.text.length - 1;
+  if (piece.year % 10 !== 0) {
+    return false;
+  }
+
+  if (digits === 4) {
+    return piece.year >= 1100 && piece.year < 2100;
+  }
+
+  return (
+    digits === 2 && piece.year >= 10 && before?.kind === "pause" && FEET_AND_INCHES.has(before.text)
+  );
+};
+
+/**
+ * The signs a lone entry of is refused ({@link isLoneEntry}): the minus signs and the en dash,
+ * which alone a voice would say "negative" for or drop; any other sign alone is its name, as
+ * written ("+" "plus").
+ */
+const LONE_MINUS: ReadonlySet<string> = new Set(["−", "-", "–"]);
+
+/**
+ * The marks that part the entries of a list: a comma, a semicolon.
+ */
+const ENTRY_MARKS: ReadonlySet<string> = new Set([",", ";"]);
+
+/**
+ * Tell whether a sign stands as an entry of its own: between the text's start, a separator
+ * ({@link ENTRY_MARKS}) or an opening group before it and the text's end, a separator or a closing
+ * group after it ("+, -, x, ÷", "+; -", "( - )", "[+, -]", "-"), an operation's name a voice would
+ * guess.
+ *
+ * @param before The piece before the sign.
+ * @param after The piece after it.
+ * @returns Whether it does.
+ */
+const isLoneEntry = (before: Piece | undefined, after: Piece | undefined): boolean =>
+  (before === undefined ||
+    (before.kind === "mark" && ENTRY_MARKS.has(before.mark)) ||
+    isOpening(before)) &&
+  (after === undefined ||
+    (after.kind === "mark" && ENTRY_MARKS.has(after.mark)) ||
+    isClosing(after));
+
+/**
+ * Tell whether an en dash stands where it can only be a number's lost sign: with nothing before it
+ * that ends a phrase or an operand (the text's start, a mark, a sign, an opening group) and a term
+ * after it ("– 3", "(– x)"), where it would go unsaid. Anywhere else it reads as a range's "to",
+ * an operation's "minus" or a dash's pause, as written.
+ *
+ * @param before The piece before it.
+ * @param after The piece after it.
+ * @returns Whether it does.
+ */
+const isEnDashSign = (before: Piece | undefined, after: Piece | undefined): boolean =>
+  (isMarkOrEnd(before) || before?.kind === "sign" || isOpening(before)) && isTerm(after);
+
+/**
+ * Tell whether a unit is written straight before a digit, a power written flat ("cm2", "5 m2"): a
+ * unit's abbreviation of two letters or more anywhere, a lone letter only where it is read as a
+ * unit there ({@link unitOf}; alone, "m2" may be a variable and its index); never "in", also the
+ * word ("7in7").
+ *
+ * @param piece The word.
+ * @param before The piece before it.
+ * @param after The piece after it.
+ * @returns Whether it is.
+ */
+const isFlatPower = (
+  piece: PieceOf<"word">,
+  before: Piece | undefined,
+  after: Piece | undefined,
+): boolean => {
+  if (!piece.flat) {
+    return false;
+  }
+
+  if (piece.text === "in") {
+    return false;
+  }
+
+  return piece.text.length > 1
+    ? WORD_UNITS.has(piece.text) || MEASURES.has(piece.text)
+    : unitOf(piece, before, after) !== undefined;
+};
+
+/**
  * Tell whether a word has no one reading where it stands. A run of capitals has one only where it
  * names points ({@link namedOf}: "triangle PQR"), read letter by letter; anywhere else it may be an
  * acronym a voice reads as a word or by its letters ("TV", "NASA"), and is refused. Letters or
- * names joined by a hyphen ("A-B") have none: a segment, a range or a minus. A unit's abbreviation
+ * names joined by a hyphen ("A-B") have none: a segment, a range or a minus; nor has a unit written
+ * straight before a digit ("cm2"), a power written flat. A unit's abbreviation
  * opening a group has one only after the unit's words ("centimeters (cm)"); a unit read where it
  * stands has one but before a word it may describe ("a 3 kg box"). Else none has: "I" after a
  * capitalized word, being maybe a Roman numeral ("Volume I"), but after "Quadrant"; a unit's
@@ -1983,8 +2281,12 @@ const isWordRefused = (piece: PieceOf<"word">, around: Around): boolean => {
   const { text } = piece;
   const { after, before, beforeBefore } = around;
   const abbreviation = isAbbreviationThere(text, after);
+  if (isFlatPower(piece, before, after)) {
+    return true;
+  }
+
   if (SHOUTED.test(text)) {
-    return !(NAME.test(text) && isNamed(around.named, text));
+    return !(NAME.test(text) && isNamed(around.named, text)) && !isAnswerWord(piece);
   }
 
   if (isLettersHyphenated(text)) {
@@ -2065,21 +2367,21 @@ const isDegreeBeforeNoun = (piece: PieceOf<"symbol">, after: Piece | undefined):
 };
 
 /**
- * Tell whether a fraction has no one reading: a part of a million or more, or a denominator with
+ * Tell whether a fraction has no one reading: a part of a trillion or more, or a denominator with
  * no ordinal part (0 or 1) or above a hundred and no thousand ("3/120" may be heard as "300/20").
  *
  * @param piece The fraction.
  * @returns Whether it is refused.
  */
 const isFractionRefused = (piece: PieceOf<"fraction">): boolean =>
-  piece.numerator >= MILLION ||
+  piece.numerator >= TRILLION ||
   piece.denominator < 2 ||
-  piece.denominator >= MILLION ||
+  piece.denominator >= TRILLION ||
   (piece.denominator > 100 && piece.denominator !== 1000);
 
 /**
  * Whether each piece has no one reading where it stands, and is refused rather than guessed: a
- * number of a million or more; a fraction as {@link isFractionRefused} says; an ordinal whose
+ * number of a trillion or more; a fraction as {@link isFractionRefused} says; an ordinal whose
  * suffix is not its number's in lower case ("1th", "3ST"); a time whose hour is not 1 to 12 or
  * whose minutes pass 59; dollars whose cents are not two digits ("$2.5") or before a noun
  * ({@link
@@ -2096,12 +2398,13 @@ const REFUSALS: ByKind<Around, boolean> = {
   bar: () => false,
   blank: () => false,
   brace: () => false,
-  coefficient: (piece) => piece.value >= MILLION || piece.letters.length > MOST_VARIABLES,
-  decimal: (piece) => piece.whole >= MILLION,
+  coefficient: (piece) => piece.value >= TRILLION || piece.letters.length > MOST_VARIABLES,
+  decade: (piece, { before }) => !isDecade(piece, before),
+  decimal: (piece) => piece.whole >= TRILLION,
   digits: () => false,
   dollars: (piece, around) =>
     (piece.cents !== undefined && piece.cents.length !== 2) ||
-    piece.value >= MILLION ||
+    piece.value >= TRILLION ||
     isAmountBeforeNoun(piece, around.after),
   exponent: isExponentRefused,
   fraction: isFractionRefused,
@@ -2114,18 +2417,26 @@ const REFUSALS: ByKind<Around, boolean> = {
       before?.kind === "time" ||
       (before?.kind === "number" && before.value >= 1 && before.value <= 12)
     ),
-  number: (piece) => piece.value >= MILLION || LEADING_ZERO.test(piece.written),
+  number: (piece) => piece.value >= TRILLION || LEADING_ZERO.test(piece.written),
   optional: () => false,
   ordinal: (piece) =>
-    piece.value === 0 || piece.value >= MILLION || piece.suffix !== suffixOf(piece.value),
-  pause: (piece, { before }) =>
-    (before?.kind === "number" || isLoneLetter(before)) && FEET_AND_INCHES.has(piece.text),
+    piece.value === 0 || piece.value >= TRILLION || piece.suffix !== suffixOf(piece.value),
+  pause: (piece, { after, before }) =>
+    ((before?.kind === "number" || isLoneLetter(before)) && FEET_AND_INCHES.has(piece.text)) ||
+    (piece.text === "…" && !isTrailingEllipsis(before, after)),
   phrase: () => false,
+  prefix: () => false,
   primed: () => false,
-  ratio: (piece) => piece.left >= MILLION || piece.right >= MILLION,
+  rate: (piece, { after, before }) =>
+    !(before?.kind === "number" || before?.kind === "decimal") ||
+    rateUnitsOf(piece) === undefined ||
+    isOf(after, NUMERALS),
+  ratio: (piece) => piece.left >= TRILLION || piece.right >= TRILLION,
   root: () => false,
   segment: () => false,
-  sign: () => false,
+  sign: (piece, { after, before }) =>
+    (LONE_MINUS.has(piece.sign) && isLoneEntry(before, after)) ||
+    (piece.sign === "–" && isEnDashSign(before, after)),
   symbol: (piece, around) => isDegreeBeforeNoun(piece, around.after),
   time: (piece) => piece.hour < 1 || piece.hour > 12 || piece.minute >= 60,
   variable: () => false,
@@ -2250,6 +2561,9 @@ const BUILDERS: readonly (readonly [PieceName, Builder])[] = [
       return { kind: "ratio", left: valueOf(left?.trim()), right: valueOf(right?.trim()), text };
     },
   ],
+  ["rate", (text) => ({ kind: "rate", text })],
+  ["prefix", () => ({ kind: "prefix" })],
+  ["decade", (text) => ({ kind: "decade", text, year: Number(text.slice(0, -1)) })],
   ["root", (text) => ({ kind: "root", text })],
   ["bar", () => ({ kind: "bar", opens: true, quantity: false })],
   [
@@ -2270,7 +2584,15 @@ const BUILDERS: readonly (readonly [PieceName, Builder])[] = [
     }),
   ],
   ["pause", (text) => ({ kind: "pause", text })],
-  ["word", (text) => ({ kind: "word", text })],
+  [
+    "word",
+    (text, { at, end, shown }) => ({
+      afterDigit: at > 0 && DIGIT.test(shown.slice(at - 1, at)),
+      flat: DIGIT.test(shown.slice(end, end + 1)),
+      kind: "word",
+      text,
+    }),
+  ],
   [
     "mark",
     (text, { end, shown }) => ({
@@ -2907,7 +3229,7 @@ const isRunBesideSign = (pieces: readonly Piece[], at: number): boolean => {
     besideSign &&
     !verb &&
     LOWER_RUN.test(piece.text) &&
-    !READ_UNITS.has(piece.text) &&
+    !WORD_UNITS.has(piece.text) &&
     !isUnitName(piece.text)
   );
 };
@@ -3178,7 +3500,7 @@ const scopedOf = (shown: string, pieces: readonly Piece[]): Told => {
  */
 const isUnitLetters = (letters: string): boolean =>
   letters.length > 1 &&
-  (READ_UNITS.has(letters) || UNREAD.has(letters.toLowerCase()) || isUnitName(letters));
+  (WORD_UNITS.has(letters) || UNREAD.has(letters.toLowerCase()) || isUnitName(letters));
 
 /**
  * Give a coefficient whose letters are a unit's ({@link isUnitLetters}) as its number and its
@@ -3191,29 +3513,36 @@ const unitSplit = (piece: Piece): readonly Piece[] =>
   piece.kind === "coefficient" && isUnitLetters(piece.letters)
     ? [
         { kind: "number", value: piece.value, written: `${piece.value}` },
-        { kind: "word", text: piece.letters },
+        { afterDigit: true, flat: false, kind: "word", text: piece.letters },
       ]
     : [piece];
 
 /**
  * Cut a text into its pieces, each told what it is where it stands, or refuse it at the first
  * character no rule says, the first piece with no one reading ({@link REFUSALS}) or a shape the
- * rules read two ways ({@link ambiguityOf}).
+ * rules read two ways ({@link ambiguityOf}). Its full-width forms ({@link FULL_WIDTH}) are first
+ * read as the ASCII they are compatible with, and its format characters ({@link FORMAT}) dropped:
+ * they show nothing.
  *
  * @param shown The text.
  * @returns Its pieces, or its refusal.
  */
 const piecesOf = (shown: string): Told => {
   const pieces: Piece[] = [];
+  const text = shown
+    .replaceAll(FULL_WIDTH, (character) =>
+      String.fromCodePoint((character.codePointAt(0) ?? 0) - FULL_WIDTH_OFFSET),
+    )
+    .replaceAll(FORMAT, "");
   PIECE.lastIndex = 0;
-  while (PIECE.lastIndex < shown.length) {
+  while (PIECE.lastIndex < text.length) {
     const at = PIECE.lastIndex;
-    const groups = PIECE.exec(shown)?.groups;
+    const groups = PIECE.exec(text)?.groups;
     if (groups === undefined) {
-      return refused(shown, String.fromCodePoint(shown.codePointAt(at) ?? 0));
+      return refused(shown, String.fromCodePoint(text.codePointAt(at) ?? 0));
     }
 
-    const piece = pieceOf(groups, { at, end: PIECE.lastIndex, shown });
+    const piece = pieceOf(groups, { at, end: PIECE.lastIndex, shown: text });
     if (piece !== undefined) {
       for (const each of unitSplit(piece)) {
         pieces.push(each);
@@ -3279,6 +3608,26 @@ const squareOf = (piece: PieceOf<"word">, place: Place): string | undefined => {
 };
 
 /**
+ * Give the words said for a rate after a number: its counted unit, one or many, "per" and the unit
+ * it is counted per ("5 ft/s" "five feet per second", "1 m/s" "one meter per second").
+ *
+ * @param piece The rate.
+ * @param place Its place.
+ * @returns The words.
+ */
+const rateSaid = (piece: PieceOf<"rate">, place: Place): readonly string[] => {
+  const units = rateUnitsOf(piece);
+  if (units === undefined) {
+    return [piece.text];
+  }
+
+  const [[one, many], [per]] = units;
+  const single = place.before?.kind === "number" && place.before.value === 1;
+
+  return [`${single ? one : many} per ${per}`];
+};
+
+/**
  * Give the words said for a word where it stands: a unit's abbreviation in parentheses by its
  * letters; "I" after "Quadrant" "one"; a temperature scale after a degree's sign nothing (the sign
  * says it); a unit squared or cubed ({@link squareOf}); a unit after a number, one or many; a run
@@ -3322,7 +3671,7 @@ const wordSaid = (piece: PieceOf<"word">, place: Place): readonly string[] => {
     return ["A"];
   }
 
-  return [wordOf(text)];
+  return [isAnswerWord(piece) ? text.toLowerCase() : wordOf(text)];
 };
 
 /**
@@ -3696,6 +4045,8 @@ const SAYERS: ByKind<Place, readonly string[]> = {
   blank: (_, place) => ended("blank", place),
   brace: braceSaid,
   coefficient: coefficientSaid,
+  decade: (piece, place) =>
+    ended(piece.year >= 1100 ? decadeWords(piece.year) : pluralOf(numberWords(piece.year)), place),
   decimal: (piece, place) =>
     ended(
       `${numberWords(piece.whole)} point ${charactersOf(piece.digits).map(digitWord).join(" ")}`,
@@ -3724,11 +4075,13 @@ const SAYERS: ByKind<Place, readonly string[]> = {
   ordinal: (piece, place) => ended(ordinalWords(piece.value), place),
   pause: (piece) => (PAUSES.has(piece.text) ? [","] : []),
   phrase: (piece) => [PHRASES.get(piece.text) ?? piece.text],
+  prefix: () => [],
   primed: (piece) => [
     charactersOf(piece.text)
       .map((character) => (LONE_LETTER.test(character.toLowerCase()) ? character : "prime"))
       .join(" "),
   ],
+  rate: rateSaid,
   ratio: (piece) => [`${numberWords(piece.left)} to ${numberWords(piece.right)}`],
   root: (_, { before }) => [...(isOperand(before) ? ["times"] : []), "the square root of"],
   segment: (piece, { before }) => {
@@ -3819,6 +4172,36 @@ const spokenOf = (pieces: readonly Piece[]): string => {
 };
 
 /**
+ * Give the words of a text that is a unit's abbreviation alone, a choice naming a unit: the unit's
+ * plural name ("cm" "Centimeters.", "kg" "Kilograms."), "square" or "cubic" before it where it is
+ * squared or cubed ("ft²" "Square feet."), a rate by "per" ("km/h" "Kilometers per hour."). A
+ * letter alone ("m", "g") is no such text: alone, it is a letter named. With anything around it the
+ * text is read by every other rule.
+ *
+ * @param text The text.
+ * @returns Its words, or none where it is no unit alone.
+ */
+const unitAloneOf = (text: string): string | undefined => {
+  const groups = UNIT_ALONE.exec(text.trim())?.groups;
+  const units = groups?.rate === undefined ? undefined : rateUnitsOf({ text: groups.rate });
+  if (units !== undefined) {
+    return capitalize(`${units[0][1]} per ${units[1][0]}.`);
+  }
+
+  const unit = groups?.unit ?? "";
+  const power = groups?.power ?? "";
+  if (power === "") {
+    const words = WORD_UNITS.get(unit);
+    return words === undefined || unit === "in" ? undefined : capitalize(`${words[1]}.`);
+  }
+
+  const measure = MEASURES.get(unit);
+  return measure === undefined
+    ? undefined
+    : capitalize(`${power === "³" ? "cubic" : "square"} ${measure}.`);
+};
+
+/**
  * Tell whether a text {@link read} made is a script: what a voice says as written
  * ({@link SAYABLE}). Module-private, so read is the one maker of a {@link Script}; a text with
  * nothing to say (".") is none.
@@ -3840,6 +4223,11 @@ const isScript = (text: string): text is Script => SAYABLE.test(text);
  * @returns Its script, or the character or piece no rule says and the text.
  */
 export const read = (text: string): Read => {
+  const alone = unitAloneOf(text);
+  if (alone !== undefined && isScript(alone)) {
+    return { ok: true, script: alone };
+  }
+
   const told = piecesOf(text);
   if (!told.ok) {
     return told;

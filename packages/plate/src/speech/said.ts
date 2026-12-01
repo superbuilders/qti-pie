@@ -89,6 +89,11 @@ export interface SaidPart {
  * - `inline`: an inline feedback stands inside a sentence (said text after it, or before it with no
  *   sentence's end, outside a choice's or a prompt's label), so the sentence's words depend on
  *   whether the feedback shows;
+ * - `placeholder`: an image's `alt` is no alternative: a placeholder word alone ("image", "picture",
+ *   "spacer", "photo", "graphic", "figure", "illustration", "icon", with an article or "for this
+ *   question" around it), a programming reference ("picture 1", "0001", "img_3") or a file name
+ *   ("chart.jpg", "sales/oct.png"), WCAG 2.2's failure F30;
+ * - `embed`: an `iframe` shows another page, whose words no reading of this document holds;
  * - `object`: an `object` that writes no `type` holds text, which is either a picture's text
  *   alternative or fallback content no page shows, and nothing says which;
  * - `whole`: an item body that shows text says nothing at all, its every part silenced: a silence by
@@ -110,7 +115,9 @@ export interface Finding {
    */
   readonly attribute?: string;
   readonly kind:
+    | "embed"
     | "object"
+    | "placeholder"
     | "alias"
     | "cover"
     | "hidden"
@@ -539,6 +546,94 @@ const optionsOf = (interaction: SourceElement, reached: Reached): readonly strin
 };
 
 /**
+ * The words that, alone, are a placeholder for an image's text alternative, not one (WCAG 2.2
+ * failure F30: "placeholder text such as 'spacer', 'image', or 'picture'"), and the words a tool
+ * leaves where none was written ("alt text", "untitled", "undefined", "null").
+ *
+ * @see https://www.w3.org/WAI/WCAG22/Techniques/failures/F30
+ */
+const placeholderWords: ReadonlySet<string> = new Set([
+  "alt",
+  "alt text",
+  "alternative text",
+  "description",
+  "image description",
+  "insert alt text here",
+  "null",
+  "placeholder",
+  "undefined",
+  "untitled",
+  "image",
+  "picture",
+  "photo",
+  "photograph",
+  "graphic",
+  "figure",
+  "illustration",
+  "icon",
+  "spacer",
+  "img",
+]);
+
+/**
+ * What an authoring tool writes around a placeholder word: brackets or parentheses around it, an
+ * article before it, a number, "for this question", "placeholder", a colon or a closing period
+ * after it.
+ */
+const placeholderFrame = [
+  regex("^[\\[(]\\s*", "u"),
+  regex("\\s*[\\])]$", "u"),
+  regex(":$", "u"),
+  regex(" placeholder$", "u"),
+  regex("^(?:an?|the) ", "u"),
+  regex(" for (?:this|the) question$", "u"),
+  regex(" ?[0-9]+$", "u"),
+  regex("\\.$", "u"),
+] as const;
+
+/**
+ * A file name's extension of an image.
+ */
+const imageExtension = regex("\\.(?:png|jpe?g|gif|svg|webp|bmp|tiff?)$", "u");
+
+/**
+ * A path's separator that only a path writes: a backslash.
+ */
+const pathSeparator = regex("\\\\", "u");
+
+/**
+ * A programming reference: a number written with leading zeros ("0001"), or a word joined to more
+ * by an underscore ("img_3"). A numeral alone ("7", "3/4") is a real alternative of a picture of a
+ * number.
+ */
+const programmingReference = [regex("^0[0-9]+$", "u"), regex("^[a-z]+_[0-9a-z_]+$", "u")] as const;
+
+/**
+ * Whether an image's `alt` is no text alternative but a placeholder, a programming reference or a
+ * file name (WCAG 2.2 failure F30: "filenames ... such as 'Oct.jpg'", programming references such
+ * as "picture 1" and "0001"). An empty `alt` is none of these: it marks a decorative image, said as
+ * nothing.
+ *
+ * @param alt The `alt` as written.
+ * @returns Whether it is one.
+ */
+export const isPlaceholder = (alt: string): boolean => {
+  const text = collapsed(alt).toLowerCase();
+  if (text === "") {
+    return false;
+  }
+
+  const bare = placeholderFrame.reduce((rest, frame) => rest.replace(frame, ""), text);
+  const word = !text.includes(" ") || placeholderWords.has(bare);
+
+  return (
+    placeholderWords.has(bare) ||
+    (word && (imageExtension.test(text) || pathSeparator.test(text))) ||
+    programmingReference.some((reference) => reference.test(text))
+  );
+};
+
+/**
  * The text a QTI element of a run shows in its own way, none for one whose text is its children's:
  * an image's `alt`, a line break's space, an inline answer box's blank, an Inline Choice
  * Interaction's followed by its options ({@link optionsOf}), an End Attempt's `title`, the words
@@ -552,7 +647,14 @@ const optionsOf = (interaction: SourceElement, reached: Reached): readonly strin
 const leafTextOf = (child: SourceElement, name: string, reached: Reached): string | undefined => {
   const { gathered, path } = reached;
   if (name === "img") {
-    return ` ${attributeOf(child, "alt") ?? ""} `;
+    const alt = attributeOf(child, "alt") ?? "";
+    if (isPlaceholder(alt)) {
+      gathered.findings.push({ kind: "placeholder", path });
+
+      return "";
+    }
+
+    return ` ${alt} `;
   }
 
   if (name === "br") {
@@ -886,11 +988,11 @@ const slotPlace = regex("\u0004([^\u0004]*)\u0004", "gu");
 
 /**
  * Resolve each wordless answer box's place in a part's whole text: a box that a formula of the same
- * part draws in its slot (an `mspace` whose `xref` names the box's `id`, MathML 3 section 3.2.7;
- * plate's slots, `#plate/content/math-slots.ts`) is said by that formula's `alttext` and says
- * nothing where it is written; any other is the blank `__` the child sees. A formula of another
- * part, a feedback's, a hidden template's, one under a stated reading or a silence, never says a
- * box of this one.
+ * part draws in its slot
+ * (an `mspace` whose `xref` names the box's `id`, MathML 3 section 3.2.7; plate's slots,
+ * `#plate/content/math-slots.ts`) is said by that formula's `alttext` and says nothing where it is
+ * written; any other is the blank `__` the child sees. A formula of another part, a feedback's, a
+ * hidden template's, one under a stated reading or a silence, never says a box of this one.
  *
  * @param text The part's text with its places.
  * @returns The text as said.
@@ -1046,6 +1148,15 @@ const feedbackChecked = (text: string, at: string, label: boolean, gathered: Gat
 };
 
 /**
+ * The text an image object holds as its text alternative, its text children's, collapsed.
+ *
+ * @param element The object.
+ * @returns Its text.
+ */
+const objectTextOf = (element: SourceElement): string =>
+  collapsed(element.children.map((child) => (child.kind === "text" ? child.text : " ")).join(""));
+
+/**
  * The text a run's child contributes, as the page shows it to the computer's read-aloud, and the
  * findings it holds; a part a choice of the run is said on its own is gathered too.
  *
@@ -1125,6 +1236,10 @@ const runTextOf = (
   }
 
   if (neverShown.has(name)) {
+    if (name === "iframe") {
+      gathered.findings.push({ kind: "embed", path });
+    }
+
     return "";
   }
 
@@ -1139,6 +1254,12 @@ const runTextOf = (
     }
 
     if (!type.startsWith("image/")) {
+      return "";
+    }
+
+    if (isPlaceholder(objectTextOf(child))) {
+      gathered.findings.push({ kind: "placeholder", path });
+
       return "";
     }
   }
@@ -1372,6 +1493,10 @@ const gatherShown = (
   }
 
   if (neverShown.has(name)) {
+    if (name === "iframe") {
+      gathered.findings.push({ kind: "embed", path });
+    }
+
     return;
   }
 

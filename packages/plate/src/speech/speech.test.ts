@@ -26,7 +26,7 @@ import vectors from "#plate/speech/key.vectors.json" with { type: "json" };
 import { manifestRefusals, qcOf } from "#plate/speech/qc.ts";
 import type { Refusal } from "#plate/speech/qc.ts";
 import { read } from "#plate/speech/read.ts";
-import { saidOf } from "#plate/speech/said.ts";
+import { isPlaceholder, saidOf } from "#plate/speech/said.ts";
 import { saidSentences, speechRefusals, voiced } from "#plate/speech/voiced.ts";
 
 /**
@@ -452,6 +452,37 @@ const constructs: readonly Construct[] = [
     name: "an image object whose type is written in capitals",
   },
   {
+    laws: ["sayable"],
+    markup: '<p>See <img src="a.png" alt="Image"/> here.</p>',
+    name: "a placeholder alt (WCAG F30)",
+  },
+  {
+    laws: ["sayable"],
+    markup: '<p>See <img src="c.png" alt="chart.jpg"/> here.</p>',
+    name: "a file name for an alt (WCAG F30)",
+  },
+  {
+    laws: ["sayable"],
+    markup: '<p>See <img src="d.png" alt="[image]"/> here.</p>',
+    name: "a bracketed placeholder alt (WCAG F30)",
+  },
+  {
+    laws: ["sayable"],
+    markup: '<p>See <object data="f.png" type="image/png">image</object> here.</p>',
+    name: "an image object whose text is a placeholder (WCAG F30)",
+  },
+  {
+    laws: ["sayable"],
+    markup: '<p>See <iframe src="page.html"></iframe> here.</p>',
+    name: "an iframe, whose page no reading holds",
+  },
+  {
+    laws: [],
+    markup:
+      '<p>See <img src="a.png" alt="a figure skater on ice"/>, <img src="7.png" alt="7"/>, <img src="y.png" alt="2001"/> and <img src="q.png" alt="3/4"/> here.</p>',
+    name: "real text alternatives: one holding a placeholder word, numerals",
+  },
+  {
     laws: ["english"],
     markup: '<p xml:lang="eng">Read the question.</p>',
     name: "a three-letter language tag that is not en",
@@ -806,6 +837,18 @@ describe("saidOf", () => {
         texts(
           yield* sourceOf(
             itemOf(
+              `<p>Done. <qti-feedback-inline outcome-identifier="F" identifier="x" show-hide="show">See ${formula}</qti-feedback-inline></p><p>Type ${box} here.</p><p>Read <span data-ssml='{"sub":{"alias":"the sum"}}'>${formula}</span> now.</p>`,
+              english,
+              "",
+            ),
+          ),
+        ),
+        ["Done.", "See three plus blank", "Type __ here.", "Read the sum now."],
+      );
+      assert.deepStrictEqual(
+        texts(
+          yield* sourceOf(
+            itemOf(
               `<p>Solve <math xmlns="http://www.w3.org/1998/Math/MathML" alttext="three plus"><mn>3</mn><mo>+</mo><mrow data-qti-suppress-tts="all"><mspace xref="box"/></mrow></math> ${box}</p>`,
               english,
               "",
@@ -1003,6 +1046,51 @@ describe("saidOf", () => {
         );
       }),
   );
+});
+
+describe("isPlaceholder", () => {
+  it("names every WCAG F30 placeholder in every frame a tool writes it in, and no real alternative", () => {
+    const words = [
+      "image",
+      "picture",
+      "photo",
+      "graphic",
+      "figure",
+      "illustration",
+      "icon",
+      "spacer",
+    ];
+    const framed = ["", "a ", "the "].flatMap((article) =>
+      words.flatMap((word) =>
+        ["", " 1", " for this question", "."].flatMap((after) => [
+          `${article}${word}${after}`,
+          `${article}${word}${after}`.charAt(0).toUpperCase() +
+            `${article}${word}${after}`.slice(1),
+        ]),
+      ),
+    );
+    const leaks = [
+      "alt text",
+      "untitled",
+      "undefined",
+      "chart.jpg",
+      "Oct.PNG",
+      "sales\\oct\\top3",
+      "0001",
+      "img_3",
+    ];
+    const real = words.flatMap((word) => [`${word} of a dog`, `a red ${word} frame`]);
+    const numerals = ["", "7", "1/2", "2001", "10-5", "3.5"];
+
+    assert.deepStrictEqual(
+      [...framed, ...leaks].filter((alt) => !isPlaceholder(alt)),
+      [],
+    );
+    assert.deepStrictEqual(
+      [...real, ...numerals].filter((alt) => isPlaceholder(alt)),
+      [],
+    );
+  });
 });
 
 describe("speechKey", () => {
