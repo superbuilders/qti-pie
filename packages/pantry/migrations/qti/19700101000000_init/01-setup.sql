@@ -2498,6 +2498,16 @@ $$;
 
 REVOKE ALL ON FUNCTION "qti"."__row_rp5lkqfypt"("qti"."node_kind", "qti"."__flag_bits_16_llpdtzgaon") FROM PUBLIC;
 
+CREATE FUNCTION "qti"."__row_vlay6tssa5"("p1" "qti"."__flag_bits_16_llpdtzgaon", "p2" "qti"."node_kind") RETURNS "qti"."__flag_bits_16_llpdtzgaon"
+LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
+AS $$
+BEGIN
+  RETURN $1::"qti"."__flag_bits_16_llpdtzgaon" | "pg_catalog"."substring"("qti"."__constant_cq3wms627n"(), ("pg_catalog"."width_bucket"($2::"qti"."node_kind" * 10::bigint, "qti"."__constant_hzp3al4znn"()) - 1) * 16 + 1, 16)::"qti"."__flag_bits_16_llpdtzgaon";
+END
+$$;
+
+REVOKE ALL ON FUNCTION "qti"."__row_vlay6tssa5"("qti"."__flag_bits_16_llpdtzgaon", "qti"."node_kind") FROM PUBLIC;
+
 CREATE DOMAIN "qti"."__node_kind_bits_648_lh43fw4nuo" AS bit(648) CONSTRAINT "check" CHECK (VALUE IS NULL OR (VALUE & "qti"."__node_kind_live_b7rifmc6m4"() = VALUE) IS TRUE);
 
 CREATE DOMAIN "qti"."__position_bits_312_cnr3fptmz4" AS bit(312) CONSTRAINT "check" CHECK (VALUE IS NULL OR (VALUE & "qti"."__position_live_pi53civw33"() = VALUE) IS TRUE);
@@ -2752,6 +2762,16 @@ CREATE DOMAIN "qti"."__text_iyotu5swho" AS "pg_catalog"."text" COLLATE "pg_catal
 
 CREATE DOMAIN "qti"."__text_gke7uypkov" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NULL OR (VALUE ~ '\A[\u0001-\U0010FFFF]?\Z'::"pg_catalog"."text") IS TRUE);
 
+CREATE FUNCTION "qti"."__row_xe6ro2trgp"("p1" "qti"."node_kind", "p2" "qti"."governor", "p3" "qti"."__text_c6iptmtj2x", "p4" "qti"."__text_gke7uypkov", "p5" "qti"."__text_gke7uypkov") RETURNS boolean
+LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
+AS $$
+BEGIN
+  RETURN ($1::"qti"."node_kind" IN (2::smallint, 3::smallint, 4::smallint) OR (false OR NOT "pg_catalog"."width_bucket"($1::"qti"."node_kind", "qti"."__constant_ck6xbijk2a"()) % 2 = 0 AND NOT $1::"qti"."node_kind" IN (7::smallint, 1::smallint, 0::smallint, 9::smallint, 8::smallint, 5::smallint, 6::smallint) OR NULLIF(("qti"."__constant_luys6mkawb"())["pg_catalog"."width_bucket"($1::"qti"."node_kind", "qti"."__constant_hnm2zjjqct"())], (-1)::bigint)::smallint = $2::"qti"."governor")) AND ("pg_catalog"."starts_with"($3::"qti"."__text_c6iptmtj2x", $4::"qti"."__text_gke7uypkov") = true AND ("pg_catalog"."right"($3::"qti"."__text_c6iptmtj2x", "pg_catalog"."char_length"($5::"qti"."__text_gke7uypkov")) = $5::"qti"."__text_gke7uypkov") = true AND $4::"qti"."__text_gke7uypkov" <> ''::"pg_catalog"."text" AND $5::"qti"."__text_gke7uypkov" <> ''::"pg_catalog"."text" OR $3::"qti"."__text_c6iptmtj2x" = ''::"pg_catalog"."text" AND $4::"qti"."__text_gke7uypkov" = ''::"pg_catalog"."text" AND $5::"qti"."__text_gke7uypkov" = ''::"pg_catalog"."text");
+END
+$$;
+
+REVOKE ALL ON FUNCTION "qti"."__row_xe6ro2trgp"("qti"."node_kind", "qti"."governor", "qti"."__text_c6iptmtj2x", "qti"."__text_gke7uypkov", "qti"."__text_gke7uypkov") FROM PUBLIC;
+
 CREATE FUNCTION "qti"."__row_5ny2xgku5g"("p1" "qti"."__text_gke7uypkov") RETURNS boolean
 LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
 AS $$
@@ -2761,16 +2781,6 @@ END
 $$;
 
 REVOKE ALL ON FUNCTION "qti"."__row_5ny2xgku5g"("qti"."__text_gke7uypkov") FROM PUBLIC;
-
-CREATE FUNCTION "qti"."__row_vy7d3c4x52"("p1" "qti"."node_kind", "p2" "qti"."governor", "p3" "qti"."__text_c6iptmtj2x", "p4" "qti"."__text_gke7uypkov", "p5" "qti"."__text_gke7uypkov", "p6" "qti"."__flag_bits_16_llpdtzgaon", "p7" "qti"."__flag_bits_16_llpdtzgaon", "p8" "qti"."__domain_azhscbpabj") RETURNS boolean
-LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
-AS $$
-BEGIN
-  RETURN ($1::"qti"."node_kind" IN (2::smallint, 3::smallint, 4::smallint) OR (false OR NOT "pg_catalog"."width_bucket"($1::"qti"."node_kind", "qti"."__constant_ck6xbijk2a"()) % 2 = 0 AND NOT $1::"qti"."node_kind" IN (7::smallint, 1::smallint, 0::smallint, 9::smallint, 8::smallint, 5::smallint, 6::smallint) OR NULLIF(("qti"."__constant_luys6mkawb"())["pg_catalog"."width_bucket"($1::"qti"."node_kind", "qti"."__constant_hnm2zjjqct"())], (-1)::bigint)::smallint = $2::"qti"."governor")) AND ("pg_catalog"."starts_with"($3::"qti"."__text_c6iptmtj2x", $4::"qti"."__text_gke7uypkov") = true AND ("pg_catalog"."right"($3::"qti"."__text_c6iptmtj2x", "pg_catalog"."char_length"($5::"qti"."__text_gke7uypkov")) = $5::"qti"."__text_gke7uypkov") = true AND $4::"qti"."__text_gke7uypkov" <> ''::"pg_catalog"."text" AND $5::"qti"."__text_gke7uypkov" <> ''::"pg_catalog"."text" OR $3::"qti"."__text_c6iptmtj2x" = ''::"pg_catalog"."text" AND $4::"qti"."__text_gke7uypkov" = ''::"pg_catalog"."text" AND $5::"qti"."__text_gke7uypkov" = ''::"pg_catalog"."text") AND ($6::"qti"."__flag_bits_16_llpdtzgaon" | "pg_catalog"."substring"("qti"."__constant_cq3wms627n"(), ("pg_catalog"."width_bucket"($1::"qti"."node_kind" * 10::bigint, "qti"."__constant_hzp3al4znn"()) - 1) * 16 + 1, 16)::"qti"."__flag_bits_16_llpdtzgaon" = $7::"qti"."__flag_bits_16_llpdtzgaon" OR $8::"qti"."__domain_azhscbpabj" = 0::bigint);
-END
-$$;
-
-REVOKE ALL ON FUNCTION "qti"."__row_vy7d3c4x52"("qti"."node_kind", "qti"."governor", "qti"."__text_c6iptmtj2x", "qti"."__text_gke7uypkov", "qti"."__text_gke7uypkov", "qti"."__flag_bits_16_llpdtzgaon", "qti"."__flag_bits_16_llpdtzgaon", "qti"."__domain_azhscbpabj") FROM PUBLIC;
 
 CREATE DOMAIN "qti"."__text_i4qty2ywff" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NULL OR (VALUE ~ '\A[\u0009\u000A\u000D -\@\[-\uFFFD\U00010000-\U0010FFFF]*\Z'::"pg_catalog"."text") IS TRUE);
 
@@ -3293,6 +3303,10 @@ CREATE TYPE "qti"."__delta_news_comment_7s2nhc6z3c" AS ("package" "pg_catalog"."
 
 REVOKE ALL ON TYPE "qti"."__delta_news_comment_7s2nhc6z3c" FROM PUBLIC;
 
+CREATE TYPE "qti"."__delta_olds_context_node_b7phlkhyoh" AS ("ancestry" bit(16), "kind" smallint, "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "parent_ancestry" bit(16), "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint);
+
+REVOKE ALL ON TYPE "qti"."__delta_olds_context_node_b7phlkhyoh" FROM PUBLIC;
+
 CREATE TYPE "qti"."__delta_news_context_ref_venb7cgiup" AS ("assembly_kind" smallint, "attribute" smallint, "identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "kind" smallint, "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint, "__count" smallint);
 
 REVOKE ALL ON TYPE "qti"."__delta_news_context_ref_venb7cgiup" FROM PUBLIC;
@@ -3792,6 +3806,10 @@ REVOKE ALL ON TYPE "qti"."__delta_olds_operand_of_2t6q4qvg3m" FROM PUBLIC;
 CREATE TYPE "qti"."__delta_olds_other_vocabulary_type_jfmwlx5gol" AS ("package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "type" bigint);
 
 REVOKE ALL ON TYPE "qti"."__delta_olds_other_vocabulary_type_jfmwlx5gol" FROM PUBLIC;
+
+CREATE TYPE "qti"."__delta_olds_outside_feedback_rtj6ojx7xe" AS ("package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint);
+
+REVOKE ALL ON TYPE "qti"."__delta_olds_outside_feedback_rtj6ojx7xe" FROM PUBLIC;
 
 CREATE TYPE "qti"."__delta_news_packaged_template_default_mors7whmz6" AS ("package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "ref" bigint, "start" bigint, "__count" smallint);
 

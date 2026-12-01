@@ -13,6 +13,7 @@ import { Option } from "effect";
 import {
   BindingFit,
   ChoiceBound,
+  Enters,
   interactionKinds,
   lastWhereRules,
   RecordBindingFit,
@@ -29,6 +30,7 @@ import {
   ChoiceInteraction,
   CountBound,
   defaultArea,
+  feedbackKind,
   gapMatchKind,
   graphicGapMatch,
   Hottext,
@@ -809,6 +811,29 @@ export const PatternText = g.derived(
 );
 
 /**
+ * The interactions not inside a feedback element, by their place: each interaction whose flags, its
+ * ancestry within its document with its document's context (as `ContextNode` unites them,
+ * `#pantry/qti/overlay-queries/chardata.ts`), hold no `fb`. A feedback element enters `fb`
+ * (`Enters`, read as a set, since grizzle's set algebra takes no set literal), and an interaction
+ * enters no `fb`, so its flags hold `fb` exactly where an ancestor is feedback, in its document or
+ * around the include that places it (spec reading `fragment-placement`).
+ */
+const OutsideFeedback = g.derived(
+  "OutsideFeedback",
+  g.query(QtiBase).rule((r) => {
+    const { ancestry, kind, package: pkg, path, start } = g.v(Node, "node");
+    const { context } = g.v(Document, "document");
+
+    return r
+      .match(Node, { ancestry, kind, package: pkg, path, start })
+      .match(Document, { context, package: pkg, path })
+      .where(r.in(kind, interactionKinds))
+      .where(g.Bit.disjoint(g.Bit.union(ancestry, context), Enters.row(feedbackKind)))
+      .find({ package: pkg, path, start });
+  }),
+);
+
+/**
  * The interaction overlays' rules over their node, each named by its oracle law:
  *
  * - **"Aria value range"** (§5.2.31, reading `no-advisory-reading`) and **"Slider bounds"** (reading
@@ -847,6 +872,30 @@ export const PatternText = g.derived(
  *   "default hotspot last slot" over each hotspot's shape, its rank and its parent's count.
  */
 export const interactionOverlayLawsByName = {
+  "Adaptive feedback": declared("Adaptive feedback", [
+    g.contained(
+      g.on(
+        g.select(BoundVariable, (r) =>
+          r.and([r.eq(r.attribute, "response-identifier"), r.not(r.adaptive)]),
+        ),
+        "package",
+        "path",
+        "start",
+      ),
+      g.on(OutsideFeedback, "package", "path", "start"),
+    ),
+    g.contained(
+      g.on(
+        g.select(PlacedBinding, (r) =>
+          r.and([r.eq(r.attribute, "response-identifier"), r.not(r.adaptive)]),
+        ),
+        "package",
+        "path",
+        "start",
+      ),
+      g.on(OutsideFeedback, "package", "path", "start"),
+    ),
+  ]),
   "Aria value range": declared("Aria value range", [
     g.check("Aria_value_range", AriaBounds, (r) =>
       r.or([
@@ -1181,6 +1230,7 @@ export const interactionOverlayRelations = [
   LeastCountNode,
   MostChoiceBound,
   MostCountNode,
+  OutsideFeedback,
   PatternKeyText,
   PatternText,
   PlacedBindingBaseTypeNode,

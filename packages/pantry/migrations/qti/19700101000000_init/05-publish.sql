@@ -262,8 +262,8 @@ CREATE VIEW "__qti"."namespace" ("at", "package", "path", "prefix", "start", "ur
 SELECT "v59"."at", "v59"."package", "v59"."path", "v59"."prefix", "v59"."start", "v59"."uri", "v59"."prefix_digest"
 FROM "qti"."namespace" AS "v59";
 
-CREATE VIEW "__qti"."node" ("ancestry", "at", "attributes", "attrs", "barred_children", "chars", "chars_after", "chars_was", "children", "counted_children", "element_children", "elements", "elements_was", "end", "first", "governor", "governor_name", "kind", "kind_name", "last", "last_state", "last_state_name", "nearest", "nearest_kind", "nearest_kind_name", "nearest_path", "open_attributes", "package", "parent", "parent_ancestry", "parent_governor", "parent_governor_name", "parent_kind", "parent_kind_name", "parent_nearest", "parent_nearest_kind", "parent_nearest_kind_name", "parent_nearest_path", "parent_parent_kind", "parent_parent_kind_name", "path", "prefix", "start", "state", "state_name", "string_value", "was", "was_name", "chars_after_digest", "chars_was_digest", "string_value_digest") AS
-SELECT "v60"."ancestry", "v60"."at", "v60"."attributes", "v60"."attrs", "v60"."barred_children", "v60"."chars", "v60"."chars_after", "v60"."chars_was", "v60"."children", "v60"."counted_children", "v60"."element_children", "v60"."elements", "v60"."elements_was", "v60"."end", "v60"."first", "v60"."governor", ("qti"."__governor_names_d7jfyla3na"())["v60"."governor" + 1]::"pg_catalog"."text", "v60"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v60"."kind" + 1]::"pg_catalog"."text", "v60"."last", "v60"."last_state", ("qti"."__position_names_sglcn7ygpg"())["v60"."last_state" + 1]::"pg_catalog"."text", "v60"."nearest", "v60"."nearest_kind", ("qti"."__node_kind_names_ulbko553n7"())["v60"."nearest_kind" + 1]::"pg_catalog"."text", "v60"."nearest_path", "v60"."open_attributes", "v60"."package", "v60"."parent", "v60"."parent_ancestry", "v60"."parent_governor", ("qti"."__governor_names_d7jfyla3na"())["v60"."parent_governor" + 1]::"pg_catalog"."text", "v60"."parent_kind", ("qti"."__node_kind_names_ulbko553n7"())["v60"."parent_kind" + 1]::"pg_catalog"."text", "v60"."parent_nearest", "v60"."parent_nearest_kind", ("qti"."__node_kind_names_ulbko553n7"())["v60"."parent_nearest_kind" + 1]::"pg_catalog"."text", "v60"."parent_nearest_path", "v60"."parent_parent_kind", ("qti"."__node_kind_names_ulbko553n7"())["v60"."parent_parent_kind" + 1]::"pg_catalog"."text", "v60"."path", "v60"."prefix", "v60"."start", "v60"."state", ("qti"."__position_names_sglcn7ygpg"())["v60"."state" + 1]::"pg_catalog"."text", "v60"."string_value", "v60"."was", ("qti"."__position_names_sglcn7ygpg"())["v60"."was" + 1]::"pg_catalog"."text", "v60"."chars_after_digest", "v60"."chars_was_digest", "v60"."string_value_digest"
+CREATE VIEW "__qti"."node" ("at", "attributes", "attrs", "barred_children", "chars", "chars_after", "chars_was", "children", "counted_children", "element_children", "elements", "elements_was", "end", "first", "governor", "governor_name", "kind", "kind_name", "last", "last_state", "last_state_name", "nearest", "nearest_kind", "nearest_kind_name", "nearest_path", "open_attributes", "package", "parent", "parent_ancestry", "parent_governor", "parent_governor_name", "parent_kind", "parent_kind_name", "parent_nearest", "parent_nearest_kind", "parent_nearest_kind_name", "parent_nearest_path", "parent_parent_kind", "parent_parent_kind_name", "path", "prefix", "start", "state", "state_name", "string_value", "was", "was_name", "ancestry", "chars_after_digest", "chars_was_digest", "string_value_digest") AS
+SELECT "v60"."at", "v60"."attributes", "v60"."attrs", "v60"."barred_children", "v60"."chars", "v60"."chars_after", "v60"."chars_was", "v60"."children", "v60"."counted_children", "v60"."element_children", "v60"."elements", "v60"."elements_was", "v60"."end", "v60"."first", "v60"."governor", ("qti"."__governor_names_d7jfyla3na"())["v60"."governor" + 1]::"pg_catalog"."text", "v60"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v60"."kind" + 1]::"pg_catalog"."text", "v60"."last", "v60"."last_state", ("qti"."__position_names_sglcn7ygpg"())["v60"."last_state" + 1]::"pg_catalog"."text", "v60"."nearest", "v60"."nearest_kind", ("qti"."__node_kind_names_ulbko553n7"())["v60"."nearest_kind" + 1]::"pg_catalog"."text", "v60"."nearest_path", "v60"."open_attributes", "v60"."package", "v60"."parent", "v60"."parent_ancestry", "v60"."parent_governor", ("qti"."__governor_names_d7jfyla3na"())["v60"."parent_governor" + 1]::"pg_catalog"."text", "v60"."parent_kind", ("qti"."__node_kind_names_ulbko553n7"())["v60"."parent_kind" + 1]::"pg_catalog"."text", "v60"."parent_nearest", "v60"."parent_nearest_kind", ("qti"."__node_kind_names_ulbko553n7"())["v60"."parent_nearest_kind" + 1]::"pg_catalog"."text", "v60"."parent_nearest_path", "v60"."parent_parent_kind", ("qti"."__node_kind_names_ulbko553n7"())["v60"."parent_parent_kind" + 1]::"pg_catalog"."text", "v60"."path", "v60"."prefix", "v60"."start", "v60"."state", ("qti"."__position_names_sglcn7ygpg"())["v60"."state" + 1]::"pg_catalog"."text", "v60"."string_value", "v60"."was", ("qti"."__position_names_sglcn7ygpg"())["v60"."was" + 1]::"pg_catalog"."text", "v60"."ancestry", "v60"."chars_after_digest", "v60"."chars_was_digest", "v60"."string_value_digest"
 FROM "qti"."node" AS "v60";
 
 CREATE VIEW "__qti"."numbered_reading" ("assembly", "attribute", "attribute_name", "number", "package", "path", "scope", "scope_instance", "scope_path", "start", "variable") AS
@@ -423,424 +423,424 @@ SELECT "v99"."package", "v99"."path", "v99"."version"
 FROM "qti"."xml_decl" AS "v99";
 
 CREATE VIEW "__qti"."__stored_gjboegnl5q" ("assembly", "attribute", "attribute_name", "before", "identifier", "kind", "kind_name", "package", "path", "start") AS
-SELECT "v251"."assembly", "v251"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v251"."attribute" + 1]::"pg_catalog"."text", "v251"."before", "v251"."identifier", "v251"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v251"."kind" + 1]::"pg_catalog"."text", "v251"."package", "v251"."path", "v251"."start"
-FROM "qti"."__stored_mot7h2wmxw" AS "v251";
+SELECT "v253"."assembly", "v253"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v253"."attribute" + 1]::"pg_catalog"."text", "v253"."before", "v253"."identifier", "v253"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v253"."kind" + 1]::"pg_catalog"."text", "v253"."package", "v253"."path", "v253"."start"
+FROM "qti"."__stored_mot7h2wmxw" AS "v253";
 
 CREATE VIEW "__qti"."__stored_bmspywpib4" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v252"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v252"."kind" + 1]::"pg_catalog"."text", "v252"."package", "v252"."path", "v252"."start", "v252"."value", "v252"."value_digest"
-FROM "qti"."__stored_7o2l2lsaxg" AS "v252";
+SELECT "v254"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v254"."kind" + 1]::"pg_catalog"."text", "v254"."package", "v254"."path", "v254"."start", "v254"."value", "v254"."value_digest"
+FROM "qti"."__stored_7o2l2lsaxg" AS "v254";
 
 CREATE VIEW "__qti"."__stored_yl3ujcep3r" ("package", "path", "start") AS
-SELECT "v253"."package", "v253"."path", "v253"."start"
-FROM "qti"."__stored_nivethyt4c" AS "v253";
+SELECT "v255"."package", "v255"."path", "v255"."start"
+FROM "qti"."__stored_nivethyt4c" AS "v255";
 
 CREATE VIEW "__qti"."__stored_hwkjqynmb2" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v254"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v254"."kind" + 1]::"pg_catalog"."text", "v254"."package", "v254"."path", "v254"."start", "v254"."value", "v254"."value_digest"
-FROM "qti"."__stored_pnfxhcpkvt" AS "v254";
+SELECT "v256"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v256"."kind" + 1]::"pg_catalog"."text", "v256"."package", "v256"."path", "v256"."start", "v256"."value", "v256"."value_digest"
+FROM "qti"."__stored_pnfxhcpkvt" AS "v256";
 
 CREATE VIEW "__qti"."__stored_3d7oc2mfu4" ("assembly", "instance", "package", "section", "start") AS
-SELECT "v255"."assembly", "v255"."instance", "v255"."package", "v255"."section", "v255"."start"
-FROM "qti"."__stored_vtnnggnt3l" AS "v255";
+SELECT "v257"."assembly", "v257"."instance", "v257"."package", "v257"."section", "v257"."start"
+FROM "qti"."__stored_vtnnggnt3l" AS "v257";
 
 CREATE VIEW "__qti"."__stored_oesgk4wnpm" ("assembly", "instance", "package", "path", "section") AS
-SELECT "v256"."assembly", "v256"."instance", "v256"."package", "v256"."path", "v256"."section"
-FROM "qti"."__stored_6f4yxvbaqd" AS "v256";
+SELECT "v258"."assembly", "v258"."instance", "v258"."package", "v258"."path", "v258"."section"
+FROM "qti"."__stored_6f4yxvbaqd" AS "v258";
 
 CREATE VIEW "__qti"."__stored_ystmvx4qjr" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v418"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v418"."kind" + 1]::"pg_catalog"."text", "v418"."package", "v418"."path", "v418"."start", "v418"."value", "v418"."value_digest"
-FROM "qti"."__stored_xzxjku4pwk" AS "v418";
+SELECT "v420"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v420"."kind" + 1]::"pg_catalog"."text", "v420"."package", "v420"."path", "v420"."start", "v420"."value", "v420"."value_digest"
+FROM "qti"."__stored_xzxjku4pwk" AS "v420";
 
 CREATE VIEW "__qti"."__stored_dka2cpjofi" ("package", "path", "ref", "start", "template") AS
-SELECT "v257"."package", "v257"."path", "v257"."ref", "v257"."start", "v257"."template"
-FROM "qti"."__stored_dk6vckl7vn" AS "v257";
+SELECT "v259"."package", "v259"."path", "v259"."ref", "v259"."start", "v259"."template"
+FROM "qti"."__stored_dk6vckl7vn" AS "v259";
 
 CREATE VIEW "__qti"."__stored_tagwurwaqy" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v258"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v258"."kind" + 1]::"pg_catalog"."text", "v258"."package", "v258"."path", "v258"."start", "v258"."value", "v258"."value_digest"
-FROM "qti"."__stored_s7j4pgy7h2" AS "v258";
+SELECT "v260"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v260"."kind" + 1]::"pg_catalog"."text", "v260"."package", "v260"."path", "v260"."start", "v260"."value", "v260"."value_digest"
+FROM "qti"."__stored_s7j4pgy7h2" AS "v260";
 
 CREATE VIEW "__qti"."__stored_viync54oke" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v259"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v259"."kind" + 1]::"pg_catalog"."text", "v259"."package", "v259"."path", "v259"."start", "v259"."value", "v259"."value_digest"
-FROM "qti"."__stored_dajxbl7wgc" AS "v259";
+SELECT "v261"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v261"."kind" + 1]::"pg_catalog"."text", "v261"."package", "v261"."path", "v261"."start", "v261"."value", "v261"."value_digest"
+FROM "qti"."__stored_dajxbl7wgc" AS "v261";
 
 CREATE VIEW "__qti"."__stored_ny6zv4bt5s" ("assembly", "instance", "package", "part", "path", "start") AS
-SELECT "v260"."assembly", "v260"."instance", "v260"."package", "v260"."part", "v260"."path", "v260"."start"
-FROM "qti"."__stored_4czocefei4" AS "v260";
+SELECT "v262"."assembly", "v262"."instance", "v262"."package", "v262"."part", "v262"."path", "v262"."start"
+FROM "qti"."__stored_4czocefei4" AS "v262";
 
 CREATE VIEW "__qti"."__stored_czigkvny6j" ("at", "cn", "package", "path") AS
-SELECT "v261"."at", "v261"."cn", "v261"."package", "v261"."path"
-FROM "qti"."__stored_khnzlyypbf" AS "v261";
+SELECT "v263"."at", "v263"."cn", "v263"."package", "v263"."path"
+FROM "qti"."__stored_khnzlyypbf" AS "v263";
 
 CREATE VIEW "__qti"."__stored_rl5dxy5wzh" ("assembly", "identifier", "instance", "package", "path", "start") AS
-SELECT "v262"."assembly", "v262"."identifier", "v262"."instance", "v262"."package", "v262"."path", "v262"."start"
-FROM "qti"."__stored_shokin7tqq" AS "v262";
+SELECT "v264"."assembly", "v264"."identifier", "v264"."instance", "v264"."package", "v264"."path", "v264"."start"
+FROM "qti"."__stored_shokin7tqq" AS "v264";
 
 CREATE VIEW "__qti"."__stored_prfk7eplsb" ("assembly", "instance", "named", "named_kind", "named_kind_name", "package", "part_instance", "part_start", "point", "point_end", "source", "source_kind", "source_kind_name", "start", "target_end", "target_instance", "target_path") AS
-SELECT "v263"."assembly", "v263"."instance", "v263"."named", "v263"."named_kind", ("qti"."__node_kind_names_ulbko553n7"())["v263"."named_kind" + 1]::"pg_catalog"."text", "v263"."package", "v263"."part_instance", "v263"."part_start", "v263"."point", "v263"."point_end", "v263"."source", "v263"."source_kind", ("qti"."__node_kind_names_ulbko553n7"())["v263"."source_kind" + 1]::"pg_catalog"."text", "v263"."start", "v263"."target_end", "v263"."target_instance", "v263"."target_path"
-FROM "qti"."__stored_t4mqwdafka" AS "v263";
+SELECT "v265"."assembly", "v265"."instance", "v265"."named", "v265"."named_kind", ("qti"."__node_kind_names_ulbko553n7"())["v265"."named_kind" + 1]::"pg_catalog"."text", "v265"."package", "v265"."part_instance", "v265"."part_start", "v265"."point", "v265"."point_end", "v265"."source", "v265"."source_kind", ("qti"."__node_kind_names_ulbko553n7"())["v265"."source_kind" + 1]::"pg_catalog"."text", "v265"."start", "v265"."target_end", "v265"."target_instance", "v265"."target_path"
+FROM "qti"."__stored_t4mqwdafka" AS "v265";
 
 CREATE VIEW "__qti"."__stored_ub2jcwqjzg" ("owner", "package", "path", "start") AS
-SELECT "v264"."owner", "v264"."package", "v264"."path", "v264"."start"
-FROM "qti"."__stored_ekiheaq7wp" AS "v264";
+SELECT "v266"."owner", "v266"."package", "v266"."path", "v266"."start"
+FROM "qti"."__stored_ekiheaq7wp" AS "v266";
 
 CREATE VIEW "__qti"."__stored_fefp3mnghw" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v265"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v265"."kind" + 1]::"pg_catalog"."text", "v265"."package", "v265"."path", "v265"."start", "v265"."value", "v265"."value_digest"
-FROM "qti"."__stored_3wb7qhnz7n" AS "v265";
+SELECT "v267"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v267"."kind" + 1]::"pg_catalog"."text", "v267"."package", "v267"."path", "v267"."start", "v267"."value", "v267"."value_digest"
+FROM "qti"."__stored_3wb7qhnz7n" AS "v267";
 
 CREATE VIEW "__qti"."__stored_25gf3eftuq" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v266"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v266"."kind" + 1]::"pg_catalog"."text", "v266"."package", "v266"."path", "v266"."start", "v266"."value", "v266"."value_digest"
-FROM "qti"."__stored_kkrik23gz5" AS "v266";
+SELECT "v268"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v268"."kind" + 1]::"pg_catalog"."text", "v268"."package", "v268"."path", "v268"."start", "v268"."value", "v268"."value_digest"
+FROM "qti"."__stored_kkrik23gz5" AS "v268";
 
 CREATE VIEW "__qti"."__stored_mhc3mjropf" ("anchor", "anchor_document", "assembly", "instance", "package") AS
-SELECT "v267"."anchor", "v267"."anchor_document", "v267"."assembly", "v267"."instance", "v267"."package"
-FROM "qti"."__stored_r6gkxmr7r2" AS "v267";
+SELECT "v269"."anchor", "v269"."anchor_document", "v269"."assembly", "v269"."instance", "v269"."package"
+FROM "qti"."__stored_r6gkxmr7r2" AS "v269";
 
 CREATE VIEW "__qti"."__stored_rbyanngbi4" ("package", "path", "section", "select", "parts") AS
-SELECT "v268"."package", "v268"."path", "v268"."section", "v268"."select", "v268"."parts"
-FROM "qti"."__stored_npz6xmupnm" AS "v268";
+SELECT "v270"."package", "v270"."path", "v270"."section", "v270"."select", "v270"."parts"
+FROM "qti"."__stored_npz6xmupnm" AS "v270";
 
 CREATE VIEW "__qti"."__stored_3jz45gnfz2" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v269"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v269"."kind" + 1]::"pg_catalog"."text", "v269"."package", "v269"."path", "v269"."start", "v269"."value", "v269"."value_digest"
-FROM "qti"."__stored_mfacbyekpy" AS "v269";
+SELECT "v271"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v271"."kind" + 1]::"pg_catalog"."text", "v271"."package", "v271"."path", "v271"."start", "v271"."value", "v271"."value_digest"
+FROM "qti"."__stored_mfacbyekpy" AS "v271";
 
 CREATE VIEW "__qti"."__stored_dtefv6rrmr" ("package", "path", "start", "value") AS
-SELECT "v270"."package", "v270"."path", "v270"."start", "v270"."value"
-FROM "qti"."__stored_jtjtfjlbly" AS "v270";
+SELECT "v272"."package", "v272"."path", "v272"."start", "v272"."value"
+FROM "qti"."__stored_jtjtfjlbly" AS "v272";
 
 CREATE VIEW "__qti"."__stored_yttjmwnkr5" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v271"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v271"."kind" + 1]::"pg_catalog"."text", "v271"."package", "v271"."path", "v271"."start", "v271"."value", "v271"."value_digest"
-FROM "qti"."__stored_ktokohvttr" AS "v271";
+SELECT "v273"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v273"."kind" + 1]::"pg_catalog"."text", "v273"."package", "v273"."path", "v273"."start", "v273"."value", "v273"."value_digest"
+FROM "qti"."__stored_ktokohvttr" AS "v273";
 
 CREATE VIEW "__qti"."__stored_6yknthxfwb" ("declaration_kind", "declaration_kind_name", "identifier", "package", "path", "start") AS
-SELECT "v272"."declaration_kind", ("qti"."__declaration_kind_names_o62wpad2p7"())["v272"."declaration_kind" + 1]::"pg_catalog"."text", "v272"."identifier", "v272"."package", "v272"."path", "v272"."start"
-FROM "qti"."__stored_54cn5vw7y7" AS "v272";
+SELECT "v274"."declaration_kind", ("qti"."__declaration_kind_names_o62wpad2p7"())["v274"."declaration_kind" + 1]::"pg_catalog"."text", "v274"."identifier", "v274"."package", "v274"."path", "v274"."start"
+FROM "qti"."__stored_54cn5vw7y7" AS "v274";
 
 CREATE VIEW "__qti"."__stored_yuygdnx6dy" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v273"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v273"."kind" + 1]::"pg_catalog"."text", "v273"."package", "v273"."path", "v273"."start", "v273"."value", "v273"."value_digest"
-FROM "qti"."__stored_6gs6w2jt7k" AS "v273";
+SELECT "v275"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v275"."kind" + 1]::"pg_catalog"."text", "v275"."package", "v275"."path", "v275"."start", "v275"."value", "v275"."value_digest"
+FROM "qti"."__stored_6gs6w2jt7k" AS "v275";
 
 CREATE VIEW "__qti"."__stored_d5i4b6yibi" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v274"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v274"."kind" + 1]::"pg_catalog"."text", "v274"."package", "v274"."path", "v274"."start", "v274"."value", "v274"."value_digest"
-FROM "qti"."__stored_3gbfzc64lt" AS "v274";
+SELECT "v276"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v276"."kind" + 1]::"pg_catalog"."text", "v276"."package", "v276"."path", "v276"."start", "v276"."value", "v276"."value_digest"
+FROM "qti"."__stored_3gbfzc64lt" AS "v276";
 
 CREATE VIEW "__qti"."__stored_jpytipycue" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v275"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v275"."kind" + 1]::"pg_catalog"."text", "v275"."package", "v275"."path", "v275"."start", "v275"."value", "v275"."value_digest"
-FROM "qti"."__stored_5ts3cbon2v" AS "v275";
+SELECT "v277"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v277"."kind" + 1]::"pg_catalog"."text", "v277"."package", "v277"."path", "v277"."start", "v277"."value", "v277"."value_digest"
+FROM "qti"."__stored_5ts3cbon2v" AS "v277";
 
 CREATE VIEW "__qti"."__stored_ix35ydk66p" ("package", "path", "start") AS
-SELECT "v276"."package", "v276"."path", "v276"."start"
-FROM "qti"."__stored_e73gk57ruh" AS "v276";
+SELECT "v278"."package", "v278"."path", "v278"."start"
+FROM "qti"."__stored_e73gk57ruh" AS "v278";
 
 CREATE VIEW "__qti"."__stored_wayjtb5eex" ("owner", "package", "path") AS
-SELECT "v277"."owner", "v277"."package", "v277"."path"
-FROM "qti"."__stored_5gntvzso6x" AS "v277";
+SELECT "v279"."owner", "v279"."package", "v279"."path"
+FROM "qti"."__stored_5gntvzso6x" AS "v279";
 
 CREATE VIEW "__qti"."__stored_aolhxxkklm" ("package", "parent", "path") AS
-SELECT "v278"."package", "v278"."parent", "v278"."path"
-FROM "qti"."__stored_z3x34kyxut" AS "v278";
+SELECT "v280"."package", "v280"."parent", "v280"."path"
+FROM "qti"."__stored_z3x34kyxut" AS "v280";
 
 CREATE VIEW "__qti"."__stored_ps67j7tkwc" ("at", "cell", "package", "path") AS
-SELECT "v279"."at", "v279"."cell", "v279"."package", "v279"."path"
-FROM "qti"."__stored_p67fytcoed" AS "v279";
+SELECT "v281"."at", "v281"."cell", "v281"."package", "v281"."path"
+FROM "qti"."__stored_p67fytcoed" AS "v281";
 
 CREATE VIEW "__qti"."__stored_sqyo2wkiee" ("package", "path", "start") AS
-SELECT "v280"."package", "v280"."path", "v280"."start"
-FROM "qti"."__stored_os5k3flm3o" AS "v280";
+SELECT "v282"."package", "v282"."path", "v282"."start"
+FROM "qti"."__stored_os5k3flm3o" AS "v282";
 
 CREATE VIEW "__qti"."__stored_4y3afkws6x" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v420"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v420"."kind" + 1]::"pg_catalog"."text", "v420"."package", "v420"."path", "v420"."start", "v420"."value", "v420"."value_digest"
-FROM "qti"."__stored_ehiogovrff" AS "v420";
+SELECT "v422"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v422"."kind" + 1]::"pg_catalog"."text", "v422"."package", "v422"."path", "v422"."start", "v422"."value", "v422"."value_digest"
+FROM "qti"."__stored_ehiogovrff" AS "v422";
 
 CREATE VIEW "__qti"."__stored_56oh5su7hm" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v281"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v281"."kind" + 1]::"pg_catalog"."text", "v281"."package", "v281"."path", "v281"."start", "v281"."value", "v281"."value_digest"
-FROM "qti"."__stored_r5zi5vxxs5" AS "v281";
+SELECT "v283"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v283"."kind" + 1]::"pg_catalog"."text", "v283"."package", "v283"."path", "v283"."start", "v283"."value", "v283"."value_digest"
+FROM "qti"."__stored_r5zi5vxxs5" AS "v283";
 
 CREATE VIEW "__qti"."__stored_qf5voz5ani" ("code", "code_name", "kind", "kind_name", "package", "path", "start") AS
-SELECT "v422"."code", ("qti"."__base_type_names_ok3nu5nck4"())["v422"."code" + 1]::"pg_catalog"."text", "v422"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v422"."kind" + 1]::"pg_catalog"."text", "v422"."package", "v422"."path", "v422"."start"
-FROM "qti"."__stored_hjrvsaurvp" AS "v422";
+SELECT "v424"."code", ("qti"."__base_type_names_ok3nu5nck4"())["v424"."code" + 1]::"pg_catalog"."text", "v424"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v424"."kind" + 1]::"pg_catalog"."text", "v424"."package", "v424"."path", "v424"."start"
+FROM "qti"."__stored_hjrvsaurvp" AS "v424";
 
 CREATE VIEW "__qti"."__stored_3no77c5pwu" ("identifier", "package", "path", "start") AS
-SELECT "v282"."identifier", "v282"."package", "v282"."path", "v282"."start"
-FROM "qti"."__stored_mwlkj24hzb" AS "v282";
+SELECT "v284"."identifier", "v284"."package", "v284"."path", "v284"."start"
+FROM "qti"."__stored_mwlkj24hzb" AS "v284";
 
 CREATE VIEW "__qti"."__stored_lpb5tcei75" ("identifier", "package", "path", "ref", "start") AS
-SELECT "v283"."identifier", "v283"."package", "v283"."path", "v283"."ref", "v283"."start"
-FROM "qti"."__stored_7cr2ptarve" AS "v283";
+SELECT "v285"."identifier", "v285"."package", "v285"."path", "v285"."ref", "v285"."start"
+FROM "qti"."__stored_7cr2ptarve" AS "v285";
 
 CREATE VIEW "__qti"."__stored_tq3eoqwzmq" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v284"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v284"."kind" + 1]::"pg_catalog"."text", "v284"."package", "v284"."path", "v284"."start", "v284"."value", "v284"."value_digest"
-FROM "qti"."__stored_lp42xfk2gb" AS "v284";
+SELECT "v286"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v286"."kind" + 1]::"pg_catalog"."text", "v286"."package", "v286"."path", "v286"."start", "v286"."value", "v286"."value_digest"
+FROM "qti"."__stored_lp42xfk2gb" AS "v286";
 
 CREATE VIEW "__qti"."__stored_ij4zmdcxfp" ("assembly", "cardinality", "cardinality_name", "instance", "operator", "package", "path") AS
-SELECT "v285"."assembly", "v285"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v285"."cardinality" + 1]::"pg_catalog"."text", "v285"."instance", "v285"."operator", "v285"."package", "v285"."path"
-FROM "qti"."__stored_tx3hd2gr7o" AS "v285";
+SELECT "v287"."assembly", "v287"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v287"."cardinality" + 1]::"pg_catalog"."text", "v287"."instance", "v287"."operator", "v287"."package", "v287"."path"
+FROM "qti"."__stored_tx3hd2gr7o" AS "v287";
 
 CREATE VIEW "__qti"."__stored_7tnrtvyeyw" ("package", "path", "section", "start") AS
-SELECT "v286"."package", "v286"."path", "v286"."section", "v286"."start"
-FROM "qti"."__stored_glxjh7zrkr" AS "v286";
+SELECT "v288"."package", "v288"."path", "v288"."section", "v288"."start"
+FROM "qti"."__stored_glxjh7zrkr" AS "v288";
 
 CREATE VIEW "__qti"."__stored_gpy3qw2s6t" ("name", "name_name", "package", "path", "start", "value") AS
-SELECT "v287"."name", ("qti"."__attribute_name_names_q6tmzcty4e"())["v287"."name" + 1]::"pg_catalog"."text", "v287"."package", "v287"."path", "v287"."start", "v287"."value"
-FROM "qti"."__stored_3pfxla3h75" AS "v287";
+SELECT "v289"."name", ("qti"."__attribute_name_names_q6tmzcty4e"())["v289"."name" + 1]::"pg_catalog"."text", "v289"."package", "v289"."path", "v289"."start", "v289"."value"
+FROM "qti"."__stored_3pfxla3h75" AS "v289";
 
 CREATE VIEW "__qti"."__stored_weysmpuqys" ("assembly", "instance", "package", "start") AS
-SELECT "v288"."assembly", "v288"."instance", "v288"."package", "v288"."start"
-FROM "qti"."__stored_a427bfxrpf" AS "v288";
+SELECT "v290"."assembly", "v290"."instance", "v290"."package", "v290"."start"
+FROM "qti"."__stored_a427bfxrpf" AS "v290";
 
 CREATE VIEW "__qti"."__stored_j3fj6mkbsz" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v426"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v426"."kind" + 1]::"pg_catalog"."text", "v426"."package", "v426"."path", "v426"."start", "v426"."value", "v426"."value_digest"
-FROM "qti"."__stored_jqktrwdqwf" AS "v426";
+SELECT "v428"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v428"."kind" + 1]::"pg_catalog"."text", "v428"."package", "v428"."path", "v428"."start", "v428"."value", "v428"."value_digest"
+FROM "qti"."__stored_jqktrwdqwf" AS "v428";
 
 CREATE VIEW "__qti"."__stored_br63gulogd" ("code", "code_name", "kind", "kind_name", "package", "path", "start") AS
-SELECT "v289"."code", ("qti"."__base_type_names_ok3nu5nck4"())["v289"."code" + 1]::"pg_catalog"."text", "v289"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v289"."kind" + 1]::"pg_catalog"."text", "v289"."package", "v289"."path", "v289"."start"
-FROM "qti"."__stored_iodan2fn6k" AS "v289";
+SELECT "v291"."code", ("qti"."__base_type_names_ok3nu5nck4"())["v291"."code" + 1]::"pg_catalog"."text", "v291"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v291"."kind" + 1]::"pg_catalog"."text", "v291"."package", "v291"."path", "v291"."start"
+FROM "qti"."__stored_iodan2fn6k" AS "v291";
 
 CREATE VIEW "__qti"."__stored_y32rrxr4ut" ("assembly", "package") AS
-SELECT "v427"."assembly", "v427"."package"
-FROM "qti"."__stored_bmsbghus4q" AS "v427";
+SELECT "v429"."assembly", "v429"."package"
+FROM "qti"."__stored_bmsbghus4q" AS "v429";
 
 CREATE VIEW "__qti"."__stored_jjmuqputzj" ("package", "path", "start") AS
-SELECT "v290"."package", "v290"."path", "v290"."start"
-FROM "qti"."__stored_bgaglqvsne" AS "v290";
+SELECT "v292"."package", "v292"."path", "v292"."start"
+FROM "qti"."__stored_bgaglqvsne" AS "v292";
 
 CREATE VIEW "__qti"."__stored_fiar3ngphs" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v291"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v291"."kind" + 1]::"pg_catalog"."text", "v291"."package", "v291"."path", "v291"."start", "v291"."value", "v291"."value_digest"
-FROM "qti"."__stored_3lrsfj43r4" AS "v291";
+SELECT "v293"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v293"."kind" + 1]::"pg_catalog"."text", "v293"."package", "v293"."path", "v293"."start", "v293"."value", "v293"."value_digest"
+FROM "qti"."__stored_3lrsfj43r4" AS "v293";
 
 CREATE VIEW "__qti"."__stored_acrdsyfvtu" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v292"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v292"."kind" + 1]::"pg_catalog"."text", "v292"."package", "v292"."path", "v292"."start", "v292"."value", "v292"."value_digest"
-FROM "qti"."__stored_giy3vk5652" AS "v292";
+SELECT "v294"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v294"."kind" + 1]::"pg_catalog"."text", "v294"."package", "v294"."path", "v294"."start", "v294"."value", "v294"."value_digest"
+FROM "qti"."__stored_giy3vk5652" AS "v294";
 
 CREATE VIEW "__qti"."__stored_ru4cqwl6gg" ("anchor", "anchor_document", "assembly", "id_digest", "instance", "owner", "package") AS
-SELECT "v293"."anchor", "v293"."anchor_document", "v293"."assembly", "v293"."id_digest", "v293"."instance", "v293"."owner", "v293"."package"
-FROM "qti"."__stored_udqi3xkmf2" AS "v293";
+SELECT "v295"."anchor", "v295"."anchor_document", "v295"."assembly", "v295"."id_digest", "v295"."instance", "v295"."owner", "v295"."package"
+FROM "qti"."__stored_udqi3xkmf2" AS "v295";
 
 CREATE VIEW "__qti"."__stored_svdgpx2nuc" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v294"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v294"."kind" + 1]::"pg_catalog"."text", "v294"."package", "v294"."path", "v294"."start", "v294"."value", "v294"."value_digest"
-FROM "qti"."__stored_vjmsi5dr3n" AS "v294";
+SELECT "v296"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v296"."kind" + 1]::"pg_catalog"."text", "v296"."package", "v296"."path", "v296"."start", "v296"."value", "v296"."value_digest"
+FROM "qti"."__stored_vjmsi5dr3n" AS "v296";
 
 CREATE VIEW "__qti"."__stored_oqrnsx3v24" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v295"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v295"."kind" + 1]::"pg_catalog"."text", "v295"."package", "v295"."path", "v295"."start", "v295"."value", "v295"."value_digest"
-FROM "qti"."__stored_7v3wojo5vy" AS "v295";
+SELECT "v297"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v297"."kind" + 1]::"pg_catalog"."text", "v297"."package", "v297"."path", "v297"."start", "v297"."value", "v297"."value_digest"
+FROM "qti"."__stored_7v3wojo5vy" AS "v297";
 
 CREATE VIEW "__qti"."__stored_fvcgvhybgj" ("owner", "package", "path", "section") AS
-SELECT "v296"."owner", "v296"."package", "v296"."path", "v296"."section"
-FROM "qti"."__stored_sr4q5cnwce" AS "v296";
+SELECT "v298"."owner", "v298"."package", "v298"."path", "v298"."section"
+FROM "qti"."__stored_sr4q5cnwce" AS "v298";
 
 CREATE VIEW "__qti"."__stored_hou4gubhgs" ("package", "path", "section", "start") AS
-SELECT "v297"."package", "v297"."path", "v297"."section", "v297"."start"
-FROM "qti"."__stored_54ndo3afth" AS "v297";
+SELECT "v299"."package", "v299"."path", "v299"."section", "v299"."start"
+FROM "qti"."__stored_54ndo3afth" AS "v299";
 
 CREATE VIEW "__qti"."__stored_fdbzh7lpg3" ("end", "owner", "package", "path", "start") AS
-SELECT "v298"."end", "v298"."owner", "v298"."package", "v298"."path", "v298"."start"
-FROM "qti"."__stored_4e76xyajlt" AS "v298";
+SELECT "v300"."end", "v300"."owner", "v300"."package", "v300"."path", "v300"."start"
+FROM "qti"."__stored_4e76xyajlt" AS "v300";
 
 CREATE VIEW "__qti"."__stored_4i6wotgygf" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v299"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v299"."kind" + 1]::"pg_catalog"."text", "v299"."package", "v299"."path", "v299"."start", "v299"."value", "v299"."value_digest"
-FROM "qti"."__stored_m3wzy4jb7a" AS "v299";
+SELECT "v301"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v301"."kind" + 1]::"pg_catalog"."text", "v301"."package", "v301"."path", "v301"."start", "v301"."value", "v301"."value_digest"
+FROM "qti"."__stored_m3wzy4jb7a" AS "v301";
 
 CREATE VIEW "__qti"."__stored_u4ogpgjbvd" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v300"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v300"."kind" + 1]::"pg_catalog"."text", "v300"."package", "v300"."path", "v300"."start", "v300"."value", "v300"."value_digest"
-FROM "qti"."__stored_vwsx3xf3vi" AS "v300";
+SELECT "v302"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v302"."kind" + 1]::"pg_catalog"."text", "v302"."package", "v302"."path", "v302"."start", "v302"."value", "v302"."value_digest"
+FROM "qti"."__stored_vwsx3xf3vi" AS "v302";
 
 CREATE VIEW "__qti"."__stored_wkngvgqo6d" ("code", "code_name", "kind", "kind_name", "package", "path", "start") AS
-SELECT "v301"."code", ("qti"."__base_type_names_ok3nu5nck4"())["v301"."code" + 1]::"pg_catalog"."text", "v301"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v301"."kind" + 1]::"pg_catalog"."text", "v301"."package", "v301"."path", "v301"."start"
-FROM "qti"."__stored_4dnjux6dsk" AS "v301";
+SELECT "v303"."code", ("qti"."__base_type_names_ok3nu5nck4"())["v303"."code" + 1]::"pg_catalog"."text", "v303"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v303"."kind" + 1]::"pg_catalog"."text", "v303"."package", "v303"."path", "v303"."start"
+FROM "qti"."__stored_4dnjux6dsk" AS "v303";
 
 CREATE VIEW "__qti"."__stored_tbubh2s66j" ("package", "path", "start") AS
-SELECT "v302"."package", "v302"."path", "v302"."start"
-FROM "qti"."__stored_q2o75hkg6y" AS "v302";
+SELECT "v304"."package", "v304"."path", "v304"."start"
+FROM "qti"."__stored_q2o75hkg6y" AS "v304";
 
 CREATE VIEW "__qti"."__stored_xv4kjjibb4" ("assembly", "instance", "package", "part") AS
-SELECT "v303"."assembly", "v303"."instance", "v303"."package", "v303"."part"
-FROM "qti"."__stored_uybwyeoijd" AS "v303";
+SELECT "v305"."assembly", "v305"."instance", "v305"."package", "v305"."part"
+FROM "qti"."__stored_uybwyeoijd" AS "v305";
 
 CREATE VIEW "__qti"."__stored_6m6onzopqz" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v304"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v304"."kind" + 1]::"pg_catalog"."text", "v304"."package", "v304"."path", "v304"."start", "v304"."value", "v304"."value_digest"
-FROM "qti"."__stored_yk7aptpxmt" AS "v304";
+SELECT "v306"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v306"."kind" + 1]::"pg_catalog"."text", "v306"."package", "v306"."path", "v306"."start", "v306"."value", "v306"."value_digest"
+FROM "qti"."__stored_yk7aptpxmt" AS "v306";
 
 CREATE VIEW "__qti"."__stored_o637uoawmj" ("code", "code_name", "kind", "kind_name", "package", "path", "start", "value_base", "value_base_name") AS
-SELECT "v429"."code", ("qti"."__base_type_names_ok3nu5nck4"())["v429"."code" + 1]::"pg_catalog"."text", "v429"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v429"."kind" + 1]::"pg_catalog"."text", "v429"."package", "v429"."path", "v429"."start", "v429"."value_base", ("qti"."__value_base_names_pjzlcpdwvv"())["v429"."value_base" + 1]::"pg_catalog"."text"
-FROM "qti"."__stored_ets6ce6gnl" AS "v429";
+SELECT "v431"."code", ("qti"."__base_type_names_ok3nu5nck4"())["v431"."code" + 1]::"pg_catalog"."text", "v431"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v431"."kind" + 1]::"pg_catalog"."text", "v431"."package", "v431"."path", "v431"."start", "v431"."value_base", ("qti"."__value_base_names_pjzlcpdwvv"())["v431"."value_base" + 1]::"pg_catalog"."text"
+FROM "qti"."__stored_ets6ce6gnl" AS "v431";
 
 CREATE VIEW "__qti"."__stored_5amlpgfrnh" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v305"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v305"."kind" + 1]::"pg_catalog"."text", "v305"."package", "v305"."path", "v305"."start", "v305"."value", "v305"."value_digest"
-FROM "qti"."__stored_cz7ww3lini" AS "v305";
+SELECT "v307"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v307"."kind" + 1]::"pg_catalog"."text", "v307"."package", "v307"."path", "v307"."start", "v307"."value", "v307"."value_digest"
+FROM "qti"."__stored_cz7ww3lini" AS "v307";
 
 CREATE VIEW "__qti"."__stored_sylxncd34r" ("assembly", "instance", "package") AS
-SELECT "v306"."assembly", "v306"."instance", "v306"."package"
-FROM "qti"."__stored_37n7w7r2u2" AS "v306";
+SELECT "v308"."assembly", "v308"."instance", "v308"."package"
+FROM "qti"."__stored_37n7w7r2u2" AS "v308";
 
 CREATE VIEW "__qti"."__stored_kbrnx6jayy" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v307"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v307"."kind" + 1]::"pg_catalog"."text", "v307"."package", "v307"."path", "v307"."start", "v307"."value", "v307"."value_digest"
-FROM "qti"."__stored_4rm2tmm2mm" AS "v307";
+SELECT "v309"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v309"."kind" + 1]::"pg_catalog"."text", "v309"."package", "v309"."path", "v309"."start", "v309"."value", "v309"."value_digest"
+FROM "qti"."__stored_4rm2tmm2mm" AS "v309";
 
 CREATE VIEW "__qti"."__stored_ms74ryrtk6" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v430"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v430"."kind" + 1]::"pg_catalog"."text", "v430"."package", "v430"."path", "v430"."start", "v430"."value", "v430"."value_digest"
-FROM "qti"."__stored_llmamjccet" AS "v430";
+SELECT "v432"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v432"."kind" + 1]::"pg_catalog"."text", "v432"."package", "v432"."path", "v432"."start", "v432"."value", "v432"."value_digest"
+FROM "qti"."__stored_llmamjccet" AS "v432";
 
 CREATE VIEW "__qti"."__stored_loufqfm3yf" ("instance", "package", "path") AS
-SELECT "v431"."instance", "v431"."package", "v431"."path"
-FROM "qti"."__stored_2z36ebmwml" AS "v431";
+SELECT "v433"."instance", "v433"."package", "v433"."path"
+FROM "qti"."__stored_2z36ebmwml" AS "v433";
 
 CREATE VIEW "__qti"."__stored_diug2uyzex" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v308"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v308"."kind" + 1]::"pg_catalog"."text", "v308"."package", "v308"."path", "v308"."start", "v308"."value", "v308"."value_digest"
-FROM "qti"."__stored_t2qzfnmmoa" AS "v308";
+SELECT "v310"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v310"."kind" + 1]::"pg_catalog"."text", "v310"."package", "v310"."path", "v310"."start", "v310"."value", "v310"."value_digest"
+FROM "qti"."__stored_t2qzfnmmoa" AS "v310";
 
 CREATE VIEW "__qti"."__stored_4bt5ux3yh2" ("assembly", "identifier", "instance", "kind", "kind_name", "package", "path", "start") AS
-SELECT "v309"."assembly", "v309"."identifier", "v309"."instance", "v309"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v309"."kind" + 1]::"pg_catalog"."text", "v309"."package", "v309"."path", "v309"."start"
-FROM "qti"."__stored_bvif6nq4ef" AS "v309";
+SELECT "v311"."assembly", "v311"."identifier", "v311"."instance", "v311"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v311"."kind" + 1]::"pg_catalog"."text", "v311"."package", "v311"."path", "v311"."start"
+FROM "qti"."__stored_bvif6nq4ef" AS "v311";
 
 CREATE VIEW "__qti"."__stored_ljhe4yc3xz" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v310"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v310"."kind" + 1]::"pg_catalog"."text", "v310"."package", "v310"."path", "v310"."start", "v310"."value", "v310"."value_digest"
-FROM "qti"."__stored_ks4c2mfb7b" AS "v310";
+SELECT "v312"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v312"."kind" + 1]::"pg_catalog"."text", "v312"."package", "v312"."path", "v312"."start", "v312"."value", "v312"."value_digest"
+FROM "qti"."__stored_ks4c2mfb7b" AS "v312";
 
 CREATE VIEW "__qti"."__stored_q3noietddv" ("base_type", "base_type_name", "package", "path", "start") AS
-SELECT "v432"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v432"."base_type" + 1]::"pg_catalog"."text", "v432"."package", "v432"."path", "v432"."start"
-FROM "qti"."__stored_oiud4suuju" AS "v432";
+SELECT "v434"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v434"."base_type" + 1]::"pg_catalog"."text", "v434"."package", "v434"."path", "v434"."start"
+FROM "qti"."__stored_oiud4suuju" AS "v434";
 
 CREATE VIEW "__qti"."__stored_5fxae3bpzk" ("owner", "package", "path") AS
-SELECT "v311"."owner", "v311"."package", "v311"."path"
-FROM "qti"."__stored_nqhjkgj335" AS "v311";
+SELECT "v313"."owner", "v313"."package", "v313"."path"
+FROM "qti"."__stored_nqhjkgj335" AS "v313";
 
 CREATE VIEW "__qti"."__stored_goyavdelk7" ("assembly", "instance", "operator", "package", "path") AS
-SELECT "v312"."assembly", "v312"."instance", "v312"."operator", "v312"."package", "v312"."path"
-FROM "qti"."__stored_rxqwxugetu" AS "v312";
+SELECT "v314"."assembly", "v314"."instance", "v314"."operator", "v314"."package", "v314"."path"
+FROM "qti"."__stored_rxqwxugetu" AS "v314";
 
 CREATE VIEW "__qti"."__stored_fxenjdg6pv" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v313"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v313"."kind" + 1]::"pg_catalog"."text", "v313"."package", "v313"."path", "v313"."start", "v313"."value", "v313"."value_digest"
-FROM "qti"."__stored_wnxhcf7crd" AS "v313";
+SELECT "v315"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v315"."kind" + 1]::"pg_catalog"."text", "v315"."package", "v315"."path", "v315"."start", "v315"."value", "v315"."value_digest"
+FROM "qti"."__stored_wnxhcf7crd" AS "v315";
 
 CREATE VIEW "__qti"."__stored_bepirv6qdr" ("key", "package", "path", "start") AS
-SELECT "v314"."key", "v314"."package", "v314"."path", "v314"."start"
-FROM "qti"."__stored_wlspx2723b" AS "v314";
+SELECT "v316"."key", "v316"."package", "v316"."path", "v316"."start"
+FROM "qti"."__stored_wlspx2723b" AS "v316";
 
 CREATE VIEW "__qti"."__stored_w3ithivz2m" ("code", "code_name", "kind", "kind_name", "package", "path", "start") AS
-SELECT "v315"."code", ("qti"."__resource_type_names_2tbbvn3ion"())["v315"."code" + 1]::"pg_catalog"."text", "v315"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v315"."kind" + 1]::"pg_catalog"."text", "v315"."package", "v315"."path", "v315"."start"
-FROM "qti"."__stored_og4bfzshyq" AS "v315";
+SELECT "v317"."code", ("qti"."__resource_type_names_2tbbvn3ion"())["v317"."code" + 1]::"pg_catalog"."text", "v317"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v317"."kind" + 1]::"pg_catalog"."text", "v317"."package", "v317"."path", "v317"."start"
+FROM "qti"."__stored_og4bfzshyq" AS "v317";
 
 CREATE VIEW "__qti"."__stored_lkgwqxyfyb" ("assembly", "end", "instance", "package", "parent", "path", "site", "site_document") AS
-SELECT "v316"."assembly", "v316"."end", "v316"."instance", "v316"."package", "v316"."parent", "v316"."path", "v316"."site", "v316"."site_document"
-FROM "qti"."__stored_2m63kncnfd" AS "v316";
+SELECT "v318"."assembly", "v318"."end", "v318"."instance", "v318"."package", "v318"."parent", "v318"."path", "v318"."site", "v318"."site_document"
+FROM "qti"."__stored_2m63kncnfd" AS "v318";
 
 CREATE VIEW "__qti"."__stored_hk52agthoj" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v317"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v317"."kind" + 1]::"pg_catalog"."text", "v317"."package", "v317"."path", "v317"."start", "v317"."value", "v317"."value_digest"
-FROM "qti"."__stored_pwiicx6p5d" AS "v317";
+SELECT "v319"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v319"."kind" + 1]::"pg_catalog"."text", "v319"."package", "v319"."path", "v319"."start", "v319"."value", "v319"."value_digest"
+FROM "qti"."__stored_pwiicx6p5d" AS "v319";
 
 CREATE VIEW "__qti"."__stored_vh62oda5gp" ("package", "path", "start") AS
-SELECT "v318"."package", "v318"."path", "v318"."start"
-FROM "qti"."__stored_725umxziow" AS "v318";
+SELECT "v320"."package", "v320"."path", "v320"."start"
+FROM "qti"."__stored_725umxziow" AS "v320";
 
 CREATE VIEW "__qti"."__stored_5ueqssschg" ("assembly", "instance", "operator", "package", "path") AS
-SELECT "v319"."assembly", "v319"."instance", "v319"."operator", "v319"."package", "v319"."path"
-FROM "qti"."__stored_r6yxcwgth5" AS "v319";
+SELECT "v321"."assembly", "v321"."instance", "v321"."operator", "v321"."package", "v321"."path"
+FROM "qti"."__stored_r6yxcwgth5" AS "v321";
 
 CREATE VIEW "__qti"."__stored_glhirrj7up" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v320"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v320"."kind" + 1]::"pg_catalog"."text", "v320"."package", "v320"."path", "v320"."start", "v320"."value", "v320"."value_digest"
-FROM "qti"."__stored_onjdnkqc44" AS "v320";
+SELECT "v322"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v322"."kind" + 1]::"pg_catalog"."text", "v322"."package", "v322"."path", "v322"."start", "v322"."value", "v322"."value_digest"
+FROM "qti"."__stored_onjdnkqc44" AS "v322";
 
 CREATE VIEW "__qti"."__stored_rwcqhhly5n" ("assembly", "at", "instance", "package", "path", "share", "share_instance") AS
-SELECT "v321"."assembly", "v321"."at", "v321"."instance", "v321"."package", "v321"."path", "v321"."share", "v321"."share_instance"
-FROM "qti"."__stored_ec63ekp5cx" AS "v321";
+SELECT "v323"."assembly", "v323"."at", "v323"."instance", "v323"."package", "v323"."path", "v323"."share", "v323"."share_instance"
+FROM "qti"."__stored_ec63ekp5cx" AS "v323";
 
 CREATE VIEW "__qti"."__stored_33ryazdveu" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v322"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v322"."kind" + 1]::"pg_catalog"."text", "v322"."package", "v322"."path", "v322"."start", "v322"."value", "v322"."value_digest"
-FROM "qti"."__stored_bge6qouwa7" AS "v322";
+SELECT "v324"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v324"."kind" + 1]::"pg_catalog"."text", "v324"."package", "v324"."path", "v324"."start", "v324"."value", "v324"."value_digest"
+FROM "qti"."__stored_bge6qouwa7" AS "v324";
 
 CREATE VIEW "__qti"."__stored_j6uvmgvjle" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v323"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v323"."kind" + 1]::"pg_catalog"."text", "v323"."package", "v323"."path", "v323"."start", "v323"."value", "v323"."value_digest"
-FROM "qti"."__stored_zue7rtk7km" AS "v323";
+SELECT "v325"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v325"."kind" + 1]::"pg_catalog"."text", "v325"."package", "v325"."path", "v325"."start", "v325"."value", "v325"."value_digest"
+FROM "qti"."__stored_zue7rtk7km" AS "v325";
 
 CREATE VIEW "__qti"."__stored_c6oao73ua6" ("assembly", "instance", "package", "start", "nearest") AS
-SELECT "v324"."assembly", "v324"."instance", "v324"."package", "v324"."start", "v324"."nearest"
-FROM "qti"."__stored_u5gcfzt6zb" AS "v324";
+SELECT "v326"."assembly", "v326"."instance", "v326"."package", "v326"."start", "v326"."nearest"
+FROM "qti"."__stored_u5gcfzt6zb" AS "v326";
 
 CREATE VIEW "__qti"."__stored_4bpjtxnsmp" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v325"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v325"."kind" + 1]::"pg_catalog"."text", "v325"."package", "v325"."path", "v325"."start", "v325"."value", "v325"."value_digest"
-FROM "qti"."__stored_xr7xawy5hm" AS "v325";
+SELECT "v327"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v327"."kind" + 1]::"pg_catalog"."text", "v327"."package", "v327"."path", "v327"."start", "v327"."value", "v327"."value_digest"
+FROM "qti"."__stored_xr7xawy5hm" AS "v327";
 
 CREATE VIEW "__qti"."__stored_pyq7pdlsdq" ("package", "path", "start", "type", "type_name") AS
-SELECT "v326"."package", "v326"."path", "v326"."start", "v326"."type", ("qti"."__cn_type_names_wmjelllvhg"())["v326"."type" + 1]::"pg_catalog"."text"
-FROM "qti"."__stored_djntjm4anu" AS "v326";
+SELECT "v328"."package", "v328"."path", "v328"."start", "v328"."type", ("qti"."__cn_type_names_wmjelllvhg"())["v328"."type" + 1]::"pg_catalog"."text"
+FROM "qti"."__stored_djntjm4anu" AS "v328";
 
 CREATE VIEW "__qti"."__stored_s6ltncx7h4" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v327"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v327"."kind" + 1]::"pg_catalog"."text", "v327"."package", "v327"."path", "v327"."start", "v327"."value", "v327"."value_digest"
-FROM "qti"."__stored_jua53rbom5" AS "v327";
+SELECT "v329"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v329"."kind" + 1]::"pg_catalog"."text", "v329"."package", "v329"."path", "v329"."start", "v329"."value", "v329"."value_digest"
+FROM "qti"."__stored_jua53rbom5" AS "v329";
 
 CREATE VIEW "__qti"."__stored_tayascyihl" ("code", "code_name", "kind", "kind_name", "package", "path", "start") AS
-SELECT "v436"."code", ("qti"."__base_type_names_ok3nu5nck4"())["v436"."code" + 1]::"pg_catalog"."text", "v436"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v436"."kind" + 1]::"pg_catalog"."text", "v436"."package", "v436"."path", "v436"."start"
-FROM "qti"."__stored_6kw3v6r7w3" AS "v436";
+SELECT "v438"."code", ("qti"."__base_type_names_ok3nu5nck4"())["v438"."code" + 1]::"pg_catalog"."text", "v438"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v438"."kind" + 1]::"pg_catalog"."text", "v438"."package", "v438"."path", "v438"."start"
+FROM "qti"."__stored_6kw3v6r7w3" AS "v438";
 
 CREATE VIEW "__qti"."__stored_myqj25huvw" ("package", "target") AS
-SELECT "v328"."package", "v328"."target"
-FROM "qti"."__stored_qodu45nism" AS "v328";
+SELECT "v330"."package", "v330"."target"
+FROM "qti"."__stored_qodu45nism" AS "v330";
 
 CREATE VIEW "__qti"."__stored_tlo7f6hefs" ("instance", "package", "path") AS
-SELECT "v437"."instance", "v437"."package", "v437"."path"
-FROM "qti"."__stored_3xlnlrvvfg" AS "v437";
+SELECT "v439"."instance", "v439"."package", "v439"."path"
+FROM "qti"."__stored_3xlnlrvvfg" AS "v439";
 
 CREATE VIEW "__qti"."__stored_2jsvckgtpu" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v329"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v329"."kind" + 1]::"pg_catalog"."text", "v329"."package", "v329"."path", "v329"."start", "v329"."value", "v329"."value_digest"
-FROM "qti"."__stored_dlbpun6knt" AS "v329";
+SELECT "v331"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v331"."kind" + 1]::"pg_catalog"."text", "v331"."package", "v331"."path", "v331"."start", "v331"."value", "v331"."value_digest"
+FROM "qti"."__stored_dlbpun6knt" AS "v331";
 
 CREATE VIEW "__qti"."__stored_wcrns4o5sr" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v330"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v330"."kind" + 1]::"pg_catalog"."text", "v330"."package", "v330"."path", "v330"."start", "v330"."value", "v330"."value_digest"
-FROM "qti"."__stored_2lxcnuipa5" AS "v330";
+SELECT "v332"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v332"."kind" + 1]::"pg_catalog"."text", "v332"."package", "v332"."path", "v332"."start", "v332"."value", "v332"."value_digest"
+FROM "qti"."__stored_2lxcnuipa5" AS "v332";
 
 CREATE VIEW "__qti"."__stored_gpqylydqoq" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v331"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v331"."kind" + 1]::"pg_catalog"."text", "v331"."package", "v331"."path", "v331"."start", "v331"."value", "v331"."value_digest"
-FROM "qti"."__stored_wyorsdmz3d" AS "v331";
+SELECT "v333"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v333"."kind" + 1]::"pg_catalog"."text", "v333"."package", "v333"."path", "v333"."start", "v333"."value", "v333"."value_digest"
+FROM "qti"."__stored_wyorsdmz3d" AS "v333";
 
 CREATE VIEW "__qti"."__stored_dkgamuax6f" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v332"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v332"."kind" + 1]::"pg_catalog"."text", "v332"."package", "v332"."path", "v332"."start", "v332"."value", "v332"."value_digest"
-FROM "qti"."__stored_av4yzyumg6" AS "v332";
+SELECT "v334"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v334"."kind" + 1]::"pg_catalog"."text", "v334"."package", "v334"."path", "v334"."start", "v334"."value", "v334"."value_digest"
+FROM "qti"."__stored_av4yzyumg6" AS "v334";
 
 CREATE VIEW "__qti"."__stored_q5dw53r7pe" ("assembly", "instance", "owner", "package", "path", "source", "start", "target") AS
-SELECT "v333"."assembly", "v333"."instance", "v333"."owner", "v333"."package", "v333"."path", "v333"."source", "v333"."start", "v333"."target"
-FROM "qti"."__stored_ih7q5vym35" AS "v333";
+SELECT "v335"."assembly", "v335"."instance", "v335"."owner", "v335"."package", "v335"."path", "v335"."source", "v335"."start", "v335"."target"
+FROM "qti"."__stored_ih7q5vym35" AS "v335";
 
 CREATE VIEW "__qti"."__stored_ap5hwpomh7" ("owner", "package", "path", "first", "last") AS
-SELECT "v334"."owner", "v334"."package", "v334"."path", "v334"."first", "v334"."last"
-FROM "qti"."__stored_ysinm2zydd" AS "v334";
+SELECT "v336"."owner", "v336"."package", "v336"."path", "v336"."first", "v336"."last"
+FROM "qti"."__stored_ysinm2zydd" AS "v336";
 
 CREATE VIEW "__qti"."__stored_fetdkirxex" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v335"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v335"."kind" + 1]::"pg_catalog"."text", "v335"."package", "v335"."path", "v335"."start", "v335"."value", "v335"."value_digest"
-FROM "qti"."__stored_oxr73nrgpx" AS "v335";
+SELECT "v337"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v337"."kind" + 1]::"pg_catalog"."text", "v337"."package", "v337"."path", "v337"."start", "v337"."value", "v337"."value_digest"
+FROM "qti"."__stored_oxr73nrgpx" AS "v337";
 
 CREATE VIEW "__qti"."__stored_nlem2lw5hf" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v439"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v439"."kind" + 1]::"pg_catalog"."text", "v439"."package", "v439"."path", "v439"."start", "v439"."value", "v439"."value_digest"
-FROM "qti"."__stored_nxsnhnnl2p" AS "v439";
+SELECT "v441"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v441"."kind" + 1]::"pg_catalog"."text", "v441"."package", "v441"."path", "v441"."start", "v441"."value", "v441"."value_digest"
+FROM "qti"."__stored_nxsnhnnl2p" AS "v441";
 
 CREATE VIEW "__qti"."__stored_q6p54t3tvl" ("assembly", "identifier", "instance", "item", "package", "path", "start") AS
-SELECT "v440"."assembly", "v440"."identifier", "v440"."instance", "v440"."item", "v440"."package", "v440"."path", "v440"."start"
-FROM "qti"."__stored_wuksrcztyb" AS "v440";
+SELECT "v442"."assembly", "v442"."identifier", "v442"."instance", "v442"."item", "v442"."package", "v442"."path", "v442"."start"
+FROM "qti"."__stored_wuksrcztyb" AS "v442";
 
 CREATE VIEW "__qti"."__stored_rsf7mdnvit" ("package", "start", "value", "value_digest") AS
-SELECT "v336"."package", "v336"."start", "v336"."value", "v336"."value_digest"
-FROM "qti"."__stored_3f65gddbcx" AS "v336";
+SELECT "v338"."package", "v338"."start", "v338"."value", "v338"."value_digest"
+FROM "qti"."__stored_3f65gddbcx" AS "v338";
 
 CREATE VIEW "__qti"."__stored_p3phmp3n44" ("assembly", "attribute", "attribute_name", "identifier", "kind", "kind_name", "package", "path", "start") AS
-SELECT "v441"."assembly", "v441"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v441"."attribute" + 1]::"pg_catalog"."text", "v441"."identifier", "v441"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v441"."kind" + 1]::"pg_catalog"."text", "v441"."package", "v441"."path", "v441"."start"
-FROM "qti"."__stored_aqhuk7r7fg" AS "v441";
+SELECT "v443"."assembly", "v443"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v443"."attribute" + 1]::"pg_catalog"."text", "v443"."identifier", "v443"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v443"."kind" + 1]::"pg_catalog"."text", "v443"."package", "v443"."path", "v443"."start"
+FROM "qti"."__stored_aqhuk7r7fg" AS "v443";
 
 CREATE VIEW "__qti"."__stored_7gvtvh6v3o" ("assembly", "instance", "named", "package", "point", "point_end", "start", "target_end", "target_instance", "target_path") AS
-SELECT "v337"."assembly", "v337"."instance", "v337"."named", "v337"."package", "v337"."point", "v337"."point_end", "v337"."start", "v337"."target_end", "v337"."target_instance", "v337"."target_path"
-FROM "qti"."__stored_dmqibyx65p" AS "v337";
+SELECT "v339"."assembly", "v339"."instance", "v339"."named", "v339"."package", "v339"."point", "v339"."point_end", "v339"."start", "v339"."target_end", "v339"."target_instance", "v339"."target_path"
+FROM "qti"."__stored_dmqibyx65p" AS "v339";
 
 CREATE VIEW "__qti"."__stored_hdhwszoct3" ("at", "package", "path", "share") AS
-SELECT "v338"."at", "v338"."package", "v338"."path", "v338"."share"
-FROM "qti"."__stored_ns25ndhzbl" AS "v338";
+SELECT "v340"."at", "v340"."package", "v340"."path", "v340"."share"
+FROM "qti"."__stored_ns25ndhzbl" AS "v340";
 
 CREATE VIEW "__qti"."__stored_g2mvi7bek4" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v339"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v339"."kind" + 1]::"pg_catalog"."text", "v339"."package", "v339"."path", "v339"."start", "v339"."value", "v339"."value_digest"
-FROM "qti"."__stored_tblkjeylom" AS "v339";
+SELECT "v341"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v341"."kind" + 1]::"pg_catalog"."text", "v341"."package", "v341"."path", "v341"."start", "v341"."value", "v341"."value_digest"
+FROM "qti"."__stored_tblkjeylom" AS "v341";
 
 CREATE VIEW "__qti"."__stored_hilspzpn2f" ("package", "path", "source", "source_end", "source_kind", "source_kind_name", "start", "target") AS
-SELECT "v340"."package", "v340"."path", "v340"."source", "v340"."source_end", "v340"."source_kind", ("qti"."__node_kind_names_ulbko553n7"())["v340"."source_kind" + 1]::"pg_catalog"."text", "v340"."start", "v340"."target"
-FROM "qti"."__stored_lig6csknq2" AS "v340";
+SELECT "v342"."package", "v342"."path", "v342"."source", "v342"."source_end", "v342"."source_kind", ("qti"."__node_kind_names_ulbko553n7"())["v342"."source_kind" + 1]::"pg_catalog"."text", "v342"."start", "v342"."target"
+FROM "qti"."__stored_lig6csknq2" AS "v342";
 
 CREATE VIEW "__qti"."__stored_jc7bejcdfg" ("package", "path") AS
-SELECT "v341"."package", "v341"."path"
-FROM "qti"."__stored_fb7hf35ijn" AS "v341";
+SELECT "v343"."package", "v343"."path"
+FROM "qti"."__stored_fb7hf35ijn" AS "v343";
 
 CREATE VIEW "__qti_queries"."anchored_id" ("anchor", "assembly", "id_digest", "instance", "owner", "package") AS
 SELECT "v100"."anchor", "v100"."assembly", "v100"."id_digest", "v100"."instance", "v100"."owner", "v100"."package"
@@ -859,12 +859,12 @@ SELECT "v103"."apply", "v103"."first", "v103"."package", "v103"."path", "v103"."
 FROM "qti_queries"."__stored_bd4dljppd5" AS "v103";
 
 CREATE VIEW "__qti_queries"."area_mapping_base_type" ("base_type", "base_type_name", "package", "path", "start") AS
-SELECT "v342"."base_type", ("qti"."__base_type_names_ok3nu5nck4"())["v342"."base_type" + 1]::"pg_catalog"."text", "v342"."package", "v342"."path", "v342"."start"
-FROM "qti_queries"."__stored_dki7eo5ndi" AS "v342";
+SELECT "v344"."base_type", ("qti"."__base_type_names_ok3nu5nck4"())["v344"."base_type" + 1]::"pg_catalog"."text", "v344"."package", "v344"."path", "v344"."start"
+FROM "qti_queries"."__stored_dki7eo5ndi" AS "v344";
 
 CREATE VIEW "__qti_queries"."area_mapping_cardinality" ("cardinality", "cardinality_name", "package", "path", "start") AS
-SELECT "v343"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v343"."cardinality" + 1]::"pg_catalog"."text", "v343"."package", "v343"."path", "v343"."start"
-FROM "qti_queries"."__stored_nrxdf3os7p" AS "v343";
+SELECT "v345"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v345"."cardinality" + 1]::"pg_catalog"."text", "v345"."package", "v345"."path", "v345"."start"
+FROM "qti_queries"."__stored_nrxdf3os7p" AS "v345";
 
 CREATE VIEW "__qti_queries"."aria_bounds" ("max", "min", "package", "path", "start") AS
 SELECT "v104"."max", "v104"."min", "v104"."package", "v104"."path", "v104"."start"
@@ -875,8 +875,8 @@ SELECT "v105"."min", "v105"."package", "v105"."path", "v105"."start"
 FROM "qti_queries"."__stored_4trn7cu6sj" AS "v105";
 
 CREATE VIEW "__qti_queries"."assembled_catalog" ("assembly", "id_digest", "package") AS
-SELECT "v344"."assembly", "v344"."id_digest", "v344"."package"
-FROM "qti_queries"."__stored_ec5xw4opjf" AS "v344";
+SELECT "v346"."assembly", "v346"."id_digest", "v346"."package"
+FROM "qti_queries"."__stored_ec5xw4opjf" AS "v346";
 
 CREATE VIEW "__qti_queries"."assembled_id" ("assembly", "id_digest", "instance", "owner", "package", "path") AS
 SELECT "v106"."assembly", "v106"."id_digest", "v106"."instance", "v106"."owner", "v106"."package", "v106"."path"
@@ -895,20 +895,20 @@ SELECT "v109"."bank", "v109"."identifier", "v109"."item", "v109"."package"
 FROM "qti_queries"."__stored_7eh4bbaa4f" AS "v109";
 
 CREATE VIEW "__qti_queries"."base_type_cardinality" ("cardinality", "cardinality_name", "package", "path", "start") AS
-SELECT "v345"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v345"."cardinality" + 1]::"pg_catalog"."text", "v345"."package", "v345"."path", "v345"."start"
-FROM "qti_queries"."__stored_2jkhlvyyix" AS "v345";
+SELECT "v347"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v347"."cardinality" + 1]::"pg_catalog"."text", "v347"."package", "v347"."path", "v347"."start"
+FROM "qti_queries"."__stored_2jkhlvyyix" AS "v347";
 
 CREATE VIEW "__qti_queries"."binary_math_operator" ("package", "path", "start") AS
 SELECT "v110"."package", "v110"."path", "v110"."start"
 FROM "qti_queries"."__stored_decgwspmep" AS "v110";
 
 CREATE VIEW "__qti_queries"."binding_base_type_node" ("attribute", "attribute_name", "base_type", "base_type_name", "cardinality", "cardinality_name", "kind", "kind_name", "package", "path", "start") AS
-SELECT "v346"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v346"."attribute" + 1]::"pg_catalog"."text", "v346"."base_type", ("qti"."__base_type_names_ok3nu5nck4"())["v346"."base_type" + 1]::"pg_catalog"."text", "v346"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v346"."cardinality" + 1]::"pg_catalog"."text", "v346"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v346"."kind" + 1]::"pg_catalog"."text", "v346"."package", "v346"."path", "v346"."start"
-FROM "qti_queries"."__stored_xyzzsdxp4i" AS "v346";
+SELECT "v348"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v348"."attribute" + 1]::"pg_catalog"."text", "v348"."base_type", ("qti"."__base_type_names_ok3nu5nck4"())["v348"."base_type" + 1]::"pg_catalog"."text", "v348"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v348"."cardinality" + 1]::"pg_catalog"."text", "v348"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v348"."kind" + 1]::"pg_catalog"."text", "v348"."package", "v348"."path", "v348"."start"
+FROM "qti_queries"."__stored_xyzzsdxp4i" AS "v348";
 
 CREATE VIEW "__qti_queries"."binding_cardinality_node" ("attribute", "attribute_name", "cardinality", "cardinality_name", "kind", "kind_name", "package", "path", "start") AS
-SELECT "v347"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v347"."attribute" + 1]::"pg_catalog"."text", "v347"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v347"."cardinality" + 1]::"pg_catalog"."text", "v347"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v347"."kind" + 1]::"pg_catalog"."text", "v347"."package", "v347"."path", "v347"."start"
-FROM "qti_queries"."__stored_cuvs4rcfrs" AS "v347";
+SELECT "v349"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v349"."attribute" + 1]::"pg_catalog"."text", "v349"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v349"."cardinality" + 1]::"pg_catalog"."text", "v349"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v349"."kind" + 1]::"pg_catalog"."text", "v349"."package", "v349"."path", "v349"."start"
+FROM "qti_queries"."__stored_cuvs4rcfrs" AS "v349";
 
 CREATE VIEW "__qti_queries"."bound_range" ("kind", "kind_name", "least_value", "min_written", "most_value", "package", "path", "start") AS
 SELECT "v111"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v111"."kind" + 1]::"pg_catalog"."text", "v111"."least_value", "v111"."min_written", "v111"."most_value", "v111"."package", "v111"."path", "v111"."start"
@@ -935,8 +935,8 @@ SELECT "v117"."at", "v117"."cell", "v117"."groups", "v117"."kind", ("qti"."__nod
 FROM "qti_queries"."__stored_wl2nqxcs3s" AS "v117";
 
 CREATE VIEW "__qti_queries"."cell_token" ("package", "path", "start", "table", "token_digest") AS
-SELECT "v348"."package", "v348"."path", "v348"."start", "v348"."table", "v348"."token_digest"
-FROM "qti_queries"."__stored_bexch3xz42" AS "v348";
+SELECT "v350"."package", "v350"."path", "v350"."start", "v350"."table", "v350"."token_digest"
+FROM "qti_queries"."__stored_bexch3xz42" AS "v350";
 
 CREATE VIEW "__qti_queries"."choice_node" ("identifier", "kind", "kind_name", "nearest", "package", "path", "start") AS
 SELECT "v119"."identifier", "v119"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v119"."kind" + 1]::"pg_catalog"."text", "v119"."nearest", "v119"."package", "v119"."path", "v119"."start"
@@ -954,709 +954,717 @@ CREATE VIEW "__qti_queries"."cn_count" ("package", "path", "start", "type", "typ
 SELECT "v122"."package", "v122"."path", "v122"."start", "v122"."type", ("qti"."__cn_type_names_wmjelllvhg"())["v122"."type" + 1]::"pg_catalog"."text", "v122"."parts"
 FROM "qti_queries"."__stored_6ogrl6obqc" AS "v122";
 
+CREATE VIEW "__qti_queries"."context_node" ("ancestry", "kind", "kind_name", "package", "parent_ancestry", "path", "start") AS
+SELECT "v123"."ancestry", "v123"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v123"."kind" + 1]::"pg_catalog"."text", "v123"."package", "v123"."parent_ancestry", "v123"."path", "v123"."start"
+FROM "qti_queries"."__stored_7y2wvg7xe7" AS "v123";
+
 CREATE VIEW "__qti_queries"."copied_id" ("anchor_document", "assembly", "id_digest", "package") AS
-SELECT "v123"."anchor_document", "v123"."assembly", "v123"."id_digest", "v123"."package"
-FROM "qti_queries"."__stored_xecpikzh3g" AS "v123";
+SELECT "v124"."anchor_document", "v124"."assembly", "v124"."id_digest", "v124"."package"
+FROM "qti_queries"."__stored_xecpikzh3g" AS "v124";
 
 CREATE VIEW "__qti_queries"."count_bound_node" ("kind", "kind_name", "max_name", "max_name_name", "max_written", "min_name", "min_name_name", "min_written", "package", "path", "start") AS
-SELECT "v124"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v124"."kind" + 1]::"pg_catalog"."text", "v124"."max_name", ("qti"."__attribute_name_names_q6tmzcty4e"())["v124"."max_name" + 1]::"pg_catalog"."text", "v124"."max_written", "v124"."min_name", ("qti"."__attribute_name_names_q6tmzcty4e"())["v124"."min_name" + 1]::"pg_catalog"."text", "v124"."min_written", "v124"."package", "v124"."path", "v124"."start"
-FROM "qti_queries"."__stored_tmtur7gml4" AS "v124";
+SELECT "v125"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v125"."kind" + 1]::"pg_catalog"."text", "v125"."max_name", ("qti"."__attribute_name_names_q6tmzcty4e"())["v125"."max_name" + 1]::"pg_catalog"."text", "v125"."max_written", "v125"."min_name", ("qti"."__attribute_name_names_q6tmzcty4e"())["v125"."min_name" + 1]::"pg_catalog"."text", "v125"."min_written", "v125"."package", "v125"."path", "v125"."start"
+FROM "qti_queries"."__stored_tmtur7gml4" AS "v125";
 
 CREATE VIEW "__qti_queries"."declaration_table" ("declaration", "kind", "kind_name", "package", "path") AS
-SELECT "v128"."declaration", "v128"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v128"."kind" + 1]::"pg_catalog"."text", "v128"."package", "v128"."path"
-FROM "qti_queries"."__stored_oz3k52ufgp" AS "v128";
+SELECT "v129"."declaration", "v129"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v129"."kind" + 1]::"pg_catalog"."text", "v129"."package", "v129"."path"
+FROM "qti_queries"."__stored_oz3k52ufgp" AS "v129";
 
 CREATE VIEW "__qti_queries"."declared_placement" ("assembly", "attribute", "attribute_name", "instance", "package", "path", "resolution", "resolution_name", "start") AS
-SELECT "v349"."assembly", "v349"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v349"."attribute" + 1]::"pg_catalog"."text", "v349"."instance", "v349"."package", "v349"."path", "v349"."resolution", ("qti"."__reference_resolution_names_zfbhfhou4v"())["v349"."resolution" + 1]::"pg_catalog"."text", "v349"."start"
-FROM "qti_queries"."__stored_mshcl3626p" AS "v349";
+SELECT "v351"."assembly", "v351"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v351"."attribute" + 1]::"pg_catalog"."text", "v351"."instance", "v351"."package", "v351"."path", "v351"."resolution", ("qti"."__reference_resolution_names_zfbhfhou4v"())["v351"."resolution" + 1]::"pg_catalog"."text", "v351"."start"
+FROM "qti_queries"."__stored_mshcl3626p" AS "v351";
 
 CREATE VIEW "__qti_queries"."deliverable_test" ("package", "path", "start", "test") AS
-SELECT "v129"."package", "v129"."path", "v129"."start", "v129"."test"
-FROM "qti_queries"."__stored_i5vpd7hitz" AS "v129";
+SELECT "v130"."package", "v130"."path", "v130"."start", "v130"."test"
+FROM "qti_queries"."__stored_i5vpd7hitz" AS "v130";
 
 CREATE VIEW "__qti_queries"."dependency" ("package", "start", "value", "value_digest") AS
-SELECT "v130"."package", "v130"."start", "v130"."value", "v130"."value_digest"
-FROM "qti_queries"."__stored_24jxpauxlm" AS "v130";
+SELECT "v131"."package", "v131"."start", "v131"."value", "v131"."value_digest"
+FROM "qti_queries"."__stored_24jxpauxlm" AS "v131";
 
 CREATE VIEW "__qti_queries"."dependency_resolved" ("package", "resource", "start", "target") AS
-SELECT "v131"."package", "v131"."resource", "v131"."start", "v131"."target"
-FROM "qti_queries"."__stored_bgjrwm62lj" AS "v131";
+SELECT "v132"."package", "v132"."resource", "v132"."start", "v132"."target"
+FROM "qti_queries"."__stored_bgjrwm62lj" AS "v132";
 
 CREATE VIEW "__qti_queries"."described_assembled_lang" ("assembly", "form", "general", "instance", "package", "path", "value") AS
-SELECT "v350"."assembly", "v350"."form", "v350"."general", "v350"."instance", "v350"."package", "v350"."path", "v350"."value"
-FROM "qti_queries"."__stored_vgfxj6axhm" AS "v350";
+SELECT "v352"."assembly", "v352"."form", "v352"."general", "v352"."instance", "v352"."package", "v352"."path", "v352"."value"
+FROM "qti_queries"."__stored_vgfxj6axhm" AS "v352";
 
 CREATE VIEW "__qti_queries"."described_lang" ("document", "form", "general", "package", "path", "value") AS
-SELECT "v351"."document", "v351"."form", "v351"."general", "v351"."package", "v351"."path", "v351"."value"
-FROM "qti_queries"."__stored_kot5wpwilv" AS "v351";
+SELECT "v353"."document", "v353"."form", "v353"."general", "v353"."package", "v353"."path", "v353"."value"
+FROM "qti_queries"."__stored_kot5wpwilv" AS "v353";
 
 CREATE VIEW "__qti_queries"."entry_file_target" ("package", "target") AS
-SELECT "v132"."package", "v132"."target"
-FROM "qti_queries"."__stored_vglfrq6dcu" AS "v132";
+SELECT "v133"."package", "v133"."target"
+FROM "qti_queries"."__stored_vglfrq6dcu" AS "v133";
 
 CREATE VIEW "__qti_queries"."expression_attribute" ("assembly", "base_type", "base_type_name", "instance", "package", "path", "start") AS
-SELECT "v352"."assembly", "v352"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v352"."base_type" + 1]::"pg_catalog"."text", "v352"."instance", "v352"."package", "v352"."path", "v352"."start"
-FROM "qti_queries"."__stored_xbfwwx47el" AS "v352";
+SELECT "v354"."assembly", "v354"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v354"."base_type" + 1]::"pg_catalog"."text", "v354"."instance", "v354"."package", "v354"."path", "v354"."start"
+FROM "qti_queries"."__stored_xbfwwx47el" AS "v354";
 
 CREATE VIEW "__qti_queries"."expression_node" ("kind", "kind_name", "language", "language_name", "package", "parent", "parent_kind", "parent_kind_name", "path", "start") AS
-SELECT "v133"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v133"."kind" + 1]::"pg_catalog"."text", "v133"."language", ("qti"."__language_names_pvmtywwssv"())["v133"."language" + 1]::"pg_catalog"."text", "v133"."package", "v133"."parent", "v133"."parent_kind", ("qti"."__node_kind_names_ulbko553n7"())["v133"."parent_kind" + 1]::"pg_catalog"."text", "v133"."path", "v133"."start"
-FROM "qti_queries"."__stored_h5obt6lefs" AS "v133";
+SELECT "v134"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v134"."kind" + 1]::"pg_catalog"."text", "v134"."language", ("qti"."__language_names_pvmtywwssv"())["v134"."language" + 1]::"pg_catalog"."text", "v134"."package", "v134"."parent", "v134"."parent_kind", ("qti"."__node_kind_names_ulbko553n7"())["v134"."parent_kind" + 1]::"pg_catalog"."text", "v134"."path", "v134"."start"
+FROM "qti_queries"."__stored_h5obt6lefs" AS "v134";
 
 CREATE VIEW "__qti_queries"."expression_operand" ("operator", "operator_kind", "operator_kind_name", "package", "path", "rank", "start") AS
-SELECT "v134"."operator", "v134"."operator_kind", ("qti"."__node_kind_names_ulbko553n7"())["v134"."operator_kind" + 1]::"pg_catalog"."text", "v134"."package", "v134"."path", "v134"."rank", "v134"."start"
-FROM "qti_queries"."__stored_lz6626upmw" AS "v134";
+SELECT "v135"."operator", "v135"."operator_kind", ("qti"."__node_kind_names_ulbko553n7"())["v135"."operator_kind" + 1]::"pg_catalog"."text", "v135"."package", "v135"."path", "v135"."rank", "v135"."start"
+FROM "qti_queries"."__stored_lz6626upmw" AS "v135";
 
 CREATE VIEW "__qti_queries"."feedback_ref_base_type" ("attribute", "attribute_name", "base_type", "base_type_name", "kind", "kind_name", "package", "path", "start") AS
-SELECT "v353"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v353"."attribute" + 1]::"pg_catalog"."text", "v353"."base_type", ("qti"."__base_type_names_ok3nu5nck4"())["v353"."base_type" + 1]::"pg_catalog"."text", "v353"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v353"."kind" + 1]::"pg_catalog"."text", "v353"."package", "v353"."path", "v353"."start"
-FROM "qti_queries"."__stored_mposgbwbww" AS "v353";
+SELECT "v355"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v355"."attribute" + 1]::"pg_catalog"."text", "v355"."base_type", ("qti"."__base_type_names_ok3nu5nck4"())["v355"."base_type" + 1]::"pg_catalog"."text", "v355"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v355"."kind" + 1]::"pg_catalog"."text", "v355"."package", "v355"."path", "v355"."start"
+FROM "qti_queries"."__stored_mposgbwbww" AS "v355";
 
 CREATE VIEW "__qti_queries"."feedback_ref_cardinality" ("attribute", "attribute_name", "cardinality", "cardinality_name", "kind", "kind_name", "package", "path", "start") AS
-SELECT "v354"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v354"."attribute" + 1]::"pg_catalog"."text", "v354"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v354"."cardinality" + 1]::"pg_catalog"."text", "v354"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v354"."kind" + 1]::"pg_catalog"."text", "v354"."package", "v354"."path", "v354"."start"
-FROM "qti_queries"."__stored_gjeesfetxu" AS "v354";
+SELECT "v356"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v356"."attribute" + 1]::"pg_catalog"."text", "v356"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v356"."cardinality" + 1]::"pg_catalog"."text", "v356"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v356"."kind" + 1]::"pg_catalog"."text", "v356"."package", "v356"."path", "v356"."start"
+FROM "qti_queries"."__stored_gjeesfetxu" AS "v356";
 
 CREATE VIEW "__qti_queries"."field_value_text" ("base_type", "base_type_name", "cardinality", "cardinality_name", "package", "path", "start", "text") AS
-SELECT "v355"."base_type", ("qti"."__base_type_names_ok3nu5nck4"())["v355"."base_type" + 1]::"pg_catalog"."text", "v355"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v355"."cardinality" + 1]::"pg_catalog"."text", "v355"."package", "v355"."path", "v355"."start", "v355"."text"
-FROM "qti_queries"."__stored_6g5vzri7cc" AS "v355";
+SELECT "v357"."base_type", ("qti"."__base_type_names_ok3nu5nck4"())["v357"."base_type" + 1]::"pg_catalog"."text", "v357"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v357"."cardinality" + 1]::"pg_catalog"."text", "v357"."package", "v357"."path", "v357"."start", "v357"."text"
+FROM "qti_queries"."__stored_6g5vzri7cc" AS "v357";
 
 CREATE VIEW "__qti_queries"."filtered_section" ("assembly", "instance", "package", "path", "section", "section_path", "start") AS
-SELECT "v135"."assembly", "v135"."instance", "v135"."package", "v135"."path", "v135"."section", "v135"."section_path", "v135"."start"
-FROM "qti_queries"."__stored_5sjl2ivla7" AS "v135";
+SELECT "v136"."assembly", "v136"."instance", "v136"."package", "v136"."path", "v136"."section", "v136"."section_path", "v136"."start"
+FROM "qti_queries"."__stored_5sjl2ivla7" AS "v136";
 
 CREATE VIEW "__qti_queries"."forbidden_resource_type" ("package", "path", "type") AS
-SELECT "v356"."package", "v356"."path", "v356"."type"
-FROM "qti_queries"."__stored_ahrzagne7j" AS "v356";
+SELECT "v358"."package", "v358"."path", "v358"."type"
+FROM "qti_queries"."__stored_ahrzagne7j" AS "v358";
 
 CREATE VIEW "__qti_queries"."forward_branch_rule" ("assembly", "instance", "package", "start") AS
-SELECT "v136"."assembly", "v136"."instance", "v136"."package", "v136"."start"
-FROM "qti_queries"."__stored_3laqpadhyr" AS "v136";
+SELECT "v137"."assembly", "v137"."instance", "v137"."package", "v137"."start"
+FROM "qti_queries"."__stored_3laqpadhyr" AS "v137";
 
 CREATE VIEW "__qti_queries"."free_mapping_target" ("package", "path", "start") AS
-SELECT "v357"."package", "v357"."path", "v357"."start"
-FROM "qti_queries"."__stored_3fedhjwxcu" AS "v357";
+SELECT "v359"."package", "v359"."path", "v359"."start"
+FROM "qti_queries"."__stored_3fedhjwxcu" AS "v359";
 
 CREATE VIEW "__qti_queries"."head_document" ("package", "path") AS
-SELECT "v137"."package", "v137"."path"
-FROM "qti_queries"."__stored_bnjdgerhyt" AS "v137";
+SELECT "v138"."package", "v138"."path"
+FROM "qti_queries"."__stored_bnjdgerhyt" AS "v138";
 
 CREATE VIEW "__qti_queries"."head_qualifier_pair" ("head", "head_name", "kind", "kind_name", "package", "path", "start") AS
-SELECT "v138"."head", ("qti"."__node_kind_names_ulbko553n7"())["v138"."head" + 1]::"pg_catalog"."text", "v138"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v138"."kind" + 1]::"pg_catalog"."text", "v138"."package", "v138"."path", "v138"."start"
-FROM "qti_queries"."__stored_sc25ukqc4v" AS "v138";
+SELECT "v139"."head", ("qti"."__node_kind_names_ulbko553n7"())["v139"."head" + 1]::"pg_catalog"."text", "v139"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v139"."kind" + 1]::"pg_catalog"."text", "v139"."package", "v139"."path", "v139"."start"
+FROM "qti_queries"."__stored_sc25ukqc4v" AS "v139";
 
 CREATE VIEW "__qti_queries"."held_type" ("assembly", "base_type", "base_type_name", "cardinality", "cardinality_name", "held_base", "held_base_name", "held_cardinality", "held_cardinality_name", "identifier", "instance", "kind", "kind_name", "package", "path", "resolution", "resolution_name", "start") AS
-SELECT "v358"."assembly", "v358"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v358"."base_type" + 1]::"pg_catalog"."text", "v358"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v358"."cardinality" + 1]::"pg_catalog"."text", "v358"."held_base", ("qti"."__value_base_names_pjzlcpdwvv"())["v358"."held_base" + 1]::"pg_catalog"."text", "v358"."held_cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v358"."held_cardinality" + 1]::"pg_catalog"."text", "v358"."identifier", "v358"."instance", "v358"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v358"."kind" + 1]::"pg_catalog"."text", "v358"."package", "v358"."path", "v358"."resolution", ("qti"."__reference_resolution_names_zfbhfhou4v"())["v358"."resolution" + 1]::"pg_catalog"."text", "v358"."start"
-FROM "qti_queries"."__stored_keimsqmxbj" AS "v358";
+SELECT "v360"."assembly", "v360"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v360"."base_type" + 1]::"pg_catalog"."text", "v360"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v360"."cardinality" + 1]::"pg_catalog"."text", "v360"."held_base", ("qti"."__value_base_names_pjzlcpdwvv"())["v360"."held_base" + 1]::"pg_catalog"."text", "v360"."held_cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v360"."held_cardinality" + 1]::"pg_catalog"."text", "v360"."identifier", "v360"."instance", "v360"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v360"."kind" + 1]::"pg_catalog"."text", "v360"."package", "v360"."path", "v360"."resolution", ("qti"."__reference_resolution_names_zfbhfhou4v"())["v360"."resolution" + 1]::"pg_catalog"."text", "v360"."start"
+FROM "qti_queries"."__stored_keimsqmxbj" AS "v360";
 
 CREATE VIEW "__qti_queries"."hotspot_node" ("area", "elements", "kind", "kind_name", "package", "parent_element_children", "parent_kind", "parent_kind_name", "path", "start") AS
-SELECT "v140"."area", "v140"."elements", "v140"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v140"."kind" + 1]::"pg_catalog"."text", "v140"."package", "v140"."parent_element_children", "v140"."parent_kind", ("qti"."__node_kind_names_ulbko553n7"())["v140"."parent_kind" + 1]::"pg_catalog"."text", "v140"."path", "v140"."start"
-FROM "qti_queries"."__stored_zaqyj62p64" AS "v140";
+SELECT "v141"."area", "v141"."elements", "v141"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v141"."kind" + 1]::"pg_catalog"."text", "v141"."package", "v141"."parent_element_children", "v141"."parent_kind", ("qti"."__node_kind_names_ulbko553n7"())["v141"."parent_kind" + 1]::"pg_catalog"."text", "v141"."path", "v141"."start"
+FROM "qti_queries"."__stored_zaqyj62p64" AS "v141";
 
 CREATE VIEW "__qti_queries"."hottext_node" ("nearest", "nearest_kind", "nearest_kind_name", "nearest_path", "package", "path", "start") AS
-SELECT "v141"."nearest", "v141"."nearest_kind", ("qti"."__node_kind_names_ulbko553n7"())["v141"."nearest_kind" + 1]::"pg_catalog"."text", "v141"."nearest_path", "v141"."package", "v141"."path", "v141"."start"
-FROM "qti_queries"."__stored_p3g7ouvhbs" AS "v141";
+SELECT "v142"."nearest", "v142"."nearest_kind", ("qti"."__node_kind_names_ulbko553n7"())["v142"."nearest_kind" + 1]::"pg_catalog"."text", "v142"."nearest_path", "v142"."package", "v142"."path", "v142"."start"
+FROM "qti_queries"."__stored_p3g7ouvhbs" AS "v142";
 
 CREATE VIEW "__qti_queries"."id_binding" ("id_digest", "owner", "package", "path") AS
-SELECT "v359"."id_digest", "v359"."owner", "v359"."package", "v359"."path"
-FROM "qti_queries"."__stored_3hv4yaw5hn" AS "v359";
+SELECT "v361"."id_digest", "v361"."owner", "v361"."package", "v361"."path"
+FROM "qti_queries"."__stored_3hv4yaw5hn" AS "v361";
 
 CREATE VIEW "__qti_queries"."idref_target" ("assembled", "id_digest", "package", "path") AS
-SELECT "v360"."assembled", "v360"."id_digest", "v360"."package", "v360"."path"
-FROM "qti_queries"."__stored_fbzhk6ktiq" AS "v360";
+SELECT "v362"."assembled", "v362"."id_digest", "v362"."package", "v362"."path"
+FROM "qti_queries"."__stored_fbzhk6ktiq" AS "v362";
 
 CREATE VIEW "__qti_queries"."instance_document" ("document", "package") AS
-SELECT "v144"."document", "v144"."package"
-FROM "qti_queries"."__stored_74tlyd4pqx" AS "v144";
+SELECT "v145"."document", "v145"."package"
+FROM "qti_queries"."__stored_74tlyd4pqx" AS "v145";
 
 CREATE VIEW "__qti_queries"."integer_aggregate" ("assembly", "instance", "operator", "operator_base", "operator_base_name", "package", "path") AS
-SELECT "v145"."assembly", "v145"."instance", "v145"."operator", "v145"."operator_base", ("qti"."__value_base_names_pjzlcpdwvv"())["v145"."operator_base" + 1]::"pg_catalog"."text", "v145"."package", "v145"."path"
-FROM "qti_queries"."__stored_jqkkfdav6j" AS "v145";
+SELECT "v146"."assembly", "v146"."instance", "v146"."operator", "v146"."operator_base", ("qti"."__value_base_names_pjzlcpdwvv"())["v146"."operator_base" + 1]::"pg_catalog"."text", "v146"."package", "v146"."path"
+FROM "qti_queries"."__stored_jqkkfdav6j" AS "v146";
 
 CREATE VIEW "__qti_queries"."interaction_node" ("kind", "kind_name", "module_forms", "package", "path", "start") AS
-SELECT "v146"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v146"."kind" + 1]::"pg_catalog"."text", "v146"."module_forms", "v146"."package", "v146"."path", "v146"."start"
-FROM "qti_queries"."__stored_o7tvebgx4m" AS "v146";
+SELECT "v147"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v147"."kind" + 1]::"pg_catalog"."text", "v147"."module_forms", "v147"."package", "v147"."path", "v147"."start"
+FROM "qti_queries"."__stored_o7tvebgx4m" AS "v147";
 
 CREATE VIEW "__qti_queries"."interpolated_lookup" ("assembly", "declaration", "instance", "package", "path", "start") AS
-SELECT "v361"."assembly", "v361"."declaration", "v361"."instance", "v361"."package", "v361"."path", "v361"."start"
-FROM "qti_queries"."__stored_nuwe7i2rlt" AS "v361";
+SELECT "v363"."assembly", "v363"."declaration", "v363"."instance", "v363"."package", "v363"."path", "v363"."start"
+FROM "qti_queries"."__stored_nuwe7i2rlt" AS "v363";
 
 CREATE VIEW "__qti_queries"."item_mapping" ("item", "package", "path", "ref", "source", "start", "target") AS
-SELECT "v147"."item", "v147"."package", "v147"."path", "v147"."ref", "v147"."source", "v147"."start", "v147"."target"
-FROM "qti_queries"."__stored_h3av764xjd" AS "v147";
+SELECT "v148"."item", "v148"."package", "v148"."path", "v148"."ref", "v148"."source", "v148"."start", "v148"."target"
+FROM "qti_queries"."__stored_h3av764xjd" AS "v148";
 
 CREATE VIEW "__qti_queries"."item_read" ("assembly", "attribute", "attribute_name", "base_type", "base_type_name", "cardinality", "cardinality_name", "instance", "package", "path", "start", "variable") AS
-SELECT "v362"."assembly", "v362"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v362"."attribute" + 1]::"pg_catalog"."text", "v362"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v362"."base_type" + 1]::"pg_catalog"."text", "v362"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v362"."cardinality" + 1]::"pg_catalog"."text", "v362"."instance", "v362"."package", "v362"."path", "v362"."start", "v362"."variable"
-FROM "qti_queries"."__stored_i7tioeaugj" AS "v362";
+SELECT "v364"."assembly", "v364"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v364"."attribute" + 1]::"pg_catalog"."text", "v364"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v364"."base_type" + 1]::"pg_catalog"."text", "v364"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v364"."cardinality" + 1]::"pg_catalog"."text", "v364"."instance", "v364"."package", "v364"."path", "v364"."start", "v364"."variable"
+FROM "qti_queries"."__stored_i7tioeaugj" AS "v364";
 
 CREATE VIEW "__qti_queries"."item_ref_category" ("category", "package", "path", "start") AS
-SELECT "v148"."category", "v148"."package", "v148"."path", "v148"."start"
-FROM "qti_queries"."__stored_aqrbvdywkc" AS "v148";
+SELECT "v149"."category", "v149"."package", "v149"."path", "v149"."start"
+FROM "qti_queries"."__stored_aqrbvdywkc" AS "v149";
 
 CREATE VIEW "__qti_queries"."item_ref_section" ("identifier", "package", "path", "section", "start") AS
-SELECT "v149"."identifier", "v149"."package", "v149"."path", "v149"."section", "v149"."start"
-FROM "qti_queries"."__stored_3qznp2pgcc" AS "v149";
+SELECT "v150"."identifier", "v150"."package", "v150"."path", "v150"."section", "v150"."start"
+FROM "qti_queries"."__stored_3qznp2pgcc" AS "v150";
 
 CREATE VIEW "__qti_queries"."item_ref_table" ("package", "path", "start", "table", "table_name", "variable") AS
-SELECT "v363"."package", "v363"."path", "v363"."start", "v363"."table", ("qti"."__node_kind_names_ulbko553n7"())["v363"."table" + 1]::"pg_catalog"."text", "v363"."variable"
-FROM "qti_queries"."__stored_42nw3oagjj" AS "v363";
+SELECT "v365"."package", "v365"."path", "v365"."start", "v365"."table", ("qti"."__node_kind_names_ulbko553n7"())["v365"."table" + 1]::"pg_catalog"."text", "v365"."variable"
+FROM "qti_queries"."__stored_42nw3oagjj" AS "v365";
 
 CREATE VIEW "__qti_queries"."item_ref_target" ("package", "path", "start", "target", "type", "type_name") AS
-SELECT "v150"."package", "v150"."path", "v150"."start", "v150"."target", "v150"."type", ("qti"."__resource_type_names_2tbbvn3ion"())["v150"."type" + 1]::"pg_catalog"."text"
-FROM "qti_queries"."__stored_ea7jky3opo" AS "v150";
+SELECT "v151"."package", "v151"."path", "v151"."start", "v151"."target", "v151"."type", ("qti"."__resource_type_names_2tbbvn3ion"())["v151"."type" + 1]::"pg_catalog"."text"
+FROM "qti_queries"."__stored_ea7jky3opo" AS "v151";
 
 CREATE VIEW "__qti_queries"."item_scoped_reading" ("assembly", "package", "path", "start") AS
-SELECT "v364"."assembly", "v364"."package", "v364"."path", "v364"."start"
-FROM "qti_queries"."__stored_xfcfyk3a6n" AS "v364";
+SELECT "v366"."assembly", "v366"."package", "v366"."path", "v366"."start"
+FROM "qti_queries"."__stored_xfcfyk3a6n" AS "v366";
 
 CREATE VIEW "__qti_queries"."item_template_default" ("item", "package", "path", "ref", "start", "template") AS
-SELECT "v151"."item", "v151"."package", "v151"."path", "v151"."ref", "v151"."start", "v151"."template"
-FROM "qti_queries"."__stored_j7afb2n5rv" AS "v151";
+SELECT "v152"."item", "v152"."package", "v152"."path", "v152"."ref", "v152"."start", "v152"."template"
+FROM "qti_queries"."__stored_j7afb2n5rv" AS "v152";
 
 CREATE VIEW "__qti_queries"."judged_placed_idref" ("assembly", "id_digest", "package") AS
-SELECT "v365"."assembly", "v365"."id_digest", "v365"."package"
-FROM "qti_queries"."__stored_3l2zmeyqj6" AS "v365";
+SELECT "v367"."assembly", "v367"."id_digest", "v367"."package"
+FROM "qti_queries"."__stored_3l2zmeyqj6" AS "v367";
 
 CREATE VIEW "__qti_queries"."known_operand_base" ("assembly", "base_type", "base_type_name", "instance", "operator", "package", "path") AS
-SELECT "v152"."assembly", "v152"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v152"."base_type" + 1]::"pg_catalog"."text", "v152"."instance", "v152"."operator", "v152"."package", "v152"."path"
-FROM "qti_queries"."__stored_zhntklfvqk" AS "v152";
+SELECT "v153"."assembly", "v153"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v153"."base_type" + 1]::"pg_catalog"."text", "v153"."instance", "v153"."operator", "v153"."package", "v153"."path"
+FROM "qti_queries"."__stored_zhntklfvqk" AS "v153";
 
 CREATE VIEW "__qti_queries"."known_operand_cardinality" ("assembly", "cardinality", "cardinality_name", "instance", "operator", "package", "path") AS
-SELECT "v153"."assembly", "v153"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v153"."cardinality" + 1]::"pg_catalog"."text", "v153"."instance", "v153"."operator", "v153"."package", "v153"."path"
-FROM "qti_queries"."__stored_cyiegzyv26" AS "v153";
+SELECT "v154"."assembly", "v154"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v154"."cardinality" + 1]::"pg_catalog"."text", "v154"."instance", "v154"."operator", "v154"."package", "v154"."path"
+FROM "qti_queries"."__stored_cyiegzyv26" AS "v154";
 
 CREATE VIEW "__qti_queries"."late_submission" ("package", "path", "scope") AS
-SELECT "v155"."package", "v155"."path", "v155"."scope"
-FROM "qti_queries"."__stored_odp3onctkc" AS "v155";
+SELECT "v156"."package", "v156"."path", "v156"."scope"
+FROM "qti_queries"."__stored_odp3onctkc" AS "v156";
 
 CREATE VIEW "__qti_queries"."least_choice_bound" ("choices", "kind", "kind_name", "least_value", "min_written", "package", "path", "start") AS
-SELECT "v156"."choices", "v156"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v156"."kind" + 1]::"pg_catalog"."text", "v156"."least_value", "v156"."min_written", "v156"."package", "v156"."path", "v156"."start"
-FROM "qti_queries"."__stored_gtckgfcpdm" AS "v156";
+SELECT "v157"."choices", "v157"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v157"."kind" + 1]::"pg_catalog"."text", "v157"."least_value", "v157"."min_written", "v157"."package", "v157"."path", "v157"."start"
+FROM "qti_queries"."__stored_gtckgfcpdm" AS "v157";
 
 CREATE VIEW "__qti_queries"."least_count_node" ("kind", "kind_name", "least", "least_value", "min_name", "min_name_name", "min_written", "package", "path", "start") AS
-SELECT "v157"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v157"."kind" + 1]::"pg_catalog"."text", "v157"."least", "v157"."least_value", "v157"."min_name", ("qti"."__attribute_name_names_q6tmzcty4e"())["v157"."min_name" + 1]::"pg_catalog"."text", "v157"."min_written", "v157"."package", "v157"."path", "v157"."start"
-FROM "qti_queries"."__stored_fovqkls2sm" AS "v157";
+SELECT "v158"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v158"."kind" + 1]::"pg_catalog"."text", "v158"."least", "v158"."least_value", "v158"."min_name", ("qti"."__attribute_name_names_q6tmzcty4e"())["v158"."min_name" + 1]::"pg_catalog"."text", "v158"."min_written", "v158"."package", "v158"."path", "v158"."start"
+FROM "qti_queries"."__stored_fovqkls2sm" AS "v158";
 
 CREATE VIEW "__qti_queries"."least_one_apply" ("apply", "package", "path") AS
-SELECT "v158"."apply", "v158"."package", "v158"."path"
-FROM "qti_queries"."__stored_t3hfohrf7w" AS "v158";
+SELECT "v159"."apply", "v159"."package", "v159"."path"
+FROM "qti_queries"."__stored_t3hfohrf7w" AS "v159";
 
 CREATE VIEW "__qti_queries"."least_two_apply" ("apply", "package", "path") AS
-SELECT "v159"."apply", "v159"."package", "v159"."path"
-FROM "qti_queries"."__stored_ujr7tkbwy5" AS "v159";
+SELECT "v160"."apply", "v160"."package", "v160"."path"
+FROM "qti_queries"."__stored_ujr7tkbwy5" AS "v160";
 
 CREATE VIEW "__qti_queries"."link_scope" ("assembly", "identifier", "instance", "package", "path", "start") AS
-SELECT "v160"."assembly", "v160"."identifier", "v160"."instance", "v160"."package", "v160"."path", "v160"."start"
-FROM "qti_queries"."__stored_axkgf7fupr" AS "v160";
+SELECT "v161"."assembly", "v161"."identifier", "v161"."instance", "v161"."package", "v161"."path", "v161"."start"
+FROM "qti_queries"."__stored_axkgf7fupr" AS "v161";
 
 CREATE VIEW "__qti_queries"."link_spelling" ("assembly", "attribute", "attribute_name", "identifier", "package", "path", "scope", "scope_instance", "scope_name", "scope_path", "start", "variable") AS
-SELECT "v161"."assembly", "v161"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v161"."attribute" + 1]::"pg_catalog"."text", "v161"."identifier", "v161"."package", "v161"."path", "v161"."scope", "v161"."scope_instance", "v161"."scope_name", "v161"."scope_path", "v161"."start", "v161"."variable"
-FROM "qti_queries"."__stored_uvp4wwass4" AS "v161";
+SELECT "v162"."assembly", "v162"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v162"."attribute" + 1]::"pg_catalog"."text", "v162"."identifier", "v162"."package", "v162"."path", "v162"."scope", "v162"."scope_instance", "v162"."scope_name", "v162"."scope_path", "v162"."start", "v162"."variable"
+FROM "qti_queries"."__stored_uvp4wwass4" AS "v162";
 
 CREATE VIEW "__qti_queries"."listed_identifier" ("package", "path", "record") AS
-SELECT "v366"."package", "v366"."path", "v366"."record"
-FROM "qti_queries"."__stored_dknxykzbaz" AS "v366";
+SELECT "v368"."package", "v368"."path", "v368"."record"
+FROM "qti_queries"."__stored_dknxykzbaz" AS "v368";
 
 CREATE VIEW "__qti_queries"."listed_lang" ("general", "lang", "package", "path") AS
-SELECT "v367"."general", "v367"."lang", "v367"."package", "v367"."path"
-FROM "qti_queries"."__stored_mvvzrczyjv" AS "v367";
+SELECT "v369"."general", "v369"."lang", "v369"."package", "v369"."path"
+FROM "qti_queries"."__stored_mvvzrczyjv" AS "v369";
 
 CREATE VIEW "__qti_queries"."listed_title" ("package", "path", "record") AS
-SELECT "v368"."package", "v368"."path", "v368"."record"
-FROM "qti_queries"."__stored_d2uzoh23pc" AS "v368";
+SELECT "v370"."package", "v370"."path", "v370"."record"
+FROM "qti_queries"."__stored_d2uzoh23pc" AS "v370";
 
 CREATE VIEW "__qti_queries"."lookup_table_cardinality" ("cardinality", "cardinality_name", "package", "path", "start") AS
-SELECT "v369"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v369"."cardinality" + 1]::"pg_catalog"."text", "v369"."package", "v369"."path", "v369"."start"
-FROM "qti_queries"."__stored_eu2ihqpoij" AS "v369";
+SELECT "v371"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v371"."cardinality" + 1]::"pg_catalog"."text", "v371"."package", "v371"."path", "v371"."start"
+FROM "qti_queries"."__stored_eu2ihqpoij" AS "v371";
 
 CREATE VIEW "__qti_queries"."lookup_value_type" ("base_type", "base_type_name", "package", "path", "start", "value") AS
-SELECT "v370"."base_type", ("qti"."__base_type_names_ok3nu5nck4"())["v370"."base_type" + 1]::"pg_catalog"."text", "v370"."package", "v370"."path", "v370"."start", "v370"."value"
-FROM "qti_queries"."__stored_q75xly5i3f" AS "v370";
+SELECT "v372"."base_type", ("qti"."__base_type_names_ok3nu5nck4"())["v372"."base_type" + 1]::"pg_catalog"."text", "v372"."package", "v372"."path", "v372"."start", "v372"."value"
+FROM "qti_queries"."__stored_q75xly5i3f" AS "v372";
 
 CREATE VIEW "__qti_queries"."map_key_type" ("base_type", "base_type_name", "key", "package", "path", "start") AS
-SELECT "v371"."base_type", ("qti"."__base_type_names_ok3nu5nck4"())["v371"."base_type" + 1]::"pg_catalog"."text", "v371"."key", "v371"."package", "v371"."path", "v371"."start"
-FROM "qti_queries"."__stored_3pfvtjbkhp" AS "v371";
+SELECT "v373"."base_type", ("qti"."__base_type_names_ok3nu5nck4"())["v373"."base_type" + 1]::"pg_catalog"."text", "v373"."key", "v373"."package", "v373"."path", "v373"."start"
+FROM "qti_queries"."__stored_3pfvtjbkhp" AS "v373";
 
 CREATE VIEW "__qti_queries"."mapped_response_declaration" ("package", "path") AS
-SELECT "v372"."package", "v372"."path"
-FROM "qti_queries"."__stored_xrv4x4k2tu" AS "v372";
+SELECT "v374"."package", "v374"."path"
+FROM "qti_queries"."__stored_xrv4x4k2tu" AS "v374";
 
 CREATE VIEW "__qti_queries"."mapping_base_type" ("base_type", "base_type_name", "package", "path", "start") AS
-SELECT "v373"."base_type", ("qti"."__base_type_names_ok3nu5nck4"())["v373"."base_type" + 1]::"pg_catalog"."text", "v373"."package", "v373"."path", "v373"."start"
-FROM "qti_queries"."__stored_hrq3q2k7op" AS "v373";
+SELECT "v375"."base_type", ("qti"."__base_type_names_ok3nu5nck4"())["v375"."base_type" + 1]::"pg_catalog"."text", "v375"."package", "v375"."path", "v375"."start"
+FROM "qti_queries"."__stored_hrq3q2k7op" AS "v375";
 
 CREATE VIEW "__qti_queries"."mapping_cardinality" ("cardinality", "cardinality_name", "package", "path", "start") AS
-SELECT "v374"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v374"."cardinality" + 1]::"pg_catalog"."text", "v374"."package", "v374"."path", "v374"."start"
-FROM "qti_queries"."__stored_brwrktktqn" AS "v374";
+SELECT "v376"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v376"."cardinality" + 1]::"pg_catalog"."text", "v376"."package", "v376"."path", "v376"."start"
+FROM "qti_queries"."__stored_brwrktktqn" AS "v376";
 
 CREATE VIEW "__qti_queries"."mastery_ceiling" ("mastery_value", "normal_maximum", "package", "path", "start") AS
-SELECT "v375"."mastery_value", "v375"."normal_maximum", "v375"."package", "v375"."path", "v375"."start"
-FROM "qti_queries"."__stored_ldfg2deymm" AS "v375";
+SELECT "v377"."mastery_value", "v377"."normal_maximum", "v377"."package", "v377"."path", "v377"."start"
+FROM "qti_queries"."__stored_ldfg2deymm" AS "v377";
 
 CREATE VIEW "__qti_queries"."mastery_floor" ("mastery_value", "normal_minimum", "package", "path", "start") AS
-SELECT "v376"."mastery_value", "v376"."normal_minimum", "v376"."package", "v376"."path", "v376"."start"
-FROM "qti_queries"."__stored_56faxcg4qj" AS "v376";
+SELECT "v378"."mastery_value", "v378"."normal_minimum", "v378"."package", "v378"."path", "v378"."start"
+FROM "qti_queries"."__stored_56faxcg4qj" AS "v378";
 
 CREATE VIEW "__qti_queries"."matched_identifier" ("package", "path", "record") AS
-SELECT "v377"."package", "v377"."path", "v377"."record"
-FROM "qti_queries"."__stored_junekhzelt" AS "v377";
+SELECT "v379"."package", "v379"."path", "v379"."record"
+FROM "qti_queries"."__stored_junekhzelt" AS "v379";
 
 CREATE VIEW "__qti_queries"."matched_title" ("package", "path", "record") AS
-SELECT "v378"."package", "v378"."path", "v378"."record"
-FROM "qti_queries"."__stored_xnwluyknmg" AS "v378";
+SELECT "v380"."package", "v380"."path", "v380"."record"
+FROM "qti_queries"."__stored_xnwluyknmg" AS "v380";
 
 CREATE VIEW "__qti_queries"."math_action_node" ("element_children", "package", "path", "selection", "start") AS
-SELECT "v166"."element_children", "v166"."package", "v166"."path", "v166"."selection", "v166"."start"
-FROM "qti_queries"."__stored_zufieringh" AS "v166";
+SELECT "v167"."element_children", "v167"."package", "v167"."path", "v167"."selection", "v167"."start"
+FROM "qti_queries"."__stored_zufieringh" AS "v167";
 
 CREATE VIEW "__qti_queries"."math_operand" ("name", "operator", "package", "path", "rank") AS
-SELECT "v167"."name", "v167"."operator", "v167"."package", "v167"."path", "v167"."rank"
-FROM "qti_queries"."__stored_qmgb2xvyze" AS "v167";
+SELECT "v168"."name", "v168"."operator", "v168"."package", "v168"."path", "v168"."rank"
+FROM "qti_queries"."__stored_qmgb2xvyze" AS "v168";
 
 CREATE VIEW "__qti_queries"."max_attempts" ("attempts", "package", "path", "scope") AS
-SELECT "v168"."attempts", "v168"."package", "v168"."path", "v168"."scope"
-FROM "qti_queries"."__stored_fbt6q7b5e2" AS "v168";
+SELECT "v169"."attempts", "v169"."package", "v169"."path", "v169"."scope"
+FROM "qti_queries"."__stored_fbt6q7b5e2" AS "v169";
 
 CREATE VIEW "__qti_queries"."max_time" ("package", "path", "scope", "seconds") AS
-SELECT "v169"."package", "v169"."path", "v169"."scope", "v169"."seconds"
-FROM "qti_queries"."__stored_4lvx7sylkr" AS "v169";
+SELECT "v170"."package", "v170"."path", "v170"."scope", "v170"."seconds"
+FROM "qti_queries"."__stored_4lvx7sylkr" AS "v170";
 
 CREATE VIEW "__qti_queries"."min_time" ("package", "path", "scope", "seconds") AS
-SELECT "v170"."package", "v170"."path", "v170"."scope", "v170"."seconds"
-FROM "qti_queries"."__stored_ecjdzwqa6p" AS "v170";
+SELECT "v171"."package", "v171"."path", "v171"."scope", "v171"."seconds"
+FROM "qti_queries"."__stored_ecjdzwqa6p" AS "v171";
 
 CREATE VIEW "__qti_queries"."most_choice_bound" ("choices", "kind", "kind_name", "min_written", "most_value", "package", "path", "start") AS
-SELECT "v171"."choices", "v171"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v171"."kind" + 1]::"pg_catalog"."text", "v171"."min_written", "v171"."most_value", "v171"."package", "v171"."path", "v171"."start"
-FROM "qti_queries"."__stored_twqk3hpv4b" AS "v171";
+SELECT "v172"."choices", "v172"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v172"."kind" + 1]::"pg_catalog"."text", "v172"."min_written", "v172"."most_value", "v172"."package", "v172"."path", "v172"."start"
+FROM "qti_queries"."__stored_twqk3hpv4b" AS "v172";
 
 CREATE VIEW "__qti_queries"."most_count_node" ("kind", "kind_name", "max_name", "max_name_name", "max_written", "min_written", "most", "most_value", "package", "path", "start") AS
-SELECT "v172"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v172"."kind" + 1]::"pg_catalog"."text", "v172"."max_name", ("qti"."__attribute_name_names_q6tmzcty4e"())["v172"."max_name" + 1]::"pg_catalog"."text", "v172"."max_written", "v172"."min_written", "v172"."most", "v172"."most_value", "v172"."package", "v172"."path", "v172"."start"
-FROM "qti_queries"."__stored_jo4pkmaecs" AS "v172";
+SELECT "v173"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v173"."kind" + 1]::"pg_catalog"."text", "v173"."max_name", ("qti"."__attribute_name_names_q6tmzcty4e"())["v173"."max_name" + 1]::"pg_catalog"."text", "v173"."max_written", "v173"."min_written", "v173"."most", "v173"."most_value", "v173"."package", "v173"."path", "v173"."start"
+FROM "qti_queries"."__stored_jo4pkmaecs" AS "v173";
 
 CREATE VIEW "__qti_queries"."most_one_argument" ("apply", "package", "path", "start") AS
-SELECT "v173"."apply", "v173"."package", "v173"."path", "v173"."start"
-FROM "qti_queries"."__stored_d6gsq3mreu" AS "v173";
+SELECT "v174"."apply", "v174"."package", "v174"."path", "v174"."start"
+FROM "qti_queries"."__stored_d6gsq3mreu" AS "v174";
 
 CREATE VIEW "__qti_queries"."most_two_argument_pair" ("apply", "first", "package", "path", "second") AS
-SELECT "v174"."apply", "v174"."first", "v174"."package", "v174"."path", "v174"."second"
-FROM "qti_queries"."__stored_e6qbs2ekcu" AS "v174";
+SELECT "v175"."apply", "v175"."first", "v175"."package", "v175"."path", "v175"."second"
+FROM "qti_queries"."__stored_e6qbs2ekcu" AS "v175";
 
 CREATE VIEW "__qti_queries"."named_item_ref" ("identifier", "identifier_digest", "item", "package", "path", "start") AS
-SELECT "v175"."identifier", "v175"."identifier_digest", "v175"."item", "v175"."package", "v175"."path", "v175"."start"
-FROM "qti_queries"."__stored_lzogoguj3r" AS "v175";
+SELECT "v176"."identifier", "v176"."identifier_digest", "v176"."item", "v176"."package", "v176"."path", "v176"."start"
+FROM "qti_queries"."__stored_lzogoguj3r" AS "v176";
 
 CREATE VIEW "__qti_queries"."non_container_strings" ("least_value", "package", "path", "start") AS
-SELECT "v379"."least_value", "v379"."package", "v379"."path", "v379"."start"
-FROM "qti_queries"."__stored_c6pgt7kk5y" AS "v379";
+SELECT "v381"."least_value", "v381"."package", "v381"."path", "v381"."start"
+FROM "qti_queries"."__stored_c6pgt7kk5y" AS "v381";
 
 CREATE VIEW "__qti_queries"."numbered_spelling" ("assembly", "attribute", "attribute_name", "identifier", "number", "package", "path", "scope", "scope_instance", "scope_name", "scope_path", "start", "variable") AS
-SELECT "v178"."assembly", "v178"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v178"."attribute" + 1]::"pg_catalog"."text", "v178"."identifier", "v178"."number", "v178"."package", "v178"."path", "v178"."scope", "v178"."scope_instance", "v178"."scope_name", "v178"."scope_path", "v178"."start", "v178"."variable"
-FROM "qti_queries"."__stored_rej4gn7s3x" AS "v178";
+SELECT "v179"."assembly", "v179"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v179"."attribute" + 1]::"pg_catalog"."text", "v179"."identifier", "v179"."number", "v179"."package", "v179"."path", "v179"."scope", "v179"."scope_instance", "v179"."scope_name", "v179"."scope_path", "v179"."start", "v179"."variable"
+FROM "qti_queries"."__stored_rej4gn7s3x" AS "v179";
 
 CREATE VIEW "__qti_queries"."numbered_target" ("assembly", "package", "scope", "scope_instance", "scope_path", "variable") AS
-SELECT "v380"."assembly", "v380"."package", "v380"."scope", "v380"."scope_instance", "v380"."scope_path", "v380"."variable"
-FROM "qti_queries"."__stored_ceg26vxyvq" AS "v380";
+SELECT "v382"."assembly", "v382"."package", "v382"."scope", "v382"."scope_instance", "v382"."scope_path", "v382"."variable"
+FROM "qti_queries"."__stored_ceg26vxyvq" AS "v382";
 
 CREATE VIEW "__qti_queries"."object_identifier" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v179"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v179"."kind" + 1]::"pg_catalog"."text", "v179"."package", "v179"."path", "v179"."start", "v179"."value", "v179"."value_digest"
-FROM "qti_queries"."__stored_h65uvvz4pg" AS "v179";
+SELECT "v180"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v180"."kind" + 1]::"pg_catalog"."text", "v180"."package", "v180"."path", "v180"."start", "v180"."value", "v180"."value_digest"
+FROM "qti_queries"."__stored_h65uvvz4pg" AS "v180";
 
 CREATE VIEW "__qti_queries"."one_tail_cardinality" ("assembly", "cardinality", "cardinality_name", "instance", "operator", "package", "path") AS
-SELECT "v180"."assembly", "v180"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v180"."cardinality" + 1]::"pg_catalog"."text", "v180"."instance", "v180"."operator", "v180"."package", "v180"."path"
-FROM "qti_queries"."__stored_cr3hfslfrv" AS "v180";
+SELECT "v181"."assembly", "v181"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v181"."cardinality" + 1]::"pg_catalog"."text", "v181"."instance", "v181"."operator", "v181"."package", "v181"."path"
+FROM "qti_queries"."__stored_cr3hfslfrv" AS "v181";
 
 CREATE VIEW "__qti_queries"."open_name_node" ("expanded", "kind", "kind_name", "namespace", "package", "parent", "parent_kind", "parent_kind_name", "path", "start") AS
-SELECT "v181"."expanded", "v181"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v181"."kind" + 1]::"pg_catalog"."text", "v181"."namespace", "v181"."package", "v181"."parent", "v181"."parent_kind", ("qti"."__node_kind_names_ulbko553n7"())["v181"."parent_kind" + 1]::"pg_catalog"."text", "v181"."path", "v181"."start"
-FROM "qti_queries"."__stored_v2mrjnbcls" AS "v181";
+SELECT "v182"."expanded", "v182"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v182"."kind" + 1]::"pg_catalog"."text", "v182"."namespace", "v182"."package", "v182"."parent", "v182"."parent_kind", ("qti"."__node_kind_names_ulbko553n7"())["v182"."parent_kind" + 1]::"pg_catalog"."text", "v182"."path", "v182"."start"
+FROM "qti_queries"."__stored_v2mrjnbcls" AS "v182";
 
 CREATE VIEW "__qti_queries"."open_name_under_foreign" ("kind", "kind_name", "namespace", "package", "parent_namespace", "path", "start") AS
-SELECT "v182"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v182"."kind" + 1]::"pg_catalog"."text", "v182"."namespace", "v182"."package", "v182"."parent_namespace", "v182"."path", "v182"."start"
-FROM "qti_queries"."__stored_qseh5hwimb" AS "v182";
+SELECT "v183"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v183"."kind" + 1]::"pg_catalog"."text", "v183"."namespace", "v183"."package", "v183"."parent_namespace", "v183"."path", "v183"."start"
+FROM "qti_queries"."__stored_qseh5hwimb" AS "v183";
 
 CREATE VIEW "__qti_queries"."open_type_node" ("governor", "governor_name", "kind", "kind_name", "package", "parent_kind", "parent_kind_name", "path", "start", "type", "type_name") AS
-SELECT "v183"."governor", ("qti"."__governor_names_d7jfyla3na"())["v183"."governor" + 1]::"pg_catalog"."text", "v183"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v183"."kind" + 1]::"pg_catalog"."text", "v183"."package", "v183"."parent_kind", ("qti"."__node_kind_names_ulbko553n7"())["v183"."parent_kind" + 1]::"pg_catalog"."text", "v183"."path", "v183"."start", "v183"."type", ("qti"."__type_name_names_ksmacbo3df"())["v183"."type" + 1]::"pg_catalog"."text"
-FROM "qti_queries"."__stored_ccqd6jyknn" AS "v183";
+SELECT "v184"."governor", ("qti"."__governor_names_d7jfyla3na"())["v184"."governor" + 1]::"pg_catalog"."text", "v184"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v184"."kind" + 1]::"pg_catalog"."text", "v184"."package", "v184"."parent_kind", ("qti"."__node_kind_names_ulbko553n7"())["v184"."parent_kind" + 1]::"pg_catalog"."text", "v184"."path", "v184"."start", "v184"."type", ("qti"."__type_name_names_ksmacbo3df"())["v184"."type" + 1]::"pg_catalog"."text"
+FROM "qti_queries"."__stored_ccqd6jyknn" AS "v184";
 
 CREATE VIEW "__qti_queries"."open_type_under_foreign" ("package", "parent_namespace", "path", "start", "type", "type_name") AS
-SELECT "v184"."package", "v184"."parent_namespace", "v184"."path", "v184"."start", "v184"."type", ("qti"."__type_name_names_ksmacbo3df"())["v184"."type" + 1]::"pg_catalog"."text"
-FROM "qti_queries"."__stored_do27cvw6f3" AS "v184";
+SELECT "v185"."package", "v185"."parent_namespace", "v185"."path", "v185"."start", "v185"."type", ("qti"."__type_name_names_ksmacbo3df"())["v185"."type" + 1]::"pg_catalog"."text"
+FROM "qti_queries"."__stored_do27cvw6f3" AS "v185";
 
 CREATE VIEW "__qti_queries"."operand_of" ("assembly", "base_type", "base_type_name", "base_type_bit", "cardinality", "cardinality_name", "cardinality_bit", "instance", "operator", "operator_base", "operator_base_name", "operator_cardinality", "operator_cardinality_name", "operator_kind", "operator_kind_name", "package", "path", "rank", "start") AS
-SELECT "v185"."assembly", "v185"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v185"."base_type" + 1]::"pg_catalog"."text", "v185"."base_type_bit", "v185"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v185"."cardinality" + 1]::"pg_catalog"."text", "v185"."cardinality_bit", "v185"."instance", "v185"."operator", "v185"."operator_base", ("qti"."__value_base_names_pjzlcpdwvv"())["v185"."operator_base" + 1]::"pg_catalog"."text", "v185"."operator_cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v185"."operator_cardinality" + 1]::"pg_catalog"."text", "v185"."operator_kind", ("qti"."__node_kind_names_ulbko553n7"())["v185"."operator_kind" + 1]::"pg_catalog"."text", "v185"."package", "v185"."path", "v185"."rank", "v185"."start"
-FROM "qti_queries"."__stored_adz676ankk" AS "v185";
+SELECT "v186"."assembly", "v186"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v186"."base_type" + 1]::"pg_catalog"."text", "v186"."base_type_bit", "v186"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v186"."cardinality" + 1]::"pg_catalog"."text", "v186"."cardinality_bit", "v186"."instance", "v186"."operator", "v186"."operator_base", ("qti"."__value_base_names_pjzlcpdwvv"())["v186"."operator_base" + 1]::"pg_catalog"."text", "v186"."operator_cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v186"."operator_cardinality" + 1]::"pg_catalog"."text", "v186"."operator_kind", ("qti"."__node_kind_names_ulbko553n7"())["v186"."operator_kind" + 1]::"pg_catalog"."text", "v186"."package", "v186"."path", "v186"."rank", "v186"."start"
+FROM "qti_queries"."__stored_adz676ankk" AS "v186";
 
 CREATE VIEW "__qti_queries"."other_vocabulary_type" ("package", "path", "type") AS
-SELECT "v381"."package", "v381"."path", "v381"."type"
-FROM "qti_queries"."__stored_r6zirgiq2b" AS "v381";
+SELECT "v383"."package", "v383"."path", "v383"."type"
+FROM "qti_queries"."__stored_r6zirgiq2b" AS "v383";
+
+CREATE VIEW "__qti_queries"."outside_feedback" ("package", "path", "start") AS
+SELECT "v187"."package", "v187"."path", "v187"."start"
+FROM "qti_queries"."__stored_47qip7t74z" AS "v187";
 
 CREATE VIEW "__qti_queries"."packaged_template_default" ("package", "path", "ref", "start") AS
-SELECT "v186"."package", "v186"."path", "v186"."ref", "v186"."start"
-FROM "qti_queries"."__stored_rex632mqcv" AS "v186";
+SELECT "v188"."package", "v188"."path", "v188"."ref", "v188"."start"
+FROM "qti_queries"."__stored_rex632mqcv" AS "v188";
 
 CREATE VIEW "__qti_queries"."pattern_text" ("package", "path", "pattern", "start") AS
-SELECT "v187"."package", "v187"."path", "v187"."pattern", "v187"."start"
-FROM "qti_queries"."__stored_w4wojxnihb" AS "v187";
+SELECT "v189"."package", "v189"."path", "v189"."pattern", "v189"."start"
+FROM "qti_queries"."__stored_w4wojxnihb" AS "v189";
 
 CREATE VIEW "__qti_queries"."placed_binding_base_type_node" ("assembly", "attribute", "attribute_name", "base_type", "base_type_name", "cardinality", "cardinality_name", "instance", "kind", "kind_name", "package", "start") AS
-SELECT "v382"."assembly", "v382"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v382"."attribute" + 1]::"pg_catalog"."text", "v382"."base_type", ("qti"."__base_type_names_ok3nu5nck4"())["v382"."base_type" + 1]::"pg_catalog"."text", "v382"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v382"."cardinality" + 1]::"pg_catalog"."text", "v382"."instance", "v382"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v382"."kind" + 1]::"pg_catalog"."text", "v382"."package", "v382"."start"
-FROM "qti_queries"."__stored_ibdnmcjgxp" AS "v382";
+SELECT "v384"."assembly", "v384"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v384"."attribute" + 1]::"pg_catalog"."text", "v384"."base_type", ("qti"."__base_type_names_ok3nu5nck4"())["v384"."base_type" + 1]::"pg_catalog"."text", "v384"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v384"."cardinality" + 1]::"pg_catalog"."text", "v384"."instance", "v384"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v384"."kind" + 1]::"pg_catalog"."text", "v384"."package", "v384"."start"
+FROM "qti_queries"."__stored_ibdnmcjgxp" AS "v384";
 
 CREATE VIEW "__qti_queries"."placed_binding_cardinality_node" ("assembly", "attribute", "attribute_name", "cardinality", "cardinality_name", "instance", "kind", "kind_name", "package", "path", "start") AS
-SELECT "v383"."assembly", "v383"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v383"."attribute" + 1]::"pg_catalog"."text", "v383"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v383"."cardinality" + 1]::"pg_catalog"."text", "v383"."instance", "v383"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v383"."kind" + 1]::"pg_catalog"."text", "v383"."package", "v383"."path", "v383"."start"
-FROM "qti_queries"."__stored_pi3bi47zgw" AS "v383";
+SELECT "v385"."assembly", "v385"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v385"."attribute" + 1]::"pg_catalog"."text", "v385"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v385"."cardinality" + 1]::"pg_catalog"."text", "v385"."instance", "v385"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v385"."kind" + 1]::"pg_catalog"."text", "v385"."package", "v385"."path", "v385"."start"
+FROM "qti_queries"."__stored_pi3bi47zgw" AS "v385";
 
 CREATE VIEW "__qti_queries"."placed_choice_or_hottext" ("assembly", "identifier", "instance", "package", "path", "start") AS
-SELECT "v188"."assembly", "v188"."identifier", "v188"."instance", "v188"."package", "v188"."path", "v188"."start"
-FROM "qti_queries"."__stored_hepg7maji5" AS "v188";
+SELECT "v190"."assembly", "v190"."identifier", "v190"."instance", "v190"."package", "v190"."path", "v190"."start"
+FROM "qti_queries"."__stored_hepg7maji5" AS "v190";
 
 CREATE VIEW "__qti_queries"."placed_choice_space_name" ("assembly", "identifier", "instance", "package", "path", "start") AS
-SELECT "v189"."assembly", "v189"."identifier", "v189"."instance", "v189"."package", "v189"."path", "v189"."start"
-FROM "qti_queries"."__stored_44suspavh2" AS "v189";
+SELECT "v191"."assembly", "v191"."identifier", "v191"."instance", "v191"."package", "v191"."path", "v191"."start"
+FROM "qti_queries"."__stored_44suspavh2" AS "v191";
 
 CREATE VIEW "__qti_queries"."placed_expression_node" ("assembly", "base_type", "base_type_name", "cardinality", "cardinality_name", "instance", "kind", "kind_name", "package", "parent", "parent_kind", "parent_kind_name", "path", "start") AS
-SELECT "v190"."assembly", "v190"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v190"."base_type" + 1]::"pg_catalog"."text", "v190"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v190"."cardinality" + 1]::"pg_catalog"."text", "v190"."instance", "v190"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v190"."kind" + 1]::"pg_catalog"."text", "v190"."package", "v190"."parent", "v190"."parent_kind", ("qti"."__node_kind_names_ulbko553n7"())["v190"."parent_kind" + 1]::"pg_catalog"."text", "v190"."path", "v190"."start"
-FROM "qti_queries"."__stored_amhfja77h4" AS "v190";
+SELECT "v192"."assembly", "v192"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v192"."base_type" + 1]::"pg_catalog"."text", "v192"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v192"."cardinality" + 1]::"pg_catalog"."text", "v192"."instance", "v192"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v192"."kind" + 1]::"pg_catalog"."text", "v192"."package", "v192"."parent", "v192"."parent_kind", ("qti"."__node_kind_names_ulbko553n7"())["v192"."parent_kind" + 1]::"pg_catalog"."text", "v192"."path", "v192"."start"
+FROM "qti_queries"."__stored_amhfja77h4" AS "v192";
 
 CREATE VIEW "__qti_queries"."placed_expression_site" ("assembly", "instance", "package", "path", "start") AS
-SELECT "v384"."assembly", "v384"."instance", "v384"."package", "v384"."path", "v384"."start"
-FROM "qti_queries"."__stored_mwzyfy67wt" AS "v384";
+SELECT "v386"."assembly", "v386"."instance", "v386"."package", "v386"."path", "v386"."start"
+FROM "qti_queries"."__stored_mwzyfy67wt" AS "v386";
 
 CREATE VIEW "__qti_queries"."placed_filter" ("assembly", "package", "path", "start", "value", "value_digest") AS
-SELECT "v191"."assembly", "v191"."package", "v191"."path", "v191"."start", "v191"."value", "v191"."value_digest"
-FROM "qti_queries"."__stored_x22ocl6bcu" AS "v191";
+SELECT "v193"."assembly", "v193"."package", "v193"."path", "v193"."start", "v193"."value", "v193"."value_digest"
+FROM "qti_queries"."__stored_x22ocl6bcu" AS "v193";
 
 CREATE VIEW "__qti_queries"."placed_include_path" ("package", "path", "start") AS
-SELECT "v192"."package", "v192"."path", "v192"."start"
-FROM "qti_queries"."__stored_3e33yzvq6q" AS "v192";
+SELECT "v194"."package", "v194"."path", "v194"."start"
+FROM "qti_queries"."__stored_3e33yzvq6q" AS "v194";
 
 CREATE VIEW "__qti_queries"."placed_reference" ("assembly", "instance", "package", "start", "token_digest") AS
-SELECT "v385"."assembly", "v385"."instance", "v385"."package", "v385"."start", "v385"."token_digest"
-FROM "qti_queries"."__stored_ykkh4m5oyr" AS "v385";
+SELECT "v387"."assembly", "v387"."instance", "v387"."package", "v387"."start", "v387"."token_digest"
+FROM "qti_queries"."__stored_ykkh4m5oyr" AS "v387";
 
 CREATE VIEW "__qti_queries"."placed_reference_site" ("assembly", "attribute", "attribute_name", "identifier", "instance", "package", "path", "start") AS
-SELECT "v386"."assembly", "v386"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v386"."attribute" + 1]::"pg_catalog"."text", "v386"."identifier", "v386"."instance", "v386"."package", "v386"."path", "v386"."start"
-FROM "qti_queries"."__stored_zepxcwxblv" AS "v386";
+SELECT "v388"."assembly", "v388"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v388"."attribute" + 1]::"pg_catalog"."text", "v388"."identifier", "v388"."instance", "v388"."package", "v388"."path", "v388"."start"
+FROM "qti_queries"."__stored_zepxcwxblv" AS "v388";
 
 CREATE VIEW "__qti_queries"."placed_share_dominator" ("assembly", "at", "instance", "package", "share", "share_instance", "target_instance", "target_start") AS
-SELECT "v193"."assembly", "v193"."at", "v193"."instance", "v193"."package", "v193"."share", "v193"."share_instance", "v193"."target_instance", "v193"."target_start"
-FROM "qti_queries"."__stored_lwwicxwtcn" AS "v193";
+SELECT "v195"."assembly", "v195"."at", "v195"."instance", "v195"."package", "v195"."share", "v195"."share_instance", "v195"."target_instance", "v195"."target_start"
+FROM "qti_queries"."__stored_lwwicxwtcn" AS "v195";
 
 CREATE VIEW "__qti_queries"."placed_single_binding_most" ("assembly", "attribute", "attribute_name", "instance", "most_value", "package", "start") AS
-SELECT "v387"."assembly", "v387"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v387"."attribute" + 1]::"pg_catalog"."text", "v387"."instance", "v387"."most_value", "v387"."package", "v387"."start"
-FROM "qti_queries"."__stored_myitwcwyom" AS "v387";
+SELECT "v389"."assembly", "v389"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v389"."attribute" + 1]::"pg_catalog"."text", "v389"."instance", "v389"."most_value", "v389"."package", "v389"."start"
+FROM "qti_queries"."__stored_myitwcwyom" AS "v389";
 
 CREATE VIEW "__qti_queries"."placed_single_response_gap" ("assembly", "gap", "gap_path", "instance", "package", "start") AS
-SELECT "v388"."assembly", "v388"."gap", "v388"."gap_path", "v388"."instance", "v388"."package", "v388"."start"
-FROM "qti_queries"."__stored_2klb7rqkyh" AS "v388";
+SELECT "v390"."assembly", "v390"."gap", "v390"."gap_path", "v390"."instance", "v390"."package", "v390"."start"
+FROM "qti_queries"."__stored_2klb7rqkyh" AS "v390";
 
 CREATE VIEW "__qti_queries"."placed_test_reference" ("assembly", "attribute", "attribute_name", "package", "path", "start") AS
-SELECT "v194"."assembly", "v194"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v194"."attribute" + 1]::"pg_catalog"."text", "v194"."package", "v194"."path", "v194"."start"
-FROM "qti_queries"."__stored_nleh5khkm6" AS "v194";
+SELECT "v196"."assembly", "v196"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v196"."attribute" + 1]::"pg_catalog"."text", "v196"."package", "v196"."path", "v196"."start"
+FROM "qti_queries"."__stored_nleh5khkm6" AS "v196";
 
 CREATE VIEW "__qti_queries"."placed_variable_base" ("assembly", "attribute", "attribute_name", "base_type", "base_type_name", "instance", "package", "path", "start", "value_base", "value_base_name") AS
-SELECT "v389"."assembly", "v389"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v389"."attribute" + 1]::"pg_catalog"."text", "v389"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v389"."base_type" + 1]::"pg_catalog"."text", "v389"."instance", "v389"."package", "v389"."path", "v389"."start", "v389"."value_base", ("qti"."__value_base_names_pjzlcpdwvv"())["v389"."value_base" + 1]::"pg_catalog"."text"
-FROM "qti_queries"."__stored_kyquztlohk" AS "v389";
+SELECT "v391"."assembly", "v391"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v391"."attribute" + 1]::"pg_catalog"."text", "v391"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v391"."base_type" + 1]::"pg_catalog"."text", "v391"."instance", "v391"."package", "v391"."path", "v391"."start", "v391"."value_base", ("qti"."__value_base_names_pjzlcpdwvv"())["v391"."value_base" + 1]::"pg_catalog"."text"
+FROM "qti_queries"."__stored_kyquztlohk" AS "v391";
 
 CREATE VIEW "__qti_queries"."placed_variable_cardinality" ("assembly", "attribute", "attribute_name", "cardinality", "cardinality_name", "decl_cardinality", "decl_cardinality_name", "instance", "package", "path", "start") AS
-SELECT "v390"."assembly", "v390"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v390"."attribute" + 1]::"pg_catalog"."text", "v390"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v390"."cardinality" + 1]::"pg_catalog"."text", "v390"."decl_cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v390"."decl_cardinality" + 1]::"pg_catalog"."text", "v390"."instance", "v390"."package", "v390"."path", "v390"."start"
-FROM "qti_queries"."__stored_wgcshlpkzl" AS "v390";
+SELECT "v392"."assembly", "v392"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v392"."attribute" + 1]::"pg_catalog"."text", "v392"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v392"."cardinality" + 1]::"pg_catalog"."text", "v392"."decl_cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v392"."decl_cardinality" + 1]::"pg_catalog"."text", "v392"."instance", "v392"."package", "v392"."path", "v392"."start"
+FROM "qti_queries"."__stored_wgcshlpkzl" AS "v392";
 
 CREATE VIEW "__qti_queries"."placed_variable_declaration" ("base_type", "base_type_name", "decl_path", "decl_start", "package") AS
-SELECT "v391"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v391"."base_type" + 1]::"pg_catalog"."text", "v391"."decl_path", "v391"."decl_start", "v391"."package"
-FROM "qti_queries"."__stored_yf4uiqaofy" AS "v391";
+SELECT "v393"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v393"."base_type" + 1]::"pg_catalog"."text", "v393"."decl_path", "v393"."decl_start", "v393"."package"
+FROM "qti_queries"."__stored_yf4uiqaofy" AS "v393";
 
 CREATE VIEW "__qti_queries"."placed_variable_ref_declaration" ("assembly", "attribute", "attribute_name", "base_type", "base_type_name", "cardinality", "cardinality_name", "declaration", "declaration_kind", "declaration_kind_name", "identifier", "instance", "kind", "kind_name", "language", "language_name", "package", "path", "start") AS
-SELECT "v392"."assembly", "v392"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v392"."attribute" + 1]::"pg_catalog"."text", "v392"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v392"."base_type" + 1]::"pg_catalog"."text", "v392"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v392"."cardinality" + 1]::"pg_catalog"."text", "v392"."declaration", "v392"."declaration_kind", ("qti"."__declaration_kind_names_o62wpad2p7"())["v392"."declaration_kind" + 1]::"pg_catalog"."text", "v392"."identifier", "v392"."instance", "v392"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v392"."kind" + 1]::"pg_catalog"."text", "v392"."language", ("qti"."__language_names_pvmtywwssv"())["v392"."language" + 1]::"pg_catalog"."text", "v392"."package", "v392"."path", "v392"."start"
-FROM "qti_queries"."__stored_u4r24otsuk" AS "v392";
+SELECT "v394"."assembly", "v394"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v394"."attribute" + 1]::"pg_catalog"."text", "v394"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v394"."base_type" + 1]::"pg_catalog"."text", "v394"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v394"."cardinality" + 1]::"pg_catalog"."text", "v394"."declaration", "v394"."declaration_kind", ("qti"."__declaration_kind_names_o62wpad2p7"())["v394"."declaration_kind" + 1]::"pg_catalog"."text", "v394"."identifier", "v394"."instance", "v394"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v394"."kind" + 1]::"pg_catalog"."text", "v394"."language", ("qti"."__language_names_pvmtywwssv"())["v394"."language" + 1]::"pg_catalog"."text", "v394"."package", "v394"."path", "v394"."start"
+FROM "qti_queries"."__stored_u4r24otsuk" AS "v394";
 
 CREATE VIEW "__qti_queries"."placed_weighted_variable" ("assembly", "package", "path", "start") AS
-SELECT "v196"."assembly", "v196"."package", "v196"."path", "v196"."start"
-FROM "qti_queries"."__stored_7rchhyo3sf" AS "v196";
+SELECT "v198"."assembly", "v198"."package", "v198"."path", "v198"."start"
+FROM "qti_queries"."__stored_7rchhyo3sf" AS "v198";
 
 CREATE VIEW "__qti_queries"."pointer_parse" ("package", "path", "start", "value", "value_digest") AS
-SELECT "v197"."package", "v197"."path", "v197"."start", "v197"."value", "v197"."value_digest"
-FROM "qti_queries"."__stored_igj5gsnovv" AS "v197";
+SELECT "v199"."package", "v199"."path", "v199"."start", "v199"."value", "v199"."value_digest"
+FROM "qti_queries"."__stored_igj5gsnovv" AS "v199";
 
 CREATE VIEW "__qti_queries"."prefixed_declaration" ("assembly", "attribute", "attribute_name", "declaration_kind", "declaration_kind_name", "kind", "kind_name", "package", "path", "start") AS
-SELECT "v393"."assembly", "v393"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v393"."attribute" + 1]::"pg_catalog"."text", "v393"."declaration_kind", ("qti"."__declaration_kind_names_o62wpad2p7"())["v393"."declaration_kind" + 1]::"pg_catalog"."text", "v393"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v393"."kind" + 1]::"pg_catalog"."text", "v393"."package", "v393"."path", "v393"."start"
-FROM "qti_queries"."__stored_g7q67uaxvr" AS "v393";
+SELECT "v395"."assembly", "v395"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v395"."attribute" + 1]::"pg_catalog"."text", "v395"."declaration_kind", ("qti"."__declaration_kind_names_o62wpad2p7"())["v395"."declaration_kind" + 1]::"pg_catalog"."text", "v395"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v395"."kind" + 1]::"pg_catalog"."text", "v395"."package", "v395"."path", "v395"."start"
+FROM "qti_queries"."__stored_g7q67uaxvr" AS "v395";
 
 CREATE VIEW "__qti_queries"."prefixed_map_response" ("package", "scope", "scope_path", "variable") AS
-SELECT "v394"."package", "v394"."scope", "v394"."scope_path", "v394"."variable"
-FROM "qti_queries"."__stored_x4hppp6t3x" AS "v394";
+SELECT "v396"."package", "v396"."scope", "v396"."scope_path", "v396"."variable"
+FROM "qti_queries"."__stored_x4hppp6t3x" AS "v396";
 
 CREATE VIEW "__qti_queries"."prefixed_map_response_point" ("package", "scope", "scope_path", "variable") AS
-SELECT "v395"."package", "v395"."scope", "v395"."scope_path", "v395"."variable"
-FROM "qti_queries"."__stored_7pnpive2fd" AS "v395";
+SELECT "v397"."package", "v397"."scope", "v397"."scope_path", "v397"."variable"
+FROM "qti_queries"."__stored_7pnpive2fd" AS "v397";
 
 CREATE VIEW "__qti_queries"."printed_integer_base_type" ("attribute", "attribute_name", "base_type", "base_type_name", "kind", "kind_name", "package", "path", "start") AS
-SELECT "v396"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v396"."attribute" + 1]::"pg_catalog"."text", "v396"."base_type", ("qti"."__base_type_names_ok3nu5nck4"())["v396"."base_type" + 1]::"pg_catalog"."text", "v396"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v396"."kind" + 1]::"pg_catalog"."text", "v396"."package", "v396"."path", "v396"."start"
-FROM "qti_queries"."__stored_a2vcjhmrkz" AS "v396";
+SELECT "v398"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v398"."attribute" + 1]::"pg_catalog"."text", "v398"."base_type", ("qti"."__base_type_names_ok3nu5nck4"())["v398"."base_type" + 1]::"pg_catalog"."text", "v398"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v398"."kind" + 1]::"pg_catalog"."text", "v398"."package", "v398"."path", "v398"."start"
+FROM "qti_queries"."__stored_a2vcjhmrkz" AS "v398";
 
 CREATE VIEW "__qti_queries"."printed_integer_cardinality" ("attribute", "attribute_name", "cardinality", "cardinality_name", "kind", "kind_name", "package", "path", "start") AS
-SELECT "v397"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v397"."attribute" + 1]::"pg_catalog"."text", "v397"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v397"."cardinality" + 1]::"pg_catalog"."text", "v397"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v397"."kind" + 1]::"pg_catalog"."text", "v397"."package", "v397"."path", "v397"."start"
-FROM "qti_queries"."__stored_exuuvswyek" AS "v397";
+SELECT "v399"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v399"."attribute" + 1]::"pg_catalog"."text", "v399"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v399"."cardinality" + 1]::"pg_catalog"."text", "v399"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v399"."kind" + 1]::"pg_catalog"."text", "v399"."package", "v399"."path", "v399"."start"
+FROM "qti_queries"."__stored_exuuvswyek" AS "v399";
 
 CREATE VIEW "__qti_queries"."processing_node" ("kind", "kind_name", "language", "language_name", "package", "parent", "parent_kind", "parent_kind_name", "path", "start") AS
-SELECT "v198"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v198"."kind" + 1]::"pg_catalog"."text", "v198"."language", ("qti"."__language_names_pvmtywwssv"())["v198"."language" + 1]::"pg_catalog"."text", "v198"."package", "v198"."parent", "v198"."parent_kind", ("qti"."__node_kind_names_ulbko553n7"())["v198"."parent_kind" + 1]::"pg_catalog"."text", "v198"."path", "v198"."start"
-FROM "qti_queries"."__stored_yskc362zro" AS "v198";
+SELECT "v200"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v200"."kind" + 1]::"pg_catalog"."text", "v200"."language", ("qti"."__language_names_pvmtywwssv"())["v200"."language" + 1]::"pg_catalog"."text", "v200"."package", "v200"."parent", "v200"."parent_kind", ("qti"."__node_kind_names_ulbko553n7"())["v200"."parent_kind" + 1]::"pg_catalog"."text", "v200"."path", "v200"."start"
+FROM "qti_queries"."__stored_yskc362zro" AS "v200";
 
 CREATE VIEW "__qti_queries"."quotation_end" ("end", "package", "path", "start") AS
-SELECT "v199"."end", "v199"."package", "v199"."path", "v199"."start"
-FROM "qti_queries"."__stored_rtqpanx74l" AS "v199";
+SELECT "v201"."end", "v201"."package", "v201"."path", "v201"."start"
+FROM "qti_queries"."__stored_rtqpanx74l" AS "v201";
 
 CREATE VIEW "__qti_queries"."read_include" ("package", "path", "start") AS
-SELECT "v200"."package", "v200"."path", "v200"."start"
-FROM "qti_queries"."__stored_mvye4m3i2d" AS "v200";
+SELECT "v202"."package", "v202"."path", "v202"."start"
+FROM "qti_queries"."__stored_mvye4m3i2d" AS "v202";
 
 CREATE VIEW "__qti_queries"."record_set_value" ("package", "path", "start") AS
-SELECT "v398"."package", "v398"."path", "v398"."start"
-FROM "qti_queries"."__stored_nmjch3il2y" AS "v398";
+SELECT "v400"."package", "v400"."path", "v400"."start"
+FROM "qti_queries"."__stored_nmjch3il2y" AS "v400";
 
 CREATE VIEW "__qti_queries"."referable_name" ("attribute", "attribute_name", "identifier", "kind", "kind_name", "package", "path") AS
-SELECT "v399"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v399"."attribute" + 1]::"pg_catalog"."text", "v399"."identifier", "v399"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v399"."kind" + 1]::"pg_catalog"."text", "v399"."package", "v399"."path"
-FROM "qti_queries"."__stored_hvmhlitbtn" AS "v399";
+SELECT "v401"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v401"."attribute" + 1]::"pg_catalog"."text", "v401"."identifier", "v401"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v401"."kind" + 1]::"pg_catalog"."text", "v401"."package", "v401"."path"
+FROM "qti_queries"."__stored_hvmhlitbtn" AS "v401";
 
 CREATE VIEW "__qti_queries"."reference_lexical" ("lead", "lexical", "name", "name_name", "package", "params", "path", "start", "target", "trail") AS
-SELECT "v202"."lead", "v202"."lexical", "v202"."name", ("qti"."__attribute_name_names_q6tmzcty4e"())["v202"."name" + 1]::"pg_catalog"."text", "v202"."package", "v202"."params", "v202"."path", "v202"."start", "v202"."target", "v202"."trail"
-FROM "qti_queries"."__stored_dj45t25lsx" AS "v202";
+SELECT "v204"."lead", "v204"."lexical", "v204"."name", ("qti"."__attribute_name_names_q6tmzcty4e"())["v204"."name" + 1]::"pg_catalog"."text", "v204"."package", "v204"."params", "v204"."path", "v204"."start", "v204"."target", "v204"."trail"
+FROM "qti_queries"."__stored_dj45t25lsx" AS "v204";
 
 CREATE VIEW "__qti_queries"."required_parts" ("package", "path", "section", "select", "required") AS
-SELECT "v203"."package", "v203"."path", "v203"."section", "v203"."select", "v203"."required"
-FROM "qti_queries"."__stored_af33vgjrlu" AS "v203";
+SELECT "v205"."package", "v205"."path", "v205"."section", "v205"."select", "v205"."required"
+FROM "qti_queries"."__stored_af33vgjrlu" AS "v205";
 
 CREATE VIEW "__qti_queries"."required_ssml_property" ("member", "name_digest", "package", "path", "start") AS
-SELECT "v204"."member", "v204"."name_digest", "v204"."package", "v204"."path", "v204"."start"
-FROM "qti_queries"."__stored_hb3bq5t2ri" AS "v204";
+SELECT "v206"."member", "v206"."name_digest", "v206"."package", "v206"."path", "v206"."start"
+FROM "qti_queries"."__stored_hb3bq5t2ri" AS "v206";
 
 CREATE VIEW "__qti_queries"."requirement_met" ("package", "path", "section") AS
-SELECT "v205"."package", "v205"."path", "v205"."section"
-FROM "qti_queries"."__stored_gggl7rropr" AS "v205";
+SELECT "v207"."package", "v207"."path", "v207"."section"
+FROM "qti_queries"."__stored_gggl7rropr" AS "v207";
 
 CREATE VIEW "__qti_queries"."resolved_branch_rule" ("assembly", "instance", "package", "start") AS
-SELECT "v206"."assembly", "v206"."instance", "v206"."package", "v206"."start"
-FROM "qti_queries"."__stored_4odlqfe74m" AS "v206";
+SELECT "v208"."assembly", "v208"."instance", "v208"."package", "v208"."start"
+FROM "qti_queries"."__stored_4odlqfe74m" AS "v208";
 
 CREATE VIEW "__qti_queries"."resource_file_document" ("package", "path", "resource") AS
-SELECT "v207"."package", "v207"."path", "v207"."resource"
-FROM "qti_queries"."__stored_qhtvgbad2d" AS "v207";
+SELECT "v209"."package", "v209"."path", "v209"."resource"
+FROM "qti_queries"."__stored_qhtvgbad2d" AS "v209";
 
 CREATE VIEW "__qti_queries"."resource_file_outside" ("package", "path", "resource", "target_digest") AS
-SELECT "v208"."package", "v208"."path", "v208"."resource", "v208"."target_digest"
-FROM "qti_queries"."__stored_mtziryrfem" AS "v208";
+SELECT "v210"."package", "v210"."path", "v210"."resource", "v210"."target_digest"
+FROM "qti_queries"."__stored_mtziryrfem" AS "v210";
 
 CREATE VIEW "__qti_queries"."resource_file_path" ("package", "path", "resource", "target") AS
-SELECT "v209"."package", "v209"."path", "v209"."resource", "v209"."target"
-FROM "qti_queries"."__stored_sxdkujbefj" AS "v209";
+SELECT "v211"."package", "v211"."path", "v211"."resource", "v211"."target"
+FROM "qti_queries"."__stored_sxdkujbefj" AS "v211";
 
 CREATE VIEW "__qti_queries"."rooted_declaration" ("declaration_kind", "declaration_kind_name", "identifier", "package", "path", "root_kind", "root_kind_name", "start") AS
-SELECT "v400"."declaration_kind", ("qti"."__declaration_kind_names_o62wpad2p7"())["v400"."declaration_kind" + 1]::"pg_catalog"."text", "v400"."identifier", "v400"."package", "v400"."path", "v400"."root_kind", ("qti"."__node_kind_names_ulbko553n7"())["v400"."root_kind" + 1]::"pg_catalog"."text", "v400"."start"
-FROM "qti_queries"."__stored_i2eog2avxu" AS "v400";
+SELECT "v402"."declaration_kind", ("qti"."__declaration_kind_names_o62wpad2p7"())["v402"."declaration_kind" + 1]::"pg_catalog"."text", "v402"."identifier", "v402"."package", "v402"."path", "v402"."root_kind", ("qti"."__node_kind_names_ulbko553n7"())["v402"."root_kind" + 1]::"pg_catalog"."text", "v402"."start"
+FROM "qti_queries"."__stored_i2eog2avxu" AS "v402";
 
 CREATE VIEW "__qti_queries"."scope_duration_read" ("assembly", "attribute", "attribute_name", "base_type", "base_type_name", "cardinality", "cardinality_name", "instance", "package", "path", "start") AS
-SELECT "v401"."assembly", "v401"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v401"."attribute" + 1]::"pg_catalog"."text", "v401"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v401"."base_type" + 1]::"pg_catalog"."text", "v401"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v401"."cardinality" + 1]::"pg_catalog"."text", "v401"."instance", "v401"."package", "v401"."path", "v401"."start"
-FROM "qti_queries"."__stored_3bhwovvoeh" AS "v401";
+SELECT "v403"."assembly", "v403"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v403"."attribute" + 1]::"pg_catalog"."text", "v403"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v403"."base_type" + 1]::"pg_catalog"."text", "v403"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v403"."cardinality" + 1]::"pg_catalog"."text", "v403"."instance", "v403"."package", "v403"."path", "v403"."start"
+FROM "qti_queries"."__stored_3bhwovvoeh" AS "v403";
 
 CREATE VIEW "__qti_queries"."scope_node" ("cell", "chosen", "element_children", "elements", "inherited", "inherited_name", "kind", "kind_name", "own", "own_name", "package", "parent", "parent_kind", "parent_kind_name", "passes", "passes_name", "path", "received", "received_name", "start", "state", "state_name") AS
-SELECT "v210"."cell", "v210"."chosen", "v210"."element_children", "v210"."elements", "v210"."inherited", ("qti"."__align_direction_names_vluq7iazdg"())["v210"."inherited" + 1]::"pg_catalog"."text", "v210"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v210"."kind" + 1]::"pg_catalog"."text", "v210"."own", ("qti"."__align_direction_names_vluq7iazdg"())["v210"."own" + 1]::"pg_catalog"."text", "v210"."package", "v210"."parent", "v210"."parent_kind", ("qti"."__node_kind_names_ulbko553n7"())["v210"."parent_kind" + 1]::"pg_catalog"."text", "v210"."passes", ("qti"."__align_state_names_ffk37slxn3"())["v210"."passes" + 1]::"pg_catalog"."text", "v210"."path", "v210"."received", ("qti"."__align_state_names_ffk37slxn3"())["v210"."received" + 1]::"pg_catalog"."text", "v210"."start", "v210"."state", ("qti"."__align_state_names_ffk37slxn3"())["v210"."state" + 1]::"pg_catalog"."text"
-FROM "qti_queries"."__stored_h6bwye6q2t" AS "v210";
+SELECT "v212"."cell", "v212"."chosen", "v212"."element_children", "v212"."elements", "v212"."inherited", ("qti"."__align_direction_names_vluq7iazdg"())["v212"."inherited" + 1]::"pg_catalog"."text", "v212"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v212"."kind" + 1]::"pg_catalog"."text", "v212"."own", ("qti"."__align_direction_names_vluq7iazdg"())["v212"."own" + 1]::"pg_catalog"."text", "v212"."package", "v212"."parent", "v212"."parent_kind", ("qti"."__node_kind_names_ulbko553n7"())["v212"."parent_kind" + 1]::"pg_catalog"."text", "v212"."passes", ("qti"."__align_state_names_ffk37slxn3"())["v212"."passes" + 1]::"pg_catalog"."text", "v212"."path", "v212"."received", ("qti"."__align_state_names_ffk37slxn3"())["v212"."received" + 1]::"pg_catalog"."text", "v212"."start", "v212"."state", ("qti"."__align_state_names_ffk37slxn3"())["v212"."state" + 1]::"pg_catalog"."text"
+FROM "qti_queries"."__stored_h6bwye6q2t" AS "v212";
 
 CREATE VIEW "__qti_queries"."scoped_dir" ("direction", "direction_name", "own", "own_name", "package", "path", "start") AS
-SELECT "v211"."direction", ("qti"."__align_direction_names_vluq7iazdg"())["v211"."direction" + 1]::"pg_catalog"."text", "v211"."own", ("qti"."__align_direction_names_vluq7iazdg"())["v211"."own" + 1]::"pg_catalog"."text", "v211"."package", "v211"."path", "v211"."start"
-FROM "qti_queries"."__stored_zxwfsqvax3" AS "v211";
+SELECT "v213"."direction", ("qti"."__align_direction_names_vluq7iazdg"())["v213"."direction" + 1]::"pg_catalog"."text", "v213"."own", ("qti"."__align_direction_names_vluq7iazdg"())["v213"."own" + 1]::"pg_catalog"."text", "v213"."package", "v213"."path", "v213"."start"
+FROM "qti_queries"."__stored_zxwfsqvax3" AS "v213";
 
 CREATE VIEW "__qti_queries"."section_replacement" ("package", "path", "section") AS
-SELECT "v212"."package", "v212"."path", "v212"."section"
-FROM "qti_queries"."__stored_cnbg6bb2p6" AS "v212";
+SELECT "v214"."package", "v214"."path", "v214"."section"
+FROM "qti_queries"."__stored_cnbg6bb2p6" AS "v214";
 
 CREATE VIEW "__qti_queries"."section_selection" ("package", "path", "section", "select") AS
-SELECT "v213"."package", "v213"."path", "v213"."section", "v213"."select"
-FROM "qti_queries"."__stored_7ggz3o24tr" AS "v213";
+SELECT "v215"."package", "v215"."path", "v215"."section", "v215"."select"
+FROM "qti_queries"."__stored_7ggz3o24tr" AS "v215";
 
 CREATE VIEW "__qti_queries"."section_shuffle" ("package", "path", "section") AS
-SELECT "v214"."package", "v214"."path", "v214"."section"
-FROM "qti_queries"."__stored_6eh6hffk2s" AS "v214";
+SELECT "v216"."package", "v216"."path", "v216"."section"
+FROM "qti_queries"."__stored_6eh6hffk2s" AS "v216";
 
 CREATE VIEW "__qti_queries"."selection_without_replacement" ("package", "path", "section") AS
-SELECT "v215"."package", "v215"."path", "v215"."section"
-FROM "qti_queries"."__stored_2u2qbzz67c" AS "v215";
+SELECT "v217"."package", "v217"."path", "v217"."section"
+FROM "qti_queries"."__stored_2u2qbzz67c" AS "v217";
 
 CREATE VIEW "__qti_queries"."session_control" ("package", "path", "scope", "setting", "setting_name", "value") AS
-SELECT "v216"."package", "v216"."path", "v216"."scope", "v216"."setting", ("qti"."__attribute_name_names_q6tmzcty4e"())["v216"."setting" + 1]::"pg_catalog"."text", "v216"."value"
-FROM "qti_queries"."__stored_x5w42u5mjs" AS "v216";
+SELECT "v218"."package", "v218"."path", "v218"."scope", "v218"."setting", ("qti"."__attribute_name_names_q6tmzcty4e"())["v218"."setting" + 1]::"pg_catalog"."text", "v218"."value"
+FROM "qti_queries"."__stored_x5w42u5mjs" AS "v218";
 
 CREATE VIEW "__qti_queries"."set_cardinality" ("cardinality", "cardinality_name", "element_children", "package", "path", "start") AS
-SELECT "v402"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v402"."cardinality" + 1]::"pg_catalog"."text", "v402"."element_children", "v402"."package", "v402"."path", "v402"."start"
-FROM "qti_queries"."__stored_4sbaapskfz" AS "v402";
+SELECT "v404"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v404"."cardinality" + 1]::"pg_catalog"."text", "v404"."element_children", "v404"."package", "v404"."path", "v404"."start"
+FROM "qti_queries"."__stored_4sbaapskfz" AS "v404";
 
 CREATE VIEW "__qti_queries"."set_field_name" ("identifier", "package", "path", "set", "start") AS
-SELECT "v403"."identifier", "v403"."package", "v403"."path", "v403"."set", "v403"."start"
-FROM "qti_queries"."__stored_7j77wy3va2" AS "v403";
+SELECT "v405"."identifier", "v405"."package", "v405"."path", "v405"."set", "v405"."start"
+FROM "qti_queries"."__stored_7j77wy3va2" AS "v405";
 
 CREATE VIEW "__qti_queries"."share_dominator" ("at", "package", "path", "share", "target_start") AS
-SELECT "v217"."at", "v217"."package", "v217"."path", "v217"."share", "v217"."target_start"
-FROM "qti_queries"."__stored_52nnw6ngvu" AS "v217";
+SELECT "v219"."at", "v219"."package", "v219"."path", "v219"."share", "v219"."target_start"
+FROM "qti_queries"."__stored_52nnw6ngvu" AS "v219";
 
 CREATE VIEW "__qti_queries"."share_fragment_value" ("id", "package", "path", "start", "value", "value_digest") AS
-SELECT "v218"."id", "v218"."package", "v218"."path", "v218"."start", "v218"."value", "v218"."value_digest"
-FROM "qti_queries"."__stored_c26c3qsq2w" AS "v218";
+SELECT "v220"."id", "v220"."package", "v220"."path", "v220"."start", "v220"."value", "v220"."value_digest"
+FROM "qti_queries"."__stored_c26c3qsq2w" AS "v220";
 
 CREATE VIEW "__qti_queries"."share_source" ("package", "path", "start", "value", "value_digest") AS
-SELECT "v219"."package", "v219"."path", "v219"."start", "v219"."value", "v219"."value_digest"
-FROM "qti_queries"."__stored_nsrr725jtg" AS "v219";
+SELECT "v221"."package", "v221"."path", "v221"."start", "v221"."value", "v221"."value_digest"
+FROM "qti_queries"."__stored_nsrr725jtg" AS "v221";
 
 CREATE VIEW "__qti_queries"."single_binding_most" ("attribute", "attribute_name", "most_value", "package", "path", "start") AS
-SELECT "v404"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v404"."attribute" + 1]::"pg_catalog"."text", "v404"."most_value", "v404"."package", "v404"."path", "v404"."start"
-FROM "qti_queries"."__stored_as6woxfmsw" AS "v404";
+SELECT "v406"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v406"."attribute" + 1]::"pg_catalog"."text", "v406"."most_value", "v406"."package", "v406"."path", "v406"."start"
+FROM "qti_queries"."__stored_as6woxfmsw" AS "v406";
 
 CREATE VIEW "__qti_queries"."single_response_gap" ("gap", "gap_path", "package", "path", "start") AS
-SELECT "v405"."gap", "v405"."gap_path", "v405"."package", "v405"."path", "v405"."start"
-FROM "qti_queries"."__stored_wy4gstkoie" AS "v405";
+SELECT "v407"."gap", "v407"."gap_path", "v407"."package", "v407"."path", "v407"."start"
+FROM "qti_queries"."__stored_wy4gstkoie" AS "v407";
 
 CREATE VIEW "__qti_queries"."slider_bounds" ("lower", "package", "path", "start", "upper") AS
-SELECT "v220"."lower", "v220"."package", "v220"."path", "v220"."start", "v220"."upper"
-FROM "qti_queries"."__stored_ugdm54bbuk" AS "v220";
+SELECT "v222"."lower", "v222"."package", "v222"."path", "v222"."start", "v222"."upper"
+FROM "qti_queries"."__stored_ugdm54bbuk" AS "v222";
 
 CREATE VIEW "__qti_queries"."sole_reading" ("assembly", "attribute", "attribute_name", "instance", "package", "path", "start") AS
-SELECT "v406"."assembly", "v406"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v406"."attribute" + 1]::"pg_catalog"."text", "v406"."instance", "v406"."package", "v406"."path", "v406"."start"
-FROM "qti_queries"."__stored_zqyiuqakqu" AS "v406";
+SELECT "v408"."assembly", "v408"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v408"."attribute" + 1]::"pg_catalog"."text", "v408"."instance", "v408"."package", "v408"."path", "v408"."start"
+FROM "qti_queries"."__stored_zqyiuqakqu" AS "v408";
 
 CREATE VIEW "__qti_queries"."srcset_form" ("kind", "kind_name", "lexical", "name", "name_name", "package", "path", "start", "token_text", "trail") AS
-SELECT "v221"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v221"."kind" + 1]::"pg_catalog"."text", "v221"."lexical", "v221"."name", ("qti"."__attribute_name_names_q6tmzcty4e"())["v221"."name" + 1]::"pg_catalog"."text", "v221"."package", "v221"."path", "v221"."start", "v221"."token_text", "v221"."trail"
-FROM "qti_queries"."__stored_6o2whb7g7q" AS "v221";
+SELECT "v223"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v223"."kind" + 1]::"pg_catalog"."text", "v223"."lexical", "v223"."name", ("qti"."__attribute_name_names_q6tmzcty4e"())["v223"."name" + 1]::"pg_catalog"."text", "v223"."package", "v223"."path", "v223"."start", "v223"."token_text", "v223"."trail"
+FROM "qti_queries"."__stored_6o2whb7g7q" AS "v223";
 
 CREATE VIEW "__qti_queries"."ssml_scope_node" ("fragment", "kind", "kind_name", "package", "parent", "path", "start") AS
-SELECT "v222"."fragment", "v222"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v222"."kind" + 1]::"pg_catalog"."text", "v222"."package", "v222"."parent", "v222"."path", "v222"."start"
-FROM "qti_queries"."__stored_2zf2oljkpy" AS "v222";
+SELECT "v224"."fragment", "v224"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v224"."kind" + 1]::"pg_catalog"."text", "v224"."package", "v224"."parent", "v224"."path", "v224"."start"
+FROM "qti_queries"."__stored_2zf2oljkpy" AS "v224";
 
 CREATE VIEW "__qti_queries"."structure_naming" ("package", "path", "start") AS
-SELECT "v224"."package", "v224"."path", "v224"."start"
-FROM "qti_queries"."__stored_cuw5poimsz" AS "v224";
+SELECT "v226"."package", "v226"."path", "v226"."start"
+FROM "qti_queries"."__stored_cuw5poimsz" AS "v226";
 
 CREATE VIEW "__qti_queries"."structure_node" ("end", "identifier", "kind", "kind_name", "package", "parent", "path", "start") AS
-SELECT "v225"."end", "v225"."identifier", "v225"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v225"."kind" + 1]::"pg_catalog"."text", "v225"."package", "v225"."parent", "v225"."path", "v225"."start"
-FROM "qti_queries"."__stored_p75l63kxpp" AS "v225";
+SELECT "v227"."end", "v227"."identifier", "v227"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v227"."kind" + 1]::"pg_catalog"."text", "v227"."package", "v227"."parent", "v227"."path", "v227"."start"
+FROM "qti_queries"."__stored_p75l63kxpp" AS "v227";
 
 CREATE VIEW "__qti_queries"."table_header" ("id", "id_digest", "package", "path", "start", "table") AS
-SELECT "v407"."id", "v407"."id_digest", "v407"."package", "v407"."path", "v407"."start", "v407"."table"
-FROM "qti_queries"."__stored_x63gmuisuy" AS "v407";
+SELECT "v409"."id", "v409"."id_digest", "v409"."package", "v409"."path", "v409"."start", "v409"."table"
+FROM "qti_queries"."__stored_x63gmuisuy" AS "v409";
 
 CREATE VIEW "__qti_queries"."template_processing" ("package", "path", "value") AS
-SELECT "v226"."package", "v226"."path", "v226"."value"
-FROM "qti_queries"."__stored_bqmwr6p5e5" AS "v226";
+SELECT "v228"."package", "v228"."path", "v228"."value"
+FROM "qti_queries"."__stored_bqmwr6p5e5" AS "v228";
 
 CREATE VIEW "__qti_queries"."template_ref_base_type" ("attribute", "attribute_name", "base_type", "base_type_name", "kind", "kind_name", "package", "path", "start") AS
-SELECT "v408"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v408"."attribute" + 1]::"pg_catalog"."text", "v408"."base_type", ("qti"."__base_type_names_ok3nu5nck4"())["v408"."base_type" + 1]::"pg_catalog"."text", "v408"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v408"."kind" + 1]::"pg_catalog"."text", "v408"."package", "v408"."path", "v408"."start"
-FROM "qti_queries"."__stored_a36ebk44zz" AS "v408";
+SELECT "v410"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v410"."attribute" + 1]::"pg_catalog"."text", "v410"."base_type", ("qti"."__base_type_names_ok3nu5nck4"())["v410"."base_type" + 1]::"pg_catalog"."text", "v410"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v410"."kind" + 1]::"pg_catalog"."text", "v410"."package", "v410"."path", "v410"."start"
+FROM "qti_queries"."__stored_a36ebk44zz" AS "v410";
 
 CREATE VIEW "__qti_queries"."template_ref_cardinality" ("attribute", "attribute_name", "cardinality", "cardinality_name", "kind", "kind_name", "package", "path", "start") AS
-SELECT "v409"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v409"."attribute" + 1]::"pg_catalog"."text", "v409"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v409"."cardinality" + 1]::"pg_catalog"."text", "v409"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v409"."kind" + 1]::"pg_catalog"."text", "v409"."package", "v409"."path", "v409"."start"
-FROM "qti_queries"."__stored_7yw42dppri" AS "v409";
+SELECT "v411"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v411"."attribute" + 1]::"pg_catalog"."text", "v411"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v411"."cardinality" + 1]::"pg_catalog"."text", "v411"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v411"."kind" + 1]::"pg_catalog"."text", "v411"."package", "v411"."path", "v411"."start"
+FROM "qti_queries"."__stored_7yw42dppri" AS "v411";
 
 CREATE VIEW "__qti_queries"."test_identifier" ("kind", "kind_name", "package", "path", "start", "value", "value_digest") AS
-SELECT "v227"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v227"."kind" + 1]::"pg_catalog"."text", "v227"."package", "v227"."path", "v227"."start", "v227"."value", "v227"."value_digest"
-FROM "qti_queries"."__stored_rgn2htxg5p" AS "v227";
+SELECT "v229"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v229"."kind" + 1]::"pg_catalog"."text", "v229"."package", "v229"."path", "v229"."start", "v229"."value", "v229"."value_digest"
+FROM "qti_queries"."__stored_rgn2htxg5p" AS "v229";
 
 CREATE VIEW "__qti_queries"."test_identifier_bytes" ("bytes", "package", "path", "start") AS
-SELECT "v228"."bytes", "v228"."package", "v228"."path", "v228"."start"
-FROM "qti_queries"."__stored_xeab3ykjfa" AS "v228";
+SELECT "v230"."bytes", "v230"."package", "v230"."path", "v230"."start"
+FROM "qti_queries"."__stored_xeab3ykjfa" AS "v230";
 
 CREATE VIEW "__qti_queries"."test_member" ("document", "item", "package", "part", "path", "section", "start", "test") AS
-SELECT "v229"."document", "v229"."item", "v229"."package", "v229"."part", "v229"."path", "v229"."section", "v229"."start", "v229"."test"
-FROM "qti_queries"."__stored_goasvnmkwf" AS "v229";
+SELECT "v231"."document", "v231"."item", "v231"."package", "v231"."part", "v231"."path", "v231"."section", "v231"."start", "v231"."test"
+FROM "qti_queries"."__stored_goasvnmkwf" AS "v231";
 
 CREATE VIEW "__qti_queries"."test_part" ("navigation", "navigation_name", "package", "part", "path", "start", "submission", "submission_name", "test") AS
-SELECT "v230"."navigation", ("qti"."__navigation_mode_names_uhf5rddglr"())["v230"."navigation" + 1]::"pg_catalog"."text", "v230"."package", "v230"."part", "v230"."path", "v230"."start", "v230"."submission", ("qti"."__submission_mode_names_ihmg3iyv22"())["v230"."submission" + 1]::"pg_catalog"."text", "v230"."test"
-FROM "qti_queries"."__stored_shgiely5o6" AS "v230";
+SELECT "v232"."navigation", ("qti"."__navigation_mode_names_uhf5rddglr"())["v232"."navigation" + 1]::"pg_catalog"."text", "v232"."package", "v232"."part", "v232"."path", "v232"."start", "v232"."submission", ("qti"."__submission_mode_names_ihmg3iyv22"())["v232"."submission" + 1]::"pg_catalog"."text", "v232"."test"
+FROM "qti_queries"."__stored_shgiely5o6" AS "v232";
 
 CREATE VIEW "__qti_queries"."test_root" ("package", "path", "start", "test") AS
-SELECT "v231"."package", "v231"."path", "v231"."start", "v231"."test"
-FROM "qti_queries"."__stored_kbtgka3rca" AS "v231";
+SELECT "v233"."package", "v233"."path", "v233"."start", "v233"."test"
+FROM "qti_queries"."__stored_kbtgka3rca" AS "v233";
 
 CREATE VIEW "__qti_queries"."text_reference_string_value" ("lead", "package", "params", "path", "start", "string_value", "target", "trail") AS
-SELECT "v233"."lead", "v233"."package", "v233"."params", "v233"."path", "v233"."start", "v233"."string_value", "v233"."target", "v233"."trail"
-FROM "qti_queries"."__stored_udfi37rumh" AS "v233";
+SELECT "v235"."lead", "v235"."package", "v235"."params", "v235"."path", "v235"."start", "v235"."string_value", "v235"."target", "v235"."trail"
+FROM "qti_queries"."__stored_udfi37rumh" AS "v235";
 
 CREATE VIEW "__qti_queries"."tolerance_token" ("at", "package", "path", "start", "token") AS
-SELECT "v234"."at", "v234"."package", "v234"."path", "v234"."start", "v234"."token"
-FROM "qti_queries"."__stored_mufis5p4p2" AS "v234";
+SELECT "v236"."at", "v236"."package", "v236"."path", "v236"."start", "v236"."token"
+FROM "qti_queries"."__stored_mufis5p4p2" AS "v236";
 
 CREATE VIEW "__qti_queries"."trimmed_mark" ("fragment", "package", "path", "start", "value_digest") AS
-SELECT "v410"."fragment", "v410"."package", "v410"."path", "v410"."start", "v410"."value_digest"
-FROM "qti_queries"."__stored_elvzb33e5i" AS "v410";
+SELECT "v412"."fragment", "v412"."package", "v412"."path", "v412"."start", "v412"."value_digest"
+FROM "qti_queries"."__stored_elvzb33e5i" AS "v412";
 
 CREATE VIEW "__qti_queries"."typed_href" ("package", "path", "scope", "scope_name", "start", "type", "type_name") AS
-SELECT "v236"."package", "v236"."path", "v236"."scope", ("qti"."__href_scope_names_y4pbuo4f5q"())["v236"."scope" + 1]::"pg_catalog"."text", "v236"."start", "v236"."type", ("qti"."__resource_type_names_2tbbvn3ion"())["v236"."type" + 1]::"pg_catalog"."text"
-FROM "qti_queries"."__stored_rmycj5r7ax" AS "v236";
+SELECT "v238"."package", "v238"."path", "v238"."scope", ("qti"."__href_scope_names_y4pbuo4f5q"())["v238"."scope" + 1]::"pg_catalog"."text", "v238"."start", "v238"."type", ("qti"."__resource_type_names_2tbbvn3ion"())["v238"."type" + 1]::"pg_catalog"."text"
+FROM "qti_queries"."__stored_rmycj5r7ax" AS "v238";
 
 CREATE VIEW "__qti_queries"."typed_path" ("package", "path", "start", "target", "type", "type_name") AS
-SELECT "v237"."package", "v237"."path", "v237"."start", "v237"."target", "v237"."type", ("qti"."__resource_type_names_2tbbvn3ion"())["v237"."type" + 1]::"pg_catalog"."text"
-FROM "qti_queries"."__stored_is7fondqoy" AS "v237";
+SELECT "v239"."package", "v239"."path", "v239"."start", "v239"."target", "v239"."type", ("qti"."__resource_type_names_2tbbvn3ion"())["v239"."type" + 1]::"pg_catalog"."text"
+FROM "qti_queries"."__stored_is7fondqoy" AS "v239";
 
 CREATE VIEW "__qti_queries"."typed_value_text" ("base_type", "base_type_name", "cardinality", "cardinality_name", "package", "path", "start", "text") AS
-SELECT "v411"."base_type", ("qti"."__base_type_names_ok3nu5nck4"())["v411"."base_type" + 1]::"pg_catalog"."text", "v411"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v411"."cardinality" + 1]::"pg_catalog"."text", "v411"."package", "v411"."path", "v411"."start", "v411"."text"
-FROM "qti_queries"."__stored_wfmpwdpitv" AS "v411";
+SELECT "v413"."base_type", ("qti"."__base_type_names_ok3nu5nck4"())["v413"."base_type" + 1]::"pg_catalog"."text", "v413"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v413"."cardinality" + 1]::"pg_catalog"."text", "v413"."package", "v413"."path", "v413"."start", "v413"."text"
+FROM "qti_queries"."__stored_wfmpwdpitv" AS "v413";
 
 CREATE VIEW "__qti_queries"."unassembled_reference" ("package", "path", "token_digest") AS
-SELECT "v412"."package", "v412"."path", "v412"."token_digest"
-FROM "qti_queries"."__stored_bvbrsqhexy" AS "v412";
+SELECT "v414"."package", "v414"."path", "v414"."token_digest"
+FROM "qti_queries"."__stored_bvbrsqhexy" AS "v414";
 
 CREATE VIEW "__qti_queries"."unclaimed_name" ("identifier", "package", "path") AS
-SELECT "v413"."identifier", "v413"."package", "v413"."path"
-FROM "qti_queries"."__stored_4xvs3ytujl" AS "v413";
+SELECT "v415"."identifier", "v415"."package", "v415"."path"
+FROM "qti_queries"."__stored_4xvs3ytujl" AS "v415";
 
 CREATE VIEW "__qti_queries"."unknown_operand_base" ("assembly", "instance", "operator", "package", "path") AS
-SELECT "v238"."assembly", "v238"."instance", "v238"."operator", "v238"."package", "v238"."path"
-FROM "qti_queries"."__stored_jlbcp6tumv" AS "v238";
+SELECT "v240"."assembly", "v240"."instance", "v240"."operator", "v240"."package", "v240"."path"
+FROM "qti_queries"."__stored_jlbcp6tumv" AS "v240";
 
 CREATE VIEW "__qti_queries"."unknown_tail_base" ("assembly", "instance", "operator", "package", "path") AS
-SELECT "v239"."assembly", "v239"."instance", "v239"."operator", "v239"."package", "v239"."path"
-FROM "qti_queries"."__stored_b2xafz2gmx" AS "v239";
+SELECT "v241"."assembly", "v241"."instance", "v241"."operator", "v241"."package", "v241"."path"
+FROM "qti_queries"."__stored_b2xafz2gmx" AS "v241";
 
 CREATE VIEW "__qti_queries"."unplaced_include" ("cause", "cause_name", "package", "path", "start") AS
-SELECT "v240"."cause", ("qti"."__unplaced_cause_names_p5tit5zgq3"())["v240"."cause" + 1]::"pg_catalog"."text", "v240"."package", "v240"."path", "v240"."start"
-FROM "qti_queries"."__stored_kbzj6lyhun" AS "v240";
+SELECT "v242"."cause", ("qti"."__unplaced_cause_names_p5tit5zgq3"())["v242"."cause" + 1]::"pg_catalog"."text", "v242"."package", "v242"."path", "v242"."start"
+FROM "qti_queries"."__stored_kbzj6lyhun" AS "v242";
 
 CREATE VIEW "__qti_queries"."unread_type_href" ("package", "path", "start", "target") AS
-SELECT "v241"."package", "v241"."path", "v241"."start", "v241"."target"
-FROM "qti_queries"."__stored_64ksuysa42" AS "v241";
+SELECT "v243"."package", "v243"."path", "v243"."start", "v243"."target"
+FROM "qti_queries"."__stored_64ksuysa42" AS "v243";
 
 CREATE VIEW "__qti_queries"."untargeted_item_ref" ("package", "path", "start", "target") AS
-SELECT "v242"."package", "v242"."path", "v242"."start", "v242"."target"
-FROM "qti_queries"."__stored_qabg4p3hqo" AS "v242";
+SELECT "v244"."package", "v244"."path", "v244"."start", "v244"."target"
+FROM "qti_queries"."__stored_qabg4p3hqo" AS "v244";
 
 CREATE VIEW "__qti_queries"."untyped_unweighted" ("assembly", "base_type", "base_type_name", "instance", "package", "path", "start") AS
-SELECT "v243"."assembly", "v243"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v243"."base_type" + 1]::"pg_catalog"."text", "v243"."instance", "v243"."package", "v243"."path", "v243"."start"
-FROM "qti_queries"."__stored_d4zmhze5zk" AS "v243";
+SELECT "v245"."assembly", "v245"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v245"."base_type" + 1]::"pg_catalog"."text", "v245"."instance", "v245"."package", "v245"."path", "v245"."start"
+FROM "qti_queries"."__stored_d4zmhze5zk" AS "v245";
 
 CREATE VIEW "__qti_queries"."untyped_weighted" ("assembly", "base_type", "base_type_name", "instance", "package", "path", "start") AS
-SELECT "v244"."assembly", "v244"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v244"."base_type" + 1]::"pg_catalog"."text", "v244"."instance", "v244"."package", "v244"."path", "v244"."start"
-FROM "qti_queries"."__stored_zp4uazmhu7" AS "v244";
+SELECT "v246"."assembly", "v246"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v246"."base_type" + 1]::"pg_catalog"."text", "v246"."instance", "v246"."package", "v246"."path", "v246"."start"
+FROM "qti_queries"."__stored_zp4uazmhu7" AS "v246";
 
 CREATE VIEW "__qti_queries"."unweighted_read" ("assembly", "base_type", "base_type_name", "cardinality", "cardinality_name", "element_base", "element_base_name", "element_cardinality", "element_cardinality_name", "instance", "package", "path", "start") AS
-SELECT "v414"."assembly", "v414"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v414"."base_type" + 1]::"pg_catalog"."text", "v414"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v414"."cardinality" + 1]::"pg_catalog"."text", "v414"."element_base", ("qti"."__value_base_names_pjzlcpdwvv"())["v414"."element_base" + 1]::"pg_catalog"."text", "v414"."element_cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v414"."element_cardinality" + 1]::"pg_catalog"."text", "v414"."instance", "v414"."package", "v414"."path", "v414"."start"
-FROM "qti_queries"."__stored_3c47mqbsmt" AS "v414";
+SELECT "v416"."assembly", "v416"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v416"."base_type" + 1]::"pg_catalog"."text", "v416"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v416"."cardinality" + 1]::"pg_catalog"."text", "v416"."element_base", ("qti"."__value_base_names_pjzlcpdwvv"())["v416"."element_base" + 1]::"pg_catalog"."text", "v416"."element_cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v416"."element_cardinality" + 1]::"pg_catalog"."text", "v416"."instance", "v416"."package", "v416"."path", "v416"."start"
+FROM "qti_queries"."__stored_3c47mqbsmt" AS "v416";
 
 CREATE VIEW "__qti_queries"."usage_value_base_type" ("base_type", "base_type_name", "package", "path", "start", "text") AS
-SELECT "v245"."base_type", ("qti"."__base_type_names_ok3nu5nck4"())["v245"."base_type" + 1]::"pg_catalog"."text", "v245"."package", "v245"."path", "v245"."start", "v245"."text"
-FROM "qti_queries"."__stored_k2epehwodr" AS "v245";
+SELECT "v247"."base_type", ("qti"."__base_type_names_ok3nu5nck4"())["v247"."base_type" + 1]::"pg_catalog"."text", "v247"."package", "v247"."path", "v247"."start", "v247"."text"
+FROM "qti_queries"."__stored_k2epehwodr" AS "v247";
 
 CREATE VIEW "__qti_queries"."variable_mapping" ("package", "path", "ref", "source", "start", "target") AS
-SELECT "v246"."package", "v246"."path", "v246"."ref", "v246"."source", "v246"."start", "v246"."target"
-FROM "qti_queries"."__stored_yrnlzevicf" AS "v246";
+SELECT "v248"."package", "v248"."path", "v248"."ref", "v248"."source", "v248"."start", "v248"."target"
+FROM "qti_queries"."__stored_yrnlzevicf" AS "v248";
 
 CREATE VIEW "__qti_queries"."weight_value" ("identifier", "package", "path", "ref", "start", "value") AS
-SELECT "v248"."identifier", "v248"."package", "v248"."path", "v248"."ref", "v248"."start", "v248"."value"
-FROM "qti_queries"."__stored_qu4g3wpsbr" AS "v248";
+SELECT "v250"."identifier", "v250"."package", "v250"."path", "v250"."ref", "v250"."start", "v250"."value"
+FROM "qti_queries"."__stored_qu4g3wpsbr" AS "v250";
 
 CREATE VIEW "__qti_queries"."weighted_base_type" ("package", "path", "start", "value", "value_digest") AS
-SELECT "v249"."package", "v249"."path", "v249"."start", "v249"."value", "v249"."value_digest"
-FROM "qti_queries"."__stored_v55xn47etj" AS "v249";
+SELECT "v251"."package", "v251"."path", "v251"."start", "v251"."value", "v251"."value_digest"
+FROM "qti_queries"."__stored_v55xn47etj" AS "v251";
 
 CREATE VIEW "__qti_queries"."weighted_read" ("assembly", "base_type", "base_type_name", "cardinality", "cardinality_name", "element_base", "element_base_name", "element_cardinality", "element_cardinality_name", "instance", "package", "path", "start") AS
-SELECT "v415"."assembly", "v415"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v415"."base_type" + 1]::"pg_catalog"."text", "v415"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v415"."cardinality" + 1]::"pg_catalog"."text", "v415"."element_base", ("qti"."__value_base_names_pjzlcpdwvv"())["v415"."element_base" + 1]::"pg_catalog"."text", "v415"."element_cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v415"."element_cardinality" + 1]::"pg_catalog"."text", "v415"."instance", "v415"."package", "v415"."path", "v415"."start"
-FROM "qti_queries"."__stored_m3cymkg4cg" AS "v415";
+SELECT "v417"."assembly", "v417"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v417"."base_type" + 1]::"pg_catalog"."text", "v417"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v417"."cardinality" + 1]::"pg_catalog"."text", "v417"."element_base", ("qti"."__value_base_names_pjzlcpdwvv"())["v417"."element_base" + 1]::"pg_catalog"."text", "v417"."element_cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v417"."element_cardinality" + 1]::"pg_catalog"."text", "v417"."instance", "v417"."package", "v417"."path", "v417"."start"
+FROM "qti_queries"."__stored_m3cymkg4cg" AS "v417";
 
 CREATE VIEW "__qti_queries"."weighted_variable" ("package", "path", "start") AS
-SELECT "v250"."package", "v250"."path", "v250"."start"
-FROM "qti_queries"."__stored_jbtl6tp64z" AS "v250";
+SELECT "v252"."package", "v252"."path", "v252"."start"
+FROM "qti_queries"."__stored_jbtl6tp64z" AS "v252";
 
 CREATE VIEW "__qti_views"."catalog_id" ("id", "id_digest", "package", "path", "start") AS
 SELECT "v114"."id", "v114"."id_digest", "v114"."package", "v114"."path", "v114"."start"
@@ -1667,139 +1675,139 @@ SELECT "v118"."package", "v118"."path", "v118"."start", "v118"."table"
 FROM "qti_views"."__stored_m3h2bv4ma2" AS "v118";
 
 CREATE VIEW "__qti_views"."declaration_base_type" ("code", "code_name", "kind", "kind_name", "package", "path", "start", "value_base", "value_base_name") AS
-SELECT "v125"."code", ("qti"."__base_type_names_ok3nu5nck4"())["v125"."code" + 1]::"pg_catalog"."text", "v125"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v125"."kind" + 1]::"pg_catalog"."text", "v125"."package", "v125"."path", "v125"."start", "v125"."value_base", ("qti"."__value_base_names_pjzlcpdwvv"())["v125"."value_base" + 1]::"pg_catalog"."text"
-FROM "qti_views"."__stored_mepfnubk36" AS "v125";
+SELECT "v126"."code", ("qti"."__base_type_names_ok3nu5nck4"())["v126"."code" + 1]::"pg_catalog"."text", "v126"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v126"."kind" + 1]::"pg_catalog"."text", "v126"."package", "v126"."path", "v126"."start", "v126"."value_base", ("qti"."__value_base_names_pjzlcpdwvv"())["v126"."value_base" + 1]::"pg_catalog"."text"
+FROM "qti_views"."__stored_mepfnubk36" AS "v126";
 
 CREATE VIEW "__qti_views"."declaration_cardinality" ("code", "code_name", "kind", "kind_name", "package", "path", "start") AS
-SELECT "v126"."code", ("qti"."__cardinality_names_kqiairsoqa"())["v126"."code" + 1]::"pg_catalog"."text", "v126"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v126"."kind" + 1]::"pg_catalog"."text", "v126"."package", "v126"."path", "v126"."start"
-FROM "qti_views"."__stored_6dq4cab7mm" AS "v126";
+SELECT "v127"."code", ("qti"."__cardinality_names_kqiairsoqa"())["v127"."code" + 1]::"pg_catalog"."text", "v127"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v127"."kind" + 1]::"pg_catalog"."text", "v127"."package", "v127"."path", "v127"."start"
+FROM "qti_views"."__stored_6dq4cab7mm" AS "v127";
 
 CREATE VIEW "__qti_views"."declaration_name" ("cardinality", "cardinality_name", "declaration_kind", "declaration_kind_name", "identifier", "package", "path", "start") AS
-SELECT "v127"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v127"."cardinality" + 1]::"pg_catalog"."text", "v127"."declaration_kind", ("qti"."__declaration_kind_names_o62wpad2p7"())["v127"."declaration_kind" + 1]::"pg_catalog"."text", "v127"."identifier", "v127"."package", "v127"."path", "v127"."start"
-FROM "qti_views"."__stored_bhds6jtzju" AS "v127";
+SELECT "v128"."cardinality", ("qti"."__cardinality_names_kqiairsoqa"())["v128"."cardinality" + 1]::"pg_catalog"."text", "v128"."declaration_kind", ("qti"."__declaration_kind_names_o62wpad2p7"())["v128"."declaration_kind" + 1]::"pg_catalog"."text", "v128"."identifier", "v128"."package", "v128"."path", "v128"."start"
+FROM "qti_views"."__stored_bhds6jtzju" AS "v128";
 
 CREATE VIEW "__qti_views"."header_token" ("at", "package", "path", "start", "token", "token_digest") AS
-SELECT "v139"."at", "v139"."package", "v139"."path", "v139"."start", "v139"."token", "v139"."token_digest"
-FROM "qti_views"."__stored_v233zslwbs" AS "v139";
+SELECT "v140"."at", "v140"."package", "v140"."path", "v140"."start", "v140"."token", "v140"."token_digest"
+FROM "qti_views"."__stored_v233zslwbs" AS "v140";
 
 CREATE VIEW "__qti_views"."id_value" ("admitted", "id_digest", "owner", "package", "path", "start") AS
-SELECT "v142"."admitted", "v142"."id_digest", "v142"."owner", "v142"."package", "v142"."path", "v142"."start"
-FROM "qti_views"."__stored_ahpcd36vw7" AS "v142";
+SELECT "v143"."admitted", "v143"."id_digest", "v143"."owner", "v143"."package", "v143"."path", "v143"."start"
+FROM "qti_views"."__stored_ahpcd36vw7" AS "v143";
 
 CREATE VIEW "__qti_views"."idref" ("at", "name", "name_name", "package", "path", "start", "token", "token_digest") AS
-SELECT "v143"."at", "v143"."name", ("qti"."__attribute_name_names_q6tmzcty4e"())["v143"."name" + 1]::"pg_catalog"."text", "v143"."package", "v143"."path", "v143"."start", "v143"."token", "v143"."token_digest"
-FROM "qti_views"."__stored_vj6j4nnv5d" AS "v143";
+SELECT "v144"."at", "v144"."name", ("qti"."__attribute_name_names_q6tmzcty4e"())["v144"."name" + 1]::"pg_catalog"."text", "v144"."package", "v144"."path", "v144"."start", "v144"."token", "v144"."token_digest"
+FROM "qti_views"."__stored_vj6j4nnv5d" AS "v144";
 
 CREATE VIEW "__qti_views"."lang_value" ("package", "path", "scope", "start", "value") AS
-SELECT "v154"."package", "v154"."path", "v154"."scope", "v154"."start", "v154"."value"
-FROM "qti_views"."__stored_ftzz4k6esa" AS "v154";
+SELECT "v155"."package", "v155"."path", "v155"."scope", "v155"."start", "v155"."value"
+FROM "qti_views"."__stored_ftzz4k6esa" AS "v155";
 
 CREATE VIEW "__qti_views"."located_template" ("package", "path", "template") AS
-SELECT "v162"."package", "v162"."path", "v162"."template"
-FROM "qti_views"."__stored_kqkt63rgb4" AS "v162";
+SELECT "v163"."package", "v163"."path", "v163"."template"
+FROM "qti_views"."__stored_kqkt63rgb4" AS "v163";
 
 CREATE VIEW "__qti_views"."lookup_value" ("name", "name_name", "package", "path", "start", "value") AS
-SELECT "v163"."name", ("qti"."__attribute_name_names_q6tmzcty4e"())["v163"."name" + 1]::"pg_catalog"."text", "v163"."package", "v163"."path", "v163"."start", "v163"."value"
-FROM "qti_views"."__stored_7p7wsm4hd4" AS "v163";
+SELECT "v164"."name", ("qti"."__attribute_name_names_q6tmzcty4e"())["v164"."name" + 1]::"pg_catalog"."text", "v164"."package", "v164"."path", "v164"."start", "v164"."value"
+FROM "qti_views"."__stored_7p7wsm4hd4" AS "v164";
 
 CREATE VIEW "__qti_views"."map_key" ("key", "package", "path", "start") AS
-SELECT "v164"."key", "v164"."package", "v164"."path", "v164"."start"
-FROM "qti_views"."__stored_u6rhqed43n" AS "v164";
+SELECT "v165"."key", "v165"."package", "v165"."path", "v165"."start"
+FROM "qti_views"."__stored_u6rhqed43n" AS "v165";
 
 CREATE VIEW "__qti_views"."mastery_value" ("package", "path", "start", "value") AS
-SELECT "v165"."package", "v165"."path", "v165"."start", "v165"."value"
-FROM "qti_views"."__stored_slnfdopcqt" AS "v165";
+SELECT "v166"."package", "v166"."path", "v166"."start", "v166"."value"
+FROM "qti_views"."__stored_slnfdopcqt" AS "v166";
 
 CREATE VIEW "__qti_views"."normal_maximum" ("package", "path", "start", "value") AS
-SELECT "v176"."package", "v176"."path", "v176"."start", "v176"."value"
-FROM "qti_views"."__stored_qboozxamzm" AS "v176";
+SELECT "v177"."package", "v177"."path", "v177"."start", "v177"."value"
+FROM "qti_views"."__stored_qboozxamzm" AS "v177";
 
 CREATE VIEW "__qti_views"."normal_minimum" ("package", "path", "start", "value") AS
-SELECT "v177"."package", "v177"."path", "v177"."start", "v177"."value"
-FROM "qti_views"."__stored_3lsjlor3iu" AS "v177";
+SELECT "v178"."package", "v178"."path", "v178"."start", "v178"."value"
+FROM "qti_views"."__stored_3lsjlor3iu" AS "v178";
 
 CREATE VIEW "__qti_views"."placed_variable_ref_node" ("assembly", "attribute", "attribute_name", "base_type", "base_type_name", "cardinality", "cardinality_name", "identifier", "instance", "kind", "kind_name", "language", "language_name", "package", "path", "resolution", "resolution_name", "root_kind", "root_kind_name", "start") AS
-SELECT "v195"."assembly", "v195"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v195"."attribute" + 1]::"pg_catalog"."text", "v195"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v195"."base_type" + 1]::"pg_catalog"."text", "v195"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v195"."cardinality" + 1]::"pg_catalog"."text", "v195"."identifier", "v195"."instance", "v195"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v195"."kind" + 1]::"pg_catalog"."text", "v195"."language", ("qti"."__language_names_pvmtywwssv"())["v195"."language" + 1]::"pg_catalog"."text", "v195"."package", "v195"."path", "v195"."resolution", ("qti"."__reference_resolution_names_zfbhfhou4v"())["v195"."resolution" + 1]::"pg_catalog"."text", "v195"."root_kind", ("qti"."__node_kind_names_ulbko553n7"())["v195"."root_kind" + 1]::"pg_catalog"."text", "v195"."start"
-FROM "qti_views"."__stored_225ghjt4ji" AS "v195";
+SELECT "v197"."assembly", "v197"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v197"."attribute" + 1]::"pg_catalog"."text", "v197"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v197"."base_type" + 1]::"pg_catalog"."text", "v197"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v197"."cardinality" + 1]::"pg_catalog"."text", "v197"."identifier", "v197"."instance", "v197"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v197"."kind" + 1]::"pg_catalog"."text", "v197"."language", ("qti"."__language_names_pvmtywwssv"())["v197"."language" + 1]::"pg_catalog"."text", "v197"."package", "v197"."path", "v197"."resolution", ("qti"."__reference_resolution_names_zfbhfhou4v"())["v197"."resolution" + 1]::"pg_catalog"."text", "v197"."root_kind", ("qti"."__node_kind_names_ulbko553n7"())["v197"."root_kind" + 1]::"pg_catalog"."text", "v197"."start"
+FROM "qti_views"."__stored_225ghjt4ji" AS "v197";
 
 CREATE VIEW "__qti_views"."record_node" ("kind", "kind_name", "package", "parent", "parent_kind", "parent_kind_name", "path", "start", "string_value") AS
-SELECT "v201"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v201"."kind" + 1]::"pg_catalog"."text", "v201"."package", "v201"."parent", "v201"."parent_kind", ("qti"."__node_kind_names_ulbko553n7"())["v201"."parent_kind" + 1]::"pg_catalog"."text", "v201"."path", "v201"."start", "v201"."string_value"
-FROM "qti_views"."__stored_he4az373fb" AS "v201";
+SELECT "v203"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v203"."kind" + 1]::"pg_catalog"."text", "v203"."package", "v203"."parent", "v203"."parent_kind", ("qti"."__node_kind_names_ulbko553n7"())["v203"."parent_kind" + 1]::"pg_catalog"."text", "v203"."path", "v203"."start", "v203"."string_value"
+FROM "qti_views"."__stored_he4az373fb" AS "v203";
 
 CREATE VIEW "__qti_views"."ssml_value" ("fragment", "kind", "kind_name", "package", "path", "start", "value_digest") AS
-SELECT "v223"."fragment", "v223"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v223"."kind" + 1]::"pg_catalog"."text", "v223"."package", "v223"."path", "v223"."start", "v223"."value_digest"
-FROM "qti_views"."__stored_cu7ojxlotv" AS "v223";
+SELECT "v225"."fragment", "v225"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v225"."kind" + 1]::"pg_catalog"."text", "v225"."package", "v225"."path", "v225"."start", "v225"."value_digest"
+FROM "qti_views"."__stored_cu7ojxlotv" AS "v225";
 
 CREATE VIEW "__qti_views"."text_idref" ("at", "package", "path", "start", "token", "token_digest") AS
-SELECT "v232"."at", "v232"."package", "v232"."path", "v232"."start", "v232"."token", "v232"."token_digest"
-FROM "qti_views"."__stored_357zwsr64o" AS "v232";
+SELECT "v234"."at", "v234"."package", "v234"."path", "v234"."start", "v234"."token", "v234"."token_digest"
+FROM "qti_views"."__stored_357zwsr64o" AS "v234";
 
 CREATE VIEW "__qti_views"."typed_declaration_name" ("base_type", "base_type_name", "declaration_kind", "declaration_kind_name", "identifier", "package", "path", "start", "value_base", "value_base_name") AS
-SELECT "v235"."base_type", ("qti"."__base_type_names_ok3nu5nck4"())["v235"."base_type" + 1]::"pg_catalog"."text", "v235"."declaration_kind", ("qti"."__declaration_kind_names_o62wpad2p7"())["v235"."declaration_kind" + 1]::"pg_catalog"."text", "v235"."identifier", "v235"."package", "v235"."path", "v235"."start", "v235"."value_base", ("qti"."__value_base_names_pjzlcpdwvv"())["v235"."value_base" + 1]::"pg_catalog"."text"
-FROM "qti_views"."__stored_vvonks6ur2" AS "v235";
+SELECT "v237"."base_type", ("qti"."__base_type_names_ok3nu5nck4"())["v237"."base_type" + 1]::"pg_catalog"."text", "v237"."declaration_kind", ("qti"."__declaration_kind_names_o62wpad2p7"())["v237"."declaration_kind" + 1]::"pg_catalog"."text", "v237"."identifier", "v237"."package", "v237"."path", "v237"."start", "v237"."value_base", ("qti"."__value_base_names_pjzlcpdwvv"())["v237"."value_base" + 1]::"pg_catalog"."text"
+FROM "qti_views"."__stored_vvonks6ur2" AS "v237";
 
 CREATE VIEW "__qti_views"."variable_ref_node" ("after", "attribute", "attribute_name", "before", "identifier", "kind", "kind_name", "language", "language_name", "lexical", "package", "path", "root_kind", "root_kind_name", "start") AS
-SELECT "v247"."after", "v247"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v247"."attribute" + 1]::"pg_catalog"."text", "v247"."before", "v247"."identifier", "v247"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v247"."kind" + 1]::"pg_catalog"."text", "v247"."language", ("qti"."__language_names_pvmtywwssv"())["v247"."language" + 1]::"pg_catalog"."text", "v247"."lexical", "v247"."package", "v247"."path", "v247"."root_kind", ("qti"."__node_kind_names_ulbko553n7"())["v247"."root_kind" + 1]::"pg_catalog"."text", "v247"."start"
-FROM "qti_views"."__stored_hikrneetla" AS "v247";
+SELECT "v249"."after", "v249"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v249"."attribute" + 1]::"pg_catalog"."text", "v249"."before", "v249"."identifier", "v249"."kind", ("qti"."__node_kind_names_ulbko553n7"())["v249"."kind" + 1]::"pg_catalog"."text", "v249"."language", ("qti"."__language_names_pvmtywwssv"())["v249"."language" + 1]::"pg_catalog"."text", "v249"."lexical", "v249"."package", "v249"."path", "v249"."root_kind", ("qti"."__node_kind_names_ulbko553n7"())["v249"."root_kind" + 1]::"pg_catalog"."text", "v249"."start"
+FROM "qti_views"."__stored_hikrneetla" AS "v249";
 
 CREATE VIEW "__qti_views"."__stored_zm4muyfbew" ("assembly", "attribute", "attribute_name", "package", "path", "start") AS
-SELECT "v416"."assembly", "v416"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v416"."attribute" + 1]::"pg_catalog"."text", "v416"."package", "v416"."path", "v416"."start"
-FROM "qti_views"."__stored_rmhxpv6fl5" AS "v416";
+SELECT "v418"."assembly", "v418"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v418"."attribute" + 1]::"pg_catalog"."text", "v418"."package", "v418"."path", "v418"."start"
+FROM "qti_views"."__stored_rmhxpv6fl5" AS "v418";
 
 CREATE VIEW "__qti_views"."__stored_7xdhbjmnie" ("package", "path", "start", "token_digest") AS
-SELECT "v417"."package", "v417"."path", "v417"."start", "v417"."token_digest"
-FROM "qti_views"."__stored_32ap42mscd" AS "v417";
+SELECT "v419"."package", "v419"."path", "v419"."start", "v419"."token_digest"
+FROM "qti_views"."__stored_32ap42mscd" AS "v419";
 
 CREATE VIEW "__qti_views"."__stored_jonjk4bbb4" ("assembly", "attribute", "attribute_name", "package", "path", "scope", "scope_instance", "start", "variable") AS
-SELECT "v419"."assembly", "v419"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v419"."attribute" + 1]::"pg_catalog"."text", "v419"."package", "v419"."path", "v419"."scope", "v419"."scope_instance", "v419"."start", "v419"."variable"
-FROM "qti_views"."__stored_5atilexxpc" AS "v419";
+SELECT "v421"."assembly", "v421"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v421"."attribute" + 1]::"pg_catalog"."text", "v421"."package", "v421"."path", "v421"."scope", "v421"."scope_instance", "v421"."start", "v421"."variable"
+FROM "qti_views"."__stored_5atilexxpc" AS "v421";
 
 CREATE VIEW "__qti_views"."__stored_wnh3etsvmg" ("document", "package", "path", "record") AS
-SELECT "v421"."document", "v421"."package", "v421"."path", "v421"."record"
-FROM "qti_views"."__stored_o6txunti24" AS "v421";
+SELECT "v423"."document", "v423"."package", "v423"."path", "v423"."record"
+FROM "qti_views"."__stored_o6txunti24" AS "v423";
 
 CREATE VIEW "__qti_views"."__stored_duae23hsw6" ("document", "entry", "package", "path", "record", "text") AS
-SELECT "v423"."document", "v423"."entry", "v423"."package", "v423"."path", "v423"."record", "v423"."text"
-FROM "qti_views"."__stored_cgdfstusff" AS "v423";
+SELECT "v425"."document", "v425"."entry", "v425"."package", "v425"."path", "v425"."record", "v425"."text"
+FROM "qti_views"."__stored_cgdfstusff" AS "v425";
 
 CREATE VIEW "__qti_views"."__stored_orx2vv6iuh" ("assembly", "instance", "package", "path") AS
-SELECT "v424"."assembly", "v424"."instance", "v424"."package", "v424"."path"
-FROM "qti_views"."__stored_kam4hzjeuc" AS "v424";
+SELECT "v426"."assembly", "v426"."instance", "v426"."package", "v426"."path"
+FROM "qti_views"."__stored_kam4hzjeuc" AS "v426";
 
 CREATE VIEW "__qti_views"."__stored_z7dupsoj3x" ("document", "general", "package", "path", "record") AS
-SELECT "v425"."document", "v425"."general", "v425"."package", "v425"."path", "v425"."record"
-FROM "qti_views"."__stored_vbxvyk6k74" AS "v425";
+SELECT "v427"."document", "v427"."general", "v427"."package", "v427"."path", "v427"."record"
+FROM "qti_views"."__stored_vbxvyk6k74" AS "v427";
 
 CREATE VIEW "__qti_views"."__stored_dokdfuugvy" ("assembly", "declaration_kind", "declaration_kind_name", "instance", "package", "scope_name", "start", "variable") AS
-SELECT "v428"."assembly", "v428"."declaration_kind", ("qti"."__declaration_kind_names_o62wpad2p7"())["v428"."declaration_kind" + 1]::"pg_catalog"."text", "v428"."instance", "v428"."package", "v428"."scope_name", "v428"."start", "v428"."variable"
-FROM "qti_views"."__stored_a6mpi5edtu" AS "v428";
+SELECT "v430"."assembly", "v430"."declaration_kind", ("qti"."__declaration_kind_names_o62wpad2p7"())["v430"."declaration_kind" + 1]::"pg_catalog"."text", "v430"."instance", "v430"."package", "v430"."scope_name", "v430"."start", "v430"."variable"
+FROM "qti_views"."__stored_a6mpi5edtu" AS "v430";
 
 CREATE VIEW "__qti_views"."__stored_kpuzsgc55g" ("assembly", "attribute", "attribute_name", "package", "path", "start") AS
-SELECT "v433"."assembly", "v433"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v433"."attribute" + 1]::"pg_catalog"."text", "v433"."package", "v433"."path", "v433"."start"
-FROM "qti_views"."__stored_3lha4pcouj" AS "v433";
+SELECT "v435"."assembly", "v435"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v435"."attribute" + 1]::"pg_catalog"."text", "v435"."package", "v435"."path", "v435"."start"
+FROM "qti_views"."__stored_3lha4pcouj" AS "v435";
 
 CREATE VIEW "__qti_views"."__stored_hv6xtvtnhp" ("document", "package", "path", "record", "root", "string") AS
-SELECT "v434"."document", "v434"."package", "v434"."path", "v434"."record", "v434"."root", "v434"."string"
-FROM "qti_views"."__stored_pqrelfbjdw" AS "v434";
+SELECT "v436"."document", "v436"."package", "v436"."path", "v436"."record", "v436"."root", "v436"."string"
+FROM "qti_views"."__stored_pqrelfbjdw" AS "v436";
 
 CREATE VIEW "__qti_views"."__stored_b4j5ruwajt" ("assembly", "attribute", "attribute_name", "base_type", "base_type_name", "cardinality", "cardinality_name", "decl_path", "decl_start", "instance", "package", "start") AS
-SELECT "v435"."assembly", "v435"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v435"."attribute" + 1]::"pg_catalog"."text", "v435"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v435"."base_type" + 1]::"pg_catalog"."text", "v435"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v435"."cardinality" + 1]::"pg_catalog"."text", "v435"."decl_path", "v435"."decl_start", "v435"."instance", "v435"."package", "v435"."start"
-FROM "qti_views"."__stored_ybbct2dpef" AS "v435";
+SELECT "v437"."assembly", "v437"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v437"."attribute" + 1]::"pg_catalog"."text", "v437"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v437"."base_type" + 1]::"pg_catalog"."text", "v437"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v437"."cardinality" + 1]::"pg_catalog"."text", "v437"."decl_path", "v437"."decl_start", "v437"."instance", "v437"."package", "v437"."start"
+FROM "qti_views"."__stored_ybbct2dpef" AS "v437";
 
 CREATE VIEW "__qti_views"."__stored_ieoozfnc3a" ("assembly", "attribute", "attribute_name", "base_type", "base_type_name", "cardinality", "cardinality_name", "instance", "package", "path", "scope", "scope_instance", "scope_path", "start", "variable") AS
-SELECT "v438"."assembly", "v438"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v438"."attribute" + 1]::"pg_catalog"."text", "v438"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v438"."base_type" + 1]::"pg_catalog"."text", "v438"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v438"."cardinality" + 1]::"pg_catalog"."text", "v438"."instance", "v438"."package", "v438"."path", "v438"."scope", "v438"."scope_instance", "v438"."scope_path", "v438"."start", "v438"."variable"
-FROM "qti_views"."__stored_znbnpe5wzl" AS "v438";
+SELECT "v440"."assembly", "v440"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v440"."attribute" + 1]::"pg_catalog"."text", "v440"."base_type", ("qti"."__value_base_names_pjzlcpdwvv"())["v440"."base_type" + 1]::"pg_catalog"."text", "v440"."cardinality", ("qti"."__value_cardinality_names_wzwznoycgf"())["v440"."cardinality" + 1]::"pg_catalog"."text", "v440"."instance", "v440"."package", "v440"."path", "v440"."scope", "v440"."scope_instance", "v440"."scope_path", "v440"."start", "v440"."variable"
+FROM "qti_views"."__stored_znbnpe5wzl" AS "v440";
 
 CREATE VIEW "__qti_views"."__stored_pux6p2f2mw" ("assembly", "attribute", "attribute_name", "package", "path", "scope", "scope_instance", "scope_path", "start", "variable") AS
-SELECT "v442"."assembly", "v442"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v442"."attribute" + 1]::"pg_catalog"."text", "v442"."package", "v442"."path", "v442"."scope", "v442"."scope_instance", "v442"."scope_path", "v442"."start", "v442"."variable"
-FROM "qti_views"."__stored_d7pueeajo3" AS "v442";
+SELECT "v444"."assembly", "v444"."attribute", ("qti"."__attribute_name_names_q6tmzcty4e"())["v444"."attribute" + 1]::"pg_catalog"."text", "v444"."package", "v444"."path", "v444"."scope", "v444"."scope_instance", "v444"."scope_path", "v444"."start", "v444"."variable"
+FROM "qti_views"."__stored_d7pueeajo3" AS "v444";
 
 GRANT :"qti_queries__author" TO :"qti_queries__author_app" WITH INHERIT FALSE, SET TRUE;
 
 SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
 GRANT USAGE ON SCHEMA "qti", "qti_views", "qti_queries", "__qti_queries", "__qti", "__qti_views" TO :"qti_queries__author";
 
-GRANT SELECT ON TABLE "__qti_queries"."anchored_id", "__qti_queries"."anchored_name", "__qti_queries"."apply_argument", "__qti_queries"."apply_argument_pair", "__qti_queries"."area_mapping_base_type", "__qti_queries"."area_mapping_cardinality", "__qti_queries"."aria_bounds", "__qti_queries"."arity_floor", "__qti_queries"."assembled_catalog", "__qti"."assembled_document", "__qti_queries"."assembled_id", "__qti_queries"."assembled_name", "__qti_queries"."assembled_replaceable", "__qti"."attribute", "__qti"."attribute_entity", "__qti_queries"."bank_member", "__qti_queries"."base_type_cardinality", "__qti_queries"."binary_math_operator", "__qti_queries"."binding_base_type_node", "__qti_queries"."binding_cardinality_node", "__qti"."binding_name", "__qti_queries"."bound_range", "__qti"."bound_variable", "__qti_queries"."bounded_selection", "__qti_queries"."branch_resolution", "__qti"."candidate_path", "__qti_views"."catalog_id", "__qti"."catalog_scope", "__qti_queries"."catalog_scope_node", "__qti_queries"."cell_child", "__qti"."cell_leaf", "__qti_queries"."cell_leaf_node", "__qti_views"."cell_table", "__qti_queries"."cell_token", "__qti"."choice", "__qti"."choice_interaction", "__qti_queries"."choice_node", "__qti_queries"."choice_or_hottext", "__qti_queries"."choice_space_name", "__qti_queries"."cn_count", "__qti"."cn_part_text", "__qti"."comment", "__qti"."context_ref", "__qti_queries"."copied_id", "__qti"."count_bound", "__qti_queries"."count_bound_node", "__qti"."data_ssml", "__qti"."data_ssml_member", "__qti"."data_ssml_property", "__qti_views"."declaration_base_type", "__qti_views"."declaration_cardinality", "__qti_views"."declaration_name", "__qti_queries"."declaration_table", "__qti_queries"."declared_placement", "__qti_queries"."deliverable_test", "__qti_queries"."dependency", "__qti_queries"."dependency_resolved", "__qti_queries"."described_assembled_lang", "__qti_queries"."described_lang", "__qti"."doctype", "__qti"."document", "__qti"."document_id", "__qti"."element_type", "__qti"."encoding_decl", "__qti"."entry", "__qti_queries"."entry_file_target", "__qti"."expression", "__qti_queries"."expression_attribute", "__qti_queries"."expression_node", "__qti_queries"."expression_operand", "__qti"."feedback_ref", "__qti_queries"."feedback_ref_base_type", "__qti_queries"."feedback_ref_cardinality", "__qti_queries"."field_value_text", "__qti"."file", "__qti"."file_outside", "__qti"."file_path", "__qti_queries"."filtered_section", "__qti_queries"."forbidden_resource_type", "__qti_queries"."forward_branch_rule", "__qti"."fragment_context_name", "__qti"."fragment_context_ref", "__qti"."fragment_feedback_name", "__qti"."fragment_feedback_ref", "__qti"."fragment_printed_name", "__qti"."fragment_printed_ref", "__qti"."fragment_scope", "__qti"."fragment_template_name", "__qti"."fragment_template_ref", "__qti_queries"."free_mapping_target", "__qti_queries"."head_document", "__qti_queries"."head_qualifier_pair", "__qti_views"."header_token", "__qti_queries"."held_type", "__qti_queries"."hotspot_node", "__qti"."hottext", "__qti_queries"."hottext_node", "__qti_queries"."id_binding", "__qti_views"."id_value", "__qti_views"."idref", "__qti_queries"."idref_target", "__qti"."inclusion", "__qti"."instance", "__qti_queries"."instance_document", "__qti_queries"."integer_aggregate", "__qti"."interaction", "__qti"."interaction_attribute", "__qti_queries"."interaction_node", "__qti_queries"."interpolated_lookup", "__qti_queries"."item_mapping", "__qti"."item_mode", "__qti_queries"."item_read", "__qti_queries"."item_ref_category", "__qti"."item_ref_document", "__qti"."item_ref_href", "__qti_queries"."item_ref_section", "__qti_queries"."item_ref_table", "__qti_queries"."item_ref_target", "__qti_queries"."item_scoped_reading", "__qti_queries"."item_template_default", "__qti_queries"."judged_placed_idref", "__qti_queries"."known_operand_base", "__qti_queries"."known_operand_cardinality", "__qti"."label_use", "__qti_views"."lang_value", "__qti_queries"."late_submission", "__qti_queries"."least_choice_bound", "__qti"."least_count", "__qti_queries"."least_count_node", "__qti_queries"."least_one_apply", "__qti_queries"."least_two_apply", "__qti"."link_reading", "__qti_queries"."link_scope", "__qti_queries"."link_spelling", "__qti_queries"."listed_identifier", "__qti_queries"."listed_lang", "__qti_queries"."listed_title", "__qti"."literal", "__qti"."literal_typed", "__qti_views"."located_template", "__qti_queries"."lookup_table_cardinality", "__qti_views"."lookup_value", "__qti_queries"."lookup_value_type", "__qti_views"."map_key", "__qti_queries"."map_key_type", "__qti_queries"."mapped_response_declaration", "__qti_queries"."mapping_base_type", "__qti_queries"."mapping_cardinality", "__qti_queries"."mastery_ceiling", "__qti_queries"."mastery_floor", "__qti_views"."mastery_value", "__qti_queries"."matched_identifier", "__qti_queries"."matched_title", "__qti"."math_action", "__qti_queries"."math_action_node", "__qti"."math_align_group", "__qti"."math_align_scope", "__qti"."math_cell", "__qti"."math_cn", "__qti_queries"."math_operand", "__qti_queries"."max_attempts", "__qti_queries"."max_time", "__qti"."media", "__qti_queries"."min_time", "__qti_queries"."most_choice_bound", "__qti"."most_count", "__qti_queries"."most_count_node", "__qti_queries"."most_one_argument", "__qti_queries"."most_two_argument_pair", "__qti"."named", "__qti_queries"."named_item_ref", "__qti"."namespace", "__qti"."node", "__qti_queries"."non_container_strings", "__qti_views"."normal_maximum", "__qti_views"."normal_minimum", "__qti"."numbered_reading", "__qti_queries"."numbered_spelling", "__qti_queries"."numbered_target", "__qti_queries"."object_identifier", "__qti_queries"."one_tail_cardinality", "__qti"."open_attribute", "__qti"."open_attribute_entity", "__qti"."open_element_name", "__qti"."open_element_type", "__qti_queries"."open_name_node", "__qti_queries"."open_name_under_foreign", "__qti_queries"."open_type_node", "__qti_queries"."open_type_under_foreign", "__qti_queries"."operand_of", "__qti_queries"."other_vocabulary_type", "__qti"."package", "__qti_queries"."packaged_template_default", "__qti_queries"."pattern_text", "__qti"."pci_module_form", "__qti"."pi", "__qti"."placed_binding", "__qti_queries"."placed_binding_base_type_node", "__qti_queries"."placed_binding_cardinality_node", "__qti"."placed_choice", "__qti_queries"."placed_choice_or_hottext", "__qti_queries"."placed_choice_space_name", "__qti"."placed_expression", "__qti_queries"."placed_expression_node", "__qti_queries"."placed_expression_site", "__qti_queries"."placed_filter", "__qti"."placed_hottext", "__qti"."placed_id", "__qti_queries"."placed_include_path", "__qti_queries"."placed_reference", "__qti_queries"."placed_reference_site", "__qti_queries"."placed_share_dominator", "__qti"."placed_share_target", "__qti_queries"."placed_single_binding_most", "__qti_queries"."placed_single_response_gap", "__qti_queries"."placed_test_reference", "__qti_queries"."placed_variable_base", "__qti_queries"."placed_variable_cardinality", "__qti_queries"."placed_variable_declaration", "__qti"."placed_variable_ref", "__qti_queries"."placed_variable_ref_declaration", "__qti_views"."placed_variable_ref_node", "__qti_queries"."placed_weighted_variable", "__qti_queries"."pointer_parse", "__qti_queries"."prefixed_declaration", "__qti_queries"."prefixed_map_response", "__qti_queries"."prefixed_map_response_point", "__qti_queries"."printed_integer_base_type", "__qti_queries"."printed_integer_cardinality", "__qti"."printed_variable_ref", "__qti"."processing", "__qti_queries"."processing_node", "__qti_queries"."quotation_end", "__qti_queries"."read_include", "__qti_views"."record_node", "__qti_queries"."record_set_value", "__qti_queries"."referable_name", "__qti"."reference", "__qti_queries"."reference_lexical", "__qti"."reference_path", "__qti"."referring_document", "__qti_queries"."required_parts", "__qti_queries"."required_ssml_property", "__qti_queries"."requirement_met", "__qti_queries"."resolved_branch_rule", "__qti"."resource_document", "__qti_queries"."resource_file_document", "__qti_queries"."resource_file_outside", "__qti_queries"."resource_file_path", "__qti"."resource_href", "__qti"."resource_href_outside", "__qti"."resource_href_path", "__qti_queries"."rooted_declaration", "__qti_queries"."scope_duration_read", "__qti_queries"."scope_node", "__qti_queries"."scoped_dir", "__qti"."sd_decl", "__qti_queries"."section_replacement", "__qti_queries"."section_selection", "__qti_queries"."section_shuffle", "__qti_queries"."selection_without_replacement", "__qti_queries"."session_control", "__qti_queries"."set_cardinality", "__qti_queries"."set_field_name", "__qti_queries"."share_dominator", "__qti"."share_fragment", "__qti_queries"."share_fragment_value", "__qti_queries"."share_source", "__qti"."share_target", "__qti_queries"."single_binding_most", "__qti_queries"."single_response_gap", "__qti"."site", "__qti"."site_path", "__qti"."site_target", "__qti_queries"."slider_bounds", "__qti_queries"."sole_reading", "__qti"."srcset", "__qti"."srcset_candidate", "__qti_queries"."srcset_form", "__qti"."ssml_scope", "__qti_queries"."ssml_scope_node", "__qti_views"."ssml_value", "__qti"."stimulus_ref", "__qti_queries"."structure_naming", "__qti_queries"."structure_node", "__qti_queries"."table_header", "__qti_queries"."template_processing", "__qti"."template_ref", "__qti_queries"."template_ref_base_type", "__qti_queries"."template_ref_cardinality", "__qti_queries"."test_identifier", "__qti_queries"."test_identifier_bytes", "__qti_queries"."test_member", "__qti_queries"."test_part", "__qti_queries"."test_root", "__qti_views"."text_idref", "__qti"."text_reference", "__qti"."text_reference_path", "__qti_queries"."text_reference_string_value", "__qti_queries"."tolerance_token", "__qti_queries"."trimmed_mark", "__qti_views"."typed_declaration_name", "__qti_queries"."typed_href", "__qti_queries"."typed_path", "__qti_queries"."typed_value_text", "__qti_queries"."unassembled_reference", "__qti_queries"."unclaimed_name", "__qti_queries"."unknown_operand_base", "__qti_queries"."unknown_tail_base", "__qti_queries"."unplaced_include", "__qti_queries"."unread_type_href", "__qti_queries"."untargeted_item_ref", "__qti_queries"."untyped_unweighted", "__qti_queries"."untyped_weighted", "__qti_queries"."unweighted_read", "__qti_queries"."usage_value_base_type", "__qti_queries"."variable_mapping", "__qti"."variable_ref", "__qti_views"."variable_ref_node", "__qti_queries"."weight_value", "__qti_queries"."weighted_base_type", "__qti_queries"."weighted_read", "__qti_queries"."weighted_variable", "__qti"."xml_decl", "__qti"."__stored_mhc3mjropf", "__qti"."__stored_ru4cqwl6gg", "__qti"."__stored_lkgwqxyfyb", "__qti"."__stored_gpqylydqoq", "__qti"."__stored_sqyo2wkiee", "__qti"."__stored_sylxncd34r", "__qti"."__stored_glhirrj7up", "__qti"."__stored_kbrnx6jayy", "__qti"."__stored_7tnrtvyeyw", "__qti"."__stored_rbyanngbi4", "__qti"."__stored_2jsvckgtpu", "__qti"."__stored_hilspzpn2f", "__qti"."__stored_ps67j7tkwc", "__qti"."__stored_3no77c5pwu", "__qti"."__stored_pyq7pdlsdq", "__qti"."__stored_czigkvny6j", "__qti"."__stored_4bpjtxnsmp", "__qti"."__stored_br63gulogd", "__qti"."__stored_d5i4b6yibi", "__qti"."__stored_fetdkirxex", "__qti"."__stored_6yknthxfwb", "__qti"."__stored_viync54oke", "__qti"."__stored_jc7bejcdfg", "__qti"."__stored_jpytipycue", "__qti"."__stored_fefp3mnghw", "__qti"."__stored_rsf7mdnvit", "__qti"."__stored_bmspywpib4", "__qti"."__stored_prfk7eplsb", "__qti"."__stored_xv4kjjibb4", "__qti"."__stored_ny6zv4bt5s", "__qti"."__stored_7gvtvh6v3o", "__qti"."__stored_3d7oc2mfu4", "__qti"."__stored_c6oao73ua6", "__qti"."__stored_33ryazdveu", "__qti"."__stored_oesgk4wnpm", "__qti"."__stored_yl3ujcep3r", "__qti"."__stored_fvcgvhybgj", "__qti"."__stored_jjmuqputzj", "__qti"."__stored_wayjtb5eex", "__qti"."__stored_fdbzh7lpg3", "__qti"."__stored_5fxae3bpzk", "__qti"."__stored_q5dw53r7pe", "__qti"."__stored_ix35ydk66p", "__qti"."__stored_ub2jcwqjzg", "__qti"."__stored_ap5hwpomh7", "__qti"."__stored_weysmpuqys", "__qti"."__stored_goyavdelk7", "__qti"."__stored_j6uvmgvjle", "__qti"."__stored_6m6onzopqz", "__qti"."__stored_yttjmwnkr5", "__qti"."__stored_4i6wotgygf", "__qti"."__stored_w3ithivz2m", "__qti"."__stored_3jz45gnfz2", "__qti"."__stored_dka2cpjofi", "__qti"."__stored_tq3eoqwzmq", "__qti"."__stored_aolhxxkklm", "__qti"."__stored_4bt5ux3yh2", "__qti"."__stored_gpy3qw2s6t", "__qti"."__stored_bepirv6qdr", "__qti"."__stored_ljhe4yc3xz", "__qti"."__stored_fxenjdg6pv", "__qti"."__stored_u4ogpgjbvd", "__qti"."__stored_hwkjqynmb2", "__qti"."__stored_yuygdnx6dy", "__qti"."__stored_diug2uyzex", "__qti"."__stored_dtefv6rrmr", "__qti"."__stored_ij4zmdcxfp", "__qti"."__stored_5ueqssschg", "__qti"."__stored_svdgpx2nuc", "__qti"."__stored_hk52agthoj", "__qti"."__stored_rl5dxy5wzh", "__qti"."__stored_tbubh2s66j", "__qti"."__stored_rwcqhhly5n", "__qti"."__stored_gjboegnl5q", "__qti"."__stored_5amlpgfrnh", "__qti"."__stored_25gf3eftuq", "__qti"."__stored_vh62oda5gp", "__qti"."__stored_hou4gubhgs", "__qti"."__stored_tagwurwaqy", "__qti"."__stored_hdhwszoct3", "__qti"."__stored_fiar3ngphs", "__qti"."__stored_acrdsyfvtu", "__qti"."__stored_s6ltncx7h4", "__qti"."__stored_dkgamuax6f", "__qti"."__stored_myqj25huvw", "__qti"."__stored_wcrns4o5sr", "__qti"."__stored_wkngvgqo6d", "__qti"."__stored_56oh5su7hm", "__qti"."__stored_lpb5tcei75", "__qti"."__stored_oqrnsx3v24", "__qti"."__stored_g2mvi7bek4", "__qti_views"."__stored_wnh3etsvmg", "__qti_views"."__stored_z7dupsoj3x", "__qti"."__stored_tlo7f6hefs", "__qti"."__stored_loufqfm3yf", "__qti_views"."__stored_orx2vv6iuh", "__qti"."__stored_ystmvx4qjr", "__qti"."__stored_qf5voz5ani", "__qti"."__stored_o637uoawmj", "__qti"."__stored_q3noietddv", "__qti"."__stored_nlem2lw5hf", "__qti"."__stored_tayascyihl", "__qti"."__stored_p3phmp3n44", "__qti"."__stored_q6p54t3tvl", "__qti_views"."__stored_dokdfuugvy", "__qti_views"."__stored_jonjk4bbb4", "__qti_views"."__stored_pux6p2f2mw", "__qti_views"."__stored_ieoozfnc3a", "__qti"."__stored_y32rrxr4ut", "__qti_views"."__stored_duae23hsw6", "__qti"."__stored_j3fj6mkbsz", "__qti"."__stored_4y3afkws6x", "__qti_views"."__stored_hv6xtvtnhp", "__qti_views"."__stored_7xdhbjmnie", "__qti_views"."__stored_b4j5ruwajt", "__qti"."__stored_ms74ryrtk6", "__qti_views"."__stored_zm4muyfbew", "__qti_views"."__stored_kpuzsgc55g" TO :"qti_queries__author";
+GRANT SELECT ON TABLE "__qti_queries"."anchored_id", "__qti_queries"."anchored_name", "__qti_queries"."apply_argument", "__qti_queries"."apply_argument_pair", "__qti_queries"."area_mapping_base_type", "__qti_queries"."area_mapping_cardinality", "__qti_queries"."aria_bounds", "__qti_queries"."arity_floor", "__qti_queries"."assembled_catalog", "__qti"."assembled_document", "__qti_queries"."assembled_id", "__qti_queries"."assembled_name", "__qti_queries"."assembled_replaceable", "__qti"."attribute", "__qti"."attribute_entity", "__qti_queries"."bank_member", "__qti_queries"."base_type_cardinality", "__qti_queries"."binary_math_operator", "__qti_queries"."binding_base_type_node", "__qti_queries"."binding_cardinality_node", "__qti"."binding_name", "__qti_queries"."bound_range", "__qti"."bound_variable", "__qti_queries"."bounded_selection", "__qti_queries"."branch_resolution", "__qti"."candidate_path", "__qti_views"."catalog_id", "__qti"."catalog_scope", "__qti_queries"."catalog_scope_node", "__qti_queries"."cell_child", "__qti"."cell_leaf", "__qti_queries"."cell_leaf_node", "__qti_views"."cell_table", "__qti_queries"."cell_token", "__qti"."choice", "__qti"."choice_interaction", "__qti_queries"."choice_node", "__qti_queries"."choice_or_hottext", "__qti_queries"."choice_space_name", "__qti_queries"."cn_count", "__qti"."cn_part_text", "__qti"."comment", "__qti_queries"."context_node", "__qti"."context_ref", "__qti_queries"."copied_id", "__qti"."count_bound", "__qti_queries"."count_bound_node", "__qti"."data_ssml", "__qti"."data_ssml_member", "__qti"."data_ssml_property", "__qti_views"."declaration_base_type", "__qti_views"."declaration_cardinality", "__qti_views"."declaration_name", "__qti_queries"."declaration_table", "__qti_queries"."declared_placement", "__qti_queries"."deliverable_test", "__qti_queries"."dependency", "__qti_queries"."dependency_resolved", "__qti_queries"."described_assembled_lang", "__qti_queries"."described_lang", "__qti"."doctype", "__qti"."document", "__qti"."document_id", "__qti"."element_type", "__qti"."encoding_decl", "__qti"."entry", "__qti_queries"."entry_file_target", "__qti"."expression", "__qti_queries"."expression_attribute", "__qti_queries"."expression_node", "__qti_queries"."expression_operand", "__qti"."feedback_ref", "__qti_queries"."feedback_ref_base_type", "__qti_queries"."feedback_ref_cardinality", "__qti_queries"."field_value_text", "__qti"."file", "__qti"."file_outside", "__qti"."file_path", "__qti_queries"."filtered_section", "__qti_queries"."forbidden_resource_type", "__qti_queries"."forward_branch_rule", "__qti"."fragment_context_name", "__qti"."fragment_context_ref", "__qti"."fragment_feedback_name", "__qti"."fragment_feedback_ref", "__qti"."fragment_printed_name", "__qti"."fragment_printed_ref", "__qti"."fragment_scope", "__qti"."fragment_template_name", "__qti"."fragment_template_ref", "__qti_queries"."free_mapping_target", "__qti_queries"."head_document", "__qti_queries"."head_qualifier_pair", "__qti_views"."header_token", "__qti_queries"."held_type", "__qti_queries"."hotspot_node", "__qti"."hottext", "__qti_queries"."hottext_node", "__qti_queries"."id_binding", "__qti_views"."id_value", "__qti_views"."idref", "__qti_queries"."idref_target", "__qti"."inclusion", "__qti"."instance", "__qti_queries"."instance_document", "__qti_queries"."integer_aggregate", "__qti"."interaction", "__qti"."interaction_attribute", "__qti_queries"."interaction_node", "__qti_queries"."interpolated_lookup", "__qti_queries"."item_mapping", "__qti"."item_mode", "__qti_queries"."item_read", "__qti_queries"."item_ref_category", "__qti"."item_ref_document", "__qti"."item_ref_href", "__qti_queries"."item_ref_section", "__qti_queries"."item_ref_table", "__qti_queries"."item_ref_target", "__qti_queries"."item_scoped_reading", "__qti_queries"."item_template_default", "__qti_queries"."judged_placed_idref", "__qti_queries"."known_operand_base", "__qti_queries"."known_operand_cardinality", "__qti"."label_use", "__qti_views"."lang_value", "__qti_queries"."late_submission", "__qti_queries"."least_choice_bound", "__qti"."least_count", "__qti_queries"."least_count_node", "__qti_queries"."least_one_apply", "__qti_queries"."least_two_apply", "__qti"."link_reading", "__qti_queries"."link_scope", "__qti_queries"."link_spelling", "__qti_queries"."listed_identifier", "__qti_queries"."listed_lang", "__qti_queries"."listed_title", "__qti"."literal", "__qti"."literal_typed", "__qti_views"."located_template", "__qti_queries"."lookup_table_cardinality", "__qti_views"."lookup_value", "__qti_queries"."lookup_value_type", "__qti_views"."map_key", "__qti_queries"."map_key_type", "__qti_queries"."mapped_response_declaration", "__qti_queries"."mapping_base_type", "__qti_queries"."mapping_cardinality", "__qti_queries"."mastery_ceiling", "__qti_queries"."mastery_floor", "__qti_views"."mastery_value", "__qti_queries"."matched_identifier", "__qti_queries"."matched_title", "__qti"."math_action", "__qti_queries"."math_action_node", "__qti"."math_align_group", "__qti"."math_align_scope", "__qti"."math_cell", "__qti"."math_cn", "__qti_queries"."math_operand", "__qti_queries"."max_attempts", "__qti_queries"."max_time", "__qti"."media", "__qti_queries"."min_time", "__qti_queries"."most_choice_bound", "__qti"."most_count", "__qti_queries"."most_count_node", "__qti_queries"."most_one_argument", "__qti_queries"."most_two_argument_pair", "__qti"."named", "__qti_queries"."named_item_ref", "__qti"."namespace", "__qti"."node", "__qti_queries"."non_container_strings", "__qti_views"."normal_maximum", "__qti_views"."normal_minimum", "__qti"."numbered_reading", "__qti_queries"."numbered_spelling", "__qti_queries"."numbered_target", "__qti_queries"."object_identifier", "__qti_queries"."one_tail_cardinality", "__qti"."open_attribute", "__qti"."open_attribute_entity", "__qti"."open_element_name", "__qti"."open_element_type", "__qti_queries"."open_name_node", "__qti_queries"."open_name_under_foreign", "__qti_queries"."open_type_node", "__qti_queries"."open_type_under_foreign", "__qti_queries"."operand_of", "__qti_queries"."other_vocabulary_type", "__qti_queries"."outside_feedback", "__qti"."package", "__qti_queries"."packaged_template_default", "__qti_queries"."pattern_text", "__qti"."pci_module_form", "__qti"."pi", "__qti"."placed_binding", "__qti_queries"."placed_binding_base_type_node", "__qti_queries"."placed_binding_cardinality_node", "__qti"."placed_choice", "__qti_queries"."placed_choice_or_hottext", "__qti_queries"."placed_choice_space_name", "__qti"."placed_expression", "__qti_queries"."placed_expression_node", "__qti_queries"."placed_expression_site", "__qti_queries"."placed_filter", "__qti"."placed_hottext", "__qti"."placed_id", "__qti_queries"."placed_include_path", "__qti_queries"."placed_reference", "__qti_queries"."placed_reference_site", "__qti_queries"."placed_share_dominator", "__qti"."placed_share_target", "__qti_queries"."placed_single_binding_most", "__qti_queries"."placed_single_response_gap", "__qti_queries"."placed_test_reference", "__qti_queries"."placed_variable_base", "__qti_queries"."placed_variable_cardinality", "__qti_queries"."placed_variable_declaration", "__qti"."placed_variable_ref", "__qti_queries"."placed_variable_ref_declaration", "__qti_views"."placed_variable_ref_node", "__qti_queries"."placed_weighted_variable", "__qti_queries"."pointer_parse", "__qti_queries"."prefixed_declaration", "__qti_queries"."prefixed_map_response", "__qti_queries"."prefixed_map_response_point", "__qti_queries"."printed_integer_base_type", "__qti_queries"."printed_integer_cardinality", "__qti"."printed_variable_ref", "__qti"."processing", "__qti_queries"."processing_node", "__qti_queries"."quotation_end", "__qti_queries"."read_include", "__qti_views"."record_node", "__qti_queries"."record_set_value", "__qti_queries"."referable_name", "__qti"."reference", "__qti_queries"."reference_lexical", "__qti"."reference_path", "__qti"."referring_document", "__qti_queries"."required_parts", "__qti_queries"."required_ssml_property", "__qti_queries"."requirement_met", "__qti_queries"."resolved_branch_rule", "__qti"."resource_document", "__qti_queries"."resource_file_document", "__qti_queries"."resource_file_outside", "__qti_queries"."resource_file_path", "__qti"."resource_href", "__qti"."resource_href_outside", "__qti"."resource_href_path", "__qti_queries"."rooted_declaration", "__qti_queries"."scope_duration_read", "__qti_queries"."scope_node", "__qti_queries"."scoped_dir", "__qti"."sd_decl", "__qti_queries"."section_replacement", "__qti_queries"."section_selection", "__qti_queries"."section_shuffle", "__qti_queries"."selection_without_replacement", "__qti_queries"."session_control", "__qti_queries"."set_cardinality", "__qti_queries"."set_field_name", "__qti_queries"."share_dominator", "__qti"."share_fragment", "__qti_queries"."share_fragment_value", "__qti_queries"."share_source", "__qti"."share_target", "__qti_queries"."single_binding_most", "__qti_queries"."single_response_gap", "__qti"."site", "__qti"."site_path", "__qti"."site_target", "__qti_queries"."slider_bounds", "__qti_queries"."sole_reading", "__qti"."srcset", "__qti"."srcset_candidate", "__qti_queries"."srcset_form", "__qti"."ssml_scope", "__qti_queries"."ssml_scope_node", "__qti_views"."ssml_value", "__qti"."stimulus_ref", "__qti_queries"."structure_naming", "__qti_queries"."structure_node", "__qti_queries"."table_header", "__qti_queries"."template_processing", "__qti"."template_ref", "__qti_queries"."template_ref_base_type", "__qti_queries"."template_ref_cardinality", "__qti_queries"."test_identifier", "__qti_queries"."test_identifier_bytes", "__qti_queries"."test_member", "__qti_queries"."test_part", "__qti_queries"."test_root", "__qti_views"."text_idref", "__qti"."text_reference", "__qti"."text_reference_path", "__qti_queries"."text_reference_string_value", "__qti_queries"."tolerance_token", "__qti_queries"."trimmed_mark", "__qti_views"."typed_declaration_name", "__qti_queries"."typed_href", "__qti_queries"."typed_path", "__qti_queries"."typed_value_text", "__qti_queries"."unassembled_reference", "__qti_queries"."unclaimed_name", "__qti_queries"."unknown_operand_base", "__qti_queries"."unknown_tail_base", "__qti_queries"."unplaced_include", "__qti_queries"."unread_type_href", "__qti_queries"."untargeted_item_ref", "__qti_queries"."untyped_unweighted", "__qti_queries"."untyped_weighted", "__qti_queries"."unweighted_read", "__qti_queries"."usage_value_base_type", "__qti_queries"."variable_mapping", "__qti"."variable_ref", "__qti_views"."variable_ref_node", "__qti_queries"."weight_value", "__qti_queries"."weighted_base_type", "__qti_queries"."weighted_read", "__qti_queries"."weighted_variable", "__qti"."xml_decl", "__qti"."__stored_mhc3mjropf", "__qti"."__stored_ru4cqwl6gg", "__qti"."__stored_lkgwqxyfyb", "__qti"."__stored_gpqylydqoq", "__qti"."__stored_sqyo2wkiee", "__qti"."__stored_sylxncd34r", "__qti"."__stored_glhirrj7up", "__qti"."__stored_kbrnx6jayy", "__qti"."__stored_7tnrtvyeyw", "__qti"."__stored_rbyanngbi4", "__qti"."__stored_2jsvckgtpu", "__qti"."__stored_hilspzpn2f", "__qti"."__stored_ps67j7tkwc", "__qti"."__stored_3no77c5pwu", "__qti"."__stored_pyq7pdlsdq", "__qti"."__stored_czigkvny6j", "__qti"."__stored_4bpjtxnsmp", "__qti"."__stored_br63gulogd", "__qti"."__stored_d5i4b6yibi", "__qti"."__stored_fetdkirxex", "__qti"."__stored_6yknthxfwb", "__qti"."__stored_viync54oke", "__qti"."__stored_jc7bejcdfg", "__qti"."__stored_jpytipycue", "__qti"."__stored_fefp3mnghw", "__qti"."__stored_rsf7mdnvit", "__qti"."__stored_bmspywpib4", "__qti"."__stored_prfk7eplsb", "__qti"."__stored_xv4kjjibb4", "__qti"."__stored_ny6zv4bt5s", "__qti"."__stored_7gvtvh6v3o", "__qti"."__stored_3d7oc2mfu4", "__qti"."__stored_c6oao73ua6", "__qti"."__stored_33ryazdveu", "__qti"."__stored_oesgk4wnpm", "__qti"."__stored_yl3ujcep3r", "__qti"."__stored_fvcgvhybgj", "__qti"."__stored_jjmuqputzj", "__qti"."__stored_wayjtb5eex", "__qti"."__stored_fdbzh7lpg3", "__qti"."__stored_5fxae3bpzk", "__qti"."__stored_q5dw53r7pe", "__qti"."__stored_ix35ydk66p", "__qti"."__stored_ub2jcwqjzg", "__qti"."__stored_ap5hwpomh7", "__qti"."__stored_weysmpuqys", "__qti"."__stored_goyavdelk7", "__qti"."__stored_j6uvmgvjle", "__qti"."__stored_6m6onzopqz", "__qti"."__stored_yttjmwnkr5", "__qti"."__stored_4i6wotgygf", "__qti"."__stored_w3ithivz2m", "__qti"."__stored_3jz45gnfz2", "__qti"."__stored_dka2cpjofi", "__qti"."__stored_tq3eoqwzmq", "__qti"."__stored_aolhxxkklm", "__qti"."__stored_4bt5ux3yh2", "__qti"."__stored_gpy3qw2s6t", "__qti"."__stored_bepirv6qdr", "__qti"."__stored_ljhe4yc3xz", "__qti"."__stored_fxenjdg6pv", "__qti"."__stored_u4ogpgjbvd", "__qti"."__stored_hwkjqynmb2", "__qti"."__stored_yuygdnx6dy", "__qti"."__stored_diug2uyzex", "__qti"."__stored_dtefv6rrmr", "__qti"."__stored_ij4zmdcxfp", "__qti"."__stored_5ueqssschg", "__qti"."__stored_svdgpx2nuc", "__qti"."__stored_hk52agthoj", "__qti"."__stored_rl5dxy5wzh", "__qti"."__stored_tbubh2s66j", "__qti"."__stored_rwcqhhly5n", "__qti"."__stored_gjboegnl5q", "__qti"."__stored_5amlpgfrnh", "__qti"."__stored_25gf3eftuq", "__qti"."__stored_vh62oda5gp", "__qti"."__stored_hou4gubhgs", "__qti"."__stored_tagwurwaqy", "__qti"."__stored_hdhwszoct3", "__qti"."__stored_fiar3ngphs", "__qti"."__stored_acrdsyfvtu", "__qti"."__stored_s6ltncx7h4", "__qti"."__stored_dkgamuax6f", "__qti"."__stored_myqj25huvw", "__qti"."__stored_wcrns4o5sr", "__qti"."__stored_wkngvgqo6d", "__qti"."__stored_56oh5su7hm", "__qti"."__stored_lpb5tcei75", "__qti"."__stored_oqrnsx3v24", "__qti"."__stored_g2mvi7bek4", "__qti_views"."__stored_wnh3etsvmg", "__qti_views"."__stored_z7dupsoj3x", "__qti"."__stored_tlo7f6hefs", "__qti"."__stored_loufqfm3yf", "__qti_views"."__stored_orx2vv6iuh", "__qti"."__stored_ystmvx4qjr", "__qti"."__stored_qf5voz5ani", "__qti"."__stored_o637uoawmj", "__qti"."__stored_q3noietddv", "__qti"."__stored_nlem2lw5hf", "__qti"."__stored_tayascyihl", "__qti"."__stored_p3phmp3n44", "__qti"."__stored_q6p54t3tvl", "__qti_views"."__stored_dokdfuugvy", "__qti_views"."__stored_jonjk4bbb4", "__qti_views"."__stored_pux6p2f2mw", "__qti_views"."__stored_ieoozfnc3a", "__qti"."__stored_y32rrxr4ut", "__qti_views"."__stored_duae23hsw6", "__qti"."__stored_j3fj6mkbsz", "__qti"."__stored_4y3afkws6x", "__qti_views"."__stored_hv6xtvtnhp", "__qti_views"."__stored_7xdhbjmnie", "__qti_views"."__stored_b4j5ruwajt", "__qti"."__stored_ms74ryrtk6", "__qti_views"."__stored_zm4muyfbew", "__qti_views"."__stored_kpuzsgc55g" TO :"qti_queries__author";
 
 GRANT SELECT, INSERT ON TABLE "qti"."assembled_document" TO :"qti_queries__author";
 
@@ -2003,7 +2011,7 @@ GRANT EXECUTE ON FUNCTION "qti"."__refuse"("pg_catalog"."text", "pg_catalog"."te
 
 GRANT EXECUTE ON FUNCTION "qti"."__borrow"(bigint[], boolean[]) TO :"qti_queries__author";
 
-GRANT EXECUTE ON FUNCTION "qti"."__constant_6tq4po7nw6"(), "qti"."__constant_fspma7kjor"(), "qti"."__constant_zfalcdwksx"(), "qti"."__constant_gycrnsqroh"(), "qti"."__constant_6zxej4abb2"(), "qti"."__constant_may5uqr3ss"(), "qti"."__constant_eeztpy4fi6"(), "qti"."__constant_ypukpkuwst"(), "qti"."__constant_3mfj3bq2z2"(), "qti"."__constant_cwrnerdt7h"(), "qti"."__constant_a25vjoggqy"(), "qti"."__constant_24gsp457be"(), "qti"."__constant_aboxsrcljh"(), "qti"."__constant_cq3wms627n"(), "qti"."__constant_p4v6vym4j6"(), "qti"."__constant_ibiapjhixk"(), "qti"."__constant_pt2nlf5tfe"(), "qti"."__constant_ehpdwuazfp"(), "qti"."__constant_7tmsl2ayle"(), "qti"."__constant_ilsmlrv4rn"(), "qti"."__constant_hzp3al4znn"(), "qti"."__constant_n2z2a4uyw6"(), "qti"."__constant_lt5gyzu2ie"(), "qti"."__constant_trw5ag6vbl"(), "qti"."__constant_6zgacro2aw"(), "qti"."__constant_bxnkl4gomg"(), "qti"."__constant_p2lqhiaziu"(), "qti"."__constant_dfraxxfmoi"(), "qti"."__constant_v77lj2qb66"(), "qti"."__constant_25xukdesgx"(), "qti"."__constant_ydtlbwfdiw"(), "qti"."__constant_bdwwwf3twj"(), "qti"."__constant_hmibfx5gyk"(), "qti"."__constant_2szq2yinck"(), "qti"."__constant_w2bmfwxe2w"(), "qti"."__constant_fdpedxdpft"(), "qti"."__constant_hzkon4sbpv"(), "qti"."__constant_z2vjvne3io"(), "qti"."__constant_oveviyqvht"(), "qti"."__constant_6rnqslcfso"(), "qti"."__constant_ttedx5vn3k"(), "qti"."__constant_o22zavrrtl"(), "qti"."__constant_6elmo3tsbj"(), "qti"."__constant_ryr7pz77db"(), "qti"."__constant_oqkq7bbbtf"(), "qti"."__constant_6a44geeoht"(), "qti"."__constant_nsmyq4mnhf"(), "qti"."__constant_2dcoyzngxn"(), "qti"."__constant_kojijao67k"(), "qti"."__constant_kzeitfadmd"(), "qti"."__constant_jcrhrb7n2a"(), "qti"."__constant_6q2e63bhto"(), "qti"."__constant_g6oyyfttzw"(), "qti"."__constant_gpsojklyfc"(), "qti"."__constant_rad4uhbzva"(), "qti"."__constant_qtigp7lvzc"(), "qti"."__constant_wfzm5kdfvy"(), "qti"."__constant_h2qpvtptao"(), "qti"."__constant_pcgb5latkm"(), "qti"."__constant_w2xzlqaryb"(), "qti"."__constant_hpbvdvltrj"(), "qti"."__constant_5yil5sxoku"(), "qti"."__constant_csx3c5jera"(), "qti"."__constant_buwj6qbmap"(), "qti"."__constant_3irab4cub2"(), "qti"."__constant_ao5mbj3ukh"(), "qti"."__constant_qnicfbtyhh"(), "qti"."__constant_vtbrc6k2yj"(), "qti"."__constant_gdmtc75ijr"(), "qti"."__constant_lpypj2d64u"(), "qti"."__constant_cvrzwozguy"(), "qti"."__constant_fngs4h3ixs"(), "qti"."__constant_ciuqwbhuta"(), "qti"."__constant_n6uqvbpfj2"(), "qti"."__constant_5ial6gg2p2"(), "qti"."__constant_ywprwhsg63"(), "qti"."__constant_lne3msqp5v"(), "qti"."__constant_arhuab2szk"(), "qti"."__constant_cz5a2jxuz5"(), "qti"."__constant_b25lkslkol"(), "qti"."__constant_454uuzhqfx"(), "qti"."__constant_oqtke4h5mu"(), "qti"."__constant_zb54faapbs"(), "qti"."__constant_2qqn5wzl7u"(), "qti"."__constant_m4hpl7rh2v"(), "qti"."__constant_tq43p2kwpb"(), "qti"."__constant_rxqruxgxt6"(), "qti"."__constant_eufobqzn7j"(), "qti"."__constant_ctookwgtko"(), "qti"."__constant_liilxhuqrj"(), "qti"."__constant_yg6vkuovwv"(), "qti"."__constant_4rkhabvc5a"(), "qti"."__constant_qrpsoa4uqr"(), "qti"."__constant_d4d4ej7oxh"(), "qti"."__constant_ibjzqrmu43"(), "qti"."__constant_yjclr7thoo"(), "qti"."__constant_kxfbda5drm"(), "qti"."__constant_2xctpszff4"(), "qti"."__constant_snx337u476"(), "qti"."__constant_doz75uci5k"(), "qti"."__constant_3ib5hbkhrb"(), "qti"."__constant_kclguiw7tp"(), "qti"."__constant_zkoyt4vrk5"(), "qti"."__constant_sywdwb244e"(), "qti"."__constant_bqoq27hf4b"(), "qti"."__constant_dzjfphbnei"(), "qti"."__constant_2vjqk3ym75"(), "qti"."__constant_rnitcynfss"(), "qti"."__constant_jliv5ybd5f"(), "qti"."__constant_472hkwciij"(), "qti"."__constant_uuv5myuxtg"(), "qti"."__constant_omoipacrlm"(), "qti"."__constant_2hc3nehvim"(), "qti"."__constant_wrlwssqvsp"(), "qti"."__constant_54b5b3nnri"(), "qti"."__constant_msqqdwhuf4"(), "qti"."__constant_aafvty3wah"(), "qti"."__constant_5vczbwx7y7"(), "qti"."__constant_ou2t6op6bu"(), "qti"."__constant_xji2gtxczx"(), "qti"."__constant_l2aceonlkt"(), "qti"."__constant_wonzfgfwnl"(), "qti"."__constant_e66hiikbrr"(), "qti"."__constant_evyd7rljhw"(), "qti"."__constant_o5olztrwj3"(), "qti"."__constant_jhgjcpnmip"(), "qti"."__constant_drya55lgvi"(), "qti"."__constant_ctyalchk7x"(), "qti"."__constant_6ywqvozu2t"(), "qti"."__constant_clkl2ozih5"(), "qti"."__constant_62agn6ra2l"(), "qti"."__constant_xsnkv3y3un"(), "qti"."__constant_hceanuyjz4"(), "qti"."__constant_q5ajkrbrf7"(), "qti"."__constant_54utv6s4qy"(), "qti"."__constant_2q2jviefor"(), "qti"."__constant_egcx32lva7"(), "qti"."__constant_7vscd2gmr2"(), "qti"."__constant_4zzzodunil"(), "qti"."__constant_4ggxr2vr3y"(), "qti"."__constant_woge3a7bbm"(), "qti"."__constant_hqc3ipkjwz"(), "qti"."__constant_gkrzvuqpdw"(), "qti"."__constant_wlajmt22p5"(), "qti"."__constant_iogyvkhbbn"(), "qti"."__constant_erk4xz4v3d"(), "qti"."__constant_xem42aq3by"(), "qti"."__constant_racgfj3nz5"(), "qti"."__constant_b7gaby5cp5"(), "qti"."__constant_hnm2zjjqct"(), "qti"."__constant_24446ybvsz"(), "qti"."__constant_kfdglmgwkg"(), "qti"."__constant_iuohhkid6z"(), "qti"."__constant_xb3a33rh5k"(), "qti"."__constant_w6bzzekq7w"(), "qti"."__constant_yzjewq3gl4"(), "qti"."__constant_2r4zqfiheb"(), "qti"."__constant_ck6xbijk2a"(), "qti"."__constant_f2peqlhxow"(), "qti"."__constant_g5qxmyz64e"(), "qti"."__constant_gtvuz4tloe"(), "qti"."__constant_msdavlzjqv"(), "qti"."__constant_2ex4hz4oaz"(), "qti"."__constant_7tung7crtg"(), "qti"."__constant_u74ar6arnc"(), "qti"."__constant_ftubahix5w"(), "qti"."__constant_zei655nkpr"(), "qti"."__constant_tviujcq2wb"(), "qti"."__constant_fhvqv42slo"(), "qti"."__constant_bhpjfcqwk7"(), "qti"."__constant_e7rabbxzuy"(), "qti"."__constant_5pu6trqxqn"(), "qti"."__constant_cid7wutz6r"(), "qti"."__constant_5g4tvuqimr"(), "qti"."__constant_ekoivjlftu"(), "qti"."__constant_mnpfiqk3ku"(), "qti"."__constant_6zbcs7botq"(), "qti"."__constant_74s5vidd2f"(), "qti"."__constant_zld7kjwz77"(), "qti"."__constant_tjbel3wcju"(), "qti"."__constant_3uqy4xcccq"(), "qti"."__constant_lix7a2qgpc"(), "qti"."__constant_uy64nowtfb"(), "qti"."__constant_gj4ty3mmm6"(), "qti"."__constant_qdsptpwpdn"(), "qti"."__constant_k66yk4eyrd"(), "qti"."__constant_qpndjmgaqe"(), "qti"."__constant_oyqkv5o3xh"(), "qti"."__constant_vynzho76eo"(), "qti"."__constant_dtpe37jvdn"(), "qti"."__constant_dqbnkda3gg"(), "qti"."__constant_ngdvq5lgha"(), "qti"."__constant_idqixm5mfr"(), "qti"."__constant_ki7x6htob4"(), "qti"."__constant_c42qtoa3qs"(), "qti"."__constant_vmztpnm7jl"(), "qti"."__constant_knqq7teaua"(), "qti"."__constant_dykzwsteev"(), "qti"."__constant_on7irbswfh"(), "qti"."__constant_expkozj4sr"(), "qti"."__constant_wvuca46fcu"(), "qti"."__constant_e4ftofy4tw"(), "qti"."__constant_5rxec3s5g5"(), "qti"."__constant_l6v6mdqq6b"(), "qti"."__constant_7ilvs6qhbv"(), "qti"."__constant_7n2gpfboh6"(), "qti"."__constant_4b3axqnm46"(), "qti"."__constant_ejkw66w2je"(), "qti"."__constant_o5afpvcpaj"(), "qti"."__constant_5zdvllkysr"(), "qti"."__constant_ffxdkzkmyq"(), "qti"."__constant_ougbyryzef"(), "qti"."__constant_42kxi6hxdk"(), "qti"."__constant_k7p3k2dldq"(), "qti"."__constant_syf46bbkfx"(), "qti"."__constant_w6ooxfv4ym"(), "qti"."__constant_ro353pncb2"(), "qti"."__constant_nugza34qyx"(), "qti"."__constant_gn6nsh5ucn"(), "qti"."__constant_yuqao2rftg"(), "qti"."__constant_w4a7lakdwi"(), "qti"."__constant_gzxma3xr5x"(), "qti"."__constant_isjwka4zqg"(), "qti"."__constant_kpa2zm6rkt"(), "qti"."__constant_2kq4algrsr"(), "qti"."__constant_77ioalgfn3"(), "qti"."__constant_zycshrf7wo"(), "qti"."__constant_x546qcecyg"(), "qti"."__constant_26ueli7lyi"(), "qti"."__constant_6bq3qwxfoa"(), "qti"."__constant_zyvz7ew5kw"(), "qti"."__constant_fcliwprsfx"(), "qti"."__constant_abnivfsahd"(), "qti"."__constant_k6jwhkzeju"(), "qti"."__constant_jjczpizw62"(), "qti"."__constant_mde7v5n76h"(), "qti"."__constant_ccfhqqrc2c"(), "qti"."__constant_a6kd6kpbhk"(), "qti"."__constant_luys6mkawb"(), "qti"."__constant_y24c2zah5r"(), "qti"."__constant_tjrh4tk22y"(), "qti"."__constant_r4jescan65"(), "qti"."__constant_ecaceietsh"(), "qti"."__constant_wuqtd2dywh"(), "qti"."__constant_ihq7f766ro"(), "qti"."__constant_okfqkrtnqs"(), "qti"."__constant_nauygyylpv"(), "qti"."__constant_hczbxpm5lv"(), "qti"."__constant_omna7jx3ps"(), "qti"."__constant_6dinz7u2yi"(), "qti"."__constant_q6mebkgasn"(), "qti"."__constant_kk3tbfzgkz"(), "qti"."__constant_3ja5lqhbu3"(), "qti"."__constant_eltdht6njd"(), "qti"."__constant_74sws3a536"(), "qti"."__constant_cmomvytsjq"(), "qti"."__constant_a34dtpxh4m"(), "qti"."__constant_xiozcacx4r"(), "qti"."__constant_7xudkczi5m"(), "qti"."__constant_kbcclzgdsq"(), "qti"."__constant_hu224vehvh"(), "qti"."__constant_xqtuffyay5"(), "qti"."__constant_eh2p6pjltu"(), "qti"."__constant_obvdrq3725"(), "qti"."__constant_akedz6pilr"(), "qti"."__constant_taww2a5tgr"(), "qti"."__constant_tmumagmtq2"(), "qti"."__constant_vcywkp22lq"(), "qti"."__constant_gqyrbuxeym"(), "qti"."__constant_qpctxv7wrc"(), "qti"."__constant_sgpkb6hk7w"(), "qti"."__constant_t7fktrlslv"(), "qti"."__constant_v6gm457u65"(), "qti"."__constant_j3cmb4thc2"(), "qti"."__constant_hygd7nfdcf"(), "qti"."__constant_4hs7fzokws"(), "qti"."__constant_tzvpybzw74"(), "qti"."__is_xsd_pattern_whbkjpmzxc"("pg_catalog"."text"), "qti"."__text_digest_2x5x4iwe4m"("pg_catalog"."text"), "qti"."__align_direction_names_vluq7iazdg"(), "qti"."__align_state_names_ffk37slxn3"(), "qti"."__attribute_name_names_q6tmzcty4e"(), "qti"."__base_type_names_ok3nu5nck4"(), "qti"."__cardinality_names_kqiairsoqa"(), "qti"."__cn_base_names_2wtzhyubck"(), "qti"."__cn_part_names_6db2fcgfhy"(), "qti"."__cn_part_form_names_te7u7jycdu"(), "qti"."__cn_type_names_wmjelllvhg"(), "qti"."__declaration_kind_names_o62wpad2p7"(), "qti"."__document_type_names_ot37qp5org"(), "qti"."__entry_kind_names_km5xejbmwu"(), "qti"."__governor_names_d7jfyla3na"(), "qti"."__href_scope_names_y4pbuo4f5q"(), "qti"."__language_names_pvmtywwssv"(), "qti"."__navigation_mode_names_uhf5rddglr"(), "qti"."__node_kind_names_ulbko553n7"(), "qti"."__position_names_sglcn7ygpg"(), "qti"."__reference_resolution_names_zfbhfhou4v"(), "qti"."__resource_type_names_2tbbvn3ion"(), "qti"."__submission_mode_names_ihmg3iyv22"(), "qti"."__type_name_names_ksmacbo3df"(), "qti"."__unplaced_cause_names_p5tit5zgq3"(), "qti"."__value_base_names_pjzlcpdwvv"(), "qti"."__value_cardinality_names_wzwznoycgf"(), "qti"."__xml_standalone_names_psf7bszcug"(), "qti"."__admission_map_live_xrc2h3fveq"(), "qti"."__align_direction_live_2lezvj35h2"(), "qti"."__align_state_live_lhmmdyh7ap"(), "qti"."__attribute_model_live_4rpyw2wqfh"(), "qti"."__attribute_name_live_mghzolknn3"(), "qti"."__attribute_slot_live_3plwjx3sjc"(), "qti"."__base_type_live_y3pmvhj7zb"(), "qti"."__bound_facet_live_kux6fr53gv"(), "qti"."__bound_zero_live_5rlfzns3wq"(), "qti"."__built_in_live_f6bja7a4kg"(), "qti"."__cardinality_live_qwvqhyiu3t"(), "qti"."__cn_base_live_46ek53retw"(), "qti"."__cn_part_live_d7vk6cnszc"(), "qti"."__cn_part_form_live_hivm5ovjjn"(), "qti"."__cn_type_live_mftnyibli4"(), "qti"."__content_model_live_36z72epzkf"(), "qti"."__declaration_kind_live_uyajfwbwph"(), "qti"."__document_type_live_5oxlw6me3c"(), "qti"."__domain_primitive_live_7z4e7dri7p"(), "qti"."__entry_kind_live_iwotf6s2yf"(), "qti"."__flag_live_skpa5hsl6r"(), "qti"."__follow_set_live_ym66qqil5n"(), "qti"."__governor_live_gktrkb66r6"(), "qti"."__href_scope_live_zgj2x26s76"(), "qti"."__identity_live_z64zgxl2uo"(), "qti"."__include_set_live_mtgrllg3lw"(), "qti"."__language_live_y2rauuuzos"(), "qti"."__navigation_mode_live_6xkdepk5cz"(), "qti"."__node_kind_live_b7rifmc6m4"(), "qti"."__position_live_pi53civw33"(), "qti"."__reference_form_live_sckdmazr47"(), "qti"."__reference_resolution_live_6hzgo5pknw"(), "qti"."__reference_spelling_live_ke2xl66eo4"(), "qti"."__resource_type_live_m5qnrkbzgq"(), "qti"."__shared_model_live_37zbpyitfj"(), "qti"."__submission_mode_live_zjnwusihdh"(), "qti"."__symbol_set_live_3wo3lzfzqb"(), "qti"."__type_name_live_dizeay3gzc"(), "qti"."__unplaced_cause_live_7eeinprrjn"(), "qti"."__use_live_qqc6fbn3jc"(), "qti"."__value_base_live_pesuextzp2"(), "qti"."__value_cardinality_live_img3c6yzn6"(), "qti"."__value_domain_live_fpcln73bij"(), "qti"."__white_space_live_ywok3yue3q"(), "qti"."__xml_standalone_live_ql62ubmw6y"(), "qti"."__row_zcgmhdhctt"("pg_catalog"."text", "qti"."cn_base", "qti"."cn_type", "pg_catalog"."text"), "qti"."__row_ezmllpcwmt"("qti"."resource_type", "qti"."node_kind"), "qti"."__row_hdsblfua72"("qti"."governor", "qti"."attribute_name", "qti"."__text_c6iptmtj2x"), "qti"."__row_6pmcebbwvg"("qti"."node_kind", "qti"."__text_dtweupoh47", "qti"."attribute_name", "qti"."__text_c6iptmtj2x"), "qti"."__row_mf5tbjlvzq"("qti"."__text_c6iptmtj2x"), "qti"."__row_bwtlabtuhh"("qti"."__text_c6iptmtj2x"), "qti"."__row_zelh2sd7nh"("qti"."__text_r2monji6i2"), "qti"."__row_rofht3nanc"("qti"."governor", "qti"."attribute_name", "qti"."__text_c6iptmtj2x"), "qti"."__row_a35tnn67mt"("qti"."__text_tfkvgtjblt"), "qti"."__row_t2c2gw6g7v"("qti"."node_kind", "qti"."__domain_azhscbpabj"), "qti"."__row_ogvi7mubes"("qti"."governor", "qti"."attribute_name", "qti"."__attribute_slot_bits_112_aecznthxg5"), "qti"."__row_s3afufiout"("qti"."node_kind", "qti"."node_kind", "qti"."position", "qti"."position"), "qti"."__row_6gbykjsh6l"("qti"."governor", "qti"."attribute_name", "qti"."__text_c6iptmtj2x"), "qti"."__row_wrff3pybdp"("qti"."__attribute_slot_bits_112_aecznthxg5", "qti"."governor"), "qti"."__row_2grzda5szi"("qti"."value_base"), "qti"."__row_dlooifa33s"("qti"."node_kind", "qti"."__text_xj3zno7u3h", "qti"."attribute_name"), "qti"."__row_mdmxg7naud"("qti"."node_kind", "qti"."node_kind", "qti"."position", "qti"."position"), "qti"."__row_4d4ww2urg4"("qti"."governor", "qti"."attribute_name"), "qti"."__row_yxq4cj72s6"("qti"."node_kind", "qti"."node_kind", boolean, boolean), "qti"."__row_rp5lkqfypt"("qti"."node_kind", "qti"."__flag_bits_16_llpdtzgaon"), "qti"."__row_rsjp5w7l3l"("qti"."node_kind", "qti"."node_kind", "qti"."governor", "qti"."__domain_azhscbpabj", "qti"."__text_tfkvgtjblt", "qti"."__text_tfkvgtjblt", "qti"."__text_c6iptmtj2x"), "qti"."__row_lftvrdgqi7"("qti"."governor", "qti"."__attribute_slot_bits_112_aecznthxg5"), "qti"."__row_xe3vtyex4w"("qti"."node_kind", "qti"."node_kind"), "qti"."__row_nqwzyx4q23"("qti"."__attribute_slot_bits_112_aecznthxg5", "qti"."governor"), "qti"."__row_ytyit4ozsw"("qti"."__attribute_slot_bits_112_aecznthxg5", "qti"."governor"), "qti"."__row_wczkl5jgfh"("qti"."document_type", "qti"."__text_tn2inwix7f"), "qti"."__row_atcormr3u4"("qti"."node_kind", "qti"."node_kind", "qti"."attribute_name", "qti"."__text_r2monji6i2"), "qti"."__row_iwi3ie324u"("qti"."governor", "qti"."__text_tfkvgtjblt"), "qti"."__row_fmlidgntrw"("qti"."governor", "qti"."__text_tfkvgtjblt"), "qti"."__row_h6vjucvz3t"("qti"."__text_kgtzfmq7x6"), "qti"."__row_whdasjrjsa"("pg_catalog"."text", "qti"."href_scope"), "qti"."__row_vcezqeu4ck"("qti"."cn_type", "qti"."__domain_azhscbpabj"), "qti"."__row_6yvdctmyry"("qti"."governor", "qti"."__attribute_slot_bits_112_aecznthxg5"), "qti"."__row_qydqwpkdxc"("qti"."node_kind", "qti"."type_name"), "qti"."__row_3o5jotlsxq"("pg_catalog"."text", "qti"."cn_part_form", "qti"."cn_base"), "qti"."__row_j7etpo5pxz"("qti"."resource_type"), "qti"."__row_7b7kgqz54i"("qti"."__text_tfkvgtjblt"), "qti"."__row_zowi3yosa3"("pg_catalog"."text", "qti"."__text_c6iptmtj2x", "qti"."__text_c6iptmtj2x"), "qti"."__row_rlmxw6tihw"("qti"."__text_c6iptmtj2x"), "qti"."__row_hmzxgkfuyc"("qti"."__text_nhrekaddjj", "qti"."base_type"), "qti"."__row_mis3yqyzxq"("qti"."__text_tn2inwix7f"), "qti"."__row_vgkxmb3zal"("qti"."node_kind", "qti"."__attribute_slot_bits_112_aecznthxg5"), "qti"."__row_c47fsjaxws"("qti"."__text_3dlgl63rv6", "qti"."__text_3dlgl63rv6", "qti"."__text_r2monji6i2"), "qti"."__row_ygx6tul4ne"("qti"."value_cardinality"), "qti"."__row_qqd72edapd"("qti"."__text_k5kwygzatl"), "qti"."__row_rurcc3peff"("qti"."position", "qti"."node_kind"), "qti"."__row_w6t5diqx4y"("qti"."governor", "qti"."node_kind", "qti"."type_name"), "qti"."__row_kf2itdjs3e"("qti"."governor", "qti"."attribute_name", "qti"."__text_c6iptmtj2x"), "qti"."__row_w2gdubljff"("qti"."__text_c6iptmtj2x"), "qti"."__row_fmew34t4np"("qti"."base_type"), "qti"."__row_2zqdqntn75"(boolean, "qti"."__text_tfkvgtjblt"), "qti"."__row_aepe44v42s"("qti"."cn_part", "qti"."cn_type", "qti"."cn_part_form"), "qti"."__row_k4z724kxds"("qti"."__text_c6iptmtj2x", "qti"."node_kind", "qti"."attribute_name"), "qti"."__row_ahumazpiff"("qti"."node_kind", "qti"."node_kind", "qti"."position", "qti"."__domain_azhscbpabj", bigint, bigint), "qti"."__row_br42lwewdv"("qti"."__text_netnsfkgs7", "qti"."href_scope", "qti"."__text_b6ykamoeho", "qti"."__domain_azhscbpabj"), "qti"."__row_ep73mj57ds"("qti"."governor", "qti"."__text_xj3zno7u3h"), "qti"."__row_4bpx7xcjar"("qti"."__text_r2monji6i2", "qti"."node_kind", "qti"."value_base", "qti"."value_cardinality", "qti"."reference_resolution"), "qti"."__row_yziipbhq62"("qti"."governor", "qti"."attribute_name"), "qti"."__row_i2kpra2e2f"("qti"."node_kind", "qti"."position"), "qti"."__row_icsg2tgrso"("qti"."governor", "qti"."attribute_name", "qti"."__text_c6iptmtj2x"), "qti"."__row_vy7d3c4x52"("qti"."node_kind", "qti"."governor", "qti"."__text_c6iptmtj2x", "qti"."__text_gke7uypkov", "qti"."__text_gke7uypkov", "qti"."__flag_bits_16_llpdtzgaon", "qti"."__flag_bits_16_llpdtzgaon", "qti"."__domain_azhscbpabj"), "qti"."__row_6obs446jh4"("qti"."node_kind", "qti"."node_kind", "qti"."position", "qti"."__domain_azhscbpabj", bigint, bigint), "qti"."__row_ukt5skmgw4"("pg_catalog"."text", bigint) TO :"qti_queries__author";
+GRANT EXECUTE ON FUNCTION "qti"."__constant_6tq4po7nw6"(), "qti"."__constant_fspma7kjor"(), "qti"."__constant_zfalcdwksx"(), "qti"."__constant_gycrnsqroh"(), "qti"."__constant_6zxej4abb2"(), "qti"."__constant_may5uqr3ss"(), "qti"."__constant_eeztpy4fi6"(), "qti"."__constant_ypukpkuwst"(), "qti"."__constant_3mfj3bq2z2"(), "qti"."__constant_cwrnerdt7h"(), "qti"."__constant_a25vjoggqy"(), "qti"."__constant_24gsp457be"(), "qti"."__constant_aboxsrcljh"(), "qti"."__constant_cq3wms627n"(), "qti"."__constant_p4v6vym4j6"(), "qti"."__constant_ibiapjhixk"(), "qti"."__constant_pt2nlf5tfe"(), "qti"."__constant_ehpdwuazfp"(), "qti"."__constant_7tmsl2ayle"(), "qti"."__constant_ilsmlrv4rn"(), "qti"."__constant_hzp3al4znn"(), "qti"."__constant_n2z2a4uyw6"(), "qti"."__constant_lt5gyzu2ie"(), "qti"."__constant_trw5ag6vbl"(), "qti"."__constant_6zgacro2aw"(), "qti"."__constant_bxnkl4gomg"(), "qti"."__constant_p2lqhiaziu"(), "qti"."__constant_dfraxxfmoi"(), "qti"."__constant_v77lj2qb66"(), "qti"."__constant_25xukdesgx"(), "qti"."__constant_ydtlbwfdiw"(), "qti"."__constant_bdwwwf3twj"(), "qti"."__constant_hmibfx5gyk"(), "qti"."__constant_2szq2yinck"(), "qti"."__constant_w2bmfwxe2w"(), "qti"."__constant_fdpedxdpft"(), "qti"."__constant_hzkon4sbpv"(), "qti"."__constant_z2vjvne3io"(), "qti"."__constant_oveviyqvht"(), "qti"."__constant_6rnqslcfso"(), "qti"."__constant_ttedx5vn3k"(), "qti"."__constant_o22zavrrtl"(), "qti"."__constant_6elmo3tsbj"(), "qti"."__constant_ryr7pz77db"(), "qti"."__constant_oqkq7bbbtf"(), "qti"."__constant_6a44geeoht"(), "qti"."__constant_nsmyq4mnhf"(), "qti"."__constant_2dcoyzngxn"(), "qti"."__constant_kojijao67k"(), "qti"."__constant_kzeitfadmd"(), "qti"."__constant_jcrhrb7n2a"(), "qti"."__constant_6q2e63bhto"(), "qti"."__constant_g6oyyfttzw"(), "qti"."__constant_gpsojklyfc"(), "qti"."__constant_rad4uhbzva"(), "qti"."__constant_qtigp7lvzc"(), "qti"."__constant_wfzm5kdfvy"(), "qti"."__constant_h2qpvtptao"(), "qti"."__constant_pcgb5latkm"(), "qti"."__constant_w2xzlqaryb"(), "qti"."__constant_hpbvdvltrj"(), "qti"."__constant_5yil5sxoku"(), "qti"."__constant_csx3c5jera"(), "qti"."__constant_buwj6qbmap"(), "qti"."__constant_3irab4cub2"(), "qti"."__constant_ao5mbj3ukh"(), "qti"."__constant_qnicfbtyhh"(), "qti"."__constant_vtbrc6k2yj"(), "qti"."__constant_gdmtc75ijr"(), "qti"."__constant_lpypj2d64u"(), "qti"."__constant_cvrzwozguy"(), "qti"."__constant_fngs4h3ixs"(), "qti"."__constant_ciuqwbhuta"(), "qti"."__constant_n6uqvbpfj2"(), "qti"."__constant_5ial6gg2p2"(), "qti"."__constant_ywprwhsg63"(), "qti"."__constant_lne3msqp5v"(), "qti"."__constant_arhuab2szk"(), "qti"."__constant_cz5a2jxuz5"(), "qti"."__constant_b25lkslkol"(), "qti"."__constant_454uuzhqfx"(), "qti"."__constant_oqtke4h5mu"(), "qti"."__constant_zb54faapbs"(), "qti"."__constant_2qqn5wzl7u"(), "qti"."__constant_m4hpl7rh2v"(), "qti"."__constant_tq43p2kwpb"(), "qti"."__constant_rxqruxgxt6"(), "qti"."__constant_eufobqzn7j"(), "qti"."__constant_ctookwgtko"(), "qti"."__constant_liilxhuqrj"(), "qti"."__constant_yg6vkuovwv"(), "qti"."__constant_4rkhabvc5a"(), "qti"."__constant_qrpsoa4uqr"(), "qti"."__constant_d4d4ej7oxh"(), "qti"."__constant_ibjzqrmu43"(), "qti"."__constant_yjclr7thoo"(), "qti"."__constant_kxfbda5drm"(), "qti"."__constant_2xctpszff4"(), "qti"."__constant_snx337u476"(), "qti"."__constant_doz75uci5k"(), "qti"."__constant_3ib5hbkhrb"(), "qti"."__constant_kclguiw7tp"(), "qti"."__constant_zkoyt4vrk5"(), "qti"."__constant_sywdwb244e"(), "qti"."__constant_bqoq27hf4b"(), "qti"."__constant_dzjfphbnei"(), "qti"."__constant_2vjqk3ym75"(), "qti"."__constant_rnitcynfss"(), "qti"."__constant_jliv5ybd5f"(), "qti"."__constant_472hkwciij"(), "qti"."__constant_uuv5myuxtg"(), "qti"."__constant_omoipacrlm"(), "qti"."__constant_2hc3nehvim"(), "qti"."__constant_wrlwssqvsp"(), "qti"."__constant_54b5b3nnri"(), "qti"."__constant_msqqdwhuf4"(), "qti"."__constant_aafvty3wah"(), "qti"."__constant_5vczbwx7y7"(), "qti"."__constant_ou2t6op6bu"(), "qti"."__constant_xji2gtxczx"(), "qti"."__constant_l2aceonlkt"(), "qti"."__constant_wonzfgfwnl"(), "qti"."__constant_e66hiikbrr"(), "qti"."__constant_evyd7rljhw"(), "qti"."__constant_o5olztrwj3"(), "qti"."__constant_jhgjcpnmip"(), "qti"."__constant_drya55lgvi"(), "qti"."__constant_ctyalchk7x"(), "qti"."__constant_6ywqvozu2t"(), "qti"."__constant_clkl2ozih5"(), "qti"."__constant_62agn6ra2l"(), "qti"."__constant_xsnkv3y3un"(), "qti"."__constant_hceanuyjz4"(), "qti"."__constant_q5ajkrbrf7"(), "qti"."__constant_54utv6s4qy"(), "qti"."__constant_2q2jviefor"(), "qti"."__constant_egcx32lva7"(), "qti"."__constant_7vscd2gmr2"(), "qti"."__constant_4zzzodunil"(), "qti"."__constant_4ggxr2vr3y"(), "qti"."__constant_woge3a7bbm"(), "qti"."__constant_hqc3ipkjwz"(), "qti"."__constant_gkrzvuqpdw"(), "qti"."__constant_wlajmt22p5"(), "qti"."__constant_iogyvkhbbn"(), "qti"."__constant_erk4xz4v3d"(), "qti"."__constant_xem42aq3by"(), "qti"."__constant_racgfj3nz5"(), "qti"."__constant_b7gaby5cp5"(), "qti"."__constant_hnm2zjjqct"(), "qti"."__constant_24446ybvsz"(), "qti"."__constant_kfdglmgwkg"(), "qti"."__constant_iuohhkid6z"(), "qti"."__constant_xb3a33rh5k"(), "qti"."__constant_w6bzzekq7w"(), "qti"."__constant_yzjewq3gl4"(), "qti"."__constant_2r4zqfiheb"(), "qti"."__constant_ck6xbijk2a"(), "qti"."__constant_f2peqlhxow"(), "qti"."__constant_g5qxmyz64e"(), "qti"."__constant_gtvuz4tloe"(), "qti"."__constant_msdavlzjqv"(), "qti"."__constant_2ex4hz4oaz"(), "qti"."__constant_7tung7crtg"(), "qti"."__constant_u74ar6arnc"(), "qti"."__constant_ftubahix5w"(), "qti"."__constant_zei655nkpr"(), "qti"."__constant_tviujcq2wb"(), "qti"."__constant_fhvqv42slo"(), "qti"."__constant_bhpjfcqwk7"(), "qti"."__constant_e7rabbxzuy"(), "qti"."__constant_5pu6trqxqn"(), "qti"."__constant_cid7wutz6r"(), "qti"."__constant_5g4tvuqimr"(), "qti"."__constant_ekoivjlftu"(), "qti"."__constant_mnpfiqk3ku"(), "qti"."__constant_6zbcs7botq"(), "qti"."__constant_74s5vidd2f"(), "qti"."__constant_zld7kjwz77"(), "qti"."__constant_tjbel3wcju"(), "qti"."__constant_3uqy4xcccq"(), "qti"."__constant_lix7a2qgpc"(), "qti"."__constant_uy64nowtfb"(), "qti"."__constant_gj4ty3mmm6"(), "qti"."__constant_qdsptpwpdn"(), "qti"."__constant_k66yk4eyrd"(), "qti"."__constant_qpndjmgaqe"(), "qti"."__constant_oyqkv5o3xh"(), "qti"."__constant_vynzho76eo"(), "qti"."__constant_dtpe37jvdn"(), "qti"."__constant_dqbnkda3gg"(), "qti"."__constant_ngdvq5lgha"(), "qti"."__constant_idqixm5mfr"(), "qti"."__constant_ki7x6htob4"(), "qti"."__constant_c42qtoa3qs"(), "qti"."__constant_vmztpnm7jl"(), "qti"."__constant_knqq7teaua"(), "qti"."__constant_dykzwsteev"(), "qti"."__constant_on7irbswfh"(), "qti"."__constant_expkozj4sr"(), "qti"."__constant_wvuca46fcu"(), "qti"."__constant_e4ftofy4tw"(), "qti"."__constant_5rxec3s5g5"(), "qti"."__constant_l6v6mdqq6b"(), "qti"."__constant_7ilvs6qhbv"(), "qti"."__constant_7n2gpfboh6"(), "qti"."__constant_4b3axqnm46"(), "qti"."__constant_ejkw66w2je"(), "qti"."__constant_o5afpvcpaj"(), "qti"."__constant_5zdvllkysr"(), "qti"."__constant_ffxdkzkmyq"(), "qti"."__constant_ougbyryzef"(), "qti"."__constant_42kxi6hxdk"(), "qti"."__constant_k7p3k2dldq"(), "qti"."__constant_syf46bbkfx"(), "qti"."__constant_w6ooxfv4ym"(), "qti"."__constant_ro353pncb2"(), "qti"."__constant_nugza34qyx"(), "qti"."__constant_gn6nsh5ucn"(), "qti"."__constant_yuqao2rftg"(), "qti"."__constant_w4a7lakdwi"(), "qti"."__constant_gzxma3xr5x"(), "qti"."__constant_isjwka4zqg"(), "qti"."__constant_kpa2zm6rkt"(), "qti"."__constant_2kq4algrsr"(), "qti"."__constant_77ioalgfn3"(), "qti"."__constant_zycshrf7wo"(), "qti"."__constant_x546qcecyg"(), "qti"."__constant_26ueli7lyi"(), "qti"."__constant_6bq3qwxfoa"(), "qti"."__constant_zyvz7ew5kw"(), "qti"."__constant_fcliwprsfx"(), "qti"."__constant_abnivfsahd"(), "qti"."__constant_k6jwhkzeju"(), "qti"."__constant_jjczpizw62"(), "qti"."__constant_mde7v5n76h"(), "qti"."__constant_ccfhqqrc2c"(), "qti"."__constant_a6kd6kpbhk"(), "qti"."__constant_luys6mkawb"(), "qti"."__constant_y24c2zah5r"(), "qti"."__constant_tjrh4tk22y"(), "qti"."__constant_r4jescan65"(), "qti"."__constant_ecaceietsh"(), "qti"."__constant_wuqtd2dywh"(), "qti"."__constant_ihq7f766ro"(), "qti"."__constant_okfqkrtnqs"(), "qti"."__constant_nauygyylpv"(), "qti"."__constant_hczbxpm5lv"(), "qti"."__constant_omna7jx3ps"(), "qti"."__constant_6dinz7u2yi"(), "qti"."__constant_q6mebkgasn"(), "qti"."__constant_kk3tbfzgkz"(), "qti"."__constant_3ja5lqhbu3"(), "qti"."__constant_eltdht6njd"(), "qti"."__constant_74sws3a536"(), "qti"."__constant_cmomvytsjq"(), "qti"."__constant_a34dtpxh4m"(), "qti"."__constant_xiozcacx4r"(), "qti"."__constant_7xudkczi5m"(), "qti"."__constant_kbcclzgdsq"(), "qti"."__constant_hu224vehvh"(), "qti"."__constant_xqtuffyay5"(), "qti"."__constant_eh2p6pjltu"(), "qti"."__constant_obvdrq3725"(), "qti"."__constant_akedz6pilr"(), "qti"."__constant_taww2a5tgr"(), "qti"."__constant_tmumagmtq2"(), "qti"."__constant_vcywkp22lq"(), "qti"."__constant_gqyrbuxeym"(), "qti"."__constant_qpctxv7wrc"(), "qti"."__constant_sgpkb6hk7w"(), "qti"."__constant_t7fktrlslv"(), "qti"."__constant_v6gm457u65"(), "qti"."__constant_j3cmb4thc2"(), "qti"."__constant_hygd7nfdcf"(), "qti"."__constant_4hs7fzokws"(), "qti"."__constant_tzvpybzw74"(), "qti"."__is_xsd_pattern_whbkjpmzxc"("pg_catalog"."text"), "qti"."__text_digest_2x5x4iwe4m"("pg_catalog"."text"), "qti"."__align_direction_names_vluq7iazdg"(), "qti"."__align_state_names_ffk37slxn3"(), "qti"."__attribute_name_names_q6tmzcty4e"(), "qti"."__base_type_names_ok3nu5nck4"(), "qti"."__cardinality_names_kqiairsoqa"(), "qti"."__cn_base_names_2wtzhyubck"(), "qti"."__cn_part_names_6db2fcgfhy"(), "qti"."__cn_part_form_names_te7u7jycdu"(), "qti"."__cn_type_names_wmjelllvhg"(), "qti"."__declaration_kind_names_o62wpad2p7"(), "qti"."__document_type_names_ot37qp5org"(), "qti"."__entry_kind_names_km5xejbmwu"(), "qti"."__governor_names_d7jfyla3na"(), "qti"."__href_scope_names_y4pbuo4f5q"(), "qti"."__language_names_pvmtywwssv"(), "qti"."__navigation_mode_names_uhf5rddglr"(), "qti"."__node_kind_names_ulbko553n7"(), "qti"."__position_names_sglcn7ygpg"(), "qti"."__reference_resolution_names_zfbhfhou4v"(), "qti"."__resource_type_names_2tbbvn3ion"(), "qti"."__submission_mode_names_ihmg3iyv22"(), "qti"."__type_name_names_ksmacbo3df"(), "qti"."__unplaced_cause_names_p5tit5zgq3"(), "qti"."__value_base_names_pjzlcpdwvv"(), "qti"."__value_cardinality_names_wzwznoycgf"(), "qti"."__xml_standalone_names_psf7bszcug"(), "qti"."__admission_map_live_xrc2h3fveq"(), "qti"."__align_direction_live_2lezvj35h2"(), "qti"."__align_state_live_lhmmdyh7ap"(), "qti"."__attribute_model_live_4rpyw2wqfh"(), "qti"."__attribute_name_live_mghzolknn3"(), "qti"."__attribute_slot_live_3plwjx3sjc"(), "qti"."__base_type_live_y3pmvhj7zb"(), "qti"."__bound_facet_live_kux6fr53gv"(), "qti"."__bound_zero_live_5rlfzns3wq"(), "qti"."__built_in_live_f6bja7a4kg"(), "qti"."__cardinality_live_qwvqhyiu3t"(), "qti"."__cn_base_live_46ek53retw"(), "qti"."__cn_part_live_d7vk6cnszc"(), "qti"."__cn_part_form_live_hivm5ovjjn"(), "qti"."__cn_type_live_mftnyibli4"(), "qti"."__content_model_live_36z72epzkf"(), "qti"."__declaration_kind_live_uyajfwbwph"(), "qti"."__document_type_live_5oxlw6me3c"(), "qti"."__domain_primitive_live_7z4e7dri7p"(), "qti"."__entry_kind_live_iwotf6s2yf"(), "qti"."__flag_live_skpa5hsl6r"(), "qti"."__follow_set_live_ym66qqil5n"(), "qti"."__governor_live_gktrkb66r6"(), "qti"."__href_scope_live_zgj2x26s76"(), "qti"."__identity_live_z64zgxl2uo"(), "qti"."__include_set_live_mtgrllg3lw"(), "qti"."__language_live_y2rauuuzos"(), "qti"."__navigation_mode_live_6xkdepk5cz"(), "qti"."__node_kind_live_b7rifmc6m4"(), "qti"."__position_live_pi53civw33"(), "qti"."__reference_form_live_sckdmazr47"(), "qti"."__reference_resolution_live_6hzgo5pknw"(), "qti"."__reference_spelling_live_ke2xl66eo4"(), "qti"."__resource_type_live_m5qnrkbzgq"(), "qti"."__shared_model_live_37zbpyitfj"(), "qti"."__submission_mode_live_zjnwusihdh"(), "qti"."__symbol_set_live_3wo3lzfzqb"(), "qti"."__type_name_live_dizeay3gzc"(), "qti"."__unplaced_cause_live_7eeinprrjn"(), "qti"."__use_live_qqc6fbn3jc"(), "qti"."__value_base_live_pesuextzp2"(), "qti"."__value_cardinality_live_img3c6yzn6"(), "qti"."__value_domain_live_fpcln73bij"(), "qti"."__white_space_live_ywok3yue3q"(), "qti"."__xml_standalone_live_ql62ubmw6y"(), "qti"."__row_zcgmhdhctt"("pg_catalog"."text", "qti"."cn_base", "qti"."cn_type", "pg_catalog"."text"), "qti"."__row_ezmllpcwmt"("qti"."resource_type", "qti"."node_kind"), "qti"."__row_hdsblfua72"("qti"."governor", "qti"."attribute_name", "qti"."__text_c6iptmtj2x"), "qti"."__row_6pmcebbwvg"("qti"."node_kind", "qti"."__text_dtweupoh47", "qti"."attribute_name", "qti"."__text_c6iptmtj2x"), "qti"."__row_mf5tbjlvzq"("qti"."__text_c6iptmtj2x"), "qti"."__row_bwtlabtuhh"("qti"."__text_c6iptmtj2x"), "qti"."__row_zelh2sd7nh"("qti"."__text_r2monji6i2"), "qti"."__row_rofht3nanc"("qti"."governor", "qti"."attribute_name", "qti"."__text_c6iptmtj2x"), "qti"."__row_a35tnn67mt"("qti"."__text_tfkvgtjblt"), "qti"."__row_t2c2gw6g7v"("qti"."node_kind", "qti"."__domain_azhscbpabj"), "qti"."__row_ogvi7mubes"("qti"."governor", "qti"."attribute_name", "qti"."__attribute_slot_bits_112_aecznthxg5"), "qti"."__row_s3afufiout"("qti"."node_kind", "qti"."node_kind", "qti"."position", "qti"."position"), "qti"."__row_6gbykjsh6l"("qti"."governor", "qti"."attribute_name", "qti"."__text_c6iptmtj2x"), "qti"."__row_wrff3pybdp"("qti"."__attribute_slot_bits_112_aecznthxg5", "qti"."governor"), "qti"."__row_2grzda5szi"("qti"."value_base"), "qti"."__row_dlooifa33s"("qti"."node_kind", "qti"."__text_xj3zno7u3h", "qti"."attribute_name"), "qti"."__row_mdmxg7naud"("qti"."node_kind", "qti"."node_kind", "qti"."position", "qti"."position"), "qti"."__row_4d4ww2urg4"("qti"."governor", "qti"."attribute_name"), "qti"."__row_yxq4cj72s6"("qti"."node_kind", "qti"."node_kind", boolean, boolean), "qti"."__row_rsjp5w7l3l"("qti"."node_kind", "qti"."node_kind", "qti"."governor", "qti"."__domain_azhscbpabj", "qti"."__text_tfkvgtjblt", "qti"."__text_tfkvgtjblt", "qti"."__text_c6iptmtj2x"), "qti"."__row_lftvrdgqi7"("qti"."governor", "qti"."__attribute_slot_bits_112_aecznthxg5"), "qti"."__row_xe3vtyex4w"("qti"."node_kind", "qti"."node_kind"), "qti"."__row_nqwzyx4q23"("qti"."__attribute_slot_bits_112_aecznthxg5", "qti"."governor"), "qti"."__row_ytyit4ozsw"("qti"."__attribute_slot_bits_112_aecznthxg5", "qti"."governor"), "qti"."__row_wczkl5jgfh"("qti"."document_type", "qti"."__text_tn2inwix7f"), "qti"."__row_atcormr3u4"("qti"."node_kind", "qti"."node_kind", "qti"."attribute_name", "qti"."__text_r2monji6i2"), "qti"."__row_iwi3ie324u"("qti"."governor", "qti"."__text_tfkvgtjblt"), "qti"."__row_fmlidgntrw"("qti"."governor", "qti"."__text_tfkvgtjblt"), "qti"."__row_h6vjucvz3t"("qti"."__text_kgtzfmq7x6"), "qti"."__row_whdasjrjsa"("pg_catalog"."text", "qti"."href_scope"), "qti"."__row_vcezqeu4ck"("qti"."cn_type", "qti"."__domain_azhscbpabj"), "qti"."__row_6yvdctmyry"("qti"."governor", "qti"."__attribute_slot_bits_112_aecznthxg5"), "qti"."__row_qydqwpkdxc"("qti"."node_kind", "qti"."type_name"), "qti"."__row_3o5jotlsxq"("pg_catalog"."text", "qti"."cn_part_form", "qti"."cn_base"), "qti"."__row_j7etpo5pxz"("qti"."resource_type"), "qti"."__row_7b7kgqz54i"("qti"."__text_tfkvgtjblt"), "qti"."__row_zowi3yosa3"("pg_catalog"."text", "qti"."__text_c6iptmtj2x", "qti"."__text_c6iptmtj2x"), "qti"."__row_rlmxw6tihw"("qti"."__text_c6iptmtj2x"), "qti"."__row_hmzxgkfuyc"("qti"."__text_nhrekaddjj", "qti"."base_type"), "qti"."__row_mis3yqyzxq"("qti"."__text_tn2inwix7f"), "qti"."__row_vgkxmb3zal"("qti"."node_kind", "qti"."__attribute_slot_bits_112_aecznthxg5"), "qti"."__row_c47fsjaxws"("qti"."__text_3dlgl63rv6", "qti"."__text_3dlgl63rv6", "qti"."__text_r2monji6i2"), "qti"."__row_ygx6tul4ne"("qti"."value_cardinality"), "qti"."__row_qqd72edapd"("qti"."__text_k5kwygzatl"), "qti"."__row_rurcc3peff"("qti"."position", "qti"."node_kind"), "qti"."__row_w6t5diqx4y"("qti"."governor", "qti"."node_kind", "qti"."type_name"), "qti"."__row_kf2itdjs3e"("qti"."governor", "qti"."attribute_name", "qti"."__text_c6iptmtj2x"), "qti"."__row_w2gdubljff"("qti"."__text_c6iptmtj2x"), "qti"."__row_xe6ro2trgp"("qti"."node_kind", "qti"."governor", "qti"."__text_c6iptmtj2x", "qti"."__text_gke7uypkov", "qti"."__text_gke7uypkov"), "qti"."__row_fmew34t4np"("qti"."base_type"), "qti"."__row_2zqdqntn75"(boolean, "qti"."__text_tfkvgtjblt"), "qti"."__row_aepe44v42s"("qti"."cn_part", "qti"."cn_type", "qti"."cn_part_form"), "qti"."__row_k4z724kxds"("qti"."__text_c6iptmtj2x", "qti"."node_kind", "qti"."attribute_name"), "qti"."__row_ahumazpiff"("qti"."node_kind", "qti"."node_kind", "qti"."position", "qti"."__domain_azhscbpabj", bigint, bigint), "qti"."__row_br42lwewdv"("qti"."__text_netnsfkgs7", "qti"."href_scope", "qti"."__text_b6ykamoeho", "qti"."__domain_azhscbpabj"), "qti"."__row_ep73mj57ds"("qti"."governor", "qti"."__text_xj3zno7u3h"), "qti"."__row_4bpx7xcjar"("qti"."__text_r2monji6i2", "qti"."node_kind", "qti"."value_base", "qti"."value_cardinality", "qti"."reference_resolution"), "qti"."__row_yziipbhq62"("qti"."governor", "qti"."attribute_name"), "qti"."__row_i2kpra2e2f"("qti"."node_kind", "qti"."position"), "qti"."__row_icsg2tgrso"("qti"."governor", "qti"."attribute_name", "qti"."__text_c6iptmtj2x"), "qti"."__row_6obs446jh4"("qti"."node_kind", "qti"."node_kind", "qti"."position", "qti"."__domain_azhscbpabj", bigint, bigint), "qti"."__row_ukt5skmgw4"("pg_catalog"."text", bigint), "qti"."__row_vlay6tssa5"("qti"."__flag_bits_16_llpdtzgaon", "qti"."node_kind") TO :"qti_queries__author";
 
 SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
 GRANT USAGE ON SCHEMA "qti" TO :"qti_queries__author_app";
@@ -2036,7 +2044,7 @@ ALTER ROLE :"qti_queries__author_app" SET plan_cache_mode = 'force_generic_plan'
 SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
 REVOKE ALL ON SCHEMA "qti", "qti_views", "qti_queries", "__qti_queries", "__qti", "__qti_views" FROM PUBLIC;
 
-REVOKE ALL ON TABLE "qti"."assembled_document", "qti"."attribute", "qti"."attribute_entity", "qti"."binding_name", "qti"."bound_variable", "qti"."candidate_path", "qti"."catalog_scope", "qti"."cell_leaf", "qti"."choice", "qti"."choice_interaction", "qti"."cn_part_text", "qti"."comment", "qti"."context_ref", "qti"."count_bound", "qti"."data_ssml", "qti"."data_ssml_member", "qti"."data_ssml_property", "qti"."doctype", "qti"."document", "qti"."document_id", "qti"."element_type", "qti"."encoding_decl", "qti"."entry", "qti"."expression", "qti"."feedback_ref", "qti"."file", "qti"."file_outside", "qti"."file_path", "qti"."fragment_context_name", "qti"."fragment_context_ref", "qti"."fragment_feedback_name", "qti"."fragment_feedback_ref", "qti"."fragment_printed_name", "qti"."fragment_printed_ref", "qti"."fragment_scope", "qti"."fragment_template_name", "qti"."fragment_template_ref", "qti"."hottext", "qti"."inclusion", "qti"."instance", "qti"."interaction", "qti"."interaction_attribute", "qti"."item_mode", "qti"."item_ref_document", "qti"."item_ref_href", "qti"."label_use", "qti"."least_count", "qti"."link_reading", "qti"."literal", "qti"."literal_typed", "qti"."math_action", "qti"."math_align_group", "qti"."math_align_scope", "qti"."math_cell", "qti"."math_cn", "qti"."media", "qti"."most_count", "qti"."named", "qti"."namespace", "qti"."node", "qti"."numbered_reading", "qti"."open_attribute", "qti"."open_attribute_entity", "qti"."open_element_name", "qti"."open_element_type", "qti"."package", "qti"."pci_module_form", "qti"."pi", "qti"."placed_binding", "qti"."placed_choice", "qti"."placed_expression", "qti"."placed_hottext", "qti"."placed_id", "qti"."placed_share_target", "qti"."placed_variable_ref", "qti"."printed_variable_ref", "qti"."processing", "qti"."reference", "qti"."reference_path", "qti"."referring_document", "qti"."resource_document", "qti"."resource_href", "qti"."resource_href_outside", "qti"."resource_href_path", "qti"."sd_decl", "qti"."share_fragment", "qti"."share_target", "qti"."site", "qti"."site_path", "qti"."site_target", "qti"."srcset", "qti"."srcset_candidate", "qti"."ssml_scope", "qti"."stimulus_ref", "qti"."template_ref", "qti"."text_reference", "qti"."text_reference_path", "qti"."variable_ref", "qti"."xml_decl", "__qti_queries"."anchored_id", "__qti_queries"."anchored_name", "__qti_queries"."apply_argument", "__qti_queries"."apply_argument_pair", "__qti_queries"."area_mapping_base_type", "__qti_queries"."area_mapping_cardinality", "__qti_queries"."aria_bounds", "__qti_queries"."arity_floor", "__qti_queries"."assembled_catalog", "__qti"."assembled_document", "__qti_queries"."assembled_id", "__qti_queries"."assembled_name", "__qti_queries"."assembled_replaceable", "__qti"."attribute", "__qti"."attribute_entity", "__qti_queries"."bank_member", "__qti_queries"."base_type_cardinality", "__qti_queries"."binary_math_operator", "__qti_queries"."binding_base_type_node", "__qti_queries"."binding_cardinality_node", "__qti"."binding_name", "__qti_queries"."bound_range", "__qti"."bound_variable", "__qti_queries"."bounded_selection", "__qti_queries"."branch_resolution", "__qti"."candidate_path", "__qti_views"."catalog_id", "__qti"."catalog_scope", "__qti_queries"."catalog_scope_node", "__qti_queries"."cell_child", "__qti"."cell_leaf", "__qti_queries"."cell_leaf_node", "__qti_views"."cell_table", "__qti_queries"."cell_token", "__qti"."choice", "__qti"."choice_interaction", "__qti_queries"."choice_node", "__qti_queries"."choice_or_hottext", "__qti_queries"."choice_space_name", "__qti_queries"."cn_count", "__qti"."cn_part_text", "__qti"."comment", "__qti"."context_ref", "__qti_queries"."copied_id", "__qti"."count_bound", "__qti_queries"."count_bound_node", "__qti"."data_ssml", "__qti"."data_ssml_member", "__qti"."data_ssml_property", "__qti_views"."declaration_base_type", "__qti_views"."declaration_cardinality", "__qti_views"."declaration_name", "__qti_queries"."declaration_table", "__qti_queries"."declared_placement", "__qti_queries"."deliverable_test", "__qti_queries"."dependency", "__qti_queries"."dependency_resolved", "__qti_queries"."described_assembled_lang", "__qti_queries"."described_lang", "__qti"."doctype", "__qti"."document", "__qti"."document_id", "__qti"."element_type", "__qti"."encoding_decl", "__qti"."entry", "__qti_queries"."entry_file_target", "__qti"."expression", "__qti_queries"."expression_attribute", "__qti_queries"."expression_node", "__qti_queries"."expression_operand", "__qti"."feedback_ref", "__qti_queries"."feedback_ref_base_type", "__qti_queries"."feedback_ref_cardinality", "__qti_queries"."field_value_text", "__qti"."file", "__qti"."file_outside", "__qti"."file_path", "__qti_queries"."filtered_section", "__qti_queries"."forbidden_resource_type", "__qti_queries"."forward_branch_rule", "__qti"."fragment_context_name", "__qti"."fragment_context_ref", "__qti"."fragment_feedback_name", "__qti"."fragment_feedback_ref", "__qti"."fragment_printed_name", "__qti"."fragment_printed_ref", "__qti"."fragment_scope", "__qti"."fragment_template_name", "__qti"."fragment_template_ref", "__qti_queries"."free_mapping_target", "__qti_queries"."head_document", "__qti_queries"."head_qualifier_pair", "__qti_views"."header_token", "__qti_queries"."held_type", "__qti_queries"."hotspot_node", "__qti"."hottext", "__qti_queries"."hottext_node", "__qti_queries"."id_binding", "__qti_views"."id_value", "__qti_views"."idref", "__qti_queries"."idref_target", "__qti"."inclusion", "__qti"."instance", "__qti_queries"."instance_document", "__qti_queries"."integer_aggregate", "__qti"."interaction", "__qti"."interaction_attribute", "__qti_queries"."interaction_node", "__qti_queries"."interpolated_lookup", "__qti_queries"."item_mapping", "__qti"."item_mode", "__qti_queries"."item_read", "__qti_queries"."item_ref_category", "__qti"."item_ref_document", "__qti"."item_ref_href", "__qti_queries"."item_ref_section", "__qti_queries"."item_ref_table", "__qti_queries"."item_ref_target", "__qti_queries"."item_scoped_reading", "__qti_queries"."item_template_default", "__qti_queries"."judged_placed_idref", "__qti_queries"."known_operand_base", "__qti_queries"."known_operand_cardinality", "__qti"."label_use", "__qti_views"."lang_value", "__qti_queries"."late_submission", "__qti_queries"."least_choice_bound", "__qti"."least_count", "__qti_queries"."least_count_node", "__qti_queries"."least_one_apply", "__qti_queries"."least_two_apply", "__qti"."link_reading", "__qti_queries"."link_scope", "__qti_queries"."link_spelling", "__qti_queries"."listed_identifier", "__qti_queries"."listed_lang", "__qti_queries"."listed_title", "__qti"."literal", "__qti"."literal_typed", "__qti_views"."located_template", "__qti_queries"."lookup_table_cardinality", "__qti_views"."lookup_value", "__qti_queries"."lookup_value_type", "__qti_views"."map_key", "__qti_queries"."map_key_type", "__qti_queries"."mapped_response_declaration", "__qti_queries"."mapping_base_type", "__qti_queries"."mapping_cardinality", "__qti_queries"."mastery_ceiling", "__qti_queries"."mastery_floor", "__qti_views"."mastery_value", "__qti_queries"."matched_identifier", "__qti_queries"."matched_title", "__qti"."math_action", "__qti_queries"."math_action_node", "__qti"."math_align_group", "__qti"."math_align_scope", "__qti"."math_cell", "__qti"."math_cn", "__qti_queries"."math_operand", "__qti_queries"."max_attempts", "__qti_queries"."max_time", "__qti"."media", "__qti_queries"."min_time", "__qti_queries"."most_choice_bound", "__qti"."most_count", "__qti_queries"."most_count_node", "__qti_queries"."most_one_argument", "__qti_queries"."most_two_argument_pair", "__qti"."named", "__qti_queries"."named_item_ref", "__qti"."namespace", "__qti"."node", "__qti_queries"."non_container_strings", "__qti_views"."normal_maximum", "__qti_views"."normal_minimum", "__qti"."numbered_reading", "__qti_queries"."numbered_spelling", "__qti_queries"."numbered_target", "__qti_queries"."object_identifier", "__qti_queries"."one_tail_cardinality", "__qti"."open_attribute", "__qti"."open_attribute_entity", "__qti"."open_element_name", "__qti"."open_element_type", "__qti_queries"."open_name_node", "__qti_queries"."open_name_under_foreign", "__qti_queries"."open_type_node", "__qti_queries"."open_type_under_foreign", "__qti_queries"."operand_of", "__qti_queries"."other_vocabulary_type", "__qti"."package", "__qti_queries"."packaged_template_default", "__qti_queries"."pattern_text", "__qti"."pci_module_form", "__qti"."pi", "__qti"."placed_binding", "__qti_queries"."placed_binding_base_type_node", "__qti_queries"."placed_binding_cardinality_node", "__qti"."placed_choice", "__qti_queries"."placed_choice_or_hottext", "__qti_queries"."placed_choice_space_name", "__qti"."placed_expression", "__qti_queries"."placed_expression_node", "__qti_queries"."placed_expression_site", "__qti_queries"."placed_filter", "__qti"."placed_hottext", "__qti"."placed_id", "__qti_queries"."placed_include_path", "__qti_queries"."placed_reference", "__qti_queries"."placed_reference_site", "__qti_queries"."placed_share_dominator", "__qti"."placed_share_target", "__qti_queries"."placed_single_binding_most", "__qti_queries"."placed_single_response_gap", "__qti_queries"."placed_test_reference", "__qti_queries"."placed_variable_base", "__qti_queries"."placed_variable_cardinality", "__qti_queries"."placed_variable_declaration", "__qti"."placed_variable_ref", "__qti_queries"."placed_variable_ref_declaration", "__qti_views"."placed_variable_ref_node", "__qti_queries"."placed_weighted_variable", "__qti_queries"."pointer_parse", "__qti_queries"."prefixed_declaration", "__qti_queries"."prefixed_map_response", "__qti_queries"."prefixed_map_response_point", "__qti_queries"."printed_integer_base_type", "__qti_queries"."printed_integer_cardinality", "__qti"."printed_variable_ref", "__qti"."processing", "__qti_queries"."processing_node", "__qti_queries"."quotation_end", "__qti_queries"."read_include", "__qti_views"."record_node", "__qti_queries"."record_set_value", "__qti_queries"."referable_name", "__qti"."reference", "__qti_queries"."reference_lexical", "__qti"."reference_path", "__qti"."referring_document", "__qti_queries"."required_parts", "__qti_queries"."required_ssml_property", "__qti_queries"."requirement_met", "__qti_queries"."resolved_branch_rule", "__qti"."resource_document", "__qti_queries"."resource_file_document", "__qti_queries"."resource_file_outside", "__qti_queries"."resource_file_path", "__qti"."resource_href", "__qti"."resource_href_outside", "__qti"."resource_href_path", "__qti_queries"."rooted_declaration", "__qti_queries"."scope_duration_read", "__qti_queries"."scope_node", "__qti_queries"."scoped_dir", "__qti"."sd_decl", "__qti_queries"."section_replacement", "__qti_queries"."section_selection", "__qti_queries"."section_shuffle", "__qti_queries"."selection_without_replacement", "__qti_queries"."session_control", "__qti_queries"."set_cardinality", "__qti_queries"."set_field_name", "__qti_queries"."share_dominator", "__qti"."share_fragment", "__qti_queries"."share_fragment_value", "__qti_queries"."share_source", "__qti"."share_target", "__qti_queries"."single_binding_most", "__qti_queries"."single_response_gap", "__qti"."site", "__qti"."site_path", "__qti"."site_target", "__qti_queries"."slider_bounds", "__qti_queries"."sole_reading", "__qti"."srcset", "__qti"."srcset_candidate", "__qti_queries"."srcset_form", "__qti"."ssml_scope", "__qti_queries"."ssml_scope_node", "__qti_views"."ssml_value", "__qti"."stimulus_ref", "__qti_queries"."structure_naming", "__qti_queries"."structure_node", "__qti_queries"."table_header", "__qti_queries"."template_processing", "__qti"."template_ref", "__qti_queries"."template_ref_base_type", "__qti_queries"."template_ref_cardinality", "__qti_queries"."test_identifier", "__qti_queries"."test_identifier_bytes", "__qti_queries"."test_member", "__qti_queries"."test_part", "__qti_queries"."test_root", "__qti_views"."text_idref", "__qti"."text_reference", "__qti"."text_reference_path", "__qti_queries"."text_reference_string_value", "__qti_queries"."tolerance_token", "__qti_queries"."trimmed_mark", "__qti_views"."typed_declaration_name", "__qti_queries"."typed_href", "__qti_queries"."typed_path", "__qti_queries"."typed_value_text", "__qti_queries"."unassembled_reference", "__qti_queries"."unclaimed_name", "__qti_queries"."unknown_operand_base", "__qti_queries"."unknown_tail_base", "__qti_queries"."unplaced_include", "__qti_queries"."unread_type_href", "__qti_queries"."untargeted_item_ref", "__qti_queries"."untyped_unweighted", "__qti_queries"."untyped_weighted", "__qti_queries"."unweighted_read", "__qti_queries"."usage_value_base_type", "__qti_queries"."variable_mapping", "__qti"."variable_ref", "__qti_views"."variable_ref_node", "__qti_queries"."weight_value", "__qti_queries"."weighted_base_type", "__qti_queries"."weighted_read", "__qti_queries"."weighted_variable", "__qti"."xml_decl", "__qti"."__stored_gjboegnl5q", "__qti"."__stored_bmspywpib4", "__qti"."__stored_yl3ujcep3r", "__qti_views"."__stored_zm4muyfbew", "__qti"."__stored_hwkjqynmb2", "__qti_views"."__stored_7xdhbjmnie", "__qti"."__stored_3d7oc2mfu4", "__qti"."__stored_oesgk4wnpm", "__qti"."__stored_ystmvx4qjr", "__qti"."__stored_dka2cpjofi", "__qti"."__stored_tagwurwaqy", "__qti"."__stored_viync54oke", "__qti"."__stored_ny6zv4bt5s", "__qti"."__stored_czigkvny6j", "__qti"."__stored_rl5dxy5wzh", "__qti"."__stored_prfk7eplsb", "__qti"."__stored_ub2jcwqjzg", "__qti"."__stored_fefp3mnghw", "__qti"."__stored_25gf3eftuq", "__qti"."__stored_mhc3mjropf", "__qti"."__stored_rbyanngbi4", "__qti"."__stored_3jz45gnfz2", "__qti"."__stored_dtefv6rrmr", "__qti"."__stored_yttjmwnkr5", "__qti_views"."__stored_jonjk4bbb4", "__qti"."__stored_6yknthxfwb", "__qti"."__stored_yuygdnx6dy", "__qti"."__stored_d5i4b6yibi", "__qti"."__stored_jpytipycue", "__qti"."__stored_ix35ydk66p", "__qti"."__stored_wayjtb5eex", "__qti"."__stored_aolhxxkklm", "__qti"."__stored_ps67j7tkwc", "__qti"."__stored_sqyo2wkiee", "__qti"."__stored_4y3afkws6x", "__qti_views"."__stored_wnh3etsvmg", "__qti"."__stored_56oh5su7hm", "__qti"."__stored_qf5voz5ani", "__qti_views"."__stored_duae23hsw6", "__qti"."__stored_3no77c5pwu", "__qti"."__stored_lpb5tcei75", "__qti"."__stored_tq3eoqwzmq", "__qti"."__stored_ij4zmdcxfp", "__qti_views"."__stored_orx2vv6iuh", "__qti_views"."__stored_z7dupsoj3x", "__qti"."__stored_7tnrtvyeyw", "__qti"."__stored_gpy3qw2s6t", "__qti"."__stored_weysmpuqys", "__qti"."__stored_j3fj6mkbsz", "__qti"."__stored_br63gulogd", "__qti"."__stored_y32rrxr4ut", "__qti"."__stored_jjmuqputzj", "__qti"."__stored_fiar3ngphs", "__qti"."__stored_acrdsyfvtu", "__qti"."__stored_ru4cqwl6gg", "__qti"."__stored_svdgpx2nuc", "__qti"."__stored_oqrnsx3v24", "__qti"."__stored_fvcgvhybgj", "__qti"."__stored_hou4gubhgs", "__qti"."__stored_fdbzh7lpg3", "__qti"."__stored_4i6wotgygf", "__qti"."__stored_u4ogpgjbvd", "__qti"."__stored_wkngvgqo6d", "__qti_views"."__stored_dokdfuugvy", "__qti"."__stored_tbubh2s66j", "__qti"."__stored_xv4kjjibb4", "__qti"."__stored_6m6onzopqz", "__qti"."__stored_o637uoawmj", "__qti"."__stored_5amlpgfrnh", "__qti"."__stored_sylxncd34r", "__qti"."__stored_kbrnx6jayy", "__qti"."__stored_ms74ryrtk6", "__qti"."__stored_loufqfm3yf", "__qti"."__stored_diug2uyzex", "__qti"."__stored_4bt5ux3yh2", "__qti"."__stored_ljhe4yc3xz", "__qti"."__stored_q3noietddv", "__qti"."__stored_5fxae3bpzk", "__qti"."__stored_goyavdelk7", "__qti"."__stored_fxenjdg6pv", "__qti"."__stored_bepirv6qdr", "__qti"."__stored_w3ithivz2m", "__qti"."__stored_lkgwqxyfyb", "__qti_views"."__stored_kpuzsgc55g", "__qti"."__stored_hk52agthoj", "__qti"."__stored_vh62oda5gp", "__qti"."__stored_5ueqssschg", "__qti"."__stored_glhirrj7up", "__qti"."__stored_rwcqhhly5n", "__qti"."__stored_33ryazdveu", "__qti"."__stored_j6uvmgvjle", "__qti"."__stored_c6oao73ua6", "__qti"."__stored_4bpjtxnsmp", "__qti_views"."__stored_hv6xtvtnhp", "__qti_views"."__stored_b4j5ruwajt", "__qti"."__stored_pyq7pdlsdq", "__qti"."__stored_s6ltncx7h4", "__qti"."__stored_tayascyihl", "__qti"."__stored_myqj25huvw", "__qti"."__stored_tlo7f6hefs", "__qti"."__stored_2jsvckgtpu", "__qti"."__stored_wcrns4o5sr", "__qti"."__stored_gpqylydqoq", "__qti_views"."__stored_ieoozfnc3a", "__qti"."__stored_dkgamuax6f", "__qti"."__stored_q5dw53r7pe", "__qti"."__stored_ap5hwpomh7", "__qti"."__stored_fetdkirxex", "__qti"."__stored_nlem2lw5hf", "__qti"."__stored_q6p54t3tvl", "__qti"."__stored_rsf7mdnvit", "__qti"."__stored_p3phmp3n44", "__qti"."__stored_7gvtvh6v3o", "__qti"."__stored_hdhwszoct3", "__qti"."__stored_g2mvi7bek4", "__qti"."__stored_hilspzpn2f", "__qti_views"."__stored_pux6p2f2mw", "__qti"."__stored_jc7bejcdfg" FROM PUBLIC;
+REVOKE ALL ON TABLE "qti"."assembled_document", "qti"."attribute", "qti"."attribute_entity", "qti"."binding_name", "qti"."bound_variable", "qti"."candidate_path", "qti"."catalog_scope", "qti"."cell_leaf", "qti"."choice", "qti"."choice_interaction", "qti"."cn_part_text", "qti"."comment", "qti"."context_ref", "qti"."count_bound", "qti"."data_ssml", "qti"."data_ssml_member", "qti"."data_ssml_property", "qti"."doctype", "qti"."document", "qti"."document_id", "qti"."element_type", "qti"."encoding_decl", "qti"."entry", "qti"."expression", "qti"."feedback_ref", "qti"."file", "qti"."file_outside", "qti"."file_path", "qti"."fragment_context_name", "qti"."fragment_context_ref", "qti"."fragment_feedback_name", "qti"."fragment_feedback_ref", "qti"."fragment_printed_name", "qti"."fragment_printed_ref", "qti"."fragment_scope", "qti"."fragment_template_name", "qti"."fragment_template_ref", "qti"."hottext", "qti"."inclusion", "qti"."instance", "qti"."interaction", "qti"."interaction_attribute", "qti"."item_mode", "qti"."item_ref_document", "qti"."item_ref_href", "qti"."label_use", "qti"."least_count", "qti"."link_reading", "qti"."literal", "qti"."literal_typed", "qti"."math_action", "qti"."math_align_group", "qti"."math_align_scope", "qti"."math_cell", "qti"."math_cn", "qti"."media", "qti"."most_count", "qti"."named", "qti"."namespace", "qti"."node", "qti"."numbered_reading", "qti"."open_attribute", "qti"."open_attribute_entity", "qti"."open_element_name", "qti"."open_element_type", "qti"."package", "qti"."pci_module_form", "qti"."pi", "qti"."placed_binding", "qti"."placed_choice", "qti"."placed_expression", "qti"."placed_hottext", "qti"."placed_id", "qti"."placed_share_target", "qti"."placed_variable_ref", "qti"."printed_variable_ref", "qti"."processing", "qti"."reference", "qti"."reference_path", "qti"."referring_document", "qti"."resource_document", "qti"."resource_href", "qti"."resource_href_outside", "qti"."resource_href_path", "qti"."sd_decl", "qti"."share_fragment", "qti"."share_target", "qti"."site", "qti"."site_path", "qti"."site_target", "qti"."srcset", "qti"."srcset_candidate", "qti"."ssml_scope", "qti"."stimulus_ref", "qti"."template_ref", "qti"."text_reference", "qti"."text_reference_path", "qti"."variable_ref", "qti"."xml_decl", "__qti_queries"."anchored_id", "__qti_queries"."anchored_name", "__qti_queries"."apply_argument", "__qti_queries"."apply_argument_pair", "__qti_queries"."area_mapping_base_type", "__qti_queries"."area_mapping_cardinality", "__qti_queries"."aria_bounds", "__qti_queries"."arity_floor", "__qti_queries"."assembled_catalog", "__qti"."assembled_document", "__qti_queries"."assembled_id", "__qti_queries"."assembled_name", "__qti_queries"."assembled_replaceable", "__qti"."attribute", "__qti"."attribute_entity", "__qti_queries"."bank_member", "__qti_queries"."base_type_cardinality", "__qti_queries"."binary_math_operator", "__qti_queries"."binding_base_type_node", "__qti_queries"."binding_cardinality_node", "__qti"."binding_name", "__qti_queries"."bound_range", "__qti"."bound_variable", "__qti_queries"."bounded_selection", "__qti_queries"."branch_resolution", "__qti"."candidate_path", "__qti_views"."catalog_id", "__qti"."catalog_scope", "__qti_queries"."catalog_scope_node", "__qti_queries"."cell_child", "__qti"."cell_leaf", "__qti_queries"."cell_leaf_node", "__qti_views"."cell_table", "__qti_queries"."cell_token", "__qti"."choice", "__qti"."choice_interaction", "__qti_queries"."choice_node", "__qti_queries"."choice_or_hottext", "__qti_queries"."choice_space_name", "__qti_queries"."cn_count", "__qti"."cn_part_text", "__qti"."comment", "__qti_queries"."context_node", "__qti"."context_ref", "__qti_queries"."copied_id", "__qti"."count_bound", "__qti_queries"."count_bound_node", "__qti"."data_ssml", "__qti"."data_ssml_member", "__qti"."data_ssml_property", "__qti_views"."declaration_base_type", "__qti_views"."declaration_cardinality", "__qti_views"."declaration_name", "__qti_queries"."declaration_table", "__qti_queries"."declared_placement", "__qti_queries"."deliverable_test", "__qti_queries"."dependency", "__qti_queries"."dependency_resolved", "__qti_queries"."described_assembled_lang", "__qti_queries"."described_lang", "__qti"."doctype", "__qti"."document", "__qti"."document_id", "__qti"."element_type", "__qti"."encoding_decl", "__qti"."entry", "__qti_queries"."entry_file_target", "__qti"."expression", "__qti_queries"."expression_attribute", "__qti_queries"."expression_node", "__qti_queries"."expression_operand", "__qti"."feedback_ref", "__qti_queries"."feedback_ref_base_type", "__qti_queries"."feedback_ref_cardinality", "__qti_queries"."field_value_text", "__qti"."file", "__qti"."file_outside", "__qti"."file_path", "__qti_queries"."filtered_section", "__qti_queries"."forbidden_resource_type", "__qti_queries"."forward_branch_rule", "__qti"."fragment_context_name", "__qti"."fragment_context_ref", "__qti"."fragment_feedback_name", "__qti"."fragment_feedback_ref", "__qti"."fragment_printed_name", "__qti"."fragment_printed_ref", "__qti"."fragment_scope", "__qti"."fragment_template_name", "__qti"."fragment_template_ref", "__qti_queries"."free_mapping_target", "__qti_queries"."head_document", "__qti_queries"."head_qualifier_pair", "__qti_views"."header_token", "__qti_queries"."held_type", "__qti_queries"."hotspot_node", "__qti"."hottext", "__qti_queries"."hottext_node", "__qti_queries"."id_binding", "__qti_views"."id_value", "__qti_views"."idref", "__qti_queries"."idref_target", "__qti"."inclusion", "__qti"."instance", "__qti_queries"."instance_document", "__qti_queries"."integer_aggregate", "__qti"."interaction", "__qti"."interaction_attribute", "__qti_queries"."interaction_node", "__qti_queries"."interpolated_lookup", "__qti_queries"."item_mapping", "__qti"."item_mode", "__qti_queries"."item_read", "__qti_queries"."item_ref_category", "__qti"."item_ref_document", "__qti"."item_ref_href", "__qti_queries"."item_ref_section", "__qti_queries"."item_ref_table", "__qti_queries"."item_ref_target", "__qti_queries"."item_scoped_reading", "__qti_queries"."item_template_default", "__qti_queries"."judged_placed_idref", "__qti_queries"."known_operand_base", "__qti_queries"."known_operand_cardinality", "__qti"."label_use", "__qti_views"."lang_value", "__qti_queries"."late_submission", "__qti_queries"."least_choice_bound", "__qti"."least_count", "__qti_queries"."least_count_node", "__qti_queries"."least_one_apply", "__qti_queries"."least_two_apply", "__qti"."link_reading", "__qti_queries"."link_scope", "__qti_queries"."link_spelling", "__qti_queries"."listed_identifier", "__qti_queries"."listed_lang", "__qti_queries"."listed_title", "__qti"."literal", "__qti"."literal_typed", "__qti_views"."located_template", "__qti_queries"."lookup_table_cardinality", "__qti_views"."lookup_value", "__qti_queries"."lookup_value_type", "__qti_views"."map_key", "__qti_queries"."map_key_type", "__qti_queries"."mapped_response_declaration", "__qti_queries"."mapping_base_type", "__qti_queries"."mapping_cardinality", "__qti_queries"."mastery_ceiling", "__qti_queries"."mastery_floor", "__qti_views"."mastery_value", "__qti_queries"."matched_identifier", "__qti_queries"."matched_title", "__qti"."math_action", "__qti_queries"."math_action_node", "__qti"."math_align_group", "__qti"."math_align_scope", "__qti"."math_cell", "__qti"."math_cn", "__qti_queries"."math_operand", "__qti_queries"."max_attempts", "__qti_queries"."max_time", "__qti"."media", "__qti_queries"."min_time", "__qti_queries"."most_choice_bound", "__qti"."most_count", "__qti_queries"."most_count_node", "__qti_queries"."most_one_argument", "__qti_queries"."most_two_argument_pair", "__qti"."named", "__qti_queries"."named_item_ref", "__qti"."namespace", "__qti"."node", "__qti_queries"."non_container_strings", "__qti_views"."normal_maximum", "__qti_views"."normal_minimum", "__qti"."numbered_reading", "__qti_queries"."numbered_spelling", "__qti_queries"."numbered_target", "__qti_queries"."object_identifier", "__qti_queries"."one_tail_cardinality", "__qti"."open_attribute", "__qti"."open_attribute_entity", "__qti"."open_element_name", "__qti"."open_element_type", "__qti_queries"."open_name_node", "__qti_queries"."open_name_under_foreign", "__qti_queries"."open_type_node", "__qti_queries"."open_type_under_foreign", "__qti_queries"."operand_of", "__qti_queries"."other_vocabulary_type", "__qti_queries"."outside_feedback", "__qti"."package", "__qti_queries"."packaged_template_default", "__qti_queries"."pattern_text", "__qti"."pci_module_form", "__qti"."pi", "__qti"."placed_binding", "__qti_queries"."placed_binding_base_type_node", "__qti_queries"."placed_binding_cardinality_node", "__qti"."placed_choice", "__qti_queries"."placed_choice_or_hottext", "__qti_queries"."placed_choice_space_name", "__qti"."placed_expression", "__qti_queries"."placed_expression_node", "__qti_queries"."placed_expression_site", "__qti_queries"."placed_filter", "__qti"."placed_hottext", "__qti"."placed_id", "__qti_queries"."placed_include_path", "__qti_queries"."placed_reference", "__qti_queries"."placed_reference_site", "__qti_queries"."placed_share_dominator", "__qti"."placed_share_target", "__qti_queries"."placed_single_binding_most", "__qti_queries"."placed_single_response_gap", "__qti_queries"."placed_test_reference", "__qti_queries"."placed_variable_base", "__qti_queries"."placed_variable_cardinality", "__qti_queries"."placed_variable_declaration", "__qti"."placed_variable_ref", "__qti_queries"."placed_variable_ref_declaration", "__qti_views"."placed_variable_ref_node", "__qti_queries"."placed_weighted_variable", "__qti_queries"."pointer_parse", "__qti_queries"."prefixed_declaration", "__qti_queries"."prefixed_map_response", "__qti_queries"."prefixed_map_response_point", "__qti_queries"."printed_integer_base_type", "__qti_queries"."printed_integer_cardinality", "__qti"."printed_variable_ref", "__qti"."processing", "__qti_queries"."processing_node", "__qti_queries"."quotation_end", "__qti_queries"."read_include", "__qti_views"."record_node", "__qti_queries"."record_set_value", "__qti_queries"."referable_name", "__qti"."reference", "__qti_queries"."reference_lexical", "__qti"."reference_path", "__qti"."referring_document", "__qti_queries"."required_parts", "__qti_queries"."required_ssml_property", "__qti_queries"."requirement_met", "__qti_queries"."resolved_branch_rule", "__qti"."resource_document", "__qti_queries"."resource_file_document", "__qti_queries"."resource_file_outside", "__qti_queries"."resource_file_path", "__qti"."resource_href", "__qti"."resource_href_outside", "__qti"."resource_href_path", "__qti_queries"."rooted_declaration", "__qti_queries"."scope_duration_read", "__qti_queries"."scope_node", "__qti_queries"."scoped_dir", "__qti"."sd_decl", "__qti_queries"."section_replacement", "__qti_queries"."section_selection", "__qti_queries"."section_shuffle", "__qti_queries"."selection_without_replacement", "__qti_queries"."session_control", "__qti_queries"."set_cardinality", "__qti_queries"."set_field_name", "__qti_queries"."share_dominator", "__qti"."share_fragment", "__qti_queries"."share_fragment_value", "__qti_queries"."share_source", "__qti"."share_target", "__qti_queries"."single_binding_most", "__qti_queries"."single_response_gap", "__qti"."site", "__qti"."site_path", "__qti"."site_target", "__qti_queries"."slider_bounds", "__qti_queries"."sole_reading", "__qti"."srcset", "__qti"."srcset_candidate", "__qti_queries"."srcset_form", "__qti"."ssml_scope", "__qti_queries"."ssml_scope_node", "__qti_views"."ssml_value", "__qti"."stimulus_ref", "__qti_queries"."structure_naming", "__qti_queries"."structure_node", "__qti_queries"."table_header", "__qti_queries"."template_processing", "__qti"."template_ref", "__qti_queries"."template_ref_base_type", "__qti_queries"."template_ref_cardinality", "__qti_queries"."test_identifier", "__qti_queries"."test_identifier_bytes", "__qti_queries"."test_member", "__qti_queries"."test_part", "__qti_queries"."test_root", "__qti_views"."text_idref", "__qti"."text_reference", "__qti"."text_reference_path", "__qti_queries"."text_reference_string_value", "__qti_queries"."tolerance_token", "__qti_queries"."trimmed_mark", "__qti_views"."typed_declaration_name", "__qti_queries"."typed_href", "__qti_queries"."typed_path", "__qti_queries"."typed_value_text", "__qti_queries"."unassembled_reference", "__qti_queries"."unclaimed_name", "__qti_queries"."unknown_operand_base", "__qti_queries"."unknown_tail_base", "__qti_queries"."unplaced_include", "__qti_queries"."unread_type_href", "__qti_queries"."untargeted_item_ref", "__qti_queries"."untyped_unweighted", "__qti_queries"."untyped_weighted", "__qti_queries"."unweighted_read", "__qti_queries"."usage_value_base_type", "__qti_queries"."variable_mapping", "__qti"."variable_ref", "__qti_views"."variable_ref_node", "__qti_queries"."weight_value", "__qti_queries"."weighted_base_type", "__qti_queries"."weighted_read", "__qti_queries"."weighted_variable", "__qti"."xml_decl", "__qti"."__stored_gjboegnl5q", "__qti"."__stored_bmspywpib4", "__qti"."__stored_yl3ujcep3r", "__qti_views"."__stored_zm4muyfbew", "__qti"."__stored_hwkjqynmb2", "__qti_views"."__stored_7xdhbjmnie", "__qti"."__stored_3d7oc2mfu4", "__qti"."__stored_oesgk4wnpm", "__qti"."__stored_ystmvx4qjr", "__qti"."__stored_dka2cpjofi", "__qti"."__stored_tagwurwaqy", "__qti"."__stored_viync54oke", "__qti"."__stored_ny6zv4bt5s", "__qti"."__stored_czigkvny6j", "__qti"."__stored_rl5dxy5wzh", "__qti"."__stored_prfk7eplsb", "__qti"."__stored_ub2jcwqjzg", "__qti"."__stored_fefp3mnghw", "__qti"."__stored_25gf3eftuq", "__qti"."__stored_mhc3mjropf", "__qti"."__stored_rbyanngbi4", "__qti"."__stored_3jz45gnfz2", "__qti"."__stored_dtefv6rrmr", "__qti"."__stored_yttjmwnkr5", "__qti_views"."__stored_jonjk4bbb4", "__qti"."__stored_6yknthxfwb", "__qti"."__stored_yuygdnx6dy", "__qti"."__stored_d5i4b6yibi", "__qti"."__stored_jpytipycue", "__qti"."__stored_ix35ydk66p", "__qti"."__stored_wayjtb5eex", "__qti"."__stored_aolhxxkklm", "__qti"."__stored_ps67j7tkwc", "__qti"."__stored_sqyo2wkiee", "__qti"."__stored_4y3afkws6x", "__qti_views"."__stored_wnh3etsvmg", "__qti"."__stored_56oh5su7hm", "__qti"."__stored_qf5voz5ani", "__qti_views"."__stored_duae23hsw6", "__qti"."__stored_3no77c5pwu", "__qti"."__stored_lpb5tcei75", "__qti"."__stored_tq3eoqwzmq", "__qti"."__stored_ij4zmdcxfp", "__qti_views"."__stored_orx2vv6iuh", "__qti_views"."__stored_z7dupsoj3x", "__qti"."__stored_7tnrtvyeyw", "__qti"."__stored_gpy3qw2s6t", "__qti"."__stored_weysmpuqys", "__qti"."__stored_j3fj6mkbsz", "__qti"."__stored_br63gulogd", "__qti"."__stored_y32rrxr4ut", "__qti"."__stored_jjmuqputzj", "__qti"."__stored_fiar3ngphs", "__qti"."__stored_acrdsyfvtu", "__qti"."__stored_ru4cqwl6gg", "__qti"."__stored_svdgpx2nuc", "__qti"."__stored_oqrnsx3v24", "__qti"."__stored_fvcgvhybgj", "__qti"."__stored_hou4gubhgs", "__qti"."__stored_fdbzh7lpg3", "__qti"."__stored_4i6wotgygf", "__qti"."__stored_u4ogpgjbvd", "__qti"."__stored_wkngvgqo6d", "__qti_views"."__stored_dokdfuugvy", "__qti"."__stored_tbubh2s66j", "__qti"."__stored_xv4kjjibb4", "__qti"."__stored_6m6onzopqz", "__qti"."__stored_o637uoawmj", "__qti"."__stored_5amlpgfrnh", "__qti"."__stored_sylxncd34r", "__qti"."__stored_kbrnx6jayy", "__qti"."__stored_ms74ryrtk6", "__qti"."__stored_loufqfm3yf", "__qti"."__stored_diug2uyzex", "__qti"."__stored_4bt5ux3yh2", "__qti"."__stored_ljhe4yc3xz", "__qti"."__stored_q3noietddv", "__qti"."__stored_5fxae3bpzk", "__qti"."__stored_goyavdelk7", "__qti"."__stored_fxenjdg6pv", "__qti"."__stored_bepirv6qdr", "__qti"."__stored_w3ithivz2m", "__qti"."__stored_lkgwqxyfyb", "__qti_views"."__stored_kpuzsgc55g", "__qti"."__stored_hk52agthoj", "__qti"."__stored_vh62oda5gp", "__qti"."__stored_5ueqssschg", "__qti"."__stored_glhirrj7up", "__qti"."__stored_rwcqhhly5n", "__qti"."__stored_33ryazdveu", "__qti"."__stored_j6uvmgvjle", "__qti"."__stored_c6oao73ua6", "__qti"."__stored_4bpjtxnsmp", "__qti_views"."__stored_hv6xtvtnhp", "__qti_views"."__stored_b4j5ruwajt", "__qti"."__stored_pyq7pdlsdq", "__qti"."__stored_s6ltncx7h4", "__qti"."__stored_tayascyihl", "__qti"."__stored_myqj25huvw", "__qti"."__stored_tlo7f6hefs", "__qti"."__stored_2jsvckgtpu", "__qti"."__stored_wcrns4o5sr", "__qti"."__stored_gpqylydqoq", "__qti_views"."__stored_ieoozfnc3a", "__qti"."__stored_dkgamuax6f", "__qti"."__stored_q5dw53r7pe", "__qti"."__stored_ap5hwpomh7", "__qti"."__stored_fetdkirxex", "__qti"."__stored_nlem2lw5hf", "__qti"."__stored_q6p54t3tvl", "__qti"."__stored_rsf7mdnvit", "__qti"."__stored_p3phmp3n44", "__qti"."__stored_7gvtvh6v3o", "__qti"."__stored_hdhwszoct3", "__qti"."__stored_g2mvi7bek4", "__qti"."__stored_hilspzpn2f", "__qti_views"."__stored_pux6p2f2mw", "__qti"."__stored_jc7bejcdfg" FROM PUBLIC;
 
 REVOKE ALL ON DOMAIN "qti"."__sha256", "qti"."admission_map", "qti"."align_direction", "qti"."align_state", "qti"."attribute_model", "qti"."attribute_name", "qti"."__attribute_name_bits_416_thr6i6sipt", "qti"."attribute_slot", "qti"."__attribute_slot_bits_112_aecznthxg5", "qti"."base_type", "qti"."bound_facet", "qti"."bound_zero", "qti"."built_in", "qti"."cardinality", "qti"."cn_base", "qti"."cn_part", "qti"."cn_part_form", "qti"."cn_type", "qti"."content_model", "qti"."declaration_kind", "qti"."document_type", "qti"."domain_primitive", "qti"."entry_kind", "qti"."flag", "qti"."__flag_bits_16_llpdtzgaon", "qti"."follow_set", "qti"."governor", "qti"."href_scope", "qti"."identity", "qti"."include_set", "qti"."language", "qti"."navigation_mode", "qti"."node_kind", "qti"."__node_kind_bits_648_lh43fw4nuo", "qti"."position", "qti"."__position_bits_312_cnr3fptmz4", "qti"."reference_form", "qti"."reference_resolution", "qti"."reference_spelling", "qti"."resource_type", "qti"."shared_model", "qti"."submission_mode", "qti"."symbol_set", "qti"."type_name", "qti"."unplaced_cause", "qti"."use", "qti"."value_base", "qti"."__value_base_bits_16_7t6pwwxbsh", "qti"."value_cardinality", "qti"."__value_cardinality_bits_8_mma4mwhphy", "qti"."value_domain", "qti"."white_space", "qti"."xml_standalone", "qti"."__text_aqc6inemva", "qti"."__text_tn2inwix7f", "qti"."__text_c6iptmtj2x", "qti"."__text_phcitidkqs", "qti"."__text_xj3zno7u3h", "qti"."__text_r2monji6i2", "qti"."__text_7j6kgluyjp", "qti"."__text_l7nqeazg5h", "qti"."__text_xey6ryorh5", "qti"."__text_tfkvgtjblt", "qti"."__text_sac6h6c6eh", "qti"."__text_nhrekaddjj", "qti"."__text_zij47sgley", "qti"."__text_gke7uypkov", "qti"."__text_gysgx5gkhi", "qti"."__text_dtweupoh47", "qti"."__text_lecej62lgl", "qti"."__text_iyotu5swho", "qti"."__text_kgtzfmq7x6", "qti"."__text_23rzixl3a2", "qti"."__text_3adwbksayk", "qti"."__text_7dfilirtp3", "qti"."__text_k5kwygzatl", "qti"."__text_b6ykamoeho", "qti"."__text_4s4od7s5or", "qti"."__text_netnsfkgs7", "qti"."__text_3dlgl63rv6", "qti"."__text_aezrarw5qb", "qti"."__text_mzulxrnk4x", "qti"."__text_7nkeqry66t", "qti"."__text_hj52drittj", "qti"."__text_3yyv7z62gr", "qti"."__text_r2kdc4r77d", "qti"."__text_i4qty2ywff", "qti"."__domain_azhscbpabj", "qti"."__param_package_5kbmtohnug", "qti"."__param_path_bcrdrv5any" FROM PUBLIC;
 
@@ -2872,6 +2880,8 @@ COMMENT ON DOMAIN "qti"."__flag_bits_16_llpdtzgaon" IS 'sets over roster Flag of
 
 COMMENT ON FUNCTION "qti"."__row_rp5lkqfypt"("qti"."node_kind", "qti"."__flag_bits_16_llpdtzgaon") IS 'row function 2d7b69d134944afdb4e8f8a94547f8dfa767680156f2fc0e3656bfac09a633e1';
 
+COMMENT ON FUNCTION "qti"."__row_vlay6tssa5"("qti"."__flag_bits_16_llpdtzgaon", "qti"."node_kind") IS 'row function fb62d8f5a41a7323c6a76921f86e002fc65cb6dead3a15cfad63bc23f8ec5f38';
+
 COMMENT ON DOMAIN "qti"."__node_kind_bits_648_lh43fw4nuo" IS 'sets over roster NodeKind of 648 bits';
 
 COMMENT ON DOMAIN "qti"."__position_bits_312_cnr3fptmz4" IS 'sets over roster Position of 312 bits';
@@ -2946,9 +2956,9 @@ COMMENT ON DOMAIN "qti"."__text_iyotu5swho" IS 'text domain of definition 2635b0
 
 COMMENT ON DOMAIN "qti"."__text_gke7uypkov" IS 'text domain of definition 35ca7214ecd6bc746f35ddfa585739f2eb3a3bc1cf0102776362d72f261b5d2c';
 
-COMMENT ON FUNCTION "qti"."__row_5ny2xgku5g"("qti"."__text_gke7uypkov") IS 'row function e1ce1fbea1e167ddf3bcaa1492411a31d28e1b57bda805c5afe53262f8da797e';
+COMMENT ON FUNCTION "qti"."__row_xe6ro2trgp"("qti"."node_kind", "qti"."governor", "qti"."__text_c6iptmtj2x", "qti"."__text_gke7uypkov", "qti"."__text_gke7uypkov") IS 'row function c19b139bf860103cf9d6d0d42fe984a425ef0ceca7259e8e6ca91e2469a59282';
 
-COMMENT ON FUNCTION "qti"."__row_vy7d3c4x52"("qti"."node_kind", "qti"."governor", "qti"."__text_c6iptmtj2x", "qti"."__text_gke7uypkov", "qti"."__text_gke7uypkov", "qti"."__flag_bits_16_llpdtzgaon", "qti"."__flag_bits_16_llpdtzgaon", "qti"."__domain_azhscbpabj") IS 'row function f1ae10fee3e473fadebebc86df991516d983fb767032850fca43546cfe34a9b1';
+COMMENT ON FUNCTION "qti"."__row_5ny2xgku5g"("qti"."__text_gke7uypkov") IS 'row function e1ce1fbea1e167ddf3bcaa1492411a31d28e1b57bda805c5afe53262f8da797e';
 
 COMMENT ON DOMAIN "qti"."__text_i4qty2ywff" IS 'text domain of definition 3cd53cc0df2c42f1b44a53e1d672bc47fed1067e25cfaf7059cdd1021552f469';
 
@@ -3143,6 +3153,8 @@ COMMENT ON TYPE "qti"."__delta_news_cn_count_ikbyp342mx" IS 'delta of news of Cn
 COMMENT ON TYPE "qti"."__delta_olds_cn_count_actnpzym4k" IS 'delta of olds of CnCount';
 
 COMMENT ON TYPE "qti"."__delta_news_comment_7s2nhc6z3c" IS 'delta of news of Comment';
+
+COMMENT ON TYPE "qti"."__delta_olds_context_node_b7phlkhyoh" IS 'delta of olds of ContextNode';
 
 COMMENT ON TYPE "qti"."__delta_news_context_ref_venb7cgiup" IS 'delta of news of ContextRef';
 
@@ -3393,6 +3405,8 @@ COMMENT ON TYPE "qti"."__delta_news_operand_of_3wppiavw5j" IS 'delta of news of 
 COMMENT ON TYPE "qti"."__delta_olds_operand_of_2t6q4qvg3m" IS 'delta of olds of OperandOf';
 
 COMMENT ON TYPE "qti"."__delta_olds_other_vocabulary_type_jfmwlx5gol" IS 'delta of olds of OtherVocabularyType';
+
+COMMENT ON TYPE "qti"."__delta_olds_outside_feedback_rtj6ojx7xe" IS 'delta of olds of OutsideFeedback';
 
 COMMENT ON TYPE "qti"."__delta_news_packaged_template_default_mors7whmz6" IS 'delta of news of PackagedTemplateDefault';
 
@@ -4308,7 +4322,7 @@ COMMENT ON CONSTRAINT "__node_key_package_path_start_kind_ooglyqab5z" ON "qti"."
 
 COMMENT ON CONSTRAINT "__node_check_node_children_concat_fold_e4hr3jf5ig" ON "qti"."node" IS 'check of Node for law concat fold over fin(Node, children) of Node(package, path, parent, chars, charsWasDigest, charsAfterDigest) where Logic.or([Logic.in(parentKind, ["lom:catalog", "lom:entity", "lom:entry", "lom:id", "lom:language", "lom:source", "lom:value", "qti-base-value", "qti-resource-icon", "qti-value", "ud:value"]), Logic.and([Logic.in(parentParentKind, ["lom:entry.langString", "lom:source.langString", "lom:title"]), Logic.eq(parentKind, "lom:string")]), CheckedText.has(parentGovernor)]) and Logic.gt(start, 0n) into Node(package, path, start, stringValueDigest)';
 
-COMMENT ON CONSTRAINT "__node_key_package_path_start_ancestry_governor_kind_c7zcgrttge" ON "qti"."node" IS 'key Node(package, path, start, ancestry, governor, kind, nearest, nearestKind, nearestPath, parentKind)';
+COMMENT ON CONSTRAINT "__node_key_package_path_start_governor_kind_nearest_humvjgnvaf" ON "qti"."node" IS 'key Node(package, path, start, governor, kind, nearest, nearestKind, nearestPath, parentKind, ancestry)';
 
 COMMENT ON CONSTRAINT "__node_check_node_start_in_node_dqrlgxt5zm" ON "qti"."node" IS 'check of Node for law Node(package, path, parent, parentKind, parentGovernor, parentAncestry, parentNearest, parentNearestKind, parentNearestPath, parentParentKind) where Logic.gt(start, 0n) in Node(package, path, start, kind, governor, ancestry, nearest, nearestKind, nearestPath, parentKind)';
 
@@ -4392,7 +4406,7 @@ COMMENT ON CONSTRAINT "__share_target_pk_tap2cz4xh5" ON "qti"."share_target" IS 
 
 COMMENT ON CONSTRAINT "__site_pk_j2vhpivheb" ON "qti"."site" IS 'primary key of Site';
 
-COMMENT ON CONSTRAINT "__site_key_package_path_start_ancestry_kind_nearest_ap2yfi7b7f" ON "qti"."site" IS 'key Site(package, path, start, ancestry, kind, nearest, nearestKind, parentKind)';
+COMMENT ON CONSTRAINT "__site_key_package_path_start_kind_nearest_nearest_mmttxoltsx" ON "qti"."site" IS 'key Site(package, path, start, kind, nearest, nearestKind, parentKind)';
 
 COMMENT ON CONSTRAINT "__site_key_package_path_start_kind_s6ijpbztua" ON "qti"."site" IS 'key Site(package, path, start, kind)';
 
@@ -4469,8 +4483,6 @@ COMMENT ON COLUMN "qti"."binding_name"."__index_bindings_unk6tk2t53" IS 'the ind
 COMMENT ON COLUMN "qti"."binding_name"."__next_bindings_anrkt2hots" IS 'the successor of the family Document.bindings';
 
 COMMENT ON COLUMN "qti"."binding_name"."__predecessor_bindings_hnpwjkvxqw" IS 'the predecessor of the index of the family Document.bindings';
-
-COMMENT ON COLUMN "qti"."bound_variable"."__package_pyofn3cand" IS 'package where Logic.not(adaptive) and Logic.eq(attribute, "response-identifier")';
 
 COMMENT ON COLUMN "qti"."cell_leaf"."__next_leaves_jz7jopwgvx" IS 'the successor of the family MathCell.leaves';
 
@@ -4688,8 +4700,6 @@ COMMENT ON COLUMN "qti"."node"."__next_children_oomxar4f3v" IS 'the successor of
 
 COMMENT ON COLUMN "qti"."node"."__package_3taa5kijgy" IS 'package where Logic.not(Logic.in(kind, ["comment", "doctype", "document", "entityRef", "pi", "text", "ws"])) and Bit.subset(Bit.singleton(state), Capped.row(parentKind)) and Logic.gt(start, 0n)';
 
-COMMENT ON COLUMN "qti"."node"."__package_p5yblwgnua" IS 'package where Logic.in(kind, ["qti-associate-interaction", "qti-choice-interaction", "qti-custom-interaction", "qti-drawing-interaction", "qti-end-attempt-interaction", "qti-extended-text-interaction", "qti-gap-match-interaction", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-inline-choice-interaction", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-portable-custom-interaction", "qti-position-object-interaction", "qti-select-point-interaction", "qti-slider-interaction", "qti-text-entry-interaction", "qti-upload-interaction"]) and Bit.disjoint(ancestry, Enters.row("qti-feedback-block"))';
-
 COMMENT ON COLUMN "qti"."node"."__package_67uxh3xlli" IS 'package where Logic.gt(attributes, 0n)';
 
 COMMENT ON COLUMN "qti"."node"."__package_ypyq7ju3i4" IS 'package where Logic.gt(children, 0n)';
@@ -4725,8 +4735,6 @@ COMMENT ON COLUMN "qti"."placed_binding"."__index_bindings_oyr3fiahr3" IS 'the i
 COMMENT ON COLUMN "qti"."placed_binding"."__next_bindings_wgjsoyn2dr" IS 'the successor of the family Instance.bindings';
 
 COMMENT ON COLUMN "qti"."placed_binding"."__predecessor_bindings_ntcwoepfst" IS 'the predecessor of the index of the family Instance.bindings';
-
-COMMENT ON COLUMN "qti"."placed_binding"."__package_pyofn3cand" IS 'package where Logic.not(adaptive) and Logic.eq(attribute, "response-identifier")';
 
 COMMENT ON COLUMN "qti"."placed_choice"."__index_choices_ktdrfnqsrr" IS 'the index of the family Instance.choices';
 
@@ -4984,8 +4992,6 @@ COMMENT ON CONSTRAINT "__node_key_package_path_parent_pred_at_e2zyuwfurj" ON "qt
 
 COMMENT ON CONSTRAINT "__node_key_package_path_parent_state_djsbcozcyq" ON "qti"."node" IS 'key Node(package where Logic.not(Logic.in(kind, ["comment", "doctype", "document", "entityRef", "pi", "text", "ws"])) and Bit.subset(Bit.singleton(state), Capped.row(parentKind)) and Logic.gt(start, 0n), path, parent, state)';
 
-COMMENT ON CONSTRAINT "__node_key_package_path_start_dn7spvnjad" ON "qti"."node" IS 'key Node(package where Logic.in(kind, ["qti-associate-interaction", "qti-choice-interaction", "qti-custom-interaction", "qti-drawing-interaction", "qti-end-attempt-interaction", "qti-extended-text-interaction", "qti-gap-match-interaction", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-inline-choice-interaction", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-portable-custom-interaction", "qti-position-object-interaction", "qti-select-point-interaction", "qti-slider-interaction", "qti-text-entry-interaction", "qti-upload-interaction"]) and Bit.disjoint(ancestry, Enters.row("qti-feedback-block")), path, start)';
-
 COMMENT ON CONSTRAINT "__node_key_package_path_start_eo2kunepjo" ON "qti"."node" IS 'key Node(package where Logic.gt(attributes, 0n), path, start)';
 
 COMMENT ON CONSTRAINT "__node_key_package_path_start_cat3yszkcs" ON "qti"."node" IS 'key Node(package where Logic.gt(children, 0n), path, start)';
@@ -5149,8 +5155,6 @@ COMMENT ON CONSTRAINT "__binding_name_fk_package_path_mvpfhgrcoh" ON "qti"."bind
 COMMENT ON CONSTRAINT "__binding_name_fk_package_path_predecessor_bindings_daxemlkbeh" ON "qti"."binding_name" IS 'foreign key BindingName(package, path, the predecessor of the index of the family Document.bindings, the index of the family Document.bindings) to BindingName(package, path, the index of the family Document.bindings, the successor of the family Document.bindings)';
 
 COMMENT ON CONSTRAINT "__bound_variable_fk_package_path_adaptive_o67xwxciik" ON "qti"."bound_variable" IS 'foreign key BoundVariable(package, path, adaptive) to ItemMode(package, path, adaptive)';
-
-COMMENT ON CONSTRAINT "__bound_variable_fk_package_path_start_dl2i2rfart" ON "qti"."bound_variable" IS 'foreign key BoundVariable(package where Logic.not(adaptive) and Logic.eq(attribute, "response-identifier"), path, start) to Node(package where Logic.in(kind, ["qti-associate-interaction", "qti-choice-interaction", "qti-custom-interaction", "qti-drawing-interaction", "qti-end-attempt-interaction", "qti-extended-text-interaction", "qti-gap-match-interaction", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-inline-choice-interaction", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-portable-custom-interaction", "qti-position-object-interaction", "qti-select-point-interaction", "qti-slider-interaction", "qti-text-entry-interaction", "qti-upload-interaction"]) and Bit.disjoint(ancestry, Enters.row("qti-feedback-block")), path, start)';
 
 COMMENT ON CONSTRAINT "__candidate_path_fk_package_target_aynqp2vyvf" ON "qti"."candidate_path" IS 'foreign key CandidatePath(package, target) to Entry(package, path)';
 
@@ -5368,7 +5372,7 @@ COMMENT ON CONSTRAINT "__node_fk_package_path_start_pred_open_attributes_i2ac4ka
 
 COMMENT ON CONSTRAINT "__node_fk_package_path_parent_ypcs52kk7g" ON "qti"."node" IS 'foreign key Node(package, path, parent where Logic.gt(start, 0n)) to Node(package where Logic.gt(children, 0n), path, start)';
 
-COMMENT ON CONSTRAINT "__node_fk_package_path_parent_parent_ancestry_parent_ijfpkfnrgg" ON "qti"."node" IS 'foreign key Node(package, path, parent where Logic.gt(start, 0n), parentAncestry, parentGovernor, parentKind, parentNearest, parentNearestKind, parentNearestPath, parentParentKind) to Node(package, path, start, ancestry, governor, kind, nearest, nearestKind, nearestPath, parentKind)';
+COMMENT ON CONSTRAINT "__node_fk_package_path_parent_parent_governor_parent_qosjjovlrx" ON "qti"."node" IS 'foreign key Node(package, path, parent where Logic.gt(start, 0n), parentGovernor, parentKind, parentNearest, parentNearestKind, parentNearestPath, parentParentKind, parentAncestry) to Node(package, path, start, governor, kind, nearest, nearestKind, nearestPath, parentKind, ancestry)';
 
 COMMENT ON CONSTRAINT "__node_fk_package_path_parent_pred_at_at_start_tlrd35wpxs" ON "qti"."node" IS 'foreign key Node(package, path, parent where Logic.gt(start, 0n), pred(at), at, start, the accumulator before plane 0 of the fold __node_children_count_fold_mue4fqjorm over the family Node.children, the accumulator before plane 0 of the fold __node_children_count_fold_fmibs64zod over the family Node.children, elementsWas, charsWasDigest, was) to Node(package, path, parent where Logic.gt(start, 0n), at, the successor of the family Node.children, end, the accumulator after plane 0 of the fold __node_children_count_fold_mue4fqjorm over the family Node.children, the accumulator after plane 0 of the fold __node_children_count_fold_fmibs64zod over the family Node.children, elements, charsAfterDigest, state)';
 
@@ -5395,8 +5399,6 @@ COMMENT ON CONSTRAINT "__placed_binding_fk_package_assembly_instance_rqr5us6tp4"
 COMMENT ON CONSTRAINT "__placed_binding_fk_package_assembly_instance_mdlnekfisr" ON "qti"."placed_binding" IS 'foreign key PlacedBinding(package, assembly, instance, the predecessor of the index of the family Instance.bindings, the index of the family Instance.bindings) to PlacedBinding(package, assembly, instance, the index of the family Instance.bindings, the successor of the family Instance.bindings)';
 
 COMMENT ON CONSTRAINT "__placed_binding_fk_package_path_start_attribute_ynt36vjait" ON "qti"."placed_binding" IS 'foreign key PlacedBinding(package, path, start, attribute, identifier) to BindingName(package, path, start, attribute, identifier)';
-
-COMMENT ON CONSTRAINT "__placed_binding_fk_package_path_start_jvgrxcf4xe" ON "qti"."placed_binding" IS 'foreign key PlacedBinding(package where Logic.not(adaptive) and Logic.eq(attribute, "response-identifier"), path, start) to Node(package where Logic.in(kind, ["qti-associate-interaction", "qti-choice-interaction", "qti-custom-interaction", "qti-drawing-interaction", "qti-end-attempt-interaction", "qti-extended-text-interaction", "qti-gap-match-interaction", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-inline-choice-interaction", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-portable-custom-interaction", "qti-position-object-interaction", "qti-select-point-interaction", "qti-slider-interaction", "qti-text-entry-interaction", "qti-upload-interaction"]) and Bit.disjoint(ancestry, Enters.row("qti-feedback-block")), path, start)';
 
 COMMENT ON CONSTRAINT "__placed_choice_fk_package_assembly_instance_bgcgyymnbv" ON "qti"."placed_choice" IS 'foreign key PlacedChoice(package, assembly, instance) to Instance(package where Logic.gt(choices, 0n), assembly, start)';
 
@@ -5462,7 +5464,7 @@ COMMENT ON CONSTRAINT "__site_path_fk_package_path_start_kind_molhlyyxr4" ON "qt
 
 COMMENT ON CONSTRAINT "__site_target_fk_package_path_uw5uv4tq7q" ON "qti"."site_target" IS 'foreign key SiteTarget(package, path) to AssembledDocument(package where Logic.gt(targets, 0n), path)';
 
-COMMENT ON CONSTRAINT "__site_target_fk_package_path_start_ancestry_kind_lpxx2rpzvs" ON "qti"."site_target" IS 'foreign key SiteTarget(package, path, start, ancestry, kind, nearest, nearestKind, parentKind) to Site(package, path, start, ancestry, kind, nearest, nearestKind, parentKind)';
+COMMENT ON CONSTRAINT "__site_target_fk_package_path_start_kind_nearest_l5444rrlfq" ON "qti"."site_target" IS 'foreign key SiteTarget(package, path, start, kind, nearest, nearestKind, parentKind) to Site(package, path, start, kind, nearest, nearestKind, parentKind)';
 
 COMMENT ON CONSTRAINT "__site_target_fk_package_path_start_target_pozbyanaff" ON "qti"."site_target" IS 'foreign key SiteTarget(package, path, start, target) to SitePath(package, path, start, target)';
 
@@ -6102,6 +6104,10 @@ COMMENT ON TABLE "qti_queries"."__stored_jqkkfdav6j" IS 'stored canonical relati
 
 COMMENT ON CONSTRAINT "__integer_aggregate_key_assembly_instance_operator_zjgnmawr6r" ON "qti_queries"."__stored_jqkkfdav6j" IS 'key IntegerAggregate(assembly, instance, operator, package, path)';
 
+COMMENT ON TABLE "qti_queries"."__stored_7y2wvg7xe7" IS 'stored canonical relation 562d4b41dc906eac572333409cc5f0c8cdf464b0315514e968db87f8aba6144a';
+
+COMMENT ON CONSTRAINT "__context_node_key_package_path_start_2qmvdqsdkh" ON "qti_queries"."__stored_7y2wvg7xe7" IS 'key ContextNode(package, path, start)';
+
 COMMENT ON TABLE "qti_queries"."__stored_zp4uazmhu7" IS 'stored canonical relation 56adb8e08d62df9d8d35a9d57fe66e9c20e736a339cfe9f9e11465997c017d32';
 
 COMMENT ON CONSTRAINT "__untyped_weighted_key_assembly_instance_package_flu4spfnd2" ON "qti_queries"."__stored_zp4uazmhu7" IS 'key UntypedWeighted(assembly, instance, package, path, start)';
@@ -6193,6 +6199,10 @@ COMMENT ON CONSTRAINT "__tolerance_token_key_package_path_start_at_xwyq3ydlb3" O
 COMMENT ON TABLE "qti_queries"."__stored_hvmhlitbtn" IS 'stored canonical relation 7bea7ae77aaab2a5a306402b0043372418d1f461463e2e569b81ec128bd8cff2';
 
 COMMENT ON CONSTRAINT "__referable_name_key_package_path_attribute_pfq5yqvgc7" ON "qti_queries"."__stored_hvmhlitbtn" IS 'key ReferableName(package, path, attribute, identifier, kind)';
+
+COMMENT ON TABLE "qti_queries"."__stored_47qip7t74z" IS 'stored canonical relation 7df502376b1b249d5028ffc68a67e6176c7ac77b40fddcacbe812be9e61a8082';
+
+COMMENT ON CONSTRAINT "__outside_feedback_key_package_path_start_zfldshdb3d" ON "qti_queries"."__stored_47qip7t74z" IS 'key OutsideFeedback(package, path, start)';
 
 COMMENT ON TABLE "qti_queries"."__stored_42nw3oagjj" IS 'stored canonical relation 7ef2ba81967f727e4eef6d310bb4a7bbf6eae9e6821d31b2efc91687cc4d63c9';
 
@@ -6938,8 +6948,6 @@ COMMENT ON INDEX "qti"."__bound_variable_ix_adaptive_package_path_vykdhcnses" IS
 
 COMMENT ON INDEX "qti"."__bound_variable_ix_package_attribute_a7jairb7iq" IS 'btree index BoundVariable(package, attribute)';
 
-COMMENT ON INDEX "qti"."__bound_variable_ix_path_start_package_pyofn_3_cand_ggzllvtzhh" IS 'btree index BoundVariable(path, start, __package_pyofn3cand)';
-
 COMMENT ON INDEX "qti"."__candidate_path_ix_package_target_6vqzdz37df" IS 'btree index CandidatePath(package, target)';
 
 COMMENT ON INDEX "qti"."__data_ssml_property_ix_member_package_path_start_yctyt4mr3r" IS 'btree index DataSsmlProperty(member, package, path, start, memberNameDigest)';
@@ -7018,9 +7026,9 @@ COMMENT ON INDEX "qti"."__numbered_reading_ix_assembly_package_variable_nxalzy4p
 
 COMMENT ON INDEX "qti"."__placed_binding_ix_adaptive_assembly_package_7gm4mjnnud" IS 'btree index PlacedBinding(adaptive, assembly, package)';
 
-COMMENT ON INDEX "qti"."__placed_binding_ix_package_attribute_identifier_j5spedbipc" IS 'btree index PlacedBinding(package, attribute, identifier, path, start)';
+COMMENT ON INDEX "qti"."__placed_binding_ix_package_adaptive_attribute_4akdt6r3aj" IS 'btree index PlacedBinding(package, adaptive, attribute)';
 
-COMMENT ON INDEX "qti"."__placed_binding_ix_path_start_package_pyofn_3_cand_2mhddflj74" IS 'btree index PlacedBinding(path, start, __package_pyofn3cand)';
+COMMENT ON INDEX "qti"."__placed_binding_ix_package_attribute_identifier_j5spedbipc" IS 'btree index PlacedBinding(package, attribute, identifier, path, start)';
 
 COMMENT ON INDEX "qti"."__placed_choice_ix_identifier_package_path_start_b4qfx73qw3" IS 'btree index PlacedChoice(identifier, package, path, start)';
 
@@ -7270,6 +7278,8 @@ COMMENT ON FUNCTION "qti"."__judge_bound_variable_in_named_declaration_iy2xfa5wn
 
 COMMENT ON FUNCTION "qti"."__judge_bound_variable_in_interaction_attribute_mybl2g352m"("qti"."__delta_news_bound_variable_72llyzeahg"[]) IS 'the rule judge''s block of rule BoundVariable(package, path, start) in InteractionAttribute(package, path, start) where Logic.in(kind, ["qti-associate-interaction", "qti-choice-interaction", "qti-custom-interaction", "qti-drawing-interaction", "qti-end-attempt-interaction", "qti-extended-text-interaction", "qti-gap-match-interaction", "qti-graphic-associate-interaction", "qti-graphic-gap-match-interaction", "qti-graphic-order-interaction", "qti-hotspot-interaction", "qti-hottext-interaction", "qti-inline-choice-interaction", "qti-match-interaction", "qti-media-interaction", "qti-order-interaction", "qti-portable-custom-interaction", "qti-position-object-interaction", "qti-select-point-interaction", "qti-slider-interaction", "qti-text-entry-interaction", "qti-upload-interaction"]) and Logic.eq(name, "response-identifier") over the rows a write adds to BoundVariable';
 
+COMMENT ON FUNCTION "qti"."__judge_bound_variable_in_outside_feedback_ffc57ofqx5"("qti"."__delta_news_bound_variable_72llyzeahg"[], "qti"."__delta_olds_outside_feedback_rtj6ojx7xe"[]) IS 'the rule judge''s block of rule BoundVariable(package, path, start) where Logic.not(adaptive) and Logic.eq(attribute, "response-identifier") in OutsideFeedback(package, path, start) over its units';
+
 COMMENT ON FUNCTION "qti"."__judge_branch_resolution_in_resolved_branch_rule_7bdwfdlr7p"("qti"."__delta_news_branch_resolution_jr4kaldnsc"[], "qti"."__delta_olds_resolved_branch_rule_vrk244mhxb"[]) IS 'the rule judge''s block of rule BranchResolution(package, assembly, instance, start) in ResolvedBranchRule(package, assembly, instance, start) over its units';
 
 COMMENT ON FUNCTION "qti"."__judge_candidate_path_in_srcset_candidate_5ruw3aurl7"("qti"."__delta_news_candidate_path_tnrrafr33q"[]) IS 'the rule judge''s block of rule CandidatePath(package, path, start, at) in SrcsetCandidate(package, path, start, at) where Logic.eq(scope, "entry") over the rows a write adds to CandidatePath';
@@ -7326,7 +7336,7 @@ COMMENT ON FUNCTION "qti"."__judge_document_assembled_in_assembled_document_xrw4
 
 COMMENT ON FUNCTION "qti"."__judge_document_document_type_in_resource_document_ocyfznpzao"("qti"."__delta_news_document_ngvhk2fsoz"[]) IS 'the rule judge''s block of rule Document(package, path) where Logic.ne(documentType, "manifest") in ResourceDocument(package, path) over the rows a write adds to Document';
 
-COMMENT ON FUNCTION "qti"."__judge_document_in_node_6wahpuoure"("qti"."__delta_news_document_ngvhk2fsoz"[]) IS 'the rule judge''s block of rule Document(package, path, nodeChildren, context, contextNearest, contextNearestKind, contextPath) in Node(package, path, children, ancestry, nearest, nearestKind, nearestPath) where Logic.eq(governor, "document") and Logic.eq(kind, "document") and Logic.eq(parentKind, "document") and Logic.eq(start, 0n) over the rows a write adds to Document';
+COMMENT ON FUNCTION "qti"."__judge_document_in_node_775awbf5zv"("qti"."__delta_news_document_ngvhk2fsoz"[]) IS 'the rule judge''s block of rule Document(package, path, nodeChildren, contextNearest, contextNearestKind, contextPath) in Node(package, path, children, nearest, nearestKind, nearestPath) where Logic.eq(governor, "document") and Logic.eq(kind, "document") and Logic.eq(parentKind, "document") and Logic.eq(start, 0n) over the rows a write adds to Document';
 
 COMMENT ON FUNCTION "qti"."__judge_document_id_admitted_in_node_22atqnfaj5"("qti"."__delta_news_document_id_htbu3quqee"[]) IS 'the rule judge''s block of rule DocumentId(package, path, start) where Logic.not(admitted) in Node(package, path, start) where Logic.not(AdmissionIn.has(ContentModelOf.at("admission", parentKind), kind)) over the rows a write adds to DocumentId';
 
@@ -7534,6 +7544,8 @@ COMMENT ON FUNCTION "qti"."__judge_placed_binding_in_named_declaration_ss22rphju
 
 COMMENT ON FUNCTION "qti"."__judge_placed_binding_in_instance_gwlidnkbv7"("qti"."__delta_news_placed_binding_ytzsmdtnmt"[]) IS 'the rule judge''s block of rule PlacedBinding(package, assembly, instance, path) in Instance(package, assembly, start, document) where Logic.eq(assemblyKind, "qti-assessment-item") over the rows a write adds to PlacedBinding';
 
+COMMENT ON FUNCTION "qti"."__judge_placed_binding_in_outside_feedback_ehggcjpie5"("qti"."__delta_olds_outside_feedback_rtj6ojx7xe"[], "qti"."__delta_news_placed_binding_ytzsmdtnmt"[]) IS 'the rule judge''s block of rule PlacedBinding(package, path, start) where Logic.not(adaptive) and Logic.eq(attribute, "response-identifier") in OutsideFeedback(package, path, start) over its units';
+
 COMMENT ON FUNCTION "qti"."__judge_placed_binding_base_type_node_in_binding_fit_qawzgalvsa"("qti"."__delta_news_placed_binding_base_type_node_c4kavpazsd"[]) IS 'the rule judge''s block of rule PlacedBindingBaseTypeNode(baseType, cardinality, kind) where Logic.not(Logic.in(kind, ["qti-custom-interaction", "qti-order-interaction", "qti-portable-custom-interaction"])) and Logic.eq(attribute, "response-identifier") and Logic.ne(cardinality, "record") in BindingFit(baseType, cardinality, kind) over the rows a write adds to PlacedBindingBaseTypeNode';
 
 COMMENT ON FUNCTION "qti"."__judge_placed_binding_cardinality_node_in_record_wfl7pzecc7"("qti"."__delta_news_placed_binding_cardinality_node_xxtk5m7p6n"[]) IS 'the rule judge''s block of rule PlacedBindingCardinalityNode(kind) where Logic.not(Logic.in(kind, ["qti-custom-interaction", "qti-order-interaction", "qti-portable-custom-interaction"])) and Logic.eq(attribute, "response-identifier") and Logic.eq(cardinality, "record") in RecordBindingFit(kind) over the rows a write adds to PlacedBindingCardinalityNode';
@@ -7690,6 +7702,8 @@ COMMENT ON FUNCTION "qti"."__judge_site_path_entry_in_entry_jb6p52yh7c"("qti"."_
 
 COMMENT ON FUNCTION "qti"."__judge_site_target_kind_in_inclusion_r253ghxsmn"("qti"."__delta_news_site_target_5qevpudcmh"[]) IS 'the rule judge''s block of rule SiteTarget(package, path, start) where Logic.eq(kind, "xi:include") in Inclusion(package, path, start) over the rows a write adds to SiteTarget';
 
+COMMENT ON FUNCTION "qti"."__judge_site_target_in_context_node_ig2sj7niix"("qti"."__delta_olds_context_node_b7phlkhyoh"[], "qti"."__delta_news_site_target_5qevpudcmh"[]) IS 'the rule judge''s block of rule SiteTarget(package, path, start, ancestry) in ContextNode(package, path, start, ancestry) over its units';
+
 COMMENT ON FUNCTION "qti"."__judge_sole_reading_in_placed_variable_ref_p7mocfkmaa"("qti"."__delta_news_sole_reading_bbaqpnmz6v"[]) IS 'the rule judge''s block of rule SoleReading(package, assembly, instance, path, start, attribute) in PlacedVariableRef(package, assembly, instance, path, start, attribute) where Logic.eq(resolution, "read") over its units';
 
 COMMENT ON FUNCTION "qti"."__judge_srcset_in_attribute_vdiynyx5jc"("qti"."__delta_news_srcset_3fnwhfiimi"[]) IS 'the rule judge''s block of rule Srcset(package, path, start) in Attribute(package, path, start) where Logic.eq(kind, "source") and Logic.eq(name, "srcset") over the rows a write adds to Srcset';
@@ -7766,7 +7780,7 @@ COMMENT ON FUNCTION "qti"."__judge_binding_cardinality_node_dyonmmzoma"("pg_cata
 
 COMMENT ON FUNCTION "qti"."__judge_binding_name_rmnaqshkev"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of BindingName and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_bound_variable_q3od7mnega"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of BoundVariable and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_bound_variable_ve7utp6jhk"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of BoundVariable and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_bounded_selection_wezuh6ckyj"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of BoundedSelection and the relations its rules join it to';
 
@@ -7795,6 +7809,8 @@ COMMENT ON FUNCTION "qti"."__judge_cn_count_kgkdabnthj"("pg_catalog"."tid"[], sm
 COMMENT ON FUNCTION "qti"."__judge_cn_count_y63emqkrvw"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of CnCount and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_comment_3agocivffn"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of Comment and the relations its rules join it to';
+
+COMMENT ON FUNCTION "qti"."__judge_context_node_efrwdrzum5"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ContextNode and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_context_ref_lsylxyi5u2"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ContextRef and the relations its rules join it to';
 
@@ -7951,8 +7967,6 @@ COMMENT ON FUNCTION "qti"."__judge_share_fragment_6qbojqo2ey"("pg_catalog"."tid"
 COMMENT ON FUNCTION "qti"."__judge_share_source_widleeamwy"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ShareSource and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_site_path_sxew6hxhx4"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of SitePath and the relations its rules join it to';
-
-COMMENT ON FUNCTION "qti"."__judge_site_target_dimerqv34z"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of SiteTarget and the relations its rules join it to';
 
 COMMENT ON FUNCTION "qti"."__judge_sole_reading_femweo3wrz"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of SoleReading and the relations its rules join it to';
 
@@ -8496,6 +8510,8 @@ COMMENT ON FUNCTION "qti"."__upkeep_cn_count_onnspuaidg"("qti"."__delta_news_can
 
 COMMENT ON FUNCTION "qti"."__judge_canonical_27_e_4444640_afa_068_xz5f7cljyi"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_27e4444640afa068 and the relations they read beside it';
 
+COMMENT ON FUNCTION "qti"."__upkeep_context_node_svj2szveeu"("qti"."__delta_news_document_ngvhk2fsoz"[]) IS 'the rule judge''s upkeep of stored relation ContextNode';
+
 COMMENT ON FUNCTION "qti"."__upkeep_copied_id_aybhethvma"("qti"."__delta_news_canonical_708_e_6_a_7772_dddcf_3_q7x7xlukgl"[], "qti"."__delta_olds_canonical_708_e_6_a_7772_dddcf_3_qe7wph4avj"[]) IS 'the rule judge''s upkeep of stored relation CopiedId';
 
 COMMENT ON FUNCTION "qti"."__judge_canonical_708_e_6_a_7772_dddcf_3_7bgcyaihxm"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of __canonical_708e6a7772dddcf3 and the relations they read beside it';
@@ -8735,6 +8751,8 @@ COMMENT ON FUNCTION "qti"."__upkeep_operand_of_flrsemcosw"("qti"."__delta_news_e
 COMMENT ON FUNCTION "qti"."__upkeep_other_vocabulary_type_fxte334wyh"("qti"."__delta_news_record_node_h4a7n63lzo"[], "qti"."__delta_olds_record_node_fspd77pn6t"[]) IS 'the rule judge''s upkeep of stored relation OtherVocabularyType';
 
 COMMENT ON FUNCTION "qti"."__judge_record_node_c7swpvedn7"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of RecordNode and the relations they read beside it';
+
+COMMENT ON FUNCTION "qti"."__upkeep_outside_feedback_5u26upyvt4"("qti"."__delta_news_document_ngvhk2fsoz"[]) IS 'the rule judge''s upkeep of stored relation OutsideFeedback';
 
 COMMENT ON FUNCTION "qti"."__upkeep_packaged_template_default_ap7bq4qlco"("qti"."__delta_news_item_ref_href_csfxqetnaw"[], "qti"."__delta_news_canonical_219_c_67_ceb_10_f_9_b_3_b_jqva4a6in4"[], "qti"."__delta_olds_canonical_219_c_67_ceb_10_f_9_b_3_b_5ddu536cat"[]) IS 'the rule judge''s upkeep of stored relation PackagedTemplateDefault';
 
@@ -9298,9 +9316,9 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_fa_1_de_6_ef_94_edd_45_d_smvnkwnso
 
 COMMENT ON FUNCTION "qti"."__judge_attribute_i5t25yorr6"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of Attribute and the relations they read beside it';
 
-COMMENT ON TABLE "qti"."__judge_log_6pw63defkc" IS 'the rule judge''s log of schema Qti';
+COMMENT ON TABLE "qti"."__judge_log_eb7gg4jyro" IS 'the rule judge''s log of schema Qti';
 
-COMMENT ON CONSTRAINT "__judge_slot_rmpr3x5z7k" ON "qti"."__judge_log_6pw63defkc" IS 'the slot of the rule judge''s log of schema Qti';
+COMMENT ON CONSTRAINT "__judge_slot_45g53t3e5i" ON "qti"."__judge_log_eb7gg4jyro" IS 'the slot of the rule judge''s log of schema Qti';
 
 COMMENT ON FUNCTION "qti"."__capture_anchored_name_3fkrrrwkys"() IS 'rule capture of AnchoredName';
 
@@ -9361,6 +9379,8 @@ COMMENT ON FUNCTION "qti"."__capture_choice_or_hottext_gt22qnsced"() IS 'rule ca
 COMMENT ON FUNCTION "qti"."__capture_cn_count_dpun7ibpty"() IS 'rule capture of CnCount';
 
 COMMENT ON FUNCTION "qti"."__capture_comment_3fafsajrz7"() IS 'rule capture of Comment';
+
+COMMENT ON FUNCTION "qti"."__capture_context_node_2ne6t6ph27"() IS 'rule capture of ContextNode';
 
 COMMENT ON FUNCTION "qti"."__capture_context_ref_nebkcb5eus"() IS 'rule capture of ContextRef';
 
@@ -9561,6 +9581,8 @@ COMMENT ON FUNCTION "qti"."__capture_open_name_node_wzkdpqmncp"() IS 'rule captu
 COMMENT ON FUNCTION "qti"."__capture_operand_of_4hqrshzjo5"() IS 'rule capture of OperandOf';
 
 COMMENT ON FUNCTION "qti"."__capture_other_vocabulary_type_lk3tlecwo7"() IS 'rule capture of OtherVocabularyType';
+
+COMMENT ON FUNCTION "qti"."__capture_outside_feedback_wernc74qnu"() IS 'rule capture of OutsideFeedback';
 
 COMMENT ON FUNCTION "qti"."__capture_packaged_template_default_46xznkpmlp"() IS 'rule capture of PackagedTemplateDefault';
 

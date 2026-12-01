@@ -1144,7 +1144,6 @@ export const withGenerated = (
  * in place, so grizzle's evaluator reads a whole row inside its domains.
  */
 export const choiceNode: gCompile.EvaluatedRow<typeof Qti.relations.Node> = {
-  ancestry: g.Bit.of(Flag, ["choice", "int"]),
   at: 3n,
   attributes: 1n,
   attrs: g.Bit.of(AttributeSlot, ["59"]),

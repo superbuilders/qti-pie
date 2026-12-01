@@ -4,8 +4,9 @@
  *
  * Each node folds from its parent's fold and its predecessor sibling's state:
  *
- * - `ancestry`, its parent's with the flags its kind enters (`E1_derived`), the document node's its
- *   context's;
+ * - `ancestry`, its parent's with the flags its kind enters, within its document: the document node's
+ *   none, since its document's context is its `Document`'s (`Document.context`), which a law unites
+ *   with it;
  * - `nearest`, `nearestPath` and `nearestKind`, its parent where the parent is an interaction, else
  *   its parent's (N8), the document node's its context's (spec reading `fragment-placement`): a
  *   position in the folded document, or in the document at `nearestPath` where the context gives
@@ -273,7 +274,7 @@ export const foldOf = (nodes: readonly NodeRow<Composed>[], context: DocumentCon
     if (node.parent === start) {
       folded.set(start, {
         held: {
-          ancestry: context.ancestry,
+          ancestry: new Set(),
           elements: 0n,
           kind,
           nearest: context.nearest,

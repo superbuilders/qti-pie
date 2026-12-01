@@ -119,7 +119,6 @@ export const Scratch = scratchSchema();
  * to type a row.
  */
 export const written = {
-  ancestry: g.Bit.of(install.Flag, []),
   chars: "",
   first: "",
   governor: "qti-assessment-item",

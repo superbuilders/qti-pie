@@ -620,7 +620,6 @@ describe("rootInsertOf", () => {
                 const label = `${node.kind} at ${String(start)}`;
                 assert.strictEqual(expected.start, start, label);
                 assert.strictEqual(Number(node.state), expected.derived.state, label);
-                assert.deepStrictEqual(new Set(node.ancestry), new Set(expected.derived.ancestry));
                 assert.strictEqual(node.nearest, expected.nearest, label);
                 assert.strictEqual(node.nearestKind, expected.nearestKind, label);
                 assert.deepStrictEqual([node.first, node.last], [expected.first, expected.last]);
@@ -810,7 +809,6 @@ describe("the written types", () => {
      * fields but the count fields its sequences nest at.
      */
     const node = {
-      ancestry: true,
       chars: true,
       first: true,
       governor: true,

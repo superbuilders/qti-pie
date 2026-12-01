@@ -27,7 +27,7 @@ import { foldAt, governorOf } from "#pantry/import/fold.ts";
 import type { AttributeIndex, DocumentView, Folds } from "#pantry/import/fold.ts";
 import { namedBy, valueAt } from "#pantry/import/names.ts";
 import { keyTextOf } from "#pantry/import/key-text.ts";
-import type { ListedTarget } from "#pantry/import/context.ts";
+import type { FlagHandle, ListedTarget } from "#pantry/import/context.ts";
 import { comparedPathOf, entryPathOf, hrefResolverOf } from "#pantry/import/overlays/package.ts";
 import type { Composed } from "#pantry/model/composed.ts";
 import type { FlatRows, NodeRow } from "#pantry/model/xdm.ts";
@@ -184,8 +184,13 @@ interface View {
    */
   readonly byStart: ReadonlyMap<bigint, Held>;
   /**
-   * Each node's fold under the document's context: its ancestry and nearest interaction among
-   * them.
+   * The flags of the document's context (`Document.context`), which a site's ancestry within the
+   * document joins in the ancestry it gives the document it names.
+   */
+  readonly contextAncestry: ReadonlySet<FlagHandle>;
+  /**
+   * Each node's fold under the document's context: its ancestry within the document and its
+   * nearest interaction among them.
    */
   readonly folds: Folds;
   readonly ids: TestIds;
@@ -243,6 +248,7 @@ const testViewOf = (document: DocumentView, ids: TestIds): View => {
   return {
     attributes: document.attributes,
     byStart,
+    contextAncestry: document.context.ancestry,
     folds: document.folds,
     ids,
     rows,
@@ -501,7 +507,10 @@ const siteTargetsOf = (
           onNone: () => [],
           onSome: ({ href, target }) => [
             {
-              ancestry: site.ancestry,
+              ancestry: g.Bit.of(Flag, [
+                ...view.contextAncestry,
+                ...foldAt(view.folds, site.start).ancestry,
+              ]),
               kind: site.kind,
               nearest: site.nearest,
               nearestKind: site.nearestKind,

@@ -199,10 +199,36 @@ const readOf = (listed: Listed): Read => {
  * lies.
  */
 interface Reach {
+  /**
+   * The site's ancestry in its including document's present context: its fold's, within that
+   * document, with the context's.
+   */
+  readonly ancestry: ReadonlySet<FlagHandle>;
   readonly folded: Folded;
   readonly from: string;
   readonly target: string;
 }
+
+/**
+ * Read one site that names a listed document under its including document's present context.
+ *
+ * @param folded - The site's fold, within its including document.
+ * @param context - Its including document's present context.
+ * @param from - Its including document's path.
+ * @param target - The path of the document it names.
+ * @returns The reach.
+ */
+const reachOf = (
+  folded: Folded,
+  context: DocumentContext,
+  from: string,
+  target: string,
+): Reach => ({
+  ancestry: new Set([...context.ancestry, ...folded.ancestry]),
+  folded,
+  from,
+  target,
+});
 
 /**
  * Judge a document under the sites that name it, in listing order: its ancestry the union of
@@ -213,7 +239,7 @@ interface Reach {
  * @returns Its context.
  */
 const contextUnder = (reaches: readonly Reach[]): DocumentContext => {
-  const ancestry = new Set(reaches.flatMap(({ folded }) => [...folded.ancestry]));
+  const ancestry = new Set(reaches.flatMap((reach) => [...reach.ancestry]));
 
   return Option.match(
     Arr.findFirst(reaches, ({ folded }) => folded.nearestKind !== "document"),
@@ -251,7 +277,7 @@ const stepOf = <L extends Listed>(
       const folds = foldOf(nodes, context);
 
       return sites.flatMap(({ path, start }) =>
-        named.has(path) ? [{ folded: foldAt(folds, start), from: listed.path, target: path }] : [],
+        named.has(path) ? [reachOf(foldAt(folds, start), context, listed.path, path)] : [],
       );
     }),
     ({ target }) => target,
@@ -268,9 +294,9 @@ const stepOf = <L extends Listed>(
  * Decide whether two contexts of one document, at two steps of the fixpoint, agree.
  *
  * An ancestry only grows from one step to the next: the walk starts from none, and each step's is
- * the union of its sites' folds, each the including document's present ancestry with the flags
- * its path enters (`foldOf`). So the later ancestry is the earlier one exactly where it holds no
- * flag the earlier lacks.
+ * the union of its sites' ancestries, each the including document's present ancestry with the flags
+ * its path enters within that document (`reachOf`). So the later ancestry is the earlier one
+ * exactly where it holds no flag the earlier lacks.
  *
  * @param was - The earlier context.
  * @param next - The later context.

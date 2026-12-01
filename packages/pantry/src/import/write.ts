@@ -22,7 +22,7 @@
  *
  * No row carries a field grizzle draws or fills, or PostgreSQL generates: each is grizzle's insert
  * row type, which omits them. The host writes the fields the amendment's §C gives it, each proved
- * by a law: a node's `state` from `placedStep` (C5, N5), its `ancestry` (`E1_derived`), its nearest
+ * by a law: a node's `state` from `placedStep` (C5, N5), its nearest
  * interaction (N8), its `chars`, `first` and `last` (E1); an attribute's `slot` (AL2's step) and
  * its IDREF tokens with the whitespace around each, whose generated pieces concatenate to its
  * lexical form.
@@ -36,7 +36,6 @@ import { Option, Struct } from "effect";
 import {
   attributeRows,
   AttributeSlot,
-  Flag,
   KindNamespace,
   openElementClasses,
   Position,
@@ -450,7 +449,7 @@ interface WrittenMember {
  *
  * @param node - The node's row.
  * @param chars - Its characters, empty for a node that holds none.
- * @param folded - Its fold (`foldOf`): its ancestry, its nearest interaction and its state.
+ * @param folded - Its fold (`foldOf`): its nearest interaction and its state.
  * @param ids - Its document's path.
  * @returns The member, with the list its children are nested in.
  */
@@ -467,7 +466,6 @@ const memberOf = (
   return {
     children,
     member: {
-      ancestry: g.Bit.of(Flag, [...folded.ancestry]),
       chars,
       children,
       first: ends.first,
@@ -493,9 +491,10 @@ const memberOf = (
  * the nodes in document order as `flatten` does, so every other row of the document names a node by
  * the position the tree gives it. The host's fields are the ones the laws prove:
  *
- * - `state`, `ancestry`, `nearest` and `nearestKind`, from the document's fold (`foldOf` of
- *   `#pantry/import/fold.ts`, under the document's context: C5, E1, N8 and spec reading
- *   `fragment-placement`); the document node's are its context's, its state 0;
+ * - `state`, `nearest` and `nearestKind`, from the document's fold (`foldOf` of
+ *   `#pantry/import/fold.ts`, under the document's context: C5, N8 and spec reading
+ *   `fragment-placement`); the document node's are its context's, its state 0 (its `ancestry` is
+ *   generated, within its document, and its context's flags are `Document.context`'s);
  * - `chars`, a text or whitespace node's characters and an entity reference's `&name;`, empty
  *   elsewhere, `first` and `last`, the first and last code points of `chars` (`endsOf`);
  * - `governor`, what its attributes and text are read under (`governorOf`, its kind's own for a node
@@ -515,7 +514,6 @@ export const rootInsertOf = (view: DocumentView, ids: Place): NodeRoot => {
   const chars = charactersAt(rows);
   const rootChildren: NodeMember[] = [];
   const root: NodeRoot = {
-    ancestry: g.Bit.of(Flag, [...context.ancestry]),
     chars: "",
     children: rootChildren,
     first: "",

@@ -119,7 +119,6 @@ import {
   ChoiceBound,
   ChoiceCount,
   ContentReference,
-  Enters,
   NodeKind,
   RecordBindingFit,
   anyText,
@@ -180,7 +179,7 @@ export const defaultArea = "default";
  * A feedback block, the kind whose `Enters` row is the feedback flag `fb` alone, which every
  * feedback element (`qti-feedback-block`, its template form, `qti-feedback-inline`) enters.
  */
-const feedbackKind = "qti-feedback-block" satisfies Kind;
+export const feedbackKind = "qti-feedback-block" satisfies Kind;
 
 /**
  * The interactions whose response cardinality their most count decides, spec reading
@@ -1207,16 +1206,6 @@ export const integerReadOf = (names: readonly Name[]) =>
 const responseIdentifiers = readOf(["response-identifier"], interactionKinds);
 
 /**
- * The interactions not inside a feedback element: the one selection of `Node` O3 reads, a target,
- * so it adds a generated column and a UNIQUE to `Node` and no foreign key. A feedback element
- * enters `fb` (`Enters`, read as a set, since grizzle's set algebra takes no set literal), and an
- * interaction enters no `fb`, so its `ancestry` holds `fb` exactly where an ancestor is feedback.
- */
-const outsideFeedback = g.select(Node, (n) =>
-  n.and([n.in(n.kind, interactionKinds), g.Bit.disjoint(n.ancestry, Enters.row(feedbackKind))]),
-);
-
-/**
  * The read `adaptive` of each item whose value is true, found by its value's SHA-256: one of
  * {@link booleanTrue}'s.
  */
@@ -1487,8 +1476,10 @@ const onContext = g.on(Document, "package", "path", "contextPath", "contextNeare
  *   gap, its cardinality row's `gaps` copied from `Interaction`, spec reading
  *   `gap-match-cardinality`); `max-strings-required`, its containment into `CountBound` over the
  *   place alone, a statement of its own beside "Binding cardinality"'s, which reads `MostCount` (a
- *   refusal names a law by its relations and terms, never its selection, C22); and
- *   "AdaptiveFeedback", an interaction inside feedback is in an adaptive item.
+ *   refusal names a law by its relations and terms, never its selection, C22). "AdaptiveFeedback",
+ *   an interaction inside feedback is in an adaptive item, reads the flags an interaction stands
+ *   under, its document's context's among them, so it is a rule over a query
+ *   (`#pantry/qti/overlay-queries/interaction.ts`).
  * - **choices:** each choice's {@link ChoiceInteraction}, which every choice has ("N8 nearest"), its
  *   interaction the choice's nearest, in its own document or its document's context
  *   (`Document.contextPath` and `contextNearest`, spec reading `fragment-placement`), the counted
@@ -1543,30 +1534,6 @@ export const interactionLawsByName = {
     contentReferences,
     Rec.map((reference, name) => declared(name, contentReferenceLaws(reference))),
   ),
-  "Adaptive feedback": declared("Adaptive feedback", [
-    g.contained(
-      g.on(
-        g.select(BoundVariable, (r) =>
-          r.and([r.eq(r.attribute, "response-identifier"), r.not(r.adaptive)]),
-        ),
-        "package",
-        "path",
-        "start",
-      ),
-      g.on(outsideFeedback, "package", "path", "start"),
-    ),
-    g.contained(
-      g.on(
-        g.select(PlacedBinding, (r) =>
-          r.and([r.eq(r.attribute, "response-identifier"), r.not(r.adaptive)]),
-        ),
-        "package",
-        "path",
-        "start",
-      ),
-      g.on(outsideFeedback, "package", "path", "start"),
-    ),
-  ]),
   "Binding unique": declared("Binding unique", [
     g.key(g.on(BoundVariable, "package", "path", "identifier")),
     g.key(g.on(PlacedBinding, "package", "assembly", "identifier")),

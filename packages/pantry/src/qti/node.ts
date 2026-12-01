@@ -26,11 +26,12 @@
  *   (`analysis/theory/families.ts` `axisShapes`, `selectsMembers`). The owner axis's foreign key
  *   leaves the root out, whose copies hold their starts.
  * - A generated field may read an accumulated one, which PostgreSQL computes after grizzle fills it:
- *   the string value fold's running texts' digests are generated from the texts. `ancestry`, which
- *   reads `parentAncestry`, is written by the host and proved by a row check, as `state` is (C5):
- *   the document node's is its Document's context, from outside its tree (spec reading
- *   `fragment-placement`), and grizzle pins a root's copies at their start, so no generation over
- *   the row gives it.
+ *   the string value fold's running texts' digests are generated from the texts, and `ancestry` is
+ *   generated from `parentAncestry`, its parent's own, a chain down the tree from the root's start,
+ *   none: a node's ancestry within its document. Its document's context, from outside its tree
+ *   (spec reading `fragment-placement`), is its `Document`'s (`Document.context`), stored once, and
+ *   a law that reads the ancestry a node stands under unites the two through the query
+ *   `ContextNode` (`#pantry/qti/overlay-queries/chardata.ts`).
  * - A check is named by an identifier, so each is named by its oracle law with spaces written as
  *   underscores (`N1_sentinel` for "N1 sentinel"); no law name holds an underscore.
  */
@@ -39,7 +40,6 @@ import {
   AdmissionIn,
   AnonymousType,
   AttributeSlot,
-  Banned,
   BarredOf,
   Capped,
   Chars,
@@ -54,7 +54,6 @@ import {
   GoverningOf,
   Governor,
   KindGovernor,
-  Needs,
   NodeKind,
   Position,
   SharedModelOf,
@@ -122,10 +121,10 @@ export const EndCharacter = g.law(entryOf("E1 derived"), g.str.regex("^.?$", "su
  *   interaction, or its document node where none is above it: the element's position and the path
  *   of the document it is in, its own, or, where the chain reaches its document node, its
  *   document's context's, `Document.contextPath`, an element of another file named as rule 3 names
- *   one), `nearestKind`, `state` (its content-automaton state, from `placedStep`), `ancestry`
- *   (`parentAncestry ∪ Enters(kind)`), `chars` (a text or whitespace node's characters, an entity
- *   reference's `&name;`, empty elsewhere: the string value fold's step), and `first` and `last`
- *   (the first and last code points of its `chars`, empty where `chars` is);
+ *   one), `nearestKind`, `state` (its content-automaton state, from `placedStep`), `chars` (a text
+ *   or whitespace node's characters, an entity reference's `&name;`, empty elsewhere: the string
+ *   value fold's step), and `first` and `last` (the first and last code points of its `chars`,
+ *   empty where `chars` is);
  * - **drawn:** `at`, `children`, `start` (its position in document order, the document node's 0),
  *   `end`, `parent` (its parent's `start`, the root's its own, 0), and the counts of its closed and
  *   open attributes, whose families carry the copies and the `attrs` fold their laws read;
@@ -134,9 +133,10 @@ export const EndCharacter = g.law(entryOf("E1 derived"), g.str.regex("^.?$", "su
  *   {@link copiedLangStringText} is), `was` and `lastState`, and each fold's values: `elementsWas`,
  *   `elements` and `elementChildren`; `countedChildren` and `barredChildren`; `charsWas`,
  *   `charsAfter` and `stringValue`; and `attrs`, the end of the attribute family's fold (AL2);
- * - **generated** by PostgreSQL: `charsWasDigest`, `charsAfterDigest` and `stringValueDigest`, the
- *   SHA-256 digests of the string value fold's running texts and end, which its axes carry in their
- *   places ({@link stringValueFold}).
+ * - **generated** by PostgreSQL: `ancestry` (`parentAncestry ∪ Enters(kind)`, the flags the node
+ *   stands under within its document, the document node's none); and `charsWasDigest`,
+ *   `charsAfterDigest` and `stringValueDigest`, the SHA-256 digests of the string value fold's
+ *   running texts and end, which its axes carry in their places ({@link stringValueFold}).
  *
  * Its document's type is no field of it: it is its `Document`'s alone (`#pantry/qti/chardata.ts`),
  * which a law reads by matching `Document` at the node's `(package, path)` (decision S3).
@@ -149,7 +149,6 @@ export const Node = g.law(
   g.relation.generated(
     "Node",
     {
-      ancestry: g.bit(Flag),
       at: g.drawn(natural),
       attributes: g.drawn(natural),
       attrs: g.accumulated(g.bit(AttributeSlot), g.Bit.of(AttributeSlot, [])),
@@ -190,6 +189,10 @@ export const Node = g.law(
     },
     ["package", "path", "start"],
     (n) => ({
+      ancestry: g.law(
+        entryOf("E1 derived"),
+        g.generated(g.bit(Flag), g.Bit.union(n.parentAncestry, Enters.row(n.kind))),
+      ),
       charsAfterDigest: g.law(
         entryOf("E1 derived"),
         g.generated(g.sha256, g.Crypto.sha256(n.charsAfter)),
@@ -637,10 +640,10 @@ const stringValueFold = g.fold(
  *   state and governed by its own kind. Its parent copies are grizzle's: the owner axis's foreign
  *   key leaves the root out, and grizzle pins each copy of a root at its start, the base its
  *   `accumulated` states (`laws/model/plan.ts` `#pin`, `start > 0 OR f = s`); its `state` is pinned
- *   here. Its ancestry and nearest interaction are its document's context (spec reading
- *   `fragment-placement`), which its `Document` row states (`#pantry/qti/chardata.ts`): none and
- *   itself for every document but an included fragment, whose content is judged in the context its
- *   includes stand in.
+ *   here. Its nearest interaction is its document's context's (spec reading `fragment-placement`),
+ *   which its `Document` row states (`#pantry/qti/chardata.ts`): itself for every document but an
+ *   included fragment, whose content is judged in the context its includes stand in; its ancestry
+ *   is none, and its document's context's flags are `Document.context`'s.
  * - **N3:** the parent copies, riding the owner axis.
  * - **N5:** the predecessor copy, riding the predecessor axis; `N5_Follow`, one bit of its
  *   predecessor's follow set in its parent's model (`FollowMember` of `FollowSetOf`, under
@@ -649,18 +652,18 @@ const stringValueFold = g.fold(
  *   to its position: the one its kind's particle names, its predecessor's for character data no
  *   particle names, or one of `Symbol`'s for a kind several particles name. An unadmitted kind
  *   reads no position and is refused.
- * - **E1:** a member's `ancestry` is `parentAncestry ∪ Enters(kind)`, the document node's its
- *   document's context (N1), which its root copy, held at the accumulated start, cannot carry: a
- *   fragment included under a flag, such as a paragraph in a rubric block, holds that flag at its
- *   document node (spec reading `fragment-placement`). Only character data has characters, `first`
- *   and `last` are the first and last code points of `chars` (each one code point by its type, so
- *   `startsWith` and `endsWith` pin it), and both empty exactly where `chars` is; the string
- *   value's fold over the `chars` of the members whose parent's text is checked or copied; and
- *   `governor`: its kind's own (`KindGovernor`) on a node no named type governs, a node that is no
- *   element or a vocabulary element of an anonymous declared type, and on an {@link ElementType}
- *   the governor its type gives ({@link typeGovernorOf}), the row's copy of its node's. A foreign
- *   element's governor is `chardata.ts`'s, over its `OpenElementType`.
- * - **N6:** no banned flag above a node, and every flag it needs.
+ * - **E1:** only character data has characters, `first` and `last` are the first and last code points
+ *   of `chars` (each one code point by its type, so `startsWith` and `endsWith` pin it), and both
+ *   empty exactly where `chars` is; the string value's fold over the `chars` of the members whose
+ *   parent's text is checked or copied; and `governor`: its kind's own (`KindGovernor`) on a node
+ *   no named type governs, a node that is no element or a vocabulary element of an anonymous
+ *   declared type, and on an {@link ElementType} the governor its type gives
+ *   ({@link typeGovernorOf}), the row's copy of its node's. A foreign element's governor is
+ *   `chardata.ts`'s, over its `OpenElementType`.
+ * - **N6:** no banned flag above a node, and every flag it needs, its parent's ancestry and its
+ *   document's context together, is a rule over the query `ContextNode`
+ *   (`#pantry/qti/overlay-queries/chardata.ts`): a fragment included under a flag, such as a
+ *   paragraph in a rubric block, stands under that flag (spec reading `fragment-placement`).
  * - **N7:** the last-slot copy, riding the last axis; `N7_Last`, its own model's `FollowSetOf` ends
  *   at every modeled node's last state (the content grammar's `Last`); and the counted and barred
  *   positions' bounds, each on the owner, each vacuous where its position is 0.
@@ -682,10 +685,6 @@ export const nodeLawsByName = {
   "E1 derived": declared("E1 derived", [
     g.check("E1_derived", Node, (n) =>
       n.and([
-        n.or([
-          n.eq(n.start, 0n),
-          n.eq(n.ancestry, g.Bit.union(n.parentAncestry, Enters.row(n.kind))),
-        ]),
         n.or([
           n.eq(n.governor, KindGovernor.at("governor", n.kind)),
           n.in(n.kind, openElementClasses),
@@ -773,14 +772,6 @@ export const nodeLawsByName = {
       g.on(members, "package", "path", "parent", "at", "state"),
     ),
     elementsFold,
-  ]),
-  "N6 ancestry": declared("N6 ancestry", [
-    g.check("N6_ancestry", Node, (n) =>
-      n.and([
-        g.Bit.disjoint(n.parentAncestry, Banned.row(n.kind)),
-        g.Bit.subset(Needs.row(n.kind), n.parentAncestry),
-      ]),
-    ),
   ]),
   "N7 Counted": declared("N7 Counted", [
     countedFold,

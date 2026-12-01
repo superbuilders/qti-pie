@@ -80,7 +80,6 @@ const checkedLaws: readonly LawName[] = [
   "N1 sentinel",
   "N5 Follow",
   "N5 admitted",
-  "N6 ancestry",
   "N7 Counted",
   "N7 Last",
   "N7 barred by",
@@ -248,8 +247,8 @@ describe("Node's declarations", () => {
   });
 
   /**
-   * Oracle: the specification as a checker, the W5 contract's written fields (§C, with `ancestry`,
-   * `chars`, `first` and `last`, which the host writes and `E1_derived` proves, `first` and `last`
+   * Oracle: the specification as a checker, the W5 contract's written fields (§C, with `chars`,
+   * `first` and `last`, which the host writes and `E1_derived` proves, `first` and `last`
    * by reading `quotation-around-q`; the string value's fold steps `chars` itself), held by the
    * compiler: `satisfies` holds the written fields to exactly this record, a member written without
    * the root fields is accepted, and each refused write ({@link refusedWrites}) is one type error
@@ -258,7 +257,6 @@ describe("Node's declarations", () => {
    */
   const writeType = Effect.gen(function* writeType() {
     const fields = {
-      ancestry: true,
       chars: true,
       first: true,
       governor: true,
@@ -285,7 +283,7 @@ describe("Node's declarations", () => {
       ].join("\n"),
     );
 
-    assert.lengthOf(Object.keys(fields), 13);
+    assert.lengthOf(Object.keys(fields), 12);
     assert.isDefined(accepted);
     assert.deepStrictEqual(
       diagnostics.map(({ code, line }) => ({

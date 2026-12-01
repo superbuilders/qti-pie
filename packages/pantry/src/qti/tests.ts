@@ -225,7 +225,9 @@ export const SitePath = g.law(
  * - **the site's copies:** its {@link SitePath}'s `target`; its `kind` and `parentKind`; its own
  *   context's nearest interaction (`nearest`, `nearestKind`), in its own document; and its
  *   `ancestry`, its part of the target's context (`Document.context`, the union over the sites that
- *   name a document, spec reading `fragment-placement`);
+ *   name a document, spec reading `fragment-placement`): the flags the site stands under, its
+ *   node's ancestry within its document with its own document's context, which the query
+ *   `ContextNode` unites (`#pantry/qti/overlay-queries/chardata.ts`);
  * - **its include's:** `splices`, whether it splices its target in place, and `places`, whether it
  *   places its target at all, its {@link Inclusion}'s.
  */
@@ -1000,28 +1002,8 @@ export const testLawsByName = {
       g.on(externalHrefs, "package", "path", "start"),
     ),
     g.contained(
-      g.on(
-        SiteTarget,
-        "package",
-        "path",
-        "start",
-        "ancestry",
-        "kind",
-        "nearest",
-        "nearestKind",
-        "parentKind",
-      ),
-      g.on(
-        Site,
-        "package",
-        "path",
-        "start",
-        "ancestry",
-        "kind",
-        "nearest",
-        "nearestKind",
-        "parentKind",
-      ),
+      g.on(SiteTarget, "package", "path", "start", "kind", "nearest", "nearestKind", "parentKind"),
+      g.on(Site, "package", "path", "start", "kind", "nearest", "nearestKind", "parentKind"),
     ),
     g.contained(
       g.on(SiteTarget, "package", "path", "start", "target"),

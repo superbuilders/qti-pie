@@ -8,12 +8,17 @@
  * A parent's namespace is no stored value: under a parent of a kind it is `KindNamespace`'s, which
  * a check reads, and under a foreign parent it is that parent's own {@link OpenElementName}, which a
  * query matches. So each law that reads it is stated twice, once over each.
+ *
+ * And the flags each node stands under, its ancestry within its document with its document's
+ * context ({@link ContextNode}), which "N6 ancestry" reads and each site's ancestry is held to.
  */
 import * as g from "@bjornpagen/grizzle";
 import {
+  Banned,
   HeldRootsUnder,
   KindByNameUnder,
   KindNamespace,
+  Needs,
   NodeKind,
   openElementClasses,
   StrictlyHeld,
@@ -21,9 +26,38 @@ import {
   vocabularyNamespaceNames,
 } from "#pantry/grammar/install.ts";
 import { QtiBase } from "#pantry/qti/base.ts";
-import { OpenElementName, OpenElementType } from "#pantry/qti/chardata.ts";
+import { Document, OpenElementName, OpenElementType } from "#pantry/qti/chardata.ts";
+import { SiteTarget } from "#pantry/qti/tests.ts";
 import { Node, typeGovernorOf } from "#pantry/qti/node.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
+
+/**
+ * Each node beside the flags it stands under (spec reading `fragment-placement`), by its place: its
+ * kind, `ancestry`, its own ancestry within its document with its document's context
+ * (`Document.context`, the flags its document is included under), and `parentAncestry`, its
+ * parent's within the document with the same context. The context is stored once, on `Document`,
+ * and every node of a document stands under it, so a fragment included under a flag, a paragraph
+ * in a rubric block, is judged under that flag.
+ */
+export const ContextNode = g.derived(
+  "ContextNode",
+  g.query(QtiBase).rule((r) => {
+    const { ancestry, kind, package: pkg, parentAncestry, path, start } = g.v(Node, "node");
+    const { context } = g.v(Document, "document");
+
+    return r
+      .match(Node, { ancestry, kind, package: pkg, parentAncestry, path, start })
+      .match(Document, { context, package: pkg, path })
+      .find({
+        ancestry: g.Bit.union(ancestry, context),
+        kind,
+        package: pkg,
+        parentAncestry: g.Bit.union(parentAncestry, context),
+        path,
+        start,
+      });
+  }),
+);
 
 /**
  * Each foreign element's name, its namespace and its expanded spelling, beside its node's kind,
@@ -116,6 +150,10 @@ const OpenTypeUnderForeign = g.derived(
 export const chardataOverlayLawsByName = {
   "E1 derived": declared("E1 derived", [
     g.check("E1_derived", OpenTypeNode, (t) => t.eq(t.governor, typeGovernorOf(t.kind, t.type))),
+    g.contained(
+      g.on(SiteTarget, "package", "path", "start", "ancestry"),
+      g.on(ContextNode, "package", "path", "start", "ancestry"),
+    ),
   ]),
   "Foreign element class": declared("Foreign element class", [
     g.check("Foreign_element_class", OpenNameNode, (o) => {
@@ -149,6 +187,14 @@ export const chardataOverlayLawsByName = {
           o.ne(o.namespace, ""),
           o.ne(o.namespace, o.parentNamespace),
         ]),
+      ]),
+    ),
+  ]),
+  "N6 ancestry": declared("N6 ancestry", [
+    g.check("N6_ancestry", ContextNode, (n) =>
+      n.and([
+        g.Bit.disjoint(n.parentAncestry, Banned.row(n.kind)),
+        g.Bit.subset(Needs.row(n.kind), n.parentAncestry),
       ]),
     ),
   ]),
@@ -203,6 +249,7 @@ export const chardataOverlayLawsByName = {
  * The queries of this module, each carrying its own name.
  */
 export const chardataOverlayRelations = [
+  ContextNode,
   OpenNameNode,
   OpenNameUnderForeign,
   OpenTypeNode,

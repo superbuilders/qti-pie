@@ -364,16 +364,19 @@ export const Doctype = g.law(
  *   holds it: a law that tells the manifest's elements, or a record file's, from another document's
  *   matches this row at the element's `(package, path)` (decision S3), or reads the manifest's
  *   path, which `RootOfType` holds to be the manifest's alone.
- * - **its context** (spec readings `inclusion-cycles` and `fragment-placement`): the ancestry and
- *   nearest interaction its document node holds, which every node below it inherits along the
- *   tree's owner axis, so an included fragment's content is judged where it is included. `context`
- *   is the union of the ancestries of the sites that name the document (Q5.13's `Site`, counted by
- *   `targetedBy` and folded by `Monoid.or`), empty where none does: a ban is a disjointness, so the
- *   union is exact for every placement. `contextPath`, `contextNearest` and `contextNearestKind`
- *   are the host's: its own path, its document node's position, 0, and `document`, or the document
- *   and position of the one interaction the first site that names the document stands in; a site
- *   that stands in another places it unjudged, `UnplacedInclude`'s `context` (spec reading
- *   `fragment-placement`).
+ * - **its context** (spec readings `inclusion-cycles` and `fragment-placement`): the flags and the
+ *   nearest interaction every node of the document stands under from outside its tree, so an
+ *   included fragment's content is judged where it is included. `context` is the union of the
+ *   ancestries of the sites that name the document (Q5.13's `SiteTarget`, counted by `targetedBy`
+ *   and folded by `Monoid.or`), empty where none does: a ban is a disjointness, so the union is
+ *   exact for every placement. It is stored here alone: a node's own `ancestry` is its ancestry
+ *   within the document, and a law that reads the flags a node stands under unites the two (the
+ *   query `ContextNode`, `#pantry/qti/overlay-queries/chardata.ts`). The nearest interaction its
+ *   document node holds, which every node below it inherits along the tree's owner axis.
+ *   `contextPath`, `contextNearest` and `contextNearestKind` are the host's: its own path, its
+ *   document node's position, 0, and `document`, or the document and position of the one
+ *   interaction the first site that names the document stands in; a site that stands in another
+ *   places it unjudged, `UnplacedInclude`'s `context` (spec reading `fragment-placement`).
  * - **its assembly** (spec readings `inclusion-cycles` and `fragment-placement`): `assembled`, the
  *   host's, whether the document is in an assembly (it has a Q5.13 `AssembledDocument` row: a test
  *   or a section, or a document that holds a site or that a site names), so its IDREFs resolve per
@@ -386,10 +389,10 @@ export const Doctype = g.law(
  *   node's context. What every document node holds alike is no field: the containment's target is
  *   the document nodes, governed by and of kind `document` under a `document` parent, at start 0,
  *   fields grizzle fixes beyond the target's terms (its fixed target, grizzle's README "Fixed
- *   fields"), held by `Node`'s key `(package, path, start)`. The terms and the four fixed fields
- *   are together the column set of `nodeContext` (`#pantry/qti/node.ts`), and grizzle references a
- *   UNIQUE that holds a reference's column set in whatever order it lists the columns, so the
- *   containment shares that UNIQUE on `Node` and adds no index.
+ *   fields"), held by `Node`'s key `(package, path, start)`. Both tables are written whole with
+ *   their package and never changed, and the target's selection compares fields with literals, so
+ *   the judge holds the containment at COMMIT with no column, UNIQUE or index of its own (grizzle's
+ *   "A unit-local containment with a selected side is the judge's").
  */
 export const Document = g.law(
   entryOf("Document"),
@@ -568,10 +571,10 @@ const documentNodes = g.select(Node, (n) => n.and([n.eq(n.kind, "document"), n.e
  * - **"Document":** one row per document node, both ways; its root kind is its root element's; its
  *   XML declaration, where it writes one, is a document's; and an `encoding` or a `standalone` is a
  *   declaration's, since neither is written outside one (XML 1.0 §2.8, `XMLDecl`).
- * - **its context** (spec reading `fragment-placement`): its document node's ancestry and nearest
- *   interaction are its `context`, `contextNearest` and `contextNearestKind`, through a containment
- *   into the document node its target fixes; and (`E1_derived`) the nearest is the document node
- *   itself, at 0 in its own path, unless sites name the document from inside one interaction.
+ * - **its context** (spec reading `fragment-placement`): its document node's nearest interaction is
+ *   its `contextNearest` and `contextNearestKind`, through a containment into the document node its
+ *   target fixes; and (`E1_derived`) the nearest is the document node itself, at 0 in its own path,
+ *   unless sites name the document from inside one interaction.
  * - **"Namespace family":** each element's declarations stand at its node, one per prefix by the key
  *   (Namespaces in XML 1.0, §3: a prefix is declared once on an element, since an element's
  *   attributes are distinct by name).
@@ -635,7 +638,6 @@ export const chardataLawsByName = {
         "package",
         "path",
         "nodeChildren",
-        "context",
         "contextNearest",
         "contextNearestKind",
         "contextPath",
@@ -652,7 +654,6 @@ export const chardataLawsByName = {
         "package",
         "path",
         "children",
-        "ancestry",
         "nearest",
         "nearestKind",
         "nearestPath",
