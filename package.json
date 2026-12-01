@@ -35,5 +35,10 @@
     "tsrs": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "pnpm": {
+    "overrides": {
+      "cross-spawn": ">=7.1.0"
+    }
   }
 }
