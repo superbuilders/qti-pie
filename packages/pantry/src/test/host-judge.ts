@@ -1174,7 +1174,6 @@ export const choiceNode: gCompile.EvaluatedRow<typeof Qti.relations.Node> = {
   path: "choice.xml",
   prefix: "",
   start: 37n,
-  state: "2",
   stringValue: "",
   was: "1",
 };

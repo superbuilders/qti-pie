@@ -21,7 +21,7 @@ import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Effect, Equal, Formatter, Option, Record as Rec, Result } from "effect";
 import { readXml } from "@qti-pie/crust/read.ts";
-import { followPairsOf, stepOf } from "#pantry/grammar/content.ts";
+import { followPairsOf, placedStep, placementOf, stepOf } from "#pantry/grammar/content.ts";
 import * as install from "#pantry/grammar/install.ts";
 import { readProgram } from "#pantry/import/program.ts";
 import { foldGrammarOf, shredGrammarOf } from "#pantry/model/composed.ts";
@@ -264,12 +264,11 @@ describe("Node's declarations", () => {
       package: true,
       path: true,
       prefix: true,
-      state: true,
     } as const satisfies Record<keyof g.Addition<typeof Node>, true>;
     const leaf = { ...written, children: [] } as const;
     const root = { package: "M", path: "item.xml" } as const;
     const accepted = g.ChangeSet.empty(Scratch).insert(Node, [
-      { ...leaf, ...root, children: [leaf], kind: "document", state: "0" },
+      { ...leaf, ...root, children: [leaf], kind: "document" },
     ]);
     const diagnostics = yield* compiledDiagnostics(
       refusedWritesFile,
@@ -279,7 +278,7 @@ describe("Node's declarations", () => {
       ].join("\n"),
     );
 
-    assert.lengthOf(Object.keys(fields), 9);
+    assert.lengthOf(Object.keys(fields), 8);
     assert.isDefined(accepted);
     assert.deepStrictEqual(
       diagnostics.map(({ code, line }) => ({
@@ -512,6 +511,128 @@ const foldedNodes = (document: XdmDocument<Composed>) =>
  */
 const keyOf = (node: FoldedNode<Composed>) => ({ kind: node.kind, parent: node.parentKind });
 
+/**
+ * `FollowSetOf`'s rows as installed: each (model, state)'s follow set, by `<model> <from>`.
+ */
+const followSetAt: ReadonlyMap<string, string> = new Map(
+  install.FollowSetOf.rows.map(({ from, model, set }) => [`${model} ${from}`, set]),
+);
+
+/**
+ * `SymbolSetOf`'s rows as installed: each (shared model, kind)'s symbol set, by `<model> <kind>`.
+ */
+const symbolSetAt: ReadonlyMap<string, string> = new Map(
+  install.SymbolSetOf.rows.map(({ kind, model, set }) => [`${model} ${kind}`, set]),
+);
+
+/**
+ * `SharedStep`'s rows as installed: the one position a follow set and a symbol set share, by
+ * `<follow> <symbols>`.
+ */
+const sharedStepAt: ReadonlyMap<string, string> = new Map(
+  install.SharedStep.rows.map(({ follow: followSet, symbols, to }) => [
+    `${followSet} ${symbols}`,
+    to,
+  ]),
+);
+
+/**
+ * `SymbolMember`'s rows as installed, each `<set> <position>`.
+ */
+const symbolMemberAt: ReadonlySet<string> = new Set(
+  install.SymbolMember.rows.map(({ position, set }) => `${set} ${position}`),
+);
+
+/**
+ * `SymbolFirst`'s rows as installed: each symbol set's first position.
+ */
+const symbolFirstAt: ReadonlyMap<string, string> = new Map(
+  install.SymbolFirst.rows.map(({ position, set }) => [set, position]),
+);
+
+/**
+ * Read a member's state as `Node.state`'s generation states it (`#pantry/qti/node.ts`), over the
+ * installed rows: its predecessor's where its parent admits no such kind, the position its kind's
+ * particle names, its predecessor's for character data no particle names, and for a kind several
+ * particles name the one of its positions its predecessor's follow set holds (`SharedStep`), else
+ * its predecessor's state where that is one of them, else the first (`SymbolFirst`).
+ *
+ * @param key - The member.
+ * @param key.parent - Its parent's kind.
+ * @param key.kind - Its kind.
+ * @param was - Its predecessor's state.
+ * @returns The state, none where an installed row the generation reads is missing.
+ */
+const generatedState = (
+  key: { readonly kind: string; readonly parent: string },
+  was: string,
+): Option.Option<string> => {
+  const position = childGrammar.get(key.parent)?.get(key.kind);
+  if (position === undefined) {
+    return Option.some(was);
+  }
+
+  if (position !== "0") {
+    return Option.some(position);
+  }
+
+  const shared = sharedModelOf.get(key.parent);
+  const symbols = shared === undefined ? undefined : symbolSetAt.get(`${shared} ${key.kind}`);
+  if (symbols === undefined) {
+    return Option.some(was);
+  }
+
+  const followSet = followSetAt.get(`${contentModelOf.get(key.parent) ?? ""} ${was}`);
+  const stepped = followSet === undefined ? undefined : sharedStepAt.get(`${followSet} ${symbols}`);
+  if (stepped !== undefined) {
+    return Option.some(stepped);
+  }
+
+  return symbolMemberAt.has(`${symbols} ${was}`)
+    ? Option.some(was)
+    : Option.fromUndefinedOr(symbolFirstAt.get(symbols));
+};
+
+/**
+ * Read the state the host stepped a member to before the database generated it (the importer's
+ * fold): `placedStep`'s where it gives one, else the state its placement claims, so that N5 refuses
+ * the member by name (an `at` member its one position, a `carries` one its predecessor's, a
+ * `shared` one its predecessor's where that is one of its positions, else its first), and its
+ * predecessor's where its parent admits no such kind.
+ *
+ * @param key - The member.
+ * @param key.parent - Its parent's kind.
+ * @param key.kind - Its kind.
+ * @param was - Its predecessor's state.
+ * @returns The state.
+ */
+const steppedState = (
+  key: { readonly kind: string; readonly parent: string },
+  was: number,
+): string =>
+  String(
+    Option.match(placementOf(grammar, { child: key.kind, parent: key.parent }), {
+      onNone: () => was,
+      onSome: (placement) =>
+        Option.getOrElse(
+          placedStep(grammar.content, { child: key.kind, parent: key.parent }, placement, was),
+          () => {
+            switch (placement._tag) {
+              case "at": {
+                return placement.position;
+              }
+              case "carries": {
+                return was;
+              }
+              case "shared": {
+                return placement.positions.includes(was) ? was : placement.positions[0];
+              }
+            }
+          },
+        ),
+    }),
+  );
+
 describe("N5, content order", () => {
   it.effect(
     "admits exactly stepOf's state for every child kind of every family from every state",
@@ -563,6 +684,63 @@ describe("N5, content order", () => {
                   if (lawfulSteps.length > 1 || !Equal.equals(stepped, Arr.head(lawfulSteps))) {
                     assert.fail(
                       `${kind} under ${parent} from state ${String(was)}: N5 admits [${lawful.join(", ")}], stepOf gives ${Formatter.format(stepped)}`,
+                    );
+                  }
+                }
+              }
+            }),
+        ),
+      ),
+  );
+
+  it.effect(
+    "generates the state the host stepped each child to, for every child kind of every family from every state",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "every family ChildGrammar admits a child under, every state of its model, every kind it admits, as the N5 families' box",
+            caseHang: "60 seconds",
+            concurrency: searchWidth,
+            coverage: requiredInSpace<StepSituation>([
+              "shared family",
+              "positioned character data",
+              "unfollowed step",
+              "carried state",
+            ]),
+            generator: elementOf(families),
+            literal: Formatter.format,
+            oracle: {
+              kind: "second-implementation",
+              name: "content.ts placementOf and placedStep, with the state a placement claims where no position follows (the importer's fold before the database generated the state), against Node.state's generation over install.ts's SharedStep, SymbolFirst and the content model rows",
+            },
+            suite: "qti/node-generated-state",
+          },
+          ({ parent }, c) =>
+            Effect.sync(() => {
+              const positions = modelPositions.get(contentModelOf.get(parent) ?? "") ?? 1;
+              if (sharedModelOf.has(parent)) {
+                c.note("shared family");
+              }
+
+              for (const [kind, position] of childGrammar.get(parent) ?? []) {
+                if (nonElements.has(kind) && position !== "0") {
+                  c.note("positioned character data");
+                }
+
+                for (let was = 0; was < positions; was += 1) {
+                  if (lawfulStates({ kind, parent }, String(was)).length === 0) {
+                    c.note("unfollowed step");
+                  } else if (nonElements.has(kind) && position === "0") {
+                    c.note("carried state");
+                  }
+
+                  const generated = generatedState({ kind, parent }, String(was));
+                  const host = steppedState({ kind, parent }, was);
+                  if (!Option.contains(generated, host)) {
+                    assert.fail(
+                      `${kind} under ${parent} from state ${String(was)}: the generation gives ${Formatter.format(generated)}, the host stepped ${host}`,
                     );
                   }
                 }
@@ -901,18 +1079,6 @@ const sharedFamily = familyWith(
 );
 
 /**
- * A family whose parent's model caps a position, for N7 Counted's key over the capped children.
- */
-const cappedFamily = familyWith(({ parent }) =>
-  install.Capped.rows.some((row) => row.parent === parent),
-);
-
-/**
- * A law of `node.ts` whose membership reads a node's own `Position` field.
- */
-type MembershipLaw = "N5 Follow" | "N5 admitted" | "N7 Counted" | "N7 Last";
-
-/**
  * A membership over a node's own `Position` field: its law, whether a whole row meets it as
  * grizzle's evaluator judges the law over it, the field whose handle it tests, and the set it
  * tests the handle in, read off `install.ts`'s rows. Every other field of its row reaches the
@@ -921,19 +1087,13 @@ type MembershipLaw = "N5 Follow" | "N5 admitted" | "N7 Counted" | "N7 Last";
  * handles a stored row's field can hold, the ones the membership is judged at.
  */
 interface Membership {
-  readonly field: "lastState" | "state";
+  readonly field: "lastState";
   readonly held: ReadonlySet<string>;
-  readonly law: MembershipLaw;
+  readonly law: "N7 Last";
   readonly meets: (row: HeldRow) => boolean;
   readonly over: ReadonlySet<string>;
   readonly row: HeldRow;
 }
-
-/**
- * Every handle of the `Position` roster, the handles a member's own `state` is judged at: N5
- * admits only the states its model's transitions reach, and that is the law under test.
- */
-const everyPosition: ReadonlySet<string> = new Set(install.Position.handles);
 
 /**
  * Grizzle's evaluator of `Qti`'s rows.
@@ -1031,58 +1191,16 @@ const childRow = ({ from, kind, parent }: ReturnType<typeof familyWith>): HeldRo
 });
 
 /**
- * The four memberships of `node.ts`: N5 Follow's `{state} ⊆ Follow(model, was)` and N5 admitted's
- * `{state} ⊆ Symbol(shared, kind)` for a member element, N7 Counted's capped children,
- * `{state} ⊆ Capped(parent)`, and N7 Last's `{lastState} ⊆ Last(model)` for the parent's
- * own row. N7 Last is judged over its model's own states alone: it reads
+ * The membership of `node.ts` over a written `Position` field: N7 Last's `{lastState} ⊆
+ * Last(model)` for the parent's own row. It is judged over its model's own states alone: it reads
  * `FollowSetOf.at("ends", model, lastState)`, NULL at a state no `FollowSetOf` row of the model
  * holds, which breaks the check, as PostgreSQL's `CHECK` does; and no stored row holds such a
- * state, since N5 and "N7 last slot" admit only the model's own.
+ * state, since N5 and "N7 last slot" admit only the model's own. A node's own `state` is generated
+ * (`#pantry/qti/node.ts`), so no row holds a state its generation does not give: N5 Follow's,
+ * N5 admitted's and N7 Counted's memberships over it are read through the generation, which
+ * "generates the state the host stepped each child to" holds for every family, state and kind.
  */
 const memberships: readonly Membership[] = [
-  {
-    field: "state",
-    held: new Set(
-      transitions
-        .filter(({ from, model }) => model === sharedFamily.model && from === sharedFamily.from)
-        .map(({ to }) => to),
-    ),
-    law: "N5 Follow",
-    meets: nodeCheck("N5 Follow"),
-    over: everyPosition,
-    row: childRow(sharedFamily),
-  },
-  {
-    field: "state",
-    held: new Set(
-      symbol.get(`${sharedModelOf.get(sharedFamily.parent) ?? ""} ${sharedFamily.kind}`),
-    ),
-    law: "N5 admitted",
-    meets: nodeCheck("N5 admitted"),
-    over: everyPosition,
-    row: childRow(sharedFamily),
-  },
-  {
-    field: "state",
-    held: new Set(
-      install.Capped.rows
-        .filter(({ parent }) => parent === cappedFamily.parent)
-        .map(({ position }) => position),
-    ),
-    law: "N7 Counted",
-    meets: (row) => {
-      const { selected } = evaluate(
-        sources.capped,
-        insideDomains(evaluate.admit(sources.node, row), "N7 Counted's capped child"),
-      );
-
-      return Result.isSuccess(selected)
-        ? selected.success
-        : assert.fail(`N7 Counted: ${selected.failure.why}`);
-    },
-    over: everyPosition,
-    row: childRow(cappedFamily),
-  },
   {
     field: "lastState",
     held: new Set(
@@ -1105,7 +1223,7 @@ const memberships: readonly Membership[] = [
  * What the exhaustion of the memberships notes: each law's verdict on a handle its set holds and
  * on one it does not.
  */
-type MembershipSituation = `${MembershipLaw} ${"held" | "not held"}`;
+type MembershipSituation = `N7 Last ${"held" | "not held"}`;
 
 describe("the memberships of a node's own position, by the host judge", () => {
   it.effect(
@@ -1115,19 +1233,10 @@ describe("the memberships of a node's own position, by the host judge", () => {
         ctx,
         exhaust(
           {
-            box: `every handle of Position, ${install.Position.handles.length}, in each of the four memberships, each judged at the handles its field can hold`,
+            box: `every handle of Position, ${install.Position.handles.length}, in N7 Last's membership, judged at the handles its field can hold`,
             caseHang,
             concurrency: searchWidth,
-            coverage: requiredInSpace<MembershipSituation>([
-              "N5 Follow held",
-              "N5 Follow not held",
-              "N5 admitted held",
-              "N5 admitted not held",
-              "N7 Counted held",
-              "N7 Counted not held",
-              "N7 Last held",
-              "N7 Last not held",
-            ]),
+            coverage: requiredInSpace<MembershipSituation>(["N7 Last held", "N7 Last not held"]),
             generator: int(0, install.Position.handles.length - 1),
             literal: Formatter.format,
             oracle: {

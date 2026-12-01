@@ -198,7 +198,6 @@ const crossings: ByStep = [
       "export/element.ts: #pantry/grammar/kinds.ts",
       "import/context.ts: #pantry/grammar/compose.ts",
       "import/fold.ts: #pantry/grammar/compose.ts",
-      "import/fold.ts: #pantry/grammar/content.ts",
       "import/names.ts: #pantry/grammar/domains.ts",
       "import/overlays/data-ssml.ts: #pantry/qti/data-ssml.ts",
       "import/overlays/data-ssml.ts: #pantry/vocab/data-ssml.ts",

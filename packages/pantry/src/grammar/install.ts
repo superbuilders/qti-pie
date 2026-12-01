@@ -611,6 +611,109 @@ export const SymbolMember = g.closed.relation(
 );
 
 /**
+ * Each set's members, by set: a follow set's positions (`FollowMember`), a symbol set's
+ * (`SymbolMember`).
+ *
+ * @param rows - The membership rows.
+ * @returns The members by set.
+ */
+const membersBySet = <R extends { readonly set: string }>(
+  rows: readonly R[],
+  member: (row: R) => string,
+): ReadonlyMap<string, ReadonlySet<string>> =>
+  new Map(
+    [...Map.groupBy(rows, ({ set }) => set)].map(
+      ([set, held]) => [set, new Set(held.map(member))] as const,
+    ),
+  );
+
+/**
+ * The shared step's rows: for each follow set a state of a shared family's model reaches and each
+ * symbol set its shared model names a kind at, the one position the two share, where they share
+ * exactly one (`placedStep`'s `shared` arm, `#pantry/grammar/content.ts`: "a `shared` one to the
+ * one of its positions the set holds"). A pair that shares none or several has no row: the member
+ * claims a state instead ({@link SymbolFirst}), which N5 refuses.
+ */
+const sharedStepRows = (() => {
+  const follows = membersBySet(grammar.content.followMember.rows, ({ to }) => to);
+  const symbols = membersBySet(grammar.content.symbolMember.rows, ({ position }) => position);
+  const modelOf = new Map(
+    grammar.content.contentModelOf.rows.map(({ model, parent }) => [parent, model] as const),
+  );
+  const setsOf = Map.groupBy(grammar.content.followSetOf.rows, ({ model }) => model);
+  const symbolSetsOf = Map.groupBy(grammar.content.symbolSetOf.rows, ({ model }) => model);
+  const rows = new Map<
+    string,
+    { readonly follow: string; readonly symbols: string; readonly to: string }
+  >();
+  for (const { model: shared, parent } of grammar.content.sharedModelOf.rows) {
+    const model = modelOf.get(parent);
+    for (const { set: follow } of model === undefined ? [] : (setsOf.get(model) ?? [])) {
+      for (const { set: symbolSet } of symbolSetsOf.get(shared) ?? []) {
+        const held = follows.get(follow) ?? new Set<string>();
+        const both = [...(symbols.get(symbolSet) ?? [])].filter((position) => held.has(position));
+        const [to] = both;
+        if (both.length === 1 && to !== undefined) {
+          rows.set(tupleKey([follow, symbolSet]), { follow, symbols: symbolSet, to });
+        }
+      }
+    }
+  }
+
+  return [...rows.values()];
+})();
+
+/**
+ * `SharedStep`: (follow set, symbol set) → position, the state a member of a shared kind steps to
+ * from a state whose follow set holds exactly one of the positions its kind is named at
+ * ({@link sharedStepRows}). `Node.state` reads it (`#pantry/qti/node.ts`).
+ */
+export const SharedStep = g.closed.relation(
+  "SharedStep",
+  {
+    follow: g.closedId(FollowSet),
+    symbols: g.closedId(SymbolSet),
+    to: g.closedId(Position),
+  },
+  ["follow", "symbols"],
+  sharedStepRows,
+);
+
+/**
+ * `SymbolFirst`: symbol set → position, the first of the positions a symbol set holds, in the
+ * order the content grammar lists a shared kind's positions (`sharedPositions`): the state a member
+ * of a shared kind claims where no one of its positions follows and its predecessor's state is
+ * none of them (`claimedState`, `#pantry/import/fold.ts`), so N5 refuses the member by name.
+ */
+export const SymbolFirst = g.closed.relation(
+  "SymbolFirst",
+  { position: g.closedId(Position), set: g.closedId(SymbolSet) },
+  ["set"],
+  (() => {
+    const sharedOf = new Map(
+      grammar.content.sharedModelOf.rows.map(({ model, parent }) => [model, parent] as const),
+    );
+    const firsts = new Map<string, string>();
+    for (const { kind, model, set } of grammar.content.symbolSetOf.rows) {
+      const parent = sharedOf.get(model);
+      const [first] = parent === undefined ? [] : grammar.content.sharedPositions({ kind, parent });
+      const position = first === undefined ? undefined : String(first);
+      const held = firsts.get(set);
+      if (position !== undefined && held !== undefined && held !== position) {
+        throw new Error(
+          `The symbol set ${set} lists ${held} first under one shared model and ${position} under another, but a symbol set is one list of positions. Number the content grammar's symbol sets by their positions in order.`,
+        );
+      }
+      if (position !== undefined) {
+        firsts.set(set, position);
+      }
+    }
+
+    return [...firsts].map(([set, position]) => ({ position, set }));
+  })(),
+);
+
+/**
  * Read the attribute slot a barring's attribute takes under its parent's own governor.
  *
  * @param barring - The barring's family and attribute.
@@ -1962,6 +2065,8 @@ export const grammarRelations = [
   SharedModelOf,
   SplitRoot,
   StrictlyHeld,
+  SharedStep,
+  SymbolFirst,
   SymbolMember,
   SymbolSetOf,
   TextDomain,

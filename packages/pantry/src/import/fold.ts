@@ -2,7 +2,7 @@
  * The host's one fold of a document's tree fields: the values the laws derive along the tree, which
  * the importer writes on every `Node` row (the W5 amendment's §C) and the overlay builders read.
  *
- * Each node folds from its parent's fold and its predecessor sibling's state:
+ * Each node folds from its parent's fold and the elements among its siblings before it:
  *
  * - `ancestry`, its parent's with the flags its kind enters, within its document: the document node's
  *   none, since its document's context is its `Document`'s (`Document.context`), which a law unites
@@ -11,7 +11,6 @@
  *   (N8), within its document: the document node's itself, of kind `document`. Where none of its
  *   document encloses it, its nearest interaction is its document's context's (spec reading
  *   `fragment-placement`), which a reader takes from the context ({@link nearestUnder});
- * - `state`, its content-automaton state (C5, N5), the document node's 0;
  * - `elements`, the elements among its parent's children up to it, itself included where it is one,
  *   the document node's 0, and `elementChildren`, the elements among its own children, which the
  *   rules over a query that count an element's children read from `Node`.
@@ -21,17 +20,9 @@
  * (`#pantry/model/folds.ts`), so the two implementations stay apart and a host-against-oracle
  * differential compares them.
  */
-import { Match, Option } from "effect";
+import { Option } from "effect";
 import type { Kind, Name } from "#pantry/grammar/compose.ts";
-import { placedStep, placementOf } from "#pantry/grammar/content.ts";
-import type { Placement } from "#pantry/grammar/content.ts";
-import {
-  Enters,
-  GoverningOf,
-  grammar,
-  interactionKinds,
-  nonElementKinds,
-} from "#pantry/grammar/install.ts";
+import { Enters, GoverningOf, interactionKinds, nonElementKinds } from "#pantry/grammar/install.ts";
 import type { Flag } from "#pantry/grammar/install.ts";
 import type { DocumentContext } from "#pantry/import/context.ts";
 import { keyTextOf } from "#pantry/import/key-text.ts";
@@ -59,7 +50,6 @@ export interface Folded {
   readonly kind: Kind;
   readonly nearest: bigint;
   readonly nearestKind: Kind;
-  readonly state: number;
 }
 
 /**
@@ -68,12 +58,11 @@ export interface Folded {
 type Held = Omit<Folded, "elementChildren">;
 
 /**
- * What the fold keeps of a node's children so far, its cursor as each child is folded: the state
- * of the child folded last, {@link startState} before the first, and the elements among them.
+ * What the fold keeps of a node's children so far, its cursor as each child is folded: the
+ * elements among them.
  */
 interface Under {
   elements: bigint;
-  state: number;
 }
 
 /**
@@ -132,68 +121,6 @@ const interactions: ReadonlySet<string> = new Set(interactionKinds);
 const nonElements: ReadonlySet<string> = new Set(nonElementKinds);
 
 /**
- * The state a family's automaton starts in, before its first member: position 0, the family's
- * model as a whole (`#pantry/grammar/content.ts`, `ContentGrammar`'s positions), which
- * `placedStep` steps a first member from, and the document node's own state.
- */
-const startState = 0;
-
-/**
- * The state a member claims by its placement: an `at` member's one position, a `carries` member's
- * predecessor's, and a `shared` member's predecessor's where that is one of its positions, else its
- * first. It is the state written where no position follows, so that `N5_Follow` refuses the member
- * by name; a `carries` member always steps to it.
- *
- * A `shared` member reaches its claim only when none of its positions follows, since no state lets
- * two of them follow (`content.test.ts`, "decide every child's position"), so `N5_Follow` refuses
- * it whichever it claims. Claiming its predecessor's state leaves the family's automaton where it
- * was, as the law oracle folds the family with the member set aside (`src/test/oracle.ts`
- * `foldedOf`), so no later sibling and no owner's `lastState` reads a state the member alone
- * reached. Its first position does not: the third `m:mi` of an `m:mfrac` would claim the
- * numerator's position, where the model does not end, so the owner's row would break `N7_Last`
- * beside the member's `N5_Follow`, and the refusal would name whichever row PostgreSQL meets first.
- *
- * @param placement - The member's placement.
- * @param was - Its predecessor's state, {@link startState} for the first member.
- * @returns The state.
- */
-const claimedState = (placement: Placement, was: number): number =>
-  Match.valueTags(placement, {
-    at: ({ position }) => position,
-    carries: () => was,
-    shared: ({ positions }) => (positions.includes(was) ? was : positions[0]),
-  });
-
-/**
- * Compute a member's content-automaton state (C5), the value N5 holds it to.
- *
- * `placedStep` gives the lawful state where there is one. Where there is none, the state is still
- * written, and a law refuses the node by name: an unadmitted kind keeps its predecessor's state,
- * which `N5_admitted` refuses; a kind whose position does not follow keeps the state its placement
- * claims ({@link claimedState}), which `N5_Follow` refuses.
- *
- * @param key - The parent's kind and the member's.
- * @param key.child - The member's kind.
- * @param key.parent - The parent's kind.
- * @param was - Its predecessor's state, {@link startState} for the first member.
- * @returns The state.
- */
-const stateOf = (
-  key: {
-    readonly child: string;
-    readonly parent: string;
-  },
-  was: number,
-): number =>
-  Option.match(placementOf(grammar, key), {
-    onNone: () => was,
-    onSome: (placement) =>
-      Option.getOrElse(placedStep(grammar.content, key, placement, was), () =>
-        claimedState(placement, was),
-      ),
-  });
-
-/**
  * The position of a document's document node, `flatten`'s node 0, which is its own parent.
  */
 const documentStart = 0n;
@@ -249,17 +176,13 @@ export const foldAt = (folds: Folds, start: bigint): Folded => {
  *
  * The nodes come in document order, so each node's parent is folded before it, and its siblings
  * before it in slot order. The document node, its own parent, folds to no ancestry and itself as
- * its nearest; every other node from its parent's fold and the state of the parent's child folded
- * last, {@link startState} for its first child.
+ * its nearest; every other node from its parent's fold and the elements among its siblings before
+ * it.
  *
  * @param nodes - The document's node rows as `flatten` writes them, in document order.
  * @returns Each node's fold, which {@link foldAt} reads.
  * @throws {Error} When a node comes before its parent, which `flatten`'s document order rules out:
  *   a defect of the caller, never of the document.
- */
-/**
- * GRIZZLE-ANSWERED: Q11, folds stepped by a closed relation, by grizzle's chains (0d63f37409; its
- * TODO closed at 596c99cf0c): the database is to draw state, lane Q-SCHEMA's cutover.
  */
 export const foldOf = (nodes: readonly NodeRow<Composed>[]): Folds => {
   const folded = new Map<bigint, { readonly held: Held; readonly under: Under }>();
@@ -274,9 +197,8 @@ export const foldOf = (nodes: readonly NodeRow<Composed>[]): Folds => {
           kind,
           nearest: documentStart,
           nearestKind: "document",
-          state: startState,
         },
-        under: { elements: 0n, state: startState },
+        under: { elements: 0n },
       });
       continue;
     }
@@ -290,7 +212,6 @@ export const foldOf = (nodes: readonly NodeRow<Composed>[]): Folds => {
 
     const { held: parent, under } = parentFold;
     const fromInteraction = interactions.has(parent.kind);
-    under.state = stateOf({ child: kind, parent: parent.kind }, under.state);
     under.elements += nonElements.has(kind) ? 0n : 1n;
     folded.set(start, {
       held: {
@@ -299,9 +220,8 @@ export const foldOf = (nodes: readonly NodeRow<Composed>[]): Folds => {
         kind,
         nearest: fromInteraction ? node.parent : parent.nearest,
         nearestKind: fromInteraction ? parent.kind : parent.nearestKind,
-        state: under.state,
       },
-      under: { elements: 0n, state: startState },
+      under: { elements: 0n },
     });
   }
 

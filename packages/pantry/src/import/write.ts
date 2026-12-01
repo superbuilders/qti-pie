@@ -22,9 +22,9 @@
  *
  * No row carries a field grizzle draws or fills, or PostgreSQL generates: each is grizzle's insert
  * row type, which omits them. The host writes the fields the amendment's §C gives it, each proved
- * by a law: a node's `state` from `placedStep` (C5, N5), its `chars`, `first` and `last` (E1); an attribute's `slot` (AL2's step) and
- * its IDREF tokens with the whitespace around each, whose generated pieces concatenate to its
- * lexical form.
+ * by a law: a node's `chars`, `first` and `last` (E1); an
+ * attribute's `slot` (AL2's step) and its IDREF tokens with the whitespace around each, whose
+ * generated pieces concatenate to its lexical form.
  *
  * Each document is flattened once, each node named by its position, and folded once under the
  * context it is judged in ({@link nodeIdsOf}, `DocumentView` of `#pantry/import/fold.ts`), so the
@@ -37,11 +37,10 @@ import {
   AttributeSlot,
   KindNamespace,
   openElementClasses,
-  Position,
 } from "#pantry/grammar/install.ts";
 import { contextsOf } from "#pantry/import/context.ts";
-import { flatDocumentOf, foldAt, governorOf, viewOf } from "#pantry/import/fold.ts";
-import type { DocumentView, Folded } from "#pantry/import/fold.ts";
+import { flatDocumentOf, governorOf, viewOf } from "#pantry/import/fold.ts";
+import type { DocumentView } from "#pantry/import/fold.ts";
 import type { ListedTarget } from "#pantry/import/context.ts";
 import { keyTextOf } from "#pantry/import/key-text.ts";
 import type { documentLayer } from "#pantry/import/roster.ts";
@@ -240,11 +239,6 @@ export type PackageInputs = {
 };
 
 /**
- * A `Position` handle, a node's content-automaton state.
- */
-type PositionHandle = g.Addition<typeof Node>["state"];
-
-/**
  * A key of the installed closed relations' row maps: its fields' values, space separated.
  *
  * @param values - The key's values, in the relation's key order.
@@ -264,32 +258,6 @@ const namespaceAt: ReadonlyMap<string, string> = new Map(
  * The foreign element kinds, whose namespace their `OpenElementName` row holds.
  */
 const foreignKinds: ReadonlySet<string> = new Set(openElementClasses);
-
-/**
- * The `Position` handles, by their code's number.
- */
-const positionOf: ReadonlyMap<number, PositionHandle> = new Map(
-  Position.handles.map((handle) => [Number(handle), handle]),
-);
-
-/**
- * Name a state's `Position` handle.
- *
- * @param state - The state, a position of the grammar's automata.
- * @returns Its handle.
- * @throws {Error} When the `Position` roster holds no such code, a defect of the grammar, whose
- *   automata name only its positions.
- */
-const positionHandle = (state: number): PositionHandle => {
-  const handle = positionOf.get(state);
-  if (handle === undefined) {
-    throw new Error(
-      `The content grammar steps to state ${String(state)}, which the Position roster does not hold. Regenerate the grammar's positions.`,
-    );
-  }
-
-  return handle;
-};
 
 /**
  * What the host writes of an attribute its governor admits, read once from the attribute grammar
@@ -444,18 +412,13 @@ interface WrittenMember {
 }
 
 /**
- * Write one node below the document node from its row, its characters and its fold.
+ * Write one node below the document node from its row and its characters.
  *
  * @param node - The node's row.
  * @param chars - Its characters, empty for a node that holds none.
- * @param folded - Its fold (`foldOf`): its state.
  * @returns The member, with the list its children are nested in.
  */
-const memberOf = (
-  node: NodeRow<Composed>,
-  chars: string,
-  folded: Folded,
-): WrittenMember => {
+const memberOf = (node: NodeRow<Composed>, chars: string): WrittenMember => {
   const { kind } = node;
   const ends = endsOf(chars);
   const children: NodeMember[] = [];
@@ -470,7 +433,6 @@ const memberOf = (
       kind,
       last: ends.last,
       prefix: node.prefix,
-      state: positionHandle(folded.state),
     },
   };
 };
@@ -485,9 +447,6 @@ const memberOf = (
  * the nodes in document order as `flatten` does, so every other row of the document names a node by
  * the position the tree gives it. The host's fields are the ones the laws prove:
  *
- * - `state`, from the document's fold (`foldOf` of `#pantry/import/fold.ts`: C5), the document
- *   node's 0 (its `ancestry`, `nearest` and `nearestKind` are generated, within its document, and
- *   its context is `Document`'s: spec reading `fragment-placement`);
  * - `chars`, a text or whitespace node's characters and an entity reference's `&name;`, empty
  *   elsewhere, `first` and `last`, the first and last code points of `chars` (`endsOf`);
  * - `governor`, what its attributes and text are read under (`governorOf`, its kind's own for a node
@@ -496,14 +455,13 @@ const memberOf = (
  * The walk reads the nodes in document order, each nested in its parent's list, so a tree of any
  * depth is written without recursion.
  *
- * @param view - The document's view: its rows, and their folds under the context it is judged in
- *   (`ownContext` for a document no site names).
+ * @param view - The document's view: its rows.
  * @param ids - Its package and path.
  * @returns The document node, with its tree nested.
  * @throws {Error} When `flatten` writes a node before its parent, which it never does.
  */
 export const rootInsertOf = (view: DocumentView, ids: Place): NodeRoot => {
-  const { folds, rows } = view;
+  const { rows } = view;
   const chars = charactersAt(rows);
   const rootChildren: NodeMember[] = [];
   const root: NodeRoot = {
@@ -516,7 +474,6 @@ export const rootInsertOf = (view: DocumentView, ids: Place): NodeRoot => {
     package: ids.package,
     path: ids.path,
     prefix: "",
-    state: "0",
   };
   const children = new Map<bigint, NodeMember[]>([[0n, rootChildren]]);
 
@@ -528,7 +485,7 @@ export const rootInsertOf = (view: DocumentView, ids: Place): NodeRoot => {
       );
     }
 
-    const written = memberOf(node, chars.get(node.start) ?? "", foldAt(folds, node.start));
+    const written = memberOf(node, chars.get(node.start) ?? "");
     siblings.push(written.member);
     children.set(node.start, written.children);
   }

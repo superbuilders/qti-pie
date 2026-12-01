@@ -57,6 +57,8 @@ import {
   NodeKind,
   Position,
   SharedModelOf,
+  SharedStep,
+  SymbolFirst,
   SymbolMember,
   SymbolSetOf,
   TypeName,
@@ -179,7 +181,6 @@ export const Node = g.law(
       path: EntryPath,
       prefix: Prefix,
       start: g.drawn(natural),
-      state: g.closedId(Position),
       stringValue: g.accumulated(matchedText, ""),
       was: g.accumulated(g.closedId(Position), "0"),
     },
@@ -209,6 +210,58 @@ export const Node = g.law(
         g.generated(
           g.closedId(NodeKind),
           g.Logic.cond(n.in(n.parentKind, interactionKinds), n.parentKind, n.parentNearestKind),
+        ),
+      ),
+      state: g.law(
+        entryOf("N5 admitted"),
+        g.generated(
+          g.closedId(Position),
+          g.Logic.cond(
+            n.eq(n.start, 0n),
+            Position.handle("0"),
+            g.Logic.cond(
+              n.not(AdmissionIn.has(ContentModelOf.at("admission", n.parentKind), n.kind)),
+              n.was,
+              g.Logic.cond(
+                n.ne(
+                  AdmissionIn.at("position", ContentModelOf.at("admission", n.parentKind), n.kind),
+                  "0",
+                ),
+                AdmissionIn.at("position", ContentModelOf.at("admission", n.parentKind), n.kind),
+                g.Logic.cond(
+                  n.not(
+                    n.and([
+                      SharedModelOf.has(n.parentKind),
+                      SymbolSetOf.has(SharedModelOf.at("model", n.parentKind), n.kind),
+                    ]),
+                  ),
+                  n.was,
+                  g.Logic.cond(
+                    SharedStep.has(
+                      FollowSetOf.at("set", ContentModelOf.at("model", n.parentKind), n.was),
+                      SymbolSetOf.at("set", SharedModelOf.at("model", n.parentKind), n.kind),
+                    ),
+                    SharedStep.at(
+                      "to",
+                      FollowSetOf.at("set", ContentModelOf.at("model", n.parentKind), n.was),
+                      SymbolSetOf.at("set", SharedModelOf.at("model", n.parentKind), n.kind),
+                    ),
+                    g.Logic.cond(
+                      SymbolMember.has(
+                        SymbolSetOf.at("set", SharedModelOf.at("model", n.parentKind), n.kind),
+                        n.was,
+                      ),
+                      n.was,
+                      SymbolFirst.at(
+                        "position",
+                        SymbolSetOf.at("set", SharedModelOf.at("model", n.parentKind), n.kind),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
       stringValueDigest: g.law(

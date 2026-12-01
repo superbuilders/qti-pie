@@ -125,5 +125,4 @@ export const written = {
   kind: "qti-assessment-item",
   last: "",
   prefix: "",
-  state: "3",
 } as const;

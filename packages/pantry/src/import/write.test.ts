@@ -26,8 +26,6 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect, Formatter, Option, Predicate, Result } from "effect";
 import { agree, exact, set, structuralHash } from "@bjornpagen/testing/oracle";
 import { inject } from "vitest";
-import { readXml } from "@qti-pie/crust/read.ts";
-import { placementOf } from "#pantry/grammar/content.ts";
 import { openClasses } from "#pantry/grammar/kinds.ts";
 import { grammar } from "#pantry/grammar/install.ts";
 import { ownViewOf } from "#pantry/import/fold.ts";
@@ -44,10 +42,9 @@ import type {
   NodeRoot,
 } from "#pantry/import/write.ts";
 import { assemble } from "#pantry/model/assemble.ts";
-import { foldGrammarOf, shredGrammarOf } from "#pantry/model/composed.ts";
+import { foldGrammarOf } from "#pantry/model/composed.ts";
 import type { Composed } from "#pantry/model/composed.ts";
 import { fold } from "#pantry/model/folds.ts";
-import { shred } from "#pantry/model/shred.ts";
 import type {
   CharacterRow,
   ClosedName,
@@ -56,7 +53,6 @@ import type {
   NodeRow,
   OpenClass,
   XdmChild,
-  XdmClosedElement,
   XdmDocument,
 } from "#pantry/model/xdm.ts";
 import type {
@@ -390,136 +386,7 @@ const nodesOf = (root: NodeRoot): readonly NodeMember[] => {
   return found;
 };
 
-/**
- * A lawful item with families whose models admit no character data (the item, its response
- * declaration, its body and its choice interaction) beside mixed ones.
- */
-const familiesItem = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="t" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/><qti-item-body><p>Pick one.</p><qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-prompt>Which?</qti-prompt><qti-simple-choice identifier="A">A</qti-simple-choice><qti-simple-choice identifier="B">B</qti-simple-choice></qti-choice-interaction></qti-item-body></qti-assessment-item>`;
-
-/**
- * The text a case writes where its family's model admits none; {@link familiesItem} holds no other
- * text of it.
- */
-const stray = "stray";
-
-/**
- * One place character data stands unadmitted: an element whose model admits no text, by the child
- * places from the root down to it, and a slot among its children.
- */
-interface UnadmittedSlot {
-  readonly kind: string;
-  readonly path: readonly number[];
-  readonly slot: number;
-}
-
-/**
- * Find every place of a tree where character data stands unadmitted: each slot of each element
- * whose model's `Admission` holds no row for text.
- *
- * @param tree - The tree.
- * @returns The places, in document order.
- */
-const unadmittedSlotsOf = (tree: XdmDocument<Composed>): readonly UnadmittedSlot[] => {
-  const walk = (node: XdmChild<Composed>, path: readonly number[]): readonly UnadmittedSlot[] =>
-    node._tag === "element"
-      ? [
-          ...(Option.isNone(placementOf(grammar, { child: "text", parent: node.kind }))
-            ? Array.from({ length: node.children.length + 1 }, (_, slot) => ({
-                kind: node.kind,
-                path,
-                slot,
-              }))
-            : []),
-          ...node.children.flatMap((child, at) => walk(child, [...path, at])),
-        ]
-      : [];
-
-  return walk(tree.root, []);
-};
-
-/**
- * Write {@link stray} into an element below a root at one place.
- *
- * @param node - The root.
- * @param place - The place, its path read from the root.
- * @returns The root with the text written.
- */
-const withStray = (
-  node: XdmClosedElement<Composed>,
-  { path, slot }: Pick<UnadmittedSlot, "path" | "slot">,
-): XdmClosedElement<Composed> => {
-  const [head, ...rest] = path;
-
-  return {
-    ...node,
-    children:
-      head === undefined
-        ? node.children.toSpliced(slot, 0, { _tag: "text", value: stray })
-        : node.children.map((child, at) =>
-            at === head && child._tag === "element"
-              ? withStray(child, { path: rest, slot })
-              : child,
-          ),
-  };
-};
-
-/**
- * Read each node's kind and state in pre-order, as the insert writes them.
- *
- * @param nodes - The nodes, in pre-order.
- * @returns Each as `kind state`.
- */
-const statesOf = (nodes: readonly NodeMember[]): readonly string[] =>
-  nodes.map(({ kind, state }) => `${kind} ${state}`);
-
 describe("rootInsertOf", () => {
-  it.effect(
-    "writes character data its family's model does not admit at its predecessor's state, and leaves every other node's state as it was",
-    () =>
-      Effect.gen(function* unadmitted() {
-        const xml = yield* Effect.orDie(readXml(new TextEncoder().encode(familiesItem)));
-        const tree = yield* Effect.orDie(shred(xml, shredGrammarOf(grammar)));
-        const insertOf = (root: XdmClosedElement<Composed>) =>
-          nodesOf(
-            rootInsertOf(ownViewOf({ ...tree, root }), {
-              package: packageIdentifier,
-              path: generatedPath,
-            }),
-          );
-        const held = statesOf(insertOf(tree.root));
-        /**
-         * Every slot of every family of the item whose model admits no text.
-         */
-        const slots = unadmittedSlotsOf(tree);
-        assert.includeMembers(
-          slots.map(({ kind }) => kind),
-          ["qti-assessment-item", "qti-response-declaration", "qti-item-body"],
-        );
-
-        for (const slot of slots) {
-          const label = `${slot.kind} slot ${String(slot.slot)}`;
-          const nodes = insertOf(withStray(tree.root, slot));
-          const written = nodes.find(({ chars, kind }) => kind === "text" && chars === stray);
-          const family = nodes.find(
-            ({ children }) => written !== undefined && children.includes(written),
-          );
-          const at = written === undefined ? -1 : (family?.children.indexOf(written) ?? -1);
-
-          assert.isAbove(at, -1, label);
-          assert.strictEqual(
-            written?.state,
-            at === 0 ? "0" : family?.children[at - 1]?.state,
-            `${label}: C5 and N5 (#pantry/qti/node.ts N5_admitted): character data steps no automaton, so it holds its predecessor's state, 0 for a first child`,
-          );
-          assert.deepStrictEqual(
-            statesOf(nodes.filter((node) => node !== written)),
-            held,
-            `${label}: an unadmitted kind is refused by name, while every member after it is judged as though it were not there`,
-          );
-        }
-      }),
-  );
-
   it.effect(
     "nests every generated document's tree exactly as the XDM holds it, every flat row naming its node by the position the nesting draws",
     (ctx) =>
@@ -619,7 +486,6 @@ describe("rootInsertOf", () => {
 
                 const label = `${node.kind} at ${String(start)}`;
                 assert.strictEqual(expected.start, start, label);
-                assert.strictEqual(Number(node.state), expected.derived.state, label);
                 assert.deepStrictEqual([node.first, node.last], [expected.first, expected.last]);
                 assertThat(
                   slots.get(start) ?? [],
@@ -813,7 +679,6 @@ describe("the written types", () => {
       kind: true,
       last: true,
       prefix: true,
-      state: true,
     } as const satisfies Record<keyof NodeFields, true>;
     const member = { ...node, children: true } as const satisfies Record<keyof NodeMember, true>;
     const root = { ...member, package: true, path: true } as const satisfies Record<
