@@ -12,6 +12,7 @@
  * including a fragment, each holding the catalog or not, the fragment's reference, and the first
  * item's own, judged by the readings.
  */
+import { regex } from "arkregex";
 import type * as g from "@bjornpagen/grizzle";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
@@ -233,10 +234,11 @@ const at = (row: HeldRow, field: string): bigint | string => {
 /**
  * Restate "Catalog reference" (rule `idref-target`) over the import's rows as the database judges
  * its two rules over a query (`UnassembledReference` and `PlacedReference`,
- * `#pantry/qti/overlay-queries/catalog.ts`): each `data-catalog-idref` token, its `Idref` piece's,
- * of a document in no assembly is the `id` of a `qti-catalog` of that document, its attribute's
- * value collapsed (`CatalogId`), and each one of a document an `Instance` places is the `id` of a
- * catalog some `PlacedId` of the instance's assembly binds (`AssembledCatalog`).
+ * `#pantry/qti/overlay-queries/catalog.ts`): each `data-catalog-idref` token, its attribute's
+ * lexical form split at XML whitespace as the database's `Idref` view splits it (`r.tokens`), of a
+ * document in no assembly is the `id` of a `qti-catalog` of that document, its attribute's value
+ * collapsed (`CatalogId`), and each one of a document an `Instance` places is the `id` of a catalog
+ * some `PlacedId` of the instance's assembly binds (`AssembledCatalog`).
  *
  * @param rows - The import's rows as the database holds them.
  * @returns Whether some token resolves nowhere.
@@ -269,21 +271,28 @@ const unresolvedReference = (rows: g.PreviewRows<typeof Qti>): boolean => {
   );
   const instances = rowsOf("Instance");
 
-  return rowsOf("Idref")
+  const tokens = rowsOf("Attribute")
     .filter((row) => row["name"] === "data-catalog-idref")
-    .some(
-      (token) =>
-        (unassembled.has(keyTextOf(at(token, "package"), at(token, "path"))) &&
-          !catalogs.has(keyTextOf(at(token, "package"), at(token, "path"), at(token, "token")))) ||
-        instances.some(
-          (instance) =>
-            at(instance, "package") === at(token, "package") &&
-            at(instance, "document") === at(token, "path") &&
-            !bound.has(
-              keyTextOf(at(instance, "package"), at(instance, "assembly"), at(token, "token")),
-            ),
-        ),
+    .flatMap((row) =>
+      String(at(row, "lexical"))
+        .split(regex("[\t\n\r ]+", "u"))
+        .filter((token) => token !== "")
+        .map((token) => ({ ...row, token })),
     );
+
+  return tokens.some(
+    (token) =>
+      (unassembled.has(keyTextOf(at(token, "package"), at(token, "path"))) &&
+        !catalogs.has(keyTextOf(at(token, "package"), at(token, "path"), at(token, "token")))) ||
+      instances.some(
+        (instance) =>
+          at(instance, "package") === at(token, "package") &&
+          at(instance, "document") === at(token, "path") &&
+          !bound.has(
+            keyTextOf(at(instance, "package"), at(instance, "assembly"), at(token, "token")),
+          ),
+      ),
+  );
 };
 
 layer(NodeServices.layer, { excludeTestServices: true })(

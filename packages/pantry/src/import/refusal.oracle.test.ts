@@ -513,8 +513,6 @@ const axisLabels = [
   "Attribute owner",
   "Attribute predecessor and last",
   "OpenAttribute owner",
-  "Idref owner",
-  "Idref predecessor and last",
   "Namespace",
   "Choice",
 ] as const;
