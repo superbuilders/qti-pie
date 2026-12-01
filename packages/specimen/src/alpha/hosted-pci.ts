@@ -57,6 +57,7 @@ import {
   focusInto,
   listening,
   meantFor,
+  pciFrameOf,
   pressInto,
   probedAt,
   settledFor,
@@ -590,7 +591,7 @@ export const hostedPageServing = (
     yield* attempt("listen in every document of the page", () => page.addInitScript(listening));
     yield* attempt("load the host page", () => page.goto(`${origin}/`));
 
-    const inner = Effect.sync(() => page.frames().find((each) => each !== page.mainFrame())).pipe(
+    const inner = attempt("find the frame", () => pciFrameOf(page)).pipe(
       Effect.flatMap((found: Frame | undefined) =>
         found === undefined
           ? Effect.fail(new HostedPciFailure({ cause: "no frame", step: "find the frame" }))

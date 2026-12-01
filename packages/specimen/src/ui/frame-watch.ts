@@ -18,39 +18,36 @@
  * not (`callCount: false`), which is all a suite reads; a frame's source is digested from the
  * response that served it, so the frame's session starts no debugger.
  *
- * **Why a collection before each start.** Every sandboxed frame of a page runs in one process,
- * whose compilation cache hands a later frame the functions an earlier frame compiled, their
- * coverage with them, and V8 then reports a function an earlier take reported as run in every later
- * take, each block of it too: tap-point's `wholeOf` refusal for an absent property, which no case
- * reaches, read as run in 43 of the 49 frames after the first, in either coverage mode
- * (2026-11-28). The process also keeps each removed frame's garbage, which a start walks: 222 ms at
- * the median over mark-objects' MO6, 278 frames, on heaps of up to 279 MB. So the watch collects
- * the process's garbage, its compilation cache with it, before it starts each frame's coverage:
- * each frame compiles its own functions, and the start costs 4 ms after a collection of 38 ms.
- * Coverage taken once per renderer at a suite's end, with no collection, holds neither way: a
- * removed frame's counts go with it, and a function of an earlier frame reads as run in a later one
- * (tap-point, 2026-11-29: blocks every case runs read as unrun, and `wholeOf`'s refusal as run).
+ * **Why a renderer a frame.** V8's precise coverage is its isolate's: a session that starts it
+ * resets the counts of every frame in the process, and one that ends, as a removed frame's does,
+ * stops it for all of them. Chrome runs every sandboxed frame of a site in one process by default,
+ * so a take there lost what a frame beside it ran: of two live frames, one leaving made a block
+ * both ran read unrun (RED's probe, 4 runs of 4, 2026-11-29), and a frame's session leaving after
+ * the next frame's start stopped that one's. One process also hands a later frame the functions an
+ * earlier one compiled, and with them their coverage. So the suites' Chrome runs each sandboxed
+ * document in a renderer process of its own (`#specimen/ui/chrome.ts`, `framePerProcess`): each
+ * frame's coverage is its own, from its first script to its take, whatever any other frame starts
+ * or ends, with no collection, no restart and no order of detaches to keep. The watch reads each
+ * frame's isolate as it attaches, and a frame in an isolate another frame ran in is a loss the
+ * reader fails on, never a block unrun or run.
  *
- * **What it costs.** A frame costs its collection (40 to 45 ms), its start (10 ms), the pause that
- * takes it as it leaves (50 ms: the take 10 ms, its CSS 21 ms) and its session's going (8 ms, while
- * the page goes on), about 110 ms of the watch's own work, and then what the collection and the
- * coverage make the frame itself do: compile its boot and its module again (about 0.1 s) and run
- * them counted (about 0.15 s). So a suite pays about 0.36 s a frame: mark-objects' MO6, 278 frames,
- * 81 to 95 s alone and 161 to 208 s watched at a load average of 530 to 650 (2026-11-29).
+ * **What it costs.** A frame costs its renderer's start, its coverage's start, the pause that takes
+ * it as it leaves (about 50 ms: the take 10 ms, its CSS 21 ms), and then what the coverage makes it
+ * do: run its boot and its module counted. Mark-objects' MO6, 278 frames, took 106 and 108 s
+ * alone and 138 and 144 s watched, at a load average of 380 to 430 (2026-11-29): 33 to 36 s, about
+ * 0.12 s a frame, where a shared renderer's collection and detach cost 0.36 s.
  *
  * **Why a pause before a frame leaves.** A frame's counts live in its process and go with the
  * frame, so the watch takes them while the frame is still there: the page's script that removes a
  * frame pauses first in a function of the watch's ({@link frameCoverage}), and the watch takes the
- * leaving frame's coverage before it lets the page go on, then lets the frame's session go: precise
- * coverage is its process's, and a session that leaves stops it there, so the next frame of the
- * page starts its coverage only once each session let go before it has gone, never before. Left to
- * detach on its own, a removed frame's session could leave after the next frame's coverage
- * started, and stop it: the one run in which tap-point read a function every case calls as unrun,
- * under the load of eight suites at once (2026-11-28), fits that. The page goes on while the
- * session goes, as the next frame is held before its first script anyway. A context takes every
- * frame's before it
- * closes ({@link takeFrames}). A frame that leaves any other way, or a page whose own document is
- * opaque that closes before its context, is a loss the reader fails on, never a block unrun.
+ * leaving frame's coverage before it lets the page go on. A context takes every frame's before it
+ * closes ({@link takeFrames}). The watch keeps each frame by its session, and holds a document
+ * taken only once its coverage and CSS were read: a frame's session that ends with its document
+ * untaken, a document another replaces in its frame untaken (a frame pointed at another address, or
+ * reloaded, which Chrome does with no pause the watch could take it in), and a page whose own
+ * document is opaque that closes before its context, are each a loss the reader fails on, never a
+ * block unrun and never CSS unread (RED, 2026-11-29: a frame that wrote a style past the floor and
+ * was pointed elsewhere passed the floor).
  *
  * @module
  */
@@ -125,13 +122,30 @@ const appliedCss = `(() => {
 const Applied = Schema.Struct({ result: Schema.Struct({ value: Schema.Array(Schema.String) }) });
 
 /**
+ * A document committed in a frame: the frame, the loader that committed it, its URL.
+ */
+const Committed = Schema.Struct({ id: Schema.String, loaderId: Schema.String, url: Schema.String });
+
+/**
+ * The result of `Page.getFrameTree`: the frame's document as it stands.
+ */
+const FrameTree = Schema.Struct({ frameTree: Schema.Struct({ frame: Committed }) });
+
+/**
  * A message a frame's session sent through the page's: a reply to a command when it has an `id`,
- * its `result` or its `error`.
+ * its `result` or its `error`; an event when it has a `method`, of which the watch reads
+ * `Page.frameNavigated`, the frame a new document committed in.
  */
 const FrameMessage = Schema.fromJsonString(
   Schema.Struct({
     error: Schema.optionalKey(Schema.Struct({ message: Schema.String })),
     id: Schema.optionalKey(Schema.Number),
+    method: Schema.optionalKey(Schema.String),
+    params: Schema.optionalKey(
+      Schema.Struct({
+        frame: Schema.optionalKey(Committed),
+      }),
+    ),
     result: Schema.optionalKey(Schema.Unknown),
   }),
 );
@@ -169,15 +183,25 @@ const Taken = Schema.Struct({
 const digestOf = (source: string): string => createHash("sha256").update(source).digest("hex");
 
 /**
- * Give the digest of a response's body, as text.
+ * A script's source as the watch read it from a response: its digest, or why the body could not be
+ * read (Chrome drops a response's body once its document goes, which can be before the watch
+ * reads it).
+ */
+type Source = { readonly digest: string } | { readonly unread: string };
+
+/**
+ * Read a response's body as a script's source, never rejecting: a body Chrome no longer holds is
+ * an unread source, which a take of the script reports as a loss.
  *
  * @param body The response's body, read.
- * @returns The digest.
+ * @returns The source.
  */
-const digested = async (body: () => Promise<Buffer>): Promise<string> => {
-  const bytes = await body();
+const digested = async (body: () => Promise<Buffer>): Promise<Source> => {
+  const [read] = await Promise.allSettled([body()]);
 
-  return digestOf(bytes.toString("utf8"));
+  return read.status === "fulfilled"
+    ? { digest: digestOf(read.value.toString("utf8")) }
+    : { unread: String(read.reason) };
 };
 
 /**
@@ -189,6 +213,28 @@ type Parameters = Readonly<Record<string, boolean | number | string>>;
  * A command's result the watch reads nothing of.
  */
 const Done = Schema.Struct({});
+
+/**
+ * The result of `Runtime.getIsolateId`: the frame's V8 isolate, one a process.
+ */
+const Isolate = Schema.Struct({ id: Schema.String });
+
+/**
+ * A frame, by its session: its target, the loader of the document it holds (none until its first
+ * commits) and its URL, whether it is going (taken as it leaves, or by its context's
+ * last take) and whether its document's coverage was taken. A session that ends with its document
+ * untaken is a loss, and so is a document another replaces in the frame untaken: Chrome keeps a
+ * frame's session across a navigation, to a new process too, so the document goes with no pause
+ * the watch could take it in (a `pagehide` pause of its own never stops: its process runs it after
+ * the session moved to the next document's, 2026-11-29).
+ */
+interface FrameDocument {
+  going: boolean;
+  loader: string | undefined;
+  taken: boolean;
+  readonly targetId: string;
+  url: string;
+}
 
 /**
  * The frames' watch could not tell what the frames ran or applied: a frame left before its
@@ -297,14 +343,20 @@ export const frameWatch = (): FrameWatch => {
   const taken = new Map<string, ScriptCoverage>();
 
   /**
-   * The digest of each script a page loaded, by its URL, from the response's body.
+   * The source of each script a page loaded, by its URL, from the first response of it whose body
+   * the watch could read.
    */
-  const digests = new Map<string, Promise<string>>();
+  const digests = new Map<string, Promise<Source>>();
 
   /**
    * Each loss so far: a frame that left before its coverage was taken, or a take that failed.
    */
   const losses: string[] = [];
+
+  /**
+   * The isolate of each frame so far, so a frame in an isolate another ran in is a loss.
+   */
+  const isolates = new Set<string>();
 
   /**
    * A page's watch: its context, and the take of every frame of it, the last when `final`.
@@ -347,15 +399,17 @@ export const frameWatch = (): FrameWatch => {
    */
   const kept = async (result: readonly ScriptCoverage[]): Promise<void> => {
     const sources = await Promise.all(
-      result.map(async (script) => ({ digest: await digests.get(script.url), script })),
+      result.map(async (script) => ({ script, source: await digests.get(script.url) })),
     );
 
-    for (const { digest, script } of sources) {
-      if (digest !== undefined) {
-        const before = taken.get(digest);
+    for (const { script, source } of sources) {
+      if (source !== undefined && "unread" in source) {
+        losses.push(`the source of ${script.url} could not be read: ${source.unread}`);
+      } else if (source !== undefined) {
+        const before = taken.get(source.digest);
 
         taken.set(
-          digest,
+          source.digest,
           mergedCoverage(
             script.url,
             coveredLength(script),
@@ -375,18 +429,12 @@ export const frameWatch = (): FrameWatch => {
    */
   const watchFrames = async (page: Page): Promise<void> => {
     const session = await page.context().newCDPSession(page);
-    const frames = new Map<string, { readonly sessionId: string; readonly url: string }>();
+    const frames = new Map<string, FrameDocument>();
     const replies = new Map<
       number,
       { readonly reply: PromiseWithResolvers<unknown>; readonly sessionId: string }
     >();
     const state = { asked: 0, covered: false, finished: false };
-    const detaching = new Set<Promise<void>>();
-    const detached = async (sessionId: string): Promise<void> => {
-      await attempted(`let a frame's session go`, async () => {
-        await session.send("Target.detachFromTarget", { sessionId });
-      });
-    };
     const call = async <A>(
       sessionId: string,
       method: string,
@@ -434,17 +482,23 @@ export const frameWatch = (): FrameWatch => {
         judge(css);
       }
     };
+    const takeGoing = async (sessionId: string, frame: FrameDocument): Promise<void> => {
+      frame.going = true;
+      await takeFrame(sessionId);
+      frame.taken = true;
+    };
     const take = async (final: boolean): Promise<void> => {
-      const each = [...frames.values()];
+      const each = [...frames].filter(([, frame]) => !frame.going);
 
       state.finished = final;
 
-      if (final) {
-        frames.clear();
-      }
-
       await attempted(`take the coverage of the frames of ${page.url()}`, async () => {
-        await Promise.all([takePage(), ...each.map((frame) => takeFrame(frame.sessionId))]);
+        await Promise.all([
+          takePage(),
+          ...each.map(([sessionId, frame]) =>
+            final ? takeGoing(sessionId, frame) : takeFrame(sessionId),
+          ),
+        ]);
       });
     };
     const leaving = async (callFrameId: string): Promise<void> => {
@@ -457,15 +511,13 @@ export const frameWatch = (): FrameWatch => {
           ? undefined
           : await session.send("DOM.describeNode", { objectId: result.objectId });
       const frameId = described?.node.frameId;
-      const frame = frameId === undefined ? undefined : frames.get(frameId);
+      const documents = [...frames].filter(
+        ([, frame]) => frame.targetId === frameId && !frame.going,
+      );
 
-      if (frameId === undefined || frame === undefined) {
-        await takePage();
-      } else {
-        await takeFrame(frame.sessionId);
-        frames.delete(frameId);
-        detaching.add(detached(frame.sessionId));
-      }
+      await (documents.length === 0
+        ? takePage()
+        : Promise.all(documents.map(([sessionId, frame]) => takeGoing(sessionId, frame))));
     };
     const paused = async (
       top: { readonly callFrameId: string; readonly functionName: string } | undefined,
@@ -486,9 +538,15 @@ export const frameWatch = (): FrameWatch => {
     const attached = async (sessionId: string, type: string, url: string): Promise<void> => {
       if (type === "iframe") {
         await attempted(`start the coverage of the frame at ${url}`, async () => {
-          await Promise.all(detaching);
-          detaching.clear();
-          await call(sessionId, "HeapProfiler.collectGarbage", {}, Done);
+          const { id } = await call(sessionId, "Runtime.getIsolateId", {}, Isolate);
+
+          if (isolates.has(id)) {
+            losses.push(
+              `a frame of ${page.url()} runs in an isolate another frame ran in, so neither's coverage is its own: Chrome runs each sandboxed document in a renderer of its own only with #specimen/ui/chrome.ts's framePerProcess`,
+            );
+          }
+
+          isolates.add(id);
           await call(sessionId, "Profiler.enable", {}, Done);
           await call(
             sessionId,
@@ -496,6 +554,15 @@ export const frameWatch = (): FrameWatch => {
             { callCount: false, detailed: true },
             Done,
           );
+          await call(sessionId, "Page.enable", {}, Done);
+
+          const { frameTree } = await call(sessionId, "Page.getFrameTree", {}, FrameTree);
+          const frame = frames.get(sessionId);
+
+          if (frame !== undefined && frameTree.frame.url.startsWith("http")) {
+            frame.loader = frameTree.frame.loaderId;
+            frame.url = frameTree.frame.url;
+          }
         });
       }
 
@@ -508,9 +575,35 @@ export const frameWatch = (): FrameWatch => {
       });
     };
 
-    session.on("Target.receivedMessageFromTarget", ({ message }) => {
-      const { error, id, result } = Schema.decodeUnknownSync(FrameMessage)(message);
+    const navigated = (sessionId: string, committed: typeof Committed.Type) => {
+      const frame = frames.get(sessionId);
+
+      if (
+        frame === undefined ||
+        committed.id !== frame.targetId ||
+        committed.loaderId === frame.loader
+      ) {
+        return;
+      }
+
+      if (frame.loader !== undefined && !frame.taken) {
+        losses.push(
+          `a frame of ${page.url()} went from its document to ${committed.url} before that document's coverage was taken`,
+        );
+      }
+
+      frame.loader = committed.loaderId;
+      frame.url = committed.url;
+      frame.taken = false;
+    };
+
+    session.on("Target.receivedMessageFromTarget", ({ message, sessionId }) => {
+      const { error, id, method, params, result } = Schema.decodeUnknownSync(FrameMessage)(message);
       const waiting = replies.get(id ?? 0);
+
+      if (method === "Page.frameNavigated" && params?.frame !== undefined) {
+        navigated(sessionId, params.frame);
+      }
 
       if (id !== undefined && waiting !== undefined) {
         replies.delete(id);
@@ -524,7 +617,13 @@ export const frameWatch = (): FrameWatch => {
     });
     session.on("Target.attachedToTarget", ({ sessionId, targetInfo }) => {
       if (targetInfo.type === "iframe") {
-        frames.set(targetInfo.targetId, { sessionId, url: targetInfo.url });
+        frames.set(sessionId, {
+          going: false,
+          loader: undefined,
+          taken: false,
+          targetId: targetInfo.targetId,
+          url: targetInfo.url,
+        });
       }
 
       void attached(sessionId, targetInfo.type, targetInfo.url);
@@ -537,20 +636,30 @@ export const frameWatch = (): FrameWatch => {
         }
       }
 
-      for (const [targetId, frame] of frames) {
-        if (frame.sessionId === sessionId) {
-          frames.delete(targetId);
-          losses.push(`a frame at ${frame.url} left before its coverage was taken`);
-        }
+      const frame = frames.get(sessionId);
+
+      frames.delete(sessionId);
+
+      if (frame !== undefined && !frame.taken) {
+        losses.push(
+          `a document of a frame of ${page.url()} at ${frame.url} went before its coverage was taken`,
+        );
       }
     });
     page.on("response", (response) => {
-      if (response.request().resourceType() === "script" && !digests.has(response.url())) {
-        digests.set(
-          response.url(),
-          digested(() => response.body()),
-        );
+      if (response.request().resourceType() !== "script") {
+        return;
       }
+
+      const before = digests.get(response.url());
+      const read = () => digested(() => response.body());
+      const again = async (earlier: Promise<Source>): Promise<Source> => {
+        const source = await earlier;
+
+        return "digest" in source ? source : await read();
+      };
+
+      digests.set(response.url(), before === undefined ? read() : again(before));
     });
     session.on("Debugger.paused", ({ callFrames }) => {
       void paused(callFrames[0]);

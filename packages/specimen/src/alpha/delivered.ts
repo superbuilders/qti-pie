@@ -83,7 +83,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { Brand, Data, Effect } from "effect";
-import type { Frame } from "playwright-core";
+import type { Frame, Page } from "playwright-core";
 
 /**
  * A press the harness sent into a PCI's document that the document did not hear exactly once, at
@@ -1484,6 +1484,27 @@ const layoutSettled = <F, L>(
       );
     }
   });
+
+/**
+ * Give the frame a host page's one `iframe` element holds now, none where the page holds no
+ * `iframe` or its element no document. Read from the element, never from the page's list of
+ * frames, which keeps a frame the page has removed until Playwright hears it detach: with a
+ * renderer for each PCI frame (`#specimen/ui/chrome.ts`, `framePerProcess`), a removed frame's
+ * process ends apart from the page's, later, so the first frame of the list, read right after a
+ * PCI was started again, can be the removed one: 3 of 209 cases of the Alpha suites failed on
+ * `frame.frameElement: Frame has been detached` as they started a PCI (2026-11-29).
+ *
+ * @param page The host page.
+ * @returns The frame, `undefined` where there is none.
+ */
+export const pciFrameOf = async (page: Page): Promise<Frame | undefined> => {
+  const element = await page.$("iframe");
+  const frame = (await element?.contentFrame()) ?? undefined;
+
+  await element?.dispose();
+
+  return frame;
+};
 
 /**
  * Find where a PCI's document stands in the page once what its frame's layout says is still to

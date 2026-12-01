@@ -8,12 +8,11 @@
  * interaction a harness hosts loads its modules with no clock either ({@link
  * unboundedPrimaryWait}). Its sound plays to fake audio streams ({@link fakeAudioStreams}), so no
  * recording a page plays fails on the machine's sound server. Each PCI's frame a page holds runs
- * without the built-ins and DOM members past the hosts' browser floor ({@link
- * floorFrames}), so a frame's code that reaches one fails its suite, and its coverage is taken
- * before it leaves (`#specimen/ui/frame-watch.ts`), so a suite reads which blocks of a module
- * no frame ran. The lint holds every other
- * module to this one (oxlint.config.ts, `no-restricted-properties` on `chromium.launch`,
- * `newContext` and `newPage`).
+ * without the built-ins and DOM members past the hosts' browser floor ({@link floorFrames}), so a
+ * frame's code that reaches one fails its suite, and its coverage is taken before it leaves
+ * (`#specimen/ui/frame-watch.ts`), in a renderer of its own ({@link framePerProcess}), so a suite
+ * reads which blocks of a module no frame ran. The lint holds every other module to this one
+ * (oxlint.config.ts, `no-restricted-properties` on `chromium.launch`, `newContext` and `newPage`).
  */
 import { tmpdir } from "node:os";
 import { Config, Effect } from "effect";
@@ -40,6 +39,19 @@ const runtimeFolder = Config.String("XDG_RUNTIME_DIR").pipe(Config.withDefault(t
  * @see {@link https://github.com/chromium/chromium/blob/158.0.8127.88/media/base/media_switches.cc#L143-L146 | Chrome 158's media switches: "Forces input and output stream creation to use fake audio streams"}
  */
 const fakeAudioStreams = "--disable-audio-output";
+
+/**
+ * Chrome's switch that runs each sandboxed document in a renderer process of its own, rather than
+ * one per site. V8's precise coverage is its isolate's, shared by every frame in a process: a
+ * frame's session starting coverage resets every frame's counts there, and one ending stops it for
+ * all, so in one process the watch's take of a frame lost blocks a frame beside it ran (RED's
+ * probe, 2026-11-29: of two live frames, one leaving made a block both ran read unrun, 4 runs of
+ * 4). With a process a frame, each frame's coverage is its own, and `#specimen/ui/frame-watch.ts`
+ * fails on any frame that shares one.
+ *
+ * @see {@link https://github.com/chromium/chromium/blob/158.0.8127.88/content/public/common/content_features.cc | Chrome 158's content features: IsolateSandboxedIframes and its grouping, per-site, per-origin or per-document}
+ */
+const framePerProcess = "--enable-features=IsolateSandboxedIframes:grouping/per-document";
 
 /**
  * A script that takes each member of the roster of `@qti-pie/plate/test/browser-floor`, every
@@ -152,7 +164,7 @@ export const chromeFor = <E>(fail: (step: string, cause: unknown) => E): Chrome<
       Effect.flatMap(Effect.orDie(runtimeFolder), (temporary) =>
         attempt("started Chrome", () =>
           chromium.launch({
-            args: [fakeAudioStreams],
+            args: [fakeAudioStreams, framePerProcess],
             channel: "chrome",
             env: { ...process.env, TMPDIR: temporary },
             headless: true,
