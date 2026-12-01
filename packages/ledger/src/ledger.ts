@@ -229,7 +229,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
     RecordedApplication,
     TypedDeclarationName,
   } = qti.relations;
-  const { LateSubmission, TestPart, TestRoot } = qti.relations;
+  const { ItemMode, LateSubmission, TestPart, TestRoot } = qti.relations;
 
   /**
    * QTI's typed item variables (§2.2.2): every variable an item declares with a base type, by its
@@ -1275,6 +1275,10 @@ export const ledgerOf = (qti: RegistryLevel) => {
       named(
         "Item of the content",
         g.contained(g.on(ItemStage, "package", "path"), g.on(ObjectIdentifier, "package", "path")),
+      ),
+      named(
+        "Attempt of an item's mode",
+        g.contained(g.on(ProcessedAttempt, "package", "path"), g.on(ItemMode, "package", "path")),
       ),
       named(
         "Given snapshot",

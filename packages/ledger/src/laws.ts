@@ -31,6 +31,10 @@ export const ledgerLaws = {
     source:
       "src/ledger.ts SavedOn, SavedFirst: a save's admission names the save and the attempt its admission read, itself an attempt of the session",
   },
+  "Attempt of an item's mode": {
+    source:
+      "src/ledger.ts: every processed attempt is of an item whose mode its package states, pantry's ItemMode, one row a published item document, adaptive or not; so Delivery's CompletedSession reads ItemMode at a key its own row names, and grizzle stores it in the learner's unit (its schema docs, 'Derived tables': a sealed unit's content read by reference)",
+  },
   "Browser reading": {
     source:
       "src/sittings.ts BrowserReading: 'The browser's reading of the database's clock when the candidate gave a response, in microseconds since the Unix epoch', a type of its own that no law relates to an instant",

@@ -13,7 +13,14 @@
  * level's `AwaitingEvaluation`: ended and not final), held to the child's own rows: ending other
  * children's sittings adds no row to it. Before it was stored by the sitting's key, every screen
  * that showed "awaiting evaluation" derived which attempts were pending for every sitting to keep
- * one, 8,425,707 pages a read at 1x (QP-SITTING-READ, 2026-11-26).
+ * one, 8,425,707 pages a read at 1x (QP-SITTING-READ, 2026-11-26). So are the result page's read of
+ * a sitting (`reviewOf`: each item session at its latest attempt, its credit and its marks) and
+ * the player's read of its state (`sessionsOf`: each session's control, openness and counted
+ * attempts): each attempt's credit is the grade's stored row, and the Delivery level's
+ * `LatestAttempt`, `CountedAttempt`, `CompletedSession` and `ItemSessionOpen` are stored in the
+ * learner's unit, so neither reads another child's attempts. Before, the result page totalled the
+ * credit of every attempt of the database, 16.8M pages a read at 1x, and the player derived every
+ * item session's state over 1.4M attempts at each question move (QP-SITTING-READ, X6).
  *
  * The work is PostgreSQL's own count, which no load moves: the read's statement as its login's
  * served file holds it (the planning budget's reading, `@qti-pie/plan-budget/served.ts`), run
@@ -119,12 +126,17 @@ const scannedRows = (node: PlanNode): number =>
   (node.Plans ?? []).reduce((sum, child) => sum + scannedRows(child), 0);
 
 /**
+ * The reads whose counted work this file holds.
+ */
+type CountedRead = "awaitingEvaluationsOf" | "reviewOf" | "sessionsOf";
+
+/**
  * A read's one statement, as the result suite's served file holds it.
  *
  * @param read - The read's name in the suite's workload.
  * @returns Its text.
  */
-const servedStatement = (read: "awaitingEvaluationsOf" | "sessionsOf"): string => {
+const servedStatement = (read: CountedRead): string => {
   const action = actionsOf(path.join(resultMigrations, "qti"), "result_suite", [], new Map()).find(
     ({ action: name }) => name.endsWith(`.${read}`),
   );
@@ -136,14 +148,14 @@ const servedStatement = (read: "awaitingEvaluationsOf" | "sessionsOf"): string =
 };
 
 /**
- * The rows a read's scans return for `child`, on the file's copy of the result database, as a
- * grizzle session plans it.
+ * The rows a read's scans return for its parameters, on the file's copy of the result database,
+ * as a grizzle session plans it.
  *
  * @param read - The read's name in the suite's workload.
- * @param child - The child whose rows it reads.
+ * @param params - Its parameters' values in its statement's order, the child's first.
  * @returns The rows its scans returned.
  */
-const scannedRowsOf = (read: "awaitingEvaluationsOf" | "sessionsOf", child: string) =>
+const scannedRowsOf = (read: CountedRead, params: readonly string[]) =>
   Effect.acquireUseRelease(
     migrationClientOf(`${resultDatabaseOf(Option.getOrThrow(lease))}_${file}`).pipe(
       Effect.provide(
@@ -159,7 +171,7 @@ const scannedRowsOf = (read: "awaitingEvaluationsOf" | "sessionsOf", child: stri
         await client.query("SET LOCAL plan_cache_mode = force_generic_plan");
         await client.query(`PREPARE member_reads AS ${servedStatement(read)}`);
         const explained = await client.query<QueryResultRow>(
-          `EXPLAIN (ANALYZE, FORMAT JSON) EXECUTE member_reads(${client.escapeLiteral(child)})`,
+          `EXPLAIN (ANALYZE, FORMAT JSON) EXECUTE member_reads(${params.map((param) => client.escapeLiteral(param)).join(", ")})`,
         );
         await client.query("ROLLBACK");
 
@@ -220,7 +232,7 @@ const measuredSitting = (test: string) =>
     const sessions = [...(yield* db.workload.sessionsOf.once({ facts: {}, params: { child } }))]
       .length;
 
-    return { rows: yield* scannedRowsOf("sessionsOf", child), sessions } as const;
+    return { rows: yield* scannedRowsOf("sessionsOf", [child]), sessions } as const;
   });
 
 /**
@@ -293,26 +305,36 @@ describe.skipIf(Option.isNone(lease))("a sitting's reads, by key", () => {
         }),
       );
 
-      it.effect("reads a child's sittings awaiting evaluation in no more rows as others end", () =>
-        Effect.gen(function* awaiting() {
-          yield* publish;
-          const child = `awaiting-reads-${run}`;
-          yield* endedSitting(child);
+      it.effect(
+        "reads a child's ended sitting, its review, its sessions' state and whether it awaits evaluation, in no more rows as others end",
+        () =>
+          Effect.gen(function* ended() {
+            yield* publish;
+            const child = `ended-reads-${run}`;
+            yield* endedSitting(child);
 
-          const alone = yield* scannedRowsOf("awaitingEvaluationsOf", child);
+            const reads = [
+              ["awaitingEvaluationsOf", [child]],
+              ["reviewOf", [child, "1"]],
+              ["sessionsOf", [child]],
+            ] as const;
+            const counted = Effect.forEach(reads, ([read, params]) => scannedRowsOf(read, params));
+            const alone = yield* counted;
 
-          for (const item of choiceItems) {
-            yield* endedSitting(`awaiting-reads-${run}-${item}`);
-          }
+            for (const item of choiceItems) {
+              yield* endedSitting(`ended-reads-${run}-${item}`);
+            }
 
-          const among = yield* scannedRowsOf("awaitingEvaluationsOf", child);
+            const among = yield* counted;
 
-          assert.isAtMost(
-            among,
-            alone,
-            `rows read: ${String(among)} beside ${String(choiceItems.length)} other ended sittings, ${String(alone)} alone`,
-          );
-        }),
+            for (const [i, [read]] of reads.entries()) {
+              assert.isAtMost(
+                among[i] ?? Number.POSITIVE_INFINITY,
+                alone[i] ?? 0,
+                `${read}: rows read ${String(among[i])} beside ${String(choiceItems.length)} other ended sittings, ${String(alone[i])} alone`,
+              );
+            }
+          }),
       );
     },
   );

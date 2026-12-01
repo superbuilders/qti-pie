@@ -1,5 +1,5 @@
 /**
- * An item session's attempts as QTI counts them, derived and never stored, at the Delivery level
+ * An item session's attempts as QTI counts them, derived and never written, at the Delivery level
  * over the ledger: which attempts the built-in `numAttempts` counts, and which adaptive item
  * sessions are complete. Whether a session takes another attempt reads these two, under the control
  * it is delivered under (`#ledger/session-control.ts`).
