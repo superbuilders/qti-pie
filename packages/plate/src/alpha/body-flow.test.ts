@@ -478,49 +478,95 @@ const HOSTILE_CASES = Array.from(
 const hostileSituations = ["flow", "no flow"] as const;
 
 /**
- * A character reference that names no XML character: past Unicode, a surrogate, the null
- * character, or one with no digits.
+ * What makes an item ill-formed: a character reference that names no XML character (past Unicode,
+ * a surrogate, the null character, one with no digits), in an attribute or in text; a `<` that
+ * opens nothing, bare in text or cutting a tag inside an attribute's value; or a comment, CDATA
+ * section or processing instruction that never ends. RED's and COLD's inputs on a7e115cf are
+ * among them.
  */
-const illFormed = ["&#1114112;", "&#x110000;", "&#xD800;", "&#0;", "&#x;"] as const;
+const flaws = [
+  "reference past Unicode in an attribute",
+  "hexadecimal reference past Unicode in an attribute",
+  "surrogate reference in an attribute",
+  "null reference in an attribute",
+  "reference with no digits in an attribute",
+  "reference past Unicode in text",
+  "bare < in text",
+  "< in an attribute's value",
+  "unended comment",
+  "unended CDATA section",
+  "unended instruction",
+] as const;
 
 /**
- * Where an ill-formed reference stands: in an attribute of the body, or of a catalog no part
- * names.
+ * Where a flaw stands: in the body, or in the catalogs after it.
  */
-const illPlaces = ["body", "catalog"] as const;
+const flawPlaces = ["body", "catalog"] as const;
+
+/**
+ * The bodies a flaw is put in: one of each place an interaction stands.
+ */
+const flawedPlaces = ["child", "cell", "paragraph"] as const;
 
 /**
  * One ill-formed item.
  */
 interface Ill {
-  readonly at: (typeof illPlaces)[number];
-  readonly reference: (typeof illFormed)[number];
+  readonly at: (typeof flawPlaces)[number];
+  readonly flaw: (typeof flaws)[number];
+  readonly place: (typeof flawedPlaces)[number];
 }
 
 /**
  * An ill-formed item.
  */
 const drawnIll: Gen<Ill> = (source) => ({
-  at: source.draw(element(illPlaces)),
-  reference: source.draw(element(illFormed)),
+  at: source.draw(element(flawPlaces)),
+  flaw: source.draw(element(flaws)),
+  place: source.draw(element(flawedPlaces)),
 });
 
 /**
  * The items {@link drawnIll} draws.
  */
-const ILL_CASES = illFormed.length * illPlaces.length;
+const ILL_CASES = flaws.length * flawPlaces.length * flawedPlaces.length;
 
 /**
- * The item an ill-formed reference stands in.
+ * The markup of a flaw, an element of its own.
+ */
+const flawOf = (flaw: (typeof flaws)[number]): string =>
+  flaw === "reference past Unicode in an attribute"
+    ? '<span title="&#1114112;">x</span>'
+    : flaw === "hexadecimal reference past Unicode in an attribute"
+      ? '<span title="&#x110000;">x</span>'
+      : flaw === "surrogate reference in an attribute"
+        ? '<span title="&#xD800;">x</span>'
+        : flaw === "null reference in an attribute"
+          ? '<span title="&#0;">x</span>'
+          : flaw === "reference with no digits in an attribute"
+            ? '<span title="&#x;">x</span>'
+            : flaw === "reference past Unicode in text"
+              ? "<span>&#1114112;</span>"
+              : flaw === "bare < in text"
+                ? "<span>3 < 4</span>"
+                : flaw === "< in an attribute's value"
+                  ? '<span title="a<b">x</span>'
+                  : flaw === "unended comment"
+                    ? "<span>x</span><!-- never ended"
+                    : flaw === "unended CDATA section"
+                      ? "<span>x</span><![CDATA[ never ended"
+                      : "<span>x</span><?pi never ended";
+
+/**
+ * The item a flaw stands in: a well-formed body of the space with the flaw added in its body or
+ * after its catalogs.
  */
 const illItemOf = (ill: Ill): string => {
-  const item = itemOf(plain, placedOf(plain));
+  const body: Body = { ...plain, place: ill.place };
+  const item = itemOf(body, placedOf(body));
   return ill.at === "body"
-    ? item.replace('data-catalog-idref="audio-stem"', `data-catalog-idref="${ill.reference}"`)
-    : item.replace(
-        "</qti-catalog-info>",
-        `<qti-catalog id="${ill.reference}"/></qti-catalog-info>`,
-      );
+    ? item.replace("</qti-item-body>", `${flawOf(ill.flaw)}</qti-item-body>`)
+    : item.replace("</qti-catalog-info>", `</qti-catalog-info>${flawOf(ill.flaw)}`);
 };
 
 /**
@@ -573,22 +619,57 @@ const refusedOf = (delivery: (typeof refusedDeliveries)[number]): unknown => ({
 });
 
 /**
- * The size of a hostile body the budget reads.
+ * The sizes a hostile body is read at: a quarter of the largest, and the largest. A read linear in
+ * the body spends four times the CPU on the larger; a read quadratic in it, sixteen times.
  */
-const hostileSize = 200_000;
+const hostileSizes = [50_000, 200_000] as const;
 
 /**
- * The CPU a read of a {@link hostileSize}-character body may spend, in milliseconds, once the
- * reader is compiled. A linear read makes one pass over the item into tokens and walks them a
- * bounded number of times: 15 to 20 ms for the costliest kinds (200 KB of open tags, of nested
- * blocks) on cassowary, 65 ms for the first read before the scanner is compiled. The bound is
- * above both, while a read quadratic in the body spends seconds (8.6 s for 200 KB of `<?`, RED
- * a7e115cf).
+ * The most a read of the larger hostile body may cost against the smaller, as a ratio of their CPU.
+ *
+ * @limitKind derived
+ * @owner this suite (plate/alpha/body-flow/linear)
+ * @unit ratio of CPU milliseconds, the larger body's to the smaller's
+ * @scope one hostile kind, each size read three times after a read of each to compile the reader,
+ *   the least CPU of the three counted
+ * @derivation A linear read of a body four times as large costs four times as much (ratio 4); a
+ *   quadratic one, sixteen. Six is the linear ratio with half again for a collection or a cache
+ *   miss that lands in one read and not the other, and still well under the quadratic sixteen, so
+ *   the law passes on any machine for a linear read and fails on any machine for a quadratic one.
+ * @from {@link hostileSizes}
  */
-const hostileBudget = 100;
+const linearRatio = 6;
 
 /**
- * The kinds of hostile body: each repeats its piece to {@link hostileSize}.
+ * The floor under the smaller read's CPU, so a read too fast to time well (a kind the reader stops
+ * at once) is held only by {@link hostileCeiling}.
+ *
+ * @limitKind derived
+ * @owner this suite (plate/alpha/body-flow/linear)
+ * @unit milliseconds of CPU
+ * @scope the smaller body's read of one hostile kind
+ * @derivation Below a millisecond a CPU reading is mostly the clock's own grain (Node's
+ *   process.cpuUsage counts microseconds, the scheduler's tick is coarser), so a ratio over it says
+ *   nothing; one millisecond is where a read's own work dominates the reading.
+ */
+const timedFloor = 1;
+
+/**
+ * The most CPU a read of the larger hostile body may spend: a backstop that holds the read to
+ * seconds, never a verdict on the machine.
+ *
+ * @limitKind derived
+ * @owner this suite (plate/alpha/body-flow/linear)
+ * @unit milliseconds of CPU
+ * @scope the larger body's read of one hostile kind
+ * @derivation A linear read of 200 KB is tens of milliseconds on any machine the suites run on;
+ *   the quadratic reader this law replaced spent 8.6 s on 200 KB of `<?` (RED a7e115cf). One second
+ *   separates them with room for a machine ten times slower.
+ */
+const hostileCeiling = 1000;
+
+/**
+ * The kinds of hostile body: each repeats its piece to a size of {@link hostileSizes}.
  */
 const hostileKinds = [
   "<?",
@@ -721,35 +802,35 @@ describe("Alpha's body flow", () => {
       ),
   );
 
-  it.effect(
-    `has none where a character reference names no XML character: ${String(ILL_CASES)} items`,
-    (ctx) =>
-      Effect.andThen(
-        boxHolds(drawnIll, ILL_CASES),
-        searched(
-          ctx,
-          exhaust(
-            {
-              box: "every reference past Unicode, to a surrogate, to the null character or with no digits, in an attribute of the body or of a catalog no part names",
-              caseHang: Duration.seconds(30),
-              coverage: requiredInSpace<"no flow">(["no flow"] as const),
-              generator: drawnIll,
-              literal: Formatter.format,
-              oracle: {
-                kind: "specification",
-                name: "XML 1.0 Char: a reference names a character",
-              },
-              suite: "plate/alpha/body-flow/ill-formed",
+  it.effect(`has none where the item is ill-formed: ${String(ILL_CASES)} items`, (ctx) =>
+    Effect.andThen(
+      boxHolds(drawnIll, ILL_CASES),
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "every body of a stem and an interaction as a body child, in a table cell or as a text entry in a paragraph, with a reference naming no XML character in an attribute or in text, a bare < in text or in an attribute's value, or a comment, CDATA section or instruction that never ends, in its body or after its catalogs",
+            caseHang: Duration.seconds(30),
+            coverage: requiredInSpace<"no flow">(["no flow"] as const),
+            generator: drawnIll,
+            literal: Formatter.format,
+            oracle: {
+              kind: "specification",
+              name: "XML 1.0 well-formedness: Char, AttValue, CharData and the sections that must end",
             },
-            (ill, c) =>
-              Effect.sync(() => {
-                c.note("no flow");
+            suite: "plate/alpha/body-flow/ill-formed",
+          },
+          (ill, c) =>
+            Effect.sync(() => {
+              const body: Body = { ...plain, place: ill.place };
+              c.note("no flow");
 
-                assert.strictEqual(bodyFlow(illItemOf(ill)), undefined);
-              }),
-          ),
+              assert.deepStrictEqual(bodyFlow(itemOf(body, placedOf(body))), flowOf(body));
+              assert.strictEqual(bodyFlow(illItemOf(ill)), undefined);
+            }),
         ),
       ),
+    ),
   );
 
   it.effect(
@@ -788,37 +869,51 @@ describe("Alpha's body flow", () => {
   );
 
   it.effect(
-    `reads a hostile ${String(hostileSize)}-character body of every kind within ${String(hostileBudget)} ms of CPU, once compiled: ${String(hostileKinds.length)} bodies`,
+    `reads a hostile body of every kind in time linear in its size: ${String(hostileKinds.length)} kinds`,
     (ctx) =>
-      Effect.andThen(
-        Effect.sync(() => bodyFlow(itemOf(plain, placedOf(plain)))),
-        searched(
-          ctx,
-          exhaust(
-            {
-              box: "a body of 200,000 characters of an unclosed instruction, comment, CDATA section or declaration, an open quote, an attribute with no value, a bare ampersand, an unclosed tag, nested blocks, feedback heads or body heads, after one interaction",
-              caseHang: Duration.seconds(30),
-              coverage: requiredInSpace<"read">(["read"] as const),
-              generator: (source) => source.draw(element(hostileKinds)),
-              literal: Formatter.format,
-              oracle: { kind: "universal", name: "a linear read of the markup" },
-              suite: "plate/alpha/body-flow/linear",
-            },
-            (kind, c) =>
-              Effect.gen(function* linearRead() {
-                bodyFlow(hostileItemOf(kind, hostileSize / 10));
-                const item = hostileItemOf(kind, hostileSize);
-                const meter = yield* cpuMeter;
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "a body of 50,000 and of 200,000 characters of an unclosed instruction, comment, CDATA section or declaration, an open quote, an attribute with no value, a bare ampersand, an unclosed tag, nested blocks, feedback heads or body heads, after one interaction",
+            caseHang: Duration.seconds(60),
+            coverage: requiredInSpace<"read">(["read"] as const),
+            generator: (source) => source.draw(element(hostileKinds)),
+            literal: Formatter.format,
+            oracle: { kind: "universal", name: "a read linear in the markup" },
+            suite: "plate/alpha/body-flow/linear",
+          },
+          (kind, c) =>
+            Effect.gen(function* linearRead() {
+              const [smaller, larger] = hostileSizes.map((size) => hostileItemOf(kind, size));
+              const readAll = (item: string): void => {
                 bodyFlow(item);
                 catalogsNamedIn(item);
                 spokenCards(item, new Set([stemCatalog]));
-                const spent = yield* meter;
+              };
+              const leastOfThree = (item: string) =>
+                Effect.gen(function* leastCpu() {
+                  readAll(item);
+                  let least = Number.POSITIVE_INFINITY;
+                  for (let run = 0; run < 3; run += 1) {
+                    const meter = yield* cpuMeter;
+                    readAll(item);
+                    least = Math.min(least, yield* meter);
+                  }
+                  return least;
+                });
+              const small = yield* leastOfThree(smaller ?? "");
+              const large = yield* leastOfThree(larger ?? "");
 
-                c.note("read");
+              c.note("read");
 
-                assert.isBelow(spent, hostileBudget, `CPU, in ms, for 200 KB of ${kind}`);
-              }),
-          ),
+              assert.isBelow(
+                large / Math.max(small, timedFloor),
+                linearRatio,
+                `CPU of 200 KB over 50 KB of ${kind}: ${String(large)} ms over ${String(small)} ms`,
+              );
+              assert.isBelow(large, hostileCeiling, `CPU, in ms, for 200 KB of ${kind}`);
+            }),
         ),
       ),
   );
