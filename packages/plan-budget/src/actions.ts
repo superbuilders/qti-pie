@@ -70,19 +70,11 @@ const sampleEveryMs = 1;
 const watchEveryMs = 2;
 
 /**
- * Where a measurement ended: every call completed, or a call stopped by its watchdog, past its bar
- * on a CPU: in the preparation or the warming, a call over the composition's call bar, so the
- * action's own call was never reached, or the action's own calls over the action's bar. A stopped
- * measurement is over its bar whatever its other numbers say.
+ * The part of a measurement a watchdog stopped: the preparation, past the composition's call bar,
+ * or the warming, past it too, so the action's own call was never reached; or the action's own
+ * calls, past the action's bar, so the action never finished.
  */
-export type Ended =
-  | { readonly kind: "completed" }
-  | {
-      readonly kind: "stopped";
-      readonly during: "act" | "prepare" | "warm";
-      readonly call: string;
-      readonly cpuMs: number;
-    };
+export type StoppedPart = "act" | "prepare" | "warm";
 
 /**
  * How a call a declaration makes is run: as it is outside a measurement (a seed, a publish); inside
@@ -215,9 +207,17 @@ interface StatementSums {
 }
 
 /**
- * One student action's measurement at one population.
+ * One student action at one population, as its measurement ended: measured, every call completed,
+ * or stopped by a watchdog, of which only the stop is known.
  */
-export interface ActionRecord {
+export type ActionRecord = MeasuredRecord | StoppedRecord;
+
+/**
+ * A student action measured at one population: every call of its preparation, its warming and its
+ * own completed.
+ */
+export interface MeasuredRecord {
+  readonly kind: "measured";
   readonly action: string;
   readonly scale: string;
   readonly child: string;
@@ -249,12 +249,51 @@ export interface ActionRecord {
   readonly samples: number;
   readonly load: number;
   readonly pid: number;
-  /**
-   * Where it ended; a stop in the preparation or the warming measured no action, its numbers the
-   * stopped call's CPU and nothing else.
-   */
-  readonly ended: Ended;
 }
+
+/**
+ * A student action whose measurement a watchdog stopped, over its bar whatever else is true: the
+ * part and the call stopped and the call's CPU at the stop, and nothing measured, for in the
+ * preparation or the warming the action never ran, and in its own calls it never finished.
+ */
+export interface StoppedRecord {
+  readonly kind: "stopped";
+  readonly action: string;
+  readonly scale: string;
+  readonly child: string;
+  readonly during: StoppedPart;
+  readonly call: string;
+  /**
+   * The stopped call's backend's on-CPU milliseconds at the stop: from the call's start (its
+   * backend's fork where it connects it) in the preparation or the warming; over the action's own
+   * calls, as a measured record's, in the action.
+   */
+  readonly cpuMs: number;
+  readonly load: number;
+}
+
+/**
+ * The record of a stop: what is known of a stopped measurement, and nothing else.
+ *
+ * @param measured - The action, the population's label and the child.
+ * @param stop - The stop.
+ * @param load - The machine's load at the stop's record.
+ * @returns The record.
+ */
+export const stoppedRecordOf = (
+  measured: { readonly action: string; readonly scale: string; readonly child: string },
+  stop: StopAt,
+  load: number,
+): StoppedRecord => ({
+  action: measured.action,
+  call: stop.call,
+  child: measured.child,
+  cpuMs: stop.cpuMs,
+  during: stop.during,
+  kind: "stopped",
+  load,
+  scale: measured.scale,
+});
 
 /**
  * The sums now: one row, as an aggregate with no grouping always answers.
@@ -319,13 +358,13 @@ const noBackends: ReadonlySet<number> = new Set();
  */
 type Part<A> =
   | { readonly kind: "done"; readonly value: A }
-  | { readonly kind: "stopped"; readonly record: ActionRecord };
+  | { readonly kind: "stopped"; readonly record: StoppedRecord };
 
 /**
  * The stop a watchdog made, where it made one.
  */
-interface StopAt {
-  readonly during: "act" | "prepare" | "warm";
+export interface StopAt {
+  readonly during: StoppedPart;
   readonly call: string;
   readonly cpuMs: number;
 }
@@ -400,9 +439,9 @@ const watcherOf =
  * One student action measured at one population (see the module's header): the child readied on a
  * connection of its own, then the action on a fresh one. Every call of the preparation and the
  * warming is held to `callBarMs` of its backend's CPU, and the action's own calls together to the
- * action's bar, each stopped past it (`Ended`), so a measurement takes at most about its bars. A
- * call of either that fails otherwise, a write not accepted with its effect among them, fails the
- * measurement, naming the action: a timing of nothing is never a record.
+ * action's bar, each stopped past it (a {@link StoppedRecord}), so a measurement takes at most about
+ * its bars. A call of either that fails otherwise, a write not accepted with its effect among them,
+ * fails the measurement, naming the action: a timing of nothing is never a record.
  *
  * @param subject - What it measures in.
  * @param action - The action.
@@ -427,23 +466,8 @@ export const measureAction = <R, E>(
     const stopped = (at: StopAt) => {
       stop = at;
     };
-    const stoppedRecord = (at: StopAt): ActionRecord => ({
-      action: action.name,
-      child,
-      cpuMs: at.cpuMs,
-      ended: { call: at.call, cpuMs: at.cpuMs, during: at.during, kind: "stopped" },
-      execMs: 0,
-      load: loadNow(),
-      pages: 0,
-      pid: 0,
-      planMs: 0,
-      queuedMs: 0,
-      samples: 0,
-      scale,
-      statements: 0,
-      waits: {},
-      wallMs: 0,
-    });
+    const stoppedRecord = (at: StopAt): StoppedRecord =>
+      stoppedRecordOf({ action: action.name, child, scale }, at, loadNow());
     /**
      * A part's failure as the measurement's: its stop's record where its watchdog stopped it,
      * else the failure.
@@ -574,19 +598,24 @@ export const measureAction = <R, E>(
         }
 
         const scheduled = scheduledOf(backend.pid);
-        const after = yield* sumsOf(subject.statistics, subject.database);
-
         const cpuMs = cpuMsBetween(from, scheduled);
+
+        if (acted.kind === "stopped") {
+          return stoppedRecordOf(
+            { action: action.name, child, scale },
+            { call: acted.call, cpuMs, during: "act" },
+            loadNow(),
+          );
+        }
+
+        const after = yield* sumsOf(subject.statistics, subject.database);
 
         return {
           action: action.name,
           child,
           cpuMs,
-          ended:
-            acted.kind === "done"
-              ? { kind: "completed" }
-              : { call: acted.call, cpuMs, during: "act", kind: "stopped" },
           execMs: after.execMs - before.execMs,
+          kind: "measured",
           load: loadNow(),
           pages: after.pages - before.pages,
           pid: backend.pid,
@@ -597,7 +626,7 @@ export const measureAction = <R, E>(
           statements: after.calls - before.calls,
           waits: Object.fromEntries(waits),
           wallMs,
-        } satisfies ActionRecord;
+        } satisfies MeasuredRecord;
       }),
     );
   }).pipe(

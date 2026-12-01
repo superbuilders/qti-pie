@@ -37,7 +37,8 @@ import { installFresh } from "#plan-budget/install.ts";
 import { measureMemory, memoryReasonOf } from "#plan-budget/memory.ts";
 import type { Connections } from "#plan-budget/plans.ts";
 import { keepSummary, writeBacklog } from "#plan-budget/report.ts";
-import { verdictOf } from "#plan-budget/run-actions.ts";
+import { partNames, verdictOf } from "#plan-budget/run-actions.ts";
+import type { ScaleVerdict } from "#plan-budget/run-actions.ts";
 import { writePlanTable } from "#plan-budget/table.ts";
 
 /**
@@ -195,25 +196,50 @@ const install = (config: string) =>
   });
 
 /**
- * What a verdict reads of a second check's record.
+ * What a verdict reads of a second check's record: a measured one's numbers, or a stopped one's
+ * stop.
  */
-const MeasuredSchema = Schema.Struct({
-  action: Schema.String,
-  cpuMs: Schema.Number,
-  ended: Schema.Union([
-    Schema.Struct({ kind: Schema.Literal("completed") }),
-    Schema.Struct({
-      call: Schema.String,
-      cpuMs: Schema.Number,
-      during: Schema.Literals(["act", "prepare", "warm"]),
-      kind: Schema.Literal("stopped"),
-    }),
-  ]),
-  pages: Schema.Number,
-  size: Schema.Number,
-  waits: Schema.Record(Schema.String, Schema.Number),
-  wallMs: Schema.Number,
-});
+const MeasuredSchema = Schema.Union([
+  Schema.Struct({
+    action: Schema.String,
+    cpuMs: Schema.Number,
+    kind: Schema.Literal("measured"),
+    pages: Schema.Number,
+    size: Schema.Number,
+    waits: Schema.Record(Schema.String, Schema.Number),
+    wallMs: Schema.Number,
+  }),
+  Schema.Struct({
+    action: Schema.String,
+    call: Schema.String,
+    cpuMs: Schema.Number,
+    during: Schema.Literals(["act", "prepare", "warm"]),
+    kind: Schema.Literal("stopped"),
+    size: Schema.Number,
+  }),
+]);
+
+/**
+ * A scale of a verdict as a line names it: a measured one's numbers, as `measured` writes them, or
+ * a stopped one's stop.
+ *
+ * @param scale - The scale's verdict.
+ * @param measured - A measured scale's numbers.
+ * @returns The text.
+ */
+const scaleText = (
+  scale: ScaleVerdict,
+  measured: (scale: Extract<ScaleVerdict, { readonly kind: "measured" }>) => string,
+): string => {
+  switch (scale.kind) {
+    case "measured": {
+      return `${String(scale.scale)}x ${measured(scale)}`;
+    }
+    case "stopped": {
+      return `${String(scale.scale)}x stopped in its ${partNames[scale.during]} ${scale.call} at ${scale.cpuMs.toFixed(1)} ms`;
+    }
+  }
+};
 
 /**
  * A record's line, decoded.
@@ -245,7 +271,7 @@ const verdicts = (files: readonly string[], bars: readonly string[]) =>
 
     for (const verdict of judged) {
       yield* Effect.logInfo(
-        `${verdict.verdict === "pass" ? "pass" : "FAIL"} ${verdict.action}: slope ${verdict.slope.toFixed(2)}; ${verdict.byScale.map(({ cpuMs, leastCpuMs, pages, scale }) => `${String(scale)}x ${cpuMs.toFixed(1)} ms (least ${leastCpuMs.toFixed(1)}) ${String(pages)} pages`).join(", ")}; ${verdict.reasons.join("; ") || "within its bar, flat"}`,
+        `${verdict.verdict === "pass" ? "pass" : "FAIL"} ${verdict.action}: slope ${verdict.slope.toFixed(2)}; ${verdict.byScale.map((scale) => scaleText(scale, ({ cpuMs, leastCpuMs, pages }) => `${cpuMs.toFixed(1)} ms (least ${leastCpuMs.toFixed(1)}) ${String(pages)} pages`)).join(", ")}; ${verdict.reasons.join("; ") || "within its bar, flat"}`,
       );
     }
 
@@ -258,7 +284,7 @@ const verdicts = (files: readonly string[], bars: readonly string[]) =>
         composition: values.composition,
         failing: failed.map(({ action, byScale, reasons, slope }) => ({
           action,
-          reason: `${reasons.join("; ")} (first connection's CPU, least of the repeats, pages: ${byScale.map(({ cpuMs, leastCpuMs, pages, scale }) => `${String(scale)}x ${cpuMs.toFixed(0)} ms, ${leastCpuMs.toFixed(0)} ms, ${String(pages)} pages`).join("; ")}; slope ${slope.toFixed(2)})`,
+          reason: `${reasons.join("; ")} (first connection's CPU, least of the repeats, pages: ${byScale.map((scale) => scaleText(scale, ({ cpuMs, leastCpuMs, pages }) => `${cpuMs.toFixed(0)} ms, ${leastCpuMs.toFixed(0)} ms, ${String(pages)} pages`)).join("; ")}; slope ${slope.toFixed(2)})`,
         })),
         load: loadNow(),
         measured: judged.length,

@@ -13,8 +13,8 @@ import { measureAction } from "#plan-budget/actions.ts";
 import type {
   ActionMeasureFailed,
   ActionRecord,
-  Ended,
   ActionsSubject,
+  StoppedPart,
   StudentAction,
   StudentCallFailed,
 } from "#plan-budget/actions.ts";
@@ -96,26 +96,44 @@ export interface ActionVerdict {
   readonly barMs: number;
   readonly verdict: "fail" | "pass";
   readonly reasons: readonly string[];
+  /**
+   * The pages' log-log slope over the scales whose first connection was measured.
+   */
   readonly slope: number;
-  readonly byScale: readonly {
-    readonly scale: number;
-    /**
-     * The first fresh connection's CPU at the scale: the bar's number.
-     */
-    readonly cpuMs: number;
-    /**
-     * The least CPU of the scale's repeats, beside it.
-     */
-    readonly leastCpuMs: number;
-    readonly pages: number;
-    readonly wallMs: number;
-    readonly waits: Readonly<Record<string, number>>;
-    /**
-     * Where the first fresh connection's measurement ended: a stop is over the bar.
-     */
-    readonly ended: Ended;
-  }[];
+  readonly byScale: readonly ScaleVerdict[];
 }
+
+/**
+ * One scale of an action's verdict, as its first fresh connection's measurement ended: measured,
+ * with the least of the scale's measured repeats beside it, or stopped, of which only the stop is
+ * known.
+ */
+export type ScaleVerdict =
+  | {
+      readonly kind: "measured";
+      readonly scale: number;
+      /**
+       * The first fresh connection's CPU at the scale: the bar's number.
+       */
+      readonly cpuMs: number;
+      /**
+       * The least CPU of the scale's measured repeats, beside it.
+       */
+      readonly leastCpuMs: number;
+      readonly pages: number;
+      readonly wallMs: number;
+      readonly waits: Readonly<Record<string, number>>;
+    }
+  | {
+      readonly kind: "stopped";
+      readonly scale: number;
+      readonly during: StoppedPart;
+      readonly call: string;
+      /**
+       * The stopped call's CPU at the stop.
+       */
+      readonly cpuMs: number;
+    };
 
 /**
  * The prefix of every copied unit, before its copy's number.
@@ -143,37 +161,149 @@ const copiesAt = <R, E>(composition: ActionsComposition<R, E>, scale: number): n
   Math.max(0, Math.ceil((scale * composition.unitsAt1x) / composition.seedUnits) - 1);
 
 /**
- * One measured record, as a verdict reads it: the action, the population's size, and the action's
- * CPU, pages, wall time and waits there.
+ * One record, as a verdict reads it: the action and the population's size, and the action's CPU,
+ * pages, wall time and waits there where it was measured, or the stop where it was stopped.
  */
-export interface MeasuredAt {
-  readonly action: string;
-  readonly size: number;
-  readonly cpuMs: number;
-  readonly pages: number;
-  readonly wallMs: number;
-  readonly waits: Readonly<Record<string, number>>;
-  readonly ended: Ended;
-}
+export type MeasuredAt =
+  | {
+      readonly kind: "measured";
+      readonly action: string;
+      readonly size: number;
+      readonly cpuMs: number;
+      readonly pages: number;
+      readonly wallMs: number;
+      readonly waits: Readonly<Record<string, number>>;
+    }
+  | {
+      readonly kind: "stopped";
+      readonly action: string;
+      readonly size: number;
+      readonly during: StoppedPart;
+      readonly call: string;
+      readonly cpuMs: number;
+    };
 
 /**
  * The part of a measurement a stop was in, as a reason names it.
  */
-const partNames = {
+export const partNames = {
   act: "own call",
   prepare: "preparation's call",
   warm: "warming call",
 } as const;
 
 /**
- * An action's verdict over the scales it was measured at, in order of scale: at each, the first
- * fresh connection's CPU, the bar's number (edullm-bd, 2026-11-23), with the least of its repeats
- * beside it, and the least pages and wall time; over them, the pages' log-log slope; a reason for
- * every scale whose first connection is over its bar or was stopped (a stopped measurement is over
- * its bar, its CPU the watchdog's reading), and for a slope past the descents' bound.
+ * What a stop in each part left of the action, as a log line says it.
+ */
+const partOutcomes = {
+  act: "the action did not finish",
+  prepare: "the action did not run",
+  warm: "the action did not run",
+} as const;
+
+/**
+ * A record's log line: a measured record's numbers, or a stopped one's part, call and CPU at the
+ * stop, against the bar that part is held to, and what the stop left of the action.
+ *
+ * @param composition - The composition's name.
+ * @param record - The record.
+ * @param bars - The action's bar, which its own calls are held to, and the call bar, which each
+ *   call of its preparation and warming is.
+ * @returns The line.
+ */
+export const recordLine = (
+  composition: string,
+  record: ActionRecord,
+  bars: { readonly actionMs: number; readonly callMs: number },
+): string => {
+  const at = `${composition} ${record.action} at ${record.scale}`;
+
+  switch (record.kind) {
+    case "measured": {
+      return `${at}: CPU ${record.cpuMs.toFixed(1)} ms (bar ${String(bars.actionMs)}), wall ${record.wallMs.toFixed(1)} ms, ${String(record.pages)} pages, ${String(record.statements)} statements, waits ${JSON.stringify(record.waits)}`;
+    }
+    case "stopped": {
+      return `${at}: STOPPED in its ${partNames[record.during]} ${record.call} at ${record.cpuMs.toFixed(1)} ms CPU (bar ${String(record.during === "act" ? bars.actionMs : bars.callMs)}); ${partOutcomes[record.during]}`;
+    }
+  }
+};
+
+/**
+ * One scale's verdict from its records, in the order they were measured: the first fresh
+ * connection's ending, the bar's number (edullm-bd, 2026-11-23); where it was measured, the least
+ * CPU, pages and wall time of the scale's measured repeats beside it, a stopped repeat measuring
+ * nothing.
+ *
+ * @param runs - The scale's records, the first measured first.
+ * @returns The scale's verdict.
+ */
+const scaleVerdictOf = (runs: Arr.NonEmptyReadonlyArray<MeasuredAt>): ScaleVerdict => {
+  const first = Arr.headNonEmpty(runs);
+
+  switch (first.kind) {
+    case "stopped": {
+      return {
+        call: first.call,
+        cpuMs: first.cpuMs,
+        during: first.during,
+        kind: "stopped",
+        scale: first.size,
+      };
+    }
+    case "measured": {
+      const measured = Arr.prepend(
+        Arr.filter(Arr.tailNonEmpty(runs), (run) => run.kind === "measured"),
+        first,
+      );
+      const least = (of: (run: (typeof measured)[number]) => number) =>
+        Arr.reduce(measured, of(first), (smallest, run) => Math.min(smallest, of(run)));
+
+      return {
+        cpuMs: first.cpuMs,
+        kind: "measured",
+        leastCpuMs: least(({ cpuMs }) => cpuMs),
+        pages: least(({ pages }) => pages),
+        scale: first.size,
+        waits: Arr.lastNonEmpty(measured).waits,
+        wallMs: least(({ wallMs }) => wallMs),
+      };
+    }
+  }
+};
+
+/**
+ * A scale's reasons to fail: its stop, a stopped measurement over its bar whatever else is true,
+ * or its first connection's CPU over the bar.
+ *
+ * @param scale - The scale's verdict.
+ * @param barMs - The action's bar.
+ * @returns Its reasons, none for a measured scale within the bar.
+ */
+const scaleReasonsOf = (scale: ScaleVerdict, barMs: number): readonly string[] => {
+  switch (scale.kind) {
+    case "stopped": {
+      return [
+        `stopped at ${String(scale.scale)}x in its ${partNames[scale.during]} ${scale.call} at ${scale.cpuMs.toFixed(1)} ms, past its bar`,
+      ];
+    }
+    case "measured": {
+      return scale.cpuMs > barMs
+        ? [
+            `${scale.cpuMs.toFixed(1)} ms of database time at ${String(scale.scale)}x, over ${String(barMs)} ms`,
+          ]
+        : [];
+    }
+  }
+};
+
+/**
+ * An action's verdict over the scales it was measured at, in order of scale (`scaleVerdictOf`);
+ * over the scales measured, the pages' log-log slope; a reason for every scale whose first
+ * connection is over its bar or was stopped (a stopped measurement is over its bar, its CPU the
+ * watchdog's reading), and for a slope past the descents' bound.
  *
  * @param action - The action, by its name and bar.
- * @param records - Every record measured, of any action, each scale's in the order it was measured.
+ * @param records - Every record, of any action, each scale's in the order it was measured.
  * @returns The verdict.
  */
 export const verdictOf = (
@@ -186,36 +316,17 @@ export const verdictOf = (
       (record) => String(record.size),
     ),
   )
-    .map((runs) => ({
-      cpuMs: Arr.headNonEmpty(runs).cpuMs,
-      ended: Arr.headNonEmpty(runs).ended,
-      leastCpuMs: Arr.reduce(runs, Number.POSITIVE_INFINITY, (least, { cpuMs }) =>
-        Math.min(least, cpuMs),
-      ),
-      pages: Arr.reduce(runs, Number.POSITIVE_INFINITY, (least, { pages }) =>
-        Math.min(least, pages),
-      ),
-      scale: Arr.headNonEmpty(runs).size,
-      waits: Arr.lastNonEmpty(runs).waits,
-      wallMs: Arr.reduce(runs, Number.POSITIVE_INFINITY, (least, { wallMs }) =>
-        Math.min(least, wallMs),
-      ),
-    }))
+    .map(scaleVerdictOf)
     .toSorted((a, b) => a.scale - b.scale);
-  const slope =
-    byScale.length > 1 ? slopeOf(byScale.map(({ pages, scale }) => ({ pages, size: scale }))) : 0;
-  const over = byScale.filter(
-    ({ cpuMs, ended }) => ended.kind === "stopped" || cpuMs > action.barMs,
+  const paged = byScale.flatMap((scale) =>
+    scale.kind === "measured" ? [{ pages: scale.pages, size: scale.scale }] : [],
   );
+  const slope = paged.length > 1 ? slopeOf(paged) : 0;
   const reasons = [
-    ...over.map(({ cpuMs, ended, scale }) =>
-      ended.kind === "stopped"
-        ? `stopped at ${String(scale)}x in its ${partNames[ended.during]} ${ended.call} at ${ended.cpuMs.toFixed(1)} ms, past its bar`
-        : `${cpuMs.toFixed(1)} ms of database time at ${String(scale)}x, over ${String(action.barMs)} ms`,
-    ),
+    ...byScale.flatMap((scale) => scaleReasonsOf(scale, action.barMs)),
     ...(slope > descentSlope
       ? [
-          `pages grow with the data: log-log slope ${slope.toFixed(2)} over ${byScale.map(({ pages, scale }) => `${String(pages)} at ${String(scale)}x`).join(", ")}, past the descents' ${descentSlope.toFixed(2)}`,
+          `pages grow with the data: log-log slope ${slope.toFixed(2)} over ${paged.map(({ pages, size }) => `${String(pages)} at ${String(size)}x`).join(", ")}, past the descents' ${descentSlope.toFixed(2)}`,
         ]
       : []),
   ];
@@ -314,7 +425,10 @@ export const measureActions = <R, E>(
               `${JSON.stringify({ composition: composition.composition, ...record, size: scale })}\n`,
             );
             yield* Effect.logInfo(
-              `${composition.composition} ${action.name} at ${String(scale)}x: CPU ${record.cpuMs.toFixed(1)} ms (bar ${String(action.barMs)}), wall ${record.wallMs.toFixed(1)} ms, ${String(record.pages)} pages, ${String(record.statements)} statements, waits ${JSON.stringify(record.waits)}`,
+              recordLine(composition.composition, record, {
+                actionMs: action.barMs,
+                callMs: composition.callBarMs,
+              }),
             );
           }
         }
