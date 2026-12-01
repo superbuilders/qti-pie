@@ -1,39 +1,39 @@
 /**
- * Alpha's rules for a mastery gate's test, the one home of each (BACK-BUTTON's contract, rules 2 to
- * 4, approved by the owner on 2026-11-30): what a gate's parts navigate and submit by its grade,
- * and that no gate's item is reviewed once submitted.
- * metis's forms are written from {@link gatePartModes}, and the check ETL holds every stored gate
- * to {@link gatePartModesRefusalsOf} and {@link gateAllowReviewRefusalsOf}, so no reader keeps a
- * second copy of a rule.
+ * Alpha's rules for a mastery gate's test, the one home of each: every gate, whatever its grade, is
+ * a normal test (Bjorn's decision, main's ruling R185, 2026-12-01, which replaces BACK-BUTTON's
+ * per-grade rules 2 to 4 of 2026-11-30): each part free within itself and submitted whole, and
+ * every item reviewable once submitted. metis's forms are written from {@link gatePartModes}, and
+ * the check ETL holds every stored gate to {@link gatePartModesRefusalsOf} and
+ * {@link gateAllowReviewRefusalsOf}, so no reader keeps a second copy of a rule.
  *
- * - **Modes by grade** ({@link gatePartModes}): Kindergarten to Grade 2 forward only, item by item
- *   (`linear` with `individual`), since those children are not trained to review their answers;
- *   Grades 3 to 8 free within each part, submitted whole (`nonlinear` with `simultaneous`). A part
- *   is read by Alpha's test-part law's one reader (`#plate/alpha/test-part-modes.ts`), and a part
- *   that law refuses (a mode missing, a pair outside the subset) is that law's fault alone: this
- *   rule judges only an admitted pair against the grade's, so one fault is one refusal.
- * - **No review** (`gate-allow-review`): every item a gate's part holds is delivered under an
- *   effective `allow-review` of false, QTI's own switch: "If set to 'false' the candidate can not
- *   review the qti-item-body or their responses once they have submitted their last attempt" (IM
- *   7.19.3). A `qti-item-session-control` "applies to all items in the scope" it is declared in,
- *   and the nearest scope that states an attribute decides it (IM 5.159.3, 5.10.5, 5.11.4), else
- *   the attribute's default, true. The attribute is an `xs:boolean`, read by plate's one lexical
- *   rule (`#plate/xs-boolean.ts`): `0` and `false` are false. Alpha's subset, as AlphaTest's
- *   delivery holds it, states review once per part: the part's own control states false
- *   (`review-allowed` where it states true or nothing), a value outside the lexical space at any
- *   scope is refused (`review-not-boolean`), and a section or item reference whose control states a
- *   value other than its part's is refused (`review-scope-disagrees`), even where the nearer value
- *   is false, so delivery and the check refuse the same documents. With none of these, every item
- *   is under false. The rule is total: a part with no item reference, or one holding a
- *   `qti-assessment-section-ref` (whose items this document does not hold), is refused, never
- *   passed having checked nothing.
+ * - **Modes** ({@link gatePartModes}): every part `nonlinear` with `simultaneous`, the one pair for
+ *   every grade. A part is read by Alpha's test-part law's one reader
+ *   (`#plate/alpha/test-part-modes.ts`), and a part that law refuses (a mode missing, a pair
+ *   outside the subset) is that law's fault alone: this rule judges only an admitted pair against
+ *   the gate's, so one fault is one refusal.
+ * - **Review** (`gate-allow-review`): every item a gate's part holds is delivered under an effective
+ *   `allow-review` of true, QTI's own switch: "If set to 'false' the candidate can not review the
+ *   qti-item-body or their responses once they have submitted their last attempt" (IM 7.19.3), so
+ *   true lets them. A `qti-item-session-control` "applies to all items in the scope" it is declared
+ *   in, and the nearest scope that states an attribute decides it (IM 5.159.3, 5.10.5, 5.11.4),
+ *   else the attribute's default, true. The attribute is an `xs:boolean`, read by plate's one
+ *   lexical rule (`#plate/xs-boolean.ts`): `1` and `true` are true. Alpha's subset, as AlphaTest's
+ *   delivery holds it, states review once per part: the part's own value, as its control states it
+ *   or by the default where it states none, is true (`review-denied` where it states false), a
+ *   value outside the lexical space at any scope is refused (`review-not-boolean`), and a section
+ *   or item reference whose control states a value other than its part's is refused
+ *   (`review-scope-disagrees`), so delivery and the check refuse the same documents. With none of
+ *   these, every item is under true. The rule is total: a part with no item reference, or one
+ *   holding a `qti-assessment-section-ref` (whose items this document does not hold), is refused,
+ *   never passed having checked nothing.
  * - A gate's record carries no setting of its own: its scratchpad is the sitting's Access for All PNP
  *   and its same-day rule the sitting's administration rule (BACK-BUTTON's contract, amendment of
  *   2026-12-01 03:1xZ); every record's custom keys are held by `#plate/alpha/record-keys.ts`.
  *
  * **Which tests are gates.** A gate and its grade are a declared fact the caller supplies
  * ({@link Gate}): the host takes them from the publish record that lists every gate form, never
- * from an identifier's pattern. A grade is named as metis's forms name it, `"K"` and `"1"` to
+ * from an identifier's pattern. No rule reads the grade: it is the record of what a gate is written
+ * for, which the check ETL stores. A grade is named as metis's forms name it, `"K"` and `"1"` to
  * `"8"`; {@link gateGradeStoreCodes} is the one table of the store's codes for them.
  *
  * **Why a leaf.** It imports values from two other leaves and crust's tree as a type, so a host
@@ -93,43 +93,26 @@ export interface Gate {
 }
 
 /**
- * Forward only, item by item.
+ * Every gate part's modes, whatever the gate's grade: free within the part, submitted whole, a
+ * normal test's. The one pair a gate's parts are written from and held to.
  */
-const forwardOnly = { navigationMode: "linear", submissionMode: "individual" } as const;
-
-/**
- * Free within the part, submitted whole.
- */
-const freeWithinPart = { navigationMode: "nonlinear", submissionMode: "simultaneous" } as const;
-
-/**
- * Every part's modes, by the gate's grade: the one table a gate's parts are written from and held
- * to.
- */
-export const gatePartModes: Readonly<Record<GateGrade, TestPartModes>> = {
-  "1": forwardOnly,
-  "2": forwardOnly,
-  "3": freeWithinPart,
-  "4": freeWithinPart,
-  "5": freeWithinPart,
-  "6": freeWithinPart,
-  "7": freeWithinPart,
-  "8": freeWithinPart,
-  K: forwardOnly,
-};
+export const gatePartModes = {
+  navigationMode: "nonlinear",
+  submissionMode: "simultaneous",
+} as const satisfies TestPartModes;
 
 /**
  * Every code of the part-modes rule.
  */
-export const gatePartModesCodes = ["modes-not-grade"] as const;
+export const gatePartModesCodes = ["modes-not-normal"] as const;
 
 /**
- * Every code of the review rule: a part whose own control does not state false, an `allow-review`
+ * Every code of the review rule: a part whose own value is false, an `allow-review`
  * that is no `xs:boolean`, a nearer scope stating a value other than its part's, a part holding no
  * item reference, a part reaching items through a section reference this document does not hold.
  */
 export const gateAllowReviewCodes = [
-  "review-allowed",
+  "review-denied",
   "review-not-boolean",
   "review-scope-disagrees",
   "part-without-items",
@@ -153,18 +136,17 @@ export interface NearerScope {
 export type GateRefusal =
   | {
       readonly code: (typeof gatePartModesCodes)[number];
-      readonly expected: TestPartModes;
       readonly identifier: string | undefined;
       readonly modes: TestPartModes;
       readonly position: number;
       readonly rule: "gate-part-modes";
     }
   | {
-      readonly code: "review-allowed";
+      readonly code: "review-denied";
       readonly part: string | undefined;
       readonly position: number;
       readonly rule: "gate-allow-review";
-      readonly written: string | undefined;
+      readonly written: string;
     }
   | {
       readonly code: "review-not-boolean";
@@ -274,37 +256,31 @@ const heldOf = (
   });
 
 /**
- * A gate's parts held to its grade's modes: every part whose pair Alpha's subset admits but is not
- * the pair {@link gatePartModes} gives its grade. A part the subset refuses, or a root that is no
- * assessment test, is the test-part law's refusal, not this rule's.
+ * A gate's parts held to a normal test's modes: every part whose pair Alpha's subset admits but is
+ * not {@link gatePartModes}. A part the subset refuses, or a root that is no assessment test, is the
+ * test-part law's refusal, not this rule's.
  */
-export const gatePartModesRefusalsOf = (gate: Gate, root: Element): readonly GateRefusal[] => {
-  const expected = gatePartModes[gate.grade];
+export const gatePartModesRefusalsOf = (root: Element): readonly GateRefusal[] =>
+  (testPartsOf(root) ?? []).flatMap(({ identifier, navigationMode, position, submissionMode }) => {
+    const verdict = partModesOf(navigationMode, submissionMode);
 
-  return (testPartsOf(root) ?? []).flatMap(
-    ({ identifier, navigationMode, position, submissionMode }) => {
-      const verdict = partModesOf(navigationMode, submissionMode);
-
-      return !verdict.admitted || verdict.modes.navigationMode === expected.navigationMode
-        ? []
-        : [
-            {
-              code: "modes-not-grade",
-              expected,
-              identifier,
-              modes: verdict.modes,
-              position,
-              rule: "gate-part-modes",
-            } as const,
-          ];
-    },
-  );
-};
+    return !verdict.admitted || verdict.modes.navigationMode === gatePartModes.navigationMode
+      ? []
+      : [
+          {
+            code: "modes-not-normal",
+            identifier,
+            modes: verdict.modes,
+            position,
+            rule: "gate-part-modes",
+          } as const,
+        ];
+  });
 
 /**
- * One part's refusals of the review rule: none exactly when its own control states false, every
- * nearer statement is a valid `xs:boolean` equal to it, it reaches at least one item and no section
- * reference, so every item it holds is under false.
+ * One part's refusals of the review rule: none exactly when its own value is true (stated, or the
+ * default where its control states none), every nearer statement is a valid `xs:boolean` equal to
+ * it, it reaches at least one item and no section reference, so every item it holds is under true.
  */
 const partReviewRefusalsOf = (
   part: Element,
@@ -320,7 +296,9 @@ const partReviewRefusalsOf = (
       return [{ ...where, code: "review-not-boolean", scope: undefined, written }];
     }
 
-    return partValue === true ? [{ ...where, code: "review-allowed", written }] : [];
+    return partValue === false && written !== undefined
+      ? [{ ...where, code: "review-denied", written }]
+      : [];
   })();
   const heldRefusals = held.flatMap((each): readonly GateRefusal[] => {
     if (each.kind === "section-ref") {
@@ -367,7 +345,7 @@ const partReviewRefusalsOf = (
 };
 
 /**
- * A gate's items held to no review, every part of it, by the rule's codes.
+ * A gate's items held to review, every part of it, by the rule's codes.
  */
 export const gateAllowReviewRefusalsOf = (root: Element): readonly GateRefusal[] =>
   (testPartsOf(root) ?? []).flatMap(({ element, identifier, position }) =>

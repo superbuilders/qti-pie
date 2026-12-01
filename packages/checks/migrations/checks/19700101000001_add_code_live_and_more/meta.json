@@ -1,0 +1,330 @@
+{
+	"meta": {
+		"declared": {
+			"drops": [
+				{
+					"handle": "modes-not-grade",
+					"kind": "handle",
+					"roster": "Code"
+				},
+				{
+					"handle": "review-allowed",
+					"kind": "handle",
+					"roster": "Code"
+				}
+			],
+			"renames": [],
+			"writes": []
+		},
+		"files": [
+			{
+				"advice": "",
+				"locks": 17,
+				"name": "01-setup.sql",
+				"steps": [
+					{
+						"digest": "7e1bffd485b74baf35343bce23cbd219704ce14900d4d229c441f4dafa2115ff",
+						"kind": "digest"
+					},
+					{
+						"digest": "60ad2fd11dce195a70cb03bb52056c5cea621a6713fe57983e261a5d9a3970d9",
+						"kind": "digest"
+					},
+					{
+						"digest": "12db227f56d1f7888a05e97d09e0f13ca9c77f72c9335cd7abe3c105b8224af5",
+						"kind": "digest"
+					},
+					{
+						"digest": "de4901c40e52c6760c3ef909bb181891407214a4c8f634622cc7f2a7ee84fc22",
+						"kind": "digest"
+					},
+					{
+						"digest": "84fe278f6b550771ff938adeabc239a2dc0a47a54d7df01bc3b28d32894d164b",
+						"kind": "digest"
+					},
+					{
+						"digest": "a69198cfeb367bd641ef21146d9a2a99be07bd54735b23f495a2a40701f998ce",
+						"kind": "digest"
+					},
+					{
+						"digest": "3da33dd396c07c552dbbedd123179a4c2af2ebc30339b075703c0a1759a6158a",
+						"kind": "digest"
+					},
+					{
+						"digest": "966818d88475b12e2a3c4db79590e2a4e8d420faca4b3d278b85cf9fed8d368a",
+						"kind": "digest"
+					},
+					{
+						"digest": "e605478c78ad93d60babca3b55b923572d7dd83a588c459eebc9a7ef9662c7d2",
+						"kind": "digest"
+					},
+					{
+						"digest": "57e47c32d409009330f49e750011785cebd0a3ca5ccac9dc276bd992541fabba",
+						"kind": "digest"
+					},
+					{
+						"digest": "d4f51cc4a0c889610aca6915e991e0dfd870fabf087ce5f1d87e25d63512f200",
+						"kind": "digest"
+					},
+					{
+						"digest": "d6d08d8f6ac5ee0dbfe99eaf86df4c23f6fd970d26a9c283d7bb00c5d90c5f19",
+						"kind": "digest"
+					}
+				]
+			},
+			{
+				"advice": "",
+				"locks": 36,
+				"name": "02-structure.sql",
+				"steps": [
+					{
+						"digest": "e04a5e62af3c17b41cc5dfc1d80023cc0f5905f981ee717d9e23bb8587c3fcd5",
+						"kind": "digest"
+					},
+					{
+						"digest": "a06f03e41ae63be7c6842932e623c41c0ea67681c186d17913ce698861ad0952",
+						"kind": "digest"
+					},
+					{
+						"digest": "13d8fab516cc08a198a677cd0d82185716cef824fca8e7ada1c3c4203e1df371",
+						"kind": "digest"
+					},
+					{
+						"digest": "a5b42f3f7f99e19fc49d4c7fa87c4c1025657d70f2ea415a7f5d17a3825a80ad",
+						"kind": "digest"
+					},
+					{
+						"digest": "97c4506d7a2c48d27f7fdd820bb6077af19f5579cad271a1affc252dc427f3b5",
+						"kind": "digest"
+					},
+					{
+						"digest": "8b7d1e695174c802aa159c0940b87e160be39dcd12bcb71459ab994fe5887959",
+						"kind": "digest"
+					},
+					{
+						"digest": "f9b06de953280577f6d8972c7a1b884a0ba44a82a42d996c490123941ed0ccdb",
+						"kind": "digest"
+					}
+				]
+			},
+			{
+				"advice": "",
+				"locks": 6,
+				"name": "03-validate.sql",
+				"steps": [
+					{
+						"digest": "4c5d28414f6db270e8d41a17703872aff0fadd23be1cd75171773dcfef7e50cd",
+						"kind": "digest"
+					}
+				]
+			},
+			{
+				"advice": "",
+				"locks": 32,
+				"name": "04-publish.sql",
+				"steps": [
+					{
+						"digest": "8a3ebfb11a372a3fbfba7e3a36954d1ecd6ecdf492c40db0f252048c328a693b",
+						"kind": "digest"
+					},
+					{
+						"digest": "26b4de48141fd6ee88e2421453e2fb7762f89d6cdfc8782cd83f1071959bc248",
+						"kind": "digest"
+					},
+					{
+						"digest": "6e4c89f15310a044ddbbd88c8ca4e110f13053d05738d4f564e8cfd80eb0005b",
+						"kind": "digest"
+					},
+					{
+						"digest": "3f3b9c815e5779e324a33042dd6ade89d1e893aa1bb24599f9b12bb4c356891d",
+						"kind": "digest"
+					},
+					{
+						"digest": "95d6b18d02069a87638503d962d6c9addef0c0ec0a8c5cdf8c29611d3d796a50",
+						"kind": "digest"
+					},
+					{
+						"digest": "f26816e8fc574feb0ada458193aaad9f8d67fdbfbe7f3c7c15813c0636ce7224",
+						"kind": "digest"
+					},
+					{
+						"digest": "3442d539327f8f395f6cfda8ec115fed143ad2dd5adcabb93085113f78e1bc79",
+						"kind": "digest"
+					},
+					{
+						"digest": "41f222bb3ca87e992b68ad179128d45c49838a8552aeee27fec36f3a2ee4e397",
+						"kind": "digest"
+					},
+					{
+						"digest": "3ebe1fe874f7b1bccea404e0c30a936b8bb89d1af4993876fd4f205caec00702",
+						"kind": "digest"
+					},
+					{
+						"digest": "b8dd9143dfd5b2f37d762f57bd5cbc9e9a8005490b0fb8136367909f958ab59d",
+						"kind": "digest"
+					},
+					{
+						"digest": "387f02a5a66ff144f473a09a27323de37e234f9e3f2fcb4b1d28e6db9d5c4d9a",
+						"kind": "digest"
+					},
+					{
+						"digest": "62559e39806c3e1b987effcb69e1fe250db1768ab781359eb73349b6cbf046d6",
+						"kind": "digest"
+					},
+					{
+						"digest": "a2e3f6ec6f05b73ea8871ff36031f4f956784327144c5be711cecbcd97a3ca16",
+						"kind": "digest"
+					},
+					{
+						"digest": "221611b943d4d25f25f8e1dc6036b1f7a8b589652fcfa1c3890ba584e45df58f",
+						"kind": "digest"
+					},
+					{
+						"digest": "571b09a9b91fb07273a11a3f95e62f0e5bde0cbd714a117653235b7cd17bb81f",
+						"kind": "digest"
+					},
+					{
+						"digest": "34f603a50d0a52677ceb327cd984e86356f1e94cdeac4a892902eddf1bf85b48",
+						"kind": "digest"
+					}
+				]
+			}
+		],
+		"kind": "drafted",
+		"laws": {
+			"constraintToLaw": {
+				"domains": {
+					"__domain_azhscbpabj": {
+						"check": [
+							"__natural_gmmo37xygd"
+						]
+					},
+					"__text_4f7z5e2bd6": {
+						"check": [
+							"__refusal_pattern_why_3ibvrtzxtt"
+						]
+					},
+					"__text_dnkyev2flm": {
+						"check": [
+							"__pull_test_pattern_test_2zcuqyiyeg",
+							"__subject_pattern_test_kbd25fdmy3"
+						]
+					},
+					"__text_ptbuuwsap2": {
+						"check": [
+							"__refusal_pattern_path_abufv57wcq"
+						]
+					},
+					"__text_sg6rzm6gb5": {
+						"check": [
+							"__pull_done_pattern_store_ojymh56mx4",
+							"__pull_pattern_store_jgvmiiq37y",
+							"__pull_test_pattern_store_dnt4vi2bt6",
+							"__refused_record_pattern_store_dltezsewqq"
+						]
+					}
+				},
+				"tables": {
+					"__stored_psfxe5ptkj": {
+						"__rule_pull_done_in_refusal_tally_hip4n7vf3k": [
+							"__pull_done_in_refusal_tally_ak7lc2vgfi"
+						]
+					},
+					"__stored_vjzuycbz6k": {
+						"__rule_pull_done_in_test_tally_2rx7wyxfhs": [
+							"__pull_done_in_test_tally_f5zcza4f7j"
+						]
+					},
+					"pull": {
+						"__pull_key_store_source_registry_blpzykkl7o": [
+							"__pull_pk_store_source_j3w27gg5xp"
+						],
+						"__pull_pk_n7ucsbbm5f": [
+							"__pull_pk_store_source_j3w27gg5xp"
+						]
+					},
+					"pull_done": {
+						"__pull_done_fk_store_source_ww3memeyja": [
+							"__pull_done_in_pull_2lm5p7jv54"
+						],
+						"__pull_done_pk_kqgpgnkvvk": [
+							"__pull_done_pk_store_source_azcqvpshcf"
+						],
+						"__rule_pull_done_in_refusal_tally_hip4n7vf3k": [
+							"__pull_done_in_refusal_tally_ak7lc2vgfi"
+						],
+						"__rule_pull_done_in_test_tally_2rx7wyxfhs": [
+							"__pull_done_in_test_tally_f5zcza4f7j"
+						]
+					},
+					"pull_test": {
+						"__pull_test_fk_digest_test_registry_xhablprbtk": [
+							"__pull_test_in_subject_zhtwcqs3gc"
+						],
+						"__pull_test_fk_store_source_registry_4k74zmztks": [
+							"__pull_test_in_pull_3xwkvn2kqe"
+						],
+						"__pull_test_pk_y46ake5hmw": [
+							"__pull_test_pk_store_source_test_emi7rfer2x"
+						]
+					},
+					"ran": {
+						"__ran_fk_digest_wuf27pz7yq": [
+							"__ran_in_subject_jj2audkm4i"
+						],
+						"__ran_pk_gnb3r5gpku": [
+							"__ran_pk_digest_check_4azi6bddx2"
+						]
+					},
+					"refusal": {
+						"__refusal_check_refusal_in_check_code_2bb4sov64s": [
+							"__refusal_in_check_code_ej7yhcmdiv"
+						],
+						"__refusal_fk_digest_check_yqefmmvls2": [
+							"__refusal_in_ran_aqhytsnvdp"
+						],
+						"__refusal_pk_y3oullttyc": [
+							"__refusal_pk_digest_check_code_path_f5lo3qp563"
+						]
+					},
+					"refused_record": {
+						"__refused_record_fk_store_source_j4zacjx3rl": [
+							"__refused_record_in_pull_ehxk5gzxxa"
+						],
+						"__refused_record_pk_hed257w7od": [
+							"__refused_record_pk_store_source_line_rpd7a2xjcu"
+						],
+						"refused_record_is_refused": [
+							"__refused_record_check_refused_record_is_refused_d7qrf6ftrs"
+						]
+					},
+					"subject": {
+						"__subject_key_digest_test_registry_zitwda4gff": [
+							"__subject_pk_digest_hzlzfdk5xu"
+						],
+						"__subject_pk_ky5niqlnyw": [
+							"__subject_pk_digest_hzlzfdk5xu"
+						]
+					},
+					"subject_gate": {
+						"__subject_gate_fk_digest_uphsomfkue": [
+							"__subject_gate_in_subject_knd6osc75r"
+						],
+						"__subject_gate_pk_vknfkykevr": [
+							"__subject_gate_pk_digest_jue643onoc"
+						]
+					}
+				}
+			},
+			"schemas": [
+				"checks",
+				"check_pulls"
+			]
+		},
+		"schema": "checks",
+		"schemaName": "Checks",
+		"source": "7f5d1111663e86c903fe6ebd28c5177810176f4f73ed97cf06f9cf921fcf4e10",
+		"target": "caa79addadefd1fdb195635b05fcbf54aceae901eea13ec60a5eeb262f656b70"
+	},
+	"seal": "53d85a6957c9d8bbaf4dd0a7bc0af9d9d62267930f8384934e0eb4e26dd47f8c"
+}

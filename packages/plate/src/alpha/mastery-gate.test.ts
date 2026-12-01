@@ -1,8 +1,8 @@
 /**
  * Alpha's gate rules (`#plate/alpha/mastery-gate.ts`) and the check registry
- * (`#plate/alpha/checks.ts`) over parsed test documents and record keys: each grade's modes,
- * the review in force for every item, the record's two settings, and the rows a subject's checks
- * write, with every row keyed by its check, code and path.
+ * (`#plate/alpha/checks.ts`) over parsed test documents and record keys: a normal test's modes for
+ * every grade, the review in force for every item, the record's two settings, and the rows a
+ * subject's checks write, with every row keyed by its check, code and path.
  *
  * @module
  */
@@ -47,9 +47,9 @@ const linear = 'navigation-mode="linear" submission-mode="individual"';
 const free = 'navigation-mode="nonlinear" submission-mode="simultaneous"';
 
 /**
- * A session control that turns review off.
+ * A session control that turns review on, as metis writes every gate.
  */
-const noReview = '<qti-item-session-control allow-review="false"/>';
+const reviewOn = '<qti-item-session-control allow-review="true"/>';
 
 /**
  * An item reference, with an optional session control of its own.
@@ -156,32 +156,15 @@ const reviewRefusalsOf = (root: Element): readonly (readonly [string, string])[]
  * A one-item test whose part states allow-review as written.
  */
 const under = (written: string): Element =>
-  testDocument(partUnder("p", linear, section("s", ref("i1")), review(written)));
+  testDocument(partUnder("p", free, section("s", ref("i1")), review(written)));
 
-describe("a gate's modes by grade", () => {
-  it("serves Kindergarten to Grade 2 forward only and Grades 3 to 8 free within each part", () => {
-    assert.deepStrictEqual(
-      gateGrades.map((grade) => [grade, gatePartModes[grade].navigationMode]),
-      [
-        ["K", "linear"],
-        ["1", "linear"],
-        ["2", "linear"],
-        ["3", "nonlinear"],
-        ["4", "nonlinear"],
-        ["5", "nonlinear"],
-        ["6", "nonlinear"],
-        ["7", "nonlinear"],
-        ["8", "nonlinear"],
-      ],
-    );
-  });
-
-  it("gives every grade one of Alpha's two pairs", () => {
-    for (const grade of gateGrades) {
-      const { navigationMode, submissionMode } = gatePartModes[grade];
-
-      assert.isTrue(partModesOf(navigationMode, submissionMode).admitted, grade);
-    }
+describe("a gate's modes", () => {
+  it("serves every grade one pair, a normal test's: free within the part, submitted whole, one of Alpha's two", () => {
+    assert.deepStrictEqual(gatePartModes, {
+      navigationMode: "nonlinear",
+      submissionMode: "simultaneous",
+    });
+    assert.isTrue(partModesOf(gatePartModes.navigationMode, gatePartModes.submissionMode).admitted);
   });
 
   it("names each grade by one store code, Kindergarten's 0, and reads each code back", () => {
@@ -194,26 +177,42 @@ describe("a gate's modes by grade", () => {
     assert.isUndefined(gateGradeOfStoreCode("9"));
   });
 
-  it("admits a Grade 1 gate's linear part and refuses a Grade 4 gate's", () => {
-    const root = testDocument(part("forward", linear, section("s", ref("i1"))));
-
-    assert.deepStrictEqual(gatePartModesRefusalsOf({ grade: "1" }, root), []);
-    assert.deepStrictEqual(gatePartModesRefusalsOf({ grade: "4" }, root), [
-      {
-        code: "modes-not-grade",
-        expected: { navigationMode: "nonlinear", submissionMode: "simultaneous" },
-        identifier: "forward",
-        modes: { navigationMode: "linear", submissionMode: "individual" },
-        position: 0,
-        rule: "gate-part-modes",
-      },
-    ]);
+  it("admits a free part and refuses a forward-only one", () => {
+    assert.deepStrictEqual(
+      gatePartModesRefusalsOf(testDocument(part("free", free, section("s", ref("i1"))))),
+      [],
+    );
+    assert.deepStrictEqual(
+      gatePartModesRefusalsOf(testDocument(part("forward", linear, section("s", ref("i1"))))),
+      [
+        {
+          code: "modes-not-normal",
+          identifier: "forward",
+          modes: { navigationMode: "linear", submissionMode: "individual" },
+          position: 0,
+          rule: "gate-part-modes",
+        },
+      ],
+    );
   });
 
-  it("refuses a Kindergarten gate written free within its part", () => {
-    const root = testDocument(part("p", free, section("s", ref("i1"))));
+  it("holds a gate of every grade, Kindergarten to Grade 8, to the one pair", () => {
+    const forward = testDocument(partUnder("p", linear, section("s", ref("i1")), reviewOn));
+    const normal = testDocument(partUnder("p", free, section("s", ref("i1")), reviewOn));
 
-    assert.lengthOf(gatePartModesRefusalsOf({ grade: "K" }, root), 1);
+    for (const grade of gateGrades) {
+      const rowsOf = (root: Element) =>
+        checkRowsOf(subject({ gate: { grade }, keys: gateRecord, root })).map(
+          ({ check, code, path }) => [check, code, path],
+        );
+
+      assert.deepStrictEqual(rowsOf(normal), [], grade);
+      assert.deepStrictEqual(
+        rowsOf(forward),
+        [["gate-part-modes", "modes-not-normal", "qti-test-part[0]"]],
+        grade,
+      );
+    }
   });
 
   it("leaves a part the subset law refuses to that law, so one fault is one refusal", () => {
@@ -225,71 +224,81 @@ describe("a gate's modes by grade", () => {
         'navigation-mode="linear" submission-mode="simultaneous"',
         section("c", ref("i3")),
       ),
+      part("forward", linear, section("d", ref("i4"))),
     );
 
-    assert.deepStrictEqual(gatePartModesRefusalsOf({ grade: "6" }, root), []);
     assert.deepStrictEqual(
-      gatePartModesRefusalsOf({ grade: "2" }, root).map((refusal) =>
+      gatePartModesRefusalsOf(root).map((refusal) =>
         "identifier" in refusal ? refusal.identifier : undefined,
       ),
-      ["no-calculator"],
+      ["forward"],
     );
   });
 
   it("reads parts by the test-part law's one reader: only QTI's own parts and unprefixed modes", () => {
-    const foreign = Effect.runSync(
-      readXml(
-        new TextEncoder().encode(
-          `<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:x="urn:x" identifier="t" title="T"><x:qti-test-part identifier="x" navigation-mode="linear" submission-mode="individual"/><qti-test-part identifier="p" x:navigation-mode="linear" navigation-mode="nonlinear" submission-mode="simultaneous">${section("s", ref("i1"))}</qti-test-part></qti-assessment-test>`,
+    const foreignOf = (prefixed: string, own: string): Element =>
+      Effect.runSync(
+        readXml(
+          new TextEncoder().encode(
+            `<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:x="urn:x" identifier="t" title="T"><x:qti-test-part identifier="x" ${linear}/><qti-test-part identifier="p" x:navigation-mode="${prefixed}" ${own}>${section("s", ref("i1"))}</qti-test-part></qti-assessment-test>`,
+          ),
         ),
-      ),
-    ).root;
+      ).root;
 
-    assert.deepStrictEqual(gatePartModesRefusalsOf({ grade: "4" }, foreign), []);
-    assert.lengthOf(gatePartModesRefusalsOf({ grade: "1" }, foreign), 1);
+    assert.deepStrictEqual(gatePartModesRefusalsOf(foreignOf("linear", free)), []);
+    assert.lengthOf(gatePartModesRefusalsOf(foreignOf("nonlinear", linear)), 1);
   });
 });
 
 describe("a gate's review", () => {
-  it("admits every item under its part's allow-review false", () => {
-    const root = testDocument(
-      partUnder("p", linear, section("s", ref("i1") + ref("i2")), noReview),
+  it("admits every item under its part's allow-review true, stated or QTI's default", () => {
+    assert.deepStrictEqual(
+      gateAllowReviewRefusalsOf(
+        testDocument(partUnder("p", free, section("s", ref("i1") + ref("i2")), reviewOn)),
+      ),
+      [],
     );
-
-    assert.deepStrictEqual(gateAllowReviewRefusalsOf(root), []);
+    assert.deepStrictEqual(
+      gateAllowReviewRefusalsOf(testDocument(part("p", free, section("s", ref("i1") + ref("i2"))))),
+      [],
+    );
   });
 
-  it("refuses a part whose own control states nothing, QTI's default true, once for the part", () => {
-    const root = testDocument(part("p", linear, section("s", ref("i1") + ref("i2"))));
+  it("refuses a part whose own control states false, once for the part", () => {
+    const root = testDocument(
+      partUnder("p", free, section("s", ref("i1") + ref("i2")), review("false")),
+    );
 
     assert.deepStrictEqual(gateAllowReviewRefusalsOf(root), [
       {
-        code: "review-allowed",
+        code: "review-denied",
         part: "p",
         position: 0,
         rule: "gate-allow-review",
-        written: undefined,
+        written: "false",
       },
     ]);
   });
 
-  it("refuses a section or item reference stating a value other than its part's, false included", () => {
+  it("refuses a section or item reference stating a value other than its part's, true included", () => {
     const root = testDocument(
       partUnder(
         "p",
         free,
-        sectionUnder("open", ref("i1"), review("true")) +
-          section("shut", ref("i2") + refUnder("i3", review("1")) + refUnder("i4", review("0"))),
-        noReview,
+        sectionUnder("shut", ref("i1"), review("false")) +
+          section("open", ref("i2") + refUnder("i3", review("0")) + refUnder("i4", review("1"))),
+        reviewOn,
       ),
-      partUnder("q", free, section("s", refUnder("i5", review("false"))), review("true")),
+      partUnder("q", free, section("s", refUnder("i5", review("true"))), review("false")),
+      part("r", free, section("s", refUnder("i6", review("false")))),
     );
 
     assert.deepStrictEqual(reviewRefusalsOf(root), [
       ["review-scope-disagrees", "qti-test-part[0]/section[0]"],
       ["review-scope-disagrees", "qti-test-part[0]/item-ref[2]"],
-      ["review-allowed", "qti-test-part[1]"],
+      ["review-denied", "qti-test-part[1]"],
       ["review-scope-disagrees", "qti-test-part[1]/item-ref[0]"],
+      ["review-scope-disagrees", "qti-test-part[2]/item-ref[0]"],
     ]);
   });
 
@@ -297,9 +306,9 @@ describe("a gate's review", () => {
     const root = testDocument(
       partUnder(
         "p",
-        linear,
-        section("first", ref("i1")) + sectionUnder("second", ref("i2"), review("true")),
-        noReview,
+        free,
+        section("first", ref("i1")) + sectionUnder("second", ref("i2"), review("false")),
+        reviewOn,
       ),
     );
 
@@ -308,13 +317,13 @@ describe("a gate's review", () => {
     ]);
   });
 
-  it("admits nearer scopes that state their part's own false, in any lexical form", () => {
+  it("admits nearer scopes that state their part's own true, in any lexical form", () => {
     const root = testDocument(
       partUnder(
         "p",
-        linear,
-        sectionUnder("s", section("inner", refUnder("i1", review(" 0 "))), review("false")),
-        noReview,
+        free,
+        sectionUnder("s", section("inner", refUnder("i1", review(" 1 "))), review("true")),
+        reviewOn,
       ),
     );
 
@@ -325,28 +334,28 @@ describe("a gate's review", () => {
     const root = testDocument(
       partUnder(
         "p",
-        linear,
+        free,
         sectionUnder("s", ref("i1"), '<qti-item-session-control max-attempts="1"/>'),
-        noReview,
+        '<qti-item-session-control max-attempts="1"/>',
       ),
     );
 
     assert.deepStrictEqual(gateAllowReviewRefusalsOf(root), []);
   });
 
-  it("reads allow-review as xs:boolean: 0 and padded false are false, and a value outside its lexical space is refused at any scope", () => {
-    assert.deepStrictEqual(reviewRefusalsOf(under("0")), []);
-    assert.deepStrictEqual(reviewRefusalsOf(under(" false\t")), []);
-    assert.deepStrictEqual(reviewRefusalsOf(under("1")), [["review-allowed", "qti-test-part[0]"]]);
-    assert.deepStrictEqual(reviewRefusalsOf(under("False")), [
+  it("reads allow-review as xs:boolean: 1 and padded true are true, 0 is false, and a value outside its lexical space is refused at any scope", () => {
+    assert.deepStrictEqual(reviewRefusalsOf(under("1")), []);
+    assert.deepStrictEqual(reviewRefusalsOf(under(" true\t")), []);
+    assert.deepStrictEqual(reviewRefusalsOf(under("0")), [["review-denied", "qti-test-part[0]"]]);
+    assert.deepStrictEqual(reviewRefusalsOf(under("True")), [
       ["review-not-boolean", "qti-test-part[0]"],
     ]);
-    assert.deepStrictEqual(reviewRefusalsOf(under(" false")), [
+    assert.deepStrictEqual(reviewRefusalsOf(under(" true")), [
       ["review-not-boolean", "qti-test-part[0]"],
     ]);
     assert.deepStrictEqual(
       reviewRefusalsOf(
-        testDocument(partUnder("p", linear, section("s", refUnder("i1", review("no"))), noReview)),
+        testDocument(partUnder("p", free, section("s", refUnder("i1", review("no"))), reviewOn)),
       ),
       [["review-not-boolean", "qti-test-part[0]/item-ref[0]"]],
     );
@@ -354,12 +363,12 @@ describe("a gate's review", () => {
 
   it("refuses a part that reaches no item, and each section reference by its place", () => {
     const root = testDocument(
-      partUnder("empty", linear, section("s", ""), noReview),
+      partUnder("empty", free, section("s", ""), reviewOn),
       partUnder(
         "linked",
-        linear,
+        free,
         `${section("s", ref("i1"))}<qti-assessment-section-ref identifier="r" href="sections/r.xml"/><qti-assessment-section-ref identifier="t" href="sections/t.xml"/>`,
-        noReview,
+        reviewOn,
       ),
     );
 
@@ -502,7 +511,7 @@ describe("the check registry", () => {
 
   it("holds a gate to the test-part law too, with one row for a part's missing mode", () => {
     const root = testDocument(
-      partUnder("p", 'navigation-mode="linear"', section("s", ref("i1")), noReview),
+      partUnder("p", 'navigation-mode="nonlinear"', section("s", ref("i1")), reviewOn),
     );
 
     assert.deepStrictEqual(
@@ -530,7 +539,9 @@ describe("the check registry", () => {
   });
 
   it("runs a gate's rules only on a subject declared a gate, and says so", () => {
-    const root = testDocument(part("forward", linear, section("s", ref("i1"))));
+    const root = testDocument(
+      partUnder("forward", linear, section("s", ref("i1")), review("false")),
+    );
 
     assert.deepStrictEqual(checkRowsOf(subject({ root })), []);
     assert.deepStrictEqual(checksRunOn(subject({ gate: { grade: "4" }, root })), [...checkIds]);
@@ -547,13 +558,16 @@ describe("the check registry", () => {
     );
   });
 
-  it("passes a K to 2 gate stated whole", () => {
-    const root = testDocument(partUnder("forward", linear, section("s", ref("i1")), noReview));
+  it("passes a gate of every grade written as a normal test", () => {
+    const root = testDocument(partUnder("p", free, section("s", ref("i1")), reviewOn));
 
-    assert.deepStrictEqual(
-      checkRowsOf(subject({ gate: { grade: "K" }, keys: gateRecord, root })),
-      [],
-    );
+    for (const grade of gateGrades) {
+      assert.deepStrictEqual(
+        checkRowsOf(subject({ gate: { grade }, keys: gateRecord, root })),
+        [],
+        grade,
+      );
+    }
   });
 
   it("keys every row by its check, code and path, each code one of its check's", () => {
@@ -584,24 +598,28 @@ describe("the check registry", () => {
 });
 
 /**
- * The words of every row a Grade 1 gate's checks write of its one part under the control given.
+ * The words of every row a Grade 1 gate's checks write of its one part, of the modes and under the
+ * control given.
  */
-const whyOf = (control: string): readonly string[] =>
+const whyOf = (modes: string, control: string): readonly string[] =>
   checkRowsOf(
     subject({
       gate: { grade: "1" },
       keys: gateRecord,
-      root: testDocument(partUnder("p", linear, section("s", ref("i1")), control)),
+      root: testDocument(partUnder("p", modes, section("s", ref("i1")), control)),
     }),
   ).map((row) => row.why);
 
-describe("a gate's review, in words", () => {
-  it("words review-allowed by what the part's own control states", () => {
-    assert.deepStrictEqual(whyOf(""), [
-      "Alpha's subset requires the part's own qti-item-session-control to state allow-review false; it states none",
+describe("a gate's rules, in words", () => {
+  it("words modes-not-normal by the pair the part states", () => {
+    assert.deepStrictEqual(whyOf(linear, reviewOn), [
+      'a gate is a normal test, every part navigation-mode "nonlinear" with submission-mode "simultaneous"; the part states "linear" with "individual"',
     ]);
-    assert.deepStrictEqual(whyOf(review("true")), [
-      "Alpha's subset requires the part's own qti-item-session-control to state allow-review false; it states \"true\", which is true",
+  });
+
+  it("words review-denied by what the part's own control states", () => {
+    assert.deepStrictEqual(whyOf(free, review("0")), [
+      'a gate is a normal test, every item reviewable: the part\'s own qti-item-session-control states allow-review "0", which is false',
     ]);
   });
 });

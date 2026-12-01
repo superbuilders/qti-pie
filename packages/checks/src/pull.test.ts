@@ -26,15 +26,25 @@ import { customKeyPlaces, customRecordKeys } from "@qti-pie/plate/alpha/record-k
 import { rulesDigest } from "#checks/registry.generated.ts";
 
 /**
- * A test document of one part with the attributes given.
+ * A test document of one part with the attributes given, and the part's session control as written
+ * (the empty string for none).
  */
-const documentOf = (modes: string): string =>
-  `<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="t" title="T"><qti-test-part identifier="p" ${modes}><qti-assessment-section identifier="s" title="S" visible="false"><qti-assessment-item-ref identifier="i" href="i.xml"/></qti-assessment-section></qti-test-part></qti-assessment-test>`;
+const documentOf = (modes: string, control: string): string =>
+  `<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="t" title="T"><qti-test-part identifier="p" ${modes}>${control}<qti-assessment-section identifier="s" title="S" visible="false"><qti-assessment-item-ref identifier="i" href="i.xml"/></qti-assessment-section></qti-test-part></qti-assessment-test>`;
 
 /**
  * A free part's document.
  */
-const free = documentOf('navigation-mode="nonlinear" submission-mode="simultaneous"');
+const free = documentOf('navigation-mode="nonlinear" submission-mode="simultaneous"', "");
+
+/**
+ * A forward-only part's document that shuts review, a gate written to neither of a normal test's
+ * rules.
+ */
+const forwardShut = documentOf(
+  'navigation-mode="linear" submission-mode="individual"',
+  '<qti-item-session-control allow-review="false"/>',
+);
 
 /**
  * The pull every page here belongs to.
@@ -333,7 +343,7 @@ describe("a page's facts", () => {
           pageOf(
             [
               {
-                document: free,
+                document: forwardShut,
                 fields: {},
                 line: 0n,
                 metadata: { navigation: "navigation-mode" },
@@ -375,8 +385,8 @@ describe("a page's facts", () => {
           loaded.facts.Refusal.map(({ check, code, path }) => [check, code, path]),
           [
             ["record-no-custom-keys", "custom-key-present", "metadata.navigation"],
-            ["gate-part-modes", "modes-not-grade", "qti-test-part[0]"],
-            ["gate-allow-review", "review-allowed", "qti-test-part[0]"],
+            ["gate-part-modes", "modes-not-normal", "qti-test-part[0]"],
+            ["gate-allow-review", "review-denied", "qti-test-part[0]"],
             ["record-no-custom-keys", "custom-key-present", "record.toolsEnabled"],
           ],
         );

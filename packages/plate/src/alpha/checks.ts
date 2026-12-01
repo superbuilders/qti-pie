@@ -31,6 +31,7 @@ import type { Gate, GateRefusal, NearerScope } from "#plate/alpha/mastery-gate.t
 import {
   gateAllowReviewCodes,
   gateAllowReviewRefusalsOf,
+  gatePartModes,
   gatePartModesCodes,
   gatePartModesRefusalsOf,
 } from "#plate/alpha/mastery-gate.ts";
@@ -229,25 +230,22 @@ const partModesRow = (test: string, refusal: TestPartModesRefusal): CheckRow => 
  */
 const gateRow = (test: string, refusal: GateRefusal): CheckRow => {
   switch (refusal.code) {
-    case "modes-not-grade": {
+    case "modes-not-normal": {
       return {
         check: refusal.rule,
         code: refusal.code,
         path: partPath(refusal.position),
         test,
-        why: `the gate's grade serves navigation-mode "${refusal.expected.navigationMode}" with submission-mode "${refusal.expected.submissionMode}"; the part states "${refusal.modes.navigationMode}" with "${refusal.modes.submissionMode}"`,
+        why: `a gate is a normal test, every part navigation-mode "${gatePartModes.navigationMode}" with submission-mode "${gatePartModes.submissionMode}"; the part states "${refusal.modes.navigationMode}" with "${refusal.modes.submissionMode}"`,
       };
     }
-    case "review-allowed": {
+    case "review-denied": {
       return {
         check: refusal.rule,
         code: refusal.code,
         path: partPath(refusal.position),
         test,
-        why:
-          refusal.written === undefined
-            ? "Alpha's subset requires the part's own qti-item-session-control to state allow-review false; it states none"
-            : `Alpha's subset requires the part's own qti-item-session-control to state allow-review false; it states "${refusal.written}", which is true`,
+        why: `a gate is a normal test, every item reviewable: the part's own qti-item-session-control states allow-review "${refusal.written}", which is false`,
       };
     }
     case "review-not-boolean": {
@@ -332,7 +330,7 @@ const runsOf = ({ gate, keys, root, test }: CheckSubject): readonly Run[] => [
     : [
         {
           check: "gate-part-modes",
-          rows: () => gatePartModesRefusalsOf(gate, root).map((refusal) => gateRow(test, refusal)),
+          rows: () => gatePartModesRefusalsOf(root).map((refusal) => gateRow(test, refusal)),
         } as const,
         {
           check: "gate-allow-review",
