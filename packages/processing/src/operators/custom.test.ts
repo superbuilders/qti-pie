@@ -2,7 +2,15 @@ import { assert, describe, it } from "@effect/vitest";
 import { alphaDefinitionPrefix, inlineOperator, recordedOperator } from "#processing/operator.ts";
 import { customOperators } from "#processing/operators/custom.ts";
 import { valuesOperators } from "#processing/operators/values.ts";
-import { element, literal, nodeOf, testContext, testRun, text } from "#processing/test/run.ts";
+import {
+  element,
+  floatReply,
+  literal,
+  nodeOf,
+  testContext,
+  testRun,
+  text,
+} from "#processing/test/run.ts";
 import { nullOf, single, textValue } from "#processing/value.ts";
 import type { Value } from "#processing/value.ts";
 
@@ -45,6 +53,7 @@ const scored = recordedOperator({
     { form: "expression", name: "essay", type: { base: "string", cardinality: "single" } },
     { form: "expression", name: "maximum", type: { base: "float", cardinality: "single" } },
   ],
+  reply: floatReply,
   result: { base: "float", cardinality: "single" },
 });
 
@@ -58,6 +67,7 @@ const graded = recordedOperator({
   key: { definition: "urn:test:graded", kind: "uri" },
   maximum: undefined,
   operands: [],
+  reply: floatReply,
   result: { base: "float", cardinality: "single" },
 });
 

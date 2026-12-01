@@ -9,8 +9,7 @@
  * @module
  */
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
-import { Db, DbLayer, served } from "@bjornpagen/grizzle/runtime";
-import type { ServedLogin } from "@bjornpagen/grizzle/runtime";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { loginConnection } from "@qti-pie/pantry/db/connection.ts";
 import { Context, Effect, FileSystem, Formatter, Layer, Schema } from "effect";
 import { fileURLToPath } from "node:url";
@@ -58,7 +57,7 @@ const onePool = { max: 1 } as const;
  */
 export class LoaderServed extends Context.Service<
   LoaderServed,
-  ServedLogin<typeof CheckLoaderLogin>
+  gRuntime.ServedLogin<typeof CheckLoaderLogin>
 >()("checks/LoaderServed") {}
 
 /**
@@ -66,7 +65,7 @@ export class LoaderServed extends Context.Service<
  */
 export class ReaderServed extends Context.Service<
   ReaderServed,
-  ServedLogin<typeof CheckReaderLogin>
+  gRuntime.ServedLogin<typeof CheckReaderLogin>
 >()("checks/ReaderServed") {}
 
 /**
@@ -77,11 +76,11 @@ export const LoaderLayer = Layer.unwrap(
     const file = yield* servedFileOf(
       fileURLToPath(import.meta.resolve("#migrations/checks/served/check_loader.json")),
     );
-    const login = served<typeof CheckLoaderLogin>(file, "check_loader");
+    const login = gRuntime.served<typeof CheckLoaderLogin>(file, "check_loader");
     const connectionOf = yield* loginConnection;
 
     return Layer.merge(
-      DbLayer.make({ ...connectionOf(login), login, pool: onePool }),
+      gRuntime.DbLayer.make({ ...connectionOf(login), login, pool: onePool }),
       Layer.succeed(LoaderServed, login),
     );
   }),
@@ -95,11 +94,11 @@ export const ReaderLayer = Layer.unwrap(
     const file = yield* servedFileOf(
       fileURLToPath(import.meta.resolve("#migrations/checks/served/check_reader.json")),
     );
-    const login = served<typeof CheckReaderLogin>(file, "check_reader");
+    const login = gRuntime.served<typeof CheckReaderLogin>(file, "check_reader");
     const connectionOf = yield* loginConnection;
 
     return Layer.merge(
-      DbLayer.make({ ...connectionOf(login), login, pool: onePool }),
+      gRuntime.DbLayer.make({ ...connectionOf(login), login, pool: onePool }),
       Layer.succeed(ReaderServed, login),
     );
   }),
@@ -108,10 +107,10 @@ export const ReaderLayer = Layer.unwrap(
 /**
  * A write's law refusal, as {@link LoadRefused}; any other failure as it is.
  */
-const namedRefusal = <Failure extends { readonly kind: string; readonly message: string }>(
+const namedRefusal = <Failure extends { readonly _tag: string; readonly message: string }>(
   failure: Failure,
 ) =>
-  failure.kind === "refused" && "refused" in failure && "witness" in failure
+  failure._tag === "refused" && "refused" in failure && "witness" in failure
     ? new LoadRefused({
         laws: Formatter.format(failure.refused),
         message: `${failure.message}: ${Formatter.format(failure.refused)}`,
@@ -123,7 +122,7 @@ const namedRefusal = <Failure extends { readonly kind: string; readonly message:
  * The loader role's `Db`.
  */
 const loaderDb = Effect.gen(function* loaderDb() {
-  return yield* Db.open((yield* LoaderServed).roles.loader, {});
+  return yield* gRuntime.Db.open((yield* LoaderServed).roles.loader, {});
 });
 
 /**
@@ -160,7 +159,7 @@ export const closePull = (facts: CloseFacts) =>
  * The reader role's `Db`.
  */
 export const readerDb = Effect.gen(function* readerDb() {
-  return yield* Db.open((yield* ReaderServed).roles.reader, {});
+  return yield* gRuntime.Db.open((yield* ReaderServed).roles.reader, {});
 });
 
 /**

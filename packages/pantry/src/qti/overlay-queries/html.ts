@@ -4,7 +4,7 @@
  * TableHeader}) are projections of `Attribute` and `Node` no row copies (C18), so the laws over
  * them are rules over a query.
  */
-import { contained, derived, key, on, query, v } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { Attribute } from "#pantry/qti/attributes.ts";
 import { CellTable, HeaderToken, QtiViews } from "#pantry/qti/names.ts";
 import { documentStart } from "#pantry/qti/node.ts";
@@ -19,11 +19,11 @@ import { declared } from "#pantry/qti/law-entries.ts";
  * `ncname-names` and `id-is-ncname`). A `th` no `table` holds is a header of no table, which no
  * token can name.
  */
-export const TableHeader = derived(
+export const TableHeader = g.derived(
   "TableHeader",
-  query(QtiViews).rule((r) => {
-    const { package: pkg, path, start, value, valueDigest } = v(Attribute, "attribute");
-    const { table } = v(CellTable, "scope");
+  g.query(QtiViews).rule((r) => {
+    const { package: pkg, path, start, value, valueDigest } = g.v(Attribute, "attribute");
+    const { table } = g.v(CellTable, "scope");
 
     return r
       .match(Attribute, { kind: "th", name: "id", package: pkg, path, start, value, valueDigest })
@@ -37,11 +37,11 @@ export const TableHeader = derived(
  * Each token of a cell's `headers` beside its cell's table, by the cell's place and the token's
  * SHA-256.
  */
-const CellToken = derived(
+const CellToken = g.derived(
   "CellToken",
-  query(QtiViews).rule((r) => {
-    const { package: pkg, path, start, tokenDigest } = v(HeaderToken, "token");
-    const { table } = v(CellTable, "scope");
+  g.query(QtiViews).rule((r) => {
+    const { package: pkg, path, start, tokenDigest } = g.v(HeaderToken, "token");
+    const { table } = g.v(CellTable, "scope");
 
     return r
       .match(HeaderToken, { package: pkg, path, start, tokenDigest })
@@ -63,13 +63,13 @@ const CellToken = derived(
  */
 export const htmlOverlayLawsByName = {
   "DocumentId key": declared("DocumentId key", [
-    key(on(TableHeader, "package", "path", "table", "idDigest")),
+    g.key(g.on(TableHeader, "package", "path", "table", "idDigest")),
   ]),
   "Table headers": declared("Table headers", [
-    key(on(HeaderToken, "package", "path", "start", "tokenDigest")),
-    contained(
-      on(CellToken, "package", "path", "table", "tokenDigest"),
-      on(TableHeader, "package", "path", "table", "idDigest"),
+    g.key(g.on(HeaderToken, "package", "path", "start", "tokenDigest")),
+    g.contained(
+      g.on(CellToken, "package", "path", "table", "tokenDigest"),
+      g.on(TableHeader, "package", "path", "table", "idDigest"),
     ),
   ]),
 } as const;

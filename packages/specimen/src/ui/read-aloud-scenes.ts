@@ -390,13 +390,14 @@ const joinedPlayer = (button: Element): boolean => {
 };
 
 /**
- * One response as a host posts it, as far as a rule reads it: its values, each with its value
- * written.
+ * One response as a host posts it, as far as a rule reads it, a processing value: a single's
+ * value, or a container's values, NULL holding neither.
  */
 const PostedValues = Schema.Record(
   Schema.String,
   Schema.Struct({
-    values: Schema.optional(Schema.Array(Schema.Struct({ value: Schema.Unknown }))),
+    value: Schema.optional(Schema.Unknown),
+    values: Schema.optional(Schema.Array(Schema.Unknown)),
   }),
 );
 
@@ -540,9 +541,9 @@ const drivenOf = (hydrated: HydratedScene): Driven => {
           Effect.mapError(
             Effect.map(Schema.decodeUnknownEffect(PostedValues)(read), (responses) =>
               Object.fromEntries(
-                Object.entries(responses).map(([identifier, { values }]) => [
+                Object.entries(responses).map(([identifier, { value, values }]) => [
                   identifier,
-                  (values ?? []).map(({ value }) => String(value)).join(", "),
+                  (values ?? (value === undefined ? [] : [value])).map(String).join(", "),
                 ]),
               ),
             ),

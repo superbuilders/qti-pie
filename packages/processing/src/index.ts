@@ -8,13 +8,15 @@
  */
 export type { Digest, GradeProof, Instant, ResponsesRead } from "#processing/graded.ts";
 
-export { proofOf } from "#processing/grade.ts";
+export { admitSave, proofOf } from "#processing/grade.ts";
 
 export {
   compileItem,
+  completePart,
   completePending,
   compileTest,
   gradeAnswer,
+  gradePart,
   gradeSitting,
   takeItem,
   templateDefaults,
@@ -26,8 +28,12 @@ export type {
   InlineOperator,
   OperandSpec,
   OperatorNames,
+  DeclineReason,
   PresentOf,
+  RecordedAnswer,
   RecordedOperator,
+  RecordedReply,
+  ReplyRule,
   ResultOf,
   ResultSpec,
   TypeSpec,
@@ -37,7 +43,12 @@ export { alphaDefinitionPrefix, inlineOperator, recordedOperator } from "#proces
 
 export type { Definition } from "#processing/registry.ts";
 
-export { customOperatorOf, customOperators, registered } from "#processing/registry.ts";
+export {
+  customOperatorOf,
+  customOperators,
+  recordedReply,
+  registered,
+} from "#processing/registry.ts";
 
 export type { Credit, Mark } from "#processing/credit.ts";
 
@@ -52,7 +63,11 @@ export type {
   ItemSession,
   MemberGrade,
   MemberRef,
+  PartCompletionInput,
+  PartGrade,
+  PartInput,
   PendingGrade,
+  PendingPartGrade,
   SittingGrade,
   SittingInput,
   Submitted,

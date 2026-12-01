@@ -867,9 +867,8 @@ against it. A reading that is not an information-model-over-XSD case says which 
     names no built-in template: the item is accepted and its response processing is marked unsupported, so its outcomes
     keep their defaults. This binds plate, which runs response processing. pantry runs none: it records which published
     template a `template` URI names, and it already names the same six under the same two prefixes, so the two agree.
-    The ledger's SQL grader runs each template's rules from its published file, stored as content: the reference
-    package `qti-rptemplates` (`packages/ledger/qti-rptemplates/`), which an installation publishes before any item
-    that names a template, the law "Template held" refusing such an item until it is stored.
+    The ledger grades through `@qti-pie/processing`, which holds each template's rules compiled in from its published
+    file (`packages/processing/templates/`), so no package of templates is published and no law waits for one.
     This is not a case of documents in conflict: the information model names the templates, and the guide's examples
     use a second spelling of their address. (The renderer's phase-3 default, delivery spec section 5.1, applied in
     plate; 2026-11-04.)
@@ -5883,9 +5882,9 @@ C2: the oracle's own reader.)
 
 268. [`reply-summary`] **A grading service's reply reports SCORE, full marks from declarations, and full credit, and shows
      the candidate only the outcomes a candidate may see.** `summaryOf` (`src/summary.ts`): the score is SCORE in points (0
-     where NULL); full marks are SCORE's `normal-maximum`, else the scoring law's maximum, an all-or-nothing item's one
-     positive SCORE constant read from the document (§5.108; MAXSCORE declares none: TimeBack's entry reads it, dated,
-     reading `dated-timeback-fallbacks`); the answer is correct where SCORE is at or above SCORE's `mastery-value`, where it declares one (§4.5.9's
+     where NULL); full marks are the item's declared maximum, SCORE's `normal-maximum` or else its MAXSCORE (reading
+     `declared-maximum`), else the scoring law's maximum, an all-or-nothing item's one positive SCORE constant read from
+     the document (§5.108); the answer is correct where SCORE is at or above SCORE's `mastery-value`, where it declares one (§4.5.9's
      "above which" read as at or above; main's approval of 2026-11-29), else at or above full marks, full credit as
      TimeBack's old service read it (main's ruling of 2026-11-29: never exact float equality), a SCORE past the item's
      maximum, which the core refuses as no grade, summarised as correct. `candidateOutcomes` drops every outcome whose
@@ -6501,3 +6500,29 @@ C2: the oracle's own reader.)
      record, else none, and a record of several appointments applies in each ("the test taker's profile should apply to
      both assessment assignments"). This binds `@qti-pie/afa-pnp` and every host that chooses a profile. This is not a
      case of documents in conflict. (Stated 2026-12-01.)
+
+284. [`declared-maximum`] **An item's declared maximum is SCORE's `normal-maximum` or, failing that, MAXSCORE's
+     default; where both are declared `normal-maximum` governs, and an item whose credit can be partial declares
+     one.** The information model's OutcomeDeclaration (section 4.5) says "Items that declare a maximum score (in
+     multiple response choice interactions, for example) should do so by declaring the MAXSCORE variable. MAXSCORE
+     MUST be a float." (reading `score-rules` holds its float rule), and gives an outcome declaration an optional
+     `normal-maximum` (section 5.108; above 0 by reading `normal-maximum-positive`). So QTI has two declarations of
+     an item's maximum: MAXSCORE, its own mechanism for an item's declared maximum score, and SCORE's
+     `normal-maximum`. The scoring law of 3a19a8e7 (`scoringOf`, `src/compile/document.ts`) read the second alone,
+     and refused an item that declared its maximum by MAXSCORE as `undeclared-scoring`. It reads both now: the
+     declared maximum is SCORE's `normal-maximum`, else the default of a MAXSCORE of cardinality `single` and base
+     type `float` whose `qti-default-value` is a finite constant above 0 (`maxScoreOf`, `declaredMaximumOf`); any
+     other MAXSCORE (an integer, a container, a default of 0, below 0 or infinite, or none) declares no maximum. An
+     item that declares both and disagrees is graded on `normal-maximum`, never refused (Bjorn's decision (b),
+     edullm-bd): the fifteen such items found, each SCORE's `normal-maximum` 1 against MAXSCORE 2 or
+     3, are listed in `~/.cache/qti-pie/sitwrite-work/maxscore-15.txt` for a content review after the cutover, and no
+     live item is refused for it. qti-pie requires an item whose credit can be partial to declare a maximum above 0
+     (Bjorn's ruling of 2026-11-28: credit is declarative, the grader infers, defaults and patches none), and bounds
+     every mapping SCORE reads within it (readings `mapping-bounds` and `score-read-mappings`); a writing item, or
+     one that scores no response, takes it as its maximum. MAXSCORE bounds no all-or-nothing item: its maximum is
+     the one positive constant its rules award, which a `normal-maximum` it declares must equal and a MAXSCORE it
+     declares does not move, so such an item whose MAXSCORE differs from its award is neither refused nor graded
+     out of MAXSCORE. The law's maximum is the item's maximum (`CompiledItem.maximum`) and its full marks
+     (`fullMarksOf`, `src/summary.ts`). This binds the processing package's compiler; pantry, which scores nothing,
+     still holds MAXSCORE to a float by reading `score-rules`. This is not a case of documents in conflict. (Stated
+     2026-12-01 by lane QP-SITTING-WRITE, edullm-bd, on Bjorn's reading of OutcomeDeclaration and his decision (b).)

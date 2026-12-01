@@ -14,7 +14,9 @@
 import { compileItemWith, compileTestWith } from "#processing/compile/document.ts";
 import {
   gradeAnswerWith,
+  gradePartWith,
   gradeSittingWith,
+  completePartWith,
   completePendingWith,
   templateDefaultsWith,
 } from "#processing/grade.ts";
@@ -23,6 +25,9 @@ import type {
   AnswerInput,
   CompletionInput,
   Graded,
+  PartCompletionInput,
+  PartGrade,
+  PartInput,
   SittingGrade,
   SittingInput,
 } from "#processing/grade.ts";
@@ -120,3 +125,22 @@ export const gradeSitting = (input: SittingInput): Failed | Graded<SittingGrade>
  */
 export const completePending = (input: CompletionInput): Failed | Graded<SittingGrade> =>
   completePendingWith(operatorTable, input);
+
+/**
+ * Grade a test part's end (§5.159.5): the members it closes, each an item ref of the part, without
+ * the test's outcome processing, which `gradeSitting` runs once at the sitting's end.
+ *
+ * @param input - The part's end.
+ * @returns The grade, or the failure.
+ */
+export const gradePart = (input: PartInput): Failed | Graded<PartGrade> =>
+  gradePartWith(operatorTable, input);
+
+/**
+ * Complete a pending part grade once the recorded answers it demanded are in (D7, D8).
+ *
+ * @param input - The part's end and its pending grade.
+ * @returns The grade, Done or still Pending, or the failure.
+ */
+export const completePart = (input: PartCompletionInput): Failed | Graded<PartGrade> =>
+  completePartWith(operatorTable, input);

@@ -316,9 +316,10 @@ const pageLoadsLittle: RestrictedImports = {
         "!#plate/**",
         "!@qti-pie/crust/regex.ts",
         "!@qti-pie/crust/text.ts",
+        "!@qti-pie/processing/value.ts",
       ],
       message:
-        "A page loads this module: load only effect, arkregex (the one form of a regular expression, a typed new RegExp), plate's own modules and crust's re-exports of grizzle-text.",
+        "A page loads this module: load only effect, arkregex (the one form of a regular expression, a typed new RegExp), plate's own modules, crust's re-exports of grizzle-text and @qti-pie/processing's value model.",
     },
   ],
 };
@@ -501,11 +502,25 @@ const plateUiFiles: ReadonlyArray<string> = [
  * (edullm-bd, 2026-11-28).
  */
 const browserOnlyImports = [
+  { file: "packages/checks/grizzle.config.ts", specifier: "#checks/installations.ts" },
   { file: "packages/plate/src/ui/extended-text/rich-text.tsx", specifier: "quill" },
   {
     file: "packages/plate/src/alpha/math-entry/math-entry.tsx",
     specifier: "#plate/alpha/math-entry/mathlive.ts",
   },
+] as const;
+
+/**
+ * The dynamic imports a framework requires of its configuration: grizzle loads a configuration's
+ * installations lazily (`installations: () => import(...)`, grizzle main a9dd270a's config), so
+ * reading a configuration never loads the code it installs.
+ */
+const frameworkImports = [
+  {
+    file: "packages/ledger/grizzle.result.config.ts",
+    specifier: "#ledger/test/result-installations.ts",
+  },
+  { file: "packages/pantry/grizzle.config.ts", specifier: "#pantry/installations.ts" },
 ] as const;
 
 /**
@@ -797,7 +812,7 @@ export default defineConfig(
       "brands-sole-mint": { mints: [] },
       "import-doors": { doors: [] },
       "no-case-list": { ...CASE_LISTS, cases: [], dictionaries: [] },
-      "no-dynamic-imports": { allowed: browserOnlyImports },
+      "no-dynamic-imports": { allowed: [...browserOnlyImports, ...frameworkImports] },
       "no-raw-sql": { sources: [], writers: [] },
       "no-spread-argument": { tuples: [] },
       "single-permit-owners": {

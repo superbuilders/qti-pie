@@ -22,6 +22,7 @@ export default defineConfig({
      * given one.
      */
     globalSetup: ["@bjornpagen/testing/vitest/global-setup", "./src/test/global-setup.ts"],
+    hookTimeout: 0,
     /**
      * The free suites and the database suites. No test or hook of either is bounded by the wall
      * clock: each project's testTimeout and hookTimeout are 0, Vitest's none, so a verdict never
@@ -56,5 +57,6 @@ export default defineConfig({
       "default",
       ["@bjornpagen/testing/vitest/reporter", { examples: { kind: "allowed" } }],
     ],
+    testTimeout: 0,
   },
 });

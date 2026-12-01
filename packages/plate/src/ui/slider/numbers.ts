@@ -5,6 +5,7 @@
  *
  * @module
  */
+import { single } from "@qti-pie/processing/value.ts";
 import { Option } from "effect";
 import type { SingleCodec } from "#plate/ui/responses.tsx";
 
@@ -16,15 +17,14 @@ import type { SingleCodec } from "#plate/ui/responses.tsx";
  */
 export const numberSingles: Readonly<Record<"float" | "integer", SingleCodec<number>>> = {
   float: {
-    read: (single) =>
-      single.baseType === "float" && Number.isFinite(single.value)
-        ? Option.some(single.value)
+    read: (held) =>
+      held.base === "float" && Number.isFinite(held.value)
+        ? Option.some(held.value)
         : Option.none(),
-    write: (value) => ({ baseType: "float", value }),
+    write: (value) => [single("float", value)],
   },
   integer: {
-    read: (single) =>
-      single.baseType === "integer" ? Option.some(Number(single.value)) : Option.none(),
-    write: (value) => ({ baseType: "integer", value: BigInt(Math.round(value)) }),
+    read: (held) => (held.base === "integer" ? Option.some(Number(held.value)) : Option.none()),
+    write: (value) => [single("integer", BigInt(Math.round(value)))],
   },
 };

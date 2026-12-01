@@ -38,29 +38,7 @@
  *
  * @module
  */
-import {
-  answered,
-  ChangeSet,
-  check as rowCheck,
-  closed,
-  closedId,
-  contained,
-  Crypto,
-  generated,
-  login,
-  Logic,
-  natural,
-  on,
-  query,
-  relation,
-  role,
-  schema,
-  sha256,
-  str,
-  Text,
-  v,
-  workload,
-} from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { checkCodes, checkIds } from "@qti-pie/plate/alpha/checks";
 import { gateGrades } from "@qti-pie/plate/alpha/mastery-gate";
 import { identifierMaxBytes, identifierPattern, storePattern } from "#checks/identifier.ts";
@@ -68,33 +46,33 @@ import { identifierMaxBytes, identifierPattern, storePattern } from "#checks/ide
 /**
  * A test identifier, as the column admits it.
  */
-const TestIdentifier = str.bytes(identifierMaxBytes, str.regex(identifierPattern));
+const TestIdentifier = g.str.bytes(identifierMaxBytes, g.str.regex(identifierPattern));
 
 /**
  * Any text, an identifier the test column refused among them.
  */
-const AnyText = str.regex("^.*$", "su");
+const AnyText = g.str.regex("^.*$", "su");
 
 /**
  * An admitted identifier's characters, as a pattern a generated field matches.
  */
-const admittedIdentifier = Text.pattern(identifierPattern);
+const admittedIdentifier = g.Text.pattern(identifierPattern);
 
 /**
  * A store.
  */
-const Store = str.regex(storePattern);
+const Store = g.str.regex(storePattern);
 
 /**
  * What a pull is: a reading of the whole store, a reading of a declared subset of it, or a plan.
  */
-const PullKind = closed.unordered("PullKind", ["whole-reading", "subset-reading", "plan"]);
+const PullKind = g.closed.unordered("PullKind", ["whole-reading", "subset-reading", "plan"]);
 
 /**
  * Why a record is kept apart: its identifier is empty, longer than the column, or of other
  * characters.
  */
-const RecordRefusal = closed.unordered("RecordRefusal", [
+const RecordRefusal = g.closed.unordered("RecordRefusal", [
   "identifier-empty",
   "identifier-too-long",
   "identifier-characters",
@@ -103,12 +81,12 @@ const RecordRefusal = closed.unordered("RecordRefusal", [
 /**
  * Every grade a gate is written for, metis's names in grade order ({@link gateGrades}).
  */
-const GateGrade = closed.ordered("GateGrade", gateGrades);
+const GateGrade = g.closed.ordered("GateGrade", gateGrades);
 
 /**
  * Every check of plate's registry ({@link checkIds}), whose order means nothing.
  */
-const Check = closed.unordered("Check", checkIds);
+const Check = g.closed.unordered("Check", checkIds);
 
 /**
  * Every pair of a check and one of its codes, as plate's registry states them ({@link checkCodes}).
@@ -120,14 +98,14 @@ const checkCodePairs = checkIds.flatMap((check) =>
 /**
  * Every code of every check, each once, whose order means nothing.
  */
-const Code = closed.unordered("Code", [...new Set(checkCodePairs.map(({ code }) => code))]);
+const Code = g.closed.unordered("Code", [...new Set(checkCodePairs.map(({ code }) => code))]);
 
 /**
  * Each check's codes, the registry's closed table: a refusal's code is one of its check's.
  */
-const CheckCode = closed.relation(
+const CheckCode = g.closed.relation(
   "CheckCode",
-  { check: closedId(Check), code: closedId(Code) },
+  { check: g.closedId(Check), code: g.closedId(Code) },
   ["check", "code"],
   checkCodePairs,
 );
@@ -136,38 +114,46 @@ const CheckCode = closed.relation(
  * Where in a subject a refusal points: empty for the whole document, else a path the registry
  * writes (`qti-test-part[0]/section[0]/item-ref[3]`, `metadata.notepad`).
  */
-const PathField = str.bytes(256, str.regex("^[A-Za-z0-9.\\[\\]/-]*$"));
+const PathField = g.str.bytes(256, g.str.regex("^[A-Za-z0-9.\\[\\]/-]*$"));
 
 /**
  * Why, in words, as the registry writes it.
  */
-const WhyField = str.regex("^.+$", "su");
+const WhyField = g.str.regex("^.+$", "su");
 
 /**
  * One pull: its store and source read instant, what it is, and its registry.
  */
-const Pull = relation(
+const Pull = g.relation(
   "Pull",
-  { kind: closedId(PullKind), registry: sha256, source: natural, store: Store },
+  { kind: g.closedId(PullKind), registry: g.sha256, source: g.natural, store: Store },
   ["store", "source"],
 );
 
 /**
- * A pull whose last page landed.
+ * A pull whose last page landed, and what it holds: its tests and its records kept apart, each
+ * count held to the pull's own rows by the level's laws (`CheckPulls`), so a page loaded after the
+ * close, or a close that miscounts, is refused.
  */
-const PullDone = relation("PullDone", { source: natural, store: Store }, ["store", "source"]);
+const PullDone = g.relation(
+  "PullDone",
+  { refused: g.natural, source: g.natural, store: Store, tests: g.natural },
+  ["store", "source"],
+);
 
 /**
  * What was checked: its digest, its test and the registry it was checked under.
  */
-const Subject = relation("Subject", { digest: sha256, registry: sha256, test: TestIdentifier }, [
-  "digest",
-]);
+const Subject = g.relation(
+  "Subject",
+  { digest: g.sha256, registry: g.sha256, test: TestIdentifier },
+  ["digest"],
+);
 
 /**
  * The gate a subject was declared, and its grade.
  */
-const SubjectGate = relation("SubjectGate", { digest: sha256, grade: closedId(GateGrade) }, [
+const SubjectGate = g.relation("SubjectGate", { digest: g.sha256, grade: g.closedId(GateGrade) }, [
   "digest",
 ]);
 
@@ -175,9 +161,9 @@ const SubjectGate = relation("SubjectGate", { digest: sha256, grade: closedId(Ga
  * Each test a pull saw, its subject, and the registry both share: its test and registry copies held
  * to its subject's and its pull's by the containments below.
  */
-const PullTest = relation(
+const PullTest = g.relation(
   "PullTest",
-  { digest: sha256, registry: sha256, source: natural, store: Store, test: TestIdentifier },
+  { digest: g.sha256, registry: g.sha256, source: g.natural, store: Store, test: TestIdentifier },
   ["store", "source", "test"],
 );
 
@@ -186,19 +172,19 @@ const PullTest = relation(
  * PostgreSQL from it, never written by a host, its identifier's SHA-256 and why the column refused
  * it (empty; of the column's characters, so too long; else of other characters).
  */
-const RefusedRecord = relation.generated(
+const RefusedRecord = g.relation.generated(
   "RefusedRecord",
-  { identifier: AnyText, line: natural, source: natural, store: Store },
+  { identifier: AnyText, line: g.natural, source: g.natural, store: Store },
   ["store", "source", "line"],
   (r) => ({
-    digest: generated(sha256, Crypto.sha256(r.identifier)),
-    reason: generated(
-      closedId(RecordRefusal),
-      Logic.cond(
-        Logic.eq(r.identifier, ""),
+    digest: g.generated(g.sha256, g.Crypto.sha256(r.identifier)),
+    reason: g.generated(
+      g.closedId(RecordRefusal),
+      g.Logic.cond(
+        g.Logic.eq(r.identifier, ""),
         RecordRefusal.handle("identifier-empty"),
-        Logic.cond(
-          Text.matches(r.identifier, admittedIdentifier),
+        g.Logic.cond(
+          g.Text.matches(r.identifier, admittedIdentifier),
           RecordRefusal.handle("identifier-too-long"),
           RecordRefusal.handle("identifier-characters"),
         ),
@@ -210,14 +196,20 @@ const RefusedRecord = relation.generated(
 /**
  * Each check run on a subject.
  */
-const Ran = relation("Ran", { check: closedId(Check), digest: sha256 }, ["digest", "check"]);
+const Ran = g.relation("Ran", { check: g.closedId(Check), digest: g.sha256 }, ["digest", "check"]);
 
 /**
  * One refusal of one check of a subject.
  */
-const Refusal = relation(
+const Refusal = g.relation(
   "Refusal",
-  { check: closedId(Check), code: closedId(Code), digest: sha256, path: PathField, why: WhyField },
+  {
+    check: g.closedId(Check),
+    code: g.closedId(Code),
+    digest: g.sha256,
+    path: PathField,
+    why: WhyField,
+  },
   ["digest", "check", "code", "path"],
 );
 
@@ -226,7 +218,7 @@ const Refusal = relation(
  * subject and their refusals. A pull's done fact, subjects and kept-apart records are of a pull; a
  * gate, a run and a refusal are of a subject, a refusal of a run, its code one of its check's.
  */
-export const Checks = schema(
+const Stored = g.schema(
   "Checks",
   [
     Check,
@@ -245,31 +237,102 @@ export const Checks = schema(
     Refusal,
   ],
   [
-    contained(on(PullDone, "store", "source"), on(Pull, "store", "source")),
-    contained(on(PullTest, "store", "source", "registry"), on(Pull, "store", "source", "registry")),
-    contained(
-      on(PullTest, "digest", "test", "registry"),
-      on(Subject, "digest", "test", "registry"),
+    g.contained(g.on(PullDone, "store", "source"), g.on(Pull, "store", "source")),
+    g.contained(
+      g.on(PullTest, "store", "source", "registry"),
+      g.on(Pull, "store", "source", "registry"),
     ),
-    contained(on(RefusedRecord, "store", "source"), on(Pull, "store", "source")),
-    rowCheck("RefusedRecordIsRefused", RefusedRecord, (r) =>
-      r.or(
+    g.contained(
+      g.on(PullTest, "digest", "test", "registry"),
+      g.on(Subject, "digest", "test", "registry"),
+    ),
+    g.contained(g.on(RefusedRecord, "store", "source"), g.on(Pull, "store", "source")),
+    g.check("RefusedRecordIsRefused", RefusedRecord, (r) =>
+      r.or([
         r.eq(r.identifier, ""),
-        Logic.not(Text.matches(r.identifier, admittedIdentifier)),
-        r.gt(Text.octetLength(r.identifier), identifierMaxBytes),
-      ),
+        g.Logic.not(g.Text.matches(r.identifier, admittedIdentifier)),
+        r.gt(g.Text.octetLength(r.identifier), identifierMaxBytes),
+      ]),
     ),
-    contained(on(SubjectGate, "digest"), on(Subject, "digest")),
-    contained(on(Ran, "digest"), on(Subject, "digest")),
-    contained(on(Refusal, "digest", "check"), on(Ran, "digest", "check")),
-    contained(on(Refusal, "check", "code"), on(CheckCode, "check", "code")),
+    g.contained(g.on(SubjectGate, "digest"), g.on(Subject, "digest")),
+    g.contained(g.on(Ran, "digest"), g.on(Subject, "digest")),
+    g.contained(g.on(Refusal, "digest", "check"), g.on(Ran, "digest", "check")),
+    g.contained(g.on(Refusal, "check", "code"), g.on(CheckCode, "check", "code")),
+    g.unit("PullUnit", { source: g.natural, store: Store }),
+  ],
+);
+
+/**
+ * How many tests each pull holds: a count of its tests, and 0 for a pull that holds none, an arm
+ * the law needs, since a count over no rows derives no row.
+ */
+const TestTally = g.derived(
+  "TestTally",
+  g
+    .query(Stored)
+    .rule((r) => {
+      const { source, store, test } = g.v(PullTest, "pulled");
+
+      return r.match(PullTest, { source, store, test }).find({ n: r.count(), source, store });
+    })
+    .rule((r) => {
+      const { source, store } = g.v(Pull, "pull");
+
+      return r
+        .match(Pull, { source, store })
+        .where(r.not(PullTest, { source, store }))
+        .find({ n: 0n, source, store });
+    }),
+);
+
+/**
+ * How many records each pull kept apart: a count of them, and 0 for a pull that kept none.
+ */
+const RefusalTally = g.derived(
+  "RefusalTally",
+  g
+    .query(Stored)
+    .rule((r) => {
+      const { line, source, store } = g.v(RefusedRecord, "kept");
+
+      return r.match(RefusedRecord, { line, source, store }).find({ n: r.count(), source, store });
+    })
+    .rule((r) => {
+      const { source, store } = g.v(Pull, "pull");
+
+      return r
+        .match(Pull, { source, store })
+        .where(r.not(RefusedRecord, { source, store }))
+        .find({ n: 0n, source, store });
+    }),
+);
+
+/**
+ * The level as served: the stored facts, and the closed-pull laws: a pull's done fact states its
+ * tests and its records kept apart as its rows count them, so its close is held to the pages that
+ * landed before it, and a page after the close breaks the count its done fact states (grizzle main,
+ * 2026-12-01, item 3). Each pull is a unit (`PullUnit`), so a close reads its own counts alone.
+ */
+export const Checks = g.schema.extend(
+  [Stored],
+  "CheckPulls",
+  [TestTally, RefusalTally],
+  [
+    g.contained(
+      g.on(PullDone, "store", "source", "tests"),
+      g.on(TestTally, "store", "source", "n"),
+    ),
+    g.contained(
+      g.on(PullDone, "store", "source", "refused"),
+      g.on(RefusalTally, "store", "source", "n"),
+    ),
   ],
 );
 
 /**
  * The loader: pulls opened, paged and closed, every relation inserted only.
  */
-const Loader = role(
+const Loader = g.role(
   Checks,
   "loader",
   { Pull, PullDone, PullTest, Ran, Refusal, RefusedRecord, Subject, SubjectGate },
@@ -290,7 +353,7 @@ const Loader = role(
 /**
  * The reader: every stored fact, read only.
  */
-const Reader = role(Checks, "reader", {
+const Reader = g.role(Checks, "reader", {
   Pull,
   PullDone,
   PullTest,
@@ -305,7 +368,7 @@ const Reader = role(Checks, "reader", {
  * A pull opened: its one row, given as the call's facts. The same pull opened again as given
  * changes nothing; another kind or registry at its store and source is refused on its key.
  */
-const openPull = ChangeSet.empty(Loader).insert(Pull, []);
+const openPull = g.ChangeSet.empty(Loader).insert(Pull, []);
 
 /**
  * One page of a pull loaded, all given as the call's facts, one ChangeSet: its subjects, their
@@ -315,7 +378,7 @@ const openPull = ChangeSet.empty(Loader).insert(Pull, []);
  * defect (docs/grizzle-findings.md, "Containment within one stratum at scale"); nothing here works
  * around it, and the package's 5,000-record test pins the refusal until the pin carries the fix.
  */
-const loadPullPage = ChangeSet.empty(Loader)
+const loadPullPage = g.ChangeSet.empty(Loader)
   .insert(Subject, [])
   .insert(SubjectGate, [])
   .insert(Ran, [])
@@ -327,7 +390,7 @@ const loadPullPage = ChangeSet.empty(Loader)
  * A pull closed: its done fact. A host writes no page of a pull after closing it: no law refuses a
  * late page yet (a grizzle hand-off), and one would change what the done pull holds.
  */
-const closePull = ChangeSet.empty(Loader).insert(PullDone, []);
+const closePull = g.ChangeSet.empty(Loader).insert(PullDone, []);
 
 /**
  * The reader's relations, as it sees them.
@@ -345,9 +408,9 @@ const {
  * Each test of a store and each source read before a done subset reading of the store that holds
  * the test.
  */
-const subsetNewer = query(Reader).rule((r) => {
-  const { source: subset, store, test } = v(ReadTest, "held");
-  const { source } = v(ReadPull, "older");
+const subsetNewer = g.query(Reader).rule((r) => {
+  const { source: subset, store, test } = g.v(ReadTest, "held");
+  const { source } = g.v(ReadPull, "older");
 
   return r
     .match(ReadTest, { source: subset, store, test })
@@ -362,9 +425,9 @@ const subsetNewer = query(Reader).rule((r) => {
  * Each identifier kept apart in a store and each source read before a done subset reading of the
  * store that kept it apart.
  */
-const subsetNewerApart = query(Reader).rule((r) => {
-  const { digest, line, source: subset, store } = v(ReadRefused, "kept");
-  const { source } = v(ReadPull, "older");
+const subsetNewerApart = g.query(Reader).rule((r) => {
+  const { digest, line, source: subset, store } = g.v(ReadRefused, "kept");
+  const { source } = g.v(ReadPull, "older");
 
   return r
     .match(ReadRefused, { digest, line, source: subset, store })
@@ -378,9 +441,9 @@ const subsetNewerApart = query(Reader).rule((r) => {
 /**
  * Each store and each source read before a done whole-store reading of the store.
  */
-const wholeNewer = query(Reader).rule((r) => {
-  const { source: whole, store } = v(ReadPull, "whole");
-  const { source } = v(ReadPull, "older");
+const wholeNewer = g.query(Reader).rule((r) => {
+  const { source: whole, store } = g.v(ReadPull, "whole");
+  const { source } = g.v(ReadPull, "older");
 
   return r
     .match(ReadPull, { kind: "whole-reading", source: whole, store })
@@ -393,9 +456,10 @@ const wholeNewer = query(Reader).rule((r) => {
 /**
  * Each done reading, whole or subset, of a store: the pulls current is drawn from.
  */
-const doneReadings = query(Reader)
+const doneReadings = g
+  .query(Reader)
   .rule((r) => {
-    const { source, store } = v(ReadPull, "reading");
+    const { source, store } = g.v(ReadPull, "reading");
 
     return r
       .match(ReadPull, { kind: "whole-reading", source, store })
@@ -403,7 +467,7 @@ const doneReadings = query(Reader)
       .find({ source, store });
   })
   .rule((r) => {
-    const { source, store } = v(ReadPull, "reading");
+    const { source, store } = g.v(ReadPull, "reading");
 
     return r
       .match(ReadPull, { kind: "subset-reading", source, store })
@@ -414,8 +478,8 @@ const doneReadings = query(Reader)
 /**
  * Each pull that is no done reading: a plan, or a pull not yet done.
  */
-const notReading = query(Reader).rule((r) => {
-  const { source, store } = v(ReadPull, "pull");
+const notReading = g.query(Reader).rule((r) => {
+  const { source, store } = g.v(ReadPull, "pull");
 
   return r
     .match(ReadPull, { source, store })
@@ -426,9 +490,9 @@ const notReading = query(Reader).rule((r) => {
 /**
  * Each current refusal: its store, test, source, check, code, path and why.
  */
-const currentRefusals = query(Reader).rule((r) => {
-  const { digest, source, store, test } = v(ReadTest, "current");
-  const { check, code, path, why } = v(ReadRefusal, "refusal");
+const currentRefusals = g.query(Reader).rule((r) => {
+  const { digest, source, store, test } = g.v(ReadTest, "current");
+  const { check, code, path, why } = g.v(ReadRefusal, "refusal");
 
   return r
     .match(ReadTest, { digest, source, store, test })
@@ -444,9 +508,9 @@ const currentRefusals = query(Reader).rule((r) => {
 /**
  * Each current pass: a check run on a test's current subject that wrote no refusal.
  */
-const currentPasses = query(Reader).rule((r) => {
-  const { digest, source, store, test } = v(ReadTest, "current");
-  const { check } = v(ReadRan, "ran");
+const currentPasses = g.query(Reader).rule((r) => {
+  const { digest, source, store, test } = g.v(ReadTest, "current");
+  const { check } = g.v(ReadRan, "ran");
 
   return r
     .match(ReadTest, { digest, source, store, test })
@@ -463,8 +527,8 @@ const currentPasses = query(Reader).rule((r) => {
 /**
  * Each current record kept apart: its store, source, line, identifier and why.
  */
-const currentRefusedRecords = query(Reader).rule((r) => {
-  const { digest, identifier, line, reason, source, store } = v(ReadRefused, "kept");
+const currentRefusedRecords = g.query(Reader).rule((r) => {
+  const { digest, identifier, line, reason, source, store } = g.v(ReadRefused, "kept");
 
   return r
     .match(ReadRefused, { digest, identifier, line, reason, source, store })
@@ -479,8 +543,8 @@ const currentRefusedRecords = query(Reader).rule((r) => {
 /**
  * Each check run on a subject that wrote no refusal of it.
  */
-const passedRuns = query(Reader).rule((r) => {
-  const { check, digest } = v(ReadRan, "ran");
+const passedRuns = g.query(Reader).rule((r) => {
+  const { check, digest } = g.v(ReadRan, "ran");
 
   return r
     .match(ReadRan, { check, digest })
@@ -491,8 +555,8 @@ const passedRuns = query(Reader).rule((r) => {
 /**
  * Of each store, how many tests are current.
  */
-const currentTestCounts = query(Reader).rule((r) => {
-  const { digest, source, store, test } = v(ReadTest, "current");
+const currentTestCounts = g.query(Reader).rule((r) => {
+  const { digest, source, store, test } = g.v(ReadTest, "current");
 
   return r
     .match(ReadTest, { digest, source, store, test })
@@ -507,8 +571,8 @@ const currentTestCounts = query(Reader).rule((r) => {
 /**
  * Of each store, how many records kept apart are current.
  */
-const currentRefusedRecordCounts = query(Reader).rule((r) => {
-  const { digest, line, source, store } = v(ReadRefused, "kept");
+const currentRefusedRecordCounts = g.query(Reader).rule((r) => {
+  const { digest, line, source, store } = g.v(ReadRefused, "kept");
 
   return r
     .match(ReadRefused, { digest, line, source, store })
@@ -523,9 +587,9 @@ const currentRefusedRecordCounts = query(Reader).rule((r) => {
 /**
  * Of each store, for each check, how many current tests passed it.
  */
-const currentPassCounts = query(Reader).rule((r) => {
-  const { digest, source, store, test } = v(ReadTest, "current");
-  const { check } = v(ReadRan, "ran");
+const currentPassCounts = g.query(Reader).rule((r) => {
+  const { digest, source, store, test } = g.v(ReadTest, "current");
+  const { check } = g.v(ReadRan, "ran");
 
   return r
     .match(ReadTest, { digest, source, store, test })
@@ -542,9 +606,9 @@ const currentPassCounts = query(Reader).rule((r) => {
 /**
  * Of each store, for each check, how many current tests it refused.
  */
-const currentRefusedCounts = query(Reader).rule((r) => {
-  const { digest, source, store, test } = v(ReadTest, "current");
-  const { check } = v(ReadRan, "ran");
+const currentRefusedCounts = g.query(Reader).rule((r) => {
+  const { digest, source, store, test } = g.v(ReadTest, "current");
+  const { check } = g.v(ReadRan, "ran");
 
   return r
     .match(ReadTest, { digest, source, store, test })
@@ -562,10 +626,10 @@ const currentRefusedCounts = query(Reader).rule((r) => {
  * Of each done pull, plan or reading, for each check, how many of its tests it refused: a plan
  * read as itself, never as current.
  */
-const pullRefusedCounts = query(Reader).rule((r) => {
-  const { kind, source, store } = v(ReadPull, "pull");
-  const { digest, test } = v(ReadTest, "test");
-  const { check } = v(ReadRan, "ran");
+const pullRefusedCounts = g.query(Reader).rule((r) => {
+  const { kind, source, store } = g.v(ReadPull, "pull");
+  const { digest, test } = g.v(ReadTest, "test");
+  const { check } = g.v(ReadRan, "ran");
 
   return r
     .match(ReadPull, { kind, source, store })
@@ -579,10 +643,10 @@ const pullRefusedCounts = query(Reader).rule((r) => {
 /**
  * Of each done pull, for each check, how many of its tests passed it.
  */
-const pullPassCounts = query(Reader).rule((r) => {
-  const { kind, source, store } = v(ReadPull, "pull");
-  const { digest, test } = v(ReadTest, "test");
-  const { check } = v(ReadRan, "ran");
+const pullPassCounts = g.query(Reader).rule((r) => {
+  const { kind, source, store } = g.v(ReadPull, "pull");
+  const { digest, test } = g.v(ReadTest, "test");
+  const { check } = g.v(ReadRan, "ran");
 
   return r
     .match(ReadPull, { kind, source, store })
@@ -596,8 +660,8 @@ const pullPassCounts = query(Reader).rule((r) => {
 /**
  * Every pull, what it states, the registry that checked it among them.
  */
-const pulls = query(Reader).rule((r) => {
-  const { kind, registry, source, store } = v(ReadPull, "pull");
+const pulls = g.query(Reader).rule((r) => {
+  const { kind, registry, source, store } = g.v(ReadPull, "pull");
 
   return r
     .match(ReadPull, { kind, registry, source, store })
@@ -607,8 +671,8 @@ const pulls = query(Reader).rule((r) => {
 /**
  * Every done pull.
  */
-const donePulls = query(Reader).rule((r) => {
-  const { source, store } = v(ReadDone, "done");
+const donePulls = g.query(Reader).rule((r) => {
+  const { source, store } = g.v(ReadDone, "done");
 
   return r.match(ReadDone, { source, store }).find({ source, store });
 });
@@ -616,8 +680,8 @@ const donePulls = query(Reader).rule((r) => {
 /**
  * Every record a pull kept apart.
  */
-const refusedRecords = query(Reader).rule((r) => {
-  const { digest, identifier, line, reason, source, store } = v(ReadRefused, "refused");
+const refusedRecords = g.query(Reader).rule((r) => {
+  const { digest, identifier, line, reason, source, store } = g.v(ReadRefused, "refused");
 
   return r
     .match(ReadRefused, { digest, identifier, line, reason, source, store })
@@ -627,29 +691,29 @@ const refusedRecords = query(Reader).rule((r) => {
 /**
  * The ETL's login: a pull opened, its pages loaded, and closed.
  */
-export const CheckLoaderLogin = login(Checks, "check_loader", [Loader], {
-  workload: [workload(Loader, { closePull, loadPullPage, openPull })],
+export const CheckLoaderLogin = g.login(Checks, "check_loader", [Loader], {
+  workload: [g.workload(Loader, { closePull, loadPullPage, openPull })],
 });
 
 /**
  * The readers' login: the current state, each pull as itself, and every pull, each read answered
  * at its call's instant and never live, so the login needs no live source.
  */
-export const CheckReaderLogin = login(Checks, "check_reader", [Reader], {
+export const CheckReaderLogin = g.login(Checks, "check_reader", [Reader], {
   workload: [
-    workload(Reader, {
-      currentPassCounts: answered(currentPassCounts),
-      currentPasses: answered(currentPasses),
-      currentRefusals: answered(currentRefusals),
-      currentRefusedCounts: answered(currentRefusedCounts),
-      currentRefusedRecordCounts: answered(currentRefusedRecordCounts),
-      currentRefusedRecords: answered(currentRefusedRecords),
-      currentTestCounts: answered(currentTestCounts),
-      donePulls: answered(donePulls),
-      pullPassCounts: answered(pullPassCounts),
-      pullRefusedCounts: answered(pullRefusedCounts),
-      pulls: answered(pulls),
-      refusedRecords: answered(refusedRecords),
+    g.workload(Reader, {
+      currentPassCounts: g.answered(currentPassCounts),
+      currentPasses: g.answered(currentPasses),
+      currentRefusals: g.answered(currentRefusals),
+      currentRefusedCounts: g.answered(currentRefusedCounts),
+      currentRefusedRecordCounts: g.answered(currentRefusedRecordCounts),
+      currentRefusedRecords: g.answered(currentRefusedRecords),
+      currentTestCounts: g.answered(currentTestCounts),
+      donePulls: g.answered(donePulls),
+      pullPassCounts: g.answered(pullPassCounts),
+      pullRefusedCounts: g.answered(pullRefusedCounts),
+      pulls: g.answered(pulls),
+      refusedRecords: g.answered(refusedRecords),
     }),
   ],
 });

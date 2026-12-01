@@ -9,7 +9,7 @@
  * a check reads, and under a foreign parent it is that parent's own {@link OpenElementName}, which a
  * query matches. So each law that reads it is stated twice, once over each.
  */
-import { Bits, check, contained, derived, on, query, select, Text, v } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import {
   HeldRootsUnder,
   KindByNameUnder,
@@ -29,11 +29,11 @@ import { declared } from "#pantry/qti/law-entries.ts";
  * Each foreign element's name, its namespace and its expanded spelling, beside its node's kind,
  * parent and its parent's kind, by the element's place.
  */
-const OpenNameNode = derived(
+const OpenNameNode = g.derived(
   "OpenNameNode",
-  query(QtiBase).rule((r) => {
-    const { expanded, namespace, package: pkg, path, start } = v(OpenElementName, "name");
-    const { kind, parent, parentKind } = v(Node, "node");
+  g.query(QtiBase).rule((r) => {
+    const { expanded, namespace, package: pkg, path, start } = g.v(OpenElementName, "name");
+    const { kind, parent, parentKind } = g.v(Node, "node");
 
     return r
       .match(OpenElementName, { expanded, namespace, package: pkg, path, start })
@@ -46,12 +46,12 @@ const OpenNameNode = derived(
  * Each foreign element under a foreign parent, by the element's place: its kind and namespace, and
  * its parent's namespace, the parent's own name's.
  */
-const OpenNameUnderForeign = derived(
+const OpenNameUnderForeign = g.derived(
   "OpenNameUnderForeign",
-  query(QtiBase).rule((r) => {
-    const { namespace, package: pkg, path, start } = v(OpenElementName, "name");
-    const { kind, parent } = v(Node, "node");
-    const { namespace: parentNamespace } = v(OpenElementName, "parentName");
+  g.query(QtiBase).rule((r) => {
+    const { namespace, package: pkg, path, start } = g.v(OpenElementName, "name");
+    const { kind, parent } = g.v(Node, "node");
+    const { namespace: parentNamespace } = g.v(OpenElementName, "parentName");
 
     return r
       .match(OpenElementName, { namespace, package: pkg, path, start })
@@ -65,11 +65,11 @@ const OpenNameUnderForeign = derived(
  * Each foreign element's governing type beside its node's kind, governor and parent's
  * kind, by the element's place.
  */
-const OpenTypeNode = derived(
+const OpenTypeNode = g.derived(
   "OpenTypeNode",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, type } = v(OpenElementType, "type");
-    const { governor, kind, parentKind } = v(Node, "node");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start, type } = g.v(OpenElementType, "type");
+    const { governor, kind, parentKind } = g.v(Node, "node");
 
     return r
       .match(OpenElementType, { package: pkg, path, start, type })
@@ -82,12 +82,12 @@ const OpenTypeNode = derived(
  * Each foreign element's governing type under a foreign parent, by the element's place, with the
  * parent's namespace, the parent's own name's.
  */
-const OpenTypeUnderForeign = derived(
+const OpenTypeUnderForeign = g.derived(
   "OpenTypeUnderForeign",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, type } = v(OpenElementType, "type");
-    const { parent } = v(Node, "node");
-    const { namespace: parentNamespace } = v(OpenElementName, "parentName");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start, type } = g.v(OpenElementType, "type");
+    const { parent } = g.v(Node, "node");
+    const { namespace: parentNamespace } = g.v(OpenElementName, "parentName");
 
     return r
       .match(OpenElementType, { package: pkg, path, start, type })
@@ -115,89 +115,89 @@ const OpenTypeUnderForeign = derived(
  */
 export const chardataOverlayLawsByName = {
   "E1 derived": declared("E1 derived", [
-    check("E1_derived", OpenTypeNode, (t) => t.eq(t.governor, typeGovernorOf(t.kind, t.type))),
+    g.check("E1_derived", OpenTypeNode, (t) => t.eq(t.governor, typeGovernorOf(t.kind, t.type))),
   ]),
   "Foreign element class": declared("Foreign element class", [
-    check("Foreign_element_class", OpenNameNode, (o) => {
+    g.check("Foreign_element_class", OpenNameNode, (o) => {
       const parentNamespace = KindNamespace.at("namespace", o.parentKind);
 
-      return o.or(
+      return o.or([
         o.in(o.parentKind, openElementClasses),
-        o.and(o.eq(o.kind, "no-namespace-element"), o.eq(o.namespace, "")),
-        o.and(
+        o.and([o.eq(o.kind, "no-namespace-element"), o.eq(o.namespace, "")]),
+        o.and([
           o.eq(o.kind, "own-namespace-element"),
           o.ne(o.namespace, ""),
           o.eq(o.namespace, parentNamespace),
-        ),
-        o.and(
+        ]),
+        o.and([
           o.eq(o.kind, "foreign-element"),
           o.ne(o.namespace, ""),
           o.ne(o.namespace, parentNamespace),
-        ),
-      );
+        ]),
+      ]);
     }),
-    check("Foreign_element_class", OpenNameUnderForeign, (o) =>
-      o.or(
-        o.and(o.eq(o.kind, "no-namespace-element"), o.eq(o.namespace, "")),
-        o.and(
+    g.check("Foreign_element_class", OpenNameUnderForeign, (o) =>
+      o.or([
+        o.and([o.eq(o.kind, "no-namespace-element"), o.eq(o.namespace, "")]),
+        o.and([
           o.eq(o.kind, "own-namespace-element"),
           o.ne(o.namespace, ""),
           o.eq(o.namespace, o.parentNamespace),
-        ),
-        o.and(
+        ]),
+        o.and([
           o.eq(o.kind, "foreign-element"),
           o.ne(o.namespace, ""),
           o.ne(o.namespace, o.parentNamespace),
-        ),
-      ),
+        ]),
+      ]),
     ),
   ]),
   "OpenElementName canonical": declared("OpenElementName canonical", [
-    check("OpenElementName_canonical", OpenNameNode, (o) =>
-      o.not(Text.matches(o.expanded, KindByNameUnder.at("names", o.parentKind))),
+    g.check("OpenElementName_canonical", OpenNameNode, (o) =>
+      o.not(g.Text.matches(o.expanded, KindByNameUnder.at("names", o.parentKind))),
     ),
   ]),
   "Strictly held": declared("Strictly held", [
-    contained(
-      on(
-        select(OpenNameNode, (o) =>
-          o.and(
+    g.contained(
+      g.on(
+        g.select(OpenNameNode, (o) =>
+          o.and([
             o.or(
-              ...openElementClasses.map((kind) =>
-                o.and(
+              openElementClasses.map((kind) =>
+                o.and([
                   o.eq(o.kind, kind),
                   o.eq(
-                    Bits.disjoint(StrictlyHeld.row(o.parentKind), Bits.of(NodeKind, [kind])),
+                    g.Bit.disjoint(StrictlyHeld.row(o.parentKind), g.Bit.of(NodeKind, [kind])),
                     false,
                   ),
-                ),
+                ]),
               ),
             ),
-            o.not(Text.matches(o.expanded, HeldRootsUnder.at("names", o.parentKind))),
-          ),
+            o.not(g.Text.matches(o.expanded, HeldRootsUnder.at("names", o.parentKind))),
+          ]),
         ),
         "package",
         "path",
         "start",
       ),
-      on(OpenElementType, "package", "path", "start"),
+      g.on(OpenElementType, "package", "path", "start"),
     ),
   ]),
   "XsiType available": declared("XsiType available", [
-    check("XsiType_available", OpenTypeNode, (t) => {
+    g.check("XsiType_available", OpenTypeNode, (t) => {
       const parentNamespace = KindNamespace.at("namespace", t.parentKind);
 
-      return t.or(
+      return t.or([
         t.in(t.parentKind, openElementClasses),
-        Text.matches(parentNamespace, TypeAvailable.at("namespaces", t.type)),
+        g.Text.matches(parentNamespace, TypeAvailable.at("namespaces", t.type)),
         t.not(t.in(parentNamespace, vocabularyNamespaceNames)),
-      );
+      ]);
     }),
-    check("XsiType_available", OpenTypeUnderForeign, (t) =>
-      t.or(
-        Text.matches(t.parentNamespace, TypeAvailable.at("namespaces", t.type)),
+    g.check("XsiType_available", OpenTypeUnderForeign, (t) =>
+      t.or([
+        g.Text.matches(t.parentNamespace, TypeAvailable.at("namespaces", t.type)),
         t.not(t.in(t.parentNamespace, vocabularyNamespaceNames)),
-      ),
+      ]),
     ),
   ]),
 } as const;

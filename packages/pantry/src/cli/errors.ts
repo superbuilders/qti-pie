@@ -3,7 +3,7 @@
  * exit code each kind ends the process with, and {@link describeFailure}, which names the kind of
  * any failure a run ends with.
  */
-import type { CallError, CallErrorKind } from "@bjornpagen/grizzle/runtime";
+import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Match, Option, Predicate, Schema } from "effect";
 import type { Effect } from "effect";
 import { CliError } from "effect/cli";
@@ -92,7 +92,7 @@ export const kindHelp: Readonly<Record<Kind, string>> = {
  *
  * @see https://github.com/bjornpagen/grizzle/blob/71d2d91b41111cb719715d195d25b5a196040b6f/README.md#L3765-L3766
  */
-const callErrorHelp: Partial<Readonly<Record<CallErrorKind, string>>> = {
+const callErrorHelp: Partial<Readonly<Record<gRuntime.CallErrorKind, string>>> = {
   commitUnknown:
     "The commit got no answer, so the outcome is unknown: it may have committed. Read back what you wrote before running it again: look for the package by its name (`qti-export --dry-run <dir> <name>`); the same package imported again under its name is unchanged, never a second copy.",
   transient:
@@ -141,7 +141,7 @@ const callErrorKinds = {
   transient: "database",
   transport: "database",
   unavailable: "database",
-} as const satisfies Readonly<Record<CallErrorKind, Kind>>;
+} as const satisfies Readonly<Record<gRuntime.CallErrorKind, Kind>>;
 
 /**
  * The kind of each failure {@link describeFailure} names by its tag alone, without importing the
@@ -179,24 +179,23 @@ type KindedTag = keyof typeof kindByTag;
 const isKindedTag = (tag: string): tag is KindedTag => Object.hasOwn(kindByTag, tag);
 
 /**
- * Whether a failure is one of grizzle's call errors: a record whose `kind` is one of
+ * Whether a failure is one of grizzle's call errors: a record whose `_tag` is one of
  * {@link callErrorKinds}, with a `retry` and a `message`, read by its members, so this module
  * loads no grizzle.
  *
  * @param failure - What a run failed with.
  * @returns Whether it is a call error.
  */
-const isCallError = (failure: unknown): failure is CallError =>
-  Predicate.hasProperty(failure, "kind") &&
-  Predicate.isString(failure.kind) &&
-  Object.hasOwn(callErrorKinds, failure.kind) &&
+const isCallError = (failure: unknown): failure is gRuntime.CallError =>
+  Predicate.hasProperty(failure, "_tag") &&
+  Predicate.isString(failure._tag) &&
+  Object.hasOwn(callErrorKinds, failure._tag) &&
   Predicate.hasProperty(failure, "retry") &&
   Predicate.hasProperty(failure, "message") &&
   Predicate.isString(failure.message);
 
 /**
- * The tags of the tagged failures among `E`: every failure but grizzle's call errors, which a run
- * names by their `kind` ({@link callErrorKinds}).
+ * The tags of the tagged failures among `E`.
  */
 type TagOf<E> = Extract<E, { readonly _tag: string }>["_tag"];
 
@@ -207,7 +206,7 @@ type TagOf<E> = Extract<E, { readonly _tag: string }>["_tag"];
  */
 export type ImportDefectTag = Exclude<
   TagOf<Effect.Error<ReturnType<typeof importPackage>> | OverlayConflict>,
-  KindedTag
+  KindedTag | gRuntime.CallErrorKind
 >;
 
 /**
@@ -222,6 +221,8 @@ const importDefectHelp =
  * grizzle reported; an `unreproduced` one says why no row is named.
  */
 const databaseRefusalHelp = {
+  drawn:
+    "Find what the law describes in the package, at the row the message names by its key's written fields (the fields the database draws, an instant or a place, are named by what draws them), fix it, then import the package again. Nothing was written.",
   key: "Find what the law describes in the package, at the row the message names, fix it, then import the package again. Nothing was written.",
   unreported:
     "The database names no row for this law, so find what the law describes in the package by the law's source, fix it, then import the package again. Nothing was written.",
@@ -395,7 +396,7 @@ const isMediaTag = (tag: string): tag is keyof typeof mediaHelp => Object.hasOwn
  * any value, so any of them may hold together.
  */
 interface ReadFailure {
-  readonly call: Option.Option<CallErrorKind>;
+  readonly call: Option.Option<gRuntime.CallErrorKind>;
   readonly refusal: Option.Option<DatabaseRefusal["witness"]>;
   readonly tag: Option.Option<string>;
   readonly uncompiled: boolean;
@@ -409,7 +410,7 @@ interface ReadFailure {
  * @returns What {@link kindOf} and {@link helpOf} read of it.
  */
 const readOf = (failure: unknown): ReadFailure => ({
-  call: isCallError(failure) ? Option.some(failure.kind) : Option.none(),
+  call: isCallError(failure) ? Option.some(failure._tag) : Option.none(),
   refusal: Option.map(
     Option.flatMap(refusalFieldsOf(failure), databaseRefusalOf),
     ({ witness }) => witness,

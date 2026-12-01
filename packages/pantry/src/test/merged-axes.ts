@@ -2,7 +2,7 @@
  * A schema's families' axes, each with every law its foreign key carries, as grizzle's riding rule
  * merges them ({@link mergedAxes}): the laws one `some` refusal of a family's axis names together.
  */
-import type { Law, LawSide } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import type { Array as Arr } from "effect";
 
 /**
@@ -10,7 +10,7 @@ import type { Array as Arr } from "effect";
  */
 export interface Axis {
   readonly label: string;
-  readonly laws: Arr.NonEmptyReadonlyArray<Law>;
+  readonly laws: Arr.NonEmptyReadonlyArray<g.Law>;
 }
 
 /**
@@ -20,7 +20,10 @@ export interface Axis {
  * @param prefix - The terms.
  * @returns Whether they begin it.
  */
-export const beginsWith = (side: LawSide, prefix: readonly LawSide["terms"][number][]): boolean =>
+export const beginsWith = (
+  side: g.LawSide,
+  prefix: readonly g.LawSide["terms"][number][],
+): boolean =>
   prefix.every((term, at) => {
     const own = side.terms[at];
 
@@ -33,7 +36,7 @@ export const beginsWith = (side: LawSide, prefix: readonly LawSide["terms"][numb
  * @param side - The side.
  * @returns Whether it selects.
  */
-const selects = (side: LawSide): boolean => side.selection.conjuncts.length > 0;
+const selects = (side: g.LawSide): boolean => side.selection.conjuncts.length > 0;
 
 /**
  * Read the axes of every family of a schema, each with the laws its foreign key carries: the
@@ -59,7 +62,7 @@ const selects = (side: LawSide): boolean => side.selection.conjuncts.length > 0;
  * @throws {Error} When a family's owner has no primary key among the laws: laws read from the
  *   statements alone, never `lawsOf`'s, a defect of the caller.
  */
-export const mergedAxes = (laws: readonly Law[]): readonly Axis[] => {
+export const mergedAxes = (laws: readonly g.Law[]): readonly Axis[] => {
   const keys = new Map(
     laws.flatMap((law) => (law.kind === "primaryKey" ? [[law.relation, law.fields] as const] : [])),
   );
@@ -97,9 +100,9 @@ export const mergedAxes = (laws: readonly Law[]): readonly Axis[] => {
     const riding = (
       from: { readonly relation: string; readonly members: boolean },
       to: { readonly relation: string; readonly members: boolean },
-      fromKey: readonly LawSide["terms"][number][],
-      toKey: readonly LawSide["terms"][number][],
-    ): readonly Law[] =>
+      fromKey: readonly g.LawSide["terms"][number][],
+      toKey: readonly g.LawSide["terms"][number][],
+    ): readonly g.Law[] =>
       containments.filter(
         (law) =>
           law.from.relation === from.relation &&

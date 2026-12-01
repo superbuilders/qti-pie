@@ -6,7 +6,7 @@
  * the sitting's fact (`@qti-pie/ledger` MemberPlace), counting these positions for every member
  * outside a shuffling section, and its readers and laws read that.
  */
-import { query, v } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { QtiBase } from "#pantry/qti/base.ts";
 import { testMemberRows } from "#pantry/qti/overlay-queries/tests.ts";
 
@@ -23,7 +23,7 @@ import { testMemberRows } from "#pantry/qti/overlay-queries/tests.ts";
  * rank is the count it is. The query's key is not proven at the type level, so the count binds
  * each source's whole heading.
  */
-export const memberPositions = query(QtiBase).rule((r) => {
+export const memberPositions = g.query(QtiBase).rule((r) => {
   const {
     document,
     item,
@@ -33,8 +33,8 @@ export const memberPositions = query(QtiBase).rule((r) => {
     section,
     start,
     test,
-  } = v(testMemberRows, "member");
-  const earlier = v(testMemberRows, "earlier");
+  } = g.v(testMemberRows, "member");
+  const earlier = g.v(testMemberRows, "earlier");
 
   return r
     .match(testMemberRows, { document, item, package: pkg, part, path, section, start, test })

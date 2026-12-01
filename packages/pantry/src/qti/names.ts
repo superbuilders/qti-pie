@@ -47,19 +47,7 @@
  * own: a rule's query at `QtiQueries`, or at a level over it, matches a view here as it matches a
  * table.
  */
-import {
-  Crypto,
-  derived,
-  doubleText,
-  Logic,
-  Num,
-  pg,
-  query,
-  schema,
-  Text,
-  Type,
-  v,
-} from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import {
   AttributeGrammar,
   AttributeModelOf,
@@ -94,7 +82,7 @@ import { itemKind } from "#pantry/vocab/terms/tests.ts";
  *
  * @returns The variables.
  */
-const attributeTerms = () => v(Attribute, "attribute");
+const attributeTerms = () => g.v(Attribute, "attribute");
 
 /**
  * The variables of an `Attribute` row a rule over a query matches.
@@ -117,10 +105,10 @@ export const namedIn = (
   name: (typeof AttributeName.handles)[number],
   kinds: SelectedKinds,
 ) =>
-  Logic.and(
-    Logic.eq(attribute.name, name),
-    Logic.or(...kinds.map((each) => Logic.eq(attribute.kind, each))),
-  );
+  g.Logic.and([
+    g.Logic.eq(attribute.name, name),
+    g.Logic.or(kinds.map((each) => g.Logic.eq(attribute.kind, each))),
+  ]);
 
 /**
  * State that an attribute a rule over a query matches is ID-typed: its domain under its element's
@@ -141,10 +129,13 @@ export const idTypedIn = (attribute: Pick<AttributeTerms, "governor" | "kind" | 
     attribute.name,
   );
 
-  return Logic.or(
-    Logic.and(ValueIdentity.has(domain), Logic.eq(ValueIdentity.at("identity", domain), "ID")),
+  return g.Logic.or([
+    g.Logic.and([
+      ValueIdentity.has(domain),
+      g.Logic.eq(ValueIdentity.at("identity", domain), "ID"),
+    ]),
     ...idSpaceAttributes.map(([name, kinds]) => namedIn(attribute, name, kinds)),
-  );
+  ]);
 };
 
 /**
@@ -164,7 +155,7 @@ export const attributeValues = (
   name: (typeof AttributeName.handles)[number],
   kinds: SelectedKinds,
 ) =>
-  query(QtiBase).rule((r) => {
+  g.query(QtiBase).rule((r) => {
     const attribute = attributeTerms();
     const { kind, package: pkg, path, start, value, valueDigest } = attribute;
 
@@ -185,24 +176,24 @@ export const attributeValues = (
 /**
  * A guarded match's true, as a typed term.
  */
-export const matched = Type.literal(pg.boolean, true);
+export const matched = g.Type.literal(g.bool, true);
 
 /**
  * A guarded match's false, as a typed term: a text past what PostgreSQL's regex engine reads
  * (`matchedTextBytes`) is no form a law can read.
  */
-export const unmatched = Type.literal(pg.boolean, false);
+export const unmatched = g.Type.literal(g.bool, false);
 
 /**
  * What a guarded parse of a double gives where its guard does not hold, which its query's own guard
  * keeps from standing: no row holds it.
  */
-const unparsed = Type.literal(pg["double precision"], 0);
+const unparsed = g.Type.literal(g.float8, 0);
 
 /**
  * The attributes of one name on the elements of some kinds ({@link attributeValues}) whose value is
  * an `xs:double`, each by its element's place, with the double it names: its value, collapsed as
- * `xs:double`'s whiteSpace reads it, read by grizzle's `Text.parseDouble` (XML Schema 1.1's
+ * `xs:double`'s whiteSpace reads it, read by grizzle's `Text.parseFloat8` (XML Schema 1.1's
  * doubleLexicalMap, Part 2 §3.3.5.2), where it is in grizzle's `doubleText`, under the byte guard a
  * match over a value of no byte bound needs (`matchedTextBytes`, the regex engine's). A value
  * outside the double's lexical space is its value domain's to refuse, and has no row. The one
@@ -219,16 +210,16 @@ export const attributeDoubles = (
 ) => {
   const values = attributeValues(name, kinds);
 
-  return query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, value } = v(values, "value");
+  return g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start, value } = g.v(values, "value");
 
     return r
       .match(values, { package: pkg, path, start, value })
       .where(
         r.eq(
-          Logic.when(
-            Num.within(Text.octetLength(value), 0, matchedTextBytes),
-            () => Logic.cond(Text.matches(value, doubleText), matched, unmatched),
+          g.Logic.when(
+            g.Num.within(g.Text.octetLength(value), 0, matchedTextBytes),
+            () => g.Logic.cond(g.Text.matches(value, g.float8Text), matched, unmatched),
             unmatched,
           ),
           true,
@@ -238,12 +229,12 @@ export const attributeDoubles = (
         package: pkg,
         path,
         start,
-        value: Logic.when(
-          Num.within(Text.octetLength(value), 0, matchedTextBytes),
+        value: g.Logic.when(
+          g.Num.within(g.Text.octetLength(value), 0, matchedTextBytes),
           () =>
-            Logic.when(
-              Text.matches(value, doubleText),
-              (double) => Text.parseDouble(double),
+            g.Logic.when(
+              g.Text.matches(value, g.float8Text),
+              (double) => g.Text.parseFloat8(double),
               unparsed,
             ),
           unparsed,
@@ -274,7 +265,7 @@ const minimumAttributes = attributeValues("normal-minimum", [outcomeKind]);
  * information model Table 4.5.8, "It is set to 0 by default"; spec reading
  * `normal-minimum-default`).
  */
-const defaultMinimum = Type.literal(pg["double precision"], Number(normalMinimumDefault));
+const defaultMinimum = g.Type.literal(g.float8, Number(normalMinimumDefault));
 
 /**
  * Each outcome declaration's normal minimum, by its declaration's place, as a double: its
@@ -283,18 +274,19 @@ const defaultMinimum = Type.literal(pg["double precision"], Number(normalMinimum
  * has a value has one row. A written minimum that is no double is its value domain's to refuse, and
  * has no row.
  */
-export const NormalMinimum = derived(
+export const NormalMinimum = g.derived(
   "NormalMinimum",
-  query(QtiBase)
+  g
+    .query(QtiBase)
     .rule((r) => {
-      const { package: pkg, path, start, value } = v(writtenMinimums, "minimum");
+      const { package: pkg, path, start, value } = g.v(writtenMinimums, "minimum");
 
       return r
         .match(writtenMinimums, { package: pkg, path, start, value })
         .find({ package: pkg, path, start, value });
     })
     .rule((r) => {
-      const { package: pkg, path, start } = v(Node, "declaration");
+      const { package: pkg, path, start } = g.v(Node, "declaration");
 
       return r
         .match(Node, { kind: outcomeKind, package: pkg, path, start })
@@ -308,7 +300,7 @@ export const NormalMinimum = derived(
  * as the double it names: "the maximum magnitude of numeric outcome variables" (information model
  * Table 4.5.7), which has no default, so a declaration that writes none has no row.
  */
-export const NormalMaximum = derived(
+export const NormalMaximum = g.derived(
   "NormalMaximum",
   attributeDoubles("normal-maximum", [outcomeKind]),
 );
@@ -317,7 +309,7 @@ export const NormalMaximum = derived(
  * Each outcome declaration's `mastery-value` that is an `xs:double`, by its declaration's place, as
  * the double it names (information model Table 4.5.9), which has no default.
  */
-export const MasteryValue = derived(
+export const MasteryValue = g.derived(
   "MasteryValue",
   attributeDoubles("mastery-value", [outcomeKind]),
 );
@@ -351,9 +343,9 @@ export const attributeCodes = <L extends Lexical>(
 ) => {
   const attributes = attributeValues(name, kinds);
 
-  return query(QtiBase).rule((r) => {
-    const { kind, package: pkg, path, start, value, valueDigest } = v(attributes, "attribute");
-    const { code } = v(lexical, "lexical");
+  return g.query(QtiBase).rule((r) => {
+    const { kind, package: pkg, path, start, value, valueDigest } = g.v(attributes, "attribute");
+    const { code } = g.v(lexical, "lexical");
 
     return r
       .match(attributes, { kind, package: pkg, path, start, value, valueDigest })
@@ -369,9 +361,9 @@ export const attributeCodes = <L extends Lexical>(
  * reference splits. No row copies either (C18): every law of a reference that reads its element's
  * kind or its form matches this view.
  */
-export const VariableRefNode = derived(
+export const VariableRefNode = g.derived(
   "VariableRefNode",
-  query(QtiBase).rule((r) => {
+  g.query(QtiBase).rule((r) => {
     const {
       after,
       attribute,
@@ -382,8 +374,8 @@ export const VariableRefNode = derived(
       path,
       rootKind,
       start,
-    } = v(VariableRef, "reference");
-    const { kind, lexical } = v(Attribute, "attribute");
+    } = g.v(VariableRef, "reference");
+    const { kind, lexical } = g.v(Attribute, "attribute");
 
     return r
       .match(VariableRef, {
@@ -423,9 +415,9 @@ export const VariableRefNode = derived(
  * queries that read a placed reference's kind (`HeldType` of `#pantry/qti/queries.ts`,
  * `PlacedVariableRefDeclaration` of `#pantry/qti/overlay-queries/reference.ts`).
  */
-export const PlacedVariableRefNode = derived(
+export const PlacedVariableRefNode = g.derived(
   "PlacedVariableRefNode",
-  query(QtiBase).rule((r) => {
+  g.query(QtiBase).rule((r) => {
     const {
       assembly,
       attribute,
@@ -438,9 +430,9 @@ export const PlacedVariableRefNode = derived(
       resolution,
       rootKind,
       start,
-    } = v(PlacedVariableRef, "placed");
-    const { kind } = v(Node, "node");
-    const { language } = v(VariableRef, "reference");
+    } = g.v(PlacedVariableRef, "placed");
+    const { kind } = g.v(Node, "node");
+    const { language } = g.v(VariableRef, "reference");
 
     return r
       .match(PlacedVariableRef, {
@@ -504,7 +496,7 @@ const declarationCardinalities = attributeCodes(
  * {@link declarationCardinalities} as a relation of `QtiViews`, the one a law or a rule's query of
  * a level over this one reads a declaration's cardinality from.
  */
-export const DeclarationCardinality = derived("DeclarationCardinality", declarationCardinalities);
+export const DeclarationCardinality = g.derived("DeclarationCardinality", declarationCardinalities);
 
 /**
  * The attributes of one name on the elements of some kinds whose `value` spells a base type, each
@@ -522,9 +514,9 @@ export const valueBasesOf = (
 ) => {
   const spelled = attributeCodes(name, kinds, BaseTypeLexical);
 
-  return query(QtiBase).rule((r) => {
-    const { code, kind, package: pkg, path, start } = v(spelled, "base");
-    const { value: valueBase } = v(ValueBaseOf, "valueBase");
+  return g.query(QtiBase).rule((r) => {
+    const { code, kind, package: pkg, path, start } = g.v(spelled, "base");
+    const { value: valueBase } = g.v(ValueBaseOf, "valueBase");
 
     return r
       .match(spelled, { code, kind, package: pkg, path, start })
@@ -547,16 +539,16 @@ const declarationBaseTypes = valueBasesOf("base-type", declarationKinds);
  * {@link declarationBaseTypes} as a relation of `QtiViews`, the one a law or a rule's query of a
  * level over this one reads a declaration's base type from.
  */
-export const DeclarationBaseType = derived("DeclarationBaseType", declarationBaseTypes);
+export const DeclarationBaseType = g.derived("DeclarationBaseType", declarationBaseTypes);
 
 /**
  * Each declaration's `identifier` as written, by the declaration's place: the texts the name views
  * key ({@link declaredNames}), which "Key text bound" holds within `identifierBytes`.
  */
-export const DeclaredIdentifierText = derived(
+export const DeclaredIdentifierText = g.derived(
   "DeclaredIdentifierText",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, value } = v(declarationIdentifiers, "name");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start, value } = g.v(declarationIdentifiers, "name");
 
     return r
       .match(declarationIdentifiers, { package: pkg, path, start, value })
@@ -573,9 +565,15 @@ export const DeclaredIdentifierText = derived(
  * declaration's kind is derived (decision S3). Every name view matches it, so the join is stated
  * here once.
  */
-const declaredNames = query(QtiBase).rule((r) => {
-  const { kind, package: pkg, path, start, value: identifier } = v(declarationIdentifiers, "name");
-  const { declaration: declarationKind } = v(Declares, "declares");
+const declaredNames = g.query(QtiBase).rule((r) => {
+  const {
+    kind,
+    package: pkg,
+    path,
+    start,
+    value: identifier,
+  } = g.v(declarationIdentifiers, "name");
+  const { declaration: declarationKind } = g.v(Declares, "declares");
 
   return r
     .match(declarationIdentifiers, { kind, package: pkg, path, start, value: identifier })
@@ -594,10 +592,10 @@ const declaredNames = query(QtiBase).rule((r) => {
  * ({@link declaredNames}). Every declaration whose identifier names something has a row, whatever
  * its cardinality spells (spec reading `binding-by-name`).
  */
-export const NamedDeclaration = derived(
+export const NamedDeclaration = g.derived(
   "NamedDeclaration",
-  query(QtiBase).rule((r) => {
-    const { declarationKind, identifier, package: pkg, path, start } = v(declaredNames, "name");
+  g.query(QtiBase).rule((r) => {
+    const { declarationKind, identifier, package: pkg, path, start } = g.v(declaredNames, "name");
 
     return r
       .match(declaredNames, { declarationKind, identifier, package: pkg, path, start })
@@ -612,11 +610,11 @@ export const NamedDeclaration = derived(
  * spells nothing has no row, so no law reads a cardinality it does not have, and AL3 or its value
  * domain refuses it alone (spec reading `unspelled-declaration`).
  */
-export const DeclarationName = derived(
+export const DeclarationName = g.derived(
   "DeclarationName",
-  query(QtiBase).rule((r) => {
-    const { declarationKind, identifier, package: pkg, path, start } = v(declaredNames, "name");
-    const { code: cardinality } = v(declarationCardinalities, "declared");
+  g.query(QtiBase).rule((r) => {
+    const { declarationKind, identifier, package: pkg, path, start } = g.v(declaredNames, "name");
+    const { code: cardinality } = g.v(declarationCardinalities, "declared");
 
     return r
       .match(declaredNames, { declarationKind, identifier, package: pkg, path, start })
@@ -631,11 +629,11 @@ export const DeclarationName = derived(
  * {@link declarationBaseTypes}' code, as `baseType`, and `valueBase`, the base type as an
  * expression's type. A record has no base type, and its name no row.
  */
-export const TypedDeclarationName = derived(
+export const TypedDeclarationName = g.derived(
   "TypedDeclarationName",
-  query(QtiBase).rule((r) => {
-    const { declarationKind, identifier, package: pkg, path, start } = v(declaredNames, "name");
-    const { code: baseType, valueBase } = v(declarationBaseTypes, "base");
+  g.query(QtiBase).rule((r) => {
+    const { declarationKind, identifier, package: pkg, path, start } = g.v(declaredNames, "name");
+    const { code: baseType, valueBase } = g.v(declarationBaseTypes, "base");
 
     return r
       .match(declaredNames, { declarationKind, identifier, package: pkg, path, start })
@@ -651,11 +649,11 @@ export const TypedDeclarationName = derived(
  * learning resource types' terms are read. A document's type is its `Document`'s alone (decision
  * S3), so the view matches it there.
  */
-export const RecordNode = derived(
+export const RecordNode = g.derived(
   "RecordNode",
-  query(QtiBase).rule((r) => {
-    const { kind, package: pkg, parent, parentKind, path, start, stringValue } = v(Node, "node");
-    const { documentType } = v(Document, "document");
+  g.query(QtiBase).rule((r) => {
+    const { kind, package: pkg, parent, parentKind, path, start, stringValue } = g.v(Node, "node");
+    const { documentType } = g.v(Document, "document");
 
     return r
       .match(Node, { kind, package: pkg, parent, parentKind, path, start, stringValue })
@@ -675,17 +673,17 @@ export const RecordNode = derived(
  * part in the laws, so a law reads a part by its kind alone. "SSML lexicon reference" and "SSML
  * trim mark" read it, and `TrimmedMark` matches it twice, so it is a view.
  */
-export const SsmlValue = derived(
+export const SsmlValue = g.derived(
   "SsmlValue",
-  query(QtiBase).rule((r) => {
+  g.query(QtiBase).rule((r) => {
     const attribute = attributeTerms();
     const { kind, name, package: pkg, path, start, value, valueDigest } = attribute;
-    const { fragment } = v(SsmlScope, "scope");
+    const { fragment } = g.v(SsmlScope, "scope");
 
     return r
       .match(Attribute, { kind, name, package: pkg, path, start, value, valueDigest })
       .match(SsmlScope, { fragment, package: pkg, path, start })
-      .where(Logic.or(...ssmlReads.map(([read, kinds]) => namedIn(attribute, read, kinds))))
+      .where(g.Logic.or(ssmlReads.map(([read, kinds]) => namedIn(attribute, read, kinds))))
       .find({ fragment, kind, package: pkg, path, start, valueDigest });
   }),
 );
@@ -711,13 +709,14 @@ export const SsmlValue = derived(
  * text's computed here, the digest every relation that keys an ID keys it by (`PlacedId.idDigest`,
  * `tokenDigest`), so no ID is refused for its length.
  */
-export const IdValue = derived(
+export const IdValue = g.derived(
   "IdValue",
-  query(QtiBase)
+  g
+    .query(QtiBase)
     .rule((r) => {
       const attribute = attributeTerms();
       const { governor, kind, name, package: pkg, path, start, value, valueDigest } = attribute;
-      const { admitted } = v(DocumentId, "id");
+      const { admitted } = g.v(DocumentId, "id");
 
       return r
         .match(Attribute, { governor, kind, name, package: pkg, path, start, value, valueDigest })
@@ -733,8 +732,8 @@ export const IdValue = derived(
         });
     })
     .rule((r) => {
-      const { admitted, owner, package: pkg, path, start } = v(DocumentId, "id");
-      const { stringValue } = v(Node, "node");
+      const { admitted, owner, package: pkg, path, start } = g.v(DocumentId, "id");
+      const { stringValue } = g.v(Node, "node");
 
       return r
         .match(DocumentId, { admitted, owner, package: pkg, path, start })
@@ -742,7 +741,7 @@ export const IdValue = derived(
         .where(r.ne(owner, start))
         .find({
           admitted,
-          idDigest: Crypto.sha256(Text.collapse(stringValue)),
+          idDigest: g.Crypto.sha256(g.Text.collapse(stringValue)),
           owner,
           package: pkg,
           path,
@@ -765,11 +764,11 @@ export const IdValue = derived(
  * `lang-outside-tag`). `MatchedTitle`, `DescribedLang` and `DescribedAssembledLang` read it
  * (`#pantry/qti/queries.ts`).
  */
-export const LangValue = derived(
+export const LangValue = g.derived(
   "LangValue",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, value } = v(Attribute, "attribute");
-    const { scope } = v(CatalogScope, "scope");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start, value } = g.v(Attribute, "attribute");
+    const { scope } = g.v(CatalogScope, "scope");
 
     return r
       .match(Attribute, { name: "xml:lang", package: pkg, path, start, value })
@@ -780,7 +779,7 @@ export const LangValue = derived(
         path,
         scope,
         start,
-        value: Text.lowerAscii(value),
+        value: g.Text.lowerAscii(value),
       });
   }),
 );
@@ -817,12 +816,13 @@ const responseProcessingKind = "qti-response-processing";
  * over a placed expression or reference judges the template's in the item. An item has one response
  * processing and it one location, so the item's document keys a row.
  */
-export const LocatedTemplate = derived(
+export const LocatedTemplate = g.derived(
   "LocatedTemplate",
-  query(QtiBase)
+  g
+    .query(QtiBase)
     .rule((r) => {
-      const { package: pkg, path, start, target } = v(ReferencePath, "location");
-      const { elementChildren } = v(Node, "processing");
+      const { package: pkg, path, start, target } = g.v(ReferencePath, "location");
+      const { elementChildren } = g.v(Node, "processing");
 
       return r
         .match(ReferencePath, {
@@ -847,9 +847,9 @@ export const LocatedTemplate = derived(
         .find({ package: pkg, path, template: target });
     })
     .rule((r) => {
-      const { package: pkg, path, start, target } = v(ReferencePath, "location");
-      const { elementChildren } = v(Node, "processing");
-      const { value } = v(Attribute, "template");
+      const { package: pkg, path, start, target } = g.v(ReferencePath, "location");
+      const { elementChildren } = g.v(Node, "processing");
+      const { value } = g.v(Attribute, "template");
 
       return r
         .match(ReferencePath, {
@@ -871,7 +871,7 @@ export const LocatedTemplate = derived(
         .where(r.eq(elementChildren, 0n))
         .match(Document, { package: pkg, path: target, rootKind: responseProcessingKind })
         .match(Attribute, { name: "template", package: pkg, path, start, value })
-        .where(r.and(...urisOf(publishedTemplates).map((uri) => r.ne(value, uri))))
+        .where(r.and(urisOf(publishedTemplates).map((uri) => r.ne(value, uri))))
         .find({ package: pkg, path, template: target });
     }),
 );
@@ -885,10 +885,10 @@ export const LocatedTemplate = derived(
  * form to an NCName once collapsed where it is written (spec readings `ncname-names` and
  * `id-is-ncname`).
  */
-export const CatalogId = derived(
+export const CatalogId = g.derived(
   "CatalogId",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, value, valueDigest } = v(Attribute, "attribute");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start, value, valueDigest } = g.v(Attribute, "attribute");
 
     return r
       .match(Attribute, {
@@ -913,18 +913,18 @@ export const CatalogId = derived(
  * resolves each among its table's headers (`#pantry/qti/overlay-queries/html.ts`), since a token is
  * of any length. A form of whitespace alone has no token.
  */
-export const HeaderToken = derived(
+export const HeaderToken = g.derived(
   "HeaderToken",
-  query(QtiBase).rule((r) => {
-    const { kind, lexical, package: pkg, path, start } = v(Attribute, "attribute");
+  g.query(QtiBase).rule((r) => {
+    const { kind, lexical, package: pkg, path, start } = g.v(Attribute, "attribute");
     const split = r.tokens(lexical);
-    const { at, token } = v(split, "token");
+    const { at, token } = g.v(split, "token");
 
     return r
       .match(Attribute, { kind, lexical, name: "headers", package: pkg, path, start })
       .where(r.in(kind, cellKinds))
       .match(split, { at, token })
-      .find({ at, package: pkg, path, start, token, tokenDigest: Crypto.sha256(token) });
+      .find({ at, package: pkg, path, start, token, tokenDigest: g.Crypto.sha256(token) });
   }),
 );
 
@@ -934,10 +934,10 @@ export const HeaderToken = derived(
  * parent while the element reached is no `table` and has a parent element, so the walk ends at the
  * cell's nearest `table` or at its document's root element.
  */
-const tableWalk = query(QtiBase).recursive("TableWalk", {
+const tableWalk = g.query(QtiBase).recursive("TableWalk", {
   base: [
     (r) => {
-      const { kind, package: pkg, path, start } = v(Node, "cell");
+      const { kind, package: pkg, path, start } = g.v(Node, "cell");
 
       return r
         .match(Node, { kind, package: pkg, path, start })
@@ -947,8 +947,8 @@ const tableWalk = query(QtiBase).recursive("TableWalk", {
   ],
   rec: [
     (r, self) => {
-      const { at, cell, package: pkg, path } = v(self, "walk");
-      const { kind, parent } = v(Node, "reached");
+      const { at, cell, package: pkg, path } = g.v(self, "walk");
+      const { kind, parent } = g.v(Node, "reached");
 
       return r
         .match(self, { at, cell, package: pkg, path })
@@ -968,11 +968,12 @@ const tableWalk = query(QtiBase).recursive("TableWalk", {
  * that is no `table`, so a cell no `table` holds takes part in no table. "Table headers" reads it
  * (`#pantry/qti/overlay-queries/html.ts`).
  */
-export const CellTable = derived(
+export const CellTable = g.derived(
   "CellTable",
-  query(QtiBase)
+  g
+    .query(QtiBase)
     .rule((r) => {
-      const { at, cell, package: pkg, path } = v(tableWalk, "walk");
+      const { at, cell, package: pkg, path } = g.v(tableWalk, "walk");
 
       return r
         .match(tableWalk, { at, cell, package: pkg, path })
@@ -980,8 +981,8 @@ export const CellTable = derived(
         .find({ package: pkg, path, start: cell, table: at });
     })
     .rule((r) => {
-      const { at, cell, package: pkg, path } = v(tableWalk, "walk");
-      const { kind, parent } = v(Node, "root");
+      const { at, cell, package: pkg, path } = g.v(tableWalk, "walk");
+      const { kind, parent } = g.v(Node, "root");
 
       return r
         .match(tableWalk, { at, cell, package: pkg, path })
@@ -1025,4 +1026,4 @@ export const viewRelations = [
  * query reads in common, with no law of its own: every rule over them is stated at `QtiQueries`
  * (`#pantry/qti/schema.ts`).
  */
-export const QtiViews = schema.extend([QtiBase], "QtiViews", viewRelations, []);
+export const QtiViews = g.schema.extend([QtiBase], "QtiViews", viewRelations, []);

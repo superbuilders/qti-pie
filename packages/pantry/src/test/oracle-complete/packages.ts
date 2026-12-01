@@ -10,7 +10,7 @@
  */
 import { regex } from "arkregex";
 import { element, int } from "@bjornpagen/testing/gen";
-import { parsedDecimalBytes } from "#pantry/qti/limits.ts";
+import { parsedNumericBytes } from "#pantry/qti/limits.ts";
 import {
   passageAt,
   replaceDrawn,
@@ -355,7 +355,7 @@ export const packageMutations = {
   ]),
   /**
    * Key text bound (the stated limit, reading `key-text-length`): the item's division's
-   * aria-valuemin, an `xs:decimal` of zeros past `parsedDecimalBytes`, the most `Text.parseDecimal`
+   * aria-valuemin, an `xs:decimal` of zeros past `parsedNumericBytes`, the most `Text.parseNumeric`
    * reads (`AriaBounds.min`), each digit one byte, its value 0, so its range holds and the bound
    * alone refuses it. A foreign element's names are bounded at half and a text a query matches at
    * all of `matchedTextBytes`, a quarter of a gigabyte, which no drawn package reaches; a path, a
@@ -374,7 +374,7 @@ export const packageMutations = {
           replaceOnce(
             textOf(entries, item),
             'aria-valuemin="0" aria-valuemax="10"',
-            `aria-valuemin="${"0".repeat(parsedDecimalBytes + 1 + source.draw(int(0, 40)))}" aria-valuemax="10"`,
+            `aria-valuemin="${"0".repeat(parsedNumericBytes + 1 + source.draw(int(0, 40)))}" aria-valuemax="10"`,
           ),
         ),
     over: "package",

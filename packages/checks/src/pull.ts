@@ -1,7 +1,8 @@
 /**
  * A pull, admitted: the pure steps between a host's read of a content store and the Checks level's
  * three writes. {@link pullOf} gives a pull's open fact, stating what it is; {@link loadOf} gives
- * one page's facts, its records checked; {@link closeOf} gives its done fact. None reads a file or
+ * one page's facts, its records checked; {@link closeOf} gives its done fact, stating the tests and
+ * records kept apart its pages held. None reads a file or
  * the database, and each refuses, as data, what no row can hold.
  *
  * A record the boundary cannot read is no refusal of its page. One whose document crust cannot
@@ -30,7 +31,7 @@
  *
  * @module
  */
-import { Sha256 } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import type { CheckId, CheckRow } from "@qti-pie/plate/alpha/checks";
 import type { GateGrade } from "@qti-pie/plate/alpha/mastery-gate";
 import { regex } from "arkregex";
@@ -94,6 +95,7 @@ export interface Page {
  * A pull's name, statement or page refused, as data: nothing of it is written.
  */
 export type PullRefusal =
+  | { readonly code: "count-negative"; readonly count: bigint }
   | { readonly code: "duplicate-gate"; readonly test: string }
   | { readonly code: "duplicate-line"; readonly line: bigint }
   | { readonly code: "duplicate-test"; readonly test: string }
@@ -110,13 +112,13 @@ export type PullRefusal =
  */
 export interface PageFacts {
   readonly PullTest: readonly {
-    readonly digest: Sha256;
-    readonly registry: Sha256;
+    readonly digest: g.Sha256;
+    readonly registry: g.Sha256;
     readonly source: bigint;
     readonly store: string;
     readonly test: string;
   }[];
-  readonly Ran: readonly { readonly check: CheckId; readonly digest: Sha256 }[];
+  readonly Ran: readonly { readonly check: CheckId; readonly digest: g.Sha256 }[];
   readonly RefusedRecord: readonly {
     readonly identifier: string;
     readonly line: bigint;
@@ -126,16 +128,16 @@ export interface PageFacts {
   readonly Refusal: readonly {
     readonly check: CheckRow["check"];
     readonly code: CheckRow["code"];
-    readonly digest: Sha256;
+    readonly digest: g.Sha256;
     readonly path: string;
     readonly why: string;
   }[];
   readonly Subject: readonly {
-    readonly digest: Sha256;
-    readonly registry: Sha256;
+    readonly digest: g.Sha256;
+    readonly registry: g.Sha256;
     readonly test: string;
   }[];
-  readonly SubjectGate: readonly { readonly digest: Sha256; readonly grade: GateGrade }[];
+  readonly SubjectGate: readonly { readonly digest: g.Sha256; readonly grade: GateGrade }[];
 }
 
 /**
@@ -154,13 +156,13 @@ const admittedStore = regex(storePattern);
  * The version of the rules this build runs: the rules' own digest, which covers plate's
  * `checkCodes` among their files, framed and hashed.
  */
-export const registryVersion: Sha256 = Sha256.ofBytes(framed([Uint8Array.from(rulesDigest)]));
+export const registryVersion: g.Sha256 = g.Sha256.ofBytes(framed([Uint8Array.from(rulesDigest)]));
 
 /**
  * The fields a subject's digest frames, in order (see the module's words).
  */
 export const subjectFieldsOf = (
-  version: Sha256,
+  version: g.Sha256,
   record: Pick<PageRecord, "document" | "fields" | "metadata" | "test">,
   grade: Option.Option<GateGrade>,
 ): readonly Uint8Array[] => [
@@ -175,10 +177,10 @@ export const subjectFieldsOf = (
  * A subject's digest: its fields framed, hashed.
  */
 export const subjectDigestOf = (
-  version: Sha256,
+  version: g.Sha256,
   record: Pick<PageRecord, "document" | "fields" | "metadata" | "test">,
   grade: Option.Option<GateGrade>,
-): Sha256 => Sha256.ofBytes(framed(subjectFieldsOf(version, record, grade)));
+): g.Sha256 => g.Sha256.ofBytes(framed(subjectFieldsOf(version, record, grade)));
 
 /**
  * Each value of a list met more than once, once each.
@@ -201,7 +203,7 @@ const nameRefusalsOf = ({ source, store }: PullName): readonly PullRefusal[] => 
 export const pullOf = (
   statement: PullStatement,
 ): Admitted<{
-  readonly Pull: readonly (PullStatement & { readonly registry: Sha256 })[];
+  readonly Pull: readonly (PullStatement & { readonly registry: g.Sha256 })[];
 }> => {
   const reasons = nameRefusalsOf(statement);
 
@@ -223,14 +225,42 @@ export const pullOf = (
 };
 
 /**
- * A pull's done fact; or its name refused.
+ * What a pull's pages held, as the host counted them while it loaded them: its tests and its
+ * records kept apart. The level holds a close to them (`CheckPulls`).
  */
-export const closeOf = (name: PullName): Admitted<{ readonly PullDone: readonly PullName[] }> => {
-  const reasons = nameRefusalsOf(name);
+export interface PullCounts {
+  readonly refused: bigint;
+  readonly tests: bigint;
+}
+
+/**
+ * A pull's done fact, stating its counts; or its name or a count refused.
+ */
+export const closeOf = (
+  name: PullName,
+  counts: PullCounts,
+): Admitted<{ readonly PullDone: readonly (PullCounts & PullName)[] }> => {
+  const reasons: readonly PullRefusal[] = [
+    ...nameRefusalsOf(name),
+    ...(counts.tests < 0n ? [{ code: "count-negative", count: counts.tests } as const] : []),
+    ...(counts.refused < 0n ? [{ code: "count-negative", count: counts.refused } as const] : []),
+  ];
 
   return reasons.length > 0
     ? { kind: "refused", reasons }
-    : { facts: { PullDone: [{ source: name.source, store: name.store }] }, kind: "admitted" };
+    : {
+        facts: {
+          PullDone: [
+            {
+              refused: counts.refused,
+              source: name.source,
+              store: name.store,
+              tests: counts.tests,
+            },
+          ],
+        },
+        kind: "admitted",
+      };
 };
 
 /**

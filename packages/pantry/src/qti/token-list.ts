@@ -27,31 +27,7 @@
  * @see {@link https://www.w3.org/TR/xml/#NT-S | XML 1.0, S}
  * @see {@link https://www.w3.org/TR/xmlschema-2/#IDREFS | XML Schema Part 2, §3.3.10 IDREFS}
  */
-import type {
-  AnyRelation,
-  Check,
-  GeneratedField,
-  Relation,
-  RelationName,
-  RowScalars,
-} from "@bjornpagen/grizzle";
-import {
-  accumulated,
-  check,
-  Crypto,
-  drawn,
-  fin,
-  fold,
-  generated,
-  law,
-  Monoid,
-  on,
-  ordered,
-  relation,
-  sha256,
-  str,
-  Text,
-} from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { EntryPath, matchedText, PackageName } from "#pantry/qti/limits.ts";
 import { anyText, natural } from "#pantry/grammar/install.ts";
 import { entryOf } from "#pantry/vocab/laws.ts";
@@ -63,7 +39,7 @@ import { entryOf } from "#pantry/vocab/laws.ts";
  *
  * @see {@link https://www.w3.org/TR/xml/#NT-S | XML 1.0, S}
  */
-export const Space = law(entryOf("E1 derived"), str.regex("^[\\t\\n\\r ]*$"));
+export const Space = g.law(entryOf("E1 derived"), g.str.regex("^[\\t\\n\\r ]*$"));
 
 /**
  * {@link Space}'s language as a pattern a law matches a text against: XML whitespace `S`,
@@ -71,7 +47,7 @@ export const Space = law(entryOf("E1 derived"), str.regex("^[\\t\\n\\r ]*$"));
  *
  * @see {@link https://www.w3.org/TR/xml/#NT-S | XML 1.0, S}
  */
-export const spacePattern = Text.pattern("^[\\t\\n\\r ]*$");
+export const spacePattern = g.Text.pattern("^[\\t\\n\\r ]*$");
 
 /**
  * A token: one or more characters, none of them XML whitespace. It is a whitespace list's token,
@@ -79,7 +55,7 @@ export const spacePattern = Text.pattern("^[\\t\\n\\r ]*$");
  * (`#pantry/qti/metadata.ts` `ObjectIdentifier`). That the value is an NCName, and a list token of
  * its list's datatype, is its form's value domain's.
  */
-export const tokenPattern = Text.pattern("^[^\\t\\n\\r ]+$");
+export const tokenPattern = g.Text.pattern("^[^\\t\\n\\r ]+$");
 
 /**
  * A whitespace list's token's own fields, beside its owner's key: `before`, `token` and `after`,
@@ -90,10 +66,10 @@ export const tokenPattern = Text.pattern("^[^\\t\\n\\r ]+$");
  */
 export const tokenFields = {
   after: Space,
-  at: drawn(natural),
+  at: g.drawn(natural),
   before: Space,
-  piecesAfter: accumulated(anyText, ""),
-  piecesWas: accumulated(anyText, ""),
+  piecesAfter: g.accumulated(anyText, ""),
+  piecesWas: g.accumulated(anyText, ""),
   token: matchedText,
 } as const;
 
@@ -101,7 +77,7 @@ export const tokenFields = {
  * A whitespace list's token's row, as a generated field reads it: its own fields, whatever its
  * owner's key.
  */
-type TokenRow = RowScalars<Relation<string, typeof tokenFields, readonly ["at"]>>;
+type TokenRow = g.RowScalars<g.Relation<string, typeof tokenFields, readonly ["at"]>>;
 
 /**
  * A list piece's running texts' SHA-256 digests, `piecesWasDigest` and `piecesAfterDigest`, which
@@ -117,16 +93,22 @@ type TokenRow = RowScalars<Relation<string, typeof tokenFields, readonly ["at"]>
  * @returns Its generated digests.
  */
 export const piecesDigests = (t: Pick<TokenRow, "piecesAfter" | "piecesWas">) => ({
-  piecesAfterDigest: law(entryOf("E1 derived"), generated(sha256, Crypto.sha256(t.piecesAfter))),
-  piecesWasDigest: law(entryOf("E1 derived"), generated(sha256, Crypto.sha256(t.piecesWas))),
+  piecesAfterDigest: g.law(
+    entryOf("E1 derived"),
+    g.generated(g.sha256, g.Crypto.sha256(t.piecesAfter)),
+  ),
+  piecesWasDigest: g.law(
+    entryOf("E1 derived"),
+    g.generated(g.sha256, g.Crypto.sha256(t.piecesWas)),
+  ),
 });
 
 /**
  * A list owner's row, as a generated field reads it: the end of its pieces' concatenation, whatever
  * its owner's key.
  */
-type OwnerRow = RowScalars<
-  Relation<string, { readonly tokenText: typeof tokenFields.piecesWas }, readonly ["tokenText"]>
+type OwnerRow = g.RowScalars<
+  g.Relation<string, { readonly tokenText: typeof tokenFields.piecesWas }, readonly ["tokenText"]>
 >;
 
 /**
@@ -138,7 +120,10 @@ type OwnerRow = RowScalars<
  * @returns Its generated digest.
  */
 export const tokenTextDigest = (o: OwnerRow) => ({
-  tokenTextDigest: law(entryOf("E1 derived"), generated(sha256, Crypto.sha256(o.tokenText))),
+  tokenTextDigest: g.law(
+    entryOf("E1 derived"),
+    g.generated(g.sha256, g.Crypto.sha256(o.tokenText)),
+  ),
 });
 
 /**
@@ -151,12 +136,12 @@ export const tokenTextDigest = (o: OwnerRow) => ({
 export const tokenPiece = (
   t: Pick<TokenRow, "after" | "before" | "piecesAfter" | "piecesWas" | "token">,
 ) => ({
-  piece: law(
+  piece: g.law(
     entryOf("E1 derived"),
-    generated(anyText, Text.concat(Text.concat(t.before, t.token), t.after)),
+    g.generated(anyText, g.Text.concat(g.Text.concat(t.before, t.token), t.after)),
   ),
   ...piecesDigests(t),
-  tokenDigest: law(entryOf("E1 derived"), generated(sha256, Crypto.sha256(t.token))),
+  tokenDigest: g.law(entryOf("E1 derived"), g.generated(g.sha256, g.Crypto.sha256(t.token))),
 });
 
 /**
@@ -168,8 +153,8 @@ export const tokenPiece = (
  * @param name - The relation's name.
  * @returns The relation, keyed by its owner's key and its place.
  */
-export const listTokens = <const Name extends string>(name: RelationName<Name>) =>
-  relation.generated(
+export const listTokens = <const Name extends string>(name: g.RelationName<Name>) =>
+  g.relation.generated(
     name,
     {
       after: tokenFields.after,
@@ -190,17 +175,17 @@ export const listTokens = <const Name extends string>(name: RelationName<Name>) 
  * A relation of a list's pieces whose owner is keyed by its element: each piece's place, its
  * generated `piece`, the concatenation's running values and their generated digests.
  */
-type ListPieces = Relation<
+type ListPieces = g.Relation<
   string,
   {
     readonly at: typeof tokenFields.at;
     readonly package: typeof PackageName;
     readonly path: typeof EntryPath;
-    readonly piece: GeneratedField<typeof anyText>;
+    readonly piece: g.GeneratedField<typeof anyText>;
     readonly piecesAfter: typeof tokenFields.piecesAfter;
-    readonly piecesAfterDigest: GeneratedField<typeof sha256>;
+    readonly piecesAfterDigest: g.GeneratedField<typeof g.sha256>;
     readonly piecesWas: typeof tokenFields.piecesWas;
-    readonly piecesWasDigest: GeneratedField<typeof sha256>;
+    readonly piecesWasDigest: g.GeneratedField<typeof g.sha256>;
     readonly start: typeof natural;
   },
   readonly ["package", "path", "start", "at"]
@@ -210,14 +195,14 @@ type ListPieces = Relation<
  * A list's owner keyed by its element: its count of pieces, `tokens`, the end of their
  * concatenation, `tokenText`, and its generated digest, `tokenTextDigest`.
  */
-type ListOwner = Relation<
+type ListOwner = g.Relation<
   string,
   {
     readonly package: typeof PackageName;
     readonly path: typeof EntryPath;
     readonly start: typeof natural;
     readonly tokenText: typeof tokenFields.piecesWas;
-    readonly tokenTextDigest: GeneratedField<typeof sha256>;
+    readonly tokenTextDigest: g.GeneratedField<typeof g.sha256>;
     readonly tokens: typeof tokenFields.at;
   },
   readonly ["package", "path", "start"]
@@ -227,8 +212,8 @@ type ListOwner = Relation<
  * A whitespace list's token relation, whatever its owner's key: a relation that shows the token
  * list's fields, as a check reads its source (grizzle's `Shows`).
  */
-type WhitespaceTokens = AnyRelation & {
-  readonly heading: typeof tokenFields & { readonly piece: GeneratedField<typeof anyText> };
+type WhitespaceTokens = g.AnyRelation & {
+  readonly heading: typeof tokenFields & { readonly piece: g.GeneratedField<typeof anyText> };
   readonly name: string;
 };
 
@@ -241,8 +226,8 @@ type WhitespaceTokens = AnyRelation & {
  * @returns The check.
  */
 export const whitespaceTokens = <T extends WhitespaceTokens>(tokens: T) =>
-  check("E1_derived", tokens, (t) =>
-    t.and(Text.matches(t.token, tokenPattern), t.or(t.eq(t.at, 0n), t.ne(t.before, ""))),
+  g.check("E1_derived", tokens, (t) =>
+    t.and([g.Text.matches(t.token, tokenPattern), t.or([t.eq(t.at, 0n), t.ne(t.before, "")])]),
   );
 
 /**
@@ -260,21 +245,21 @@ export const whitespaceTokens = <T extends WhitespaceTokens>(tokens: T) =>
 export const tokenList = <
   P extends ListPieces,
   O extends ListOwner,
-  C extends Check<"E1_derived", P>,
+  C extends g.Check<"E1_derived", P>,
 >(
   pieces: P,
   owner: O,
   pieceCheck: C,
 ) => {
-  const family = ordered(on(pieces, "package", "path", "start", "at"), fin(owner, "tokens"));
+  const family = g.ordered(g.on(pieces, "package", "path", "start", "at"), g.fin(owner, "tokens"));
 
   return [
     family,
-    fold(
+    g.fold(
       family,
-      Monoid.concat,
-      on(pieces, "package", "path", "start", "piece", "piecesWasDigest", "piecesAfterDigest"),
-      on(owner, "package", "path", "start", "tokenTextDigest"),
+      g.Monoid.concat,
+      g.on(pieces, "package", "path", "start", "piece", "piecesWasDigest", "piecesAfterDigest"),
+      g.on(owner, "package", "path", "start", "tokenTextDigest"),
     ),
     pieceCheck,
   ] as const;

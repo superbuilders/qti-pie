@@ -24,15 +24,40 @@ import type {
 } from "#processing/operators/operator.ts";
 import { resolveArea } from "#processing/compile/area.ts";
 import type { ImageSize } from "#processing/compile/area.ts";
-import type { CustomOperator } from "#processing/operator.ts";
+import type { CustomOperator, ReplyRule } from "#processing/operator.ts";
 import { customOperatorIn, customOperatorOf } from "#processing/registry.ts";
 import type { Demand, Evaluation, MemberState, ProcessingFailure, Run } from "#processing/run.ts";
-import { nullOf, valueTypeOf } from "#processing/value.ts";
+import { nullOf, recordOf, single, valueTypeOf } from "#processing/value.ts";
 import type { Null, Single, Value, ValueType } from "#processing/value.ts";
 import { documentMatchers } from "#processing/operators/strings.ts";
 import { numbered } from "#processing/test/numbered.ts";
 import { qtiNamespace } from "#processing/xml.ts";
 import type { XmlElement, XmlNode } from "#processing/xml.ts";
+
+/**
+ * A tests' recorded operator's reply rule where its answer is a float: the reply's score as it is.
+ *
+ * @param _demand - The demand, which the rule does not read.
+ * @param reply - The reply.
+ * @returns The score.
+ */
+export const floatReply: ReplyRule = (_demand, { score }) => ({
+  kind: "reply",
+  value: single("float", score),
+});
+
+/**
+ * A tests' recorded operator's reply rule where its answer is a record: a record of the reply's
+ * `SCORE` alone.
+ *
+ * @param _demand - The demand, which the rule does not read.
+ * @param reply - The reply.
+ * @returns The record.
+ */
+export const recordReply: ReplyRule = (_demand, { score }) => ({
+  kind: "reply",
+  value: recordOf([{ name: "SCORE", value: single("float", score) }]),
+});
 
 /**
  * A variable a test states: its value, and its correct response and default where it has them.

@@ -1,0 +1,418 @@
+/**
+ * A sitting's part ends graded in TypeScript (the graded PartEnd): the parameters of the end strata
+ * of a graded write (`#ledger/grading/writes.ts` closeOf), built from the grades alone
+ * ({@link endParamsOf}), the one function that turns the pure grades of the parts an end ends into
+ * rows, so no other value reaches the write (G5 §4).
+ *
+ * An end ends every unended part through the part it names, or, a move into a later part, every
+ * unended part before the member it moves to, all at one instant (`#ledger/sitting-programs.ts`
+ * endPart, crossedParts). Each part it ends but the test's last is graded on its own
+ * (`@qti-pie/processing` gradePart: the members its end closes, each an item ref of the part, and
+ * its members whose answer is pending, with no test outcome processing, §5.159.5); where it ends
+ * the test's last part, that end is the sitting's (`SittingEnd`), graded once over every member
+ * (`gradeSitting`): its closing members the last part's, every earlier part's carried (those the
+ * same end graded from their part's grade, the others as the ledger holds them), so the test's
+ * outcome processing runs once, after every submission (§5.102, "Run after the end"). Each end's
+ * read is its grade's proof (`EndRead`, by the part's place): a completion of a pending grade
+ * rebuilds it and checks its digest (`#ledger/grading/completion.ts`).
+ *
+ * @module
+ */
+import type { SittingKeyValue } from "#ledger/keys.ts";
+import type * as g from "@bjornpagen/grizzle";
+import { gradePart, gradeSitting, proofOf } from "@qti-pie/processing";
+import type {
+  CarriedMember,
+  ClosingMember,
+  CompiledItem,
+  CompiledTest,
+  ItemResult,
+  MemberGrade,
+  MemberRef,
+} from "@qti-pie/processing";
+import type { Value } from "@qti-pie/processing/value.ts";
+import { Effect, Option, Schema } from "effect";
+import { digestOf, GradeMismatch, gradeParamsOf } from "#ledger/grading/params.ts";
+import type { GradedAttempt, GradeParams } from "#ledger/grading/params.ts";
+import { gradedWrite } from "#ledger/grading/shell.ts";
+import type { CallFailure } from "#ledger/grading/shell.ts";
+import {
+  builtInStatus,
+  sittingInputOf,
+  submittedResponsesOf,
+} from "#ledger/grading/sitting-input.ts";
+import type { Programs, SubmitRows } from "#ledger/grading/sitting-input.ts";
+import { rowsOf } from "#ledger/value-cells.ts";
+import type { CellRows } from "#ledger/value-cells.ts";
+
+/**
+ * The end strata's parameters: the grades' of each attempt the ends write; the members graded on a
+ * save, by item document, with the save's instant in microseconds, and those graded on their
+ * defaults; each part's end's read, by the part's place; each attempt an end's grade read as
+ * pending, by the part's place; and, at the sitting's end, each item session's presented time the
+ * grade read, and, where the sitting's grade is done, the run, one row, and the test's outcomes'
+ * cells.
+ */
+export interface EndParams extends GradeParams {
+  readonly closedDefaults: readonly { readonly path: string }[];
+  readonly closedSaves: readonly { readonly path: string; readonly saved: bigint }[];
+  readonly endDurations: SubmitRows["durations"];
+  readonly endPending: readonly {
+    readonly at: bigint;
+    readonly part: bigint;
+    readonly path: string;
+  }[];
+  readonly endReads: readonly {
+    readonly inputDigest: g.Sha256;
+    readonly part: bigint;
+    readonly readAt: bigint;
+  }[];
+  readonly run: readonly { readonly stage: SittingKeyValue }[];
+  readonly runFields: CellRows["fields"];
+  readonly runMultiples: CellRows["multiples"];
+  readonly runOrdereds: CellRows["ordereds"];
+  readonly runSingles: CellRows["singles"];
+}
+
+/**
+ * A part's end the pure grader could not grade: a stated limit reached or a value no variable may
+ * hold (`Failed`), never a grade and never the candidate's, so the end dies on it.
+ */
+class GradeFailed extends Schema.TaggedError<GradeFailed>()("GradeFailed", {
+  reason: Schema.String,
+}) {}
+
+/**
+ * The end strata's parameters of an end that ends no part: nothing to close, grade or write.
+ */
+export const noEnd: EndParams = {
+  closedDefaults: [],
+  closedSaves: [],
+  credits: [],
+  demands: [],
+  endDurations: [],
+  endPending: [],
+  endReads: [],
+  gradedFirst: [],
+  gradedOn: [],
+  marks: [],
+  maximums: [],
+  outcomeFields: [],
+  outcomeMultiples: [],
+  outcomeOrdereds: [],
+  outcomeSingles: [],
+  processed: [],
+  reads: [],
+  run: [],
+  runFields: [],
+  runMultiples: [],
+  runOrdereds: [],
+  runSingles: [],
+  unscored: [],
+};
+
+/**
+ * The identifier of the test part holding a member's item ref (`CompiledItemRef.part`).
+ *
+ * @param test - The test's program.
+ * @param ref - The member.
+ * @returns The part's identifier, or `undefined` for a ref the test holds none of.
+ */
+export const partOfRef = (test: CompiledTest, ref: MemberRef): string | undefined =>
+  test.itemRefs.find((each) => each.identifier === ref.identifier)?.part;
+
+/**
+ * A result's outcomes as the ledger holds them of a processed attempt: its declared outcomes and
+ * its completion status.
+ *
+ * @param item - The item's program.
+ * @param result - The result.
+ * @returns The outcomes.
+ */
+const outcomesOfResult = (
+  item: CompiledItem,
+  result: Exclude<ItemResult, { readonly kind: "pending" }>,
+): ReadonlyMap<string, Value> =>
+  new Map([
+    ...[...result.outcomes].filter(
+      ([variable]) => item.declarations.get(variable)?.role === "outcome",
+    ),
+    [builtInStatus, result.completionStatus],
+  ]);
+
+/**
+ * A member a part's end graded done, carried into the sitting's grade as the ledger then holds it:
+ * its outcomes, the built-in completion status among them, its attempts counted, and its responses
+ * as its end submitted them ({@link submittedResponsesOf}).
+ *
+ * @param member - The member as the part's end closed it.
+ * @param result - Its result there, done or unscored.
+ * @returns The carried member.
+ */
+const carriedOf = (
+  member: ClosingMember,
+  result: Exclude<ItemResult, { readonly kind: "pending" }>,
+): CarriedMember => ({
+  duration: member.session.duration,
+  item: member.item,
+  numAttempts: result.numAttempts,
+  outcomes: outcomesOfResult(member.item, result),
+  ref: member.ref,
+  responses: submittedResponsesOf(member),
+  take: member.session.take,
+});
+
+/**
+ * The end strata's parameters from the attempts the ends graded and the ends' reads.
+ *
+ * @param graded - Each attempt graded, once.
+ * @param rows - The end's read's row: the sitting's stage and each item session's presented time.
+ * @param ends - What the ends graded beside the attempts.
+ * @param ends.closedDefaults - Each member graded on its defaults.
+ * @param ends.closedSaves - Each member graded on a save, with the save's instant.
+ * @param ends.endPending - Each attempt an end's grade read as pending.
+ * @param ends.endReads - Each end's read.
+ * @param ends.run - The test's outcomes, where the sitting's grade is done.
+ * @param ends.sittingEnded - Whether the ends reach the test's last part, the sitting's end.
+ * @returns The parameters.
+ */
+const paramsOf = Effect.fnUntraced(function* paramsOf(
+  graded: readonly GradedAttempt[],
+  rows: Pick<SubmitRows, "durations" | "stage">,
+  ends: Pick<EndParams, "closedDefaults" | "closedSaves" | "endPending" | "endReads"> & {
+    readonly run: Option.Option<ReadonlyMap<string, Value>>;
+    readonly sittingEnded: boolean;
+  },
+) {
+  const params = yield* gradeParamsOf(graded);
+  const run = yield* rowsOf(Option.getOrElse(ends.run, () => new Map<string, Value>()));
+
+  return {
+    ...params,
+    closedDefaults: ends.closedDefaults,
+    closedSaves: ends.closedSaves,
+    endDurations: ends.sittingEnded ? rows.durations : [],
+    endPending: ends.endPending,
+    endReads: ends.endReads,
+    run: Option.isSome(ends.run) ? [{ stage: rows.stage }] : [],
+    runFields: run.fields,
+    runMultiples: run.multiples,
+    runOrdereds: run.ordereds,
+    runSingles: run.singles,
+  } satisfies EndParams;
+});
+
+/**
+ * The end strata's parameters from an end's read: each part it ends graded, its own or, the last,
+ * the sitting's ({@link endParamsOf} module note).
+ *
+ * @param rows - The end's read's row (`#ledger/grading/reads.ts` endInputsOf, moveInputsOf).
+ * @param programs - The compiled programs.
+ * @returns The parameters; an end that ends no part, {@link noEnd}.
+ */
+export const endParamsOf = Effect.fnUntraced(function* endParamsOf<E, R>(
+  rows: SubmitRows,
+  programs: Programs<E, R>,
+) {
+  if (rows.ending.length === 0) {
+    return noEnd;
+  }
+
+  const input = yield* sittingInputOf(rows, programs);
+  const { context, readAt, test } = input;
+  const documents = new Map(rows.members.map(({ item, path }) => [item, path]));
+  const documentOf = (ref: MemberRef) => {
+    const path = documents.get(ref.identifier);
+
+    return path === undefined
+      ? Effect.die(new GradeMismatch({ identifier: ref.identifier, reason: "no member" }))
+      : Effect.succeed(path);
+  };
+  const latestAt = (path: string) => rows.attempts.find((each) => each.path === path)?.at;
+  const durationOf = (path: string) =>
+    rows.durations.find((duration) => duration.path === path)?.micros ?? 0n;
+  const identifierOf = (start: bigint) =>
+    Option.match(Option.fromNullishOr(rows.parts.find((part) => part.start === start)), {
+      onNone: () =>
+        Effect.die(new GradeMismatch({ identifier: start.toString(10), reason: "no part" })),
+      onSome: ({ part }) => Effect.succeed(part),
+    });
+  let last = 0n;
+  for (const { start } of rows.parts) {
+    if (start > last) {
+      last = start;
+    }
+  }
+
+  const ending = rows.ending.map(({ part }) => part).toSorted((a, b) => (a < b ? -1 : 1));
+  const graded: GradedAttempt[] = [];
+  const gradedPaths = new Set<string>();
+  const closedSaves: EndParams["closedSaves"][number][] = [];
+  const closedDefaults: EndParams["closedDefaults"][number][] = [];
+  const endReads: EndParams["endReads"][number][] = [];
+  const endPending: EndParams["endPending"][number][] = [];
+  const carriedFromParts: CarriedMember[] = [];
+  /**
+   * The members of a part this end ended whose part's grade is pending: those its end closed, an
+   * attempt this write inserts, which a completion finds at the end's instant, and those whose
+   * answer was pending already, each with its attempt, which the sitting's end reads as pending.
+   */
+  const pendingClosed: ClosingMember[] = [];
+  const pendingAnswered: ClosingMember[] = [];
+  const endedHere = new Set<string>();
+  const gradedOf = Effect.fnUntraced(function* gradedOf(
+    members: readonly MemberGrade[],
+    inputDigest: g.Sha256,
+    at: bigint,
+  ) {
+    for (const member of members) {
+      const path = yield* documentOf(member.ref);
+      if (gradedPaths.has(path)) {
+        continue;
+      }
+
+      gradedPaths.add(path);
+      const { saved } = member.read;
+      if (saved.kind === "save") {
+        closedSaves.push({ path, saved: saved.at.microseconds });
+      } else if (saved.kind === "default") {
+        closedDefaults.push({ path });
+      }
+      graded.push({
+        duration: durationOf(path),
+        identifier: member.ref.identifier,
+        inputDigest,
+        path,
+        prior: member.prior,
+        readAt: at,
+        result: member.result,
+      });
+    }
+  });
+  const pendingOf = Effect.fnUntraced(function* pendingOf(
+    members: readonly ClosingMember[],
+    part: bigint,
+  ) {
+    for (const member of members) {
+      const path = yield* documentOf(member.ref);
+      const at = latestAt(path);
+      if (at !== undefined) {
+        endPending.push({ at, part, path });
+      }
+    }
+  });
+
+  for (const start of ending.filter((each) => each !== last)) {
+    const part = yield* identifierOf(start);
+    endedHere.add(part);
+    const closing = input.closing.filter((member) => partOfRef(test, member.ref) === part);
+    const pending = input.pending.filter((member) => partOfRef(test, member.ref) === part);
+    const grade = gradePart({ closing, context, part, pending, readAt, test });
+    if (grade.kind === "failed") {
+      return yield* Effect.die(new GradeFailed({ reason: grade.failure.kind }));
+    }
+
+    const proof = proofOf(grade);
+    const inputDigest = yield* digestOf(proof.inputDigest);
+    endReads.push({ inputDigest, part: start, readAt: proof.readAt.microseconds });
+    yield* pendingOf(pending, start);
+    yield* gradedOf(grade.members, inputDigest, proof.readAt.microseconds);
+    const resultOf = (member: ClosingMember) =>
+      grade.members.find((each) => each.ref.identifier === member.ref.identifier)?.result;
+    for (const member of closing) {
+      const result = resultOf(member);
+      if (result === undefined || result.kind === "pending") {
+        pendingClosed.push(member);
+      } else {
+        carriedFromParts.push(carriedOf(member, result));
+      }
+    }
+    for (const member of pending) {
+      const result = resultOf(member);
+      if (result === undefined || result.kind === "pending") {
+        pendingAnswered.push(member);
+      } else {
+        carriedFromParts.push(carriedOf(member, result));
+      }
+    }
+  }
+
+  if (!ending.includes(last)) {
+    return yield* paramsOf(graded, rows, {
+      closedDefaults,
+      closedSaves,
+      endPending,
+      endReads,
+      run: Option.none(),
+      sittingEnded: false,
+    });
+  }
+
+  const lastPart = yield* identifierOf(last);
+  const stillPending = [
+    ...input.pending.filter((member) => {
+      const part = partOfRef(test, member.ref);
+
+      return part === undefined || !endedHere.has(part);
+    }),
+    ...pendingAnswered,
+  ];
+  const sitting = {
+    ...input,
+    carried: [...input.carried, ...carriedFromParts],
+    closing: input.closing.filter((member) => partOfRef(test, member.ref) === lastPart),
+    pending: [...stillPending, ...pendingClosed],
+  };
+  const grade = gradeSitting(sitting);
+  if (grade.kind === "failed") {
+    return yield* Effect.die(new GradeFailed({ reason: grade.failure.kind }));
+  }
+
+  const proof = proofOf(grade);
+  const inputDigest = yield* digestOf(proof.inputDigest);
+  endReads.push({ inputDigest, part: last, readAt: proof.readAt.microseconds });
+  yield* pendingOf(stillPending, last);
+  yield* gradedOf(grade.members, inputDigest, proof.readAt.microseconds);
+
+  return yield* paramsOf(graded, rows, {
+    closedDefaults,
+    closedSaves,
+    endPending,
+    endReads,
+    run: grade.kind === "done" ? Option.some(grade.test) : Option.none(),
+    sittingEnded: true,
+  });
+});
+
+/**
+ * A graded write that may end parts, graded in TypeScript: the application's read, the pure grades
+ * of the parts it ends ({@link endParamsOf}), none where it ends none, and the application's graded
+ * write, built from the grades alone, once more where the state moved under the grade
+ * (`#ledger/grading/shell.ts`): an end through a part (its read `endInputsOf`, its write
+ * `#ledger/grading/writes.ts` endPartGradedOf), or a presentation, which ends every part it leaves
+ * (its read `moveInputsOf`, its write presentGradedOf). The end submits every member it closes
+ * without validation (QTI 3.0.1 §4.6: validate-responses governs an individual part's per-item
+ * submission alone), and a stored value passed tier (a) at its save (`#ledger/grading/save.ts`),
+ * so an end is never refused: its grades have no refused arm.
+ *
+ * @param call - The application's read and write.
+ * @param call.read - Its end or move read (`#ledger/grading/reads.ts`), served clocked, or none
+ *   where a move ends no part (`moveEndingOf` read first), whose write is then the move alone.
+ * @param call.write - Its write, given the grades' parameters.
+ * @param programs - The compiled programs (`#ledger/grading/programs.ts` programCache).
+ * @returns The write's outcome.
+ */
+export const endPartGraded = <Outcome, E extends CallFailure, RR, WR, PR>(
+  call: {
+    readonly read: Effect.Effect<Option.Option<SubmitRows>, E, RR>;
+    readonly write: (params: EndParams) => Effect.Effect<Outcome, E, WR>;
+  },
+  programs: Programs<E, PR>,
+) =>
+  gradedWrite<Option.Option<SubmitRows>, EndParams, Outcome, E, RR, WR, PR>(
+    call,
+    Option.match({
+      onNone: () => Effect.succeed(noEnd),
+      onSome: (rows) => endParamsOf(rows, programs),
+    }),
+  );

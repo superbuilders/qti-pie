@@ -4,7 +4,7 @@
  * import program writes a row of every stored relation of `Qti`, and the law oracle accepts it.
  * The list of relations is read from the schema, so a relation that joins `Qti` joins this test.
  */
-import { writableNamesOf } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
@@ -85,9 +85,9 @@ layer(NodeServices.layer, { excludeTestServices: true })("test/gen/every-relatio
               assert.deepStrictEqual(yield* oracleVerdict(files), { kind: "accepted" });
 
               const counts = rowCountsOf(yield* readProgram(dir, nameOf(dir)));
-              const unwritten = writableNamesOf(Qti).filter(
-                (name) => (counts.get(name) ?? 0) === 0,
-              );
+              const unwritten = g
+                .writableNamesOf(Qti)
+                .filter((name) => (counts.get(name) ?? 0) === 0);
 
               assert.deepStrictEqual(
                 unwritten,

@@ -68,7 +68,7 @@ import { boolean, int } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, layer } from "@effect/vitest";
-import { Array as Arr, Context, Effect, Layer, Option, Schema } from "effect";
+import { Array as Arr, Context, Effect, Layer, Option } from "effect";
 import type { Responses as ResponseValues } from "@qti-pie/plate";
 import { floorCases } from "#specimen/floor.ts";
 import { opened as openedCase } from "#specimen/open.ts";
@@ -134,14 +134,8 @@ interface Shared {
 class Pages extends Context.Service<Pages, Shared>()("specimen/ui/position-object.test/Pages") {}
 
 /**
- * A `point` response as the suite reads it: each value's two coordinates, in order.
- */
-const PointResponse = Schema.Struct({
-  values: Schema.Array(Schema.Struct({ value: Schema.Tuple([Schema.BigInt, Schema.BigInt]) })),
-});
-
-/**
- * Read a `point` response from responses: its points, in order.
+ * Read a `point` response from responses: its points, in order, each its two coordinates; NULL as
+ * none, and any other value, or none held, the page's failure.
  *
  * @param responses The responses.
  * @param identifier The response's identifier.
@@ -150,11 +144,31 @@ const PointResponse = Schema.Struct({
 const pointsIn = (
   responses: ResponseValues,
   identifier: string,
-): Effect.Effect<readonly (readonly [bigint, bigint])[], HydrationFailure> =>
-  Effect.mapError(
-    Schema.decodeUnknownEffect(PointResponse)(responses[identifier]),
-    (cause) => new HydrationFailure({ cause, step: "read the response's points" }),
-  ).pipe(Effect.map(({ values }) => values.map(({ value }) => value)));
+): Effect.Effect<readonly (readonly [bigint, bigint])[], HydrationFailure> => {
+  const value = responses[identifier];
+  const failed = Effect.fail(
+    new HydrationFailure({ cause: value, step: "read the response's points" }),
+  );
+
+  switch (value?.kind) {
+    case "null": {
+      return Effect.succeed([]);
+    }
+    case "single": {
+      return value.base === "point" ? Effect.succeed([[value.value.x, value.value.y]]) : failed;
+    }
+    case "multiple":
+    case "ordered": {
+      return value.base === "point"
+        ? Effect.succeed(value.values.map(({ x, y }) => [x, y] as const))
+        : failed;
+    }
+    case "record":
+    case undefined: {
+      return failed;
+    }
+  }
+};
 
 /**
  * 1EdTech's example in answering, solved, every copy placed.

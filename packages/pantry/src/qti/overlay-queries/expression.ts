@@ -11,24 +11,7 @@
  * every type law reads an expression's type where a placement gives it, `PlacedExpression`, so each
  * law is stated once over the placed rows and judges each placement of a document on its own.
  */
-import type { RelationName } from "@bjornpagen/grizzle";
-import {
-  Bits,
-  check,
-  contained,
-  derived,
-  key,
-  Logic,
-  mirrors,
-  Num,
-  on,
-  pg,
-  query,
-  select,
-  Text,
-  Type,
-  v,
-} from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import {
   binaryMathOperators,
   mathHeadQualifiers,
@@ -113,9 +96,9 @@ import { declared } from "#pantry/qti/law-entries.ts";
  * path: numbered as an assembly's root instance is, its `instance` the place of its document node,
  * 0, its site.
  */
-const standalonePlacements = query(QtiBase).rule((r) => {
-  const { package: pkg, path } = v(Document, "document");
-  const { start: instance } = v(Node, "documentNode");
+const standalonePlacements = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path } = g.v(Document, "document");
+  const { start: instance } = g.v(Node, "documentNode");
 
   return r
     .match(Document, { assembled: false, package: pkg, path })
@@ -128,16 +111,17 @@ const standalonePlacements = query(QtiBase).rule((r) => {
  * instance of that assembly that places its head, or its standalone one. A spliced fragment, which
  * heads no assembly, has none.
  */
-const ownPlacements = query(QtiBase)
+const ownPlacements = g
+  .query(QtiBase)
   .rule((r) => {
-    const { document: path, package: pkg, start: instance } = v(Instance, "root");
+    const { document: path, package: pkg, start: instance } = g.v(Instance, "root");
 
     return r
       .match(Instance, { assembly: path, document: path, package: pkg, start: instance })
       .find({ instance, package: pkg, path });
   })
   .rule((r) => {
-    const { instance, package: pkg, path } = v(standalonePlacements, "standalone");
+    const { instance, package: pkg, path } = g.v(standalonePlacements, "standalone");
 
     return r
       .match(standalonePlacements, { instance, package: pkg, path })
@@ -156,24 +140,25 @@ const ownPlacements = query(QtiBase)
  * section document, two items that splice one rules fragment, and an item and the template it
  * locates, each typed in the assembly that places it.
  */
-export const placedDocuments = query(QtiViews)
+export const placedDocuments = g
+  .query(QtiViews)
   .rule((r) => {
-    const { assembly, document: path, package: pkg, start: instance } = v(Instance, "instance");
+    const { assembly, document: path, package: pkg, start: instance } = g.v(Instance, "instance");
 
     return r
       .match(Instance, { assembly, document: path, package: pkg, start: instance })
       .find({ assembly, instance, package: pkg, path });
   })
   .rule((r) => {
-    const { instance, package: pkg, path } = v(standalonePlacements, "standalone");
+    const { instance, package: pkg, path } = g.v(standalonePlacements, "standalone");
 
     return r
       .match(standalonePlacements, { instance, package: pkg, path })
       .find({ assembly: path, instance, package: pkg, path });
   })
   .rule((r) => {
-    const { instance, package: pkg, path: item } = v(ownPlacements, "item");
-    const { template: path } = v(LocatedTemplate, "located");
+    const { instance, package: pkg, path: item } = g.v(ownPlacements, "item");
+    const { template: path } = g.v(LocatedTemplate, "located");
 
     return r
       .match(ownPlacements, { instance, package: pkg, path: item })
@@ -187,11 +172,11 @@ export const placedDocuments = query(QtiViews)
  * `PlacedExpression` to it both ways, so a placement types each of its expressions once, and
  * nothing else.
  */
-const PlacedExpressionSite = derived(
+const PlacedExpressionSite = g.derived(
   "PlacedExpressionSite",
-  query(QtiViews).rule((r) => {
-    const { assembly, instance, package: pkg, path } = v(placedDocuments, "placement");
-    const { start } = v(Expression, "expression");
+  g.query(QtiViews).rule((r) => {
+    const { assembly, instance, package: pkg, path } = g.v(placedDocuments, "placement");
+    const { start } = g.v(Expression, "expression");
 
     return r
       .match(placedDocuments, { assembly, instance, package: pkg, path })
@@ -204,11 +189,11 @@ const PlacedExpressionSite = derived(
  * Each expression beside its node's kind, parent and parent's kind, by its place: its
  * {@link Expression} row and its language, matched with `Node` at its key.
  */
-const ExpressionNode = derived(
+const ExpressionNode = g.derived(
   "ExpressionNode",
-  query(QtiBase).rule((r) => {
-    const { language, package: pkg, path, start } = v(Expression, "expression");
-    const { kind, parent, parentKind } = v(Node, "node");
+  g.query(QtiBase).rule((r) => {
+    const { language, package: pkg, path, start } = g.v(Expression, "expression");
+    const { kind, parent, parentKind } = g.v(Node, "node");
 
     return r
       .match(Expression, { language, package: pkg, path, start })
@@ -221,9 +206,9 @@ const ExpressionNode = derived(
  * Each placed expression beside its node's kind, parent and parent's kind, by its placement and
  * place: its {@link PlacedExpression} row and its type there, matched with `Node` at its key.
  */
-const PlacedExpressionNode = derived(
+const PlacedExpressionNode = g.derived(
   "PlacedExpressionNode",
-  query(QtiBase).rule((r) => {
+  g.query(QtiBase).rule((r) => {
     const {
       assembly,
       baseType,
@@ -232,8 +217,8 @@ const PlacedExpressionNode = derived(
       package: pkg,
       path,
       start,
-    } = v(PlacedExpression, "expression");
-    const { kind, parent, parentKind } = v(Node, "node");
+    } = g.v(PlacedExpression, "expression");
+    const { kind, parent, parentKind } = g.v(Node, "node");
 
     return r
       .match(PlacedExpression, {
@@ -265,11 +250,11 @@ const PlacedExpressionNode = derived(
  * Each rule or processing element beside its node's kind, parent and parent's kind, by its place:
  * its {@link Processing} row matched with `Node` at its key.
  */
-const ProcessingNode = derived(
+const ProcessingNode = g.derived(
   "ProcessingNode",
-  query(QtiBase).rule((r) => {
-    const { language, package: pkg, path, start } = v(Processing, "processing");
-    const { kind, parent, parentKind } = v(Node, "node");
+  g.query(QtiBase).rule((r) => {
+    const { language, package: pkg, path, start } = g.v(Processing, "processing");
+    const { kind, parent, parentKind } = g.v(Node, "node");
 
     return r
       .match(Processing, { language, package: pkg, path, start })
@@ -285,10 +270,10 @@ const ProcessingNode = derived(
  * operator's operands are 1 to its count. It is its document's fact, the same in every placement:
  * "Arity" reads it ({@link ExpressionOperand}), and each placement types it ({@link operands}).
  */
-const operandRows = query(QtiBase).rule((r) => {
-  const { package: pkg, path, start } = v(Expression, "operand");
-  const { elements: rank, parent: operator } = v(Node, "operandNode");
-  const { kind: operatorKind } = v(Node, "operatorNode");
+const operandRows = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, start } = g.v(Expression, "operand");
+  const { elements: rank, parent: operator } = g.v(Node, "operandNode");
+  const { kind: operatorKind } = g.v(Node, "operatorNode");
 
   return r
     .match(Expression, { package: pkg, path, start })
@@ -301,7 +286,7 @@ const operandRows = query(QtiBase).rule((r) => {
 /**
  * {@link operandRows} as a relation of the schema, which "Arity" reads.
  */
-const ExpressionOperand = derived("ExpressionOperand", operandRows);
+const ExpressionOperand = g.derived("ExpressionOperand", operandRows);
 
 /**
  * Each operand under each placement of its document, by the placement and its place: its
@@ -310,13 +295,13 @@ const ExpressionOperand = derived("ExpressionOperand", operandRows);
  * rows under the one placement. Every operand type law is a rule over it or over a query that
  * matches it, so no row stores an operator's count or its operands' types (grizzle, 2026-11-18).
  */
-const operands = query(QtiBase).rule((r) => {
-  const { operator, operatorKind, package: pkg, path, rank, start } = v(operandRows, "operand");
-  const { assembly, baseType, baseTypeBit, cardinality, cardinalityBit, instance } = v(
+const operands = g.query(QtiBase).rule((r) => {
+  const { operator, operatorKind, package: pkg, path, rank, start } = g.v(operandRows, "operand");
+  const { assembly, baseType, baseTypeBit, cardinality, cardinalityBit, instance } = g.v(
     PlacedExpression,
     "placedOperand",
   );
-  const { baseType: operatorBase, cardinality: operatorCardinality } = v(
+  const { baseType: operatorBase, cardinality: operatorCardinality } = g.v(
     PlacedExpression,
     "placedOperator",
   );
@@ -365,7 +350,7 @@ const operands = query(QtiBase).rule((r) => {
  * {@link operands} as a relation of the schema, which the operand type laws' checks and
  * containments read.
  */
-const OperandOf = derived("OperandOf", operands);
+const OperandOf = g.derived("OperandOf", operands);
 
 /**
  * The base types that name no base an operand holds: `qti-null`'s `any` and `unknown`.
@@ -377,9 +362,9 @@ const unknownBases = ["any", "unknown"] as const;
  * that takes one base (`oneBaseKinds`): an operand's base that is neither `any` nor `unknown`. "One
  * base" keys it by its operator's placement and place.
  */
-const KnownOperandBase = derived(
+const KnownOperandBase = g.derived(
   "KnownOperandBase",
-  query(QtiBase).rule((r) => {
+  g.query(QtiBase).rule((r) => {
     const {
       assembly,
       baseType,
@@ -388,11 +373,11 @@ const KnownOperandBase = derived(
       operatorKind,
       package: pkg,
       path,
-    } = v(operands, "operand");
+    } = g.v(operands, "operand");
 
     return r
       .match(operands, { assembly, baseType, instance, operator, operatorKind, package: pkg, path })
-      .where(r.in(operatorKind, oneBaseKinds), Logic.not(r.in(baseType, unknownBases)))
+      .where(r.in(operatorKind, oneBaseKinds), g.Logic.not(r.in(baseType, unknownBases)))
       .find({ assembly, baseType, instance, operator, package: pkg, path });
   }),
 );
@@ -402,9 +387,9 @@ const KnownOperandBase = derived(
  * an operator that takes one cardinality (`oneCardinalityKinds`): an operand's cardinality that is
  * not `unknown`.
  */
-const KnownOperandCardinality = derived(
+const KnownOperandCardinality = g.derived(
   "KnownOperandCardinality",
-  query(QtiBase).rule((r) => {
+  g.query(QtiBase).rule((r) => {
     const {
       assembly,
       cardinality,
@@ -413,7 +398,7 @@ const KnownOperandCardinality = derived(
       operatorKind,
       package: pkg,
       path,
-    } = v(operands, "operand");
+    } = g.v(operands, "operand");
 
     return r
       .match(operands, {
@@ -442,13 +427,14 @@ const KnownOperandCardinality = derived(
  * @returns The derived relation, by the operator's placement and place.
  */
 const unknownOfBases = <Name extends string>(
-  name: RelationName<Name>,
+  name: g.RelationName<Name>,
   kinds: readonly (typeof NodeKind.handles)[number][],
   least: bigint,
 ) =>
-  derived(
+  g.derived(
     name,
-    query(QtiBase)
+    g
+      .query(QtiBase)
       .rule((r) => {
         const {
           assembly,
@@ -459,8 +445,8 @@ const unknownOfBases = <Name extends string>(
           package: pkg,
           path,
           rank,
-        } = v(operands, "first");
-        const { baseType: other, rank: otherRank } = v(operands, "second");
+        } = g.v(operands, "first");
+        const { baseType: other, rank: otherRank } = g.v(operands, "second");
 
         return r
           .match(operands, {
@@ -501,7 +487,7 @@ const unknownOfBases = <Name extends string>(
           package: pkg,
           path,
           rank,
-        } = v(operands, "operand");
+        } = g.v(operands, "operand");
 
         return r
           .match(operands, {
@@ -537,7 +523,7 @@ const UnknownTailBase = unknownOfBases("UnknownTailBase", secondKinds, 2n);
  * The operands of a numeric aggregate under a placement whose base is neither `integer` nor `any`,
  * by their operator: a numeric aggregate with one of them is no integer there.
  */
-const nonIntegerOperands = query(QtiBase).rule((r) => {
+const nonIntegerOperands = g.query(QtiBase).rule((r) => {
   const {
     assembly,
     baseType,
@@ -546,11 +532,11 @@ const nonIntegerOperands = query(QtiBase).rule((r) => {
     operatorKind,
     package: pkg,
     path,
-  } = v(operands, "operand");
+  } = g.v(operands, "operand");
 
   return r
     .match(operands, { assembly, baseType, instance, operator, operatorKind, package: pkg, path })
-    .where(r.in(operatorKind, numericKinds), Logic.not(r.in(baseType, ["integer", "any"])))
+    .where(r.in(operatorKind, numericKinds), g.Logic.not(r.in(baseType, ["integer", "any"])))
     .find({ assembly, instance, operator, package: pkg, path });
 });
 
@@ -559,9 +545,9 @@ const nonIntegerOperands = query(QtiBase).rule((r) => {
  * `integer`, with their base type there: each is an integer (§6.9, the numeric aggregates' result
  * is integer where every operand is).
  */
-const IntegerAggregate = derived(
+const IntegerAggregate = g.derived(
   "IntegerAggregate",
-  query(QtiBase).rule((r) => {
+  g.query(QtiBase).rule((r) => {
     const {
       assembly,
       instance,
@@ -570,7 +556,7 @@ const IntegerAggregate = derived(
       operatorKind,
       package: pkg,
       path,
-    } = v(operands, "operand");
+    } = g.v(operands, "operand");
 
     return r
       .match(operands, {
@@ -593,7 +579,7 @@ const IntegerAggregate = derived(
  * The later operands of a Delete under a placement whose cardinality is known, by their operator,
  * with it.
  */
-const tailCardinalities = query(QtiBase).rule((r) => {
+const tailCardinalities = g.query(QtiBase).rule((r) => {
   const {
     assembly,
     cardinality,
@@ -603,7 +589,7 @@ const tailCardinalities = query(QtiBase).rule((r) => {
     package: pkg,
     path,
     rank,
-  } = v(operands, "operand");
+  } = g.v(operands, "operand");
 
   return r
     .match(operands, {
@@ -624,7 +610,7 @@ const tailCardinalities = query(QtiBase).rule((r) => {
  * The Deletes under a placement whose later operands hold two different known cardinalities, by
  * their operator.
  */
-const tailCardinalityPairs = query(QtiBase).rule((r) => {
+const tailCardinalityPairs = g.query(QtiBase).rule((r) => {
   const {
     assembly,
     cardinality,
@@ -632,8 +618,8 @@ const tailCardinalityPairs = query(QtiBase).rule((r) => {
     operator,
     package: pkg,
     path,
-  } = v(tailCardinalities, "first");
-  const { cardinality: other } = v(tailCardinalities, "second");
+  } = g.v(tailCardinalities, "first");
+  const { cardinality: other } = g.v(tailCardinalities, "second");
 
   return r
     .match(tailCardinalities, { assembly, cardinality, instance, operator, package: pkg, path })
@@ -654,11 +640,11 @@ const tailCardinalityPairs = query(QtiBase).rule((r) => {
  * their own: each takes it (Table 6.9.20, a Delete's result is a container derived from its second
  * sub-expression).
  */
-const OneTailCardinality = derived(
+const OneTailCardinality = g.derived(
   "OneTailCardinality",
-  query(QtiBase).rule((r) => {
-    const { assembly, instance, operator, package: pkg, path } = v(tailCardinalities, "tail");
-    const { cardinality } = v(PlacedExpression, "operator");
+  g.query(QtiBase).rule((r) => {
+    const { assembly, instance, operator, package: pkg, path } = g.v(tailCardinalities, "tail");
+    const { cardinality } = g.v(PlacedExpression, "operator");
 
     return r
       .match(tailCardinalities, { assembly, instance, operator, package: pkg, path })
@@ -679,12 +665,12 @@ const OneTailCardinality = derived(
  * Each expression whose kind takes at least one operand, with that least number (`OperatorArity`):
  * "Arity" holds each to an operand of that rank, the ranks of its operands being 1 to n.
  */
-const ArityFloor = derived(
+const ArityFloor = g.derived(
   "ArityFloor",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, start } = v(Expression, "expression");
-    const { kind } = v(Node, "node");
-    const { min } = v(OperatorArity, "arity");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start } = g.v(Expression, "expression");
+    const { kind } = g.v(Node, "node");
+    const { min } = g.v(OperatorArity, "arity");
 
     return r
       .match(Expression, { package: pkg, path, start })
@@ -706,11 +692,11 @@ const mathOperatorNames = attributeValues("name", ["qti-math-operator"]);
  * (`#pantry/grammar/expression.ts`) and to 1 under every other (spec reading
  * `math-operator-arity`).
  */
-const MathOperand = derived(
+const MathOperand = g.derived(
   "MathOperand",
-  query(QtiBase).rule((r) => {
-    const { operator, package: pkg, path, rank } = v(operandRows, "operand");
-    const { value: name } = v(mathOperatorNames, "name");
+  g.query(QtiBase).rule((r) => {
+    const { operator, package: pkg, path, rank } = g.v(operandRows, "operand");
+    const { value: name } = g.v(mathOperatorNames, "name");
 
     return r
       .match(operandRows, { operator, operatorKind: "qti-math-operator", package: pkg, path, rank })
@@ -723,10 +709,10 @@ const MathOperand = derived(
  * Each math operator whose `name` takes two sub-expressions (`binaryMathOperators`), by its
  * element's place: "Arity" holds each to an operand of rank 2 (spec reading `math-operator-arity`).
  */
-const BinaryMathOperator = derived(
+const BinaryMathOperator = g.derived(
   "BinaryMathOperator",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, value } = v(mathOperatorNames, "name");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start, value } = g.v(mathOperatorNames, "name");
 
     return r
       .match(mathOperatorNames, { package: pkg, path, start, value })
@@ -755,12 +741,13 @@ const writtenModes = attributeValues("rounding-mode", roundingKinds);
  * No row copies either attribute (C18). It stores nothing: a check over a stored view that reads a
  * pattern does not compile at the pin (`docs/grizzle-findings.md`).
  */
-export const RoundingModeFigures = derived(
+export const RoundingModeFigures = g.derived(
   "RoundingModeFigures",
-  query(QtiBase)
+  g
+    .query(QtiBase)
     .rule((r) => {
-      const { kind, package: pkg, path, start, value: figures } = v(Attribute, "figures");
-      const { value: mode } = v(writtenModes, "written");
+      const { kind, package: pkg, path, start, value: figures } = g.v(Attribute, "figures");
+      const { value: mode } = g.v(writtenModes, "written");
 
       return r
         .match(Attribute, { kind, name: "figures", package: pkg, path, start, value: figures })
@@ -769,7 +756,7 @@ export const RoundingModeFigures = derived(
         .find({ figures, mode, package: pkg, path, start });
     })
     .rule((r) => {
-      const { package: pkg, path, start, value: figures } = v(Attribute, "figures");
+      const { package: pkg, path, start, value: figures } = g.v(Attribute, "figures");
 
       return r
         .match(Attribute, {
@@ -792,12 +779,12 @@ export const RoundingModeFigures = derived(
  * row holds it. A form of whitespace alone has none. It stores nothing, as
  * {@link RoundingModeFigures}.
  */
-export const ToleranceToken = derived(
+export const ToleranceToken = g.derived(
   "ToleranceToken",
-  query(QtiBase).rule((r) => {
-    const { lexical, package: pkg, path, start } = v(Attribute, "tolerance");
+  g.query(QtiBase).rule((r) => {
+    const { lexical, package: pkg, path, start } = g.v(Attribute, "tolerance");
     const split = r.tokens(lexical);
-    const { at, token } = v(split, "token");
+    const { at, token } = g.v(split, "token");
 
     return r
       .match(Attribute, {
@@ -816,7 +803,7 @@ export const ToleranceToken = derived(
 /**
  * The first value of each `tolerance`, which a `tolerance` of one value or two holds.
  */
-const firstTolerances = select(ToleranceToken, (t) => t.eq(t.at, 0n));
+const firstTolerances = g.select(ToleranceToken, (t) => t.eq(t.at, 0n));
 
 /**
  * The least `figures` each rounding mode admits (reading `rounding-figures`; info §5.47.2 and
@@ -834,30 +821,30 @@ const leastFigures = { decimalPlaces: 0n, significantFigures: 1n } as const;
  * admits. QTI bounds no `figures`, and a form past what PostgreSQL's regex engine reads
  * (`matchedTextBytes`) is no form the law can read, and is refused.
  */
-const roundingFigures = check("Rounding_figures", RoundingModeFigures, (m) =>
+const roundingFigures = g.check("Rounding_figures", RoundingModeFigures, (m) =>
   m.eq(
-    Logic.when(
-      Num.within(Text.octetLength(m.figures), 0, matchedTextBytes),
+    g.Logic.when(
+      g.Num.within(g.Text.octetLength(m.figures), 0, matchedTextBytes),
       () =>
-        Logic.cond(
-          m.or(
-            m.not(Text.matches(m.figures, integerForm)),
+        g.Logic.cond(
+          m.or([
+            m.not(g.Text.matches(m.figures, integerForm)),
             m.and(
-              ...roundingModes.map((mode) =>
-                m.or(
+              roundingModes.map((mode) =>
+                m.or([
                   m.ne(m.mode, mode),
                   m.ge(
-                    Logic.when(
-                      Text.matches(m.figures, integerForm),
-                      (figures) => Type.cast(figures, pg.bigint),
+                    g.Logic.when(
+                      g.Text.matches(m.figures, integerForm),
+                      (figures) => g.Type.cast(figures, g.int8),
                       leastFigures[mode],
                     ),
                     leastFigures[mode],
                   ),
-                ),
+                ]),
               ),
             ),
-          ),
+          ]),
           matched,
           unmatched,
         ),
@@ -872,9 +859,9 @@ const roundingFigures = check("Rounding_figures", RoundingModeFigures, (m) =>
  * consists of two positive numbers, t0 and t1 ... If only one value is given it is used for both"):
  * a `tolerance` holds one value or two, so it has a first value ({@link firstTolerances}).
  */
-const toleranceFirst = contained(
-  on(toleranceAttributes, "package", "path", "start"),
-  on(firstTolerances, "package", "path", "start"),
+const toleranceFirst = g.contained(
+  g.on(toleranceAttributes, "package", "path", "start"),
+  g.on(firstTolerances, "package", "path", "start"),
 );
 
 /**
@@ -884,18 +871,18 @@ const toleranceFirst = contained(
  * past what PostgreSQL's regex engine reads (`matchedTextBytes`) is no form the law can read, and
  * is refused. One check states both, since a relation's checks are named apart.
  */
-const toleranceValue = check("Equal_tolerance", ToleranceToken, (x) =>
-  x.and(
+const toleranceValue = g.check("Equal_tolerance", ToleranceToken, (x) =>
+  x.and([
     x.lt(x.at, 2n),
     x.eq(
-      Logic.when(
-        Num.within(Text.octetLength(x.token), 0, matchedTextBytes),
+      g.Logic.when(
+        g.Num.within(g.Text.octetLength(x.token), 0, matchedTextBytes),
         () =>
-          Logic.cond(
-            x.or(
-              x.not(Text.matches(x.token, doublePattern)),
-              Text.matches(x.token, positivePattern),
-            ),
+          g.Logic.cond(
+            x.or([
+              x.not(g.Text.matches(x.token, doublePattern)),
+              g.Text.matches(x.token, positivePattern),
+            ]),
             matched,
             unmatched,
           ),
@@ -903,18 +890,18 @@ const toleranceValue = check("Equal_tolerance", ToleranceToken, (x) =>
       ),
       true,
     ),
-  ),
+  ]),
 );
 
 /**
  * Each ranked MathML element beside its node's kind and parent, by its place: its
  * {@link MathRank} row matched with `Node` at its key.
  */
-const MathRankNode = derived(
+const MathRankNode = g.derived(
   "MathRankNode",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, rank, start } = v(MathRank, "ranked");
-    const { kind, parent } = v(Node, "node");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, rank, start } = g.v(MathRank, "ranked");
+    const { kind, parent } = g.v(Node, "node");
 
     return r
       .match(MathRank, { package: pkg, path, rank, start })
@@ -927,12 +914,12 @@ const MathRankNode = derived(
  * Each ranked MathML element beside its node's kind and its parent's rank, by its place: its
  * {@link MathRank} row, `Node` at its key, and its parent's row.
  */
-const MathRankStep = derived(
+const MathRankStep = g.derived(
   "MathRankStep",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, rank, start } = v(MathRank, "ranked");
-    const { kind, parent } = v(Node, "node");
-    const { rank: parentRank } = v(MathRank, "parentRanked");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, rank, start } = g.v(MathRank, "ranked");
+    const { kind, parent } = g.v(Node, "node");
+    const { rank: parentRank } = g.v(MathRank, "parentRanked");
 
     return r
       .match(MathRank, { package: pkg, path, rank, start })
@@ -946,12 +933,12 @@ const MathRankStep = derived(
  * Each share of a document in no assembly beside its own rank and its target's, by the share's
  * place: its {@link ShareTarget} row and the two {@link MathRank} rows.
  */
-const ShareRanks = derived(
+const ShareRanks = g.derived(
   "ShareRanks",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, targetStart } = v(ShareTarget, "share");
-    const { rank: shareRank } = v(MathRank, "shareRanked");
-    const { rank: targetRank } = v(MathRank, "targetRanked");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start, targetStart } = g.v(ShareTarget, "share");
+    const { rank: shareRank } = g.v(MathRank, "shareRanked");
+    const { rank: targetRank } = g.v(MathRank, "targetRanked");
 
     return r
       .match(ShareTarget, { package: pkg, path, start, targetStart })
@@ -965,11 +952,11 @@ const ShareRanks = derived(
  * Each ranked MathML element of an instance beside its node's kind and parent, by its instance and
  * place: its {@link PlacedMathRank} row matched with `Node` at its node's key.
  */
-const PlacedMathRankNode = derived(
+const PlacedMathRankNode = g.derived(
   "PlacedMathRankNode",
-  query(QtiBase).rule((r) => {
-    const { assembly, instance, package: pkg, path, start } = v(PlacedMathRank, "ranked");
-    const { kind, parent } = v(Node, "node");
+  g.query(QtiBase).rule((r) => {
+    const { assembly, instance, package: pkg, path, start } = g.v(PlacedMathRank, "ranked");
+    const { kind, parent } = g.v(Node, "node");
 
     return r
       .match(PlacedMathRank, { assembly, instance, package: pkg, path, start })
@@ -982,12 +969,12 @@ const PlacedMathRankNode = derived(
  * Each ranked MathML element of an instance beside its node's kind and its parent's rank under the
  * same instance, by its instance and place.
  */
-const PlacedMathRankStep = derived(
+const PlacedMathRankStep = g.derived(
   "PlacedMathRankStep",
-  query(QtiBase).rule((r) => {
-    const { assembly, instance, package: pkg, path, rank, start } = v(PlacedMathRank, "ranked");
-    const { kind, parent } = v(Node, "node");
-    const { rank: parentRank } = v(PlacedMathRank, "parentRanked");
+  g.query(QtiBase).rule((r) => {
+    const { assembly, instance, package: pkg, path, rank, start } = g.v(PlacedMathRank, "ranked");
+    const { kind, parent } = g.v(Node, "node");
+    const { rank: parentRank } = g.v(PlacedMathRank, "parentRanked");
 
     return r
       .match(PlacedMathRank, { assembly, instance, package: pkg, path, rank, start })
@@ -1002,9 +989,9 @@ const PlacedMathRankStep = derived(
  * by the share's instance and place: its {@link PlacedShareTarget} row and the two
  * {@link PlacedMathRank} rows.
  */
-const PlacedShareRanks = derived(
+const PlacedShareRanks = g.derived(
   "PlacedShareRanks",
-  query(QtiBase).rule((r) => {
+  g.query(QtiBase).rule((r) => {
     const {
       assembly,
       instance,
@@ -1012,9 +999,9 @@ const PlacedShareRanks = derived(
       start,
       targetInstance,
       targetStart,
-    } = v(PlacedShareTarget, "share");
-    const { rank: shareRank } = v(PlacedMathRank, "shareRanked");
-    const { rank: targetRank } = v(PlacedMathRank, "targetRanked");
+    } = g.v(PlacedShareTarget, "share");
+    const { rank: shareRank } = g.v(PlacedMathRank, "shareRanked");
+    const { rank: targetRank } = g.v(PlacedMathRank, "targetRanked");
 
     return r
       .match(PlacedShareTarget, {
@@ -1043,9 +1030,10 @@ const PlacedShareRanks = derived(
  * defaults to real"), and else the type its `type` spells once collapsed (§2.1.7), read by a join
  * to {@link CnTypeLexical} (C17). A `cn` of another `type` is text, and has none.
  */
-const cnTypes = query(QtiBase)
+const cnTypes = g
+  .query(QtiBase)
   .rule((r) => {
-    const { package: pkg, path, start } = v(Node, "cn");
+    const { package: pkg, path, start } = g.v(Node, "cn");
 
     return r
       .match(Node, { kind: "m:cn", package: pkg, path, start })
@@ -1053,13 +1041,13 @@ const cnTypes = query(QtiBase)
       .find({ package: pkg, path, start, type: CnType.handle("real") });
   })
   .rule((r) => {
-    const { lexical, package: pkg, path, start } = v(Attribute, "type");
-    const { code, lexical: name } = v(CnTypeLexical, "spelled");
+    const { lexical, package: pkg, path, start } = g.v(Attribute, "type");
+    const { code, lexical: name } = g.v(CnTypeLexical, "spelled");
 
     return r
       .match(Attribute, { kind: "m:cn", lexical, name: "type", package: pkg, path, start })
       .match(CnTypeLexical, { code, lexical: name })
-      .where(r.eq(name, Text.collapse(lexical)))
+      .where(r.eq(name, g.Text.collapse(lexical)))
       .find({ package: pkg, path, start, type: code });
   });
 
@@ -1069,16 +1057,17 @@ const cnTypes = query(QtiBase)
  * it (MathML 3 §4.2.1, "the parts are separated by sep elements"), so a `cn` of n separators has
  * n + 1 parts, whatever each holds.
  */
-const cnParts = query(QtiBase)
+const cnParts = g
+  .query(QtiBase)
   .rule((r) => {
-    const { package: pkg, path, start } = v(Node, "cn");
+    const { package: pkg, path, start } = g.v(Node, "cn");
 
     return r
       .match(Node, { kind: "m:cn", package: pkg, path, start })
       .find({ at: start, cn: start, package: pkg, path });
   })
   .rule((r) => {
-    const { package: pkg, parent, path, start } = v(Node, "separator");
+    const { package: pkg, parent, path, start } = g.v(Node, "separator");
 
     return r
       .match(Node, { kind: "m:sep", package: pkg, parent, path, start })
@@ -1091,11 +1080,11 @@ const cnParts = query(QtiBase)
  * count of its parts ({@link cnParts}). No row copies either (C18): the database reads both where
  * the tree states them, and "MathML cn form" holds the count to its type's.
  */
-export const CnCount = derived(
+export const CnCount = g.derived(
   "CnCount",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, type } = v(cnTypes, "cn");
-    const { at } = v(cnParts, "part");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start, type } = g.v(cnTypes, "cn");
+    const { at } = g.v(cnParts, "part");
 
     return r
       .match(cnTypes, { package: pkg, path, start, type })
@@ -1108,11 +1097,11 @@ export const CnCount = derived(
  * Each `m:maction` beside its node's element count, by its place: its {@link MathAction} row
  * matched with `Node` at its key.
  */
-const MathActionNode = derived(
+const MathActionNode = g.derived(
   "MathActionNode",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, selection, start } = v(MathAction, "action");
-    const { elementChildren } = v(Node, "node");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, selection, start } = g.v(MathAction, "action");
+    const { elementChildren } = g.v(Node, "node");
 
     return r
       .match(MathAction, { package: pkg, path, selection, start })
@@ -1125,9 +1114,9 @@ const MathActionNode = derived(
  * Each element inside a table cell beside its node's kind, parent, parent's kind, element rank and
  * element count, by its place: its {@link MathAlignScope} row matched with `Node` at its key.
  */
-const ScopeNode = derived(
+const ScopeNode = g.derived(
   "ScopeNode",
-  query(QtiBase).rule((r) => {
+  g.query(QtiBase).rule((r) => {
     const {
       cell,
       chosen,
@@ -1139,8 +1128,8 @@ const ScopeNode = derived(
       received,
       start,
       state,
-    } = v(MathAlignScope, "scope");
-    const { elementChildren, elements, kind, parent, parentKind } = v(Node, "node");
+    } = g.v(MathAlignScope, "scope");
+    const { elementChildren, elements, kind, parent, parentKind } = g.v(Node, "node");
 
     return r
       .match(MathAlignScope, {
@@ -1189,12 +1178,12 @@ const ScopeNode = derived(
  * Each complete element of a table cell beside its node's kind and its cell's group count, by its
  * place: its {@link CellLeaf} row, `Node` at its key and its cell's {@link MathCell} row.
  */
-const CellLeafNode = derived(
+const CellLeafNode = g.derived(
   "CellLeafNode",
-  query(QtiBase).rule((r) => {
-    const { at, cell, package: pkg, path, start } = v(CellLeaf, "leaf");
-    const { kind } = v(Node, "node");
-    const { groups } = v(MathCell, "cell");
+  g.query(QtiBase).rule((r) => {
+    const { at, cell, package: pkg, path, start } = g.v(CellLeaf, "leaf");
+    const { kind } = g.v(Node, "node");
+    const { groups } = g.v(MathCell, "cell");
 
     return r
       .match(CellLeaf, { at, cell, package: pkg, path, start })
@@ -1219,29 +1208,29 @@ const directedKinds = ["m:mrow", "m:mstyle"] as const;
 /**
  * The scope rows below a cell's root: every row but an `m:mtd`'s, each tied to its parent's row.
  */
-const innerScopes = select(ScopeNode, (s) => s.ne(s.kind, "m:mtd"));
+const innerScopes = g.select(ScopeNode, (s) => s.ne(s.kind, "m:mtd"));
 
 /**
  * The scope rows below an `m:maction`, each of which copies that action's selection.
  */
-const actionChildren = select(ScopeNode, (s) =>
-  s.and(s.ne(s.kind, "m:mtd"), s.eq(s.parentKind, "m:maction")),
+const actionChildren = g.select(ScopeNode, (s) =>
+  s.and([s.ne(s.kind, "m:mtd"), s.eq(s.parentKind, "m:maction")]),
 );
 
 /**
  * The scope rows of an `m:maligngroup` whose state is `open`, each of which holds a
  * {@link MathAlignGroup} row.
  */
-const openGroups = select(ScopeNode, (s) =>
-  s.and(s.eq(s.kind, "m:maligngroup"), s.eq(s.state, "open")),
+const openGroups = g.select(ScopeNode, (s) =>
+  s.and([s.eq(s.kind, "m:maligngroup"), s.eq(s.state, "open")]),
 );
 
 /**
  * The scope rows of a complete element of a cell: no element child, and no `m:mtd`. Each holds a
  * {@link CellLeaf} row.
  */
-const leafScopes = select(ScopeNode, (s) =>
-  s.and(s.eq(s.elementChildren, 0n), s.ne(s.kind, "m:mtd")),
+const leafScopes = g.select(ScopeNode, (s) =>
+  s.and([s.eq(s.elementChildren, 0n), s.ne(s.kind, "m:mtd")]),
 );
 
 /**
@@ -1317,9 +1306,10 @@ if (
  * qualifier beside an operator that is no head operator. The arity law judges no such application
  * (MathML 3 §4.3.3: a qualified application's argument count is its operator's to say).
  */
-const unownedQualifiers = query(QtiBase)
+const unownedQualifiers = g
+  .query(QtiBase)
   .rule((r) => {
-    const { elements, kind, package: pkg, parent, path } = v(Node, "qualifier");
+    const { elements, kind, package: pkg, parent, path } = g.v(Node, "qualifier");
 
     return r
       .match(Node, { elements, kind, package: pkg, parent, parentKind: "m:apply", path })
@@ -1327,8 +1317,8 @@ const unownedQualifiers = query(QtiBase)
       .find({ package: pkg, parent, path });
   })
   .rule((r) => {
-    const { elements, kind, package: pkg, parent, path } = v(Node, "qualifier");
-    const { kind: head } = v(Node, "operator");
+    const { elements, kind, package: pkg, parent, path } = g.v(Node, "qualifier");
+    const { kind: head } = g.v(Node, "operator");
 
     return r
       .match(Node, { elements, kind, package: pkg, parent, parentKind: "m:apply", path })
@@ -1336,8 +1326,8 @@ const unownedQualifiers = query(QtiBase)
       .where(
         r.in(kind, headQualifierKinds),
         r.gt(elements, 1n),
-        Logic.not(r.in(head, nonElementKinds)),
-        Logic.not(r.in(head, headOperatorKinds)),
+        g.Logic.not(r.in(head, nonElementKinds)),
+        g.Logic.not(r.in(head, headOperatorKinds)),
       )
       .find({ package: pkg, parent, path });
   });
@@ -1347,10 +1337,10 @@ const unownedQualifiers = query(QtiBase)
  * application's place: its first element child, its operator, of {@link leastOneKinds}, and no
  * qualifier no head owns ({@link unownedQualifiers}).
  */
-const LeastOneApply = derived(
+const LeastOneApply = g.derived(
   "LeastOneApply",
-  query(QtiBase).rule((r) => {
-    const { kind: operator, package: pkg, parent: apply, path } = v(Node, "operator");
+  g.query(QtiBase).rule((r) => {
+    const { kind: operator, package: pkg, parent: apply, path } = g.v(Node, "operator");
 
     return r
       .match(Node, {
@@ -1371,10 +1361,10 @@ const LeastOneApply = derived(
  * The judged applications whose operator takes at least two arguments, as {@link LeastOneApply}
  * reads them, of {@link leastTwoKinds}.
  */
-const LeastTwoApply = derived(
+const LeastTwoApply = g.derived(
   "LeastTwoApply",
-  query(QtiBase).rule((r) => {
-    const { kind: operator, package: pkg, parent: apply, path } = v(Node, "operator");
+  g.query(QtiBase).rule((r) => {
+    const { kind: operator, package: pkg, parent: apply, path } = g.v(Node, "operator");
 
     return r
       .match(Node, {
@@ -1395,10 +1385,10 @@ const LeastTwoApply = derived(
  * Each argument of an `m:apply`, by its place: an element child after its operator that is none of
  * Content MathML's qualifier kinds.
  */
-const ApplyArgument = derived(
+const ApplyArgument = g.derived(
   "ApplyArgument",
-  query(QtiBase).rule((r) => {
-    const { elements, kind, package: pkg, parent: apply, path, start } = v(Node, "argument");
+  g.query(QtiBase).rule((r) => {
+    const { elements, kind, package: pkg, parent: apply, path, start } = g.v(Node, "argument");
 
     return r
       .match(Node, {
@@ -1412,8 +1402,8 @@ const ApplyArgument = derived(
       })
       .where(
         r.gt(elements, 1n),
-        Logic.not(r.in(kind, nonElementKinds)),
-        Logic.not(r.in(kind, qualifierKinds)),
+        g.Logic.not(r.in(kind, nonElementKinds)),
+        g.Logic.not(r.in(kind, qualifierKinds)),
       )
       .find({ apply, package: pkg, path, start });
   }),
@@ -1423,11 +1413,11 @@ const ApplyArgument = derived(
  * Each pair of arguments of an `m:apply`, the first before the second in document order, by the
  * application's place and the pair's two places.
  */
-const ApplyArgumentPair = derived(
+const ApplyArgumentPair = g.derived(
   "ApplyArgumentPair",
-  query(QtiBase).rule((r) => {
-    const { elements, kind, package: pkg, parent: apply, path, start: first } = v(Node, "first");
-    const { elements: laterElements, kind: laterKind, start: second } = v(Node, "second");
+  g.query(QtiBase).rule((r) => {
+    const { elements, kind, package: pkg, parent: apply, path, start: first } = g.v(Node, "first");
+    const { elements: laterElements, kind: laterKind, start: second } = g.v(Node, "second");
 
     return r
       .match(Node, {
@@ -1449,11 +1439,11 @@ const ApplyArgumentPair = derived(
       })
       .where(
         r.gt(elements, 1n),
-        Logic.not(r.in(kind, nonElementKinds)),
-        Logic.not(r.in(kind, qualifierKinds)),
+        g.Logic.not(r.in(kind, nonElementKinds)),
+        g.Logic.not(r.in(kind, qualifierKinds)),
         r.gt(laterElements, elements),
-        Logic.not(r.in(laterKind, nonElementKinds)),
-        Logic.not(r.in(laterKind, qualifierKinds)),
+        g.Logic.not(r.in(laterKind, nonElementKinds)),
+        g.Logic.not(r.in(laterKind, qualifierKinds)),
       )
       .find({ apply, first, package: pkg, path, second });
   }),
@@ -1463,11 +1453,11 @@ const ApplyArgumentPair = derived(
  * Each argument of a judged application whose operator takes at most one, by its place: its
  * operator of {@link mostOneKinds}, its application holding no qualifier no head owns.
  */
-const MostOneArgument = derived(
+const MostOneArgument = g.derived(
   "MostOneArgument",
-  query(QtiBase).rule((r) => {
-    const { kind: operator, package: pkg, parent: apply, path } = v(Node, "operator");
-    const { elements, kind, start } = v(Node, "argument");
+  g.query(QtiBase).rule((r) => {
+    const { kind: operator, package: pkg, parent: apply, path } = g.v(Node, "operator");
+    const { elements, kind, start } = g.v(Node, "argument");
 
     return r
       .match(Node, {
@@ -1482,8 +1472,8 @@ const MostOneArgument = derived(
       .where(
         r.in(operator, mostOneKinds),
         r.gt(elements, 1n),
-        Logic.not(r.in(kind, nonElementKinds)),
-        Logic.not(r.in(kind, qualifierKinds)),
+        g.Logic.not(r.in(kind, nonElementKinds)),
+        g.Logic.not(r.in(kind, qualifierKinds)),
       )
       .where(r.not(unownedQualifiers, { package: pkg, parent: apply, path }))
       .find({ apply, package: pkg, path, start });
@@ -1494,12 +1484,12 @@ const MostOneArgument = derived(
  * Each pair of arguments of a judged application whose operator takes at most two, as
  * {@link ApplyArgumentPair} pairs them, its operator of {@link mostTwoKinds}.
  */
-const MostTwoArgumentPair = derived(
+const MostTwoArgumentPair = g.derived(
   "MostTwoArgumentPair",
-  query(QtiBase).rule((r) => {
-    const { kind: operator, package: pkg, parent: apply, path } = v(Node, "operator");
-    const { elements, kind, start: first } = v(Node, "first");
-    const { elements: laterElements, kind: laterKind, start: second } = v(Node, "second");
+  g.query(QtiBase).rule((r) => {
+    const { kind: operator, package: pkg, parent: apply, path } = g.v(Node, "operator");
+    const { elements, kind, start: first } = g.v(Node, "first");
+    const { elements: laterElements, kind: laterKind, start: second } = g.v(Node, "second");
 
     return r
       .match(Node, {
@@ -1522,11 +1512,11 @@ const MostTwoArgumentPair = derived(
       .where(
         r.in(operator, mostTwoKinds),
         r.gt(elements, 1n),
-        Logic.not(r.in(kind, nonElementKinds)),
-        Logic.not(r.in(kind, qualifierKinds)),
+        g.Logic.not(r.in(kind, nonElementKinds)),
+        g.Logic.not(r.in(kind, qualifierKinds)),
         r.gt(laterElements, elements),
-        Logic.not(r.in(laterKind, nonElementKinds)),
-        Logic.not(r.in(laterKind, qualifierKinds)),
+        g.Logic.not(r.in(laterKind, nonElementKinds)),
+        g.Logic.not(r.in(laterKind, qualifierKinds)),
       )
       .where(r.not(unownedQualifiers, { package: pkg, parent: apply, path }))
       .find({ apply, first, package: pkg, path, second });
@@ -1538,11 +1528,11 @@ const MostTwoArgumentPair = derived(
  * `m:apply` after its operator whose kind is `degree`, `momentabout` or `logbase`, with its
  * application's operator as its `head`, an operator `MathHeadOperator` holds.
  */
-const HeadQualifierPair = derived(
+const HeadQualifierPair = g.derived(
   "HeadQualifierPair",
-  query(QtiBase).rule((r) => {
-    const { elements, kind, package: pkg, parent, path, start } = v(Node, "qualifier");
-    const { kind: head } = v(Node, "operator");
+  g.query(QtiBase).rule((r) => {
+    const { elements, kind, package: pkg, parent, path, start } = g.v(Node, "qualifier");
+    const { kind: head } = g.v(Node, "operator");
 
     return r
       .match(Node, { elements, kind, package: pkg, parent, parentKind: "m:apply", path, start })
@@ -1559,28 +1549,28 @@ const HeadQualifierPair = derived(
  * `ResultBase` is the information model's table of each kind's result bases, and states no
  * `unknown` for a kind whose attribute must spell one.
  */
-const resultTyped = select(PlacedExpressionNode, (e) =>
-  e.or(e.not(e.in(e.kind, attributeTypedKinds)), e.ne(e.baseType, "unknown")),
+const resultTyped = g.select(PlacedExpressionNode, (e) =>
+  e.or([e.not(e.in(e.kind, attributeTypedKinds)), e.ne(e.baseType, "unknown")]),
 );
 
 /**
  * The placed base values, each typed as its {@link Literal}.
  */
-const baseValues = select(PlacedExpressionNode, (e) => e.eq(e.kind, "qti-base-value"));
+const baseValues = g.select(PlacedExpressionNode, (e) => e.eq(e.kind, "qti-base-value"));
 
 /**
  * The placed base values whose `base-type` spells a base: each has its {@link LiteralTyped}. A base
  * value of an `unknown` base has none, since its text has no type to be read in.
  */
-const typedBaseValues = select(PlacedExpressionNode, (e) =>
-  e.and(e.eq(e.kind, "qti-base-value"), e.ne(e.baseType, "unknown")),
+const typedBaseValues = g.select(PlacedExpressionNode, (e) =>
+  e.and([e.eq(e.kind, "qti-base-value"), e.ne(e.baseType, "unknown")]),
 );
 
 /**
  * The expressions whose parent is an expression: the operands, each of which has its
  * {@link OperandOf} row and takes its operator's language.
  */
-const operandExpressions = select(ExpressionNode, (e) => e.in(e.parentKind, expressionKinds));
+const operandExpressions = g.select(ExpressionNode, (e) => e.in(e.parentKind, expressionKinds));
 
 /**
  * The expression, operator and MathML laws that read an overlay's node's kind, parent or parent's
@@ -1625,112 +1615,112 @@ const operandExpressions = select(ExpressionNode, (e) => e.in(e.parentKind, expr
  */
 const expressionLawsByName = {
   Arity: declared("Arity", [
-    contained(
-      on(ArityFloor, "package", "path", "start", "min"),
-      on(ExpressionOperand, "package", "path", "operator", "rank"),
+    g.contained(
+      g.on(ArityFloor, "package", "path", "start", "min"),
+      g.on(ExpressionOperand, "package", "path", "operator", "rank"),
     ),
-    check("Arity", ExpressionOperand, (o) =>
-      o.or(
+    g.check("Arity", ExpressionOperand, (o) =>
+      o.or([
         o.not(OperatorMax.has(o.operatorKind)),
         o.le(o.rank, OperatorMax.at("max", o.operatorKind)),
-      ),
+      ]),
     ),
-    contained(
-      on(BinaryMathOperator, "package", "path", "start"),
-      on(
-        select(ExpressionOperand, (o) => o.eq(o.rank, 2n)),
+    g.contained(
+      g.on(BinaryMathOperator, "package", "path", "start"),
+      g.on(
+        g.select(ExpressionOperand, (o) => o.eq(o.rank, 2n)),
         "package",
         "path",
         "operator",
       ),
     ),
-    check("Arity", MathOperand, (o) =>
-      o.or(o.le(o.rank, 1n), o.and(o.in(o.name, binaryMathOperators), o.le(o.rank, 2n))),
+    g.check("Arity", MathOperand, (o) =>
+      o.or([o.le(o.rank, 1n), o.and([o.in(o.name, binaryMathOperators), o.le(o.rank, 2n)])]),
     ),
   ]),
   "Condition type": declared("Condition type", [
-    check("Condition_type", PlacedExpressionNode, (e) =>
-      e.or(
+    g.check("Condition_type", PlacedExpressionNode, (e) =>
+      e.or([
         e.not(e.in(e.parentKind, conditionKindHandles)),
-        e.and(
+        e.and([
           e.in(e.baseType, ["boolean", ...silentBases]),
           e.in(e.cardinality, ["single", "unknown"]),
-        ),
-      ),
+        ]),
+      ]),
     ),
   ]),
   "E1 derived": declared("E1 derived", [
-    contained(
-      on(MathCn, "package", "path", "start", "type"),
-      on(CnCount, "package", "path", "start", "type"),
+    g.contained(
+      g.on(MathCn, "package", "path", "start", "type"),
+      g.on(CnCount, "package", "path", "start", "type"),
     ),
-    mirrors(
-      on(PlacedExpression, "package", "assembly", "instance", "path", "start"),
-      on(PlacedExpressionSite, "package", "assembly", "instance", "path", "start"),
+    g.mirrors(
+      g.on(PlacedExpression, "package", "assembly", "instance", "path", "start"),
+      g.on(PlacedExpressionSite, "package", "assembly", "instance", "path", "start"),
     ),
-    contained(
-      on(
-        select(ExpressionNode, (e) => e.in(e.parentKind, ruleKindHandles)),
+    g.contained(
+      g.on(
+        g.select(ExpressionNode, (e) => e.in(e.parentKind, ruleKindHandles)),
         "package",
         "path",
         "parent",
         "language",
       ),
-      on(Processing, "package", "path", "start", "language"),
+      g.on(Processing, "package", "path", "start", "language"),
     ),
-    contained(
-      on(operandExpressions, "package", "path", "parent", "language"),
-      on(Expression, "package", "path", "start", "language"),
+    g.contained(
+      g.on(operandExpressions, "package", "path", "parent", "language"),
+      g.on(Expression, "package", "path", "start", "language"),
     ),
-    contained(on(resultTyped, "kind", "baseType"), on(ResultBase, "kind", "base")),
-    contained(
-      on(PlacedExpressionNode, "kind", "cardinality"),
-      on(ResultCardinality, "kind", "cardinality"),
+    g.contained(g.on(resultTyped, "kind", "baseType"), g.on(ResultBase, "kind", "base")),
+    g.contained(
+      g.on(PlacedExpressionNode, "kind", "cardinality"),
+      g.on(ResultCardinality, "kind", "cardinality"),
     ),
-    check("E1_derived", ExpressionNode, (e) =>
-      e.or(
+    g.check("E1_derived", ExpressionNode, (e) =>
+      e.or([
         e.in(e.parentKind, ruleKindHandles),
         e.in(e.parentKind, expressionKinds),
         e.eq(e.language, "none"),
-      ),
+      ]),
     ),
-    check("E1_derived", OperandOf, (o) =>
-      o.and(
-        o.or(
+    g.check("E1_derived", OperandOf, (o) =>
+      o.and([
+        o.or([
           o.not(o.in(o.operatorKind, numericKinds)),
-          o.and(
-            o.or(o.ne(o.baseType, "unknown"), o.eq(o.operatorBase, "unknown")),
-            o.or(o.ne(o.operatorBase, "integer"), o.in(o.baseType, ["integer", "any"])),
-          ),
-        ),
-        o.or(
+          o.and([
+            o.or([o.ne(o.baseType, "unknown"), o.eq(o.operatorBase, "unknown")]),
+            o.or([o.ne(o.operatorBase, "integer"), o.in(o.baseType, ["integer", "any"])]),
+          ]),
+        ]),
+        o.or([
           o.not(o.in(o.operatorKind, baseTypedKinds)),
           o.eq(o.baseType, "any"),
           o.eq(o.operatorBase, o.baseType),
           o.eq(o.operatorBase, "unknown"),
-        ),
-        o.or(
+        ]),
+        o.or([
           o.not(o.in(o.operatorKind, secondKinds)),
           o.le(o.rank, 1n),
-          o.and(
-            o.or(
+          o.and([
+            o.or([
               o.eq(o.baseType, "any"),
               o.eq(o.operatorBase, o.baseType),
               o.eq(o.operatorBase, "unknown"),
-            ),
-            o.or(
+            ]),
+            o.or([
               o.eq(o.cardinality, "unknown"),
               o.eq(o.operatorCardinality, o.cardinality),
               o.eq(o.operatorCardinality, "unknown"),
-            ),
-          ),
-        ),
-      ),
+            ]),
+          ]),
+        ]),
+      ]),
     ),
-    contained(
-      on(
-        select(PlacedExpressionNode, (e) =>
-          e.and(e.in(e.kind, numericKinds), e.eq(e.baseType, "unknown")),
+    g.contained(
+      g.on(
+        g.select(PlacedExpressionNode, (e) =>
+          e.and([e.in(e.kind, numericKinds), e.eq(e.baseType, "unknown")]),
         ),
         "package",
         "assembly",
@@ -1738,8 +1728,8 @@ const expressionLawsByName = {
         "path",
         "start",
       ),
-      on(
-        select(OperandOf, (o) => o.eq(o.baseType, "unknown")),
+      g.on(
+        g.select(OperandOf, (o) => o.eq(o.baseType, "unknown")),
         "package",
         "assembly",
         "instance",
@@ -1747,10 +1737,10 @@ const expressionLawsByName = {
         "operator",
       ),
     ),
-    contained(
-      on(
-        select(PlacedExpressionNode, (e) =>
-          e.and(e.in(e.kind, numericKinds), e.eq(e.baseType, "integer")),
+    g.contained(
+      g.on(
+        g.select(PlacedExpressionNode, (e) =>
+          e.and([e.in(e.kind, numericKinds), e.eq(e.baseType, "integer")]),
         ),
         "package",
         "assembly",
@@ -1758,8 +1748,8 @@ const expressionLawsByName = {
         "path",
         "start",
       ),
-      on(
-        select(OperandOf, (o) => o.eq(o.baseType, "integer")),
+      g.on(
+        g.select(OperandOf, (o) => o.eq(o.baseType, "integer")),
         "package",
         "assembly",
         "instance",
@@ -1767,11 +1757,11 @@ const expressionLawsByName = {
         "operator",
       ),
     ),
-    check("E1_derived", IntegerAggregate, (a) => a.eq(a.operatorBase, "integer")),
-    contained(
-      on(
-        select(PlacedExpressionNode, (e) =>
-          e.and(e.in(e.kind, baseTypedKinds), e.ne(e.baseType, "any")),
+    g.check("E1_derived", IntegerAggregate, (a) => a.eq(a.operatorBase, "integer")),
+    g.contained(
+      g.on(
+        g.select(PlacedExpressionNode, (e) =>
+          e.and([e.in(e.kind, baseTypedKinds), e.ne(e.baseType, "any")]),
         ),
         "package",
         "assembly",
@@ -1779,8 +1769,8 @@ const expressionLawsByName = {
         "path",
         "start",
       ),
-      on(
-        select(OperandOf, (o) => o.ne(o.baseType, "any")),
+      g.on(
+        g.select(OperandOf, (o) => o.ne(o.baseType, "any")),
         "package",
         "assembly",
         "instance",
@@ -1788,10 +1778,10 @@ const expressionLawsByName = {
         "operator",
       ),
     ),
-    contained(
-      on(
-        select(PlacedExpressionNode, (e) =>
-          e.and(e.in(e.kind, baseTypedKinds), e.eq(e.baseType, "unknown")),
+    g.contained(
+      g.on(
+        g.select(PlacedExpressionNode, (e) =>
+          e.and([e.in(e.kind, baseTypedKinds), e.eq(e.baseType, "unknown")]),
         ),
         "package",
         "assembly",
@@ -1799,12 +1789,12 @@ const expressionLawsByName = {
         "path",
         "start",
       ),
-      on(UnknownOperandBase, "package", "assembly", "instance", "path", "operator"),
+      g.on(UnknownOperandBase, "package", "assembly", "instance", "path", "operator"),
     ),
-    contained(
-      on(
-        select(PlacedExpressionNode, (e) =>
-          e.and(e.in(e.kind, secondKinds), e.ne(e.baseType, "any")),
+    g.contained(
+      g.on(
+        g.select(PlacedExpressionNode, (e) =>
+          e.and([e.in(e.kind, secondKinds), e.ne(e.baseType, "any")]),
         ),
         "package",
         "assembly",
@@ -1812,8 +1802,8 @@ const expressionLawsByName = {
         "path",
         "start",
       ),
-      on(
-        select(OperandOf, (o) => o.and(o.gt(o.rank, 1n), o.ne(o.baseType, "any"))),
+      g.on(
+        g.select(OperandOf, (o) => o.and([o.gt(o.rank, 1n), o.ne(o.baseType, "any")])),
         "package",
         "assembly",
         "instance",
@@ -1821,10 +1811,10 @@ const expressionLawsByName = {
         "operator",
       ),
     ),
-    contained(
-      on(
-        select(PlacedExpressionNode, (e) =>
-          e.and(e.in(e.kind, secondKinds), e.eq(e.baseType, "unknown")),
+    g.contained(
+      g.on(
+        g.select(PlacedExpressionNode, (e) =>
+          e.and([e.in(e.kind, secondKinds), e.eq(e.baseType, "unknown")]),
         ),
         "package",
         "assembly",
@@ -1832,12 +1822,12 @@ const expressionLawsByName = {
         "path",
         "start",
       ),
-      on(UnknownTailBase, "package", "assembly", "instance", "path", "operator"),
+      g.on(UnknownTailBase, "package", "assembly", "instance", "path", "operator"),
     ),
-    contained(
-      on(
-        select(PlacedExpressionNode, (e) =>
-          e.and(e.in(e.kind, secondKinds), e.ne(e.cardinality, "unknown")),
+    g.contained(
+      g.on(
+        g.select(PlacedExpressionNode, (e) =>
+          e.and([e.in(e.kind, secondKinds), e.ne(e.cardinality, "unknown")]),
         ),
         "package",
         "assembly",
@@ -1845,8 +1835,8 @@ const expressionLawsByName = {
         "path",
         "start",
       ),
-      on(
-        select(OperandOf, (o) => o.and(o.gt(o.rank, 1n), o.ne(o.cardinality, "unknown"))),
+      g.on(
+        g.select(OperandOf, (o) => o.and([o.gt(o.rank, 1n), o.ne(o.cardinality, "unknown")])),
         "package",
         "assembly",
         "instance",
@@ -1854,189 +1844,197 @@ const expressionLawsByName = {
         "operator",
       ),
     ),
-    check("E1_derived", OneTailCardinality, (t) => t.ne(t.cardinality, "unknown")),
-    contained(
-      on(baseValues, "package", "path", "start", "baseType"),
-      on(Literal, "package", "path", "start", "baseType"),
+    g.check("E1_derived", OneTailCardinality, (t) => t.ne(t.cardinality, "unknown")),
+    g.contained(
+      g.on(baseValues, "package", "path", "start", "baseType"),
+      g.on(Literal, "package", "path", "start", "baseType"),
     ),
-    contained(
-      on(typedBaseValues, "package", "path", "start"),
-      on(LiteralTyped, "package", "path", "start"),
+    g.contained(
+      g.on(typedBaseValues, "package", "path", "start"),
+      g.on(LiteralTyped, "package", "path", "start"),
     ),
-    contained(
-      on(
-        select(ProcessingNode, (p) =>
-          p.and(p.not(p.in(p.kind, rootKinds)), p.in(p.parentKind, ruleKindHandles)),
+    g.contained(
+      g.on(
+        g.select(ProcessingNode, (p) =>
+          p.and([p.not(p.in(p.kind, rootKinds)), p.in(p.parentKind, ruleKindHandles)]),
         ),
         "package",
         "path",
         "parent",
         "language",
       ),
-      on(Processing, "package", "path", "start", "language"),
+      g.on(Processing, "package", "path", "start", "language"),
     ),
-    contained(
-      on(
-        select(MathRankNode, (m) => m.and(m.ne(m.kind, "m:math"), m.ne(m.start, m.parent))),
+    g.contained(
+      g.on(
+        g.select(MathRankNode, (m) => m.and([m.ne(m.kind, "m:math"), m.ne(m.start, m.parent)])),
         "package",
         "path",
         "parent",
       ),
-      on(MathRank, "package", "path", "start"),
+      g.on(MathRank, "package", "path", "start"),
     ),
-    check("E1_derived", MathRankStep, (m) =>
-      m.or(m.eq(m.kind, "m:math"), m.eq(m.start, m.parent), m.lt(m.rank, m.parentRank)),
+    g.check("E1_derived", MathRankStep, (m) =>
+      m.or([m.eq(m.kind, "m:math"), m.eq(m.start, m.parent), m.lt(m.rank, m.parentRank)]),
     ),
-    contained(
-      on(
-        select(PlacedMathRankNode, (m) => m.and(m.ne(m.kind, "m:math"), m.ne(m.start, m.parent))),
+    g.contained(
+      g.on(
+        g.select(PlacedMathRankNode, (m) =>
+          m.and([m.ne(m.kind, "m:math"), m.ne(m.start, m.parent)]),
+        ),
         "package",
         "assembly",
         "instance",
         "parent",
       ),
-      on(PlacedMathRank, "package", "assembly", "instance", "start"),
+      g.on(PlacedMathRank, "package", "assembly", "instance", "start"),
     ),
-    check("E1_derived", PlacedMathRankStep, (m) =>
-      m.or(m.eq(m.kind, "m:math"), m.eq(m.start, m.parent), m.lt(m.rank, m.parentRank)),
+    g.check("E1_derived", PlacedMathRankStep, (m) =>
+      m.or([m.eq(m.kind, "m:math"), m.eq(m.start, m.parent), m.lt(m.rank, m.parentRank)]),
     ),
-    contained(
-      on(innerScopes, "package", "path", "parent", "cell", "received", "inherited"),
-      on(MathAlignScope, "package", "path", "start", "cell", "passes", "own"),
+    g.contained(
+      g.on(innerScopes, "package", "path", "parent", "cell", "received", "inherited"),
+      g.on(MathAlignScope, "package", "path", "start", "cell", "passes", "own"),
     ),
-    contained(
-      on(actionChildren, "package", "path", "parent", "chosen"),
-      on(MathAction, "package", "path", "start", "selection"),
+    g.contained(
+      g.on(actionChildren, "package", "path", "parent", "chosen"),
+      g.on(MathAction, "package", "path", "start", "selection"),
     ),
-    check("E1_derived", ScopeNode, (s) =>
-      s.and(
-        s.or(
-          s.and(s.eq(s.kind, "m:mtd"), s.eq(s.cell, s.start), s.eq(s.state, "open")),
-          s.and(
+    g.check("E1_derived", ScopeNode, (s) =>
+      s.and([
+        s.or([
+          s.and([s.eq(s.kind, "m:mtd"), s.eq(s.cell, s.start), s.eq(s.state, "open")]),
+          s.and([
             s.ne(s.kind, "m:mtd"),
             s.ne(s.cell, s.start),
-            s.or(s.eq(s.parentKind, "m:maction"), s.eq(s.chosen, 0n)),
-            s.or(
-              s.and(
+            s.or([s.eq(s.parentKind, "m:maction"), s.eq(s.chosen, 0n)]),
+            s.or([
+              s.and([
                 s.eq(s.parentKind, "m:maction"),
                 s.ne(s.elements, s.chosen),
                 s.eq(s.state, "unjudged"),
-              ),
-              s.and(
-                s.or(s.ne(s.parentKind, "m:maction"), s.eq(s.elements, s.chosen)),
+              ]),
+              s.and([
+                s.or([s.ne(s.parentKind, "m:maction"), s.eq(s.elements, s.chosen)]),
                 s.eq(s.state, s.received),
-              ),
-            ),
-          ),
-        ),
-        s.or(
-          s.and(s.eq(s.state, "unjudged"), s.eq(s.passes, "unjudged")),
-          s.and(s.eq(s.state, "closed"), s.eq(s.passes, "closed")),
-          s.and(
+              ]),
+            ]),
+          ]),
+        ]),
+        s.or([
+          s.and([s.eq(s.state, "unjudged"), s.eq(s.passes, "unjudged")]),
+          s.and([s.eq(s.state, "closed"), s.eq(s.passes, "closed")]),
+          s.and([
             s.eq(s.state, "open"),
             s.eq(s.passes, "open"),
-            s.or(
+            s.or([
               s.in(s.kind, letKinds),
-              s.and(s.in(s.kind, directedKinds), s.eq(s.own, s.inherited)),
-            ),
-          ),
-          s.and(
+              s.and([s.in(s.kind, directedKinds), s.eq(s.own, s.inherited)]),
+            ]),
+          ]),
+          s.and([
             s.eq(s.state, "open"),
             s.eq(s.passes, "closed"),
             s.not(s.in(s.kind, letKinds)),
-            s.or(s.not(s.in(s.kind, directedKinds)), s.ne(s.own, s.inherited)),
-          ),
-        ),
-      ),
+            s.or([s.not(s.in(s.kind, directedKinds)), s.ne(s.own, s.inherited)]),
+          ]),
+        ]),
+      ]),
     ),
-    contained(
-      on(MathAlignGroup, "package", "path", "start"),
-      on(openGroups, "package", "path", "start"),
+    g.contained(
+      g.on(MathAlignGroup, "package", "path", "start"),
+      g.on(openGroups, "package", "path", "start"),
     ),
-    contained(
-      on(openGroups, "package", "path", "start", "cell"),
-      on(MathAlignGroup, "package", "path", "start", "cell"),
+    g.contained(
+      g.on(openGroups, "package", "path", "start", "cell"),
+      g.on(MathAlignGroup, "package", "path", "start", "cell"),
     ),
-    contained(on(CellLeaf, "package", "path", "start"), on(leafScopes, "package", "path", "start")),
-    contained(on(leafScopes, "package", "path", "start"), on(CellLeaf, "package", "path", "start")),
-    check("E1_derived", ProcessingNode, (p) =>
-      p.or(
+    g.contained(
+      g.on(CellLeaf, "package", "path", "start"),
+      g.on(leafScopes, "package", "path", "start"),
+    ),
+    g.contained(
+      g.on(leafScopes, "package", "path", "start"),
+      g.on(CellLeaf, "package", "path", "start"),
+    ),
+    g.check("E1_derived", ProcessingNode, (p) =>
+      p.or([
         ...rootLanguages.map(([kind, language]) =>
-          p.and(p.eq(p.kind, kind), p.eq(p.language, language)),
+          p.and([p.eq(p.kind, kind), p.eq(p.language, language)]),
         ),
-        p.and(p.not(p.in(p.kind, rootKinds)), p.in(p.parentKind, ruleKindHandles)),
-        p.and(
+        p.and([p.not(p.in(p.kind, rootKinds)), p.in(p.parentKind, ruleKindHandles)]),
+        p.and([
           p.not(p.in(p.kind, rootKinds)),
           p.not(p.in(p.parentKind, ruleKindHandles)),
           p.eq(p.language, "none"),
-        ),
-      ),
+        ]),
+      ]),
     ),
   ]),
   "Equal tolerance": declared("Equal tolerance", [toleranceFirst, toleranceValue]),
   "MathML align first": declared("MathML align first", [
-    check("MathML_align_first", CellLeafNode, (l) =>
-      l.or(l.ne(l.at, 0n), l.eq(l.groups, 0n), l.eq(l.kind, "m:maligngroup")),
+    g.check("MathML_align_first", CellLeafNode, (l) =>
+      l.or([l.ne(l.at, 0n), l.eq(l.groups, 0n), l.eq(l.kind, "m:maligngroup")]),
     ),
   ]),
   "MathML align placement": declared("MathML align placement", [
-    check("MathML_align_placement", ScopeNode, (s) =>
-      s.or(s.ne(s.kind, "m:maligngroup"), s.ne(s.state, "closed")),
+    g.check("MathML_align_placement", ScopeNode, (s) =>
+      s.or([s.ne(s.kind, "m:maligngroup"), s.ne(s.state, "closed")]),
     ),
   ]),
   "MathML arity": declared("MathML arity", [
-    contained(
-      on(LeastOneApply, "package", "path", "apply"),
-      on(ApplyArgument, "package", "path", "apply"),
+    g.contained(
+      g.on(LeastOneApply, "package", "path", "apply"),
+      g.on(ApplyArgument, "package", "path", "apply"),
     ),
-    contained(
-      on(LeastTwoApply, "package", "path", "apply"),
-      on(ApplyArgumentPair, "package", "path", "apply"),
+    g.contained(
+      g.on(LeastTwoApply, "package", "path", "apply"),
+      g.on(ApplyArgumentPair, "package", "path", "apply"),
     ),
-    key(on(MostOneArgument, "package", "path", "apply")),
-    key(on(MostTwoArgumentPair, "package", "path", "apply")),
+    g.key(g.on(MostOneArgument, "package", "path", "apply")),
+    g.key(g.on(MostTwoArgumentPair, "package", "path", "apply")),
   ]),
   "MathML cn form": declared("MathML cn form", [
-    contained(on(CnCount, "type", "parts"), on(CnParts, "type", "parts")),
+    g.contained(g.on(CnCount, "type", "parts"), g.on(CnParts, "type", "parts")),
   ]),
   "MathML head qualifier": declared("MathML head qualifier", [
-    contained(on(HeadQualifierPair, "head", "kind"), on(HeadQualifier, "head", "qualifier")),
+    g.contained(g.on(HeadQualifierPair, "head", "kind"), g.on(HeadQualifier, "head", "qualifier")),
   ]),
   "MathML maction selection": declared("MathML maction selection", [
-    check("MathML_maction_selection", MathActionNode, (m) =>
-      m.and(
+    g.check("MathML_maction_selection", MathActionNode, (m) =>
+      m.and([
         m.gt(m.elementChildren, 0n),
         m.ge(m.selection, 1n),
         m.le(m.selection, m.elementChildren),
-      ),
+      ]),
     ),
   ]),
   "MathML share cycle": declared("MathML share cycle", [
-    check("MathML_share_cycle", ShareRanks, (s) => s.gt(s.shareRank, s.targetRank)),
-    check("MathML_share_cycle", PlacedShareRanks, (s) => s.gt(s.shareRank, s.targetRank)),
+    g.check("MathML_share_cycle", ShareRanks, (s) => s.gt(s.shareRank, s.targetRank)),
+    g.check("MathML_share_cycle", PlacedShareRanks, (s) => s.gt(s.shareRank, s.targetRank)),
   ]),
   "One base": declared("One base", [
-    key(on(KnownOperandBase, "package", "assembly", "instance", "path", "operator")),
-    key(on(KnownOperandCardinality, "package", "assembly", "instance", "path", "operator")),
+    g.key(g.on(KnownOperandBase, "package", "assembly", "instance", "path", "operator")),
+    g.key(g.on(KnownOperandCardinality, "package", "assembly", "instance", "path", "operator")),
   ]),
   "Operand fit": declared("Operand fit", [
-    check("Operand_fit", OperandOf, (o) =>
-      o.and(
-        o.eq(Bits.subset(o.baseTypeBit, OperandBase.row(o.operatorKind)), true),
-        o.or(
+    g.check("Operand_fit", OperandOf, (o) =>
+      o.and([
+        o.eq(g.Bit.subset(o.baseTypeBit, OperandBase.row(o.operatorKind)), true),
+        o.or([
           o.ne(o.rank, 1n),
-          o.eq(Bits.subset(o.cardinalityBit, LeadCardinality.row(o.operatorKind)), true),
-        ),
-        o.or(
+          o.eq(g.Bit.subset(o.cardinalityBit, LeadCardinality.row(o.operatorKind)), true),
+        ]),
+        o.or([
           o.le(o.rank, 1n),
-          o.eq(Bits.subset(o.cardinalityBit, TailCardinality.row(o.operatorKind)), true),
-        ),
-      ),
+          o.eq(g.Bit.subset(o.cardinalityBit, TailCardinality.row(o.operatorKind)), true),
+        ]),
+      ]),
     ),
   ]),
   "Outcome only": declared("Outcome only", [
-    check("Outcome_only", ExpressionNode, (e) =>
-      e.or(e.not(e.in(e.kind, outcomeOnlyKinds)), e.eq(e.language, "outcome")),
+    g.check("Outcome_only", ExpressionNode, (e) =>
+      e.or([e.not(e.in(e.kind, outcomeOnlyKinds)), e.eq(e.language, "outcome")]),
     ),
   ]),
   "Rounding figures": declared("Rounding figures", [roundingFigures]),

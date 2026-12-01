@@ -276,12 +276,51 @@ export interface MemberGrade {
 export type SittingGrade =
   | {
       readonly kind: "done";
+
       readonly members: readonly MemberGrade[];
       readonly test: ReadonlyMap<string, Value>;
       /**
        * The members whose attempt is unscored (every recorded place it reached declined): final,
        * their outcomes NULL, and the test's outcomes whatever its outcome processing computes over
        * them, as QTI reads a NULL.
+       */
+      readonly unscored: readonly MemberRef[];
+    }
+  | {
+      readonly demands: readonly (Demand & { readonly ref: MemberRef })[];
+      readonly kind: "pending";
+      readonly members: readonly MemberGrade[];
+    };
+
+/**
+ * A test part's end to grade (§5.159.5): the members its end closes, each closed by its own part's
+ * end, a simultaneous part's submitted together; and its members whose answer is still Pending.
+ * Every member is an item ref of this part, so no part's end grades another's. A part's grade runs
+ * no test outcome processing: that runs once, over every member, at the sitting's end
+ * (`gradeSitting`, its closing members the last part's and every earlier part's carried).
+ */
+export interface PartInput {
+  readonly closing: readonly ClosingMember[];
+  readonly context: ReadonlyMap<string, Value>;
+  /**
+   * The ended test part's identifier.
+   */
+  readonly part: string;
+  readonly pending: readonly ClosingMember[];
+  readonly readAt: Instant;
+  readonly test: CompiledTest;
+}
+
+/**
+ * A part's grade: every member's result, done (the unscored among them listed) or Pending on the
+ * recorded answers its members demand. It holds no test outcomes.
+ */
+export type PartGrade =
+  | {
+      readonly kind: "done";
+      readonly members: readonly MemberGrade[];
+      /**
+       * The members whose attempt is unscored (every recorded place it reached declined).
        */
       readonly unscored: readonly MemberRef[];
     }
@@ -511,6 +550,25 @@ const sittingDigest = (input: SittingInput): Digest =>
   );
 
 /**
+ * The digest of a part's input but its recorded answers: every field of the part's end and of its
+ * members, the members' `evaluations` alone left out, which a completion brings in.
+ *
+ * @param input - The part's end.
+ * @returns The digest.
+ */
+const partDigest = (input: PartInput): Digest =>
+  textDigest(
+    fieldsText({
+      closing: membersText(input.closing, attemptText),
+      context: valuesText(input.context),
+      part: input.part,
+      pending: membersText(input.pending, attemptText),
+      readAt: instantText(input.readAt),
+      test: input.test.digest.sha256,
+    } satisfies Fields<PartInput>),
+  );
+
+/**
  * The digest of an answer's input but its recorded answers.
  *
  * @param input - The answer.
@@ -613,6 +671,31 @@ const responsesOf = (
 
   return submitted.values;
 };
+
+/**
+ * A save's admission: the saved responses judged against the interactions' tier (a) limits alone,
+ * the limits an answer is refused under whatever `validate-responses` says (reading
+ * `response-limits`), under the session's values in force, as an answer is judged. A save its
+ * admission refuses is never stored, so a stored value never meets admission at its submit, and an
+ * answer of stored values is refused for tier (b) alone, where `validate-responses` asks. Its
+ * values name every response the item declares, an unanswered one NULL, as a posted map's do.
+ *
+ * @param item - The saved item.
+ * @param session - Its session: its take and the attempt its values in force follow.
+ * @param values - The saved responses, by identifier.
+ * @returns The admission; refused where it holds a reason.
+ */
+export const admitSave = (
+  item: CompiledItem,
+  session: ItemSession,
+  values: ReadonlyMap<string, Value>,
+): Admission =>
+  admit(
+    item,
+    responsesOf(item, session.take, { kind: "posted", values }),
+    heldOf(item, session),
+    false,
+  );
 
 /**
  * An attempt's responses as graded: the values it is graded on (every response admission hides
@@ -907,12 +990,20 @@ const testOutcomes = <K extends ExpressionKind>(
 };
 
 /**
- * A sitting as its end grades it: each attempt with its responses as graded, and the sitting with
+ * A member's attempt with its responses as its end grades them.
+ */
+interface EndedAttempt {
+  readonly member: ClosingMember;
+  readonly shown: Shown;
+}
+
+/**
+ * An end's input as it grades it: each attempt with its responses as graded, and the input with
  * them.
  */
-interface EndedSitting {
-  readonly attempts: readonly { readonly member: ClosingMember; readonly shown: Shown }[];
-  readonly graded: SittingInput;
+interface Ended<I> {
+  readonly attempts: readonly EndedAttempt[];
+  readonly graded: I;
 }
 
 /**
@@ -921,20 +1012,27 @@ interface EndedSitting {
  * @param member - The member.
  * @returns It, with them.
  */
-const asShown = (member: ClosingMember): EndedSitting["attempts"][number] => ({
+const asShown = (member: ClosingMember): EndedAttempt => ({
   member,
   shown: atTheEnd(member.item, member.session, member.responses),
 });
 
 /**
- * A sitting's closing and pending members as its end grades them (one hiding, one meaning, as an
- * answer's): every hidden response NULL, and no validation, the end submitting every item without
- * it.
+ * A sitting's or a part's closing and pending members as its end grades them (one hiding, one
+ * meaning, as an answer's): every hidden response NULL, and no validation, the end submitting
+ * every item without it.
  *
- * @param input - The sitting.
- * @returns The sitting as graded.
+ * @param input - The sitting or the part's end.
+ * @returns It as graded.
  */
-const endedSitting = (input: SittingInput): EndedSitting => {
+const ended = <
+  I extends {
+    readonly closing: readonly ClosingMember[];
+    readonly pending: readonly ClosingMember[];
+  },
+>(
+  input: I,
+): Ended<I> => {
   const closing = input.closing.map(asShown);
   const pending = input.pending.map(asShown);
   const asGraded = (each: (typeof closing)[number]): ClosingMember => ({
@@ -949,31 +1047,38 @@ const endedSitting = (input: SittingInput): EndedSitting => {
 };
 
 /**
- * Grade a sitting, or complete its pending grade: every closing member, then the test.
+ * Each member an end closes, graded: its grade, the state outcome processing reads of a member
+ * done, the recorded answers a pending one demands, and the unscored.
+ */
+interface GradedMembers {
+  readonly demands: readonly (Demand & { readonly ref: MemberRef })[];
+  readonly kind: "graded";
+  readonly members: readonly MemberGrade[];
+  readonly states: readonly MemberState[];
+  readonly unscored: readonly MemberRef[];
+}
+
+/**
+ * Grade each attempt an end closes.
  *
  * @param table - The standard operators.
- * @param input - The sitting.
- * @returns The grade, or the first failure.
+ * @param attempts - The attempts, with their responses as graded.
+ * @param context - The context values.
+ * @param test - The test.
+ * @returns The members graded, or the first failure.
  */
-const sittingWith = <K extends ExpressionKind>(
+const gradedMembers = <K extends ExpressionKind>(
   table: OperatorTable<K>,
-  input: SittingInput,
-): Failed | Graded<SittingGrade> => {
-  const { attempts, graded: sittingGraded } = endedSitting(input);
-  const proof: GradeProof = {
-    inputDigest: sittingDigest(sittingGraded),
-    prior: { kind: "none" },
-    program: input.test.digest,
-    readAt: input.readAt,
-    responses: attempts.map(({ shown }) => readOf(shown.graded)),
-  };
-
+  attempts: readonly EndedAttempt[],
+  context: ReadonlyMap<string, Value>,
+  test: CompiledTest,
+): Failed | GradedMembers => {
   const members: MemberGrade[] = [];
   const states: MemberState[] = [];
   const demands: (Demand & { readonly ref: MemberRef })[] = [];
   const unscored: MemberRef[] = [];
   for (const { member, shown } of attempts) {
-    const result = attemptWith(table, attemptOf(member, input.context, shown.shown));
+    const result = attemptWith(table, attemptOf(member, context, shown.shown));
     if (result.kind === "failed") {
       return result;
     }
@@ -1006,12 +1111,42 @@ const sittingWith = <K extends ExpressionKind>(
             responses: shown.shown,
             take: member.session.take,
           },
-          input.test,
+          test,
         ),
       );
     }
   }
 
+  return { demands, kind: "graded", members, states, unscored };
+};
+
+/**
+ * Grade a sitting, or complete its pending grade: every closing member, then the test.
+ *
+ * @param table - The standard operators.
+ * @param input - The sitting.
+ * @returns The grade, or the first failure.
+ */
+const sittingWith = <K extends ExpressionKind>(
+  table: OperatorTable<K>,
+  input: SittingInput,
+): Failed | Graded<SittingGrade> => {
+  const { attempts, graded: sittingGraded } = ended(input);
+  const proof: GradeProof = {
+    inputDigest: sittingDigest(sittingGraded),
+    prior: { kind: "none" },
+    program: input.test.digest,
+    readAt: input.readAt,
+    responses: attempts.map(({ shown }) => readOf(shown.graded)),
+  };
+
+  const closed = gradedMembers(table, attempts, input.context, input.test);
+  if (closed.kind === "failed") {
+    return closed;
+  }
+
+  const { demands, members, unscored } = closed;
+  const states = [...closed.states];
   for (const member of input.carried) {
     states.push(
       memberStateOf(
@@ -1079,12 +1214,104 @@ export const completePendingWith = <K extends ExpressionKind>(
   input: CompletionInput,
 ): Failed | Graded<SittingGrade> => {
   const pending = proofOf(input.pendingGrade).inputDigest;
-  const given = sittingDigest(endedSitting(input).graded);
+  const given = sittingDigest(ended(input).graded);
   if (given.sha256 !== pending.sha256) {
     return { failure: { given, kind: "completion-mismatch", pending }, kind: "failed" };
   }
 
   return sittingWith(table, input);
+};
+
+/**
+ * Grade a test part's end, or complete its pending grade: each member it closes, every one an item
+ * ref of the part, and no test outcome processing.
+ *
+ * @param table - The standard operators.
+ * @param input - The part's end.
+ * @returns The grade, or the first failure.
+ */
+const partWith = <K extends ExpressionKind>(
+  table: OperatorTable<K>,
+  input: PartInput,
+): Failed | Graded<PartGrade> => {
+  contract(
+    input.test.itemRefs.some((ref) => ref.part === input.part),
+    `a part's end ends a test part of its test; ${input.test.identifier} has no part ${input.part} holding an item`,
+  );
+  for (const member of [...input.closing, ...input.pending]) {
+    contract(
+      input.test.itemRefs.some(
+        (ref) => ref.identifier === member.ref.identifier && ref.part === input.part,
+      ),
+      `a part's end closes its own part's members alone; ${member.ref.identifier} is no item ref of ${input.part}`,
+    );
+  }
+
+  const { attempts, graded: partGraded } = ended(input);
+  const proof: GradeProof = {
+    inputDigest: partDigest(partGraded),
+    prior: { kind: "none" },
+    program: input.test.digest,
+    readAt: input.readAt,
+    responses: attempts.map(({ shown }) => readOf(shown.graded)),
+  };
+  const closed = gradedMembers(table, attempts, input.context, input.test);
+  if (closed.kind === "failed") {
+    return closed;
+  }
+
+  const { demands, members, unscored } = closed;
+
+  return demands.length > 0
+    ? mint({ demands, kind: "pending", members }, proof)
+    : mint({ kind: "done", members, unscored }, proof);
+};
+
+/**
+ * Grade a test part's end (§5.159.5): the members it closes, without the test's outcome
+ * processing, which the sitting's end runs once over every member.
+ *
+ * @param table - The standard operators.
+ * @param input - The part's end.
+ * @returns The grade, or the failure.
+ */
+export const gradePartWith = <K extends ExpressionKind>(
+  table: OperatorTable<K>,
+  input: PartInput,
+): Failed | Graded<PartGrade> => partWith(table, input);
+
+/**
+ * A part's grade that is Pending: a recorded operator's answer was not in.
+ */
+export type PendingPartGrade = Extract<PartGrade, { readonly kind: "pending" }>;
+
+/**
+ * A pending part grade to complete: the part's end as it was graded, now with the recorded answers
+ * in, and the pending grade itself, which only an entry could mint.
+ */
+export interface PartCompletionInput extends PartInput {
+  readonly pendingGrade: Graded<PendingPartGrade>;
+}
+
+/**
+ * Complete a pending part grade (D7, D8): the same attempts graded again with the recorded answers
+ * now in, its input but those answers the one the pending grade read, by its proof's digest.
+ *
+ * @param table - The standard operators.
+ * @param input - The part's end and the pending grade.
+ * @returns The grade, Done or still Pending, or the failure.
+ */
+export const completePartWith = <K extends ExpressionKind>(
+  table: OperatorTable<K>,
+  input: PartCompletionInput,
+): Failed | Graded<PartGrade> => {
+  const pending = proofOf(input.pendingGrade).inputDigest;
+  const given = partDigest(ended(input).graded);
+  if (given.sha256 !== pending.sha256) {
+    return { failure: { given, kind: "completion-mismatch", pending }, kind: "failed" };
+  }
+
+  return partWith(table, input);
 };
 
 /**

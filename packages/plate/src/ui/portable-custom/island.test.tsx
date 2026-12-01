@@ -19,7 +19,7 @@ import { afterEach, assert, describe, it, vi } from "vitest";
 import type { FrameToPage } from "#plate/pci/frame-protocol.ts";
 import { framePage } from "#plate/ui/portable-custom/frame-page.ts";
 import { heldOf } from "#plate/held.ts";
-import { nullOf } from "#plate/model/values.ts";
+import { nullOf } from "@qti-pie/processing/value.ts";
 import { portableCustomKeys } from "#plate/ui/portable-custom/labels.ts";
 import { PortableCustom } from "#plate/ui/portable-custom/portable-custom.tsx";
 import { PresenceTouches } from "#plate/ui/presence/beacon.ts";
@@ -76,7 +76,10 @@ const rendered = (): Island => {
           touched += 1;
         }}
       >
-        <Responses onChange={() => {}} value={heldOf({ RESPONSE: nullOf("integer", "single") })}>
+        <Responses
+          onChange={() => {}}
+          value={heldOf({ RESPONSE: nullOf({ base: "integer", cardinality: "single" }) })}
+        >
           <PortableCustom
             frame={{
               digest: frameDigest,

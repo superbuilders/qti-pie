@@ -270,7 +270,8 @@ const partsDeclared = (
 
 /**
  * An all-or-nothing item's maximum: the one constant above 0 its rules set SCORE to, which a
- * declared `normal-maximum` must equal.
+ * declared `normal-maximum` must equal. A MAXSCORE it declares neither bounds nor refuses it: the
+ * constant is its maximum and its full marks (reading `declared-maximum`).
  *
  * @param award - The constant above 0, if any.
  * @param normalMaximum - SCORE's `normal-maximum`, if declared.
@@ -300,33 +301,74 @@ const awardOf = (
 };
 
 /**
- * A partial-capable item's maximum: SCORE's `normal-maximum`, above 0, with every mapping SCORE
- * reads bounded within it: a container's `lower-bound` 0 or more and `upper-bound` at most the
- * maximum, a single response's default and every mapped value within [0, maximum], since a
- * mapping's bounds apply to a container's sum alone (§5.83, reading `mapping-bounds`). A mapping
- * SCORE reads by no path moves no credit and keeps its own bounds (reading `score-read-mappings`).
+ * MAXSCORE where it declares an item's maximum: "Items that declare a maximum score (in multiple
+ * response choice interactions, for example) should do so by declaring the MAXSCORE variable.
+ * MAXSCORE MUST be a float." (QTI 3.0.1, OutcomeDeclaration): a single float outcome whose
+ * `qti-default-value` is a finite constant above 0, that constant. Any other MAXSCORE declares no
+ * maximum (reading `declared-maximum`).
  *
- * @param normalMaximum - SCORE's `normal-maximum`, if declared.
+ * @param declaration - The declaration named MAXSCORE, if any.
+ * @returns Its default, or `undefined` where it declares no maximum.
+ */
+const maxScoreOf = (declaration: Declaration | undefined): number | undefined => {
+  if (
+    declaration?.role !== "outcome" ||
+    declaration.type.cardinality !== "single" ||
+    declaration.type.base !== "float"
+  ) {
+    return undefined;
+  }
+
+  const written = declaration.default;
+
+  return written.kind === "single" &&
+    written.base === "float" &&
+    Number.isFinite(written.value) &&
+    written.value > 0
+    ? written.value
+    : undefined;
+};
+
+/**
+ * An item's declared maximum: SCORE's `normal-maximum` (§5.108), or, failing that, MAXSCORE's
+ * default (`maxScoreOf`), QTI's two declarations of an item's maximum. Where it declares both,
+ * `normal-maximum` governs, whatever MAXSCORE says (reading `declared-maximum`).
+ *
+ * @param declarations - The item's declarations.
+ * @returns The declared maximum, `undefined` where it declares none.
+ */
+const declaredMaximumOf = (declarations: ReadonlyMap<string, Declaration>): number | undefined =>
+  declarations.get("SCORE")?.normalMaximum ?? maxScoreOf(declarations.get("MAXSCORE"));
+
+/**
+ * A partial-capable item's maximum: its declared maximum (`declaredMaximumOf`), above 0, with
+ * every mapping SCORE reads bounded within it: a container's `lower-bound` 0 or more and
+ * `upper-bound` at most the maximum, a single response's default and every mapped value within
+ * [0, maximum], since a mapping's bounds apply to a container's sum alone (§5.83, reading
+ * `mapping-bounds`). A mapping SCORE reads by no path moves no credit and keeps its own bounds
+ * (reading `score-read-mappings`).
+ *
+ * @param declared - The item's declared maximum, if any.
  * @param declarations - The item's declarations.
  * @param scored - The responses whose mapping SCORE reads.
  * @param processing - Its `qti-response-processing`.
  * @returns The maximum, or the refusal.
  */
 const partialMaximumOf = (
-  normalMaximum: number | undefined,
+  declared: number | undefined,
   declarations: ReadonlyMap<string, Declaration>,
   scored: ReadonlySet<string>,
   processing: XmlElement,
 ): Checked<number> => {
-  if (normalMaximum === undefined || !(normalMaximum > 0)) {
+  if (declared === undefined || !(declared > 0)) {
     return refused(
       "undeclared-scoring",
       processing.start,
-      "declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0 (QTI 3.0.1 §5.108)",
+      "declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0, or a single float MAXSCORE whose default is above 0 (QTI 3.0.1 §5.108, §4.5; reading `declared-maximum`)",
     );
   }
 
-  const within = (value: number): boolean => value >= 0 && value <= normalMaximum;
+  const within = (value: number): boolean => value >= 0 && value <= declared;
   const unbounded = [...declarations].some(([identifier, declaration]) =>
     [declaration.mapping, declaration.areaMapping].some((mapping) => {
       if (mapping === undefined || !scored.has(identifier)) {
@@ -335,7 +377,7 @@ const partialMaximumOf = (
 
       return declaration.type.cardinality === "single"
         ? !within(mapping.defaultValue) || mapping.entries.some((entry) => !within(entry.value))
-        : !(mapping.lowerBound >= 0 && mapping.upperBound <= normalMaximum);
+        : !(mapping.lowerBound >= 0 && mapping.upperBound <= declared);
     }),
   );
 
@@ -343,9 +385,9 @@ const partialMaximumOf = (
     ? refused(
         "undeclared-scoring",
         processing.start,
-        "bound every mapping within the item's maximum: a container's lower-bound of 0 or more and upper-bound of at most SCORE's normal-maximum, a single response's default and every mapped value within them (QTI 3.0.1 §5.83, §5.108; reading `mapping-bounds`)",
+        "bound every mapping within the item's maximum: a container's lower-bound of 0 or more and upper-bound of at most the item's declared maximum, a single response's default and every mapped value within them (QTI 3.0.1 §5.83, §5.108; reading `mapping-bounds`)",
       )
-    : checked(normalMaximum);
+    : checked(declared);
 };
 
 /**
@@ -353,9 +395,12 @@ const partialMaximumOf = (
  * alone; the grader infers, defaults and patches none), and the maximum it fixes, the one source of
  * the item's credit:
  *
+ * - An item's declared maximum is SCORE's `normal-maximum` (§5.108) or, failing that, MAXSCORE's
+ *   default, a single float above 0 (§4.5, OutcomeDeclaration); where both are declared,
+ *   `normal-maximum` governs (reading `declared-maximum`).
  * - A writing item, one with an Extended Text interaction, is scored outside the rules of its
  *   response processing (an essay's verdict is an input, D8), so the law does not judge it; its
- *   maximum is SCORE's `normal-maximum` where it declares one (GC-PARTIAL's PARTIAL-1).
+ *   maximum is its declared maximum, where it declares one (GC-PARTIAL's PARTIAL-1).
  * - An item that scores a response declares its response processing (§5.113,
  *   `qti-response-processing`: "the process by which the values of response variables are used to
  *   assign values to outcome variables"): rules written inline or a published template. Without one
@@ -368,13 +413,14 @@ const partialMaximumOf = (
  *   unscored, and they read each part; an operator answered from the item whole (a recorded one
  *   with no operands, an outside grader, whose service is posted every response) reads every part.
  * - An item whose credit can be partial (multi-part, a mapping declared or applied, or SCORE set to
- *   anything but constants, or to two different positive ones) declares SCORE's `normal-maximum`
- *   above 0 (§5.108), which is its maximum, and bounds every mapping SCORE reads within it, a
- *   `lower-bound` of 0 or more and an `upper-bound` of at most that maximum (§5.83; a mapping SCORE
- *   reads by no path, such as a feedback bitmask, moves no credit: reading `score-read-mappings`).
+ *   anything but constants, or to two different positive ones) declares its maximum, above 0, and
+ *   bounds every mapping SCORE reads within it, a `lower-bound` of 0 or more and an `upper-bound`
+ *   of at most that maximum (§5.83; a mapping SCORE reads by no path, such as a feedback bitmask,
+ *   moves no credit: reading `score-read-mappings`).
  * - An all-or-nothing item (one part, no mapping, SCORE set only to constants, one of them above 0,
  *   as `match_correct` sets 1) takes that constant as its maximum, read from the document; a
- *   `normal-maximum` it also declares is that constant.
+ *   `normal-maximum` it also declares is that constant, and a MAXSCORE neither bounds nor refuses
+ *   it.
  *
  * @param root - The item.
  * @param processing - Its `qti-response-processing`, if any.
@@ -394,8 +440,9 @@ const scoringOf = (
   declarations: ReadonlyMap<string, Declaration>,
   wholeItem: (element: XmlElement) => boolean,
 ): Checked<number | undefined> => {
+  const declared = declaredMaximumOf(declarations);
   if (interactions.some((interaction) => interaction.kind === "extended-text")) {
-    return checked(declarations.get("SCORE")?.normalMaximum);
+    return checked(declared);
   }
 
   const parts = [
@@ -406,7 +453,7 @@ const scoringOf = (
     ),
   ];
   if (parts.length === 0) {
-    return checked(declarations.get("SCORE")?.normalMaximum);
+    return checked(declared);
   }
 
   if (processing === undefined || (rules.length === 0 && template === undefined)) {
@@ -417,8 +464,7 @@ const scoringOf = (
     );
   }
 
-  const score = numericScore(declarations.get("SCORE"));
-  if (score === undefined) {
+  if (numericScore(declarations.get("SCORE")) === undefined) {
     return refused(
       "undeclared-scoring",
       processing.start,
@@ -445,9 +491,9 @@ const scoringOf = (
     settings.constants.every((constant) => constant >= 0);
 
   return allOrNothing
-    ? awardOf(positive[0], score.normalMaximum, processing)
+    ? awardOf(positive[0], declarations.get("SCORE")?.normalMaximum, processing)
     : partialMaximumOf(
-        score.normalMaximum,
+        declared,
         declarations,
         scoreReadMappings(
           written,
@@ -929,33 +975,42 @@ const controlOf = (element: XmlElement, control: SessionControl): SessionControl
 };
 
 /**
- * Every item ref of a test with the sections that hold it, in document order.
+ * Every item ref of a test with the test part and the sections that hold it, in document order.
  *
- * @param element - A test part or a section.
+ * @param element - The test, a test part or a section.
+ * @param part - The test part that holds it ("" at the test).
  * @param sections - The sections that hold it.
- * @returns Each item ref element and its sections.
+ * @param control - The item session control in force.
+ * @returns Each item ref element, its part and its sections.
  */
 const itemRefsOf = (
   element: XmlElement,
+  part: string,
   sections: readonly string[],
   control: SessionControl,
 ): readonly {
   readonly element: XmlElement;
+  readonly part: string;
   readonly sections: readonly string[];
   readonly validate: boolean;
 }[] =>
   qtiChildren(element).flatMap((child) => {
     const held = controlOf(child, control);
     if (child.local === "qti-assessment-item-ref") {
-      return [{ element: child, sections, validate: held.individual && held.validate === true }];
+      return [
+        { element: child, part, sections, validate: held.individual && held.validate === true },
+      ];
     }
 
-    return child.local === "qti-assessment-section" || child.local === "qti-test-part"
+    if (child.local === "qti-test-part") {
+      return itemRefsOf(child, collapsed(attributeOf(child, "identifier") ?? ""), sections, held);
+    }
+
+    return child.local === "qti-assessment-section"
       ? itemRefsOf(
           child,
-          child.local === "qti-assessment-section"
-            ? [...sections, collapsed(attributeOf(child, "identifier") ?? "")]
-            : sections,
+          part,
+          [...sections, collapsed(attributeOf(child, "identifier") ?? "")],
           held,
         )
       : [];
@@ -1064,7 +1119,7 @@ export const compileTestWith = <K extends ExpressionKind>(
     placeOf: placeAtStart,
   };
   const itemRefs: CompiledItemRef[] = [];
-  for (const { element, sections, validate } of itemRefsOf(root, [], {
+  for (const { element, part, sections, validate } of itemRefsOf(root, "", [], {
     individual: false,
     validate: undefined,
   })) {
@@ -1113,6 +1168,7 @@ export const compileTestWith = <K extends ExpressionKind>(
         .filter((category) => category !== ""),
       identifier,
       item,
+      part,
       sections,
       templateDefaults,
       validate,

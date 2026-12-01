@@ -21,7 +21,7 @@
  *
  * @see {@link https://www.imsglobal.org/spec/qti/v3p0/info#Data_Q | QTI 3.0 ASI information model, §5.111 Q}
  */
-import { check, derived, Num, query, Type, v } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { QtiBase } from "#pantry/qti/base.ts";
 import { documentStart, Node } from "#pantry/qti/node.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
@@ -43,12 +43,13 @@ export const quotationMarks = ['"', "«", "»", "‘", "‚", "‛", "“", "”
  * child, each the neighbour's own `first` or `last`. A sibling is a member of the `q`'s parent's
  * family, never the document node, which is its own parent at slot 0.
  */
-const QuotationEnd = derived(
+const QuotationEnd = g.derived(
   "QuotationEnd",
-  query(QtiBase)
+  g
+    .query(QtiBase)
     .rule((r) => {
-      const q = v(Node, "q");
-      const before = v(Node, "before");
+      const q = g.v(Node, "q");
+      const before = g.v(Node, "before");
 
       return r
         .match(Node, {
@@ -69,13 +70,13 @@ const QuotationEnd = derived(
         })
         .where(
           r.ne(before.start, documentStart),
-          r.eq(Num.add(Type.base(before.at), 1n), Type.base(q.at)),
+          r.eq(g.Num.add(g.Type.base(before.at), 1n), g.Type.base(q.at)),
         )
         .find({ end: before.last, package: q.package, path: q.path, start: q.start });
     })
     .rule((r) => {
-      const q = v(Node, "q");
-      const after = v(Node, "after");
+      const q = g.v(Node, "q");
+      const after = g.v(Node, "after");
 
       return r
         .match(Node, {
@@ -96,13 +97,13 @@ const QuotationEnd = derived(
         })
         .where(
           r.ne(after.start, documentStart),
-          r.eq(Type.base(after.at), Num.add(Type.base(q.at), 1n)),
+          r.eq(g.Type.base(after.at), g.Num.add(g.Type.base(q.at), 1n)),
         )
         .find({ end: after.first, package: q.package, path: q.path, start: q.start });
     })
     .rule((r) => {
-      const q = v(Node, "q");
-      const child = v(Node, "child");
+      const q = g.v(Node, "q");
+      const child = g.v(Node, "child");
 
       return r
         .match(Node, { kind: "q", package: q.package, path: q.path, start: q.start })
@@ -117,8 +118,8 @@ const QuotationEnd = derived(
         .find({ end: child.first, package: q.package, path: q.path, start: q.start });
     })
     .rule((r) => {
-      const q = v(Node, "q");
-      const child = v(Node, "child");
+      const q = g.v(Node, "q");
+      const child = g.v(Node, "child");
 
       return r
         .match(Node, {
@@ -136,7 +137,7 @@ const QuotationEnd = derived(
           path: q.path,
           start: child.start,
         })
-        .where(r.eq(Num.add(Type.base(child.at), 1n), Type.base(q.children)))
+        .where(r.eq(g.Num.add(g.Type.base(child.at), 1n), g.Type.base(q.children)))
         .find({ end: child.last, package: q.package, path: q.path, start: q.start });
     }),
 );
@@ -147,7 +148,7 @@ const QuotationEnd = derived(
  */
 export const quotationOverlayLawsByName = {
   "Quotation punctuation": declared("Quotation punctuation", [
-    check("Quotation_punctuation", QuotationEnd, (e) => e.not(e.in(e.end, quotationMarks))),
+    g.check("Quotation_punctuation", QuotationEnd, (e) => e.not(e.in(e.end, quotationMarks))),
   ]),
 } as const;
 

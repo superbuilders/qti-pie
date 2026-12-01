@@ -225,13 +225,13 @@ describe("the dated TimeBack fallbacks", () => {
     ),
   );
 
-  it("declare SCORE's maximum from MAXSCORE's default, which the core alone would refuse", () => {
+  it("grade an item that declares its maximum by MAXSCORE's default alone out of it, as the core compiles it (reading `declared-maximum`)", () => {
     const xml = itemXml(
       `<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>2</qti-value></qti-default-value></qti-outcome-declaration>`,
       `<qti-response-condition><qti-response-if><qti-match><qti-variable identifier="RESPONSE"/><qti-base-value base-type="string">ab</qti-base-value></qti-match><qti-set-outcome-value identifier="SCORE"><qti-variable identifier="MAXSCORE"/></qti-set-outcome-value></qti-response-if></qti-response-condition>`,
     );
     const core = compiledFrom(xml);
-    assert.strictEqual(core.ok ? undefined : core.refusal.code, "undeclared-scoring");
+    assert.strictEqual(core.ok ? core.value.maximum : core.refusal.code, 2);
 
     const item = compileTimeBackItem(xml, rootOf, { sha256: "4".repeat(64) }, graderHosts);
     const compiled = item.ok ? item.value : assert.fail(item.refusal.detail);

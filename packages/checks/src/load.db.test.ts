@@ -4,16 +4,15 @@
  * the database's order: an empty whole pull, a bad then a fixed reading, an older pull loaded
  * later, a one-test subset reading, an older subset, a plan, a pull never closed, a record kept
  * apart, a test repeated across pages refused with its law named, and a page of 5,000 records with
- * a refusal each, refused by grizzle's immediate-FK defect with its containment named, while the
- * defect stands (when the pin carries the fix the refusal stops, the test fails, and it becomes a
- * "5k page loads" test). Where no
- * lease is named, the suite skips.
+ * a refusal each loaded as one ChangeSet; and a close held to its pages: an empty pull closes with
+ * 0, a miscounted close is refused, and a page after the close is refused, each by the law it
+ * breaks. Where no lease is named, the suite skips.
  *
  * @module
  */
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { Sha256 } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { ConfigProvider, Effect, Layer, Option, Schema } from "effect";
 import {
   closePull,
@@ -71,15 +70,22 @@ const pulled = (
       yield* openPull(opened.facts);
     }
 
+    let tests = 0n;
+    let refused = 0n;
+
     for (const records of pages) {
       const page = yield* loadOf({ gates: [], pull: statement, records });
 
-      if (page.kind === "admitted") {
-        yield* loadPullPage(page.facts);
+      if (page.kind !== "admitted") {
+        continue;
       }
+
+      yield* loadPullPage(page.facts);
+      tests += BigInt(page.facts.PullTest.length);
+      refused += BigInt(page.facts.RefusedRecord.length);
     }
 
-    const closed = closeOf(statement);
+    const closed = closeOf(statement, { refused, tests });
 
     if (close === "close" && closed.kind === "admitted") {
       yield* closePull(closed.facts);
@@ -272,12 +278,16 @@ describe.skipIf(Option.isNone(lease))("the Checks level, pull after pull", () =>
             .filter((row) => row.store === "apart")
             .map(({ digest, line, reason }) => [line, reason, digest.toHex()]),
           [
-            [0n, "identifier-characters", Sha256.ofBytes(new TextEncoder().encode("a b")).toHex()],
-            [2n, "identifier-empty", Sha256.ofBytes(new TextEncoder().encode("")).toHex()],
+            [
+              0n,
+              "identifier-characters",
+              g.Sha256.ofBytes(new TextEncoder().encode("a b")).toHex(),
+            ],
+            [2n, "identifier-empty", g.Sha256.ofBytes(new TextEncoder().encode("")).toHex()],
             [
               3n,
               "identifier-too-long",
-              Sha256.ofBytes(new TextEncoder().encode("x".repeat(257))).toHex(),
+              g.Sha256.ofBytes(new TextEncoder().encode("x".repeat(257))).toHex(),
             ],
           ],
         );
@@ -307,7 +317,7 @@ describe.skipIf(Option.isNone(lease))("the Checks level, pull after pull", () =>
 
         assert.include(admittedApart, "RefusedRecordIsRefused");
 
-        const closed = closeOf(statement);
+        const closed = closeOf(statement, { refused: 3n, tests: 1n });
 
         if (closed.kind === "admitted") {
           yield* closePull(closed.facts);
@@ -328,30 +338,81 @@ describe.skipIf(Option.isNone(lease))("the Checks level, pull after pull", () =>
       }).pipe(Effect.provide(layer)),
   );
 
+  it.live("the 5k page loads: one ChangeSet page of 5,000 records with a refusal each", () =>
+    Effect.gen(function* bulk() {
+      const records = Array.from({ length: 5000 }, (_, index) =>
+        at(BigInt(index), `b${String(index)}`, bad),
+      );
+
+      yield* pulled({ kind: "whole-reading", source: 1n, store: "bulk" }, [records], "close");
+      assert.deepStrictEqual(yield* testsOf("bulk"), [5000n]);
+    }).pipe(Effect.provide(layer)),
+  );
+
   it.live(
-    'a 5k one-stratum page is refused by grizzle\'s immediate-FK defect, naming PullTest(digest, test, registry) in Subject (docs/grizzle-findings.md, "Containment within one stratum at scale"); replaced by a "5k page loads" test once grizzle fixes it',
+    "holds a close to the pull's pages: an empty pull closes with 0, a miscounted close is refused, and a page after the close is refused",
     () =>
-      Effect.gen(function* bulk() {
-        const records = Array.from({ length: 5000 }, (_, index) =>
-          at(BigInt(index), `b${String(index)}`, bad),
-        );
-        const refused = yield* Effect.flip(
-          pulled({ kind: "whole-reading", source: 1n, store: "bulk" }, [records], "close"),
-        );
+      Effect.gen(function* closed() {
+        const lawsOf = (write: ReturnType<typeof closePull>) =>
+          Effect.flip(write).pipe(
+            Effect.map((refused) =>
+              refused instanceof LoadRefused ? lawNamesOf(refused.laws) : new Set([refused._tag]),
+            ),
+            Effect.catch(() => Effect.succeed(new Set<string>())),
+          );
+        const tally = new Set(["PullDone(store, source, tests) in TestTally(store, source, n)"]);
+        const keptTally = new Set([
+          "PullDone(store, source, refused) in RefusalTally(store, source, n)",
+        ]);
 
-        const db = yield* readerDb;
-        const opened = yield* db.workload.pulls.once({ facts: {}, params: {} });
+        yield* pulled({ kind: "whole-reading", source: 1n, store: "empty" }, [], "close");
+        assert.deepStrictEqual(yield* testsOf("empty"), []);
 
-        assert.deepStrictEqual(
-          [...opened].filter((row) => row.store === "bulk").map(({ source }) => source),
-          [1n],
-          "the pull was opened, so only its page is refused",
-        );
-        assert.isTrue(refused instanceof LoadRefused, refused.message);
-        assert.deepStrictEqual(
-          lawNamesOf(refused instanceof LoadRefused ? refused.laws : "{}"),
-          new Set(["PullTest(digest, test, registry) in Subject(digest, test, registry)"]),
-        );
+        const statement = { kind: "whole-reading", source: 1n, store: "counted" } as const;
+
+        yield* pulled(statement, [[at(0n, "c1", fixed), at(1n, "c2", fixed)]], "leave-open");
+
+        const closeWith = (counts: { readonly refused: bigint; readonly tests: bigint }) => {
+          const close = closeOf(statement, counts);
+
+          return close.kind === "admitted"
+            ? lawsOf(closePull(close.facts))
+            : Effect.succeed(new Set(close.reasons.map(({ code }) => code)));
+        };
+
+        assert.deepStrictEqual(yield* closeWith({ refused: 0n, tests: 1n }), tally);
+        assert.deepStrictEqual(yield* closeWith({ refused: 0n, tests: 3n }), tally);
+        assert.deepStrictEqual(yield* closeWith({ refused: 1n, tests: 2n }), keptTally);
+
+        const close = closeOf(statement, { refused: 0n, tests: 2n });
+
+        if (close.kind === "admitted") {
+          assert.deepStrictEqual(yield* lawsOf(closePull(close.facts)), new Set());
+        }
+
+        assert.deepStrictEqual(yield* testsOf("counted"), [2n]);
+
+        const late = yield* loadOf({ gates: [], pull: statement, records: [at(2n, "c3", fixed)] });
+
+        if (late.kind === "admitted") {
+          assert.deepStrictEqual(yield* lawsOf(loadPullPage(late.facts)), tally);
+        }
+
+        const lateApart = yield* loadOf({
+          gates: [],
+          pull: statement,
+          records: [at(3n, "a b", fixed)],
+        });
+
+        if (lateApart.kind === "admitted") {
+          assert.deepStrictEqual(yield* lawsOf(loadPullPage(lateApart.facts)), keptTally);
+        }
+
+        assert.deepStrictEqual(yield* testsOf("counted"), [2n]);
       }).pipe(Effect.provide(layer)),
+  );
+
+  it.todo(
+    "pending RCFLIP: both logins are read committed (grizzle places check_loader and check_reader under SERIALIZABLE at this pin)",
   );
 });

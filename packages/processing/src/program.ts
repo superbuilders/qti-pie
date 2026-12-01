@@ -194,8 +194,10 @@ export interface CompiledItem {
   readonly kind: "item";
   /**
    * The most the item awards, the one source of its credit, fixed by the scoring law when it is
-   * compiled: SCORE's `normal-maximum` where its credit can be partial, else the one constant its
-   * response processing awards. None for an item that scores no response.
+   * compiled: its declared maximum (SCORE's `normal-maximum`, else MAXSCORE's default, reading
+   * `declared-maximum`) where its credit can be partial, else the one constant its response
+   * processing awards. For an item the law does not judge (a writing item, or one that scores no
+   * response), its declared maximum, none where it declares none.
    */
   readonly maximum: number | undefined;
   readonly responseProcessing: readonly ResponseRule[];
@@ -210,6 +212,10 @@ export interface CompiledItemRef {
   readonly categories: readonly string[];
   readonly identifier: string;
   readonly item: CompiledItem;
+  /**
+   * The identifier of the test part that holds it, whose end closes its session (§5.159.5).
+   */
+  readonly part: string;
   readonly sections: readonly string[];
   /**
    * Each `qti-template-default`: the template variable it sets and the test-level expression whose

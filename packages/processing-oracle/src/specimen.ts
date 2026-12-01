@@ -8,6 +8,8 @@
  * @module
  */
 import { floorCases } from "@qti-pie/specimen/floor";
+import { singlesOf, writeValue } from "@qti-pie/processing/value.ts";
+import type { Single } from "@qti-pie/processing/value.ts";
 import type { Case } from "@qti-pie/specimen/specimen";
 import { anyQuery, sample } from "@qti-pie/specimen/specimen";
 import type { Engine } from "#processing-oracle/engine.ts";
@@ -17,63 +19,50 @@ import { fieldDiffers, valuesDiffer } from "#processing-oracle/verdict.ts";
 import type { Difference } from "#processing-oracle/verdict.ts";
 
 /**
- * A posted single, as plate's model holds it.
+ * A posted response, as processing's values hold it.
  */
 type Posted = Case["response"]["posted"][string];
 
 /**
- * A posted single of a value.
- */
-type PostedSingle = Extract<Posted, { readonly values: unknown }>["values"][number];
-
-/**
- * A posted single's lexical form.
+ * A single's lexical form: a file's name (empty where it has none), else its base type's canonical
+ * form (`writeValue`).
  *
- * @param single The single.
+ * @param member The single.
  * @returns Its lexical form.
  */
-const lexicalOf = (single: PostedSingle): string => {
-  switch (single.baseType) {
-    case "boolean": {
-      return single.value ? "true" : "false";
-    }
-    case "integer":
-    case "float":
-    case "duration": {
-      return String(single.value);
-    }
-    case "point": {
-      return `${String(single.value[0])} ${String(single.value[1])}`;
-    }
-    case "pair":
-    case "directedPair": {
-      return `${single.value[0]} ${single.value[1]}`;
-    }
-    case "file": {
-      return single.value.name;
-    }
-    case "identifier":
-    case "string":
-    case "uri": {
-      return single.value;
-    }
-  }
-};
+const lexicalOf = (member: Single): string =>
+  member.base === "file" ? (member.value.name ?? "") : writeValue(member);
 
 /**
- * A posted response as a recorded value; a record (no specimen kind posts one) is none.
+ * A posted response as a recorded value: NULL as no values, a single as its one, a container as
+ * its members in order; a record (no specimen kind posts one) is none.
  *
  * @param posted The posted response.
  * @returns The recorded value, or undefined for a record.
  */
-const recordedOf = (posted: Posted): RecordedValue | undefined =>
-  posted.cardinality === "record"
-    ? undefined
-    : {
-        baseType: posted.baseType,
-        cardinality: posted.cardinality,
-        values: posted.values.map(lexicalOf),
+const recordedOf = (posted: Posted): RecordedValue | undefined => {
+  switch (posted.kind) {
+    case "null": {
+      return posted.type.cardinality === "record"
+        ? undefined
+        : { baseType: posted.type.base, cardinality: posted.type.cardinality, values: [] };
+    }
+    case "record": {
+      return undefined;
+    }
+    case "single": {
+      return { baseType: posted.base, cardinality: "single", values: [lexicalOf(posted)] };
+    }
+    case "multiple":
+    case "ordered": {
+      return {
+        baseType: posted.base,
+        cardinality: posted.kind,
+        values: singlesOf(posted).map(lexicalOf),
       };
+    }
+  }
+};
 
 /**
  * A case's posted responses as recorded values.

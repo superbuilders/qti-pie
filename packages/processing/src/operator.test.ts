@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { alphaDefinitionPrefix, inlineOperator, recordedOperator } from "#processing/operator.ts";
 import type { BoundOperator, InlineEntry, OperatorKey } from "#processing/operator.ts";
 import { registered } from "#processing/registry.ts";
+import { recordReply } from "#processing/test/run.ts";
 import { container, isText, nullOf, single, textValue } from "#processing/value.ts";
 import type { Text, Value } from "#processing/value.ts";
 
@@ -163,6 +164,7 @@ describe("custom operators", () => {
           type: { base: "integer", cardinality: "single" },
         },
       ],
+      reply: recordReply,
       result: { cardinality: "record" },
     });
     assert.isTrue(rubric.admits([undefined, undefined, single("integer", 2n)]));

@@ -23,7 +23,7 @@
  */
 import { randomBytes } from "node:crypto";
 import path from "node:path";
-import { Db } from "@bjornpagen/grizzle/runtime";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { drawn as drawnBy, explore } from "@bjornpagen/testing/explore";
 import { required } from "@bjornpagen/testing/features";
 import type { Gen } from "@bjornpagen/testing/gen";
@@ -32,7 +32,7 @@ import { notesOnly } from "@bjornpagen/testing/sense";
 import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
-import { importRowsOf } from "@qti-pie/pantry/import/program.ts";
+import { publicationRowsOf } from "#ledger/publication.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import { mediaPolicy } from "@qti-pie/pantry/qti/media.ts";
 import { migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
@@ -259,17 +259,57 @@ const policyRows = (node: PlanNode): number =>
     : (node.Plans ?? []).reduce((sum, child) => sum + policyRows(child), 0);
 
 /**
- * `ServedFile`'s definition, the query its table is created by in the installed migration.
+ * A migration's text that names no statement it is read for: the installed migration and this
+ * reading of it disagree, a defect.
+ */
+class UnreadMigration extends Schema.TaggedError<UnreadMigration>()("UnreadMigration", {
+  reason: Schema.String,
+}) {}
+
+/**
+ * The text of `text` from the end of `head` to the first `end` after it, where `text` holds both.
+ *
+ * @param text - The migration's text.
+ * @param head - What the wanted text follows.
+ * @param end - What ends it.
+ * @returns The text between, or the defect.
+ */
+const between = (text: string, head: string, end: string) => {
+  const at = text.indexOf(head);
+  const to = text.indexOf(end, at + head.length);
+
+  return at < 0 || to < 0
+    ? Effect.die(new UnreadMigration({ reason: `no ${head} … ${end}` }))
+    : Effect.succeed(text.slice(at + head.length, to));
+};
+
+/**
+ * `ServedFile`'s definition, the query its stored table is created by in the installed migration:
+ * the table the relation's published view reads (`05-publish.sql`, the view `served_file` of the
+ * level's published schema, over the table grizzle stores it in under a name of its own), and of
+ * that table's creation (`02-structure.sql`) the statement after its `AS`.
  */
 const servedFileDefinition = Effect.gen(function* definition() {
   const fs = yield* FileSystem.FileSystem;
   const root = path.join(resultMigrations, "qti");
   const init = (yield* fs.readDirectory(root)).find((entry) => entry.endsWith("_init"));
-  const text = yield* fs.readFileString(path.join(root, init ?? "", "02-structure.sql"));
-  const head = 'CREATE TABLE "qti_media"."served_file" ';
-  const from = text.indexOf("AS\n", text.indexOf(head)) + "AS\n".length;
+  const read = (file: string) => fs.readFileString(path.join(root, init ?? "", file));
+  const view = yield* between(
+    yield* read("05-publish.sql"),
+    'CREATE VIEW "__qti_media"."served_file" ',
+    ";",
+  );
+  const table = yield* between(view, 'FROM "qti_media"."', '"');
+  const created = yield* between(
+    yield* read("02-structure.sql"),
+    `CREATE TABLE "qti_media"."${table}" `,
+    "\nWITH NO DATA;",
+  );
+  const from = created.indexOf(") AS\n");
 
-  return text.slice(from, text.indexOf("\nWITH NO DATA;", from));
+  return from < 0
+    ? yield* Effect.die(new UnreadMigration({ reason: `no AS in ${table}'s creation` }))
+    : created.slice(from + ") AS\n".length);
 });
 
 /**
@@ -346,14 +386,14 @@ const publishedItemOf = (pkg: string, entries: readonly string[]) =>
         yield* fs.writeFileString(`${dir}/${entry}`, entry);
       }
 
-      const rows = yield* importRowsOf(yield* readPackage(dir, pkg));
-      const db = yield* Db.open(suite.roles.result_runner, {});
+      const rows = yield* publicationRowsOf(yield* readPackage(dir, pkg));
+      const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
       const published = yield* db.workload.publish.once({
         facts: { insert: rows.insert },
         params: { package: rows.package },
       });
 
-      assert.include(["accepted", "unchanged"], published.kind, `${pkg}: published`);
+      assert.include(["accepted", "unchanged"], published._tag, `${pkg}: published`);
 
       const found = yield* db.workload.servedItemOf.once({
         facts: {},

@@ -14,7 +14,7 @@
  * `namespaceNameBytes`. An item whose names are each 64 KiB, but that one at its bound, is imported
  * and exported byte for byte, and one whose namespace name is a byte past it refused.
  */
-import { keyTextBytes } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { Effect, FileSystem, Layer } from "effect";
@@ -36,7 +36,7 @@ import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
  * B-tree entry holds of a text as itself; and 64 KiB. Each length is its own case, so each imports
  * one package.
  */
-const lengths = [433, keyTextBytes([]) + 1, 65_536] as const;
+const lengths = [433, g.keyTextBytes([]) + 1, 65_536] as const;
 
 /**
  * A sentence of exactly `bytes` ASCII bytes: words of a stem, the last one cut to fit.
@@ -218,9 +218,7 @@ describe.skipIf(!hasLease)("qti/long-values.db.test.ts, on the lease", () => {
           const refused = yield* Effect.flip(importDir(pastDir, nameOf(pastDir)));
 
           const rules: readonly string[] =
-            refused instanceof ImportRefused
-              ? refused.rules
-              : ["_tag" in refused ? refused._tag : refused.kind];
+            refused instanceof ImportRefused ? refused.rules : [refused._tag];
 
           assert.strictEqual(utf8Length(past), entryPathBytes + 1);
           assert.include(
@@ -259,9 +257,7 @@ describe.skipIf(!hasLease)("qti/long-values.db.test.ts, on the lease", () => {
           );
           const refused = yield* Effect.flip(importDir(longDir, nameOf(longDir)));
           const rules: readonly string[] =
-            refused instanceof ImportRefused
-              ? refused.rules
-              : ["_tag" in refused ? refused._tag : refused.kind];
+            refused instanceof ImportRefused ? refused.rules : [refused._tag];
 
           assert.include(
             rules,

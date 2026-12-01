@@ -12,8 +12,9 @@
  * @module
  */
 import { Array as Arr, Function, Option, Record as Rec } from "effect";
-import { format } from "#plate/model/values.ts";
-import type { Single } from "#plate/model/values.ts";
+import { writeValue } from "@qti-pie/processing/value.ts";
+import type { Single, Writable } from "@qti-pie/processing/value.ts";
+import { writable } from "#plate/model/values.ts";
 import type { Reveals, ReviewContext } from "#plate/ui/item/context.ts";
 
 /**
@@ -116,7 +117,7 @@ export const partsMarked = (
 
 /**
  * Give the values one mark covers that the review draws, each as often as the mark covers it, in
- * the order handed.
+ * the order handed. A file, which no delivered item holds, is no value a review draws.
  *
  * @param marking The response's marks.
  * @param mark The mark.
@@ -125,9 +126,9 @@ export const partsMarked = (
 export const valuesMarked = (
   marking: Extract<Marking, { readonly kind: "marked" }>,
   mark: AnswerMark,
-): readonly Single[] =>
+): readonly Writable[] =>
   partsMarked(marking, mark).flatMap((part) =>
-    Array.from({ length: Number(part.copies) }, () => part.value),
+    Array.from({ length: Number(part.copies) }, () => writable(part.value)).flat(),
   );
 
 /**
@@ -140,13 +141,15 @@ export const valuesMarked = (
  */
 export const correctShown = (
   marking: Extract<Marking, { readonly kind: "marked" }>,
-): Option.Option<readonly Single[]> =>
+): Option.Option<readonly Writable[]> =>
   marking.reveals === "solution"
     ? Option.some(
         marking.parts
           .filter((part) => part.mark !== "wrong")
           .toSorted((left, right) => left.place - right.place)
-          .flatMap((part) => Array.from({ length: Number(part.copies) }, () => part.value)),
+          .flatMap((part) =>
+            Array.from({ length: Number(part.copies) }, () => writable(part.value)).flat(),
+          ),
       )
     : Option.none();
 
@@ -183,7 +186,7 @@ interface BagMarks<T> {
 export const bagMarks = <T>(
   given: readonly T[],
   marking: Extract<Marking, { readonly kind: "marked" }>,
-  answersOf: (values: readonly Single[]) => readonly T[],
+  answersOf: (values: readonly Writable[]) => readonly T[],
   key: (answer: T) => string,
 ): BagMarks<T> => {
   const left = new Map<string, number>();
@@ -253,8 +256,8 @@ export const pointMarksOf = (
         marking,
         (values) =>
           values.flatMap((single): readonly ListedPoint[] =>
-            single.baseType === "point"
-              ? [{ x: String(single.value[0]), y: String(single.value[1]) }]
+            single.base === "point"
+              ? [{ x: String(single.value.x), y: String(single.value.y) }]
               : [],
           ),
         (point) => `${point.x} ${point.y}`,
@@ -302,9 +305,11 @@ export const slotsOf = (
   const at = (place: number, mark: AnswerMark): Option.Option<string> =>
     Option.map(
       Option.fromUndefinedOr(
-        parts.find((candidate) => candidate.place === place && candidate.mark === mark),
+        parts
+          .filter((candidate) => candidate.place === place && candidate.mark === mark)
+          .flatMap((part) => writable(part.value))[0],
       ),
-      (part) => format(part.value),
+      writeValue,
     );
   const length = Arr.reduce(parts, Math.max(positions, given.length), (most, part) =>
     Math.max(most, part.place + 1),

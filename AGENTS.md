@@ -54,7 +54,7 @@ the specifications.
   program, pantry, specimen with its UI program, and qti-pie's root over `tools/` and `oxlint.config.ts`), so an edit
   re-checks its package and what depends on it. Nothing gates a push: before pushing to `main`, run what the change
   needs. The whole gate is `pnpm trunk` at qti-pie's root: every package's typecheck, oxlint with qti-pie's own
-  `oxlint.config.ts`, oxfmt with its `.oxfmtrc.json`, the ledger's `generate:check`, pantry's `grizzle:check`, and every
+  `oxlint.config.ts`, oxfmt with its `.oxfmtrc.json`, pantry's `grizzle:check`, and every
   package's tests (specimen's, its UI and Alpha suites, under the testing library's hardened flags) and the tools'
   tests at the pinned seed.
 
@@ -74,7 +74,11 @@ role prefix (every role grizzle installs is `<database>__<role>`), so a lane nam
 db=edullm_<lane>; secrets=~/.local/var/qti-pie/$db; mkdir -p "$secrets"; chmod 700 "$secrets"
 (umask 077 && openssl rand -hex 24 > "$secrets/owner.password")
 psql -h localhost -d postgres -c "CREATE ROLE ${db}_owner LOGIN CREATEDB CREATEROLE REPLICATION PASSWORD '$(cat "$secrets/owner.password")'"
+psql -h localhost -d postgres -c "GRANT SET ON PARAMETER session_preload_libraries TO ${db}_owner"
 ```
+
+The grant lets the owner set `session_preload_libraries = 'pg_plan_advice'` on each database `scripts/db.sh create`
+makes: every session grizzle serves loads pg_plan_advice, and its migrate refuses a database that does not.
 
 Every setting is required, and a missing one is refused, naming it:
 

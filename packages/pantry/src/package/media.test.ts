@@ -12,7 +12,7 @@ import { array, bytes } from "@bjornpagen/testing/gen";
 import { boundedShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
-import { Sha256 } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { Duration, Effect, FileSystem, Layer, Path } from "effect";
 import { importRowsOf } from "#pantry/import/program.ts";
 import { readPackage } from "#pantry/import/read.ts";
@@ -32,7 +32,7 @@ const samples = bytes({ max: 64, min: 0 });
  */
 const constantStore = Layer.sync(MediaStore, () => {
   const held = new Map<string, Uint8Array>();
-  const one = Sha256.ofBytes(new Uint8Array([0]));
+  const one = g.Sha256.ofBytes(new Uint8Array([0]));
 
   return {
     get: () => Effect.succeed(held.get(one.toHex()) ?? new Uint8Array()),

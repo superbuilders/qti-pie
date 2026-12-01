@@ -216,7 +216,7 @@ const readingEntries = {
   "boolean-lexical": { owner: "Q5.08 O2", status: "P" },
   "bounded-double": {
     owner:
-      "the grammar's `DoubleBound` and `BoundFacet` (`src/grammar/domains.ts`, `src/grammar/install.ts`: a double's or a float's one lower bound, its pattern the lexical space less NaN); the schema's `Double_bound` checks on `Attribute` and `Node` (`src/qti/attributes.ts`), the value grizzle's `Text.parseDouble` of the collapsed form, under law Double bound (rule `attribute-lexical`); the oracle's Double bound",
+      "the grammar's `DoubleBound` and `BoundFacet` (`src/grammar/domains.ts`, `src/grammar/install.ts`: a double's or a float's one lower bound, its pattern the lexical space less NaN); the schema's `Double_bound` checks on `Attribute` and `Node` (`src/qti/attributes.ts`), the value grizzle's `Text.parseFloat8` of the collapsed form, under law Double bound (rule `attribute-lexical`); the oracle's Double bound",
     status: "G",
   },
   "branch-rule-targets": {
@@ -304,6 +304,11 @@ const readingEntries = {
   "dated-timeback-fallbacks": {
     owner:
       "`@qti-pie/processing/alpha/timeback.ts` (`compileTimeBackItem`, `removeLegacyMaximumBy`), held by `src/alpha/timeback.test.ts`; pantry stores items as written",
+    status: "G",
+  },
+  "declared-maximum": {
+    owner:
+      "`@qti-pie/processing`'s scoring law (`src/compile/document.ts` declaredMaximumOf and maxScoreOf): SCORE's normal-maximum, else MAXSCORE's default, bounds a partial-capable item; pantry stores both declarations as written",
     status: "G",
   },
   "default-hotspot": {
@@ -437,12 +442,12 @@ const readingEntries = {
   },
   "float-binary64": {
     owner:
-      "every float the model carries read in `xs:double`'s lexical space and computed as a binary64 double: the value domains' doubles (`src/grammar/domains.ts`), grizzle's `Text.parseDouble` in the schema's queries, plate's numbers, and the SQL grader's `float8`; no verdict moves",
+      "every float the model carries read in `xs:double`'s lexical space and computed as a binary64 double: the value domains' doubles (`src/grammar/domains.ts`), grizzle's `Text.parseFloat8` in the schema's queries, plate's numbers, and the SQL grader's `float8`; no verdict moves",
     status: "G",
   },
   "float-map-keys": {
     owner:
-      "the float base type's values read by `Text.parseDouble` where a law compares them (`src/qti/operators.ts` `doublePattern`); a float map key is its lexical form judged by `Typed_attribute_value`, and no law compares two keys (reading `map-key-repeats`); the oracle's `numberOf` (`src/test/oracle.ts`)",
+      "the float base type's values read by `Text.parseFloat8` where a law compares them (`src/qti/operators.ts` `doublePattern`); a float map key is its lexical form judged by `Typed_attribute_value`, and no law compares two keys (reading `map-key-repeats`); the oracle's `numberOf` (`src/test/oracle.ts`)",
     status: "G",
   },
   "foreign-in-mathml-and-cards": { owner: "N5", status: "G" },
@@ -559,7 +564,7 @@ const readingEntries = {
   },
   "integer-lexical": {
     owner:
-      "every integer value read in `xs:integer`'s lexical space: the value domains' `integerPattern` (`src/grammar/domains.ts`), plate's `parseLexical`, the ledger's walks; a typed integer read by plate's `readTyped`; plate's codec reading each integer only as its canonical digits (`IntegerFromDigits`, `codec/values.ts`); no verdict moves",
+      "every integer value read in `xs:integer`'s lexical space: the value domains' `integerPattern` (`src/grammar/domains.ts`), processing's `readValue`, which plate reads every lexical form through, the ledger's walks; a typed integer read by plate's `readTyped`; plate's codec reading each integer only as its canonical digits (`IntegerFromDigits`, `codec/values.ts`); no verdict moves",
     status: "G",
   },
   "integer-unbounded": {
@@ -1014,7 +1019,7 @@ const readingEntries = {
   },
   "results-file-value": {
     owner:
-      "plate's `format` writes a file value as its name (`#plate/model/values.ts`), and the results report writes each value through it (`valueElement` and `fieldElement` in `#plate/results/results.ts`); pantry writes no results report",
+      "no file value reaches plate: a delivered item declares no file (`DeliveredBaseType`, `#plate/model/values.ts`), and processing's `writeValue` writes every other single; pantry writes no results report",
     status: "G",
   },
   "review-feedback-panels": {

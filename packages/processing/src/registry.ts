@@ -44,7 +44,15 @@ import { tokenizeOperator } from "#processing/alpha/operators/tokenize.ts";
 import { translateOperator } from "#processing/alpha/operators/translate.ts";
 import { unitNearOperator } from "#processing/alpha/operators/unit-near.ts";
 import { whenPresentOperator } from "#processing/alpha/operators/when-present.ts";
-import type { CustomOperator, OperatorNames } from "#processing/operator.ts";
+import { contract } from "#processing/invariant.ts";
+import type {
+  CustomOperator,
+  OperatorNames,
+  RecordedAnswer,
+  RecordedReply,
+  ReplyRule,
+} from "#processing/operator.ts";
+import type { Demand } from "#processing/run.ts";
 import { hexOf, sha256, utf8Bytes } from "#processing/sha256.ts";
 
 /**
@@ -158,3 +166,50 @@ export const customOperatorIn = (
  */
 export const customOperatorOf: (names: OperatorNames) => CustomOperator | undefined =
   customOperatorIn(registered);
+
+/**
+ * The reply rule of a table's recorded operators, by the name a demand carries (`Demand.operator`:
+ * the URI of an entry keyed by it, else the generic name of one keyed by its URI's SHA-256, or its
+ * class). Entries sharing a name (one grader's two endpoints) share one rule, so the name decides
+ * it; a table whose recorded entries share a name but not a rule is a broken contract.
+ *
+ * @param table - The operators.
+ * @returns A grader's reply to a demand as the value its place takes, or its decline.
+ */
+export const recordedReplyIn = (
+  table: readonly CustomOperator[],
+): ((demand: Demand, reply: RecordedReply) => RecordedAnswer) => {
+  const byName = new Map<string, ReplyRule>();
+  for (const entry of table) {
+    if (entry.kind !== "recorded") {
+      continue;
+    }
+
+    const named = byName.get(entry.name);
+    contract(
+      named === undefined || named === entry.reply,
+      `recorded operators sharing the name ${entry.name} share one reply rule`,
+    );
+    byName.set(entry.name, entry.reply);
+  }
+
+  return (demand, reply) => {
+    const rule = byName.get(demand.operator);
+    contract(
+      rule !== undefined,
+      `a reply answers a demand of a recorded operator the registry lists; it lists none named ${demand.operator}`,
+    );
+
+    return rule(demand, reply);
+  };
+};
+
+/**
+ * A grader's reply to a demand as the value its operator's place takes, by the operator's own
+ * reply rule (one home for every recorded operator's), or the decline it is, which leaves the
+ * demand waiting. The demand is the one the grade made, as it carries it: the rule reads its
+ * operator's name, its maximum and its answer's type. A demand of an operator the registry lists no
+ * recorded entry for is a broken contract.
+ */
+export const recordedReply: (demand: Demand, reply: RecordedReply) => RecordedAnswer =
+  recordedReplyIn(registered);

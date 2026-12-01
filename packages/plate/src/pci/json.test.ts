@@ -21,14 +21,8 @@ import { element } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect, Formatter, Result } from "effect";
-import {
-  isNullResponse,
-  modelledBaseTypes,
-  modelledCardinalities,
-  nullOf,
-  nullRecord,
-} from "#plate/model/values.ts";
-import type { ResponseValue } from "#plate/model/values.ts";
+import { nullOf } from "@qti-pie/processing/value.ts";
+import type { Null } from "@qti-pie/processing/value.ts";
 import { fromPciJson, toPciJson } from "#plate/pci/json.ts";
 import type { PciJson, PciJsonDeclared } from "#plate/pci/json.ts";
 import { boxHolds } from "#plate/test/box.ts";
@@ -37,6 +31,22 @@ import { boxHolds } from "#plate/test/box.ts";
  * How long one case may run before it is stopped and reported: a hang guard, never a budget.
  */
 const caseHang = Duration.seconds(30);
+
+/**
+ * The ten base types a delivered item declares, every QTI base type but `file`, written by hand.
+ */
+const deliveredBaseTypes = [
+  "boolean",
+  "directedPair",
+  "duration",
+  "float",
+  "identifier",
+  "integer",
+  "pair",
+  "point",
+  "string",
+  "uri",
+] as const;
 
 /**
  * The cardinality a NULL form serves, by the Appendix C object that carries it.
@@ -58,20 +68,24 @@ interface NullCase {
  * Give the NULL value of a declaration.
  *
  * @param declared The declaration.
- * @returns Its NULL value: the NULL record, or no values of its base type and cardinality.
+ * @returns Its NULL value: NULL of its cardinality and, but for a record, its base type.
  */
-const nullOfDeclared = (declared: PciJsonDeclared): ResponseValue =>
-  declared.cardinality === "record" ? nullRecord : nullOf(declared.baseType, declared.cardinality);
+const nullOfDeclared = (declared: PciJsonDeclared): Null =>
+  nullOf(
+    declared.cardinality === "record"
+      ? { cardinality: "record" }
+      : { base: declared.baseType, cardinality: declared.cardinality },
+  );
 
 /**
  * Draw one case: a declaration of every modelled base type at every modelled cardinality, or the
- * record, from plate's own rosters, and one of the NULL forms J4 names for its cardinality.
+ * record, and one of the NULL forms J4 names for its cardinality.
  *
  * @param source The source drawn from.
  * @returns The case.
  */
 const nullCase: Gen<NullCase> = (source) => {
-  const cardinality = source.draw(element([...modelledCardinalities, "record"] as const));
+  const cardinality = source.draw(element(["single", "multiple", "ordered", "record"] as const));
 
   if (cardinality === "record") {
     return {
@@ -82,7 +96,7 @@ const nullCase: Gen<NullCase> = (source) => {
     };
   }
 
-  const baseType = source.draw(element(modelledBaseTypes));
+  const baseType = source.draw(element(deliveredBaseTypes));
 
   if (cardinality === "single") {
     return {
@@ -108,11 +122,11 @@ const nullCase: Gen<NullCase> = (source) => {
 };
 
 /**
- * How many cases the box holds: each of the eleven base types at `single` (`undefined` and a
+ * How many cases the box holds: each of the ten delivered base types at `single` (`undefined` and a
  * `base` of `null`, and for `string` a `base` of the empty string) and at `multiple` and `ordered`
  * (`undefined`, a `list` of `null` and of an empty array), and the record's three.
  */
-const NULL_CASES = 11 * 2 + 1 + 11 * 2 * 3 + 3;
+const NULL_CASES = 10 * 2 + 1 + 10 * 2 * 3 + 3;
 
 describe("the Appendix C binding's NULL, J4", () => {
   it.effect(
@@ -144,8 +158,8 @@ describe("the Appendix C binding's NULL, J4", () => {
                 c.note(carrier);
                 assert.deepStrictEqual(read, Result.succeed(nullValue), `${named} reads as NULL`);
                 assert.isTrue(
-                  Result.isSuccess(read) && isNullResponse(read.success),
-                  `${named}: isNullResponse holds of what it reads`,
+                  Result.isSuccess(read) && read.success.kind === "null",
+                  `${named}: what it reads is NULL`,
                 );
                 assert.deepStrictEqual(
                   toPciJson(nullValue),

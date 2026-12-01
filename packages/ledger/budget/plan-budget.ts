@@ -17,16 +17,20 @@
  * eight the two-part test, so it holds every scale's part ends.
  *
  * - `start`: a taken test started (`startTest`).
- * - `present`: a member presented (`presentItem`).
+ * - `present`: a member presented, graded (`moveEnding`, then `presentGraded`): a move that ends no
+ *   part, its read the one probe of the parts it would end and its write the presentation alone,
+ *   measured cold, and warm (`present-warm`) at its own bar ({@link presentBarMs}).
  * - `save`: a response saved (`saveTestItem`).
- * - `answer`: an individual part's attempt, graded in the same transaction (`answerTestItem`).
+ * - `answer`: an individual part's attempt, graded in TypeScript: its clocked read, the pure grade
+ *   and its one write (`answerInputs`, `answerGraded`).
  * - `suspend` and `resume`: the sitting suspended (`suspendTest`), and resumed (`resumeTest`).
- * - `submit`: the test ended and finished (`finishTest`: endPart through its one part, then
- *   finishTestOf).
+ * - `submit`: the test ended through its one part, graded in TypeScript: its clocked read, the pure
+ *   grade and its one write, the end, its attempts, their grades and the run (`endInputs`,
+ *   `endPartGraded`).
  * - `beacon`: the sitting's presence beacon (`beaconTest`), measured warm at its own bar of 10 ms, on
  *   a connection that already sent one, as the browser sends one a second: from PRESENCE-LEDGER's
  *   Presence on, one put of the sitting's growing window.
- * - `drill-take`: the drill's take (`takeSitting`): its 210 item sessions, its ranks and its places.
+ * - `drill-take`: the drill's take (`takeSitting`): its test session, its 210 ranks and its places.
  * - `drill-start`: the drill entered where it begins (`startFirstTest`, at its first place).
  * - `drill-answer`: the drill's first member answered, the next named by its places.
  * - `drill-resume`: the suspended drill entered again (`resumeLastTest`, at the member last
@@ -35,10 +39,10 @@
  * - `part-cross`: the two-part test's first part's last member answered, the next the second part's
  *   first: the move ends the first part (`PartEnd`, "Parts in turn", "Ended part never
  *   presented").
- * - `part-submit`: the two-part test ended through its last part and finished (`finishTest`): the
+ * - `part-submit`: the two-part test ended through its last part, graded (`endPartGraded`): the
  *   sitting's end, its last part's (`SittingEnd`), and its settle.
- * - `sim-cross`: the move out of `parts-sim.xml`'s simultaneous first part into its second, with the
- *   finish that closes the first part's shown members (`presentFinished`).
+ * - `sim-cross`: the move out of `parts-sim.xml`'s simultaneous first part into its second, graded
+ *   (`presentGraded`): its one write closes and grades the first part's shown members.
  * - `part-resume`: `parts-sim.xml` resumed where its candidate left it after ending its first part
  *   (`resumeLastTest`, at the second part's first member).
  *
@@ -56,11 +60,11 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { Db, DbLayer, LiveSource, roleNameOf, served } from "@bjornpagen/grizzle/runtime";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { clusterDatabase, loginConnection } from "@qti-pie/pantry/db/connection.ts";
-import { importRowsOf } from "@qti-pie/pantry/import/program.ts";
+import { publicationRowsOf } from "#ledger/publication.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import type { StudentAction, StudentCallFailed } from "@qti-pie/plan-budget/actions.ts";
 import { cold, warm } from "@qti-pie/plan-budget/actions.ts";
@@ -82,10 +86,16 @@ import {
 } from "@qti-pie/plan-budget/content.ts";
 import { copyUnits } from "@qti-pie/plan-budget/population.ts";
 import { measureActions } from "@qti-pie/plan-budget/run-actions.ts";
-import { Config, Effect, Layer } from "effect";
+import { textValue } from "@qti-pie/processing/value.ts";
+import { Array as Arr, Config, Effect, Layer, Option, Schema } from "effect";
 import { Client } from "pg";
-import { responseParamsOf } from "#ledger/served-values.ts";
-import { BrowserReading } from "#ledger/sittings.ts";
+import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
+import { answerItem } from "#ledger/grading/answer.ts";
+import { programCache } from "#ledger/grading/programs.ts";
+import { packageInputOf, saveAnchorOf } from "#ledger/test/graded-calls.ts";
+import { endPartGraded } from "#ledger/grading/end.ts";
+import { rowsOf } from "#ledger/value-cells.ts";
+import { toBrowserReading } from "#ledger/sittings.ts";
 import { resultMigrations } from "#ledger/test/result-database.ts";
 import type { ResultSuite } from "#ledger/test/result-level.ts";
 
@@ -99,7 +109,7 @@ const { values } = parseArgs({
   },
 });
 
-const suite = served<typeof ResultSuite>(
+const suite = gRuntime.served<typeof ResultSuite>(
   JSON.parse(readFileSync(path.join(resultMigrations, "qti/served/result_suite.json"), "utf-8")),
   "result_suite",
 );
@@ -133,47 +143,107 @@ const beaconBarMs = 10;
 const actionBarMs = 100;
 
 /**
+ * The bar of a presentation that ends no part, warm, on a connection that presented a member
+ * before it: 5 ms of database time, flat from 1x to 100x. Its bound, from first principles: the
+ * read is one key probe of the sitting's test and one of the member's item ref, a range of the
+ * test's parts and one anti-probe of each earlier part's end (`moveEnding`, O(p log n), p the
+ * test's parts, here 1), and nothing more, since the move ends no part; the write is the
+ * presentation's own facts and the laws over them, each a key probe (O(k log n): the open visit,
+ * the member, its item ref's part, the moment, "Parts in turn", "Linear in order", "In turn",
+ * "Ended part never presented"), and its close, grade, run and finality strata, each driven by
+ * the grade's parameters or the parts it ended, all empty, so none reads a row (the grade's
+ * attempts keyed by the `reads` it names, `#ledger/grading/writes.ts` gradesOf). Some tens of
+ * B-tree probes: a millisecond or two. A presentation that read its whole sitting, every member's
+ * saves, attempts and values, as a crossing one must, is the regression the bar fails.
+ *
+ * @limitKind product
+ * @owner Bjorn's planning budget, the bound stated here (SITTING-WRITE's graded part end, 11-30)
+ * @unit milliseconds of database time
+ * @scope one presentation that ends no part, on a connection that already presented one
+ * @constraint the bar a presentation is judged by, warm
+ * @source the bound above: O((k + p) log n) B-tree probes, k its laws, p the test's parts
+ * @verified unmeasured: set from the bound; the first plan-budget run confirms or tightens it
+ */
+const presentBarMs = 5;
+
+/**
  * The decision every seeded sitting is taken under: the seed its members' processing draws from.
  */
-const DECISION = "7d3c2a4e-58b1-4f6a-9c0d-2b8e5f1a6c34";
+const DECISION = toDecisionSeed("7d3c2a4e-58b1-4f6a-9c0d-2b8e5f1a6c34");
 
 const layerOf = Effect.gen(function* layerOfSuite() {
   const connectionOf = yield* loginConnection;
   const connection = connectionOf(suite);
 
   return () =>
-    DbLayer.make({
+    gRuntime.DbLayer.make({
       ...connection,
       login: suite,
       pool: { max: 1 },
-    }).pipe(Layer.provide(LiveSource.layer({ ...connection, login: suite })));
+    }).pipe(Layer.provide(gRuntime.LiveSource.layer({ ...connection, login: suite })));
 });
 
-const openDb = () => Db.open(suite.roles.result_runner, {});
+const openDb = () => gRuntime.Db.open(suite.roles.result_runner, {});
 
 type SuiteDb = Effect.Success<ReturnType<typeof openDb>>;
 
 /**
  * The suite's presence role, a role of its own, which serves the beacon.
  */
-const openPresenceDb = () => Db.open(suite.roles.presence_runner, {});
+const openPresenceDb = () => gRuntime.Db.open(suite.roles.presence_runner, {});
 
 type PresenceDb = Effect.Success<ReturnType<typeof openPresenceDb>>;
 
-const sittingOf = (child: string) => ({ child, stage: 1n });
+const sittingOf = (child: string) => ({ child, stage: toSittingKey(1n) });
 
+/**
+ * The package's documents, written once where the publish reads them and the grade's programs
+ * compile from, by their path.
+ */
+const packageDir = mkdtempSync(path.join(os.tmpdir(), `${choicePackage}-`));
+
+writeChoicePackage(packageDir);
+
+/**
+ * The programs the graded calls run, compiled once a document from its tree as the import reads it,
+ * the tree the publish stores.
+ */
+const programs = programCache().over(({ path: document }) =>
+  Effect.flatMap(Effect.orDie(readPackage(packageDir, choicePackage)), (listed) =>
+    packageInputOf(listed, document),
+  ).pipe(Effect.provide(NodeServices.layer)),
+);
+
+/**
+ * A choice's posted response: `RESPONSE` the identifier chosen.
+ */
 const choice = (value: string) =>
-  responseParamsOf({
-    RESPONSE: {
-      baseType: "identifier",
-      cardinality: "single",
-      values: [{ baseType: "identifier", value }],
-    },
+  ({
+    kind: "posted",
+    values: new Map([["RESPONSE", textValue("identifier", value)]]),
+  }) as const;
+
+/**
+ * An end or a move read of a sitting the installation holds no visit of: the run's defect.
+ */
+class NoSitting extends Schema.TaggedError<NoSitting>()("NoSitting", { child: Schema.String }) {}
+
+/**
+ * The one row of a sitting's end or move read.
+ *
+ * @param child - The sitting's child.
+ * @param rows - The read's rows.
+ * @returns The row; a sitting with none dies.
+ */
+const theRow = <Row>(child: string, rows: Iterable<Row>) =>
+  Option.match(Arr.head(Arr.fromIterable(rows)), {
+    onNone: () => Effect.die(new NoSitting({ child })),
+    onSome: Effect.succeed,
   });
 
 /**
- * A sitting taken as the test runtime takes one (`takeSitting`): its test session and each member's
- * item session, at the decision's seed.
+ * A sitting taken as the test runtime takes one (`takeSitting`): its test session at the
+ * decision's seed, of which each member's item session is derived.
  */
 const take = (db: SuiteDb, child: string, test: string) =>
   accepted(
@@ -202,39 +272,100 @@ const resumeAt = (db: SuiteDb, child: string, item: string) =>
     db.workload.resumeTest.once({ facts: {}, params: { ...sittingOf(child), item } }),
   );
 
-const present = (db: SuiteDb, child: string, item: string) =>
-  accepted(
-    "presentItem",
-    db.workload.presentItem.once({ facts: {}, params: { ...sittingOf(child), item } }),
-  );
-
 const save = (db: SuiteDb, child: string, item: string, value: string) =>
-  Effect.flatMap(choice(value), (given) =>
-    accepted(
+  Effect.gen(function* saved() {
+    const given = yield* rowsOf(choice(value).values);
+    const sitting = sittingOf(child);
+    const anchor = yield* Effect.orDie(
+      saveAnchorOf(
+        db.workload.answerInputs.once({
+          facts: {},
+          params: { child, item, stage: sitting.stage },
+        }),
+      ),
+    );
+
+    return yield* accepted(
       "saveTestItem",
       db.workload.saveTestItem.once({
         facts: {},
-        params: { ...sittingOf(child), given: BrowserReading(1n), item, ...given },
+        params: { ...sitting, given: toBrowserReading(1n), item, ...given, ...anchor },
       }),
+    );
+  });
+
+/**
+ * The read of a move to the member `item` names, given whether it ends a part (`ending`, the parts
+ * it leaves: `moveEnding`, or an answer's `answerEnding`): only where it does, the sitting as those
+ * ends' grades read it (`moveInputs`); a move that ends no part reads nothing more, its graded
+ * write the move alone.
+ */
+const moveRead = <E, R>(
+  db: SuiteDb,
+  child: string,
+  item: string,
+  ending: Effect.Effect<Iterable<unknown>, E, R>,
+) =>
+  Effect.flatMap(ending, (parts) =>
+    Arr.isReadonlyArrayEmpty(Arr.fromIterable(parts))
+      ? Effect.succeed(Option.none())
+      : Effect.map(
+          Effect.flatMap(
+            db.workload.moveInputs.once({ facts: {}, params: { ...sittingOf(child), item } }),
+            (rows) => theRow(child, rows),
+          ),
+          Option.some,
+        ),
+  );
+
+/**
+ * An individual part's answer, graded (`answerItem`): its clocked read, the pure grade and its one
+ * write, the member `next` names presented.
+ */
+const gradedAnswer = (
+  db: SuiteDb,
+  child: string,
+  item: string,
+  value: string,
+  next: readonly { readonly item: string }[],
+) =>
+  accepted(
+    "answerGraded",
+    answerItem(
+      {
+        move: Option.match(Arr.head(next), {
+          onNone: () => Effect.succeed(Option.none()),
+          onSome: ({ item: moved }) =>
+            moveRead(
+              db,
+              child,
+              moved,
+              read(
+                "answerEnding",
+                db.workload.answerEnding.once({
+                  facts: {},
+                  params: { ...sittingOf(child), item, next: moved },
+                }),
+              ),
+            ),
+        }),
+        read: Effect.map(
+          db.workload.answerInputs.once({ facts: {}, params: { ...sittingOf(child), item } }),
+          (rows) => Arr.head(Arr.fromIterable(rows)),
+        ),
+        write: (params) =>
+          db.workload.answerGraded.once({
+            facts: {},
+            params: { ...sittingOf(child), ...params, given: toBrowserReading(1n), item, next },
+          }),
+      },
+      choice(value),
+      programs,
     ),
   );
 
 const answer = (db: SuiteDb, child: string, item: string, value: string) =>
-  Effect.flatMap(choice(value), (given) =>
-    accepted(
-      "answerTestItem",
-      db.workload.answerTestItem.once({
-        facts: {},
-        params: {
-          ...sittingOf(child),
-          given: BrowserReading(1n),
-          item,
-          next: nextOf(item),
-          ...given,
-        },
-      }),
-    ),
-  );
+  gradedAnswer(db, child, item, value, nextOf(item));
 
 const beacon = (db: PresenceDb, child: string) =>
   accepted("beaconTest", db.workload.beaconTest.once({ facts: {}, params: sittingOf(child) }));
@@ -242,34 +373,62 @@ const beacon = (db: PresenceDb, child: string) =>
 const suspend = (db: SuiteDb, child: string) =>
   accepted("suspendTest", db.workload.suspendTest.once({ facts: {}, params: sittingOf(child) }));
 
-const finish = (db: SuiteDb, child: string) =>
-  accepted(
-    "finishTest",
-    db.workload.finishTest.once({ facts: {}, params: { ...sittingOf(child), part: "P" } }),
-  );
-
 /**
  * The two-part test's last part's identifier, which its end names, and the identifier of the first.
  */
 const [firstPart, lastPart] = partIds;
 
 /**
- * A sitting ended through the part `part` names and finished (`finishTest`).
+ * A sitting ended through the part `part` names, graded in TypeScript (`endPartGraded`): its
+ * clocked read, the pure grades of the parts it ends and its one write, the ends, their attempts,
+ * their grades and, at the sitting's end, the run.
  */
 const finishThrough = (db: SuiteDb, child: string, part: string) =>
   accepted(
-    "finishTest",
-    db.workload.finishTest.once({ facts: {}, params: { ...sittingOf(child), part } }),
+    "endPartGraded",
+    endPartGraded(
+      {
+        read: Effect.flatMap(
+          db.workload.endInputs.once({ facts: {}, params: { ...sittingOf(child), part } }),
+          (rows) => Effect.map(theRow(child, rows), Option.some),
+        ),
+        write: (params) =>
+          db.workload.endPartGraded.once({
+            facts: {},
+            params: { ...sittingOf(child), ...params, next: [], part },
+          }),
+      },
+      programs,
+    ),
   );
 
 /**
- * A move to the member `item` names, with the finish after it (`presentFinished`), as an
- * application moves where the move may leave a part.
+ * A move to the member `item` names, graded (`moveInputs`, `presentGraded`), every presentation's
+ * one path: the move, and the ends of every part it leaves, graded in its one write; a move that
+ * leaves no part writes the presentation alone.
  */
-const presentAcross = (db: SuiteDb, child: string, item: string) =>
+const present = (db: SuiteDb, child: string, item: string) =>
   accepted(
-    "presentFinished",
-    db.workload.presentFinished.once({ facts: {}, params: { ...sittingOf(child), item } }),
+    "presentGraded",
+    endPartGraded(
+      {
+        read: moveRead(
+          db,
+          child,
+          item,
+          read(
+            "moveEnding",
+            db.workload.moveEnding.once({ facts: {}, params: { ...sittingOf(child), item } }),
+          ),
+        ),
+        write: (params) =>
+          db.workload.presentGraded.once({
+            facts: {},
+            params: { ...sittingOf(child), ...params, item, next: [] },
+          }),
+      },
+      programs,
+    ),
   );
 
 /**
@@ -282,6 +441,11 @@ const answeredUpTo = (db: SuiteDb, child: string, upTo: string) =>
     (q, k) => answer(db, child, q, k % 3 === 0 ? "A" : "C"),
     { discard: true },
   );
+
+/**
+ * A one-part test ended through its one part, `P`.
+ */
+const finish = (db: SuiteDb, child: string) => finishThrough(db, child, "P");
 
 const [, secondPartItems] = partItems;
 
@@ -332,16 +496,7 @@ const answerPlaced = (
   child: string,
   item: string,
   next: readonly { readonly item: string }[],
-) =>
-  Effect.flatMap(choice("C"), (given) =>
-    accepted(
-      "answerTestItem",
-      db.workload.answerTestItem.once({
-        facts: {},
-        params: { ...sittingOf(child), given: BrowserReading(1n), item, next, ...given },
-      }),
-    ),
-  );
+) => gradedAnswer(db, child, item, "C", next);
 
 /**
  * The drill's first member answered, its next the member its sitting places second, both read from
@@ -352,7 +507,7 @@ const answerFirstPlaced = (db: SuiteDb, child: string) =>
     answerPlaced(db, child, first, second === undefined ? [] : [{ item: second }]),
   );
 
-const [firstItem = "q01", secondItem = "q02"] = choiceItems;
+const [firstItem = "q01", secondItem = "q02", thirdItem = "q03"] = choiceItems;
 
 /**
  * A child's every member presented and saved, as one who answered them all before submitting.
@@ -438,11 +593,7 @@ const drilled = (child: string) =>
  */
 const publish = Effect.scoped(
   Effect.gen(function* publishPackage() {
-    const dir = mkdtempSync(path.join(os.tmpdir(), `${choicePackage}-`));
-
-    writeChoicePackage(dir);
-
-    const rows = yield* importRowsOf(yield* readPackage(dir, choicePackage));
+    const rows = yield* publicationRowsOf(yield* readPackage(packageDir, choicePackage));
     const layer = yield* layerOf;
     const context = yield* Layer.build(layer());
 
@@ -506,6 +657,18 @@ const program = (run: Run) =>
         name: "present",
         prepare: (child) =>
           Effect.as(entered(stdTest)(child), cold(withDb((db) => present(db, child, secondItem)))),
+      },
+      {
+        barMs: presentBarMs,
+        name: "present-warm",
+        prepare: (child) =>
+          Effect.as(
+            entered(stdTest)(child),
+            warm(
+              withDb((db) => present(db, child, secondItem)),
+              withDb((db) => present(db, child, thirdItem)),
+            ),
+          ),
       },
       {
         barMs: actionBarMs,
@@ -637,7 +800,7 @@ const program = (run: Run) =>
                 ),
               ),
             ),
-            cold(withDb((db) => presentAcross(db, child, firstOfSecond))),
+            cold(withDb((db) => present(db, child, firstOfSecond))),
           ),
       },
       {
@@ -696,7 +859,7 @@ const program = (run: Run) =>
         subject: {
           database,
           layer,
-          loginRole: roleNameOf(suite, { rolePrefix: database }),
+          loginRole: gRuntime.roleNameOf(suite, { rolePrefix: database }),
           statistics,
         },
         unitOf: (name) => name,

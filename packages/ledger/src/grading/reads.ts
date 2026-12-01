@@ -1,0 +1,1031 @@
+/**
+ * What a TypeScript grade of a sitting's part ends reads (G5 §3, step 1): one served statement,
+ * keyed by the call's sitting, its `child` and `stage` parameters, which an application serves
+ * clocked (`clocked(endInputs, { readAt: "micros" })`), so the read's instant is the database's
+ * and the grade's `duration` is graded against it (D4). Two reads, one a way a part ends: an end
+ * through the part the call's `part` names ({@link endInputsOf}), and a move to the member its
+ * `item` names, which ends every part it leaves ({@link moveInputsOf}).
+ *
+ * The sitting's row: its key, its test, its decision's seed, the instant its first candidate
+ * session began and the read's instant. Attached to it, each keyed by the sitting:
+ *
+ * - `members`: its test's members, each by its item document, its item ref's identifier and place;
+ * - `parts`: its test's parts, each by its identifier and place;
+ * - `ending`: the parts the end or the move would end now, each unended, by place;
+ * - `closing`: the members their ends would submit now (`#ledger/sitting-queries.ts` closeReadsOf,
+ *   the close rule the write holds its attempts to), by item document;
+ * - `saves`: each item session's latest save with its values (`#ledger/saved-rows.ts`);
+ * - `attempts`: each item session's latest attempt as it stands, processed or not, with its values
+ *   (`#ledger/attempt-rows.ts`) and the save it submitted or its default submission: a member's
+ *   prior, and a carried member's outcomes and responses;
+ * - `counts`: each item session's attempts `numAttempts` counts;
+ * - `durations`: each item session's presented time;
+ * - `contexts`: the sitting's context values;
+ * - `pending`: each attempt of it a rebuild of a pending grade reads, with what its grade read
+ *   (`pendingRowsOf`).
+ *
+ * A delivered test holds no templated item ("Delivered shape"), so no member's take set a value,
+ * and the read reads none.
+ *
+ * @module
+ */
+import * as g from "@bjornpagen/grizzle";
+import { attemptRowsOf } from "#ledger/attempt-rows.ts";
+import type { AttemptKey as AttemptTerms } from "#ledger/attempt-rows.ts";
+import { savedRowsOf } from "#ledger/saved-rows.ts";
+import type { SittingTerms } from "#ledger/saved-rows.ts";
+import { sittingProgramsOf } from "#ledger/sitting-programs.ts";
+import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
+import { LearnerId, SittingKey } from "#ledger/keys.ts";
+import { closeReadsOf } from "#ledger/sitting-queries.ts";
+
+/**
+ * The reads a grade attaches under a sitting's row, keyed by the sitting, and an application's own
+ * sitting read attaches to open a member as the grade takes it (`#ledger/grading/open.ts`
+ * openSittingItem: `membersOf` and `contextsOf`).
+ *
+ * @param delivery - The Delivery level.
+ * @returns Each attached read: the test's members and parts, every item session's attempt count
+ *   and presented time, and the context values.
+ */
+export const sittingReadsOf = (delivery: DeliveryLevel) => {
+  const { CountedAttempt, ItemDuration, SessionContext, TestMember, TestPart, TestSession } =
+    delivery.relations;
+
+  const membersOf = (sitting: SittingTerms) =>
+    g.query(delivery).rule((r) => {
+      const { package: pkg, path: test } = g.v(TestSession, "memberTest");
+      const { document, item, start } = g.v(TestMember, "member");
+
+      return r
+        .match(TestSession, {
+          child: sitting.child,
+          package: pkg,
+          path: test,
+          stage: sitting.stage,
+        })
+        .match(TestMember, { document, item, package: pkg, path: test, start })
+        .find({ item, path: document, start });
+    });
+
+  const sittingAt = g.query(delivery).rule((r) =>
+    r.find({
+      child: r.param("child", TestSession.fields.child),
+      stage: r.param("stage", TestSession.fields.stage),
+    }),
+  );
+
+  const partsOf = (sitting: SittingTerms) =>
+    g.query(delivery).rule((r) => {
+      const { package: pkg, path: test } = g.v(TestSession, "partTest");
+      const { part, start } = g.v(TestPart, "testPart");
+
+      return r
+        .match(TestSession, {
+          child: sitting.child,
+          package: pkg,
+          path: test,
+          stage: sitting.stage,
+        })
+        .match(TestPart, { package: pkg, part, path: test, start })
+        .find({ part, start });
+    });
+
+  const countsOf = (sitting: SittingTerms) =>
+    g.query(delivery).rule((r) => {
+      const { package: pkg, path, at } = g.v(CountedAttempt, "counted");
+
+      return r
+        .match(CountedAttempt, {
+          at,
+          child: sitting.child,
+          package: pkg,
+          path,
+          stage: sitting.stage,
+        })
+        .find({ count: r.count(), path });
+    });
+
+  const durationsOf = (sitting: SittingTerms) =>
+    g.query(delivery).rule((r) => {
+      const { package: pkg, path, micros } = g.v(ItemDuration, "duration");
+
+      return r
+        .match(ItemDuration, {
+          child: sitting.child,
+          micros,
+          package: pkg,
+          path,
+          stage: sitting.stage,
+        })
+        .find({ micros, path });
+    });
+
+  const contextsOf = (sitting: SittingTerms) =>
+    g.query(delivery).rule((r) => {
+      const { identifier, value } = g.v(SessionContext, "context");
+
+      return r
+        .match(SessionContext, { child: sitting.child, identifier, stage: sitting.stage, value })
+        .find({ identifier, value });
+    });
+
+  return {
+    contextsOf,
+    countsOf,
+    durationsOf,
+    membersOf,
+    partsOf,
+    sittingAt,
+  } as const;
+};
+
+/**
+ * The submission an attempt names, attached under a row that carries the attempt's key: the save it
+ * submitted (`save`, `SubmittedSave`, with the save's values) and its default submission
+ * (`defaulted`, `DefaultSubmission`), what its responses were as its grade read them, since an
+ * attempt a part's end writes copies none of its save's values.
+ *
+ * @param delivery - The Delivery level.
+ * @returns The two attachments' reads.
+ */
+const submissionOf = (delivery: DeliveryLevel) => {
+  const { DefaultSubmission, SubmittedSave } = delivery.relations;
+  const { attempt } = attemptRowsOf(delivery);
+
+  return {
+    defaulted: (submitted: AttemptTerms) =>
+      g.query(delivery).rule((r) =>
+        r
+          .match(DefaultSubmission, {
+            at: submitted.at,
+            child: submitted.child,
+            package: submitted.package,
+            path: submitted.path,
+            stage: submitted.stage,
+          })
+          .find({ defaulted: g.Type.literal(g.bool, true) }),
+      ),
+    save: (submitted: AttemptTerms) =>
+      g
+        .query(delivery)
+        .rule((r) => {
+          const { saved } = g.v(SubmittedSave, "submittedSave");
+
+          return r
+            .match(SubmittedSave, {
+              at: submitted.at,
+              child: submitted.child,
+              package: submitted.package,
+              path: submitted.path,
+              saved,
+              stage: submitted.stage,
+            })
+            .find({
+              at: saved,
+              child: submitted.child,
+              package: submitted.package,
+              path: submitted.path,
+              stage: submitted.stage,
+            });
+        })
+        .attach("single", attempt.single, "array")
+        .attach("multiple", attempt.multiple, "array")
+        .attach("ordered", attempt.ordered, "array")
+        .attach("record", attempt.record, "array"),
+  } as const;
+};
+
+/**
+ * The rows a rebuild of a sitting's grades reads, attached under a row that carries the sitting's
+ * key, each attempt once: each attempt of it waiting on a demand (`ApplicationDemand`, not
+ * processed: an individual part's answer, or a member a part's end closed); each attempt processed
+ * since that a part's end wrote (an attempt at the instant of its own part's end, `PartEnd`) or
+ * read as pending (`EndPending`). Each by its key, with the end of its own part at its instant
+ * (`ends`, the part's place: an attempt that end wrote, or the answer whose move ended it), the
+ * ends that read it as pending (`pendingIn`, each the part's place), its processing (`processed`)
+ * and the applications its grade demanded (`demands`, kept once it completes),
+ * what its grade read (`read`: `GradedRead`, its read's instant, presented time and input's
+ * digest, which tells the grade it was of: its answer's, or a part's end's, by that end's
+ * `EndRead`), the processed attempt it followed (`prior`, with that attempt's values), the save it
+ * submitted (`save`, with the save's values) or its default submission (`defaulted`), its own
+ * values (an answer's responses as graded), the attempts `numAttempts` counted before it (`count`)
+ * and the replies recorded of its applications (`evaluations`), each with its instant, the
+ * feedback recorded with each (`feedbacks`), the operators a decline was recorded of (`declines`),
+ * and each application's maximum its grade stored with its operator's `definition`, as its
+ * document stores it (`maximums`).
+ *
+ * @param delivery - The Delivery level.
+ * @returns The attachment, an `"array"` one.
+ */
+const pendingRowsOf = (delivery: DeliveryLevel) => {
+  const {
+    ApplicationDemand,
+    ApplicationMaximum,
+    Attribute,
+    CountedAttempt,
+    EndPending,
+    GradedOn,
+    GradedRead,
+    OperatorDecline,
+    OperatorEvaluation,
+    OperatorFeedback,
+    PartEnd,
+    ProcessedAttempt,
+    ResponseSnapshot,
+    TestMember,
+    TestSession,
+  } = delivery.relations;
+  const { attempt } = attemptRowsOf(delivery);
+  const submission = submissionOf(delivery);
+
+  return (sitting: SittingTerms) =>
+    g
+      .query(delivery)
+      .rule((r) => {
+        const { at, child, package: pkg, path, stage } = g.v(ApplicationDemand, "pending");
+
+        return r
+          .match(ApplicationDemand, { at, child, package: pkg, path, stage })
+          .where(
+            r.eq(child, sitting.child),
+            r.eq(stage, sitting.stage),
+            r.not(ProcessedAttempt, { at, child, package: pkg, path, stage }),
+          )
+          .find({ at, child, package: pkg, path, stage });
+      })
+      .rule((r) => {
+        const { at, child, stage, part } = g.v(PartEnd, "ending");
+        const { package: pkg, path } = g.v(ResponseSnapshot, "endAttempt");
+        const { path: test } = g.v(TestSession, "endTest");
+
+        return r
+          .match(PartEnd, { at, child, part, stage })
+          .match(ResponseSnapshot, { at, child, kind: "attempt", package: pkg, path, stage })
+          .match(TestSession, { child, package: pkg, path: test, stage })
+          .match(TestMember, { document: path, package: pkg, part, path: test })
+          .match(ProcessedAttempt, { at, child, package: pkg, path, stage })
+          .where(r.eq(child, sitting.child), r.eq(stage, sitting.stage))
+          .find({ at, child, package: pkg, path, stage });
+      })
+      .rule((r) => {
+        const { at, child, package: pkg, path, stage } = g.v(EndPending, "endPending");
+
+        return r
+          .match(EndPending, { at, child, package: pkg, path, stage })
+          .match(ProcessedAttempt, { at, child, package: pkg, path, stage })
+          .where(r.eq(child, sitting.child), r.eq(stage, sitting.stage))
+          .find({ at, child, package: pkg, path, stage });
+      })
+      .attach(
+        "ends",
+        (pending) =>
+          g.query(delivery).rule((r) => {
+            const { part } = g.v(PartEnd, "ownEnd");
+            const { path: test } = g.v(TestSession, "ownTest");
+
+            return r
+              .match(PartEnd, {
+                at: pending.at,
+                child: pending.child,
+                part,
+                stage: pending.stage,
+              })
+              .match(TestSession, {
+                child: pending.child,
+                package: pending.package,
+                path: test,
+                stage: pending.stage,
+              })
+              .match(TestMember, {
+                document: pending.path,
+                package: pending.package,
+                part,
+                path: test,
+              })
+              .find({ part });
+          }),
+        "array",
+      )
+      .attach(
+        "pendingIn",
+        (pending) =>
+          g.query(delivery).rule((r) => {
+            const { part } = g.v(EndPending, "pendingEnd");
+
+            return r
+              .match(EndPending, {
+                at: pending.at,
+                child: pending.child,
+                package: pending.package,
+                part,
+                path: pending.path,
+                stage: pending.stage,
+              })
+              .find({ part });
+          }),
+        "array",
+      )
+      .attach("processed", attempt.processed, "option")
+      .attach("demands", attempt.demands, "array")
+      .attach(
+        "read",
+        (pending) =>
+          g.query(delivery).rule((r) => {
+            const { duration, inputDigest, readAt } = g.v(GradedRead, "pendingRead");
+
+            return r
+              .match(GradedRead, {
+                at: pending.at,
+                child: pending.child,
+                duration,
+                inputDigest,
+                package: pending.package,
+                path: pending.path,
+                readAt,
+                stage: pending.stage,
+              })
+              .find({ duration, inputDigest, readAt });
+          }),
+        "option",
+      )
+      .attach(
+        "prior",
+        (pending) =>
+          g
+            .query(delivery)
+            .rule((r) => {
+              const { prior } = g.v(GradedOn, "pendingPrior");
+
+              return r
+                .match(GradedOn, {
+                  at: pending.at,
+                  child: pending.child,
+                  package: pending.package,
+                  path: pending.path,
+                  prior,
+                  stage: pending.stage,
+                })
+                .find({
+                  at: prior,
+                  child: pending.child,
+                  package: pending.package,
+                  path: pending.path,
+                  stage: pending.stage,
+                });
+            })
+            .attach("processed", attempt.processed, "option")
+            .attach("single", attempt.single, "array")
+            .attach("multiple", attempt.multiple, "array")
+            .attach("ordered", attempt.ordered, "array")
+            .attach("record", attempt.record, "array"),
+        "option",
+      )
+      .attach("save", submission.save, "option")
+      .attach("defaulted", submission.defaulted, "array")
+      .attach("single", attempt.single, "array")
+      .attach("multiple", attempt.multiple, "array")
+      .attach("ordered", attempt.ordered, "array")
+      .attach("record", attempt.record, "array")
+      .attach(
+        "count",
+        (pending) =>
+          g.query(delivery).rule((r) => {
+            const { at } = g.v(CountedAttempt, "countedBefore");
+
+            return r
+              .match(CountedAttempt, {
+                at,
+                child: pending.child,
+                package: pending.package,
+                path: pending.path,
+                stage: pending.stage,
+              })
+              .where(r.lt(at, pending.at))
+              .find({ count: r.count() });
+          }),
+        "array",
+      )
+      .attach(
+        "evaluations",
+        (pending) =>
+          g.query(delivery).rule((r) => {
+            const { evaluated, operator, score } = g.v(OperatorEvaluation, "pendingReply");
+
+            return r
+              .match(OperatorEvaluation, {
+                at: pending.at,
+                child: pending.child,
+                evaluated,
+                operator,
+                package: pending.package,
+                path: pending.path,
+                score,
+                stage: pending.stage,
+              })
+              .find({ evaluated, operator, score });
+          }),
+        "array",
+      )
+      .attach(
+        "declines",
+        (pending) =>
+          g.query(delivery).rule((r) => {
+            const { operator } = g.v(OperatorDecline, "pendingDecline");
+
+            return r
+              .match(OperatorDecline, {
+                at: pending.at,
+                child: pending.child,
+                operator,
+                package: pending.package,
+                path: pending.path,
+                stage: pending.stage,
+              })
+              .find({ operator });
+          }),
+        "array",
+      )
+      .attach(
+        "feedbacks",
+        (pending) =>
+          g.query(delivery).rule((r) => {
+            const { evaluated, feedback, operator } = g.v(OperatorFeedback, "pendingFeedback");
+
+            return r
+              .match(OperatorFeedback, {
+                at: pending.at,
+                child: pending.child,
+                evaluated,
+                feedback,
+                operator,
+                package: pending.package,
+                path: pending.path,
+                stage: pending.stage,
+              })
+              .find({ evaluated, feedback, operator });
+          }),
+        "array",
+      )
+      .attach(
+        "maximums",
+        (pending) =>
+          g.query(delivery).rule((r) => {
+            const { maximum, operator } = g.v(ApplicationMaximum, "pendingMaximum");
+            const { value: definition } = g.v(Attribute, "pendingDefinition");
+
+            return r
+              .match(ApplicationMaximum, {
+                at: pending.at,
+                child: pending.child,
+                maximum,
+                operator,
+                package: pending.package,
+                path: pending.path,
+                stage: pending.stage,
+              })
+              .match(Attribute, {
+                kind: "qti-custom-operator",
+                name: "definition",
+                package: pending.package,
+                path: pending.path,
+                start: operator,
+                value: definition,
+              })
+              .find({ definition, maximum, operator });
+          }),
+        "array",
+      );
+};
+
+/**
+ * The reads an end's read attaches beside its parts: the members, the save, attempt, count,
+ * duration, context and pending rows of the sitting its row carries.
+ *
+ * @param delivery - The Delivery level.
+ * @returns Each attachment's read, by its name.
+ */
+const endReadsOf = (delivery: DeliveryLevel) => {
+  const { closing } = closeReadsOf(delivery);
+  const attempts = attemptRowsOf(delivery);
+  const submission = submissionOf(delivery);
+  const { contextsOf, countsOf, durationsOf, membersOf, partsOf, sittingAt } =
+    sittingReadsOf(delivery);
+
+  return {
+    attempts: (sitting: SittingTerms) =>
+      attempts
+        .sitting(sitting)
+        .attach("save", submission.save, "option")
+        .attach("defaulted", submission.defaulted, "array"),
+    closing,
+    contextsOf,
+    countsOf,
+    durationsOf,
+    membersOf,
+    partsOf,
+    pending: pendingRowsOf(delivery),
+    saved: savedRowsOf(delivery),
+    sittingAt,
+  } as const;
+};
+
+/**
+ * The parts an end through the part `through` names (its `qti-test-part` identifier) would end in
+ * the sitting `child` and `stage` name, by their places: every part of its test up to and
+ * including that one that has not ended (`#ledger/sitting-programs.ts` endPart's).
+ *
+ * @param delivery - The Delivery level.
+ * @returns The query, over the parameters `child`, `stage` and `through`.
+ */
+const partsThroughOf = (delivery: DeliveryLevel) => {
+  const { Named, PartEnd, TestPart, TestSession } = delivery.relations;
+
+  return g.query(delivery).rule((r) => {
+    const child = r.param("child", LearnerId);
+    const stage = r.param("stage", SittingKey);
+    const { package: pkg, path: test } = g.v(TestSession, "endingTest");
+    const { start: through } = g.v(TestPart, "endingThrough");
+    const { start: part } = g.v(TestPart, "endingPart");
+
+    return r
+      .match(TestSession, { child, package: pkg, path: test, stage })
+      .match(TestPart, {
+        package: pkg,
+        part: r.param("through", Named.fields.identifier),
+        path: test,
+        start: through,
+      })
+      .match(TestPart, { package: pkg, path: test, start: part })
+      .where(r.le(part, through), r.not(PartEnd, { child, part, stage }))
+      .find({ child, part, stage });
+  });
+};
+
+/**
+ * The parts a move to the member whose item ref `next` names would end in the sitting `child` and
+ * `stage` name, by their places: every part of its test before that member's part that has not
+ * ended (`#ledger/sitting-programs.ts` crossedParts).
+ *
+ * @param delivery - The Delivery level.
+ * @returns The query, over the parameters `child`, `stage` and `next`.
+ */
+const partsBeforeOf = (delivery: DeliveryLevel) => {
+  const { Named, PartEnd, TestMember, TestPart, TestSession } = delivery.relations;
+
+  return g.query(delivery).rule((r) => {
+    const child = r.param("child", LearnerId);
+    const stage = r.param("stage", SittingKey);
+    const { package: pkg, path: test } = g.v(TestSession, "crossingTest");
+    const { part: to } = g.v(TestMember, "crossingTo");
+    const { start: part } = g.v(TestPart, "crossedPart");
+
+    return r
+      .match(TestSession, { child, package: pkg, path: test, stage })
+      .match(TestMember, {
+        item: r.param("next", Named.fields.identifier),
+        package: pkg,
+        part: to,
+        path: test,
+      })
+      .match(TestPart, { package: pkg, path: test, start: part })
+      .where(r.lt(part, to), r.not(PartEnd, { child, part, stage }))
+      .find({ child, part, stage });
+  });
+};
+
+/**
+ * Whether a move to the member whose item ref the call's `item` names ends a part in the sitting
+ * `child` and `stage` name: the parts it would end (`#ledger/sitting-programs.ts` crossedParts),
+ * by place, read first, so a move that ends none reads nothing more (its graded write is the move
+ * alone): one key probe of the sitting's test and of the member's item ref, and one of each
+ * earlier part's end.
+ *
+ * @param delivery - The Delivery level.
+ * @returns The read, over the call's `child`, `stage` and `item`.
+ */
+export const moveEndingOf = (delivery: DeliveryLevel) => {
+  const { Named } = delivery.relations;
+  const before = partsBeforeOf(delivery);
+
+  return g.query(delivery).rule((r) => {
+    const ending = before.bind({
+      child: r.param("child", LearnerId),
+      next: r.param("item", Named.fields.identifier),
+      stage: r.param("stage", SittingKey),
+    });
+    const { child, part, stage } = g.v(ending, "crossing");
+
+    return r.match(ending, { child, part, stage }).find({ part });
+  });
+};
+
+/**
+ * Whether an answer or a skip of the member whose item ref the call's `item` names, moving on to
+ * the member `next` names, ends a part in the sitting `child` and `stage` name: the parts the move
+ * would end, by place ({@link moveEndingOf}), where the member answered is of an individual part,
+ * as the answer's move ends them (`#ledger/sitting-programs.ts` answerAttempt); none where it is of
+ * a simultaneous part, whose answer is no submission and whose move ends no part (Table 5.159.5,
+ * "Submitted together" refusing its attempt alone).
+ *
+ * @param delivery - The Delivery level.
+ * @returns The read, over the call's `child`, `stage`, `item` and `next`.
+ */
+export const answerEndingOf = (delivery: DeliveryLevel) => {
+  const { Named, SubmissionMode, TestMember, TestPart, TestSession } = delivery.relations;
+  const before = partsBeforeOf(delivery);
+
+  return g.query(delivery).rule((r) => {
+    const child = r.param("child", LearnerId);
+    const stage = r.param("stage", SittingKey);
+    const ending = before.bind({ child, next: r.param("next", Named.fields.identifier), stage });
+    const { part } = g.v(ending, "crossing");
+    const { package: pkg, path: test } = g.v(TestSession, "answeredTest");
+    const { part: answered } = g.v(TestMember, "answeredMember");
+
+    return r
+      .match(ending, { child, part, stage })
+      .match(TestSession, { child, package: pkg, path: test, stage })
+      .match(TestMember, {
+        item: r.param("item", Named.fields.identifier),
+        package: pkg,
+        part: answered,
+        path: test,
+      })
+      .match(TestPart, {
+        package: pkg,
+        path: test,
+        start: answered,
+        submission: SubmissionMode.handle("individual"),
+      })
+      .find({ part });
+  });
+};
+
+/**
+ * An end's read over a Delivery level: the call's sitting as the grade of an end through the part
+ * the call's `part` names reads it, its `ending` the parts that end would end
+ * (`#ledger/sitting-programs.ts` endPart).
+ *
+ * @param delivery - The Delivery level.
+ * @returns The read, over the call's sitting, `child` and `stage`, its `part` and its `readAt`.
+ */
+export const endInputsOf = (delivery: DeliveryLevel) => {
+  const { Named, TestSession, TestVisit } = delivery.relations;
+  const reads = endReadsOf(delivery);
+  const through = partsThroughOf(delivery);
+
+  return g
+    .query(delivery)
+    .rule((r) => {
+      const child = r.param("child", LearnerId);
+      const stage = r.param("stage", SittingKey);
+      const { package: pkg, path: test, seed } = g.v(TestSession, "endTest");
+      const { at: started } = g.v(TestVisit, "firstVisit");
+
+      return r
+        .match(TestSession, { child, package: pkg, path: test, seed, stage })
+        .match(TestVisit, { at: started, child, k: 0n, stage })
+        .find({
+          child,
+          package: pkg,
+          readAt: r.param("readAt", g.int8),
+          seed,
+          stage,
+          started,
+          test,
+          through: r.param("part", Named.fields.identifier),
+        });
+    })
+    .attach("members", reads.membersOf, "array")
+    .attach("parts", reads.partsOf, "array")
+    .attach(
+      "ending",
+      (sitting) =>
+        g.query(delivery).rule((r) => {
+          const ending = through.bind({
+            child: sitting.child,
+            stage: sitting.stage,
+            through: sitting.through,
+          });
+          const { part } = g.v(ending, "ending");
+
+          return r
+            .match(ending, { child: sitting.child, part, stage: sitting.stage })
+            .find({ part });
+        }),
+      "array",
+    )
+    .attach(
+      "closing",
+      (sitting) =>
+        g.query(delivery).rule((r) => {
+          const now = reads.closing.bind({
+            parts: through.bind({
+              child: sitting.child,
+              stage: sitting.stage,
+              through: sitting.through,
+            }),
+            sittings: reads.sittingAt.bind({ child: sitting.child, stage: sitting.stage }),
+          });
+          const { path } = g.v(now, "closing");
+
+          return r.match(now, { child: sitting.child, path, stage: sitting.stage }).find({ path });
+        }),
+      "array",
+    )
+    .attach("saves", reads.saved, "array")
+    .attach("attempts", reads.attempts, "array")
+    .attach("counts", reads.countsOf, "array")
+    .attach("durations", reads.durationsOf, "array")
+    .attach("contexts", reads.contextsOf, "array")
+    .attach("pending", reads.pending, "array");
+};
+
+/**
+ * A move's read over a Delivery level: the call's sitting as the grade of a move to the member
+ * whose item ref the call's `item` names reads it, its `ending` the parts the move would end, every
+ * unended part before the member's (`#ledger/sitting-programs.ts` crossedParts): a presentation's
+ * (`presentGraded`), and an answer's or a skip's with its `next` (`#ledger/grading/answer.ts`).
+ *
+ * @param delivery - The Delivery level.
+ * @returns The read, over the call's sitting, `child` and `stage`, its `item` and its `readAt`.
+ */
+export const moveInputsOf = (delivery: DeliveryLevel) => {
+  const { Named, TestSession, TestVisit } = delivery.relations;
+  const reads = endReadsOf(delivery);
+  const before = partsBeforeOf(delivery);
+
+  return g
+    .query(delivery)
+    .rule((r) => {
+      const child = r.param("child", LearnerId);
+      const stage = r.param("stage", SittingKey);
+      const { package: pkg, path: test, seed } = g.v(TestSession, "moveTest");
+      const { at: started } = g.v(TestVisit, "moveVisit");
+
+      return r
+        .match(TestSession, { child, package: pkg, path: test, seed, stage })
+        .match(TestVisit, { at: started, child, k: 0n, stage })
+        .find({
+          child,
+          next: r.param("item", Named.fields.identifier),
+          package: pkg,
+          readAt: r.param("readAt", g.int8),
+          seed,
+          stage,
+          started,
+          test,
+        });
+    })
+    .attach("members", reads.membersOf, "array")
+    .attach("parts", reads.partsOf, "array")
+    .attach(
+      "ending",
+      (sitting) =>
+        g.query(delivery).rule((r) => {
+          const ending = before.bind({
+            child: sitting.child,
+            next: sitting.next,
+            stage: sitting.stage,
+          });
+          const { part } = g.v(ending, "ending");
+
+          return r
+            .match(ending, { child: sitting.child, part, stage: sitting.stage })
+            .find({ part });
+        }),
+      "array",
+    )
+    .attach(
+      "closing",
+      (sitting) =>
+        g.query(delivery).rule((r) => {
+          const now = reads.closing.bind({
+            parts: before.bind({ child: sitting.child, next: sitting.next, stage: sitting.stage }),
+            sittings: reads.sittingAt.bind({ child: sitting.child, stage: sitting.stage }),
+          });
+          const { path } = g.v(now, "closing");
+
+          return r.match(now, { child: sitting.child, path, stage: sitting.stage }).find({ path });
+        }),
+      "array",
+    )
+    .attach("saves", reads.saved, "array")
+    .attach("attempts", reads.attempts, "array")
+    .attach("counts", reads.countsOf, "array")
+    .attach("durations", reads.durationsOf, "array")
+    .attach("contexts", reads.contextsOf, "array")
+    .attach("pending", reads.pending, "array");
+};
+
+/**
+ * The answer read over a Delivery level: one item session's, the one an answer to the call's `item`
+ * in the call's sitting is given in (`#ledger/sitting-programs.ts` responseTarget, so a
+ * session that takes no other attempt reads no row and its answer writes nothing). Its row: the
+ * sitting's key, its test and decision seed, the session's item document, its item ref and its
+ * place, and the read's instant. Attached to it: the test's members, whose programs the test's
+ * compiles from (whose item refs state each member's `validate-responses`), the session's
+ * `attempts` (its latest attempt, at most one row), its `count`
+ * and its `duration`, and the sitting's `contexts`.
+ *
+ * @param delivery - The Delivery level.
+ * @returns The read, over the call's sitting, `child` and `stage`, its `item` and its `readAt`.
+ */
+export const answerInputsOf = (delivery: DeliveryLevel) => {
+  const { CountedAttempt, ItemDuration, Named, TestMember, TestSession } = delivery.relations;
+  const attempts = attemptRowsOf(delivery);
+  const { responseTarget } = sittingProgramsOf(delivery);
+  const { contextsOf, membersOf, sittingAt } = sittingReadsOf(delivery);
+
+  return g
+    .query(delivery)
+    .rule((r) => {
+      const target = responseTarget.bind({
+        item: r.param("item", Named.fields.identifier),
+        sittings: sittingAt.bind({
+          child: r.param("child", LearnerId),
+          stage: r.param("stage", SittingKey),
+        }),
+      });
+      const { child, stage, package: pkg, path } = g.v(target, "answered");
+      const { path: test, seed } = g.v(TestSession, "answerTest");
+      const { item, start } = g.v(TestMember, "answeredMember");
+
+      return r
+        .match(target, { child, package: pkg, path, stage })
+        .match(TestSession, { child, package: pkg, path: test, seed, stage })
+        .match(TestMember, { document: path, item, package: pkg, path: test, start })
+        .where(r.eq(item, r.param("item", Named.fields.identifier)))
+        .find({
+          child,
+          item,
+          package: pkg,
+          path,
+          readAt: r.param("readAt", g.int8),
+          seed,
+          stage,
+          start,
+          test,
+        });
+    })
+    .attach("members", membersOf, "array")
+    .attach("attempts", attempts.session, "array")
+    .attach(
+      "count",
+      (session) =>
+        g.query(delivery).rule((r) => {
+          const { at } = g.v(CountedAttempt, "counted");
+
+          return r
+            .match(CountedAttempt, {
+              at,
+              child: session.child,
+              package: session.package,
+              path: session.path,
+              stage: session.stage,
+            })
+            .find({ count: r.count() });
+        }),
+      "array",
+    )
+    .attach(
+      "duration",
+      (session) =>
+        g.query(delivery).rule((r) => {
+          const { micros } = g.v(ItemDuration, "duration");
+
+          return r
+            .match(ItemDuration, {
+              child: session.child,
+              micros,
+              package: session.package,
+              path: session.path,
+              stage: session.stage,
+            })
+            .find({ micros });
+        }),
+      "array",
+    )
+    .attach("contexts", contextsOf, "array");
+};
+
+/**
+ * The completion read over a Delivery level: a sitting whose recorded replies may complete a
+ * pending grade, as its grades read it (`#ledger/grading/completion.ts`). Its row: the sitting's
+ * key, its test and decision seed and the instant its first candidate session began. Attached: the
+ * test's members and parts, the context values, the attempts a rebuild regrades (`pending`, with
+ * what each's grade read), each part's end's read (`ends`: `EndRead`, with the end's instant), and,
+ * where the sitting has ended, each item session's presented time its end's grade read
+ * (`endDurations`) and each item session's latest processed attempt, at or before the sitting's
+ * end since no attempt follows it ("Ended part never saved"), with its values, its submission and
+ * the attempts counted up to it (`carried`).
+ *
+ * @param delivery - The Delivery level.
+ * @returns The read, over the call's sitting, `child` and `stage`.
+ */
+export const evaluationInputsOf = (delivery: DeliveryLevel) => {
+  const {
+    CountedAttempt,
+    EndDuration,
+    EndRead,
+    PartEnd,
+    ProcessedAttempt,
+    TestSession,
+    TestVisit,
+  } = delivery.relations;
+  const { attempt } = attemptRowsOf(delivery);
+  const submission = submissionOf(delivery);
+  const { contextsOf, membersOf, partsOf } = sittingReadsOf(delivery);
+
+  return g
+    .query(delivery)
+    .rule((r) => {
+      const child = r.param("child", LearnerId);
+      const stage = r.param("stage", SittingKey);
+      const { package: pkg, path: test, seed } = g.v(TestSession, "completedTest");
+      const { at: started } = g.v(TestVisit, "completedVisit");
+
+      return r
+        .match(TestSession, { child, package: pkg, path: test, seed, stage })
+        .match(TestVisit, { at: started, child, k: 0n, stage })
+        .find({ child, package: pkg, seed, stage, started, test });
+    })
+    .attach("members", membersOf, "array")
+    .attach("parts", partsOf, "array")
+    .attach("contexts", contextsOf, "array")
+    .attach("pending", pendingRowsOf(delivery), "array")
+    .attach(
+      "ends",
+      (sitting) =>
+        g.query(delivery).rule((r) => {
+          const { inputDigest, part, readAt } = g.v(EndRead, "endRead");
+          const { at } = g.v(PartEnd, "readEnd");
+
+          return r
+            .match(EndRead, {
+              child: sitting.child,
+              inputDigest,
+              part,
+              readAt,
+              stage: sitting.stage,
+            })
+            .match(PartEnd, { at, child: sitting.child, part, stage: sitting.stage })
+            .find({ at, inputDigest, part, readAt });
+        }),
+      "array",
+    )
+    .attach(
+      "endDurations",
+      (sitting) =>
+        g.query(delivery).rule((r) => {
+          const { micros, path } = g.v(EndDuration, "endDuration");
+
+          return r
+            .match(EndDuration, { child: sitting.child, micros, path, stage: sitting.stage })
+            .find({ micros, path });
+        }),
+      "array",
+    )
+    .attach(
+      "carried",
+      (sitting) =>
+        g
+          .query(delivery)
+          .rule((r) => {
+            const { at, child, package: pkg, path, stage } = g.v(ProcessedAttempt, "carried");
+
+            return r
+              .match(ProcessedAttempt, { at, child, package: pkg, path, stage })
+              .where(r.eq(child, sitting.child), r.eq(stage, sitting.stage))
+              .find({ at: r.max(at), child, package: pkg, path, stage });
+          })
+          .attach("processed", attempt.processed, "option")
+          .attach("save", submission.save, "option")
+          .attach("defaulted", submission.defaulted, "array")
+          .attach("single", attempt.single, "array")
+          .attach("multiple", attempt.multiple, "array")
+          .attach("ordered", attempt.ordered, "array")
+          .attach("record", attempt.record, "array")
+          .attach(
+            "count",
+            (carried) =>
+              g.query(delivery).rule((r) => {
+                const { at } = g.v(CountedAttempt, "countedCarried");
+
+                return r
+                  .match(CountedAttempt, {
+                    at,
+                    child: carried.child,
+                    package: carried.package,
+                    path: carried.path,
+                    stage: carried.stage,
+                  })
+                  .where(r.le(at, carried.at))
+                  .find({ count: r.count() });
+              }),
+            "array",
+          ),
+      "array",
+    );
+};

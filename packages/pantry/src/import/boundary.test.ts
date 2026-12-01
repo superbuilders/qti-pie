@@ -37,6 +37,7 @@ const xmlSide = [
   "cli.ts",
   "cli/*.ts",
   "export/compare.ts",
+  "export/element.ts",
   "export/package.ts",
   "export/render.ts",
   "import/context.ts",
@@ -80,6 +81,7 @@ const databaseSide = [
   "export/scan.ts",
   "grammar/*.ts",
   "import/refusal.ts",
+  "installations.ts",
   "package/refusal-origin.ts",
   "qti/*.ts",
   "qti/overlay-queries/*.ts",
@@ -192,6 +194,7 @@ const crossings: ByStep = [
   [
     "S11",
     [
+      "export/element.ts: #pantry/grammar/kinds.ts",
       "import/context.ts: #pantry/grammar/compose.ts",
       "import/fold.ts: #pantry/grammar/compose.ts",
       "import/fold.ts: #pantry/grammar/content.ts",

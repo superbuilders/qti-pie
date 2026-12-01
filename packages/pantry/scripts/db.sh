@@ -4,7 +4,7 @@
 #
 #   scripts/db.sh create    create the database from QTI_PIE_PG_TEMPLATE, owned by the migration identity
 #   scripts/db.sh migrate   grizzle migrate, then give each of this package's logins its local password
-#   scripts/db.sh reset     grizzle uninstall where the database exists, then create and migrate
+#   scripts/db.sh reset     grizzle uninstall where the database exists, drop it, then create and migrate
 #   scripts/db.sh drop      grizzle uninstall where the database exists, then drop it and the password directory
 #   scripts/db.sh check-clear  list the installation's roles and the database left on the server, read from the
 #                              server's catalog without connecting to the database; exit 1 if any, 2 if it cannot
@@ -131,7 +131,12 @@ create() {
 		echo "$QTI_PIE_PG_DATABASE: exists"
 		return
 	fi
-	as_owner postgres -c "CREATE DATABASE $QTI_PIE_PG_DATABASE OWNER $owner TEMPLATE $QTI_PIE_PG_TEMPLATE"
+	# The one creation of a database (plan-budget's src/database.ts): CREATE DATABASE, then the libraries every session
+	# preloads, which grizzle refuses a session without and CREATE … TEMPLATE never copies; each statement on its own.
+	local create preload
+	{ read -r create && read -r preload; } < <(node node_modules/@qti-pie/plan-budget/src/database.ts "$QTI_PIE_PG_DATABASE" "$owner" "$QTI_PIE_PG_TEMPLATE")
+	[ -n "$create" ] && [ -n "$preload" ] || { echo "$QTI_PIE_PG_DATABASE: the creation's statements were not given" >&2; exit 1; }
+	as_owner postgres -c "$create" -c "$preload"
 	echo "$QTI_PIE_PG_DATABASE: created"
 }
 
@@ -170,15 +175,22 @@ migrate() {
 	done
 }
 
-drop() {
+# The installation uninstalled where the database stands, then the database dropped, its sessions ended.
+dropped() {
 	! exists || as_migration uninstall
 	as_owner postgres -c "DROP DATABASE IF EXISTS $QTI_PIE_PG_DATABASE WITH (FORCE)"
+}
+
+drop() {
+	dropped
 	[[ -n "${QTI_PIE_PG_PASSWORD_COMMAND:-}" ]] || rm -rf "$QTI_PIE_PG_SECRETS"
 }
 
+# A fresh database every time: the one standing is dropped, so the new one passes through the one creation (create)
+# and carries what it sets, the libraries every session preloads among them, whatever the old one was made under.
 # Keeps the password files, which migrate sets on the new login roles.
 reset() {
-	! exists || as_migration uninstall
+	dropped
 	create
 	migrate
 }

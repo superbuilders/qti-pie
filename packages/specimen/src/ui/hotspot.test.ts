@@ -35,7 +35,7 @@
  * @module
  */
 import { assert, layer } from "@effect/vitest";
-import { Array as Arr, Context, Effect, Layer, Option, Schema } from "effect";
+import { Array as Arr, Context, Effect, Layer, Option } from "effect";
 import { cloneElement, isValidElement } from "react";
 import type { Responses as ResponseValues } from "@qti-pie/plate";
 import { renderersOf, standardRenderers } from "@qti-pie/plate/ui";
@@ -155,14 +155,8 @@ const step = <A>(name: string, run: () => Promise<A>): Effect.Effect<A, Hydratio
   Effect.tryPromise({ catch: (cause) => new HydrationFailure({ cause, step: name }), try: run });
 
 /**
- * An `identifier` response as the suite reads it: its identifiers, in order.
- */
-const IdentifierResponse = Schema.Struct({
-  values: Schema.Array(Schema.Struct({ value: Schema.String })),
-});
-
-/**
- * Read an example's response's identifiers from responses.
+ * Read an example's response's identifiers from responses: NULL as none, a single as its one, a
+ * container as its members in order; any other value, or none held, is the page's failure.
  *
  * @param example The example.
  * @param responses The responses.
@@ -171,11 +165,29 @@ const IdentifierResponse = Schema.Struct({
 const picksIn = (
   example: Example,
   responses: ResponseValues,
-): Effect.Effect<readonly string[], HydrationFailure> =>
-  Effect.mapError(
-    Schema.decodeUnknownEffect(IdentifierResponse)(responses[examples[example].response]),
-    (cause) => new HydrationFailure({ cause, step: "read the response's identifiers" }),
-  ).pipe(Effect.map(({ values }) => values.map(({ value }) => value)));
+): Effect.Effect<readonly string[], HydrationFailure> => {
+  const value = responses[examples[example].response];
+  const failed = Effect.fail(
+    new HydrationFailure({ cause: value, step: "read the response's identifiers" }),
+  );
+
+  switch (value?.kind) {
+    case "null": {
+      return Effect.succeed([]);
+    }
+    case "single": {
+      return value.base === "identifier" ? Effect.succeed([value.value]) : failed;
+    }
+    case "multiple":
+    case "ordered": {
+      return value.base === "identifier" ? Effect.succeed(value.values) : failed;
+    }
+    case "record":
+    case undefined: {
+      return failed;
+    }
+  }
+};
 
 /**
  * The responses each change wrote, in order, as their identifiers.

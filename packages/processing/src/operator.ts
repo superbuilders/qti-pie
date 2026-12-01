@@ -30,6 +30,7 @@
  * @module
  */
 import { invariant } from "#processing/invariant.ts";
+import type { Demand } from "#processing/run.ts";
 import { nullOf, sameValueType, valueTypeOf } from "#processing/value.ts";
 import type {
   BaseType,
@@ -228,9 +229,40 @@ export type EssayOperand =
   | { readonly kind: "none" };
 
 /**
- * A recorded operator as its module writes it: its operands and result type, and which operand is
- * the most its answer may score. A literal operand is checked by its `parse` at publication, as an
- * inline operator's is, and its value as written is carried into the demand.
+ * A grader's reply to a recorded operator's demand as its host records it: the score it gave and
+ * the feedback it wrote, empty where it wrote none.
+ */
+export interface RecordedReply {
+  readonly feedback: string;
+  readonly score: number;
+}
+
+/**
+ * Why a reply is a decline, each a fact of the reply its host can report: a score that is no finite
+ * number, or one outside the range its operator takes.
+ */
+export type DeclineReason = "not-finite" | "out-of-range";
+
+/**
+ * What a grader's reply is to a recorded operator: the value its place takes, which the run reads;
+ * or a decline, which is no input, so the demand keeps waiting.
+ */
+export type RecordedAnswer =
+  | { readonly kind: "decline"; readonly reason: DeclineReason }
+  | { readonly kind: "reply"; readonly value: Value };
+
+/**
+ * A recorded operator's reply rule: a grader's reply to one of its demands as the value its place
+ * takes, of the demand's result type, or the decline it is. The demand carries all the rule reads
+ * beside the reply: the operator's name, the most its answer may score and its answer's type.
+ */
+export type ReplyRule = (demand: Demand, reply: RecordedReply) => RecordedAnswer;
+
+/**
+ * A recorded operator as its module writes it: its operands and result type, which operand is the
+ * most its answer may score, and how a grader's reply becomes the value its place takes. A literal
+ * operand is checked by its `parse` at publication, as an inline operator's is, and its value as
+ * written is carried into the demand.
  */
 export interface RecordedOperator<
   Key extends OperatorKey,
@@ -257,6 +289,11 @@ export interface RecordedOperator<
    */
   readonly maximum: number | undefined;
   readonly operands: Operands;
+  /**
+   * A grader's reply as the value its place takes, or the decline it is: one home for the
+   * operator's reply rule, which every host's recorded reply goes through.
+   */
+  readonly reply: ReplyRule;
   readonly result: R;
 }
 
@@ -314,6 +351,10 @@ export interface RecordedEntry<Key extends OperatorKey = OperatorKey> {
    */
   readonly name: string;
   readonly operands: readonly OperandSpec[];
+  /**
+   * A grader's reply as the value its place takes, or its decline.
+   */
+  readonly reply: ReplyRule;
   readonly result: RecordedResult;
 }
 
@@ -526,5 +567,6 @@ export const recordedOperator = <
   maximum: operator.maximum,
   name: keyName(operator.key),
   operands: operator.operands,
+  reply: operator.reply,
   result: operator.result,
 });

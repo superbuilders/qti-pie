@@ -9,8 +9,9 @@ import { Option, Record as Rec } from "effect";
 import { interactionsIn, moduleSteps } from "#plate/model/interactions.ts";
 import type { Item, RecordDeclaration, ResponseDeclaration } from "#plate/model/item.ts";
 import type { SolutionRecord } from "#plate/model/record.ts";
-import { nullOf, nullRecord } from "#plate/model/values.ts";
-import type { RecordValue, Responses, Value } from "#plate/model/values.ts";
+import { nullOf } from "@qti-pie/processing/value.ts";
+import type { Null, RecordValue, Value } from "@qti-pie/processing/value.ts";
+import type { Responses } from "#plate/model/values.ts";
 import type { Accepted } from "#plate/validate/verdict.ts";
 
 /**
@@ -22,7 +23,7 @@ import type { Accepted } from "#plate/validate/verdict.ts";
  */
 const correctOf = (declaration: ResponseDeclaration): Value =>
   Option.getOrElse(declaration.correct, () =>
-    nullOf(declaration.baseType, declaration.cardinality),
+    nullOf({ base: declaration.baseType, cardinality: declaration.cardinality }),
   );
 
 /**
@@ -31,8 +32,10 @@ const correctOf = (declaration: ResponseDeclaration): Value =>
  * @param declaration The record response declaration.
  * @returns Its `qti-correct-response`, or the NULL record when it declares none.
  */
-const recordCorrectOf = (declaration: RecordDeclaration): RecordValue =>
-  Option.getOrElse(declaration.correct, () => nullRecord);
+const recordCorrectOf = (declaration: RecordDeclaration): Null | RecordValue =>
+  Option.getOrElse(declaration.correct, (): Null | RecordValue =>
+    nullOf({ cardinality: "record" }),
+  );
 
 /**
  * Give the values an item's interactions show for values by response: each response an interaction

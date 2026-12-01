@@ -20,6 +20,7 @@ import { createRoot } from "react-dom/client";
 import { heldOf } from "@qti-pie/plate/ui/client";
 import type { Held } from "@qti-pie/plate/ui/client";
 import type { MathfieldElement } from "mathlive";
+import { nullOf, single, textValue } from "@qti-pie/processing/value.ts";
 import { answering } from "#specimen/ui/answering.tsx";
 
 /**
@@ -86,18 +87,12 @@ const identifier = "RESPONSE";
  */
 const heldWith = (baseType: MathHostBaseType, text: string): Held =>
   heldOf({
-    [identifier]: {
-      baseType,
-      cardinality: "single",
-      values:
-        text === ""
-          ? []
-          : [
-              baseType === "integer"
-                ? { baseType, value: BigInt(text) }
-                : { baseType, value: text },
-            ],
-    },
+    [identifier]:
+      baseType === "string"
+        ? textValue(baseType, text)
+        : text === ""
+          ? nullOf({ base: baseType, cardinality: "single" })
+          : single(baseType, BigInt(text)),
   });
 
 /**
@@ -109,13 +104,16 @@ const heldWith = (baseType: MathHostBaseType, text: string): Held =>
  */
 const postedOf = (held: Held): string => {
   const value = held.responses[identifier];
-  const [single] = value === undefined || !("values" in value) ? [] : value.values;
 
-  if (single?.baseType === "string") {
-    return single.value;
+  if (value?.kind !== "single") {
+    return "";
   }
 
-  return single?.baseType === "integer" ? single.value.toString() : "";
+  if (value.base === "string") {
+    return value.value;
+  }
+
+  return value.base === "integer" ? value.value.toString() : "";
 };
 
 /**

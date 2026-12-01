@@ -11,6 +11,7 @@ import { valuesDigest } from "#processing/digest.ts";
 import { restartBudget } from "#processing/engine.ts";
 import { BrokenContractError } from "#processing/invariant.ts";
 import {
+  admitSave,
   completePendingWith,
   gradeAnswerWith,
   gradeSittingWith,
@@ -24,7 +25,7 @@ import type { CompiledItem } from "#processing/program.ts";
 import { takeWith } from "#processing/session.ts";
 import type { Take } from "#processing/session.ts";
 import { processingSeed } from "#processing/stream.ts";
-import { element, text } from "#processing/test/run.ts";
+import { element, floatReply, text } from "#processing/test/run.ts";
 import { container, isText, nullOf, single, textValue } from "#processing/value.ts";
 import type { Text, Value } from "#processing/value.ts";
 import type { Evaluation } from "#processing/run.ts";
@@ -675,6 +676,7 @@ const essayScore = recordedOperator({
     { form: "expression", name: "essay", type: { base: "string", cardinality: "single" } },
     { form: "expression", name: "maximum", type: { base: "float", cardinality: "single" } },
   ],
+  reply: floatReply,
   result: { base: "float", cardinality: "single" },
 });
 
@@ -1512,6 +1514,89 @@ describe("a sitting's admission", () => {
       test: simultaneous.ok ? simultaneous.value : assert.fail(simultaneous.refusal.detail),
     });
     assert.isTrue(!("failure" in graded) && graded.kind === "done");
+  });
+});
+
+describe("a save's admission", () => {
+  it("refuses a save for tier (a) alone (reading `response-limits`): a choice the interaction lists none of, and more than its max-choices, but never a min-choices under validate-responses' tier (b), which an answer of the same values meets", () => {
+    const item = requiredItem();
+    const saved = (pick: Value) =>
+      admitSave(
+        item,
+        fresh(noTake),
+        new Map<string, Value>([
+          ["HIDDEN", nullOf({ base: "identifier", cardinality: "single" })],
+          ["PICK", pick],
+        ]),
+      );
+    const codes = (pick: Value) => saved(pick).reasons.map((reason) => reason.code);
+
+    assert.deepStrictEqual(codes(container("multiple", "identifier", [word("A")])), []);
+    assert.deepStrictEqual(codes(container("multiple", "identifier", [word("Z")])), [
+      "unknownChoice",
+    ]);
+    assert.deepStrictEqual(codes(container("multiple", "identifier", [word("A"), word("Z")])), [
+      "unknownChoice",
+      "atMost",
+    ]);
+
+    const none = nullOf({ base: "identifier", cardinality: "multiple" });
+    assert.deepStrictEqual(codes(none), []);
+    const answered = gradeAnswerWith(table, {
+      answered: validatingMember(item),
+      context: new Map(),
+      evaluations: new Map(),
+      readAt: { microseconds: 2n },
+      responses: {
+        kind: "posted",
+        values: new Map<string, Value>([
+          ["HIDDEN", nullOf({ base: "identifier", cardinality: "single" })],
+          ["PICK", none],
+        ]),
+      },
+      session: fresh(noTake),
+    });
+    assert.deepStrictEqual(
+      "failure" in answered || answered.result.kind !== "refused"
+        ? undefined
+        : answered.result.admission.reasons.map((reason) => reason.code),
+      ["atLeast"],
+    );
+  });
+
+  it("reads its session's values in force, as an answer does: HIDDEN is hidden while FB is NULL and shown once the last processed attempt left FB open (§5.148)", () => {
+    const item = requiredItem();
+    const values = new Map<string, Value>([
+      ["HIDDEN", textValue("identifier", "B")],
+      ["PICK", container("multiple", "identifier", [word("A")])],
+    ]);
+
+    assert.deepStrictEqual(admitSave(item, fresh(noTake), values).hidden, ["HIDDEN"]);
+    assert.deepStrictEqual(
+      admitSave(
+        item,
+        {
+          ...fresh(noTake),
+          prior: {
+            at: { microseconds: 1n },
+            kind: "processed",
+            outcomes: new Map([["FB", textValue("identifier", "open")]]),
+          },
+        },
+        values,
+      ).hidden,
+      [],
+    );
+  });
+
+  it("holds a saved map to every declared response, as a posted one: a map missing one is a broken contract", () => {
+    assert.throws(() => {
+      admitSave(
+        requiredItem(),
+        fresh(noTake),
+        new Map([["PICK", nullOf({ base: "identifier", cardinality: "multiple" })]]),
+      );
+    }, BrokenContractError);
   });
 });
 

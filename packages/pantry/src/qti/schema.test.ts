@@ -5,7 +5,7 @@
  * every stored relation.
  */
 import { assert, describe, it } from "@effect/vitest";
-import type { Statement } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import { Predicate } from "effect";
 import * as install from "#pantry/grammar/install.ts";
 import * as attributes from "#pantry/qti/attributes.ts";
@@ -46,7 +46,7 @@ import { testLaws } from "#pantry/qti/tests.ts";
 /**
  * Each §C module composed so far, with the law array it exports, by the name §C gives it.
  */
-const composedLaws: readonly (readonly [string, readonly Statement[]])[] = [
+const composedLaws: readonly (readonly [string, readonly g.Statement[]])[] = [
   ["src/qti/node.ts nodeLaws", nodeLaws],
   ["src/qti/chardata.ts chardataLaws", chardataLaws],
   ["src/qti/attributes.ts attributeLaws", attributeLaws],
@@ -62,7 +62,7 @@ const composedLaws: readonly (readonly [string, readonly Statement[]])[] = [
   ["src/qti/data-ssml.ts dataSsmlLaws", dataSsmlLaws],
   [
     "src/qti/queries.ts queryLawsByName, the rules over the queries",
-    queryLawsByName.flatMap((byName: Readonly<Partial<Record<string, readonly Statement[]>>>) =>
+    queryLawsByName.flatMap((byName: Readonly<Partial<Record<string, readonly g.Statement[]>>>) =>
       Object.values(byName).flatMap((statements) => statements ?? []),
     ),
   ],
@@ -141,7 +141,7 @@ describe("qti/schema.ts, composed", () => {
   });
 
   it("holds each module's law array once, each statement once, and no other statement", () => {
-    const seen = new Map<Statement, string>();
+    const seen = new Map<g.Statement, string>();
     const repeats = composedLaws.flatMap(([module, laws]) =>
       laws.flatMap((law) => {
         const first = seen.get(law);
@@ -167,7 +167,7 @@ describe("qti/schema.ts, composed", () => {
   });
 
   it("declares no relation mutable", () => {
-    const statements: readonly Statement[] = Qti.statements;
+    const statements: readonly g.Statement[] = Qti.statements;
 
     assert.deepStrictEqual(
       statements.filter((statement) => statement.kind === "mutable"),

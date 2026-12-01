@@ -60,21 +60,7 @@
  * copy agrees with its source) hold by construction: the operand rows' existence and every copy are
  * containments.
  */
-import {
-  bits,
-  Bits,
-  check,
-  closedId,
-  contained,
-  generated,
-  law,
-  on,
-  relation,
-  select,
-  str,
-  Text,
-} from "@bjornpagen/grizzle";
-import type { RowScalars } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { Array as Arr, Option } from "effect";
 import { ncNamePattern } from "#pantry/grammar/domains.ts";
 import {
@@ -126,7 +112,7 @@ import { entryOf } from "#pantry/vocab/laws.ts";
  * none, which a collapsing type absorbs, or one brace of a braced reference. Exported for
  * `src/import/refusal.ts`, which names its pattern law.
  */
-export const Affix = law(entryOf("E1 derived"), str.regex("^(?:[\\t\\n\\r ]*|\\{|\\})$"));
+export const Affix = g.law(entryOf("E1 derived"), g.str.regex("^(?:[\\t\\n\\r ]*|\\{|\\})$"));
 
 /**
  * One expression element, keyed by its place: the processing language it is written in, the
@@ -134,12 +120,12 @@ export const Affix = law(entryOf("E1 derived"), str.regex("^(?:[\\t\\n\\r ]*|\\{
  * rules over the query `ExpressionNode` read (`#pantry/qti/overlay-queries/expression.ts`), and its
  * type is each placement's ({@link PlacedExpression}).
  */
-export const Expression = law(
+export const Expression = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "Expression",
     {
-      language: closedId(Language),
+      language: g.closedId(Language),
       package: PackageName,
       path: EntryPath,
       start: natural,
@@ -163,14 +149,14 @@ export const Expression = law(
  *   operand laws compare by subset: ∅ exactly for `qti-null`'s `any` base type and for an `unknown`
  *   cardinality.
  */
-export const PlacedExpression = law(
+export const PlacedExpression = g.law(
   entryOf("E1 derived"),
-  relation.generated(
+  g.relation.generated(
     "PlacedExpression",
     {
       assembly: EntryPath,
-      baseType: closedId(ValueBase),
-      cardinality: closedId(ValueCardinality),
+      baseType: g.closedId(ValueBase),
+      cardinality: g.closedId(ValueCardinality),
       instance: natural,
       package: PackageName,
       path: EntryPath,
@@ -178,13 +164,13 @@ export const PlacedExpression = law(
     },
     ["package", "assembly", "instance", "path", "start"],
     (r) => ({
-      baseTypeBit: law(
+      baseTypeBit: g.law(
         entryOf("E1 derived"),
-        generated(bits(ValueBase), ValueBaseBit.row(r.baseType)),
+        g.generated(g.bit(ValueBase), ValueBaseBit.row(r.baseType)),
       ),
-      cardinalityBit: law(
+      cardinalityBit: g.law(
         entryOf("E1 derived"),
-        generated(bits(ValueCardinality), ValueCardinalityBit.row(r.cardinality)),
+        g.generated(g.bit(ValueCardinality), ValueCardinalityBit.row(r.cardinality)),
       ),
     }),
   ),
@@ -196,12 +182,12 @@ export const PlacedExpression = law(
  * node's, which the rules over the query `ProcessingNode` read
  * (`#pantry/qti/overlay-queries/expression.ts`).
  */
-export const Processing = law(
+export const Processing = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "Processing",
     {
-      language: closedId(Language),
+      language: g.closedId(Language),
       package: PackageName,
       path: EntryPath,
       start: natural,
@@ -226,19 +212,19 @@ export const Processing = law(
  * `#pantry/import/names.ts`, which lists every such relation), until it is a query over
  * `Attribute`.
  */
-export const VariableRef = law(
+export const VariableRef = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "VariableRef",
     {
       after: Affix,
-      attribute: closedId(AttributeName),
+      attribute: g.closedId(AttributeName),
       before: Affix,
       identifier: QtiIdentifier,
-      language: closedId(Language),
+      language: g.closedId(Language),
       package: PackageName,
       path: EntryPath,
-      rootKind: closedId(NodeKind),
+      rootKind: g.closedId(NodeKind),
       start: natural,
     },
     ["package", "path", "start", "attribute"],
@@ -273,21 +259,21 @@ export const VariableRef = law(
  * matches the view `PlacedVariableRefNode` (`#pantry/qti/names.ts`), the placed reference beside
  * it.
  */
-export const PlacedVariableRef = law(
+export const PlacedVariableRef = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "PlacedVariableRef",
     {
       assembly: EntryPath,
-      attribute: closedId(AttributeName),
-      baseType: closedId(ValueBase),
-      cardinality: closedId(ValueCardinality),
+      attribute: g.closedId(AttributeName),
+      baseType: g.closedId(ValueBase),
+      cardinality: g.closedId(ValueCardinality),
       identifier: QtiIdentifier,
       instance: natural,
       package: PackageName,
       path: EntryPath,
-      resolution: closedId(ReferenceResolution),
-      rootKind: closedId(NodeKind),
+      resolution: g.closedId(ReferenceResolution),
+      rootKind: g.closedId(NodeKind),
       start: natural,
     },
     ["package", "assembly", "instance", "path", "start", "attribute"],
@@ -300,12 +286,12 @@ export const PlacedVariableRef = law(
  * ({@link PlacedExpression}), which its {@link LiteralTyped} is held to. The code its `base-type`
  * spells is its optional part, {@link LiteralTyped}.
  */
-export const Literal = law(
+export const Literal = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "Literal",
     {
-      baseType: closedId(ValueBase),
+      baseType: g.closedId(ValueBase),
       package: PackageName,
       path: EntryPath,
       start: natural,
@@ -322,22 +308,22 @@ export const Literal = law(
  * {@link Literal} holds. A base value whose `base-type` spells none has no row here, so no law
  * reads its text in a type it does not have, and AL1's value domain refuses its `base-type` alone.
  */
-export const LiteralTyped = law(
+export const LiteralTyped = g.law(
   entryOf("E1 derived"),
-  relation.generated(
+  g.relation.generated(
     "LiteralTyped",
     {
       package: PackageName,
       path: EntryPath,
       start: natural,
       text: LiteralText,
-      typeCode: closedId(BaseType),
+      typeCode: g.closedId(BaseType),
     },
     ["package", "path", "start"],
     (l) => ({
-      baseType: law(
+      baseType: g.law(
         entryOf("E1 derived"),
-        generated(closedId(ValueBase), ValueBaseOf.at("value", l.typeCode)),
+        g.generated(g.closedId(ValueBase), ValueBaseOf.at("value", l.typeCode)),
       ),
     }),
   ),
@@ -352,12 +338,12 @@ export const placedRelations = [PlacedExpression, PlacedVariableRef] as const;
 /**
  * A `VariableRef` row as a row check reads it.
  */
-type VariableRefRow = RowScalars<typeof VariableRef>;
+type VariableRefRow = g.RowScalars<typeof VariableRef>;
 
 /**
  * A `PlacedVariableRef` row as a row check reads it.
  */
-type PlacedVariableRefRow = RowScalars<typeof PlacedVariableRef>;
+type PlacedVariableRefRow = g.RowScalars<typeof PlacedVariableRef>;
 
 /**
  * The base types that say nothing: `any`, which passes every rule, and `unknown`.
@@ -367,13 +353,13 @@ export const silentBases = ["any", "unknown"] as const;
 /**
  * A braced reference's lexical form.
  */
-const bracedReference = Text.pattern<string>(`^\\{${ncNamePattern}\\}$`);
+const bracedReference = g.Text.pattern<string>(`^\\{${ncNamePattern}\\}$`);
 
 /**
  * A float literal that is also a name, which a float-or-reference attribute reads as the literal:
  * the union's first member, `xs:double`, takes it (XML Schema Part 2, 4.1.2.3).
  */
-const floatName = Text.pattern("^[\\t\\n\\r ]*(?:INF|NaN)[\\t\\n\\r ]*$");
+const floatName = g.Text.pattern("^[\\t\\n\\r ]*(?:INF|NaN)[\\t\\n\\r ]*$");
 
 /**
  * The kinds whose references stand in place of a float literal: the kinds of `ReferenceBase`'s
@@ -393,22 +379,25 @@ const referringKinds = [...new Set(processingReferences.map(({ kind }) => kind))
  * `VariableRef`. A value of a literal-or-reference union is a reference only where it spells a
  * name: an NCName, bare (and no float literal on a float's attribute), or a braced one.
  */
-const references = select(Attribute, (a) =>
-  a.and(
+const references = g.select(Attribute, (a) =>
+  a.and([
     a.in(a.kind, referringKinds),
-    a.eq(Bits.subset(Bits.singleton(a.name), VariableReference.row(a.kind)), true),
-    a.or(
-      a.and(
+    a.eq(g.Bit.subset(g.Bit.singleton(a.name), VariableReference.row(a.kind)), true),
+    a.or([
+      a.and([
         a.eq(VariableReference.at("spelling", a.kind, a.name), "bare"),
-        Text.matches(a.lexical, namingPattern),
-        a.or(a.not(a.in(a.kind, floatReferenceKinds)), a.not(Text.matches(a.lexical, floatName))),
-      ),
-      a.and(
+        g.Text.matches(a.lexical, namingPattern),
+        a.or([
+          a.not(a.in(a.kind, floatReferenceKinds)),
+          a.not(g.Text.matches(a.lexical, floatName)),
+        ]),
+      ]),
+      a.and([
         a.eq(VariableReference.at("spelling", a.kind, a.name), "braced"),
-        Text.matches(a.lexical, bracedReference),
-      ),
-    ),
-  ),
+        g.Text.matches(a.lexical, bracedReference),
+      ]),
+    ]),
+  ]),
 );
 
 /**
@@ -421,13 +410,13 @@ const references = select(Attribute, (a) =>
  * @returns The predicate.
  */
 const splitsAName = (v: VariableRefRow) =>
-  v.and(
-    Text.matches(v.identifier, namePattern),
-    v.or(
-      v.and(Text.matches(v.before, spacePattern), Text.matches(v.after, spacePattern)),
-      v.and(v.eq(v.before, "{"), v.eq(v.after, "}")),
-    ),
-  );
+  v.and([
+    g.Text.matches(v.identifier, namePattern),
+    v.or([
+      v.and([g.Text.matches(v.before, spacePattern), g.Text.matches(v.after, spacePattern)]),
+      v.and([v.eq(v.before, "{"), v.eq(v.after, "}")]),
+    ]),
+  ]);
 
 /**
  * The literal stand-ins that may name any item variable, of any kind, built-in or declared: an
@@ -487,8 +476,8 @@ const builtInRoots: ReadonlyMap<(typeof NodeKind.handles)[number], readonly stri
  */
 const namesNoBuiltIn = (v: PlacedVariableRefRow) =>
   v.and(
-    ...[...builtInRoots].map(([root, names]) =>
-      v.or(v.ne(v.rootKind, root), v.not(v.in(v.identifier, names))),
+    [...builtInRoots].map(([root, names]) =>
+      v.or([v.ne(v.rootKind, root), v.not(v.in(v.identifier, names))]),
     ),
   );
 
@@ -513,29 +502,29 @@ const namesNoBuiltIn = (v: PlacedVariableRefRow) =>
  * @returns The predicate.
  */
 const resolvedType = (v: PlacedVariableRefRow) =>
-  v.or(
+  v.or([
     v.eq(v.resolution, "declared"),
-    v.and(
+    v.and([
       v.eq(v.resolution, "builtIn"),
       v.or(
-        ...builtIns.map(({ baseType, cardinality, root, variable }) =>
-          v.and(
+        builtIns.map(({ baseType, cardinality, root, variable }) =>
+          v.and([
             v.eq(v.rootKind, root),
             v.eq(v.identifier, variable),
             v.eq(v.baseType, baseType),
             v.eq(v.cardinality, cardinality),
-          ),
+          ]),
         ),
       ),
-    ),
+    ]),
     v.eq(v.resolution, "read"),
-    v.and(
+    v.and([
       v.eq(v.resolution, "unresolved"),
       namesNoBuiltIn(v),
       v.eq(v.baseType, "unknown"),
       v.eq(v.cardinality, "unknown"),
-    ),
-  );
+    ]),
+  ]);
 
 /**
  * The kinds that map a response through a table of its declaration: a map response, through its
@@ -594,78 +583,84 @@ export const builtInResponses = builtIns.filter(
  */
 export const expressionLawsByName = {
   "E1 derived": declared("E1 derived", [
-    contained(
-      on(
-        select(Node, (n) => n.in(n.kind, expressionKinds)),
+    g.contained(
+      g.on(
+        g.select(Node, (n) => n.in(n.kind, expressionKinds)),
         "package",
         "path",
         "start",
       ),
-      on(Expression, "package", "path", "start"),
+      g.on(Expression, "package", "path", "start"),
     ),
-    contained(on(Expression, "package", "path", "start"), on(Node, "package", "path", "start")),
-    contained(
-      on(
-        select(Node, (n) => n.in(n.kind, ruleKindHandles)),
+    g.contained(
+      g.on(Expression, "package", "path", "start"),
+      g.on(Node, "package", "path", "start"),
+    ),
+    g.contained(
+      g.on(
+        g.select(Node, (n) => n.in(n.kind, ruleKindHandles)),
         "package",
         "path",
         "start",
       ),
-      on(Processing, "package", "path", "start"),
+      g.on(Processing, "package", "path", "start"),
     ),
-    contained(on(Processing, "package", "path", "start"), on(Node, "package", "path", "start")),
-    contained(
-      on(references, "package", "path", "start", "name"),
-      on(VariableRef, "package", "path", "start", "attribute"),
+    g.contained(
+      g.on(Processing, "package", "path", "start"),
+      g.on(Node, "package", "path", "start"),
     ),
-    contained(
-      on(VariableRef, "package", "path", "start", "attribute"),
-      on(Attribute, "package", "path", "start", "name"),
+    g.contained(
+      g.on(references, "package", "path", "start", "name"),
+      g.on(VariableRef, "package", "path", "start", "attribute"),
     ),
-    contained(
-      on(VariableRef, "package", "path", "rootKind"),
-      on(Document, "package", "path", "rootKind"),
+    g.contained(
+      g.on(VariableRef, "package", "path", "start", "attribute"),
+      g.on(Attribute, "package", "path", "start", "name"),
     ),
-    check("E1_derived", VariableRef, splitsAName),
-    contained(
-      on(PlacedVariableRef, "package", "assembly", "rootKind"),
-      on(Document, "package", "path", "rootKind"),
+    g.contained(
+      g.on(VariableRef, "package", "path", "rootKind"),
+      g.on(Document, "package", "path", "rootKind"),
     ),
-    check("E1_derived", PlacedVariableRef, resolvedType),
-    contained(
-      on(
-        select(Node, (n) => n.eq(n.kind, "qti-base-value")),
+    g.check("E1_derived", VariableRef, splitsAName),
+    g.contained(
+      g.on(PlacedVariableRef, "package", "assembly", "rootKind"),
+      g.on(Document, "package", "path", "rootKind"),
+    ),
+    g.check("E1_derived", PlacedVariableRef, resolvedType),
+    g.contained(
+      g.on(
+        g.select(Node, (n) => n.eq(n.kind, "qti-base-value")),
         "package",
         "path",
         "start",
         "stringValue",
       ),
-      on(Literal, "package", "path", "start", "text"),
+      g.on(Literal, "package", "path", "start", "text"),
     ),
-    contained(
-      on(LiteralTyped, "package", "path", "start", "text", "baseType"),
-      on(Literal, "package", "path", "start", "text", "baseType"),
+    g.contained(
+      g.on(LiteralTyped, "package", "path", "start", "text", "baseType"),
+      g.on(Literal, "package", "path", "start", "text", "baseType"),
     ),
   ]),
   "Literal lexical": declared("Literal lexical", [
-    check("Literal_lexical", LiteralTyped, (l) =>
-      Text.matches(l.text, BaseTypePattern.at("pattern", l.typeCode)),
+    g.check("Literal_lexical", LiteralTyped, (l) =>
+      g.Text.matches(l.text, BaseTypePattern.at("pattern", l.typeCode)),
     ),
   ]),
   "Reference type": declared("Reference type", [
-    check("Reference_type", PlacedVariableRef, (v) =>
-      v.or(
+    g.check("Reference_type", PlacedVariableRef, (v) =>
+      v.or([
         v.eq(v.attribute, "identifier"),
         v.ne(v.resolution, "builtIn"),
-        v.and(
+        v.and([
           v.in(
             v.attribute,
             anyKindStandIns.map(({ attribute }) => attribute),
           ),
           v.eq(v.baseType, "integer"),
           v.eq(v.cardinality, "single"),
-        ),
-      ),
+        ]),
+      ]),
     ),
   ]),
 } as const;

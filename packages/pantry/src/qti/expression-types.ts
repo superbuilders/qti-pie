@@ -19,7 +19,7 @@
  * (C8), from {@link rootKinds}, whose membership is `Logic.in`, so these sets are lists, never
  * installed.
  */
-import { closed, closedId, str } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 
 import { openDomain } from "#pantry/grammar/attributes.ts";
 import type { Kind } from "#pantry/grammar/compose.ts";
@@ -63,31 +63,31 @@ import {
 /**
  * The `ValueBase` roster: the base types an expression's value is typed with (`valueBases`).
  */
-export const ValueBase = closed.ordered("ValueBase", valueBases);
+export const ValueBase = g.closed.ordered("ValueBase", valueBases);
 
 /**
  * The `ValueCardinality` roster: the cardinalities an expression's value is typed with.
  */
-export const ValueCardinality = closed.ordered("ValueCardinality", valueCardinalities);
+export const ValueCardinality = g.closed.ordered("ValueCardinality", valueCardinalities);
 
 /**
  * The `Language` roster: the processing language an expression or a rule is written in.
  */
-export const Language = closed.ordered("Language", languages);
+export const Language = g.closed.ordered("Language", languages);
 
 /**
  * The `ReferenceResolution` roster: how a processing reference names its variable (named apart
  * from RG4's per-reference `Resolution` family).
  */
-export const ReferenceResolution = closed.ordered("ReferenceResolution", resolutions);
+export const ReferenceResolution = g.closed.ordered("ReferenceResolution", resolutions);
 
 /**
  * `ValueBaseBit`: the diagonal of `ValueBase` without `any`, so `ValueBaseBit.row(b)` is the
  * operand bit of base type b: {b}, and ∅ for `qti-null`'s `any`.
  */
-export const ValueBaseBit = closed.relation(
+export const ValueBaseBit = g.closed.relation(
   "ValueBaseBit",
-  { base: closedId(ValueBase), bit: closedId(ValueBase) },
+  { base: g.closedId(ValueBase), bit: g.closedId(ValueBase) },
   ["base", "bit"],
   valueBases.filter((base) => base !== "any").map((base) => ({ base, bit: base })),
 );
@@ -96,9 +96,9 @@ export const ValueBaseBit = closed.relation(
  * `ValueCardinalityBit`: the diagonal of `ValueCardinality` without `unknown`, so an operand of no
  * known cardinality sets no bit.
  */
-export const ValueCardinalityBit = closed.relation(
+export const ValueCardinalityBit = g.closed.relation(
   "ValueCardinalityBit",
-  { bit: closedId(ValueCardinality), cardinality: closedId(ValueCardinality) },
+  { bit: g.closedId(ValueCardinality), cardinality: g.closedId(ValueCardinality) },
   ["cardinality", "bit"],
   valueCardinalities
     .filter((cardinality) => cardinality !== "unknown")
@@ -109,9 +109,9 @@ export const ValueCardinalityBit = closed.relation(
  * `ValueBaseOf`: base type → value, each declaration base type as the expression-typing base type
  * a reference to its variable has.
  */
-export const ValueBaseOf = closed.relation(
+export const ValueBaseOf = g.closed.relation(
   "ValueBaseOf",
-  { baseType: closedId(BaseType), value: closedId(ValueBase) },
+  { baseType: g.closedId(BaseType), value: g.closedId(ValueBase) },
   ["baseType"],
   BaseType.handles.map((baseType) => ({ baseType, value: valueBaseOf(baseType) })),
 );
@@ -120,9 +120,9 @@ export const ValueBaseOf = closed.relation(
  * `ValueCardinalityOf`: cardinality → value, each declaration cardinality as its expression-typing
  * code, itself where `ValueCardinality` spells it.
  */
-export const ValueCardinalityOf = closed.relation(
+export const ValueCardinalityOf = g.closed.relation(
   "ValueCardinalityOf",
-  { cardinality: closedId(Cardinality), value: closedId(ValueCardinality) },
+  { cardinality: g.closedId(Cardinality), value: g.closedId(ValueCardinality) },
   ["cardinality"],
   Cardinality.handles.map((cardinality) => ({
     cardinality,
@@ -238,9 +238,9 @@ const patternOfBaseType = (baseType: (typeof BaseType.handles)[number]): string 
  * `qti-value` text (`Typed_value`), Q5.11's map keys and this module's `qti-base-value` text
  * (`Literal_lexical`) are judged by it, one language per base type.
  */
-export const BaseTypePattern = closed.relation(
+export const BaseTypePattern = g.closed.relation(
   "BaseTypePattern",
-  { baseType: closedId(BaseType), pattern: str.pattern },
+  { baseType: g.closedId(BaseType), pattern: g.str.pattern },
   ["baseType"],
   BaseType.handles.map((baseType) => ({ baseType, pattern: patternOfBaseType(baseType) })),
 );
@@ -249,9 +249,9 @@ export const BaseTypePattern = closed.relation(
  * `OperandBase`: the set of (kind, base) where an operand of an expression of the kind may be of
  * the base type, `unknown` always among them (P23).
  */
-export const OperandBase = closed.relation(
+export const OperandBase = g.closed.relation(
   "OperandBase",
-  { base: closedId(ValueBase), kind: closedId(NodeKind) },
+  { base: g.closedId(ValueBase), kind: g.closedId(NodeKind) },
   ["kind", "base"],
   operandBaseRows(typings).map(({ base, kind }) => ({ base, kind: kindOf(kind) })),
 );
@@ -259,9 +259,9 @@ export const OperandBase = closed.relation(
 /**
  * `LeadCardinality`: the set of (kind, cardinality) an expression's first operand may have (P23).
  */
-export const LeadCardinality = closed.relation(
+export const LeadCardinality = g.closed.relation(
   "LeadCardinality",
-  { cardinality: closedId(ValueCardinality), kind: closedId(NodeKind) },
+  { cardinality: g.closedId(ValueCardinality), kind: g.closedId(NodeKind) },
   ["kind", "cardinality"],
   placeCardinalityRows(typings, "lead").map(({ cardinality, kind }) => ({
     cardinality,
@@ -272,9 +272,9 @@ export const LeadCardinality = closed.relation(
 /**
  * `TailCardinality`: the set of (kind, cardinality) an expression's later operands may have (P23).
  */
-export const TailCardinality = closed.relation(
+export const TailCardinality = g.closed.relation(
   "TailCardinality",
-  { cardinality: closedId(ValueCardinality), kind: closedId(NodeKind) },
+  { cardinality: g.closedId(ValueCardinality), kind: g.closedId(NodeKind) },
   ["kind", "cardinality"],
   placeCardinalityRows(typings, "tail").map(({ cardinality, kind }) => ({
     cardinality,
@@ -285,9 +285,9 @@ export const TailCardinality = closed.relation(
 /**
  * `ResultBase`: the set of (kind, base) an expression of the kind may be typed with.
  */
-export const ResultBase = closed.relation(
+export const ResultBase = g.closed.relation(
   "ResultBase",
-  { base: closedId(ValueBase), kind: closedId(NodeKind) },
+  { base: g.closedId(ValueBase), kind: g.closedId(NodeKind) },
   ["kind", "base"],
   resultBaseRows(typings).map(({ base, kind }) => ({ base, kind: kindOf(kind) })),
 );
@@ -295,9 +295,9 @@ export const ResultBase = closed.relation(
 /**
  * `ResultCardinality`: the set of (kind, cardinality) an expression of the kind may be typed with.
  */
-export const ResultCardinality = closed.relation(
+export const ResultCardinality = g.closed.relation(
   "ResultCardinality",
-  { cardinality: closedId(ValueCardinality), kind: closedId(NodeKind) },
+  { cardinality: g.closedId(ValueCardinality), kind: g.closedId(NodeKind) },
   ["kind", "cardinality"],
   resultCardinalityRows(typings).map(({ cardinality, kind }) => ({
     cardinality,
@@ -310,12 +310,12 @@ export const ResultCardinality = closed.relation(
  * may name, by the attribute, a variable of that declaration kind ({@link referenceDeclarations}:
  * each processing element's `identifier`; a literal's stand-in is P24's, `ReferenceBase`'s).
  */
-export const ReferenceDeclaration = closed.relation(
+export const ReferenceDeclaration = g.closed.relation(
   "ReferenceDeclaration",
   {
-    attribute: closedId(AttributeName),
-    declaration: closedId(DeclarationKind),
-    kind: closedId(NodeKind),
+    attribute: g.closedId(AttributeName),
+    declaration: g.closedId(DeclarationKind),
+    kind: g.closedId(NodeKind),
   },
   ["kind", "attribute", "declaration"],
   referenceDeclarations.flatMap(({ declarations, kind }) =>
@@ -327,9 +327,9 @@ export const ReferenceDeclaration = closed.relation(
  * `ReferenceBase`: (kind, attribute) → base, the base type a variable named in place of a literal
  * must have, single (P24).
  */
-export const ReferenceBase = closed.relation(
+export const ReferenceBase = g.closed.relation(
   "ReferenceBase",
-  { attribute: closedId(AttributeName), base: closedId(ValueBase), kind: closedId(NodeKind) },
+  { attribute: g.closedId(AttributeName), base: g.closedId(ValueBase), kind: g.closedId(NodeKind) },
   ["kind", "attribute"],
   referenceBaseRows(processingReferences).map(({ attribute, base, kind }) => ({
     attribute: nameOf(attribute),

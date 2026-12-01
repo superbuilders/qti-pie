@@ -18,8 +18,6 @@ export default toolchain({
   rejected: {
     diagnostics: {},
     rules: {
-      "jsdoc/check-tag-names":
-        "The preset loads no jsdoc plugin, so the rule runs nowhere and the tag names a limit's evidence takes (@limitKind and the indefensible-numbers skill's others) go unchecked by lint. The toolchain loads the plugin with those tags defined in the bump PIN 3 names, and that repin takes this rejection out.",
       "jsx-a11y/prefer-tag-over-role":
         "plate's role=group, status and textbox sit on inline, composite-widget and formatted-review containers, where the suggested elements (fieldset, output, input) are block-level or plain-text and change markup validity, hydration, layout or content (edullm-bd, 2026-11-28). Bringing it back needs the owner.",
       "promise/prefer-await-to-then":

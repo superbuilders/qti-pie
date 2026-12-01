@@ -29,8 +29,10 @@
 import { censusOperators } from "#processing/alpha/operators/outside-graders.census.ts";
 import { invariant } from "#processing/invariant.ts";
 import { recordedOperator } from "#processing/operator.ts";
-import type { RecordedEntry, RecordedResult } from "#processing/operator.ts";
-import type { ValueType } from "#processing/value.ts";
+import type { RecordedEntry, RecordedResult, ReplyRule } from "#processing/operator.ts";
+import type { Demand } from "#processing/run.ts";
+import { recordOf, single, textValue } from "#processing/value.ts";
+import type { RecordField, Value, ValueType } from "#processing/value.ts";
 
 /**
  * An answer that is a score.
@@ -41,29 +43,6 @@ const floatScore = { base: "float", cardinality: "single" } as const satisfies V
  * An answer that is a record of a score and its feedback.
  */
 const recordReply = { cardinality: "record" } as const satisfies ValueType;
-
-/**
- * An instance of the family: an outside grader keyed by the SHA-256 of its URL, under a generic
- * name, its answer of a type.
- *
- * @param digest - The SHA-256 of its `definition`'s UTF-8 bytes, in lowercase hex.
- * @param name - Its generic name, which every message and demand carries.
- * @param result - Its answer's type.
- * @returns Its entry.
- */
-export const outsideGrader = (
-  digest: string,
-  name: string,
-  result: RecordedResult,
-): RecordedEntry =>
-  recordedOperator({
-    essay: { kind: "none" },
-    handoff: false,
-    key: { digest, kind: "sha256", name },
-    maximum: undefined,
-    operands: [],
-    result,
-  });
 
 /**
  * Every outside grader keyed by its URL: each instance's digest, name and answer type. TimeBack's
@@ -649,47 +628,6 @@ const instances: readonly (readonly [string, string, RecordedResult])[] = [
 ];
 
 /**
- * The family's instances keyed by URL, in the order above.
- */
-export const outsideGraders: readonly RecordedEntry[] = instances.map(([digest, name, result]) =>
-  outsideGrader(digest, name, result),
-);
-
-/**
- * FRQGraderScore's class.
- */
-export const frqGraderScoreClass = "com.alpha-1edtech.FRQGraderScore";
-
-/**
- * AsyncScore's class.
- */
-export const asyncScoreClass = "com.alpha-1edtech.AsyncScore";
-
-/**
- * FRQGraderScore's entry: the free-response grader's score, a float, keyed by its class.
- */
-export const frqGraderScoreOperator = recordedOperator({
-  essay: { kind: "none" },
-  handoff: false,
-  key: { class: frqGraderScoreClass, kind: "class" },
-  maximum: undefined,
-  operands: [],
-  result: floatScore,
-});
-
-/**
- * AsyncScore's entry: a hand-off of every attempt to the grader at its URL, keyed by its class.
- */
-export const asyncScoreOperator = recordedOperator({
-  essay: { kind: "none" },
-  handoff: true,
-  key: { class: asyncScoreClass, kind: "class" },
-  maximum: undefined,
-  operands: [],
-  result: floatScore,
-});
-
-/**
  * Each outside grader's scale, by the name its demands carry: what its score is out of as its
  * contract states it (the census row's `scale`, GRADER-FAMILY's registry), 1 or 100. Every
  * instance of the family has its census row (`outside-graders.census.test.ts` holds both ways), so
@@ -727,3 +665,127 @@ const scales: ReadonlyMap<string, 1 | 100> = (() => {
  * @returns Its scale; 1, the family's, for a name no grader carries.
  */
 export const graderScale = (operator: string): 1 | 100 => scales.get(operator) ?? 1;
+
+/**
+ * A score as the item's rules read it: the grader's score held to [0, the grader's own scale] (its
+ * contract's, {@link graderScale}), NaN as 0. A score within its grader's contract is unchanged; an
+ * 85 from a grader out of 1 is 1, so no reply puts SCORE past what the item's rules scale it to.
+ * Held, not rescaled: every rule TimeBack's items write on such a SCORE compares it with 1 or less
+ * (`SCORE >= 1`, `SCORE > 0`), and a held score passes each exactly where the old service's raw one
+ * did.
+ *
+ * @param score - The grader's score, as `Number` reads it.
+ * @param scale - The grader's scale.
+ * @returns The score the rules read.
+ */
+export const onScale = (score: number, scale: number): number =>
+  Number.isNaN(score) ? 0 : Math.min(Math.max(score, 0), scale);
+
+/**
+ * The value an outside grader's operator takes: a score held to the grader's own scale
+ * ({@link onScale}) as its demanded type has it, and where that is a record, its `SCORE` and, where
+ * the grader wrote some text, its `FEEDBACK` and `feedback` that text, both names the live items
+ * read. No verdict of the host's stands in for a text the grader did not write: the reply's
+ * correctness is the item's alone (`timeBackSummary`).
+ *
+ * @param demand - The operator's demand.
+ * @param score - The score, as `Number` reads the grader's.
+ * @param feedback - The grader's own text, none where it wrote none (or wrote the empty text).
+ * @returns The value.
+ */
+export const graderValue = (demand: Demand, score: number, feedback: string | undefined): Value => {
+  const scored = single("float", onScale(score, graderScale(demand.operator)));
+  if (demand.result.cardinality !== "record") {
+    return scored;
+  }
+
+  const text = feedback === undefined ? undefined : textValue("string", feedback);
+  const fields: RecordField[] = [{ name: "SCORE", value: scored }];
+  if (text?.kind === "single") {
+    fields.push({ name: "FEEDBACK", value: text }, { name: "feedback", value: text });
+  }
+
+  return recordOf(fields);
+};
+
+/**
+ * Every outside grader's reply rule: a recorded reply as the value {@link graderValue} gives its
+ * score and feedback, never a decline. An outside grader never leaves an attempt unscored: a score
+ * outside its scale is held to it, and one that is no number reads as 0, as the old service read
+ * it.
+ *
+ * @param demand - The operator's demand.
+ * @param reply - The grader's recorded reply.
+ * @returns The value its place takes.
+ */
+const graderReply: ReplyRule = (demand, { feedback, score }) => ({
+  kind: "reply",
+  value: graderValue(demand, score, feedback),
+});
+
+/**
+ * An instance of the family: an outside grader keyed by the SHA-256 of its URL, under a generic
+ * name, its answer of a type.
+ *
+ * @param digest - The SHA-256 of its `definition`'s UTF-8 bytes, in lowercase hex.
+ * @param name - Its generic name, which every message and demand carries.
+ * @param result - Its answer's type.
+ * @returns Its entry.
+ */
+export const outsideGrader = (
+  digest: string,
+  name: string,
+  result: RecordedResult,
+): RecordedEntry =>
+  recordedOperator({
+    essay: { kind: "none" },
+    handoff: false,
+    key: { digest, kind: "sha256", name },
+    maximum: undefined,
+    operands: [],
+    reply: graderReply,
+    result,
+  });
+
+/**
+ * The family's instances keyed by URL, in the order above.
+ */
+export const outsideGraders: readonly RecordedEntry[] = instances.map(([digest, name, result]) =>
+  outsideGrader(digest, name, result),
+);
+
+/**
+ * FRQGraderScore's class.
+ */
+export const frqGraderScoreClass = "com.alpha-1edtech.FRQGraderScore";
+
+/**
+ * AsyncScore's class.
+ */
+export const asyncScoreClass = "com.alpha-1edtech.AsyncScore";
+
+/**
+ * FRQGraderScore's entry: the free-response grader's score, a float, keyed by its class.
+ */
+export const frqGraderScoreOperator = recordedOperator({
+  essay: { kind: "none" },
+  handoff: false,
+  key: { class: frqGraderScoreClass, kind: "class" },
+  maximum: undefined,
+  operands: [],
+  reply: graderReply,
+  result: floatScore,
+});
+
+/**
+ * AsyncScore's entry: a hand-off of every attempt to the grader at its URL, keyed by its class.
+ */
+export const asyncScoreOperator = recordedOperator({
+  essay: { kind: "none" },
+  handoff: true,
+  key: { class: asyncScoreClass, kind: "class" },
+  maximum: undefined,
+  operands: [],
+  reply: graderReply,
+  result: floatScore,
+});

@@ -1,10 +1,11 @@
 /**
  * The scoring law (the ruling of 2026-11-28: partial credit is kept and is declared by the item
  * alone; the grader infers, defaults and patches none): an item declares its response processing
- * (QTI 3.0.1 §5.113); a scored item declares a single numeric SCORE with a `normal-maximum` above 0
- * (§5.108), the one source of its credit, and bounds every mapping within it (§5.83); a multi-part
- * item writes inline rules that read every part; and a score the scoring reaches outside [0,
- * normal-maximum] is a failure, never a grade.
+ * (QTI 3.0.1 §5.113); a scored item declares a single numeric SCORE; a partial-capable one declares
+ * its maximum above 0, SCORE's `normal-maximum` (§5.108) or MAXSCORE's default (§4.5, reading
+ * `declared-maximum`), the one source of its credit, and bounds every mapping within it (§5.83); a
+ * multi-part item writes inline rules that read every part; and a score the scoring reaches
+ * outside [0, maximum] is a failure, never a grade.
  */
 import { assert, describe, it } from "@effect/vitest";
 import { compileItemOver } from "#processing/compile/document.ts";
@@ -14,7 +15,8 @@ import { alphaDefinitionPrefix, recordedOperator } from "#processing/operator.ts
 import type { CustomOperator } from "#processing/operator.ts";
 import { operatorTable } from "#processing/operators/table.ts";
 import { processingSeed } from "#processing/stream.ts";
-import { element, text } from "#processing/test/run.ts";
+import { everyMember } from "#processing/test/exhausted.ts";
+import { element, floatReply, text } from "#processing/test/run.ts";
 import { textValue } from "#processing/value.ts";
 import type { Value } from "#processing/value.ts";
 import type { XmlElement } from "#processing/xml.ts";
@@ -177,6 +179,7 @@ const wholeItemScore = recordedOperator({
   key: { definition: `${alphaDefinitionPrefix}test-whole`, kind: "uri" },
   maximum: undefined,
   operands: [],
+  reply: floatReply,
   result: { base: "float", cardinality: "single" },
 });
 
@@ -191,6 +194,7 @@ const partScore = recordedOperator({
   operands: [
     { form: "expression", name: "essay", type: { base: "string", cardinality: "single" } },
   ],
+  reply: floatReply,
   result: { base: "float", cardinality: "single" },
 });
 
@@ -311,6 +315,119 @@ const gatedOf = (gated: boolean): string => {
       ],
     ),
   );
+};
+
+/**
+ * What the MAXSCORE tests are checked against: QTI 3.0.1's OutcomeDeclaration, "Items that declare
+ * a maximum score (in multiple response choice interactions, for example) should do so by declaring
+ * the MAXSCORE variable. MAXSCORE MUST be a float.", and §5.108's `normal-maximum`, read by reading
+ * `declared-maximum`: an item's declared maximum is SCORE's `normal-maximum` or, failing that, the
+ * default of a single float MAXSCORE whose `qti-default-value` is a finite constant above 0; where
+ * both are declared, `normal-maximum` governs, whatever MAXSCORE says; a partial-capable item
+ * declares one; an all-or-nothing item's maximum is the constant it awards, which MAXSCORE neither
+ * bounds nor refuses. The two-part item the space compiles earns 2 at its key, so a declared
+ * maximum above 2 is one no candidate can earn, refused `key-short` (METIS-CARRY's G17).
+ */
+const maxScoreOracle =
+  "QTI 3.0.1 ASI §4.5 OutcomeDeclaration (MAXSCORE, a float, declares an item's maximum score) and §5.108 (normal-maximum), reading `declared-maximum`; G17, a maximum the key does not earn is key-short";
+
+/**
+ * MAXSCORE as an item may declare it: its cardinality, base type and default, none where it
+ * writes no `qti-default-value`; and the maximum it declares by the oracle, none where it declares
+ * none.
+ */
+interface MaxScoreForm {
+  readonly base: string;
+  readonly cardinality: string;
+  readonly declares: number | undefined;
+  readonly written: string | undefined;
+}
+
+/**
+ * The MAXSCORE declarations the tests cover, by what each is: the two that declare a maximum (2
+ * and 4), and each way a MAXSCORE declares none (not a float, not single, a default of 0, below 0
+ * or infinite, no default).
+ */
+const maxScoreForms: Readonly<Record<string, MaxScoreForm>> = {
+  container: { base: "float", cardinality: "multiple", declares: undefined, written: "2" },
+  four: { base: "float", cardinality: "single", declares: 4, written: "4" },
+  infinite: { base: "float", cardinality: "single", declares: undefined, written: "INF" },
+  integer: { base: "integer", cardinality: "single", declares: undefined, written: "2" },
+  negative: { base: "float", cardinality: "single", declares: undefined, written: "-1" },
+  noDefault: { base: "float", cardinality: "single", declares: undefined, written: undefined },
+  two: { base: "float", cardinality: "single", declares: 2, written: "2" },
+  zero: { base: "float", cardinality: "single", declares: undefined, written: "0" },
+};
+
+/**
+ * MAXSCORE declared in a form.
+ *
+ * @param form - The form.
+ * @returns Its declaration.
+ */
+const maxScoreOf = (form: MaxScoreForm): XmlElement =>
+  element(
+    "qti-outcome-declaration",
+    { "base-type": form.base, cardinality: form.cardinality, identifier: "MAXSCORE" },
+    form.written === undefined
+      ? []
+      : [element("qti-default-value", {}, [element("qti-value", {}, [text(form.written)])])],
+  );
+
+/**
+ * SCORE's `normal-maximum` as the tests write it: none, or the number written.
+ */
+const normalMaxima: readonly (number | undefined)[] = [undefined, 2, 4];
+
+/**
+ * The compiled maximum, or the refusal code, of an item whose credit can be partial (two parts,
+ * SCORE raised by 1 for each), SCORE and MAXSCORE declared as given.
+ *
+ * @param normalMaximum - SCORE's `normal-maximum`, if written.
+ * @param maxScore - MAXSCORE's form, if declared.
+ * @returns The maximum, or the code.
+ */
+const twoPartMaximum = (
+  normalMaximum: number | undefined,
+  maxScore: MaxScoreForm | undefined,
+): number | string => {
+  const compiled = itemOf(
+    [
+      response("A", "a", []),
+      response("B", "b", []),
+      normalMaximum === undefined ? bareScore : score(String(normalMaximum)),
+      ...(maxScore === undefined ? [] : [maxScoreOf(maxScore)]),
+      sumOf(["A", "B"]),
+    ],
+    [entry("A"), entry("B")],
+  );
+
+  return compiled.ok ? (compiled.value.maximum ?? "none") : compiled.refusal.code;
+};
+
+/**
+ * An item that maps its one response under `map_response`, the entry's value given, SCORE with no
+ * `normal-maximum` and MAXSCORE declaring 1.
+ *
+ * @param value - The mapped value.
+ * @returns The compiled maximum, or the refusal code.
+ */
+const mappedUnderMaxScore = (value: string): number | string => {
+  const compiled = itemOf(
+    [
+      response("RESPONSE", "a", [
+        element("qti-mapping", { "default-value": "0" }, [
+          element("qti-map-entry", { "map-key": "a", "mapped-value": value }, []),
+        ]),
+      ]),
+      bareScore,
+      maxScoreOf({ base: "float", cardinality: "single", declares: 1, written: "1" }),
+      element("qti-response-processing", { template: template("map_response") }, []),
+    ],
+    [entry("RESPONSE")],
+  );
+
+  return compiled.ok ? (compiled.value.maximum ?? "none") : compiled.refusal.code;
 };
 
 describe("the scoring law", () => {
@@ -838,5 +955,57 @@ describe("the scoring law", () => {
       ),
       "ok",
     );
+  });
+
+  it.effect(
+    "takes a partial-capable item's maximum from SCORE's normal-maximum or, failing that, MAXSCORE's default, normal-maximum governing where both are declared, and refuses an item that declares neither (§4.5, §5.108, reading `declared-maximum`)",
+    (ctx) => {
+      const forms = [undefined, ...Object.values(maxScoreForms)];
+      const [first, ...rest] = normalMaxima.flatMap((normalMaximum) =>
+        forms.map((maxScore) => ({ maxScore, normalMaximum })),
+      );
+
+      return everyMember(
+        ctx,
+        {
+          box: "SCORE's normal-maximum none, 2 or 4, by MAXSCORE undeclared or in each form",
+          members: [first ?? assert.fail("a member is listed"), ...rest],
+          oracle: maxScoreOracle,
+          suite: "processing/compile/declared-maximum",
+        },
+        ({ maxScore, normalMaximum }) => {
+          const declares = maxScore?.declares;
+          const declared = normalMaximum ?? declares;
+          const expected =
+            declared === undefined ? "undeclared-scoring" : declared > 2 ? "key-short" : declared;
+          assert.strictEqual(
+            twoPartMaximum(normalMaximum, maxScore),
+            expected,
+            `normal-maximum ${String(normalMaximum)}, MAXSCORE ${JSON.stringify(maxScore)}`,
+          );
+        },
+      );
+    },
+  );
+
+  it("takes an all-or-nothing item's maximum from its award whatever MAXSCORE declares, and bounds a partial-capable item's mapping within MAXSCORE (§4.5, §5.83, readings `declared-maximum` and `mapping-bounds`)", () => {
+    const rp = element("qti-response-processing", { template: template("match_correct") }, []);
+    const awarded = (form: MaxScoreForm) => {
+      const compiled = itemOf(
+        [response("RESPONSE", "a", []), bareScore, maxScoreOf(form), rp],
+        [entry("RESPONSE")],
+      );
+
+      return compiled.ok ? compiled.value.maximum : compiled.refusal.code;
+    };
+    assert.strictEqual(
+      awarded({ base: "float", cardinality: "single", declares: 1, written: "1" }),
+      1,
+    );
+    assert.strictEqual(awarded(maxScoreForms["two"] ?? assert.fail("listed")), 1);
+    assert.strictEqual(awarded(maxScoreForms["zero"] ?? assert.fail("listed")), 1);
+
+    assert.strictEqual(mappedUnderMaxScore("1"), 1);
+    assert.strictEqual(mappedUnderMaxScore("2"), "undeclared-scoring");
   });
 });

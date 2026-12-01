@@ -28,7 +28,7 @@
  * Bind message through a carrier, a temporary table of the write's own (README, "Sizes"; grizzle
  * `164aeb06`), so no transport bound splits the write.
  */
-import type { CallError, MemberHandle } from "@bjornpagen/grizzle/runtime";
+import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Context, Duration, Effect } from "effect";
 import { importRowsOf } from "#pantry/import/program.ts";
 import type { QtiPackage } from "#pantry/import/read.ts";
@@ -45,7 +45,7 @@ import type { insertWrite } from "#pantry/qti/logins.ts";
  * apply ran), and the import then meets that failure as it would meet the database's.
  */
 export const WrapApply = Context.Reference<
-  <A>(apply: Effect.Effect<A, CallError>) => Effect.Effect<A, CallError>
+  <A>(apply: Effect.Effect<A, gRuntime.CallError>) => Effect.Effect<A, gRuntime.CallError>
 >("pantry/import/package/WrapApply", { defaultValue: () => (apply) => apply });
 
 /**
@@ -67,7 +67,10 @@ export const WrapApply = Context.Reference<
 const nameRefusal = ({
   refused,
   witness,
-}: Extract<CallError, { readonly kind: "refused" }>): Effect.Effect<never, ImportRefused> =>
+}: Extract<gRuntime.CallError, { readonly _tag: "refused" }>): Effect.Effect<
+  never,
+  ImportRefused
+> =>
   Effect.sync(() => refusalOf(refused, witness)).pipe(
     Effect.tap((built) =>
       Effect.annotateCurrentSpan({
@@ -117,9 +120,9 @@ export interface Imported {
  *   database failed for a reason that is not a refusal.
  */
 export const importPackage = Effect.fn("import.importPackage")(function* importPackage(
-  workload: { readonly insertWrite: MemberHandle<typeof insertWrite> },
+  workload: { readonly insertWrite: gRuntime.MemberHandle<typeof insertWrite> },
   pkg: QtiPackage,
-): Effect.fn.Return<Imported, ImportRefused | CallError | MediaUnstored, MediaStore> {
+): Effect.fn.Return<Imported, ImportRefused | gRuntime.CallError | MediaUnstored, MediaStore> {
   const wrap = yield* WrapApply;
   const store = yield* MediaStore;
   const rows = yield* importRowsOf(pkg);
@@ -133,8 +136,8 @@ export const importPackage = Effect.fn("import.importPackage")(function* importP
   const [elapsed, outcome] = yield* wrap(
     workload.insertWrite.once({ facts: { insert: rows.insert }, params: { package: name } }),
   ).pipe(
-    Effect.catch((error): Effect.Effect<never, ImportRefused | CallError> =>
-      error.kind === "refused" ? nameRefusal(error) : Effect.fail(error),
+    Effect.catch((error): Effect.Effect<never, ImportRefused | gRuntime.CallError> =>
+      error._tag === "refused" ? nameRefusal(error) : Effect.fail(error),
     ),
     Effect.timed,
   );
@@ -142,16 +145,16 @@ export const importPackage = Effect.fn("import.importPackage")(function* importP
   yield* Effect.annotateCurrentSpan({
     applyMillis: Duration.toMillis(elapsed),
     media: rows.media.length,
-    outcome: outcome.kind,
+    outcome: outcome._tag,
     package: name,
   });
 
-  if (outcome.kind === "accepted") {
+  if (outcome._tag === "accepted") {
     yield* Effect.logDebug(
       "import applied",
       Object.fromEntries(outcome.counts.map((c) => [c.relation, `+${c.added}`] as const)),
     );
   }
 
-  return { outcome: outcome.kind, package: name };
+  return { outcome: outcome._tag, package: name };
 });

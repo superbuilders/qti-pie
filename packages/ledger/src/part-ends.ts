@@ -32,7 +32,7 @@
  * Each law is one or two key probes a write: a member's part by `(package, path, document)`, then a
  * part's end by `(child, stage, part)`, and the part before it by `(package, path, part)`.
  */
-import { check, contained, derived, on, query, Type, v } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import type { LedgerLevel } from "#ledger/delivery.ts";
 import { named } from "#ledger/laws.ts";
 
@@ -41,23 +41,23 @@ import { named } from "#ledger/laws.ts";
  * member's item ref's part (`TestMember.part`) holds a `PartEnd` in the sitting. A query, so each
  * reader of the ledger level matches it in its own rules.
  *
- * @param ledger The Ledger level.
+ * @param ledger - The Ledger level.
  * @returns The query.
  */
 export const endedMembersOf = (ledger: LedgerLevel) => {
   const { ItemSession, PartEnd, TestMember, TestSession } = ledger.relations;
 
-  return query(ledger).rule((r) => {
-    const { child, package: pkg, path, n, stage } = v(ItemSession, "endedSession");
-    const { path: test } = v(TestSession, "endedSitting");
-    const { part } = v(TestMember, "endedMember");
+  return g.query(ledger).rule((r) => {
+    const { child, package: pkg, path, stage } = g.v(ItemSession, "endedSession");
+    const { path: test } = g.v(TestSession, "endedSitting");
+    const { part } = g.v(TestMember, "endedMember");
 
     return r
-      .match(ItemSession, { child, n, package: pkg, path, stage })
+      .match(ItemSession, { child, package: pkg, path, stage })
       .match(TestSession, { child, package: pkg, path: test, stage })
       .match(TestMember, { document: path, package: pkg, part, path: test })
       .match(PartEnd, { child, part, stage })
-      .find({ child, n, package: pkg, path });
+      .find({ child, package: pkg, path, stage });
   });
 };
 
@@ -68,17 +68,18 @@ export const endedMembersOf = (ledger: LedgerLevel) => {
  * that law refuses: one refusal per state (two reds of one cause, t5139 and t5192, 2026-11-28). A
  * query, so each reader of the ledger level matches it in its own rules.
  *
- * @param ledger The Ledger level.
+ * @param ledger - The Ledger level.
  * @returns The query, by the presentation's key and its member's item document.
  */
 export const openPresentationsOf = (ledger: LedgerLevel) => {
   const { PartEnd, TestMember, TestPresented, TestSession } = ledger.relations;
 
-  return query(ledger)
+  return g
+    .query(ledger)
     .rule((r) => {
-      const { child, stage, package: pkg, path, at, k } = v(TestPresented, "openUnended");
-      const { path: test } = v(TestSession, "openUnendedSitting");
-      const { part } = v(TestMember, "openUnendedMember");
+      const { child, stage, package: pkg, path, at, k } = g.v(TestPresented, "openUnended");
+      const { path: test } = g.v(TestSession, "openUnendedSitting");
+      const { part } = g.v(TestMember, "openUnendedMember");
 
       return r
         .match(TestPresented, { at, child, k, package: pkg, path, stage })
@@ -88,10 +89,10 @@ export const openPresentationsOf = (ledger: LedgerLevel) => {
         .find({ at, child, k, package: pkg, path, stage });
     })
     .rule((r) => {
-      const { child, stage, package: pkg, path, at, k } = v(TestPresented, "openBefore");
-      const { path: test } = v(TestSession, "openBeforeSitting");
-      const { part } = v(TestMember, "openBeforeMember");
-      const { at: ended } = v(PartEnd, "openBeforeEnd");
+      const { child, stage, package: pkg, path, at, k } = g.v(TestPresented, "openBefore");
+      const { path: test } = g.v(TestSession, "openBeforeSitting");
+      const { part } = g.v(TestMember, "openBeforeMember");
+      const { at: ended } = g.v(PartEnd, "openBeforeEnd");
 
       return r
         .match(TestPresented, { at, child, k, package: pkg, path, stage })
@@ -107,13 +108,12 @@ export const openPresentationsOf = (ledger: LedgerLevel) => {
  * The Delivery level's relations of a sitting's parts and their ends, and the laws over them, for
  * the level to spread.
  *
- * @param ledger The Ledger level.
+ * @param ledger - The Ledger level.
  * @returns The derived relations and their laws, and the query of each sitting's end
  *   (`sittingEnds`) for the level's relations to read.
  */
 export const partEndsOf = (ledger: LedgerLevel) => {
   const {
-    ItemSession,
     PartEnd,
     ResponseSnapshot,
     SittingFinal,
@@ -131,14 +131,14 @@ export const partEndsOf = (ledger: LedgerLevel) => {
    * A query, as every relation here reads it: a derived relation of a level reads none of its own
    * level's.
    */
-  const partPlaces = query(ledger).rule((r) => {
-    const { package: pkg, path, start } = v(TestPart, "partPlace");
+  const partPlaces = g.query(ledger).rule((r) => {
+    const { package: pkg, path, start } = g.v(TestPart, "partPlace");
 
     return r.match(TestPart, { package: pkg, path, start }).find({ package: pkg, path, start });
   });
-  const priorParts = query(ledger).rule((r) => {
-    const { package: pkg, path, start: part } = v(partPlaces, "laterPart");
-    const { start: before } = v(partPlaces, "earlierPart");
+  const priorParts = g.query(ledger).rule((r) => {
+    const { package: pkg, path, start: part } = g.v(partPlaces, "laterPart");
+    const { start: before } = g.v(partPlaces, "earlierPart");
 
     return r
       .match(partPlaces, { package: pkg, path, start: part })
@@ -150,8 +150,8 @@ export const partEndsOf = (ledger: LedgerLevel) => {
   /**
    * Each test's last part, by its place: the part no part follows.
    */
-  const finalParts = query(ledger).rule((r) => {
-    const { package: pkg, path, start: part } = v(TestPart, "finalPart");
+  const finalParts = g.query(ledger).rule((r) => {
+    const { package: pkg, path, start: part } = g.v(TestPart, "finalPart");
 
     return r
       .match(TestPart, { package: pkg, path, start: part })
@@ -165,9 +165,9 @@ export const partEndsOf = (ledger: LedgerLevel) => {
    * sitting's end. The query every relation of the level reads; {@link SittingEnd} is its relation,
    * which the programs and readers above the level read.
    */
-  const sittingEnds = query(ledger).rule((r) => {
-    const { child, stage, part, at, k } = v(PartEnd, "lastEnd");
-    const { package: pkg, path } = v(TestSession, "endedSitting");
+  const sittingEnds = g.query(ledger).rule((r) => {
+    const { child, stage, part, at, k } = g.v(PartEnd, "lastEnd");
+    const { package: pkg, path } = g.v(TestSession, "endedSitting");
 
     return r
       .match(PartEnd, { at, child, k, part, stage })
@@ -179,22 +179,22 @@ export const partEndsOf = (ledger: LedgerLevel) => {
   /**
    * {@link sittingEnds} as a relation of the Delivery level.
    */
-  const SittingEnd = derived("SittingEnd", sittingEnds);
+  const SittingEnd = g.derived("SittingEnd", sittingEnds);
 
   /**
    * {@link priorParts} as a relation of the Delivery level: the part after an ended one, where a
    * resumption enters (`#ledger/sitting-programs.ts` lastEntries).
    */
-  const PriorPart = derived("PriorPart", priorParts);
+  const PriorPart = g.derived("PriorPart", priorParts);
 
   /**
    * Each part's end with its sitting's test: `test` the test's path, `part` the part's place.
    */
-  const EndedPart = derived(
+  const EndedPart = g.derived(
     "EndedPart",
-    query(ledger).rule((r) => {
-      const { child, stage, part } = v(PartEnd, "endedPart");
-      const { package: pkg, path: test } = v(TestSession, "endedTest");
+    g.query(ledger).rule((r) => {
+      const { child, stage, part } = g.v(PartEnd, "endedPart");
+      const { package: pkg, path: test } = g.v(TestSession, "endedTest");
 
       return r
         .match(PartEnd, { child, part, stage })
@@ -207,13 +207,13 @@ export const partEndsOf = (ledger: LedgerLevel) => {
    * Each presentation of a member of a part after the first, by its sitting, with the place of the
    * part before the member's (`part`): what "Parts in turn" holds ended.
    */
-  const PresentedPrior = derived(
+  const PresentedPrior = g.derived(
     "PresentedPrior",
-    query(ledger).rule((r) => {
-      const { child, stage, package: pkg, path } = v(TestPresented, "presentedInPart");
-      const { path: test } = v(TestSession, "presentedSitting");
-      const { part } = v(TestMember, "presentedMember");
-      const { prior } = v(priorParts, "presentedPrior");
+    g.query(ledger).rule((r) => {
+      const { child, stage, package: pkg, path } = g.v(TestPresented, "presentedInPart");
+      const { path: test } = g.v(TestSession, "presentedSitting");
+      const { part } = g.v(TestMember, "presentedMember");
+      const { prior } = g.v(priorParts, "presentedPrior");
 
       return r
         .match(TestPresented, { child, package: pkg, path, stage })
@@ -228,12 +228,12 @@ export const partEndsOf = (ledger: LedgerLevel) => {
    * Each end of a part after the first, by its sitting, with the place of the part before it
    * (`part`): what "Ends in turn" holds ended.
    */
-  const EndedPrior = derived(
+  const EndedPrior = g.derived(
     "EndedPrior",
-    query(ledger).rule((r) => {
-      const { child, stage, part } = v(PartEnd, "endedLater");
-      const { package: pkg, path: test } = v(TestSession, "endedLaterSitting");
-      const { prior } = v(priorParts, "endedPrior");
+    g.query(ledger).rule((r) => {
+      const { child, stage, part } = g.v(PartEnd, "endedLater");
+      const { package: pkg, path: test } = g.v(TestSession, "endedLaterSitting");
+      const { prior } = g.v(priorParts, "endedPrior");
 
       return r
         .match(PartEnd, { child, part, stage })
@@ -247,13 +247,13 @@ export const partEndsOf = (ledger: LedgerLevel) => {
    * Each presentation of a member of a part that has ended, beside that end: `presented` the
    * presentation's instant, `ended` the end's, each of the sitting's one clock.
    */
-  const PartPresentation = derived(
+  const PartPresentation = g.derived(
     "PartPresentation",
-    query(ledger).rule((r) => {
-      const { child, stage, package: pkg, path, at } = v(TestPresented, "presentedEnded");
-      const { path: test } = v(TestSession, "presentedEndedSitting");
-      const { part } = v(TestMember, "presentedEndedMember");
-      const { at: ended } = v(PartEnd, "presentedEnd");
+    g.query(ledger).rule((r) => {
+      const { child, stage, package: pkg, path, at } = g.v(TestPresented, "presentedEnded");
+      const { path: test } = g.v(TestSession, "presentedEndedSitting");
+      const { part } = g.v(TestMember, "presentedEndedMember");
+      const { at: ended } = g.v(PartEnd, "presentedEnd");
 
       return r
         .match(TestPresented, { at, child, package: pkg, path, stage })
@@ -269,28 +269,25 @@ export const partEndsOf = (ledger: LedgerLevel) => {
    * end: `saved` the snapshot's instant, its item session's clock, and `ended` the end's, the
    * sitting's, compared as readings of the one database clock.
    */
-  const PartSnapshot = derived(
+  const PartSnapshot = g.derived(
     "PartSnapshot",
-    query(ledger).rule((r) => {
-      const { child, package: pkg, path, n, at } = v(ResponseSnapshot, "partSnapshot");
-      const { stage } = v(ItemSession, "partSnapshotSession");
-      const { path: test } = v(TestSession, "partSnapshotSitting");
-      const { part } = v(TestMember, "partSnapshotMember");
-      const { at: ended } = v(PartEnd, "partSnapshotEnd");
+    g.query(ledger).rule((r) => {
+      const { child, package: pkg, path, stage, at } = g.v(ResponseSnapshot, "partSnapshot");
+      const { path: test } = g.v(TestSession, "partSnapshotSitting");
+      const { part } = g.v(TestMember, "partSnapshotMember");
+      const { at: ended } = g.v(PartEnd, "partSnapshotEnd");
 
       return r
-        .match(ResponseSnapshot, { at, child, n, package: pkg, path })
-        .match(ItemSession, { child, n, package: pkg, path, stage })
+        .match(ResponseSnapshot, { at, child, package: pkg, path, stage })
         .match(TestSession, { child, package: pkg, path: test, stage })
         .match(TestMember, { document: path, package: pkg, part, path: test })
         .match(PartEnd, { at: ended, child, part, stage })
         .find({
           child,
-          ended: Type.base(ended),
-          n,
+          ended: g.Type.base(ended),
           package: pkg,
           path,
-          saved: Type.base(at),
+          saved: g.Type.base(at),
           stage,
         });
     }),
@@ -309,34 +306,40 @@ export const partEndsOf = (ledger: LedgerLevel) => {
   const laws = [
     named(
       "Part of its test",
-      contained(on(EndedPart, "package", "test", "part"), on(TestPart, "package", "path", "start")),
+      g.contained(
+        g.on(EndedPart, "package", "test", "part"),
+        g.on(TestPart, "package", "path", "start"),
+      ),
     ),
     named(
       "Parts in turn",
-      contained(
-        on(PresentedPrior, "child", "stage", "part"),
-        on(PartEnd, "child", "stage", "part"),
+      g.contained(
+        g.on(PresentedPrior, "child", "stage", "part"),
+        g.on(PartEnd, "child", "stage", "part"),
       ),
     ),
     named(
       "Ends in turn",
-      contained(on(EndedPrior, "child", "stage", "part"), on(PartEnd, "child", "stage", "part")),
+      g.contained(
+        g.on(EndedPrior, "child", "stage", "part"),
+        g.on(PartEnd, "child", "stage", "part"),
+      ),
     ),
     named(
       "Ended part never presented",
-      check("Ended_part_never_presented", PartPresentation, (p) => p.lt(p.presented, p.ended)),
+      g.check("Ended_part_never_presented", PartPresentation, (p) => p.lt(p.presented, p.ended)),
     ),
     named(
       "Ended part never saved",
-      check("Ended_part_never_saved", PartSnapshot, (p) => p.le(p.saved, p.ended)),
+      g.check("Ended_part_never_saved", PartSnapshot, (p) => p.le(p.saved, p.ended)),
     ),
     named(
       "Final after the end",
-      contained(on(SittingFinal, "child", "stage"), on(SittingEnd, "child", "stage")),
+      g.contained(g.on(SittingFinal, "child", "stage"), g.on(SittingEnd, "child", "stage")),
     ),
     named(
       "Run after the end",
-      contained(on(TestOutcomeRun, "child", "stage"), on(SittingEnd, "child", "stage")),
+      g.contained(g.on(TestOutcomeRun, "child", "stage"), g.on(SittingEnd, "child", "stage")),
     ),
   ] as const;
 

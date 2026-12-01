@@ -9,15 +9,12 @@
  * Correct or Incorrect a record answer carries where the grader wrote no feedback.
  */
 import { assert, describe, it } from "@effect/vitest";
-import {
-  externalApiReply,
-  frqGraderReply,
-  onScale,
-} from "#processing/alpha/operators/grader-replies.ts";
+import { externalApiReply, frqGraderReply } from "#processing/alpha/operators/grader-replies.ts";
 import type { GraderReply } from "#processing/alpha/operators/grader-replies.ts";
 import { censusOperators } from "#processing/alpha/operators/outside-graders.census.ts";
 import {
   graderScale,
+  onScale,
   outsideGrader,
   outsideGraders,
 } from "#processing/alpha/operators/outside-graders.ts";

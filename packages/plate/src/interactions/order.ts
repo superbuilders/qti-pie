@@ -44,7 +44,7 @@ import type {
   ReferencingChoice,
   SimpleChoice,
 } from "#plate/model/item.ts";
-import { format } from "#plate/model/values.ts";
+import { writeValue } from "@qti-pie/processing/value.ts";
 import type { Declared } from "#plate/model/values.ts";
 
 /**
@@ -327,7 +327,7 @@ const redactOrder = (
   kit: RedactKit,
 ): OrderPayload => {
   const known = new Set(interaction.choices.map((choice) => choice.identifier));
-  const wanted = kit.shown(interaction.response).map(format);
+  const wanted = kit.shown(interaction.response).map(writeValue);
   const { least, most } = boundsOf(interaction);
 
   return {

@@ -41,6 +41,7 @@ import { Array as Arr, Effect, Exit, Formatter, Option } from "effect";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { acceptedItem, configure } from "@qti-pie/plate";
+import { textValue } from "@qti-pie/processing/value.ts";
 import {
   indentLevels,
   isWritten,
@@ -392,11 +393,7 @@ const reviewHtml = (xhtml: string) =>
         renderers: standardRenderers,
         showFeedback: false,
         values: {
-          RESPONSE: {
-            baseType: "string",
-            cardinality: "single",
-            values: [{ baseType: "string", value: xhtml }],
-          },
+          RESPONSE: textValue("string", xhtml),
         },
       }),
     );
@@ -444,11 +441,7 @@ const islandCount = (island: ReturnType<typeof createElement>, text: string): st
       answeringServed(
         island,
         heldOf({
-          RESPONSE: {
-            baseType: "string",
-            cardinality: "single",
-            values: text === "" ? [] : [{ baseType: "string", value: text }],
-          },
+          RESPONSE: textValue("string", text),
         }),
       ),
     ),

@@ -20,20 +20,7 @@
  * the resolution of a declared name or a node of a record document, which a query over that level
  * matches.
  */
-import {
-  check,
-  contained,
-  Crypto,
-  derived,
-  key,
-  Logic,
-  on,
-  query,
-  select,
-  Text,
-  Type,
-  v,
-} from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { integerMathOperators } from "#pantry/grammar/expression.ts";
 import type { DeclarationKind } from "#pantry/grammar/install.ts";
 import {
@@ -157,9 +144,9 @@ const resourceTypes = attributeCodes("type", ["cp:resource"], ResourceTypeLexica
  * `typedPathsOf` reads the entry arm, {@link typedPaths}), {@link TypedHref} as a relation of the
  * schema, which "Document entry" reads.
  */
-const typedHrefs = query(QtiBase).rule((r) => {
-  const { package: pkg, path, scope, start } = v(ResourceHref, "href");
-  const { code: type } = v(resourceTypes, "typed");
+const typedHrefs = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, scope, start } = g.v(ResourceHref, "href");
+  const { code: type } = g.v(resourceTypes, "typed");
 
   return r
     .match(ResourceHref, { package: pkg, path, scope, start })
@@ -170,7 +157,7 @@ const typedHrefs = query(QtiBase).rule((r) => {
 /**
  * {@link typedHrefs} as a relation of the schema, which "Document entry" reads.
  */
-const TypedHref = derived("TypedHref", typedHrefs);
+const TypedHref = g.derived("TypedHref", typedHrefs);
 
 /**
  * The href of a resource that has a type and resolves in the package, by the resource's place:
@@ -180,9 +167,9 @@ const TypedHref = derived("TypedHref", typedHrefs);
  * ref's target ({@link itemRefTargets}, {@link targetHrefs}) match and negate it, each comparing
  * two entry paths, bounded and indexed as themselves.
  */
-const typedPaths = query(QtiBase).rule((r) => {
-  const { package: pkg, path, start, target } = v(ResourceHrefPath, "href");
-  const { code: type } = v(resourceTypes, "typed");
+const typedPaths = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, start, target } = g.v(ResourceHrefPath, "href");
+  const { code: type } = g.v(resourceTypes, "typed");
 
   return r
     .match(ResourceHrefPath, { package: pkg, path, start, target })
@@ -193,7 +180,7 @@ const typedPaths = query(QtiBase).rule((r) => {
 /**
  * {@link typedPaths} as a relation of the schema, which "Document entry" and "RootOfType" read.
  */
-const TypedPath = derived("TypedPath", typedPaths);
+const TypedPath = g.derived("TypedPath", typedPaths);
 
 /**
  * The href of a resource whose `type` is written and spells no `ResourceType` handle, by the
@@ -207,11 +194,11 @@ const TypedPath = derived("TypedPath", typedPaths);
  * reads: an item ref with no target ({@link UntargetedItemRef}) names a path one of these names, or
  * is refused (the oracle's `itemRefTargetOf` names no target there).
  */
-const UnreadTypeHref = derived(
+const UnreadTypeHref = g.derived(
   "UnreadTypeHref",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, target } = v(ResourceHrefPath, "href");
-    const { lexical } = v(Attribute, "type");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start, target } = g.v(ResourceHrefPath, "href");
+    const { lexical } = g.v(Attribute, "type");
 
     return r
       .match(ResourceHrefPath, { package: pkg, path, start, target })
@@ -234,8 +221,8 @@ const UnreadTypeHref = derived(
  * target is named at (R36). An item ref whose target none of them names
  * has no target ({@link UntargetedItemRef}).
  */
-const targetHrefs = query(QtiBase).rule((r) => {
-  const { package: pkg, target, type } = v(typedPaths, "typed");
+const targetHrefs = g.query(QtiBase).rule((r) => {
+  const { package: pkg, target, type } = g.v(typedPaths, "typed");
 
   return r
     .match(typedPaths, { package: pkg, target, type })
@@ -263,10 +250,11 @@ const targetHrefs = query(QtiBase).rule((r) => {
  * its package, which "Item ref target" refuses (`item-ref-target`, the verdict file's rule for
  * it), and testWithLti's two item refs name LTI links, a package refused under another rule.
  */
-const itemRefTargets = query(QtiBase)
+const itemRefTargets = g
+  .query(QtiBase)
   .rule((r) => {
-    const { package: pkg, path, start, target } = v(ItemRefHref, "href");
-    const { type } = v(typedPaths, "item");
+    const { package: pkg, path, start, target } = g.v(ItemRefHref, "href");
+    const { type } = g.v(typedPaths, "item");
 
     return r
       .match(ItemRefHref, { package: pkg, path, start, target })
@@ -275,8 +263,8 @@ const itemRefTargets = query(QtiBase)
       .find({ package: pkg, path, start, target, type });
   })
   .rule((r) => {
-    const { package: pkg, path, start, target } = v(ItemRefHref, "href");
-    const { type } = v(typedPaths, "link");
+    const { package: pkg, path, start, target } = g.v(ItemRefHref, "href");
+    const { type } = g.v(typedPaths, "link");
 
     return r
       .match(ItemRefHref, { package: pkg, path, start, target })
@@ -290,17 +278,17 @@ const itemRefTargets = query(QtiBase)
  * {@link itemRefTargets} as a relation of the schema, which "Item ref target" reads: the item an
  * item ref names has its `ItemRefDocument`.
  */
-const ItemRefTarget = derived("ItemRefTarget", itemRefTargets);
+const ItemRefTarget = g.derived("ItemRefTarget", itemRefTargets);
 
 /**
  * The item refs that have no target, by the item ref's place: each {@link ItemRefHref} whose
  * target no resource of the item type or an LTI type names ({@link targetHrefs}). Its negation
  * reads those hrefs alone, never {@link itemRefTargets}, whose link rule negates in turn.
  */
-const UntargetedItemRef = derived(
+const UntargetedItemRef = g.derived(
   "UntargetedItemRef",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, target } = v(ItemRefHref, "href");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start, target } = g.v(ItemRefHref, "href");
 
     return r
       .match(ItemRefHref, { package: pkg, path, start, target })
@@ -312,12 +300,12 @@ const UntargetedItemRef = derived(
 /**
  * The item refs that name an item.
  */
-const itemTargets = select(ItemRefTarget, (t) => t.eq(t.type, itemResourceType));
+const itemTargets = g.select(ItemRefTarget, (t) => t.eq(t.type, itemResourceType));
 
 /**
  * The typed hrefs whose type `RootOfType` maps: each names a document of that type.
  */
-const documentHrefs = select(TypedPath, (h) => h.in(h.type, documentTypes));
+const documentHrefs = g.select(TypedPath, (h) => h.in(h.type, documentTypes));
 
 /**
  * Each {@link Reference} beside its attribute's form as written, matched at `Attribute`'s key, its
@@ -327,9 +315,9 @@ const documentHrefs = select(TypedPath, (h) => h.in(h.type, documentTypes));
  * (`#pantry/qti/limits.ts`); the rule decides the equation by lengths and substrings, building no
  * text, and a deferred trigger judges it, its probe reading `Attribute` by its key.
  */
-const ReferenceLexical = derived(
+const ReferenceLexical = g.derived(
   "ReferenceLexical",
-  query(QtiBase).rule((r) => {
+  g.query(QtiBase).rule((r) => {
     const {
       lead,
       name,
@@ -339,8 +327,8 @@ const ReferenceLexical = derived(
       start,
       target,
       trail,
-    } = v(Reference, "reference");
-    const { lexical } = v(Attribute, "attribute");
+    } = g.v(Reference, "reference");
+    const { lexical } = g.v(Attribute, "attribute");
 
     return r
       .match(Reference, { lead, name, package: pkg, params, path, start, target, trail })
@@ -355,9 +343,9 @@ const ReferenceLexical = derived(
  * `lead ‖ target ‖ params ‖ trail` the node's `stringValue`, as {@link ReferenceLexical} holds a
  * reference's. No row copies the string value (C18).
  */
-const TextReferenceStringValue = derived(
+const TextReferenceStringValue = g.derived(
   "TextReferenceStringValue",
-  query(QtiBase).rule((r) => {
+  g.query(QtiBase).rule((r) => {
     const {
       lead,
       package: pkg,
@@ -366,8 +354,8 @@ const TextReferenceStringValue = derived(
       start,
       target,
       trail,
-    } = v(TextReference, "reference");
-    const { stringValue } = v(Node, "node");
+    } = g.v(TextReference, "reference");
+    const { stringValue } = g.v(Node, "node");
 
     return r
       .match(TextReference, { lead, package: pkg, params, path, start, target, trail })
@@ -398,49 +386,62 @@ const TextReferenceStringValue = derived(
  */
 const packageQueryLawsByName = {
   "Document entry": declared("Document entry", [
-    check("Document_entry", TypedHref, (h) =>
-      h.or(h.not(h.in(h.type, documentTypes)), h.eq(h.scope, "entry")),
+    g.check("Document_entry", TypedHref, (h) =>
+      h.or([h.not(h.in(h.type, documentTypes)), h.eq(h.scope, "entry")]),
     ),
-    contained(
-      on(documentHrefs, "package", "target", "type"),
-      on(ResourceDocument, "package", "path", "type"),
+    g.contained(
+      g.on(documentHrefs, "package", "target", "type"),
+      g.on(ResourceDocument, "package", "path", "type"),
     ),
   ]),
   "E1 derived": declared("E1 derived", [
-    check("E1_derived", ReferenceLexical, (s) =>
+    g.check("E1_derived", ReferenceLexical, (s) =>
       s.eq(
         s.lexical,
-        Text.concat(
-          Text.concat(Text.concat(Type.base(s.lead), Type.base(s.target)), Type.base(s.params)),
-          Type.base(s.trail),
+        g.Text.concat(
+          g.Text.concat(
+            g.Text.concat(g.Type.base(s.lead), g.Type.base(s.target)),
+            g.Type.base(s.params),
+          ),
+          g.Type.base(s.trail),
         ),
       ),
     ),
-    check("E1_derived", TextReferenceStringValue, (s) =>
+    g.check("E1_derived", TextReferenceStringValue, (s) =>
       s.eq(
         s.stringValue,
-        Text.concat(
-          Text.concat(Text.concat(Type.base(s.lead), Type.base(s.target)), Type.base(s.params)),
-          Type.base(s.trail),
+        g.Text.concat(
+          g.Text.concat(
+            g.Text.concat(g.Type.base(s.lead), g.Type.base(s.target)),
+            g.Type.base(s.params),
+          ),
+          g.Type.base(s.trail),
         ),
       ),
     ),
   ]),
   "Item ref target": declared("Item ref target", [
-    contained(on(UntargetedItemRef, "package", "target"), on(UnreadTypeHref, "package", "target")),
-    contained(
-      on(itemTargets, "package", "path", "start", "target"),
-      on(ItemRefDocument, "package", "path", "start", "target"),
+    g.contained(
+      g.on(UntargetedItemRef, "package", "target"),
+      g.on(UnreadTypeHref, "package", "target"),
     ),
-    contained(
-      on(ItemRefDocument, "package", "path", "start", "target"),
-      on(itemTargets, "package", "path", "start", "target"),
+    g.contained(
+      g.on(itemTargets, "package", "path", "start", "target"),
+      g.on(ItemRefDocument, "package", "path", "start", "target"),
+    ),
+    g.contained(
+      g.on(itemTargets, "package", "path", "start", "target"),
+      g.on(ItemRefDocument, "package", "path", "start", "target"),
+    ),
+    g.contained(
+      g.on(ItemRefDocument, "package", "path", "start", "target"),
+      g.on(itemTargets, "package", "path", "start", "target"),
     ),
   ]),
   RootOfType: declared("RootOfType", [
-    contained(
-      on(ResourceDocument, "package", "path", "type"),
-      on(TypedPath, "package", "target", "type"),
+    g.contained(
+      g.on(ResourceDocument, "package", "path", "type"),
+      g.on(TypedPath, "package", "target", "type"),
     ),
   ]),
 } as const;
@@ -461,11 +462,11 @@ const packageQueryLawsByName = {
  * resource has one `href` and one type, and the package lists one document at a path
  * (`ResourceDocument`'s key over `package` and `path`).
  */
-const namingRecords = query(QtiViews).rule((r) => {
-  const { package: pkg, path, parent: metadata, start: record } = v(RecordNode, "record");
-  const { parent: resource } = v(Node, "metadata");
-  const { target: document } = v(ResourceHrefPath, "href");
-  const { code: type } = v(resourceTypes, "typed");
+const namingRecords = g.query(QtiViews).rule((r) => {
+  const { package: pkg, path, parent: metadata, start: record } = g.v(RecordNode, "record");
+  const { parent: resource } = g.v(Node, "metadata");
+  const { target: document } = g.v(ResourceHrefPath, "href");
+  const { code: type } = g.v(resourceTypes, "typed");
 
   return r
     .match(RecordNode, {
@@ -495,9 +496,9 @@ const namingRecords = query(QtiViews).rule((r) => {
  * The category keys a row, its place `(package, path, general)`, since a node has one parent, and
  * a category describes one document, the one its record names.
  */
-const namingGenerals = query(QtiViews).rule((r) => {
-  const { package: pkg, parent: record, path, start: general } = v(Node, "general");
-  const { document } = v(namingRecords, "named");
+const namingGenerals = g.query(QtiViews).rule((r) => {
+  const { package: pkg, parent: record, path, start: general } = g.v(Node, "general");
+  const { document } = g.v(namingRecords, "named");
 
   return r
     .match(Node, { kind: "lom:general", package: pkg, parent: record, path, start: general })
@@ -512,10 +513,10 @@ const namingGenerals = query(QtiViews).rule((r) => {
  * whose parent is the record's general category. The entry keys a row, `(package, path, entry)`,
  * since a node has one parent and one string value, so its text is no key's.
  */
-const generalEntries = query(QtiViews).rule((r) => {
-  const { package: pkg, path, start: identifier } = v(Node, "identifier");
-  const { start: entry, stringValue: text } = v(Node, "entry");
-  const { document, general, record } = v(namingGenerals, "general");
+const generalEntries = g.query(QtiViews).rule((r) => {
+  const { package: pkg, path, start: identifier } = g.v(Node, "identifier");
+  const { start: entry, stringValue: text } = g.v(Node, "entry");
+  const { document, general, record } = g.v(namingGenerals, "general");
 
   return r
     .match(Node, { kind: "lom:identifier", package: pkg, parent: general, path, start: identifier })
@@ -549,7 +550,7 @@ const objectIdentifiers = attributeValues("identifier", objectKinds);
  * identifier its item's (info:6346) and unique within the test (info:7241). A test's identifier is
  * `TestRoot`'s (`#pantry/qti/overlay-queries/tests.ts`).
  */
-export const ObjectIdentifier = derived(
+export const ObjectIdentifier = g.derived(
   "ObjectIdentifier",
   attributeValues("identifier", [itemKind]),
 );
@@ -570,11 +571,11 @@ const usageBaseTypes = attributeCodes("baseType", [usageValueKind], BaseTypeLexi
  * alone (decision 427). No row copies any of it (C18). It stores nothing: a check over a stored
  * view that reads a pattern does not compile at the pin (`docs/grizzle-findings.md`).
  */
-export const UsageValueBaseType = derived(
+export const UsageValueBaseType = g.derived(
   "UsageValueBaseType",
-  query(QtiBase).rule((r) => {
-    const { code: baseType, package: pkg, path, start } = v(usageBaseTypes, "baseType");
-    const { stringValue } = v(Node, "value");
+  g.query(QtiBase).rule((r) => {
+    const { code: baseType, package: pkg, path, start } = g.v(usageBaseTypes, "baseType");
+    const { stringValue } = g.v(Node, "value");
 
     return r
       .match(usageBaseTypes, { code: baseType, package: pkg, path, start })
@@ -598,10 +599,10 @@ const objectTitles = attributeValues("title", objectKinds);
  * entry, each by its record's place: `lom-identifier` reads each (§2.7.1.1). A meta-metadata's or a
  * relation's identifier is no general one.
  */
-const ListedIdentifier = derived(
+const ListedIdentifier = g.derived(
   "ListedIdentifier",
-  query(QtiViews).rule((r) => {
-    const { package: pkg, path, record } = v(generalEntries, "entry");
+  g.query(QtiViews).rule((r) => {
+    const { package: pkg, path, record } = g.v(generalEntries, "entry");
 
     return r
       .match(generalEntries, { package: pkg, path, record })
@@ -617,16 +618,16 @@ const ListedIdentifier = derived(
  * named document), compared by their SHA-256, since an identifier has no byte bound, so a document
  * that writes none is named by no entry.
  */
-const MatchedIdentifier = derived(
+const MatchedIdentifier = g.derived(
   "MatchedIdentifier",
-  query(QtiViews).rule((r) => {
-    const { document, package: pkg, path, record, text } = v(generalEntries, "entry");
-    const { valueDigest: identifierDigest } = v(objectIdentifiers, "object");
+  g.query(QtiViews).rule((r) => {
+    const { document, package: pkg, path, record, text } = g.v(generalEntries, "entry");
+    const { valueDigest: identifierDigest } = g.v(objectIdentifiers, "object");
 
     return r
       .match(generalEntries, { document, package: pkg, path, record, text })
       .match(objectIdentifiers, { package: pkg, path: document, valueDigest: identifierDigest })
-      .where(r.eq(identifierDigest, Crypto.sha256(Text.collapse(text))))
+      .where(r.eq(identifierDigest, g.Crypto.sha256(g.Text.collapse(text))))
       .find({ package: pkg, path, record });
   }),
 );
@@ -635,11 +636,11 @@ const MatchedIdentifier = derived(
  * The records that name a document and whose general category has a `title`, each by its record's
  * place: `lom-title` reads each (§2.7.1.2).
  */
-const ListedTitle = derived(
+const ListedTitle = g.derived(
   "ListedTitle",
-  query(QtiViews).rule((r) => {
-    const { package: pkg, parent: general, path } = v(Node, "title");
-    const { record } = v(namingGenerals, "general");
+  g.query(QtiViews).rule((r) => {
+    const { package: pkg, parent: general, path } = g.v(Node, "title");
+    const { record } = g.v(namingGenerals, "general");
 
     return r
       .match(Node, { kind: "lom:title", package: pkg, parent: general, path })
@@ -656,11 +657,17 @@ const ListedTitle = derived(
  * space, compared by their SHA-256, since a title has no byte bound. A string reaches its record
  * through its `lom:title`, whose parent is a general category, all three in the record's document.
  */
-const titledStrings = query(QtiViews).rule((r) => {
-  const { package: pkg, parent: title, path, start: string, stringValue: text } = v(Node, "string");
-  const { parent: general } = v(Node, "title");
-  const { document, record } = v(namingGenerals, "general");
-  const { start: root, valueDigest: titleValueDigest } = v(objectTitles, "objectTitle");
+const titledStrings = g.query(QtiViews).rule((r) => {
+  const {
+    package: pkg,
+    parent: title,
+    path,
+    start: string,
+    stringValue: text,
+  } = g.v(Node, "string");
+  const { parent: general } = g.v(Node, "title");
+  const { document, record } = g.v(namingGenerals, "general");
+  const { start: root, valueDigest: titleValueDigest } = g.v(objectTitles, "objectTitle");
 
   return r
     .match(Node, {
@@ -679,7 +686,7 @@ const titledStrings = query(QtiViews).rule((r) => {
       start: root,
       valueDigest: titleValueDigest,
     })
-    .where(r.eq(titleValueDigest, Crypto.sha256(Text.replaceWhitespace(text))))
+    .where(r.eq(titleValueDigest, g.Crypto.sha256(g.Text.replaceWhitespace(text))))
     .find({ document, package: pkg, path, record, root, string });
 });
 
@@ -695,11 +702,12 @@ const titledStrings = query(QtiViews).rule((r) => {
  * writes no `language`, or one that is empty, or the two are one tag without regard to case (RFC
  * 5646 §2.1.1); and where it writes none, any string is in its language.
  */
-const MatchedTitle = derived(
+const MatchedTitle = g.derived(
   "MatchedTitle",
-  query(QtiViews)
+  g
+    .query(QtiViews)
     .rule((r) => {
-      const { document, package: pkg, path, record, root } = v(titledStrings, "titled");
+      const { document, package: pkg, path, record, root } = g.v(titledStrings, "titled");
 
       return r
         .match(titledStrings, { document, package: pkg, path, record, root })
@@ -708,7 +716,7 @@ const MatchedTitle = derived(
         .find({ package: pkg, path, record });
     })
     .rule((r) => {
-      const { document, package: pkg, path, record, root, string } = v(titledStrings, "titled");
+      const { document, package: pkg, path, record, root, string } = g.v(titledStrings, "titled");
 
       return r
         .match(titledStrings, { document, package: pkg, path, record, root, string })
@@ -717,19 +725,19 @@ const MatchedTitle = derived(
         .find({ package: pkg, path, record });
     })
     .rule((r) => {
-      const { document, package: pkg, path, record, root, string } = v(titledStrings, "titled");
-      const { value } = v(LangValue, "lang");
-      const { lexical } = v(Attribute, "language");
+      const { document, package: pkg, path, record, root, string } = g.v(titledStrings, "titled");
+      const { value } = g.v(LangValue, "lang");
+      const { lexical } = g.v(Attribute, "language");
 
       return r
         .match(titledStrings, { document, package: pkg, path, record, root, string })
         .match(LangValue, { package: pkg, path: document, start: root, value })
         .match(Attribute, { lexical, name: "language", package: pkg, path, start: string })
-        .where(r.or(r.eq(lexical, noLanguage), r.eq(Text.lowerAscii(lexical), value)))
+        .where(r.or([r.eq(lexical, noLanguage), r.eq(g.Text.lowerAscii(lexical), value)]))
         .find({ package: pkg, path, record });
     })
     .rule((r) => {
-      const { document, package: pkg, path, record, root } = v(titledStrings, "titled");
+      const { document, package: pkg, path, record, root } = g.v(titledStrings, "titled");
 
       return r
         .match(titledStrings, { document, package: pkg, path, record, root })
@@ -748,11 +756,11 @@ const MatchedTitle = derived(
  * empty `lom:language`, and one outside its domain AL1 refuses where it is written (spec reading
  * `lang-outside-tag`).
  */
-const DescribedLang = derived(
+const DescribedLang = g.derived(
   "DescribedLang",
-  query(QtiViews).rule((r) => {
-    const { start: form, value } = v(LangValue, "form");
-    const { document, general, package: pkg, path } = v(namingGenerals, "described");
+  g.query(QtiViews).rule((r) => {
+    const { start: form, value } = g.v(LangValue, "form");
+    const { document, general, package: pkg, path } = g.v(namingGenerals, "described");
 
     return r
       .match(LangValue, { package: pkg, path: document, scope: documentStart, start: form, value })
@@ -769,12 +777,12 @@ const DescribedLang = derived(
  * document node, of the document of each instance of the item's assembly, the instance and the form
  * joined by the instance's document, which no row stores. Each placed form is its own row.
  */
-const DescribedAssembledLang = derived(
+const DescribedAssembledLang = g.derived(
   "DescribedAssembledLang",
-  query(QtiViews).rule((r) => {
-    const { assembly, document, start: instance } = v(Instance, "instance");
-    const { start: form, value } = v(LangValue, "form");
-    const { general, package: pkg, path } = v(namingGenerals, "described");
+  g.query(QtiViews).rule((r) => {
+    const { assembly, document, start: instance } = g.v(Instance, "instance");
+    const { start: form, value } = g.v(LangValue, "form");
+    const { general, package: pkg, path } = g.v(namingGenerals, "described");
 
     return r
       .match(Instance, {
@@ -799,10 +807,10 @@ const DescribedAssembledLang = derived(
  * `lom:language` cannot tell a resource's record from the manifest's, a file's or an external one,
  * and R26 reads the categories of the records that name a document (`namingGenerals`).
  */
-const ListedLang = derived(
+const ListedLang = g.derived(
   "ListedLang",
-  query(QtiViews).rule((r) => {
-    const { package: pkg, parent: general, path, stringValue } = v(RecordNode, "language");
+  g.query(QtiViews).rule((r) => {
+    const { package: pkg, parent: general, path, stringValue } = g.v(RecordNode, "language");
 
     return r
       .match(RecordNode, {
@@ -813,7 +821,7 @@ const ListedLang = derived(
         path,
         stringValue,
       })
-      .find({ general, lang: keyedLangText(Text.lowerAscii(stringValue)), package: pkg, path });
+      .find({ general, lang: keyedLangText(g.Text.lowerAscii(stringValue)), package: pkg, path });
   }),
 );
 
@@ -827,23 +835,23 @@ const ListedLang = derived(
  */
 const identityQueryLawsByName = {
   "Document lang": declared("Document lang", [
-    contained(
-      on(DescribedLang, "package", "path", "general", "value"),
-      on(ListedLang, "package", "path", "general", "lang"),
+    g.contained(
+      g.on(DescribedLang, "package", "path", "general", "value"),
+      g.on(ListedLang, "package", "path", "general", "lang"),
     ),
-    contained(
-      on(DescribedAssembledLang, "package", "path", "general", "value"),
-      on(ListedLang, "package", "path", "general", "lang"),
+    g.contained(
+      g.on(DescribedAssembledLang, "package", "path", "general", "value"),
+      g.on(ListedLang, "package", "path", "general", "lang"),
     ),
   ]),
   "Key text bound": declared("Key text bound", [
-    check("Key_text_bound", LangValue, (l) => l.le(Text.octetLength(l.value), langTextBytes)),
-    check("Key_text_bound", RecordNode, (n) =>
-      n.or(
+    g.check("Key_text_bound", LangValue, (l) => l.le(g.Text.octetLength(l.value), langTextBytes)),
+    g.check("Key_text_bound", RecordNode, (n) =>
+      n.or([
         n.ne(n.kind, "lom:language"),
         n.ne(n.parentKind, "lom:general"),
-        n.le(Text.octetLength(n.stringValue), langTextBytes),
-      ),
+        n.le(g.Text.octetLength(n.stringValue), langTextBytes),
+      ]),
     ),
   ]),
 } as const;
@@ -856,10 +864,10 @@ const identityQueryLawsByName = {
  * holds. Each needs a source of another vocabulary. The binding's Schematron caps each term at one
  * per type (N7, spec reading `lom-repetition`).
  */
-const ForbiddenResourceType = derived(
+const ForbiddenResourceType = g.derived(
   "ForbiddenResourceType",
-  query(QtiViews).rule((r) => {
-    const { package: pkg, parent: type, path, stringValue: text } = v(RecordNode, "value");
+  g.query(QtiViews).rule((r) => {
+    const { package: pkg, parent: type, path, stringValue: text } = g.v(RecordNode, "value");
 
     return r
       .match(RecordNode, {
@@ -871,7 +879,7 @@ const ForbiddenResourceType = derived(
         stringValue: text,
       })
       .where(
-        r.or(...forbiddenResourceTypes.map((forbidden) => r.eq(Text.collapse(text), forbidden))),
+        r.or(forbiddenResourceTypes.map((forbidden) => r.eq(g.Text.collapse(text), forbidden))),
       )
       .find({ package: pkg, path, type });
   }),
@@ -884,10 +892,10 @@ const ForbiddenResourceType = derived(
  * ({@link lomVocabularySources}), read as {@link ForbiddenResourceType} reads a value. A type that
  * writes no source has no row.
  */
-const OtherVocabularyType = derived(
+const OtherVocabularyType = g.derived(
   "OtherVocabularyType",
-  query(QtiViews).rule((r) => {
-    const { package: pkg, parent: type, path, stringValue: text } = v(RecordNode, "source");
+  g.query(QtiViews).rule((r) => {
+    const { package: pkg, parent: type, path, stringValue: text } = g.v(RecordNode, "source");
 
     return r
       .match(RecordNode, {
@@ -898,7 +906,7 @@ const OtherVocabularyType = derived(
         path,
         stringValue: text,
       })
-      .where(r.and(...lomVocabularySources.map((source) => r.ne(Text.collapse(text), source))))
+      .where(r.and(lomVocabularySources.map((source) => r.ne(g.Text.collapse(text), source))))
       .find({ package: pkg, path, type });
   }),
 );
@@ -919,29 +927,29 @@ const OtherVocabularyType = derived(
  */
 const metadataQueryLawsByName = {
   "LOM learning resource type": declared("LOM learning resource type", [
-    contained(
-      on(ForbiddenResourceType, "package", "path", "type"),
-      on(OtherVocabularyType, "package", "path", "type"),
+    g.contained(
+      g.on(ForbiddenResourceType, "package", "path", "type"),
+      g.on(OtherVocabularyType, "package", "path", "type"),
     ),
   ]),
   LomObjectIdentifier: declared("LomObjectIdentifier", [
-    contained(
-      on(ListedIdentifier, "package", "path", "record"),
-      on(MatchedIdentifier, "package", "path", "record"),
+    g.contained(
+      g.on(ListedIdentifier, "package", "path", "record"),
+      g.on(MatchedIdentifier, "package", "path", "record"),
     ),
   ]),
   LomObjectTitle: declared("LomObjectTitle", [
-    contained(
-      on(ListedTitle, "package", "path", "record"),
-      on(MatchedTitle, "package", "path", "record"),
+    g.contained(
+      g.on(ListedTitle, "package", "path", "record"),
+      g.on(MatchedTitle, "package", "path", "record"),
     ),
   ]),
   "Usage typed value": declared("Usage typed value", [
-    check("Usage_typed_value", UsageValueBaseType, (u) =>
-      u.or(
+    g.check("Usage_typed_value", UsageValueBaseType, (u) =>
+      u.or([
         u.in(u.baseType, unjudgedBaseTypes),
-        Text.matches(u.text, BaseTypePattern.at("pattern", u.baseType)),
-      ),
+        g.Text.matches(u.text, BaseTypePattern.at("pattern", u.baseType)),
+      ]),
     ),
   ]),
 } as const;
@@ -959,7 +967,7 @@ const metadataQueryLawsByName = {
  * `ncname-names`), has no reference, and one that holds no expression holds no type, so neither has
  * a row, and AL3, its value domain or its content model refuses it alone.
  */
-const heldTypes = query(QtiViews).rule((r) => {
+const heldTypes = g.query(QtiViews).rule((r) => {
   const {
     assembly,
     baseType,
@@ -971,9 +979,9 @@ const heldTypes = query(QtiViews).rule((r) => {
     path,
     resolution,
     start,
-  } = v(PlacedVariableRefNode, "reference");
-  const { start: held } = v(Node, "heldNode");
-  const { baseType: heldBase, cardinality: heldCardinality } = v(PlacedExpression, "held");
+  } = g.v(PlacedVariableRefNode, "reference");
+  const { start: held } = g.v(Node, "heldNode");
+  const { baseType: heldBase, cardinality: heldCardinality } = g.v(PlacedExpression, "held");
 
   return r
     .match(PlacedVariableRefNode, {
@@ -1019,7 +1027,7 @@ const heldTypes = query(QtiViews).rule((r) => {
 /**
  * {@link heldTypes} as a relation of the schema.
  */
-const HeldType = derived("HeldType", heldTypes);
+const HeldType = g.derived("HeldType", heldTypes);
 
 /**
  * Each declared lookup under each placement whose held value is of a base a match table does not
@@ -1027,9 +1035,9 @@ const HeldType = derived("HeldType", heldTypes);
  * (`declaration`): a match table maps an integer (§5.87.2: "Integer type is required when the
  * associated table is a matchTable"), so its declaration's lookup table is an interpolation table.
  */
-const InterpolatedLookup = derived(
+const InterpolatedLookup = g.derived(
   "InterpolatedLookup",
-  query(QtiViews).rule((r) => {
+  g.query(QtiViews).rule((r) => {
     const {
       assembly,
       heldBase,
@@ -1038,8 +1046,8 @@ const InterpolatedLookup = derived(
       package: pkg,
       path,
       start,
-    } = v(heldTypes, "lookup");
-    const { start: declaration } = v(NamedDeclaration, "name");
+    } = g.v(heldTypes, "lookup");
+    const { start: declaration } = g.v(NamedDeclaration, "name");
 
     return r
       .match(heldTypes, {
@@ -1054,7 +1062,7 @@ const InterpolatedLookup = derived(
         start,
       })
       .match(NamedDeclaration, { identifier, package: pkg, path: assembly, start: declaration })
-      .where(Logic.not(r.in(heldBase, ["integer", ...silentBases])))
+      .where(g.Logic.not(r.in(heldBase, ["integer", ...silentBases])))
       .find({ assembly, declaration, instance, package: pkg, path, start });
   }),
 );
@@ -1066,9 +1074,9 @@ const InterpolatedLookup = derived(
  * its declaration, before any built-in or reading. A row is the placed reference: its element's
  * place, its instance in its assembly, and its attribute.
  */
-const DeclaredPlacement = derived(
+const DeclaredPlacement = g.derived(
   "DeclaredPlacement",
-  query(QtiViews).rule((r) => {
+  g.query(QtiViews).rule((r) => {
     const {
       assembly,
       attribute,
@@ -1078,7 +1086,7 @@ const DeclaredPlacement = derived(
       path,
       resolution,
       start,
-    } = v(PlacedVariableRef, "placed");
+    } = g.v(PlacedVariableRef, "placed");
 
     return r
       .match(PlacedVariableRef, {
@@ -1103,10 +1111,10 @@ const DeclaredPlacement = derived(
  * `weight-identifier-placement`). "Outcome only" holds each to an expression of the outcome
  * language.
  */
-const WeightedVariable = derived(
+const WeightedVariable = g.derived(
   "WeightedVariable",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, start } = v(Attribute, "weight");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start } = g.v(Attribute, "weight");
 
     return r
       .match(Attribute, {
@@ -1151,16 +1159,17 @@ const mathOperatorNames = attributeValues("name", ["qti-math-operator"]);
  * base value and a test variables a `base-type` and a math operator a `name`, so the query has at
  * most one row per element.
  */
-const attributeBases = query(QtiBase)
+const attributeBases = g
+  .query(QtiBase)
   .rule((r) => {
-    const { package: pkg, path, start, valueBase: baseType } = v(spelledBaseTypes, "spelled");
+    const { package: pkg, path, start, valueBase: baseType } = g.v(spelledBaseTypes, "spelled");
 
     return r
       .match(spelledBaseTypes, { package: pkg, path, start, valueBase: baseType })
       .find({ baseType, package: pkg, path, start });
   })
   .rule((r) => {
-    const { package: pkg, path, start, value } = v(mathOperatorNames, "integer");
+    const { package: pkg, path, start, value } = g.v(mathOperatorNames, "integer");
 
     return r
       .match(mathOperatorNames, { package: pkg, path, start, value })
@@ -1168,11 +1177,11 @@ const attributeBases = query(QtiBase)
       .find({ baseType: ValueBase.handle("integer"), package: pkg, path, start });
   })
   .rule((r) => {
-    const { package: pkg, path, start, value } = v(mathOperatorNames, "float");
+    const { package: pkg, path, start, value } = g.v(mathOperatorNames, "float");
 
     return r
       .match(mathOperatorNames, { package: pkg, path, start, value })
-      .where(Logic.not(r.in(value, integerMathOperators)))
+      .where(g.Logic.not(r.in(value, integerMathOperators)))
       .find({ baseType: ValueBase.handle("float"), package: pkg, path, start });
   });
 
@@ -1182,11 +1191,11 @@ const attributeBases = query(QtiBase)
  * `#pantry/qti/overlay-queries/expression.ts`), by the placement and the expression's place: "E1
  * derived" holds its placed type to it, the same in every placement.
  */
-const ExpressionAttribute = derived(
+const ExpressionAttribute = g.derived(
   "ExpressionAttribute",
-  query(QtiViews).rule((r) => {
-    const { assembly, instance, package: pkg, path } = v(placedDocuments, "placement");
-    const { baseType, start } = v(attributeBases, "typed");
+  g.query(QtiViews).rule((r) => {
+    const { assembly, instance, package: pkg, path } = g.v(placedDocuments, "placement");
+    const { baseType, start } = g.v(attributeBases, "typed");
 
     return r
       .match(placedDocuments, { assembly, instance, package: pkg, path })
@@ -1201,9 +1210,9 @@ const ExpressionAttribute = derived(
  * type is `unknown`, which matches every integer and float variable (information model §7.39.6;
  * spec reading `weighted-test-variables`).
  */
-const UntypedUnweighted = derived(
+const UntypedUnweighted = g.derived(
   "UntypedUnweighted",
-  query(QtiBase).rule((r) => {
+  g.query(QtiBase).rule((r) => {
     const {
       assembly,
       baseType,
@@ -1211,7 +1220,7 @@ const UntypedUnweighted = derived(
       package: pkg,
       path,
       start,
-    } = v(PlacedExpression, "variables");
+    } = g.v(PlacedExpression, "variables");
 
     return r
       .match(PlacedExpression, { assembly, baseType, instance, package: pkg, path, start })
@@ -1227,9 +1236,9 @@ const UntypedUnweighted = derived(
  * under each placement, by the placement and its place: "When a weighting is specified the result
  * of the expression always has base-type float" (information model §7.39.5; decision 434).
  */
-const UntypedWeighted = derived(
+const UntypedWeighted = g.derived(
   "UntypedWeighted",
-  query(QtiBase).rule((r) => {
+  g.query(QtiBase).rule((r) => {
     const {
       assembly,
       baseType,
@@ -1237,7 +1246,7 @@ const UntypedWeighted = derived(
       package: pkg,
       path,
       start,
-    } = v(PlacedExpression, "variables");
+    } = g.v(PlacedExpression, "variables");
 
     return r
       .match(PlacedExpression, { assembly, baseType, instance, package: pkg, path, start })
@@ -1267,11 +1276,11 @@ const processingTemplates = attributeValues("template", ["qti-response-processin
  * ledger's response programs alike, a `TemplateUri`: a processing that names another holds no row,
  * which no reader misses.
  */
-const TemplateProcessing = derived(
+const TemplateProcessing = g.derived(
   "TemplateProcessing",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, value } = v(processingTemplates, "template");
-    const { elementChildren } = v(Node, "node");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start, value } = g.v(processingTemplates, "template");
+    const { elementChildren } = g.v(Node, "node");
 
     return r
       .match(processingTemplates, { package: pkg, path, start, value })
@@ -1293,10 +1302,10 @@ const TemplateProcessing = derived(
  * (`package`, `path`): its `NamedDeclaration` of that name and kind (`#pantry/qti/names.ts`), and
  * a `qti-mapping` node among its children.
  */
-const MappedResponseDeclaration = derived(
+const MappedResponseDeclaration = g.derived(
   "MappedResponseDeclaration",
-  query(QtiViews).rule((r) => {
-    const { package: pkg, path, start: declaration } = v(NamedDeclaration, "response");
+  g.query(QtiViews).rule((r) => {
+    const { package: pkg, path, start: declaration } = g.v(NamedDeclaration, "response");
 
     return r
       .match(NamedDeclaration, {
@@ -1373,34 +1382,34 @@ const templateNeeds: readonly {
  */
 const expressionQueryLawsByName = {
   "E1 derived": declared("E1 derived", [
-    check("E1_derived", DeclaredPlacement, (d) => d.eq(d.resolution, "declared")),
-    contained(
-      on(ExpressionAttribute, "package", "assembly", "instance", "path", "start", "baseType"),
-      on(PlacedExpression, "package", "assembly", "instance", "path", "start", "baseType"),
+    g.check("E1_derived", DeclaredPlacement, (d) => d.eq(d.resolution, "declared")),
+    g.contained(
+      g.on(ExpressionAttribute, "package", "assembly", "instance", "path", "start", "baseType"),
+      g.on(PlacedExpression, "package", "assembly", "instance", "path", "start", "baseType"),
     ),
-    check("E1_derived", UntypedUnweighted, (u) => u.eq(u.baseType, "unknown")),
-    check("E1_derived", UntypedWeighted, (u) => u.eq(u.baseType, "float")),
+    g.check("E1_derived", UntypedUnweighted, (u) => u.eq(u.baseType, "unknown")),
+    g.check("E1_derived", UntypedWeighted, (u) => u.eq(u.baseType, "float")),
   ]),
   "Lookup type": declared("Lookup type", [
-    check("Lookup_type", HeldType, (h) =>
-      h.or(
+    g.check("Lookup_type", HeldType, (h) =>
+      h.or([
         h.ne(h.kind, lookupKindHandle),
-        h.and(
+        h.and([
           h.in(h.heldCardinality, ["single", "unknown"]),
           h.in(h.heldBase, ["duration", "float", "integer", ...silentBases]),
-        ),
-      ),
+        ]),
+      ]),
     ),
-    contained(
-      on(InterpolatedLookup, "package", "assembly", "declaration"),
-      on(declarationTables("qti-interpolation-table"), "package", "path", "declaration"),
+    g.contained(
+      g.on(InterpolatedLookup, "package", "assembly", "declaration"),
+      g.on(declarationTables("qti-interpolation-table"), "package", "path", "declaration"),
     ),
   ]),
   "Outcome only": declared("Outcome only", [
-    contained(
-      on(WeightedVariable, "package", "path", "start"),
-      on(
-        select(Expression, (e) => e.eq(e.language, "outcome")),
+    g.contained(
+      g.on(WeightedVariable, "package", "path", "start"),
+      g.on(
+        g.select(Expression, (e) => e.eq(e.language, "outcome")),
         "package",
         "path",
         "start",
@@ -1408,48 +1417,48 @@ const expressionQueryLawsByName = {
     ),
   ]),
   "Set type": declared("Set type", [
-    check("Set_type", HeldType, (h) =>
-      h.or(
+    g.check("Set_type", HeldType, (h) =>
+      h.or([
         h.not(h.in(h.kind, setKindHandles)),
-        h.and(
-          h.or(
+        h.and([
+          h.or([
             h.eq(h.heldBase, h.baseType),
             h.in(h.heldBase, silentBases),
             h.in(h.baseType, silentBases),
-          ),
-          h.or(
+          ]),
+          h.or([
             h.eq(h.heldCardinality, h.cardinality),
             h.eq(h.heldCardinality, "unknown"),
             h.eq(h.cardinality, "unknown"),
-          ),
-        ),
-      ),
+          ]),
+        ]),
+      ]),
     ),
   ]),
   "Template needs": declared("Template needs", [
     ...templateNeeds.map(({ identifier, kinds, templates }) =>
-      contained(
-        on(
-          select(TemplateProcessing, (t) => t.in(t.value, urisOf(templates))),
+      g.contained(
+        g.on(
+          g.select(TemplateProcessing, (t) => t.in(t.value, urisOf(templates))),
           "package",
           "path",
         ),
-        on(
-          select(NamedDeclaration, (d) =>
-            d.and(d.eq(d.identifier, identifier), d.in(d.declarationKind, kinds)),
+        g.on(
+          g.select(NamedDeclaration, (d) =>
+            d.and([d.eq(d.identifier, identifier), d.in(d.declarationKind, kinds)]),
           ),
           "package",
           "path",
         ),
       ),
     ),
-    contained(
-      on(
-        select(TemplateProcessing, (t) => t.in(t.value, urisOf(mappingTemplates))),
+    g.contained(
+      g.on(
+        g.select(TemplateProcessing, (t) => t.in(t.value, urisOf(mappingTemplates))),
         "package",
         "path",
       ),
-      on(MappedResponseDeclaration, "package", "path"),
+      g.on(MappedResponseDeclaration, "package", "path"),
     ),
   ]),
 } as const;
@@ -1463,10 +1472,10 @@ const expressionQueryLawsByName = {
  * other assembled document, a test, a section, an item, a stimulus, a response processing template
  * or a fragment no include splices, is judged as its own merged document.
  */
-const HeadDocument = derived(
+const HeadDocument = g.derived(
   "HeadDocument",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path } = v(Document, "document");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path } = g.v(Document, "document");
 
     return r
       .match(Document, { assembled: true, package: pkg, path })
@@ -1481,10 +1490,10 @@ const HeadDocument = derived(
  * document already on it, and that no head reaches, places none of its documents in any assembly,
  * so its documents are none of these (reading `inclusion-cycles`).
  */
-const InstanceDocument = derived(
+const InstanceDocument = g.derived(
   "InstanceDocument",
-  query(QtiBase).rule((r) => {
-    const { document, package: pkg } = v(Instance, "instance");
+  g.query(QtiBase).rule((r) => {
+    const { document, package: pkg } = g.v(Instance, "instance");
 
     return r.match(Instance, { document, package: pkg }).find({ document, package: pkg });
   }),
@@ -1502,12 +1511,12 @@ const InstanceDocument = derived(
  * is its rows' own, never a copy: a bank's members are read here, from the names, their nodes' kind
  * and document, and the items the import already writes.
  */
-export const BankMember = derived(
+export const BankMember = g.derived(
   "BankMember",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path: bank } = v(Document, "bank");
-    const { identifier, start } = v(Named, "member");
-    const { target: item } = v(ItemRefDocument, "item");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path: bank } = g.v(Document, "bank");
+    const { identifier, start } = g.v(Named, "member");
+    const { target: item } = g.v(ItemRefDocument, "item");
 
     return r
       .match(Document, { package: pkg, path: bank, rootKind: sectionKind })
@@ -1535,21 +1544,21 @@ export const BankMember = derived(
  */
 const testQueryLawsByName = {
   "E1 derived": declared("E1 derived", [
-    contained(on(instanceRoots, "package", "document"), on(HeadDocument, "package", "path")),
+    g.contained(g.on(instanceRoots, "package", "document"), g.on(HeadDocument, "package", "path")),
   ]),
   "Inclusion cycle": declared("Inclusion cycle", [
-    contained(on(HeadDocument, "package", "path"), on(instanceRoots, "package", "document")),
-    contained(
-      on(AssembledDocument, "package", "path"),
-      on(InstanceDocument, "package", "document"),
+    g.contained(g.on(HeadDocument, "package", "path"), g.on(instanceRoots, "package", "document")),
+    g.contained(
+      g.on(AssembledDocument, "package", "path"),
+      g.on(InstanceDocument, "package", "document"),
     ),
   ]),
   "Item ref identifier": declared("Item ref identifier", [
-    contained(
-      on(NamedItemRef, "package", "item", "identifierDigest"),
-      on(ObjectIdentifier, "package", "path", "valueDigest"),
+    g.contained(
+      g.on(NamedItemRef, "package", "item", "identifierDigest"),
+      g.on(ObjectIdentifier, "package", "path", "valueDigest"),
     ),
-    key(on(TestMember, "package", "path", "document")),
+    g.key(g.on(TestMember, "package", "path", "document")),
   ]),
 } as const;
 
@@ -1558,16 +1567,17 @@ const testQueryLawsByName = {
  * identifier it bears: the nine choice classes' `Choice` rows and `Hottext`'s, each of which "must
  * not be used by any ... item variable", which "Choice not variable" holds.
  */
-const choicesAndHottexts = query(QtiBase)
+const choicesAndHottexts = g
+  .query(QtiBase)
   .rule((r) => {
-    const { identifier, package: pkg, path, start } = v(Choice, "choice");
+    const { identifier, package: pkg, path, start } = g.v(Choice, "choice");
 
     return r
       .match(Choice, { identifier, package: pkg, path, start })
       .find({ identifier, package: pkg, path, start });
   })
   .rule((r) => {
-    const { identifier, package: pkg, path, start } = v(Hottext, "hottext");
+    const { identifier, package: pkg, path, start } = g.v(Hottext, "hottext");
 
     return r
       .match(Hottext, { identifier, package: pkg, path, start })
@@ -1577,7 +1587,7 @@ const choicesAndHottexts = query(QtiBase)
 /**
  * {@link choicesAndHottexts} as a relation of the schema, which "Choice not variable" reads.
  */
-const ChoiceOrHottext = derived("ChoiceOrHottext", choicesAndHottexts);
+const ChoiceOrHottext = g.derived("ChoiceOrHottext", choicesAndHottexts);
 
 /**
  * Each choice and each hottext an assembly places, by its assembly, its instance there and its
@@ -1585,9 +1595,17 @@ const ChoiceOrHottext = derived("ChoiceOrHottext", choicesAndHottexts);
  * fragment's choices are its item's, and a fragment placed twice in one item names each of its
  * choices twice.
  */
-const placedChoicesAndHottexts = query(QtiBase)
+const placedChoicesAndHottexts = g
+  .query(QtiBase)
   .rule((r) => {
-    const { assembly, identifier, instance, package: pkg, path, start } = v(PlacedChoice, "choice");
+    const {
+      assembly,
+      identifier,
+      instance,
+      package: pkg,
+      path,
+      start,
+    } = g.v(PlacedChoice, "choice");
 
     return r
       .match(PlacedChoice, { assembly, identifier, instance, package: pkg, path, start })
@@ -1601,7 +1619,7 @@ const placedChoicesAndHottexts = query(QtiBase)
       package: pkg,
       path,
       start,
-    } = v(PlacedHottext, "hottext");
+    } = g.v(PlacedHottext, "hottext");
 
     return r
       .match(PlacedHottext, { assembly, identifier, instance, package: pkg, path, start })
@@ -1611,16 +1629,16 @@ const placedChoicesAndHottexts = query(QtiBase)
 /**
  * {@link placedChoicesAndHottexts} as a relation of the schema, which "Choice not variable" reads.
  */
-const PlacedChoiceOrHottext = derived("PlacedChoiceOrHottext", placedChoicesAndHottexts);
+const PlacedChoiceOrHottext = g.derived("PlacedChoiceOrHottext", placedChoicesAndHottexts);
 
 /**
  * Each choice of a document whose class's sentence names the noun "choice" ({@link
  * choiceNounKinds}: "This identifier must not be used by any other choice or item variable",
  * §5.132.1, §5.73.1, §5.67.1 and §5.131.1), by its place, with the identifier it bears.
  */
-const nounChoices = query(QtiBase).rule((r) => {
-  const { identifier, package: pkg, path, start } = v(Choice, "choice");
-  const { kind } = v(Node, "node");
+const nounChoices = g.query(QtiBase).rule((r) => {
+  const { identifier, package: pkg, path, start } = g.v(Choice, "choice");
+  const { kind } = g.v(Node, "node");
 
   return r
     .match(Choice, { identifier, package: pkg, path, start })
@@ -1633,9 +1651,9 @@ const nounChoices = query(QtiBase).rule((r) => {
  * Each choice an assembly places whose class's sentence names the noun "choice", as
  * {@link nounChoices} reads a document's, by its assembly, its instance and its element's place.
  */
-const placedNounChoices = query(QtiBase).rule((r) => {
-  const { assembly, identifier, instance, package: pkg, path, start } = v(PlacedChoice, "choice");
-  const { kind } = v(Node, "node");
+const placedNounChoices = g.query(QtiBase).rule((r) => {
+  const { assembly, identifier, instance, package: pkg, path, start } = g.v(PlacedChoice, "choice");
+  const { kind } = g.v(Node, "node");
 
   return r
     .match(PlacedChoice, { assembly, identifier, instance, package: pkg, path, start })
@@ -1657,19 +1675,20 @@ const placedNounChoices = query(QtiBase).rule((r) => {
  * (§5.57: gaps filled "from an associated set of choices"), so a gap and a gap text of one gap
  * match may share a name.
  */
-const ChoiceSpaceName = derived(
+const ChoiceSpaceName = g.derived(
   "ChoiceSpaceName",
-  query(QtiBase)
+  g
+    .query(QtiBase)
     .rule((r) => {
-      const { identifier, package: pkg, path, start } = v(nounChoices, "choice");
+      const { identifier, package: pkg, path, start } = g.v(nounChoices, "choice");
 
       return r
         .match(nounChoices, { identifier, package: pkg, path, start })
         .find({ identifier, package: pkg, path, start });
     })
     .rule((r) => {
-      const { identifier, package: pkg, path, start } = v(Choice, "other");
-      const { kind } = v(Node, "node");
+      const { identifier, package: pkg, path, start } = g.v(Choice, "other");
+      const { kind } = g.v(Node, "node");
 
       return r
         .match(Choice, { identifier, package: pkg, path, start })
@@ -1679,7 +1698,7 @@ const ChoiceSpaceName = derived(
         .find({ identifier, package: pkg, path, start });
     })
     .rule((r) => {
-      const { identifier, package: pkg, path, start } = v(Hottext, "hottext");
+      const { identifier, package: pkg, path, start } = g.v(Hottext, "hottext");
 
       return r
         .match(Hottext, { identifier, package: pkg, path, start })
@@ -1695,9 +1714,10 @@ const ChoiceSpaceName = derived(
  * instance and the element's place. "Choice identifier key" keys it by (package, assembly,
  * identifier).
  */
-const PlacedChoiceSpaceName = derived(
+const PlacedChoiceSpaceName = g.derived(
   "PlacedChoiceSpaceName",
-  query(QtiBase)
+  g
+    .query(QtiBase)
     .rule((r) => {
       const {
         assembly,
@@ -1706,7 +1726,7 @@ const PlacedChoiceSpaceName = derived(
         package: pkg,
         path,
         start,
-      } = v(placedNounChoices, "choice");
+      } = g.v(placedNounChoices, "choice");
 
       return r
         .match(placedNounChoices, { assembly, identifier, instance, package: pkg, path, start })
@@ -1720,8 +1740,8 @@ const PlacedChoiceSpaceName = derived(
         package: pkg,
         path,
         start,
-      } = v(PlacedChoice, "other");
-      const { kind } = v(Node, "node");
+      } = g.v(PlacedChoice, "other");
+      const { kind } = g.v(Node, "node");
 
       return r
         .match(PlacedChoice, { assembly, identifier, instance, package: pkg, path, start })
@@ -1738,7 +1758,7 @@ const PlacedChoiceSpaceName = derived(
         package: pkg,
         path,
         start,
-      } = v(PlacedHottext, "hottext");
+      } = g.v(PlacedHottext, "hottext");
 
       return r
         .match(PlacedHottext, { assembly, identifier, instance, package: pkg, path, start })
@@ -1757,29 +1777,30 @@ const PlacedChoiceSpaceName = derived(
  * held to (spec reading `fragment-placement`): a fragment declares nothing. "Choice not variable"
  * holds every choice's and hottext's name to one of these.
  */
-const UnclaimedName = derived(
+const UnclaimedName = g.derived(
   "UnclaimedName",
-  query(QtiViews)
+  g
+    .query(QtiViews)
     .rule((r) => {
-      const { identifier, package: pkg, path } = v(choicesAndHottexts, "chosen");
-      const { rootKind } = v(Document, "root");
+      const { identifier, package: pkg, path } = g.v(choicesAndHottexts, "chosen");
+      const { rootKind } = g.v(Document, "root");
 
       return r
         .match(choicesAndHottexts, { identifier, package: pkg, path })
         .match(Document, { package: pkg, path, rootKind })
         .where(r.not(NamedDeclaration, { identifier, package: pkg, path }))
-        .where(r.or(r.ne(rootKind, itemKind), Logic.not(r.in(identifier, itemBuiltInNames))))
+        .where(r.or([r.ne(rootKind, itemKind), g.Logic.not(r.in(identifier, itemBuiltInNames))]))
         .find({ identifier, package: pkg, path });
     })
     .rule((r) => {
-      const { assembly, identifier, package: pkg } = v(placedChoicesAndHottexts, "placed");
-      const { rootKind } = v(Document, "root");
+      const { assembly, identifier, package: pkg } = g.v(placedChoicesAndHottexts, "placed");
+      const { rootKind } = g.v(Document, "root");
 
       return r
         .match(placedChoicesAndHottexts, { assembly, identifier, package: pkg })
         .match(Document, { package: pkg, path: assembly, rootKind })
         .where(r.not(NamedDeclaration, { identifier, package: pkg, path: assembly }))
-        .where(r.or(r.ne(rootKind, itemKind), Logic.not(r.in(identifier, itemBuiltInNames))))
+        .where(r.or([r.ne(rootKind, itemKind), g.Logic.not(r.in(identifier, itemBuiltInNames))]))
         .find({ identifier, package: pkg, path: assembly });
     }),
 );
@@ -1793,13 +1814,14 @@ const UnclaimedName = derived(
  * information model names 1 as the one value above 0 its `min-strings` may take (§5.48.7, §5.48.6).
  * A `min-strings` that is no integer has no least count, so its value domain refuses it alone.
  */
-const NonContainerStrings = derived(
+const NonContainerStrings = g.derived(
   "NonContainerStrings",
-  query(QtiViews)
+  g
+    .query(QtiViews)
     .rule((r) => {
-      const { identifier, package: pkg, path, start } = v(BoundVariable, "binding");
-      const { cardinality } = v(DeclarationName, "name");
-      const { leastValue } = v(LeastCount, "least");
+      const { identifier, package: pkg, path, start } = g.v(BoundVariable, "binding");
+      const { cardinality } = g.v(DeclarationName, "name");
+      const { leastValue } = g.v(LeastCount, "least");
 
       return r
         .match(BoundVariable, {
@@ -1822,9 +1844,9 @@ const NonContainerStrings = derived(
         .find({ leastValue, package: pkg, path, start });
     })
     .rule((r) => {
-      const { assembly, identifier, package: pkg, path, start } = v(PlacedBinding, "binding");
-      const { cardinality } = v(DeclarationName, "name");
-      const { leastValue } = v(LeastCount, "least");
+      const { assembly, identifier, package: pkg, path, start } = g.v(PlacedBinding, "binding");
+      const { cardinality } = g.v(DeclarationName, "name");
+      const { leastValue } = g.v(LeastCount, "least");
 
       return r
         .match(PlacedBinding, {
@@ -1901,28 +1923,28 @@ const PrintedIntegerBaseType = referenceBaseTypeOf(
  */
 const interactionQueryLawsByName = {
   "Choice bounds": declared("Choice bounds", [
-    check("Choice_bounds", NonContainerStrings, (s) => s.le(s.leastValue, 1n)),
+    g.check("Choice_bounds", NonContainerStrings, (s) => s.le(s.leastValue, 1n)),
   ]),
   "Choice identifier key": declared("Choice identifier key", [
-    key(on(ChoiceSpaceName, "package", "path", "identifier")),
-    key(on(PlacedChoiceSpaceName, "package", "assembly", "identifier")),
+    g.key(g.on(ChoiceSpaceName, "package", "path", "identifier")),
+    g.key(g.on(PlacedChoiceSpaceName, "package", "assembly", "identifier")),
   ]),
   "Choice not variable": declared("Choice not variable", [
-    contained(
-      on(ChoiceOrHottext, "package", "path", "identifier"),
-      on(UnclaimedName, "package", "path", "identifier"),
+    g.contained(
+      g.on(ChoiceOrHottext, "package", "path", "identifier"),
+      g.on(UnclaimedName, "package", "path", "identifier"),
     ),
-    contained(
-      on(PlacedChoiceOrHottext, "package", "assembly", "identifier"),
-      on(UnclaimedName, "package", "path", "identifier"),
+    g.contained(
+      g.on(PlacedChoiceOrHottext, "package", "assembly", "identifier"),
+      g.on(UnclaimedName, "package", "path", "identifier"),
     ),
   ]),
   "Printed variable type": declared("Printed variable type", [
-    check("Printed_variable_type", PrintedIntegerCardinality, (p) =>
-      p.or(p.not(p.in(p.attribute, printedIntegers)), p.eq(p.cardinality, "single")),
+    g.check("Printed_variable_type", PrintedIntegerCardinality, (p) =>
+      p.or([p.not(p.in(p.attribute, printedIntegers)), p.eq(p.cardinality, "single")]),
     ),
-    check("Printed_variable_type", PrintedIntegerBaseType, (p) =>
-      p.or(p.not(p.in(p.attribute, printedIntegers)), p.eq(p.baseType, "integer")),
+    g.check("Printed_variable_type", PrintedIntegerBaseType, (p) =>
+      p.or([p.not(p.in(p.attribute, printedIntegers)), p.eq(p.baseType, "integer")]),
     ),
   ]),
 } as const;
@@ -1936,7 +1958,7 @@ const interactionQueryLawsByName = {
  * @returns Its digest, as a rule's head holds it.
  */
 const requiredProperty = (name: string) => ({
-  nameDigest: Crypto.sha256(Type.literal(Chars, name)),
+  nameDigest: g.Crypto.sha256(g.Type.literal(Chars, name)),
 });
 
 /**
@@ -1945,25 +1967,26 @@ const requiredProperty = (name: string) => ({
  * `interpret-as`, `sub`'s `alias`): one rule per required property, each a member of that name, by
  * which "Data SSML" holds each to a property its member writes ({@link requiredProperty}).
  */
-const RequiredSsmlProperty = derived(
+const RequiredSsmlProperty = g.derived(
   "RequiredSsmlProperty",
-  query(QtiBase)
+  g
+    .query(QtiBase)
     .rule((r) => {
-      const { at, package: pkg, path, start } = v(DataSsmlMember, "member");
+      const { at, package: pkg, path, start } = g.v(DataSsmlMember, "member");
 
       return r
         .match(DataSsmlMember, { at, member: "phoneme", package: pkg, path, start })
         .find({ member: at, ...requiredProperty("ph"), package: pkg, path, start });
     })
     .rule((r) => {
-      const { at, package: pkg, path, start } = v(DataSsmlMember, "member");
+      const { at, package: pkg, path, start } = g.v(DataSsmlMember, "member");
 
       return r
         .match(DataSsmlMember, { at, member: "say-as", package: pkg, path, start })
         .find({ member: at, ...requiredProperty("interpret-as"), package: pkg, path, start });
     })
     .rule((r) => {
-      const { at, package: pkg, path, start } = v(DataSsmlMember, "member");
+      const { at, package: pkg, path, start } = g.v(DataSsmlMember, "member");
 
       return r
         .match(DataSsmlMember, { at, member: "sub", package: pkg, path, start })
@@ -1976,9 +1999,9 @@ const RequiredSsmlProperty = derived(
  */
 const dataSsmlQueryLawsByName = {
   "Data SSML": declared("Data SSML", [
-    contained(
-      on(RequiredSsmlProperty, "package", "path", "start", "member", "nameDigest"),
-      on(DataSsmlProperty, "package", "path", "start", "member", "nameDigest"),
+    g.contained(
+      g.on(RequiredSsmlProperty, "package", "path", "start", "member", "nameDigest"),
+      g.on(DataSsmlProperty, "package", "path", "start", "member", "nameDigest"),
     ),
   ]),
 } as const;
@@ -1990,10 +2013,10 @@ const dataSsmlQueryLawsByName = {
  * element inside a cell has one (MathML 3 §3.5.5.2: the alignment law reads every element between a
  * group and its cell).
  */
-const CellChild = derived(
+const CellChild = g.derived(
   "CellChild",
-  query(QtiBase).rule((r) => {
-    const { kind, package: pkg, parent, path, start } = v(Node, "child");
+  g.query(QtiBase).rule((r) => {
+    const { kind, package: pkg, parent, path, start } = g.v(Node, "child");
 
     return r
       .match(Node, { kind, package: pkg, parent, path, start })
@@ -2014,12 +2037,12 @@ const CellChild = derived(
  * element's kind: every element of a cell has a scope row, and every kind that admits a `dir` may
  * stand in a cell.
  */
-const ScopedDir = derived(
+const ScopedDir = g.derived(
   "ScopedDir",
-  query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, value, valueDigest } = v(Attribute, "dir");
-    const { own } = v(MathAlignScope, "scope");
-    const { code: direction } = v(AlignDirectionLexical, "direction");
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start, value, valueDigest } = g.v(Attribute, "dir");
+    const { own } = g.v(MathAlignScope, "scope");
+    const { code: direction } = g.v(AlignDirectionLexical, "direction");
 
     return r
       .match(Attribute, { name: "dir", package: pkg, path, start, value, valueDigest })
@@ -2033,7 +2056,7 @@ const ScopedDir = derived(
  * The scope rows whose direction is not the one they inherited, each of which writes a `dir` that
  * spells it.
  */
-const turnedScopes = select(MathAlignScope, (s) => s.ne(s.own, s.inherited));
+const turnedScopes = g.select(MathAlignScope, (s) => s.ne(s.own, s.inherited));
 
 /**
  * The MathML overlays' rules over queries, each a restatement of the tree, "E1 derived": every
@@ -2043,19 +2066,19 @@ const turnedScopes = select(MathAlignScope, (s) => s.ne(s.own, s.inherited));
  */
 const mathmlQueryLawsByName = {
   "E1 derived": declared("E1 derived", [
-    contained(
-      on(
-        select(CellChild, (c) => c.not(c.in(c.kind, nonElementKinds))),
+    g.contained(
+      g.on(
+        g.select(CellChild, (c) => c.not(c.in(c.kind, nonElementKinds))),
         "package",
         "path",
         "start",
       ),
-      on(MathAlignScope, "package", "path", "start"),
+      g.on(MathAlignScope, "package", "path", "start"),
     ),
-    check("E1_derived", ScopedDir, (d) => d.eq(d.own, d.direction)),
-    contained(
-      on(turnedScopes, "package", "path", "start", "own"),
-      on(ScopedDir, "package", "path", "start", "direction"),
+    g.check("E1_derived", ScopedDir, (d) => d.eq(d.own, d.direction)),
+    g.contained(
+      g.on(turnedScopes, "package", "path", "start", "own"),
+      g.on(ScopedDir, "package", "path", "start", "direction"),
     ),
   ]),
 } as const;

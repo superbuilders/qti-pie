@@ -12,25 +12,47 @@
   },
   {
     "field": "compiled",
-    "graded": "\"refused: undeclared-scoring: declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0 (QTI 3.0.1 §5.108)\"",
+    "graded": "\"refused: undeclared-scoring: bound every mapping within the item's maximum: a container's lower-bound of 0 or more and upper-bound of at most the item's declared maximum, a single response's default and every mapped value within them (QTI 3.0.1 §5.83, §5.108; reading `mapping-bounds`)\"",
     "key": "bank-ram|*",
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
-      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item with no normal-maximum, a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },
   {
-    "field": "compiled",
-    "graded": "\"refused: undeclared-scoring: declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0 (QTI 3.0.1 §5.108)\"",
-    "key": "bank-shadows|*",
-    "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
+    "field": "kind",
+    "graded": "\"refused: atLeast\"",
+    "key": "bank-ram|*",
+    "mom": "Only where the content sets validate-responses: the child is asked to complete the answer instead of being scored 0 for it (edullm-bd ruling A1, 2026-11-26). The item declares its maximum by MAXSCORE alone (reading `declared-maximum`), so it now compiles and is graded.",
     "reading": {
-      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item with no normal-maximum, a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "section": "§7.19.7 ItemSessionControl validate-responses; each interaction's minimum: ChoiceInteraction, HotspotInteraction, HottextInteraction min-choices; InlineChoiceInteraction required; OrderInteraction and GraphicOrderInteraction min-choices (Tables 5.97.2, 5.61.1: unspecified, all of the choices must be ordered); Associate, GraphicAssociate, Match, GapMatch, GraphicGapMatch min-associations and required gaps; ExtendedTextInteraction min-strings; MediaInteraction min-plays; SelectPoint and PositionObject min-choices and points on the object; TextEntryInteraction pattern-mask (readings `order-min-choices`, `pattern-mask-numeric`, `response-limits`, `xhtml-pattern-mask-text`)",
+      "text": "'If validate-responses is true then the candidates are not allowed to submit the item until they have provided valid responses for all interactions': a response below its interaction's minimum is refused and nothing is processed; plate's validator let it through and scored it"
     },
-    "recorded": "\"accepted\""
+    "recorded": "\"done\""
+  },
+  {
+    "field": "kind",
+    "graded": "\"refused: orderAll\"",
+    "key": "bank-ram|*",
+    "mom": "Only where the content sets validate-responses: the child is asked to complete the answer instead of being scored 0 for it (edullm-bd ruling A1, 2026-11-26). The item declares its maximum by MAXSCORE alone (reading `declared-maximum`), so it now compiles and is graded.",
+    "reading": {
+      "section": "§7.19.7 ItemSessionControl validate-responses; each interaction's minimum: ChoiceInteraction, HotspotInteraction, HottextInteraction min-choices; InlineChoiceInteraction required; OrderInteraction and GraphicOrderInteraction min-choices (Tables 5.97.2, 5.61.1: unspecified, all of the choices must be ordered); Associate, GraphicAssociate, Match, GapMatch, GraphicGapMatch min-associations and required gaps; ExtendedTextInteraction min-strings; MediaInteraction min-plays; SelectPoint and PositionObject min-choices and points on the object; TextEntryInteraction pattern-mask (readings `order-min-choices`, `pattern-mask-numeric`, `response-limits`, `xhtml-pattern-mask-text`)",
+      "text": "'If validate-responses is true then the candidates are not allowed to submit the item until they have provided valid responses for all interactions': a response below its interaction's minimum is refused and nothing is processed; plate's validator let it through and scored it"
+    },
+    "recorded": "\"done\""
+  },
+  {
+    "field": "kind",
+    "graded": "\"refused: atLeast,orderAll\"",
+    "key": "bank-ram|*",
+    "mom": "Only where the content sets validate-responses: the child is asked to complete the answer instead of being scored 0 for it (edullm-bd ruling A1, 2026-11-26). The item declares its maximum by MAXSCORE alone (reading `declared-maximum`), so it now compiles and is graded.",
+    "reading": {
+      "section": "§7.19.7 ItemSessionControl validate-responses; each interaction's minimum: ChoiceInteraction, HotspotInteraction, HottextInteraction min-choices; InlineChoiceInteraction required; OrderInteraction and GraphicOrderInteraction min-choices (Tables 5.97.2, 5.61.1: unspecified, all of the choices must be ordered); Associate, GraphicAssociate, Match, GapMatch, GraphicGapMatch min-associations and required gaps; ExtendedTextInteraction min-strings; MediaInteraction min-plays; SelectPoint and PositionObject min-choices and points on the object; TextEntryInteraction pattern-mask (readings `order-min-choices`, `pattern-mask-numeric`, `response-limits`, `xhtml-pattern-mask-text`)",
+      "text": "'If validate-responses is true then the candidates are not allowed to submit the item until they have provided valid responses for all interactions': a response below its interaction's minimum is refused and nothing is processed; plate's validator let it through and scored it"
+    },
+    "recorded": "\"done\""
   },
   {
     "field": "kind",
@@ -60,8 +82,8 @@
     "key": "corpus|*",
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
-      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item with no normal-maximum, a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },
@@ -71,8 +93,8 @@
     "key": "corpus|*",
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
-      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item with no normal-maximum, a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },
@@ -82,32 +104,43 @@
     "key": "corpus|*",
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
-      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item with no normal-maximum, a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },
   {
     "field": "compiled",
-    "graded": "\"refused: undeclared-scoring: declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0 (QTI 3.0.1 §5.108)\"",
+    "graded": "\"refused: undeclared-scoring: declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0, or a single float MAXSCORE whose default is above 0 (QTI 3.0.1 §5.108, §4.5; reading `declared-maximum`)\"",
     "key": "corpus|*",
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
-      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item with no normal-maximum, a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },
   {
-    "field": "credit",
-    "graded": "null",
+    "field": "compiled",
+    "graded": "\"refused: unenterable-key: RESPONSE4's its correct response is no answer its interaction admits (atMost): credit only values a candidate can enter (QTI 3.0.1 §7.19.7)\"",
     "key": "corpus|*",
-    "mom": "Credit is no longer read from MAXSCORE: an item that declares no normal-maximum and scores no modelled response reports no credit; its SCORE is unchanged.",
+    "mom": "An item whose key no child can enter is never served for a score no child can reach; the content writes the gap match's max-associations if it is to be served.",
     "reading": {
-      "section": "QTI 3.0.1 §5.108 OutcomeDeclaration normal-maximum; the ruling of 2026-11-28 (A-narrow: one source of the maximum per item class, the MAXSCORE fallback deleted)",
-      "text": "An all-or-nothing item's maximum is the one constant its response processing awards (match_correct awards 1); a partial-capable item's is SCORE's declared normal-maximum; MAXSCORE is no source of it, so credit is stated where the item declares its maximum and absent where it does not"
+      "section": "QTI 3.0.1 ASI XSD imsqti_asiv3p0p1_v1p0.xsd GapMatchInteractionDType (max-associations use=\"optional\" default=\"1\"); information model §5.57.3 (max-associations Default = \"1\": 'The maximum number of associations that the candidate is allowed to make'), §7.19.7; qti-pie reading `max-associations` (190)",
+      "text": "A gap match that writes no max-associations allows one association; a correct response of several pairs is no answer a candidate can post (admission refuses it atMost, whatever validate-responses says), so no candidate earns its credit, and the core refuses the item at compile (unenterable-key, METIS-CARRY's G66) instead of serving a credit no one can reach."
     },
-    "recorded": "\"none\""
+    "recorded": "\"accepted\""
+  },
+  {
+    "field": "compiled",
+    "graded": "\"refused: undeclared-scoring: bound every mapping within the item's maximum: a container's lower-bound of 0 or more and upper-bound of at most the item's declared maximum, a single response's default and every mapped value within them (QTI 3.0.1 §5.83, §5.108; reading `mapping-bounds`)\"",
+    "key": "corpus|*",
+    "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
+    "reading": {
+      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
+    },
+    "recorded": "\"accepted\""
   },
   {
     "field": "credit",
@@ -116,7 +149,7 @@
     "mom": "The item awards 1 for the right answer and declares MAXSCORE 100: a right answer is full credit (1 of 1), not 1 of 100; a parent agrees.",
     "reading": {
       "section": "QTI 3.0.1 §5.108 OutcomeDeclaration normal-maximum; the ruling of 2026-11-28 (A-narrow: one source of the maximum per item class, the MAXSCORE fallback deleted)",
-      "text": "An all-or-nothing item's maximum is the one constant its response processing awards (match_correct awards 1); a partial-capable item's is SCORE's declared normal-maximum; MAXSCORE is no source of it, so credit is stated where the item declares its maximum and absent where it does not"
+      "text": "An all-or-nothing item's maximum is the one constant its response processing awards (match_correct awards 1); a partial-capable item's is its declared maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`); MAXSCORE never moves an all-or-nothing item's, so credit is stated where the item declares its maximum and absent where it does not"
     },
     "recorded": "\"partial\""
   },
@@ -127,7 +160,7 @@
     "mom": "A right answer to an all-or-nothing item now reports full credit and a wrong one none, from the constant the item awards; nothing a child scores changes.",
     "reading": {
       "section": "QTI 3.0.1 §5.108 OutcomeDeclaration normal-maximum; the ruling of 2026-11-28 (A-narrow: one source of the maximum per item class, the MAXSCORE fallback deleted)",
-      "text": "An all-or-nothing item's maximum is the one constant its response processing awards (match_correct awards 1); a partial-capable item's is SCORE's declared normal-maximum; MAXSCORE is no source of it, so credit is stated where the item declares its maximum and absent where it does not"
+      "text": "An all-or-nothing item's maximum is the one constant its response processing awards (match_correct awards 1); a partial-capable item's is its declared maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`); MAXSCORE never moves an all-or-nothing item's, so credit is stated where the item declares its maximum and absent where it does not"
     },
     "recorded": "null"
   },
@@ -138,7 +171,7 @@
     "mom": "A right answer to an all-or-nothing item now reports full credit and a wrong one none, from the constant the item awards; nothing a child scores changes.",
     "reading": {
       "section": "QTI 3.0.1 §5.108 OutcomeDeclaration normal-maximum; the ruling of 2026-11-28 (A-narrow: one source of the maximum per item class, the MAXSCORE fallback deleted)",
-      "text": "An all-or-nothing item's maximum is the one constant its response processing awards (match_correct awards 1); a partial-capable item's is SCORE's declared normal-maximum; MAXSCORE is no source of it, so credit is stated where the item declares its maximum and absent where it does not"
+      "text": "An all-or-nothing item's maximum is the one constant its response processing awards (match_correct awards 1); a partial-capable item's is its declared maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`); MAXSCORE never moves an all-or-nothing item's, so credit is stated where the item declares its maximum and absent where it does not"
     },
     "recorded": "null"
   },
@@ -187,6 +220,17 @@
     "recorded": "\"done\""
   },
   {
+    "field": "kind",
+    "graded": "\"refused: orderAtLeast\"",
+    "key": "corpus|*",
+    "mom": "Only where the content sets validate-responses: the child is asked to complete the answer instead of being scored 0 for it (edullm-bd ruling A1, 2026-11-26). The item declares its maximum by MAXSCORE alone (reading `declared-maximum`), so it now compiles and is graded.",
+    "reading": {
+      "section": "§7.19.7 ItemSessionControl validate-responses; each interaction's minimum: ChoiceInteraction, HotspotInteraction, HottextInteraction min-choices; InlineChoiceInteraction required; OrderInteraction and GraphicOrderInteraction min-choices (Tables 5.97.2, 5.61.1: unspecified, all of the choices must be ordered); Associate, GraphicAssociate, Match, GapMatch, GraphicGapMatch min-associations and required gaps; ExtendedTextInteraction min-strings; MediaInteraction min-plays; SelectPoint and PositionObject min-choices and points on the object; TextEntryInteraction pattern-mask (readings `order-min-choices`, `pattern-mask-numeric`, `response-limits`, `xhtml-pattern-mask-text`)",
+      "text": "'If validate-responses is true then the candidates are not allowed to submit the item until they have provided valid responses for all interactions': a response below its interaction's minimum is refused and nothing is processed; plate's validator let it through and scored it"
+    },
+    "recorded": "\"done\""
+  },
+  {
     "field": "compiled",
     "graded": "\"refused: attribute: write the required attribute definition\"",
     "key": "corpus|qtiv3-examples/packaging/BBQsTest/BBQsTest.zip.d/id-bd44a757f562/SineRule-001.xml",
@@ -205,6 +249,28 @@
     "reading": {
       "section": "§6.9.25 qti-map-response needs the response's mapping; §6.9.11 qti-custom-operator definition (D10: publication refuses an operator the registry does not define); pantry's broken/ fixtures",
       "text": "the document is refused at compile; none is live content (1EdTech examples and fixtures designed broken)"
+    },
+    "recorded": "\"accepted\""
+  },
+  {
+    "field": "compiled",
+    "graded": "\"refused: key-short: the item's own key earns at most 1 of its maximum 3: declare a key, or credit, that earns the maximum\"",
+    "key": "corpus|qtiv3-examples/packaging/interactionMixSaxonyV3/TextEntrysubset_806481421.xml",
+    "mom": "The item declares its maximum by MAXSCORE (3) alone, which it no longer is refused for; its own key, one word mapped for all three blanks, earns 1 of it, since the rules credit a blank only where it differs from the others, so it is stored and never served until metis declares a key that earns 3.",
+    "reading": {
+      "section": "QTI 3.0.1 §4.5 OutcomeDeclaration MAXSCORE (reading `declared-maximum`); METIS-CARRY's G17 (an item whose own key does not earn its maximum is never served)",
+      "text": "An item's declared maximum is SCORE's normal-maximum or, failing that, MAXSCORE's default; an item whose key earns less than its maximum can give no candidate full credit, so it is refused key-short at compile"
+    },
+    "recorded": "\"accepted\""
+  },
+  {
+    "field": "compiled",
+    "graded": "\"refused: key-short: the item's own key earns at most 1 of its maximum 3: declare a key, or credit, that earns the maximum\"",
+    "key": "corpus|qtiv3-examples/packaging/interactionMixSaxonyV3/interactionMixSaxonyV3.zip.d/TextEntrysubset_806481421.xml",
+    "mom": "The item declares its maximum by MAXSCORE (3) alone, which it no longer is refused for; its own key, one word mapped for all three blanks, earns 1 of it, since the rules credit a blank only where it differs from the others, so it is stored and never served until metis declares a key that earns 3.",
+    "reading": {
+      "section": "QTI 3.0.1 §4.5 OutcomeDeclaration MAXSCORE (reading `declared-maximum`); METIS-CARRY's G17 (an item whose own key does not earn its maximum is never served)",
+      "text": "An item's declared maximum is SCORE's normal-maximum or, failing that, MAXSCORE's default; an item whose key earns less than its maximum can give no candidate full credit, so it is refused key-short at compile"
     },
     "recorded": "\"accepted\""
   },
@@ -1303,19 +1369,19 @@
     "key": "pantry-fixtures|*",
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
-      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item with no normal-maximum, a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },
   {
     "field": "compiled",
-    "graded": "\"refused: undeclared-scoring: declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0 (QTI 3.0.1 §5.108)\"",
+    "graded": "\"refused: undeclared-scoring: declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0, or a single float MAXSCORE whose default is above 0 (QTI 3.0.1 §5.108, §4.5; reading `declared-maximum`)\"",
     "key": "pantry-fixtures|*",
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
-      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item with no normal-maximum, a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },
@@ -1325,8 +1391,8 @@
     "key": "pantry-fixtures|*",
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
-      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item with no normal-maximum, a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },
@@ -1336,19 +1402,19 @@
     "key": "plate-fixtures|*",
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
-      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item with no normal-maximum, a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },
   {
     "field": "compiled",
-    "graded": "\"refused: undeclared-scoring: bound every mapping within the item's maximum: a container's lower-bound of 0 or more and upper-bound of at most SCORE's normal-maximum, a single response's default and every mapped value within them (QTI 3.0.1 §5.83, §5.108; reading `mapping-bounds`)\"",
+    "graded": "\"refused: undeclared-scoring: bound every mapping within the item's maximum: a container's lower-bound of 0 or more and upper-bound of at most the item's declared maximum, a single response's default and every mapped value within them (QTI 3.0.1 §5.83, §5.108; reading `mapping-bounds`)\"",
     "key": "plate-fixtures|*",
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
-      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item with no normal-maximum, a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },
@@ -1358,43 +1424,32 @@
     "key": "plate-fixtures|*",
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
-      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item with no normal-maximum, a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },
   {
     "field": "compiled",
-    "graded": "\"refused: undeclared-scoring: declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0 (QTI 3.0.1 §5.108)\"",
+    "graded": "\"refused: undeclared-scoring: declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0, or a single float MAXSCORE whose default is above 0 (QTI 3.0.1 §5.108, §4.5; reading `declared-maximum`)\"",
     "key": "plate-fixtures|*",
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
-      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item with no normal-maximum, a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },
   {
-    "field": "credit",
-    "graded": "null",
+    "field": "compiled",
+    "graded": "\"refused: unenterable-key: RESPONSE's its correct response is no answer its interaction admits (atMost): credit only values a candidate can enter (QTI 3.0.1 §7.19.7)\"",
     "key": "plate-fixtures|*",
-    "mom": "Credit is no longer read from MAXSCORE: an item that declares no normal-maximum and scores no modelled response reports no credit; its SCORE is unchanged.",
+    "mom": "An item whose key no child can enter is never served for a score no child can reach; the content writes the gap match's max-associations if it is to be served.",
     "reading": {
-      "section": "QTI 3.0.1 §5.108 OutcomeDeclaration normal-maximum; the ruling of 2026-11-28 (A-narrow: one source of the maximum per item class, the MAXSCORE fallback deleted)",
-      "text": "An all-or-nothing item's maximum is the one constant its response processing awards (match_correct awards 1); a partial-capable item's is SCORE's declared normal-maximum; MAXSCORE is no source of it, so credit is stated where the item declares its maximum and absent where it does not"
+      "section": "QTI 3.0.1 ASI XSD imsqti_asiv3p0p1_v1p0.xsd GapMatchInteractionDType (max-associations use=\"optional\" default=\"1\"); information model §5.57.3 (max-associations Default = \"1\": 'The maximum number of associations that the candidate is allowed to make'), §7.19.7; qti-pie reading `max-associations` (190)",
+      "text": "A gap match that writes no max-associations allows one association; a correct response of several pairs is no answer a candidate can post (admission refuses it atMost, whatever validate-responses says), so no candidate earns its credit, and the core refuses the item at compile (unenterable-key, METIS-CARRY's G66) instead of serving a credit no one can reach."
     },
-    "recorded": "\"full\""
-  },
-  {
-    "field": "credit",
-    "graded": "null",
-    "key": "plate-fixtures|*",
-    "mom": "Credit is no longer read from MAXSCORE: an item that declares no normal-maximum and scores no modelled response reports no credit; its SCORE is unchanged.",
-    "reading": {
-      "section": "QTI 3.0.1 §5.108 OutcomeDeclaration normal-maximum; the ruling of 2026-11-28 (A-narrow: one source of the maximum per item class, the MAXSCORE fallback deleted)",
-      "text": "An all-or-nothing item's maximum is the one constant its response processing awards (match_correct awards 1); a partial-capable item's is SCORE's declared normal-maximum; MAXSCORE is no source of it, so credit is stated where the item declares its maximum and absent where it does not"
-    },
-    "recorded": "\"partial\""
+    "recorded": "\"accepted\""
   },
   {
     "field": "credit",
@@ -1403,7 +1458,7 @@
     "mom": "A right answer to an all-or-nothing item now reports full credit and a wrong one none, from the constant the item awards; nothing a child scores changes.",
     "reading": {
       "section": "QTI 3.0.1 §5.108 OutcomeDeclaration normal-maximum; the ruling of 2026-11-28 (A-narrow: one source of the maximum per item class, the MAXSCORE fallback deleted)",
-      "text": "An all-or-nothing item's maximum is the one constant its response processing awards (match_correct awards 1); a partial-capable item's is SCORE's declared normal-maximum; MAXSCORE is no source of it, so credit is stated where the item declares its maximum and absent where it does not"
+      "text": "An all-or-nothing item's maximum is the one constant its response processing awards (match_correct awards 1); a partial-capable item's is its declared maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`); MAXSCORE never moves an all-or-nothing item's, so credit is stated where the item declares its maximum and absent where it does not"
     },
     "recorded": "null"
   },
@@ -1414,7 +1469,7 @@
     "mom": "A right answer to an all-or-nothing item now reports full credit and a wrong one none, from the constant the item awards; nothing a child scores changes.",
     "reading": {
       "section": "QTI 3.0.1 §5.108 OutcomeDeclaration normal-maximum; the ruling of 2026-11-28 (A-narrow: one source of the maximum per item class, the MAXSCORE fallback deleted)",
-      "text": "An all-or-nothing item's maximum is the one constant its response processing awards (match_correct awards 1); a partial-capable item's is SCORE's declared normal-maximum; MAXSCORE is no source of it, so credit is stated where the item declares its maximum and absent where it does not"
+      "text": "An all-or-nothing item's maximum is the one constant its response processing awards (match_correct awards 1); a partial-capable item's is its declared maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`); MAXSCORE never moves an all-or-nothing item's, so credit is stated where the item declares its maximum and absent where it does not"
     },
     "recorded": "null"
   },
@@ -1508,23 +1563,34 @@
   },
   {
     "field": "compiled",
-    "graded": "\"refused: undeclared-scoring: bound every mapping within the item's maximum: a container's lower-bound of 0 or more and upper-bound of at most SCORE's normal-maximum, a single response's default and every mapped value within them (QTI 3.0.1 §5.83, §5.108; reading `mapping-bounds`)\"",
+    "graded": "\"refused: undeclared-scoring: bound every mapping within the item's maximum: a container's lower-bound of 0 or more and upper-bound of at most the item's declared maximum, a single response's default and every mapped value within them (QTI 3.0.1 §5.83, §5.108; reading `mapping-bounds`)\"",
     "key": "served|*",
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
-      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item with no normal-maximum, a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },
   {
     "field": "compiled",
-    "graded": "\"refused: undeclared-scoring: declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0 (QTI 3.0.1 §5.108)\"",
+    "graded": "\"refused: undeclared-scoring: declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0, or a single float MAXSCORE whose default is above 0 (QTI 3.0.1 §5.108, §4.5; reading `declared-maximum`)\"",
     "key": "served|*",
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
-      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item with no normal-maximum, a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
+    },
+    "recorded": "\"accepted\""
+  },
+  {
+    "field": "compiled",
+    "graded": "\"refused: unenterable-key: RESPONSE's its correct response is no answer its interaction admits (atMost): credit only values a candidate can enter (QTI 3.0.1 §7.19.7)\"",
+    "key": "served|*",
+    "mom": "An item whose key no child can enter is never served for a score no child can reach; the content writes the gap match's max-associations if it is to be served.",
+    "reading": {
+      "section": "QTI 3.0.1 ASI XSD imsqti_asiv3p0p1_v1p0.xsd GapMatchInteractionDType (max-associations use=\"optional\" default=\"1\"); information model §5.57.3 (max-associations Default = \"1\": 'The maximum number of associations that the candidate is allowed to make'), §7.19.7; qti-pie reading `max-associations` (190)",
+      "text": "A gap match that writes no max-associations allows one association; a correct response of several pairs is no answer a candidate can post (admission refuses it atMost, whatever validate-responses says), so no candidate earns its credit, and the core refuses the item at compile (unenterable-key, METIS-CARRY's G66) instead of serving a credit no one can reach."
     },
     "recorded": "\"accepted\""
   },
@@ -1535,7 +1601,7 @@
     "mom": "A right answer to an all-or-nothing item now reports full credit and a wrong one none, from the constant the item awards; nothing a child scores changes.",
     "reading": {
       "section": "QTI 3.0.1 §5.108 OutcomeDeclaration normal-maximum; the ruling of 2026-11-28 (A-narrow: one source of the maximum per item class, the MAXSCORE fallback deleted)",
-      "text": "An all-or-nothing item's maximum is the one constant its response processing awards (match_correct awards 1); a partial-capable item's is SCORE's declared normal-maximum; MAXSCORE is no source of it, so credit is stated where the item declares its maximum and absent where it does not"
+      "text": "An all-or-nothing item's maximum is the one constant its response processing awards (match_correct awards 1); a partial-capable item's is its declared maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`); MAXSCORE never moves an all-or-nothing item's, so credit is stated where the item declares its maximum and absent where it does not"
     },
     "recorded": "[]"
   },
@@ -1546,7 +1612,7 @@
     "mom": "A right answer to an all-or-nothing item now reports full credit and a wrong one none, from the constant the item awards; nothing a child scores changes.",
     "reading": {
       "section": "QTI 3.0.1 §5.108 OutcomeDeclaration normal-maximum; the ruling of 2026-11-28 (A-narrow: one source of the maximum per item class, the MAXSCORE fallback deleted)",
-      "text": "An all-or-nothing item's maximum is the one constant its response processing awards (match_correct awards 1); a partial-capable item's is SCORE's declared normal-maximum; MAXSCORE is no source of it, so credit is stated where the item declares its maximum and absent where it does not"
+      "text": "An all-or-nothing item's maximum is the one constant its response processing awards (match_correct awards 1); a partial-capable item's is its declared maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`); MAXSCORE never moves an all-or-nothing item's, so credit is stated where the item declares its maximum and absent where it does not"
     },
     "recorded": "[]"
   },
@@ -1557,7 +1623,7 @@
     "mom": "The item awards 1 for the right answer and declares MAXSCORE 100: a right answer is full credit (1 of 1), not 1 of 100; a parent agrees.",
     "reading": {
       "section": "QTI 3.0.1 §5.108 OutcomeDeclaration normal-maximum; the ruling of 2026-11-28 (A-narrow: one source of the maximum per item class, the MAXSCORE fallback deleted)",
-      "text": "An all-or-nothing item's maximum is the one constant its response processing awards (match_correct awards 1); a partial-capable item's is SCORE's declared normal-maximum; MAXSCORE is no source of it, so credit is stated where the item declares its maximum and absent where it does not"
+      "text": "An all-or-nothing item's maximum is the one constant its response processing awards (match_correct awards 1); a partial-capable item's is its declared maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`); MAXSCORE never moves an all-or-nothing item's, so credit is stated where the item declares its maximum and absent where it does not"
     },
     "recorded": "[{\"earned\":0,\"kind\":\"none\",\"maximum\":100}]"
   },
@@ -1568,18 +1634,18 @@
     "mom": "The item awards 1 for the right answer and declares MAXSCORE 100: a right answer is full credit (1 of 1), not 1 of 100; a parent agrees.",
     "reading": {
       "section": "QTI 3.0.1 §5.108 OutcomeDeclaration normal-maximum; the ruling of 2026-11-28 (A-narrow: one source of the maximum per item class, the MAXSCORE fallback deleted)",
-      "text": "An all-or-nothing item's maximum is the one constant its response processing awards (match_correct awards 1); a partial-capable item's is SCORE's declared normal-maximum; MAXSCORE is no source of it, so credit is stated where the item declares its maximum and absent where it does not"
+      "text": "An all-or-nothing item's maximum is the one constant its response processing awards (match_correct awards 1); a partial-capable item's is its declared maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`); MAXSCORE never moves an all-or-nothing item's, so credit is stated where the item declares its maximum and absent where it does not"
     },
     "recorded": "[{\"earned\":1,\"kind\":\"partial\",\"maximum\":100}]"
   },
   {
     "field": "compiled",
-    "graded": "\"refused: member Choicetruefalse_176040516: undeclared-scoring: declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0 (QTI 3.0.1 §5.108)\"",
+    "graded": "\"refused: member Choicemultiple_871212949: undeclared-scoring: bound every mapping within the item's maximum: a container's lower-bound of 0 or more and upper-bound of at most the item's declared maximum, a single response's default and every mapped value within them (QTI 3.0.1 §5.83, §5.108; reading `mapping-bounds`)\"",
     "key": "sql|*",
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
-      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow)",
-      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item with no normal-maximum, a mapping unbounded within it) is refused at compile instead of graded by inference"
+      "section": "QTI 3.0.1 §5.113 ResponseProcessing, §5.108 OutcomeDeclaration normal-maximum, §5.83 Mapping (reading `mapping-bounds`); the ruling of 2026-11-28 (partial credit declared by the item alone, A-narrow); §4.5 OutcomeDeclaration MAXSCORE, the declared maximum where normal-maximum is absent (reading `declared-maximum`)",
+      "text": "Response processing is 'the process by which the values of response variables are used to assign values to outcome variables'; an item whose scoring the document does not declare (no response processing, a partial-capable item that declares no maximum, SCORE's normal-maximum or else MAXSCORE (reading `declared-maximum`), a mapping unbounded within it) is refused at compile instead of graded by inference"
     },
     "recorded": "\"accepted\""
   },
@@ -1626,38 +1692,5 @@
       "text": "an item whose response processing reads duration is graded; the SQL grader failed the finish with 'undeclared variable duration'"
     },
     "recorded": "\"failed: Error: the write failed: undeclared variable duration {}\""
-  },
-  {
-    "field": "compiled",
-    "graded": "\"refused: unenterable-key: RESPONSE4's its correct response is no answer its interaction admits (atMost): credit only values a candidate can enter (QTI 3.0.1 §7.19.7)\"",
-    "key": "corpus|*",
-    "mom": "An item whose key no child can enter is never served for a score no child can reach; the content writes the gap match's max-associations if it is to be served.",
-    "reading": {
-      "section": "QTI 3.0.1 ASI XSD imsqti_asiv3p0p1_v1p0.xsd GapMatchInteractionDType (max-associations use=\"optional\" default=\"1\"); information model §5.57.3 (max-associations Default = \"1\": 'The maximum number of associations that the candidate is allowed to make'), §7.19.7; qti-pie reading `max-associations` (190)",
-      "text": "A gap match that writes no max-associations allows one association; a correct response of several pairs is no answer a candidate can post (admission refuses it atMost, whatever validate-responses says), so no candidate earns its credit, and the core refuses the item at compile (unenterable-key, METIS-CARRY's G66) instead of serving a credit no one can reach."
-    },
-    "recorded": "\"accepted\""
-  },
-  {
-    "field": "compiled",
-    "graded": "\"refused: unenterable-key: RESPONSE's its correct response is no answer its interaction admits (atMost): credit only values a candidate can enter (QTI 3.0.1 §7.19.7)\"",
-    "key": "plate-fixtures|*",
-    "mom": "An item whose key no child can enter is never served for a score no child can reach; the content writes the gap match's max-associations if it is to be served.",
-    "reading": {
-      "section": "QTI 3.0.1 ASI XSD imsqti_asiv3p0p1_v1p0.xsd GapMatchInteractionDType (max-associations use=\"optional\" default=\"1\"); information model §5.57.3 (max-associations Default = \"1\": 'The maximum number of associations that the candidate is allowed to make'), §7.19.7; qti-pie reading `max-associations` (190)",
-      "text": "A gap match that writes no max-associations allows one association; a correct response of several pairs is no answer a candidate can post (admission refuses it atMost, whatever validate-responses says), so no candidate earns its credit, and the core refuses the item at compile (unenterable-key, METIS-CARRY's G66) instead of serving a credit no one can reach."
-    },
-    "recorded": "\"accepted\""
-  },
-  {
-    "field": "compiled",
-    "graded": "\"refused: unenterable-key: RESPONSE's its correct response is no answer its interaction admits (atMost): credit only values a candidate can enter (QTI 3.0.1 §7.19.7)\"",
-    "key": "served|*",
-    "mom": "An item whose key no child can enter is never served for a score no child can reach; the content writes the gap match's max-associations if it is to be served.",
-    "reading": {
-      "section": "QTI 3.0.1 ASI XSD imsqti_asiv3p0p1_v1p0.xsd GapMatchInteractionDType (max-associations use=\"optional\" default=\"1\"); information model §5.57.3 (max-associations Default = \"1\": 'The maximum number of associations that the candidate is allowed to make'), §7.19.7; qti-pie reading `max-associations` (190)",
-      "text": "A gap match that writes no max-associations allows one association; a correct response of several pairs is no answer a candidate can post (admission refuses it atMost, whatever validate-responses says), so no candidate earns its credit, and the core refuses the item at compile (unenterable-key, METIS-CARRY's G66) instead of serving a credit no one can reach."
-    },
-    "recorded": "\"accepted\""
   }
 ]

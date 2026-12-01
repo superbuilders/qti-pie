@@ -17,9 +17,8 @@
  *
  * @module
  */
-import { compileServedMoved } from "@bjornpagen/grizzle/compile";
-import { DbLayer, LiveSource, served } from "@bjornpagen/grizzle/runtime";
-import type { DbConnection } from "@bjornpagen/grizzle/runtime";
+import * as gCompile from "@bjornpagen/grizzle/compile";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Context, Effect, FileSystem, Layer, Schema } from "effect";
 import { resultMigrations } from "#ledger/test/result-database.ts";
 import { clockedWorkload, presenceWorkload, ResultSuite } from "#ledger/test/result-level.ts";
@@ -29,7 +28,7 @@ import { onePool, SuiteLogin } from "#ledger/test/result-suite.ts";
 /**
  * The clocked login served from its file compiled for a moved clock.
  */
-type MovedLogin = ReturnType<typeof served<ClockedSuite>>;
+type MovedLogin = ReturnType<typeof gRuntime.served<ClockedSuite>>;
 
 /**
  * The database layer of the moved login over the file's copy, one session, as the suite's own.
@@ -37,9 +36,9 @@ type MovedLogin = ReturnType<typeof served<ClockedSuite>>;
  * @param suite - The moved login.
  * @param connection - The file's connection as the suite's login.
  */
-const movedLayerOf = (suite: MovedLogin, connection: DbConnection) =>
-  DbLayer.make({ ...connection, login: suite, pool: onePool }).pipe(
-    Layer.provide(LiveSource.layer({ ...connection, login: suite })),
+const movedLayerOf = (suite: MovedLogin, connection: gRuntime.DbConnection) =>
+  gRuntime.DbLayer.make({ ...connection, login: suite, pool: onePool }).pipe(
+    Layer.provide(gRuntime.LiveSource.layer({ ...connection, login: suite })),
   );
 
 /**
@@ -49,16 +48,16 @@ const movedLayerOf = (suite: MovedLogin, connection: DbConnection) =>
  * @param connection - The file's connection as the suite's login.
  * @param fs - The file system the snapshot is read from.
  */
-const movedOf = (connection: DbConnection, fs: FileSystem.FileSystem) =>
+const movedOf = (connection: gRuntime.DbConnection, fs: FileSystem.FileSystem) =>
   Effect.gen(function* compileMoved() {
     const snapshot = yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))(
       yield* fs.readFileString(`${resultMigrations}/qti/snapshot.json`),
     );
-    const file = yield* compileServedMoved(ResultSuite, snapshot, [
+    const file = yield* gCompile.compileServedMoved(ResultSuite, snapshot, [
       clockedWorkload,
       presenceWorkload,
     ]);
-    const suite = served<ClockedSuite>(file, "result_suite");
+    const suite = gRuntime.served<ClockedSuite>(file, "result_suite");
 
     return { layer: movedLayerOf(suite, connection), suite } as const;
   });

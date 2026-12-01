@@ -16,7 +16,7 @@ import { defaultView } from "#plate/content/contract.ts";
 import { isInteraction, redactedInteractionsIn } from "#plate/model/interactions.ts";
 import type { RedactedNode } from "#plate/model/item.ts";
 import type { RedactRecord, Showing } from "#plate/model/record.ts";
-import type { ResponseValue } from "#plate/model/values.ts";
+import type { Value } from "@qti-pie/processing/value.ts";
 import { interactionPayload } from "#plate/payload.ts";
 import type { View } from "#plate/payload.ts";
 import type { Redacted, RedactOptions } from "#plate/redact/walk.ts";
@@ -73,7 +73,7 @@ export interface PageInputs {
   /**
    * The responses shown, by response identifier; none when absent.
    */
-  readonly values?: Readonly<Record<string, ResponseValue>>;
+  readonly values?: Readonly<Record<string, Value>>;
 }
 
 /**

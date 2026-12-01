@@ -1,7 +1,8 @@
 /**
  * The closed vocabularies `item.test.ts` exhausts, each the domain itself, never cases a person
  * chose: the views the XSD lets a rubric block name, xs:boolean's lexical space, and the
- * cardinalities of a container a string interaction binds.
+ * cardinalities of a container a string interaction binds, and the places an item writes
+ * base-type file.
  *
  * @module
  */
@@ -36,3 +37,15 @@ export const xsBooleans = dictionary<{ readonly literal: string; readonly value:
  * `ordered`, the two whose value holds many strings.
  */
 export const containerCardinalities = dictionary(["multiple", "ordered"]);
+
+/**
+ * The places an item writes base-type `file` (BaseTypeEnum, §8.14): the response an upload
+ * interaction binds and the one a drawing interaction binds, each a file, a record field of a
+ * correct response, and an outcome declaration.
+ */
+export const fileDeclarers = dictionary(["upload", "drawing", "record field", "outcome"]);
+
+/**
+ * A place an item writes base-type `file`, one of {@link fileDeclarers}.
+ */
+export type FileDeclarer = (typeof fileDeclarers)[number];

@@ -16,10 +16,8 @@
  *
  * @module
  */
-import { graderScale } from "#processing/alpha/operators/outside-graders.ts";
+import { graderValue } from "#processing/alpha/operators/outside-graders.ts";
 import type { Demand, Evaluation } from "#processing/run.ts";
-import { recordOf, single, textValue } from "#processing/value.ts";
-import type { RecordField } from "#processing/value.ts";
 
 /**
  * Whether a value is a JSON object: not NULL, no array.
@@ -81,45 +79,18 @@ export const replyFeedback = (reply: GraderReply): string | undefined =>
 const noFeedback: string | undefined = undefined;
 
 /**
- * A score as the item's rules read it: the grader's score held to [0, the grader's own scale] (its
- * contract's, `graderScale`), NaN as 0. A score within its grader's contract is unchanged; an 85
- * from a grader out of 1 is 1, so no reply puts SCORE past what the item's rules scale it to.
- * Held, not rescaled: every rule TimeBack's
- * items write on such a SCORE compares it with 1 or less (`SCORE >= 1`, `SCORE > 0`), and a held
- * score passes each exactly where the old service's raw one did.
- *
- * @param score - The grader's score, as `Number` reads it.
- * @param scale - The grader's scale.
- * @returns The score the rules read.
- */
-export const onScale = (score: number, scale: number): number =>
-  Number.isNaN(score) ? 0 : Math.min(Math.max(score, 0), scale);
-
-/**
- * The value an outside grader's operator takes: a score held to the grader's own scale
- * ({@link onScale}) as its demanded type has it, and where that is a record, its `FEEDBACK` and
- * `feedback` the grader's own text where it wrote some. No verdict of the host's stands in for a
- * text the grader did not write: the reply's correctness is the item's alone (`timeBackSummary`).
+ * The answer an outside grader's operator takes: its value ({@link graderValue}, the operators' own
+ * reply rule), always in.
  *
  * @param demand - The operator's demand.
  * @param score - The score, as `Number` reads the grader's.
  * @param feedback - The grader's own text, none where it wrote none.
  * @returns The answer.
  */
-const answerOf = (demand: Demand, score: number, feedback: string | undefined): Evaluation => {
-  const scored = single("float", onScale(score, graderScale(demand.operator)));
-  if (demand.result.cardinality !== "record") {
-    return { kind: "answered", value: scored };
-  }
-
-  const text = feedback === undefined ? undefined : textValue("string", feedback);
-  const fields: RecordField[] = [{ name: "SCORE", value: scored }];
-  if (text?.kind === "single") {
-    fields.push({ name: "FEEDBACK", value: text }, { name: "feedback", value: text });
-  }
-
-  return { kind: "answered", value: recordOf(fields) };
-};
+const answerOf = (demand: Demand, score: number, feedback: string | undefined): Evaluation => ({
+  kind: "answered",
+  value: graderValue(demand, score, feedback),
+});
 
 /**
  * The reply of a grader that gave a score.
