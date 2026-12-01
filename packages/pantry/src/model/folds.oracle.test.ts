@@ -189,6 +189,8 @@ const unconstructed = {
   "Operand fit": "an operator's operand types, over expressions drawn without typing",
   "Outcome only": "a test operator's processing language, over expressions drawn without reading",
   "PCI module source": "a PCI's module forms, attributes and children drawn without reading",
+  "Pattern language":
+    "a pattern-mask's and a literal qti-pattern-match's pattern against XML Schema's regular expressions (reading `pattern-mask-braces`), a lexical form drawn without reading",
   "Printed variable reference": "a reference, over identifiers drawn without reading",
   "Record field key": "a record value's field identifiers, values drawn without reading",
   RecordBindingFit: "a response binding, over identifiers drawn without reading",
