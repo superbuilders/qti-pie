@@ -49,14 +49,18 @@
  * reaches its own by a line through two echoes, and content sized from the viewport's own height,
  * which no height fits, stops within two posts and scrolls the rest.
  *
- * Failure travels as a `failed` message while the PCI is not yet running, by a closed cause
- * (`FrameFailure` in `#plate/pci/frame-protocol.ts`), never a sentence: a route that exhausts its
- * locations, a module that names a dependency no route defines, no interaction from the factory
- * the island chose, an anonymous `define` no module script of the frame's runs, or an uncaught
- * error in the frame, with its message, file and line where the browser gives them, and named
- * masked where it does not. An uncaught error a module script throws as it runs is its location's
- * failure, set aside once that location's load is decided; any other is the frame's. Once
- * `getInstance` has given the PCI, an uncaught error is the PCI's own and leaves it running.
+ * Failure travels as a `failed` message by a closed cause (`FrameFailure` in
+ * `#plate/pci/frame-protocol.ts`), never a sentence. The island's `load` is answered once, by
+ * `registered` or `failed`, and only by the answer: a route that exhausts its locations, a module
+ * that names a dependency no route defines, the frame's own error as it loads (`rejected`), or,
+ * before the answer, an anonymous `define` no module script of the frame's runs or an uncaught
+ * error or rejection in the frame, the first of them, with its message, file and line where the
+ * browser gives them, and named masked where it does not. An uncaught error a module script throws
+ * as it runs is its location's failure, set aside once that location's load is decided. Once the
+ * load is answered, an error answers nothing again, as one after `getInstance` has given the PCI
+ * is the PCI's own and leaves it running. The island's `instantiate` is answered by the PCI's
+ * `ready`, or by a `failed`: no interaction from the factory, or the factory's own error. A `load`
+ * for another frame page is refused as `stale`, and not taken.
  *
  * It names the DOM's lib itself (`/// <reference lib="dom" />`), so a program that reaches it
  * through `framePage` on a server, whose own libs hold no DOM, types it as the browser code it is.
@@ -205,6 +209,14 @@ interface AmdDefinition {
 type Outcome =
   | { readonly kind: "loaded" }
   | { readonly kind: "failed"; readonly failure: RouteFailure };
+
+/**
+ * The frame's answer to the island's `load`: the type identifiers its modules registered, or the
+ * closed cause that says why they cannot run.
+ */
+type LoadAnswer =
+  | { readonly failure: FrameFailure; readonly kind: "failed" }
+  | { readonly kind: "registered"; readonly typeIdentifiers: readonly string[] };
 
 /**
  * How the loader runs a module's factory: the function, and what it returned alone in a list, or
@@ -1231,14 +1243,30 @@ export const bootFrame = (own: string): void => {
   };
 
   /**
-   * Give up on the PCI before it runs: tell the island why, by its closed cause, which the island
-   * formats for its host's log.
-   *
-   * @param failure The cause, and what it names.
+   * The load's answer, once posted, and each error the frame met outside a loading script before
+   * it: a window's error or unhandled rejection, or an anonymous `define` outside every module
+   * script. The answer is the only `registered` or `failed` the frame posts for its load
+   * ({@link answer}); an error before it is the `failed` it answers, the first one's cause, and an
+   * error after it answers nothing again, as one after the PCI runs does. While the bridge calls a
+   * factory's `getInstance` (`instantiating`), an uncaught error is that call's own, and the
+   * `failed` that answers the island's `instantiate` (`refusals` counts them).
    */
-  const fail = (failure: FrameFailure): void => {
-    if (instance === undefined) {
-      post({ failure, kind: "failed", nonce });
+  const answering = {
+    answered: false,
+    instantiating: false,
+    refusals: 0,
+    strays: new Array<FrameFailure>(),
+  };
+
+  /**
+   * Note an error the frame met outside a loading script, which fails the load not yet answered,
+   * and nothing once it is.
+   *
+   * @param failure The error's closed cause, and what it names.
+   */
+  const strayed = (failure: FrameFailure): void => {
+    if (!answering.answered) {
+      answering.strays.push(failure);
     }
   };
 
@@ -1451,7 +1479,7 @@ export const bootFrame = (own: string): void => {
       const id = definition.kind === "named" ? definition.id : running?.id;
 
       if (id === undefined) {
-        fail({ cause: "anonymous-define" });
+        strayed({ cause: "anonymous-define" });
       } else if (running?.loading !== false) {
         definitions.set(id, {
           dependencies: definition.dependencies,
@@ -1687,17 +1715,29 @@ export const bootFrame = (own: string): void => {
   };
 
   /**
-   * Build the element the PCI is handed as its `dom` from the island's content, then load the
-   * routes and run the modules, and tell the island what they registered.
+   * Give a rejection's closed cause: `rejected`, with the reason's message where it has one.
+   *
+   * @param reason The reason the promise was rejected with.
+   * @returns The cause.
+   */
+  const rejectedOf = (reason: unknown): FrameFailure =>
+    isObject(reason) && isString(reason["message"])
+      ? { cause: "rejected", message: reason["message"] }
+      : { cause: "rejected" };
+
+  /**
+   * Load the routes and run the modules, and give the answer to the island's `load`: what the
+   * modules registered, or why they cannot run. It posts nothing itself: {@link answer} posts what
+   * it gives, so no path of it can leave a load unanswered or answer it twice.
    *
    * @param routes The routes, absolute.
    * @param entry The entry module's id, when the PCI names one.
-   * @returns Once the island has been told.
+   * @returns The answer.
    */
-  const start = async (
+  const answerOf = async (
     routes: readonly PciFrameRoute[],
     entry: string | undefined,
-  ): Promise<void> => {
+  ): Promise<LoadAnswer> => {
     const entryFirst = [
       ...routes.filter((route) => route.id === entry),
       ...routes.filter((route) => route.id !== entry),
@@ -1705,9 +1745,7 @@ export const bootFrame = (own: string): void => {
     const outcome = await loadRoutes(entryFirst);
 
     if (outcome.kind === "failed") {
-      fail(outcome.failure);
-
-      return;
+      return outcome;
     }
 
     const ids =
@@ -1719,22 +1757,53 @@ export const bootFrame = (own: string): void => {
       .find((resolution) => resolution.kind !== "resolved");
 
     if (unresolved?.kind === "missing") {
-      fail(
-        unresolved.from === undefined
-          ? { cause: "undefined-entry", module: unresolved.id }
-          : { cause: "dependency", from: unresolved.from, module: unresolved.id },
-      );
+      return {
+        failure:
+          unresolved.from === undefined
+            ? { cause: "undefined-entry", module: unresolved.id }
+            : { cause: "dependency", from: unresolved.from, module: unresolved.id },
+        kind: "failed",
+      };
     }
 
-    if (unresolved !== undefined) {
-      return;
+    const [stray] = answering.strays;
+
+    if (stray !== undefined) {
+      return { failure: stray, kind: "failed" };
     }
 
-    post({
+    return {
       kind: "registered",
-      nonce,
       typeIdentifiers: factories.map((factory) => factory.typeIdentifier),
-    });
+    };
+  };
+
+  /**
+   * Answer the island's `load`, once, whatever its loading came to: what the modules registered,
+   * or why they cannot run, the frame's own error among the causes, a `rejected`, so a load the
+   * frame took is never left without its `registered` or its `failed` (a boot that threw while it
+   * loaded posted nothing, and the island waited for ever, 2026-11-28).
+   *
+   * @param routes The routes, absolute.
+   * @param entry The entry module's id, when the PCI names one.
+   * @returns Once the island has been told.
+   */
+  const answer = async (
+    routes: readonly PciFrameRoute[],
+    entry: string | undefined,
+  ): Promise<void> => {
+    const [settled] = await Promise.allSettled([answerOf(routes, entry)]);
+    const given: LoadAnswer =
+      settled.status === "fulfilled"
+        ? settled.value
+        : { failure: rejectedOf(settled.reason), kind: "failed" };
+
+    answering.answered = true;
+    post(
+      given.kind === "failed"
+        ? { failure: given.failure, kind: "failed", nonce }
+        : { kind: "registered", nonce, typeIdentifiers: given.typeIdentifiers },
+    );
   };
 
   /**
@@ -1767,7 +1836,7 @@ export const bootFrame = (own: string): void => {
     document.title = message.title;
     document.body.append(made);
     made.addEventListener("qti-interaction-changed", onChanged);
-    void start(message.routes, message.entry);
+    void answer(message.routes, message.entry);
   };
 
   /**
@@ -1793,12 +1862,23 @@ export const bootFrame = (own: string): void => {
 
     ({ responseIdentifier } = message.configuration);
 
+    const before = answering.refusals;
+
+    answering.instantiating = true;
+
     const made = bridge.getInstance(message.typeIdentifier, dom, configuration, message.state);
+    const refused = answering.refusals !== before;
+
+    answering.instantiating = false;
 
     if (isInstance(made)) {
       instance = made;
-    } else {
-      fail({ cause: "no-instance", typeIdentifier: message.typeIdentifier });
+    } else if (!refused) {
+      post({
+        failure: { cause: "no-instance", typeIdentifier: message.typeIdentifier },
+        kind: "failed",
+        nonce,
+      });
     }
   };
 
@@ -1862,8 +1942,14 @@ export const bootFrame = (own: string): void => {
     const running = runningLoad();
     const thrown = thrownOf(event);
 
-    if (running === undefined) {
-      fail(thrown ?? { cause: "masked" });
+    const uncaught: FrameFailure = thrown ?? { cause: "masked" };
+
+    if (running === undefined && answering.instantiating) {
+      answering.instantiating = false;
+      answering.refusals += 1;
+      post({ failure: uncaught, kind: "failed", nonce });
+    } else if (running === undefined) {
+      strayed(uncaught);
     } else {
       running.settle({
         failure:
@@ -1877,13 +1963,7 @@ export const bootFrame = (own: string): void => {
 
   window.addEventListener("error", onError, { capture: true });
   window.addEventListener("unhandledrejection", (event: PromiseRejectionEvent) => {
-    const cause: unknown = event.reason;
-
-    fail(
-      isObject(cause) && isString(cause["message"])
-        ? { cause: "rejected", message: cause["message"] }
-        : { cause: "rejected" },
-    );
+    strayed(rejectedOf(event.reason));
   });
   window.addEventListener("pagehide", (event: PageTransitionEvent) => {
     if (!event.persisted) {
@@ -4125,7 +4205,11 @@ export const bootFrame = (own: string): void => {
     if (data["kind"] === "load" && data["digest"] !== own) {
       const carried = data["digest"];
 
-      fail(isString(carried) ? { cause: "stale", digest: carried } : { cause: "stale" });
+      post({
+        failure: isString(carried) ? { cause: "stale", digest: carried } : { cause: "stale" },
+        kind: "failed",
+        nonce,
+      });
 
       return;
     }
@@ -4163,7 +4247,7 @@ export const bootFrame = (own: string): void => {
   };
 
   if (pins.sheet === null) {
-    fail({ cause: "pins" });
+    post({ failure: { cause: "pins" }, kind: "failed", nonce });
 
     return;
   }
@@ -4211,7 +4295,7 @@ export const bootFrame = (own: string): void => {
   const refused = unpinned(false);
 
   if (refused !== undefined) {
-    fail(refused);
+    post({ failure: refused, kind: "failed", nonce });
 
     return;
   }

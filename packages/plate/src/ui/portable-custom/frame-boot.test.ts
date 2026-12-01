@@ -796,7 +796,7 @@ describe("a PCI frame's wait for a module script", () => {
     assert.isTrue(failedIn(frame), "failed once its script had run");
   });
 
-  it("refuses a module its script defines only in a task after its load, and names the define", async () => {
+  it("refuses a module its script defines only in a task after its load, and answers the load once, the define after it answering nothing", async () => {
     const frame = loadingFrame({ primary });
 
     fire(frame, 0, "load");
@@ -806,8 +806,8 @@ describe("a PCI frame's wait for a module script", () => {
     await setImmediate();
     assert.deepStrictEqual(
       failuresIn(frame),
-      [{ cause: "undefined-module", module: "a", url: primary }, unnamedDefine],
-      "refused at its script's load, and the define that came after, which no script runs, refused by name",
+      [{ cause: "undefined-module", module: "a", url: primary }],
+      "refused at its script's load; the define that came after, which no script runs, answers nothing again",
     );
     assert.isFalse(registeredIn(frame), "the define that came after registers nothing");
   });
@@ -999,13 +999,12 @@ describe("a PCI frame's wait for a module script", () => {
           },
           url: fallbackAt,
         },
-        { cause: "masked" },
       ],
-      "the route fails as its fallback's masked error, the primary's throw beside it with its file, line and column; a masked error no script of the frame's runs is the frame's, masked, with no file to name",
+      "the route fails as its fallback's masked error, the primary's throw beside it with its file, line and column; a masked error no script of the frame's runs after the load is answered answers nothing again",
     );
   });
 
-  it("fails the frame, by name, for an anonymous define or an uncaught error that no script of the frame's runs, and leaves the route loading its own", async () => {
+  it("fails the load, by the first one's name, for an anonymous define or an uncaught error that no script of the frame's runs before it answers, and leaves the route loading its own", async () => {
     const frame = loadingFrame({
       fallback: { location: fallbackAt, primaryWaitSeconds: 30 },
       primary,
@@ -1014,14 +1013,7 @@ describe("a PCI frame's wait for a module script", () => {
     frame.window.define?.(() => ({}));
     frame.thrown("thrown in a timer", thrower);
     await setImmediate();
-    assert.deepStrictEqual(
-      failuresIn(frame),
-      [
-        unnamedDefine,
-        { cause: "threw", column: 7, line: 3, message: "thrown in a timer", url: thrower },
-      ],
-      "the define and the error are the frame's, each named",
-    );
+    assert.deepStrictEqual(failuresIn(frame), [], "no answer before the route has loaded");
     assert.deepStrictEqual(
       scriptsOf(frame),
       [primary],
@@ -1029,7 +1021,11 @@ describe("a PCI frame's wait for a module script", () => {
     );
     arriveRegistering(frame, 0, "urn:qti-pie:test:a");
     await setImmediate();
-    assert.deepStrictEqual(typesIn(frame), ["urn:qti-pie:test:a"], "the primary's own module");
+    assert.deepStrictEqual(
+      { failures: failuresIn(frame), types: typesIn(frame) },
+      { failures: [unnamedDefine], types: [] },
+      "the answer is the failure the first of them names, once, and no registration after it",
+    );
   });
 });
 
@@ -6639,6 +6635,7 @@ interface Run {
   readonly timers: Map<number, () => void>;
   readonly viewport: { height: number; resolution: number };
   readonly acked: { count: number };
+  readonly sent: { readonly kind: string; readonly posts: number }[];
 }
 
 /**
@@ -6845,6 +6842,7 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
   const mutations: (() => void)[] = [];
   const viewport = { height: 0, resolution: 1 };
   const acked = { count: 0 };
+  const sent: { readonly kind: string; readonly posts: number }[] = [];
   const sheets: RunSheet[] = [];
   const taken = (moved: SheetOwner, place: RunSheet["place"]): RunSheet => {
     const at = sheets.findIndex(({ ownerNode }) => ownerNode === moved);
@@ -7208,6 +7206,7 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
     },
     reads,
     running,
+    sent,
     sheets,
     timers,
     transitionOf: (property: string, finished: Promise<null>, playState: string) =>
@@ -7248,13 +7247,13 @@ const ranOut = (run: Run): void => {
 type IslandData = PageMessage | { readonly kind?: string; readonly nonce?: string } | number;
 
 /**
- * A message from the island, as the frame's window listener hears it.
+ * The island's message as the event the frame's window listener hears, no record kept of it.
  *
  * @param run The run.
- * @param data The message.
+ * @param data The island's message.
  * @returns The event.
  */
-const fromIsland = (run: Run, data: IslandData): RunEvent => ({
+const fromIslandAs = (run: Run, data: IslandData): RunEvent => ({
   composedPath: () => [run.global],
   currentTarget: run.global,
   data: run.clone(data),
@@ -7262,6 +7261,24 @@ const fromIsland = (run: Run, data: IslandData): RunEvent => ({
   srcElement: run.global,
   target: run.global,
 });
+
+/**
+ * A message from the island, as the frame's window listener hears it, its kind kept in order
+ * with how many posts the frame had made when it came.
+ *
+ * @param run The run.
+ * @param data The message.
+ * @returns The event.
+ */
+const fromIsland = (run: Run, data: IslandData): RunEvent => {
+  const kind = Predicate.isNumber(data) ? undefined : data.kind;
+
+  if (kind !== undefined) {
+    run.sent.push({ kind, posts: run.posted.length });
+  }
+
+  return fromIslandAs(run, data);
+};
 
 /**
  * Acknowledge, as plate's island does, each height the run's frame posted since the last
@@ -8151,6 +8168,105 @@ const missingEntry = async (run: Run): Promise<void> => {
   run.ranAs("define(function () {});", lastScript(run));
   lastScript(run)?.fire("load", {});
   await setImmediate();
+};
+
+/**
+ * Drive a run whose loader's own code throws as it loads a route: the document's head refuses the
+ * script the frame puts in it, as a member the floor lacks would, so the load ends in an error of
+ * the frame's own, which it answers as it answers any other failure, by name.
+ *
+ * @param run The run.
+ * @returns Once driven.
+ */
+const brokenLoad = async (run: Run): Promise<void> => {
+  run.evaluate('document.head.append = () => { throw new TypeError("append refused"); };');
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  await setImmediate();
+};
+
+/**
+ * The source of a module that registers a factory for a type identifier, a factory whose
+ * `getInstance` gives an empty interaction.
+ *
+ * @param typeIdentifier The type identifier.
+ * @returns The source.
+ */
+const registeringModule = (typeIdentifier: string): string =>
+  `define(["qtiCustomInteractionContext"], function (context) { context.register({ getInstance: function () { return {}; }, typeIdentifier: ${JSON.stringify(typeIdentifier)} }); });`;
+
+/**
+ * Drive a run whose module registers, then a timer of its throws before the island instantiates
+ * it: the load is answered already, so the error answers nothing again.
+ *
+ * @param run The run.
+ * @returns Once driven.
+ */
+const strayAfter = async (run: Run): Promise<void> => {
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.ranAs(registeringModule("urn:qti-pie:test:late"), lastScript(run));
+  lastScript(run)?.fire("load", {});
+  await setImmediate();
+  dispatch(
+    run.on,
+    "error",
+    atWindow(run, {
+      colno: 3,
+      filename: thrower,
+      lineno: 9,
+      message: "thrown in a timer after it registered",
+    }),
+  );
+  dispatch(
+    run.on,
+    "unhandledrejection",
+    atWindow(run, { reason: new Error("a fetch the module made failed") }),
+  );
+  await setImmediate();
+};
+
+/**
+ * Drive a run in which a timer throws while a second route still loads, and then the routes load
+ * and register: the error comes before the answer, so the answer is the `failed` it names.
+ *
+ * @param run The run.
+ * @returns Once driven.
+ */
+const strayBefore = async (run: Run): Promise<void> => {
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a"), routeOf("b")], "a")));
+  run.ranAs(registeringModule("urn:qti-pie:test:early"), lastScript(run));
+  lastScript(run)?.fire("load", {});
+  await setImmediate();
+  dispatch(
+    run.on,
+    "error",
+    atWindow(run, {
+      colno: 3,
+      filename: thrower,
+      lineno: 9,
+      message: "thrown in a timer while b loads",
+    }),
+  );
+  run.ranAs('define("b", function () {});', lastScript(run));
+  lastScript(run)?.fire("load", {});
+  await setImmediate();
+};
+
+/**
+ * Drive a run whose factory refuses as the bridge calls its `getInstance`, its error the
+ * instantiation's own: the `failed` that answers the island's `instantiate`, and no other.
+ *
+ * @param run The run.
+ * @returns Once driven.
+ */
+const refusedInstance = async (run: Run): Promise<void> => {
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.ranAs(
+    'define(["qtiCustomInteractionContext"], function (context) { context.register({ getInstance: function () { fire("error", { colno: 1, currentTarget: window, filename: "https://frame.example/modules/a.js", lineno: 2, message: "refused by its factory", target: window }); return 1; }, typeIdentifier: "urn:qti-pie:test:refusing" }); });',
+    lastScript(run),
+  );
+  lastScript(run)?.fire("load", {});
+  await setImmediate();
+  dispatch(run.on, "message", fromIsland(run, instantiateOf("urn:qti-pie:test:refusing")));
 };
 
 /**
@@ -9539,10 +9655,11 @@ const stillMutationLife = async (run: Run): Promise<void> => {
  */
 const bodyPulsed = async (run: Run): Promise<void> => {
   dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
-  run.running.push(
-    run.animationOf(["backgroundColor"], stubPromise().settled, "running"),
-    { effect: null, finished: stubPromise().settled, playState: "running" },
-  );
+  run.running.push(run.animationOf(["backgroundColor"], stubPromise().settled, "running"), {
+    effect: null,
+    finished: stubPromise().settled,
+    playState: "running",
+  });
   run.overflows.add("body");
   run.outranked.set("body:height", "200px");
 
@@ -10106,6 +10223,34 @@ const lives: readonly {
   },
   { drive: missingEntry, hash: `#${nonce}`, name: "a missing entry", outranked: "", styled: true },
   {
+    drive: brokenLoad,
+    hash: `#${nonce}`,
+    name: "its own code throwing as it loads",
+    outranked: "",
+    styled: true,
+  },
+  {
+    drive: strayAfter,
+    hash: `#${nonce}`,
+    name: "errors after it registers",
+    outranked: "",
+    styled: true,
+  },
+  {
+    drive: strayBefore,
+    hash: `#${nonce}`,
+    name: "an error before it answers",
+    outranked: "",
+    styled: true,
+  },
+  {
+    drive: refusedInstance,
+    hash: `#${nonce}`,
+    name: "a factory refusing",
+    outranked: "",
+    styled: true,
+  },
+  {
     drive: thrownEarly,
     hash: `#${nonce}`,
     name: "errors before the PCI runs",
@@ -10651,11 +10796,15 @@ describe("the frame's boot, run", () => {
     run.evaluate(
       'addEventListener("error", function (event) { event.stopImmediatePropagation(); }, true);',
     );
+    dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
     dispatch(
       run.on,
       "error",
       atWindow(run, { colno: 2, filename: thrower, lineno: 4, message: "thrown past a stopper" }),
     );
+    run.ranAs("define(function () {});", lastScript(run));
+    lastScript(run)?.fire("load", {});
+    await setImmediate();
     assert.deepStrictEqual(
       run.posted.map(postedAs),
       [
@@ -10692,6 +10841,80 @@ describe("the frame's boot, run", () => {
     );
   });
 
+  /**
+   * The lives whose island sends no load the frame takes, which answer none, and the one that
+   * sends two loads the frame refuses as stale, each refused once; every other life answers one.
+   */
+  const answersExpected: ReadonlyMap<string, number> = new Map([
+    ["a host moving the frame back and forth", 0],
+    ["a stale load", 2],
+    ["content toggled at each look", 0],
+    ["a drag let go outside the frame", 0],
+    ["no nonce", 0],
+    ["probes' echoes", 0],
+    ["a change in a host's tween's pause", 0],
+    ["content that shrinks as the frame grows", 0],
+    ["content that shrinks as the frame grows, stepping down at its fixed point", 0],
+    ["content that shrinks as the frame grows, rising at its fixed point", 0],
+    ["a host's own moves beside a contracting slope", 0],
+    ["the root's height tweened past the boot's own transition", 0],
+    ["the body animated as the frame observes it", 0],
+    ["a host moving the frame back to near where it stood, the content less", 0],
+    ["a mutation moving no layout as a host moves the frame", 0],
+    ["a tick after an observation the frame's resize did not read", 0],
+    ["a change in a host's move with no slope kept", 0],
+    ["a change read at a host's move back to a viewport read since the post", 0],
+    ["a step and a half read at a host's move back to a viewport read since the post", 0],
+    ["half a step read at a host's move back to a viewport read since the post", 0],
+    ["a change read at a host's move back as a transition runs", 0],
+    ["a splash replaced under a host that jitters every rendering", 0],
+    ["a change found at a viewport read since the post, under a host past its post", 0],
+    ["a change at a viewport read since the post, under a host 5 and 9 px past its post", 0],
+    ["an echo past its post that still overflows, under a host 5 and 9 px past each post", 0],
+    ["a tick beside a threshold the host's move crossed", 0],
+    ["a resize listener's mutation as a host moves the frame", 0],
+    ["a mutation a step and a half off the line in a host's move", 0],
+    ["a mutation off the line at a viewport the frame has not read", 0],
+    ["a mutation off the line as a transition runs, in a host's move", 0],
+    ["a mutation half a step off the line in a host's move", 0],
+    ["a mutation off the line, back on it at the host's move", 0],
+    ["a mutation landing in a host's move", 0],
+    ["a host moving the frame to a viewport seen since the post", 0],
+    ["a step above the last post at a resolution of 0.8", 0],
+    ["content falling as fast as the viewport", 0],
+  ]);
+
+  it("answers each load it takes once: one registered or failed before the island instantiates", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const script = scriptOf(page.html);
+    const answers = await Effect.runPromise(
+      Effect.forEach(lives, (life) =>
+        Effect.promise(async () => {
+          const run = ran(script, life.hash, life.styled, life.outranked);
+
+          await life.drive(run);
+
+          const loaded = run.sent.findIndex(({ kind }) => kind === "load");
+          const asked =
+            run.sent.find(({ kind }, at) => kind === "instantiate" && loaded !== -1 && at > loaded)
+              ?.posts ?? run.posted.length;
+
+          return `${life.name}: ${String(
+            run.posted
+              .slice(0, asked)
+              .filter(({ kind }) => kind === "registered" || kind === "failed").length,
+          )}`;
+        }),
+      ),
+    );
+
+    assert.deepStrictEqual(
+      answers,
+      lives.map(({ name }) => `${name}: ${String(answersExpected.get(name) ?? 1)}`),
+      "a load the frame takes is answered once, by `registered` or `failed`, before the island instantiates: an error before the answer is the `failed` it answers, and one after it answers nothing again; a load it refuses as stale, which it never takes, is refused once each, and a life that hands it no load is answered nothing",
+    );
+  });
+
   it("posts what its whole life posts, each failure by its closed cause", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
     const script = scriptOf(page.html);
@@ -10715,7 +10938,11 @@ describe("the frame's boot, run", () => {
       'a wait run out: booted, failed {"cause":"undefined-module","module":"a","url":"modules/fallback.js","primary":{"cause":"timeout","module":"a","url":"modules/a.js","waitSeconds":5}}',
       'a missing dependency: booted, failed {"cause":"dependency","from":"a","module":"missing"}',
       'a missing entry: booted, failed {"cause":"undefined-entry","module":"x"}',
-      'errors before the PCI runs: booted, failed {"cause":"threw","column":7,"line":3,"message":"thrown while loading","url":"https://frame.example/modules/fallback.js","module":"a","primary":{"cause":"masked","module":"a","url":"modules/a.js"}}, failed {"cause":"masked"}, failed {"cause":"threw","column":5,"line":9,"message":"thrown in a timer","url":"https://frame.example/modules/thrower.js"}, failed {"cause":"masked"}, failed {"cause":"anonymous-define"}, failed {"cause":"rejected"}',
+      'its own code throwing as it loads: booted, failed {"cause":"rejected","message":"append refused"}',
+      "errors after it registers: booted, registered",
+      'an error before it answers: booted, failed {"cause":"threw","column":3,"line":9,"message":"thrown in a timer while b loads","url":"https://frame.example/modules/thrower.js"}',
+      'a factory refusing: booted, registered, failed {"cause":"threw","column":1,"line":2,"message":"refused by its factory","url":"https://frame.example/modules/a.js"}',
+      'errors before the PCI runs: booted, failed {"cause":"threw","column":7,"line":3,"message":"thrown while loading","url":"https://frame.example/modules/fallback.js","module":"a","primary":{"cause":"masked","module":"a","url":"modules/a.js"}}',
       'a factory that throws: booted, failed {"cause":"threw","column":1,"line":1,"message":"Uncaught Error: thrown in its factory","url":"https://frame.example/module.js"}',
       "a require's throw caught: booted, registered",
       'a stale load: booted, failed {"cause":"stale","digest":"another"}, failed {"cause":"stale"}',
