@@ -10,10 +10,10 @@
  *   domain's identity is `xs:ID`, a context declaration's `identifier`, which spec reading
  *   `identifier-names-one-variable` counts among its document's IDs though 3.0.1's XSD types it an
  *   `IdentifierDType`, or the element's own text, where its governing type's text domain is an
- *   `xs:ID` (C50, an {@link IdentityText}). Its `owner` is the element the ID/IDREF table binds the
- *   ID to: the element that carries the attribute, or the parent of the element whose text it is
- *   (XML Schema 1.0 Part 1 §3.15.5, `[binding]`: "an attribute information item in its [attributes]
- *   or an element information item in its [children]"). The ID's value is no row's: `IdValue`
+ *   `xs:ID` (C50). Its `owner` is the element the ID/IDREF table binds the ID to: the element that
+ *   carries the attribute, or the parent of the element whose text it is (XML Schema 1.0 Part 1
+ *   §3.15.5, `[binding]`: "an attribute information item in its [attributes] or an element
+ *   information item in its [children]"). The ID's value is no row's: `IdValue`
  *   (`#pantry/qti/names.ts`) reads it where it stands, an attribute's `value` or a text's string
  *   value collapsed (an `xs:ID` is an `xs:NCName`, whose whiteSpace is `collapse`). Every ID-typed
  *   attribute and every ID text has its row, whatever its form: its value domain (AL1) or
@@ -29,14 +29,15 @@
  *   judges it (R2). An element whose two children are one ID's, or whose attribute and child are,
  *   is one binding, as the table's letter has it; the key over the ID-typed attributes' element,
  *   `(package, path, start)`, is XML Schema's one ID attribute per element.
- * - **Idref target** (rule `idref-target`): every `Idref` token, Q5.05's split of an IDREF or IDREFS
- *   attribute value, and every {@link TextIdref} token, this module's split of an IDREF or IDREFS
- *   element's text (C50), is an id of its document. Spec reading `text-entry-idrefs` follows the
- *   XSD, so a text-entry interaction's `response-identifier` and `string-identifier` are IDREFs,
- *   and a response declaration's `identifier`, an `xs:ID`, is what they name; the grammar's value
- *   domains carry it, and nothing here names a kind. A MathML `share`'s `src` of the form `#id` is
- *   no token but names an element of its document all the same (MathML 3 §4.2.7), so each such
- *   `src` is a {@link ShareFragment}, and its id is an id of its document under this rule.
+ * - **Idref target** (rule `idref-target`): every `Idref` token, the split of an IDREF or IDREFS
+ *   attribute value, and every `TextIdref` token, the split of an IDREF or IDREFS element's text
+ *   (C50), each grizzle's whitespace list split (`#pantry/qti/names.ts`), is an id of its document.
+ *   Spec reading `text-entry-idrefs` follows the XSD, so a text-entry interaction's
+ *   `response-identifier` and `string-identifier` are IDREFs, and a response declaration's
+ *   `identifier`, an `xs:ID`, is what they name; the grammar's value domains carry it, and nothing
+ *   here names a kind. A MathML `share`'s `src` of the form `#id` is no token but names an element
+ *   of its document all the same (MathML 3 §4.2.7), so each such `src` is a {@link ShareFragment},
+ *   and its id is an id of its document under this rule.
  * - **A document's `xml:lang` forms** are its `xml:lang` attributes whose element's
  *   {@link CatalogScope} is its document node, read where they stand (`LangValue`,
  *   `#pantry/qti/names.ts`), so the set is no stored projection and no overlay row copies or counts
@@ -115,25 +116,17 @@
  */
 import * as g from "@bjornpagen/grizzle";
 import {
-  Identity,
   NodeKind,
   TextDomain,
   ValueIdentity,
   natural,
   toolLabelKinds,
 } from "#pantry/grammar/install.ts";
-import { Attribute, attributesOf, identityIn, Idref, namedOn } from "#pantry/qti/attributes.ts";
+import { Attribute, attributesOf, identityIn, namedOn } from "#pantry/qti/attributes.ts";
 import { Document } from "#pantry/qti/chardata.ts";
 import { EntryPath, matchedText, PackageName } from "#pantry/qti/limits.ts";
 import { admitsHere, Node } from "#pantry/qti/node.ts";
 import { Instance } from "#pantry/qti/tests.ts";
-import {
-  listTokens,
-  tokenFields,
-  tokenList,
-  tokenTextDigest,
-  whitespaceTokens,
-} from "#pantry/qti/token-list.ts";
 import { idSpaceAttributes, ssmlReads } from "#pantry/vocab/terms/identity.ts";
 import { itemKind } from "#pantry/vocab/terms/tests.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
@@ -171,46 +164,6 @@ export const DocumentId = g.law(
     ["package", "path", "start"],
   ),
 );
-
-/**
- * One element whose text is of an identity type (C50), keyed by the element: its governing type's
- * text domain is an `xs:ID`, an `xs:IDREF` or an `xs:IDREFS` one (`ValueIdentity`), which only an
- * `xsi:type` gives an element in the pinned grammar.
- *
- * It is the owner of its text's parse: its IDREF tokens' ordered family ({@link TextIdref}) and
- * their concatenation, which "E1 derived" holds to the element's string value, `Node.stringValue`
- * (the fold steps it because TextDomain checks the text, `#pantry/qti/node.ts` `inCheckedText`),
- * read through `Node` with the element's governing type
- * (`#pantry/qti/overlay-queries/identity.ts`).
- *
- * - **drawn:** `tokens`, its {@link TextIdref} count;
- * - **accumulated:** `tokenText`, the end of its tokens' concatenation;
- * - **generated:** `tokenTextDigest`, its digest, the fold's end on the family's last axis.
- */
-export const IdentityText = g.law(
-  entryOf("E1 derived"),
-  g.relation.generated(
-    "IdentityText",
-    {
-      package: PackageName,
-      path: EntryPath,
-      start: natural,
-      tokenText: tokenFields.piecesWas,
-      tokens: tokenFields.at,
-    },
-    ["package", "path", "start"],
-    (t) => tokenTextDigest(t),
-  ),
-);
-
-/**
- * One IDREF token of an element whose text is an `xs:IDREF` or `xs:IDREFS` (C50), in order, with
- * the whitespace written before and after it, so its `piece` is a stretch of the text and the
- * pieces concatenate to it, as `Idref` splits an attribute's: a whitespace list's token
- * (`#pantry/qti/token-list.ts`), its family's group its element's, which `Idref target` reads. The
- * order is the text's: an `xs:IDREFS` value is an `xs:list`, an ordered sequence of tokens.
- */
-export const TextIdref = g.law(entryOf("E1 derived"), listTokens("TextIdref"));
 
 /**
  * One `label` on an element of a document that asks for its tool, keyed by the element ({@link
@@ -268,46 +221,24 @@ export const CatalogScope = g.law(
 );
 
 /**
- * An id a document's IDREF tokens name, a projection keyed by its heading (spec reading
- * `fragment-placement`): every `Idref` and `TextIdref` token's value, of any length, keyed by its
- * SHA-256, `idDigest`, which the import writes and "E1 derived" holds to the value, with its
- * document's `assembled`. A document in no assembly resolves each in its own IDs; one in an
- * assembly, in its assembly's, once per instance ({@link PlacedIdref}). Its rows count as
- * `Document.idrefTargets`.
- */
-export const IdrefTarget = g.law(
-  entryOf("E1 derived"),
-  g.relation(
-    "IdrefTarget",
-    {
-      assembled: g.bool,
-      id: matchedText,
-      idDigest: g.sha256,
-      package: PackageName,
-      path: EntryPath,
-    },
-    ["package", "path", "idDigest"],
-  ),
-);
-
-/**
  * One `m:share` whose `src` is a fragment of its own document, keyed by the element (MathML 3
  * §4.2.7; a `src` that is `#` and a name stands in the same document): `id`, the text after the `#`
  * of the `src`'s value, its lexical form collapsed (an `xs:anyURI`'s whiteSpace), which an
- * {@link IdrefTarget} of the document names under "Idref target". A `src` whose value has any text
- * before its `#`, or no text after it, is no same-document fragment and has no row. It holds no
- * copy of the `src` (C18): that each such `src` has its row, each row is one, and `id` is its value
- * after the `#` are rules over a query that reads the attribute's `value` where it stands
- * (`ShareSource`, `#pantry/qti/overlay-queries/identity.ts`).
+ * `IdrefTarget` (`#pantry/qti/overlay-queries/identity.ts`) of the document names under "Idref
+ * target". A `src` whose value has any text before its `#`, or no text after it, is no
+ * same-document fragment and has no row. It holds no copy of the `src` (C18): that each such `src`
+ * has its row, each row is one, and `id` is its value after the `#` are rules over a query that
+ * reads the attribute's `value` where it stands (`ShareSource`,
+ * `#pantry/qti/overlay-queries/identity.ts`).
  *
  * `idDigest`, the id's SHA-256, which the import writes and "E1 derived" holds to it, is what its
  * placements' family and "Idref target" carry, since the id has no bound and PostgreSQL may not
  * cascade a generated column into a family's axis.
  *
- * Two fields are not the share's own: `assembled`, its document's `assembled` (as
- * {@link IdrefTarget}'s is), which tells a document in no assembly, whose share resolves in its own
- * IDs, from one in an assembly, whose share resolves once per instance; and `placements`, the count
- * of its `PlacedShareTarget` rows (`#pantry/qti/mathml-share.ts`).
+ * Two fields are not the share's own: `assembled`, its document's `assembled` (as `IdrefTarget`
+ * (`#pantry/qti/overlay-queries/identity.ts`)'s is), which tells a document in no assembly, whose
+ * share resolves in its own IDs, from one in an assembly, whose share resolves once per instance;
+ * and `placements`, the count of its `PlacedShareTarget` rows (`#pantry/qti/mathml-share.ts`).
  */
 export const ShareFragment = g.law(
   entryOf("E1 derived"),
@@ -357,39 +288,9 @@ export const PlacedId = g.law(
 );
 
 /**
- * One id an instance's document's IDREFs name (spec reading `fragment-placement`), keyed by the
- * instance and the id's SHA-256, `idDigest`, which the import writes and "E1 derived" holds to the
- * id: an {@link IdrefTarget} of the instance's document, `path`, which resolves among its assembly's
- * IDs ("Idref target").
- */
-export const PlacedIdref = g.law(
-  entryOf("E1 derived"),
-  g.relation(
-    "PlacedIdref",
-    {
-      assembly: EntryPath,
-      id: matchedText,
-      idDigest: g.sha256,
-      instance: natural,
-      package: PackageName,
-      path: EntryPath,
-    },
-    ["package", "assembly", "instance", "idDigest"],
-  ),
-);
-
-/**
  * Each document's IDs, counted by `Document.ids`.
  */
 const documentIdFamily = g.counted(g.on(DocumentId, "package", "path"), g.fin(Document, "ids"));
-
-/**
- * Each document's IDREF targets, counted by `Document.idrefTargets`.
- */
-const idrefTargetFamily = g.counted(
-  g.on(IdrefTarget, "package", "path"),
-  g.fin(Document, "idrefTargets"),
-);
 
 /**
  * Each instance's IDs, counted by `Instance.ids`, its document's count.
@@ -400,27 +301,15 @@ const placedIdFamily = g.counted(
 );
 
 /**
- * Each instance's IDREF targets, counted by `Instance.idrefTargets`, its document's count.
- */
-const placedIdrefFamily = g.counted(
-  g.on(PlacedIdref, "package", "assembly", "instance"),
-  g.fin(Instance, "idrefTargets"),
-);
-
-/**
  * Every relation this module declares, in one list, as `schema.ts` composes them.
  */
 export const identityRelations = [
   CatalogScope,
   DocumentId,
-  IdentityText,
-  IdrefTarget,
   LabelUse,
   PlacedId,
-  PlacedIdref,
   ShareFragment,
   SsmlScope,
-  TextIdref,
 ] as const;
 
 /**
@@ -431,9 +320,8 @@ type AttributeRow = g.RowScalars<typeof Attribute>;
 /**
  * Read the identity type of an element's text: its governor's `TextDomain`'s `ValueIdentity`. It
  * is absent where the governor has no simple content or its domain no
- * identity: a selection leaves such an element out, and a check refuses it. Exported for the rule
- * over a query that holds an {@link IdentityText}'s parse to its text
- * (`#pantry/qti/overlay-queries/identity.ts`).
+ * identity: a selection leaves such an element out, and a check refuses it. Exported for the view
+ * of an IDREF text's tokens (`TextIdref`, `#pantry/qti/names.ts`).
  *
  * @param governor - The element's governor.
  * @returns The closed read.
@@ -444,28 +332,16 @@ export const textIdentityOf = (governor: Parameters<typeof TextDomain.at>[1]) =>
 /**
  * State that an attribute is ID-typed: its domain is an `xs:ID` one, or it is one of
  * {@link idSpaceAttributes}, a context declaration's `identifier` (spec reading
- * `identifier-names-one-variable`). A rule over a query states it through its twin, `idTypedIn`
- * (`#pantry/qti/names.ts`).
- *
- * Each kind of {@link idSpaceAttributes} is an equality, not `namedOn`'s membership: the key over
- * {@link idAttributes} and its columns were shipped under this selection's equalities, and grizzle
- * names them by its canonical conjuncts, so a membership would rebuild them under new names for no
- * change of meaning (`namedOn` of `#pantry/qti/attributes.ts`).
+ * `identifier-names-one-variable`), each by `namedOn`. A rule over a query states it through its
+ * twin, `idTypedIn` (`#pantry/qti/names.ts`).
  *
  * @param a - The attribute row.
  * @returns The statement.
  */
-/**
- * GRIZZLE-PENDING: CLOSEDID2 (follow-up 6): one `eq` per roster kind, not namedOn, until grizzle
- * canonicalizes a one-member `in [v]` as `eq v`, as layer 0's 18 single-kind selections wait; then
- * idTyped reads namedOn.
- */
 const idTyped = (a: AttributeRow) =>
   a.or([
     identityIn(a, ["ID"]),
-    ...idSpaceAttributes.flatMap(([name, kinds]) =>
-      kinds.map((kind) => a.and([a.eq(a.kind, kind), a.eq(a.name, name)])),
-    ),
+    ...idSpaceAttributes.map(([name, kinds]) => namedOn(a, name, kinds)),
   ]);
 
 /**
@@ -478,11 +354,6 @@ const idTyped = (a: AttributeRow) =>
  * `id-is-ncname`).
  */
 export const idAttributes = g.select(Attribute, idTyped);
-
-/**
- * The elements whose text is of an identity type, the source of {@link IdentityText}.
- */
-const identityNodes = g.select(Node, (n) => n.in(textIdentityOf(n.governor), Identity.handles));
 
 /**
  * The elements whose text is an ID, each the source of a {@link DocumentId}: those whose text is
@@ -529,12 +400,6 @@ const unadmittedIds = g.select(DocumentId, (d) => d.eq(d.admitted, false));
 const langAttributes = g.select(Attribute, (a) => a.eq(a.name, "xml:lang"));
 
 /**
- * The IDREF targets of documents in no assembly, each an id of its own document; an assembled
- * document's resolve per instance ({@link PlacedIdref}).
- */
-export const unassembledTargets = g.select(IdrefTarget, (t) => t.eq(t.assembled, false));
-
-/**
  * Every `label` that asks for its tool, the source of {@link LabelUse} (spec reading `label-tool`):
  * one of the kinds whose declared type takes its `label` from a characteristic that states the
  * sentence ({@link toolLabelKinds}), the item root's own among them: QTI 3.0.1's §4.1.3 says of the
@@ -548,16 +413,12 @@ const labelAttributes = attributesOf("label", toolLabelKinds);
 /**
  * An item root's `tool-name`, one per item document.
  */
-const toolNames = g.select(Attribute, (a) =>
-  a.and([a.eq(a.name, "tool-name"), a.eq(a.kind, itemKind)]),
-);
+const toolNames = attributesOf("tool-name", [itemKind]);
 
 /**
  * An item root's `tool-version`, one per item document.
  */
-const toolVersions = g.select(Attribute, (a) =>
-  a.and([a.eq(a.name, "tool-version"), a.eq(a.kind, itemKind)]),
-);
+const toolVersions = attributesOf("tool-version", [itemKind]);
 
 /**
  * The SSML attributes reading `ssml-document-is-fragment`'s laws read (`ssmlReads`), each of whose
@@ -581,20 +442,12 @@ const itemLabels = g.select(LabelUse, (l) => l.eq(l.rootKind, itemKind));
  *   way back keyed by the element's own key; each ID admitted exactly where its element is
  *   (`E1_derived`). The value of each, the attribute's `value` or the text collapsed, is the query
  *   `IdValue`'s (`#pantry/qti/names.ts`), which no row copies;
- * - **IdentityText:** each element whose text is of an identity type has its row, at its node; its
- *   IDREF tokens concatenating to its text and an ID's none is a rule over a query
- *   (`#pantry/qti/overlay-queries/identity.ts`), as "DocumentId key" over the admitted bindings
- *   is;
- * - **Idref target:** each IDREF token, an attribute's or a text's, names one of its document's
- *   {@link IdrefTarget} rows, each an id an admitted element of its document binds where the
- *   document is in no assembly;
  * - **in place** (spec reading `fragment-placement`): under each instance of each assembly, as many
- *   {@link PlacedId} and {@link PlacedIdref} rows as its document has IDs and IDREF targets, each
- *   {@link PlacedIdref} its document's; each {@link PlacedId} an ID of its document (its value and
- *   owner `IdValue`'s), "DocumentId key" over the assembly's bindings (a fragment's ID distinct
- *   from its item's, and a fragment placed twice in one item holding its IDs twice) and "Idref
- *   target" over them, so an item's IDREF may name its fragment's ID and a fragment's its item's,
- *   are rules over a query;
+ *   {@link PlacedId} rows as its document has IDs; each {@link PlacedId} an ID of its document (its
+ *   value and owner `IdValue`'s), "DocumentId key" over the assembly's bindings (a fragment's ID
+ *   distinct from its item's, and a fragment placed twice in one item holding its IDs twice) and
+ *   "Idref target" over them, so an item's IDREF may name its fragment's ID and a fragment's its
+ *   item's, are rules over a query;
  * - **CatalogScope:** each `xml:lang`'s element on its scope's row, each scope at a node; a
  *   `qti-catalog-info` its own scope, a root that is none the document node's and every other
  *   element its parent's (`E1_derived`), which read the node's kind and parent, rules over a query
@@ -641,40 +494,15 @@ export const identityLawsByName = {
       g.on(unadmittedNodes, "package", "path", "start"),
     ),
     g.contained(
-      g.on(identityNodes, "package", "path", "start"),
-      g.on(IdentityText, "package", "path", "start"),
-    ),
-    g.contained(
-      g.on(IdentityText, "package", "path", "start"),
-      g.on(Node, "package", "path", "start"),
-    ),
-    ...tokenList(TextIdref, IdentityText, whitespaceTokens(TextIdref)),
-    g.contained(
-      g.on(IdrefTarget, "package", "path", "assembled"),
-      g.on(Document, "package", "path", "assembled"),
-    ),
-    g.contained(
       g.on(ShareFragment, "package", "path", "assembled"),
       g.on(Document, "package", "path", "assembled"),
     ),
-    idrefTargetFamily,
     documentIdFamily,
     placedIdFamily,
-    placedIdrefFamily,
     g.contained(
       g.on(PlacedId, "package", "assembly", "instance", "path", "assemblyKind"),
       g.on(Instance, "package", "assembly", "start", "document", "assemblyKind"),
     ),
-    g.contained(
-      g.on(PlacedIdref, "package", "assembly", "instance", "path"),
-      g.on(Instance, "package", "assembly", "start", "document"),
-    ),
-    g.contained(
-      g.on(PlacedIdref, "package", "path", "idDigest"),
-      g.on(IdrefTarget, "package", "path", "idDigest"),
-    ),
-    g.check("E1_derived", IdrefTarget, (t) => t.eq(t.idDigest, g.Crypto.sha256(t.id))),
-    g.check("E1_derived", PlacedIdref, (t) => t.eq(t.idDigest, g.Crypto.sha256(t.id))),
     g.check("E1_derived", ShareFragment, (t) => t.eq(t.idDigest, g.Crypto.sha256(t.id))),
     g.contained(
       g.on(langAttributes, "package", "path", "start"),
@@ -691,20 +519,6 @@ export const identityLawsByName = {
     g.contained(
       g.on(SsmlScope, "package", "path", "start"),
       g.on(Node, "package", "path", "start"),
-    ),
-  ]),
-  "Idref target": declared("Idref target", [
-    g.contained(
-      g.on(Idref, "package", "path", "tokenDigest"),
-      g.on(IdrefTarget, "package", "path", "idDigest"),
-    ),
-    g.contained(
-      g.on(TextIdref, "package", "path", "tokenDigest"),
-      g.on(IdrefTarget, "package", "path", "idDigest"),
-    ),
-    g.contained(
-      g.on(ShareFragment, "package", "path", "idDigest"),
-      g.on(IdrefTarget, "package", "path", "idDigest"),
     ),
   ]),
   "Label tools": declared("Label tools", [

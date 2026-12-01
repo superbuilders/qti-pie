@@ -602,17 +602,6 @@ const plannedAxes = nonEmpty("the planned axes", [
     statedNamed("AL1 owner", containedFrom("OpenAttribute", "package", "path", "start", "kind")),
   ),
   plannedAxis(
-    "Idref owner",
-    "derived",
-    statedNamed("E1 derived", familyOver("Attribute", "idrefs")),
-  ),
-  plannedAxis(
-    "Idref predecessor and last",
-    "derived",
-    statedNamed("E1 derived", familyOver("Attribute", "idrefs")),
-    statedNamed("E1 derived", foldOver("Attribute", "idrefs")),
-  ),
-  plannedAxis(
     "Namespace",
     "reachability",
     statedNamed("Namespace family", containedFrom("Namespace", "package", "path", "start")),

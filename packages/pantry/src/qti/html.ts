@@ -47,7 +47,7 @@
  * @see {@link https://html.spec.whatwg.org/multipage/tables.html#attr-tdth-headers | HTML, the headers attribute}
  */
 import * as g from "@bjornpagen/grizzle";
-import { Attribute, carries } from "#pantry/qti/attributes.ts";
+import { Attribute, attributesOf, carries, namedOn } from "#pantry/qti/attributes.ts";
 import { Node } from "#pantry/qti/node.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
 
@@ -87,15 +87,13 @@ const defaultTrackSrclang = g.check("Track_srclang", Node, (n) =>
  * A `track`'s `kind` written as `subtitles`, the one lexical form of the subtitles state.
  */
 const subtitleKinds = g.select(Attribute, (a) =>
-  a.and([a.eq(a.kind, "track"), a.eq(a.name, "kind"), a.eq(a.lexical, "subtitles")]),
+  a.and([namedOn(a, "kind", ["track"]), a.eq(a.lexical, "subtitles")]),
 );
 
 /**
  * A `track`'s `srclang`, one per element.
  */
-const trackSrclangs = g.select(Attribute, (a) =>
-  a.and([a.eq(a.kind, "track"), a.eq(a.name, "srclang")]),
-);
+const trackSrclangs = attributesOf("srclang", ["track"]);
 
 /**
  * Reading `track-srclang`'s written state (law "Track srclang", rule `track-srclang`; info

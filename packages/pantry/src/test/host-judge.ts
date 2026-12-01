@@ -1192,8 +1192,6 @@ export const choiceNode: gCompile.EvaluatedRow<typeof Qti.relations.Node> = {
  */
 export const manifestAttribute: gCompile.EvaluatedRow<typeof Qti.relations.Attribute> = {
   governor: "cp:manifest",
-  idrefText: "",
-  idrefs: 0n,
   kind: "cp:manifest",
   lexical: "M",
   name: "identifier",

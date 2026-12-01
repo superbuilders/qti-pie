@@ -2,10 +2,9 @@
  * Uniform attributes: every attribute of every element as one row, a closed name's an `Attribute`
  * keyed by its element and its name, an open class's an `OpenAttribute` keyed by its element and
  * its written expanded name, each a counted family under its element, since an element's attributes
- * are a set (Infoset [attributes]); a closed attribute's IDREF tokens as an ordered family under
- * it, each attribute's unexpanded entity references as rows of their own at it, keyed by their
- * offset, and the laws over them (plan §1.5; fin.md §16; the W5 amendment's C1, C3, C6, C7, C9,
- * C14, C18 and C21).
+ * are a set (Infoset [attributes]); each attribute's unexpanded entity references as rows of their
+ * own at it, keyed by their offset, and the laws over them (plan §1.5; fin.md §16; the W5
+ * amendment's C1, C3, C6, C7, C9, C14, C18 and C21).
  *
  * An attribute is read under its element's governor, `Node.governor`: the kind itself where its
  * declared type governs it or no named type does, or the (kind, type) pair where an `xsi:type`
@@ -72,11 +71,10 @@
  *   XLink's and the namespaced open classes (Namespaces in XML 1.0, §3 and §6.2). Whether the
  *   prefix is bound to that namespace in scope is not stated: no relation holds the bindings in
  *   scope at an element.
- * - **IDREF tokens** (C3, with grizzle's `Monoid.concat`): an IDREF or IDREFS attribute's `Idref`
- *   pieces, each a token with the whitespace written around it, concatenate to its lexical form,
- *   and each token after the first follows whitespace, so the tokens are exactly the lexical form's
- *   whitespace-separated tokens; every other attribute has none (`E1_derived`). `Idref target`
- *   (Q5.07) reads the tokens.
+ * - **IDREF tokens** (C3): an IDREF or IDREFS attribute's tokens are no row of this layer but a view
+ *   of its lexical form, grizzle's whitespace list split (`Idref`, `#pantry/qti/names.ts`), so they
+ *   are exactly the form's whitespace-separated tokens by definition. `Idref target` (Q5.07) reads
+ *   them.
  * - **TextDomain** (a check on `Node`, rule `text-copy`): the string value of an element whose
  *   governor reads its text in a domain that is not universal, `Node.stringValue` (Q5.03's
  *   concatenation of its character data), matches that domain's pattern: a foreign element whose
@@ -112,18 +110,16 @@ import {
   TextDomain,
   ValueDomainOf,
   ValueIdentity,
-  anyText,
   natural,
   openElementClasses,
   universalDomains,
 } from "#pantry/grammar/install.ts";
-import { namingText, referenceIdentities } from "#pantry/grammar/domains.ts";
+import { namingText } from "#pantry/grammar/domains.ts";
 import { openClasses } from "#pantry/grammar/kinds.ts";
 import { handlePrefixes } from "#pantry/model/xdm.ts";
 import { NamespacePrefix, OpenElementName } from "#pantry/qti/chardata.ts";
 import { ElementNamespace, EntryPath, PackageName } from "#pantry/qti/limits.ts";
 import { holdsCheckedText, Node } from "#pantry/qti/node.ts";
-import { tokenFields, tokenPiece, whitespaceTokens } from "#pantry/qti/token-list.ts";
 import { dataName } from "#pantry/vocab/open.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
 import { entryOf } from "#pantry/vocab/laws.ts";
@@ -194,10 +190,7 @@ export const EntityName = g.law(
  *   written with, empty for none, of a declaration's type, since every prefix but `xml` is one a
  *   declaration in scope binds), `lexical` (the record) and `slot` (`{position}` of its name under
  *   its element's governor);
- * - **drawn:** `idrefs`, the count of its `Idref` family;
- * - **accumulated** by grizzle: `kind` and `governor`, its element's, along the owner axis; and
- *   `idrefText`, the end of its `Idref` pieces' concatenation, of any length, which the family's
- *   last axis carries by its digest, `idrefTextDigest`;
+ * - **accumulated** by grizzle: `kind` and `governor`, its element's, along the owner axis;
  * - **generated** by PostgreSQL: `value`, the lexical form normalized into its value (XML Schema Part
  *   2 §4.3.6), the domain read from its element's `governor` and its name as AL1 reads it, in the
  *   class of the member that holds the form: a union whose members change class (`LeadingMembers`)
@@ -236,8 +229,6 @@ export const Attribute = g.law(
     "Attribute",
     {
       governor: g.accumulated(g.closedId(Governor), "document"),
-      idrefText: g.accumulated(anyText, ""),
-      idrefs: g.drawn(natural),
       kind: g.accumulated(g.closedId(NodeKind), "document"),
       lexical: Chars,
       name: g.closedId(AttributeName, { except: openClasses }),
@@ -282,10 +273,6 @@ export const Attribute = g.law(
       );
 
       return {
-        idrefTextDigest: g.law(
-          entryOf("E1 derived"),
-          g.generated(g.sha256, g.Crypto.sha256(a.idrefText)),
-        ),
         lexicalDigest: g.law(
           entryOf("E1 derived"),
           g.generated(g.sha256, g.Crypto.sha256(a.lexical)),
@@ -338,40 +325,6 @@ export const OpenAttribute = g.law(
       localDigest: g.law(entryOf("E1 derived"), g.generated(g.sha256, g.Crypto.sha256(o.local))),
       uriDigest: g.law(entryOf("E1 derived"), g.generated(g.sha256, g.Crypto.sha256(o.uri))),
     }),
-  ),
-);
-
-/**
- * One IDREF token of an attribute whose domain is an `xs:IDREF` or `xs:IDREFS` (C3), in order, with
- * the whitespace written before and after it, so its `piece` is a stretch of the lexical form and
- * the pieces concatenate to it: a whitespace list's token (`#pantry/qti/token-list.ts`). An IDREFS
- * value is an `xs:list`, an ordered sequence of tokens, so its order is kept. Only a closed
- * attribute's domain is an IDREF's. `Idref target` (Q5.07) compares the token with a document's ids
- * across rows.
- *
- * Its family's group is `package`, `path`, `start` and `name`, its attribute's key, which the
- * nesting supplies: an element carries several IDREF attributes. So it is stated here, over the
- * token list's fields, piece and check, and not through `tokenList`, whose owner is keyed by its
- * element alone.
- */
-export const Idref = g.law(
-  entryOf("E1 derived"),
-  g.relation.generated(
-    "Idref",
-    {
-      after: tokenFields.after,
-      at: tokenFields.at,
-      before: tokenFields.before,
-      name: g.closedId(AttributeName),
-      package: PackageName,
-      path: EntryPath,
-      piecesAfter: tokenFields.piecesAfter,
-      piecesWas: tokenFields.piecesWas,
-      start: natural,
-      token: tokenFields.token,
-    },
-    ["package", "path", "start", "name", "at"],
-    (i) => tokenPiece(i),
   ),
 );
 
@@ -435,14 +388,6 @@ const openAttributeFamily = g.counted(
 );
 
 /**
- * Each IDREF or IDREFS attribute's tokens in order, counted by `Attribute.idrefs`.
- */
-const idrefFamily = g.ordered(
-  g.on(Idref, "package", "path", "start", "name", "at"),
-  g.fin(Attribute, "idrefs"),
-);
-
-/**
  * The data- names the schemas declare as closed attributes: every `AttributeName` handle that
  * begins `data-`, but the open class `data-*`.
  */
@@ -487,11 +432,9 @@ export type SelectedKinds = readonly (typeof NodeKind.handles)[number][];
  * State that an attribute is of one name on an element of one of some kinds: the one statement of
  * an attribute selection in a law of the stored level, {@link attributesOf}'s, and the statement
  * each selection that narrows it further (by its lexical form, or its element's document) builds
- * on. The kind is a membership, `in`, even of one kind. grizzle names a law, and the columns and
- * indexes it adds, by its selection's canonical conjuncts (its engine's `schema/own.ts`), where a
- * membership of one value is no equality, so a selection of one kind written `a.eq(a.kind, kind)`
- * keeps its own statement until grizzle reads the two alike: moved here, its keys and foreign keys
- * would be rebuilt under new names for no change of meaning.
+ * on. The kind is a membership, `in`, even of one kind, which grizzle reads as the equality with it
+ * (a membership of one value is canonical as that equality), so every selection of one kind states
+ * it here.
  *
  * @param a - The row.
  * @param name - The attribute's name.
@@ -621,15 +564,6 @@ export const identityIn = (
   ]);
 
 /**
- * State that an attribute's domain is an `xs:IDREF` or `xs:IDREFS` one, whose tokens are `Idref`
- * rows.
- *
- * @param a - The row.
- * @returns The predicate.
- */
-const carriesIdrefs = (a: AttributeRow) => identityIn(a, referenceIdentities);
-
-/**
  * The closed `AttributeName` handles whose names are in a namespace with a handle prefix
  * (`handlePrefixes` of `#pantry/model/xdm.ts`), by that prefix: a handle spells its namespace by
  * it.
@@ -685,13 +619,13 @@ const textDomainOf = (n: NodeRow) => TextDomain.at("domain", n.governor);
 /**
  * Every statement over the attribute layer, each `check` named by its oracle law:
  *
- * - The five families;
+ * - The two families;
  * - **AL1 owner:** a closed or an open attribute's copy of its element's kind and governing type,
  *   each riding its counted family's owner axis;
- * - **AL1** admission and its lexical half, **E1** the written slot and the IDREF tokens' agreement,
- *   **AL2** the fold, **AL3** required, **AL4** open names and the foreign attribute class, **AL5**
- *   the attribute count, the prefix, and **TextDomain**, as the module's header states them. AL2's
- *   distinctness and AL4's open name key are `Attribute`'s and `OpenAttribute`'s primary keys;
+ * - **AL1** admission and its lexical half, **E1** the written slot, **AL2** the fold, **AL3**
+ *   required, **AL4** open names and the foreign attribute class, **AL5** the attribute count, the
+ *   prefix, and **TextDomain**, as the module's header states them. AL2's distinctness and AL4's
+ *   open name key are `Attribute`'s and `OpenAttribute`'s primary keys;
  * - **Double bound** (reading `bounded-double`): an admitted attribute's, or a checked element
  *   text's, value in a bounded domain's lexical space is judged by the domain's `DoubleBound` on
  *   the double PostgreSQL reads from its collapsed form by grizzle's `Text.parseFloat8`, XML Schema
@@ -910,22 +844,12 @@ export const attributeLawsByName = {
     }),
   ]),
   "E1 derived": declared("E1 derived", [
-    idrefFamily,
     g.contained(
       g.on(Attribute, "package", "path", "start", "parent"),
       g.on(Node, "package", "path", "start", "parent"),
     ),
     g.check("E1_derived", Attribute, (a) =>
-      a.or([
-        a.not(admitted(a)),
-        a.and([
-          a.eq(a.slot, g.Bit.singleton(slotOf(a))),
-          a.or([
-            a.and([carriesIdrefs(a), a.eq(a.lexical, a.idrefText)]),
-            a.and([a.not(carriesIdrefs(a)), a.eq(a.idrefs, 0n)]),
-          ]),
-        ]),
-      ]),
+      a.or([a.not(admitted(a)), a.eq(a.slot, g.Bit.singleton(slotOf(a)))]),
     ),
     g.check("E1_derived", OpenAttribute, (o) =>
       o.or([
@@ -933,22 +857,6 @@ export const attributeLawsByName = {
         o.eq(o.slot, g.Bit.singleton(AttributeGrammar.at("slot", openModelOf(o), o.class))),
       ]),
     ),
-    g.fold(
-      idrefFamily,
-      g.Monoid.concat,
-      g.on(
-        Idref,
-        "package",
-        "path",
-        "start",
-        "name",
-        "piece",
-        "piecesWasDigest",
-        "piecesAfterDigest",
-      ),
-      g.on(Attribute, "package", "path", "start", "name", "idrefTextDigest"),
-    ),
-    whitespaceTokens(Idref),
   ]),
   "Foreign attribute class": declared("Foreign attribute class", [
     g.check("Foreign_attribute_class", OpenAttribute, (o) =>
@@ -1008,13 +916,12 @@ export const attributeLawsByName = {
 export const attributeLaws = Object.values(attributeLawsByName).flat();
 
 /**
- * `attributes.ts`'s relations: every attribute, its IDREF tokens, its entity references and its
+ * `attributes.ts`'s relations: every attribute, its entity references and its
  * open name.
  */
 export const attributeRelations = [
   Attribute,
   AttributeEntity,
-  Idref,
   OpenAttribute,
   OpenAttributeEntity,
 ] as const;

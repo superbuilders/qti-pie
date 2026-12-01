@@ -296,11 +296,11 @@ export const Inclusion = g.law(
  * - **drawn:** the tree's `parent`, `at`, `children`, `start` and `end`; and the counts of its
  *   document's rows it places (spec reading `fragment-placement`): `bindings`, Q5.09's
  *   `PlacedBinding` rows, under an item's assembly alone; `choices` and `hottexts`, Q5.09's
- *   `PlacedChoice` and `PlacedHottext` rows; and `ids` and `idrefTargets`, Q5.07's `PlacedId` and
- *   `PlacedIdref` rows, each its document's count. What a placement types, its expressions and
- *   references, is a rule over a query (`PlacedExpressionSite` and `PlacedReferenceSite`,
- *   `#pantry/qti/overlay-queries/expression.ts` and `reference.ts`), since an item's own placement
- *   types the template it locates beside its own document.
+ *   `PlacedChoice` and `PlacedHottext` rows; and `ids`, Q5.07's `PlacedId` rows, its document's
+ *   count. What a placement types, its expressions and references, is a rule over a query
+ *   (`PlacedExpressionSite` and `PlacedReferenceSite`, `#pantry/qti/overlay-queries/expression.ts`
+ *   and `reference.ts`), since an item's own placement types the template it locates beside its own
+ *   document.
  */
 export const Instance = g.law(
   entryOf("Inclusion cycle"),
@@ -316,7 +316,6 @@ export const Instance = g.law(
       document: EntryPath,
       end: g.drawn(natural),
       hottexts: g.drawn(natural),
-      idrefTargets: g.drawn(natural),
       ids: g.drawn(natural),
       package: PackageName,
       parent: g.drawn(natural),
@@ -858,8 +857,8 @@ export const testLawsByName = {
       g.on(assembledDocuments, "package", "path"),
     ),
     g.contained(
-      g.on(Instance, "package", "document", "ids", "idrefTargets", "choices", "hottexts"),
-      g.on(Document, "package", "path", "ids", "idrefTargets", "choices", "hottexts"),
+      g.on(Instance, "package", "document", "ids", "choices", "hottexts"),
+      g.on(Document, "package", "path", "ids", "choices", "hottexts"),
     ),
     g.contained(
       g.on(itemInstances, "package", "document", "bindings"),

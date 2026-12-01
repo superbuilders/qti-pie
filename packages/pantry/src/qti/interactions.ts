@@ -126,7 +126,7 @@ import {
   interactionKinds,
   natural,
 } from "#pantry/grammar/install.ts";
-import { Attribute, namedOn } from "#pantry/qti/attributes.ts";
+import { Attribute, attributesOf, namedOn } from "#pantry/qti/attributes.ts";
 import { Document } from "#pantry/qti/chardata.ts";
 import { namePattern } from "#pantry/qti/declarations.ts";
 import { EntryPath, matchedText, PackageName, QtiIdentifier } from "#pantry/qti/limits.ts";
@@ -567,9 +567,7 @@ const pciModuleFamily = g.counted(
 /**
  * The `module` attribute of a portable custom interaction: the attribute form of its module.
  */
-const moduleAttributes = g.select(Attribute, (a) =>
-  a.and([a.eq(a.kind, pciKind), a.eq(a.name, "module")]),
-);
+const moduleAttributes = attributesOf("module", [pciKind]);
 
 /**
  * The `qti-interaction-modules` children of a portable custom interaction, by their parent: the

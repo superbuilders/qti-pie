@@ -24,7 +24,7 @@ import type { Qti } from "#pantry/qti/schema.ts";
  * XML whitespace `S`, possibly none, as the schema's one `Space` type holds every lead, trail and
  * token affix (`#pantry/qti/token-list.ts`).
  */
-export type Space = g.Addition<(typeof Qti)["relations"]["Idref"]>["before"];
+export type Space = g.Addition<(typeof Qti)["relations"]["Reference"]>["lead"];
 
 /**
  * An href's `params` piece, as `ResourceHref` and `Reference` type it: empty, or from a `?` or `#`.

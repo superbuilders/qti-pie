@@ -12,13 +12,12 @@
  * - Every keyed set is a set: a repeat of one row is one row, two rows at one key a conflict.
  * - Nothing is minted: a package placed twice is the same rows.
  */
-import { regex } from "arkregex";
 import type * as g from "@bjornpagen/grizzle";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it, layer } from "@effect/vitest";
 import { drawn, exhaust, explore } from "@bjornpagen/testing/explore";
-import { noCoverage, required, requiredInSpace } from "@bjornpagen/testing/features";
-import { array, element, int } from "@bjornpagen/testing/gen";
+import { required, requiredInSpace } from "@bjornpagen/testing/features";
+import { array, int } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { notesOnly } from "@bjornpagen/testing/sense";
 import { completeShrink } from "@bjornpagen/testing/shrink";
@@ -35,7 +34,6 @@ import { unionOf } from "#pantry/import/overlays/index.ts";
 import type { InstanceMember } from "#pantry/import/overlays/tests.ts";
 import { readProgram } from "#pantry/import/program.ts";
 import type { ImportProgram } from "#pantry/import/program.ts";
-import { tokensOf } from "#pantry/import/pieces.ts";
 import { documentRowsOf, nodeIdsOf, rootInsertOf } from "#pantry/import/write.ts";
 import type {
   DocumentLayerRows,
@@ -63,7 +61,6 @@ import type {
 import type {
   Attribute,
   AttributeEntity,
-  Idref,
   OpenAttribute,
   OpenAttributeEntity,
 } from "#pantry/qti/attributes.ts";
@@ -107,11 +104,6 @@ type Inserted<Name extends keyof g.InsertAllRowsOf<typeof Qti>> = g.InsertAllRow
  * A closed attribute's insert row, its IDREF tokens nested.
  */
 type AttributeInsert = Inserted<"Attribute">;
-
-/**
- * One IDREF token as its attribute nests it.
- */
-type IdrefInsert = AttributeInsert["idrefs"][number];
 
 /**
  * Test whether an `AttributeName` handle is an open class's, which an `OpenAttribute` row holds as
@@ -661,8 +653,6 @@ const acceptedPackages = Effect.all({
  * relation of the members each holds.
  */
 const nestings: ReadonlyMap<string, ReadonlyMap<string, string>> = new Map([
-  ["Attribute", new Map([["idrefs", "Idref"]])],
-  ["IdentityText", new Map([["idrefs", "TextIdref"]])],
   ["Instance", new Map([["children", "Instance"]])],
   ["Node", new Map([["children", "Node"]])],
 ]);
@@ -672,10 +662,8 @@ const nestings: ReadonlyMap<string, ReadonlyMap<string, string>> = new Map([
  * fields.
  */
 const suppliedByNesting: ReadonlyMap<string, ReadonlySet<string>> = new Map([
-  ["Idref", new Set(["name", "package", "path", "start"])],
   ["Instance", new Set(["assembly", "package"])],
   ["Node", new Set(["package", "path"])],
-  ["TextIdref", new Set(["package", "path", "start"])],
 ]);
 
 /**
@@ -762,12 +750,6 @@ const unwrittenIn = (program: ImportProgram): readonly string[] => {
       unwrittenOf("Node", Object.keys(node), root ? "flat" : "member"),
     ),
     ...instanceFields,
-    ...[...program.inputs.Attribute.values()].flatMap(({ idrefs }) =>
-      idrefs.flatMap((idref) => unwrittenOf("Idref", Object.keys(idref), "member")),
-    ),
-    ...[...program.inputs.IdentityText.values()].flatMap(({ tokens }) =>
-      tokens.flatMap((idref) => unwrittenOf("TextIdref", Object.keys(idref), "member")),
-    ),
   ];
 };
 
@@ -847,7 +829,6 @@ describe("the written types", () => {
     const keyed = { package: true, path: true, start: true } as const;
     const attribute = {
       ...keyed,
-      idrefs: true,
       lexical: true,
       name: true,
       prefix: true,
@@ -864,10 +845,6 @@ describe("the written types", () => {
       slot: true,
       uri: true,
     } as const satisfies Record<keyof Inserted<"OpenAttribute">, true>;
-    const idref = { after: true, before: true, token: true } as const satisfies Record<
-      keyof IdrefInsert,
-      true
-    >;
     const entity = { ...keyed, entity: true, name: true, offset: true } as const satisfies Record<
       keyof Inserted<"AttributeEntity">,
       true
@@ -896,21 +873,17 @@ describe("the written types", () => {
       attribute: true,
       entity: true,
       entry: true,
-      idref: true,
       media: true,
       namespace: true,
       node: true,
       openAttribute: true,
       openEntity: true,
     } as const satisfies {
-      readonly attribute: Absent<
-        Extract<keyof AttributeInsert, Exclude<Unwritten<typeof Attribute>, "idrefs">>
-      >;
+      readonly attribute: Absent<Extract<keyof AttributeInsert, Unwritten<typeof Attribute>>>;
       readonly entity: Absent<
         Extract<keyof Inserted<"AttributeEntity">, Unwritten<typeof AttributeEntity>>
       >;
       readonly entry: Absent<Extract<keyof Inserted<"Entry">, Unwritten<typeof Entry>>>;
-      readonly idref: Absent<Extract<keyof IdrefInsert, Unwritten<typeof Idref>>>;
       readonly media: Absent<Extract<keyof Inserted<"Media">, Unwritten<typeof Media>>>;
       readonly namespace: Absent<Extract<keyof Inserted<"Namespace">, Unwritten<typeof Namespace>>>;
       readonly node: Absent<Extract<keyof NodeRoot, Exclude<Unwritten<typeof Node>, "children">>>;
@@ -929,7 +902,6 @@ describe("the written types", () => {
       attribute: true,
       entity: true,
       entry: true,
-      idref: true,
       media: true,
       namespace: true,
       openAttribute: true,
@@ -939,7 +911,6 @@ describe("the written types", () => {
       readonly attribute: Exact<typeof attribute, AttributeInsert>;
       readonly entity: Exact<typeof entity, Inserted<"AttributeEntity">>;
       readonly entry: Exact<typeof entry, Inserted<"Entry">>;
-      readonly idref: Exact<typeof idref, IdrefInsert>;
       readonly media: Exact<typeof media, Inserted<"Media">>;
       readonly namespace: Exact<typeof namespace, Inserted<"Namespace">>;
       readonly openAttribute: Exact<typeof openAttribute, Inserted<"OpenAttribute">>;
@@ -1058,62 +1029,6 @@ describe("unionOf", () => {
           }),
       ),
     ),
-  );
-});
-
-/**
- * The characters an IDREFS form is drawn over: two token characters and two whitespace ones.
- */
-const idrefCharacters = ["a", "b", " ", "\t"] as const;
-
-/**
- * Every text of up to 5 of {@link idrefCharacters}.
- */
-const idrefTexts: Gen<string> = (source) =>
-  source.draw(array(element(idrefCharacters), { max: 5, min: 0 })).join("");
-
-describe("tokensOf, on an IDREFS form", () => {
-  it.effect(
-    "splits a form into its whitespace-separated tokens, whose pieces concatenate to it",
-    (ctx) =>
-      searched(
-        ctx,
-        exhaust(
-          {
-            box: "every text of up to 5 characters over a, b, space and tab, (4⁶ − 1) / 3 = 1,365",
-            caseHang: Duration.seconds(10),
-            concurrency: searchWidth,
-            coverage: noCoverage,
-            generator: idrefTexts,
-            literal: (value) => JSON.stringify(value),
-            oracle: {
-              kind: "specification",
-              name: "E1_derived on Idref and its fold, each generated piece its whitespace and token, the pieces concatenating to the lexical form, every token but the first following whitespace; and a second implementation, split on XML's S, for the tokens",
-            },
-            suite: "import/write-idref-pieces",
-          },
-          (lexical) =>
-            Effect.sync(() => {
-              const pieces = tokensOf(lexical);
-              const tokens = lexical
-                .split(regex("[\t\n\r ]+", "u"))
-                .filter((token) => token.length > 0);
-
-              assert.deepStrictEqual(
-                pieces.map(({ token }) => token),
-                tokens,
-              );
-              assert.strictEqual(
-                pieces.map(({ after, before, token }) => `${before}${token}${after}`).join(""),
-                tokens.length === 0 ? "" : lexical,
-              );
-              for (const [at, { after, before }] of pieces.entries()) {
-                assert.match(`${before}${after}`, regex("^[\t\n\r ]*$", "u"));
-                assert.isTrue(at === 0 || before.length > 0);
-              }
-            }),
-        ),
-      ),
   );
 });
 

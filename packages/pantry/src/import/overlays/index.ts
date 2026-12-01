@@ -265,7 +265,6 @@ export const overlayPartsOf = (
   const placedIds = placedIdRowsOf({
     ids: idValues,
     instances: assembled.Instance.values(),
-    targets: built.flatMap(({ rows }) => [...rows.identity.IdrefTarget.values()]),
   });
 
   const documentsByPath = new Map(

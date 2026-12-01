@@ -381,8 +381,7 @@ export const Doctype = g.law(
  *   exactly where no include splices it in place (the query `HeadDocument` of
  *   `#pantry/qti/queries.ts`, spec reading `fragment-placement`); and the counts its instances
  *   copy, drawn: `bindings`, `choices` and `hottexts` (Q5.09's `BindingName`, `Choice` and
- *   `Hottext` rows), `ids` (Q5.07's `DocumentId` rows) and `idrefTargets` (Q5.07's `IdrefTarget`
- *   rows).
+ *   `Hottext` rows) and `ids` (Q5.07's `DocumentId` rows).
  * - **its document node's copies:** `nodeChildren`, the document node's own, so the row states the
  *   node's context. What every document node holds alike is no field: the containment's target is
  *   the document nodes, governed by and of kind `document` under a `document` parent, at start 0,
@@ -408,7 +407,6 @@ export const Document = g.law(
       documentType: g.closedId(DocumentType),
       exportCharset: EncName,
       hottexts: g.drawn(natural),
-      idrefTargets: g.drawn(natural),
       ids: g.drawn(natural),
       nodeChildren: natural,
       package: PackageName,

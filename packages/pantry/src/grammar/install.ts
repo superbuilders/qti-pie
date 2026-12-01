@@ -64,7 +64,6 @@ import type { AttributeCount } from "#pantry/grammar/attributes.ts";
 import { indexed, rowsAt, tupleKey } from "#pantry/grammar/closed.ts";
 import { composed, recordCardinality } from "#pantry/grammar/compose.ts";
 import type { ComposedGrammar, Kind } from "#pantry/grammar/compose.ts";
-import { referenceIdentities } from "#pantry/grammar/domains.ts";
 import { cnForms, cnPartForms, cnPatternOf, cnTypes } from "#pantry/grammar/expression.ts";
 import { foreignKinds } from "#pantry/grammar/kinds.ts";
 import { toolLabelKindsOf } from "#pantry/grammar/labels.ts";
@@ -1159,16 +1158,6 @@ export const ValueIdentity = g.closed.relation(
     domain,
     identity,
   })),
-);
-
-/**
- * The domains whose values are `xs:IDREF` tokens: those {@link ValueIdentity} gives one of the
- * `referenceIdentities` (`#pantry/grammar/domains.ts`). A domain of no identity has no row there.
- */
-export const idrefDomains: ReadonlySet<string> = new Set(
-  ValueIdentity.rows.flatMap(({ domain, identity }) =>
-    referenceIdentities.some((reference) => reference === identity) ? [domain] : [],
-  ),
 );
 
 /**

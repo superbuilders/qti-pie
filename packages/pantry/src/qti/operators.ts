@@ -39,7 +39,7 @@
  * @see {@link https://www.imsglobal.org/spec/qti/v3p0/info#Data_Equal | QTI 3.0 information model, §5.46 Equal}
  */
 import * as g from "@bjornpagen/grizzle";
-import { Attribute, attributesOf } from "#pantry/qti/attributes.ts";
+import { Attribute, attributesOf, namedOn } from "#pantry/qti/attributes.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
 
 /**
@@ -92,7 +92,7 @@ export const toleranceAttributes = attributesOf("tolerance", ["qti-equal"]);
  * of its value.
  */
 const rangeModeAttributes = g.select(Attribute, (a) =>
-  a.and([a.eq(a.kind, "qti-equal"), a.eq(a.name, "tolerance-mode"), a.in(a.lexical, rangeModes)]),
+  a.and([namedOn(a, "tolerance-mode", ["qti-equal"]), a.in(a.lexical, rangeModes)]),
 );
 
 /**

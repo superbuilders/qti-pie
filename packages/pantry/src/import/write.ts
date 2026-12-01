@@ -37,7 +37,6 @@ import {
   attributeRows,
   AttributeSlot,
   Flag,
-  idrefDomains,
   KindNamespace,
   openElementClasses,
   Position,
@@ -47,7 +46,6 @@ import { flatDocumentOf, foldAt, governorOf, viewOf } from "#pantry/import/fold.
 import type { DocumentView, Folded } from "#pantry/import/fold.ts";
 import type { ListedTarget } from "#pantry/import/context.ts";
 import { keyTextOf } from "#pantry/import/key-text.ts";
-import { tokensOf } from "#pantry/import/pieces.ts";
 import type { documentLayer } from "#pantry/import/roster.ts";
 import type { Composed } from "#pantry/model/composed.ts";
 import { endsOf } from "#pantry/model/folds.ts";
@@ -297,11 +295,9 @@ const positionHandle = (state: number): PositionHandle => {
 
 /**
  * What the host writes of an attribute its governor admits, read once from the attribute grammar
- * (`AttributeGrammar`) and its domain's rows: its slot's position, whether its domain is an
- * `xs:IDREF` or `xs:IDREFS` (`ValueIdentity`), so it holds its IDREF pieces.
+ * (`AttributeGrammar`): its slot's position.
  */
 interface AdmittedAttribute {
-  readonly idrefs: boolean;
   readonly position: (typeof attributeRows)[number]["position"];
 }
 
@@ -310,14 +306,7 @@ interface AdmittedAttribute {
  */
 const attributeGrammarAt: ReadonlyMap<string, AdmittedAttribute> = new Map(
   attributeRows.map(
-    ({ domain, governor, name, position }) =>
-      [
-        keyOf(governor, name),
-        {
-          idrefs: idrefDomains.has(domain),
-          position,
-        },
-      ] as const,
+    ({ governor, name, position }) => [keyOf(governor, name), { position }] as const,
   ),
 );
 
@@ -652,7 +641,6 @@ export const documentRowsOf = (document: {
           keyTextOf(pkg, path, start, name),
           {
             ...at,
-            idrefs: Option.exists(admitted, ({ idrefs }) => idrefs) ? tokensOf(lexical) : [],
             lexical,
             name,
             prefix,

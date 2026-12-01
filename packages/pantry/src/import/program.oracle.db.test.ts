@@ -918,28 +918,6 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
       {
         apply: () =>
           Effect.flatMap(
-            materializeSpec(variantOf(specOf("sharedMedia"), "q5.15-idref-tokens", [])),
-            (dir) =>
-              applyEdited(dir, (inputs) => {
-                const held = [...inputs.Attribute].find(([, row]) => row.idrefs.length > 0);
-                if (held === undefined) {
-                  return assert.fail("no attribute of the package holds an IDREF token");
-                }
-
-                const [key, attribute] = held;
-
-                return {
-                  ...inputs,
-                  Attribute: new Map([...inputs.Attribute, [key, { ...attribute, idrefs: [] }]]),
-                };
-              }),
-          ),
-        laws: [checkNamed("Attribute", "E1_derived")],
-        name: "an IDREF attribute without its tokens (E1 derived, Q5.05)",
-      },
-      {
-        apply: () =>
-          Effect.flatMap(
             editedSimple("ssml-trim-mark-collapsed", [
               {
                 _tag: "InsertAfterLine",

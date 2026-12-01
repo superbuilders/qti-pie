@@ -1,26 +1,24 @@
 /**
  * The identity overlays' rules over a query (`#pantry/qti/identity.ts`): an {@link SsmlScope} row's
  * fragment and a {@link CatalogScope} row's scope are each read up the tree, which needs the
- * element's kind and parent, and only `Node` holds them; an {@link IdentityText}'s parse is held to
- * its element's text; and the ID/IDREF tables of a document and of an assembly, the IDs' values
- * ({@link IdValue}) and the values a fragment's SSML attributes hold ({@link SsmlValue}), are
+ * element's kind and parent, and only `Node` holds them; and the ID/IDREF tables of a document and
+ * of an assembly, the ids its IDREFs name ({@link IdrefTarget}), the IDs' values ({@link IdValue})
+ * and the values a fragment's SSML attributes hold ({@link SsmlValue}), are
  * projections no table stores, so the laws over them are rules over a query.
  */
 import * as g from "@bjornpagen/grizzle";
-import { referenceIdentities } from "#pantry/grammar/domains.ts";
 import { QtiBase } from "#pantry/qti/base.ts";
-import {
-  CatalogScope,
-  IdentityText,
-  PlacedId,
-  PlacedIdref,
-  ShareFragment,
-  SsmlScope,
-  textIdentityOf,
-  unassembledTargets,
-} from "#pantry/qti/identity.ts";
+import { CatalogScope, PlacedId, ShareFragment, SsmlScope } from "#pantry/qti/identity.ts";
+import { Document } from "#pantry/qti/chardata.ts";
 import { PlacedShareTarget, ShareTarget } from "#pantry/qti/mathml-share.ts";
-import { attributeValues, IdValue, QtiViews, SsmlValue } from "#pantry/qti/names.ts";
+import {
+  attributeValues,
+  Idref,
+  IdValue,
+  QtiViews,
+  SsmlValue,
+  TextIdref,
+} from "#pantry/qti/names.ts";
 import { documentStart, Node } from "#pantry/qti/node.ts";
 import { instanceAnchors } from "#pantry/qti/overlay-queries/tests.ts";
 import { Instance, Site } from "#pantry/qti/tests.ts";
@@ -57,23 +55,6 @@ const CatalogScopeNode = g.derived(
       .match(CatalogScope, { package: pkg, path, scope, start })
       .match(Node, { kind, package: pkg, parent, path, start })
       .find({ kind, package: pkg, parent, path, scope, start });
-  }),
-);
-
-/**
- * Each identity-typed text's parse beside its element's governing type and string value, by the
- * element's place.
- */
-const IdentityTextNode = g.derived(
-  "IdentityTextNode",
-  g.query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, tokenText, tokens } = g.v(IdentityText, "text");
-    const { governor, stringValue } = g.v(Node, "node");
-
-    return r
-      .match(IdentityText, { package: pkg, path, start, tokenText, tokens })
-      .match(Node, { governor, package: pkg, path, start, stringValue })
-      .find({ governor, package: pkg, path, start, stringValue, tokenText, tokens });
   }),
 );
 
@@ -190,22 +171,72 @@ const externalAssemblies = g.query(QtiBase).rule((r) => {
 });
 
 /**
- * Each id an instance's IDREFs name ({@link PlacedIdref}), by its SHA-256, in an assembly that
- * holds no external include: "Idref target" holds each to its assembly's IDs. An assembly that
- * holds one merges a resource pantry never fetches, whose IDs an IDREF of the assembly may name
- * (XInclude 1.0 Second Edition §4: the result "merges the source infoset with the infosets of
- * resources identified by URI references"), so pantry cannot tell a dangling IDREF from one the
- * resource binds: it admits the assembly's IDREFs unjudged, and the assembly's include is
- * `UnplacedInclude`'s `external`, so no player delivers its item (QTI 3.0 Conformance §3, "ignore
- * or remove the unsupported data").
+ * The ids a document's IDREFs name (spec reading `fragment-placement`), by the document and the
+ * id's SHA-256, `idDigest`, with the document's `assembled`: each {@link Idref} token, each
+ * {@link TextIdref} token, and each same-document `m:share`'s id ({@link ShareFragment}, MathML 3
+ * §4.2.7), every one a view of its document's tree, so the set is no stored projection. A document
+ * in no assembly resolves each in its own IDs; one in an assembly, in its assembly's, once per
+ * instance ({@link JudgedPlacedIdref}).
+ */
+const idrefTargetRows = g
+  .query(QtiViews)
+  .rule((r) => {
+    const { package: pkg, path, tokenDigest } = g.v(Idref, "token");
+    const { assembled } = g.v(Document, "document");
+
+    return r
+      .match(Idref, { package: pkg, path, tokenDigest })
+      .match(Document, { assembled, package: pkg, path })
+      .find({ assembled, idDigest: tokenDigest, package: pkg, path });
+  })
+  .rule((r) => {
+    const { package: pkg, path, tokenDigest } = g.v(TextIdref, "token");
+    const { assembled } = g.v(Document, "document");
+
+    return r
+      .match(TextIdref, { package: pkg, path, tokenDigest })
+      .match(Document, { assembled, package: pkg, path })
+      .find({ assembled, idDigest: tokenDigest, package: pkg, path });
+  })
+  .rule((r) => {
+    const { assembled, idDigest, package: pkg, path } = g.v(ShareFragment, "share");
+
+    return r
+      .match(ShareFragment, { assembled, idDigest, package: pkg, path })
+      .find({ assembled, idDigest, package: pkg, path });
+  });
+
+/**
+ * {@link idrefTargetRows} as a relation of the schema, which "Idref target" reads for a document
+ * in no assembly.
+ */
+const IdrefTarget = g.derived("IdrefTarget", idrefTargetRows);
+
+/**
+ * The IDREF targets of documents in no assembly, each an id of its own document; an assembled
+ * document's resolve per instance ({@link JudgedPlacedIdref}).
+ */
+const unassembledTargets = g.select(IdrefTarget, (t) => t.eq(t.assembled, false));
+
+/**
+ * Each id an instance's IDREFs name, its document's {@link idrefTargetRows}, by its assembly and
+ * its SHA-256, in an assembly that holds no external include: "Idref target" holds each to its
+ * assembly's IDs. An assembly that holds one merges a resource pantry never fetches, whose IDs an
+ * IDREF of the assembly may name (XInclude 1.0 Second Edition §4: the result "merges the source
+ * infoset with the infosets of resources identified by URI references"), so pantry cannot tell a
+ * dangling IDREF from one the resource binds: it admits the assembly's IDREFs unjudged, and the
+ * assembly's include is `UnplacedInclude`'s `external`, so no player delivers its item (QTI 3.0
+ * Conformance §3, "ignore or remove the unsupported data").
  */
 const JudgedPlacedIdref = g.derived(
   "JudgedPlacedIdref",
-  g.query(QtiBase).rule((r) => {
-    const { assembly, idDigest, package: pkg } = g.v(PlacedIdref, "idref");
+  g.query(QtiViews).rule((r) => {
+    const { assembly, document, package: pkg } = g.v(Instance, "instance");
+    const { idDigest } = g.v(idrefTargetRows, "target");
 
     return r
-      .match(PlacedIdref, { assembly, idDigest, package: pkg })
+      .match(Instance, { assembly, document, package: pkg })
+      .match(idrefTargetRows, { idDigest, package: pkg, path: document })
       .where(r.not(externalAssemblies, { assembly, package: pkg }))
       .find({ assembly, idDigest, package: pkg });
   }),
@@ -319,8 +350,7 @@ const inheritedCatalogScopes = g.select(CatalogScopeNode, (s) =>
  *   each `share`'s same-document `src` has its {@link ShareFragment} and each row is one
  *   ({@link ShareSource}), its `id` the `src`'s value after the `#` ({@link ShareFragmentValue}); a
  *   `qti-catalog-info` is its own catalog scope and a `speak` its own fragment, a root that is
- *   neither the document node's, and every other element's its parent's; and an identity-typed
- *   text's IDREF tokens concatenate to its text, an ID's being none;
+ *   neither the document node's, and every other element's its parent's;
  * - **"Idref target":** an IDREF of a document in no assembly names an admitted binding of its
  *   document, and a placed one a binding of its assembly;
  * - **"SSML lexicon reference"** (spec reading `ssml-document-is-fragment`; SSML 1.1 §3.1.5.2 and
@@ -366,14 +396,6 @@ export const identityOverlayLawsByName = {
       ),
       g.on(AssembledId, "package", "assembly", "idDigest", "path", "owner", "instance"),
     ),
-    g.check("E1_derived", IdentityTextNode, (t) => {
-      const identity = textIdentityOf(t.governor);
-
-      return t.or([
-        t.and([t.eq(identity, "ID"), t.eq(t.tokens, 0n)]),
-        t.and([t.in(identity, referenceIdentities), t.eq(t.stringValue, t.tokenText)]),
-      ]);
-    }),
     g.check("E1_derived", CatalogScopeNode, (s) =>
       s.or([
         s.and([s.eq(s.kind, "qti-catalog-info"), s.eq(s.scope, s.start)]),
@@ -440,7 +462,7 @@ export const identityOverlayRelations = [
   CatalogScopeNode,
   CopiedId,
   IdBinding,
-  IdentityTextNode,
+  IdrefTarget,
   ShareFragmentValue,
   ShareSource,
   SsmlScopeNode,

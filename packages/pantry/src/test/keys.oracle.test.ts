@@ -306,7 +306,7 @@ describe("the oracle's key-text list", () => {
         .map(({ field, reads, source }) => `${source}.${reads} = ${field}`)
         .toSorted(),
       [],
-      "no check equates a document field with a bounded text on one row: an IDREF's tokens' concatenation, `Attribute.idrefText`, is of any length, held in no key of its own (attributes.ts), each token held as `Idref.token`, and a member's characters are its string value's step itself (node.ts), held by the fold's accumulators, whose digests its axes carry",
+      "no check equates a document field with a bounded text on one row: an IDREF's tokens are a view of its attribute's form (`Idref`, names.ts), which no row holds, and a member's characters are its string value's step itself (node.ts), held by the fold's accumulators, whose digests its axes carry",
     );
   });
 
@@ -1368,7 +1368,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
           assert.deepStrictEqual(
             [...refused],
             [],
-            `${literal}: the import's rows, where QTI bounds no IDREF (XML Schema Part 2 §3.3.9), so a reference's token (Idref.token, and its document's IdrefTarget.id) is held whole, a key holding it by its SHA-256 (tokenDigest, idDigest), and the pieces' running end and their fold end are of any length`,
+            `${literal}: the import's rows, where QTI bounds no IDREF (XML Schema Part 2 §3.3.9), so a reference's token (the view Idref's token) is read whole from its attribute's form, a law holding it by its SHA-256 (tokenDigest)`,
           );
           assert.deepStrictEqual(bound, [], `${literal}: the oracle's Key text bound`);
         }),

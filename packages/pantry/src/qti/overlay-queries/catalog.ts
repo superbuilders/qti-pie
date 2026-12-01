@@ -1,34 +1,32 @@
 /**
  * The catalog laws over attributes' tokens and IDs (`#pantry/qti/catalog.ts`): a
- * `data-catalog-idref`'s tokens are its `Idref` pieces (C18), and a catalog's `id` its attribute's
+ * `data-catalog-idref`'s tokens are its `Idref` tokens (C18), and a catalog's `id` its attribute's
  * `value` ({@link CatalogId}, a view of `#pantry/qti/names.ts`); a reference resolves in its
  * document, or under each instance of it in its assembly, which only `Document` and `Instance`
  * hold. A card's catalog and an entry's card are each its node's parent, which its attribute holds
  * (`Attribute.parent`), so those keys are the stored level's (`#pantry/qti/catalog.ts`).
  */
 import * as g from "@bjornpagen/grizzle";
-import { Idref } from "#pantry/qti/attributes.ts";
-import { QtiBase } from "#pantry/qti/base.ts";
 import { Document } from "#pantry/qti/chardata.ts";
 import { PlacedId } from "#pantry/qti/identity.ts";
-import { CatalogId, QtiViews } from "#pantry/qti/names.ts";
+import { CatalogId, Idref, QtiViews } from "#pantry/qti/names.ts";
 import { Instance } from "#pantry/qti/tests.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
 
 /**
  * Every token of a `data-catalog-idref`, by its element's place and the token's SHA-256, since an
- * `xs:IDREF` has no bound and every reader resolves a token by its digest: its `Idref` piece's
- * `token`, the tokens "Idref target" reads. Every typed `data-catalog-idref` is an `xs:IDREF`, so a
+ * `xs:IDREF` has no bound and every reader resolves a token by its digest: its `Idref` token, the
+ * tokens "Idref target" reads. Every typed `data-catalog-idref` is an `xs:IDREF`, so a
  * lawful one holds one token, its value collapsed. One the schema does not check as an IDREF (an
- * open one a wildcard admits) has no piece, and neither has an empty or blank one, which names
+ * open one a wildcard admits) has no token, and neither has an empty or blank one, which names
  * nothing.
  */
-const catalogReferences = g.query(QtiBase).rule((r) => {
-  const { package: pkg, path, start, token } = g.v(Idref, "reference");
+const catalogReferences = g.query(QtiViews).rule((r) => {
+  const { package: pkg, path, start, tokenDigest } = g.v(Idref, "reference");
 
   return r
-    .match(Idref, { name: "data-catalog-idref", package: pkg, path, start, token })
-    .find({ package: pkg, path, start, tokenDigest: g.Crypto.sha256(token) });
+    .match(Idref, { name: "data-catalog-idref", package: pkg, path, start, tokenDigest })
+    .find({ package: pkg, path, start, tokenDigest });
 });
 
 /**
@@ -46,7 +44,7 @@ const catalogReferences = g.query(QtiBase).rule((r) => {
  */
 const UnassembledReference = g.derived(
   "UnassembledReference",
-  g.query(QtiBase).rule((r) => {
+  g.query(QtiViews).rule((r) => {
     const { package: pkg, path, tokenDigest } = g.v(catalogReferences, "reference");
 
     return r
@@ -68,7 +66,7 @@ const UnassembledReference = g.derived(
  */
 const PlacedReference = g.derived(
   "PlacedReference",
-  g.query(QtiBase).rule((r) => {
+  g.query(QtiViews).rule((r) => {
     const { assembly, document, package: pkg, start: instance } = g.v(Instance, "instance");
     const { start, tokenDigest } = g.v(catalogReferences, "reference");
 

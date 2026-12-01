@@ -64,7 +64,7 @@ import {
   natural,
 } from "#pantry/grammar/install.ts";
 import { EntryPath, PackageName } from "#pantry/qti/limits.ts";
-import { Attribute } from "#pantry/qti/attributes.ts";
+import { attributesOf } from "#pantry/qti/attributes.ts";
 import { Node } from "#pantry/qti/node.ts";
 import { entryOf } from "#pantry/vocab/laws.ts";
 
@@ -144,8 +144,7 @@ const cnNodes = g.select(Node, (n) => n.eq(n.kind, "m:cn"));
  * @param name - The attribute's name.
  * @returns The selection.
  */
-const cnAttributes = (name: "base" | "type") =>
-  g.select(Attribute, (a) => a.and([a.eq(a.kind, "m:cn"), a.eq(a.name, name)]));
+const cnAttributes = (name: "base" | "type") => attributesOf(name, ["m:cn"]);
 
 /**
  * The {@link MathCn} rows of a `cn` that writes a `type`.

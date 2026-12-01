@@ -5,7 +5,7 @@
  * rows, those placed under each assembly ({@link placedIdRowsOf}).
  *
  * The rows restate what the tree says and nothing else: each element that carries an ID, with the
- * element its binding names; each element's text of an identity type and its IDREF tokens; each
+ * element its binding names; each
  * `label`'s element, each `xml:lang`'s element's catalog scope and each element on the way up to it
  * (reading R9-c), each element on the way up from an SSML attribute reading
  * `ssml-document-is-fragment` reads to its fragment, and the projections those rows carry, each
@@ -17,7 +17,7 @@
  */
 import type * as g from "@bjornpagen/grizzle";
 import { Option } from "effect";
-import { collapse, referenceIdentities } from "#pantry/grammar/domains.ts";
+import { collapse } from "#pantry/grammar/domains.ts";
 import {
   attributeRows,
   grammar,
@@ -28,7 +28,6 @@ import {
 import { keyTextOf, textDigestOf } from "#pantry/import/key-text.ts";
 import { attributeValueOf } from "#pantry/import/names.ts";
 import { stringValuesOf } from "#pantry/import/overlays/string-values.ts";
-import { tokensOf } from "#pantry/import/pieces.ts";
 import { governorOf, lexicalOf } from "#pantry/import/fold.ts";
 import type { AttributeIndex, DocumentView } from "#pantry/import/fold.ts";
 import type { DocumentPlace } from "#pantry/import/write.ts";
@@ -38,14 +37,10 @@ import type { AttributeRow, FlatRows, NodeRow } from "#pantry/model/xdm.ts";
 import type {
   CatalogScope,
   DocumentId,
-  IdentityText,
-  IdrefTarget,
   LabelUse,
   PlacedId,
-  PlacedIdref,
   ShareFragment,
   SsmlScope,
-  TextIdref,
 } from "#pantry/qti/identity.ts";
 import { idSpaceAttributes, ssmlReads } from "#pantry/vocab/terms/identity.ts";
 import type { InstanceMember, InstanceRoot } from "#pantry/import/overlays/tests.ts";
@@ -59,19 +54,6 @@ import type { InstanceMember, InstanceRoot } from "#pantry/import/overlays/tests
 export type IdentityIds = Pick<DocumentPlace, "assembled" | "package" | "path">;
 
 /**
- * One IDREF token of an element's text as its element's family nests it: without the element's
- * `package`, `path` and `start` the nesting supplies, nor the `at` the family draws.
- */
-export type TextIdrefInsert = Omit<g.Addition<typeof TextIdref>, "package" | "path" | "start">;
-
-/**
- * An element whose text is of an identity type, with its IDREF tokens nested at its count field.
- */
-type IdentityTextRow = g.Addition<typeof IdentityText> & {
-  readonly tokens: readonly TextIdrefInsert[];
-};
-
-/**
  * A document's identity rows, one keyed set per relation: each map from the text of a row's key to
  * the row as its writer writes it, the key's values in key order as a JSON array, the document's
  * `package` and `path` first.
@@ -79,20 +61,18 @@ type IdentityTextRow = g.Addition<typeof IdentityText> & {
 export interface IdentityRows {
   readonly CatalogScope: ReadonlyMap<string, g.Addition<typeof CatalogScope>>;
   readonly DocumentId: ReadonlyMap<string, g.Addition<typeof DocumentId>>;
-  readonly IdentityText: ReadonlyMap<string, IdentityTextRow>;
-  readonly IdrefTarget: ReadonlyMap<string, g.Addition<typeof IdrefTarget>>;
   readonly LabelUse: ReadonlyMap<string, g.Addition<typeof LabelUse>>;
   readonly ShareFragment: ReadonlyMap<string, g.Addition<typeof ShareFragment>>;
   readonly SsmlScope: ReadonlyMap<string, g.Addition<typeof SsmlScope>>;
 }
 
 /**
- * A package's IDs and IDREF targets placed under each instance of each assembly (spec reading
- * `fragment-placement`), one keyed set per relation.
+ * A package's IDs placed under each instance of each assembly (spec reading `fragment-placement`),
+ * one keyed set per relation. The ids its IDREFs name are no row's: the database reads them per
+ * instance (`JudgedPlacedIdref`, `#pantry/qti/overlay-queries/identity.ts`).
  */
 export interface PlacedIdRows {
   readonly PlacedId: ReadonlyMap<string, g.Addition<typeof PlacedId>>;
-  readonly PlacedIdref: ReadonlyMap<string, g.Addition<typeof PlacedIdref>>;
 }
 
 /**
@@ -197,20 +177,6 @@ const holdsId = (attribute: AttributeRow<Composed>, element: NodeRow<Composed>):
   idSpaceAttributes.some(
     ([name, kinds]: readonly [string, readonly string[]]) =>
       name === attribute.name && kinds.includes(element.kind),
-  );
-
-/**
- * Decide whether an attribute's value is IDREF tokens, as `write.ts` splits an attribute's
- * `Idref` pieces: its domain's identity under its element's governor is `xs:IDREF` or
- * `xs:IDREFS`.
- *
- * @param attribute - The attribute row.
- * @param element - Its element's node row.
- * @returns Whether it is.
- */
-const holdsIdref = (attribute: AttributeRow<Composed>, element: NodeRow<Composed>): boolean =>
-  Option.exists(attributeIdentityOf(attribute, element), (identity) =>
-    referenceIdentities.some((reference) => reference === identity),
   );
 
 /**
@@ -353,37 +319,27 @@ const shareFragmentsOf = (
 };
 
 /**
- * Build the rows a document's identity-typed texts give (C50): each one's `IdentityText`, with its
- * IDREF tokens nested, and each ID text's `DocumentId`, bound to the element's parent.
+ * Build the `DocumentId` of each element whose text is an ID (C50), bound to the element's parent.
+ * An IDREF text's tokens are no row's: the database reads them from its string value
+ * (`TextIdref`, `#pantry/qti/names.ts`).
  *
  * @param tree - The document's tree.
  * @returns The rows, each by its key text.
  */
-const textRowsOf = (tree: Tree): Pick<IdentityRows, "DocumentId" | "IdentityText"> => {
+const textRowsOf = (tree: Tree): Pick<IdentityRows, "DocumentId"> => {
   const { place } = tree;
   const documentIds = new Map<string, g.Addition<typeof DocumentId>>();
-  const identityTexts = new Map<string, IdentityTextRow>();
 
   for (const node of tree.rows.nodes) {
-    const found = textIdentityOf(node);
-    if (Option.isNone(found)) {
-      continue;
-    }
-
-    const at = keyTextOf(place.package, place.path, node.start);
-    const identity = found.value;
-    identityTexts.set(at, {
-      ...place,
-      start: node.start,
-      tokens: identity === "ID" ? [] : tokensOf(tree.stringValueOf(node.start)),
-    });
-
-    if (identity === "ID") {
-      documentIds.set(at, documentIdOf(tree, node, node.parent));
+    if (Option.exists(textIdentityOf(node), (identity) => identity === "ID")) {
+      documentIds.set(
+        keyTextOf(place.package, place.path, node.start),
+        documentIdOf(tree, node, node.parent),
+      );
     }
   }
 
-  return { DocumentId: documentIds, IdentityText: identityTexts };
+  return { DocumentId: documentIds };
 };
 
 /**
@@ -549,28 +505,12 @@ export const rowsOf = (view: DocumentView, ids: IdentityIds): IdentityRows => {
   const texts = textRowsOf(tree);
   const documentIds = new Map([...texts.DocumentId, ...attributed.DocumentId]);
   const shares = shareFragmentsOf(tree, ids.assembled);
-  const targets = [
-    ...rows.attributes.flatMap((attribute) =>
-      holdsIdref(attribute, tree.nodeAt(attribute.start))
-        ? tokensOf(attribute.lexical).map(({ token }) => token)
-        : [],
-    ),
-    ...[...texts.IdentityText.values()].flatMap(({ tokens }) => tokens.map(({ token }) => token)),
-    ...[...shares.values()].map(({ id }) => id),
-  ];
 
   return {
     ...attributed,
     ...langRowsOf(tree),
     ...ssmlRowsOf(tree),
     DocumentId: documentIds,
-    IdentityText: texts.IdentityText,
-    IdrefTarget: new Map(
-      targets.map((id) => [
-        keyTextOf(place.package, place.path, id),
-        { ...place, assembled: ids.assembled, id, idDigest: textDigestOf(id) },
-      ]),
-    ),
     ShareFragment: shares,
   };
 };
@@ -743,25 +683,22 @@ const placementKey = (placement: Placement): string =>
   documentKey({ package: placement.package, path: placement.document });
 
 /**
- * Build a package's placed IDs and IDREF targets (spec reading `fragment-placement`): under each
- * instance of each assembly, every ID and every `IdrefTarget` of the instance's document, a placed
- * ID's `id` its document ID's value, as `IdValue` holds it.
+ * Build a package's placed IDs (spec reading `fragment-placement`): under each instance of each
+ * assembly, every ID of the instance's document, a placed ID's `id` its document ID's value, as
+ * `IdValue` holds it.
  *
  * @param input - The package's rows the placements read.
  * @param input.ids - Every document's IDs beside their values ({@link idValuesOf}).
  * @param input.instances - Every assembly's root instance, its tree nested (Q5.13's
  *   `assembledRowsOf`).
- * @param input.targets - Every document's IDREF targets ({@link rowsOf}'s `IdrefTarget`).
  * @returns The rows.
  */
 export const placedIdRowsOf = (input: {
   readonly ids: Iterable<IdValueRow>;
   readonly instances: Iterable<InstanceRoot>;
-  readonly targets: Iterable<g.Addition<typeof IdrefTarget>>;
 }): PlacedIdRows => {
   const placements = [...input.instances].flatMap(placementsOf);
   const placed = new Map<string, g.Addition<typeof PlacedId>>();
-  const placedTargets = new Map<string, g.Addition<typeof PlacedIdref>>();
   for (const [placement, { id, owner, path, start }] of joined(
     placements,
     input.ids,
@@ -781,22 +718,5 @@ export const placedIdRowsOf = (input: {
     });
   }
 
-  for (const [placement, { id, path }] of joined(
-    placements,
-    input.targets,
-    placementKey,
-    documentKey,
-  )) {
-    const { assembly, instance } = placement;
-    placedTargets.set(keyTextOf(placement.package, assembly, instance, id), {
-      assembly,
-      id,
-      idDigest: textDigestOf(id),
-      instance,
-      package: placement.package,
-      path,
-    });
-  }
-
-  return { PlacedId: placed, PlacedIdref: placedTargets };
+  return { PlacedId: placed };
 };

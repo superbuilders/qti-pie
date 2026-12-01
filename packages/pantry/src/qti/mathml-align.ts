@@ -63,7 +63,7 @@
 import * as g from "@bjornpagen/grizzle";
 import { anyText, natural } from "#pantry/grammar/install.ts";
 import { EntryPath, integerForm, matchedText, PackageName } from "#pantry/qti/limits.ts";
-import { Attribute } from "#pantry/qti/attributes.ts";
+import { attributesOf } from "#pantry/qti/attributes.ts";
 import { Node } from "#pantry/qti/node.ts";
 import { entryOf } from "#pantry/vocab/laws.ts";
 
@@ -265,9 +265,7 @@ const cells = g.select(Node, (n) => n.eq(n.kind, "m:mtd"));
 /**
  * The `selection` attributes of an `m:maction`, the source of {@link MathAction}'s lexical form.
  */
-const selectionAttributes = g.select(Attribute, (a) =>
-  a.and([a.eq(a.kind, "m:maction"), a.eq(a.name, "selection")]),
-);
+const selectionAttributes = attributesOf("selection", ["m:maction"]);
 
 /**
  * The {@link MathAction} rows of an action that writes its `selection`.

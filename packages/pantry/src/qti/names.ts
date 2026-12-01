@@ -58,12 +58,13 @@ import {
   ValueIdentity,
 } from "#pantry/grammar/install.ts";
 import type { AttributeName, ResourceTypeLexical } from "#pantry/grammar/install.ts";
+import { referenceIdentities } from "#pantry/grammar/domains.ts";
 import { Attribute } from "#pantry/qti/attributes.ts";
 import type { SelectedKinds } from "#pantry/qti/attributes.ts";
 import { QtiBase } from "#pantry/qti/base.ts";
 import { Document } from "#pantry/qti/chardata.ts";
 import { EntryPath, keyedIdentifier, matchedTextBytes, PackageName } from "#pantry/qti/limits.ts";
-import { CatalogScope, DocumentId, SsmlScope } from "#pantry/qti/identity.ts";
+import { CatalogScope, DocumentId, SsmlScope, textIdentityOf } from "#pantry/qti/identity.ts";
 import { normalMinimumDefault } from "#pantry/vocab/terms/declarations.ts";
 import { idSpaceAttributes, ssmlReads } from "#pantry/vocab/terms/identity.ts";
 import { declarationKinds } from "#pantry/qti/declarations.ts";
@@ -905,6 +906,70 @@ export const CatalogId = g.derived(
 );
 
 /**
+ * Each IDREF token of a closed attribute whose domain is an `xs:IDREF` or `xs:IDREFS` (C3), by the
+ * attribute's element and name and the token's place among them, `at`, from 0: the attribute's
+ * lexical form collapsed and split at its spaces, grizzle's whitespace list split (`r.tokens`),
+ * so the tokens are exactly the form's whitespace-separated tokens by definition and no row holds
+ * them. An IDREFS value is an `xs:list`, an ordered sequence of tokens (XML Schema Part 2,
+ * §3.3.10), so `at` keeps its order. The domain is the one AL1 reads, the attribute's under its
+ * element's governor (`AttributeGrammar` of its governor's `AttributeModelOf`), whose
+ * `ValueIdentity` is `IDREF` or `IDREFS`; a name its governor does not admit has no domain, and
+ * no token. `tokenDigest` is the token's SHA-256, by which "Idref target" resolves it among its
+ * document's IDs, since XML Schema bounds no IDREF. A form of whitespace alone has no token.
+ */
+export const Idref = g.derived(
+  "Idref",
+  g.query(QtiBase).rule((r) => {
+    const { governor, lexical, name, package: pkg, path, start } = g.v(Attribute, "attribute");
+    const domain = AttributeGrammar.at("domain", AttributeModelOf.at("model", governor), name);
+    const split = r.tokens(lexical);
+    const { at, token } = g.v(split, "token");
+
+    return r
+      .match(Attribute, { governor, lexical, name, package: pkg, path, start })
+      .where(
+        g.Logic.and([
+          ValueIdentity.has(domain),
+          g.Logic.or(
+            referenceIdentities.map((identity) =>
+              g.Logic.eq(ValueIdentity.at("identity", domain), identity),
+            ),
+          ),
+        ]),
+      )
+      .match(split, { at, token })
+      .find({ at, name, package: pkg, path, start, token, tokenDigest: g.Crypto.sha256(token) });
+  }),
+);
+
+/**
+ * Each IDREF token of an element whose text is an `xs:IDREF` or `xs:IDREFS` (C50), by the
+ * element's place and the token's place among them, `at`, from 0: its string value
+ * (`Node.stringValue`, which the fold steps since TextDomain checks the text) collapsed and split
+ * at its spaces (`r.tokens`), as {@link Idref} splits an attribute's form, its order the text's.
+ * The identity is its governing type's text domain's (`textIdentityOf` of
+ * `#pantry/qti/identity.ts`), which only an `xsi:type` gives an element in the pinned grammar.
+ */
+export const TextIdref = g.derived(
+  "TextIdref",
+  g.query(QtiBase).rule((r) => {
+    const { governor, package: pkg, path, start, stringValue } = g.v(Node, "element");
+    const split = r.tokens(stringValue);
+    const { at, token } = g.v(split, "token");
+
+    return r
+      .match(Node, { governor, package: pkg, path, start, stringValue })
+      .where(
+        g.Logic.or(
+          referenceIdentities.map((identity) => g.Logic.eq(textIdentityOf(governor), identity)),
+        ),
+      )
+      .match(split, { at, token })
+      .find({ at, package: pkg, path, start, token, tokenDigest: g.Crypto.sha256(token) });
+  }),
+);
+
+/**
  * Each token of a table cell's `headers` (spec reading `cell-headers`), by the cell's place and the
  * token's place among them, `at`, from 0: the attribute's lexical form collapsed and split at its
  * spaces, grizzle's whitespace list split (`r.tokens`), so the split is true by definition and no
@@ -1016,6 +1081,8 @@ export const viewRelations = [
   CatalogId,
   CellTable,
   HeaderToken,
+  Idref,
+  TextIdref,
   LookupValue,
   MapKey,
   TableKeyText,
