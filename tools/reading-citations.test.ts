@@ -381,9 +381,12 @@ const textOf = (bytes: Uint8Array): string | undefined =>
   bytes.includes(0) || !isUtf8(bytes) ? undefined : new TextDecoder("utf-8").decode(bytes);
 
 /**
- * The characters a walk touches through a reader, by kind: its searches, and what it reads besides.
+ * The characters a walk touches through a reader, by kind: its searches, and what it reads besides;
+ * and the tails it examined, each tail (`eading` from the second character on) whose citation's
+ * first check, the character after its word, it read.
  */
 interface Touched {
+  readonly examined: number;
   readonly reads: number;
   readonly searches: number;
 }
@@ -391,7 +394,8 @@ interface Touched {
 /**
  * A reader of a text that counts the characters the walk touches through it: for a search, every
  * character from where it starts to the end of what it finds, or to the text's end; for the rest,
- * one a character read, the sought string's length a prefix compared, and a slice's length.
+ * one a character read, the sought string's length a prefix compared, and a slice's length. It
+ * marks a tail examined when the character six past it is read, as {@link citationAt} reads first.
  *
  * @param text - The text.
  * @returns The reader, and the counts so far.
@@ -399,9 +403,13 @@ interface Touched {
 const counted = (text: string): readonly [Text, () => Touched] => {
   let reads = 0;
   let searches = 0;
+  const examined = new Set<number>();
   const reader: Text = {
     charAt: (at) => {
       reads += 1;
+      if (at >= 7 && text.startsWith("eading", at - 6)) {
+        examined.add(at - 6);
+      }
 
       return text.charAt(at);
     },
@@ -424,7 +432,7 @@ const counted = (text: string): readonly [Text, () => Touched] => {
     },
   };
 
-  return [reader, () => ({ reads, searches })];
+  return [reader, () => ({ examined: examined.size, reads, searches })];
 };
 
 /**
@@ -668,19 +676,35 @@ describe("reading citations", () => {
       [...new Set(regular)].toSorted(),
       "every regular file git tracks is read, once",
     );
+    assert.deepStrictEqual(
+      reading.read.map(({ file, text }): readonly [string, string] => [file, text]),
+      reading.files.flatMap((file): readonly (readonly [string, string])[] => {
+        const text = textOf(readFileSync(path.join(root, file)));
+
+        return text === undefined ? [] : [[file, text]];
+      }),
+      "every file whose bytes, read again apart from the law, are text is handed to it whole",
+    );
 
     const over = reading.read.flatMap(({ file, text, touched }) => {
-      const { reads, searches } = touched();
+      const { examined, reads, searches } = touched();
       const register = file === "docs/spec-readings.md";
       const shape = shapeOf(text);
 
-      return searches < text.length - 1 ||
+      return examined !== shape.tails ||
+        searches < text.length - 1 ||
         searches > searchesBound(text, shape, register) ||
         reads > readsBound(text, shape, register)
-        ? [`${file}: ${String(searches)} searched, ${String(reads)} read`]
+        ? [
+            `${file}: ${String(examined)} of ${String(shape.tails)} tails examined, ${String(searches)} searched, ${String(reads)} read`,
+          ]
         : [];
     });
-    assert.deepStrictEqual(over, [], "each text is walked once, within its derived bounds");
+    assert.deepStrictEqual(
+      over,
+      [],
+      "each text is walked once, every tail examined, within its derived bounds",
+    );
   });
 
   it("finds, in a repository, the citations of every regular text its index lists, and no other file's", () => {
@@ -738,6 +762,7 @@ describe("reading citations", () => {
         `// a relation r${tail} 4`,
         `// (r${tail}s \`near\` and \`almost\`)`,
         `// (r${tail} \`no-number\`)`,
+        `// (r${tail} \`Kept\`)`,
         "",
       ].join("\n"),
     );
@@ -800,6 +825,7 @@ describe("reading citations", () => {
         "forms.ts:10 near",
         "forms.ts:10 almost",
         "forms.ts:11 no-number",
+        "forms.ts:12 Kept",
         "odd.ts:2 gone",
       ],
       "dangling slugs: after `spec` at a text's start, a plural list's later one, after `Spec`, escaped, two the register's near-miss lines name, and in the text that writes U+FFFD",
@@ -820,7 +846,8 @@ describe("reading citations", () => {
     const shape = shapeOf(line);
     assert.strictEqual(citationsIn(reader).length, 4000, "every citation of the line is found");
 
-    const { reads, searches } = touched();
+    const { examined, reads, searches } = touched();
+    assert.strictEqual(examined, shape.tails, "every tail of the line is examined");
     assert.isAtLeast(searches, line.length - 1, "the tail's search passes the whole line");
     assert.isAtMost(searches, searchesBound(line, shape, false), "the searches pass it once");
     assert.isAtMost(reads, readsBound(line, shape, false), "the reads stay around the tails");
@@ -831,11 +858,19 @@ describe("reading citations", () => {
     assert.strictEqual(reader.charAt(2), "c");
     assert.isTrue(reader.startsWith("ab", 3));
     assert.strictEqual(reader.slice(1, 4), "bca");
-    assert.deepStrictEqual(touched(), { reads: 1 + 2 + 3, searches: 0 });
+    assert.deepStrictEqual(touched(), { examined: 0, reads: 1 + 2 + 3, searches: 0 });
     assert.strictEqual(reader.indexOf("ca", 1), 2);
     assert.strictEqual(reader.indexOf("x", 4), -1);
     assert.strictEqual(reader.indexOf("x", 9), -1);
-    assert.deepStrictEqual(touched(), { reads: 6, searches: 3 + 2 + 0 });
+    assert.deepStrictEqual(touched(), { examined: 0, reads: 6, searches: 3 + 2 + 0 });
+
+    const tail = "eading";
+    const [walker, walked] = counted(`r${tail} r${tail}x`);
+    walker.charAt(7);
+    walker.charAt(7);
+    walker.charAt(8);
+    walker.charAt(15);
+    assert.strictEqual(walked().examined, 2, "a tail is examined once, by the read six past it");
   });
 
   it("reports each citation on the line it stands on, formal where its form is a citation's alone", () => {
@@ -884,6 +919,8 @@ describe("reading citations", () => {
       `r${tail}s \`g\` andy \`h\``,
       `r${tail}s \`i\` and  \`j\` or\n// \`k\``,
       `(r${tail} \`a_b\`) (r${tail} \`float-64\`)`,
+      `spec r${tail}\n//\n// 9`,
+      `spec  r${tail} \`two-blanks\``,
     ].join("\n");
     assert.deepStrictEqual(reportOf("f", text), [
       "f:2 # !",
@@ -901,7 +938,14 @@ describe("reading citations", () => {
       "f:15 i,j,k !",
       "f:17 a_b !",
       "f:17 float-64 !",
+      "f:18 # !",
+      "f:21 two-blanks !",
     ]);
+    assert.deepStrictEqual(
+      citationsIn(`(r${tail} \`\`)`).map(({ citation }) => citation.slugs),
+      [[]],
+      "a pair of backticks with nothing between names no slug",
+    );
   });
 
   it("reads git's regular files, executables among them, each once, and no link, submodule or deleted file", () => {
