@@ -50,7 +50,7 @@ import { boxHolds } from "#specimen/test/box.ts";
  * a formula, a list, a table, a quotation, and a figure with its picture and caption.
  */
 const content =
-  '<h2>Directions</h2><p>Read <span class="qti-keyword-emphasis">all</span> of <em>it</em>, then <a href="https://example.com/help">ask</a>: <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi><mo>+</mo><mn>1</mn></math>.</p><ul><li>One</li><li>Two</li></ul><table><tbody><tr><th>Name</th><td>Cell</td></tr></tbody></table><blockquote><p>Quoted.</p></blockquote><figure><img alt="A picture" src="media/picture.png"/><figcaption>A caption.</figcaption></figure>';
+  '<h2>Directions</h2><p>Read <span class="qti-keyword-emphasis">all</span> of <em>it</em>, then <a href="https://example.com/help">ask</a>: <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi><mo>+</mo><mn>1</mn></math>.</p><ul><li>One</li><li>Two</li></ul><table><tbody><tr><th>Name</th><td>Cell</td></tr></tbody></table><blockquote><p>Quoted.</p></blockquote><figure><img alt="A lighthouse" src="media/lighthouse.png"/><figcaption>A caption.</figcaption></figure>';
 
 /**
  * The block, for the candidate.
@@ -125,8 +125,8 @@ const launched = chromeFor((_step, cause) => cause);
  */
 const pageOf = Effect.fnUntraced(function* pageOf(drawn: Rooted) {
   const configuration = yield* configure({
-    assets: ["items/media/picture.png", "tests/media/picture.png"].map(
-      (path) => [path, "https://media.example/picture.png"] as const,
+    assets: ["items/media/lighthouse.png", "tests/media/lighthouse.png"].map(
+      (path) => [path, "https://media.example/lighthouse.png"] as const,
     ),
     seed: "",
   });

@@ -757,10 +757,10 @@ describe("<Rubric>", () => {
             declarations: "",
             first: "",
             second: "",
-            test: '<qti-rubric-block use="instructions" view="candidate"><qti-content-body><p>Look:</p><img alt="A picture" src="media/picture.png"/></qti-content-body></qti-rubric-block>',
+            test: '<qti-rubric-block use="instructions" view="candidate"><qti-content-body><p>Look:</p><img alt="A lighthouse" src="media/lighthouse.png"/></qti-content-body></qti-rubric-block>',
           }),
         );
-        const picture = "tests/media/picture.png";
+        const picture = "tests/media/lighthouse.png";
         const addressing: Gen<{ readonly addressed: boolean }> = (source) => ({
           addressed: source.draw(element([true, false])),
         });
