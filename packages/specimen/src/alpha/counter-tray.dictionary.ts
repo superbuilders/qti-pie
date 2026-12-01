@@ -38,7 +38,7 @@ export const tapGestures = dictionary<Gesture>(["move", "onto", "release", "swit
  * own zone (CT4); the other zone (CT1); or a counter of the other zone (CT8).
  */
 export type Landing =
-  | Exclude<Spot["kind"], "cell" | "counter" | "zone">
+  | Exclude<Spot["kind"], "cell" | "counter" | "zone" | "within">
   | "a counter of the other zone"
   | "its own zone"
   | "the other zone";

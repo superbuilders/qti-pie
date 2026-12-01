@@ -27,9 +27,10 @@
  *   two, each top row before bottom row, left to right, after every placing and after a counter is
  *   taken back from the middle, by taps or a drag; and a double ten frame takes a supply of twenty,
  *   every counter a cell.
- * - CT4, tap-then-tap and dragging back: a drag let go over its own zone moves nothing, a tap on the
- *   chosen counter's own zone lets it go, a tap on another counter of its zone chooses that one
- *   instead, and a tap on a counter of the other zone takes the chosen counter there.
+ * - CT4, tap-then-tap and dragging within a zone: a drag let go over its own zone moves the counter
+ *   there (R142) and changes no count, so it fires no change, a tap on the chosen counter's own
+ *   zone lets it go, a tap on another counter of its zone chooses that one instead, and a tap on a
+ *   counter of the other zone takes the chosen counter there.
  * - CT5, resume: a tray bound to the value a child left shows that many counters on the mat, and the
  *   next move counts on from it; a tray bound to an integer it could not have left (0, below it,
  *   past the supply, or no whole number) starts with an empty mat and tells the host so, NULL,
@@ -96,6 +97,13 @@
  *   change a submitted answer. In a tray interacting, as every rule starts one, every part a child
  *   could press is a tab stop, and in any status no other HTML, SVG or MathML element the frame
  *   draws has a tabIndex of 0 or more.
+ * - CT19, a counter stays where it is let go (R142), on the open mat and in the tray, by mouse and by
+ *   finger: let go at a point of a zone no counter covers, it stands there, its centre at the
+ *   release point; let go so near a corner that it would stick out, it stands wholly inside the
+ *   zone, moved in from the release point and no further than its side; let go on another counter,
+ *   it stands beside it, overlapping none, no further than its side and an eighth from where it was
+ *   let go, and the counters already there do not move; moved by a tap, it overlaps none; and every
+ *   count is the count the child made. (A double ten frame's counters fill its first cells, CT3.)
  * - CT18, the property contract: on every property set the module's record in
  *   `@qti-pie/plate/alpha/pci-modules` (`countPlacements.properties`) admits, the tray runs; a
  *   property outside the record is refused naming it and every name the record holds; and a
@@ -129,7 +137,9 @@
  * counters laid in one group's width, a tap's travel a whole picture's side, and a tray not
  * interacting that takes input, takes it in any status but review, does not say it is disabled,
  * keeps its tab stops, offers a hand, or fires a change for a stored answer it cannot read, and a
- * tray interacting whose counters are no tab stops.
+ * tray interacting whose counters are no tab stops; and (R142) a counter let go that jumps to the
+ * zone's layout, one let go near a corner left sticking out of the zone, one let go on another left
+ * overlapping it, and a drag let go over its own zone that moves nothing.
  *
  * @module
  */
@@ -441,6 +451,33 @@ interface Kill {
  */
 const kills: readonly Kill[] = [
   {
+    at: regex("if \\(want === undefined\\) \\{", "gu"),
+    caughtBy: "letGoOpenMat",
+    why: "a counter let go that jumps to the zone's layout (R142)",
+    write: "if (true) {",
+  },
+  {
+    at: regex.as(
+      "const at = \\{ x: clamp\\(want\\.x, left, right\\), y: clamp\\(want\\.y, top, bottom\\) \\};",
+      "gu",
+    ),
+    caughtBy: "letGoOpenMat",
+    why: "a counter let go near a corner left sticking out of the zone (R142)",
+    write: "const at = { x: want.x, y: want.y };",
+  },
+  {
+    at: regex("if \\(clear\\(at\\)\\) \\{", "gu"),
+    caughtBy: "letGoOpenMat",
+    why: "a counter let go on another left overlapping it (R142)",
+    write: "if (true) {",
+  },
+  {
+    at: regex("if \\(over === undefined\\) \\{", "gu"),
+    caughtBy: "letGoOpenMat",
+    why: "a drag let go over its own zone that moves nothing (R142)",
+    write: "if (over === undefined || over === pressed.place.zone) {",
+  },
+  {
     at: regex("\\{ base: \\{ integer: placed \\} \\}", "gu"),
     caughtBy: "countedOpenMat",
     why: "the count read from the tray",
@@ -451,19 +488,21 @@ const kills: readonly Kill[] = [
     caughtBy: "countedOpenMat",
     why: "a running count drawn on the board",
     write:
-      'const draw = () => { board.querySelector("text")?.remove(); const shown = svg("text", { x: 8, y: 24 }); shown.textContent = String(placed); board.append(shown);',
+      'const draw = () => { board.querySelector("text")?.remove(); const shown = svg("text", { x: 8, y: 24 }); shown.textContent = String(placedCount()); board.append(shown);',
   },
   {
     at: regex("const draw = \\(\\)\\s*=> \\{", "gu"),
     caughtBy: "countedOpenMat",
     why: "the mat drawn differently once it holds three counters",
-    write: 'const draw = () => { matZone.setAttribute("stroke", placed >= 3 ? "#16a34a" : "#333");',
+    write:
+      'const draw = () => { matZone.setAttribute("stroke", placedCount() >= 3 ? "#16a34a" : "#333");',
   },
   {
     at: regex("const tapCounter = \\(tapped\\s*\\)\\s*=> \\{", "gu"),
     caughtBy: "stillRelease",
     why: "one tap moving a counter",
-    write: "const tapCounter = (tapped) => { move(tapped.zone); return;",
+    write:
+      'const tapCounter = (tapped) => { move(tapped.zone, tapped.slot, tapped.zone === "mat" ? "tray" : "mat", undefined); return;',
   },
   {
     at: regex.as("const over = zoneOfRelease\\(at\\);", "gu"),
@@ -762,6 +801,255 @@ const pointKey = (point: Point): string => `${point.x.toFixed(1)} ${point.y.toFi
  * @param look The look.
  * @param where The item, the way and the step, for the message.
  */
+/**
+ * Hold a zone's counters to R142's rule: each stands wholly inside the zone's drawn box, and no two
+ * overlap (their squares, a counter's side of 100 board units, share no area).
+ *
+ * @param centres The counters' centres, in board units.
+ * @param box The zone's background, in board units.
+ * @param where What was done, for the message.
+ */
+const standingIn = (centres: readonly Point[], box: Box, where: string): void => {
+  for (const [at, centre] of centres.entries()) {
+    assert.isTrue(
+      centre.x - 50 >= box.x - 0.5 &&
+        centre.x + 50 <= box.x + box.width + 0.5 &&
+        centre.y - 50 >= box.y - 0.5 &&
+        centre.y + 50 <= box.y + box.height + 0.5,
+      `${where}: the counter at ${pointKey(centre)} stands inside its zone`,
+    );
+
+    for (const other of centres.slice(at + 1)) {
+      assert.isTrue(
+        Math.abs(other.x - centre.x) >= 100 - 0.5 || Math.abs(other.y - centre.y) >= 100 - 0.5,
+        `${where}: the counters at ${pointKey(centre)} and ${pointKey(other)} overlap`,
+      );
+    }
+  }
+};
+
+/**
+ * A point of a box at fractions of its width and height from its top left.
+ *
+ * @param box The box.
+ * @param x The fraction across.
+ * @param y The fraction down.
+ * @returns The point.
+ */
+const atFraction = (box: Box, x: number, y: number): Point => ({
+  x: box.x + x * box.width,
+  y: box.y + y * box.height,
+});
+
+/**
+ * How far apart two points stand.
+ *
+ * @param one A point.
+ * @param other Another.
+ * @returns The distance, infinite when either is none.
+ */
+const apart = (one: Point | undefined, other: Point | undefined): number =>
+  one === undefined || other === undefined
+    ? Number.POSITIVE_INFINITY
+    : Math.hypot(one.x - other.x, one.y - other.y);
+
+/**
+ * A point of a zone, as fractions of its box, that no counter of a look covers and where a counter
+ * let go needs no clamping or nudge: 110 board units clear of the box's edges (its inside is 50 in,
+ * and half a counter more) and of every counter's square. None when the zone has no such point.
+ *
+ * @param look The look.
+ * @param zone The zone.
+ * @returns The spot.
+ */
+const freeIn = (look: Look, zone: Zone): Spot | undefined => {
+  const box = look.zones[zone];
+  const centres = zone === "mat" ? look.matCentres : look.trayCentres;
+  const steps = Array.from({ length: 19 }, (_, at) => 0.05 + at * 0.05);
+
+  for (const y of steps) {
+    for (const x of steps.toReversed()) {
+      const at = atFraction(box, x, y);
+      const inside =
+        at.x - box.x >= 110 &&
+        box.x + box.width - at.x >= 110 &&
+        at.y - box.y >= 110 &&
+        box.y + box.height - at.y >= 110;
+
+      if (
+        inside &&
+        centres.every(
+          (centre) => Math.abs(centre.x - at.x) >= 110 || Math.abs(centre.y - at.y) >= 110,
+        )
+      ) {
+        return { kind: "within", x, y, zone };
+      }
+    }
+  }
+
+  return undefined;
+};
+
+/**
+ * One of CT19's drags: a counter of `from` let go at `to` (read from the look before), into `into`,
+ * leaving `expected` counters on the mat; where it must stand (`at`: at the release point; `in`:
+ * moved in from the release point near a corner; `beside`: beside the mat counter it was let go
+ * on), and which of the look's centres before are the counters already standing in `into`.
+ */
+interface LetGo {
+  readonly expected: number;
+  readonly from: Zone;
+  readonly into: Zone;
+  readonly kept: (before: Look) => readonly Point[];
+  readonly name: string;
+  readonly stands: "at" | "beside" | "in";
+  readonly to: (before: Look) => Spot | undefined;
+}
+
+const letGoCases: readonly LetGo[] = [
+  {
+    expected: 3,
+    from: "tray",
+    into: "mat",
+    kept: (before) => before.matCentres,
+    name: "a point of the mat",
+    stands: "at",
+    to: (before) => freeIn(before, "mat"),
+  },
+  {
+    expected: 3,
+    from: "tray",
+    into: "mat",
+    kept: (before) => before.matCentres,
+    name: "near the mat's corner",
+    stands: "in",
+    to: () => ({ kind: "within", x: 0.04, y: 0.12, zone: "mat" }),
+  },
+  {
+    expected: 3,
+    from: "tray",
+    into: "mat",
+    kept: (before) => before.matCentres,
+    name: "a counter of the mat",
+    stands: "beside",
+    to: () => ({ at: 0, kind: "counter", zone: "mat" }),
+  },
+  {
+    expected: 2,
+    from: "mat",
+    into: "mat",
+    kept: (before) => before.matCentres.slice(1),
+    name: "a point of its own mat",
+    stands: "at",
+    to: (before) => freeIn(before, "mat"),
+  },
+  {
+    expected: 1,
+    from: "mat",
+    into: "tray",
+    kept: (before) => before.trayCentres,
+    name: "a point of the tray",
+    stands: "at",
+    to: (before) => freeIn(before, "tray"),
+  },
+];
+
+/**
+ * Do one of CT19's drags on a tray bound to two counters and hold it to the rule.
+ *
+ * @param trays The trays.
+ * @param played The item as played.
+ * @param by The hand.
+ * @param each The drag.
+ * @returns The check.
+ */
+const letGoOnce = (trays: Trays, played: Played, by: "mouse" | "touch", each: LetGo) =>
+  Effect.gen(function* one() {
+    const where = `${played.item.id}: CT19, a ${each.from} counter let go on ${each.name} by ${by}`;
+    const tray = yield* running(trays, played, integer(2));
+    const before = yield* Effect.orDie(tray.look);
+    const to =
+      each.to(before) ?? assert.fail(`${where}: the zone has no free point to let it go at`);
+
+    yield* Effect.orDie(tray.drag({ at: 0, kind: "counter", zone: each.from }, to, by));
+
+    const look = yield* Effect.orDie(tray.look);
+    const centres = each.into === "mat" ? look.matCentres : look.trayCentres;
+    const landed = centres.at(-1);
+    const release =
+      to.kind === "within" ? atFraction(look.zones[each.into], to.x, to.y) : undefined;
+
+    assert.strictEqual(look.mat, each.expected, `${where}: the counters on the mat`);
+    assert.strictEqual(look.fired, each.expected === 2 ? 0 : 1, `${where}: the changes fired`);
+    assert.deepStrictEqual(
+      centres.slice(0, -1),
+      each.kept(before),
+      `${where}: the others do not move`,
+    );
+    standingIn(look.matCentres, look.zones.mat, `${where}, the mat`);
+    standingIn(look.trayCentres, look.zones.tray, `${where}, the tray`);
+
+    if (each.stands === "at") {
+      assert.isAtMost(apart(landed, release), 3, `${where}: it stands where it was let go`);
+    } else if (each.stands === "in") {
+      assert.isTrue(
+        landed !== undefined &&
+          release !== undefined &&
+          landed.x > release.x &&
+          landed.y > release.y,
+        `${where}: it is moved in from the release point`,
+      );
+      assert.isAtMost(
+        apart(landed, release),
+        100 * Math.SQRT2,
+        `${where}: no further than its side`,
+      );
+    } else {
+      const [onto] = before.matCentres;
+
+      assert.isAtMost(
+        apart(landed, onto),
+        100 + 12.5 + 3,
+        `${where}: beside the counter it was let go on`,
+      );
+    }
+  });
+
+/**
+ * Hold a tray to CT19 (R142), on an open mat bound to two counters, with one hand: a tray counter
+ * let go at a point of the mat no counter covers stands there; one let go near the mat's top left
+ * corner stands wholly inside it, moved in from the release point by no more than its side; one let
+ * go on a counter of the mat stands beside it, overlapping none, no further than its side and an
+ * eighth, the mat's other counters where they stood; a mat counter let go at a point of its own mat
+ * stands there, the count and the changes unchanged; one let go at a point of the tray stands
+ * there; and a counter moved by taps overlaps none.
+ *
+ * @param trays The trays.
+ * @param played The open mat as played.
+ * @param by The hand.
+ * @returns The check.
+ */
+const staysWhereLetGo = (trays: Trays, played: Played, by: "mouse" | "touch") =>
+  Effect.gen(function* stays() {
+    for (const each of letGoCases) {
+      yield* Effect.scoped(letGoOnce(trays, played, by, each));
+    }
+
+    yield* Effect.scoped(
+      Effect.gen(function* tapped() {
+        const where = `${played.item.id}: CT19, a counter moved by taps by ${by}`;
+        const tray = yield* running(trays, played, integer(2));
+
+        yield* Effect.orDie(tray.act("move", "tray", { by, kind: "taps" }));
+
+        const look = yield* Effect.orDie(tray.look);
+
+        assert.strictEqual(look.mat, 3, `${where}: the counters on the mat`);
+        standingIn(look.matCentres, look.zones.mat, `${where}, the mat`);
+      }),
+    );
+  });
+
 const firstCells = (look: Look, where: string): void => {
   assert.strictEqual(look.cells.length, 20, `${where}: CT3, the drawing shows two frames of ten`);
   assert.deepStrictEqual(
@@ -1052,9 +1340,12 @@ const movedTo = (
       `${where}: CT1, the counters the tray shows`,
     );
     noCount(look, first, where);
+    standingIn(look.trayCentres, look.zones.tray, `${where}: CT1, the tray`);
 
     if (played.tenFrame) {
       firstCells(look, where);
+    } else {
+      standingIn(look.matCentres, look.zones.mat, `${where}: CT1, the mat`);
     }
   });
 
@@ -1640,6 +1931,11 @@ const checks = {
    * CT9's release rule ({@link jumped}).
    */
   jumped: onOpenMat(jumped),
+  /**
+   * CT19 on `open-mat` by mouse ({@link staysWhereLetGo}): a counter stays where it is let go,
+   * clamped inside its zone and nudged only off another counter.
+   */
+  letGoOpenMat: onOpenMat((trays, openMat) => staysWhereLetGo(trays, openMat, "mouse")),
   /**
    * CT13's lost release, the pointer then moving once ({@link lostEnd}).
    */
@@ -2294,6 +2590,12 @@ layer(TraysLayer)("the counter tray", (it) => {
                   assert.strictEqual(look.mat, expected, `${where}: the counters on the mat`);
                   assert.strictEqual(look.tray, each.supply - expected, `${where}: the tray`);
                   assert.strictEqual(look.fired, moved ? 1 : 0, `${where}: the changes fired`);
+                  standingIn(look.trayCentres, look.zones.tray, `${where}: the tray`);
+
+                  if (!each.tenFrame) {
+                    standingIn(look.matCentres, look.zones.mat, `${where}: the mat`);
+                  }
+
                   assert.isFalse(look.carried, `${where}: nothing follows the pointer`);
                 }),
               ),
@@ -2645,6 +2947,23 @@ layer(TraysLayer)("the counter tray", (it) => {
         yield* notInteracting(trays, openMat, "closed");
         yield* notInteracting(trays, tenFrame, "review");
         yield* notInteracting(trays, tenFrame, "closed");
+      }),
+  );
+
+  it.effect(
+    "CT19: a counter stays where it is let go on the open mat and in the tray, clamped inside its zone and nudged only off another counter, the count unchanged",
+    () =>
+      Effect.gen(function* staysRule() {
+        const trays = yield* TraysService;
+        const played = yield* Effect.all(
+          ["open-mat", "open-mat-rows"].map((id) => playing(trays, id, trays.module)),
+        );
+
+        yield* Effect.forEach(
+          played.flatMap((each) => (["mouse", "touch"] as const).map((by) => ({ by, each }))),
+          ({ by, each }) => staysWhereLetGo(trays, each, by),
+          { concurrency: trayCount, discard: true },
+        );
       }),
   );
 

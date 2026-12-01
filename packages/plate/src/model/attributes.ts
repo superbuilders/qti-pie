@@ -18,6 +18,7 @@ import type { SourceAttribute, SourceDocument, SourceElement } from "#plate/docu
 import type { BodyAttribute } from "#plate/model/item.ts";
 import { parseLexical, trimXmlSpace } from "#plate/model/values.ts";
 import type { InvalidValue, Single } from "#plate/model/values.ts";
+import { xsBooleanValueOf } from "#plate/xs-boolean.ts";
 
 /**
  * Throw the defect of an attribute of the document being read outside admission's contract, at
@@ -485,20 +486,14 @@ export const countAttribute = (
 ): Option.Option<bigint> => xsIntegerOf(build, element, name);
 
 /**
- * Read an `xs:boolean` attribute value as XSD does (XML Schema Part 2 §3.2.2.1): its outer
- * whitespace goes, then `true` or `1` is true and `false` or `0` is false.
+ * Read an `xs:boolean` attribute value as XSD does, through plate's one lexical rule
+ * (`#plate/xs-boolean.ts`).
  *
  * @param written The value as written.
  * @returns The boolean, or none when the value is outside `xs:boolean`'s lexical space.
  */
-export const xsBooleanOf = (written: string): Option.Option<boolean> => {
-  const lexical = trimXmlSpace(written);
-  if (lexical === "true" || lexical === "1") {
-    return Option.some(true);
-  }
-
-  return lexical === "false" || lexical === "0" ? Option.some(false) : Option.none();
-};
+export const xsBooleanOf = (written: string): Option.Option<boolean> =>
+  Option.fromUndefinedOr(xsBooleanValueOf(written));
 
 /**
  * Read an attribute an element carries as an `xs:boolean`, through {@link xsBooleanOf}.

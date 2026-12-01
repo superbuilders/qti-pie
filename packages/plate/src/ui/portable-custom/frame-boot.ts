@@ -78,7 +78,6 @@
  * @see https://github.com/amdjs/amdjs-api/blob/master/AMD.md
  * @see https://www.imsglobal.org/spec/qti/v3p0/impl
  */
-import { Brand } from "effect";
 import type {
   FrameFailure,
   FrameToPage,
@@ -88,11 +87,7 @@ import type {
   ThrewFailure,
   UnpinnedFailure,
 } from "#plate/pci/frame-protocol.ts";
-import type {
-  BoundConfiguration,
-  FrameDigest,
-  PageMessage,
-} from "#plate/ui/portable-custom/protocol.ts";
+import type { BoundConfiguration, PageMessage } from "#plate/ui/portable-custom/protocol.ts";
 import type { presenceBeaconPeriodMillis } from "#plate/ui/presence/beacon.ts";
 
 /**
@@ -4231,7 +4226,7 @@ export const bootFrame = (own: string): void => {
  * in, handed the page's digest. The text holds no `</script` and no `<!--`, which would end or bend
  * the script element: the boot's source has neither, and a digest is hexadecimal. A page written
  * with `frameScriptOf("")` is the page with its own digest written empty, whose SHA-256 is the
- * page's digest ({@link frameDigestOf}).
+ * page's digest (`frameDigestOf` in `#plate/ui/portable-custom/frame-page.ts`).
  *
  * @param digest The page's digest, or the empty string for the page its digest is taken of.
  * @returns The script's text.
@@ -4240,17 +4235,14 @@ export const frameScriptOf = (digest: string): string =>
   `"use strict";(${String(bootFrame)})(${JSON.stringify(digest)});`;
 
 /**
- * Give a frame page's digest, the one rule every host's page and the island it hands it to follow:
- * the SHA-256 of the page's HTML with its boot written by `frameScriptOf("")`, in lowercase
- * hexadecimal. The host computes the SHA-256 with the digest it has (plate's `framePage` with the
- * host's `Digest` service, a page in a browser with `crypto.subtle`), and this is the one maker of
- * a {@link FrameDigest}, so no host hands the island a digest of another shape.
+ * Write a frame page's digest as the one rule writes it: the page's SHA-256 (of its HTML with its
+ * boot written by `frameScriptOf("")`) in lowercase hexadecimal, two digits a byte. It imports
+ * nothing, so a host's page that cannot load plate's `effect` (AlphaTest's player) follows the rule
+ * by this text; plate's `frameDigestOf` (`#plate/ui/portable-custom/frame-page.ts`) brands what it
+ * gives, the brand's one maker.
  *
  * @param sha256 The SHA-256 of the page's HTML, its own digest written empty.
- * @returns The digest.
+ * @returns The digest's text.
  */
-export const frameDigestOf = (sha256: Uint8Array): FrameDigest => {
-  const hex = Array.from(sha256, (byte) => byte.toString(16).padStart(2, "0")).join("");
-
-  return Brand.nominal<FrameDigest>()(hex);
-};
+export const frameDigestHexOf = (sha256: Uint8Array): string =>
+  Array.from(sha256, (byte) => byte.toString(16).padStart(2, "0")).join("");
