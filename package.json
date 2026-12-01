@@ -22,6 +22,7 @@
     "@effect/platform-node": "catalog:",
     "@effect/tsgo": "catalog:",
     "@effect/vitest": "catalog:",
+    "@qti-pie/afa-pnp": "workspace:*",
     "@qti-pie/crust": "workspace:*",
     "@qti-pie/pantry": "workspace:*",
     "@qti-pie/plate": "workspace:*",

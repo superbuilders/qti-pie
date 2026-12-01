@@ -150,9 +150,9 @@ export { shuffleSeed, stageOrder } from "#plate/seed.ts";
 
 export { solution } from "#plate/solution.ts";
 
-export type { Supports } from "#plate/supports.ts";
+export type { PnpSupports, Supports } from "#plate/supports.ts";
 
-export { noSupports } from "#plate/supports.ts";
+export { noPnpSupports, noSupports, PnpSupportsSchema, SupportsSchema } from "#plate/supports.ts";
 
 export { openAdmitted } from "#plate/validate/admitted.ts";
 

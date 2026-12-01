@@ -1,6 +1,6 @@
 # qti-pie
 
-qti-pie is edullm's IMS QTI 3.0.1 stack: six packages under `packages/qti-pie/packages/`. Follow edullm's root
+qti-pie is edullm's IMS QTI 3.0.1 stack: seven packages under `packages/qti-pie/packages/`. Follow edullm's root
 `AGENTS.md` for everything this file does not say.
 
 This repository is `superbuilders/qti-pie`, a git submodule of edullm at `packages/qti-pie` (and of
@@ -12,11 +12,18 @@ metis). Every qti-pie change is committed here and pushed to `main`; edullm then
   own) and `@bjornpagen/grizzle-text`, grizzle's dependency-free, browser-safe text package, whose regex engine, text
   primitives and RFC 3986 resolution it re-exports for plate (`@qti-pie/crust/regex.ts`, `@qti-pie/crust/text.ts`,
   `@qti-pie/crust/uri.ts`), so the rest of grizzle stays out of anything that depends on it.
+- `afa-pnp` (`@qti-pie/afa-pnp`) is 1EdTech AfA PNP 3.0 as QTI 3.0.1 carries it: the typed model of every class of
+  the QTI 3.0 profile (`model.ts`, Effect Schemas), the strict reader whose judge is the profile XSD (`read.ts`), the
+  canonical writer (`write.ts`), the profile in force for a person and an appointment (`profile.ts`, IG §5.5) and a
+  max-time with additional testing time applied (`time.ts`). It depends only on crust, `effect` and `arkregex`, and runs on Node 20.
+  Its XSD oracle's schemas are pinned in `~/.cache/qti-pie/afa-pnp-3p0/xsd/` (`pnpm --filter @qti-pie/afa-pnp run
+  fetch-xsds`).
 - `pantry` (`@qti-pie/pantry`) imports QTI 3.0.1 packages into a strict PostgreSQL model on grizzle, and exports them
   back.
-- `plate` (`@qti-pie/plate`) renders QTI 3.0.1 and scores the responses. Its UI is UI SDK through React: `<Item>` from
+- `plate` (`@qti-pie/plate`) renders QTI 3.0.1 and scores the responses, and reads a PNP profile into its supports
+  (`pnpSupportsOf`, `@qti-pie/plate/pnp`). Its UI is UI SDK through React: `<Item>` from
   `@qti-pie/plate/ui` is a server component, and each interaction is a client island in `plate/src/ui/`. It depends on
-  crust, never on pantry.
+  crust and afa-pnp, never on pantry.
 - `ledger` (`@qti-pie/ledger`) holds QTI's session facts as grizzle levels above pantry's: item and test sessions,
   saves, attempts, assertions and operator evaluations, delivery and test outcomes, the SQL grader, and the one item
   opening every application serves (`served-item.ts`).

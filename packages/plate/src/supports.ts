@@ -8,23 +8,37 @@
  * Preferences document, a separate AfA PNP 3.0 document QTI never references, that plate reads: the
  * read-aloud, braille, sign language and keyword translation preferences the catalog cards are
  * chosen by, keyword emphasis, and the low-vision indications (magnification, inverted display
- * polarity). A host fills it from a PNP (`readPnp` in `#plate/pnp/read.ts`), from a testing
- * program's choice for every candidate, or by hand.
+ * polarity). A host fills it from a PNP (`pnpSupportsOf` in `#plate/pnp/supports.ts`, over the
+ * profile `@qti-pie/afa-pnp` reads), from a testing program's choice for every candidate, or by
+ * hand.
  *
  * Beside the contract, {@link PnpSupports} widens it with the preferences a PNP gives that no
- * reader reads yet, as `readPnp` reads them (reading `pnp-sets`): answer masking, alternative text,
- * captions, breaks, the long description's visibility, text-to-speech suppression, the tools, and
- * the display preferences beyond the three the contract keeps. {@link noPnpSupports} sets none of
- * them. When a reader comes to read one of those preferences, it moves into {@link Supports}.
+ * reader reads yet, as `pnpSupportsOf` reads them (reading `pnp-sets`): answer masking, alternative
+ * text, captions, breaks, the long description's visibility, text-to-speech suppression, the tools,
+ * and the display preferences beyond the three the contract keeps. {@link noPnpSupports} sets none
+ * of them. When a reader comes to read one of those preferences, it moves into {@link Supports}.
  *
  * Each type is its Schema's: {@link SupportsSchema} checks a value a host built, such as one cast
  * from untyped code or assembled from a PNP, before it reaches a page, and
- * {@link PnpSupportsSchema} checks the wider value `readPnp` reads. A value either decodes is the
- * value it was given.
+ * {@link PnpSupportsSchema} checks the wider value `pnpSupportsOf` reads. A value either decodes is
+ * the value it was given.
  *
  * @module
  */
 import { regex } from "arkregex";
+import {
+  ExtensionString,
+  controlFlexibilities,
+  deliveryModes,
+  genericFontFaces,
+  grades,
+  hazards,
+  linkIndications,
+  mathTypes,
+  brailleTypes,
+  restrictionTypes,
+  typingEchoes,
+} from "@qti-pie/afa-pnp/model.ts";
 import { Option, Schema } from "effect";
 
 /**
@@ -91,13 +105,6 @@ export type ToolPreference = (typeof toolPreferences)[number];
 const readingTypes = ["computer-read-aloud", "screen-reader"] as const;
 
 /**
- * A value outside an AfA PNP 3.0 vocabulary, named by the `ext:` convention: `ext:` followed by
- * one or more non-space characters, the guide's spelling (row 2), wider than the schema's pattern,
- * which refuses a hyphen.
- */
-export type PnpExtension = `ext:${string}`;
-
-/**
  * The feature elements an AfA PNP 3.0 profile may hold, by the schema's local names, the three
  * sets excluded: the names a profile assigns and a set names.
  */
@@ -149,81 +156,6 @@ export const pnpFeatures = [
  * `spell-checker`).
  */
 export type PnpFeature = (typeof pnpFeatures)[number];
-
-/**
- * The `hazard-avoidance` values the schema enumerates; the guide lists two of them (row 4).
- */
-export const hazardAvoidances = [
-  "flashing",
-  "motion-simulation",
-  "olfactory-hazard",
-  "sound",
-] as const;
-
-/**
- * The `input-requirements` values: the schema's `full-keyboard-control` and `full-mouse-control`,
- * and the guide's `full-switch-control` and `full-touchscreen-control` (row 5).
- */
-export const inputRequirementValues = [
-  "full-keyboard-control",
-  "full-mouse-control",
-  "full-switch-control",
-  "full-touchscreen-control",
-] as const;
-
-/**
- * The `restriction-type` values of `spoken`, in the schema's spelling: the guide's
- * `skip-chemical-equations` reads as `skip-chemistry-equations` (row 6).
- */
-export const restrictionTypes = [
-  "directions-only",
-  "skip-chemistry-equations",
-  "skip-math-equations",
-  "unrestricted",
-  "word-by-word",
-] as const;
-
-/**
- * The `braille-type` values, in the schema's spelling: the guide's `ubae` reads as `ebae`
- * (row 12).
- */
-export const brailleTypes = ["ebae", "ueb"] as const;
-
-/**
- * The `delivery-mode` values of `braille`; `refreshable` is the schema's default.
- */
-export const brailleDeliveryModes = ["embossed", "refreshable"] as const;
-
-/**
- * The `grade` values of `braille`; 2 is the schema's default.
- */
-export const brailleGrades = [1, 2, 3] as const;
-
-/**
- * The `math-type` values of `braille`.
- */
-export const mathTypes = ["nemeth", "ueb"] as const;
-
-/**
- * The `link-indication` values of `spoken`.
- */
-export const linkIndications = ["different-voice", "none", "sound-effect", "speak-link"] as const;
-
-/**
- * The `typing-echo` values of `spoken`.
- */
-export const typingEchoes = ["characters", "characters-and-words", "none", "words"] as const;
-
-/**
- * The `generic-font-face` values of `text-appearance`'s `font-face`, `sans serif` with its space.
- */
-export const genericFontFaces = [
-  "cursive",
-  "fantasy",
-  "monospaced",
-  "sans serif",
-  "serif",
-] as const;
 
 /**
  * The calculator types: the `calculator-type` values of `calculator-on-screen`, which a PNP may
@@ -279,20 +211,13 @@ const written = Schema.Option(Schema.String);
 const textAppearance = Schema.Struct({ backgroundColor: written, fontColor: written });
 
 /**
- * A value outside a PNP vocabulary: `ext:` followed by one or more non-space characters.
- */
-const pnpExtension = Schema.TemplateLiteral(["ext:", Schema.String]).check(
-  Schema.isPattern(regex("^ext:\\S+$", "u")),
-);
-
-/**
  * A value of a PNP vocabulary, or an `ext:` extension of it.
  *
  * @param values The vocabulary's values.
  * @returns The Schema of a value or an extension.
  */
 const extensible = <const Values extends readonly string[]>(values: Values) =>
-  Schema.Union([Schema.Literals(values), pnpExtension]);
+  Schema.Union([Schema.Literals(values), ExtensionString]);
 
 /**
  * The colours of `invert-display-polarity`, each as written.
@@ -300,33 +225,31 @@ const extensible = <const Values extends readonly string[]>(values: Values) =>
 const polarityColors = Schema.Struct({ background: written, foreground: written });
 
 /**
- * A `font-size` as the document gives it: the schema's points (default 12.0) or the guide's
- * factor "relative to the base font size" (row 10). A value under 4 is a factor, any other is
- * points, since no readable text is 3 points tall and no candidate asks for text 4 times the base.
+ * A `font-size` as the document gives it: the information model's points (IM §5.18.3) or the
+ * guide's factor "relative to the base font size" (IG §5.2.9.7.4). A value under 4 is a factor, any
+ * other is points, since no readable text is 3 points tall and no candidate asks for text 4 times
+ * the base.
  */
 const fontSize = Schema.Struct({
   kind: Schema.Literals(["factor", "points"]),
-  value: Schema.Finite,
+  value: Schema.Number,
 });
 
 /**
  * The Schema of {@link TextPreferences}.
  *
- * `colorTheme` is the guide's `color-theme`, which the schema lacks (row 1), so it has no
- * vocabulary and is the value as written. `fontNames` are the `font-name` values of `font-face`,
- * in order. `letterSpacing` is the number as written, in pixels (row 11). `lineSpacing`,
+ * `fontNames` are the `font-name` values of `font-face`, in order. `letterSpacing`, `lineSpacing`,
  * `lineHeight` and `wordSpacing` are the numbers as written.
  */
 const textPreferences = Schema.Struct({
-  colorTheme: written,
   fontNames: Schema.Array(Schema.String),
   fontSize: Schema.Option(fontSize),
   genericFontFace: Schema.Option(Schema.Literals(genericFontFaces)),
-  letterSpacing: Schema.Option(Schema.Finite),
-  lineHeight: Schema.Option(Schema.Finite),
-  lineSpacing: Schema.Option(Schema.Finite),
+  letterSpacing: Schema.Option(Schema.Number),
+  lineHeight: Schema.Option(Schema.Number),
+  lineSpacing: Schema.Option(Schema.Number),
   uniformFontSizing: Schema.Boolean,
-  wordSpacing: Schema.Option(Schema.Finite),
+  wordSpacing: Schema.Option(Schema.Number),
   wordWrapping: Schema.Boolean,
 });
 
@@ -382,8 +305,8 @@ const displaySupports = displayPreferences.mapFields((fields) => ({
  */
 const braillePreferences = Schema.Struct({
   brailleType: Schema.Option(extensible(brailleTypes)),
-  deliveryMode: extensible(brailleDeliveryModes),
-  grade: Schema.Literals(brailleGrades),
+  deliveryMode: Schema.Literals(deliveryModes),
+  grade: Schema.Literals(grades),
   language: written,
   mathType: Schema.Option(extensible(mathTypes)),
 });
@@ -452,12 +375,12 @@ export const noSupports: Supports = {
  */
 const spokenPreferences = Schema.Struct({
   linkIndication: Schema.Option(Schema.Literals(linkIndications)),
-  pitch: Schema.Finite,
+  pitch: Schema.Number,
   readingType: Schema.Literals(readingTypes),
   restrictions: Schema.ReadonlySet(extensible(restrictionTypes)),
-  speechRate: Schema.Finite,
+  speechRate: Schema.Number,
   typingEcho: Schema.Option(Schema.Literals(typingEchoes)),
-  volume: Schema.Finite,
+  volume: Schema.Number,
 });
 
 /**
@@ -497,15 +420,13 @@ const pnpFeature = Schema.Literals(pnpFeatures);
  * - `suppressTts`: whether text-to-speech is suppressed for the whole item, as
  *   `data-qti-suppress-tts` suppresses it for the content it marks;
  * - `tools`: the on-screen tools the PNP asks for;
- * - `atStart`: the features `activate-at-initialization-set` names, or the guide's
- *   `activate-at-initiation-set` (row 7), that `prohibit-set` does not: those the profile turns on
- *   when the test begins. Each is in `features`, whether or not the profile assigns it.
+ * - `atStart`: the features `activate-at-initialization-set` names, which `prohibit-set` never names
+ *   (IG §5.3.3): those the profile turns on when the test begins. Each is in `features`, whether or
+ *   not the profile assigns it.
  * - `features`: the active features, every feature in `atStart`, and every feature the profile
  *   assigns that neither `activate-as-option-set` nor `prohibit-set` names, the features the
  *   contract has no field for (`item-translation`, `encouragement`) included.
- * - `ignored`: the elements of the profile that were read past, each as `{namespace}local`: every
- *   element in a namespace that is not a PNP namespace, and every PNP element no feature is named
- *   by.
+ * - `ignored`: the profile's extension elements, which no field reads, each as `{namespace}local`.
  * - `languages`: the `xml:lang` of each language feature, as written.
  * - `optional`: the features `activate-as-option-set` names that `prohibit-set` does not: those the
  *   test taker may turn on. One that `atStart` also holds is active; any other is off at start and
@@ -521,9 +442,9 @@ export const PnpSupportsSchema = Schema.Struct({
   captions: Schema.Boolean,
   display: displayPreferences,
   features: Schema.ReadonlySet(pnpFeature),
-  hazards: Schema.ReadonlySet(extensible(hazardAvoidances)),
+  hazards: Schema.ReadonlySet(extensible(hazards)),
   ignored: Schema.Array(Schema.String),
-  inputRequirements: Schema.ReadonlySet(extensible(inputRequirementValues)),
+  inputRequirements: Schema.ReadonlySet(extensible(controlFlexibilities)),
   languages: Schema.ReadonlyMap(Schema.Literals(languageFeatures), Schema.String),
   longDescriptionVisible: Schema.Boolean,
   optional: Schema.ReadonlySet(pnpFeature),
@@ -545,14 +466,13 @@ export const PnpSupportsSchema = Schema.Struct({
  * at-initialization set does not, which leaves it off at start; and `prohibit-set` wins over both
  * sets and over an assignment: a prohibited feature is in `prohibited` and in no other field, and
  * sets nothing. Only an active feature's settings are read, one the profile gives no element of
- * its own reading with the Schema's defaults. Every vocabulary value is in the schema's spelling,
- * each of the guide's read as its schema counterpart.
+ * its own reading with the guide's defaults. Every vocabulary value is in the schema's spelling.
  */
 export type PnpSupports = typeof PnpSupportsSchema.Type;
 
 /**
  * Every support off and no PNP preference given: {@link noSupports} with every PNP-only field
- * empty, the value `readPnp` reads from an empty profile.
+ * empty, the value `pnpSupportsOf` reads from an empty profile.
  */
 export const noPnpSupports: PnpSupports = {
   ...noSupports,

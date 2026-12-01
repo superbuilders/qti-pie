@@ -12,7 +12,8 @@
 import { Effect, Schema } from "effect";
 import type { SourceDocument, SourceElement } from "#plate/document/source.ts";
 import type { UnsupportedFeature } from "#plate/model/item.ts";
-import { readPnp } from "#plate/pnp/read.ts";
+import { readPnpDocument } from "@qti-pie/afa-pnp/read.ts";
+import { pnpSupportsOf } from "#plate/pnp/supports.ts";
 import { attr, declaration, el, item, paragraph } from "#plate/test/source.ts";
 import { tables } from "#plate/validate/tables.ts";
 import { checkAdmitted, unsupportedFeatures } from "#plate/validate/verdict.ts";
@@ -139,7 +140,7 @@ const building =
  * The hazards a repeated profile's `hazard-avoidance` children name in turn: three of PNP's own and
  * an extension, so the profile repeats each many times.
  */
-const repeatedHazards = ["flashing", "sound", "ext:iowa-reading", "olfactory-hazard"] as const;
+const repeatedHazards = ["flashing", "sound", "ext:iowa_reading", "olfactory-hazard"] as const;
 
 /**
  * An Access for All PNP profile of `count` `hazard-avoidance` children, the four
@@ -183,7 +184,11 @@ export const subjects = {
     const profile = repeatedProfile(count);
 
     return () => {
-      Effect.runSync(Effect.orDie(readPnp(profile, {})));
+      const document = Effect.runSync(Effect.orDie(readPnpDocument(profile)));
+
+      if (document._tag === "access-for-all-pnp") {
+        pnpSupportsOf(document.profile);
+      }
     };
   },
   quadraticBinding: (count: number) => {

@@ -132,6 +132,36 @@ const readingEntries = {
     owner: "withdrawn: plate's test-delivery engine is deleted",
     status: "meta",
   },
+  "afa-pnp-additional-time": {
+    owner:
+      "`@qti-pie/afa-pnp`'s reader refuses a multiplier under 1 or not finite and negative minutes under `additional-time` (`packages/afa-pnp/src/read.ts`), the model's `TestingTimeAllowance` the same (`src/model.ts`), and `maxTimeWithAdditionalTime` applies it to a max-time alone (`src/time.ts`); pantry reads no PNP document",
+    status: "G",
+  },
+  "afa-pnp-language": {
+    owner:
+      "`@qti-pie/afa-pnp`'s reader refuses an empty `xml:lang` under `empty-language` (`packages/afa-pnp/src/read.ts`); pantry reads no PNP document",
+    status: "G",
+  },
+  "afa-pnp-multiplicity": {
+    owner:
+      "`@qti-pie/afa-pnp`'s reader refuses a second [0..1] child under `repeated-element` and an absent [1] child under `missing-element` (`packages/afa-pnp/src/read.ts`), each beside the XSD in `read.xsd.test.ts`; pantry reads no PNP document",
+    status: "G",
+  },
+  "afa-pnp-profile": {
+    owner:
+      "`@qti-pie/afa-pnp`'s reader, held to the profile XSD by libxml2 over every fixture and mutant (`packages/afa-pnp/src/read.xsd.test.ts`) and the guide's examples (`src/ig-examples.test.ts`, `src/fixtures/ig-examples.tsv`); pantry reads no PNP document",
+    status: "G",
+  },
+  "afa-pnp-records": {
+    owner:
+      "`@qti-pie/afa-pnp`'s reader refuses a second profile per person and context under `repeated-context` (`packages/afa-pnp/src/read.ts`, the model's `AccessForAllPnpRecords`), and `profileFor` chooses the profile in force (`src/profile.ts`); pantry reads no PNP document",
+    status: "G",
+  },
+  "afa-pnp-safe-integer": {
+    owner:
+      "`@qti-pie/afa-pnp`'s reader refuses an integer past ±(2^53 − 1) under `safe-integer` (`packages/afa-pnp/src/read.ts`); pantry reads no PNP document",
+    status: "G",
+  },
   "any-n-empty-range": {
     owner:
       "`@qti-pie/processing`'s `qti-any-n`, false with `min` above `max` (`src/operators/logic.ts`); pantry stores `min` and `max` as written",
@@ -875,7 +905,7 @@ const readingEntries = {
   },
   "pnp-sets": {
     owner:
-      "plate reads a PNP's three sets in `readPnp` (`#plate/pnp/read.ts`), and `PnpSupports` states them (`#plate/supports.ts`); pantry reads no PNP document",
+      "plate reads a PNP's three sets in `pnpSupportsOf` (`#plate/pnp/supports.ts`), over the profile `@qti-pie/afa-pnp` reads, and `PnpSupports` states them (`#plate/supports.ts`); pantry reads no PNP document",
     status: "G",
   },
   "prefix-binding": {
