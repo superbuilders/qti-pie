@@ -567,29 +567,6 @@ const frameworkImports = [
 ] as const;
 
 /**
- * The files that call grizzle's predicate connectives (`and`/`or` of the rule builder,
- * `Logic.and`/`Logic.or`), which take their operands as separate arguments alone, so a list of
- * predicates reaches one as a spread. Their list-form connectives come with the bump PIN 3 names,
- * whose repin passes lists and deletes this list (edullm-bd, 2026-11-28); every other spread in
- * these files is fixed in code.
- */
-const grizzleConnectiveFiles: ReadonlyArray<string> = [
-  "packages/pantry/src/qti/attributes.ts",
-  "packages/pantry/src/qti/data-ssml.ts",
-  "packages/pantry/src/qti/expressions.ts",
-  "packages/pantry/src/qti/identity.ts",
-  "packages/pantry/src/qti/interactions.ts",
-  "packages/pantry/src/qti/lom.ts",
-  "packages/pantry/src/qti/names.ts",
-  "packages/pantry/src/qti/overlay-queries/chardata.ts",
-  "packages/pantry/src/qti/overlay-queries/expression.ts",
-  "packages/pantry/src/qti/overlay-queries/interaction.ts",
-  "packages/pantry/src/qti/overlay-queries/readings.ts",
-  "packages/pantry/src/qti/overlay-queries/reference.ts",
-  "packages/pantry/src/qti/queries.ts",
-];
-
-/**
  * Qti-pie's oxlint configuration: the toolchain's standard (its core and its web pack) with
  * qti-pie's lists, its own plugin, and its exceptions, each with its reason.
  */
@@ -612,14 +589,11 @@ export default defineConfig(
         files: ["**"],
         /**
          * Qti-pie's own rules beside the standard, kept from before the cutover (edullm-bd,
-         * 2026-11-28): sort-keys orders a relation's fields, its column order; no variable unused
-         * or used before its definition; no `undefined` written where it is the default; a
-         * re-export through `export from`. The workspace plugin's two scoped rules start off, and
-         * the blocks after turn each on where it holds.
+         * 2026-11-28): sort-keys orders a relation's fields, its column order; no `undefined`
+         * written where it is the default; a re-export through `export from`. The workspace
+         * plugin's two scoped rules start off, and the blocks after turn each on where it holds.
          */
         rules: active({
-          "eslint/no-unused-vars": "error",
-          "eslint/no-use-before-define": "error",
           "eslint/sort-keys": "error",
           "unicorn/no-useless-undefined": "error",
           "unicorn/prefer-export-from": "error",
@@ -708,28 +682,6 @@ export default defineConfig(
         }),
       },
       {
-        files: [
-          "packages/crust/src/test/trees.ts",
-          "packages/plate/src/content/math-drawing.ts",
-          "packages/plate/src/content/mathml.ts",
-          "packages/plate/src/model/body.ts",
-          "packages/plate/src/model/interactions.ts",
-          "packages/plate/src/model/regex.ts",
-          "packages/plate/src/speech/said.ts",
-          "packages/plate/src/test/admitted.ts",
-          "packages/plate/src/ui/item/content.tsx",
-          "packages/plate/src/ui/item/contents/catalog.tsx",
-          "packages/plate/src/ui/item/contents/mathml.tsx",
-          "packages/processing/src/alpha/math-expression.ts",
-        ],
-        /**
-         * Mutual recursion through nested content, in each of these modules' own scope: each
-         * function calls one declared after it from inside its own body, which runs only once all
-         * are defined. The rule still refuses a variable used before its declaration.
-         */
-        rules: active({ "eslint/no-use-before-define": ["error", { variables: false }] }),
-      },
-      {
         files: ["packages/plate/src/model/url.test.ts", "packages/plate/src/payload.test.ts"],
         /**
          * The URL classifier's suite and the payload's hand them `javascript:` URLs, the input
@@ -758,15 +710,6 @@ export default defineConfig(
          * input.
          */
         rules: active({ "devtools/no-new-error": "off" }),
-      },
-      {
-        files: [...grizzleConnectiveFiles],
-        /**
-         * Grizzle's predicate connectives take their operands as separate arguments alone; their
-         * list forms come in PIN 3, whose repin deletes this block ({@link
-         * grizzleConnectiveFiles}).
-         */
-        rules: active({ "devtools/no-spread-argument": "off" }),
       },
       {
         files: ["packages/plate/src/ui/portable-custom/frame-boot.ts"],

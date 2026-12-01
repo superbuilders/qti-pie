@@ -20,8 +20,6 @@ export default toolchain({
     rules: {
       "jsx-a11y/prefer-tag-over-role":
         "plate's role=group, status and textbox sit on inline, composite-widget and formatted-review containers, where the suggested elements (fieldset, output, input) are block-level or plain-text and change markup validity, hydration, layout or content (edullm-bd, 2026-11-28). Bringing it back needs the owner.",
-      "promise/prefer-await-to-then":
-        "The preset loads no promise plugin, so the rule runs nowhere. The toolchain loads the plugin in the bump PIN 3 names, and that repin takes this rejection out.",
     },
   },
 });
