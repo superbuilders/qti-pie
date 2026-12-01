@@ -30,6 +30,7 @@ import { isDeepStrictEqual } from "node:util";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { Effect, FileSystem, Option, Result } from "effect";
+import { regex } from "arkregex";
 import type { PlatformError } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
 import { composed } from "#pantry/grammar/compose.ts";
@@ -42,7 +43,7 @@ import type { ShredGrammar } from "#pantry/model/shred.ts";
 import { unshred } from "#pantry/model/unshred.ts";
 import type { XdmNames } from "#pantry/model/unshred.ts";
 import { flatten } from "#pantry/model/xdm.ts";
-import type { XdmDocument } from "#pantry/model/xdm.ts";
+import type { XdmChild, XdmDocument, XdmElement } from "#pantry/model/xdm.ts";
 import { readEntries } from "#pantry/package/read.ts";
 import type { PackageFile } from "#pantry/package/read.ts";
 import { materializeCorpus } from "#pantry/test/fixtures.ts";
@@ -147,28 +148,115 @@ const canonicalOrder = (attributes: readonly Attribute[]): readonly Attribute[] 
 ];
 
 /**
+ * The characters a `replace` type's text holds as a space: tab, line feed and carriage return (XML
+ * Schema 1.0 Part 2, §4.3.6, whiteSpace).
+ */
+const replacedCharacters = regex("[\\t\\n\\r]", "gu");
+
+/**
+ * Whether a text holds one of {@link replacedCharacters}, a regular expression with no state.
+ */
+const holdsReplaced = regex("[\\t\\n\\r]", "u");
+
+/**
+ * Whether a child of the XDM is an element, of a kind or foreign, rather than character data.
+ *
+ * @param child - The child.
+ * @returns Whether it is an element.
+ */
+const isXdmElement = (child: XdmChild<Composed>): child is XdmElement<Composed> => {
+  switch (child._tag) {
+    case "comment":
+    case "entityRef":
+    case "pi":
+    case "text":
+    case "ws": {
+      return false;
+    }
+    case "element":
+    case "foreign-element":
+    case "no-namespace-element":
+    case "own-namespace-element": {
+      return true;
+    }
+  }
+};
+
+/**
+ * Whether each element of the shredded tree stores its text as its normalized value, in pre-order,
+ * as shred decides it ({@link ShredGrammar.replacesText}, reading `typed-value-whitespace`): the
+ * element's kind, or its foreign kind, and its governing type, which shred read. Crust's tree holds
+ * the same elements in the same order, so the erasure reads shred's own reading of each.
+ *
+ * @param root - The shredded tree's root.
+ * @param grammar - The grammar shred read it through.
+ * @returns Each element's answer, by its pre-order place.
+ */
+const replacedInOrder = (
+  root: XdmElement<Composed>,
+  grammar: ShredGrammar<Composed>,
+): readonly boolean[] => {
+  const replaced: boolean[] = [];
+  const stack: XdmElement<Composed>[] = [root];
+  for (let element = stack.pop(); element !== undefined; element = stack.pop()) {
+    replaced.push(
+      grammar.replacesText(
+        element._tag === "element" ? element.kind : element._tag,
+        element.governs,
+      ),
+    );
+    for (const child of element.children.filter(isXdmElement).toReversed()) {
+      stack.push(child);
+    }
+  }
+
+  return replaced;
+};
+
+/**
  * Erase from an element and its subtree what the XDM does not record.
  *
  * @param element - The element as crust read it.
- * @returns The element with its attributes in {@link canonicalOrder}, and its character data as
- *   {@link joinedRuns} keeps it, all the way down.
+ * @param replaced - Whether each element of the subtree stores its text normalized, in pre-order
+ *   ({@link replacedInOrder}).
+ * @returns The element with its attributes in {@link canonicalOrder}, its character data as
+ *   {@link joinedRuns} keeps it, and the text of an element of a `replace` type as its normalized
+ *   value, all the way down.
  */
-const erasedElement = (element: Element): Element => ({
-  ...element,
-  attributes: canonicalOrder(element.attributes),
-  children: joinedRuns(element.children).map((child) =>
-    child.kind === "element" ? erasedElement(child) : child,
-  ),
-});
+const erasedElement = (element: Element, replaced: readonly boolean[]): Element => {
+  let place = 0;
+  const erased = (at: Element): Element => {
+    const normalized = replaced[place] ?? false;
+    place += 1;
+
+    return {
+      ...at,
+      attributes: canonicalOrder(at.attributes),
+      children: joinedRuns(at.children).map((child) => {
+        if (child.kind === "element") {
+          return erased(child);
+        }
+
+        return normalized && child.kind === "text"
+          ? { ...child, value: child.value.replaceAll(replacedCharacters, " ") }
+          : child;
+      }),
+    };
+  };
+
+  return erased(element);
+};
 
 /**
  * The XDM's erasures a document's bytes can differ by, in report order.
  *
  * `cdata` is a CDATA section, written back as escaped text; `attribute order` is an element whose
  * namespace declarations and attributes are not in {@link canonicalOrder}, which they are written
- * back in; `runs` is two adjacent runs of character data or an empty one, written back as one run.
+ * back in; `runs` is two adjacent runs of character data or an empty one, written back as one run;
+ * `whitespace` is the text of an element of a `replace` type holding a tab, line feed or carriage
+ * return, written back as its normalized value (reading `typed-value-whitespace`).
  */
-const erasures = ["cdata", "attribute order", "runs"] as const;
+const erasures = ["cdata", "attribute order", "runs", "whitespace"] as const;
 
 /**
  * One of {@link erasures}.
@@ -202,26 +290,40 @@ const isErasure = (reason: Reason): boolean => erasures.some((erasure) => erasur
  * @param root - The root element as crust read it.
  * @returns Each erasure some element below the root, the root included, is subject to.
  */
-const erasuresIn = (root: Element): ReadonlySet<Erasure> => {
+const erasuresIn = (root: Element, replaced: readonly boolean[]): ReadonlySet<Erasure> => {
   const found = new Set<Erasure>();
   const stack = [root];
-  for (let element = stack.pop(); element !== undefined; element = stack.pop()) {
+  for (
+    let element = stack.pop(), place = 0;
+    element !== undefined;
+    element = stack.pop(), place += 1
+  ) {
     const { attributes } = element;
+    const normalized = replaced[place] ?? false;
     if (canonicalOrder(attributes).some((attribute, at) => attribute !== attributes[at])) {
       found.add("attribute order");
     }
 
+    for (const child of element.children
+      .filter((each): each is Element => each.kind === "element")
+      .toReversed()) {
+      stack.push(child);
+    }
     for (const [at, child] of element.children.entries()) {
-      if (child.kind === "element") {
-        stack.push(child);
-      } else if (child.kind === "text") {
-        if (child.cdata) {
-          found.add("cdata");
-        }
+      if (child.kind !== "text") {
+        continue;
+      }
 
-        if (child.value === "" || element.children[at + 1]?.kind === "text") {
-          found.add("runs");
-        }
+      if (normalized && holdsReplaced.test(child.value)) {
+        found.add("whitespace");
+      }
+
+      if (child.cdata) {
+        found.add("cdata");
+      }
+
+      if (child.value === "" || element.children[at + 1]?.kind === "text") {
+        found.add("runs");
       }
     }
   }
@@ -349,7 +451,12 @@ const asRefusal = (error: OracleError): Effect.Effect<Result.Result<never, Oracl
  *   cannot be written, which says nothing about the entry.
  */
 const oracleOf = Effect.fnUntraced(function* oracleOf(
-  entry: { readonly doc: XmlDocument; readonly file: string },
+  entry: {
+    readonly doc: XmlDocument;
+    readonly read:
+      | { readonly file: string; readonly kind: "file" }
+      | { readonly bytes: Uint8Array; readonly kind: "erased" };
+  },
   out: Uint8Array,
   scratch: string,
 ): Effect.fn.Return<
@@ -361,7 +468,13 @@ const oracleOf = Effect.fnUntraced(function* oracleOf(
     return { _tag: "inapplicable", reason: "the entry holds an entity reference" };
   }
 
-  const source = yield* xmllintC14n(entry.file).pipe(
+  const fs = yield* FileSystem.FileSystem;
+  const readFile = entry.read.kind === "file" ? entry.read.file : `${scratch}.read`;
+  if (entry.read.kind === "erased") {
+    yield* fs.writeFile(readFile, entry.read.bytes);
+  }
+
+  const source = yield* xmllintC14n(readFile).pipe(
     Effect.map(Result.succeed),
     Effect.catchTag("OracleError", asRefusal),
   );
@@ -369,7 +482,6 @@ const oracleOf = Effect.fnUntraced(function* oracleOf(
     return { _tag: "inapplicable", reason: `xmllint refuses the entry: ${source.failure.message}` };
   }
 
-  const fs = yield* FileSystem.FileSystem;
   yield* fs.writeFile(scratch, out);
 
   const written = yield* xmllintC14n(scratch).pipe(
@@ -443,8 +555,15 @@ interface Shredded {
  */
 const roundTrip = Effect.fn("roundtrip.corpus.roundTrip")(function* roundTrip(
   entry: Shredded,
-  names: XdmNames<Composed>,
-  scratch: string,
+  {
+    grammar,
+    names,
+    scratch,
+  }: Readonly<{
+    grammar: ShredGrammar<Composed>;
+    names: XdmNames<Composed>;
+    scratch: string;
+  }>,
 ): Effect.fn.Return<
   Outcome,
   OracleUnavailable | PlatformError.PlatformError,
@@ -473,7 +592,10 @@ const roundTrip = Effect.fn("roundtrip.corpus.roundTrip")(function* roundTrip(
     return causes.length === 0 ? { _tag: "byte-identical" } : { _tag: "failed", causes };
   }
 
-  const expected = yield* Effect.result(exportBytes({ ...doc, root: erasedElement(doc.root) }));
+  const replaced = replacedInOrder(tree.root, grammar);
+  const erasedDoc: XmlDocument = { ...doc, root: erasedElement(doc.root, replaced) };
+  const normalized = erasuresIn(doc.root, replaced).has("whitespace");
+  const expected = yield* Effect.result(exportBytes(erasedDoc));
   if (Result.isFailure(expected)) {
     causes.push(`the tree as read has no export bytes: ${expected.failure.message}`);
   } else {
@@ -490,7 +612,7 @@ const roundTrip = Effect.fn("roundtrip.corpus.roundTrip")(function* roundTrip(
   } else {
     for (const detail of Option.toArray(
       differenceOf(
-        Result.getOrThrow(canonicalize(doc)),
+        Result.getOrThrow(canonicalize(normalized ? erasedDoc : doc)),
         Result.getOrThrow(canonicalize(reread.success)),
         {
           actual: "out",
@@ -502,7 +624,13 @@ const roundTrip = Effect.fn("roundtrip.corpus.roundTrip")(function* roundTrip(
     }
   }
 
-  const oracle = yield* oracleOf(entry, out, scratch);
+  const oracle = yield* oracleOf(
+    normalized && Result.isSuccess(expected)
+      ? { doc: erasedDoc, read: { bytes: expected.success, kind: "erased" } }
+      : { doc, read: { file: entry.file, kind: "file" } },
+    out,
+    scratch,
+  );
   if (oracle._tag === "differs") {
     causes.push(`the oracle's canonical forms differ: ${oracle.detail}`);
   }
@@ -512,12 +640,13 @@ const roundTrip = Effect.fn("roundtrip.corpus.roundTrip")(function* roundTrip(
   }
 
   const asRead = yield* Effect.option(exportBytes(doc));
-  const erased = erasuresIn(doc.root);
+  const erased = erasuresIn(doc.root, replaced);
   const holds: Readonly<Record<Reason, boolean>> = {
     "attribute order": erased.has("attribute order"),
     cdata: erased.has("cdata"),
     charset: exportCharset(doc.charset, doc) !== doc.charset,
     runs: erased.has("runs"),
+    whitespace: erased.has("whitespace"),
     writer: !Option.exists(asRead, (written) => Option.isNone(firstDifference(bytes, written))),
   };
 
@@ -577,7 +706,7 @@ const entryOutcome = Effect.fnUntraced(function* entryOutcome(
     tree: tree.success,
   };
 
-  return yield* roundTrip(shredded, names, scratch).pipe(
+  return yield* roundTrip(shredded, { grammar, names, scratch }).pipe(
     Effect.catchDefect((defect) =>
       Effect.succeed<Outcome>({
         _tag: "failed",
