@@ -505,6 +505,17 @@ define(["qtiCustomInteractionContext"], (context) => {
    
 
   /**
+   * How a moved counter is set down: let go at a point of the board (a drag), or moved by a tap or
+   * a key, with no point to go to.
+   */
+                                                                                               
+
+  /**
+   * A counter moved by a tap or a key ({@link SetDown}).
+   */
+  const byTap          = { kind: "tapped" };
+
+  /**
    * A rectangle of the board: a zone's inside, which its counters are laid out in, or the line a
    * zone's outline is drawn on.
    */
@@ -791,7 +802,7 @@ define(["qtiCustomInteractionContext"], (context) => {
 
   /**
    * Where a counter stands that is set down in a zone whose counters stay where they are let go
-   * (the open mat, the tray): the one placement rule of every such zone. Let go at `want`, it
+   * (the open mat, the tray): the one placement rule of every such zone. Let go at a point, it
    * stands there, its centre clamped so the whole counter is inside the zone, and moved only as far
    * as it must be to overlap no counter already standing there (`others`): the nearest such centre
    * to the clamped one, read on a grid of an eighth of a counter's side over the inside. Set down
@@ -804,7 +815,7 @@ define(["qtiCustomInteractionContext"], (context) => {
    * @param inside The zone's inside.
    * @param capacity The most counters the zone can hold, its layout's size.
    * @param others The centres of the counters already standing in the zone.
-   * @param want Where the counter was let go, none for a tap or a key.
+   * @param want How it is set down: where it was let go, or by a tap or a key.
    * @returns Every counter's centre in the zone after it: `others` unchanged with the new one last,
    *   or, when none is free, the zone's own layout of them all.
    */
@@ -812,7 +823,7 @@ define(["qtiCustomInteractionContext"], (context) => {
     inside        ,
     capacity        ,
     others                  ,
-    want                   ,
+    want         ,
   )                   => {
     const half = counterSide / 2;
     const clear = (at       )          =>
@@ -828,10 +839,10 @@ define(["qtiCustomInteractionContext"], (context) => {
       Math.min(high, Math.max(low, value));
     let found                   ;
 
-    if (want === undefined) {
+    if (want.kind === "tapped") {
       found = groupsOf(capacity, inside).find(clear);
     } else {
-      const at = { x: clamp(want.x, left, right), y: clamp(want.y, top, bottom) };
+      const at = { x: clamp(want.at.x, left, right), y: clamp(want.at.y, top, bottom) };
 
       if (clear(at)) {
         found = at;
@@ -1041,9 +1052,9 @@ define(["qtiCustomInteractionContext"], (context) => {
      * @param from The zone it leaves.
      * @param slot Its index among that zone's counters.
      * @param to The zone it is set down in.
-     * @param want Where it was let go, none for a tap or a key.
+     * @param want How it is set down: where it was let go, or by a tap or a key.
      */
-    const relocate = (from      , slot        , to      , want        )       => {
+    const relocate = (from      , slot        , to      , want         )       => {
       const left = spots[from].filter((_, at) => at !== slot);
 
       spots[from] = freeZone[from] === undefined ? standing[from](left.length) : left;
@@ -1333,9 +1344,9 @@ define(["qtiCustomInteractionContext"], (context) => {
      * @param from The zone it leaves.
      * @param slot Its index among that zone's counters.
      * @param to The zone it is set down in.
-     * @param want Where it was let go, none for a tap or a key.
+     * @param want How it is set down: where it was let go, or by a tap or a key.
      */
-    const move = (from      , slot        , to      , want        )       => {
+    const move = (from      , slot        , to      , want         )       => {
       relocate(from, slot, to, want);
       choice = undefined;
       draw();
@@ -1353,7 +1364,7 @@ define(["qtiCustomInteractionContext"], (context) => {
      */
     const tapCounter = (tapped       )       => {
       if (choice !== undefined && choice.zone !== tapped.zone) {
-        move(choice.zone, choice.slot, tapped.zone);
+        move(choice.zone, choice.slot, tapped.zone, byTap);
 
         return;
       }
@@ -1373,7 +1384,7 @@ define(["qtiCustomInteractionContext"], (context) => {
      */
     const tapZone = (zone      )       => {
       if (choice !== undefined && choice.zone !== zone) {
-        move(choice.zone, choice.slot, zone);
+        move(choice.zone, choice.slot, zone, byTap);
 
         return;
       }
@@ -1468,7 +1479,10 @@ define(["qtiCustomInteractionContext"], (context) => {
               choice = undefined;
               draw();
             } else {
-              move(pressed.place.zone, pressed.place.slot, over, { x: at.x, y: at.y });
+              move(pressed.place.zone, pressed.place.slot, over, {
+                at: { x: at.x, y: at.y },
+                kind: "let go",
+              });
             }
           }
         },

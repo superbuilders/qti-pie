@@ -38,7 +38,7 @@ export const tapGestures = dictionary<Gesture>(["move", "onto", "release", "swit
  * own zone (CT4); the other zone (CT1); or a counter of the other zone (CT8).
  */
 export type Landing =
-  | Exclude<Spot["kind"], "cell" | "counter" | "zone" | "within">
+  | Exclude<Spot["kind"], "cell" | "counter" | "within" | "zone">
   | "a counter of the other zone"
   | "its own zone"
   | "the other zone";
@@ -56,4 +56,27 @@ export const landings = dictionary<Landing>([
   "its own zone",
   "the other zone",
   "a counter of the other zone",
+]);
+
+/**
+ * A place CT19 lets a counter go at (R142): a tray counter at a point of the mat no counter covers,
+ * near the mat's top left corner, or on a counter of the mat; a mat counter at a point of its own
+ * mat, or at a point of the tray.
+ */
+export type LetGo =
+  | "a counter of the mat"
+  | "a point of its own mat"
+  | "a point of the mat"
+  | "a point of the tray"
+  | "near the mat's corner";
+
+/**
+ * Every place CT19 lets a counter go at ({@link LetGo}).
+ */
+export const letGoes = dictionary<LetGo>([
+  "a point of the mat",
+  "near the mat's corner",
+  "a counter of the mat",
+  "a point of its own mat",
+  "a point of the tray",
 ]);

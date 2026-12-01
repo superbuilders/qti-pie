@@ -27,8 +27,7 @@ describe("the frame page's digest", () => {
     assert.match(page.digest, regex("^[0-9a-f]{64}$", "u"));
   });
 
-  it("is written by the boot's one hex rule, pinned on a known SHA-256, and frameDigestOf is its brand", () => {
-    // FIPS 180-2's first SHA-256 example: "abc".
+  it("is written by the boot's one hex rule, pinned on FIPS 180-2's first SHA-256 example (\"abc\"), and frameDigestOf is its brand", () => {
     const abc = new Uint8Array(createHash("sha256").update("abc").digest());
     const known = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
