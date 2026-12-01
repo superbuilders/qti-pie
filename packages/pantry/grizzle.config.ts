@@ -1,15 +1,15 @@
 import * as g from "@bjornpagen/grizzle";
-import { leaseNameBytes, migrationConnectionNow } from "#pantry/db/connection.ts";
+import { leaseNameBytes, grizzleConnection } from "#pantry/db/connection.ts";
 
 /**
  * The grizzle configuration every `grizzle` command of this package names: its installations
  * (`#pantry/installations.ts`, imported only by the commands that compile them, so this module
  * imports no schema); the committed migrations; and the migration identity's connection to the
- * server its `QTI_PIE_PG_*` settings name, built each time grizzle asks for it
- * (`migrationConnectionNow`).
+ * server its `QTI_PIE_PG_*` settings name, the Effect grizzle runs only where it connects
+ * (`grizzleConnection`).
  */
 export default g.defineConfig({
-  connection: migrationConnectionNow,
+  connection: grizzleConnection,
   installations: () => import("#pantry/installations.ts"),
   migrations: "migrations",
   /**

@@ -31,7 +31,7 @@ import { assert, layer } from "@effect/vitest";
 import { Context, Effect, FileSystem, Layer, Schema } from "effect";
 import { describe } from "vitest";
 import { AuthorAppLayer } from "#pantry/db/layer.ts";
-import { primedLoginConnection } from "#pantry/db/connection.ts";
+import { primedConnection } from "#pantry/db/connection.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
 import { Node } from "#pantry/qti/node.ts";
 import { PackageName } from "#pantry/qti/limits.ts";
@@ -322,10 +322,9 @@ const ViewReader = g.login(Qti, "author_app", [Author], {
 /**
  * The views' reader, served from its compile.
  */
-class ViewLogin extends Context.Service<
-  ViewLogin,
-  ReturnType<typeof gRuntime.served<typeof ViewReader>>
->()("@qti-pie/pantry/attribute-views.db.test/ViewLogin") {}
+class ViewLogin extends Context.Service<ViewLogin, gRuntime.ServedLogin<typeof ViewReader>>()(
+  "@qti-pie/pantry/attribute-views.db.test/ViewLogin",
+) {}
 
 /**
  * The package's `migrations` folder, whose snapshot the lane's installation was migrated to.
@@ -347,9 +346,8 @@ const ViewReaderLayer = Layer.unwrap(
     const snapshot = yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))(
       yield* fs.readFileString(path.join(migrationsDirectory, "qti", "snapshot.json")),
     );
-    const file = yield* gCompile.compileServed(ViewReader, snapshot, ViewReader.workload);
-    const reader = gRuntime.served<typeof ViewReader>(file, "author_app");
-    const connection = yield* (yield* primedLoginConnection)(reader);
+    const reader = yield* gCompile.compileServed(ViewReader, snapshot, ViewReader.workload);
+    const connection = yield* primedConnection(reader);
 
     return Layer.merge(
       gRuntime.DbLayer.make({ ...connection, login: reader, pool: onePool }),

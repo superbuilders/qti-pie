@@ -33,13 +33,15 @@ import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
 const fixtures = inject("fixtures");
 
 /**
- * The call error a serializable transaction's refusal ends a call with, SQLSTATE 40001 read by
- * grizzle: `transient`, with the server's report as its message and its reason.
+ * The call error a deadlock ends a call with, SQLSTATE 40P01 read by grizzle: `transient`, with
+ * the server's report as its message and its reason, the one transient refusal of every write's
+ * own locks, since every write runs READ COMMITTED and none meets a serialization failure
+ * (grizzle d0ee5806).
  */
-const serializationFailure: gRuntime.CallError = {
+const deadlock: gRuntime.CallError = {
   _tag: "transient",
-  message: "could not serialize access due to concurrent update",
-  reason: "SerializationFailure",
+  message: "deadlock detected",
+  reason: "Deadlock",
   retry: "safe",
 };
 
@@ -168,7 +170,7 @@ describe.skipIf(!hasLease)("import/package.test.ts, on the lease", () => {
               Effect.provideService(WrapApply, <A>(_apply: Effect.Effect<A, gRuntime.CallError>) =>
                 Effect.andThen(
                   Ref.update(attempts, (n) => n + 1),
-                  Effect.fail(serializationFailure),
+                  Effect.fail(deadlock),
                 ),
               ),
             ),
@@ -176,7 +178,7 @@ describe.skipIf(!hasLease)("import/package.test.ts, on the lease", () => {
 
           assert.strictEqual(
             failed,
-            serializationFailure,
+            deadlock,
             "a transient refusal changed nothing, so the call fails with grizzle's typed transient CallError",
           );
           assert.strictEqual(

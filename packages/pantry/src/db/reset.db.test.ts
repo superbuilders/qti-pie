@@ -41,10 +41,10 @@ const suffix = "_resetprobe";
  * beside it ({@link probeInstallations}), which grizzle imports only when a command compiles them.
  */
 const probeConfig = `import * as g from "@bjornpagen/grizzle";
-import { migrationConnectionNow } from "#pantry/db/connection.ts";
+import { grizzleConnection } from "#pantry/db/connection.ts";
 
 export default g.defineConfig({
-  connection: migrationConnectionNow,
+  connection: grizzleConnection,
   installations: () => import("./installations.ts"),
   migrations: "migrations",
   rolePrefixBytes: ${String(leaseNameBytes + suffix.length)},

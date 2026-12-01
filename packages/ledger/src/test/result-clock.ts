@@ -21,14 +21,14 @@ import * as gCompile from "@bjornpagen/grizzle/compile";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Context, Effect, FileSystem, Layer, Schema } from "effect";
 import { resultMigrations } from "#ledger/test/result-database.ts";
-import { clockedWorkload, presenceWorkload, ResultSuite } from "#ledger/test/result-level.ts";
+import { ClockedResultSuite } from "#ledger/test/result-level.ts";
 import type { ClockedSuite } from "#ledger/test/result-level.ts";
 import { onePool, SuiteLogin } from "#ledger/test/result-suite.ts";
 
 /**
  * The clocked login served from its file compiled for a moved clock.
  */
-type MovedLogin = ReturnType<typeof gRuntime.served<ClockedSuite>>;
+type MovedLogin = gRuntime.ServedLogin<ClockedSuite>;
 
 /**
  * The database layer of the moved login over the file's copy, one session, as the suite's own.
@@ -53,11 +53,11 @@ const movedOf = (connection: gRuntime.DbConnection, fs: FileSystem.FileSystem) =
     const snapshot = yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))(
       yield* fs.readFileString(`${resultMigrations}/qti/snapshot.json`),
     );
-    const file = yield* gCompile.compileServedMoved(ResultSuite, snapshot, [
-      clockedWorkload,
-      presenceWorkload,
-    ]);
-    const suite = gRuntime.served<ClockedSuite>(file, "result_suite");
+    const suite: MovedLogin = yield* gCompile.compileServedMoved(
+      ClockedResultSuite,
+      snapshot,
+      ClockedResultSuite.workload,
+    );
 
     return { layer: movedLayerOf(suite, connection), suite } as const;
   });

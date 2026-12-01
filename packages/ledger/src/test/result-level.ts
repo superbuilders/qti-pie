@@ -918,9 +918,10 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
  * (`#ledger/test/result-clock.ts`): a sitting's take, its entries, suspension, saves, presentation
  * and its part ends and graded presentations (their clocked reads and their writes), and the reads
  * that hold their time; the beacon and the pause are the presence role's ({@link
- * presenceWorkload}). A workload of no login's: `#ledger/test/result-clock.ts` compiles the login
- * with it and the presence workload in the place of the login's own, so the file `grizzle generate`
- * writes for the login is untouched by it.
+ * presenceWorkload}). The workload of {@link ClockedResultSuite}, a login no installation lists:
+ * `#ledger/test/result-clock.ts` compiles it, the suite's login with this and the presence
+ * workload in the place of its own, so the file `grizzle generate` writes for the suite's login is
+ * untouched by it.
  */
 export const clockedWorkload = g.workload(Suite, {
   answerEnding,
@@ -951,9 +952,11 @@ export const clockedWorkload = g.workload(Suite, {
  * clocked workload in the place of its own, the file `#ledger/test/result-clock.ts` compiles for a
  * moved clock, so a run compiles the programs those families call and no other.
  */
-export type ClockedSuite = g.Login<
-  typeof ResultLevel,
-  "result_suite",
-  readonly [typeof Suite, typeof PresenceRunner],
-  readonly [typeof clockedWorkload, typeof presenceWorkload]
->;
+export const ClockedResultSuite = g.login(ResultLevel, "result_suite", [Suite, PresenceRunner], {
+  workload: [clockedWorkload, presenceWorkload],
+});
+
+/**
+ * The type of {@link ClockedResultSuite}, the login `#ledger/test/result-clock.ts` compiles.
+ */
+export type ClockedSuite = typeof ClockedResultSuite;

@@ -6,7 +6,6 @@
  * shared server (README, "The database").
  */
 import { regex } from "arkregex";
-import { readFileSync } from "node:fs";
 import net from "node:net";
 import type * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
@@ -21,7 +20,6 @@ import {
   FileSystem,
   Layer,
   Option,
-  PlatformError,
   Redacted,
   Ref,
   Schema,
@@ -418,38 +416,39 @@ const attemptPassword = (
   );
 
 /**
- * Run the password command for a login's role before any connection attempt, and give the
- * password Effect its attempts read: the password that run printed, for the first attempt, then a
- * run of its own for each later one.
+ * The password of a connection's attempts for each role, where the password command's first run for
+ * one role, `primed`, has been made already: the first attempt as that role reads the password that
+ * run printed, and every other attempt, as that role again or as another, runs the command again
+ * ({@link attemptPassword}), so a credential that expires, such as an RDS IAM token, is new for
+ * each session.
  *
- * The run here is the one the caller waits for, outside every attempt, so a sign-in it runs by
- * hand is bounded by the command's bound alone, and its failure is this package's own error as it
- * is. In an attempt the same failure is only the cause of grizzle's failure at stage `acquire`,
- * whose message says no more than that the password Effect failed. Each later attempt runs the
- * command again, so a credential that expires, such as an RDS IAM token, is new for each session.
+ * The run made first is the one the caller waits for, outside every attempt, so a sign-in it runs
+ * by hand is bounded by the command's bound alone, and its failure is this package's own error as
+ * it is. In an attempt the same failure is only the cause of grizzle's failure at stage `acquire`,
+ * whose message says no more than that the password Effect failed.
  *
  * @param passwordCommand - The command and its bound.
- * @param role - The login's PostgreSQL role.
- * @returns The password Effect, once the first run has given a password; fails as
- *   {@link runPasswordCommand} does.
+ * @param primed - The role the command has run for, and the password it printed.
+ * @param primed.password - The password.
+ * @param primed.role - The PostgreSQL role.
+ * @returns The connection's password function.
  */
 const primedPassword = Effect.fnUntraced(function* primedPassword(
   passwordCommand: PasswordCommand,
-  role: string,
+  primed: { readonly password: Redacted.Redacted; readonly role: string },
 ) {
-  const first = yield* runPasswordCommand(passwordCommand, role);
-  const waiting = yield* Ref.make(Option.some(first));
-  const password: gRuntime.SslRequestConnection["password"] = Ref.getAndSet(
-    waiting,
-    Option.none(),
-  ).pipe(
-    Effect.flatMap((primed) =>
-      Option.match(primed, {
-        onNone: () => attemptPassword(passwordCommand, role),
-        onSome: (printed) => Effect.succeed(printed),
-      }),
-    ),
-  );
+  const waiting = yield* Ref.make(Option.some(primed.password));
+  const password: gRuntime.ConnectionPassword = (role) =>
+    role === primed.role
+      ? Ref.getAndSet(waiting, Option.none()).pipe(
+          Effect.flatMap((first) =>
+            Option.match(first, {
+              onNone: () => attemptPassword(passwordCommand, role),
+              onSome: (printed) => Effect.succeed(printed),
+            }),
+          ),
+        )
+      : attemptPassword(passwordCommand, role);
 
   return password;
 });
@@ -475,11 +474,10 @@ export const FileDatabase = Context.Reference<Option.Option<string>>("pantry/db/
  * has none, and an unreachable server answers as its socket fails.
  *
  * The CA is read through Effect's `FileSystem`, whichever the caller provides: Node's
- * (`NodeFileSystem.layer`) for a login's connection, and for the migration identity's a
- * synchronous one of grizzle.config.ts's own, since grizzle calls the config's connection
- * synchronously (`GrizzleConfig.connection`, `() => MigrationConnectionConfig`) and its transport
- * takes the CA as text, while `NodeFileSystem` reads a file only asynchronously. It fails with a
- * {@link ClusterConfigError} when the CA is unreadable.
+ * (`NodeFileSystem.layer`) for a login's connection, and the command line's for the migration
+ * identity's, since grizzle runs a config's connection under its `FileSystem` and `Path`
+ * (`GrizzleConfig.connection`). It fails with a {@link ClusterConfigError} when the CA is
+ * unreadable.
  *
  * @param settings - The server's settings ({@link clusterSettings}).
  * @param settings.ca - The CA file, `QTI_PIE_PG_CA`.
@@ -524,107 +522,13 @@ const connectionAt = (settings: {
   });
 
 /**
- * Read the server's settings, then the logins' password source ({@link LoginPasswords}), then the
- * server's CA for a login's connection. It fails with Effect's `ConfigError` for a missing or
- * malformed setting, before any file is read, and with a {@link ClusterConfigError} when the CA is
- * unreadable.
- */
-const loginCluster = Effect.gen(function* loginCluster() {
-  const settings = yield* clusterSettings;
-  const passwords = yield* loginPasswordsSetting;
-
-  return { connection: yield* connectionAt(settings), passwords };
-});
-
-/**
- * The migration identity's connection: grizzle's migration connection over verify-full TLS, the
- * one transport pantry connects by ({@link connectionAt}), with the migration role.
- */
-export type MigrationConnection = gRuntime.SslRequestConnection & { readonly role: string };
-
-/**
- * The migration identity's connection to the cluster, which the `connection` of grizzle.config.ts
- * builds when `grizzle migrate`, `drift`, `roles` or `uninstall` calls it: `grizzle generate`,
- * `check` and `names` never call it, so they read no setting of the cluster's and no CA. It reads
- * the CA through `FileSystem`, which {@link migrationConnectionNow} provides as a synchronous read,
- * so that it runs under `Effect.runSync`. Its role is `QTI_PIE_PG_MIGRATION_ROLE`, the lane's owner
- * role.
- *
- * Its password is read at each connection attempt, never when the connection is built: from the
- * password command where `QTI_PIE_PG_PASSWORD_COMMAND` names one, run for the migration role, else
- * from `QTI_PIE_PG_MIGRATION_PASSWORD`. A missing password fails the attempt with grizzle's
- * `CredentialError`, whose cause is the command's failure ({@link PasswordCommandError}) or
- * Effect's `ConfigError` naming the variable.
- *
- * Building it fails with Effect's `ConfigError` for a missing or malformed setting, and with a
- * {@link ClusterConfigError} when the CA is unreadable.
- */
-export const migrationConnection = Effect.gen(function* migrationConnection() {
-  const settings = yield* clusterSettings;
-  const command = yield* passwordCommandSetting;
-  const role = yield* migrationRoleSetting;
-  const connection = yield* connectionAt(settings);
-  const result: MigrationConnection = {
-    ...connection,
-    password: Option.match(command, {
-      onNone: () =>
-        Config.Redacted(migrationPasswordSetting).pipe(
-          Effect.mapError((cause) => new gRuntime.CredentialError({ cause })),
-        ),
-      onSome: (passwordCommand) => attemptPassword(passwordCommand, role),
-    }),
-    role,
-  };
-
-  return result;
-}).pipe(Effect.withSpan("db.migrationConnection"));
-
-/**
- * The file system the migration identity's connection reads the server's CA through
- * ({@link migrationConnectionNow}): `readFileString`, read synchronously, so that building the
- * connection finishes under `Effect.runSync`, since grizzle calls a config's `connection`
- * synchronously and Node's (`NodeFileSystem`) reads a file only asynchronously. Building the
- * connection reads no other file, so every other operation fails, as `FileSystem.layerNoop` leaves
- * it.
- */
-const synchronousFiles = FileSystem.layerNoop({
-  readFileString: (path) =>
-    Effect.try({
-      catch: (cause) =>
-        PlatformError.systemError({
-          _tag: "Unknown",
-          cause,
-          method: "readFileString",
-          module: "FileSystem",
-          pathOrDescriptor: path,
-        }),
-      try: () => readFileSync(path, "utf-8"),
-    }),
-});
-
-/**
- * Build the migration identity's connection ({@link migrationConnection}) now, synchronously: the
- * `connection` of every grizzle config over the QTI database's installations, pantry's
- * grizzle.config.ts and the QTI database's, which grizzle calls each time it reaches an
- * installation. Only those commands ask, so `generate`, `check` and `names` read no setting of the
- * server's and no CA; only those that connect read the password, at each connection attempt.
- *
- * Grizzle calls it synchronously. A setting or a CA this cannot read throws, and grizzle refuses
- * the throw as `ConnectionThrew`, printing its message, which names the variable or the file.
- *
- * @returns The connection. Throws where a setting is missing or malformed, or the CA is unreadable.
- */
-export const migrationConnectionNow = (): MigrationConnection =>
-  Effect.runSync(migrationConnection.pipe(Effect.provide(synchronousFiles)));
-
-/**
- * The password a login's connection reads at each attempt where no password command is set: the
- * one scripts/db.sh gave the login, in `<QTI_PIE_PG_SECRETS>/<role>.password`, trimmed, failing the
+ * The password of a connection attempt for a role where no password command is set: the one
+ * scripts/db.sh gave the role, in `<QTI_PIE_PG_SECRETS>/<role>.password`, trimmed, failing the
  * attempt with grizzle's `CredentialError` where the file is absent.
  *
  * @param fs - The file system it is read from.
  * @param secrets - The folder of the logins' password files.
- * @param role - The login's PostgreSQL role, which names the file.
+ * @param role - The PostgreSQL role, which names the file.
  * @returns The attempt's password Effect.
  */
 const filePassword = (
@@ -638,116 +542,124 @@ const filePassword = (
   );
 
 /**
- * Name the PostgreSQL role an installation installs for a login, as grizzle's `roleNameOf` names
- * it, in the error channel: grizzle throws its `CompileError` for a role prefix it refuses and for
- * a role the prefix takes past PostgreSQL's 63 bytes, and no password names a role it cannot name,
- * so either is the connection attempt's `CredentialError`, with grizzle's error as its cause.
- *
- * @param login - The login, an authoring one or a served one, or the decoder login a served one
- *   names.
- * @param installation - The connection, whose `rolePrefix` names the installation.
- * @returns The role.
- */
-const installedRoleOf = <L>(
-  login: g.AnyLogin | gRuntime.ServedLogin<L> | gRuntime.DecoderLogin,
-  installation: Parameters<typeof gRuntime.roleNameOf>[1],
-): Effect.Effect<string, gRuntime.CredentialError> =>
-  Effect.try({
-    catch: (cause) => new gRuntime.CredentialError({ cause }),
-    try: () => gRuntime.roleNameOf(login, installation),
-  });
-
-/**
- * The server's connection without its password, and each role's password at each connection
- * attempt: from the password command where `QTI_PIE_PG_PASSWORD_COMMAND` names one, run for the
- * role, else the one scripts/db.sh gave the role, read from `<QTI_PIE_PG_SECRETS>/<role>.password`.
- * The one source of a role's password, which {@link roleConnections} and {@link loginConnection}
- * both read. It fails as {@link loginCluster} does.
- */
-const rolePasswords = Effect.gen(function* rolePasswords() {
-  const fs = yield* FileSystem.FileSystem;
-  const { connection, passwords } = yield* loginCluster;
-  const passwordOf = (role: string): Effect.Effect<Redacted.Redacted, gRuntime.CredentialError> =>
-    passwords._tag === "files"
-      ? filePassword(fs, passwords.secrets, role)
-      : attemptPassword(passwords.command, role);
-
-  return { connection, passwordOf };
-});
-
-/**
- * Read the server's settings and its CA, and give from them the connection of any PostgreSQL role
- * by its name, with that role's password at each connection attempt ({@link rolePasswords}), and
- * the database the connections name: for a caller that signs in per role, such as the QTI
- * database's publication layers. It fails as {@link loginCluster} does.
- */
-export const roleConnections = Effect.gen(function* roleConnections() {
-  const { connection, passwordOf } = yield* rolePasswords;
-
-  return {
-    connectionAs: (role: string): gRuntime.SslRequestConnection => ({
-      ...connection,
-      password: passwordOf(role),
-    }),
-    database: connection.database,
-  };
-}).pipe(Effect.withSpan("db.roleConnections"));
-
-/**
- * Read the server's settings and its CA, and give from them each login's connection to the server,
- * for its `DbLayer`: the server's connection with the login's role's password at each connection
- * attempt ({@link rolePasswords}). The role is the PostgreSQL role grizzle installs for the login
- * in this connection's installation, the one `scripts/db.sh migrate` sets the password on and names
- * the file after: `roleNameOf(login, connection)`. A served login's decoder login, the one its
- * installation's live source logs in as, has a connection here as any login does.
+ * The installation's connection: the server's, with each role's password at each connection
+ * attempt, for whichever role grizzle signs in as (a login's role, its installation's decoder
+ * login's, or any role a caller names): from the password command where
+ * `QTI_PIE_PG_PASSWORD_COMMAND` names one, run for the role, else the one scripts/db.sh gave the
+ * role, read from `<QTI_PIE_PG_SECRETS>/<role>.password`. One value serves every login's `DbLayer`
+ * and its `LiveSource`, since grizzle chooses the role (`roleNameOf`) and calls the password with
+ * it.
  *
  * A missing password, a password file absent or a command that fails, is not found here: it fails
  * each connection attempt with grizzle's `CredentialError`, whose cause is the command's
- * {@link PasswordCommandError}. {@link primedLoginConnection} finds a failing command before any
+ * {@link PasswordCommandError}. {@link primedConnection} finds a failing command before any
  * attempt.
  *
- * It fails as {@link loginCluster} does: with Effect's `ConfigError` for a missing or malformed
- * setting, before any file is read, and with a {@link ClusterConfigError} when the CA is unreadable.
+ * It fails with Effect's `ConfigError` for a missing or malformed setting, before any file is
+ * read, and with a {@link ClusterConfigError} when the CA is unreadable.
  *
- * @see https://github.com/bjornpagen/grizzle/blob/eb56d58bb3191b6645f1334dc55f63c7a73c2dc4/packages/engine/src/program/names.ts#L61-L76
+ * @see https://github.com/bjornpagen/grizzle/blob/d7a6603283540029309ec4c9d0b60352f125b243/packages/grizzle/src/adapter/types/layer.ts#L100
  */
-export const loginConnection = Effect.gen(function* loginConnection() {
-  const { connection, passwordOf } = yield* rolePasswords;
+export const installationConnection = Effect.gen(function* installationConnection() {
+  const fs = yield* FileSystem.FileSystem;
+  const settings = yield* clusterSettings;
+  const passwords = yield* loginPasswordsSetting;
+  const connection = yield* connectionAt(settings);
+  const password: gRuntime.ConnectionPassword = (role) =>
+    passwords._tag === "files"
+      ? filePassword(fs, passwords.secrets, role)
+      : attemptPassword(passwords.command, role);
+  const result: gRuntime.SslRequestConnection = { ...connection, password };
 
-  return <L>(
-    login: g.AnyLogin | gRuntime.ServedLogin<L> | gRuntime.DecoderLogin,
-  ): gRuntime.SslRequestConnection => ({
-    ...connection,
-    password: Effect.flatMap(installedRoleOf(login, connection), passwordOf),
-  });
-}).pipe(Effect.withSpan("db.loginConnection"));
+  return result;
+}).pipe(Effect.withSpan("db.installationConnection"));
 
 /**
- * Read the server's settings and its CA, and give from them the Effect that builds a login's
- * connection as {@link loginConnection} does, except where `QTI_PIE_PG_PASSWORD_COMMAND` names a
- * command: building the connection then runs it once for the login's role, before any attempt,
- * and fails with its {@link PasswordCommandError}; the first attempt reads that run's password,
- * and each later attempt runs the command again ({@link primedPassword}). `AuthorAppLayer`
- * (src/db/layer.ts) builds the runtime's connection with it, so a failing command fails the
- * layer's build with the command's own error, whose message the command line prints.
+ * The installation's connection as {@link installationConnection} gives it, except where
+ * `QTI_PIE_PG_PASSWORD_COMMAND` names a command: building it then runs the command once for the
+ * login's role, before any attempt, and fails with its {@link PasswordCommandError}; the first
+ * attempt as that role reads that run's password, and each later attempt runs the command again
+ * ({@link primedPassword}). `AuthorAppLayer` (src/db/layer.ts) builds the runtime's connection with
+ * it, so a failing command fails the layer's build with the command's own error, whose message the
+ * command line prints.
  *
- * It fails as {@link loginConnection} does.
+ * The login's role is the one grizzle installs for it in this connection's installation,
+ * `roleNameOf(login, connection)`, the one `scripts/db.sh migrate` sets the password on: grizzle
+ * throws its `CompileError` for a role prefix it refuses and for a role the prefix takes past
+ * PostgreSQL's 63 bytes, which fails the build as a `CredentialError`, with grizzle's error as its
+ * cause.
+ *
+ * @param login - The login, an authoring one or a served one.
+ * @returns The connection; fails as {@link installationConnection} does, and as the password
+ *   command's first run does.
  */
-export const primedLoginConnection = Effect.gen(function* primedLoginConnection() {
-  const fs = yield* FileSystem.FileSystem;
-  const { connection, passwords } = yield* loginCluster;
+export const primedConnection = <L>(login: g.AnyLogin | gRuntime.ServedLogin<L>) =>
+  Effect.gen(function* primedConnectionOf() {
+    const passwords = yield* loginPasswordsSetting;
+    const connection = yield* installationConnection;
 
-  return <L>(
-    login: g.AnyLogin | gRuntime.ServedLogin<L>,
-  ): Effect.Effect<
-    gRuntime.SslRequestConnection,
-    PasswordCommandError | gRuntime.CredentialError
-  > =>
-    Effect.flatMap(installedRoleOf(login, connection), (role) =>
-      passwords._tag === "files"
-        ? Effect.succeed({ ...connection, password: filePassword(fs, passwords.secrets, role) })
-        : primedPassword(passwords.command, role).pipe(
-            Effect.map((password): gRuntime.SslRequestConnection => ({ ...connection, password })),
-          ),
-    );
-}).pipe(Effect.withSpan("db.primedLoginConnection"));
+    if (passwords._tag === "files") {
+      return connection;
+    }
+
+    const role = yield* Effect.try({
+      catch: (cause) => new gRuntime.CredentialError({ cause }),
+      try: () => gRuntime.roleNameOf(login, connection),
+    });
+    const first = yield* runPasswordCommand(passwords.command, role);
+    const password = yield* primedPassword(passwords.command, { password: first, role });
+    const result: gRuntime.SslRequestConnection = { ...connection, password };
+
+    return result;
+  }).pipe(Effect.withSpan("db.primedConnection"));
+
+/**
+ * The migration identity's connection: grizzle's migration connection over verify-full TLS, the
+ * one transport pantry connects by ({@link connectionAt}), with the migration role.
+ */
+export type MigrationConnection = gRuntime.SslRequestConnection & { readonly role: string };
+
+/**
+ * The migration identity's connection to the cluster, which every grizzle config over the QTI
+ * database's installations connects by ({@link grizzleConnection}), and test support signs in by.
+ * Its role is `QTI_PIE_PG_MIGRATION_ROLE`, the lane's owner role.
+ *
+ * Its password is read at each connection attempt, never when the connection is built: from the
+ * password command where `QTI_PIE_PG_PASSWORD_COMMAND` names one, run for the role grizzle signs in
+ * as, the migration role, else from `QTI_PIE_PG_MIGRATION_PASSWORD`. A missing password fails the
+ * attempt with grizzle's `CredentialError`, whose cause is the command's failure
+ * ({@link PasswordCommandError}) or Effect's `ConfigError` naming the variable.
+ *
+ * Building it fails with Effect's `ConfigError` for a missing or malformed setting, and with a
+ * {@link ClusterConfigError} when the CA is unreadable.
+ */
+export const migrationConnection = Effect.gen(function* migrationConnection() {
+  const settings = yield* clusterSettings;
+  const command = yield* passwordCommandSetting;
+  const role = yield* migrationRoleSetting;
+  const connection = yield* connectionAt(settings);
+  const password: gRuntime.ConnectionPassword = (signedInAs) =>
+    Option.match(command, {
+      onNone: () =>
+        Config.Redacted(migrationPasswordSetting).pipe(
+          Effect.mapError((cause) => new gRuntime.CredentialError({ cause })),
+        ),
+      onSome: (passwordCommand) => attemptPassword(passwordCommand, signedInAs),
+    });
+  const result: MigrationConnection = { ...connection, password, role };
+
+  return result;
+}).pipe(Effect.withSpan("db.migrationConnection"));
+
+/**
+ * The `connection` of every grizzle config over the QTI database's installations (pantry's
+ * grizzle.config.ts, checks' and the ledger's result composition's): {@link migrationConnection},
+ * which grizzle runs under the command line's `FileSystem` and `Path` only for `grizzle migrate`,
+ * `drift`, `roles` and `uninstall`, so `generate`, `check` and `names` read no setting of the
+ * cluster's and no CA. A config's connection fails only with a `ConfigError` or a `PlatformError`,
+ * so an unreadable CA, the {@link ClusterConfigError} naming the file, is its defect, which grizzle
+ * refuses as `ConnectionFailed`, printing it.
+ */
+export const grizzleConnection = migrationConnection.pipe(
+  Effect.catchTag("ClusterConfigError", (error) => Effect.die(error)),
+);

@@ -39,10 +39,10 @@ printf 'PGPASSWORD=%s %s\\n' "$PGPASSWORD" "$6" >> "$(dirname "$0")/../psql.log"
  * builds the connection before it reads a migration, and imports no installation.
  */
 const probeConfig = `import * as g from "@bjornpagen/grizzle";
-import { migrationConnectionNow } from "#pantry/db/connection.ts";
+import { grizzleConnection } from "#pantry/db/connection.ts";
 
 export default g.defineConfig({
-  connection: migrationConnectionNow,
+  connection: grizzleConnection,
   installations: () => import("#pantry/installations.ts"),
   migrations: "migrations",
   rolePrefixBytes: 23,

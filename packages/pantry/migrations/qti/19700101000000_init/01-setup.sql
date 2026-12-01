@@ -2058,6 +2058,41 @@ REVOKE ALL ON FUNCTION "qti"."__row_ukt5skmgw4"("pg_catalog"."text", bigint) FRO
 
 CREATE DOMAIN "qti"."__sha256" AS "pg_catalog"."bytea" CONSTRAINT "check" CHECK (VALUE IS NULL OR ("pg_catalog"."octet_length"(VALUE) = 32) IS TRUE);
 
+CREATE TABLE "qti"."__ledger" (
+  "folder" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" NOT NULL,
+  "ordinal" integer NOT NULL,
+  "file" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" NOT NULL,
+  "source" "qti"."__sha256" NOT NULL,
+  "target" "qti"."__sha256" NOT NULL,
+  "files" integer NOT NULL,
+  "digest" "qti"."__sha256" NOT NULL,
+  CONSTRAINT "__ledger_pk" PRIMARY KEY ("folder", "ordinal"),
+  CONSTRAINT "__ledger_ordinal_check" CHECK (("ordinal" >= 0) IS TRUE),
+  CONSTRAINT "__ledger_files_check" CHECK (("files" >= 0) IS TRUE)
+);
+
+REVOKE ALL ON TABLE "qti"."__ledger" FROM PUBLIC;
+
+CREATE TABLE "qti"."__ledger_head" (
+  "head" boolean NOT NULL,
+  "folder" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" NOT NULL,
+  "target" "qti"."__sha256" NOT NULL,
+  "complete" boolean NOT NULL,
+  CONSTRAINT "__ledger_head_pk" PRIMARY KEY ("head"),
+  CONSTRAINT "__ledger_head_row_check" CHECK (("head") IS TRUE)
+);
+
+REVOKE ALL ON TABLE "qti"."__ledger_head" FROM PUBLIC;
+
+CREATE TABLE "qti"."__drift_proofs" (
+  "object" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" NOT NULL,
+  "ddl" "qti"."__sha256" NOT NULL,
+  "description" "qti"."__sha256" NOT NULL,
+  CONSTRAINT "__drift_proofs_pk" PRIMARY KEY ("object")
+);
+
+REVOKE ALL ON TABLE "qti"."__drift_proofs" FROM PUBLIC;
+
 CREATE DOMAIN "qti"."admission_map" AS smallint CONSTRAINT "check" CHECK (VALUE IS NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 192 THEN "pg_catalog"."get_bit"("qti"."__admission_map_live_xrc2h3fveq"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
 
 CREATE DOMAIN "qti"."align_direction" AS smallint CONSTRAINT "check" CHECK (VALUE IS NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 8 THEN "pg_catalog"."get_bit"("qti"."__align_direction_live_2lezvj35h2"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
@@ -5187,64 +5222,6 @@ END
 $$;
 
 REVOKE EXECUTE ON FUNCTION "qti"."__borrow"(bigint[], boolean[]) FROM PUBLIC;
-
-CREATE OR REPLACE FUNCTION "qti"."__require_serializable"() RETURNS "pg_catalog"."trigger"
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
-AS $$
-BEGIN
-  IF "pg_catalog"."current_setting"('transaction_isolation'::"pg_catalog"."text") <> 'serializable'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a write to a grizzle table requires SERIALIZABLE' USING ERRCODE = 'invalid_transaction_state'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'write at SERIALIZABLE'::"pg_catalog"."text"; END IF;
-  RETURN NEW;
-END
-$$;
-
-REVOKE EXECUTE ON FUNCTION "qti"."__require_serializable"() FROM PUBLIC;
-
-CREATE TABLE "qti"."__ledger" (
-  "folder" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" NOT NULL,
-  "ordinal" integer NOT NULL,
-  "file" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" NOT NULL,
-  "source" "qti"."__sha256" NOT NULL,
-  "target" "qti"."__sha256" NOT NULL,
-  "files" integer NOT NULL,
-  "digest" "qti"."__sha256" NOT NULL,
-  CONSTRAINT "__ledger_pk" PRIMARY KEY ("folder", "ordinal"),
-  CONSTRAINT "__ledger_ordinal_check" CHECK (("ordinal" >= 0) IS TRUE),
-  CONSTRAINT "__ledger_files_check" CHECK (("files" >= 0) IS TRUE)
-);
-
-REVOKE ALL ON TABLE "qti"."__ledger" FROM PUBLIC;
-
-CREATE TRIGGER "__isolation"
-  BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE ON "qti"."__ledger"
-  FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__require_serializable"();
-
-CREATE TABLE "qti"."__ledger_head" (
-  "head" boolean NOT NULL,
-  "folder" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" NOT NULL,
-  "target" "qti"."__sha256" NOT NULL,
-  "complete" boolean NOT NULL,
-  CONSTRAINT "__ledger_head_pk" PRIMARY KEY ("head"),
-  CONSTRAINT "__ledger_head_row_check" CHECK (("head") IS TRUE)
-);
-
-REVOKE ALL ON TABLE "qti"."__ledger_head" FROM PUBLIC;
-
-CREATE TRIGGER "__isolation"
-  BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE ON "qti"."__ledger_head"
-  FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__require_serializable"();
-
-CREATE TABLE "qti"."__drift_proofs" (
-  "object" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" NOT NULL,
-  "ddl" "qti"."__sha256" NOT NULL,
-  "description" "qti"."__sha256" NOT NULL,
-  CONSTRAINT "__drift_proofs_pk" PRIMARY KEY ("object")
-);
-
-REVOKE ALL ON TABLE "qti"."__drift_proofs" FROM PUBLIC;
-
-CREATE TRIGGER "__isolation"
-  BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE ON "qti"."__drift_proofs"
-  FOR EACH STATEMENT EXECUTE FUNCTION "qti"."__require_serializable"();
 
 CREATE OR REPLACE FUNCTION "qti"."__snapshot_guard"("fingerprint" "pg_catalog"."text") RETURNS "pg_catalog"."void"
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = 'SEQ_SCAN(r3@r2) NO_GATHER(r3@r2)'

@@ -6,47 +6,40 @@
  *
  * @module
  */
-import { readFileSync } from "node:fs";
 import net from "node:net";
 import type * as g from "@bjornpagen/grizzle";
-import { Effect, Redacted } from "effect";
+import { Config, Effect, FileSystem } from "effect";
 import pg from "pg";
 
 /**
- * A setting the installation's runner sets.
- *
- * @param name - The variable.
- * @returns Its value.
+ * The scratch installation's migration connection, the Effect a consumer's scratch config hands
+ * grizzle as its `connection`, which grizzle runs under its command line's `FileSystem` and `Path`
+ * only where it connects: each setting read through Effect `Config`, failing with its
+ * `ConfigError` naming the variable where the runner set none, and the CA read through
+ * `FileSystem`.
  */
-const setting = (name: string): string => {
-  const value = process.env[name];
+export const scratchMigrationConnection = Effect.gen(function* scratchMigrationConnection() {
+  const fs = yield* FileSystem.FileSystem;
+  const database = yield* Config.String("PLAN_BUDGET_DATABASE");
+  const password = yield* Config.Redacted("PLAN_BUDGET_PASSWORD");
+  const role = yield* Config.String("PLAN_BUDGET_OWNER");
+  const port = yield* Config.Port("PLAN_BUDGET_PORT");
+  const ca = yield* fs.readFileString(yield* Config.String("PLAN_BUDGET_CA"));
+  const connection: g.MigrationConnectionConfig = {
+    database,
+    driver: pg,
+    password: () => Effect.succeed(password),
+    role,
+    rolePrefix: database,
+    transport: {
+      ca,
+      host: "localhost",
+      kind: "sslRequest",
+      open: () => new net.Socket(),
+      port,
+      servername: "localhost",
+    },
+  };
 
-  if (value === undefined || value === "") {
-    throw new Error(
-      `The scratch installation's config reads ${name}, which the planning budget's runner sets`,
-    );
-  }
-
-  return value;
-};
-
-/**
- * The scratch installation's migration connection, built when grizzle asks for it.
- *
- * @returns The connection.
- */
-export const scratchMigrationConnection = (): g.MigrationConnectionConfig => ({
-  database: setting("PLAN_BUDGET_DATABASE"),
-  driver: pg,
-  password: Effect.succeed(Redacted.make(setting("PLAN_BUDGET_PASSWORD"))),
-  role: setting("PLAN_BUDGET_OWNER"),
-  rolePrefix: setting("PLAN_BUDGET_DATABASE"),
-  transport: {
-    ca: readFileSync(setting("PLAN_BUDGET_CA"), "utf-8"),
-    host: "localhost",
-    kind: "sslRequest",
-    open: () => new net.Socket(),
-    port: Number(setting("PLAN_BUDGET_PORT")),
-    servername: "localhost",
-  },
+  return connection;
 });

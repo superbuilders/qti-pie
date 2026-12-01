@@ -21,9 +21,8 @@ import {
   DatabaseName,
   FileDatabase,
   clusterDatabase,
-  loginConnection,
+  installationConnection,
   migrationConnection,
-  roleConnections,
 } from "#pantry/db/connection.ts";
 
 /**
@@ -65,9 +64,7 @@ export const migrationClientOf = (database: string) =>
   Effect.gen(function* migrationClientAt() {
     const connection = yield* migrationConnection;
     const { ca, host, port, servername } = connection.transport;
-    const password = Redacted.isRedacted(connection.password)
-      ? connection.password
-      : yield* connection.password;
+    const password = yield* connection.password(connection.role);
 
     return new Client({
       database,
@@ -202,20 +199,20 @@ export const fileDatabaseLayer = (file: string) =>
   );
 
 /**
- * A test file's database ({@link fileDatabase}), and the connection each of its roles and logins
- * makes to it, the lane's role prefix their installation's: for a suite that builds its own
- * layers from connections, as the QTI database's do.
+ * A test file's database ({@link fileDatabase}), and the installation's connection to it, which
+ * every role and login of it signs in by (grizzle calls its password with the role), the lane's
+ * role prefix their installation's: for a suite that builds its own layers from a connection, as
+ * the QTI database's do.
  *
  * @param file - The file, which names its database.
- * @returns The database, the lane's role prefix, and the connection builders.
+ * @returns The database, the lane's role prefix, and the connection.
  */
 export const fileConnections = (file: string) =>
   Effect.gen(function* fileConnectionsOf() {
     const rolePrefix = yield* clusterDatabase;
     const database = yield* fileDatabase(file);
     const atFile = Effect.provideService(FileDatabase, Option.some(database));
-    const { connectionAs } = yield* atFile(roleConnections);
-    const loginConnectionOf = yield* atFile(loginConnection);
+    const connection = yield* atFile(installationConnection);
 
-    return { connectionAs, database, loginConnectionOf, rolePrefix };
+    return { connection, database, rolePrefix };
   });

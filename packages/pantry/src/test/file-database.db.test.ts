@@ -16,7 +16,11 @@ import { assert, describe, it } from "@effect/vitest";
 import { Array as Arr, ConfigProvider, Effect, Function, Redacted, Result } from "effect";
 import { Client } from "pg";
 import { createDatabaseStatements, preloadedLibraries } from "@qti-pie/plan-budget/database.ts";
-import { clusterDatabase, migrationConnection, roleConnections } from "#pantry/db/connection.ts";
+import {
+  clusterDatabase,
+  installationConnection,
+  migrationConnection,
+} from "#pantry/db/connection.ts";
 import {
   FileDatabaseRefused,
   fileDatabase,
@@ -79,7 +83,8 @@ const standing = (name: string) =>
 
 /**
  * A client of `database` as `login`, by the transport the migration identity reads and the
- * login's own password ({@link roleConnections}). The caller connects it and ends it.
+ * login's own password ({@link installationConnection}'s, for its role). The caller connects it and
+ * ends it.
  *
  * @param login - The login.
  * @param database - The database.
@@ -87,9 +92,8 @@ const standing = (name: string) =>
 const loginClientOf = (login: string, database: string) =>
   Effect.gen(function* loginClient() {
     const { transport } = yield* migrationConnection;
-    const { connectionAs } = yield* roleConnections;
-    const { password } = connectionAs(login);
-    const secret = Redacted.isRedacted(password) ? password : yield* password;
+    const { password } = yield* installationConnection;
+    const secret = yield* password(login);
 
     return new Client({
       database,

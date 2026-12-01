@@ -30,13 +30,13 @@ import type { Layer } from "effect";
 import pg from "pg";
 import {
   ClusterConfigError,
-  loginConnection,
+  installationConnection,
   migrationConnection,
   PasswordCommandFailed,
   PasswordCommandNotRun,
   PasswordCommandSilent,
   PasswordCommandTimedOut,
-  primedLoginConnection,
+  primedConnection,
 } from "#pantry/db/connection.ts";
 import type { MigrationConnection, PasswordCommandError } from "#pantry/db/connection.ts";
 
@@ -67,15 +67,13 @@ const loginRole = gRuntime.roleNameOf(rootLogin, { rolePrefix: "qti_pie" });
 /**
  * The scratch login's connection, built from the settings a case provides.
  */
-const rootConnection = loginConnection.pipe(Effect.map((connectionOf) => connectionOf(rootLogin)));
+const rootConnection = installationConnection;
 
 /**
  * The scratch login's connection as the runtime's layer builds it, running the password command
  * before any attempt where one is set.
  */
-const primedRootConnection = primedLoginConnection.pipe(
-  Effect.flatMap((connectionOf) => connectionOf(rootLogin)),
-);
+const primedRootConnection = primedConnection(rootLogin);
 
 /**
  * The connections a password command case builds: the migration identity's, a login's, which runs
@@ -464,15 +462,17 @@ const commandVariants = [
 type CommandReached = "command" | "exited" | "local" | "not run" | "silent";
 
 /**
- * The password a connection authenticates with, as grizzle reads it for one attempt.
+ * The password a connection authenticates with, as grizzle reads it for one attempt as the role it
+ * signs in as: the migration role for the migration identity's connection, else the scratch
+ * login's role in the connection's installation, `roleNameOf(rootLogin, connection)`.
  *
- * @param password - The connection's password.
+ * @param connection - The connection.
  * @returns The password's text.
  */
-const passwordText = (password: gRuntime.SslRequestConnection["password"]) =>
-  (Redacted.isRedacted(password) ? Effect.succeed(password) : password).pipe(
-    Effect.map(Redacted.value),
-  );
+const passwordText = (connection: gRuntime.SslRequestConnection | MigrationConnection) =>
+  connection
+    .password("role" in connection ? connection.role : gRuntime.roleNameOf(rootLogin, connection))
+    .pipe(Effect.map(Redacted.value));
 
 /**
  * A password command that counts its runs in the file beside it and prints which run it is and the
@@ -516,11 +516,10 @@ const lingeringCases = [
  * Read a connection's first attempt: the password the attempt reads.
  *
  * @param connection - The connection.
- * @param connection.password - Its password.
  * @returns The password's text.
  */
-const firstAttempt = ({ password }: gRuntime.SslRequestConnection) =>
-  passwordText(password).pipe(Effect.map((text) => ({ password: text })));
+const firstAttempt = (connection: gRuntime.SslRequestConnection | MigrationConnection) =>
+  passwordText(connection).pipe(Effect.map((text) => ({ password: text })));
 
 /**
  * Test whether a value is one of the password command's errors.
@@ -697,7 +696,7 @@ const loginReached = Effect.fnUntraced(function* loginReached(
     });
     assert.notProperty(built.success, "role");
     assert.strictEqual(
-      yield* passwordText(built.success.password).pipe(Effect.provide(provider)),
+      yield* passwordText(built.success).pipe(Effect.provide(provider)),
       secretsPassword,
     );
   }
@@ -739,7 +738,7 @@ const migrationReached = Effect.fnUntraced(function* migrationReached(
     });
     assert.strictEqual(built.success.role, migrationRole);
     assert.strictEqual(
-      yield* passwordText(built.success.password).pipe(Effect.provide(provider)),
+      yield* passwordText(built.success).pipe(Effect.provide(provider)),
       migrationPassword,
     );
   }
@@ -853,11 +852,11 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
                 const provider = ConfigProvider.layer(ConfigProvider.fromUnknown(environment));
                 const loginSide = yield* rootConnection.pipe(Effect.provide(provider));
                 const migrationSide = yield* migrationConnection.pipe(Effect.provide(provider));
-                const loginPassword = yield* passwordText(loginSide.password).pipe(
+                const loginPassword = yield* passwordText(loginSide).pipe(
                   Effect.result,
                   Effect.provide(provider),
                 );
-                const migrationRead = yield* passwordText(migrationSide.password).pipe(
+                const migrationRead = yield* passwordText(migrationSide).pipe(
                   Effect.result,
                   Effect.provide(provider),
                 );
@@ -1160,22 +1159,22 @@ layer(NodeServices.layer)("db/connection.ts, under scripts/db.sh's settings", (i
         const migration = yield* migrationConnection.pipe(Effect.provide(provider));
 
         assert.strictEqual(yield* runs, "");
-        assert.strictEqual(yield* passwordText(migration.password), `run 1 for ${migrationRole}`);
-        assert.strictEqual(yield* passwordText(migration.password), `run 2 for ${migrationRole}`);
+        assert.strictEqual(yield* passwordText(migration), `run 1 for ${migrationRole}`);
+        assert.strictEqual(yield* passwordText(migration), `run 2 for ${migrationRole}`);
 
         const perAttempt = yield* rootConnection.pipe(Effect.provide(provider));
 
         assert.strictEqual(yield* runs, "2");
-        assert.strictEqual(yield* passwordText(perAttempt.password), `run 3 for ${loginRole}`);
-        assert.strictEqual(yield* passwordText(perAttempt.password), `run 4 for ${loginRole}`);
+        assert.strictEqual(yield* passwordText(perAttempt), `run 3 for ${loginRole}`);
+        assert.strictEqual(yield* passwordText(perAttempt), `run 4 for ${loginRole}`);
 
         const primed = yield* primedRootConnection.pipe(Effect.provide(provider));
 
         assert.strictEqual(yield* runs, "5");
-        assert.strictEqual(yield* passwordText(primed.password), `run 5 for ${loginRole}`);
+        assert.strictEqual(yield* passwordText(primed), `run 5 for ${loginRole}`);
         assert.strictEqual(yield* runs, "5");
-        assert.strictEqual(yield* passwordText(primed.password), `run 6 for ${loginRole}`);
-        assert.strictEqual(yield* passwordText(primed.password), `run 7 for ${loginRole}`);
+        assert.strictEqual(yield* passwordText(primed), `run 6 for ${loginRole}`);
+        assert.strictEqual(yield* passwordText(primed), `run 7 for ${loginRole}`);
       }),
   );
 

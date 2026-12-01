@@ -1,10 +1,12 @@
 /**
  * The services the database suites over the result composition (`#ledger/test/result-level.ts`) run
- * on: the lane's lease, where one is named, and the one login `grizzle generate` compiled into the
- * run's migrations folder (`#ledger/test/result-database.ts`), with a database layer of one session
- * on a copy of the lease's result database of the file's own, where the ledger's global setup
- * installs the composition (`#ledger/test/result-install.ts`). A suite over it runs wherever a lane
- * names its lease and is skipped elsewhere, as every database suite is.
+ * on: the lane's lease, where one is named, and the one login, compiled with its workloads from the
+ * snapshot `grizzle generate` drew into the run's migrations folder
+ * (`#ledger/test/result-database.ts`; `compileServed`, as the served file beside it was), with a
+ * database layer of one session on a copy of the lease's result database of the file's own, where
+ * the ledger's global setup installs the composition (`#ledger/test/result-install.ts`). A suite
+ * over it runs wherever a lane names its lease and is skipped elsewhere, as every database suite
+ * is.
  *
  * Vitest runs a package's database files side by side, and the result runner's writes are
  * serializable with nothing run again, so two files on one database refuse each other's
@@ -15,13 +17,14 @@
  *
  * @module
  */
+import * as gCompile from "@bjornpagen/grizzle/compile";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { clusterDatabase } from "@qti-pie/pantry/db/connection.ts";
 import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
 import { Config, ConfigProvider, Context, Effect, FileSystem, Layer, Option, Schema } from "effect";
 import { resultMigrations, resultSettingsOf } from "#ledger/test/result-database.ts";
-import type { ResultSuite } from "#ledger/test/result-level.ts";
+import { ResultSuite } from "#ledger/test/result-level.ts";
 
 /**
  * The lane's lease, where one is named: a suite runs on a copy of its result database.
@@ -44,12 +47,13 @@ export type ResultFile =
   | "item_stage";
 
 /**
- * The suite's login as `grizzle generate` compiled it, and the file's connection as that login,
- * which its file compiled for a moved clock connects with too (`#ledger/test/result-clock.ts`).
+ * The suite's login, compiled from the run's snapshot, and the file's connection, which every role
+ * of it signs in by, which its file compiled for a moved clock connects with too
+ * (`#ledger/test/result-clock.ts`).
  */
 type Logins = Readonly<{
   connection: gRuntime.DbConnection;
-  suite: ReturnType<typeof gRuntime.served<typeof ResultSuite>>;
+  suite: gRuntime.ServedLogin<typeof ResultSuite>;
 }>;
 
 /**
@@ -76,17 +80,17 @@ export const suiteLayerOf = (file: ResultFile) =>
   Layer.unwrap(
     Effect.gen(function* suiteLayer() {
       const fs = yield* FileSystem.FileSystem;
-      const text = yield* fs.readFileString(`${resultMigrations}/qti/served/result_suite.json`);
-      const document = yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))(text);
-      const suite = gRuntime.served<typeof ResultSuite>(document, "result_suite");
-      const { loginConnectionOf } = yield* fileConnections(file).pipe(
+      const snapshot = yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))(
+        yield* fs.readFileString(`${resultMigrations}/qti/snapshot.json`),
+      );
+      const suite = yield* gCompile.compileServed(ResultSuite, snapshot, ResultSuite.workload);
+      const { connection } = yield* fileConnections(file).pipe(
         Effect.provide(
           ConfigProvider.layer(
             ConfigProvider.fromUnknown(resultSettingsOf(process.env, Option.getOrThrow(lease))),
           ),
         ),
       );
-      const connection = loginConnectionOf(suite);
 
       return Layer.mergeAll(
         Layer.succeed(SuiteLogin, { connection, suite }),

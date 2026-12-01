@@ -4,17 +4,17 @@
  * (den's) share the pull by its name; and the reader's layer and the current state it reads, every
  * count the database's, never recomputed here. Each layer is built on the server pantry's
  * `QTI_PIE_PG_*` settings name, its login's password where `scripts/db.sh migrate` gave it; a host
- * with settings of its own builds its `DbLayer` over the served files as these do.
+ * with settings of its own builds its `DbLayer` over the served modules as these do.
  *
  * @module
  */
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
-import { loginConnection } from "@qti-pie/pantry/db/connection.ts";
-import { Context, Effect, FileSystem, Formatter, Layer, Schema } from "effect";
-import { fileURLToPath } from "node:url";
+import { installationConnection } from "@qti-pie/pantry/db/connection.ts";
+import { Context, Effect, Formatter, Layer, Schema } from "effect";
+import checkLoader from "#migrations/checks/served/check_loader.ts";
+import checkReader from "#migrations/checks/served/check_reader.ts";
 import type { closeOf, PageFacts, pullOf } from "#checks/pull.ts";
-import type { CheckLoaderLogin, CheckReaderLogin } from "#checks/schema.ts";
 
 /**
  * A pull's open facts, as `pullOf` admits them.
@@ -36,18 +36,6 @@ export class LoadRefused extends Schema.TaggedError<LoadRefused>()("LoadRefused"
 }) {}
 
 /**
- * A served login's committed file, read and parsed once.
- */
-const servedFileOf = (path: string) =>
-  Effect.gen(function* servedFile() {
-    const fs = yield* FileSystem.FileSystem;
-
-    return yield* fs
-      .readFileString(path)
-      .pipe(Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))));
-  });
-
-/**
  * One session: a host's calls on either login run one after another.
  */
 const onePool = { max: 1 } as const;
@@ -55,33 +43,27 @@ const onePool = { max: 1 } as const;
 /**
  * The served loader login its layer was built over.
  */
-export class LoaderServed extends Context.Service<
-  LoaderServed,
-  gRuntime.ServedLogin<typeof CheckLoaderLogin>
->()("checks/LoaderServed") {}
+export class LoaderServed extends Context.Service<LoaderServed, typeof checkLoader>()(
+  "checks/LoaderServed",
+) {}
 
 /**
  * The served reader login its layer was built over.
  */
-export class ReaderServed extends Context.Service<
-  ReaderServed,
-  gRuntime.ServedLogin<typeof CheckReaderLogin>
->()("checks/ReaderServed") {}
+export class ReaderServed extends Context.Service<ReaderServed, typeof checkReader>()(
+  "checks/ReaderServed",
+) {}
 
 /**
  * The loader login's `DbLayer`. It serves no read, so it needs no live source.
  */
 export const LoaderLayer = Layer.unwrap(
   Effect.gen(function* LoaderLayer() {
-    const file = yield* servedFileOf(
-      fileURLToPath(import.meta.resolve("#migrations/checks/served/check_loader.json")),
-    );
-    const login = gRuntime.served<typeof CheckLoaderLogin>(file, "check_loader");
-    const connectionOf = yield* loginConnection;
+    const connection = yield* installationConnection;
 
     return Layer.merge(
-      gRuntime.DbLayer.make({ ...connectionOf(login), login, pool: onePool }),
-      Layer.succeed(LoaderServed, login),
+      gRuntime.DbLayer.make({ ...connection, login: checkLoader, pool: onePool }),
+      Layer.succeed(LoaderServed, checkLoader),
     );
   }),
 ).pipe(Layer.provide(NodeFileSystem.layer));
@@ -91,15 +73,11 @@ export const LoaderLayer = Layer.unwrap(
  */
 export const ReaderLayer = Layer.unwrap(
   Effect.gen(function* ReaderLayer() {
-    const file = yield* servedFileOf(
-      fileURLToPath(import.meta.resolve("#migrations/checks/served/check_reader.json")),
-    );
-    const login = gRuntime.served<typeof CheckReaderLogin>(file, "check_reader");
-    const connectionOf = yield* loginConnection;
+    const connection = yield* installationConnection;
 
     return Layer.merge(
-      gRuntime.DbLayer.make({ ...connectionOf(login), login, pool: onePool }),
-      Layer.succeed(ReaderServed, login),
+      gRuntime.DbLayer.make({ ...connection, login: checkReader, pool: onePool }),
+      Layer.succeed(ReaderServed, checkReader),
     );
   }),
 ).pipe(Layer.provide(NodeFileSystem.layer));

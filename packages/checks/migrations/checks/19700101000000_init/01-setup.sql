@@ -96,6 +96,41 @@ REVOKE ALL ON FUNCTION "checks"."__row_4kaaiqgyvv"("pg_catalog"."text") FROM PUB
 
 CREATE DOMAIN "checks"."__sha256" AS "pg_catalog"."bytea" CONSTRAINT "check" CHECK (VALUE IS NULL OR ("pg_catalog"."octet_length"(VALUE) = 32) IS TRUE);
 
+CREATE TABLE "checks"."__ledger" (
+  "folder" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" NOT NULL,
+  "ordinal" integer NOT NULL,
+  "file" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" NOT NULL,
+  "source" "checks"."__sha256" NOT NULL,
+  "target" "checks"."__sha256" NOT NULL,
+  "files" integer NOT NULL,
+  "digest" "checks"."__sha256" NOT NULL,
+  CONSTRAINT "__ledger_pk" PRIMARY KEY ("folder", "ordinal"),
+  CONSTRAINT "__ledger_ordinal_check" CHECK (("ordinal" >= 0) IS TRUE),
+  CONSTRAINT "__ledger_files_check" CHECK (("files" >= 0) IS TRUE)
+);
+
+REVOKE ALL ON TABLE "checks"."__ledger" FROM PUBLIC;
+
+CREATE TABLE "checks"."__ledger_head" (
+  "head" boolean NOT NULL,
+  "folder" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" NOT NULL,
+  "target" "checks"."__sha256" NOT NULL,
+  "complete" boolean NOT NULL,
+  CONSTRAINT "__ledger_head_pk" PRIMARY KEY ("head"),
+  CONSTRAINT "__ledger_head_row_check" CHECK (("head") IS TRUE)
+);
+
+REVOKE ALL ON TABLE "checks"."__ledger_head" FROM PUBLIC;
+
+CREATE TABLE "checks"."__drift_proofs" (
+  "object" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" NOT NULL,
+  "ddl" "checks"."__sha256" NOT NULL,
+  "description" "checks"."__sha256" NOT NULL,
+  CONSTRAINT "__drift_proofs_pk" PRIMARY KEY ("object")
+);
+
+REVOKE ALL ON TABLE "checks"."__drift_proofs" FROM PUBLIC;
+
 CREATE DOMAIN "checks"."check" AS smallint CONSTRAINT "check" CHECK (VALUE IS NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 8 THEN "pg_catalog"."get_bit"("checks"."__check_live_5s3pjckw3u"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
 
 CREATE DOMAIN "checks"."code" AS smallint CONSTRAINT "check" CHECK (VALUE IS NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 16 THEN "pg_catalog"."get_bit"("checks"."__code_live_hixyerazhk"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
@@ -136,6 +171,10 @@ CREATE DOMAIN "checks"."__text_sg6rzm6gb5" AS "pg_catalog"."text" COLLATE "pg_ca
 
 CREATE DOMAIN "checks"."__text_ptbuuwsap2" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NULL OR ("pg_catalog"."octet_length"(VALUE) <= 256 AND VALUE ~ '\A[\--9A-\[\]a-z]*\Z'::"pg_catalog"."text") IS TRUE);
 
+CREATE TYPE "checks"."__delta_news_pull_cm3zdeusge" AS ("kind" smallint, "registry" "pg_catalog"."bytea", "source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
+
+REVOKE ALL ON TYPE "checks"."__delta_news_pull_cm3zdeusge" FROM PUBLIC;
+
 CREATE TYPE "checks"."__delta_news_pull_done_xmz5haq4bg" AS ("refused" bigint, "source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "tests" bigint, "__count" smallint);
 
 REVOKE ALL ON TYPE "checks"."__delta_news_pull_done_xmz5haq4bg" FROM PUBLIC;
@@ -144,9 +183,25 @@ CREATE TYPE "checks"."__delta_news_pull_test_tiglot3yc4" AS ("digest" "pg_catalo
 
 REVOKE ALL ON TYPE "checks"."__delta_news_pull_test_tiglot3yc4" FROM PUBLIC;
 
+CREATE TYPE "checks"."__delta_olds_refusal_tally_75ef4vvuv5" AS ("source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "n" bigint);
+
+REVOKE ALL ON TYPE "checks"."__delta_olds_refusal_tally_75ef4vvuv5" FROM PUBLIC;
+
 CREATE TYPE "checks"."__delta_news_refused_record_npdgxuztij" AS ("digest" "pg_catalog"."bytea", "identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "line" bigint, "reason" smallint, "source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
 
 REVOKE ALL ON TYPE "checks"."__delta_news_refused_record_npdgxuztij" FROM PUBLIC;
+
+CREATE TYPE "checks"."__delta_olds_test_tally_dua4bttqym" AS ("source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "n" bigint);
+
+REVOKE ALL ON TYPE "checks"."__delta_olds_test_tally_dua4bttqym" FROM PUBLIC;
+
+CREATE TYPE "checks"."__delta_news_canonical_bedbaa_0792195_c_23_k6slijgwek" AS ("source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
+
+REVOKE ALL ON TYPE "checks"."__delta_news_canonical_bedbaa_0792195_c_23_k6slijgwek" FROM PUBLIC;
+
+CREATE TYPE "checks"."__delta_olds_canonical_bedbaa_0792195_c_23_xlstbyfs4s" AS ("source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8");
+
+REVOKE ALL ON TYPE "checks"."__delta_olds_canonical_bedbaa_0792195_c_23_xlstbyfs4s" FROM PUBLIC;
 
 CREATE OR REPLACE FUNCTION "checks"."__refuse"("state" "pg_catalog"."text", "constraint_name" "pg_catalog"."text", "detail" "pg_catalog"."text") RETURNS boolean
 LANGUAGE plpgsql VOLATILE PARALLEL SAFE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
@@ -169,64 +224,6 @@ END
 $$;
 
 REVOKE EXECUTE ON FUNCTION "checks"."__borrow"(bigint[], boolean[]) FROM PUBLIC;
-
-CREATE OR REPLACE FUNCTION "checks"."__require_serializable"() RETURNS "pg_catalog"."trigger"
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
-AS $$
-BEGIN
-  IF "pg_catalog"."current_setting"('transaction_isolation'::"pg_catalog"."text") <> 'serializable'::"pg_catalog"."text" THEN RAISE EXCEPTION 'a write to a grizzle table requires SERIALIZABLE' USING ERRCODE = 'invalid_transaction_state'::"pg_catalog"."text", SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME, HINT = 'write at SERIALIZABLE'::"pg_catalog"."text"; END IF;
-  RETURN NEW;
-END
-$$;
-
-REVOKE EXECUTE ON FUNCTION "checks"."__require_serializable"() FROM PUBLIC;
-
-CREATE TABLE "checks"."__ledger" (
-  "folder" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" NOT NULL,
-  "ordinal" integer NOT NULL,
-  "file" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" NOT NULL,
-  "source" "checks"."__sha256" NOT NULL,
-  "target" "checks"."__sha256" NOT NULL,
-  "files" integer NOT NULL,
-  "digest" "checks"."__sha256" NOT NULL,
-  CONSTRAINT "__ledger_pk" PRIMARY KEY ("folder", "ordinal"),
-  CONSTRAINT "__ledger_ordinal_check" CHECK (("ordinal" >= 0) IS TRUE),
-  CONSTRAINT "__ledger_files_check" CHECK (("files" >= 0) IS TRUE)
-);
-
-REVOKE ALL ON TABLE "checks"."__ledger" FROM PUBLIC;
-
-CREATE TRIGGER "__isolation"
-  BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE ON "checks"."__ledger"
-  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__require_serializable"();
-
-CREATE TABLE "checks"."__ledger_head" (
-  "head" boolean NOT NULL,
-  "folder" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" NOT NULL,
-  "target" "checks"."__sha256" NOT NULL,
-  "complete" boolean NOT NULL,
-  CONSTRAINT "__ledger_head_pk" PRIMARY KEY ("head"),
-  CONSTRAINT "__ledger_head_row_check" CHECK (("head") IS TRUE)
-);
-
-REVOKE ALL ON TABLE "checks"."__ledger_head" FROM PUBLIC;
-
-CREATE TRIGGER "__isolation"
-  BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE ON "checks"."__ledger_head"
-  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__require_serializable"();
-
-CREATE TABLE "checks"."__drift_proofs" (
-  "object" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" NOT NULL,
-  "ddl" "checks"."__sha256" NOT NULL,
-  "description" "checks"."__sha256" NOT NULL,
-  CONSTRAINT "__drift_proofs_pk" PRIMARY KEY ("object")
-);
-
-REVOKE ALL ON TABLE "checks"."__drift_proofs" FROM PUBLIC;
-
-CREATE TRIGGER "__isolation"
-  BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE ON "checks"."__drift_proofs"
-  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__require_serializable"();
 
 CREATE OR REPLACE FUNCTION "checks"."__snapshot_guard"("fingerprint" "pg_catalog"."text") RETURNS "pg_catalog"."void"
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = 'SEQ_SCAN(r3@r2) NO_GATHER(r3@r2)'

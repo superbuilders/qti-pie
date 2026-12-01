@@ -60,10 +60,11 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import * as gCompile from "@bjornpagen/grizzle/compile";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { clusterDatabase, loginConnection } from "@qti-pie/pantry/db/connection.ts";
+import { clusterDatabase, installationConnection } from "@qti-pie/pantry/db/connection.ts";
 import { publicationRowsOf } from "#ledger/publication.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import type { StudentAction, StudentCallFailed } from "@qti-pie/plan-budget/actions.ts";
@@ -97,7 +98,7 @@ import { endPartGraded } from "#ledger/grading/end.ts";
 import { rowsOf } from "#ledger/value-cells.ts";
 import { toBrowserReading } from "#ledger/sittings.ts";
 import { resultMigrations } from "#ledger/test/result-database.ts";
-import type { ResultSuite } from "#ledger/test/result-level.ts";
+import { ResultSuite } from "#ledger/test/result-level.ts";
 
 const { values } = parseArgs({
   options: {
@@ -109,9 +110,16 @@ const { values } = parseArgs({
   },
 });
 
-const suite = gRuntime.served<typeof ResultSuite>(
-  JSON.parse(readFileSync(path.join(resultMigrations, "qti/served/result_suite.json"), "utf-8")),
-  "result_suite",
+/**
+ * The suite's login, compiled with its workloads from the snapshot the run's `grizzle generate`
+ * drew (`compileServed`, as the served file beside it was), once, as the script starts.
+ */
+const suite = Effect.runSync(
+  gCompile.compileServed(
+    ResultSuite,
+    JSON.parse(readFileSync(path.join(resultMigrations, "qti/snapshot.json"), "utf-8")),
+    ResultSuite.workload,
+  ),
 );
 
 /**
@@ -172,8 +180,7 @@ const presentBarMs = 5;
 const DECISION = toDecisionSeed("7d3c2a4e-58b1-4f6a-9c0d-2b8e5f1a6c34");
 
 const layerOf = Effect.gen(function* layerOfSuite() {
-  const connectionOf = yield* loginConnection;
-  const connection = connectionOf(suite);
+  const connection = yield* installationConnection;
 
   return () =>
     gRuntime.DbLayer.make({

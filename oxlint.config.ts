@@ -559,9 +559,13 @@ const browserOnlyImports = [
  * import (`installations: () => import(...)`, grizzle f85914b2's `GrizzleConfig`), so that
  * migrate, drift, roles, uninstall and names load no schema and only generate, check and draft-key
  * import the module; a static import there would load every schema into each of those commands.
+ * And pantry's author layer imports the author login's served module, the one form grizzle serves a
+ * login in (grizzle b7ad3e46, R11), when the layer is built, so evaluating a production module
+ * parses none of its served file's megabytes (`src/db/layer.test.ts`).
  */
 const frameworkImports = [
   { file: "packages/checks/grizzle.config.ts", specifier: "#checks/installations.ts" },
+  { file: "packages/pantry/src/db/layer.ts", specifier: "#migrations/qti/served/author_app.ts" },
   {
     file: "packages/ledger/grizzle.result.config.ts",
     specifier: "#ledger/test/result-installations.ts",

@@ -5,15 +5,15 @@
  * generated from nothing into the package's scratch folder for each run (`pnpm run
  * result:generate`) and installed in a lane's result database (`#ledger/test/result-database.ts`),
  * both by the ledger's global setup, as the migration identity pantry's `QTI_PIE_PG_*` settings
- * name (pantry's `migrationConnectionNow`). It is the suite's alone and never deployed, so nothing
+ * name (pantry's `grizzleConnection`). It is the suite's alone and never deployed, so nothing
  * commits it.
  */
 import * as g from "@bjornpagen/grizzle";
-import { leaseNameBytes, migrationConnectionNow } from "@qti-pie/pantry/db/connection.ts";
+import { leaseNameBytes, grizzleConnection } from "@qti-pie/pantry/db/connection.ts";
 import { resultMigrations, resultSuffix } from "#ledger/test/result-database.ts";
 
 export default g.defineConfig({
-  connection: migrationConnectionNow,
+  connection: grizzleConnection,
   installations: () => import("#ledger/test/result-installations.ts"),
   migrations: resultMigrations,
   /**

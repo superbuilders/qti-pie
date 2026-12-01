@@ -1,12 +1,30 @@
 CREATE ROLE :"check_pulls__check_loader" LOGIN NOINHERIT;
 
+GRANT :"check_pulls__check_loader" TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
+
 CREATE ROLE :"check_pulls__check_reader" LOGIN NOINHERIT;
+
+GRANT :"check_pulls__check_reader" TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
 
 CREATE ROLE :"check_pulls__loader" NOLOGIN;
 
+GRANT :"check_pulls__loader" TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
+
 CREATE ROLE :"check_pulls__reader" NOLOGIN;
 
+GRANT :"check_pulls__reader" TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
+
+CREATE SCHEMA "__check_pulls";
+
 CREATE SCHEMA "__checks";
+
+CREATE VIEW "__check_pulls"."refusal_tally" ("source", "store", "n") AS
+SELECT "v9"."source", "v9"."store", "v9"."n"
+FROM "check_pulls"."__stored_psfxe5ptkj" AS "v9";
+
+CREATE VIEW "__check_pulls"."test_tally" ("source", "store", "n") AS
+SELECT "v10"."source", "v10"."store", "v10"."n"
+FROM "check_pulls"."__stored_vjzuycbz6k" AS "v10";
 
 CREATE VIEW "__checks"."pull" ("kind", "kind_name", "registry", "source", "store") AS
 SELECT "v1"."kind", ("checks"."__pull_kind_names_flgw5ugn3g"())["v1"."kind" + 1]::"pg_catalog"."text", "v1"."registry", "v1"."source", "v1"."store"
@@ -40,6 +58,14 @@ CREATE VIEW "__checks"."subject_gate" ("digest", "grade", "grade_name") AS
 SELECT "v8"."digest", "v8"."grade", ("checks"."__gate_grade_names_aptvx24adr"())["v8"."grade" + 1]::"pg_catalog"."text"
 FROM "checks"."subject_gate" AS "v8";
 
+CREATE VIEW "__checks"."__stored_sc77z6tcqu" ("source", "store") AS
+SELECT "v11"."source", "v11"."store"
+FROM "checks"."__stored_5ssib3e4s6" AS "v11";
+
+CREATE VIEW "__checks"."__stored_rirkhokz5i" ("source", "store") AS
+SELECT "v12"."source", "v12"."store"
+FROM "checks"."__stored_fu7gipidsa" AS "v12";
+
 GRANT :"check_pulls__loader" TO :"check_pulls__check_loader" WITH INHERIT FALSE, SET TRUE;
 
 GRANT :"check_pulls__reader" TO :"check_pulls__check_reader" WITH INHERIT FALSE, SET TRUE;
@@ -55,9 +81,9 @@ GRANT USAGE ON SCHEMA "checks" TO :"check_pulls__check_reader";
 GRANT EXECUTE ON FUNCTION "checks"."__snapshot_guard"("pg_catalog"."text") TO :"check_pulls__check_reader";
 
 SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
-GRANT USAGE ON SCHEMA "checks", "check_pulls", "__checks" TO :"check_pulls__loader";
+GRANT USAGE ON SCHEMA "checks", "check_pulls", "__checks", "__check_pulls" TO :"check_pulls__loader";
 
-GRANT SELECT ON TABLE "__checks"."pull", "__checks"."pull_done", "__checks"."pull_test", "__checks"."ran", "__checks"."refusal", "__checks"."refused_record", "__checks"."subject", "__checks"."subject_gate" TO :"check_pulls__loader";
+GRANT SELECT ON TABLE "__checks"."pull", "__checks"."pull_done", "__checks"."pull_test", "__checks"."ran", "__checks"."refusal", "__check_pulls"."refusal_tally", "__checks"."refused_record", "__checks"."subject", "__checks"."subject_gate", "__check_pulls"."test_tally", "__checks"."__stored_sc77z6tcqu", "__checks"."__stored_rirkhokz5i" TO :"check_pulls__loader";
 
 GRANT SELECT, INSERT ON TABLE "checks"."pull" TO :"check_pulls__loader";
 
@@ -82,9 +108,9 @@ GRANT EXECUTE ON FUNCTION "checks"."__borrow"(bigint[], boolean[]) TO :"check_pu
 GRANT EXECUTE ON FUNCTION "checks"."__constant_lsatdepoob"(), "checks"."__constant_pead3fiji3"(), "checks"."__constant_6nmxnxxdrw"(), "checks"."__text_digest_2x5x4iwe4m"("pg_catalog"."text"), "checks"."__check_names_ketpnmcchy"(), "checks"."__code_names_jqiwzuwdr7"(), "checks"."__gate_grade_names_aptvx24adr"(), "checks"."__pull_kind_names_flgw5ugn3g"(), "checks"."__record_refusal_names_ktliqvm2le"(), "checks"."__check_live_5s3pjckw3u"(), "checks"."__code_live_hixyerazhk"(), "checks"."__gate_grade_live_ecget4gpxy"(), "checks"."__pull_kind_live_7ukl653eoy"(), "checks"."__record_refusal_live_anmys5y4zp"(), "checks"."__row_2qrg5vvd6w"("pg_catalog"."text"), "checks"."__row_krajr6bahw"("checks"."check", "checks"."code"), "checks"."__row_4kaaiqgyvv"("pg_catalog"."text") TO :"check_pulls__loader";
 
 SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
-GRANT USAGE ON SCHEMA "checks", "check_pulls", "__checks" TO :"check_pulls__reader";
+GRANT USAGE ON SCHEMA "checks", "check_pulls", "__checks", "__check_pulls" TO :"check_pulls__reader";
 
-GRANT SELECT ON TABLE "__checks"."pull", "__checks"."pull_done", "__checks"."pull_test", "__checks"."ran", "__checks"."refusal", "__checks"."refused_record", "__checks"."subject", "__checks"."subject_gate" TO :"check_pulls__reader";
+GRANT SELECT ON TABLE "__checks"."pull", "__checks"."pull_done", "__checks"."pull_test", "__checks"."ran", "__checks"."refusal", "__check_pulls"."refusal_tally", "__checks"."refused_record", "__checks"."subject", "__checks"."subject_gate", "__check_pulls"."test_tally", "__checks"."__stored_sc77z6tcqu", "__checks"."__stored_rirkhokz5i" TO :"check_pulls__reader";
 
 GRANT EXECUTE ON FUNCTION "checks"."__refuse"("pg_catalog"."text", "pg_catalog"."text", "pg_catalog"."text") TO :"check_pulls__reader";
 
@@ -127,9 +153,9 @@ ALTER ROLE :"check_pulls__check_reader" SET lc_time = 'C.UTF-8';
 ALTER ROLE :"check_pulls__check_reader" SET plan_cache_mode = 'force_generic_plan';
 
 SELECT "pg_catalog"."pg_advisory_xact_lock"(5448515225636816524::bigint);
-REVOKE ALL ON SCHEMA "checks", "check_pulls", "__checks" FROM PUBLIC;
+REVOKE ALL ON SCHEMA "checks", "check_pulls", "__checks", "__check_pulls" FROM PUBLIC;
 
-REVOKE ALL ON TABLE "checks"."pull", "checks"."pull_done", "checks"."pull_test", "checks"."ran", "checks"."refusal", "checks"."refused_record", "checks"."subject", "checks"."subject_gate", "__checks"."pull", "__checks"."pull_done", "__checks"."pull_test", "__checks"."ran", "__checks"."refusal", "__checks"."refused_record", "__checks"."subject", "__checks"."subject_gate" FROM PUBLIC;
+REVOKE ALL ON TABLE "checks"."pull", "checks"."pull_done", "checks"."pull_test", "checks"."ran", "checks"."refusal", "checks"."refused_record", "checks"."subject", "checks"."subject_gate", "__checks"."pull", "__checks"."pull_done", "__checks"."pull_test", "__checks"."ran", "__checks"."refusal", "__check_pulls"."refusal_tally", "__checks"."refused_record", "__checks"."subject", "__checks"."subject_gate", "__check_pulls"."test_tally", "__checks"."__stored_sc77z6tcqu", "__checks"."__stored_rirkhokz5i" FROM PUBLIC;
 
 REVOKE ALL ON DOMAIN "checks"."__sha256", "checks"."check", "checks"."code", "checks"."gate_grade", "checks"."pull_kind", "checks"."record_refusal", "checks"."__text_sg6rzm6gb5", "checks"."__text_dnkyev2flm", "checks"."__text_ptbuuwsap2", "checks"."__text_4f7z5e2bd6", "checks"."__domain_azhscbpabj" FROM PUBLIC;
 
@@ -195,11 +221,21 @@ COMMENT ON DOMAIN "checks"."__text_sg6rzm6gb5" IS 'text domain of definition 879
 
 COMMENT ON DOMAIN "checks"."__text_ptbuuwsap2" IS 'text domain of definition ece49a89bc409a189bda33a6cb35eada597be269b9a42e9f3fc53b9120704c59';
 
+COMMENT ON TYPE "checks"."__delta_news_pull_cm3zdeusge" IS 'delta of news of Pull';
+
 COMMENT ON TYPE "checks"."__delta_news_pull_done_xmz5haq4bg" IS 'delta of news of PullDone';
 
 COMMENT ON TYPE "checks"."__delta_news_pull_test_tiglot3yc4" IS 'delta of news of PullTest';
 
+COMMENT ON TYPE "checks"."__delta_olds_refusal_tally_75ef4vvuv5" IS 'delta of olds of RefusalTally';
+
 COMMENT ON TYPE "checks"."__delta_news_refused_record_npdgxuztij" IS 'delta of news of RefusedRecord';
+
+COMMENT ON TYPE "checks"."__delta_olds_test_tally_dua4bttqym" IS 'delta of olds of TestTally';
+
+COMMENT ON TYPE "checks"."__delta_news_canonical_bedbaa_0792195_c_23_k6slijgwek" IS 'delta of news of __canonical_bedbaa0792195c23';
+
+COMMENT ON TYPE "checks"."__delta_olds_canonical_bedbaa_0792195_c_23_xlstbyfs4s" IS 'delta of olds of __canonical_bedbaa0792195c23';
 
 COMMENT ON CONSTRAINT "__pull_pk_n7ucsbbm5f" ON "checks"."pull" IS 'primary key of Pull';
 
@@ -237,6 +273,22 @@ COMMENT ON CONSTRAINT "__refused_record_fk_store_source_j4zacjx3rl" ON "checks".
 
 COMMENT ON CONSTRAINT "__subject_gate_fk_digest_uphsomfkue" ON "checks"."subject_gate" IS 'foreign key SubjectGate(digest) to Subject(digest)';
 
+COMMENT ON TABLE "check_pulls"."__stored_psfxe5ptkj" IS 'stored canonical relation 890cb9b8be99cddfd586be2627ed4d2e97eeabb51b25e059cc9d54f7f97e65cd';
+
+COMMENT ON CONSTRAINT "__refusal_tally_key_source_store_qhw73hij67" ON "check_pulls"."__stored_psfxe5ptkj" IS 'key RefusalTally(source, store)';
+
+COMMENT ON TABLE "check_pulls"."__stored_vjzuycbz6k" IS 'stored canonical relation ab0dec21fd8f6dab506a970b4777139b16fdcfaea4e36de44b0a2d204cc90b43';
+
+COMMENT ON CONSTRAINT "__test_tally_key_source_store_reec7khtp5" ON "check_pulls"."__stored_vjzuycbz6k" IS 'key TestTally(source, store)';
+
+COMMENT ON TABLE "checks"."__stored_5ssib3e4s6" IS 'stored canonical relation bedbaa0792195c232dac81e551423c2e8e6eab8681966bba8d7e014c18f66656';
+
+COMMENT ON CONSTRAINT "__canonical_bedbaa_0792195_c_23_key_source_store_7aprp3knmo" ON "checks"."__stored_5ssib3e4s6" IS 'key __canonical_bedbaa0792195c23(source, store)';
+
+COMMENT ON TABLE "checks"."__stored_fu7gipidsa" IS 'stored canonical relation c21a7ebf9325935926c2573db6fb0eaa6329e4dd881427f2bafa9374c9c6ba9e';
+
+COMMENT ON CONSTRAINT "__canonical_c_21_a_7_ebf_93259359_key_source_store_oawdp24chx" ON "checks"."__stored_fu7gipidsa" IS 'key __canonical_c21a7ebf93259359(source, store)';
+
 COMMENT ON INDEX "checks"."__pull_ix_kind_store_source_niwvtyfh3q" IS 'btree index Pull(kind, store, source)';
 
 COMMENT ON INDEX "checks"."__pull_test_ix_digest_registry_test_r7csyhpbgw" IS 'btree index PullTest(digest, registry, test)';
@@ -247,21 +299,49 @@ COMMENT ON INDEX "checks"."__pull_test_ix_store_test_source_p4vzsrmytn" IS 'btre
 
 COMMENT ON INDEX "checks"."__refused_record_ix_store_digest_source_pr42vtu6z5" IS 'btree index RefusedRecord(store, digest, source)';
 
-COMMENT ON FUNCTION "checks"."__judge_pull_done_in_refusal_tally_64mhrwppvp"("checks"."__delta_news_pull_done_xmz5haq4bg"[], "checks"."__delta_news_refused_record_npdgxuztij"[]) IS 'the rule judge''s block of rule PullDone(store, source, refused) in RefusalTally(store, source, n) over its units';
+COMMENT ON FUNCTION "checks"."__judge_pull_done_in_refusal_tally_dqe73ga5wg"("checks"."__delta_news_pull_done_xmz5haq4bg"[], "checks"."__delta_olds_refusal_tally_75ef4vvuv5"[]) IS 'the rule judge''s block of rule PullDone(store, source, refused) in RefusalTally(store, source, n) over its units';
 
-COMMENT ON FUNCTION "checks"."__judge_pull_done_in_test_tally_nypmfnbnvj"("checks"."__delta_news_pull_done_xmz5haq4bg"[], "checks"."__delta_news_pull_test_tiglot3yc4"[]) IS 'the rule judge''s block of rule PullDone(store, source, tests) in TestTally(store, source, n) over its units';
+COMMENT ON FUNCTION "checks"."__judge_pull_done_in_test_tally_h2thz43ha6"("checks"."__delta_news_pull_done_xmz5haq4bg"[], "checks"."__delta_olds_test_tally_dua4bttqym"[]) IS 'the rule judge''s block of rule PullDone(store, source, tests) in TestTally(store, source, n) over its units';
 
-COMMENT ON FUNCTION "checks"."__judge_pull_done_6mtlxmfhhh"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of PullDone and the relations its rules join it to';
+COMMENT ON FUNCTION "checks"."__judge_pull_done_xvmyrx6k3l"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of PullDone and the relations its rules join it to';
 
-COMMENT ON TABLE "checks"."__judge_log_mlztercnpe" IS 'the rule judge''s log of schema Checks';
+COMMENT ON FUNCTION "checks"."__judge_net_pull_3wmsavcrqq"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of Pull the rule judge''s parts read';
 
-COMMENT ON CONSTRAINT "__judge_slot_hrtwcyknym" ON "checks"."__judge_log_mlztercnpe" IS 'the slot of the rule judge''s log of schema Checks';
+COMMENT ON FUNCTION "checks"."__judge_net_pull_done_7yorvc7qc5"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of PullDone the rule judge''s parts read';
+
+COMMENT ON FUNCTION "checks"."__upkeep_refusal_tally_czsppbxg33"("checks"."__delta_news_pull_cm3zdeusge"[], "checks"."__delta_news_refused_record_npdgxuztij"[]) IS 'the rule judge''s upkeep of stored relation RefusalTally';
+
+COMMENT ON FUNCTION "checks"."__upkeep_test_tally_2oscimxthy"("checks"."__delta_news_pull_cm3zdeusge"[], "checks"."__delta_news_pull_test_tiglot3yc4"[]) IS 'the rule judge''s upkeep of stored relation TestTally';
+
+COMMENT ON FUNCTION "checks"."__judge_pull_orkg5ggswc"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of Pull and the relations they read beside it';
+
+COMMENT ON FUNCTION "checks"."__upkeep_canonical_bedbaa_0792195_c_23_vqyw7j37mv"("checks"."__delta_news_pull_done_xmz5haq4bg"[]) IS 'the rule judge''s upkeep of stored relation __canonical_bedbaa0792195c23: the facts a write gains';
+
+COMMENT ON FUNCTION "checks"."__judge_pull_done_okxnv2ohdd"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of PullDone and the relations they read beside it';
+
+COMMENT ON FUNCTION "checks"."__upkeep_canonical_c_21_a_7_ebf_93259359_ozjxlx3kqv"("checks"."__delta_news_pull_cm3zdeusge"[], "checks"."__delta_olds_canonical_bedbaa_0792195_c_23_xlstbyfs4s"[]) IS 'the rule judge''s upkeep of stored relation __canonical_c21a7ebf93259359: the facts a write gains';
+
+COMMENT ON FUNCTION "checks"."__upkeep_canonical_c_21_a_7_ebf_93259359_ed4mrywcx6"("checks"."__delta_news_canonical_bedbaa_0792195_c_23_k6slijgwek"[]) IS 'the rule judge''s upkeep of stored relation __canonical_c21a7ebf93259359: the facts a write withdraws';
+
+COMMENT ON FUNCTION "checks"."__judge_pull_5jixpaj2au"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of Pull and the relations they read beside it';
+
+COMMENT ON TABLE "checks"."__judge_log_qq44cakm4v" IS 'the rule judge''s log of schema Checks';
+
+COMMENT ON CONSTRAINT "__judge_slot_ywqfnc5bnl" ON "checks"."__judge_log_qq44cakm4v" IS 'the slot of the rule judge''s log of schema Checks';
+
+COMMENT ON FUNCTION "checks"."__capture_pull_urc7ifqg55"() IS 'rule capture of Pull';
 
 COMMENT ON FUNCTION "checks"."__capture_pull_done_mevwshopam"() IS 'rule capture of PullDone';
 
 COMMENT ON FUNCTION "checks"."__capture_pull_test_vxmcgrrqmc"() IS 'rule capture of PullTest';
 
+COMMENT ON FUNCTION "checks"."__capture_refusal_tally_k4vu7kwnn3"() IS 'rule capture of RefusalTally';
+
 COMMENT ON FUNCTION "checks"."__capture_refused_record_txwsmzhkwk"() IS 'rule capture of RefusedRecord';
+
+COMMENT ON FUNCTION "checks"."__capture_test_tally_jssznuwx6p"() IS 'rule capture of TestTally';
+
+COMMENT ON FUNCTION "checks"."__capture_canonical_bedbaa_0792195_c_23_hpl53fwi3i"() IS 'rule capture of __canonical_bedbaa0792195c23';
 
 COMMENT ON FUNCTION "checks"."__immutable_pull_ahi7lf2aks"() IS 'immutability guard of Pull';
 
@@ -278,3 +358,7 @@ COMMENT ON FUNCTION "checks"."__immutable_refused_record_mmc332er2k"() IS 'immut
 COMMENT ON FUNCTION "checks"."__immutable_subject_iprmbj7rm2"() IS 'immutability guard of Subject';
 
 COMMENT ON FUNCTION "checks"."__immutable_subject_gate_fkus53q6uy"() IS 'immutability guard of SubjectGate';
+
+COMMENT ON VIEW "__checks"."__stored_sc77z6tcqu" IS 'whole view of stored canonical relation bedbaa0792195c232dac81e551423c2e8e6eab8681966bba8d7e014c18f66656';
+
+COMMENT ON VIEW "__checks"."__stored_rirkhokz5i" IS 'whole view of stored canonical relation c21a7ebf9325935926c2573db6fb0eaa6329e4dd881427f2bafa9374c9c6ba9e';

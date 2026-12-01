@@ -10,9 +10,15 @@ FROM (VALUES ('http://www.imsglobal.org/xsd/imsqtiasi_v3p0'::"pg_catalog"."text"
 
 CREATE ROLE :"qti_queries__author" NOLOGIN;
 
+GRANT :"qti_queries__author" TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
+
 CREATE ROLE :"qti_queries__author_app" LOGIN NOINHERIT;
 
+GRANT :"qti_queries__author_app" TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
+
 CREATE ROLE :"__live_lxch3umxkh" LOGIN NOINHERIT;
+
+GRANT :"__live_lxch3umxkh" TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
 
 CREATE SCHEMA "__qti";
 
@@ -7792,249 +7798,489 @@ COMMENT ON FUNCTION "qti"."__judge_named_declaration_key_package_path_zokuyzr5pg
 
 COMMENT ON FUNCTION "qti"."__judge_test_reading_key_package_assembly_path_start_absgnjzxmc"("qti"."__delta_news_canonical_40_d_6337_ee_3_a_7_d_310_wnvvfmu5z5"[], "qti"."__delta_olds_canonical_40_d_6337_ee_3_a_7_d_310_hwopsos2qv"[]) IS 'the rule judge''s block of rule key TestReading(package, assembly, path, start, attribute) over its units';
 
-COMMENT ON FUNCTION "qti"."__judge_apply_argument_zu5z4lmuds"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ApplyArgument and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_apply_argument_zu5z4lmuds"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ApplyArgument and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_apply_argument_pair_tatoo4msfm"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ApplyArgumentPair and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_apply_argument_pair_tatoo4msfm"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ApplyArgumentPair and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_arity_floor_blzish5b6x"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ArityFloor and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_arity_floor_blzish5b6x"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ArityFloor and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_assembled_catalog_d5tb5kqrcx"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of AssembledCatalog and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_assembled_catalog_d5tb5kqrcx"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of AssembledCatalog and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_assembled_document_le2w2xuskv"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of AssembledDocument and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_assembled_document_le2w2xuskv"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of AssembledDocument and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_assembled_id_kowyghemja"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of AssembledId and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_assembled_id_kowyghemja"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of AssembledId and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_assembled_replaceable_dezganpwch"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of AssembledReplaceable and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_assembled_replaceable_dezganpwch"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of AssembledReplaceable and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_attribute_t7wa5qmzmt"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of Attribute and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_attribute_t7wa5qmzmt"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of Attribute and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_binding_base_type_node_j7jtp3kojb"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of BindingBaseTypeNode and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_binding_base_type_node_j7jtp3kojb"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of BindingBaseTypeNode and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_binding_cardinality_node_dyonmmzoma"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of BindingCardinalityNode and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_binding_cardinality_node_dyonmmzoma"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of BindingCardinalityNode and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_binding_name_rmnaqshkev"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of BindingName and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_binding_name_rmnaqshkev"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of BindingName and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_bound_variable_q3od7mnega"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of BoundVariable and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_bound_variable_q3od7mnega"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of BoundVariable and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_bounded_selection_wezuh6ckyj"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of BoundedSelection and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_bounded_selection_wezuh6ckyj"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of BoundedSelection and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_branch_resolution_i2mnqqpdgh"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of BranchResolution and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_branch_resolution_i2mnqqpdgh"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of BranchResolution and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_candidate_path_vrlc4v6ztd"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of CandidatePath and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_candidate_path_vrlc4v6ztd"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of CandidatePath and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_catalog_id_kmmblhao3l"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of CatalogId and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_catalog_id_kmmblhao3l"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of CatalogId and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_catalog_scope_node_bwdltzjvte"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of CatalogScopeNode and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_catalog_scope_node_bwdltzjvte"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of CatalogScopeNode and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_cell_child_5c7lezqxmo"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of CellChild and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_cell_child_5c7lezqxmo"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of CellChild and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_cell_leaf_ionc7zeu7x"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of CellLeaf and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_cell_leaf_ionc7zeu7x"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of CellLeaf and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_cell_token_xaiqitnhtx"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of CellToken and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_cell_token_xaiqitnhtx"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of CellToken and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_choice_interaction_ctq2wu2mvi"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ChoiceInteraction and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_choice_interaction_ctq2wu2mvi"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ChoiceInteraction and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_choice_node_gu6lsnqrdu"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ChoiceNode and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_choice_node_gu6lsnqrdu"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ChoiceNode and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_choice_or_hottext_ifxnklxz7a"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ChoiceOrHottext and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_choice_or_hottext_ifxnklxz7a"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ChoiceOrHottext and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_cn_count_kgkdabnthj"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of CnCount and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_cn_count_kgkdabnthj"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of CnCount and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_cn_count_y63emqkrvw"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of CnCount and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_cn_count_y63emqkrvw"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of CnCount and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_comment_3agocivffn"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of Comment and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_comment_3agocivffn"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of Comment and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_context_ref_lsylxyi5u2"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ContextRef and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_context_ref_lsylxyi5u2"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ContextRef and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_count_bound_3uqbsrvhut"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of CountBound and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_count_bound_3uqbsrvhut"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of CountBound and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_count_bound_node_nvsiwths6d"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of CountBoundNode and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_count_bound_node_nvsiwths6d"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of CountBoundNode and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_data_ssml_xf44r4k24l"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of DataSsml and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_data_ssml_xf44r4k24l"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of DataSsml and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_declaration_cardinality_emduzol3qe"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of DeclarationCardinality and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_declaration_cardinality_emduzol3qe"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of DeclarationCardinality and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_declaration_table_w3lija2xb4"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of DeclarationTable and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_declaration_table_w3lija2xb4"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of DeclarationTable and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_dependency_dsakvmj63f"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of Dependency and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_dependency_dsakvmj63f"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of Dependency and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_described_assembled_lang_2kxkpuvjaa"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of DescribedAssembledLang and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_described_assembled_lang_2kxkpuvjaa"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of DescribedAssembledLang and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_doctype_y2urvxlnk3"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of Doctype and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_doctype_y2urvxlnk3"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of Doctype and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_document_xv7zy3qnhv"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of Document and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_document_xv7zy3qnhv"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of Document and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_document_id_3hcoftrqrr"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of DocumentId and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_document_id_3hcoftrqrr"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of DocumentId and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_entry_xa3hlsfhs3"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of Entry and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_entry_xa3hlsfhs3"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of Entry and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_expression_attribute_a5fcpd6dew"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ExpressionAttribute and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_expression_attribute_a5fcpd6dew"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ExpressionAttribute and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_expression_node_a7m46hzejw"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ExpressionNode and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_expression_node_a7m46hzejw"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ExpressionNode and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_file_m77zbswrj2"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of File and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_file_m77zbswrj2"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of File and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_file_outside_zqyhfgxrfa"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of FileOutside and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_file_outside_zqyhfgxrfa"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of FileOutside and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_file_path_75c7pch7nn"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of FilePath and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_file_path_75c7pch7nn"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of FilePath and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_filtered_section_bfvvrd5gjk"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of FilteredSection and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_filtered_section_bfvvrd5gjk"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of FilteredSection and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_forbidden_resource_type_jqoqgukoho"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ForbiddenResourceType and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_forbidden_resource_type_jqoqgukoho"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ForbiddenResourceType and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_forward_branch_rule_vsufcpqs3t"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ForwardBranchRule and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_forward_branch_rule_vsufcpqs3t"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ForwardBranchRule and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_head_document_av6tiystwj"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of HeadDocument and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_head_document_av6tiystwj"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of HeadDocument and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_head_document_uerwmkc5dw"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of HeadDocument and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_head_document_uerwmkc5dw"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of HeadDocument and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_head_qualifier_pair_vrmsv74e6a"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of HeadQualifierPair and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_head_qualifier_pair_vrmsv74e6a"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of HeadQualifierPair and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_hottext_4q32pe52ch"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of Hottext and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_hottext_4q32pe52ch"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of Hottext and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_hottext_node_kbvfrqk6cb"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of HottextNode and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_hottext_node_kbvfrqk6cb"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of HottextNode and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_id_binding_epirffczsg"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of IdBinding and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_id_binding_epirffczsg"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of IdBinding and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_id_value_k3rsxvjqnz"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of IdValue and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_id_value_k3rsxvjqnz"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of IdValue and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_interaction_attribute_agwpmyu5xt"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of InteractionAttribute and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_interaction_attribute_agwpmyu5xt"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of InteractionAttribute and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_interaction_node_q2wnnzks6f"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of InteractionNode and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_interaction_node_q2wnnzks6f"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of InteractionNode and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_item_ref_document_tbr67qf67p"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ItemRefDocument and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_item_ref_document_tbr67qf67p"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ItemRefDocument and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_item_ref_href_xaen2a5psy"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ItemRefHref and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_item_ref_href_xaen2a5psy"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ItemRefHref and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_item_ref_table_rfyf56lbmp"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ItemRefTable and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_item_ref_table_rfyf56lbmp"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ItemRefTable and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_item_ref_target_xb7hgmxzof"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ItemRefTarget and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_item_ref_target_xb7hgmxzof"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ItemRefTarget and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_item_scoped_reading_xnlebbgar4"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ItemScopedReading and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_item_scoped_reading_xnlebbgar4"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ItemScopedReading and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_label_use_kngplo6b3g"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of LabelUse and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_label_use_kngplo6b3g"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of LabelUse and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_least_count_node_hieekh6tsu"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of LeastCountNode and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_least_count_node_hieekh6tsu"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of LeastCountNode and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_listed_identifier_fkrr4fpl5y"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ListedIdentifier and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_listed_identifier_fkrr4fpl5y"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ListedIdentifier and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_listed_title_57qow2nc47"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ListedTitle and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_listed_title_57qow2nc47"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ListedTitle and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_mapping_base_type_bc7q6b7hmb"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of MappingBaseType and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_mapping_base_type_bc7q6b7hmb"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of MappingBaseType and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_math_action_vkzbuihmpg"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of MathAction and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_math_action_vkzbuihmpg"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of MathAction and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_math_align_scope_crq6dywqql"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of MathAlignScope and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_math_align_scope_crq6dywqql"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of MathAlignScope and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_math_cell_tth4up5gy5"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of MathCell and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_math_cell_tth4up5gy5"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of MathCell and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_math_rank_node_gwnjd2bk72"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of MathRankNode and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_math_rank_node_gwnjd2bk72"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of MathRankNode and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_media_sisae4acoi"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of Media and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_media_sisae4acoi"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of Media and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_most_count_node_um3awuikry"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of MostCountNode and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_most_count_node_um3awuikry"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of MostCountNode and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_named_47brb43mdz"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of Named and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_named_47brb43mdz"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of Named and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_named_item_ref_2nmd2luchq"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of NamedItemRef and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_named_item_ref_2nmd2luchq"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of NamedItemRef and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_node_c6b3n44e4f"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of Node and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_node_c6b3n44e4f"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of Node and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_open_attribute_dhewn74a2r"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of OpenAttribute and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_open_attribute_dhewn74a2r"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of OpenAttribute and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_open_name_node_xlthqxf5aw"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of OpenNameNode and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_open_name_node_xlthqxf5aw"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of OpenNameNode and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_operand_of_js4ylc74mb"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of OperandOf and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_operand_of_js4ylc74mb"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of OperandOf and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_packaged_template_default_xruzjnzhim"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of PackagedTemplateDefault and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_packaged_template_default_xruzjnzhim"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of PackagedTemplateDefault and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_pci_module_form_s3mmn6ubc7"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of PciModuleForm and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_pci_module_form_s3mmn6ubc7"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of PciModuleForm and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_pi_5mj7dey5nf"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of Pi and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_pi_5mj7dey5nf"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of Pi and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_placed_binding_base_type_node_dhculaxauk"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of PlacedBindingBaseTypeNode and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_placed_binding_base_type_node_dhculaxauk"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of PlacedBindingBaseTypeNode and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_placed_binding_cardinality_node_f5e2pzdev7"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of PlacedBindingCardinalityNode and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_placed_binding_cardinality_node_f5e2pzdev7"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of PlacedBindingCardinalityNode and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_placed_expression_pnieqlourk"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of PlacedExpression and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_placed_expression_pnieqlourk"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of PlacedExpression and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_placed_expression_site_xvh726ogcw"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of PlacedExpressionSite and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_placed_expression_site_xvh726ogcw"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of PlacedExpressionSite and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_placed_include_path_tlcffljsig"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of PlacedIncludePath and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_placed_include_path_tlcffljsig"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of PlacedIncludePath and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_placed_math_rank_node_ljf7efonfn"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of PlacedMathRankNode and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_placed_math_rank_node_ljf7efonfn"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of PlacedMathRankNode and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_placed_reference_site_bcm6zlrjfe"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of PlacedReferenceSite and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_placed_reference_site_bcm6zlrjfe"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of PlacedReferenceSite and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_placed_test_reference_jeygspjj2s"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of PlacedTestReference and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_placed_test_reference_jeygspjj2s"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of PlacedTestReference and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_placed_variable_declaration_ilw342rchn"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of PlacedVariableDeclaration and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_placed_variable_declaration_ilw342rchn"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of PlacedVariableDeclaration and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_prefixed_declaration_y7ftcl2d4d"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of PrefixedDeclaration and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_prefixed_declaration_y7ftcl2d4d"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of PrefixedDeclaration and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_processing_node_ntnbzsszne"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ProcessingNode and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_processing_node_ntnbzsszne"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ProcessingNode and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_read_include_3fglwjjtku"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ReadInclude and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_read_include_3fglwjjtku"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ReadInclude and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_read_include_scwcgse3go"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ReadInclude and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_read_include_scwcgse3go"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ReadInclude and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_record_set_value_vikzzcnicg"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of RecordSetValue and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_record_set_value_vikzzcnicg"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of RecordSetValue and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_reference_ss4opbgcof"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of Reference and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_reference_ss4opbgcof"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of Reference and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_reference_path_nmykrxxdot"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ReferencePath and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_reference_path_nmykrxxdot"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ReferencePath and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_required_parts_s6ss5ud3qq"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of RequiredParts and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_required_parts_s6ss5ud3qq"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of RequiredParts and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_required_ssml_property_ztkewtx3c7"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of RequiredSsmlProperty and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_required_ssml_property_ztkewtx3c7"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of RequiredSsmlProperty and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_resource_document_y6mdlojfdw"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ResourceDocument and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_resource_document_y6mdlojfdw"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ResourceDocument and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_resource_file_document_kszuue6nhp"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ResourceFileDocument and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_resource_file_document_kszuue6nhp"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ResourceFileDocument and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_resource_file_outside_nmlv2pivto"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ResourceFileOutside and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_resource_file_outside_nmlv2pivto"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ResourceFileOutside and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_resource_file_path_f74tyil645"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ResourceFilePath and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_resource_file_path_f74tyil645"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ResourceFilePath and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_scope_node_bqvbxu2z4e"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ScopeNode and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_scope_node_bqvbxu2z4e"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ScopeNode and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_share_fragment_6qbojqo2ey"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ShareFragment and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_share_fragment_6qbojqo2ey"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ShareFragment and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_share_source_widleeamwy"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ShareSource and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_share_source_widleeamwy"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of ShareSource and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_site_path_sxew6hxhx4"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of SitePath and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_site_path_sxew6hxhx4"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of SitePath and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_site_target_dimerqv34z"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of SiteTarget and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_site_target_dimerqv34z"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of SiteTarget and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_sole_reading_femweo3wrz"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of SoleReading and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_sole_reading_femweo3wrz"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of SoleReading and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_srcset_pexsyvegmm"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of Srcset and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_srcset_pexsyvegmm"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of Srcset and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_srcset_candidate_j6aqnv6p4h"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of SrcsetCandidate and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_srcset_candidate_j6aqnv6p4h"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of SrcsetCandidate and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_ssml_scope_node_mhpzvn33ks"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of SsmlScopeNode and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_ssml_scope_node_mhpzvn33ks"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of SsmlScopeNode and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_ssml_value_gjkwf2qfq6"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of SsmlValue and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_ssml_value_gjkwf2qfq6"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of SsmlValue and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_structure_naming_pynbsgskpk"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of StructureNaming and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_structure_naming_pynbsgskpk"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of StructureNaming and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_text_reference_3hjbbddmv2"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of TextReference and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_text_reference_3hjbbddmv2"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of TextReference and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_text_reference_path_cpnsunax6r"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of TextReferencePath and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_text_reference_path_cpnsunax6r"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of TextReferencePath and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_typed_path_t3fgislgys"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of TypedPath and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_typed_path_t3fgislgys"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of TypedPath and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_unread_type_href_2p6bo6lzyv"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of UnreadTypeHref and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_unread_type_href_2p6bo6lzyv"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of UnreadTypeHref and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_variable_ref_node_2xupnfw7jy"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of VariableRefNode and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_variable_ref_node_2xupnfw7jy"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of VariableRefNode and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_weighted_variable_53s5csxrjj"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of WeightedVariable and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_weighted_variable_53s5csxrjj"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of WeightedVariable and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_5_c_62_b_8_eece_61_a_4_ee_hpgsq3mcym"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of __canonical_5c62b8eece61a4ee and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_canonical_5_c_62_b_8_eece_61_a_4_ee_hpgsq3mcym"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of __canonical_5c62b8eece61a4ee and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_7308_b_4_e_6_c_618_e_85_c_nlpobam5qo"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of __canonical_7308b4e6c618e85c and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_canonical_7308_b_4_e_6_c_618_e_85_c_nlpobam5qo"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of __canonical_7308b4e6c618e85c and the relations its rules join it to';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_dcddb_45_a_45_e_05_c_6_f_seo6dsmvgd"("pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of __canonical_dcddb45a45e05c6f and the relations its rules join it to';
+COMMENT ON FUNCTION "qti"."__judge_canonical_dcddb_45_a_45_e_05_c_6_f_seo6dsmvgd"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the rule judge of the deltas of __canonical_dcddb45a45e05c6f and the relations its rules join it to';
+
+COMMENT ON FUNCTION "qti"."__judge_net_assembled_document_u5bcxcqhxl"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of AssembledDocument the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_assembled_replaceable_4fus77xxhg"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of AssembledReplaceable the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_attribute_kipnjmhbsg"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of Attribute the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_bound_variable_zhpgmgskyr"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of BoundVariable the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_branch_resolution_wetd7ylbvc"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of BranchResolution the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_catalog_id_bd56k35rol"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of CatalogId the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_cell_leaf_6dkbw6jnou"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of CellLeaf the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_choice_6pvonw4q5i"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of Choice the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_choice_interaction_nqv6g3loaf"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of ChoiceInteraction the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_choice_node_23p633vzgb"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of ChoiceNode the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_choice_or_hottext_srtgld3de7"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of ChoiceOrHottext the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_cn_count_fecdpy5c2l"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of CnCount the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_count_bound_mvkicahocp"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of CountBound the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_declaration_cardinality_i5yfbmylpa"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of DeclarationCardinality the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_declaration_name_seztwxza27"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of DeclarationName the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_dependency_vbexm5br4f"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of Dependency the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_document_rxodbwxgw6"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of Document the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_document_id_hpm4n3ox6t"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of DocumentId the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_expression_376jskakuo"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of Expression the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_expression_operand_c2aaysqnwu"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of ExpressionOperand the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_feedback_ref_l4kwvfye3e"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of FeedbackRef the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_file_mfdrioroer"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of File the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_file_outside_akcc556pnd"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of FileOutside the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_file_path_st43zbr5qe"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of FilePath the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_fragment_feedback_ref_mjbnkqztnx"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of FragmentFeedbackRef the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_fragment_printed_ref_qmqnpqmbld"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of FragmentPrintedRef the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_fragment_template_ref_yy4isokoha"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of FragmentTemplateRef the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_head_document_cquzcewa7c"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of HeadDocument the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_hottext_6a2qzzi2bd"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of Hottext the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_id_value_6hkrzhylnx"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of IdValue the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_idref_target_fs5txq6hfm"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of IdrefTarget the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_instance_3trf66grsf"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of Instance the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_interaction_attribute_kgqt6jord6"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of InteractionAttribute the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_interaction_node_ynlcdigmgl"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of InteractionNode the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_item_mapping_efa55ir52p"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of ItemMapping the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_item_ref_document_mbfbwa4snp"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of ItemRefDocument the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_item_ref_href_fx25abkhpu"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of ItemRefHref the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_item_ref_target_bypav6fggm"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of ItemRefTarget the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_lang_value_dg34vghzvd"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of LangValue the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_least_count_suheonx4no"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of LeastCount the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_least_count_node_bkxnavkarm"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of LeastCountNode the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_link_reading_cufxsznzp3"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of LinkReading the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_link_scope_mfbswddxcz"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of LinkScope the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_mastery_value_xcxoxrzimd"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of MasteryValue the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_math_action_jb7xgzuqpg"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of MathAction the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_math_align_scope_3l644w5534"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of MathAlignScope the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_most_count_pwpgnx7n5c"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of MostCount the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_most_count_node_4vue3afaqb"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of MostCountNode the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_named_j3lzp43qnr"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of Named the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_node_wmpbdktb73"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of Node the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_numbered_reading_vd6wlzn3sr"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of NumberedReading the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_operand_of_e3rzkrswnq"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of OperandOf the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_placed_binding_pby46fnemp"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of PlacedBinding the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_placed_choice_qioyvzix6a"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of PlacedChoice the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_placed_choice_or_hottext_h6pbcniw3b"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of PlacedChoiceOrHottext the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_placed_expression_yfmkgbnky3"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of PlacedExpression the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_placed_expression_site_i62cpcs7xn"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of PlacedExpressionSite the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_placed_filter_jhrpw7hols"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of PlacedFilter the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_placed_hottext_lhqhnrxh35"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of PlacedHottext the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_placed_id_vxffzcjdvz"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of PlacedId the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_placed_reference_site_vvksuwgbaj"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of PlacedReferenceSite the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_placed_share_target_mqfwetgpay"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of PlacedShareTarget the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_placed_test_reference_4kn2auzc5g"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of PlacedTestReference the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_placed_variable_ref_7widm72vro"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of PlacedVariableRef the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_placed_variable_ref_declaration_skozm3oemj"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of PlacedVariableRefDeclaration the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_placed_variable_ref_node_dwrbdptoe5"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of PlacedVariableRefNode the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_printed_variable_ref_fjrvmqgqwv"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of PrintedVariableRef the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_read_include_vqdb25rvpc"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of ReadInclude the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_record_node_gt4prnkzrr"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of RecordNode the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_reference_6hfsj2ylaq"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of Reference the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_reference_path_567tyihuhx"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of ReferencePath the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_required_parts_dt6w6rav6j"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of RequiredParts the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_resolved_branch_rule_h3hsdcsi4y"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of ResolvedBranchRule the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_resource_document_t5x4auszl3"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of ResourceDocument the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_resource_href_rpfb4wogru"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of ResourceHref the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_resource_href_path_h7rrpb3z4x"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of ResourceHrefPath the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_scope_node_tenj35fhgb"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of ScopeNode the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_section_replacement_s2y6ffuzvm"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of SectionReplacement the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_section_selection_4v35jqw27q"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of SectionSelection the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_section_shuffle_4nmethx5cs"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of SectionShuffle the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_share_fragment_gu2u6nalx7"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of ShareFragment the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_share_source_f2gd7sq54j"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of ShareSource the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_share_target_vxatsst7yq"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of ShareTarget the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_site_ugo64zvsn3"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of Site the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_site_path_52wi2ghud6"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of SitePath the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_site_target_ajhcjsa6zf"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of SiteTarget the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_sole_reading_hzxe4nuyu4"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of SoleReading the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_ssml_value_mwcqsnocph"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of SsmlValue the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_structure_node_l4dgvy2wd7"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of StructureNode the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_template_ref_6fq654dxck"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of TemplateRef the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_test_identifier_dr4y6lnanq"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of TestIdentifier the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_test_root_gdrcbx4tgz"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of TestRoot the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_text_reference_4cibicl7do"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of TextReference the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_typed_declaration_name_a44wksd76w"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of TypedDeclarationName the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_typed_path_s7cgd5zgd6"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of TypedPath the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_variable_mapping_7rvhomlgaa"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of VariableMapping the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_variable_ref_5tvm5ps4u5"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of VariableRef the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_canonical_0282_b_342170394_dd_hpm3f5taim"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of __canonical_0282b342170394dd the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_canonical_0_c_3_f_65_c_379_c_5_b_39_b_bvselxnugr"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of __canonical_0c3f65c379c5b39b the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_canonical_40_d_6337_ee_3_a_7_d_310_u37njzrihp"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of __canonical_40d6337ee3a7d310 the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_canonical_426957_ebe_937_a_956_72hohksgk4"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of __canonical_426957ebe937a956 the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_canonical_4_b_3_beb_45_b_390_e_03_e_itadnczmql"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of __canonical_4b3beb45b390e03e the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_canonical_567_f_12_c_6_c_286_ea_90_tukearpaax"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of __canonical_567f12c6c286ea90 the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_canonical_5749648_c_83_e_02252_sezqzij7bb"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of __canonical_5749648c83e02252 the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_canonical_57913384611_e_9_ddc_ynchurjaly"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of __canonical_57913384611e9ddc the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_canonical_5_c_62_b_8_eece_61_a_4_ee_bbtn5ccj2r"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of __canonical_5c62b8eece61a4ee the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_canonical_7308_b_4_e_6_c_618_e_85_c_fvcal7ksdb"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of __canonical_7308b4e6c618e85c the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_canonical_7_aa_5400_f_0_c_4_e_2668_5nrnvrpcwv"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of __canonical_7aa5400f0c4e2668 the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_canonical_7_c_1131_b_6_de_738299_xdmna4pgn5"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of __canonical_7c1131b6de738299 the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_canonical_a_48219638_f_0_c_072_d_7onaxyvyu5"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of __canonical_a48219638f0c072d the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_canonical_a_5_dc_5680841_bc_21_f_gss4r4daav"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of __canonical_a5dc5680841bc21f the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_canonical_b_76_a_88_d_0142_f_243_f_7x7ch4xh3x"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of __canonical_b76a88d0142f243f the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_canonical_bf_52_c_5_b_50_ba_7_a_66_b_k2hr6jsh3t"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of __canonical_bf52c5b50ba7a66b the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_canonical_c_0127_b_541_e_7_a_27_f_1_5ujc6f7y55"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of __canonical_c0127b541e7a27f1 the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_canonical_c_1_c_97_ad_632_c_2_d_856_hesubttnb3"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of __canonical_c1c97ad632c2d856 the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_canonical_c_98_e_19_fdd_14_f_9_e_61_xgjrw66smt"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of __canonical_c98e19fdd14f9e61 the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_canonical_d_800_ba_5_dba_295476_w3l6hflgdq"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of __canonical_d800ba5dba295476 the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_canonical_dcddb_45_a_45_e_05_c_6_f_aa4pwa4mnc"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of __canonical_dcddb45a45e05c6f the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_canonical_e_3_b_5_ea_96_c_3_a_621_a_2_njmlrfory4"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of __canonical_e3b5ea96c3a621a2 the rule judge''s parts read';
+
+COMMENT ON FUNCTION "qti"."__judge_net_canonical_f_1310_f_9_e_739870_f_9_ukinjcpaai"("pg_catalog"."tid"[], smallint[]) IS 'the netting of the deltas of __canonical_f1310f9e739870f9 the rule judge''s parts read';
 
 COMMENT ON FUNCTION "qti"."__sealed_assembled_document_5vm3i7wjyg"() IS 'seal guard of AssembledDocument under unit Package';
 
@@ -8258,11 +8504,11 @@ COMMENT ON FUNCTION "qti"."__upkeep_assembled_catalog_a4unemyozk"("qti"."__delta
 
 COMMENT ON FUNCTION "qti"."__upkeep_assembled_id_2w4wg5ta3r"("qti"."__delta_news_placed_id_ez66bwzwq5"[]) IS 'the rule judge''s upkeep of stored relation AssembledId';
 
-COMMENT ON FUNCTION "qti"."__judge_placed_id_5zikgs7pi7"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of PlacedId and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_placed_id_5zikgs7pi7"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of PlacedId and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_assembled_name_ne7vs7xbky"("qti"."__delta_news_anchored_name_iyisy5fwga"[], "qti"."__delta_olds_anchored_name_iddm525ycm"[]) IS 'the rule judge''s upkeep of stored relation AssembledName';
 
-COMMENT ON FUNCTION "qti"."__judge_anchored_name_aqx5bo2blg"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of AnchoredName and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_anchored_name_aqx5bo2blg"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of AnchoredName and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_assembled_replaceable_qddyuibvv6"("qti"."__delta_news_structure_node_ntkh4x56um"[], "qti"."__delta_olds_structure_node_wpno7kaads"[], "qti"."__delta_news_canonical_4_d_72_d_45_f_437488_a_6_eagpccbp2q"[], "qti"."__delta_olds_canonical_4_d_72_d_45_f_437488_a_6_63p2fddhyw"[], "qti"."__delta_news_canonical_95_f_90_ab_0_ab_5_c_2_ccc_3s3gaugqm2"[], "qti"."__delta_olds_canonical_95_f_90_ab_0_ab_5_c_2_ccc_ytoqq466c4"[], "qti"."__delta_news_canonical_bf_52_c_5_b_50_ba_7_a_66_b_2vpusv2zb4"[], "qti"."__delta_olds_canonical_bf_52_c_5_b_50_ba_7_a_66_b_snbpfoe5u6"[]) IS 'the rule judge''s upkeep of stored relation AssembledReplaceable';
 
@@ -8280,7 +8526,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_bound_range_iiwyimhj47"("qti"."__delta_news_
 
 COMMENT ON FUNCTION "qti"."__upkeep_bounded_selection_gmaqxqofrf"("qti"."__delta_news_section_selection_sy5fxymubl"[], "qti"."__delta_olds_section_selection_mged2pibwp"[], "qti"."__delta_news_canonical_3035_a_84998_e_1_ffa_8_ungftrb2s2"[], "qti"."__delta_olds_canonical_3035_a_84998_e_1_ffa_8_lgkolswnzp"[], "qti"."__delta_news_canonical_57913384611_e_9_ddc_uwprt4flbb"[], "qti"."__delta_olds_canonical_57913384611_e_9_ddc_pqrkdamlef"[]) IS 'the rule judge''s upkeep of stored relation BoundedSelection';
 
-COMMENT ON FUNCTION "qti"."__judge_section_selection_5msrgykhva"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of SectionSelection and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_section_selection_5msrgykhva"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of SectionSelection and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_branch_resolution_j5sx2auvjl"("qti"."__delta_news_canonical_bf_52_c_5_b_50_ba_7_a_66_b_2vpusv2zb4"[], "qti"."__delta_olds_canonical_bf_52_c_5_b_50_ba_7_a_66_b_snbpfoe5u6"[], "qti"."__delta_news_canonical_f_342_b_72_e_80_f_3_e_95_c_bikuiahwu7"[], "qti"."__delta_olds_canonical_f_342_b_72_e_80_f_3_e_95_c_shv6zrr2yk"[]) IS 'the rule judge''s upkeep of stored relation BranchResolution';
 
@@ -8288,13 +8534,13 @@ COMMENT ON FUNCTION "qti"."__upkeep_catalog_id_at423ditnm"("qti"."__delta_news_a
 
 COMMENT ON FUNCTION "qti"."__upkeep_catalog_scope_node_rz4trvzncf"("qti"."__delta_news_catalog_scope_2ydnk4gtgx"[]) IS 'the rule judge''s upkeep of stored relation CatalogScopeNode';
 
-COMMENT ON FUNCTION "qti"."__judge_catalog_scope_gbkt2k7fla"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of CatalogScope and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_catalog_scope_gbkt2k7fla"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of CatalogScope and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_cell_child_rtqpszvfim"("qti"."__delta_news_math_align_scope_5u54tshcst"[]) IS 'the rule judge''s upkeep of stored relation CellChild';
 
 COMMENT ON FUNCTION "qti"."__upkeep_cell_leaf_node_2kpdruqlrk"("qti"."__delta_news_cell_leaf_hp6mvz3j66"[]) IS 'the rule judge''s upkeep of stored relation CellLeafNode';
 
-COMMENT ON FUNCTION "qti"."__judge_cell_leaf_2tod4ifzq7"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of CellLeaf and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_cell_leaf_2tod4ifzq7"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of CellLeaf and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_cell_table_iy35q3fly6"("qti"."__delta_news_node_vfbbndya77"[], "qti"."__delta_news_node_vfbbndya77"[], "qti"."__delta_news_canonical_4_d_144_da_75_a_09_b_97_a_isnjxo2vch"[], "qti"."__delta_olds_canonical_4_d_144_da_75_a_09_b_97_a_hgzg32oy2h"[]) IS 'the rule judge''s upkeep of stored relation CellTable';
 
@@ -8306,27 +8552,27 @@ COMMENT ON FUNCTION "qti"."__upkeep_choice_or_hottext_444ruoshc2"("qti"."__delta
 
 COMMENT ON FUNCTION "qti"."__upkeep_choice_space_name_xodmqhw5r4"("qti"."__delta_news_choice_dq6bmrulqi"[], "qti"."__delta_news_hottext_jrqzraafgl"[], "qti"."__delta_news_canonical_54_d_9_bc_2_f_7_dc_1_a_0_aa_dgrbjawmr3"[], "qti"."__delta_olds_canonical_54_d_9_bc_2_f_7_dc_1_a_0_aa_4quiscg6ql"[]) IS 'the rule judge''s upkeep of stored relation ChoiceSpaceName';
 
-COMMENT ON FUNCTION "qti"."__judge_choice_5axanuok64"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of Choice and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_choice_5axanuok64"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of Choice and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_cn_count_onnspuaidg"("qti"."__delta_news_canonical_27_e_4444640_afa_068_leklhkhg6u"[], "qti"."__delta_olds_canonical_27_e_4444640_afa_068_fjpa77c5xz"[], "qti"."__delta_news_canonical_cf_012991_abfbdfda_2shonwgfj5"[], "qti"."__delta_olds_canonical_cf_012991_abfbdfda_5wzyizll43"[]) IS 'the rule judge''s upkeep of stored relation CnCount';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_27_e_4444640_afa_068_xz5f7cljyi"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_27e4444640afa068 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_27_e_4444640_afa_068_xz5f7cljyi"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_27e4444640afa068 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_copied_id_aybhethvma"("qti"."__delta_news_canonical_708_e_6_a_7772_dddcf_3_q7x7xlukgl"[], "qti"."__delta_olds_canonical_708_e_6_a_7772_dddcf_3_qe7wph4avj"[]) IS 'the rule judge''s upkeep of stored relation CopiedId';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_708_e_6_a_7772_dddcf_3_7bgcyaihxm"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of __canonical_708e6a7772dddcf3 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_708_e_6_a_7772_dddcf_3_7bgcyaihxm"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of __canonical_708e6a7772dddcf3 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_count_bound_node_mg4r4igl7j"("qti"."__delta_news_count_bound_x3nmjw6bgf"[]) IS 'the rule judge''s upkeep of stored relation CountBoundNode';
 
-COMMENT ON FUNCTION "qti"."__judge_count_bound_ijbqqf2ejt"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of CountBound and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_count_bound_ijbqqf2ejt"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of CountBound and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_declaration_base_type_j5acfvv27l"("qti"."__delta_news_canonical_6393000_cc_611_df_4_a_srgdtjs4ck"[], "qti"."__delta_olds_canonical_6393000_cc_611_df_4_a_phipiqg7qe"[]) IS 'the rule judge''s upkeep of stored relation DeclarationBaseType';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_6393000_cc_611_df_4_a_f565sogsw6"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of __canonical_6393000cc611df4a and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_6393000_cc_611_df_4_a_f565sogsw6"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of __canonical_6393000cc611df4a and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_declaration_cardinality_rxzzvgz6vs"("qti"."__delta_news_canonical_48_fc_604_b_01068878_hqxqwc66ya"[], "qti"."__delta_olds_canonical_48_fc_604_b_01068878_tox6ez6dpq"[]) IS 'the rule judge''s upkeep of stored relation DeclarationCardinality';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_48_fc_604_b_01068878_xo4m26gw3b"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_48fc604b01068878 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_48_fc_604_b_01068878_xo4m26gw3b"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_48fc604b01068878 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_declaration_name_yyt2htawpl"("qti"."__delta_news_declaration_cardinality_kuvhncryfr"[], "qti"."__delta_olds_declaration_cardinality_xffwme7gd6"[], "qti"."__delta_news_canonical_426957_ebe_937_a_956_bdduiehiya"[], "qti"."__delta_olds_canonical_426957_ebe_937_a_956_wsqjrcqa3r"[]) IS 'the rule judge''s upkeep of stored relation DeclarationName';
 
@@ -8336,11 +8582,11 @@ COMMENT ON FUNCTION "qti"."__upkeep_declared_placement_bl4ybqhdbs"("qti"."__delt
 
 COMMENT ON FUNCTION "qti"."__upkeep_deliverable_test_7os5r5rxev"("qti"."__delta_news_test_root_nzcp52r243"[], "qti"."__delta_olds_test_root_v6zhs23j2f"[], "qti"."__delta_news_canonical_fa_1_de_6_ef_94_edd_45_d_awiihfg7qa"[], "qti"."__delta_olds_canonical_fa_1_de_6_ef_94_edd_45_d_bws52bjczi"[]) IS 'the rule judge''s upkeep of stored relation DeliverableTest';
 
-COMMENT ON FUNCTION "qti"."__judge_test_root_jefrdc6np5"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of TestRoot and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_test_root_jefrdc6np5"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of TestRoot and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_dependency_hn7n4inxdq"("qti"."__delta_news_canonical_49_d_55_b_2_f_3172252_e_rsaq2wpam7"[], "qti"."__delta_olds_canonical_49_d_55_b_2_f_3172252_e_szqjubch7l"[]) IS 'the rule judge''s upkeep of stored relation Dependency';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_49_d_55_b_2_f_3172252_e_fao5dnnvl2"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_49d55b2f3172252e and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_49_d_55_b_2_f_3172252_e_fao5dnnvl2"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_49d55b2f3172252e and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_dependency_resolved_rijokkmlmc"("qti"."__delta_news_dependency_ezk54snqwk"[], "qti"."__delta_olds_dependency_eq7mvqprpy"[], "qti"."__delta_news_node_vfbbndya77"[], "qti"."__delta_news_canonical_eba_469_d_030468_d_6_b_4rxbxqngwj"[], "qti"."__delta_olds_canonical_eba_469_d_030468_d_6_b_25gka5p4de"[]) IS 'the rule judge''s upkeep of stored relation DependencyResolved';
 
@@ -8352,13 +8598,13 @@ COMMENT ON FUNCTION "qti"."__upkeep_entry_file_target_5y3jt267ra"("qti"."__delta
 
 COMMENT ON FUNCTION "qti"."__upkeep_expression_attribute_spscnjucvh"("qti"."__delta_news_canonical_5749648_c_83_e_02252_ca6envcvoz"[], "qti"."__delta_olds_canonical_5749648_c_83_e_02252_sid4buj6v5"[], "qti"."__delta_news_canonical_b_128096612493_bec_qf3njzyl46"[], "qti"."__delta_olds_canonical_b_128096612493_bec_32qh2emh7q"[]) IS 'the rule judge''s upkeep of stored relation ExpressionAttribute';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_5749648_c_83_e_02252_qn4oagu2iy"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 4 of the stored relations over the deltas of __canonical_5749648c83e02252 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_5749648_c_83_e_02252_qn4oagu2iy"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 4 of the stored relations over the deltas of __canonical_5749648c83e02252 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_expression_node_uhutjlzz2o"("qti"."__delta_news_expression_gs356ei64q"[]) IS 'the rule judge''s upkeep of stored relation ExpressionNode';
 
 COMMENT ON FUNCTION "qti"."__upkeep_expression_operand_xxphho7h62"("qti"."__delta_news_expression_gs356ei64q"[]) IS 'the rule judge''s upkeep of stored relation ExpressionOperand';
 
-COMMENT ON FUNCTION "qti"."__judge_expression_hcf6jygisj"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of Expression and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_expression_hcf6jygisj"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of Expression and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_feedback_ref_base_type_577arerzxj"("qti"."__delta_news_feedback_ref_tjcoyxy2lu"[], "qti"."__delta_news_fragment_feedback_ref_ucbbukgmqi"[], "qti"."__delta_news_typed_declaration_name_gxnhuwpih5"[], "qti"."__delta_olds_typed_declaration_name_mhpirc4pw5"[]) IS 'the rule judge''s upkeep of stored relation FeedbackRefBaseType';
 
@@ -8372,7 +8618,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_forbidden_resource_type_ju5tkpujjb"("qti"."_
 
 COMMENT ON FUNCTION "qti"."__upkeep_forward_branch_rule_dkphpk66uz"("qti"."__delta_news_canonical_1_e_44_d_661_dd_6321_da_2sr7e7axnp"[], "qti"."__delta_olds_canonical_1_e_44_d_661_dd_6321_da_pz2qbiv6oi"[], "qti"."__delta_news_canonical_5_ebf_80_c_1_d_78_f_8664_bifbhyortu"[], "qti"."__delta_olds_canonical_5_ebf_80_c_1_d_78_f_8664_xz7lex3lk6"[], "qti"."__delta_news_canonical_c_98_e_19_fdd_14_f_9_e_61_l3fyrlin4n"[], "qti"."__delta_olds_canonical_c_98_e_19_fdd_14_f_9_e_61_megm6ltpfp"[], "qti"."__delta_news_canonical_f_1310_f_9_e_739870_f_9_fjnuqzizeo"[], "qti"."__delta_news_canonical_f_1310_f_9_e_739870_f_9_fjnuqzizeo"[], "qti"."__delta_olds_canonical_f_1310_f_9_e_739870_f_9_rrnzy75gfa"[], "qti"."__delta_olds_canonical_f_1310_f_9_e_739870_f_9_rrnzy75gfa"[]) IS 'the rule judge''s upkeep of stored relation ForwardBranchRule';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_1_e_44_d_661_dd_6321_da_k46tmojpc3"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 9 of the stored relations over the deltas of __canonical_1e44d661dd6321da and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_1_e_44_d_661_dd_6321_da_k46tmojpc3"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 9 of the stored relations over the deltas of __canonical_1e44d661dd6321da and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_free_mapping_target_jirimn5i4y"("qti"."__delta_news_item_mapping_kxc6se2tku"[], "qti"."__delta_news_item_mapping_kxc6se2tku"[], "qti"."__delta_olds_item_mapping_6nqsxboca5"[], "qti"."__delta_olds_item_mapping_6nqsxboca5"[], "qti"."__delta_news_canonical_426957_ebe_937_a_956_bdduiehiya"[], "qti"."__delta_olds_canonical_426957_ebe_937_a_956_wsqjrcqa3r"[]) IS 'the rule judge''s upkeep of stored relation FreeMappingTarget';
 
@@ -8390,7 +8636,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_hottext_node_eugmb34owo"("qti"."__delta_news
 
 COMMENT ON FUNCTION "qti"."__upkeep_id_binding_zdzqzjnku5"("qti"."__delta_news_id_value_lmoy2hekff"[], "qti"."__delta_olds_id_value_s4vnd3uo6k"[]) IS 'the rule judge''s upkeep of stored relation IdBinding';
 
-COMMENT ON FUNCTION "qti"."__judge_id_value_dxqiqujll2"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of IdValue and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_id_value_dxqiqujll2"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of IdValue and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_id_value_lcuecpkwqq"("qti"."__delta_news_attribute_owpgu3fldv"[], "qti"."__delta_news_document_id_htbu3quqee"[], "qti"."__delta_news_document_id_htbu3quqee"[]) IS 'the rule judge''s upkeep of stored relation IdValue';
 
@@ -8402,7 +8648,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_instance_document_mtlxopwd5q"("qti"."__delta
 
 COMMENT ON FUNCTION "qti"."__upkeep_integer_aggregate_inz5hrwmyu"("qti"."__delta_news_operand_of_3wppiavw5j"[], "qti"."__delta_olds_operand_of_2t6q4qvg3m"[], "qti"."__delta_news_canonical_b_590_c_80828_f_4_eace_ghwb4w4mcp"[], "qti"."__delta_olds_canonical_b_590_c_80828_f_4_eace_eqdxvnu6wu"[]) IS 'the rule judge''s upkeep of stored relation IntegerAggregate';
 
-COMMENT ON FUNCTION "qti"."__judge_operand_of_mf45kclikz"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of OperandOf and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_operand_of_mf45kclikz"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of OperandOf and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_interaction_node_ev4by42trt"("qti"."__delta_news_interaction_rykv4avgd4"[]) IS 'the rule judge''s upkeep of stored relation InteractionNode';
 
@@ -8458,13 +8704,13 @@ COMMENT ON FUNCTION "qti"."__upkeep_lookup_table_cardinality_5e43agkh7b"("qti"."
 
 COMMENT ON FUNCTION "qti"."__upkeep_lookup_value_xkfzaybx73"("qti"."__delta_news_canonical_5_c_62_b_8_eece_61_a_4_ee_jt4txk3jbz"[], "qti"."__delta_olds_canonical_5_c_62_b_8_eece_61_a_4_ee_tn4a3peatc"[]) IS 'the rule judge''s upkeep of stored relation LookupValue';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_5_c_62_b_8_eece_61_a_4_ee_x7cem3lsab"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_5c62b8eece61a4ee and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_5_c_62_b_8_eece_61_a_4_ee_x7cem3lsab"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_5c62b8eece61a4ee and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_lookup_value_type_yzugpabz3q"("qti"."__delta_news_declaration_base_type_xr2olzxruk"[], "qti"."__delta_olds_declaration_base_type_zgr3olehie"[], "qti"."__delta_news_lookup_value_2kgfwaee34"[], "qti"."__delta_olds_lookup_value_kauel5l36t"[], "qti"."__delta_news_node_vfbbndya77"[]) IS 'the rule judge''s upkeep of stored relation LookupValueType';
 
 COMMENT ON FUNCTION "qti"."__upkeep_map_key_cjdwsa64nl"("qti"."__delta_news_canonical_b_76_a_88_d_0142_f_243_f_u4umlmzdgg"[], "qti"."__delta_olds_canonical_b_76_a_88_d_0142_f_243_f_ist45dzrxk"[]) IS 'the rule judge''s upkeep of stored relation MapKey';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_b_76_a_88_d_0142_f_243_f_pc7kxo5nyl"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_b76a88d0142f243f and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_b_76_a_88_d_0142_f_243_f_pc7kxo5nyl"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_b76a88d0142f243f and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_map_key_type_ef53iizew2"("qti"."__delta_news_declaration_base_type_xr2olzxruk"[], "qti"."__delta_olds_declaration_base_type_zgr3olehie"[], "qti"."__delta_news_map_key_clcgq3qwaf"[], "qti"."__delta_olds_map_key_d2wj6gjq4y"[], "qti"."__delta_news_node_vfbbndya77"[]) IS 'the rule judge''s upkeep of stored relation MapKeyType';
 
@@ -8476,27 +8722,27 @@ COMMENT ON FUNCTION "qti"."__upkeep_mapping_cardinality_4po4ajkbay"("qti"."__del
 
 COMMENT ON FUNCTION "qti"."__upkeep_mastery_ceiling_nxmxrjttle"("qti"."__delta_news_mastery_value_bxt2mtx2jp"[], "qti"."__delta_olds_mastery_value_iiwivpsw75"[], "qti"."__delta_news_normal_maximum_3jcoy4ewod"[], "qti"."__delta_olds_normal_maximum_pcjz5asnp4"[]) IS 'the rule judge''s upkeep of stored relation MasteryCeiling';
 
-COMMENT ON FUNCTION "qti"."__judge_mastery_value_ggmfk26mug"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of MasteryValue and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_mastery_value_ggmfk26mug"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of MasteryValue and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_mastery_floor_xaczicuxsr"("qti"."__delta_news_mastery_value_bxt2mtx2jp"[], "qti"."__delta_olds_mastery_value_iiwivpsw75"[], "qti"."__delta_news_normal_minimum_oomrbhifqc"[], "qti"."__delta_olds_normal_minimum_fvszojwlht"[]) IS 'the rule judge''s upkeep of stored relation MasteryFloor';
 
-COMMENT ON FUNCTION "qti"."__judge_mastery_value_7vqqvh2zba"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of MasteryValue and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_mastery_value_7vqqvh2zba"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of MasteryValue and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_mastery_value_skuskjmvde"("qti"."__delta_news_canonical_a_9_a_4_ed_63_bd_0577_d_8_yg4voxelpq"[], "qti"."__delta_olds_canonical_a_9_a_4_ed_63_bd_0577_d_8_cyrlssyb3y"[]) IS 'the rule judge''s upkeep of stored relation MasteryValue';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_a_9_a_4_ed_63_bd_0577_d_8_sxbprcews4"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_a9a4ed63bd0577d8 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_a_9_a_4_ed_63_bd_0577_d_8_sxbprcews4"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_a9a4ed63bd0577d8 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_matched_identifier_7dtvfe7ysx"("qti"."__delta_news_canonical_50_e_9_daa_2_fe_8_f_566_c_mhjy762uqm"[], "qti"."__delta_olds_canonical_50_e_9_daa_2_fe_8_f_566_c_mzf76myhcf"[], "qti"."__delta_news_canonical_62_d_386_bae_7_aba_6_a_2_ltqwe6cgnr"[], "qti"."__delta_olds_canonical_62_d_386_bae_7_aba_6_a_2_dzt6zldd54"[]) IS 'the rule judge''s upkeep of stored relation MatchedIdentifier';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_50_e_9_daa_2_fe_8_f_566_c_qqwzepxzpn"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 5 of the stored relations over the deltas of __canonical_50e9daa2fe8f566c and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_50_e_9_daa_2_fe_8_f_566_c_qqwzepxzpn"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 5 of the stored relations over the deltas of __canonical_50e9daa2fe8f566c and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_matched_title_r3lcl5rqwb"("qti"."__delta_news_attribute_owpgu3fldv"[], "qti"."__delta_news_attribute_owpgu3fldv"[], "qti"."__delta_news_lang_value_243w3ar7fc"[], "qti"."__delta_olds_lang_value_lqqulprdni"[], "qti"."__delta_news_canonical_cb_68_ad_07_e_443_cf_1_b_u7d5xrs4ly"[], "qti"."__delta_olds_canonical_cb_68_ad_07_e_443_cf_1_b_v6ob6ewav4"[]) IS 'the rule judge''s upkeep of stored relation MatchedTitle';
 
-COMMENT ON FUNCTION "qti"."__judge_attribute_ifm2xls3e4"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 5 of the stored relations over the deltas of Attribute and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_attribute_ifm2xls3e4"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 5 of the stored relations over the deltas of Attribute and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_math_action_node_jgyoly75e7"("qti"."__delta_news_math_action_3wwe52sdnh"[]) IS 'the rule judge''s upkeep of stored relation MathActionNode';
 
-COMMENT ON FUNCTION "qti"."__judge_math_action_oaxoqk6b2q"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of MathAction and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_math_action_oaxoqk6b2q"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of MathAction and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_math_operand_x5643gbl3b"("qti"."__delta_news_expression_operand_4qzo6rx4vv"[], "qti"."__delta_olds_expression_operand_3gnx2yoxe5"[], "qti"."__delta_news_canonical_c_1_c_97_ad_632_c_2_d_856_4xrejzk4wb"[], "qti"."__delta_olds_canonical_c_1_c_97_ad_632_c_2_d_856_f2umrrw6mr"[]) IS 'the rule judge''s upkeep of stored relation MathOperand';
 
@@ -8504,7 +8750,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_math_rank_node_hlceuegvuh"("qti"."__delta_ne
 
 COMMENT ON FUNCTION "qti"."__upkeep_math_rank_step_gojydq7rog"("qti"."__delta_news_math_rank_adrwjxynlp"[]) IS 'the rule judge''s upkeep of stored relation MathRankStep';
 
-COMMENT ON FUNCTION "qti"."__judge_math_rank_32icszr3xl"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of MathRank and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_math_rank_32icszr3xl"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of MathRank and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_max_attempts_pnizudqgm3"("qti"."__delta_news_node_vfbbndya77"[], "qti"."__delta_news_canonical_b_6_c_9_abfe_741_bdd_49_a53p7akora"[], "qti"."__delta_olds_canonical_b_6_c_9_abfe_741_bdd_49_sqeosxffxp"[]) IS 'the rule judge''s upkeep of stored relation MaxAttempts';
 
@@ -8516,7 +8762,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_most_choice_bound_6euh6ervbd"("qti"."__delta
 
 COMMENT ON FUNCTION "qti"."__upkeep_most_count_node_222qztbxil"("qti"."__delta_news_most_count_c42uv43ods"[]) IS 'the rule judge''s upkeep of stored relation MostCountNode';
 
-COMMENT ON FUNCTION "qti"."__judge_interaction_csvyfpjjgx"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of Interaction and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_interaction_csvyfpjjgx"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of Interaction and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_most_one_argument_4jbsvtorqr"("qti"."__delta_news_node_vfbbndya77"[], "qti"."__delta_news_canonical_4_d_0022_d_48207_c_217_a7fklz3c5v"[], "qti"."__delta_olds_canonical_4_d_0022_d_48207_c_217_n3igmz6ead"[]) IS 'the rule judge''s upkeep of stored relation MostOneArgument';
 
@@ -8528,7 +8774,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_non_container_strings_ev7acpawp5"("qti"."__d
 
 COMMENT ON FUNCTION "qti"."__upkeep_normal_maximum_2iam4ffnxi"("qti"."__delta_news_canonical_43_ba_29_ead_5_da_9_f_9_b_txci6t44fg"[], "qti"."__delta_olds_canonical_43_ba_29_ead_5_da_9_f_9_b_xvegh3d5ho"[]) IS 'the rule judge''s upkeep of stored relation NormalMaximum';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_43_ba_29_ead_5_da_9_f_9_b_7lhms5flfe"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_43ba29ead5da9f9b and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_43_ba_29_ead_5_da_9_f_9_b_7lhms5flfe"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_43ba29ead5da9f9b and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_normal_minimum_3jgk7yqvoq"("qti"."__delta_news_node_vfbbndya77"[], "qti"."__delta_news_canonical_3_a_66_ee_8_f_2_a_5_efd_40_odpmwbllem"[], "qti"."__delta_olds_canonical_3_a_66_ee_8_f_2_a_5_efd_40_ptzkkbofid"[], "qti"."__delta_news_canonical_a_48219638_f_0_c_072_d_ae5dc5fzg2"[], "qti"."__delta_olds_canonical_a_48219638_f_0_c_072_d_rmwhj4vgsi"[]) IS 'the rule judge''s upkeep of stored relation NormalMinimum';
 
@@ -8540,7 +8786,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_object_identifier_lkouepnypm"("qti"."__delta
 
 COMMENT ON FUNCTION "qti"."__upkeep_one_tail_cardinality_zskloi55n7"("qti"."__delta_news_placed_expression_6cad7f3xbn"[], "qti"."__delta_news_canonical_567_f_12_c_6_c_286_ea_90_olkihk7vbo"[], "qti"."__delta_olds_canonical_567_f_12_c_6_c_286_ea_90_gibco4vddw"[], "qti"."__delta_news_canonical_c_191438_dee_5_aba_92_q5joqi72ov"[], "qti"."__delta_olds_canonical_c_191438_dee_5_aba_92_7wx6rpysia"[]) IS 'the rule judge''s upkeep of stored relation OneTailCardinality';
 
-COMMENT ON FUNCTION "qti"."__judge_placed_expression_lht3iazkdt"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 4 of the stored relations over the deltas of PlacedExpression and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_placed_expression_lht3iazkdt"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 4 of the stored relations over the deltas of PlacedExpression and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_open_name_node_px6lwwo3v7"("qti"."__delta_news_open_element_name_42fknkvo7z"[]) IS 'the rule judge''s upkeep of stored relation OpenNameNode';
 
@@ -8550,13 +8796,13 @@ COMMENT ON FUNCTION "qti"."__upkeep_open_type_node_r6tyde4aap"("qti"."__delta_ne
 
 COMMENT ON FUNCTION "qti"."__upkeep_open_type_under_foreign_tiscsdk4k2"("qti"."__delta_news_open_element_name_42fknkvo7z"[], "qti"."__delta_news_open_element_type_me4km6rn5p"[]) IS 'the rule judge''s upkeep of stored relation OpenTypeUnderForeign';
 
-COMMENT ON FUNCTION "qti"."__judge_open_element_name_7jqokeglws"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of OpenElementName and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_open_element_name_7jqokeglws"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of OpenElementName and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_operand_of_flrsemcosw"("qti"."__delta_news_expression_operand_4qzo6rx4vv"[], "qti"."__delta_olds_expression_operand_3gnx2yoxe5"[], "qti"."__delta_news_placed_expression_6cad7f3xbn"[]) IS 'the rule judge''s upkeep of stored relation OperandOf';
 
 COMMENT ON FUNCTION "qti"."__upkeep_other_vocabulary_type_fxte334wyh"("qti"."__delta_news_record_node_h4a7n63lzo"[], "qti"."__delta_olds_record_node_fspd77pn6t"[]) IS 'the rule judge''s upkeep of stored relation OtherVocabularyType';
 
-COMMENT ON FUNCTION "qti"."__judge_record_node_c7swpvedn7"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of RecordNode and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_record_node_c7swpvedn7"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of RecordNode and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_packaged_template_default_ap7bq4qlco"("qti"."__delta_news_item_ref_href_csfxqetnaw"[], "qti"."__delta_news_canonical_219_c_67_ceb_10_f_9_b_3_b_jqva4a6in4"[], "qti"."__delta_olds_canonical_219_c_67_ceb_10_f_9_b_3_b_5ddu536cat"[]) IS 'the rule judge''s upkeep of stored relation PackagedTemplateDefault';
 
@@ -8570,7 +8816,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_placed_choice_or_hottext_4mgrh6qfg7"("qti"."
 
 COMMENT ON FUNCTION "qti"."__upkeep_placed_choice_space_name_k3h7akjunn"("qti"."__delta_news_placed_choice_eypjk6qgt5"[], "qti"."__delta_news_placed_hottext_udac6fekj4"[], "qti"."__delta_news_canonical_28_e_6_f_9_bf_1_c_419_f_0_a_zxlgowcbwq"[], "qti"."__delta_olds_canonical_28_e_6_f_9_bf_1_c_419_f_0_a_mimc5z5rzt"[]) IS 'the rule judge''s upkeep of stored relation PlacedChoiceSpaceName';
 
-COMMENT ON FUNCTION "qti"."__judge_placed_choice_32z4tplarq"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of PlacedChoice and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_placed_choice_32z4tplarq"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of PlacedChoice and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_placed_expression_node_idrcxpqdz4"("qti"."__delta_news_placed_expression_6cad7f3xbn"[]) IS 'the rule judge''s upkeep of stored relation PlacedExpressionNode';
 
@@ -8584,17 +8830,17 @@ COMMENT ON FUNCTION "qti"."__upkeep_placed_math_rank_node_mybdddjloi"("qti"."__d
 
 COMMENT ON FUNCTION "qti"."__upkeep_placed_math_rank_step_hmyaxexmtl"("qti"."__delta_news_placed_math_rank_d3eafwyb6w"[]) IS 'the rule judge''s upkeep of stored relation PlacedMathRankStep';
 
-COMMENT ON FUNCTION "qti"."__judge_placed_math_rank_vuhr3iehhf"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of PlacedMathRank and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_placed_math_rank_vuhr3iehhf"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of PlacedMathRank and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_placed_reference_4dzlx3xqx6"("qti"."__delta_news_instance_xrzwv7ndt3"[], "qti"."__delta_news_canonical_17009_d_46763_d_34_d_3_ivjlo3zekk"[], "qti"."__delta_olds_canonical_17009_d_46763_d_34_d_3_3h4avagqkz"[]) IS 'the rule judge''s upkeep of stored relation PlacedReference';
 
 COMMENT ON FUNCTION "qti"."__upkeep_placed_reference_site_63z23fnjuo"("qti"."__delta_news_variable_ref_dps6btjvhq"[], "qti"."__delta_news_canonical_5749648_c_83_e_02252_ca6envcvoz"[], "qti"."__delta_olds_canonical_5749648_c_83_e_02252_sid4buj6v5"[]) IS 'the rule judge''s upkeep of stored relation PlacedReferenceSite';
 
-COMMENT ON FUNCTION "qti"."__judge_expression_e6b5e4rqei"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of Expression and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_expression_e6b5e4rqei"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of Expression and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_placed_share_ranks_nzmz4ut3c5"("qti"."__delta_news_placed_share_target_ts3qhctfyg"[]) IS 'the rule judge''s upkeep of stored relation PlacedShareRanks';
 
-COMMENT ON FUNCTION "qti"."__judge_placed_share_target_onbmf6ttxz"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of PlacedShareTarget and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_placed_share_target_onbmf6ttxz"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of PlacedShareTarget and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_placed_single_binding_most_7x34qwrx7l"("qti"."__delta_news_declaration_name_yeu52idu4s"[], "qti"."__delta_olds_declaration_name_fkgiftrwmq"[], "qti"."__delta_news_most_count_c42uv43ods"[], "qti"."__delta_news_placed_binding_ytzsmdtnmt"[]) IS 'the rule judge''s upkeep of stored relation PlacedSingleBindingMost';
 
@@ -8608,13 +8854,13 @@ COMMENT ON FUNCTION "qti"."__upkeep_placed_variable_cardinality_t4lpstfheb"("qti
 
 COMMENT ON FUNCTION "qti"."__upkeep_placed_variable_declaration_mh6pojprpj"("qti"."__delta_news_placed_variable_ref_declaration_c2cyhu5u7y"[], "qti"."__delta_olds_placed_variable_ref_declaration_ag5nq77tip"[], "qti"."__delta_news_canonical_cc_3566_a_156_bcb_01_c_jpazqng37e"[], "qti"."__delta_olds_canonical_cc_3566_a_156_bcb_01_c_gfxf4qev5j"[]) IS 'the rule judge''s upkeep of stored relation PlacedVariableDeclaration';
 
-COMMENT ON FUNCTION "qti"."__judge_declaration_name_ai7l72ni5q"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 8 of the stored relations over the deltas of DeclarationName and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_declaration_name_ai7l72ni5q"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 8 of the stored relations over the deltas of DeclarationName and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_placed_variable_ref_declaration_hvbuojhcyt"("qti"."__delta_news_placed_variable_ref_node_n6so6loslf"[], "qti"."__delta_olds_placed_variable_ref_node_awdzjyyupj"[], "qti"."__delta_news_canonical_426957_ebe_937_a_956_bdduiehiya"[], "qti"."__delta_olds_canonical_426957_ebe_937_a_956_wsqjrcqa3r"[]) IS 'the rule judge''s upkeep of stored relation PlacedVariableRefDeclaration';
 
 COMMENT ON FUNCTION "qti"."__upkeep_placed_variable_ref_node_xttlfylha5"("qti"."__delta_news_placed_variable_ref_ntvamykvf6"[]) IS 'the rule judge''s upkeep of stored relation PlacedVariableRefNode';
 
-COMMENT ON FUNCTION "qti"."__judge_placed_variable_ref_zjosmhyo53"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of PlacedVariableRef and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_placed_variable_ref_zjosmhyo53"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of PlacedVariableRef and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_placed_weighted_variable_c7cnj3s3ly"("qti"."__delta_news_attribute_owpgu3fldv"[], "qti"."__delta_news_canonical_bf_52_c_5_b_50_ba_7_a_66_b_2vpusv2zb4"[], "qti"."__delta_olds_canonical_bf_52_c_5_b_50_ba_7_a_66_b_snbpfoe5u6"[]) IS 'the rule judge''s upkeep of stored relation PlacedWeightedVariable';
 
@@ -8632,7 +8878,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_printed_integer_cardinality_oo4eevqjta"("qti
 
 COMMENT ON FUNCTION "qti"."__upkeep_processing_node_sq7qq2qtag"("qti"."__delta_news_processing_bmvmqrmdhc"[]) IS 'the rule judge''s upkeep of stored relation ProcessingNode';
 
-COMMENT ON FUNCTION "qti"."__judge_processing_vhvnjul4j5"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of Processing and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_processing_vhvnjul4j5"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of Processing and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_quotation_end_vgwohltvcl"("qti"."__delta_news_node_vfbbndya77"[], "qti"."__delta_news_node_vfbbndya77"[], "qti"."__delta_news_node_vfbbndya77"[]) IS 'the rule judge''s upkeep of stored relation QuotationEnd';
 
@@ -8646,31 +8892,31 @@ COMMENT ON FUNCTION "qti"."__upkeep_referable_name_pjwhdooifn"("qti"."__delta_ne
 
 COMMENT ON FUNCTION "qti"."__upkeep_reference_lexical_6277vlilje"("qti"."__delta_news_reference_lij4477hcw"[]) IS 'the rule judge''s upkeep of stored relation ReferenceLexical';
 
-COMMENT ON FUNCTION "qti"."__judge_reference_uajczvdqcv"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of Reference and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_reference_uajczvdqcv"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of Reference and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_required_parts_vjrr7sthrq"("qti"."__delta_news_section_selection_sy5fxymubl"[], "qti"."__delta_olds_section_selection_mged2pibwp"[], "qti"."__delta_news_canonical_7_b_91103_a_581324_e_5_puv67nxjqx"[], "qti"."__delta_olds_canonical_7_b_91103_a_581324_e_5_bufxiw7wai"[]) IS 'the rule judge''s upkeep of stored relation RequiredParts';
 
 COMMENT ON FUNCTION "qti"."__upkeep_required_ssml_property_et2yfeomqx"("qti"."__delta_news_data_ssml_member_hi6llwarxa"[], "qti"."__delta_news_data_ssml_member_hi6llwarxa"[], "qti"."__delta_news_data_ssml_member_hi6llwarxa"[]) IS 'the rule judge''s upkeep of stored relation RequiredSsmlProperty';
 
-COMMENT ON FUNCTION "qti"."__judge_data_ssml_member_aehv54ysbe"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of DataSsmlMember and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_data_ssml_member_aehv54ysbe"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of DataSsmlMember and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_requirement_met_hmp66yqc5l"("qti"."__delta_news_required_parts_367hzhhwnh"[], "qti"."__delta_olds_required_parts_53dmxco4ap"[]) IS 'the rule judge''s upkeep of stored relation RequirementMet';
 
-COMMENT ON FUNCTION "qti"."__judge_required_parts_lg4naywm3w"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of RequiredParts and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_required_parts_lg4naywm3w"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of RequiredParts and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_resolved_branch_rule_dkvsn5vbwc"("qti"."__delta_news_canonical_f_1310_f_9_e_739870_f_9_fjnuqzizeo"[], "qti"."__delta_olds_canonical_f_1310_f_9_e_739870_f_9_rrnzy75gfa"[]) IS 'the rule judge''s upkeep of stored relation ResolvedBranchRule';
 
 COMMENT ON FUNCTION "qti"."__upkeep_resource_file_document_u45al5degd"("qti"."__delta_news_file_w5twqo76op"[]) IS 'the rule judge''s upkeep of stored relation ResourceFileDocument';
 
-COMMENT ON FUNCTION "qti"."__judge_file_u7pkkwkigm"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of File and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_file_u7pkkwkigm"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of File and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_resource_file_outside_pbnl7dvyp4"("qti"."__delta_news_file_outside_omyzcgg3pf"[]) IS 'the rule judge''s upkeep of stored relation ResourceFileOutside';
 
-COMMENT ON FUNCTION "qti"."__judge_file_outside_nzaa3evzh7"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of FileOutside and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_file_outside_nzaa3evzh7"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of FileOutside and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_resource_file_path_kzqh5qauly"("qti"."__delta_news_file_path_qb5fehaq2p"[]) IS 'the rule judge''s upkeep of stored relation ResourceFilePath';
 
-COMMENT ON FUNCTION "qti"."__judge_file_path_hvolc42nvp"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of FilePath and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_file_path_hvolc42nvp"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of FilePath and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_rooted_declaration_nnk5huwrdx"("qti"."__delta_news_document_ngvhk2fsoz"[], "qti"."__delta_news_canonical_426957_ebe_937_a_956_bdduiehiya"[], "qti"."__delta_olds_canonical_426957_ebe_937_a_956_wsqjrcqa3r"[]) IS 'the rule judge''s upkeep of stored relation RootedDeclaration';
 
@@ -8696,15 +8942,15 @@ COMMENT ON FUNCTION "qti"."__upkeep_set_field_name_r7h7g7ddeu"("qti"."__delta_ne
 
 COMMENT ON FUNCTION "qti"."__upkeep_share_fragment_value_a2uig4fnfg"("qti"."__delta_news_share_fragment_o45l77r7kn"[], "qti"."__delta_news_share_source_c2jloxl7ol"[], "qti"."__delta_olds_share_source_hml7zpyc6l"[]) IS 'the rule judge''s upkeep of stored relation ShareFragmentValue';
 
-COMMENT ON FUNCTION "qti"."__judge_share_fragment_zgqrykxanl"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of ShareFragment and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_share_fragment_zgqrykxanl"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of ShareFragment and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_share_ranks_eo2ftrixcx"("qti"."__delta_news_share_target_bxknfjfaes"[]) IS 'the rule judge''s upkeep of stored relation ShareRanks';
 
-COMMENT ON FUNCTION "qti"."__judge_share_target_s35dr3km7w"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of ShareTarget and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_share_target_s35dr3km7w"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of ShareTarget and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_share_source_ybx33idl4h"("qti"."__delta_news_canonical_6662694_bdbeeeb_80_natadf5xyb"[], "qti"."__delta_olds_canonical_6662694_bdbeeeb_80_cbf5dzryxw"[]) IS 'the rule judge''s upkeep of stored relation ShareSource';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_6662694_bdbeeeb_80_hxxcpauqux"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_6662694bdbeeeb80 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_6662694_bdbeeeb_80_hxxcpauqux"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_6662694bdbeeeb80 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_single_binding_most_2ilgs4awh3"("qti"."__delta_news_bound_variable_72llyzeahg"[], "qti"."__delta_news_declaration_name_yeu52idu4s"[], "qti"."__delta_olds_declaration_name_fkgiftrwmq"[], "qti"."__delta_news_most_count_c42uv43ods"[]) IS 'the rule judge''s upkeep of stored relation SingleBindingMost';
 
@@ -8712,11 +8958,11 @@ COMMENT ON FUNCTION "qti"."__upkeep_single_response_gap_ekrjrobhhe"("qti"."__del
 
 COMMENT ON FUNCTION "qti"."__upkeep_slider_bounds_rowmhg3sq3"("qti"."__delta_news_interaction_attribute_jxl6pcpwtc"[], "qti"."__delta_news_interaction_attribute_jxl6pcpwtc"[]) IS 'the rule judge''s upkeep of stored relation SliderBounds';
 
-COMMENT ON FUNCTION "qti"."__judge_interaction_attribute_jwfwpeu3e7"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of InteractionAttribute and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_interaction_attribute_jwfwpeu3e7"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of InteractionAttribute and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_sole_reading_gc5p5wcap6"("qti"."__delta_news_canonical_0_dc_36636_ab_34_b_938_cplca5rhk2"[], "qti"."__delta_olds_canonical_0_dc_36636_ab_34_b_938_2ickzajvvl"[], "qti"."__delta_news_canonical_5749648_c_83_e_02252_ca6envcvoz"[], "qti"."__delta_olds_canonical_5749648_c_83_e_02252_sid4buj6v5"[], "qti"."__delta_news_canonical_bfda_393_b_508_a_2_a_98_nttpau3woz"[], "qti"."__delta_olds_canonical_bfda_393_b_508_a_2_a_98_wyzcom24h6"[]) IS 'the rule judge''s upkeep of stored relation SoleReading';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_0_dc_36636_ab_34_b_938_niueoxxivt"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 7 of the stored relations over the deltas of __canonical_0dc36636ab34b938 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_0_dc_36636_ab_34_b_938_niueoxxivt"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 7 of the stored relations over the deltas of __canonical_0dc36636ab34b938 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_srcset_form_6zhagtr3ga"("qti"."__delta_news_attribute_owpgu3fldv"[]) IS 'the rule judge''s upkeep of stored relation SrcsetForm';
 
@@ -8726,11 +8972,11 @@ COMMENT ON FUNCTION "qti"."__upkeep_ssml_value_raceqmbp4a"("qti"."__delta_news_a
 
 COMMENT ON FUNCTION "qti"."__upkeep_structure_naming_vwx7lz3gkp"("qti"."__delta_news_assembled_document_cx5fbij2jz"[], "qti"."__delta_news_test_identifier_xtqqecqhn6"[], "qti"."__delta_olds_test_identifier_5xf6gm5org"[]) IS 'the rule judge''s upkeep of stored relation StructureNaming';
 
-COMMENT ON FUNCTION "qti"."__judge_assembled_document_a5digb6o4w"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of AssembledDocument and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_assembled_document_a5digb6o4w"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of AssembledDocument and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_structure_node_agm3tq4325"("qti"."__delta_news_named_4oqyf3psaq"[]) IS 'the rule judge''s upkeep of stored relation StructureNode';
 
-COMMENT ON FUNCTION "qti"."__judge_item_ref_document_s6peqj5fh6"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of ItemRefDocument and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_item_ref_document_s6peqj5fh6"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of ItemRefDocument and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_table_header_gmoc5oejwh"("qti"."__delta_news_attribute_owpgu3fldv"[], "qti"."__delta_news_cell_table_pam2ho2da4"[], "qti"."__delta_olds_cell_table_pw7beebwf5"[]) IS 'the rule judge''s upkeep of stored relation TableHeader';
 
@@ -8738,11 +8984,11 @@ COMMENT ON FUNCTION "qti"."__upkeep_template_processing_nudjahcrvq"("qti"."__del
 
 COMMENT ON FUNCTION "qti"."__upkeep_template_ref_base_type_4xj2vdvvos"("qti"."__delta_news_fragment_template_ref_urdhoaaqip"[], "qti"."__delta_news_template_ref_ty3trdfo3l"[], "qti"."__delta_news_typed_declaration_name_gxnhuwpih5"[], "qti"."__delta_olds_typed_declaration_name_mhpirc4pw5"[]) IS 'the rule judge''s upkeep of stored relation TemplateRefBaseType';
 
-COMMENT ON FUNCTION "qti"."__judge_bound_variable_iiviyxbtz7"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 4 of the stored relations over the deltas of BoundVariable and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_bound_variable_iiviyxbtz7"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 4 of the stored relations over the deltas of BoundVariable and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_template_ref_cardinality_pwnkox4kjk"("qti"."__delta_news_declaration_name_yeu52idu4s"[], "qti"."__delta_olds_declaration_name_fkgiftrwmq"[], "qti"."__delta_news_fragment_template_ref_urdhoaaqip"[], "qti"."__delta_news_template_ref_ty3trdfo3l"[]) IS 'the rule judge''s upkeep of stored relation TemplateRefCardinality';
 
-COMMENT ON FUNCTION "qti"."__judge_bound_variable_ju5eunxmze"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of BoundVariable and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_bound_variable_ju5eunxmze"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of BoundVariable and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_test_identifier_ke2jlene5z"("qti"."__delta_news_attribute_owpgu3fldv"[]) IS 'the rule judge''s upkeep of stored relation TestIdentifier';
 
@@ -8758,13 +9004,13 @@ COMMENT ON FUNCTION "qti"."__upkeep_text_idref_54ulnlhbxu"("qti"."__delta_news_n
 
 COMMENT ON FUNCTION "qti"."__upkeep_text_reference_string_value_3orbfwv2mi"("qti"."__delta_news_text_reference_gunomrux52"[]) IS 'the rule judge''s upkeep of stored relation TextReferenceStringValue';
 
-COMMENT ON FUNCTION "qti"."__judge_text_reference_br3zd5upms"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of TextReference and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_text_reference_br3zd5upms"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of TextReference and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_tolerance_token_6nnukfsbzw"("qti"."__delta_news_attribute_owpgu3fldv"[]) IS 'the rule judge''s upkeep of stored relation ToleranceToken';
 
 COMMENT ON FUNCTION "qti"."__upkeep_trimmed_mark_xbribkwsss"("qti"."__delta_news_ssml_value_cwpouq5uze"[], "qti"."__delta_news_ssml_value_cwpouq5uze"[], "qti"."__delta_olds_ssml_value_7vfpwuysgt"[], "qti"."__delta_olds_ssml_value_7vfpwuysgt"[]) IS 'the rule judge''s upkeep of stored relation TrimmedMark';
 
-COMMENT ON FUNCTION "qti"."__judge_ssml_value_5wus7p5gmx"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of SsmlValue and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_ssml_value_5wus7p5gmx"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of SsmlValue and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_typed_declaration_name_qeft7ft43e"("qti"."__delta_news_declaration_base_type_xr2olzxruk"[], "qti"."__delta_olds_declaration_base_type_zgr3olehie"[], "qti"."__delta_news_canonical_426957_ebe_937_a_956_bdduiehiya"[], "qti"."__delta_olds_canonical_426957_ebe_937_a_956_wsqjrcqa3r"[]) IS 'the rule judge''s upkeep of stored relation TypedDeclarationName';
 
@@ -8784,13 +9030,13 @@ COMMENT ON FUNCTION "qti"."__upkeep_unknown_tail_base_o4u3x3hymw"("qti"."__delta
 
 COMMENT ON FUNCTION "qti"."__upkeep_unplaced_include_6botwwobfo"("qti"."__delta_news_inclusion_77tq4urtcu"[], "qti"."__delta_news_site_2lfwn32k5j"[], "qti"."__delta_news_site_path_jf2o6xgrqq"[], "qti"."__delta_news_site_target_5qevpudcmh"[], "qti"."__delta_news_site_target_5qevpudcmh"[], "qti"."__delta_news_canonical_8_ac_5_f_3_e_77_c_257672_byyrvufc32"[], "qti"."__delta_olds_canonical_8_ac_5_f_3_e_77_c_257672_z6tpun6lk7"[]) IS 'the rule judge''s upkeep of stored relation UnplacedInclude';
 
-COMMENT ON FUNCTION "qti"."__judge_inclusion_epwgcpdpwx"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of Inclusion and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_inclusion_epwgcpdpwx"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of Inclusion and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_unread_type_href_yxvikll5mk"("qti"."__delta_news_attribute_owpgu3fldv"[], "qti"."__delta_news_resource_href_path_y4ojlro2dp"[], "qti"."__delta_news_canonical_ba_62_d_629_f_4_d_62533_khdv3olcvq"[], "qti"."__delta_olds_canonical_ba_62_d_629_f_4_d_62533_2f7iwcvbqf"[]) IS 'the rule judge''s upkeep of stored relation UnreadTypeHref';
 
 COMMENT ON FUNCTION "qti"."__upkeep_untargeted_item_ref_sjjz5zqufk"("qti"."__delta_news_item_ref_href_csfxqetnaw"[], "qti"."__delta_news_canonical_d_2_efc_2808_cd_224_f_6_gpnc2yo6mk"[], "qti"."__delta_olds_canonical_d_2_efc_2808_cd_224_f_6_kegbv5mssv"[]) IS 'the rule judge''s upkeep of stored relation UntargetedItemRef';
 
-COMMENT ON FUNCTION "qti"."__judge_item_ref_href_ncsxnwt544"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 4 of the stored relations over the deltas of ItemRefHref and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_item_ref_href_ncsxnwt544"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 4 of the stored relations over the deltas of ItemRefHref and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_untyped_unweighted_uip3hl6pwg"("qti"."__delta_news_attribute_owpgu3fldv"[], "qti"."__delta_news_attribute_owpgu3fldv"[], "qti"."__delta_news_placed_expression_6cad7f3xbn"[]) IS 'the rule judge''s upkeep of stored relation UntypedUnweighted';
 
@@ -8804,11 +9050,11 @@ COMMENT ON FUNCTION "qti"."__upkeep_variable_mapping_bzjvzocczu"("qti"."__delta_
 
 COMMENT ON FUNCTION "qti"."__upkeep_variable_ref_node_w4wailjjl6"("qti"."__delta_news_variable_ref_dps6btjvhq"[]) IS 'the rule judge''s upkeep of stored relation VariableRefNode';
 
-COMMENT ON FUNCTION "qti"."__judge_variable_ref_lcgo6wgzxs"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of VariableRef and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_variable_ref_lcgo6wgzxs"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of VariableRef and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_weight_value_w2uyuohplw"("qti"."__delta_news_canonical_5511_d_42_e_7544_ed_74_yfdhwhqpv2"[], "qti"."__delta_olds_canonical_5511_d_42_e_7544_ed_74_5hilury5jh"[], "qti"."__delta_news_canonical_79_e_45_c_1154_a_83_e_1_f_2vr2qeuzvm"[], "qti"."__delta_olds_canonical_79_e_45_c_1154_a_83_e_1_f_o7bmem35xf"[]) IS 'the rule judge''s upkeep of stored relation WeightValue';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_5511_d_42_e_7544_ed_74_zefspvyybj"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of __canonical_5511d42e7544ed74 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_5511_d_42_e_7544_ed_74_zefspvyybj"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of __canonical_5511d42e7544ed74 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_weighted_base_type_5w4jy6sy62"("qti"."__delta_news_attribute_owpgu3fldv"[], "qti"."__delta_news_canonical_f_2_d_375_b_05_d_9_c_4050_pcvp642keg"[], "qti"."__delta_olds_canonical_f_2_d_375_b_05_d_9_c_4050_snlcs2bebj"[]) IS 'the rule judge''s upkeep of stored relation WeightedBaseType';
 
@@ -8828,7 +9074,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_12_f_87_b_56_f_6_f_6_b_9_dd_3mlrk7
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_17009_d_46763_d_34_d_3_bhrixnnmjm"("qti"."__delta_news_idref_kr33d42oxd"[], "qti"."__delta_olds_idref_lvzuty4vhs"[]) IS 'the rule judge''s upkeep of stored relation __canonical_17009d46763d34d3';
 
-COMMENT ON FUNCTION "qti"."__judge_document_h43t22slh5"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of Document and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_document_h43t22slh5"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of Document and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_19575_ce_004446583_3bhwcrep4o"("qti"."__delta_news_node_vfbbndya77"[], "qti"."__delta_news_canonical_f_1310_f_9_e_739870_f_9_fjnuqzizeo"[], "qti"."__delta_olds_canonical_f_1310_f_9_e_739870_f_9_rrnzy75gfa"[]) IS 'the rule judge''s upkeep of stored relation __canonical_19575ce004446583';
 
@@ -8848,13 +9094,13 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_27_e_4444640_afa_068_7o2tmappdu"("
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_28_e_6_f_9_bf_1_c_419_f_0_a_v6aug3hyzi"("qti"."__delta_news_placed_choice_eypjk6qgt5"[]) IS 'the rule judge''s upkeep of stored relation __canonical_28e6f9bf1c419f0a';
 
-COMMENT ON FUNCTION "qti"."__judge_placed_choice_3rde36jgrd"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of PlacedChoice and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_placed_choice_3rde36jgrd"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of PlacedChoice and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_29_bb_6_adaac_33793_e_hhvmaafjpt"("qti"."__delta_news_branch_resolution_jr4kaldnsc"[], "qti"."__delta_olds_branch_resolution_4b6nkpa7fm"[], "qti"."__delta_news_node_vfbbndya77"[], "qti"."__delta_news_structure_node_ntkh4x56um"[], "qti"."__delta_olds_structure_node_wpno7kaads"[], "qti"."__delta_news_canonical_bf_52_c_5_b_50_ba_7_a_66_b_2vpusv2zb4"[], "qti"."__delta_news_canonical_bf_52_c_5_b_50_ba_7_a_66_b_2vpusv2zb4"[], "qti"."__delta_olds_canonical_bf_52_c_5_b_50_ba_7_a_66_b_snbpfoe5u6"[], "qti"."__delta_olds_canonical_bf_52_c_5_b_50_ba_7_a_66_b_snbpfoe5u6"[]) IS 'the rule judge''s upkeep of stored relation __canonical_29bb6adaac33793e';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_2_c_250_b_3283689461_whxnkxqjkw"("qti"."__delta_news_canonical_4_b_3_beb_45_b_390_e_03_e_dy5irdm7zw"[], "qti"."__delta_olds_canonical_4_b_3_beb_45_b_390_e_03_e_qmuf7fsmbc"[], "qti"."__delta_news_canonical_7_c_1131_b_6_de_738299_jsrivj7arw"[], "qti"."__delta_olds_canonical_7_c_1131_b_6_de_738299_cebfkqifdv"[]) IS 'the rule judge''s upkeep of stored relation __canonical_2c250b3283689461';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_4_b_3_beb_45_b_390_e_03_e_e74kwuhty4"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 6 of the stored relations over the deltas of __canonical_4b3beb45b390e03e and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_4_b_3_beb_45_b_390_e_03_e_e74kwuhty4"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 6 of the stored relations over the deltas of __canonical_4b3beb45b390e03e and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_2_c_3_e_5202_a_15_befbc_crklan6sf3"("qti"."__delta_news_attribute_owpgu3fldv"[]) IS 'the rule judge''s upkeep of stored relation __canonical_2c3e5202a15befbc';
 
@@ -8868,17 +9114,17 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_36_c_730_b_6_bd_91_bdaa_jhlwohgudg
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_3_a_66_ee_8_f_2_a_5_efd_40_esxskgecfv"("qti"."__delta_news_canonical_a_48219638_f_0_c_072_d_ae5dc5fzg2"[], "qti"."__delta_olds_canonical_a_48219638_f_0_c_072_d_rmwhj4vgsi"[]) IS 'the rule judge''s upkeep of stored relation __canonical_3a66ee8f2a5efd40';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_a_48219638_f_0_c_072_d_qjmxactshw"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_a48219638f0c072d and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_a_48219638_f_0_c_072_d_qjmxactshw"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_a48219638f0c072d and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_3_a_7_da_3_bccedf_089_e_mqouimgpme"("qti"."__delta_news_attribute_owpgu3fldv"[]) IS 'the rule judge''s upkeep of stored relation __canonical_3a7da3bccedf089e';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_40_d_6337_ee_3_a_7_d_310_nyak3kgqvk"("qti"."__delta_news_link_reading_slfcokvjtp"[], "qti"."__delta_news_numbered_reading_q3sizw5zjl"[], "qti"."__delta_news_canonical_0282_b_342170394_dd_ywmgsuvtxv"[], "qti"."__delta_news_canonical_0282_b_342170394_dd_ywmgsuvtxv"[], "qti"."__delta_olds_canonical_0282_b_342170394_dd_d6ibbfplj7"[], "qti"."__delta_olds_canonical_0282_b_342170394_dd_d6ibbfplj7"[], "qti"."__delta_news_canonical_426957_ebe_937_a_956_bdduiehiya"[], "qti"."__delta_olds_canonical_426957_ebe_937_a_956_wsqjrcqa3r"[], "qti"."__delta_news_canonical_8_a_1_c_9723_a_4_c_0_a_220_ihurzagok3"[], "qti"."__delta_olds_canonical_8_a_1_c_9723_a_4_c_0_a_220_46ezz6m2us"[], "qti"."__delta_news_canonical_a_5_dc_5680841_bc_21_f_4drzcgxlvi"[], "qti"."__delta_olds_canonical_a_5_dc_5680841_bc_21_f_xkya6emmoo"[], "qti"."__delta_news_canonical_e_3_b_5_ea_96_c_3_a_621_a_2_af6opuq22m"[], "qti"."__delta_olds_canonical_e_3_b_5_ea_96_c_3_a_621_a_2_z4kl22fttt"[], "qti"."__delta_news_canonical_f_03111_dcc_329_ebea_i7f6uhaetp"[], "qti"."__delta_olds_canonical_f_03111_dcc_329_ebea_2trzajdkij"[]) IS 'the rule judge''s upkeep of stored relation __canonical_40d6337ee3a7d310';
 
-COMMENT ON FUNCTION "qti"."__judge_link_reading_ij7t2doygk"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 4 of the stored relations over the deltas of LinkReading and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_link_reading_ij7t2doygk"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 4 of the stored relations over the deltas of LinkReading and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_426957_ebe_937_a_956_w6o25whxpq"("qti"."__delta_news_canonical_dcddb_45_a_45_e_05_c_6_f_ztgrzcbwjg"[], "qti"."__delta_olds_canonical_dcddb_45_a_45_e_05_c_6_f_o7aavq6db2"[]) IS 'the rule judge''s upkeep of stored relation __canonical_426957ebe937a956';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_dcddb_45_a_45_e_05_c_6_f_u6xshuuchj"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_dcddb45a45e05c6f and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_dcddb_45_a_45_e_05_c_6_f_u6xshuuchj"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_dcddb45a45e05c6f and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_43_ba_29_ead_5_da_9_f_9_b_ucrqlik36q"("qti"."__delta_news_attribute_owpgu3fldv"[]) IS 'the rule judge''s upkeep of stored relation __canonical_43ba29ead5da9f9b';
 
@@ -8890,7 +9136,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_4_b_3_beb_45_b_390_e_03_e_ryagvt6d
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_4_b_4_b_8_a_9737_a_38170_tpinuqqayp"("qti"."__delta_news_section_shuffle_ymfdrxm7jr"[], "qti"."__delta_olds_section_shuffle_ykrfcnkon7"[], "qti"."__delta_news_canonical_652542_bf_22_d_68720_lltnbaf6za"[], "qti"."__delta_olds_canonical_652542_bf_22_d_68720_k7pucozkwi"[]) IS 'the rule judge''s upkeep of stored relation __canonical_4b4b8a9737a38170';
 
-COMMENT ON FUNCTION "qti"."__judge_section_shuffle_ra3taykb63"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 4 of the stored relations over the deltas of SectionShuffle and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_section_shuffle_ra3taykb63"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 4 of the stored relations over the deltas of SectionShuffle and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_4_d_0022_d_48207_c_217_2azapp2nrf"("qti"."__delta_news_node_vfbbndya77"[], "qti"."__delta_news_node_vfbbndya77"[]) IS 'the rule judge''s upkeep of stored relation __canonical_4d0022d48207c217';
 
@@ -8906,13 +9152,13 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_4_eb_5_ddb_33_d_7_c_2_b_16_cwgsyht
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_5019_c_8_a_3_c_899_b_95_c_qiomdjuyhi"("qti"."__delta_news_canonical_215413077832795_e_che3mdhboh"[], "qti"."__delta_olds_canonical_215413077832795_e_6m5qp2nplo"[]) IS 'the rule judge''s upkeep of stored relation __canonical_5019c8a3c899b95c';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_215413077832795_e_itwvorocxw"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_215413077832795e and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_215413077832795_e_itwvorocxw"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_215413077832795e and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_50_e_9_daa_2_fe_8_f_566_c_evzj7isgiv"("qti"."__delta_news_node_vfbbndya77"[], "qti"."__delta_news_canonical_5769_d_7_f_7_f_490_f_4_cf_hznkyin6fl"[], "qti"."__delta_olds_canonical_5769_d_7_f_7_f_490_f_4_cf_pu5t6zuo4a"[]) IS 'the rule judge''s upkeep of stored relation __canonical_50e9daa2fe8f566c';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_54_d_9_bc_2_f_7_dc_1_a_0_aa_r6w7d5hj4w"("qti"."__delta_news_choice_dq6bmrulqi"[]) IS 'the rule judge''s upkeep of stored relation __canonical_54d9bc2f7dc1a0aa';
 
-COMMENT ON FUNCTION "qti"."__judge_choice_fnsu2ezkab"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of Choice and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_choice_fnsu2ezkab"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of Choice and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_5511_d_42_e_7544_ed_74_xjt45zsjko"("qti"."__delta_news_node_vfbbndya77"[], "qti"."__delta_news_canonical_4_eb_5_ddb_33_d_7_c_2_b_16_z4dkvptoqt"[], "qti"."__delta_olds_canonical_4_eb_5_ddb_33_d_7_c_2_b_16_z4fsbpyk6q"[]) IS 'the rule judge''s upkeep of stored relation __canonical_5511d42e7544ed74';
 
@@ -8930,13 +9176,13 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_5_c_62_b_8_eece_61_a_4_ee_m3p5v6uz
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_5_ebf_80_c_1_d_78_f_8664_dvepxke4a7"("qti"."__delta_news_canonical_4_b_3_beb_45_b_390_e_03_e_dy5irdm7zw"[], "qti"."__delta_olds_canonical_4_b_3_beb_45_b_390_e_03_e_qmuf7fsmbc"[], "qti"."__delta_news_canonical_dc_54194184_b_0_b_1_c_3_xlmnr3wciv"[], "qti"."__delta_olds_canonical_dc_54194184_b_0_b_1_c_3_26ijjk7how"[], "qti"."__delta_news_canonical_dc_6220809_d_36_b_834_bvbuacbvx2"[], "qti"."__delta_olds_canonical_dc_6220809_d_36_b_834_vj2254rfre"[]) IS 'the rule judge''s upkeep of stored relation __canonical_5ebf80c1d78f8664';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_4_b_3_beb_45_b_390_e_03_e_ei3xa5abfm"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 8 of the stored relations over the deltas of __canonical_4b3beb45b390e03e and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_4_b_3_beb_45_b_390_e_03_e_ei3xa5abfm"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 8 of the stored relations over the deltas of __canonical_4b3beb45b390e03e and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_62_d_386_bae_7_aba_6_a_2_a2mvo66eq7"("qti"."__delta_news_attribute_owpgu3fldv"[]) IS 'the rule judge''s upkeep of stored relation __canonical_62d386bae7aba6a2';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_6393000_cc_611_df_4_a_ll4apwylcl"("qti"."__delta_news_canonical_cac_244_d_7_a_8436_e_49_zqvkwqbqz5"[], "qti"."__delta_olds_canonical_cac_244_d_7_a_8436_e_49_wsdj2ogwgg"[]) IS 'the rule judge''s upkeep of stored relation __canonical_6393000cc611df4a';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_cac_244_d_7_a_8436_e_49_wqqazfd2xx"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_cac244d7a8436e49 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_cac_244_d_7_a_8436_e_49_wqqazfd2xx"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_cac244d7a8436e49 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_63_d_3_c_73705672502_qofjqbxq22"("qti"."__delta_news_instance_xrzwv7ndt3"[], "qti"."__delta_news_site_2lfwn32k5j"[]) IS 'the rule judge''s upkeep of stored relation __canonical_63d3c73705672502';
 
@@ -8958,7 +9204,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_7_b_91103_a_581324_e_5_7tmjnh66uc"
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_7_c_1131_b_6_de_738299_h4qevto7ts"("qti"."__delta_news_node_vfbbndya77"[], "qti"."__delta_news_canonical_0_c_3_f_65_c_379_c_5_b_39_b_76jkjjja7t"[], "qti"."__delta_olds_canonical_0_c_3_f_65_c_379_c_5_b_39_b_jean4j3ikn"[], "qti"."__delta_news_canonical_4_b_4_b_8_a_9737_a_38170_ous5rnj5ky"[], "qti"."__delta_olds_canonical_4_b_4_b_8_a_9737_a_38170_qepmfttius"[], "qti"."__delta_news_canonical_7_aa_5400_f_0_c_4_e_2668_ldvbh77eii"[], "qti"."__delta_olds_canonical_7_aa_5400_f_0_c_4_e_2668_zn23rkfrne"[]) IS 'the rule judge''s upkeep of stored relation __canonical_7c1131b6de738299';
 
-COMMENT ON FUNCTION "qti"."__judge_node_ziolczmqml"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 5 of the stored relations over the deltas of Node and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_node_ziolczmqml"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 5 of the stored relations over the deltas of Node and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_7_ce_00_aee_43_f_2_ad_11_kbled3ckon"("qti"."__delta_news_attribute_owpgu3fldv"[]) IS 'the rule judge''s upkeep of stored relation __canonical_7ce00aee43f2ad11';
 
@@ -8966,7 +9212,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_7_ebb_745_a_78088374_i57egr5ttz"("
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_836_a_6_fbca_6_de_385_f_teiu7ssvzv"("qti"."__delta_news_canonical_dbeb_82_cd_91_e_1_cc_6_e_w3low4v3nt"[], "qti"."__delta_olds_canonical_dbeb_82_cd_91_e_1_cc_6_e_ap7gmizzrs"[]) IS 'the rule judge''s upkeep of stored relation __canonical_836a6fbca6de385f';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_dbeb_82_cd_91_e_1_cc_6_e_oegyp3ffqk"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_dbeb82cd91e1cc6e and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_dbeb_82_cd_91_e_1_cc_6_e_oegyp3ffqk"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_dbeb82cd91e1cc6e and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_8_a_1_c_9723_a_4_c_0_a_220_o4mypnjz3e"("qti"."__delta_news_variable_mapping_7qkfcrnyfo"[], "qti"."__delta_olds_variable_mapping_6hyea672cd"[], "qti"."__delta_news_canonical_426957_ebe_937_a_956_bdduiehiya"[], "qti"."__delta_olds_canonical_426957_ebe_937_a_956_wsqjrcqa3r"[], "qti"."__delta_news_canonical_e_3_b_5_ea_96_c_3_a_621_a_2_af6opuq22m"[], "qti"."__delta_olds_canonical_e_3_b_5_ea_96_c_3_a_621_a_2_z4kl22fttt"[]) IS 'the rule judge''s upkeep of stored relation __canonical_8a1c9723a4c0a220';
 
@@ -8978,7 +9224,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_8_f_96_eaa_5_d_9_c_3_ba_9_d_akxf7a
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_9004_d_407_f_11_a_9632_qu6iztoalk"("qti"."__delta_news_canonical_5019_c_8_a_3_c_899_b_95_c_2r4uswazlk"[], "qti"."__delta_olds_canonical_5019_c_8_a_3_c_899_b_95_c_asbrpfv6le"[]) IS 'the rule judge''s upkeep of stored relation __canonical_9004d407f11a9632';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_5019_c_8_a_3_c_899_b_95_c_mtjkxm4wry"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of __canonical_5019c8a3c899b95c and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_5019_c_8_a_3_c_899_b_95_c_mtjkxm4wry"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of __canonical_5019c8a3c899b95c and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_95_de_852_f_4_dab_69_f_7_2edusd2cnx"("qti"."__delta_news_attribute_owpgu3fldv"[]) IS 'the rule judge''s upkeep of stored relation __canonical_95de852f4dab69f7';
 
@@ -8990,27 +9236,27 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_9_b_8_d_67_b_14_d_7_c_16_e_7_qeu2u
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_9_ed_2_ab_1_b_69_ff_2_c_0_e_4q6yloalhr"("qti"."__delta_news_instance_xrzwv7ndt3"[], "qti"."__delta_news_canonical_d_800_ba_5_dba_295476_oxty4ciw6j"[], "qti"."__delta_olds_canonical_d_800_ba_5_dba_295476_uavjqmd3ke"[]) IS 'the rule judge''s upkeep of stored relation __canonical_9ed2ab1b69ff2c0e';
 
-COMMENT ON FUNCTION "qti"."__judge_instance_5thwgfqopl"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of Instance and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_instance_5thwgfqopl"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of Instance and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_a_48219638_f_0_c_072_d_3236uajp23"("qti"."__delta_news_attribute_owpgu3fldv"[]) IS 'the rule judge''s upkeep of stored relation __canonical_a48219638f0c072d';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_a_5_dc_5680841_bc_21_f_ou6eqaxv25"("qti"."__delta_news_structure_node_ntkh4x56um"[], "qti"."__delta_olds_structure_node_wpno7kaads"[], "qti"."__delta_news_canonical_bf_52_c_5_b_50_ba_7_a_66_b_2vpusv2zb4"[], "qti"."__delta_olds_canonical_bf_52_c_5_b_50_ba_7_a_66_b_snbpfoe5u6"[]) IS 'the rule judge''s upkeep of stored relation __canonical_a5dc5680841bc21f';
 
-COMMENT ON FUNCTION "qti"."__judge_attribute_ohcfg64xio"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of Attribute and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_attribute_ohcfg64xio"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of Attribute and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_a_9_a_4_ed_63_bd_0577_d_8_pr42x6zirx"("qti"."__delta_news_attribute_owpgu3fldv"[]) IS 'the rule judge''s upkeep of stored relation __canonical_a9a4ed63bd0577d8';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_b_128096612493_bec_yvnafjvvj3"("qti"."__delta_news_canonical_9004_d_407_f_11_a_9632_y3tjlax4dp"[], "qti"."__delta_olds_canonical_9004_d_407_f_11_a_9632_khciwy4veh"[], "qti"."__delta_news_canonical_c_1_c_97_ad_632_c_2_d_856_4xrejzk4wb"[], "qti"."__delta_news_canonical_c_1_c_97_ad_632_c_2_d_856_4xrejzk4wb"[], "qti"."__delta_olds_canonical_c_1_c_97_ad_632_c_2_d_856_f2umrrw6mr"[], "qti"."__delta_olds_canonical_c_1_c_97_ad_632_c_2_d_856_f2umrrw6mr"[]) IS 'the rule judge''s upkeep of stored relation __canonical_b128096612493bec';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_9004_d_407_f_11_a_9632_isuoha2yfa"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of __canonical_9004d407f11a9632 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_9004_d_407_f_11_a_9632_isuoha2yfa"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of __canonical_9004d407f11a9632 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_b_2_da_629_a_440645_e_4_wck72445ul"("qti"."__delta_news_section_replacement_4e5zisol55"[], "qti"."__delta_olds_section_replacement_ghduu5adyj"[], "qti"."__delta_news_canonical_7_aa_5400_f_0_c_4_e_2668_ldvbh77eii"[], "qti"."__delta_olds_canonical_7_aa_5400_f_0_c_4_e_2668_zn23rkfrne"[]) IS 'the rule judge''s upkeep of stored relation __canonical_b2da629a440645e4';
 
-COMMENT ON FUNCTION "qti"."__judge_branch_resolution_o57s4w4sqc"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of BranchResolution and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_branch_resolution_o57s4w4sqc"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of BranchResolution and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_b_590_c_80828_f_4_eace_6lul2q7m52"("qti"."__delta_news_operand_of_3wppiavw5j"[], "qti"."__delta_olds_operand_of_2t6q4qvg3m"[]) IS 'the rule judge''s upkeep of stored relation __canonical_b590c80828f4eace';
 
-COMMENT ON FUNCTION "qti"."__judge_operand_of_qrhplgikcm"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of OperandOf and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_operand_of_qrhplgikcm"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of OperandOf and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_b_6_c_9_abfe_741_bdd_49_7mfocn26rk"("qti"."__delta_news_attribute_owpgu3fldv"[]) IS 'the rule judge''s upkeep of stored relation __canonical_b6c9abfe741bdd49';
 
@@ -9018,7 +9264,7 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_b_76_a_88_d_0142_f_243_f_wqsxvdp6l
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_ba_62_d_629_f_4_d_62533_leefeipusx"("qti"."__delta_news_canonical_7_ce_00_aee_43_f_2_ad_11_hvtywgnzb7"[], "qti"."__delta_olds_canonical_7_ce_00_aee_43_f_2_ad_11_hozhnm6r43"[]) IS 'the rule judge''s upkeep of stored relation __canonical_ba62d629f4d62533';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_7_ce_00_aee_43_f_2_ad_11_oztwpgzflz"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_7ce00aee43f2ad11 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_7_ce_00_aee_43_f_2_ad_11_oztwpgzflz"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_7ce00aee43f2ad11 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_bf_52_c_5_b_50_ba_7_a_66_b_fdccpcyxbx"("qti"."__delta_news_instance_xrzwv7ndt3"[]) IS 'the rule judge''s upkeep of stored relation __canonical_bf52c5b50ba7a66b';
 
@@ -9028,11 +9274,11 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_c_0127_b_541_e_7_a_27_f_1_3kwmhb7j
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_c_08_e_852_c_80_e_5_f_3_fb_dafslyakml"("qti"."__delta_news_canonical_2_ddac_3_b_7_d_00307_cb_j2wttqnxep"[], "qti"."__delta_olds_canonical_2_ddac_3_b_7_d_00307_cb_335f77g4we"[], "qti"."__delta_news_canonical_95_de_852_f_4_dab_69_f_7_zbek6hmlms"[], "qti"."__delta_olds_canonical_95_de_852_f_4_dab_69_f_7_ryhlevnnrp"[]) IS 'the rule judge''s upkeep of stored relation __canonical_c08e852c80e5f3fb';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_2_ddac_3_b_7_d_00307_cb_fqngegwevz"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_2ddac3b7d00307cb and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_2_ddac_3_b_7_d_00307_cb_fqngegwevz"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_2ddac3b7d00307cb and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_c_191438_dee_5_aba_92_v2gcz2b4ts"("qti"."__delta_news_canonical_567_f_12_c_6_c_286_ea_90_olkihk7vbo"[], "qti"."__delta_olds_canonical_567_f_12_c_6_c_286_ea_90_gibco4vddw"[]) IS 'the rule judge''s upkeep of stored relation __canonical_c191438dee5aba92';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_567_f_12_c_6_c_286_ea_90_6stv7mf4pg"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of __canonical_567f12c6c286ea90 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_567_f_12_c_6_c_286_ea_90_6stv7mf4pg"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of __canonical_567f12c6c286ea90 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_c_1_c_97_ad_632_c_2_d_856_w76x4msi5u"("qti"."__delta_news_attribute_owpgu3fldv"[]) IS 'the rule judge''s upkeep of stored relation __canonical_c1c97ad632c2d856';
 
@@ -9042,17 +9288,17 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_c_8_f_48_fc_3082_fb_153_5pmoa3llny
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_c_98_e_19_fdd_14_f_9_e_61_xpfi24ivda"("qti"."__delta_news_canonical_19575_ce_004446583_eus7jgftu3"[], "qti"."__delta_olds_canonical_19575_ce_004446583_c6fmy4lgtg"[]) IS 'the rule judge''s upkeep of stored relation __canonical_c98e19fdd14f9e61';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_19575_ce_004446583_lpyu4dgfkf"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 6 of the stored relations over the deltas of __canonical_19575ce004446583 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_19575_ce_004446583_lpyu4dgfkf"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 6 of the stored relations over the deltas of __canonical_19575ce004446583 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_cac_244_d_7_a_8436_e_49_nua2l7fnia"("qti"."__delta_news_attribute_owpgu3fldv"[]) IS 'the rule judge''s upkeep of stored relation __canonical_cac244d7a8436e49';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_cb_68_ad_07_e_443_cf_1_b_3cqoz3ob6w"("qti"."__delta_news_node_vfbbndya77"[], "qti"."__delta_news_canonical_4_dc_17_a_03_eba_7_a_100_2kbdsa2alx"[], "qti"."__delta_olds_canonical_4_dc_17_a_03_eba_7_a_100_mhsjouieyo"[], "qti"."__delta_news_canonical_5769_d_7_f_7_f_490_f_4_cf_hznkyin6fl"[], "qti"."__delta_olds_canonical_5769_d_7_f_7_f_490_f_4_cf_pu5t6zuo4a"[]) IS 'the rule judge''s upkeep of stored relation __canonical_cb68ad07e443cf1b';
 
-COMMENT ON FUNCTION "qti"."__judge_instance_w4drmsu34d"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 4 of the stored relations over the deltas of Instance and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_instance_w4drmsu34d"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 4 of the stored relations over the deltas of Instance and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_cc_3566_a_156_bcb_01_c_xjaanh67aj"("qti"."__delta_news_item_ref_document_exnws66ell"[], "qti"."__delta_news_variable_mapping_7qkfcrnyfo"[], "qti"."__delta_olds_variable_mapping_6hyea672cd"[], "qti"."__delta_news_canonical_426957_ebe_937_a_956_bdduiehiya"[], "qti"."__delta_olds_canonical_426957_ebe_937_a_956_wsqjrcqa3r"[], "qti"."__delta_news_canonical_dc_188_f_610_e_01_bc_2_e_hwuksofn3a"[], "qti"."__delta_olds_canonical_dc_188_f_610_e_01_bc_2_e_rtuwlfc5hz"[]) IS 'the rule judge''s upkeep of stored relation __canonical_cc3566a156bcb01c';
 
-COMMENT ON FUNCTION "qti"."__judge_item_ref_document_j3zjlxyolf"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 7 of the stored relations over the deltas of ItemRefDocument and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_item_ref_document_j3zjlxyolf"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 7 of the stored relations over the deltas of ItemRefDocument and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_cf_012991_abfbdfda_avtjk6sjum"("qti"."__delta_news_attribute_owpgu3fldv"[], "qti"."__delta_news_attribute_owpgu3fldv"[], "qti"."__delta_news_node_vfbbndya77"[]) IS 'the rule judge''s upkeep of stored relation __canonical_cf012991abfbdfda';
 
@@ -9060,11 +9306,11 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_cfdcd_91_a_7_db_9_af_15_zigsfcrkto
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_d_01_f_684_ae_29970_c_2_57dqp4ctlx"("qti"."__delta_news_canonical_e_210068216_ac_9240_o3hbc6n5vt"[], "qti"."__delta_olds_canonical_e_210068216_ac_9240_zbwaj2dxlg"[]) IS 'the rule judge''s upkeep of stored relation __canonical_d01f684ae29970c2';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_e_210068216_ac_9240_wbh277oldn"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_e210068216ac9240 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_e_210068216_ac_9240_wbh277oldn"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_e210068216ac9240 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_d_2_efc_2808_cd_224_f_6_45wghq7wz4"("qti"."__delta_news_typed_path_fhi7kdeklt"[], "qti"."__delta_olds_typed_path_5lydccjwuj"[]) IS 'the rule judge''s upkeep of stored relation __canonical_d2efc2808cd224f6';
 
-COMMENT ON FUNCTION "qti"."__judge_item_ref_href_6zmd2pzlpt"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of ItemRefHref and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_item_ref_href_6zmd2pzlpt"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 3 of the stored relations over the deltas of ItemRefHref and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_d_800_ba_5_dba_295476_6kmelzarde"("qti"."__delta_news_document_ngvhk2fsoz"[]) IS 'the rule judge''s upkeep of stored relation __canonical_d800ba5dba295476';
 
@@ -9076,17 +9322,17 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_dc_181_b_704_ede_9956_6qt4s3ejxg"(
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_dc_188_f_610_e_01_bc_2_e_5vuuagnmvp"("qti"."__delta_news_placed_variable_ref_ntvamykvf6"[], "qti"."__delta_news_canonical_f_96_aa_43_ab_4_ce_45_ba_ouz7k26pmm"[], "qti"."__delta_olds_canonical_f_96_aa_43_ab_4_ce_45_ba_qnoju6spjm"[]) IS 'the rule judge''s upkeep of stored relation __canonical_dc188f610e01bc2e';
 
-COMMENT ON FUNCTION "qti"."__judge_item_ref_document_4avhu7essx"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 6 of the stored relations over the deltas of ItemRefDocument and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_item_ref_document_4avhu7essx"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 6 of the stored relations over the deltas of ItemRefDocument and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_dc_1_ef_3_b_47225_d_771_5tpr2g6jbj"("qti"."__delta_news_attribute_owpgu3fldv"[]) IS 'the rule judge''s upkeep of stored relation __canonical_dc1ef3b47225d771';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_dc_54194184_b_0_b_1_c_3_psp6chlwr4"("qti"."__delta_news_canonical_7_aa_5400_f_0_c_4_e_2668_ldvbh77eii"[], "qti"."__delta_olds_canonical_7_aa_5400_f_0_c_4_e_2668_zn23rkfrne"[], "qti"."__delta_news_canonical_7_c_1131_b_6_de_738299_jsrivj7arw"[], "qti"."__delta_olds_canonical_7_c_1131_b_6_de_738299_cebfkqifdv"[], "qti"."__delta_news_canonical_b_2_da_629_a_440645_e_4_3ida2wapph"[], "qti"."__delta_olds_canonical_b_2_da_629_a_440645_e_4_ojqs674svx"[], "qti"."__delta_news_canonical_c_98_e_19_fdd_14_f_9_e_61_l3fyrlin4n"[], "qti"."__delta_olds_canonical_c_98_e_19_fdd_14_f_9_e_61_megm6ltpfp"[], "qti"."__delta_news_canonical_f_1310_f_9_e_739870_f_9_fjnuqzizeo"[], "qti"."__delta_olds_canonical_f_1310_f_9_e_739870_f_9_rrnzy75gfa"[]) IS 'the rule judge''s upkeep of stored relation __canonical_dc54194184b0b1c3';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_7_aa_5400_f_0_c_4_e_2668_r6ahnt2qzp"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 7 of the stored relations over the deltas of __canonical_7aa5400f0c4e2668 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_7_aa_5400_f_0_c_4_e_2668_r6ahnt2qzp"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 7 of the stored relations over the deltas of __canonical_7aa5400f0c4e2668 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_dc_6220809_d_36_b_834_kvkdv3vyqy"("qti"."__delta_news_canonical_2_c_250_b_3283689461_3xhtkfxb5w"[], "qti"."__delta_olds_canonical_2_c_250_b_3283689461_oe4bq5o6q7"[]) IS 'the rule judge''s upkeep of stored relation __canonical_dc6220809d36b834';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_2_c_250_b_3283689461_ohhj4kqdyg"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 7 of the stored relations over the deltas of __canonical_2c250b3283689461 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_2_c_250_b_3283689461_ohhj4kqdyg"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 7 of the stored relations over the deltas of __canonical_2c250b3283689461 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_dcddb_45_a_45_e_05_c_6_f_v72tzevy43"("qti"."__delta_news_attribute_owpgu3fldv"[]) IS 'the rule judge''s upkeep of stored relation __canonical_dcddb45a45e05c6f';
 
@@ -9096,31 +9342,31 @@ COMMENT ON FUNCTION "qti"."__upkeep_canonical_e_3_b_5_ea_96_c_3_a_621_a_2_kq4zbd
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_eba_469_d_030468_d_6_b_iuqgu7gm7h"("qti"."__delta_news_canonical_2_c_3_e_5202_a_15_befbc_wuujklouxh"[], "qti"."__delta_olds_canonical_2_c_3_e_5202_a_15_befbc_ggqmh7ku2e"[]) IS 'the rule judge''s upkeep of stored relation __canonical_eba469d030468d6b';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_2_c_3_e_5202_a_15_befbc_gbxrpodavp"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_2c3e5202a15befbc and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_2_c_3_e_5202_a_15_befbc_gbxrpodavp"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of __canonical_2c3e5202a15befbc and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_f_03111_dcc_329_ebea_uu6z3nxoop"("qti"."__delta_news_canonical_0282_b_342170394_dd_ywmgsuvtxv"[], "qti"."__delta_news_canonical_0282_b_342170394_dd_ywmgsuvtxv"[], "qti"."__delta_olds_canonical_0282_b_342170394_dd_d6ibbfplj7"[], "qti"."__delta_olds_canonical_0282_b_342170394_dd_d6ibbfplj7"[]) IS 'the rule judge''s upkeep of stored relation __canonical_f03111dcc329ebea';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_0282_b_342170394_dd_apz7uj6xkw"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of __canonical_0282b342170394dd and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_0282_b_342170394_dd_apz7uj6xkw"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of __canonical_0282b342170394dd and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_f_1310_f_9_e_739870_f_9_esp2fg3ijp"("qti"."__delta_news_assembled_replaceable_4cr3ihg2v4"[], "qti"."__delta_olds_assembled_replaceable_pcm6szjjal"[], "qti"."__delta_news_canonical_279296592_b_5_f_374_c_eqixtpkl6q"[], "qti"."__delta_olds_canonical_279296592_b_5_f_374_c_gi3qveytqp"[], "qti"."__delta_news_canonical_29_bb_6_adaac_33793_e_zqry4fyxew"[], "qti"."__delta_news_canonical_29_bb_6_adaac_33793_e_zqry4fyxew"[], "qti"."__delta_olds_canonical_29_bb_6_adaac_33793_e_6evbwl54iq"[], "qti"."__delta_olds_canonical_29_bb_6_adaac_33793_e_6evbwl54iq"[]) IS 'the rule judge''s upkeep of stored relation __canonical_f1310f9e739870f9';
 
-COMMENT ON FUNCTION "qti"."__judge_assembled_replaceable_3vp7glwqfx"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 4 of the stored relations over the deltas of AssembledReplaceable and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_assembled_replaceable_3vp7glwqfx"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 4 of the stored relations over the deltas of AssembledReplaceable and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_f_2_d_375_b_05_d_9_c_4050_ky3nqb5n5s"("qti"."__delta_news_attribute_owpgu3fldv"[]) IS 'the rule judge''s upkeep of stored relation __canonical_f2d375b05d9c4050';
 
-COMMENT ON FUNCTION "qti"."__judge_attribute_qb2kk3bnsm"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of Attribute and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_attribute_qb2kk3bnsm"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 0 of the stored relations over the deltas of Attribute and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_f_342_b_72_e_80_f_3_e_95_c_gyrktjj36q"("qti"."__delta_news_node_vfbbndya77"[], "qti"."__delta_news_canonical_d_9_b_73_fa_5_f_0_d_8_cde_1_5rqufx6lrb"[], "qti"."__delta_olds_canonical_d_9_b_73_fa_5_f_0_d_8_cde_1_7wyczbjujq"[]) IS 'the rule judge''s upkeep of stored relation __canonical_f342b72e80f3e95c';
 
-COMMENT ON FUNCTION "qti"."__judge_node_x3ks4qkeu5"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of Node and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_node_x3ks4qkeu5"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 1 of the stored relations over the deltas of Node and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_f_96_aa_43_ab_4_ce_45_ba_6wo5gnnugp"("qti"."__delta_news_canonical_40_d_6337_ee_3_a_7_d_310_wnvvfmu5z5"[], "qti"."__delta_olds_canonical_40_d_6337_ee_3_a_7_d_310_hwopsos2qv"[], "qti"."__delta_news_canonical_bf_52_c_5_b_50_ba_7_a_66_b_2vpusv2zb4"[], "qti"."__delta_olds_canonical_bf_52_c_5_b_50_ba_7_a_66_b_snbpfoe5u6"[]) IS 'the rule judge''s upkeep of stored relation __canonical_f96aa43ab4ce45ba';
 
-COMMENT ON FUNCTION "qti"."__judge_canonical_40_d_6337_ee_3_a_7_d_310_awjjh7r3o6"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 5 of the stored relations over the deltas of __canonical_40d6337ee3a7d310 and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_canonical_40_d_6337_ee_3_a_7_d_310_awjjh7r3o6"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 5 of the stored relations over the deltas of __canonical_40d6337ee3a7d310 and the relations they read beside it';
 
 COMMENT ON FUNCTION "qti"."__upkeep_canonical_fa_1_de_6_ef_94_edd_45_d_smvnkwnso6"("qti"."__delta_news_item_ref_document_exnws66ell"[], "qti"."__delta_news_node_vfbbndya77"[], "qti"."__delta_news_node_vfbbndya77"[], "qti"."__delta_news_node_vfbbndya77"[], "qti"."__delta_news_node_vfbbndya77"[], "qti"."__delta_news_section_replacement_4e5zisol55"[], "qti"."__delta_olds_section_replacement_ghduu5adyj"[]) IS 'the rule judge''s upkeep of stored relation __canonical_fa1de6ef94edd45d';
 
-COMMENT ON FUNCTION "qti"."__judge_attribute_i5t25yorr6"("pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of Attribute and the relations they read beside it';
+COMMENT ON FUNCTION "qti"."__judge_attribute_i5t25yorr6"("pg_catalog"."tid"[], smallint[], "pg_catalog"."tid"[], smallint[]) IS 'the upkeep of stratum 2 of the stored relations over the deltas of Attribute and the relations they read beside it';
 
 COMMENT ON TABLE "qti"."__judge_log_zuow6ta5s2" IS 'the rule judge''s log of schema Qti';
 
