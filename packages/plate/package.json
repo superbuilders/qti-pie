@@ -17,6 +17,7 @@
     "./alpha/styles/base.css": "./src/alpha/styles/base.css",
     "./alpha/styles/theme.css": "./src/alpha/styles/theme.css",
     "./alpha/checks": "./src/alpha/checks.ts",
+    "./alpha/gate-sitting": "./src/alpha/gate-sitting.ts",
     "./alpha/mastery-gate": "./src/alpha/mastery-gate.ts",
     "./alpha/record-keys": "./src/alpha/record-keys.ts",
     "./alpha/test-part-modes": "./src/alpha/test-part-modes.ts",

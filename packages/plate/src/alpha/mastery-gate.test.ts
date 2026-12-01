@@ -16,8 +16,10 @@ import { Duration, Effect, Formatter } from "effect";
 import { boxHolds } from "#plate/test/box.ts";
 import { readXml } from "@qti-pie/crust/read.ts";
 import type { Element } from "@qti-pie/crust/tree.ts";
-import type { CheckSubject } from "#plate/alpha/checks.ts";
-import { checkCodes, checkIds, checkRowsOf, checksRunOn } from "#plate/alpha/checks.ts";
+import type { SittingSubject, TestSubject } from "#plate/alpha/checks.ts";
+import type { PnpRead } from "#plate/alpha/gate-sitting.ts";
+import { noPnpSupports } from "#plate/supports.ts";
+import { checkCodes, checkRowsOf, checksRunOn } from "#plate/alpha/checks.ts";
 import type { CustomRecordKey, RecordCustomKeys, StoredValue } from "#plate/alpha/record-keys.ts";
 import { customKeyPlaces, customRecordKeys } from "#plate/alpha/record-keys.ts";
 import {
@@ -125,9 +127,10 @@ const gateRecord = unstated;
 /**
  * A subject, an ordinary test of one free part unless the overrides say otherwise.
  */
-const subject = (overrides: Partial<CheckSubject>): CheckSubject => ({
+const subject = (overrides: Partial<TestSubject>): TestSubject => ({
   gate: undefined,
   keys: unstated,
+  kind: "test",
   root: testDocument(part("p", free, section("s", ref("i1")))),
   test: "t",
   ...overrides,
@@ -411,7 +414,7 @@ type RecordSituation = (typeof recordSituations)[number];
 /**
  * The custom-keys law's rows of a subject, each its path and test.
  */
-const customRowsOf = (overrides: Partial<CheckSubject>): readonly (readonly string[])[] =>
+const customRowsOf = (overrides: Partial<TestSubject>): readonly (readonly string[])[] =>
   checkRowsOf(subject(overrides))
     .filter((row) => row.check === "record-no-custom-keys")
     .map(({ path, test }) => [path, test]);
@@ -516,7 +519,12 @@ describe("the check registry", () => {
     const root = testDocument(part("forward", linear, section("s", ref("i1"))));
 
     assert.deepStrictEqual(checkRowsOf(subject({ root })), []);
-    assert.deepStrictEqual(checksRunOn(subject({ gate: { grade: "4" }, root })), [...checkIds]);
+    assert.deepStrictEqual(checksRunOn(subject({ gate: { grade: "4" }, root })), [
+      "test-part-modes",
+      "record-no-custom-keys",
+      "gate-part-modes",
+      "gate-allow-review",
+    ]);
     assert.deepStrictEqual(
       checkRowsOf(subject({ gate: { grade: "4" }, root })).map(({ check, path, test }) => [
         check,
@@ -564,4 +572,124 @@ describe("the check registry", () => {
       assert.include(codes, row.code);
     }
   });
+});
+
+/**
+ * Every PNP a gate sitting's case draws: none stored, unreadable, read with an empty prohibit-set,
+ * read prohibiting another feature only, and read prohibiting note-taking on screen beside it.
+ */
+const pnpReads: readonly [PnpRead, ...PnpRead[]] = [
+  { kind: "absent" },
+  { kind: "unreadable", why: "not-a-pnp" },
+  { kind: "read", supports: noPnpSupports },
+  { kind: "read", supports: { ...noPnpSupports, prohibited: new Set(["spoken"]) } },
+  {
+    kind: "read",
+    supports: { ...noPnpSupports, prohibited: new Set(["spoken", "note-taking-on-screen"]) },
+  },
+];
+
+/**
+ * Every administration rule a gate sitting's case draws, as stored.
+ */
+const resumeRules: readonly [StoredValue, ...StoredValue[]] = [
+  absent,
+  text("same-day"),
+  text("Same-day"),
+  text("any-day"),
+  { json: '"same-day"', kind: "json" },
+];
+
+/**
+ * A gate sitting, its PNP and its rule drawn.
+ */
+const sittingCase: Gen<SittingSubject> = (source) => ({
+  facts: { pnp: source.draw(element(pnpReads)), resumeRule: source.draw(element(resumeRules)) },
+  kind: "sitting",
+  sitting: "s1",
+  test: "t",
+});
+
+/**
+ * The sittings {@link sittingCase} draws.
+ */
+const SITTING_CASES = pnpReads.length * resumeRules.length;
+
+/**
+ * What a drawn sitting reaches.
+ */
+const sittingSituations = ["admitted", "refused"] as const;
+
+/**
+ * A {@link sittingSituations} member.
+ */
+type SittingSituation = (typeof sittingSituations)[number];
+
+/**
+ * The rule as the contract writes it, the oracle of the PNP check: the code a sitting's PNP is
+ * refused with, or none.
+ */
+const expectedPnpCode = (pnp: PnpRead): string | undefined => {
+  if (pnp.kind === "absent") {
+    return "pnp-absent";
+  }
+
+  if (pnp.kind === "unreadable") {
+    return "pnp-unreadable";
+  }
+
+  return pnp.supports.prohibited.has("note-taking-on-screen")
+    ? undefined
+    : "note-taking-not-prohibited";
+};
+
+describe("a gate sitting's rules", () => {
+  it.effect(
+    `refuses a sitting whose PNP does not prohibit note-taking on screen, or whose rule is not exactly same-day: ${String(SITTING_CASES)} sittings`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(sittingCase, SITTING_CASES),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "a PNP absent, unreadable, read with no prohibit-set, prohibiting spoken only, or prohibiting spoken and note-taking-on-screen; a rule absent, the strings same-day, Same-day or any-day, or the JSON string same-day",
+              caseHang: Duration.seconds(30),
+              coverage: requiredInSpace<SittingSituation>(sittingSituations),
+              generator: sittingCase,
+              literal: Formatter.format,
+              oracle: {
+                kind: "specification",
+                name: "BACK-BUTTON's contract, amendment of 2026-12-01 03:1xZ: every gate sitting's AfA PNP prohibit-set holds note-taking-on-screen (Implementation Guide 5.2.10, 5.3.3), and its administration rule is same-day",
+              },
+              suite: "plate/alpha/gate-sitting",
+            },
+            (drawn, c) =>
+              Effect.sync(() => {
+                const pnpCode = expectedPnpCode(drawn.facts.pnp);
+                const resumeHolds =
+                  drawn.facts.resumeRule.kind === "text" &&
+                  drawn.facts.resumeRule.text === "same-day";
+                const expected = [
+                  ...(pnpCode === undefined ? [] : [["gate-sitting-pnp", pnpCode, "sitting.pnp"]]),
+                  ...(resumeHolds
+                    ? []
+                    : [["gate-sitting-resume", "resume-not-same-day", "sitting.resumeRule"]]),
+                ];
+
+                c.note(expected.length === 0 ? "admitted" : "refused");
+
+                assert.deepStrictEqual(
+                  checkRowsOf(drawn).map(({ check, code, path }) => [check, code, path]),
+                  expected,
+                );
+                assert.deepStrictEqual(checksRunOn(drawn), [
+                  "gate-sitting-pnp",
+                  "gate-sitting-resume",
+                ]);
+              }),
+          ),
+        ),
+      ),
+  );
 });

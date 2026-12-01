@@ -18,7 +18,11 @@
  * What ran is {@link checksRunOn}: a subject passes a check it ran with no row of it, which the ETL
  * tells from a check that never ran on it.
  *
- * **Why a leaf.** It imports three other leaves and crust's tree as a type, so the ETL, metis's
+ * A subject is a stored test or a gate sitting (`#plate/alpha/gate-sitting.ts`: its PNP's
+ * prohibit-set and its same-day rule, `gate-sitting-pnp` and `gate-sitting-resume`, run on every
+ * gate sitting the host loads, paths `sitting.pnp` and `sitting.resumeRule`).
+ *
+ * **Why a leaf.** It imports four other leaves and crust's tree as a type, so the ETL, metis's
  * admission or AlphaTest import it from its path with none of plate's dependencies installed.
  *
  * @module
@@ -31,6 +35,13 @@ import {
   gatePartModesCodes,
   gatePartModesRefusalsOf,
 } from "#plate/alpha/mastery-gate.ts";
+import type { GateSitting, GateSittingRefusal } from "#plate/alpha/gate-sitting.ts";
+import {
+  gateSittingPnpCodes,
+  gateSittingPnpRefusalsOf,
+  gateSittingResumeCodes,
+  gateSittingResumeRefusalsOf,
+} from "#plate/alpha/gate-sitting.ts";
 import type { RecordCustomKeys, StoredValue } from "#plate/alpha/record-keys.ts";
 import { customKeysPresentOf } from "#plate/alpha/record-keys.ts";
 import type { TestPartModesRefusal } from "#plate/alpha/test-part-modes.ts";
@@ -43,6 +54,8 @@ import { testPartModesOf, testPartModesRefusalCodes } from "#plate/alpha/test-pa
 export const checkCodes = {
   "gate-allow-review": gateAllowReviewCodes,
   "gate-part-modes": gatePartModesCodes,
+  "gate-sitting-pnp": gateSittingPnpCodes,
+  "gate-sitting-resume": gateSittingResumeCodes,
   "record-no-custom-keys": ["custom-key-present"],
   "test-part-modes": testPartModesRefusalCodes,
 } as const;
@@ -67,12 +80,14 @@ export const checkIds = everyCheck([
   "record-no-custom-keys",
   "gate-part-modes",
   "gate-allow-review",
+  "gate-sitting-pnp",
+  "gate-sitting-resume",
 ]);
 
 /**
  * A stored test as the check ETL loads it.
  */
-export interface CheckSubject {
+export interface TestSubject {
   /**
    * The gate its host declares it, `undefined` where it is none.
    */
@@ -85,11 +100,34 @@ export interface CheckSubject {
    * Its test document's root, parsed by crust.
    */
   readonly root: Element;
+  readonly kind: "test";
   /**
    * Its identifier in the store.
    */
   readonly test: string;
 }
+
+/**
+ * A gate sitting as the check ETL loads it: the host loads only sittings of a test its declared
+ * gate fact names (AlphaTest's `gate_tests`), each with its PNP as read and its rule as stored.
+ */
+export interface SittingSubject {
+  readonly facts: GateSitting;
+  readonly kind: "sitting";
+  /**
+   * The sitting's identifier in the store.
+   */
+  readonly sitting: string;
+  /**
+   * The identifier of the gate test it sits.
+   */
+  readonly test: string;
+}
+
+/**
+ * What the check ETL loads, one subject: a stored test or a gate sitting.
+ */
+export type CheckSubject = SittingSubject | TestSubject;
 
 /**
  * One refusal of one check of a subject, its code one of its check's.
@@ -279,10 +317,10 @@ interface Run {
 
 /**
  * Every check run on a subject, in the registry's order, the one statement of what runs: the
- * test-part law and the custom-keys law on every subject, and the gate's two rules on a subject
- * declared a gate.
+ * test-part law and the custom-keys law on every test, and the gate's two rules on a test declared
+ * a gate.
  */
-const runsOf = ({ gate, keys, root, test }: CheckSubject): readonly Run[] => [
+const testRunsOf = ({ gate, keys, root, test }: TestSubject): readonly Run[] => [
   {
     check: "test-part-modes",
     rows: () => {
@@ -305,6 +343,71 @@ const runsOf = ({ gate, keys, root, test }: CheckSubject): readonly Run[] => [
         } as const,
       ]),
 ];
+
+/**
+ * A gate sitting's row, its path the sitting's fact it judges.
+ */
+const sittingRow = (test: string, refusal: GateSittingRefusal): CheckRow => {
+  switch (refusal.code) {
+    case "pnp-absent": {
+      return {
+        check: refusal.rule,
+        code: refusal.code,
+        path: "sitting.pnp",
+        test,
+        why: "the gate sitting stores no Access for All PNP; its prohibit-set must hold note-taking-on-screen",
+      };
+    }
+    case "pnp-unreadable": {
+      return {
+        check: refusal.rule,
+        code: refusal.code,
+        path: "sitting.pnp",
+        test,
+        why: `plate's PNP reader cannot read the gate sitting's PNP: ${refusal.why}`,
+      };
+    }
+    case "note-taking-not-prohibited": {
+      return {
+        check: refusal.rule,
+        code: refusal.code,
+        path: "sitting.pnp",
+        test,
+        why: "the gate sitting's PNP prohibit-set does not hold note-taking-on-screen, so the scratchpad shows",
+      };
+    }
+    case "resume-not-same-day": {
+      return {
+        check: refusal.rule,
+        code: refusal.code,
+        path: "sitting.resumeRule",
+        test,
+        why: `the gate sitting's administration rule is ${storedAs(refusal.stored)}, not "same-day"`,
+      };
+    }
+  }
+};
+
+/**
+ * A gate sitting's checks: its PNP rule and its resume rule, each run on every gate sitting.
+ */
+const sittingRunsOf = ({ facts, test }: SittingSubject): readonly Run[] => [
+  {
+    check: "gate-sitting-pnp",
+    rows: () => gateSittingPnpRefusalsOf(facts.pnp).map((refusal) => sittingRow(test, refusal)),
+  },
+  {
+    check: "gate-sitting-resume",
+    rows: () =>
+      gateSittingResumeRefusalsOf(facts.resumeRule).map((refusal) => sittingRow(test, refusal)),
+  },
+];
+
+/**
+ * Every check run on a subject, in the registry's order, the one statement of what runs.
+ */
+const runsOf = (subject: CheckSubject): readonly Run[] =>
+  subject.kind === "test" ? testRunsOf(subject) : sittingRunsOf(subject);
 
 /**
  * Every check run on a subject, in the registry's order.
