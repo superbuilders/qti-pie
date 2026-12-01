@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased: the database walks each table cell, and the importer writes no alignment row
+
+- "MathML maction selection", "MathML align placement" and "MathML align first" are rules over queries of `Node` and
+  `Attribute` (`qti/overlay-queries/mathml-align.ts`): `AlignWalk`, a walk down each `m:mtd` that carries each element's
+  state, direction and what it passes, its steps read from the closed `AlignKindClass` and `AlignPassOf`
+  (`qti/mathml-align.ts`); `ActionCount`, `AlignScope` and `FirstLeaf` carry the checks.
+- `MathAction`, `MathAlignScope`, `MathAlignGroup`, `MathCell` and `CellLeaf` are removed with their host builder
+  (`import/overlays/mathml-align.ts`), the queries `MathActionNode`, `ScopeNode`, `CellLeafNode`, `CellChild` and
+  `ScopedDir`, and the statements of "E1 derived" that held their rows to the tree.
+
 ## Unreleased: the database walks a share's dominators, and the host writes no rank
 
 - "MathML share cycle" (MathML 3 §4.2.7, "An element may not dominate itself") reads `ShareDominator` and

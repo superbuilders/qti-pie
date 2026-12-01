@@ -335,11 +335,12 @@ already cites. A new reading takes a slug no reading bears and stands at the end
      Amended 2026-11-24: `CnAttribute` is gone);
    - rows the host states that no statement refutes: a `MathCn` row's empty `typeLexical` or `baseLexical` says the
      attribute is unwritten and nothing refutes it where the node writes one, only a written lexical being proved
-     (`cnLaws`, `src/qti/mathml-cn.ts`); a `MathAlignScope` row's existence, its written `dir` and a cell's inherited
-     direction (`alignLaws`, `src/qti/mathml-align.ts`). A statement over the tree's rows that states each row's
-     existence would lift them (Amended 2026-12-01: the `MathRank` rows are gone, below);
-   - a cell's alignment where the builder and the oracle read the tree differently
-     (`src/import/overlays/mathml-align.ts`,
+     (`cnLaws`, `src/qti/mathml-cn.ts`). A statement over the tree's rows that states each row's existence would lift
+     them (Amended 2026-12-01: the `MathRank` rows are gone, below, and so are the `MathAlignScope` rows, whose
+     existence, written `dir` and inherited direction the host stated: the database walks each cell itself,
+     `AlignWalk` in `src/qti/overlay-queries/mathml-align.ts`);
+   - a cell's alignment where the database and the oracle read the tree differently
+     (the database's walk, `src/qti/overlay-queries/mathml-align.ts`,
      `contentOfCell` and `placeOfGroup` in `src/test/oracle.ts`): an empty `m:mtd` nested in a cell is a cell of its
      own with no leaf, where the oracle counts it a leaf of the outer cell; a `dir` that is neither `ltr` nor `rtl`
      (HTML's `auto`) is no direction and the cell's root takes the nearest ancestor's `ltr` or `rtl`, where the oracle

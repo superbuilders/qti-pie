@@ -27,7 +27,6 @@ import {
   BaseTypeLexical,
   Chars,
   documentTypes,
-  nonElementKinds,
   ResourceTypeLexical,
 } from "#pantry/grammar/install.ts";
 import { QtiBase } from "#pantry/qti/base.ts";
@@ -99,7 +98,6 @@ import {
   referenceCardinalityOf,
 } from "#pantry/qti/overlay-queries/reference.ts";
 import { NamedItemRef, TestMember } from "#pantry/qti/overlay-queries/tests.ts";
-import { AlignDirectionLexical, MathAlignScope } from "#pantry/qti/mathml-align.ts";
 import {
   Instance,
   instanceRoots,
@@ -119,6 +117,10 @@ import {
 import { choiceNounKinds, otherChoiceKinds } from "#pantry/vocab/terms/interactions.ts";
 import { noLanguage, objectKinds, usageValueKind } from "#pantry/vocab/terms/metadata.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
+import {
+  mathmlAlignLawsByName,
+  mathmlAlignRelations,
+} from "#pantry/qti/overlay-queries/mathml-align.ts";
 import { keyedLangText, keyedTemplateUri, langTextBytes } from "#pantry/qti/limits.ts";
 
 /**
@@ -2007,88 +2009,11 @@ const dataSsmlQueryLawsByName = {
 } as const;
 
 /**
- * Each child of an element that stands in a MathML table cell, by the child's place: a node whose
- * parent has a `MathAlignScope` row, with its kind. Its elements are the elements of a cell below
- * one that has a row, each of which has a row of its own, so with the cell roots' rows every
- * element inside a cell has one (MathML 3 §3.5.5.2: the alignment law reads every element between a
- * group and its cell).
- */
-const CellChild = g.derived(
-  "CellChild",
-  g.query(QtiBase).rule((r) => {
-    const { kind, package: pkg, parent, path, start } = g.v(Node, "child");
-
-    return r
-      .match(Node, { kind, package: pkg, parent, path, start })
-      .match(MathAlignScope, { package: pkg, path, start: parent })
-      .find({ kind, package: pkg, path, start });
-  }),
-);
-
-/**
- * The direction each element with a `MathAlignScope` row writes, by the element's place, beside the
- * scope row's `own`: its `dir`'s `value` is the direction's lexical form (`AlignDirectionLexical`,
- * C17), read from the attribute where it stands, which no overlay copies (C18). Each `dir` domain's
- * valid forms are exactly a direction's lexical form or HTML's `auto` once normalized in its class:
- * the HTML `dir`s of the 3.0.1 ASI and `bdo`'s (reading `bdo-dir`) are `xs:string` enumerations,
- * whose forms AL1 holds as written, and MathML 3's are `xs:token` (mathml3-presentation.xsd), so
- * `value` is collapsed. An element that writes no `dir`, or one that spells no direction (`auto`),
- * has no row. The scope row fixes the element, so the attribute is read at its key whatever the
- * element's kind: every element of a cell has a scope row, and every kind that admits a `dir` may
- * stand in a cell.
- */
-const ScopedDir = g.derived(
-  "ScopedDir",
-  g.query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, value, valueDigest } = g.v(Attribute, "dir");
-    const { own } = g.v(MathAlignScope, "scope");
-    const { code: direction } = g.v(AlignDirectionLexical, "direction");
-
-    return r
-      .match(Attribute, { name: "dir", package: pkg, path, start, value, valueDigest })
-      .match(MathAlignScope, { own, package: pkg, path, start })
-      .match(AlignDirectionLexical, { code: direction, lexical: value })
-      .find({ direction, own, package: pkg, path, start });
-  }),
-);
-
-/**
- * The scope rows whose direction is not the one they inherited, each of which writes a `dir` that
- * spells it.
- */
-const turnedScopes = g.select(MathAlignScope, (s) => s.ne(s.own, s.inherited));
-
-/**
- * The MathML overlays' rules over queries, each a restatement of the tree, "E1 derived": every
- * element inside a table cell has its scope row ({@link CellChild}); and a scoped element's `own`
- * is the direction its `dir` spells ({@link ScopedDir}), and else the one it inherited: a row whose
- * `own` is not its `inherited` writes a `dir` that spells its `own` ({@link turnedScopes}).
- */
-const mathmlQueryLawsByName = {
-  "E1 derived": declared("E1 derived", [
-    g.contained(
-      g.on(
-        g.select(CellChild, (c) => c.not(c.in(c.kind, nonElementKinds))),
-        "package",
-        "path",
-        "start",
-      ),
-      g.on(MathAlignScope, "package", "path", "start"),
-    ),
-    g.check("E1_derived", ScopedDir, (d) => d.eq(d.own, d.direction)),
-    g.contained(
-      g.on(turnedScopes, "package", "path", "start", "own"),
-      g.on(ScopedDir, "package", "path", "start", "direction"),
-    ),
-  ]),
-} as const;
-
-/**
  * Every query `Qti` names over its stored level, each carrying its own name.
  */
 export const queryRelations = [
+  ...mathmlAlignRelations,
   BankMember,
-  CellChild,
   ChoiceOrHottext,
   ChoiceSpaceName,
   DeclaredPlacement,
@@ -2116,7 +2041,6 @@ export const queryRelations = [
   PrintedIntegerCardinality,
   ReferenceLexical,
   RequiredSsmlProperty,
-  ScopedDir,
   TemplateProcessing,
   TextReferenceStringValue,
   TypedHref,
@@ -2142,7 +2066,7 @@ export const queryLawsByName = [
   dataSsmlQueryLawsByName,
   testQueryLawsByName,
   interactionQueryLawsByName,
-  mathmlQueryLawsByName,
+  mathmlAlignLawsByName,
   ...overlayQueryLawsByName,
 ] as const;
 
@@ -2167,7 +2091,7 @@ type QueryStatement =
   | StatementOf<typeof dataSsmlQueryLawsByName>
   | StatementOf<typeof testQueryLawsByName>
   | StatementOf<typeof interactionQueryLawsByName>
-  | StatementOf<typeof mathmlQueryLawsByName>
+  | StatementOf<typeof mathmlAlignLawsByName>
   | (typeof overlayQueryLaws)[number];
 
 /**
@@ -2182,6 +2106,6 @@ export const queryLaws: readonly QueryStatement[] = [
   ...Object.values(dataSsmlQueryLawsByName).flat(),
   ...Object.values(testQueryLawsByName).flat(),
   ...Object.values(interactionQueryLawsByName).flat(),
-  ...Object.values(mathmlQueryLawsByName).flat(),
+  ...Object.values(mathmlAlignLawsByName).flat(),
   ...overlayQueryLaws,
 ];

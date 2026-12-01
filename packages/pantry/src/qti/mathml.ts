@@ -8,7 +8,7 @@
  * {@link mathmlRelations} and {@link mathmlLaws} are `#pantry/qti/schema.ts`'s MathML members: the
  * three families' relations and laws, spread in that order; {@link mathmlLawsByName} names each law.
  */
-import { alignLaws, alignRelations } from "#pantry/qti/mathml-align.ts";
+import { alignRelations } from "#pantry/qti/mathml-align.ts";
 import { cnCountLaws, cnLaws, cnRelations } from "#pantry/qti/mathml-cn.ts";
 import { shareLaws, shareRelations, shareResolution } from "#pantry/qti/mathml-share.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
@@ -23,7 +23,7 @@ export const mathmlRelations = [...cnRelations, ...alignRelations, ...shareRelat
  * The statements of the three MathML families, in the order cn, align, share, before
  * {@link mathmlLawsByName} gives each its law's entry.
  */
-const mathmlStatements = [...cnLaws, ...alignLaws, ...shareLaws] as const;
+const mathmlStatements = [...cnLaws, ...shareLaws] as const;
 
 /**
  * The name of a check of {@link mathmlStatements}.

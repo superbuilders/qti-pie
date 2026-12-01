@@ -58,13 +58,6 @@ import {
   Processing,
   silentBases,
 } from "#pantry/qti/expressions.ts";
-import {
-  CellLeaf,
-  MathAction,
-  MathAlignGroup,
-  MathAlignScope,
-  MathCell,
-} from "#pantry/qti/mathml-align.ts";
 import { MathCn } from "#pantry/qti/mathml-cn.ts";
 import { PlacedShareTarget, ShareTarget } from "#pantry/qti/mathml-share.ts";
 import {
@@ -1176,146 +1169,6 @@ export const CnCount = g.derived(
 );
 
 /**
- * Each `m:maction` beside its node's element count, by its place: its {@link MathAction} row
- * matched with `Node` at its key.
- */
-const MathActionNode = g.derived(
-  "MathActionNode",
-  g.query(QtiBase).rule((r) => {
-    const { package: pkg, path, selection, start } = g.v(MathAction, "action");
-    const { elementChildren } = g.v(Node, "node");
-
-    return r
-      .match(MathAction, { package: pkg, path, selection, start })
-      .match(Node, { elementChildren, package: pkg, path, start })
-      .find({ elementChildren, package: pkg, path, selection, start });
-  }),
-);
-
-/**
- * Each element inside a table cell beside its node's kind, parent, parent's kind, element rank and
- * element count, by its place: its {@link MathAlignScope} row matched with `Node` at its key.
- */
-const ScopeNode = g.derived(
-  "ScopeNode",
-  g.query(QtiBase).rule((r) => {
-    const {
-      cell,
-      chosen,
-      inherited,
-      own,
-      package: pkg,
-      passes,
-      path,
-      received,
-      start,
-      state,
-    } = g.v(MathAlignScope, "scope");
-    const { elementChildren, elements, kind, parent, parentKind } = g.v(Node, "node");
-
-    return r
-      .match(MathAlignScope, {
-        cell,
-        chosen,
-        inherited,
-        own,
-        package: pkg,
-        passes,
-        path,
-        received,
-        start,
-        state,
-      })
-      .match(Node, {
-        elementChildren,
-        elements,
-        kind,
-        package: pkg,
-        parent,
-        parentKind,
-        path,
-        start,
-      })
-      .find({
-        cell,
-        chosen,
-        elementChildren,
-        elements,
-        inherited,
-        kind,
-        own,
-        package: pkg,
-        parent,
-        parentKind,
-        passes,
-        path,
-        received,
-        start,
-        state,
-      });
-  }),
-);
-
-/**
- * Each complete element of a table cell beside its node's kind and its cell's group count, by its
- * place: its {@link CellLeaf} row, `Node` at its key and its cell's {@link MathCell} row.
- */
-const CellLeafNode = g.derived(
-  "CellLeafNode",
-  g.query(QtiBase).rule((r) => {
-    const { at, cell, package: pkg, path, start } = g.v(CellLeaf, "leaf");
-    const { kind } = g.v(Node, "node");
-    const { groups } = g.v(MathCell, "cell");
-
-    return r
-      .match(CellLeaf, { at, cell, package: pkg, path, start })
-      .match(Node, { kind, package: pkg, path, start })
-      .match(MathCell, { groups, package: pkg, path, start: cell })
-      .find({ at, cell, groups, kind, package: pkg, path, start });
-  }),
-);
-
-/**
- * The kinds that let an alignment group through to its cell whatever their direction
- * (MathML 3 §3.5.5.2): an `m:mtd` is the cell itself, and an `maction` lets its selected child
- * through.
- */
-const letKinds = ["m:maction", "m:mfenced", "m:mphantom", "m:semantics", "m:mtd"] as const;
-
-/**
- * The kinds that let an alignment group through where they change no direction (MathML 3 §3.5.5.2).
- */
-const directedKinds = ["m:mrow", "m:mstyle"] as const;
-
-/**
- * The scope rows below a cell's root: every row but an `m:mtd`'s, each tied to its parent's row.
- */
-const innerScopes = g.select(ScopeNode, (s) => s.ne(s.kind, "m:mtd"));
-
-/**
- * The scope rows below an `m:maction`, each of which copies that action's selection.
- */
-const actionChildren = g.select(ScopeNode, (s) =>
-  s.and([s.ne(s.kind, "m:mtd"), s.eq(s.parentKind, "m:maction")]),
-);
-
-/**
- * The scope rows of an `m:maligngroup` whose state is `open`, each of which holds a
- * {@link MathAlignGroup} row.
- */
-const openGroups = g.select(ScopeNode, (s) =>
-  s.and([s.eq(s.kind, "m:maligngroup"), s.eq(s.state, "open")]),
-);
-
-/**
- * The scope rows of a complete element of a cell: no element child, and no `m:mtd`. Each holds a
- * {@link CellLeaf} row.
- */
-const leafScopes = g.select(ScopeNode, (s) =>
-  s.and([s.eq(s.elementChildren, 0n), s.ne(s.kind, "m:mtd")]),
-);
-
-/**
  * The `NodeKind` handles among some names, so a query reads them as handles.
  *
  * @param names - Kind names.
@@ -1947,71 +1800,6 @@ const expressionLawsByName = {
       ),
       g.on(Processing, "package", "path", "start", "language"),
     ),
-    g.contained(
-      g.on(innerScopes, "package", "path", "parent", "cell", "received", "inherited"),
-      g.on(MathAlignScope, "package", "path", "start", "cell", "passes", "own"),
-    ),
-    g.contained(
-      g.on(actionChildren, "package", "path", "parent", "chosen"),
-      g.on(MathAction, "package", "path", "start", "selection"),
-    ),
-    g.check("E1_derived", ScopeNode, (s) =>
-      s.and([
-        s.or([
-          s.and([s.eq(s.kind, "m:mtd"), s.eq(s.cell, s.start), s.eq(s.state, "open")]),
-          s.and([
-            s.ne(s.kind, "m:mtd"),
-            s.ne(s.cell, s.start),
-            s.or([s.eq(s.parentKind, "m:maction"), s.eq(s.chosen, 0n)]),
-            s.or([
-              s.and([
-                s.eq(s.parentKind, "m:maction"),
-                s.ne(s.elements, s.chosen),
-                s.eq(s.state, "unjudged"),
-              ]),
-              s.and([
-                s.or([s.ne(s.parentKind, "m:maction"), s.eq(s.elements, s.chosen)]),
-                s.eq(s.state, s.received),
-              ]),
-            ]),
-          ]),
-        ]),
-        s.or([
-          s.and([s.eq(s.state, "unjudged"), s.eq(s.passes, "unjudged")]),
-          s.and([s.eq(s.state, "closed"), s.eq(s.passes, "closed")]),
-          s.and([
-            s.eq(s.state, "open"),
-            s.eq(s.passes, "open"),
-            s.or([
-              s.in(s.kind, letKinds),
-              s.and([s.in(s.kind, directedKinds), s.eq(s.own, s.inherited)]),
-            ]),
-          ]),
-          s.and([
-            s.eq(s.state, "open"),
-            s.eq(s.passes, "closed"),
-            s.not(s.in(s.kind, letKinds)),
-            s.or([s.not(s.in(s.kind, directedKinds)), s.ne(s.own, s.inherited)]),
-          ]),
-        ]),
-      ]),
-    ),
-    g.contained(
-      g.on(MathAlignGroup, "package", "path", "start"),
-      g.on(openGroups, "package", "path", "start"),
-    ),
-    g.contained(
-      g.on(openGroups, "package", "path", "start", "cell"),
-      g.on(MathAlignGroup, "package", "path", "start", "cell"),
-    ),
-    g.contained(
-      g.on(CellLeaf, "package", "path", "start"),
-      g.on(leafScopes, "package", "path", "start"),
-    ),
-    g.contained(
-      g.on(leafScopes, "package", "path", "start"),
-      g.on(CellLeaf, "package", "path", "start"),
-    ),
     g.check("E1_derived", ProcessingNode, (p) =>
       p.or([
         ...rootLanguages.map(([kind, language]) =>
@@ -2027,16 +1815,6 @@ const expressionLawsByName = {
     ),
   ]),
   "Equal tolerance": declared("Equal tolerance", [toleranceFirst, toleranceValue]),
-  "MathML align first": declared("MathML align first", [
-    g.check("MathML_align_first", CellLeafNode, (l) =>
-      l.or([l.ne(l.at, 0n), l.eq(l.groups, 0n), l.eq(l.kind, "m:maligngroup")]),
-    ),
-  ]),
-  "MathML align placement": declared("MathML align placement", [
-    g.check("MathML_align_placement", ScopeNode, (s) =>
-      s.or([s.ne(s.kind, "m:maligngroup"), s.ne(s.state, "closed")]),
-    ),
-  ]),
   "MathML arity": declared("MathML arity", [
     g.contained(
       g.on(LeastOneApply, "package", "path", "apply"),
@@ -2054,15 +1832,6 @@ const expressionLawsByName = {
   ]),
   "MathML head qualifier": declared("MathML head qualifier", [
     g.contained(g.on(HeadQualifierPair, "head", "kind"), g.on(HeadQualifier, "head", "qualifier")),
-  ]),
-  "MathML maction selection": declared("MathML maction selection", [
-    g.check("MathML_maction_selection", MathActionNode, (m) =>
-      m.and([
-        m.gt(m.elementChildren, 0n),
-        m.ge(m.selection, 1n),
-        m.le(m.selection, m.elementChildren),
-      ]),
-    ),
   ]),
   "MathML share cycle": declared("MathML share cycle", [
     g.check("MathML_share_cycle", ShareDominator, (s) => s.ne(s.at, s.targetStart)),
@@ -2116,14 +1885,12 @@ export const expressionOverlayRelations = [
   UnknownTailBase,
   ApplyArgument,
   ApplyArgumentPair,
-  CellLeafNode,
   CnCount,
   ExpressionNode,
   ExpressionOperand,
   HeadQualifierPair,
   LeastOneApply,
   LeastTwoApply,
-  MathActionNode,
   MathOperand,
   MostOneArgument,
   MostTwoArgumentPair,
@@ -2133,7 +1900,6 @@ export const expressionOverlayRelations = [
   PlacedShareDominator,
   ProcessingNode,
   RoundingModeFigures,
-  ScopeNode,
   ShareDominator,
   ToleranceToken,
 ] as const;

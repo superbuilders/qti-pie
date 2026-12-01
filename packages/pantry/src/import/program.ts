@@ -224,10 +224,6 @@ export const rowCountsOf = (program: ImportProgram): ReadonlyMap<string, number>
     add(relation, rows.size);
   }
 
-  for (const cell of flat.MathCell.values()) {
-    add("CellLeaf", cell.leaves.length);
-  }
-
   for (const srcset of flat.Srcset.values()) {
     add("SrcsetCandidate", srcset.tokens.length);
   }
