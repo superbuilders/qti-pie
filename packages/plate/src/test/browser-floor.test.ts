@@ -220,7 +220,9 @@ const reviewedPartialMembers: readonly string[] = [
  * Windows (a key pressed while another is held reads `false`), which a PCI and the frame's boot
  * read only to drop a held key's repeats; and `Window.devicePixelRatio`, partial in Safari before
  * 26.4 (it does not change when the page is zoomed), which the island and the frame read to round a
- * height.
+ * height. A `get` named in a module is a map's (`Map.prototype.get`, at the floor in every browser
+ * of it: Chrome 38, Safari 8, Firefox 13), never the custom element registry's: count-placements
+ * reads the counter or zone a press passes through from its map of the board's buttons.
  */
 const reviewedPartialReach: readonly string[] = [
   "held.ts: CustomElementRegistry.get",
@@ -256,6 +258,7 @@ const reviewedPartialReach: readonly string[] = [
   "build-with-blocks.js: FontFaceSet.values",
   "build-with-blocks.js: SourceBuffer.abort",
   "build-with-blocks.js: SourceBufferList.length",
+  "count-placements.js: CustomElementRegistry.get",
   "count-placements.js: FontFaceSet.entries",
   "count-placements.js: FontFaceSet.keys",
   "count-placements.js: KeyboardEvent.repeat",

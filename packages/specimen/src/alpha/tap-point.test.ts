@@ -523,7 +523,6 @@ const lineNames = (page: HostedPage) =>
  */
 const reviewedUnrun: readonly string[] = [
   's                   )         =>\n    names.length < 2\n       ⟨? names.join("")⟩',
-  '=> {\n    const record          = typeof given === "string"  ⟨? JSON.parse(given)⟩',
   '"number" ? member : Number.NaN));\n\n    return written ? [x  ⟨?? Number.NaN⟩',
   "r : Number.NaN));\n\n    return written ? [x ?? Number.NaN, y  ⟨?? Number.NaN⟩",
   ");\n\n    return written ? [x ?? Number.NaN, y ?? Number.NaN]  ⟨: [Number.NaN, Number.NaN]⟩",

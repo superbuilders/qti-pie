@@ -797,6 +797,15 @@ export interface BlocksFrame {
     BlocksFailure | DropNotDelivered | TapNotDelivered
   >;
   /**
+   * Drag the first piece of a kind in a place with the mouse toward the other place's mat,
+   * right-click midway, so the context menu takes the pointer's capture, then go on and let go over
+   * that mat.
+   */
+  readonly rightClickMidDrag: (
+    kind: Kind,
+    from: Place,
+  ) => Effect.Effect<void, BlocksFailure | DropNotDelivered | TapNotDelivered>;
+  /**
    * Drag the first piece of a kind in a place with the mouse to `below` CSS pixels under the
    * frame, at the middle of the other place's mat, and let go there, outside the frame, where the
    * page alone hears the release and hands it to the frame.
@@ -1502,6 +1511,20 @@ const openOn = (
           yield* lost === null ? Effect.void : Effect.fail(new NotRelayed({ ...lost, wanted }));
         }),
       relays: noteOf(page, "relayed", notes.relayed),
+      rightClickMidDrag: (kind, from) =>
+        Effect.gen(function* rightClickMidDrag() {
+          const to = from === "tray" ? "mat" : "tray";
+          const { at } = yield* press(pieceTarget(kind, from));
+          const end = matPointOf(yield* matOf(to));
+
+          yield* moveTo("moved halfway", { x: (at.x + end.x) / 2, y: (at.y + end.y) / 2 }, 3);
+          yield* attempt("right-clicked midway", async () => {
+            await page.mouse.down({ button: "right" });
+            await page.mouse.up({ button: "right" });
+          });
+          yield* moveTo("moved on", end, 3);
+          yield* letGo(matDrop(to));
+        }),
       started,
       tapMat: (place) =>
         Effect.gen(function* tapMat() {

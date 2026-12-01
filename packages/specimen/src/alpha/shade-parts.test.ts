@@ -701,8 +701,9 @@ interface PictureWriting {
 
 /**
  * A part of an item SP6's box writes otherwise: a property of the contract left out or written as a
- * text, another property written, the markup made of other pieces, the set's picture written
- * otherwise, or the start: a bound count, NULL where none, or a state.
+ * text, another property written, the equivalence rectangle's two models cut into other rows at
+ * once, the markup made of other pieces, the set's picture written otherwise, or the start: a bound
+ * count, NULL where none, or a state.
  */
 type Variation =
   | {
@@ -711,6 +712,7 @@ type Variation =
       readonly written: Option.Option<string>;
     }
   | { readonly kind: "stray"; readonly name: string }
+  | { readonly kind: "cut"; readonly rows: number; readonly shownRows: number }
   | { readonly kind: "markup"; readonly pieces: readonly Piece[] }
   | { readonly kind: "picture"; readonly picture: PictureWriting }
   | { readonly kind: "bound"; readonly count: Option.Option<number> }
@@ -796,8 +798,29 @@ const startVariations: Gen<Variation> = oneOf<Variation>([
 ]);
 
 /**
+ * The equivalence rectangle SP6's box cuts otherwise, and the rows that cut each of its models into
+ * equal rows: each divisor of its shaded model's 8 parts and of its shown model's 4.
+ */
+const cutRectangle = {
+  name: "equivalent-rectangle-fourths-eighths",
+  rows: [1, 2, 4, 8],
+  shownRows: [1, 2, 4],
+} as const;
+
+/**
+ * Draw the equivalence rectangle's two models cut otherwise at once: each into any rows that divide
+ * its parts, so one property alone never decides whether the cuts line up or run along each
+ * rectangle's length.
+ */
+const cutVariations: Gen<Variation> = (source) => ({
+  kind: "cut",
+  rows: source.draw(element(cutRectangle.rows)),
+  shownRows: source.draw(element(cutRectangle.shownRows)),
+});
+
+/**
  * Draw a case of SP6's box: each of {@link markupless} or {@link picturedId} with one part written
- * otherwise, or {@link started4} started otherwise.
+ * otherwise, the equivalence rectangle cut otherwise, or {@link started4} started otherwise.
  */
 const refusalCases: Gen<Varied> = oneOf<Varied>([
   (source) => ({
@@ -805,16 +828,21 @@ const refusalCases: Gen<Varied> = oneOf<Varied>([
     variation: source.draw(itemVariations(false)),
   }),
   (source) => ({ name: picturedId, variation: source.draw(itemVariations(true)) }),
+  (source) => ({ name: cutRectangle.name, variation: source.draw(cutVariations) }),
   (source) => ({ name: started4.name, variation: source.draw(startVariations) }),
 ]);
 
 /**
  * How many cases {@link refusalCases} draws: for each item, 5 figures, 22 texts of each of 5 counts,
  * 4 other properties and 7 markups, and for the set 24 pictures (3 sources by 2 `alt`s by 2 widths
- * by 2 heights); and 7 bound responses and 21 states.
+ * by 2 heights); the equivalence rectangle's 12 cuts (4 divisors of 8 by 3 of 4); and 7 bound
+ * responses and 21 states.
  */
 const REFUSAL_CASES =
-  markupless.length * (5 + 5 * 22 + 4 + 7) + (5 + 5 * 22 + 4 + 7 + 3 * 2 * 2 * 2) + (7 + 21);
+  markupless.length * (5 + 5 * 22 + 4 + 7) +
+  (5 + 5 * 22 + 4 + 7 + 3 * 2 * 2 * 2) +
+  cutRectangle.rows.length * cutRectangle.shownRows.length +
+  (7 + 21);
 
 /**
  * The value SP6's box writes a property outside the contract as: for QTI's own two, a value its
@@ -860,6 +888,15 @@ const variedOf = (item: ShadeItem, variation: Variation, picture: string): Varie
     case "stray": {
       return {
         item: withProperties(item, { [variation.name]: strayValueOf(variation.name) }),
+        start: {},
+      };
+    }
+    case "cut": {
+      return {
+        item: withProperties(item, {
+          rows: String(variation.rows),
+          shownRows: String(variation.shownRows),
+        }),
         start: {},
       };
     }
@@ -1022,6 +1059,7 @@ const markupOf = (name: string, variation: Variation): Markup => {
       return { picture: variation.picture, pictures, words: 0 };
     }
     case "bound":
+    case "cut":
     case "property":
     case "state":
     case "stray": {
@@ -1052,6 +1090,7 @@ const startReadable = (variation: Variation): boolean => {
         (place, index) => place < started4.parts && variation.shaded.indexOf(place) === index,
       );
     }
+    case "cut":
     case "markup":
     case "picture":
     case "property":
@@ -1140,18 +1179,14 @@ const readableOf = (
  * (97d0637e) deleted the tests that ran them: `keyToggle` and its `keydown` listener, SP7's two
  * keyboard tests'; the reads of a state handed back (`JSON.parse(state)`, its `shaded`, a bound
  * count beside a state), SP5's "the stored response decides between it and a state". No case
- * has reached the rest: a picture with no `src`, `alt` or `height`, a text node's empty
- * content, and a circle's part past half a turn.
+ * has reached the rest: a text node's empty content, and a circle's part past half a turn.
  */
 const reviewedUnrun: readonly string[] = [
   's                   )         =>\n    names.length < 2\n       ⟨? names.join("")⟩',
   'e === node.TEXT_NODE)\n      .map((node) => node.textContent  ⟨?? ""⟩',
-  'ute("alt") ?? "";\n    const src = image.getAttribute("src")  ⟨?? ""⟩',
-  'th") ?? "";\n    const height = image.getAttribute("height")  ⟨?? ""⟩',
   `A\${String(radius)} \${String(radius)} 0 \${end - start > 0.5  ⟨? "1"⟩`,
   '=> {\n    const read          = typeof state === "string"  ⟨? JSON.parse(state)⟩',
   '"object" && read !== null && "shaded" in read ? read.shaded  ⟨: undefined⟩',
-  ") &&\n      new Set(shaded).size === shaded.length\n       ⟨? shaded.map(Number)⟩",
   "t shaded = new Set(\n      bound === undefined || stateShaded ⟨?.length⟩",
   '* @param index Its place.\n     */\n    const keyToggle =  ⟨(event               , element            , index        )       => {\n      const chord = event.altKey || event.ctrlKey || event.metaKey;\n\n      if ((event.key !== "Enter" && event.key !== " ") || chord) {\n        return;\n      }\n\n      event.preventDefault();\n\n      if (event.repeat) {\n        return;\n      }\n\n      toggle(element, index);\n    }⟩',
   'index);\n      });\n      element.addEventListener("keydown",  ⟨(event) => {\n        keyToggle(event, element, index);\n      }⟩',
@@ -1265,7 +1300,7 @@ layer(ShadeLayer)("the shade-parts PCI", (it) => {
   }
 
   it.effect(
-    `SP6: an item whose figure, partition, markup or start the PCI cannot read fails to run, and one it can read runs: every one-part variation of a rectangle, a circle, a set and the two equivalence forms, and every bound count and state of the rectangle, ${String(REFUSAL_CASES)}`,
+    `SP6: an item whose figure, partition, markup or start the PCI cannot read fails to run, and one it can read runs: every one-part variation of a rectangle, a circle, a set and the two equivalence forms, every cut of the equivalence rectangle's two models into rows, and every bound count and state of the rectangle, ${String(REFUSAL_CASES)}`,
     (ctx) =>
       Effect.gen(function* refusals() {
         const page = yield* Shade;
@@ -1277,7 +1312,7 @@ layer(ShadeLayer)("the shade-parts PCI", (it) => {
           ctx,
           exhaust(
             {
-              box: "a rectangle, a circle, a set of beads and the two equivalence forms, each with one part written otherwise: its figure left out or written as one of the three or a triangle; its parts, rows, shown parts, shown rows or shown shaded parts left out or written as any whole number to 9, plainly or after a leading zero, the empty text or a letter; QTI's own two properties, a misspelt one or one outside the contract written; the markup any sequence of up to two of the set's picture and a word; or, for the set, its picture's source as delivered, at the delivery system's own URL or left out, and its alt, width and height each kept or left out; and the rectangle bound to NULL or to a count to one beyond its parts, or handed a state of up to two of its places and the place beyond, in order",
+              box: "a rectangle, a circle, a set of beads and the two equivalence forms, each with one part written otherwise: its figure left out or written as one of the three or a triangle; its parts, rows, shown parts, shown rows or shown shaded parts left out or written as any whole number to 9, plainly or after a leading zero, the empty text or a letter; QTI's own two properties, a misspelt one or one outside the contract written; the markup any sequence of up to two of the set's picture and a word; or, for the set, its picture's source as delivered, at the delivery system's own URL or left out, and its alt, width and height each kept or left out; the equivalence rectangle's two models each cut into any rows that divide its parts, at once; and the rectangle bound to NULL or to a count to one beyond its parts, or handed a state of up to two of its places and the place beyond, in order",
               caseHang,
               coverage: requiredInSpace<"refused" | "runs">(["refused", "runs"]),
               generator: refusalCases,

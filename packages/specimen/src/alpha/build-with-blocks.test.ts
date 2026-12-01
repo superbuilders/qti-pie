@@ -50,6 +50,8 @@
  *   let go 40 px under the frame, its body still over the mat it came from, stays on that mat, and
  *   a cube let go there from the tray, touching neither mat, stays in the tray; nothing is left
  *   drawn, no copy follows the pointer, no mat is ringed, and the response is what the mats show.
+ * - B8 also, a drag whose capture a right click's context menu takes midway ends there: the piece
+ *   stays where it was, nothing is left drawn, and the next drag moves its piece.
  * - B8 also, the drawn box is the drop area under the frame too: a rod dragged from the tray and let
  *   go 8 px under the frame, below the mat's middle, its body over the mat's bottom edge, lands on
  *   the mat; a cube let go 40 px under it, touching no mat, goes back to the tray.
@@ -826,12 +828,10 @@ const variationName = (variation: Variation): string =>
  * (97d0637e) deleted, and no case of the suite reaches it.
  */
 const reviewedUnrun: readonly string[] = [
-  "ess;\n\n      if (closed !== undefined && closed.frame !== 0)  ⟨{\n        view?.cancelAnimationFrame(closed.frame);\n      }⟩",
   "(event              ) => {\n        if (event.button !== 0)  ⟨{\n          return;\n        }⟩",
   "s.pressable(event, at);\n\n        if (pressed === undefined)  ⟨{\n          return;\n        }⟩",
   "return;\n        }\n\n        if (event.buttons === 0)  ⟨{\n          abandon();\n\n          return;\n        }⟩",
   "ndlers.onCarry(under.pressed, under.newest);\n            })  ⟨?? 0⟩",
-  '});\n    board.addEventListener(\n      "contextmenu",\n       ⟨(event            ) => {\n        event.preventDefault();\n      }⟩',
   ')         =>\n    attributes.length < 2\n       ⟨? attributes.join("")⟩',
   "ind) => [kind, 0]         ));\n\n    if (bound === undefined)  ⟨{\n      return empty;\n    }⟩",
   "ned) {\n      return empty;\n    }\n\n    if (!isRecord(bound))  ⟨{\n      return undefined;\n    }⟩",
@@ -1268,6 +1268,38 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
                 yield* frame.complete,
                 posted(row.supply, { rods: 1 }),
                 "the mats still answer: a drag after the lost one moves its piece",
+              );
+            }),
+          ),
+      );
+
+      it.effect(
+        `${item.id}: B8, a drag whose capture a context menu takes midway ends there, moves nothing and leaves nothing drawn`,
+        () =>
+          Effect.scoped(
+            Effect.gen(function* unseenEnd() {
+              const { hosted } = yield* hostedItem;
+              const row = rowOf(item);
+              const frame = yield* opened(hosted, { list: null });
+
+              yield* build(frame, { rods: 2 }, "drag");
+              yield* frame.relayed(posted(row.supply, { rods: 2 }));
+              yield* frame.rightClickMidDrag("rods", "mat");
+              assert.deepStrictEqual(
+                yield* frame.leftovers,
+                { copies: 0, lifted: 0, ready: 0 },
+                "nothing follows the pointer once the drag ended unseen",
+              );
+              assert.strictEqual(yield* frame.count("rods", "mat"), 2, "the rod stays on the mat");
+              yield* frame.rightClickMidDrag("cubes", "tray");
+              assert.deepStrictEqual(yield* frame.leftovers, { copies: 0, lifted: 0, ready: 0 });
+              assert.strictEqual(yield* frame.count("cubes", "mat"), 0, "no cube reaches the mat");
+              yield* frame.drag("rods", "mat");
+              yield* frame.relayed(posted(row.supply, { rods: 1 }));
+              assert.deepStrictEqual(
+                yield* frame.complete,
+                posted(row.supply, { rods: 1 }),
+                "the mats still answer: a drag after the one ended unseen moves its piece",
               );
             }),
           ),

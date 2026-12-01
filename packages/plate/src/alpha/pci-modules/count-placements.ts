@@ -488,15 +488,6 @@ define(["qtiCustomInteractionContext"], (context) => {
   type Zone = (typeof zones)[number];
 
   /**
-   * Read a zone's name, as an element's `data-*` attribute writes it.
-   *
-   * @param name The name, if any.
-   * @returns The zone, none for a name that is no zone's.
-   */
-  const zoneNamed = (name: string | undefined): Zone | undefined =>
-    zones.find((zone) => zone === name);
-
-  /**
    * Where a counter stands, its centre on the board.
    */
   interface Point {
@@ -1217,6 +1208,24 @@ define(["qtiCustomInteractionContext"], (context) => {
       mat: Array.from({ length: supply }, (_, slot) => counterOf("mat", slot)),
       tray: Array.from({ length: supply }, (_, slot) => counterOf("tray", slot)),
     };
+
+    /**
+     * Each counter's button, by its element, with its place: a counter is drawn once and keeps
+     * its zone and slot, so a press or a key names its counter by the element it passes through.
+     */
+    const placeByButton: ReadonlyMap<EventTarget, Place> = new Map(
+      zones.flatMap((zone) =>
+        counters[zone].map((element, slot) => [element, { slot, zone }] as const),
+      ),
+    );
+
+    /**
+     * Each zone's background, by its element, with its zone.
+     */
+    const zoneByBackground: ReadonlyMap<EventTarget, Zone> = new Map([
+      [matZone, "mat"],
+      [trayZone, "tray"],
+    ] as const);
     const ghost = svg("g", {
       "aria-hidden": "true",
       "pointer-events": "none",
@@ -1394,44 +1403,44 @@ define(["qtiCustomInteractionContext"], (context) => {
     };
 
     /**
-     * Read the counter an element stands in.
+     * Read the counter an event passes through on its way to the board.
      *
-     * @param target The element.
-     * @returns Its place, none for an element in no counter.
+     * @param event The event.
+     * @returns Its counter's place, none for an event in no counter.
      */
-    const placeOf = (target: EventTarget | null): Place | undefined => {
-      const counter = target instanceof SVGElement ? target.closest("[data-slot]") : null;
-      const zone = counter instanceof SVGElement ? zoneNamed(counter.dataset["zoneOf"]) : undefined;
-
-      return counter instanceof SVGElement && zone !== undefined
-        ? { slot: Number(counter.dataset["slot"]), zone }
-        : undefined;
-    };
+    const placeOf = (event: Event): Place | undefined =>
+      event
+        .composedPath()
+        .map((target) => placeByButton.get(target))
+        .find((place) => place !== undefined);
 
     /**
-     * Read the zone an element's background stands for.
+     * Read the zone whose background an event passes through on its way to the board.
      *
-     * @param target The element.
-     * @returns The zone, none for an element that is no zone's background.
+     * @param event The event.
+     * @returns The zone, none for an event on no zone's background.
      */
-    const zoneAt = (target: EventTarget | null): Zone | undefined =>
-      target instanceof SVGElement ? zoneNamed(target.dataset["zone"]) : undefined;
+    const zoneAt = (event: Event): Zone | undefined =>
+      event
+        .composedPath()
+        .map((target) => zoneByBackground.get(target))
+        .find((zone) => zone !== undefined);
 
     /**
-     * Read the button an element stands in, as a press starts on it.
+     * Read the button an event passes through, as a press starts on it.
      *
-     * @param target The element.
-     * @returns The counter or the zone's background, none for an element in neither.
+     * @param event The press.
+     * @returns The counter or the zone's background, none for an event in neither.
      */
-    const pressedAt = (target: EventTarget | null): Pressed | undefined => {
-      const place = placeOf(target);
+    const pressedAt = (event: Event): Pressed | undefined => {
+      const place = placeOf(event);
       const element = place === undefined ? undefined : counters[place.zone][place.slot];
 
       if (place !== undefined && element !== undefined) {
         return { element, kind: "counter", place };
       }
 
-      const zone = zoneAt(target);
+      const zone = zoneAt(event);
 
       return zone === undefined ? undefined : { kind: "zone", zone };
     };
@@ -1505,7 +1514,7 @@ define(["qtiCustomInteractionContext"], (context) => {
           }
         },
         pressable: (event) => {
-          const pressed = pressedAt(event.target);
+          const pressed = pressedAt(event);
 
           if (pressed !== undefined) {
             event.preventDefault();
@@ -1524,8 +1533,8 @@ define(["qtiCustomInteractionContext"], (context) => {
           return;
         }
 
-        const place = placeOf(event.target);
-        const zone = zoneAt(event.target);
+        const place = placeOf(event);
+        const zone = zoneAt(event);
 
         if (place !== undefined) {
           event.preventDefault();

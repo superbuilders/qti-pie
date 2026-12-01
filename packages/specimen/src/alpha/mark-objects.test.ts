@@ -1439,7 +1439,6 @@ const propertyContract = contractOf(
  */
 const reviewedUnrun: readonly string[] = [
   's                   )         =>\n    names.length < 2\n       ⟨? names.join("")⟩',
-  `; write it as a whole number\${form === counting ? " from 1"  ⟨: ""⟩`,
   "centres: xs.map((x, place) => ({ x: x - left, y: (ys[place]  ⟨?? 0⟩",
   ') {\n      drawn.setAttribute(name, shown.getAttribute(name)  ⟨?? ""⟩',
 ];

@@ -144,6 +144,7 @@
  * @module
  */
 import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
+import { AssertionError } from "node:assert";
 import { availableParallelism } from "node:os";
 import { assert, chai, layer, test } from "@effect/vitest";
 import { regex } from "arkregex";
@@ -2080,7 +2081,9 @@ const killRunBound = (of: readonly Kill[]): number =>
 
 /**
  * What a kill's check did on its planted file when its assertion did not catch the slip: it
- * passed, or it died by something else, the harness's own failure among them.
+ * passed, or it died by something else, the harness's own failure among them. An assertion is
+ * either library's the checks assert with: chai's (`assert`) or node:assert's, which
+ * `@bjornpagen/testing/matcher`'s `assertThat` throws.
  *
  * @param exit The check's exit.
  * @returns Nothing when an assertion caught the slip, else what the check did.
@@ -2092,7 +2095,7 @@ const uncaught = (exit: Exit.Exit<void>): Option.Option<string> => {
 
   const squashed = Cause.squash(exit.cause);
 
-  return squashed instanceof chai.AssertionError
+  return squashed instanceof chai.AssertionError || squashed instanceof AssertionError
     ? Option.none()
     : Option.some(`it died with no assertion: ${String(squashed)}`);
 };
@@ -2132,7 +2135,7 @@ const reviewedUnrun: readonly string[] = [
   `((width * faceSides.least) / counterSide > narrowestColumn)  ⟨{\n      refuse(\n        \`its data-supply \${String(supply)} draws a board \${String(width)} units wide, too wide for a counter of \${String(faceSides.least)} pixels in a column of \${String(narrowestColumn)}.\`,\n      );\n    }⟩`,
   "e; set once it listens.\n     */\n    const pressing = { end:  ⟨()       => {}⟩",
   "ne === tapped.zone && choice.slot === tapped.slot\n           ⟨? undefined⟩",
-  "nst zone = zoneAt(target);\n\n      return zone === undefined  ⟨? undefined⟩",
+  "onst zone = zoneAt(event);\n\n      return zone === undefined  ⟨? undefined⟩",
   'ted !== undefined || event.repeat || (event.key !== "Enter"  ⟨&& event.key !== " "⟩',
   'ent.repeat || (event.key !== "Enter" && event.key !== " "))  ⟨{\n          return;\n        }⟩',
 ];
