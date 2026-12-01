@@ -35,7 +35,7 @@ import { Effect, Option, Schema } from "effect";
 import { digestOf, gradeParamsOf } from "#ledger/grading/params.ts";
 import type { GradedAttempt, GradeParams } from "#ledger/grading/params.ts";
 import { gradedWrite } from "#ledger/grading/shell.ts";
-import type { CallFailure } from "#ledger/grading/shell.ts";
+import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import {
   carriedResponsesOf,
   contextOf,
@@ -555,10 +555,10 @@ export const completionOf = Effect.fnUntraced(function* completionOf<E, R>(
  * @param programs - The compiled programs.
  * @returns The write's outcome.
  */
-export const completeSitting = <Outcome, E extends CallFailure, RR, WR, PR>(
+export const completeSitting = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
   call: {
     readonly read: Effect.Effect<CompletionRows, E, RR>;
-    readonly write: (params: CompletionParams) => Effect.Effect<Outcome, E, WR>;
+    readonly write: (params: CompletionParams) => Effect.Effect<Outcome, W, WR>;
   },
   replies: readonly Reply[],
   declines: readonly Decline[],

@@ -7,7 +7,7 @@
  *
  * Between the read and the write the state can move: a save can commit, an answer can be graded.
  * The write's laws refuse a grade made on a state that moved ("Graded its latest save", L1; "Graded
- * on its predecessor", L4; "Saved on its session's latest attempt"), and SERIALIZABLE refuses a
+ * on its predecessor", L4; "Saved on its session's latest attempt"), and the database refuses a
  * write that met a concurrent one (`transient`). Either way the shell answers {@link Stale}, its own
  * arm of the driver's result, naming what judged it, and never reads, grades or writes again:
  * qti-pie retries nothing (Bjorn's hard rule of 2026-11-21: only den and a queue's redelivery
@@ -17,6 +17,7 @@
  * @module
  */
 import type * as g from "@bjornpagen/grizzle";
+import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Effect } from "effect";
 import type { LedgerLawName } from "#ledger/laws.ts";
 
@@ -38,20 +39,13 @@ export type StaleLaw = (typeof staleLaws)[number];
 /**
  * A graded write refused because the state moved under its grade, the arm every graded driver
  * answers it by (`_tag: "stale"`): `laws`, the stale laws that refused it ({@link StaleLaw}), or
- * none where SERIALIZABLE refused it as meeting a concurrent write (`transient`). Nothing was
+ * none where the database refused it as meeting a concurrent write (`transient`). Nothing was
  * written; the caller sends the call again, which reads the state afresh.
  */
 export interface Stale {
   readonly _tag: "stale";
   readonly laws: readonly StaleLaw[];
 }
-
-/**
- * A call's failure as the shell reads it: its kind, and a refusal's broken laws.
- */
-export type CallFailure =
-  | { readonly _tag: "refused"; readonly refused: g.BrokenLaws }
-  | { readonly _tag: Exclude<string, "refused"> };
 
 /**
  * The stale laws a refusal names.
@@ -68,17 +62,34 @@ const staleLawsOf = (refused: g.BrokenLaws): readonly StaleLaw[] =>
  * A write's failure as the stale arm, where it says its grade read a state that moved: a stale
  * law's refusal, or a serialization failure.
  *
- * @param failure - The write's failure.
+ * @param failure - The write's failure, a call's `CallError`.
  * @returns The arm, or none where the failure is no stale one.
  */
-const staleOf = (failure: CallFailure): readonly [Stale] | readonly [] => {
-  if (failure._tag === "transient") {
-    return [{ _tag: "stale", laws: [] }];
+const staleOf = (failure: gRuntime.CallError): readonly [Stale] | readonly [] => {
+  switch (failure._tag) {
+    case "transient": {
+      return [{ _tag: "stale", laws: [] }];
+    }
+    case "refused": {
+      const laws = staleLawsOf(failure.refused);
+
+      return laws.length > 0 ? [{ _tag: "stale", laws }] : [];
+    }
+    case "commitUnknown":
+    case "credentialRefused":
+    case "failed":
+    case "input":
+    case "outsideWorld":
+    case "paramRejected":
+    case "route":
+    case "stale":
+    case "tokenExpired":
+    case "tokenRefused":
+    case "transport":
+    case "unavailable": {
+      return [];
+    }
   }
-
-  const laws = "refused" in failure ? staleLawsOf(failure.refused) : [];
-
-  return laws.length > 0 ? [{ _tag: "stale", laws }] : [];
 };
 
 /**
@@ -87,28 +98,33 @@ const staleOf = (failure: CallFailure): readonly [Stale] | readonly [] => {
  *
  * @param call - The application's read and its write, each a call of its own served members.
  * @param call.read - The read the grade reads, bound to the application's guard.
- * @param call.write - The write, given the parameters the grade built.
+ * @param call.write - The write, given the parameters the grade built; its failure is a call's
+ *   `CallError`, the one failure the stale arm reads (a read's or a grade's failure is the
+ *   caller's).
  * @param paramsOf - The grade of the rows into the write's parameters, the pure grader between
  *   the reads of the programs it compiles (each a call of the application's, failing as its calls
  *   do): a ledger `…ParamsOf`, the only builder of a graded write's parameters.
  * @returns The write's outcome, or the stale arm.
  */
-export const gradedWrite = <Rows, Params, Outcome, E extends CallFailure, RR, WR, PR>(
+export const gradedWrite = <Rows, Params, Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
   call: {
     readonly read: Effect.Effect<Rows, E, RR>;
-    readonly write: (params: Params) => Effect.Effect<Outcome, E, WR>;
+    readonly write: (params: Params) => Effect.Effect<Outcome, W, WR>;
   },
   paramsOf: (rows: Rows) => Effect.Effect<Params, E, PR>,
-): Effect.Effect<Outcome | Stale, E, RR | WR | PR> =>
+): Effect.Effect<Outcome | Stale, E | W, RR | WR | PR> =>
   call.read.pipe(
     Effect.flatMap(paramsOf),
-    Effect.flatMap(call.write),
-    Effect.catchIf(
-      (failure: E) => staleOf(failure).length > 0,
-      (failure) => {
-        const [stale] = staleOf(failure);
+    Effect.flatMap((params) =>
+      call.write(params).pipe(
+        Effect.catchIf(
+          (failure: W) => staleOf(failure).length > 0,
+          (failure) => {
+            const [stale] = staleOf(failure);
 
-        return stale === undefined ? Effect.fail(failure) : Effect.succeed(stale);
-      },
+            return stale === undefined ? Effect.fail(failure) : Effect.succeed(stale);
+          },
+        ),
+      ),
     ),
   );

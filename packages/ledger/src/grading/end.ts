@@ -35,7 +35,7 @@ import { Effect, Option, Schema } from "effect";
 import { digestOf, GradeMismatch, gradeParamsOf } from "#ledger/grading/params.ts";
 import type { GradedAttempt, GradeParams } from "#ledger/grading/params.ts";
 import { gradedWrite } from "#ledger/grading/shell.ts";
-import type { CallFailure } from "#ledger/grading/shell.ts";
+import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import {
   builtInStatus,
   sittingInputOf,
@@ -402,14 +402,14 @@ export const endParamsOf = Effect.fnUntraced(function* endParamsOf<E, R>(
  * @param programs - The compiled programs (`#ledger/grading/programs.ts` programCache).
  * @returns The write's outcome.
  */
-export const endPartGraded = <Outcome, E extends CallFailure, RR, WR, PR>(
+export const endPartGraded = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
   call: {
     readonly read: Effect.Effect<Option.Option<SubmitRows>, E, RR>;
-    readonly write: (params: EndParams) => Effect.Effect<Outcome, E, WR>;
+    readonly write: (params: EndParams) => Effect.Effect<Outcome, W, WR>;
   },
   programs: Programs<E, PR>,
 ) =>
-  gradedWrite<Option.Option<SubmitRows>, EndParams, Outcome, E, RR, WR, PR>(
+  gradedWrite<Option.Option<SubmitRows>, EndParams, Outcome, E, W, RR, WR, PR>(
     call,
     Option.match({
       onNone: () => Effect.succeed(noEnd),

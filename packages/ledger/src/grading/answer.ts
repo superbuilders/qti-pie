@@ -30,7 +30,7 @@ import type { EndParams } from "#ledger/grading/end.ts";
 import { bothGrades, digestOf, gradeParamsOf } from "#ledger/grading/params.ts";
 import type { GradeParams } from "#ledger/grading/params.ts";
 import { gradedWrite } from "#ledger/grading/shell.ts";
-import type { CallFailure } from "#ledger/grading/shell.ts";
+import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import {
   contextOf,
   declaredOf,
@@ -391,11 +391,11 @@ const withoutMember = (rows: SubmitRows, path: string): SubmitRows => ({
  * @param programs - The compiled programs.
  * @returns The write's outcome, or the refusal or the closed session, which wrote nothing.
  */
-export const answerItem = <Outcome, E extends CallFailure, RR, WR, PR>(
+export const answerItem = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
   call: {
     readonly move: Effect.Effect<Option.Option<SubmitRows>, E, RR>;
     readonly read: Effect.Effect<Option.Option<AnswerRows>, E, RR>;
-    readonly write: (params: AnswerParams) => Effect.Effect<Outcome, E, WR>;
+    readonly write: (params: AnswerParams) => Effect.Effect<Outcome, W, WR>;
   },
   posted: Posted,
   programs: Programs<E, PR>,
@@ -405,6 +405,7 @@ export const answerItem = <Outcome, E extends CallFailure, RR, WR, PR>(
     AnswerParams | AnswerRefused | Closed,
     AnswerRefused | Closed | Outcome,
     E,
+    W,
     RR,
     WR,
     PR
@@ -452,10 +453,10 @@ export const answerItem = <Outcome, E extends CallFailure, RR, WR, PR>(
  * @param programs - The compiled programs.
  * @returns The write's outcome, or the refusal or the closed session, which wrote nothing.
  */
-export const answerStageItem = <Outcome, E extends CallFailure, RR, WR, PR>(
+export const answerStageItem = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>(
   call: {
     readonly read: Effect.Effect<Option.Option<ItemAnswerRows>, E, RR>;
-    readonly write: (params: ItemAnswerParams) => Effect.Effect<Outcome, E, WR>;
+    readonly write: (params: ItemAnswerParams) => Effect.Effect<Outcome, W, WR>;
   },
   posted: Posted,
   programs: Programs<E, PR>,
@@ -465,6 +466,7 @@ export const answerStageItem = <Outcome, E extends CallFailure, RR, WR, PR>(
     ItemAnswerParams | AnswerRefused | Closed,
     AnswerRefused | Closed | Outcome,
     E,
+    W,
     RR,
     WR,
     PR

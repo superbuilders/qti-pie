@@ -84,17 +84,38 @@ export const ReaderLayer = Layer.unwrap(
 
 /**
  * A write's law refusal, as {@link LoadRefused}; any other failure as it is.
+ *
+ * @param failure - The write's failure, a call's `CallError`.
+ * @returns The refusal as LoadRefused, or the failure.
  */
-const namedRefusal = <Failure extends { readonly _tag: string; readonly message: string }>(
+const namedRefusal = <Failure extends gRuntime.CallError>(
   failure: Failure,
-) =>
-  failure._tag === "refused" && "refused" in failure && "witness" in failure
-    ? new LoadRefused({
+): LoadRefused | Failure => {
+  switch (failure._tag) {
+    case "refused": {
+      return new LoadRefused({
         laws: Formatter.format(failure.refused),
         message: `${failure.message}: ${Formatter.format(failure.refused)}`,
         witness: Formatter.format(failure.witness),
-      })
-    : failure;
+      });
+    }
+    case "commitUnknown":
+    case "credentialRefused":
+    case "failed":
+    case "input":
+    case "outsideWorld":
+    case "paramRejected":
+    case "route":
+    case "stale":
+    case "tokenExpired":
+    case "tokenRefused":
+    case "transient":
+    case "transport":
+    case "unavailable": {
+      return failure;
+    }
+  }
+};
 
 /**
  * The loader role's `Db`.
