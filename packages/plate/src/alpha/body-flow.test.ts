@@ -483,26 +483,60 @@ const HOSTILE_CASES = Array.from(
 const hostileSituations = ["flow", "no flow"] as const;
 
 /**
- * What makes an item ill-formed: a character reference that names no XML character (past Unicode,
- * a surrogate, the null character, one with no digits), in an attribute or in text; a `<` that
- * opens nothing, bare in text or cutting a tag inside an attribute's value; or a comment, CDATA
- * section or processing instruction that never ends. RED's and COLD's inputs on a7e115cf are
- * among them.
+ * An `&` that opens no complete reference XML admits: numeric references past Unicode, to a
+ * surrogate or to the null character, with no digits, after leading zeros past Unicode, with an
+ * uppercase `X`, a sign, an exponent, a space or a letter before their `;`, or with no `;`; a bare
+ * `&`; and an entity XML does not predefine. RED's inputs on 766131ee and 2df1c9fa are among them.
  */
-const flaws = [
-  "reference past Unicode in an attribute",
-  "hexadecimal reference past Unicode in an attribute",
-  "surrogate reference in an attribute",
-  "null reference in an attribute",
-  "reference with no digits in an attribute",
-  "reference past Unicode in text",
-  "reference past Unicode after leading zeros",
+const badReferences = [
+  "&#1114112;",
+  "&#x110000;",
+  "&#xD800;",
+  "&#0;",
+  "&#x;",
+  "&#;",
+  "&#x0000000110000;",
+  "&#X41;",
+  "&#-1;",
+  "&#x+41;",
+  "&#1e3;",
+  "&#x41 ;",
+  "&#a;",
+  "&#x4G;",
+  "&#65x;",
+  "&#65 ;",
+  "&#65",
+  "&",
+  "&nbsp;",
+] as const;
+
+/**
+ * Where a bad reference stands: in an attribute's value, or in text.
+ */
+const referencePlaces = ["attribute", "text"] as const;
+
+/**
+ * Markup that is not XML for want of an end or for a stray `<`: a bare `<` in text or in an
+ * attribute's value, and a comment, CDATA section or processing instruction that never ends.
+ */
+const structures = [
   "bare < in text",
   "< in an attribute's value",
   "unended comment",
   "unended CDATA section",
   "unended instruction",
 ] as const;
+
+/**
+ * One flaw: a bad reference where it stands, or a structure.
+ */
+type Flaw =
+  | {
+      readonly kind: "reference";
+      readonly reference: (typeof badReferences)[number];
+      readonly in: (typeof referencePlaces)[number];
+    }
+  | { readonly kind: "structure"; readonly structure: (typeof structures)[number] };
 
 /**
  * Where a flaw stands: in the body, or in the catalogs after it.
@@ -519,51 +553,56 @@ const flawedPlaces = ["child", "cell", "paragraph"] as const;
  */
 interface Ill {
   readonly at: (typeof flawPlaces)[number];
-  readonly flaw: (typeof flaws)[number];
+  readonly flaw: Flaw;
   readonly place: (typeof flawedPlaces)[number];
 }
+
+/**
+ * A flaw.
+ */
+const drawnFlaw: Gen<Flaw> = (source) =>
+  source.draw(element(["reference", "structure"] as const)) === "reference"
+    ? {
+        in: source.draw(element(referencePlaces)),
+        kind: "reference",
+        reference: source.draw(element(badReferences)),
+      }
+    : { kind: "structure", structure: source.draw(element(structures)) };
 
 /**
  * An ill-formed item.
  */
 const drawnIll: Gen<Ill> = (source) => ({
   at: source.draw(element(flawPlaces)),
-  flaw: source.draw(element(flaws)),
+  flaw: drawnFlaw(source),
   place: source.draw(element(flawedPlaces)),
 });
 
 /**
  * The items {@link drawnIll} draws.
  */
-const ILL_CASES = flaws.length * flawPlaces.length * flawedPlaces.length;
+const ILL_CASES =
+  (badReferences.length * referencePlaces.length + structures.length) *
+  flawPlaces.length *
+  flawedPlaces.length;
 
 /**
  * The markup of a flaw, an element of its own.
  */
-const flawOf = (flaw: (typeof flaws)[number]): string =>
-  flaw === "reference past Unicode in an attribute"
-    ? '<span title="&#1114112;">x</span>'
-    : flaw === "hexadecimal reference past Unicode in an attribute"
-      ? '<span title="&#x110000;">x</span>'
-      : flaw === "surrogate reference in an attribute"
-        ? '<span title="&#xD800;">x</span>'
-        : flaw === "null reference in an attribute"
-          ? '<span title="&#0;">x</span>'
-          : flaw === "reference with no digits in an attribute"
-            ? '<span title="&#x;">x</span>'
-            : flaw === "reference past Unicode in text"
-              ? "<span>&#1114112;</span>"
-              : flaw === "reference past Unicode after leading zeros"
-                ? '<span title="&#x0000000110000;">x</span>'
-                : flaw === "bare < in text"
-                  ? "<span>3 < 4</span>"
-                  : flaw === "< in an attribute's value"
-                    ? '<span title="a<b">x</span>'
-                    : flaw === "unended comment"
-                      ? "<span>x</span><!-- never ended"
-                      : flaw === "unended CDATA section"
-                        ? "<span>x</span><![CDATA[ never ended"
-                        : "<span>x</span><?pi never ended";
+const flawOf = (flaw: Flaw): string =>
+  flaw.kind === "reference"
+    ? flaw.in === "attribute"
+      ? `<span title="${flaw.reference}">x</span>`
+      : `<span>x ${flaw.reference} y</span>`
+    : flaw.structure === "bare < in text"
+      ? "<span>3 < 4</span>"
+      : flaw.structure === "< in an attribute's value"
+        ? '<span title="a<b">x</span>'
+        : flaw.structure === "unended comment"
+          ? "<span>x</span><!-- never ended"
+          : flaw.structure === "unended CDATA section"
+            ? "<span>x</span><![CDATA[ never ended"
+            : "<span>x</span><?pi never ended";
 
 /**
  * The item a flaw stands in: a well-formed body of the space with the flaw added in its body or
@@ -690,8 +729,9 @@ const hostileCeiling = 1000;
  * blocks, feedback heads and body heads. A CDATA section or declaration that never ends ends the
  * read at once, so those two kinds test only {@link hostileCeiling}. Well-formed markup drives the
  * later passes: many feedback blocks to pair and cut, many said parts whose distinct cards are
- * looked up among as many catalogs, a holder with many cells each saying its own card, and many
- * catalogs no part names.
+ * looked up among as many catalogs, a holder with many cells each saying its own card, many
+ * catalogs no part names, many paragraphs each holding a text entry (the inline path), and the
+ * stem's recording written in many pieces of text, comments and CDATA.
  */
 const hostileKinds = [
   "<?",
@@ -710,6 +750,8 @@ const hostileKinds = [
   "said parts",
   "holder cells",
   "catalogs",
+  "text entries",
+  "a file in pieces",
 ] as const;
 
 /**
@@ -756,6 +798,23 @@ const hostileItemOf = (kind: (typeof hostileKinds)[number], size: number): strin
     return itemOf(
       plain,
       `<table><tbody><tr><td>${blockOf("hotspot")}</td>${cells}</tr></tbody></table>`,
+    );
+  }
+  if (kind === "text entries") {
+    return itemOf(
+      plain,
+      grown(
+        size,
+        (n) =>
+          `<p>Box ${String(n)}: <qti-text-entry-interaction response-identifier="R${String(n)}"/></p>`,
+      ),
+    );
+  }
+  if (kind === "a file in pieces") {
+    const split = grown(size, () => "a<!-- a part -->b<![CDATA[c]]>");
+    return itemOf(plain, choice).replace(
+      `${recording(stemCatalog)}</qti-file-href>`,
+      `${recording(stemCatalog)}${split}</qti-file-href>`,
     );
   }
   if (kind === "catalogs") {
@@ -884,14 +943,14 @@ describe("Alpha's body flow", () => {
         ctx,
         exhaust(
           {
-            box: "every body of a stem and an interaction as a body child, in a table cell or as a text entry in a paragraph, with a reference naming no XML character in an attribute or in text, a bare < in text or in an attribute's value, or a comment, CDATA section or instruction that never ends, in its body or after its catalogs",
+            box: "every body of a stem and an interaction as a body child, in a table cell or as a text entry in a paragraph, with an & opening no complete reference XML admits (19 of them) in an attribute or in text, a bare < in text or in an attribute's value, or a comment, CDATA section or instruction that never ends, in its body or after its catalogs",
             caseHang: Duration.seconds(30),
             coverage: requiredInSpace<"no flow">(["no flow"] as const),
             generator: drawnIll,
             literal: Formatter.format,
             oracle: {
               kind: "specification",
-              name: "XML 1.0 well-formedness: Char, AttValue, CharData and the sections that must end",
+              name: "XML 1.0 well-formedness: Char, Reference, AttValue, CharData and the sections that must end",
             },
             suite: "plate/alpha/body-flow/ill-formed",
           },
@@ -950,7 +1009,7 @@ describe("Alpha's body flow", () => {
         ctx,
         exhaust(
           {
-            box: "a body of 200,000 and of 800,000 characters, after one interaction, of an unclosed instruction, comment, CDATA section or declaration, an open quote, an attribute with no value, a bare ampersand, an unclosed tag, nested blocks, feedback heads or body heads, or of feedback blocks, said parts with as many catalogs, a holder's said cells, or catalogs no part names",
+            box: "a body of 200,000 and of 800,000 characters, after one interaction, of an unclosed instruction, comment, CDATA section or declaration, an open quote, an attribute with no value, a bare ampersand, an unclosed tag, nested blocks, feedback heads or body heads, or of feedback blocks, said parts with as many catalogs, a holder's said cells, catalogs no part names, paragraphs of text entries, or the stem's recording in pieces",
             caseHang: Duration.seconds(60),
             coverage: requiredInSpace<"read">(["read"] as const),
             generator: (source) => source.draw(element(hostileKinds)),

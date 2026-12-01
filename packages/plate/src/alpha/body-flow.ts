@@ -24,8 +24,9 @@
  * reader sees a tag a comment holds. The walk is one pass, linear in the markup: each token is
  * found from the last one's end, a quoted value never holds `<` (XML 1.0's AttValue), so a broken
  * tag costs only the text up to the next `<`, and a comment, section or instruction that never ends
- * ends the read. A character reference that names no XML character makes the item ill-formed: it
- * has no flow, and no reader throws.
+ * ends the read. An `&` that opens no complete reference XML admits (a numeric one naming an XML
+ * character, or one of its five predefined entities) makes the item ill-formed: it has no flow, and
+ * no reader throws.
  *
  * Offsets, not a DOM: every part is the item's markup as authored, the space around it trimmed, so
  * a host shows the very bytes the author wrote. `spoken` maps each read-aloud card the parts name
@@ -409,56 +410,50 @@ const predefined: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
- * A character reference's hexadecimal digits.
+ * The character the reference that the `&` at `amp` opens writes, and where the text after it
+ * starts, or `undefined` when the `&` opens no complete reference XML admits: one of XML's five
+ * predefined entities, or `&#` and decimal digits or `&#x` and hexadecimal digits naming an XML
+ * character, then `;`. Any other `&` (bare, before a name XML does not predefine, before digits
+ * that do not end at `;`) makes the text ill-formed.
  */
-const hexDigits = regex("^[0-9A-Fa-f]+$");
-
-/**
- * A character reference's decimal digits.
- */
-const decimalDigits = regex("^[0-9]+$");
-
-/**
- * The code point a character reference's body (`#n` or `#xh`) writes, `undefined` when the body
- * is no character reference, and `NaN` when it is one that names no XML character.
- */
-function pointOf(body: string): number | undefined {
-  const hex = body.startsWith("#x");
-  const digits = body.slice(hex ? 2 : 1);
-  if (!body.startsWith("#")) {
+function referenceAt(
+  text: string,
+  amp: number,
+): { readonly character: string; readonly next: number } | undefined {
+  const semicolon = referenceEnd(text, amp);
+  if (semicolon === -1) {
     return undefined;
   }
-  const written =
-    digits !== "" && (hex ? hexDigits : decimalDigits).test(digits)
-      ? hex
-        ? Number.parseInt(digits, 16)
-        : Number.parseInt(digits, 10)
-      : Number.NaN;
-  return isXmlCharacter(written) ? written : Number.NaN;
+  const body = text.slice(amp + 1, amp + semicolon);
+  const next = amp + semicolon + 1;
+  const named = predefined.get(body);
+  if (named !== undefined) {
+    return { character: named, next };
+  }
+  const hex = body.startsWith("#x");
+  const digits = body.slice(hex ? 2 : 1);
+  if (!body.startsWith("#") || digits === "") {
+    return undefined;
+  }
+  const point = hex ? Number.parseInt(digits, 16) : Number.parseInt(digits, 10);
+  return isXmlCharacter(point) ? { character: String.fromCodePoint(point), next } : undefined;
 }
 
 /**
- * Text as XML reads it: its five predefined entities and its character references decoded, any
- * other `&` kept as written; `undefined` when a character reference names no XML character, which
- * makes the text ill-formed. One pass: each `&`'s `;` is looked for past the run it opens
- * ({@link referenceEnd}).
+ * Text as XML reads it, its references decoded, or `undefined` when an `&` in it opens no complete
+ * reference XML admits ({@link referenceAt}), which makes the text ill-formed. One pass: each
+ * reference is read past the run it opens ({@link referenceEnd}).
  */
 function decoded(text: string): string | undefined {
   let out = "";
   let cursor = 0;
-  for (let amp = text.indexOf("&"); amp !== -1; amp = text.indexOf("&", amp + 1)) {
-    const semicolon = referenceEnd(text, amp);
-    const body = semicolon === -1 ? "" : text.slice(amp + 1, amp + semicolon);
-    const point = pointOf(body);
-    if (Number.isNaN(point)) {
+  for (let amp = text.indexOf("&"); amp !== -1; amp = text.indexOf("&", cursor)) {
+    const reference = referenceAt(text, amp);
+    if (reference === undefined) {
       return undefined;
     }
-    const character =
-      predefined.get(body) ?? (point === undefined ? undefined : String.fromCodePoint(point));
-    if (character !== undefined) {
-      out += text.slice(cursor, amp) + character;
-      cursor = amp + semicolon + 1;
-    }
+    out += text.slice(cursor, amp) + reference.character;
+    cursor = reference.next;
   }
   return out + text.slice(cursor);
 }
@@ -510,16 +505,13 @@ function attributeOf(xml: string, tokens: Tokens, i: number, name: string): stri
 }
 
 /**
- * Whether the `&` at `amp` opens no character reference, or one that names an XML character.
+ * Whether the `&` at `amp` opens a complete reference XML admits ({@link referenceAt}).
  */
-function referenceHolds(xml: string, amp: number): boolean {
-  const semicolon = referenceEnd(xml, amp);
-  return semicolon === -1 || !Number.isNaN(pointOf(xml.slice(amp + 1, amp + semicolon)));
-}
+const referenceHolds = (xml: string, amp: number): boolean => referenceAt(xml, amp) !== undefined;
 
 /**
  * Whether markup is XML as this reader reads it: no `<` that opens nothing, no passage that never
- * ends, and every character reference, in an attribute value or in text, naming an XML character.
+ * ends, and every `&`, in an attribute value or in text, opening a complete reference XML admits.
  * The text of a CDATA section, a comment or an instruction holds no reference. One walk of the
  * markup's `&`s beside its tokens.
  */
@@ -568,6 +560,8 @@ function catalogsOf(xml: string, tokens: Tokens, indices: Iterable<number>): Set
 
 /**
  * The indices of every token, in order.
+ *
+ * @yields Each token's index, from the first to the last.
  */
 function* every(tokens: Tokens): Generator<number> {
   for (let i = 0; i < tokens.count; i += 1) {
@@ -887,6 +881,8 @@ function holdersOf(
 
 /**
  * The shown tokens that stand wholly inside one of the spans.
+ *
+ * @yields The index of each shown token wholly inside a span, in order.
  */
 function* keptWithin(
   tokens: Tokens,
