@@ -13,7 +13,9 @@
  * (`@qti-pie/plate/codec`), reading nothing first. Nothing here decides what an item session takes
  * either: the database derives the control it is delivered under and whether it takes another
  * attempt (`#ledger/session-control.ts`), and every page of it shows what that derives, QTI 3.0.1's
- * rule ({@link showingOf}, {@link reviewShowsOf}), so a host passes it through and decides nothing.
+ * rule ({@link showingOf}, {@link reviewShowsOf}), so a host passes it through and decides nothing:
+ * the item's solution and its correct responses exist only where that rule shows them
+ * ({@link solutionOf}, {@link correctOf}).
  * The values the reads give back cross to plate as `@qti-pie/processing`'s values, read by the
  * ledger's one cell codec (`#ledger/value-cells.ts` valuesOf) against the item's compiled
  * declarations, and the record an item session begins with is its take, computed here once
@@ -105,7 +107,7 @@ export interface ReviewShows {
  * scope, an item stage's the one the application's decision states. `maxAttempts` is QTI's
  * `max-attempts`, 0 no limit; `showFeedback` and `showSolution` are QTI's show-feedback and
  * show-solution, which govern the feedback and the solution once the session closes (information
- * model Tables 7.19.1 to 7.19.3).
+ * model Tables 7.19.1, 7.19.2 and 7.19.4).
  */
 export interface SessionControl {
   readonly maxAttempts: bigint;
@@ -114,15 +116,18 @@ export interface SessionControl {
 }
 
 /**
- * An item session's state, as the database derives it: `attempts`, the attempts QTI's
- * `numAttempts` counts; `left`, the attempts its max-attempts leaves it, none under max-attempts 0
- * and for an adaptive item, whose attempts its completion status limits; and `closed`, whether it
- * takes no further attempt (`ItemSessionOpen`): its last attempt made, an adaptive item completed,
- * or its sitting ended. A host draws "try again" or "done" from it, never by itself.
+ * An item session's state, as the database derives it: `attempts`, the attempts QTI's `numAttempts`
+ * counts; `left`, the attempts its max-attempts leaves it, none under max-attempts 0 and for an
+ * adaptive item, whose attempts its completion status limits; `closed`, whether it takes no further
+ * attempt (`ItemSessionOpen`): its last attempt made, an adaptive item completed, or its part
+ * ended; and `during`, whether it is a member of a simultaneous part of a test sitting whose last
+ * part has not ended, its results waiting for the end of the test. A host draws "try again" or
+ * "done" from it, never by itself.
  */
 export interface Session {
   readonly attempts: bigint;
   readonly closed: boolean;
+  readonly during: boolean;
   readonly left: Option.Option<bigint>;
 }
 
@@ -138,11 +143,13 @@ export interface SessionFacts {
 /**
  * An item session's control as a read carries it, `#ledger/session-control.ts`
  * `sessionControlOf`'s row: the control, `open`, some exactly where the session takes another
- * attempt, `counted`, its counted attempts, one row where it has one, and `left`, one row where its
- * max-attempts leaves it a number of attempts.
+ * attempt, `counted`, its counted attempts, one row where it has one, `during`, some exactly where
+ * it is a member of a simultaneous part of a test sitting whose last part has not ended, and
+ * `left`, one row where its max-attempts leaves it a number of attempts.
  */
 export interface SessionRow extends SessionControl {
   readonly counted: readonly { readonly attempts: bigint }[];
+  readonly during: Option.Option<unknown>;
   readonly left: readonly { readonly left: bigint }[];
   readonly open: Option.Option<unknown>;
 }
@@ -170,6 +177,7 @@ export const sessionFactsOf = (rows: readonly SessionRow[]) =>
           onSome: ({ attempts }) => attempts,
         }),
         closed: Option.isNone(row.open),
+        during: Option.isSome(row.during),
         left: Option.map(Option.fromUndefinedOr(row.left[0]), ({ left }) => left),
       },
     }),
@@ -179,7 +187,9 @@ export const sessionFactsOf = (rows: readonly SessionRow[]) =>
  * Tell whether an item session's page shows the feedback its record's outcomes select: while the
  * session is open, as between attempts and before the first, always, "A value of max-attempts
  * greater than 1, by definition, indicates that any applicable feedback must be shown"; once it
- * closed, where its show-feedback is true.
+ * closed, where its show-feedback is true; and never, open or closed, for a member of a
+ * simultaneous part while its test is being taken ({@link resultsMayShow}), which takes one attempt
+ * "and feedback cannot be seen during the test" (Table 5.159.5).
  *
  * @param facts The item session's control and state.
  * @returns Whether its feedback shows.
@@ -189,29 +199,45 @@ export const sessionFactsOf = (rows: readonly SessionRow[]) =>
  *   constraint affects the visibility of feedback after the end of the last attempt".
  */
 const feedbackShows = ({ control, session }: SessionFacts): boolean =>
-  !session.closed || control.showFeedback;
+  !session.during && (!session.closed || control.showFeedback);
+
+/**
+ * Tell whether an item session's results may show at all: its feedback, marks, verdict and solution
+ * wait, for a member of a simultaneous part, until its sitting's last part has ended, so a part's
+ * results never show while a later part runs: "feedback cannot be seen during the test" (QTI 3.0.1
+ * information model Table 5.159.5, simultaneous submission; spec reading `results-after-the-test`).
+ * A member of an individual part, whose response processing "may take place during the test ...
+ * subject to the item-session-control settings in force" (§2.8.2), and an item stage wait
+ * for nothing.
+ *
+ * @param facts The item session's control and state.
+ * @returns Whether its results may show.
+ */
+const resultsMayShow = ({ session }: SessionFacts): boolean => !session.during;
 
 /**
  * Give what a review of an item session shows: its feedback where {@link feedbackShows}; its marks
- * and verdict where its feedback shows or the session closed, since QTI's show-feedback and
- * show-solution govern the item's feedback and its solution, not the marks on the candidate's own
- * answers (edullm-bd, 2026-11-23: a test that leaves show-feedback at its default still shows the
- * child's marks after the last attempt); and its solution once the session closed, where its
- * show-solution is true.
+ * and verdict where its results may show ({@link resultsMayShow}) and its feedback shows or the
+ * session closed, since
+ * QTI's show-feedback and show-solution govern the item's feedback and its solution, not the marks
+ * on the candidate's own answers (edullm-bd, 2026-11-23: a test that leaves show-feedback at its
+ * default still shows the child's marks after the last attempt); and its solution once the session
+ * closed, where its results may show and its show-solution is true.
  *
  * @param facts The item session's control and state.
  * @returns What the review shows.
- * @see QTI 3.0.1 information model Table 7.19.3, show-solution: "This constraint controls whether
+ * @see QTI 3.0.1 information model Table 7.19.4, show-solution: "This constraint controls whether
  *   or not the system may provide the candidate with a way of entering the solution state. The
  *   default is 'false'".
  */
 export const reviewShowsOf = (facts: SessionFacts): ReviewShows => {
   const feedback = feedbackShows(facts);
+  const results = resultsMayShow(facts);
 
   return {
     feedback,
-    marks: feedback || facts.session.closed,
-    solution: facts.session.closed && facts.control.showSolution,
+    marks: results && (feedback || facts.session.closed),
+    solution: results && facts.session.closed && facts.control.showSolution,
   };
 };
 
@@ -1043,30 +1069,40 @@ export const resumedOf = (served: SessionItem, record: ItemRecord, saved: Respon
 /**
  * Give the responses that answer the item rightly, plate's `solution` under the record's correct
  * responses in force, those its template processing set among them, laid over the attempt's start
- * ({@link startingOf}): a response with no correct response stays at its start.
+ * ({@link startingOf}): a response with no correct response stays at its start. They exist only
+ * where the session's review shows its solution ({@link reviewShowsOf}), so no host can hand a
+ * candidate the correct responses the rule withholds: none before the session closed, none under
+ * show-solution false, and none for a member of a simultaneous part while its test is taken.
  *
  * @param served The session's item.
  * @param record The database's record of the item session.
- * @returns The responses.
+ * @returns The responses, or none where the session's review shows no solution.
  */
-export const correctOf = (served: SessionItem, record: ItemRecord): Responses =>
-  laidOver(startingOf(served, record), solution(served.item, record));
+export const correctOf = (served: SessionItem, record: ItemRecord): Option.Option<Responses> =>
+  reviewShowsOf(served).solution
+    ? Option.some(laidOver(startingOf(served, record), solution(served.item, record)))
+    : Option.none();
 
 /**
  * Give the item in plate's solution mode, as `record` shows it under the session's control
  * ({@link showingOf}): every interaction as server markup showing the item's correct responses in
- * force, the record's, those its template processing set among them, and its template values.
+ * force, the record's, those its template processing set among them, and its template values. It
+ * exists only where the session's review shows its solution ({@link reviewShowsOf}), as
+ * {@link correctOf}'s responses do.
  *
  * @param served The session's item.
  * @param record The database's record of the item session.
- * @returns `<Item>`'s props.
+ * @returns `<Item>`'s props, or none where the session's review shows no solution.
  */
-export const solutionOf = (served: SessionItem, record: ItemRecord): SessionProps => ({
-  ...served,
-  ...showingOf(served, record),
-  mode: "solution",
-  values: solution(served.item, record),
-});
+export const solutionOf = (served: SessionItem, record: ItemRecord): Option.Option<SessionProps> =>
+  reviewShowsOf(served).solution
+    ? Option.some({
+        ...served,
+        ...showingOf(served, record),
+        mode: "solution",
+        values: solution(served.item, record),
+      })
+    : Option.none();
 
 /**
  * Tell whether the item asks the child nothing: no interaction it shows writes a response, as a

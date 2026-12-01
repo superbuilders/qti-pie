@@ -290,6 +290,7 @@ export const readingSlugs = [
   "test-scoring-laws",
   "lookup-table-reachable",
   "declared-outcome-views",
+  "results-after-the-test",
 ] as const;
 
 /**

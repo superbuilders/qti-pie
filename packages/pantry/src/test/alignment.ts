@@ -1018,6 +1018,11 @@ const readingEntries = {
       "the value domain of `cp:resource`'s `type` and RootOfType (facets.ts `package.roots`): `imsqti_resprocessing_xmlv3p0` admitted, the guide's spelling refused",
     status: "G",
   },
+  "results-after-the-test": {
+    owner:
+      "the ledger: `sessionControlOf`'s `during` (a member of a simultaneous part of a sitting whose last part has not ended, `src/session-control.ts`) and the served review's withholding (`reviewShowsOf`, `showingOf`, `src/served-item.ts`); pantry stores the part's submission mode as written",
+    status: "G",
+  },
   "results-duration": {
     owner:
       "plate writes results reports; pantry writes none, and reads a duration value as `xs:double` (`expression-types.ts` `domainValues`)",

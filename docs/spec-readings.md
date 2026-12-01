@@ -6625,3 +6625,20 @@ C2: the oracle's own reader.)
      exactly the outcomes whose views hold its reader's audience, labelled by their interpretation, and reads no
      outcome by a fixed name. This binds the processing package and every host that reports a test's outcomes through
      it. This is not a case of documents in conflict. (2026-12-01.)
+
+288. [`results-after-the-test`] **A member of a simultaneous part shows the candidate nothing of its results, no
+     feedback, marks, verdict or solution, open or closed, until its sitting's last part has ended; a member of an
+     individual part is shown as its item-session control says.** The information model's normative text says of
+     simultaneous submission "By definition the candidate can take one and only one attempt at each item and feedback
+     cannot be seen during the test", and of individual submission "In individual mode response processing may take
+     place during the test and the item session may pass through any of the states described in Items, subject to
+     the itemSessionControl settings in force" (Table 5.159.5, TestPart's `submission-mode`; §2.8.2 says the same).
+     "During the test" is while any of its parts remains: the test's sequence runs "through to the last item of the
+     last section of the last test part" (§5.98). So a simultaneous part's results wait for the test to end, its
+     sitting's last part's end (`SittingEnd`, reading `parts-in-order`), and never show while a later part runs,
+     whatever that part's mode; show-feedback and show-solution (Tables 7.19.2, 7.19.4) decide what shows once they
+     may. An individual part's members, and an item stage, which is no test, wait for nothing. The served review
+     states it once (`sessionControlOf`'s `during`, `served-item.ts` reviewShowsOf and the record's feedback); the
+     ledger's other reads of a sitting (its marks, its outcomes, an item's solution) are a host's to serve after the
+     end. This binds the ledger. This is not a case of documents in conflict. (Stated 2026-12-01 by lane ISEE-PARTS,
+     under ISEE-BUILD's ruling of that day.)

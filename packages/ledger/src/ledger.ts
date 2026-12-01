@@ -658,7 +658,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
   /**
    * The item-session control an application's decision states for an item stage, by the stage: its
    * `max-attempts`, at least one, and its `show-feedback`, `show-solution` and `validate-responses`
-   * (QTI 3.0.1 Tables 7.19.1, 7.19.2, 7.19.3, 7.19.7), every one stated, none defaulted.
+   * (QTI 3.0.1 Tables 7.19.1, 7.19.2, 7.19.4, 7.19.7), every one stated, none defaulted.
    */
   const StageControl = named(
     "One control a stage",

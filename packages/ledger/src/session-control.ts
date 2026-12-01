@@ -273,7 +273,9 @@ const keyOf = (key: SessionKey) => ({
  * one item session, by the session's key its parent row carries (edullm's `servedItem`,
  * `decideStage`'s read-back, `sittingItem` and an answer's read-back; metis's member reads): its
  * `ItemSessionControl`, with `open`, some exactly where it takes another attempt
- * (`ItemSessionOpen`), `counted`, its attempts `numAttempts` counts, one row where it has one, and
+ * (`ItemSessionOpen`), `counted`, its attempts `numAttempts` counts, one row where it has one,
+ * `during`, some exactly where it is a member of a simultaneous part of a test sitting whose last
+ * part has not ended, and
  * `left`, the attempts its max-attempts leaves it, one row but under max-attempts 0 and for an
  * adaptive item. What
  * `#ledger/served-item.ts`'s `sessionFactsOf` reads; no parameter of the reading statement's.
@@ -282,7 +284,48 @@ const keyOf = (key: SessionKey) => ({
  * @returns The session's control, an `"array"` attachment of one row.
  */
 export const sessionControlOf = (delivery: DeliveryLevel) => {
-  const { CountedAttempt, ItemMode, ItemSessionControl, ItemSessionOpen } = delivery.relations;
+  const {
+    CountedAttempt,
+    ItemMode,
+    ItemSessionControl,
+    ItemSessionOpen,
+    SittingEnd,
+    SubmissionMode,
+    TestMember,
+    TestPart,
+    TestSession,
+  } = delivery.relations;
+
+  /**
+   * Whether the session's results wait for its sitting's end: it is a member of a simultaneous part
+   * of a test sitting whose last part has not ended (`SittingEnd`), one row exactly then. In
+   * simultaneous mode "feedback cannot be seen during the test" (Table 5.159.5); a member of an
+   * individual part, whose response processing "may take place during the test ... subject to the
+   * item-session-control settings in force", and an item stage's session, which has no test
+   * session, have none.
+   */
+  const duringOf = (session: SessionKey) =>
+    g.query(delivery).rule((r) => {
+      const { path: test } = g.v(TestSession, "duringSitting");
+      const { part } = g.v(TestMember, "duringMember");
+
+      return r
+        .match(TestSession, {
+          child: session.child,
+          package: session.package,
+          path: test,
+          stage: session.stage,
+        })
+        .match(TestMember, { document: session.path, package: session.package, part, path: test })
+        .match(TestPart, {
+          package: session.package,
+          path: test,
+          start: part,
+          submission: SubmissionMode.handle("simultaneous"),
+        })
+        .where(r.not(SittingEnd, { child: session.child, stage: session.stage }))
+        .find({});
+    });
 
   /**
    * Each item session's counted attempts, where it has one.
@@ -360,5 +403,6 @@ export const sessionControlOf = (delivery: DeliveryLevel) => {
         "option",
       )
       .attach("counted", (control) => countedOf(control), "array")
+      .attach("during", (control) => duringOf(control), "option")
       .attach("left", (control) => leftOf(control), "array");
 };

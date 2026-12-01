@@ -3703,13 +3703,16 @@ const holdPresence = (
 
 /**
  * An item session's control and state, as the showing rule states them for one session at one
- * checkpoint: the control it is delivered under, its attempts, whether it is closed, and the
- * attempts its max-attempts leaves it, none under 0 and for an adaptive item.
+ * checkpoint: the control it is delivered under, its attempts, whether it is closed, whether it is
+ * a member of a simultaneous part of a sitting still being taken, and the attempts its max-attempts
+ * leaves it, none under
+ * 0 and for an adaptive item.
  */
 type SessionWant = Readonly<{
   control: SessionControl;
   attempts: bigint;
   closed: boolean;
+  during: boolean;
   left: Option.Option<bigint>;
 }>;
 
@@ -3844,9 +3847,9 @@ const showingEntryOf = (test: ShowingTest) =>
   Option.getOrThrow(Arr.head(membersOfShowing(test))).ref;
 
 /**
- * QTI's item-session control where no scope writes a setting (information model Tables 7.19.1 to
- * 7.19.3): max-attempts 1 ("If it is unspecified it is treated as 1 for non-adaptive items"),
- * show-feedback false, show-solution false.
+ * QTI's item-session control where no scope writes a setting (information model Tables 7.19.1,
+ * 7.19.2 and 7.19.4): max-attempts 1 ("If it is unspecified it is treated as 1 for non-adaptive
+ * items"), show-feedback false, show-solution false.
  */
 const qtiDefaults = {
   maxAttempts: 1n,
@@ -3906,7 +3909,7 @@ type ShowingCase = Readonly<{
  * max-attempts above 0 leaves, none otherwise.
  *
  * @param session - The session's control, its attempts, whether its item is adaptive and
- *   completed, and whether its sitting ended.
+ *   completed, whether its sitting ended, and whether it is a member of a simultaneous part.
  */
 const sessionWantOf = (
   session: Readonly<{
@@ -3915,6 +3918,7 @@ const sessionWantOf = (
     adaptive: boolean;
     completed: boolean;
     ended: boolean;
+    simultaneous: boolean;
   }>,
 ): SessionWant => {
   const limits = !session.adaptive && session.control.maxAttempts > 0n;
@@ -3926,6 +3930,7 @@ const sessionWantOf = (
     attempts: session.attempts,
     closed: session.ended || spent,
     control: session.control,
+    during: session.simultaneous && !session.ended,
     left: limits ? Option.some(session.control.maxAttempts - session.attempts) : Option.none(),
   };
 };
@@ -3951,6 +3956,7 @@ const showingCheckpointsOf = (c: ShowingCase): readonly Checkpoint[] => {
         completed: false,
         control: inheritedControlOf(scopes),
         ended,
+        simultaneous: false,
       }),
     ]);
 
@@ -4065,17 +4071,22 @@ const showingSituationsOf = (
         "feedback hidden once closed under show-feedback false",
       ),
       ...whereHolds(
-        want.closed && want.control.showFeedback,
+        want.closed && !want.during && want.control.showFeedback,
         "feedback shown once closed under show-feedback true",
       ),
       ...whereHolds(
-        want.closed && want.control.showSolution,
+        want.closed && !want.during && want.control.showSolution,
         "the solution once closed under show-solution true",
       ),
       ...whereHolds(
-        want.closed && k < endAt && want.attempts > 0n && !want.control.showFeedback,
+        want.closed &&
+          !want.during &&
+          k < endAt &&
+          want.attempts > 0n &&
+          !want.control.showFeedback,
         "marks after the last attempt with feedback hidden",
       ),
+
       ...whereHolds(
         want.control.maxAttempts === 0n && want.attempts > 0n && !want.closed,
         "max-attempts 0 open after an attempt",
@@ -4089,15 +4100,22 @@ const showingSituationsOf = (
 /**
  * What a review of a session shows by the rule (§1 of BL-FINISH's Showing note): feedback while it
  * is open, else where its show-feedback is true; marks where feedback shows or it closed; the
- * solution once closed, where its show-solution is true.
+ * solution once closed, where its show-solution is true; but no feedback, marks, verdict or
+ * solution of a member of a simultaneous part of a sitting still being taken, until its last part
+ * ends ("feedback cannot be seen during the test", QTI 3.0.1 information model Table
+ * 5.159.5). The showing family's tests are individual, whose members it never withholds.
  *
  * @param want - The session's want.
  * @returns What its review shows.
  */
-const showsOfWant = ({ closed, control }: SessionWant): ReviewShows => {
-  const feedback = !closed || control.showFeedback;
+const showsOfWant = ({ closed, control, during }: SessionWant): ReviewShows => {
+  const feedback = !during && (!closed || control.showFeedback);
 
-  return { feedback, marks: feedback || closed, solution: closed && control.showSolution };
+  return {
+    feedback,
+    marks: !during && (feedback || closed),
+    solution: !during && closed && control.showSolution,
+  };
 };
 
 /**
@@ -4155,6 +4173,7 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
               attempts: facts.session.attempts,
               closed: facts.session.closed,
               control: facts.control,
+              during: facts.session.during,
               left: facts.session.left,
               shows: reviewShowsOf(facts),
             },
@@ -6830,7 +6849,7 @@ describe.skipIf(Option.isNone(lease))(
                     literal: (c: ShowingCase) => c.name,
                     oracle: {
                       kind: "specification",
-                      name: "showingCheckpointsOf and showsOfWant, the showing rule: each setting the nearest scope's, else QTI's default (§7.19); open while attempts remain, closed at an item's last under max-attempts above 0, or at the end, which ends every presented member's attempt (Table 7.19.1, §2.2.4); feedback while open, else show-feedback; marks once feedback shows or closed; the solution once closed under show-solution (Tables 7.19.2, 7.19.3)",
+                      name: "showingCheckpointsOf and showsOfWant, the showing rule: each setting the nearest scope's, else QTI's default (§7.19); open while attempts remain, closed at an item's last under max-attempts above 0, or at the end, which ends every presented member's attempt (Table 7.19.1, §2.2.4); feedback while open, else show-feedback; marks once feedback shows or closed; the solution once closed under show-solution (Tables 7.19.2, 7.19.4); an individual part's members never withheld (Table 5.159.5)",
                     },
                     suite: "ledger/results/showing",
                   },
@@ -6846,6 +6865,195 @@ describe.skipIf(Option.isNone(lease))(
                 ),
               );
               yield* Effect.log(`the showings held over ${String(exhausted.cases)} cases`);
+            }).pipe(Effect.orDie),
+        );
+
+        it.effect(
+          "withholds a simultaneous part's results while a later part runs, never an individual part's or another sitting's, and shows them once the sitting's last part ends",
+          () =>
+            Effect.gen(function* holdResultsAfterTheTest() {
+              yield* Effect.scoped(published);
+
+              const { suite } = yield* SuiteLogin;
+              const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
+              const calls = yield* gradedCallsOf(yield* suiteRead);
+              const child = "user_ledgerwithheld";
+              const sitting = { child, stage: toSittingKey(1n) };
+              const accepted = (outcome: { readonly _tag: string }, what: string) => {
+                assert.strictEqual(outcome._tag, "accepted", `${PARTS_FREE_TEST}: ${what}`);
+              };
+              const readStage = (stage: bigint) =>
+                Effect.gen(function* read() {
+                  const rows = Arr.fromIterable(
+                    yield* db.workload.sessionsOf.once({ facts: {}, params: { child } }),
+                  ).filter((row) => row.stage === stage);
+                  const facts = yield* Effect.all(
+                    rows.map((row) =>
+                      sessionFactsOf(row.control).pipe(Effect.map((f) => [row.path, f] as const)),
+                    ),
+                  );
+
+                  return new Map(facts);
+                });
+              const read = readStage(sitting.stage);
+              const ended = { child, stage: toSittingKey(2n) };
+
+              accepted(
+                yield* db.workload.takeSitting.once({
+                  facts: {},
+                  params: { ...ended, package: PACKAGE, path: PARTS_FREE_TEST, seed: DECISION },
+                }),
+                "an earlier sitting of the same child, taken",
+              );
+              accepted(
+                yield* db.workload.startTest.once({
+                  facts: {},
+                  params: { ...ended, item: "part-a" },
+                }),
+                "the earlier sitting, started",
+              );
+              accepted(
+                yield* calls.endPart({ ...ended, part: "second" }),
+                "the earlier sitting, ended through its last part",
+              );
+              const first = partMembers.find(({ ref }) => ref === "part-a")?.path ?? "";
+
+              accepted(
+                yield* db.workload.takeSitting.once({
+                  facts: {},
+                  params: { ...sitting, package: PACKAGE, path: PARTS_FREE_TEST, seed: DECISION },
+                }),
+                "the take",
+              );
+              accepted(
+                yield* db.workload.startTest.once({
+                  facts: {},
+                  params: { ...sitting, item: "part-a" },
+                }),
+                "the start at part-a",
+              );
+              accepted(
+                yield* db.workload.saveTestItem.once({
+                  facts: {},
+                  params: {
+                    ...sitting,
+                    given: toBrowserReading(1n),
+                    item: "part-a",
+                    ...(yield* cellRowsOf(partTextOf(0, "saved"))),
+                    ...(yield* saveAnchorOf(
+                      db.workload.answerInputs.once({
+                        facts: {},
+                        params: { child, item: "part-a", stage: sitting.stage },
+                      }),
+                    )),
+                  },
+                }),
+                "part-a saved in the simultaneous first part",
+              );
+
+              const open = (yield* read).get(first);
+              assert.isTrue(
+                open?.session.during ?? false,
+                "part-a, open in its simultaneous part, waits for the test's end",
+              );
+              assert.deepStrictEqual(
+                open === undefined ? undefined : reviewShowsOf(open),
+                { feedback: false, marks: false, solution: false },
+                "nothing of part-a's results, not even feedback, while its part is open",
+              );
+              accepted(yield* calls.endPart({ ...sitting, part: "first" }), "the first part's end");
+
+              const during = yield* read;
+              assert.deepStrictEqual(
+                Arr.sort(
+                  [...during].filter(([, facts]) => facts.session.during).map(([path]) => path),
+                  Order.String,
+                ),
+                Arr.sort(
+                  partMembers.filter(({ part }) => part === "first").map(({ path }) => path),
+                  Order.String,
+                ),
+                "withheld exactly the members of the simultaneous first part",
+              );
+              for (const [path, facts] of during) {
+                if (facts.session.during) {
+                  assert.isTrue(facts.session.closed, `${path}: closed by its part's end`);
+                  assert.deepStrictEqual(
+                    reviewShowsOf(facts),
+                    { feedback: false, marks: false, solution: false },
+                    `${path}: nothing of its results while the second part is still to come`,
+                  );
+                }
+              }
+              const other = yield* readStage(ended.stage);
+              assert.strictEqual(
+                other.size,
+                partMembers.length,
+                "the other sitting's members read",
+              );
+              for (const [path, facts] of other) {
+                assert.isFalse(
+                  facts.session.during,
+                  `${path}: the child's other sitting has ended, whatever this one does`,
+                );
+              }
+
+              const item = { child, stage: toSittingKey(3n) };
+              accepted(
+                yield* db.workload.stageFacts.once({
+                  facts: {
+                    insert: {
+                      ItemStage: rowsOf("ItemStage", [
+                        { ...item, package: PACKAGE, path: first, seed: DECISION },
+                      ]),
+                      StageControl: rowsOf("StageControl", [
+                        {
+                          ...item,
+                          maxAttempts: 1n,
+                          showFeedback: false,
+                          showSolution: false,
+                          validateResponses: false,
+                        },
+                      ]),
+                    },
+                  },
+                  params: {},
+                }),
+                "an item stage of part-a's document, begun while the sitting is taken",
+              );
+              const staged = yield* readStage(item.stage);
+              assert.strictEqual(staged.size, 1, "the item stage's one session");
+              assert.isTrue(staged.has(first), "the item stage's session, of part-a's document");
+              const stagedFacts = staged.get(first);
+              assert.isFalse(
+                stagedFacts?.session.during ?? true,
+                "an item stage is no test's member, whatever sitting of the same document runs",
+              );
+              assert.deepStrictEqual(
+                stagedFacts === undefined ? undefined : reviewShowsOf(stagedFacts),
+                { feedback: true, marks: true, solution: false },
+                "the item stage, open before its first attempt, shows its feedback and marks as its control says (Table 7.19.1), none withheld",
+              );
+
+              accepted(
+                yield* calls.endPart({ ...sitting, part: "second" }),
+                "the last part's end, the sitting's",
+              );
+
+              const after = yield* read;
+              assert.strictEqual(after.size, partMembers.length, "every member read after the end");
+              for (const [path, facts] of after) {
+                assert.isFalse(facts.session.during, `${path}: the sitting has ended`);
+                assert.isTrue(facts.session.closed, `${path}: closed by the end`);
+                assert.isTrue(
+                  reviewShowsOf(facts).marks,
+                  `${path}: its marks show once the sitting's last part has ended`,
+                );
+              }
+              assert.isTrue(
+                after.get(first)?.session.attempts === 1n,
+                "part-a's save submitted at its part's end, its one attempt",
+              );
             }).pipe(Effect.orDie),
         );
 
