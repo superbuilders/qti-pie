@@ -145,7 +145,7 @@ export const floatValueOf = (text: string): number => {
       ? roundPositive(digits * 10n ** BigInt(power), 1n)
       : roundPositive(digits, 10n ** BigInt(-power));
 
-  return negative ? -value : value;
+  return negative && value !== 0 ? -value : value;
 };
 
 /**

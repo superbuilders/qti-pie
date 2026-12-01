@@ -77,7 +77,7 @@ export const ExtensionString = Schema.TemplateLiteral(["ext:", Schema.String]).c
 );
 
 /**
- * An extension of a vocabulary, `ext:` and its name.
+ * An extension of a vocabulary, `ext:` and its name (IM §7.2).
  */
 export type ExtensionString = typeof ExtensionString.Type;
 
@@ -213,7 +213,7 @@ export const accessModes = [
 export const AccessMode = Schema.Literals(accessModes);
 
 /**
- * An access mode a support replaces.
+ * An access mode a support replaces (IM §5.16, §9.1).
  */
 export type AccessMode = typeof AccessMode.Type;
 
@@ -250,7 +250,7 @@ const replacing = { replacesAccessModes: ReplacesAccessModes } as const;
 export const ReplacesAccessMode = Schema.Struct(replacing);
 
 /**
- * A support that holds only the access modes it replaces.
+ * A support that holds only the access modes it replaces (IM §5.16).
  */
 export type ReplacesAccessMode = typeof ReplacesAccessMode.Type;
 
@@ -262,7 +262,7 @@ export type ReplacesAccessMode = typeof ReplacesAccessMode.Type;
 export const LanguageMode = Schema.Struct({ ...replacing, language: Language });
 
 /**
- * A support for one language.
+ * A support for one language (IM §5.12).
  */
 export type LanguageMode = typeof LanguageMode.Type;
 
@@ -288,7 +288,7 @@ export const profileProhibitedHazards = ["sound", "olfactory-hazard"] as const;
 export const HazardValue = Schema.Union([Schema.Literals(hazards), ExtensionString]);
 
 /**
- * A hazard to avoid.
+ * A hazard to avoid (IM §4.1.5, §8.9).
  */
 export type HazardValue = typeof HazardValue.Type;
 
@@ -307,7 +307,7 @@ export const ControlFlexibilityValue = Schema.Union([
 ]);
 
 /**
- * A single sufficient input system.
+ * A single sufficient input system (IM §4.1.6, §8.7).
  */
 export type ControlFlexibilityValue = typeof ControlFlexibilityValue.Type;
 
@@ -334,7 +334,7 @@ export const TestingTimeAllowance = Schema.Union([
 ]);
 
 /**
- * One of the three additional testing time options.
+ * One of the three additional testing time options (IM §5.6.1 to §5.6.3).
  */
 export type TestingTimeAllowance = typeof TestingTimeAllowance.Type;
 
@@ -349,7 +349,7 @@ export const AdditionalTestingTime = Schema.Struct({
 });
 
 /**
- * The additional testing time a candidate is allowed.
+ * The additional testing time a candidate is allowed (IM §5.6).
  */
 export type AdditionalTestingTime = typeof AdditionalTestingTime.Type;
 
@@ -359,7 +359,7 @@ export type AdditionalTestingTime = typeof AdditionalTestingTime.Type;
 export const LineReader = Schema.Struct({ ...replacing, highlightColor: Schema.Option(Hex) });
 
 /**
- * The line reader's preferences.
+ * The line reader's preferences (IM §5.13).
  */
 export type LineReader = typeof LineReader.Type;
 
@@ -374,7 +374,7 @@ export const InvertDisplayPolarity = Schema.Struct({
 });
 
 /**
- * The inverted display polarity's colours.
+ * The inverted display polarity's colours (IM §5.11).
  */
 export type InvertDisplayPolarity = typeof InvertDisplayPolarity.Type;
 
@@ -384,7 +384,7 @@ export type InvertDisplayPolarity = typeof InvertDisplayPolarity.Type;
 export const ZoomAmount = Schema.Struct({ zoomAmount: Schema.Option(XsdFloat) });
 
 /**
- * A magnification and its optional zoom amount.
+ * A magnification and its optional zoom amount (IM §7.6).
  */
 export type ZoomAmount = typeof ZoomAmount.Type;
 
@@ -413,7 +413,7 @@ export const MagnificationZoom = Schema.Union([
 ]);
 
 /**
- * What a magnification selects.
+ * What a magnification selects (IM §5.15, §6.1).
  */
 export type MagnificationZoom = typeof MagnificationZoom.Type;
 
@@ -426,7 +426,7 @@ export const Magnification = Schema.Struct({
 });
 
 /**
- * The magnification preferences.
+ * The magnification preferences (IM §5.15).
  */
 export type Magnification = typeof Magnification.Type;
 
@@ -455,7 +455,7 @@ export const restrictionTypes = [
 export const RestrictionType = Schema.Union([Schema.Literals(restrictionTypes), ExtensionString]);
 
 /**
- * A restriction on what is read.
+ * A restriction on what is read (IM §5.17.2, §8.11).
  */
 export type RestrictionType = typeof RestrictionType.Type;
 
@@ -496,7 +496,7 @@ export const Spoken = Schema.Struct({
 });
 
 /**
- * The spoken support's preferences.
+ * The spoken support's preferences (IM §5.17).
  */
 export type Spoken = typeof Spoken.Type;
 
@@ -536,7 +536,7 @@ export const Braille = Schema.Struct({
 });
 
 /**
- * The braille preferences.
+ * The braille preferences (IM §5.7).
  */
 export type Braille = typeof Braille.Type;
 
@@ -547,7 +547,7 @@ export type Braille = typeof Braille.Type;
 export const LongDescription = Schema.Struct({ ...replacing, hideVisually: Schema.Boolean });
 
 /**
- * The long description preferences.
+ * The long description preferences (IM §5.14).
  */
 export type LongDescription = typeof LongDescription.Type;
 
@@ -566,7 +566,7 @@ export const Environment = Schema.Struct({
 });
 
 /**
- * The environment preferences.
+ * The environment preferences (IM §5.8).
  */
 export type Environment = typeof Environment.Type;
 
@@ -592,7 +592,7 @@ export const FontFace = Schema.Struct({
 });
 
 /**
- * The font face preferences.
+ * The font face preferences (IM §5.10).
  */
 export type FontFace = typeof FontFace.Type;
 
@@ -615,7 +615,7 @@ export const TextAppearance = Schema.Struct({
 });
 
 /**
- * The text appearance preferences.
+ * The text appearance preferences (IM §5.18).
  */
 export type TextAppearance = typeof TextAppearance.Type;
 
@@ -632,7 +632,7 @@ export const Calculator = Schema.Struct({
 });
 
 /**
- * The on-screen calculator's preferences.
+ * The on-screen calculator's preferences (IM §7.1).
  */
 export type Calculator = typeof Calculator.Type;
 
@@ -687,7 +687,7 @@ export const features = [
 export const Feature = Schema.Literals(features);
 
 /**
- * A feature a set names.
+ * A feature a set names (IM §5.9).
  */
 export type Feature = typeof Feature.Type;
 
@@ -707,7 +707,7 @@ export const emptyTools = [
 ] as const;
 
 /**
- * An on-screen tool whose element is Empty.
+ * An on-screen tool whose element is Empty (IM §4.1.40 to §4.1.48).
  */
 export type EmptyTool = (typeof emptyTools)[number];
 
@@ -734,7 +734,7 @@ export const replacingSupports = [
 ] as const;
 
 /**
- * A ReplacesAccessMode support of an AccessForAllPNP.
+ * A ReplacesAccessMode support of an AccessForAllPNP (IM §4.1.12 to §4.1.37).
  */
 export type ReplacingSupport = (typeof replacingSupports)[number];
 
@@ -749,7 +749,7 @@ export const languageSupports = [
 ] as const;
 
 /**
- * A [0..1] LanguageMode support.
+ * A [0..1] LanguageMode support (IM §4.1.14, §4.1.17, §4.1.18).
  */
 export type LanguageSupport = (typeof languageSupports)[number];
 
@@ -771,7 +771,7 @@ export const ForeignAttribute = Schema.Struct({
 );
 
 /**
- * An attribute of an extension element.
+ * An attribute of an extension element (IM §4.1.52).
  */
 export type ForeignAttribute = typeof ForeignAttribute.Type;
 
@@ -860,7 +860,7 @@ export const FeatureSet = Schema.Struct({
 });
 
 /**
- * A set of features.
+ * A set of features (IM §5.9).
  */
 export type FeatureSet = typeof FeatureSet.Type;
 
@@ -1082,7 +1082,7 @@ export const AccessForAllPnp = Schema.Struct(accessForAllPnpFields).check(
 );
 
 /**
- * A candidate's profile of needs and preferences.
+ * A candidate's profile of needs and preferences (IM §4.1).
  */
 export type AccessForAllPnp = typeof AccessForAllPnp.Type;
 
@@ -1098,7 +1098,7 @@ export const PersonSourcedId = Schema.Struct({
 });
 
 /**
- * A person, by the system that allocated their id and the id.
+ * A person, by the system that allocated their id and the id (IM §7.4).
  */
 export type PersonSourcedId = typeof PersonSourcedId.Type;
 
@@ -1114,7 +1114,7 @@ export const AccessForAllPnpRecord = Schema.Struct({
 });
 
 /**
- * One record of a bulk file.
+ * One record of a bulk file (IM §5.1).
  */
 export type AccessForAllPnpRecord = typeof AccessForAllPnpRecord.Type;
 
@@ -1178,7 +1178,7 @@ export const AccessForAllPnpRecords = Schema.Struct({
 );
 
 /**
- * A bulk file of records.
+ * A bulk file of records (IM §4.2).
  */
 export type AccessForAllPnpRecords = typeof AccessForAllPnpRecords.Type;
 
@@ -1192,18 +1192,19 @@ export const PnpDocument = Schema.Union([
 ]);
 
 /**
- * A PNP document.
+ * A PNP document (IM §3).
  */
 export type PnpDocument = typeof PnpDocument.Type;
 
 /**
- * The JSON form of a {@link PnpDocument}, for a host that stores one: Effect's JSON codec of the
- * Schema, whose decoding checks every law the Schema does.
+ * The JSON form of a {@link PnpDocument} (IM §3), for a host that stores one: Effect's JSON codec
+ * of the Schema, whose decoding checks every law the Schema does.
  */
 export const PnpDocumentJson = Schema.toCodecJson(PnpDocument);
 
 /**
- * The profile that asks for nothing: no support, no set, no extension.
+ * The profile that asks for nothing: no support, no set, no extension (IM §4.1, every attribute
+ * [0..1] or [0..unbounded] and absent).
  */
 export const emptyProfile: AccessForAllPnp = {
   activateAsOptionSet: Option.none(),

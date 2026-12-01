@@ -280,6 +280,12 @@ export const readingSlugs = [
   "part-end-closes",
   "outcome-once-at-sitting-end",
   "companion-materials-empty",
+  "afa-pnp-profile",
+  "afa-pnp-multiplicity",
+  "afa-pnp-additional-time",
+  "afa-pnp-language",
+  "afa-pnp-safe-integer",
+  "afa-pnp-records",
 ] as const;
 
 /**
