@@ -511,11 +511,14 @@ const browserOnlyImports = [
 ] as const;
 
 /**
- * The dynamic imports a framework requires of its configuration: grizzle loads a configuration's
- * installations lazily (`installations: () => import(...)`, grizzle main a9dd270a's config), so
- * reading a configuration never loads the code it installs.
+ * The dynamic imports a framework requires of its configuration, one per grizzle configuration file
+ * of the repository: grizzle's format 10 takes a configuration's installations only as a lazy
+ * import (`installations: () => import(...)`, grizzle f85914b2's `GrizzleConfig`), so that
+ * migrate, drift, roles, uninstall and names load no schema and only generate, check and draft-key
+ * import the module; a static import there would load every schema into each of those commands.
  */
 const frameworkImports = [
+  { file: "packages/checks/grizzle.config.ts", specifier: "#checks/installations.ts" },
   {
     file: "packages/ledger/grizzle.result.config.ts",
     specifier: "#ledger/test/result-installations.ts",
