@@ -42,6 +42,7 @@ import type { Scope } from "effect";
 import { Digest } from "effect/crypto";
 import { parseHTML } from "linkedom";
 import type { Browser, Page } from "playwright-core";
+import type { FrameWatch } from "#specimen/ui/frame-watch.ts";
 import { chromeFor, unboundedPrimaryWait } from "#specimen/ui/chrome.ts";
 import { createElement, isValidElement } from "react";
 import type { ReactNode } from "react";
@@ -377,6 +378,12 @@ const pageServer = (modules: ModuleFiles): Effect.Effect<string, CounterTrayFail
  * Chrome, through the suites' one launcher (`#specimen/ui/chrome.ts`), its failures this harness's.
  */
 const launched = chromeFor((step, cause) => new CounterTrayFailure({ cause, step }));
+
+/**
+ * The watch on every frame this harness's Chrome opens, which its suite reads: the blocks of the
+ * module no frame ran and the CSS past the floor a frame applied.
+ */
+export const chromeFrames: FrameWatch = launched.frames;
 
 /**
  * The machine's Google Chrome, headless, closed with its scope.

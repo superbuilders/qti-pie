@@ -64,6 +64,7 @@ import {
   settledForPress,
 } from "#specimen/alpha/delivered.ts";
 import type { KeyNotDelivered, TapNotDelivered } from "#specimen/alpha/delivered.ts";
+import type { FrameWatch } from "#specimen/ui/frame-watch.ts";
 import { chromeFor, unboundedPrimaryWait } from "#specimen/ui/chrome.ts";
 import { clientExports } from "#specimen/ui/clients.ts";
 import { islandsIn } from "#specimen/ui/rendered.ts";
@@ -457,6 +458,12 @@ const harnessServer = (
  * Chrome for the harness, through specimen's one launcher, its failures the harness's own.
  */
 const chrome = chromeFor((step, cause) => new HostedPciFailure({ cause, step }));
+
+/**
+ * The watch on every frame this harness's Chrome opens, which its suite reads: the blocks of the
+ * module no frame ran and the CSS past the floor a frame applied.
+ */
+export const chromeFrames: FrameWatch = chrome.frames;
 
 /**
  * A message the frame posted, as the page kept it.

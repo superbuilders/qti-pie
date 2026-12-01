@@ -29,6 +29,7 @@ import { Predicate } from "effect";
 import { parseSync, Visitor } from "oxc-parser/src-js";
 import type { Node } from "oxc-parser/src-js";
 import { browserFloor } from "#plate/browser-floor.ts";
+import { cssUsesIn } from "#plate/test/css-features.ts";
 
 /**
  * Read a version the data writes: a release (`18.1`), or the last release a feature came by at the
@@ -195,12 +196,12 @@ const areas: ReadonlyMap<string, Identifier> = new Map([
 ]);
 
 /**
- * Give a feature's statement in the data by its key.
+ * Give a feature's entry in the data by its key: its statement and the entries under it.
  *
  * @param key The key, its names joined by `.` (`css.selectors.has`).
- * @returns The statement, `undefined` where the data has no such feature.
+ * @returns The entry, `undefined` where the data has no such feature.
  */
-export const compatOf = (key: string): CompatStatement | undefined => {
+const entryOf = (key: string): Identifier | undefined => {
   const [area = "", ...names] = key.split(".");
   let node: Identifier | undefined = areas.get(area);
 
@@ -208,8 +209,16 @@ export const compatOf = (key: string): CompatStatement | undefined => {
     node = node?.[name];
   }
 
-  return node?.__compat;
+  return node;
 };
+
+/**
+ * Give a feature's statement in the data by its key.
+ *
+ * @param key The key, its names joined by `.` (`css.selectors.has`).
+ * @returns The statement, `undefined` where the data has no such feature.
+ */
+export const compatOf = (key: string): CompatStatement | undefined => entryOf(key)?.__compat;
 
 /**
  * Give the entries under a node of the data, each by its name, its statement of support aside.
@@ -230,19 +239,23 @@ const childrenOf = (node: Identifier): readonly (readonly [string, Identifier])[
 const memberName = regex("^[A-Za-z$][A-Za-z\\d$]*$", "u");
 
 /**
- * Give the members under a node of the data that a browser of the floor does not have, each by its
- * path from the global object (`Promise.try`, `Iterator.map`, `Element.moveBefore`,
+ * Give the members under a node of the data whose statement `noted` notes, each by its path from
+ * the global object (`Promise.try`, `Iterator.map`, `Element.moveBefore`,
  * `Intl.Segmenter.segment`): a member the data names as a JavaScript identifier, a static one by
  * its name without `_static`; the rest of the data's entries (events, behaviours, parameters) name
- * no member. A member a browser has in part is there, as its realm holds it (iOS's media `volume`,
- * which reads 1 and takes no setting), so a run without the members this gives is that browser's;
- * the source checks (`keysIn`) hold full support.
+ * no member.
  *
  * @param node The node.
  * @param owner The path of the node's own object.
- * @returns The paths.
+ * @param noted What a member's statement is noted with after its path, `undefined` for a member
+ *   not given.
+ * @returns The paths, each with its note.
  */
-const lackedUnder = (node: Identifier, owner: readonly string[]): readonly string[] =>
+const membersUnder = (
+  node: Identifier,
+  owner: readonly string[],
+  noted: (compat: CompatStatement) => string | undefined,
+): readonly string[] =>
   childrenOf(node).flatMap(([key, child]) => {
     const name = key.endsWith("_static") ? key.slice(0, -"_static".length) : key;
 
@@ -252,31 +265,58 @@ const lackedUnder = (node: Identifier, owner: readonly string[]): readonly strin
 
     const path = [...owner, name];
     const compat = child.__compat;
-    const lacked = compat === undefined || presentAtFloor(compat) ? [] : [path.join(".")];
+    const note = compat === undefined ? undefined : noted(compat);
+    const here = note === undefined ? [] : [`${path.join(".")}${note}`];
 
-    return [...lacked, ...lackedUnder(child, path)];
+    return [...here, ...membersUnder(child, path, noted)];
   });
 
 /**
  * The members of JavaScript's built-ins and of the DOM the floor lacks, by their paths from the
- * global object, as {@link lackedUnder} gives them.
+ * global object ({@link membersUnder}): each a browser of the floor does not have at all. A member
+ * a browser has in part is there, as its realm holds it (iOS's media `volume`, which reads 1 and
+ * takes no setting), so a run without the members this gives is that browser's; the source checks
+ * (`keysIn`) hold full support, and {@link partialMembers} names the rest.
  */
-export const laterMembers: readonly string[] = [
-  ...lackedUnder(bcd.javascript["builtins"] ?? {}, []),
-  ...lackedUnder(bcd.api, []),
-];
+export const laterMembers: readonly string[] = [bcd.javascript["builtins"] ?? {}, bcd.api].flatMap(
+  (area) => membersUnder(area, [], (compat) => (presentAtFloor(compat) ? undefined : "")),
+);
+
+/**
+ * The members of JavaScript's built-ins and of the DOM that every browser of the floor has, and one
+ * has only in part, by their paths from the global object ({@link membersUnder}), each with the
+ * browsers that have it in part: the members a run's realm keeps that a browser at the floor does
+ * not do all of, which a suite names one by one as reviewed, so a new one fails until it is.
+ */
+export const partialMembers: readonly string[] = [
+  bcd.javascript["builtins"] ?? {},
+  bcd.api,
+].flatMap((area) =>
+  membersUnder(area, [], (compat) => {
+    const partly = Object.entries(floorTests).flatMap(([browser, full]) =>
+      full(compat.support) ? [] : [browser],
+    );
+
+    return presentAtFloor(compat) && partly.length > 0
+      ? `: partial in ${partly.join(", ")}`
+      : undefined;
+  }),
+);
 
 /**
  * Take each member out of the realm this function runs in, so code that reaches one meets
  * `undefined`, as code in a browser that lacks it does: the member of its owner's own and of its
- * owner's prototype, and of the global object where its owner is `Window`, whose members a
- * window holds as its own. The function reaches nothing outside itself, so its source text runs in
- * any realm: a `node:vm` context's, or a page's in Chrome.
+ * owner's prototype, and of the global object where its owner is `Window`, whose members a window
+ * holds as its own. Every member's holders are found before any is taken out, so a member of an
+ * owner that is itself taken out is taken from the owner's prototype all the same, and an instance
+ * made by an API at the floor (a byte stream's reader, a touch event) lacks it too. The function
+ * reaches nothing outside itself, so its source text runs in any realm: a `node:vm` context's, or a
+ * page's in Chrome.
  *
  * @param paths The members' paths, from the global object.
  */
 export const removeLaterMembers = (paths: readonly string[]): void => {
-  for (const path of paths) {
+  const removals = paths.map((path) => {
     const names = path.split(".");
     const member = names.pop() ?? "";
     let owner: object | undefined = globalThis;
@@ -291,11 +331,14 @@ export const removeLaterMembers = (paths: readonly string[]): void => {
     const prototype: unknown =
       owner === undefined ? undefined : Object.getOwnPropertyDescriptor(owner, "prototype")?.value;
 
-    for (const holder of [
-      owner,
-      prototype,
-      names.join(".") === "Window" ? globalThis : undefined,
-    ]) {
+    return {
+      holders: [owner, prototype, names.join(".") === "Window" ? globalThis : undefined],
+      member,
+    };
+  });
+
+  for (const { holders, member } of removals) {
+    for (const holder of holders) {
       if (holder instanceof Object) {
         Reflect.deleteProperty(holder, member);
       }
@@ -449,14 +492,80 @@ const styleObject = (node: Node): boolean =>
   node.type === "MemberExpression" && !node.computed && nameOf(node.property) === "style";
 
 /**
+ * Each method that parses its argument as HTML into a document, by name, with the place of the
+ * argument that holds the HTML.
+ */
+const htmlMethods: ReadonlyMap<string, number> = new Map([
+  ["createContextualFragment", 0],
+  ["insertAdjacentHTML", 1],
+  ["parseFromString", 0],
+  ["parseHTMLUnsafe", 0],
+  ["setHTMLUnsafe", 0],
+]);
+
+/**
+ * Each property whose assignment parses the value as HTML into a document.
+ */
+const htmlProperties: ReadonlySet<string> = new Set(["innerHTML", "outerHTML"]);
+
+/**
+ * Each name of the CSS object model a module styles through past the reader, refused wherever the
+ * module names it: a constructed sheet (`CSSStyleSheet`, which `replace` and `replaceSync` alone
+ * fill), a sheet adopted (`adoptedStyleSheets`), a rule put in a sheet (`insertRule`, `addRule`)
+ * and a rule's selector written (`selectorText`).
+ */
+const cssomNames: ReadonlySet<string> = new Set([
+  "CSSStyleSheet",
+  "addRule",
+  "adoptedStyleSheets",
+  "insertRule",
+  "selectorText",
+]);
+
+/**
+ * A `style` element of an HTML fragment, its text the raw text up to its end tag, as HTML's
+ * tokenizer reads a raw text element's.
+ */
+const styleElement = regex("<style(?:[\\t\\n\\f\\r /][^>]*)?>(?<text>[\\s\\S]*?)</style", "giu");
+
+/**
+ * A `style` attribute of a start tag of an HTML fragment, its value double-quoted, single-quoted
+ * or unquoted. It is read wherever it stands, in a comment or another attribute's value too, so
+ * the reader reads more than a parser would, never less.
+ */
+const styleAttribute = regex(
+  "[\\t\\n\\f\\r /]style[\\t\\n\\f\\r ]*=[\\t\\n\\f\\r ]*(?:\"(?<double>[^\"]*)\"|'(?<single>[^']*)'|(?<bare>[^\\t\\n\\f\\r >]+))",
+  "giu",
+);
+
+/**
+ * Give the CSS an HTML fragment holds: each `style` element's text, and a rule `x{…}` of each
+ * `style` attribute's declarations.
+ *
+ * @param html The fragment.
+ * @returns The CSS, one sheet or rule each.
+ */
+const htmlCssOf = (html: string): readonly string[] => [
+  ...[...html.matchAll(styleElement)].map((match) => match.groups?.["text"] ?? ""),
+  ...[...html.matchAll(styleAttribute)].map(
+    ({ groups }) => `x{${groups?.["double"] ?? groups?.["single"] ?? groups?.["bare"] ?? ""}}`,
+  ),
+];
+
+/**
  * Give the CSS a module's source writes, as one stylesheet: the text of each `style` element it
  * makes (`createElement("style")`, its `textContent` written), and a rule `x{…}` of each property
  * it writes through an element's `style` (`style.minWidth = …`, `style.setProperty("zoom", …)`),
  * its value as written, each expression in it read as the identifier `x`: what the module computes,
  * a colour or a size, is no feature, and every selector, property, function and unit it writes is
- * its source's own. Any other way to write style is refused, so this grammar is the only one a
- * module styles in: a computed property name, `cssText`, an alias of `style` or a destructuring of
- * it, `Object.assign` onto it, and `setAttribute("style", …)`.
+ * its source's own; the CSS of HTML a module writes as a string literal (`innerHTML`, `outerHTML`,
+ * `insertAdjacentHTML`, `setHTMLUnsafe` and the other parsers of {@link htmlMethods}), its `style`
+ * elements' text and its `style` attributes; and each property it sets in an element's typed style
+ * (`attributeStyleMap.set("<property>", …)`). Any other way to write style is refused, so this
+ * grammar is the only one a module styles in: a computed property name, `cssText`, `style` written
+ * whole, an alias of `style` or a destructuring of it, `Object.assign` onto it,
+ * `setAttribute("style", …)`, HTML from anything but a string literal, any other reach of
+ * `attributeStyleMap`, and every name of {@link cssomNames}.
  *
  * @param file The source's name, which the parser reads its language from.
  * @param source The source, a script.
@@ -469,6 +578,40 @@ export const moduleCssIn = (file: string, source: string): ModuleCss => {
   const written: string[] = [];
   const declarations: string[] = [];
   const refused: string[] = [];
+  const typedStyles = new WeakSet<Node>();
+  const htmlWritten = (method: string, html: Node | undefined): void => {
+    const text = stringOf(html);
+
+    if (text === undefined) {
+      refused.push(`${file}: HTML parsed by ${method} from a value, not a string literal`);
+    } else {
+      for (const css of htmlCssOf(text)) {
+        written.push(css);
+      }
+    }
+  };
+  const styleWrittenWhole = (method: string, owner: Node, first: Node | undefined): void => {
+    if (method === "setAttribute" && stringOf(first)?.toLowerCase() === "style") {
+      refused.push(`${file}: style written through setAttribute("style")`);
+    } else if (
+      method === "assign" &&
+      owner.type === "Identifier" &&
+      owner.name === "Object" &&
+      first !== undefined &&
+      styleObject(first)
+    ) {
+      refused.push(`${file}: style written through Object.assign`);
+    }
+  };
+  const propertySet = (method: string, property: Node | undefined, value: Node | undefined) => {
+    const name = stringOf(property);
+
+    if (name === undefined) {
+      refused.push(`${file}: style written through ${method} with a computed property`);
+    } else {
+      declarations.push(`${name}:${styleValueOf(value, bound)}`);
+    }
+  };
 
   new Visitor({
     AssignmentExpression: (node) => {
@@ -480,7 +623,11 @@ export const moduleCssIn = (file: string, source: string): ModuleCss => {
 
       const member = target.computed ? stringOf(target.property) : nameOf(target.property);
 
-      if (
+      if (member === "style") {
+        refused.push(`${file}: an element's style written whole`);
+      } else if (member !== undefined && htmlProperties.has(member)) {
+        htmlWritten(member, node.right);
+      } else if (
         member === "textContent" &&
         target.object.type === "Identifier" &&
         sheets.has(target.object.name)
@@ -503,24 +650,35 @@ export const moduleCssIn = (file: string, source: string): ModuleCss => {
         return;
       }
 
-      if (method === "setProperty" && styleObject(callee.object)) {
-        const property = stringOf(first);
+      const htmlAt = method === undefined ? undefined : htmlMethods.get(method);
+      const typedStyle =
+        method === "set" &&
+        callee.object.type === "MemberExpression" &&
+        !callee.object.computed &&
+        nameOf(callee.object.property) === "attributeStyleMap";
 
-        if (property === undefined) {
-          refused.push(`${file}: style written through setProperty with a computed property`);
-        } else {
-          declarations.push(`${property}:${styleValueOf(second, bound)}`);
-        }
-      } else if (method === "setAttribute" && stringOf(first)?.toLowerCase() === "style") {
-        refused.push(`${file}: style written through setAttribute("style")`);
-      } else if (
-        method === "assign" &&
-        callee.object.type === "Identifier" &&
-        callee.object.name === "Object" &&
-        first !== undefined &&
-        styleObject(first)
-      ) {
-        refused.push(`${file}: style written through Object.assign`);
+      if (typedStyle) {
+        typedStyles.add(callee.object);
+      }
+
+      if (htmlAt !== undefined) {
+        htmlWritten(method ?? "", node.arguments[htmlAt]);
+      } else if (typedStyle || (method === "setProperty" && styleObject(callee.object))) {
+        propertySet(method, first, second);
+      } else if (method === "setAttribute" || method === "assign") {
+        styleWrittenWhole(method, callee.object, first);
+      }
+    },
+    Identifier: (node) => {
+      if (cssomNames.has(node.name)) {
+        refused.push(`${file}: ${node.name}`);
+      }
+    },
+    MemberExpression: (node) => {
+      const member = node.computed ? stringOf(node.property) : nameOf(node.property);
+
+      if (member === "attributeStyleMap" && !typedStyles.has(node)) {
+        refused.push(`${file}: attributeStyleMap reached but to set a property`);
       }
     },
     VariableDeclarator: (node) => {
@@ -626,6 +784,52 @@ const boundBy = (pattern: Node | null): readonly string[] => {
 };
 
 /**
+ * Give an expression without what only types or groups it: parentheses, `as`, `satisfies`, `!` and
+ * a `<T>` assertion, none of which changes the value.
+ *
+ * @param node The expression.
+ * @returns The expression inside them.
+ */
+const bare = (node: Node): Node => {
+  if (
+    node.type === "ParenthesizedExpression" ||
+    node.type === "TSAsExpression" ||
+    node.type === "TSSatisfiesExpression" ||
+    node.type === "TSNonNullExpression" ||
+    node.type === "TSTypeAssertion"
+  ) {
+    return bare(node.expression);
+  }
+
+  return node;
+};
+
+/**
+ * Give the expressions a value may be, where an expression chooses among them: a sequence's last,
+ * each branch of a conditional or of a logical expression; any other expression is itself.
+ *
+ * @param node The expression, bare.
+ * @returns The expressions, bare.
+ */
+const choicesOf = (node: Node): readonly Node[] => {
+  if (node.type === "SequenceExpression") {
+    const last = node.expressions.at(-1);
+
+    return last === undefined ? [] : choicesOf(bare(last));
+  }
+
+  if (node.type === "ConditionalExpression") {
+    return [...choicesOf(bare(node.consequent)), ...choicesOf(bare(node.alternate))];
+  }
+
+  if (node.type === "LogicalExpression") {
+    return [...choicesOf(bare(node.left)), ...choicesOf(bare(node.right))];
+  }
+
+  return [node];
+};
+
+/**
  * The names a script reaches the global object by, whose members are globals: `window.fetch` is
  * `fetch`.
  */
@@ -641,7 +845,15 @@ const globalObjects: ReadonlySet<string> = new Set(["frames", "globalThis", "sel
  * member of `Window`, with each static member it reads of one; and each name the data has no entry
  * for, under `unknown`, so a key this function writes is one the data has. A prototype's member,
  * which the source does not say the owner of, is held by the runs the suites drive the code in, in
- * a realm without the members the floor lacks.
+ * a realm without the members the floor lacks. A global is reached by its name or as a member of
+ * the global object (`window.fetch`, `globalThis["Promise"]`), through any cast or parentheses;
+ * a `const` the source declares once, bound to a global's own name or member chain (`const P =
+ * Promise`, `const w = window`), is that global, so each use through it (`P.try`, `new P`,
+ * `instanceof P`, `w.fetch`) is judged as the global's; every other reach of a global with members
+ * of its own is refused, so no static member escapes the check: a destructuring of it, a computed
+ * member of it, its binding to any other name (a `let` or a `var`, an assignment, a name the source
+ * declares more than once), a member read of an expression that may be it (`(0, Promise).try`,
+ * `(a || Promise).try`), and its reach through `Reflect` or `Object.getOwnPropertyDescriptor`.
  *
  * @param file The source's name, which the parser reads its language from.
  * @param source The source, a script or a module.
@@ -651,6 +863,8 @@ export const keysIn = (file: string, source: string): readonly string[] => {
   const { errors, program } = parseSync(file, source);
   const found = new Set<string>(errors.map((error) => `parse error: ${error.message}`));
   const declared = new Set<string>();
+  const declarations = new Map<string, number>();
+  const aliases = new Map<string, string>();
   const keys = new WeakSet<Node>();
   const builtins = bcd.javascript["builtins"] ?? {};
   const { api } = bcd;
@@ -667,36 +881,55 @@ export const keysIn = (file: string, source: string): readonly string[] => {
     return windowMembers[name] === undefined ? undefined : `api.Window.${name}`;
   };
 
-  const globalNamed = (node: Node): string | undefined => {
+  const globalNamed = (written: Node): string | undefined => {
+    const node = bare(written);
+
     if (node.type === "Identifier") {
-      return declared.has(node.name) ? undefined : node.name;
+      return aliases.get(node.name) ?? (declared.has(node.name) ? undefined : node.name);
     }
 
-    if (node.type !== "MemberExpression" || node.computed) {
+    if (node.type !== "MemberExpression") {
       return undefined;
     }
 
     const holder = globalNamed(node.object);
+    const member = node.computed ? stringOf(node.property) : nameOf(node.property);
 
-    return holder !== undefined && globalObjects.has(holder) ? nameOf(node.property) : undefined;
+    return holder !== undefined && globalObjects.has(holder) ? member : undefined;
+  };
+  const ownerNamed = (named: string | undefined): string | undefined => {
+    const key = named === undefined ? undefined : globalKey(named);
+
+    if (named !== undefined && globalObjects.has(named)) {
+      return named;
+    }
+
+    const entry = key === undefined || key.startsWith("api.Window.") ? undefined : entryOf(key);
+
+    return entry !== undefined && childrenOf(entry).length > 0 ? key : undefined;
+  };
+
+  const declare = (name: string): void => {
+    declared.add(name);
+    declarations.set(name, (declarations.get(name) ?? 0) + 1);
   };
 
   new Visitor({
     ArrowFunctionExpression: (node) => {
       for (const parameter of node.params) {
         for (const name of boundBy(parameter)) {
-          declared.add(name);
+          declare(name);
         }
       }
     },
     CatchClause: (node) => {
       for (const name of boundBy(node.param)) {
-        declared.add(name);
+        declare(name);
       }
     },
     ClassDeclaration: (node) => {
       for (const name of boundBy(node.id)) {
-        declared.add(name);
+        declare(name);
       }
     },
     FunctionDeclaration: (node) => {
@@ -704,7 +937,7 @@ export const keysIn = (file: string, source: string): readonly string[] => {
         ...boundBy(node.id),
         ...node.params.flatMap((parameter) => boundBy(parameter)),
       ]) {
-        declared.add(name);
+        declare(name);
       }
     },
     FunctionExpression: (node) => {
@@ -712,24 +945,41 @@ export const keysIn = (file: string, source: string): readonly string[] => {
         ...boundBy(node.id),
         ...node.params.flatMap((parameter) => boundBy(parameter)),
       ]) {
-        declared.add(name);
+        declare(name);
       }
     },
     ImportSpecifier: (node) => {
-      declared.add(node.local.name);
+      declare(node.local.name);
     },
     TSEnumDeclaration: (node) => {
-      declared.add(node.id.name);
+      declare(node.id.name);
     },
     TSInterfaceDeclaration: (node) => {
-      declared.add(node.id.name);
+      declare(node.id.name);
     },
     TSTypeAliasDeclaration: (node) => {
-      declared.add(node.id.name);
+      declare(node.id.name);
     },
     VariableDeclarator: (node) => {
       for (const name of boundBy(node.id)) {
-        declared.add(name);
+        declare(name);
+      }
+    },
+  }).visit(program);
+
+  new Visitor({
+    VariableDeclaration: (node) => {
+      for (const declarator of node.kind === "const" ? node.declarations : []) {
+        const named = declarator.init === null ? undefined : globalNamed(declarator.init);
+
+        if (
+          declarator.id.type === "Identifier" &&
+          declarations.get(declarator.id.name) === 1 &&
+          named !== undefined &&
+          (globalObjects.has(named) || globalKey(named) !== undefined)
+        ) {
+          aliases.set(declarator.id.name, named);
+        }
       }
     },
   }).visit(program);
@@ -737,9 +987,14 @@ export const keysIn = (file: string, source: string): readonly string[] => {
   new Visitor({
     AssignmentExpression: (node) => {
       const key = assignments.get(node.operator);
+      const owner = ownerNamed(globalNamed(node.right));
 
       if (key !== undefined) {
         found.add(key);
+      }
+
+      if (owner !== undefined) {
+        found.add(`refused: ${owner} bound to a name`);
       }
     },
     BinaryExpression: (node) => {
@@ -747,6 +1002,24 @@ export const keysIn = (file: string, source: string): readonly string[] => {
 
       if (node.operator === "in" && left.type === "PrivateIdentifier") {
         found.add("javascript.classes.private_class_fields_in");
+      }
+    },
+    CallExpression: (node) => {
+      const callee = bare(node.callee);
+      const [first] = node.arguments;
+      const via =
+        callee.type === "MemberExpression" && !callee.computed
+          ? `${globalNamed(callee.object) ?? ""}.${nameOf(callee.property) ?? ""}`
+          : "";
+      const owner = first === undefined ? undefined : ownerNamed(globalNamed(first));
+
+      if (
+        owner !== undefined &&
+        (via.startsWith("Reflect.") ||
+          via === "Object.getOwnPropertyDescriptor" ||
+          via === "Object.getOwnPropertyDescriptors")
+      ) {
+        found.add(`refused: ${owner} reached through ${via}`);
       }
     },
     ChainExpression: () => {
@@ -757,7 +1030,8 @@ export const keysIn = (file: string, source: string): readonly string[] => {
       keys.add(node.exported);
     },
     Identifier: (node) => {
-      const key = keys.has(node) || declared.has(node.name) ? undefined : globalKey(node.name);
+      const named = keys.has(node) ? undefined : globalNamed(node);
+      const key = named === undefined ? undefined : globalKey(named);
 
       if (key !== undefined) {
         found.add(key);
@@ -786,6 +1060,17 @@ export const keysIn = (file: string, source: string): readonly string[] => {
 
       const member = node.computed ? stringOf(node.property) : nameOf(node.property);
       const named = globalNamed(node.object);
+      const chosen = choicesOf(bare(node.object));
+
+      if (chosen.length !== 1 || chosen[0] !== bare(node.object)) {
+        for (const choice of chosen) {
+          const owner = ownerNamed(globalNamed(choice));
+
+          if (owner !== undefined) {
+            found.add(`refused: a member of ${owner} read through an expression`);
+          }
+        }
+      }
 
       if (named !== undefined && globalObjects.has(named)) {
         const key = member === undefined ? undefined : globalKey(member);
@@ -870,8 +1155,15 @@ export const keysIn = (file: string, source: string): readonly string[] => {
       const named = node.init === null ? undefined : globalNamed(node.init);
       const key = named === undefined ? undefined : globalKey(named);
 
+      const owner = ownerNamed(named);
+
       if (node.id.type !== "Identifier" && (key !== undefined || globalObjects.has(named ?? ""))) {
         found.add(`refused: a destructuring of ${key ?? named ?? ""}`);
+      } else if (
+        owner !== undefined &&
+        !(node.id.type === "Identifier" && aliases.has(node.id.name))
+      ) {
+        found.add(`refused: ${owner} bound to a name`);
       }
     },
   }).visit(program);
@@ -1009,6 +1301,71 @@ export const lackedIn = (file: string, source: string): readonly string[] =>
 
     return compat === undefined || !atFloor(compat);
   });
+
+/**
+ * Give each member of {@link partialMembers} a script's source may reach, by name, since a
+ * prototype's member names no owner in the source: an interface or a member of `Window` it names
+ * as a global, and any other member it reads or calls by its name (`event.repeat`, and as well
+ * `"ab".repeat(2)`, which no reader tells apart without the value's type).
+ *
+ * @param file The source's name, which the parser reads its language from.
+ * @param source The source.
+ * @returns Each member, `<file>: <path>`, once, in the order of {@link partialMembers}.
+ */
+export const partialReachedIn = (file: string, source: string): readonly string[] => {
+  const { program } = parseSync(file, source);
+  const names = new Set<string>();
+  const members = new Set<string>();
+
+  new Visitor({
+    Identifier: (node) => {
+      names.add(node.name);
+    },
+    MemberExpression: (node) => {
+      const member = node.computed ? stringOf(node.property) : nameOf(node.property);
+
+      if (member !== undefined) {
+        members.add(member);
+      }
+    },
+  }).visit(program);
+
+  return partialMembers.flatMap((entry) => {
+    const [path = ""] = entry.split(":");
+    const parts = path.split(".");
+    const last = parts.at(-1) ?? "";
+    const reached =
+      parts.length === 1 || parts[0] === "Window" ? names.has(last) : members.has(last);
+
+    return reached ? [`${file}: ${path}`] : [];
+  });
+};
+
+/**
+ * Give the CSS features a stylesheet uses that the floor lacks, as `#plate/test/css-features.ts`
+ * reads them: `open <feature>` for a use nothing guards, `guarded <feature>` for one an `@supports`
+ * or an earlier declaration guards, and `unkeyed <feature>` for one the data names under no key of
+ * its own.
+ *
+ * @param css The stylesheet.
+ * @returns The uses, each once, sorted.
+ */
+export const lackedCssIn = (css: string): readonly string[] => {
+  const lacked = new Set<string>();
+
+  for (const { feature, guarded } of cssUsesIn(css)) {
+    const key = cssKeyOf(feature);
+    const compat = key === undefined ? undefined : compatOf(key);
+
+    if (compat === undefined) {
+      lacked.add(`unkeyed ${feature}`);
+    } else if (!atFloor(compat)) {
+      lacked.add(`${guarded ? "guarded" : "open"} ${feature}`);
+    }
+  }
+
+  return [...lacked].toSorted();
+};
 
 /**
  * Give every module of plate's source some modules reach, the modules themselves among them: each

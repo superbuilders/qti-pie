@@ -107,6 +107,7 @@ import {
   blocksItems,
   blocksPages,
   centreOf,
+  chromeFrames,
 } from "#specimen/alpha/build-with-blocks.ts";
 import type {
   BlocksFrame,
@@ -119,6 +120,7 @@ import type {
   Point,
   Response,
 } from "#specimen/alpha/build-with-blocks.ts";
+import { reviewedAppliedStyles } from "#specimen/ui/frame-watch.ts";
 import { boxHolds } from "#specimen/test/box.ts";
 
 /**
@@ -816,6 +818,37 @@ const variationName = (variation: Variation): string =>
         onNone: () => `${nameOf(variation.of)} left out`,
         onSome: (text) => `${nameOf(variation.of)} written "${text}"`,
       });
+
+/**
+ * Each block of the module no case of this suite runs, reviewed, so a block newly unrun fails and
+ * one a case comes to run fails until it is taken out: none was reached by a test QPIE-TESTCULL
+ * (97d0637e) deleted, and no case of the suite reaches it.
+ */
+const reviewedUnrun: readonly string[] = [
+  "ess;\n\n      if (closed !== undefined && closed.frame !== 0)  ⟨{\n        view?.cancelAnimationFrame(closed.frame);\n      }⟩",
+  "(event              ) => {\n        if (event.button !== 0)  ⟨{\n          return;\n        }⟩",
+  "s.pressable(event, at);\n\n        if (pressed === undefined)  ⟨{\n          return;\n        }⟩",
+  "return;\n        }\n\n        if (event.buttons === 0)  ⟨{\n          abandon();\n\n          return;\n        }⟩",
+  "ndlers.onCarry(under.pressed, under.newest);\n            })  ⟨?? 0⟩",
+  '});\n    board.addEventListener(\n      "contextmenu",\n       ⟨(event            ) => {\n        event.preventDefault();\n      }⟩',
+  ')         =>\n    attributes.length < 2\n       ⟨? attributes.join("")⟩',
+  "ind) => [kind, 0]         ));\n\n    if (bound === undefined)  ⟨{\n      return empty;\n    }⟩",
+  "ned) {\n      return empty;\n    }\n\n    if (!isRecord(bound))  ⟨{\n      return undefined;\n    }⟩",
+  'onst list = Object.keys(bound).length === 1 ? bound["list"]  ⟨: undefined⟩',
+  "p = measured.rods.width === 0 || measured.cubes.width === 0  ⟨? 0⟩",
+  "tening = new AbortController();\n    const pressing = { end:  ⟨()       => {}⟩",
+  "xtent = extents[kind];\n      const onMat = placed.get(kind)  ⟨?? 0⟩",
+  "const interaction              = {\n      checkValidity:  ⟨() => true⟩",
+  '{\n      checkValidity: () => true,\n      getCustomValidity:  ⟨() => ""⟩',
+  'esponse(), response(), "closed");\n      },\n      setStatus:  ⟨(next) => {\n        status = next;\n        hand = { kind: "empty" };\n        pressing.end();\n        release();\n        layout();\n      }⟩',
+  'by.kind === "dropped" ? by.at : (slotted.find(free)  ⟨?? slotCorner(kind, place, 0)⟩',
+  "= away;\n          }\n        }\n      }\n\n      return nearest  ⟨?? within⟩",
+  '}\n\n      return target.kind === "place" ? target.place  ⟨: undefined⟩',
+  "=> {\n      const element = node instanceof Element ? node  ⟨: undefined⟩",
+  'lace", place: place === mats.mat ? "mat" : "tray" };\n      } ⟨return { kind: "beside" };⟩',
+  "pressable: (event, at) => {\n          if (!interacting())  ⟨{\n            return;\n          }⟩",
+  'stening.signal,\n    );\n\n    svg.addEventListener("keydown",  ⟨(event) => {\n      if (!interacting()) {\n        return;\n      }\n\n      if (event.key === "Enter" || event.key === " ") {\n        event.preventDefault();\n        tap(targetOf(event.target));\n      } else if (event.key === "Escape") {\n        hand = { kind: "empty" };\n        layout();\n      }\n    }⟩',
+];
 
 layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
   "the base-ten blocks' PCI on its synthetic items",
@@ -1770,6 +1803,24 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
             ),
           );
         }),
+    );
+
+    it.effect("applies in every frame no CSS past the floor", () =>
+      Effect.gen(function* floorStyles() {
+        assert.deepStrictEqual(
+          yield* Effect.orDie(chromeFrames.stylesPastFloor()),
+          reviewedAppliedStyles,
+        );
+      }),
+    );
+
+    it.effect("runs every block of the module in one frame or another, but the reviewed ones", () =>
+      Effect.gen(function* everyBlock() {
+        assert.deepStrictEqual(
+          yield* Effect.orDie(chromeFrames.unrunModuleBlocks(buildWithBlocks)),
+          reviewedUnrun,
+        );
+      }),
     );
   },
 );

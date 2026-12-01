@@ -27,7 +27,6 @@
  * @module
  */
 import { createHash } from "node:crypto";
-import type { Profiler } from "node:inspector";
 import { Session } from "node:inspector/promises";
 import { setImmediate } from "node:timers/promises";
 import { createContext, runInContext } from "node:vm";
@@ -52,6 +51,7 @@ import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import type { FrameFailure, FrameToPage, PciFrameRoute } from "#plate/pci/frame-protocol.ts";
 import { boxHolds } from "#plate/test/box.ts";
+import { unrunBlocks } from "#plate/test/coverage.ts";
 import { bootFrame } from "#plate/ui/portable-custom/frame-boot.ts";
 import { framePage } from "#plate/ui/portable-custom/frame-page.ts";
 import {
@@ -6698,6 +6698,29 @@ const dispatch = (listeners: Listeners, type: string, event: RunEvent): void => 
 };
 
 /**
+ * A script that makes each value the context's stubs give the boot a value of the context's own
+ * realm, as the messages the island posts are (`Run.clone`), so the boot's calls on them meet the
+ * realm's built-ins, floored, and never the test's: each observation's entries and each media
+ * query's answer, copied as JSON is; and the document's style sheets, font faces and animations,
+ * each list a realm's array of the stubs' own objects, whose identity the boot compares.
+ */
+const inRealm = `(() => {
+  const Observer = ResizeObserver;
+  globalThis.ResizeObserver = class {
+    constructor(report) { this.observer = new Observer((entries) => report(JSON.parse(JSON.stringify(entries)))); }
+    observe(target) { this.observer.observe(target); }
+  };
+  const answer = matchMedia;
+  globalThis.matchMedia = (query) => JSON.parse(JSON.stringify(answer(query)));
+  const sheets = Object.getOwnPropertyDescriptor(document, "styleSheets").get;
+  const faces = document.fonts;
+  const animations = document.getAnimations;
+  Object.defineProperty(document, "styleSheets", { get: () => Array.from(sheets.call(document)) });
+  Object.defineProperty(document, "fonts", { get: () => Array.from(faces) });
+  Object.defineProperty(document, "getAnimations", { value: () => Array.from(animations()) });
+})();`;
+
+/**
  * Run a script in a `node:vm` context whose global records each read of every name in
  * {@link replaceable}, as the name, and the installing of `define`, as `"define"`. `parent` gives
  * the island, and every other name undefined. `window` is that global, and so are `this` at the
@@ -7108,6 +7131,7 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
   runInContext(`(${String(removeLaterMembers)})(${JSON.stringify(laterMembers)});`, context, {
     filename: "floor.js",
   });
+  runInContext(inRealm, context, { filename: "stubs.js" });
   runInContext(script, context, { filename: bootFile });
 
   return {
@@ -10373,59 +10397,6 @@ const lives: readonly {
     styled: true,
   },
 ];
-
-/**
- * Give the source of each block of a script that no run of it ran, by V8's block coverage of every
- * instance of the script: a block is unrun where every instance's count for it is 0.
- *
- * @param source The script's source.
- * @param scripts The coverage of each instance of it.
- * @returns Each unrun block's source, trimmed, after the source just before it; whitespace alone
- *   dropped.
- */
-const unrunBlocks = (
-  source: string,
-  scripts: readonly Profiler.ScriptCoverage[],
-): readonly string[] => {
-  const counts = Array.from({ length: source.length }, () => 0);
-
-  for (const script of scripts) {
-    const mine = Array.from({ length: source.length }, () => 0);
-    const ranges = script.functions
-      .flatMap((each) => each.ranges)
-      .toSorted(
-        (one, other) => one.startOffset - other.startOffset || other.endOffset - one.endOffset,
-      );
-
-    for (const range of ranges) {
-      mine.fill(range.count, range.startOffset, range.endOffset);
-    }
-
-    for (const [at, count] of mine.entries()) {
-      counts[at] = Math.max(counts[at] ?? 0, count);
-    }
-  }
-
-  const blocks: string[] = [];
-  let start = -1;
-
-  for (const [at, count] of [...counts, 1].entries()) {
-    if (count === 0 && start < 0) {
-      start = at;
-    } else if (count !== 0 && start >= 0) {
-      const block = source.slice(start, at).trim();
-
-      blocks.push(
-        block === ""
-          ? ""
-          : `${source.slice(Math.max(0, start - 60), start).trimStart()} ⟨${block}⟩`,
-      );
-      start = -1;
-    }
-  }
-
-  return blocks.filter((block) => block !== "");
-};
 
 /**
  * The frame page's one script, inline.

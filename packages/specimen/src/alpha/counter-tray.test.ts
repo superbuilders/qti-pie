@@ -164,7 +164,7 @@ import {
   zones,
 } from "#specimen/alpha/counter-tray.dictionary.ts";
 import type { Landing, LetGo } from "#specimen/alpha/counter-tray.dictionary.ts";
-import { counterTrays, numberWords } from "#specimen/alpha/counter-tray.ts";
+import { chromeFrames, counterTrays, numberWords } from "#specimen/alpha/counter-tray.ts";
 import { caseName, contractOf, judge } from "#specimen/alpha/pci-contract.ts";
 import type {
   Bound,
@@ -182,6 +182,7 @@ import type {
   Way,
   Zone,
 } from "#specimen/alpha/counter-tray.ts";
+import { reviewedAppliedStyles } from "#specimen/ui/frame-watch.ts";
 import { boxHolds } from "#specimen/test/box.ts";
 
 /**
@@ -2110,6 +2111,31 @@ test("the kills rule's work is the checks its kills name and the kills, never ev
   );
 });
 
+/**
+ * Each block of the module no case of this suite runs, reviewed, so a block newly unrun fails and
+ * one a case comes to run fails until it is taken out: none was reached by a test QPIE-TESTCULL
+ * (97d0637e) deleted, and no case of the suite reaches it.
+ */
+const reviewedUnrun: readonly string[] = [
+  "(event              ) => {\n        if (event.button !== 0)  ⟨{\n          return;\n        }⟩",
+  "s.pressable(event, at);\n\n        if (pressed === undefined)  ⟨{\n          return;\n        }⟩",
+  "ndlers.onCarry(under.pressed, under.newest);\n            })  ⟨?? 0⟩",
+  "r = press;\n\n        if (under?.pointer !== event.pointerId)  ⟨{\n          return;\n        }⟩",
+  's                   )         =>\n    names.length < 2\n       ⟨? names.join("")⟩',
+  ", supply        ) => {\n    if (bound === undefined)  ⟨{\n      return { count: 0, unreadable: false };\n    }⟩",
+  'e) => node.nodeType === Node.TEXT_NODE && (node.textContent  ⟨?? ""⟩',
+  ');\n    }\n\n    const width = img.getAttribute("width")  ⟨?? ""⟩',
+  `s data-qti-suppress-tts is "\${img.dataset["qtiSuppressTts"]  ⟨?? ""⟩`,
+  `unter's picture is \${width} by \${img.getAttribute("height")  ⟨?? ""⟩`,
+  '.`,\n      );\n    }\n\n    const src = img.getAttribute("src")  ⟨?? ""⟩',
+  `((width * faceSides.least) / counterSide > narrowestColumn)  ⟨{\n      refuse(\n        \`its data-supply \${String(supply)} draws a board \${String(width)} units wide, too wide for a counter of \${String(faceSides.least)} pixels in a column of \${String(narrowestColumn)}.\`,\n      );\n    }⟩`,
+  "e; set once it listens.\n     */\n    const pressing = { end:  ⟨()       => {}⟩",
+  "ne === tapped.zone && choice.slot === tapped.slot\n           ⟨? undefined⟩",
+  "nst zone = zoneAt(target);\n\n      return zone === undefined  ⟨? undefined⟩",
+  'ted !== undefined || event.repeat || (event.key !== "Enter"  ⟨&& event.key !== " "⟩',
+  'ent.repeat || (event.key !== "Enter" && event.key !== " "))  ⟨{\n          return;\n        }⟩',
+];
+
 layer(TraysLayer)("the counter tray", (it) => {
   it.effect(
     "CT1, CT2 and CT3: the page holds the counters on the mat after each move, and no count is ever shown",
@@ -3105,5 +3131,23 @@ layer(TraysLayer)("the counter tray", (it) => {
           ),
         );
       }),
+  );
+
+  it.effect("applies in every frame no CSS past the floor", () =>
+    Effect.gen(function* floorStyles() {
+      assert.deepStrictEqual(
+        yield* Effect.orDie(chromeFrames.stylesPastFloor()),
+        reviewedAppliedStyles,
+      );
+    }),
+  );
+
+  it.effect("runs every block of the module in one frame or another, but the reviewed ones", () =>
+    Effect.gen(function* everyBlock() {
+      assert.deepStrictEqual(
+        yield* Effect.orDie(chromeFrames.unrunModuleBlocks(countPlacements)),
+        reviewedUnrun,
+      );
+    }),
   );
 });

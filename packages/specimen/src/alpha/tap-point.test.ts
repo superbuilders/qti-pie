@@ -57,12 +57,14 @@ import { Context, Effect, Exit, Layer } from "effect";
 import { tapPoint } from "@qti-pie/plate/alpha/pci-modules";
 import { caseName, contractOf, judge } from "#specimen/alpha/pci-contract.ts";
 import {
+  chromeFrames,
   hostedItem,
   hostedPage,
   hostedPageServing,
   moduleScript,
 } from "#specimen/alpha/hosted-pci.ts";
 import type { HostedItem, HostedPage, Point, Start } from "#specimen/alpha/hosted-pci.ts";
+import { reviewedAppliedStyles } from "#specimen/ui/frame-watch.ts";
 
 /**
  * How far from a point a tap still lands on it: inside half of WCAG 2.2's 44 px target.
@@ -514,6 +516,27 @@ const lineNames = (page: HostedPage) =>
     { discard: true },
   );
 
+/**
+ * Each block of the module no case of this suite runs, reviewed, so a block newly unrun fails and
+ * one a case comes to run fails until it is taken out: none was reached by a test QPIE-TESTCULL
+ * (97d0637e) deleted, and no case of the suite reaches it.
+ */
+const reviewedUnrun: readonly string[] = [
+  's                   )         =>\n    names.length < 2\n       ⟨? names.join("")⟩',
+  '=> {\n    const record          = typeof given === "string"  ⟨? JSON.parse(given)⟩',
+  '"number" ? member : Number.NaN));\n\n    return written ? [x  ⟨?? Number.NaN⟩',
+  "r : Number.NaN));\n\n    return written ? [x ?? Number.NaN, y  ⟨?? Number.NaN⟩",
+  ");\n\n    return written ? [x ?? Number.NaN, y ?? Number.NaN]  ⟨: [Number.NaN, Number.NaN]⟩",
+  `: \`\${labels.slice(0, -1).join(", ")} and \${labels.at(-1)  ⟨?? ""⟩`,
+  ',\n          }),\n          svgText(document, printed.x[unit]  ⟨?? ""⟩',
+  ',\n          }),\n          svgText(document, printed.y[unit]  ⟨?? ""⟩',
+  '= 0, width = 0, height = 0] = (svg.getAttribute("viewBox")  ⟨?? ""⟩',
+  'e) => node.nodeType !== node.TEXT_NODE || (node.textContent  ⟨?? ""⟩',
+  "{\n      if (event.altKey || event.ctrlKey || event.metaKey)  ⟨{\n        return;\n      }⟩",
+  "Math.min(xMost, Math.max(0, cursor[0] + (step[0]  ⟨?? 0⟩",
+  "Math.min(yMost, Math.max(0, cursor[1] + (step[1]  ⟨?? 0⟩",
+];
+
 layer(HostedLayer)("the tap-point PCI", (it) => {
   for (const [name, parts, ends, said] of [
     ["line-0-1-5", 5, ["0", "1"], "a number line, labelled 0 and 1"],
@@ -871,6 +894,7 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
         ["a start of a million", withProperties(line, { end: "1000000", start: "1000000" }), {}],
         ["a line's property on a grid", withProperties(grid, { parts: "4" }), {}],
         ["markup", { ...line, markup: "<p>0</p>" }, {}],
+        ["markup of text alone", { ...line, markup: "0" }, {}],
         ["a bound tick past the end", line, { boundTo: { base: { integer: 6 } } }],
         ["a bound pair on a line", line, { boundTo: { list: { integer: [3, 0] } } }],
         ["a bound point off the grid", grid, { boundTo: { list: { integer: [4, 11] } } }],
@@ -1099,5 +1123,23 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
           "the text marks its point again",
         );
       }),
+  );
+
+  it.effect("applies in every frame no CSS past the floor", () =>
+    Effect.gen(function* floorStyles() {
+      assert.deepStrictEqual(
+        yield* Effect.orDie(chromeFrames.stylesPastFloor()),
+        reviewedAppliedStyles,
+      );
+    }),
+  );
+
+  it.effect("runs every block of the module in one frame or another, but the reviewed ones", () =>
+    Effect.gen(function* everyBlock() {
+      assert.deepStrictEqual(
+        yield* Effect.orDie(chromeFrames.unrunModuleBlocks(tapPoint)),
+        reviewedUnrun,
+      );
+    }),
   );
 });
