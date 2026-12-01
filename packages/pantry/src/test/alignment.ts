@@ -1232,6 +1232,11 @@ const readingEntries = {
       "the ancestry facet's `test` flag, which a test's rubric block and test feedback enter and under which no interaction and no template sits (`asi`, `src/grammar/facets.ts`; `interactionBans`, `src/grammar/ancestry.ts`), under the ancestry laws, and a printed variable there resolves in the test's declarations (`referringRoots`, `src/vocab/terms/interactions.ts`); the oracle's ancestry laws read the composed grammar's, and its content references are `src/test/oracle-laws/content.ts`'s",
     status: "G",
   },
+  "test-rubric-on-entry": {
+    owner:
+      "the ledger: `DeliveredTest` delivers a test's and a part's rubric blocks and refuses a section's and a printed variable in a test (`src/delivery.ts`), and `openTestRubrics` serves each structure's candidate rubric as plate's `<Rubric>` takes it (`src/served-item.ts`, over `testRowsOf`, `src/served-reads.ts`); pantry stores `qti-rubric-block` as written",
+    status: "G",
+  },
   "test-scoring-laws": {
     owner:
       "`@qti-pie/processing`'s compiler (`testLawsOf`, `src/compile/test-laws.ts`); pantry holds the namespace and section-filter halves on import (`Named`, `AssembledName`, `SectionFilter`, `src/qti/overlay-queries/tests.ts`) and stores the rest as valid QTI",

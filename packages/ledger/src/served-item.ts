@@ -2,10 +2,11 @@
  * An item opened for serving, `@qti-pie/ledger/served-item.ts`: an item document of the database,
  * written back as XML by pantry from the rows an application's read carries (`documentXml`), opened
  * by plate as admitted content (`openAdmitted`) with the stimuli its refs name, and what plate's
- * `<Item>` is handed for it in each mode. Every application that serves items over the ledger
- * (edullm's QTI app, metis) opens them through this module alone, naming only what it serves
- * differently, its {@link Host}, and providing the content-addressed store its package files live
- * in, pantry's `MediaStore`.
+ * `<Item>` is handed for it in each mode, and a delivered test's rubric blocks, what plate's
+ * `<Rubric>` is handed for each structure that shows the candidate one ({@link openTestRubrics}).
+ * Every application that serves items over the ledger (edullm's QTI app, metis) opens them through
+ * this module alone, naming only what it serves differently, its {@link Host}, and providing the
+ * content-addressed store its package files live in, pantry's `MediaStore`.
  *
  * Nothing here grades: the database's statements judge and score an answer, and a review shows what
  * they wrote ({@link reviewOf}). Nothing here decodes an answer either: a page posts its responses
@@ -29,6 +30,7 @@ import { MediaStore } from "@qti-pie/pantry/package/media.ts";
 import {
   acceptedItem,
   acceptedStimulus,
+  acceptedTest,
   assetPaths,
   configure,
   openAdmitted,
@@ -55,7 +57,14 @@ import type {
 import { noSupports } from "@qti-pie/afa-pnp/supports.ts";
 import type { Supports } from "@qti-pie/afa-pnp/supports.ts";
 import type { SpeechKey } from "@qti-pie/plate/speech/key";
-import type { AnswerMark, Credit, Graded, ItemProps, PartMark } from "@qti-pie/plate/ui/props";
+import type {
+  AnswerMark,
+  Credit,
+  Graded,
+  ItemProps,
+  PartMark,
+  RubricProps,
+} from "@qti-pie/plate/ui/props";
 import { compileItem, processingSeed, startOf, takeItem } from "@qti-pie/processing";
 import type { CompiledItem, Declaration, Take } from "@qti-pie/processing";
 import { nullOf, textValue } from "@qti-pie/processing/value.ts";
@@ -306,6 +315,17 @@ export const supportsOf = (readAloud: boolean): Supports =>
  * authored for plate, so this is a defect, named by the item's package and path.
  */
 class ItemNotRenderable extends Schema.TaggedError<ItemNotRenderable>()("ItemNotRenderable", {
+  package: Schema.String,
+  path: Schema.String,
+  verdict: Schema.String,
+}) {}
+
+/**
+ * Plate refused a delivered test the database holds as no test it shows the rubric of: its
+ * content is admitted at import and authored for plate, so this is a defect, named by the test's
+ * package and path.
+ */
+class TestNotRenderable extends Schema.TaggedError<TestNotRenderable>()("TestNotRenderable", {
   package: Schema.String,
   path: Schema.String,
   verdict: Schema.String,
@@ -686,6 +706,80 @@ export const openServedItem = (
   settings: { readonly readAloud: boolean },
   host: Host,
 ) => Effect.flatMap(xmlOf(rows), (xml) => openedAs(rows, xml, shuffle, settings, host));
+
+/**
+ * The seed a test's rubric is configured with: a rubric holds no interaction, so it shuffles
+ * nothing, and one constant keeps every opening of a test's rubric the same.
+ */
+const rubricSeed = "rubric";
+
+/**
+ * What each structure's rubric is shown with: `<Rubric>`'s props (`RubricProps`), its supports
+ * always stated, the candidate's, none enabled where the application enables none.
+ */
+export type ServedRubric = RubricProps & { readonly supports: Supports };
+
+/**
+ * Open what each structure of a delivered test that shows the candidate a rubric block is shown
+ * with, in document order: the test first where its root holds one, then each part that does. "Test
+ * content rubric block content (including parts and sections) must be presented to the candidate
+ * (as indicated by the rubric block's "view" attribute) when they initially enter the structure
+ * they are defined in. Test- or Part-level rubric blocks are not required to be visible after their
+ * initial presentation, but must remain available to candidates" (implementation guide §4.6.1):
+ * when the host shows each, and keeps it within reach, is the host's, and none is a fact this
+ * reads. Each is `<Rubric>`'s props (`RubricProps`): the test plate's `openAdmitted` accepts from
+ * the XML pantry writes back from the document's rows, at its path, opened once for every
+ * structure, whose own walk (`acceptedTest`'s `test.rubrics`) lists the structures in document
+ * order, so the ledger keeps no second list of them; the configuration every package file the test
+ * references is addressed in by the digest of its bytes; the supports enabled for the candidate;
+ * the instance `rubric.<n>`, the structure's place in that order (no other instance of a page is
+ * one, and no two extend each other after a `-`); and the test's outcome values, none.
+ *
+ * The outcomes are none because a delivered test prints no variable (`#ledger/delivery.ts`
+ * DeliveredTest, reading `test-rubric-on-entry`): a printed test outcome is a reader of it during
+ * the test, which outcome processing run once at the sitting's end does not serve (reading
+ * `outcome-once-at-sitting-end`), so no value a block would print is read.
+ *
+ * @param rows The test's read (`testRowsOf`, `#ledger/served-reads.ts`), one only for a test whose
+ *   root or a part shows the candidate a rubric block.
+ * @param settings What the sitting's application states of its candidate.
+ * @param settings.readAloud Whether it reads aloud, which enables its supports (`supportsOf`).
+ * @param host The application's addresses.
+ * @returns Each structure's rubric, in document order, none for a test that shows the candidate no
+ *   block, since `testRowsOf` reads no row of such a test, so none is opened; a test plate does
+ *   not accept dies as {@link TestNotRenderable}.
+ */
+export const openTestRubrics = Effect.fn("qti.test.rubrics.open")(function* openTestRubrics(
+  rows: DocumentRead,
+  settings: { readonly readAloud: boolean },
+  host: Host,
+) {
+  const xml = yield* xmlOf(rows);
+  const verdict = yield* openAdmitted(rows.path, xml);
+  const test = yield* Effect.fromOption(acceptedTest(verdict)).pipe(
+    Effect.mapError(() =>
+      TestNotRenderable.make({ package: rows.package, path: rows.path, verdict: verdict.verdict }),
+    ),
+    Effect.orDie,
+  );
+  const configuration = yield* configure({
+    assets: [
+      ...rows.files.map(({ digest, path }) => [path, host.mediaUrlOf(digest)] as const),
+      ...rows.withheld.map(({ path }) => [path, null] as const),
+    ],
+    seed: rubricSeed,
+  }).pipe(Effect.orDie);
+  const supports = supportsOf(settings.readAloud);
+
+  return test.test.rubrics.map(({ structure }, place): ServedRubric => ({
+    configuration,
+    instance: `rubric.${String(place)}`,
+    outcomes: {},
+    structure,
+    supports,
+    test,
+  }));
+});
 
 /**
  * An item the opening of its session cannot compile: publication compiled it and the delivery

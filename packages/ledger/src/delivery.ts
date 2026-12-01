@@ -19,20 +19,23 @@
  *   writes it, its part, its sections, its item ref; show-feedback and show-solution at any scope,
  *   what a served item shows of them `#ledger/session-control.ts`'s; an item ref of an individual
  *   part may set `validate-responses` true and `max-attempts` 0 on its own control; allow-comment
- *   stays false, allow-skipping true and max-attempts at most 1), holds no test rubric, test
- *   feedback, stylesheet or template default, times only the whole test with `max-time` (no
- *   `min-time`) and only a test of one part, and refers to no adaptive item and no item with
- *   template processing (whose template values the take would draw: §2.7.3, "Template processing
- *   consists of one or more TemplateRules that are followed by the cloning engine or delivery
- *   system in order to assign values to the template variables"), and no item that holds a
- *   `qti-upload-interaction` or declares a variable of base-type `file`: this runtime's page posts
- *   no file and AlphaTest's served tests hold none, so no file value reaches a delivered session
- *   (authoring still admits them). Every other valid test is content pantry admits and this runtime
- *   does not open: "Delivered shape" holds every sitting's test to a key of DeliveredTest, which
- *   the sealed Package stores at publication, so no test is ever delivered half to its rules and no
- *   write of a sitting re-derives its test's clauses. Each construct it leaves out has no form in
- *   AlphaTest's 2,825 served tests (`qti-port/registry/tests.md`, T-ABSENT and T-FORM-01; 0 of
- *   2,825 refused, QP-CONVERTER's count), and each is lifted by the runtime that delivers it.
+ *   stays false, allow-skipping true and max-attempts at most 1), holds a rubric block only on the
+ *   test and its parts, never on a section, and prints no variable in one (reading
+ *   `test-rubric-on-entry`: the candidate's are shown on entering their structure,
+ *   `#ledger/served-item.ts` openTestRubrics), holds no test feedback, stylesheet or template
+ *   default, times only the whole test with `max-time` (no `min-time`) and only a test of one part,
+ *   and refers to no adaptive item and no item with template processing (whose template values the
+ *   take would draw: §2.7.3, "Template processing consists of one or more TemplateRules that are
+ *   followed by the cloning engine or delivery system in order to assign values to the template
+ *   variables"), and no item that holds a `qti-upload-interaction` or declares a variable of
+ *   base-type `file`: this runtime's page posts no file and AlphaTest's served tests hold none, so
+ *   no file value reaches a delivered session (authoring still admits them). Every other valid test
+ *   is content pantry admits and this runtime does not open: "Delivered shape" holds every
+ *   sitting's test to a key of DeliveredTest, which the sealed Package stores at publication, so no
+ *   test is ever delivered half to its rules and no write of a sitting re-derives its test's
+ *   clauses. Each construct it leaves out has no form in AlphaTest's 2,825 served tests
+ *   (`qti-port/registry/tests.md`, T-ABSENT and T-FORM-01; 0 of 2,825 refused, QP-CONVERTER's
+ *   count), and each is lifted by the runtime that delivers it.
  * - The laws of a sitting's candidate sessions: each later budget is the time its sitting has left,
  *   no candidate session ran, up to its last sign of presence, past its deadline unless the test
  *   allows late submission (a closed tab's time, after the last sign, is not charged: H10) (Table
@@ -84,17 +87,18 @@ export type LedgerLevel = ReturnType<typeof itemSessionsOf>;
 
 /**
  * The elements a delivered test holds none of: what this runtime does not deliver, each a construct
- * of QTI 3.0.1's test whose rules it would have to keep (§2.8.1 selection, §2.8.3
- * pre-conditions and branching, Table 7.19 item session control, Table 5.6 an item ref's template
- * defaults, §2.8.6 a test's rubric blocks, Table 5.157 test feedback, a stylesheet of the test, and
- * a section ref or include whose sections the test does not hold itself).
+ * of QTI 3.0.1's test whose rules it would have to keep (§2.8.1 selection, §2.8.3 pre-conditions
+ * and branching, Table 7.19 item session control, Table 5.6 an item ref's template defaults, Table
+ * 5.157 test feedback, a stylesheet anywhere in the test, the test's own or a rubric block's, and a
+ * section ref or include whose sections the test does not hold itself). A test's and a part's
+ * rubric blocks are delivered; a section's, and a printed variable in any, are refused by rules of
+ * their own ({@link undeliveredTests}).
  */
 const undeliveredKinds = [
   "qti-selection",
   "qti-pre-condition",
   "qti-branch-rule",
   "qti-template-default",
-  "qti-rubric-block.test",
   "qti-test-feedback",
   "qti-stylesheet",
 ] as const;
@@ -247,10 +251,14 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
    * one with template processing, or to one that holds a `qti-upload-interaction` or declares a
    * variable of base-type `file` (this runtime's page posts no file, and AlphaTest's served tests
    * hold none, so no file value ever reaches a delivered item's session; authoring still admits
-   * them), an ordering extended by an element of any namespace or none (§5.98.3: its character
-   * data, comments and instructions extend nothing), or a shuffling section that holds a section or
-   * a fixed item ref (§5.98.1, §5.6.3: a fixed one's place, a section's visibility and
-   * keep-together, which the sitting's ranks do not keep).
+   * them), a rubric block of a section (no page shows one: a test's and a part's are served to a
+   * renderer by `openTestRubrics`, reading `section-rubric-display`), a `qti-printed-variable`
+   * anywhere in the test (one stands only in a rubric block or test feedback there, and prints a
+   * test outcome during the test, which outcome processing run once at the sitting's end does not
+   * serve: reading `outcome-once-at-sitting-end`), an ordering extended by an element of any
+   * namespace or none (§5.98.3: its character data, comments and instructions extend nothing), or a
+   * shuffling section that holds a section or a fixed item ref (§5.98.1, §5.6.3: a fixed one's
+   * place, a section's visibility and keep-together, which the sitting's ranks do not keep).
    */
   /**
    * The elements a delivered test's time limits may stand on, and the tests that allow late
@@ -293,6 +301,27 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
         .match(TestRoot, { package: pkg, path })
         .match(Node, { kind, package: pkg, path })
         .where(r.in(kind, undeliveredKinds))
+        .find({ package: pkg, path });
+    })
+    .rule((r) => {
+      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
+
+      return r
+        .match(TestRoot, { package: pkg, path })
+        .match(Node, {
+          kind: "qti-rubric-block.test",
+          package: pkg,
+          parentKind: "qti-assessment-section",
+          path,
+        })
+        .find({ package: pkg, path });
+    })
+    .rule((r) => {
+      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
+
+      return r
+        .match(TestRoot, { package: pkg, path })
+        .match(Node, { kind: "qti-printed-variable", package: pkg, path })
         .find({ package: pkg, path });
     })
     .rule((r) => {

@@ -1,6 +1,7 @@
 /**
  * The reads an item is opened from, `@qti-pie/ledger/served-reads.ts`: an item document of the
- * database with what opening it reads ({@link itemRowsOf}), the files a document names that the
+ * database with what opening it reads ({@link itemRowsOf}), a test document with what opening its
+ * rubric reads ({@link testRowsOf}), the files a document names that the
  * application serves and withholds, and the stimuli an item's refs name, each with its own. Each is
  * a query over pantry's package-media level (`QtiMedia`), concrete, so every application's own
  * reads attach the same builders, whatever level of its own it reads over, and the rows they
@@ -12,7 +13,16 @@ import * as g from "@bjornpagen/grizzle";
 import { documentScanOf } from "@qti-pie/pantry/export/scan.ts";
 import { QtiMedia } from "@qti-pie/pantry/qti/media.ts";
 
-const { ObjectIdentifier, ReferencePath, ServedFile, WithheldFile } = QtiMedia.relations;
+const {
+  Attribute,
+  Node,
+  ObjectIdentifier,
+  ReferencePath,
+  ServedFile,
+  TestPart,
+  TestRoot,
+  WithheldFile,
+} = QtiMedia.relations;
 
 /**
  * A parent variable of a text field: a document key's `package` or `path`, as `attach` mints it
@@ -128,3 +138,97 @@ export const itemRowsOf = (item: DocumentInput) =>
     .attach("withheld", (found) => withheldOf(found), "array")
     .attach("document", (found) => documentScanOf(found), "array")
     .attach("stimuli", (found) => stimuliOf(found), "array");
+
+/**
+ * The `qti-rubric-block` kind of a test's content (`TestRubricBlockDType`).
+ */
+const testRubricKind = "qti-rubric-block.test";
+
+/**
+ * Each test whose root holds a rubric block whose `view` names the candidate (an `xs:list` of
+ * `ViewEnumDType`, each of its tokens a view: "The views in which the rubric block's content are to
+ * be shown", information model §5.160.1), one row a test, by its document, however many it
+ * holds.
+ */
+const candidateTestRubrics = g.query(QtiMedia).rule((r) => {
+  const { package: pkg, path, start } = g.v(TestRoot, "rubricRoot");
+  const { start: block } = g.v(Node, "rubricBlock");
+  const { value } = g.v(Attribute, "rubricView");
+
+  return r
+    .match(TestRoot, { package: pkg, path, start })
+    .match(Node, { kind: testRubricKind, package: pkg, parent: start, path, start: block })
+    .match(Attribute, {
+      kind: testRubricKind,
+      name: "view",
+      package: pkg,
+      path,
+      start: block,
+      value,
+    })
+    .match(r.tokens(value), { token: "candidate" })
+    .find({ package: pkg, path });
+});
+
+/**
+ * Each test part that holds a rubric block whose `view` names the candidate (as
+ * {@link candidateTestRubrics} reads a view), one row a test that has one, by its document,
+ * however many it holds.
+ */
+const candidatePartRubrics = g.query(QtiMedia).rule((r) => {
+  const { package: pkg, path, start } = g.v(TestPart, "rubricPart");
+  const { start: block } = g.v(Node, "partRubricBlock");
+  const { value } = g.v(Attribute, "partRubricView");
+
+  return r
+    .match(TestPart, { package: pkg, path, start })
+    .match(Node, { kind: testRubricKind, package: pkg, parent: start, path, start: block })
+    .match(Attribute, {
+      kind: testRubricKind,
+      name: "view",
+      package: pkg,
+      path,
+      start: block,
+      value,
+    })
+    .match(r.tokens(value), { token: "candidate" })
+    .find({ package: pkg, path });
+});
+
+/**
+ * Read a test document as opening its rubric reads it, where it shows the candidate any rubric
+ * block, else nothing, so a test that shows none reads no row of its document: its package and path
+ * (pantry's `TestRoot`, a test's document), the files it names that the application serves and
+ * withholds, its rows, pantry's `documentScanOf`, which pantry's `documentXml` writes back as its
+ * XML. It has a row exactly where the test's root ({@link candidateTestRubrics}) or one of its
+ * parts ({@link candidatePartRubrics}) shows the candidate a rubric block; which structures those
+ * are is plate's accepted test's own walk (`acceptedTest`'s `test.rubrics`), so the read carries no
+ * second list. An application attaches it under its own read of the sitting it serves, so the
+ * test's rubric is part of that read's one statement (`#ledger/served-item.ts` openTestRubrics).
+ *
+ * @param test The test document's key.
+ * @returns The test's read, an `"array"` attachment of at most one row, none for a test that shows
+ *   the candidate no rubric block.
+ */
+export const testRowsOf = (test: DocumentInput) =>
+  g
+    .query(QtiMedia)
+    .rule((r) => {
+      const { package: pkg, path } = g.v(candidateTestRubrics, "rubricTest");
+
+      return r
+        .match(candidateTestRubrics, { package: pkg, path })
+        .where(r.eq(pkg, test.package), r.eq(path, test.path))
+        .find({ package: pkg, path });
+    })
+    .rule((r) => {
+      const { package: pkg, path } = g.v(candidatePartRubrics, "rubricPartTest");
+
+      return r
+        .match(candidatePartRubrics, { package: pkg, path })
+        .where(r.eq(pkg, test.package), r.eq(path, test.path))
+        .find({ package: pkg, path });
+    })
+    .attach("files", (found) => filesOf(found), "array")
+    .attach("withheld", (found) => withheldOf(found), "array")
+    .attach("document", (found) => documentScanOf(found), "array");

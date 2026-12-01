@@ -57,7 +57,7 @@ import { publicationWrites, publishWriteOf } from "#ledger/publication.ts";
 import { attemptRowsOf } from "#ledger/attempt-rows.ts";
 import { savedRowsOf } from "#ledger/saved-rows.ts";
 import { sittingHeading, takenHeading } from "#ledger/sitting-queries.ts";
-import { itemRowsOf } from "#ledger/served-reads.ts";
+import { itemRowsOf, testRowsOf } from "#ledger/served-reads.ts";
 
 /**
  * The grader version of `rubric-score` the composition registers, in force for every item that
@@ -729,6 +729,18 @@ const servedItemOf = g
   .attach("item", (found) => itemRowsOf(found), "array");
 
 /**
+ * The test document the call names, as opening its rubric reads it (`testRowsOf`, the read every
+ * application attaches under its own read of the sitting it serves): what served-item opens each
+ * structure's rubric from.
+ */
+const servedTestOf = g
+  .query(ResultLevel)
+  .rule((r) =>
+    r.find({ package: r.param("package", PackageName), path: r.param("path", EntryPath) }),
+  )
+  .attach("test", (found) => testRowsOf(found), "array");
+
+/**
  * The tests of the call's package this runtime delivers (`DeliveredTest`), by their path.
  */
 const deliveredTestsOf = g.query(ResultLevel).rule((r) => {
@@ -879,6 +891,7 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
       saveTestItem,
       savesOf,
       servedItemOf,
+      servedTestOf,
       sessionsOf,
       snapshotMultiplesOf,
       snapshotSinglesOf,

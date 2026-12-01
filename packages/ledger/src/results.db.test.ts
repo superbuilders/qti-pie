@@ -107,7 +107,7 @@ import { notesOnly } from "@bjornpagen/testing/sense";
 import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { publicationRowsOf } from "#ledger/publication.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import {
@@ -125,8 +125,13 @@ import {
 import { toReplyScore } from "#ledger/evaluations.ts";
 import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
 import { operatorTagPrefix } from "#ledger/registry/operators.ts";
-import { openServedItem, reviewShowsOf, sessionFactsOf } from "#ledger/served-item.ts";
-import type { ReviewShows, SessionControl } from "#ledger/served-item.ts";
+import {
+  openServedItem,
+  openTestRubrics,
+  reviewShowsOf,
+  sessionFactsOf,
+} from "#ledger/served-item.ts";
+import type { ReviewShows, ServedRubric, SessionControl } from "#ledger/served-item.ts";
 import { saveSitting } from "#ledger/grading/save.ts";
 import { gradedCallsOf, programsOfPackage, saveAnchorOf } from "#ledger/test/graded-calls.ts";
 import { endPartGraded } from "#ledger/grading/end.ts";
@@ -255,6 +260,42 @@ const SHUFFLED_FIXED_TEST = "shuffled-fixed.xml";
 const SHUFFLED_EXTENDED_TEST = "shuffled-extended.xml";
 
 const SHUFFLED_MARKUP_TEST = "shuffled-markup.xml";
+
+/**
+ * The tests of test and part rubric, reading `test-rubric-on-entry`: two this runtime delivers and
+ * serves ({@link rubricTestXml}, {@link rubricScorerRootTestXml}), a section's rubric block and a
+ * printed variable in a part's, which it does not ({@link rubricSectionTestXmlOf},
+ * {@link rubricPrintedTestXmlOf}), and each of those two's twin, the same test without the one
+ * construct, which it delivers.
+ */
+const RUBRIC_TEST = "rubric.xml";
+
+const RUBRIC_SCORER_ROOT_TEST = "rubric-scorer-root.xml";
+
+const RUBRIC_ROOT_ONLY_TEST = "rubric-root-only.xml";
+
+const RUBRIC_OTHER_VIEWS_TEST = "rubric-other-views.xml";
+
+const RUBRIC_SECTION_TEST = "rubric-section.xml";
+
+const RUBRIC_SECTION_TWIN = "rubric-section-twin.xml";
+
+const RUBRIC_PRINTED_TEST = "rubric-printed.xml";
+
+const RUBRIC_PRINTED_TWIN = "rubric-printed-twin.xml";
+
+/**
+ * The files the rubric test's root block shows: a picture the media policy serves (`.png`) and one
+ * it withholds (`.bmp`), each with its bytes.
+ */
+const RUBRIC_PICTURE = "images/rule.png";
+
+const RUBRIC_WITHHELD = "images/rule.bmp";
+
+const rubricFiles: ReadonlyMap<string, string> = new Map([
+  [RUBRIC_PICTURE, "the rule's picture"],
+  [RUBRIC_WITHHELD, "the rule's old picture"],
+]);
 
 /**
  * The AI-graded essay's document ({@link essayXml}), and its tests: an individual part's, where an
@@ -485,6 +526,89 @@ const controlTests = [
     ),
   ],
 ] as const;
+
+/**
+ * A test rubric block for the views `view` names, its content one paragraph.
+ *
+ * @param view - The block's `view`.
+ * @param text - Its paragraph's content.
+ */
+const rubricXml = (view: string, text: string) =>
+  `<qti-rubric-block view="${view}" use="instructions"><qti-content-body><p>${text}</p></qti-content-body></qti-rubric-block>`;
+
+/**
+ * A nonlinear, simultaneous part of a test of rubric, its rubric blocks then one section of one
+ * member.
+ *
+ * @param identifier - The part's identifier, its section's that with an `S` before it.
+ * @param rubric - Its rubric blocks.
+ * @param ref - Its member's item ref, its item's identifier.
+ * @param href - Its member's item's document.
+ */
+const rubricPartXml = (identifier: string, rubric: string, ref: string, href: string) =>
+  `<qti-test-part identifier="${identifier}" navigation-mode="nonlinear" submission-mode="simultaneous">${rubric}<qti-assessment-section identifier="S${identifier}" title="S${identifier}" visible="true">${refXml(ref, href, "")}</qti-assessment-section></qti-test-part>`;
+
+/**
+ * The test of test and part rubric: three parts whose identifiers run against document order, Z,
+ * M then A, so document order is no order of their names. The test holds a candidate's block
+ * showing {@link RUBRIC_PICTURE} and {@link RUBRIC_WITHHELD}; Z two candidate's blocks and a
+ * scorer's between them; M a proctor's alone; A one for the candidate and the tutor. So the
+ * candidate is shown, on entering each structure, the test's block, Z's two and A's
+ * (implementation guide §4.6.1, "as indicated by the rubric block’s "view" attribute"), and on
+ * entering M nothing.
+ */
+const rubricTestXml = `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="${asi}" identifier="rubric" title="rubric">${rubricXml("candidate", `The test's rules. <img src="${RUBRIC_PICTURE}" alt="the rule"/><img src="${RUBRIC_WITHHELD}" alt="the old rule"/>`)}${rubricPartXml("Z", `${rubricXml("candidate", "The first part.")}${rubricXml("scorer", "The first part's scoring.")}${rubricXml("candidate", "The first part, again.")}`, MEMBER, SHORT)}${rubricPartXml("M", rubricXml("proctor", "The break."), SAVED, OTHER)}${rubricPartXml("A", rubricXml("candidate tutor", "The third part."), MEMBER_REF, MEMBER_MIN)}
+</qti-assessment-test>`;
+
+/**
+ * A test whose root holds a scorer's block alone and whose two parts, B then C, each a
+ * candidate's: the test shows the candidate no block of its own.
+ */
+const rubricScorerRootTestXml = `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="${asi}" identifier="rubric-scorer-root" title="rubric-scorer-root">${rubricXml("scorer", "The test's scoring.")}${rubricPartXml("B", rubricXml("candidate", "The first part."), MEMBER, SHORT)}${rubricPartXml("C", rubricXml("candidate", "The second part."), SAVED, OTHER)}
+</qti-assessment-test>`;
+
+/**
+ * A test whose root alone holds a candidate's block, its two parts none: the test's own block is
+ * the only rubric it shows the candidate.
+ */
+const rubricRootOnlyTestXml = `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="${asi}" identifier="rubric-root-only" title="rubric-root-only">${rubricXml("candidate", "The test's rules.")}${rubricPartXml("B", "", MEMBER, SHORT)}${rubricPartXml("C", "", SAVED, OTHER)}
+</qti-assessment-test>`;
+
+/**
+ * A test whose blocks are all for other views, its root's the scorer's and its part's the
+ * proctor's: it shows the candidate no rubric.
+ */
+const rubricOtherViewsTestXml = `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="${asi}" identifier="rubric-other-views" title="rubric-other-views">${rubricXml("scorer", "The test's scoring.")}${rubricPartXml("B", rubricXml("proctor", "The break."), MEMBER, SHORT)}
+</qti-assessment-test>`;
+
+/**
+ * A test whose one section holds `rubric`: a candidate's block, which no page shows, or, in its
+ * twin, nothing, a test that shows the candidate no rubric at all.
+ *
+ * @param identifier - The test's identifier.
+ * @param rubric - The section's rubric blocks.
+ */
+const rubricSectionTestXmlOf = (identifier: string, rubric: string) =>
+  `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="${asi}" identifier="${identifier}" title="${identifier}"><qti-test-part identifier="part" navigation-mode="nonlinear" submission-mode="simultaneous"><qti-assessment-section identifier="section" title="section" visible="true">${rubric}${refXml(MEMBER, SHORT, "")}</qti-assessment-section></qti-test-part>
+</qti-assessment-test>`;
+
+/**
+ * A test whose one part's candidate rubric block ends in `printed`: the block's own printed
+ * variable of the test's SCORE, a reader of a test outcome during the test, or, in its twin,
+ * nothing.
+ *
+ * @param identifier - The test's identifier.
+ * @param printed - The block's last child.
+ */
+const rubricPrintedTestXmlOf = (identifier: string, printed: string) =>
+  `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="${asi}" identifier="${identifier}" title="${identifier}"><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>${rubricPartXml("part", `<qti-rubric-block view="candidate"><qti-content-body><p>Your score so far:</p></qti-content-body>${printed}</qti-rubric-block>`, MEMBER, SHORT)}
+</qti-assessment-test>`;
 
 /**
  * The test of inherited item-session controls: one individual, nonlinear part, whose own control
@@ -770,7 +894,7 @@ const itemResource = (path: string) =>
   `<resource identifier="${path.replace("items/", "").replace(".xml", "")}" type="imsqti_item_xmlv3p0" href="${path}"><file href="${path}"/></resource>`;
 
 const manifest = `<?xml version="1.0" encoding="UTF-8"?>
-<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${PACKAGE}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="short" type="imsqti_item_xmlv3p0" href="${SHORT}"><file href="${SHORT}"/></resource><resource identifier="other" type="imsqti_item_xmlv3p0" href="${OTHER}"><file href="${OTHER}"/></resource>${[ESSAY_MIN, MEMBER_MIN, DRAFT_MIN, OPEN, ESSAY].map(itemResource).join("")}${[ESSAY_ANSWERED_TEST, ESSAY_ENDED_TEST].map((path) => testResource(path, [ESSAY_ITEM])).join("")}${tests.map(([path]) => testResource(path, ["short", "other"])).join("")}${controlTests.map(([path]) => testResource(path, ["essay-min", "member-min", "draft-min", "other"])).join("")}${testResource(SHOWING_TEST, ["short", "other", "member-min", "draft-min"])}${testResource(SHOWN_TEST, ["short", OPEN_REF])}${testResource(LINEAR_TEST, ["short", "other"])}${testResource(LINEAR_TOGETHER_TEST, ["short", "other"])}${[SHUFFLED_TEST, SHUFFLED_INDIVIDUAL_TEST, SHUFFLED_MIXED_TEST, SHUFFLED_FREE_TEST].map((path) => testResource(path, sixMembers)).join("")}${[SHUFFLED_LOOSE_TEST, SHUFFLED_NESTED_TEST, SHUFFLED_FIXED_TEST, SHUFFLED_EXTENDED_TEST, SHUFFLED_MARKUP_TEST].map((path) => testResource(path, ["short", "other"])).join("")}${partMembers.map(({ path }) => itemResource(path)).join("")}${[
+<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${PACKAGE}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="short" type="imsqti_item_xmlv3p0" href="${SHORT}"><file href="${SHORT}"/></resource><resource identifier="other" type="imsqti_item_xmlv3p0" href="${OTHER}"><file href="${OTHER}"/></resource>${[ESSAY_MIN, MEMBER_MIN, DRAFT_MIN, OPEN, ESSAY].map(itemResource).join("")}${[ESSAY_ANSWERED_TEST, ESSAY_ENDED_TEST].map((path) => testResource(path, [ESSAY_ITEM])).join("")}${tests.map(([path]) => testResource(path, ["short", "other"])).join("")}${controlTests.map(([path]) => testResource(path, ["essay-min", "member-min", "draft-min", "other"])).join("")}${testResource(SHOWING_TEST, ["short", "other", "member-min", "draft-min"])}${testResource(SHOWN_TEST, ["short", OPEN_REF])}${testResource(LINEAR_TEST, ["short", "other"])}${testResource(LINEAR_TOGETHER_TEST, ["short", "other"])}${[SHUFFLED_TEST, SHUFFLED_INDIVIDUAL_TEST, SHUFFLED_MIXED_TEST, SHUFFLED_FREE_TEST].map((path) => testResource(path, sixMembers)).join("")}${[SHUFFLED_LOOSE_TEST, SHUFFLED_NESTED_TEST, SHUFFLED_FIXED_TEST, SHUFFLED_EXTENDED_TEST, SHUFFLED_MARKUP_TEST].map((path) => testResource(path, ["short", "other"])).join("")}<resource identifier="rubric" type="imsqti_test_xmlv3p0" href="${RUBRIC_TEST}"><file href="${RUBRIC_TEST}"/>${[...rubricFiles.keys()].map((file) => `<file href="${file}"/>`).join("")}<dependency identifierref="short"/><dependency identifierref="other"/><dependency identifierref="member-min"/></resource>${[RUBRIC_SCORER_ROOT_TEST, RUBRIC_ROOT_ONLY_TEST].map((path) => testResource(path, ["short", "other"])).join("")}${testResource(RUBRIC_OTHER_VIEWS_TEST, ["short"])}${[RUBRIC_SECTION_TEST, RUBRIC_SECTION_TWIN, RUBRIC_PRINTED_TEST, RUBRIC_PRINTED_TWIN].map((path) => testResource(path, ["short"])).join("")}${partMembers.map(({ path }) => itemResource(path)).join("")}${[
   PARTS_TEST,
   PARTS_FREE_TEST,
 ]
@@ -818,6 +942,20 @@ const documents: ReadonlyMap<string, string> = new Map([
   [SHUFFLED_FIXED_TEST, shuffledFixedTestXml],
   [SHUFFLED_EXTENDED_TEST, shuffledExtendedTestXml],
   [SHUFFLED_MARKUP_TEST, shuffledMarkupTestXml],
+  [RUBRIC_TEST, rubricTestXml],
+  [RUBRIC_SCORER_ROOT_TEST, rubricScorerRootTestXml],
+  [RUBRIC_ROOT_ONLY_TEST, rubricRootOnlyTestXml],
+  [RUBRIC_OTHER_VIEWS_TEST, rubricOtherViewsTestXml],
+  [
+    RUBRIC_SECTION_TEST,
+    rubricSectionTestXmlOf("rubric-section", rubricXml("candidate", "The section.")),
+  ],
+  [RUBRIC_SECTION_TWIN, rubricSectionTestXmlOf("rubric-section-twin", "")],
+  [
+    RUBRIC_PRINTED_TEST,
+    rubricPrintedTestXmlOf("rubric-printed", '<qti-printed-variable identifier="SCORE"/>'),
+  ],
+  [RUBRIC_PRINTED_TWIN, rubricPrintedTestXmlOf("rubric-printed-twin", "")],
   ...partMembers.map(({ materials, path, ref }) => [path, partItemXml(ref, materials)] as const),
   [PARTS_TEST, partsTestXmlOf("parts", ["linear", "individual"])],
   [PARTS_FREE_TEST, partsTestXmlOf("parts-free", ["nonlinear", "simultaneous"])],
@@ -835,6 +973,10 @@ const suiteRead = Effect.scoped(
     yield* fs.writeFileString(`${dir}/imsmanifest.xml`, manifest);
     for (const [path, xml] of documents) {
       yield* fs.writeFileString(`${dir}/${path}`, xml);
+    }
+    yield* fs.makeDirectory(`${dir}/images`, { recursive: true });
+    for (const [path, bytes] of rubricFiles) {
+      yield* fs.writeFileString(`${dir}/${path}`, bytes);
     }
 
     return yield* readPackage(dir, PACKAGE);
@@ -7129,6 +7271,181 @@ describe.skipIf(Option.isNone(lease))(
                 ),
               );
               yield* Effect.log(`the entries held over ${String(exhausted.cases)} cases`);
+            }).pipe(Effect.orDie),
+        );
+
+        it.effect(
+          "delivers a test's and its parts' rubric blocks, refusing a section's and a printed variable, and serves each structure's candidate blocks in document order",
+          () =>
+            Effect.gen(function* holdTestRubrics() {
+              yield* Effect.scoped(published);
+
+              const host = yield* servedHost;
+              const { suite } = yield* SuiteLogin;
+              const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
+              const delivered = new Set(
+                Arr.fromIterable(
+                  yield* db.workload.deliveredTestsOf.once({
+                    facts: {},
+                    params: { package: PACKAGE },
+                  }),
+                ).map((row) => row.path),
+              );
+              assert.deepStrictEqual<unknown>(
+                [
+                  RUBRIC_TEST,
+                  RUBRIC_SCORER_ROOT_TEST,
+                  RUBRIC_ROOT_ONLY_TEST,
+                  RUBRIC_OTHER_VIEWS_TEST,
+                  RUBRIC_SECTION_TEST,
+                  RUBRIC_SECTION_TWIN,
+                  RUBRIC_PRINTED_TEST,
+                  RUBRIC_PRINTED_TWIN,
+                ].map((path) => [path, delivered.has(path)]),
+                [
+                  [RUBRIC_TEST, true],
+                  [RUBRIC_SCORER_ROOT_TEST, true],
+                  [RUBRIC_ROOT_ONLY_TEST, true],
+                  [RUBRIC_OTHER_VIEWS_TEST, true],
+                  [RUBRIC_SECTION_TEST, false],
+                  [RUBRIC_SECTION_TWIN, true],
+                  [RUBRIC_PRINTED_TEST, false],
+                  [RUBRIC_PRINTED_TWIN, true],
+                ],
+                "a test's and a part's rubric delivered; a section's, and a printed test outcome, refused, each twin without it delivered (reading test-rubric-on-entry)",
+              );
+
+              /**
+               * The test the call names as opening its rubric reads it, none where it shows the
+               * candidate no rubric block, and each structure's rubric opened from it.
+               *
+               * @param path - The test's document.
+               * @param readAloud - Whether the candidate reads aloud.
+               */
+              const servedOf = (path: string, readAloud: boolean) =>
+                Effect.gen(function* served() {
+                  const found = yield* db.workload.servedTestOf.once({
+                    facts: {},
+                    params: { package: PACKAGE, path },
+                  });
+                  const rows = Arr.fromIterable(found).flatMap((row) => row.test);
+
+                  return {
+                    rows,
+                    rubrics: (yield* Effect.forEach(rows, (row) =>
+                      openTestRubrics(row, { readAloud }, host),
+                    )).flat(),
+                  };
+                });
+              /**
+               * What each served structure is: its instance, its structure, its outcomes and its
+               * document's path.
+               *
+               * @param rubrics - The served rubrics.
+               */
+              const shapeOf = (rubrics: readonly ServedRubric[]) =>
+                rubrics.map(({ instance, outcomes, structure, test }) => ({
+                  instance,
+                  outcomes,
+                  path: test.document,
+                  structure,
+                }));
+
+              const rubric = yield* servedOf(RUBRIC_TEST, true);
+              assert.deepStrictEqual<unknown>(
+                shapeOf(rubric.rubrics),
+                [
+                  {
+                    instance: "rubric.0",
+                    outcomes: {},
+                    path: RUBRIC_TEST,
+                    structure: { kind: "test" },
+                  },
+                  {
+                    instance: "rubric.1",
+                    outcomes: {},
+                    path: RUBRIC_TEST,
+                    structure: { identifier: "Z", kind: "test-part" },
+                  },
+                  {
+                    instance: "rubric.2",
+                    outcomes: {},
+                    path: RUBRIC_TEST,
+                    structure: { identifier: "A", kind: "test-part" },
+                  },
+                ],
+                "the test, then each part that shows the candidate a block, in document order, Z before A, Z once for its two blocks; M, whose one block is the proctor's, shows the candidate none (implementation guide §4.6.1, information model §5.160.1)",
+              );
+              const pictureAddress = `media/${createHash("sha256").update("the rule's picture").digest("hex")}`;
+              assert.deepStrictEqual<unknown>(
+                rubric.rubrics.map(({ configuration, supports }) => ({
+                  assets: Object.fromEntries(configuration.assets),
+                  catalog: [...supports.catalog],
+                  readAloud: supports.readAloud,
+                })),
+                Array.from({ length: 3 }, () => ({
+                  assets: {
+                    [RUBRIC_PICTURE]: { address: pictureAddress, kind: "served" },
+                    [RUBRIC_WITHHELD]: { kind: "withheld" },
+                  },
+                  catalog: ["spoken"],
+                  readAloud: Option.some("computer-read-aloud"),
+                })),
+                "the picture the policy serves addressed by the SHA-256 of its bytes, the one it withholds withheld, and a read-aloud candidate's spoken support at computer-read-aloud (AfA PNP, information model §5.29)",
+              );
+
+              const scorerRoot = (yield* servedOf(RUBRIC_SCORER_ROOT_TEST, false)).rubrics;
+              assert.deepStrictEqual<unknown>(
+                scorerRoot.map(({ supports }) => ({
+                  catalog: [...supports.catalog],
+                  readAloud: Option.isSome(supports.readAloud),
+                })),
+                Array.from({ length: 2 }, () => ({ catalog: [], readAloud: false })),
+                "a candidate with no read-aloud need is served no spoken support",
+              );
+              assert.deepStrictEqual<unknown>(
+                shapeOf(scorerRoot),
+                [
+                  {
+                    instance: "rubric.0",
+                    outcomes: {},
+                    path: RUBRIC_SCORER_ROOT_TEST,
+                    structure: { identifier: "B", kind: "test-part" },
+                  },
+                  {
+                    instance: "rubric.1",
+                    outcomes: {},
+                    path: RUBRIC_SCORER_ROOT_TEST,
+                    structure: { identifier: "C", kind: "test-part" },
+                  },
+                ],
+                "a root that holds a scorer's block alone shows the candidate no test structure; its parts' candidate blocks are served",
+              );
+
+              assert.deepStrictEqual<unknown>(
+                shapeOf((yield* servedOf(RUBRIC_ROOT_ONLY_TEST, false)).rubrics),
+                [
+                  {
+                    instance: "rubric.0",
+                    outcomes: {},
+                    path: RUBRIC_ROOT_ONLY_TEST,
+                    structure: { kind: "test" },
+                  },
+                ],
+                "a test whose root alone shows the candidate a block is read and served that block",
+              );
+              const otherViews = yield* servedOf(RUBRIC_OTHER_VIEWS_TEST, false);
+              assert.deepStrictEqual<unknown>(
+                { read: otherViews.rows.length, rubrics: otherViews.rubrics },
+                { read: 0, rubrics: [] },
+                "a test whose blocks are all for other views reads no row of its document and serves nothing",
+              );
+              const none = yield* servedOf(RUBRIC_SECTION_TWIN, false);
+              assert.deepStrictEqual<unknown>(
+                { read: none.rows.length, rubrics: none.rubrics },
+                { read: 0, rubrics: [] },
+                "a delivered test that shows the candidate no rubric block reads no row of its document and serves nothing",
+              );
             }).pipe(Effect.orDie),
         );
 

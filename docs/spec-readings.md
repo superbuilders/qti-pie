@@ -6718,3 +6718,23 @@ C2: the oracle's own reader.)
      option (`#plate/content/rubric.ts`), none where a test's block writes none, when `<Rubric>` writes no `data-use`; an
      item's block always holds one, as admission requires. This binds pantry and plate alike. (Stated 2026-12-01 by lane
      ISEE-CLOCK, on the rubric car's review.)
+
+291. [`test-rubric-on-entry`] **A delivered test's and test part's rubric blocks are shown to the candidate as they
+     enter that structure and kept within reach after; a section's rubric block, and a printed variable in a test, stay
+     refused.** The implementation guide says "Test content rubric block content (including parts and sections) must be
+     presented to the candidate (as indicated by the rubric block’s "view" attribute) when they initially enter the
+     structure they are defined in. Test- or Part-level rubric blocks are not required to be visible after their initial
+     presentation, but must remain available to candidates", and "a delivery system should only display rubric blocks to
+     users who have role listed in the viewattribute of the block" (the guide's spelling) (section 4.6.1, Rubric
+     Blocks); the information model's `view` is "The views in which the rubric block's content are to be shown" (section
+     5.160.1). So the ledger delivers a test whose test or parts hold `qti-rubric-block`s, and serves, per structure
+     that holds one whose `view` names the candidate, in document order (the test, then each part), plate's `<Rubric>`'s
+     props: the test plate accepts, whose own walk lists those structures, the structure, the configuration, the
+     instance, the outcome values and the supports (`openTestRubrics`, `served-item.ts`, over `testRowsOf`,
+     `served-reads.ts`); a block for another view only is shown to no one, since this runtime writes the candidate's
+     page alone. A section's rubric stays refused: no page shows one (reading `section-rubric-display`). A
+     `qti-printed-variable` in a test, which stands only in a rubric block or test feedback there, stays refused: it
+     reads a test outcome during the test, and the ledger runs outcome processing once, at the sitting's end, exact only
+     while nothing reads a test outcome before it (reading `outcome-once-at-sitting-end`), so the served rubric's
+     outcome values are none and no block prints one. This binds the ledger. This is not a case of documents in
+     conflict. (Stated 2026-12-01 by lane ISEE-PARTS, car 2, under ISEE-BUILD's ruling of that day.)
