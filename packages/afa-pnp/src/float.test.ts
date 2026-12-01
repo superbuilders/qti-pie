@@ -100,7 +100,18 @@ describe("xs:float", () => {
     assert.strictEqual(floatValueOf(overflow), Number.POSITIVE_INFINITY);
     assert.strictEqual(floatValueOf(`-${overflow}`), Number.NEGATIVE_INFINITY);
     assert.strictEqual(floatValueOf(exactDecimal(1n, -150)), 0);
+    assert.strictEqual(floatValueOf(nudged(1n, -150, 1n)), 2 ** -149, "just above half the least");
+    assert.strictEqual(floatValueOf("9e-46"), 2 ** -149);
+    assert.strictEqual(floatValueOf("7.01e-46"), 2 ** -149);
+    assert.strictEqual(floatValueOf("7e-46"), 0);
     assert.strictEqual(floatValueOf(`-${exactDecimal(1n, -150)}`), 0);
+  });
+
+  it("writes the shortest decimal that reads back: 0.7, 1.1 and 1e-45 for their binary32s", () => {
+    assert.strictEqual(floatText(Math.fround(0.7)), "0.7");
+    assert.strictEqual(floatText(Math.fround(1.1)), "1.1");
+    assert.strictEqual(floatText(2 ** -149), "1e-45");
+    assert.strictEqual(floatText(Math.fround(3.4028235e38)), "3.4028235e+38");
   });
 
   it.effect("reads a literal in time linear in its length, from 160,000 to 1,280,000 digits", () =>
