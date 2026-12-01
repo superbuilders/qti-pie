@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased: the database walks a share's dominators, and the host writes no rank
+
+- "MathML share cycle" (MathML 3 §4.2.7, "An element may not dominate itself") reads `ShareDominator` and
+  `PlacedShareDominator` (`qti/overlay-queries/expression.ts`): each element that dominates a share, found by a walk up
+  from the share through its parents, an include that splices its instance in place and each share that names an
+  element reached, MathML or not, beside the share's target, which none may be. A share naming the HTML element that
+  holds its `m:math`, which the database accepted, is refused, as the law oracle refuses it.
+- `MathRank` and `PlacedMathRank` (`qti/mathml-share.ts`) are removed, with the host's ranks, the queries
+  `MathRankNode`, `MathRankStep`, `ShareRanks`, `PlacedMathRankNode`, `PlacedMathRankStep` and `PlacedShareRanks`, and
+  the statements of "E1 derived" and the containments that held a rank's row and order. `placedShareRowsOf`
+  (`import/overlays/mathml-share.ts`) resolves shares and takes no nodes or sites.
+
 ## Unreleased: the media policy is a leaf
 
 - `mediaPolicy` moves, unchanged, from `qti/media.ts` to `qti/media-policy.ts`, a module that imports nothing and

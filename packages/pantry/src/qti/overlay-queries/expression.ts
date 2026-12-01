@@ -25,6 +25,7 @@ import {
   MathArity,
   MathHeadOperator,
   MathMax,
+  natural,
   NodeKind,
   nonElementKinds,
   OperatorArity,
@@ -65,12 +66,7 @@ import {
   MathCell,
 } from "#pantry/qti/mathml-align.ts";
 import { MathCn } from "#pantry/qti/mathml-cn.ts";
-import {
-  MathRank,
-  PlacedMathRank,
-  PlacedShareTarget,
-  ShareTarget,
-} from "#pantry/qti/mathml-share.ts";
+import { PlacedShareTarget, ShareTarget } from "#pantry/qti/mathml-share.ts";
 import {
   attributeValues,
   LocatedTemplate,
@@ -78,11 +74,12 @@ import {
   QtiViews,
   unmatched,
 } from "#pantry/qti/names.ts";
-import { Node } from "#pantry/qti/node.ts";
-import { integerForm, matchedTextBytes } from "#pantry/qti/limits.ts";
+import { documentStart, Node } from "#pantry/qti/node.ts";
+import { EntryPath, integerForm, matchedTextBytes, PackageName } from "#pantry/qti/limits.ts";
 import { doublePattern, positivePattern, toleranceAttributes } from "#pantry/qti/operators.ts";
-import { Instance } from "#pantry/qti/tests.ts";
+import { Instance, Site } from "#pantry/qti/tests.ts";
 import { attributeTypedKinds } from "#pantry/vocab/terms/expressions.ts";
+import { splicingParents } from "#pantry/vocab/terms/tests.ts";
 import { equalRoundedMode, roundingKinds, roundingModes } from "#pantry/vocab/terms/operators.ts";
 import {
   expressionKinds,
@@ -888,133 +885,224 @@ const toleranceValue = g.check("Equal_tolerance", ToleranceToken, (x) =>
 );
 
 /**
- * Each ranked MathML element beside its node's kind and parent, by its place: its
- * {@link MathRank} row matched with `Node` at its key.
+ * The walk up from each share of a document in no assembly through every element that dominates it
+ * (MathML 3 §4.2.7: "an element dominates its children and, through a `share`, the element its
+ * `src` names"), each step by the share's place, `share`, and the element reached, `at`: the share
+ * itself ({@link ShareTarget}'s, a share that resolves), then each element's parent up to its
+ * document's top-level element, and each share that names an element reached, MathML or not. A
+ * share dominates itself exactly where its target is among them, so the walk keeps within its
+ * document and crosses every element between, an annotation's HTML and the HTML that holds an
+ * `m:math` alike.
  */
-const MathRankNode = g.derived(
-  "MathRankNode",
+const shareWalk = g.query(QtiBase).recursive("ShareWalk", {
+  base: [
+    (r) => {
+      const { package: pkg, path, start } = g.v(ShareTarget, "share");
+
+      return r
+        .match(ShareTarget, { package: pkg, path, start })
+        .find({ at: start, package: pkg, path, share: start });
+    },
+  ],
+  rec: [
+    (r, self) => {
+      const { at, package: pkg, path, share } = g.v(self, "walk");
+      const { parent } = g.v(Node, "reached");
+
+      return r
+        .match(self, { at, package: pkg, path, share })
+        .match(Node, { package: pkg, parent, path, start: at })
+        .where(r.ne(parent, documentStart))
+        .find({ at: parent, package: pkg, path, share });
+    },
+    (r, self) => {
+      const { at, package: pkg, path, share } = g.v(self, "walk");
+      const { start } = g.v(ShareTarget, "naming");
+
+      return r
+        .match(self, { at, package: pkg, path, share })
+        .match(ShareTarget, { package: pkg, path, start, targetStart: at })
+        .find({ at: start, package: pkg, path, share });
+    },
+  ],
+  row: { at: natural, package: PackageName, path: EntryPath, share: natural },
+});
+
+/**
+ * Each element that dominates a share of a document in no assembly beside the share's target, by
+ * the share's place and the element's: the share's {@link shareWalk} and its {@link ShareTarget}
+ * row. `MathML_share_cycle` holds the two apart.
+ */
+const ShareDominator = g.derived(
+  "ShareDominator",
   g.query(QtiBase).rule((r) => {
-    const { package: pkg, path, rank, start } = g.v(MathRank, "ranked");
-    const { kind, parent } = g.v(Node, "node");
+    const { at, package: pkg, path, share } = g.v(shareWalk, "walk");
+    const { targetStart } = g.v(ShareTarget, "target");
 
     return r
-      .match(MathRank, { package: pkg, path, rank, start })
-      .match(Node, { kind, package: pkg, parent, path, start })
-      .find({ kind, package: pkg, parent, path, rank, start });
+      .match(shareWalk, { at, package: pkg, path, share })
+      .match(ShareTarget, { package: pkg, path, start: share, targetStart })
+      .find({ at, package: pkg, path, share, targetStart });
   }),
 );
 
 /**
- * Each ranked MathML element beside its node's kind and its parent's rank, by its place: its
- * {@link MathRank} row, `Node` at its key, and its parent's row.
+ * The walk up from each placed share of an assembly through every element of the assembly's merged
+ * document that dominates it (spec reading `fragment-placement`; MathML 3 §4.2.7), each step by the
+ * share's instance and place, `(shareInstance, share)`, and the element reached, `(instance, path,
+ * at)`: the share itself ({@link PlacedShareTarget}'s, a share the assembly resolves), then each
+ * element's parent in its instance's document; from a top-level element of an instance an include
+ * splices in place (its `Site` under one of `splicingParents`), the include's parent element in the
+ * instance that holds the include; and each placed share that names an element reached, under the
+ * instance it is bound in. The walk keeps within its package, as an assembly does.
  */
-const MathRankStep = g.derived(
-  "MathRankStep",
-  g.query(QtiBase).rule((r) => {
-    const { package: pkg, path, rank, start } = g.v(MathRank, "ranked");
-    const { kind, parent } = g.v(Node, "node");
-    const { rank: parentRank } = g.v(MathRank, "parentRanked");
+const placedShareWalk = g.query(QtiBase).recursive("PlacedShareWalk", {
+  base: [
+    (r) => {
+      const { assembly, instance, package: pkg, path, start } = g.v(PlacedShareTarget, "share");
 
-    return r
-      .match(MathRank, { package: pkg, path, rank, start })
-      .match(Node, { kind, package: pkg, parent, path, start })
-      .match(MathRank, { package: pkg, path, rank: parentRank, start: parent })
-      .find({ kind, package: pkg, parent, parentRank, path, rank, start });
-  }),
-);
+      return r.match(PlacedShareTarget, { assembly, instance, package: pkg, path, start }).find({
+        assembly,
+        at: start,
+        instance,
+        package: pkg,
+        path,
+        share: start,
+        shareInstance: instance,
+      });
+    },
+  ],
+  rec: [
+    (r, self) => {
+      const {
+        assembly,
+        at,
+        instance,
+        package: pkg,
+        path,
+        share,
+        shareInstance,
+      } = g.v(self, "walk");
+      const { parent } = g.v(Node, "reached");
+
+      return r
+        .match(self, { assembly, at, instance, package: pkg, path, share, shareInstance })
+        .match(Node, { package: pkg, parent, path, start: at })
+        .where(r.ne(parent, documentStart))
+        .find({ assembly, at: parent, instance, package: pkg, path, share, shareInstance });
+    },
+    (r, self) => {
+      const {
+        assembly,
+        at,
+        instance,
+        package: pkg,
+        path,
+        share,
+        shareInstance,
+      } = g.v(self, "walk");
+      const { parent: includer, site, siteDocument } = g.v(Instance, "placed");
+      const { parent: holder, parentKind } = g.v(Site, "include");
+
+      return r
+        .match(self, { assembly, at, instance, package: pkg, path, share, shareInstance })
+        .match(Node, { package: pkg, parent: documentStart, path, start: at })
+        .match(Instance, {
+          assembly,
+          document: path,
+          package: pkg,
+          parent: includer,
+          site,
+          siteDocument,
+          start: instance,
+        })
+        .match(Site, { package: pkg, parent: holder, parentKind, path: siteDocument, start: site })
+        .where(r.in(parentKind, splicingParents))
+        .find({
+          assembly,
+          at: holder,
+          instance: includer,
+          package: pkg,
+          path: siteDocument,
+          share,
+          shareInstance,
+        });
+    },
+    (r, self) => {
+      const { assembly, at, instance, package: pkg, share, shareInstance } = g.v(self, "walk");
+      const { instance: namer, path: naming, start } = g.v(PlacedShareTarget, "naming");
+
+      return r
+        .match(self, { assembly, at, instance, package: pkg, share, shareInstance })
+        .match(PlacedShareTarget, {
+          assembly,
+          instance: namer,
+          package: pkg,
+          path: naming,
+          start,
+          targetInstance: instance,
+          targetStart: at,
+        })
+        .find({
+          assembly,
+          at: start,
+          instance: namer,
+          package: pkg,
+          path: naming,
+          share,
+          shareInstance,
+        });
+    },
+  ],
+  row: {
+    assembly: EntryPath,
+    at: natural,
+    instance: natural,
+    package: PackageName,
+    path: EntryPath,
+    share: natural,
+    shareInstance: natural,
+  },
+});
 
 /**
- * Each share of a document in no assembly beside its own rank and its target's, by the share's
- * place: its {@link ShareTarget} row and the two {@link MathRank} rows.
+ * Each element of an assembly that dominates a placed share beside the share's target, by the
+ * share's instance and place and the element's: the share's {@link placedShareWalk} and its
+ * {@link PlacedShareTarget} row. `MathML_share_cycle` holds the two apart.
  */
-const ShareRanks = g.derived(
-  "ShareRanks",
-  g.query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, targetStart } = g.v(ShareTarget, "share");
-    const { rank: shareRank } = g.v(MathRank, "shareRanked");
-    const { rank: targetRank } = g.v(MathRank, "targetRanked");
-
-    return r
-      .match(ShareTarget, { package: pkg, path, start, targetStart })
-      .match(MathRank, { package: pkg, path, rank: shareRank, start })
-      .match(MathRank, { package: pkg, path, rank: targetRank, start: targetStart })
-      .find({ package: pkg, path, shareRank, start, targetRank });
-  }),
-);
-
-/**
- * Each ranked MathML element of an instance beside its node's kind and parent, by its instance and
- * place: its {@link PlacedMathRank} row matched with `Node` at its node's key.
- */
-const PlacedMathRankNode = g.derived(
-  "PlacedMathRankNode",
-  g.query(QtiBase).rule((r) => {
-    const { assembly, instance, package: pkg, path, start } = g.v(PlacedMathRank, "ranked");
-    const { kind, parent } = g.v(Node, "node");
-
-    return r
-      .match(PlacedMathRank, { assembly, instance, package: pkg, path, start })
-      .match(Node, { kind, package: pkg, parent, path, start })
-      .find({ assembly, instance, kind, package: pkg, parent, path, start });
-  }),
-);
-
-/**
- * Each ranked MathML element of an instance beside its node's kind and its parent's rank under the
- * same instance, by its instance and place.
- */
-const PlacedMathRankStep = g.derived(
-  "PlacedMathRankStep",
-  g.query(QtiBase).rule((r) => {
-    const { assembly, instance, package: pkg, path, rank, start } = g.v(PlacedMathRank, "ranked");
-    const { kind, parent } = g.v(Node, "node");
-    const { rank: parentRank } = g.v(PlacedMathRank, "parentRanked");
-
-    return r
-      .match(PlacedMathRank, { assembly, instance, package: pkg, path, rank, start })
-      .match(Node, { kind, package: pkg, parent, path, start })
-      .match(PlacedMathRank, { assembly, instance, package: pkg, rank: parentRank, start: parent })
-      .find({ assembly, instance, kind, package: pkg, parent, parentRank, rank, start });
-  }),
-);
-
-/**
- * Each placed share beside its own rank under its instance and its target's under the target's,
- * by the share's instance and place: its {@link PlacedShareTarget} row and the two
- * {@link PlacedMathRank} rows.
- */
-const PlacedShareRanks = g.derived(
-  "PlacedShareRanks",
+const PlacedShareDominator = g.derived(
+  "PlacedShareDominator",
   g.query(QtiBase).rule((r) => {
     const {
       assembly,
+      at,
       instance,
       package: pkg,
-      start,
-      targetInstance,
-      targetStart,
-    } = g.v(PlacedShareTarget, "share");
-    const { rank: shareRank } = g.v(PlacedMathRank, "shareRanked");
-    const { rank: targetRank } = g.v(PlacedMathRank, "targetRanked");
+      share,
+      shareInstance,
+    } = g.v(placedShareWalk, "walk");
+    const { targetInstance, targetStart } = g.v(PlacedShareTarget, "target");
 
     return r
+      .match(placedShareWalk, { assembly, at, instance, package: pkg, share, shareInstance })
       .match(PlacedShareTarget, {
         assembly,
-        instance,
+        instance: shareInstance,
         package: pkg,
-        start,
+        start: share,
         targetInstance,
         targetStart,
       })
-      .match(PlacedMathRank, { assembly, instance, package: pkg, rank: shareRank, start })
-      .match(PlacedMathRank, {
+      .find({
         assembly,
-        instance: targetInstance,
+        at,
+        instance,
         package: pkg,
-        rank: targetRank,
-        start: targetStart,
-      })
-      .find({ assembly, instance, package: pkg, shareRank, start, targetRank });
+        share,
+        shareInstance,
+        targetInstance,
+        targetStart,
+      });
   }),
 );
 
@@ -1576,10 +1664,10 @@ const operandExpressions = g.select(ExpressionNode, (e) => e.in(e.parentKind, ex
  * {@link ExpressionNode}; and `E1_derived`, each placement's expressions exactly its documents'
  * ({@link PlacedExpressionSite}), the result type each kind derives under each placement, a base
  * value's its literal's, each expression's language its parent's or a rule's root's, every
- * operand's row, each operand's operator and rank its node's, and each ranked MathML element's rank
- * below its parent's; "Equal tolerance" and "Rounding figures" (readings `tolerance` and
- * `rounding-figures`) over {@link ToleranceToken} and {@link RoundingModeFigures};
- * `MathML_share_cycle`, a share's rank above its target's; "MathML arity" (MathML 3 §4.3.4.5 and
+ * operand's row, and each operand's operator and rank its node's; "Equal tolerance" and "Rounding
+ * figures" (readings `tolerance` and `rounding-figures`) over {@link ToleranceToken} and
+ * {@link RoundingModeFigures}; `MathML_share_cycle`, no element that dominates a share its target
+ * ({@link ShareDominator} and {@link PlacedShareDominator}); "MathML arity" (MathML 3 §4.3.4.5 and
  * §4.3.4.6, each operator's class from its §4.4 syntax table): a judged application, one whose
  * every qualifier its head owns, holds at least one argument where its class takes one and a pair
  * of them where it takes two, and at most one argument where its class takes one and one pair where
@@ -1860,33 +1948,6 @@ const expressionLawsByName = {
       g.on(Processing, "package", "path", "start", "language"),
     ),
     g.contained(
-      g.on(
-        g.select(MathRankNode, (m) => m.and([m.ne(m.kind, "m:math"), m.ne(m.start, m.parent)])),
-        "package",
-        "path",
-        "parent",
-      ),
-      g.on(MathRank, "package", "path", "start"),
-    ),
-    g.check("E1_derived", MathRankStep, (m) =>
-      m.or([m.eq(m.kind, "m:math"), m.eq(m.start, m.parent), m.lt(m.rank, m.parentRank)]),
-    ),
-    g.contained(
-      g.on(
-        g.select(PlacedMathRankNode, (m) =>
-          m.and([m.ne(m.kind, "m:math"), m.ne(m.start, m.parent)]),
-        ),
-        "package",
-        "assembly",
-        "instance",
-        "parent",
-      ),
-      g.on(PlacedMathRank, "package", "assembly", "instance", "start"),
-    ),
-    g.check("E1_derived", PlacedMathRankStep, (m) =>
-      m.or([m.eq(m.kind, "m:math"), m.eq(m.start, m.parent), m.lt(m.rank, m.parentRank)]),
-    ),
-    g.contained(
       g.on(innerScopes, "package", "path", "parent", "cell", "received", "inherited"),
       g.on(MathAlignScope, "package", "path", "start", "cell", "passes", "own"),
     ),
@@ -2004,8 +2065,10 @@ const expressionLawsByName = {
     ),
   ]),
   "MathML share cycle": declared("MathML share cycle", [
-    g.check("MathML_share_cycle", ShareRanks, (s) => s.gt(s.shareRank, s.targetRank)),
-    g.check("MathML_share_cycle", PlacedShareRanks, (s) => s.gt(s.shareRank, s.targetRank)),
+    g.check("MathML_share_cycle", ShareDominator, (s) => s.ne(s.at, s.targetStart)),
+    g.check("MathML_share_cycle", PlacedShareDominator, (s) =>
+      s.or([s.ne(s.instance, s.targetInstance), s.ne(s.at, s.targetStart)]),
+    ),
   ]),
   "One base": declared("One base", [
     g.key(g.on(KnownOperandBase, "package", "assembly", "instance", "path", "operator")),
@@ -2062,20 +2125,16 @@ export const expressionOverlayRelations = [
   LeastTwoApply,
   MathActionNode,
   MathOperand,
-  MathRankNode,
-  MathRankStep,
   MostOneArgument,
   MostTwoArgumentPair,
   OperandOf,
   PlacedExpressionNode,
   PlacedExpressionSite,
-  PlacedMathRankNode,
-  PlacedMathRankStep,
-  PlacedShareRanks,
+  PlacedShareDominator,
   ProcessingNode,
   RoundingModeFigures,
   ScopeNode,
-  ShareRanks,
+  ShareDominator,
   ToleranceToken,
 ] as const;
 

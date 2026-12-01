@@ -267,19 +267,10 @@ export const overlayPartsOf = (
     instances: assembled.Instance.values(),
   });
 
-  const documentsByPath = new Map(
-    built.map(({ document }) => [document.ids.path, document] as const),
-  );
   const placedShares = placedShareRowsOf({
     ids: idValues,
     instances: assembled.Instance.values(),
-    nodesOf: (document) => {
-      const read = documentsByPath.get(document);
-
-      return read === undefined ? [] : read.view.rows.nodes;
-    },
     shares: built.flatMap(({ rows }) => [...rows.identity.ShareFragment.values()]),
-    sites: built.flatMap(({ rows }) => [...rows.tests.Site.values()]),
   });
 
   const readingDocuments = built.map(({ document, rows }) =>

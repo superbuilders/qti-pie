@@ -953,6 +953,19 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
         laws: [checkNamed("Attribute", "value_domain")],
         name: "a voice whose languages is und (value domain, reading `ssml-voice-languages`)",
       },
+      {
+        apply: () =>
+          Effect.flatMap(
+            editedSimple("mathml-share-html-holder", [
+              inBody(
+                `<div id="holder"><p>x <m:math xmlns:m="http://www.w3.org/1998/Math/MathML"><m:mrow><m:share src="#holder"/></m:mrow></m:math></p></div>`,
+              ),
+            ]),
+            (dir) => applyEdited(dir, asRead),
+          ),
+        laws: [checkNamed("ShareDominator", "MathML_share_cycle")],
+        name: "a share naming the HTML element that holds its m:math, a cycle through foreign elements (MathML share cycle, MathML 3 §4.2.7: an element may not dominate itself)",
+      },
     ];
 
     for (const { apply, laws, name } of cases) {

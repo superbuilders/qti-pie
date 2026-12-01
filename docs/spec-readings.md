@@ -336,9 +336,8 @@ already cites. A new reading takes a slug no reading bears and stands at the end
    - rows the host states that no statement refutes: a `MathCn` row's empty `typeLexical` or `baseLexical` says the
      attribute is unwritten and nothing refutes it where the node writes one, only a written lexical being proved
      (`cnLaws`, `src/qti/mathml-cn.ts`); a `MathAlignScope` row's existence, its written `dir` and a cell's inherited
-     direction (`alignLaws`, `src/qti/mathml-align.ts`); and a `MathRank` row's rank, of which only the order is proved
-     (`shareLaws`, `src/qti/mathml-share.ts`). A statement over the tree's rows that states each row's existence would
-     lift them;
+     direction (`alignLaws`, `src/qti/mathml-align.ts`). A statement over the tree's rows that states each row's
+     existence would lift them (Amended 2026-12-01: the `MathRank` rows are gone, below);
    - a cell's alignment where the builder and the oracle read the tree differently
      (`src/import/overlays/mathml-align.ts`,
      `contentOfCell` and `placeOfGroup` in `src/test/oracle.ts`): an empty `m:mtd` nested in a cell is a cell of its
@@ -347,9 +346,12 @@ already cites. A new reading takes a slug no reading bears and stands at the end
      compares the raw nearest written `dir`. A non-integer or negative `selection` is refused by the database under
      "MathML maction selection" and the attribute domain, where the oracle skips it, a difference of the law's name
      only;
-   - a `share` cycle that crosses a foreign element between two MathML elements (`annotation-xml`, then a foreign
-     element, then an `m:math`): `MathRank` rows end at the nearest `m:math` (`src/import/overlays/mathml-share.ts`),
-     so the cycle is not followed, where the oracle's "MathML share cycle" follows each child.
+   - formerly, a `share` cycle that crosses a foreign element, as a share naming the HTML element that holds its
+     `m:math` does: the host's `MathRank` rows ended at the nearest `m:math`, so the database did not follow the cycle,
+     where the oracle's "MathML share cycle" follows each child. (Amended 2026-12-01: the database walks up from each
+     share through every element that dominates it, `ShareWalk` and `PlacedShareWalk` in
+     `src/qti/overlay-queries/expression.ts`, MathML or not, and refuses a share its target dominates, as the oracle
+     does; the host writes no rank.)
 
    Every other normative sentence of chapters 2 to 4 is one of the laws above, the content models and value domains of
    the XSD under this reading's edits, or binds a processor rather than a document (§2.3). (Listed 2026-11-06 by
