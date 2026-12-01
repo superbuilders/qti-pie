@@ -12,8 +12,8 @@
  * - **Crowded.** A body that holds an interaction beside the one a case takes has no flow.
  * - **Never throws.** Every short string of markup's significant pieces, in a body and alone, is read
  *   without throwing, and a character reference that names no XML character leaves no flow.
- * - **Linear.** Hostile bodies of every kind that once made a read quadratic are read within a CPU
- *   budget a linear read meets many times over.
+ * - **Linear.** Hostile bodies of every kind that once made a read quadratic are read with work
+ *   linear in their size, counted by the leaf itself (`readWork`), never by a clock.
  *
  * The words are made up for the suite: none is an item of a form.
  *
@@ -24,7 +24,6 @@ import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { array, element } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
-import { cpuMeter } from "@bjornpagen/testing/live";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect, Formatter } from "effect";
 import { boxHolds } from "#plate/test/box.ts";
@@ -35,6 +34,7 @@ import {
   deliveredBodyFlow,
   flowSaysStem,
   interactionSlot,
+  readWork,
   shownItemBody,
   spokenCards,
   stemCatalog,
@@ -667,68 +667,34 @@ const refusedOf = (delivery: (typeof refusedDeliveries)[number]): unknown => ({
 
 /**
  * The sizes a hostile body is read at: a quarter of the largest, and the largest. A read linear in
- * the body spends four times the CPU on the larger; a read quadratic in it, sixteen times. At these
- * sizes even the cheapest kind that reads its whole body spends several milliseconds on the
- * smaller, well above the clock's grain.
+ * the body does four times the work on the larger; a read quadratic in it, sixteen times.
  */
 const hostileSizes = [200_000, 800_000] as const;
 
 /**
- * The CPU readings taken of each size, the least counted.
- */
-const hostileReadings = 5;
-
-/**
- * The most a read of the larger hostile body may cost against the smaller, as a ratio of their CPU.
+ * The most a read of the larger hostile body may work per character against the smaller, as a
+ * ratio of their work per character (the leaf's own count, `readWork`: every iteration of its
+ * loops and every character its scans pass), which no machine's load moves.
  *
  * @limitKind derived
  * @owner this suite (plate/alpha/body-flow/linear)
- * @unit ratio of CPU milliseconds, the larger body's to the smaller's
- * @scope one hostile kind, each size read {@link hostileReadings} times after a read of each to
- *   compile the reader, the least CPU of them counted
- * @derivation A linear read of a body four times as large costs four times as much (ratio 4); a
- *   quadratic one, sixteen. Six is the linear ratio with half again for a collection or a cache
- *   miss that lands in one read and not the other, and still well under the quadratic sixteen, so
- *   the law passes on any machine for a linear read and fails on any machine for a quadratic one.
+ * @unit ratio of work per character, the larger body's to the smaller's
+ * @scope one hostile kind, each size read once
+ * @derivation A linear read works a·n + b, b ≥ 0 (the item around the hostile part), so its work
+ *   per character at four times the size is at most the smaller's (ratio ≤ 1); a quadratic read's
+ *   grows four times (ratio ≈ 4). A quarter again above 1 holds a piece that overshoots its size by
+ *   less than one piece, and stays far under the quadratic 4.
  * @from {@link hostileSizes}
  */
-const linearRatio = 6;
-
-/**
- * The floor under the smaller read's CPU, so a read too fast to time well (a kind the reader stops
- * at once) is held only by {@link hostileCeiling}.
- *
- * @limitKind derived
- * @owner this suite (plate/alpha/body-flow/linear)
- * @unit milliseconds of CPU
- * @scope the smaller body's read of one hostile kind
- * @derivation Below a millisecond a CPU reading is mostly the clock's own grain (Node's
- *   process.cpuUsage counts microseconds, the scheduler's tick is coarser), so a ratio over it says
- *   nothing; one millisecond is where a read's own work dominates the reading.
- */
-const timedFloor = 1;
-
-/**
- * The most CPU a read of the larger hostile body may spend: a backstop that holds the read to
- * seconds, never a verdict on the machine.
- *
- * @limitKind derived
- * @owner this suite (plate/alpha/body-flow/linear)
- * @unit milliseconds of CPU
- * @scope the larger body's read of one hostile kind
- * @derivation A linear read of 800 KB is under a hundred milliseconds on any machine the suites
- *   run on; the quadratic reader this law replaced spent 8.6 s on 200 KB of `<?` (RED a7e115cf),
- *   so minutes on 800 KB. One second separates them with room for a machine ten times slower.
- */
-const hostileCeiling = 1000;
+const linearPerCharacter = 1.25;
 
 /**
  * The kinds of hostile body, each grown to a size of {@link hostileSizes} after one interaction.
  * Broken markup drives the tokenizer: an unclosed instruction, comment, CDATA section or
  * declaration, an open quote, an attribute with no value, a bare ampersand, an unclosed tag, nested
  * blocks, feedback heads and body heads. A CDATA section or declaration that never ends ends the
- * read at once, so those two kinds test only {@link hostileCeiling}. Well-formed markup drives the
- * later passes: many feedback blocks to pair and cut, many said parts whose distinct cards are
+ * read at once, so those two kinds' work is the item's around them alone. Well-formed markup drives
+ * the later passes: many feedback blocks to pair and cut, many said parts whose distinct cards are
  * looked up among as many catalogs, a holder with many cells each saying its own card, many
  * catalogs no part names, many paragraphs each holding a text entry (the inline path), and the
  * stem's recording written in many pieces of text, comments and CDATA.
@@ -1003,7 +969,7 @@ describe("Alpha's body flow", () => {
   );
 
   it.effect(
-    `reads a hostile body of every kind in time linear in its size: ${String(hostileKinds.length)} kinds`,
+    `reads a hostile body of every kind with work linear in its size: ${String(hostileKinds.length)} kinds`,
     (ctx) =>
       searched(
         ctx,
@@ -1018,35 +984,20 @@ describe("Alpha's body flow", () => {
             suite: "plate/alpha/body-flow/linear",
           },
           (kind, c) =>
-            Effect.gen(function* linearRead() {
+            Effect.sync(() => {
               const [smaller, larger] = hostileSizes.map((size) => hostileItemOf(kind, size));
-              const readAll = (item: string): void => {
-                bodyFlow(item);
-                catalogsNamedIn(item);
-                spokenCards(item, new Set([stemCatalog]));
-              };
-              const leastOf = (item: string) =>
-                Effect.gen(function* leastCpu() {
-                  readAll(item);
-                  let least = Number.POSITIVE_INFINITY;
-                  for (let run = 0; run < hostileReadings; run += 1) {
-                    const meter = yield* cpuMeter;
-                    readAll(item);
-                    least = Math.min(least, yield* meter);
-                  }
-                  return least;
-                });
-              const small = yield* leastOf(smaller ?? "");
-              const large = yield* leastOf(larger ?? "");
+              const ids = new Set([stemCatalog]);
+              const perCharacter = (item: string): number => readWork(item, ids) / item.length;
+              const small = perCharacter(smaller ?? "");
+              const large = perCharacter(larger ?? "");
 
               c.note("read");
 
-              assert.isBelow(
-                large / Math.max(small, timedFloor),
-                linearRatio,
-                `CPU of 800 KB over 200 KB of ${kind}: ${String(large)} ms over ${String(small)} ms`,
+              assert.isAtMost(
+                large / small,
+                linearPerCharacter,
+                `work per character of 800 KB over 200 KB of ${kind}: ${String(large)} over ${String(small)}`,
               );
-              assert.isBelow(large, hostileCeiling, `CPU, in ms, for 800 KB of ${kind}`);
             }),
         ),
       ),
