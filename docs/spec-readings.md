@@ -6740,3 +6740,106 @@ C2: the oracle's own reader.)
      while nothing reads a test outcome before it (reading `outcome-once-at-sitting-end`), so the served rubric's
      outcome values are none and no block prints one. This binds the ledger. This is not a case of documents in
      conflict. (Stated 2026-12-01 by lane ISEE-PARTS, car 2, under ISEE-BUILD's ruling of that day.)
+
+292. [`part-time-on-screen`] **A test part's time is its time on screen: the sitting's presence, cut to the part's span,
+     from the part's start, each window counted from its first sign to its last.** The information model says "For
+     qti-assessment-sections, qti-test-parts and whole qti-assessment-tests the time limits relate to the durations of
+     all the item sessions plus any other time spent navigating that part of the test. In other words, the time includes
+     time spent in states where no item is being interacted with, such as dedicated navigation screens" (section 2.8.5,
+     Time Limits). So each part has one clock, which counts a review screen's time as it counts an item's. Time the
+     candidate was away (the tab hidden or closed, the laptop shut, the connection lost) is neither an item session's
+     time nor time spent navigating, and an item's duration excludes "any time the session was in the suspended state"
+     (section 2.2.2.2), so the clock counts only the delivery's presence: the windows of the candidate's signs of
+     presence (the ledger's `Presence`), cut to the part's span. A sign is a beacon, an entry, a resumption, a
+     presentation, a save or an answer, each by one rule (`presenceAt`; the ruling of 2026-12-01); an end is none. A
+     sign within the grace, three seconds, of the sitting's latest sign in the same candidate session grows that window
+     to it; any other sign opens a window of its own, which credits nothing until a later sign within the grace grows
+     it. So what holds today is: a client whose signs (beacons, saves, presentations) are each within the grace of the
+     one before is on screen between them and runs out at its part's limit; a client that signs less often than the
+     grace, a sparse saver that sends no beacon among them, is credited nothing between its signs and never runs out by
+     them. Whether a sign should credit more is ISEE-BUILD's decision (B), put to it 2026-12-01. A window never spans a
+     suspension: laws hold each window's first sign at or after its candidate session's start and its last at or before
+     the session's suspension ("Window in its session"). A sign whose reading the sitting's latest window already
+     reaches adds nothing, so the windows are the signs' in the order they commit; a sign is clamped to its open part's
+     start and its candidate session's, so a sign whose call read the clock before an end or a resumption committed is
+     placed at that part's or session's start, crediting the ended part the call's own time in flight, bounded by its
+     latency and never more than the grace. A sign updates the sitting's latest window and its part clocks in place
+     under the child's exclusive borrow, so a save, a presentation or an answer that overlaps a beacon of its sitting
+     waits for it and adds nothing its window already reaches; none aborts, which is why ISEE-BUILD's decision (A), put
+     to it 2026-12-01, is moot here; the decision itself is still Bjorn's to close. An application's close that began
+     before a beacon committed first, the beacon's reading past the close's stamp, is refused ("Window in its session"):
+     the close sent again is admitted, and no sign is refused for it. The part's span runs from its start (the sitting's
+     first candidate session for its first part, the stop of the part before it for a later one: parts are one sequence,
+     section 5.98) to its stop (`PartStop`): its end, or, where a sign committed before the end read a later instant (a
+     sign is stamped by no clock, so a call that began after the end's may commit before it), that sign, so an end is
+     never refused for a sign before it and no two parts count one microsecond. The ledger stores the sitting's windows
+     by ordinal, its latest by key (`PresenceLatest`), and each part's clock as a fact every sign extends in its one put
+     (`PartClock`, its banked time and its current stretch, and `PartStretch`, each earlier stretch, each naming its
+     window; a part that started and ended between two signs gets its one stretch from the sign after it). Laws hold the
+     clock equal to that definition (`OnScreenTime`) up to the part's limit, and its run-out to the definition's
+     (`OnScreenRunOut`) always: each stretch is exactly its window's cut to the part, the stretches' windows run in turn
+     from the part's anchor (the latest window at its start) to the latest, and no window credits the part outside them
+     ("Clock on screen", "Windows in turn", "Latest window", "Stretches in turn", "Banked time"). A part whose time ran
+     out banks no further stretch, so past its limit its counted time stays at the limit while the definition grows.
+     Every law over a sitting's windows and stretches is a containment of fields each row stores of the one before it,
+     or a check of one row, so every sign and every law over them is a few key probes whatever the sitting's history,
+     and a read of a part's clock one probe. This binds the ledger and every delivery over it. This is not a case of
+     documents in conflict. (Stated 2026-11-30 by lane ISEE-PARTS, car 1; restated 2026-12-01.)
+
+293. [`root-limit-multi-part`] **This runtime does not deliver a `qti-time-limits` on the root of a test of several
+     parts; it times such a test on its parts.** The information model admits time limits on a test, a part, a section
+     and an item ref (Table 7.40, "Parents: AssessmentItemRef, AssessmentSection, AssessmentTest, TestPart"), and a
+     whole test's limit relates to "the durations of all the item sessions plus any other time spent navigating that
+     part of the test" (section 2.8.5). The Implementation Guide, section 5.2.4 (Additional Testing Time), says of
+     extended time: "In the case of an assessment with one or more TestPart(s), you can specify the additional time to
+     each part. For example, if the assessment has two parts, both limited to 30 minutes each, you may apply 30 minutes
+     of additional testing to each part for a total of 60 minutes. If you scope the time to the assessment level, the
+     time will be evenly split between the parts. How the time is split is at the discretion of the delivery system.
+     There may be cases where parts have unequal amounts of effort, and the additional time may divide proportionally."
+     So QTI does define a root limit over several parts, and leaves the split of its extension to the delivery system.
+     This runtime implements no split and no second clock over a whole test: that is this runtime's own scope limit, not
+     a reading of QTI. It delivers a multi-part test's limits on its parts alone (`DeliveredTest`), and a test of one
+     part's root limit times that part, the same span. pantry admits the test, which is valid QTI; the ledger does not
+     open it, and a runtime that implements the split lifts the limit. This binds the ledger. This is not a case of
+     documents in conflict. (Stated 2026-11-30 by lane ISEE-PARTS, car 1; restated 2026-12-01.)
+
+294. [`applied-limit-at-take`] **A timed part's applied limit is the application's, stated at the take by AfA PNP 3.0's
+     one function, never restated in SQL.** "Note that the durations may be changed depending on the relevant
+     accessibility values in the Personal Needs & Preferences settings for the learner" (section 2.8.5): the limit a
+     part applies is its `max-time` with the candidate's additional testing time, which AfA PNP 3.0 states (Table 5.6,
+     AdditionalTestingTime, whose options "Only one of the available options can be selected", among them `unlimited`).
+     The application computes it with `@qti-pie/afa-pnp`'s one function, `maxTimeWithAdditionalTime` (reading
+     `afa-pnp-additional-time`), and writes it at the take, a `PartBudget` of whole microseconds, the ceiling of the
+     seconds it computes (the least microsecond at or above them: the nearest may lie below a fractional `max-time`), or
+     a `PartUnlimited`, one of the two for every timed part of the sitting ("Timed part budgeted", "One budget a part"),
+     never below the part's `max-time` ("Budget never below its limit": additional time is time "the user will be
+     allowed" beyond it, Table 4.1.20). The ledger reads the stated limit and computes no multiplier of its own, so the
+     formula has one statement. This binds the ledger and every application over it. This is not a case of documents in
+     conflict. (Stated 2026-11-30 by lane ISEE-PARTS, car 1.)
+
+295. [`end-by-time-derived`] **A timed part ends by time the moment its counted time reaches its applied limit, a fact
+     derived at read, written by no timer.** "This is the maximum duration, in seconds, allocated to the test" (Table
+     7.40.2), and "The allow-late-submission attribute regulates whether a candidate's response that is beyond the
+     max-time should still be accepted", `Default = "false".` (Table 7.40.3). So the part's run-out is the instant its
+     clock (reading `part-time-on-screen`) reaches its limit, `PartRunOut`, one probe of its clock, and a part ended at
+     or after it ended by time, whoever wrote its end: an end's writer is the candidate or the delivery's "expected
+     event" (section 2.5, `PartEnd.by`), and "by time" is never stored. The attribute is each `qti-time-limits`
+     element's, so late submission is each part's: the time limits whose `max-time` times the part (its own, or, in a
+     test of one part, its test's) decide (`LatePart`). Unless they allow it, a response to a member of the part that
+     arrives, by the database's stamp, past the run-out and the in-flight grace is refused ("Response in time"), and so
+     is a presentation of one ("Presented in time"): the clock learns of the run-out at the first sign past it, at most
+     the presence grace later, so a presentation is held to the same grace as a response, and none made before the
+     run-out was known is refused when it becomes known. A clock that ran out banks no further stretch, so its run-out
+     stands where it was first known. A resumption into a part whose time ran out opens a candidate session and presents
+     nothing of the part, so the application ends it (its end is the end by time) and the sitting goes on or ends: a
+     sitting suspended past its run-out is never wedged. This binds the ledger and every delivery over it. This is not a
+     case of documents in conflict. (Stated 2026-11-30 by lane ISEE-PARTS, car 1; restated 2026-12-01.)
+
+296. [`max-time-zero`] **A `max-time` of 0, a limit of no time, is not delivered.** `max-time` is a `NonNegativeDouble`
+     (Table 7.40.2), so 0 is valid QTI, and pantry admits it. This runtime reads a part limited to no time (its
+     inference, which QTI does not state) as one that ends the moment it starts, before its first beacon can count
+     anything, and its run-out (reading `end-by-time-derived`, the instant counted time reaches the limit) would precede
+     every sign that the candidate was there. This runtime reads a run-out only of a positive limit, so it does not open
+     a test that states `max-time="0"` on its root or a part (`DeliveredTest`). A `max-time` in `xs:duration` form
+     (`PT20M`) is no `NonNegativeDouble` and is refused at import. This binds pantry and the ledger. This is not a case
+     of documents in conflict. (Stated 2026-11-30 by lane ISEE-PARTS, car 1.)

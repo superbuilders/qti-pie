@@ -96,3 +96,19 @@ export const onMovedClock = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
 
     return yield* Effect.provide(effect, layer);
   });
+
+/**
+ * `effect` over the moved clock on a session of its own: the moved login's database layer built
+ * for it alone, never the memoized one of the search around it (`local`, a memo map of its own),
+ * and released when it ends, so its one connection closes and its backend exits, which reports
+ * every statistic the session's transactions kept (PostgreSQL's `pgstat_shutdown_hook`, a forced
+ * flush): the session a measured call needs (`#ledger/test/scanned-rows.ts` callTuplesOf).
+ *
+ * @param effect - The calls, each of whose cases opens the moved login's role.
+ */
+export const onOwnSession = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.gen(function* ownSession() {
+    const { layer } = yield* (yield* MovedSuite).moved;
+
+    return yield* Effect.provide(effect, layer, { local: true });
+  });

@@ -13,12 +13,14 @@
  * through the test runtime's own programs (`sittingProgramsOf`); answers it, presents across its
  * parts and ends its parts graded in TypeScript, each a clocked read (`answerInputs` with
  * `moveInputs`, `moveInputs`, `endInputs`) and one graded write (`answerGraded`, `presentGraded`,
- * `endPartGraded`); records an evaluator's replies, feedbacks and declines with the
- * completion of what they answer (`evaluationInputs`, the stored reads a pending grade was computed
- * from, and `evaluationGraded`), each of which `#ledger/test/graded-calls.ts` composes around the
- * pure grade; and reads the Delivery relations the suite holds to its table, one child's at a
- * time. Its presence role beacons and pauses on the database's clock and writes a presence window
- * as host rows ({@link presenceWorkload}).
+ * `endPartGraded`); records an evaluator's replies, feedbacks and declines with the completion of
+ * what they answer (`evaluationInputs`, the stored reads a pending grade was computed from, and
+ * `evaluationGraded`), each of which `#ledger/test/graded-calls.ts` composes around the pure grade;
+ * takes a timed sitting with the applied limits the call gives (`takeTimed`), as an application's
+ * level writes them at the take; and reads the Delivery relations the suite holds to its table, its
+ * parts' clocks (`partClockOf`) beside their definition (`OnScreenTime`, `OnScreenRunOut`), one
+ * child's at a time. Its presence role beacons and pauses on the database's clock and writes a
+ * presence window as host rows ({@link presenceWorkload}).
  *
  * @module
  */
@@ -46,9 +48,9 @@ import {
   itemAnswerGradedOf,
   presentGradedOf,
 } from "#ledger/grading/writes.ts";
-import { LearnerId, SittingKey } from "#ledger/keys.ts";
+import { LearnerId, SittingKey, toSittingKey } from "#ledger/keys.ts";
 import { ledgerOf, sessionWrites } from "#ledger/ledger.ts";
-import { microsKey, Moment, readingKey } from "#ledger/sittings.ts";
+import { Moment, Reading, readingKey } from "#ledger/sittings.ts";
 import type { GraderVersion } from "#ledger/registry/contract.ts";
 import { registryOf } from "#ledger/registry/levels.ts";
 import { customOperators } from "#ledger/registry/operators.ts";
@@ -56,8 +58,9 @@ import { sessionControlOf } from "#ledger/session-control.ts";
 import { presenceWrites, sittingProgramsOf, sittingWrites } from "#ledger/sitting-programs.ts";
 import { publicationWrites, publishWriteOf } from "#ledger/publication.ts";
 import { attemptRowsOf } from "#ledger/attempt-rows.ts";
+import { partClockOf } from "#ledger/part-clock.ts";
 import { savedRowsOf } from "#ledger/saved-rows.ts";
-import { sittingHeading, takenHeading } from "#ledger/sitting-queries.ts";
+import { takenHeading } from "#ledger/sitting-queries.ts";
 import { itemRowsOf, testRowsOf } from "#ledger/served-reads.ts";
 
 /**
@@ -108,6 +111,8 @@ const {
   ItemSessionStatus,
   LastPresence,
   MemberPlace,
+  OnScreenRunOut,
+  OnScreenTime,
   Package,
   PendingApplication,
   Presence,
@@ -120,12 +125,11 @@ const {
   SnapshotMultiple,
   SnapshotSingle,
   SubmittedSave,
-  TestBudget,
   TestOutcomeRun,
   TestOutcomeSingle,
+  TestPart,
   TestPresented,
   TestSession,
-  TestVisit,
   UnendedSitting,
 } = ResultLevel.relations;
 
@@ -134,7 +138,7 @@ const {
  * exports it in (pantry's `authorWrites` and the ledger's `*Writes`): a package's relations with
  * its verdicts, an item session's, the evaluations and a person's value, the take's values,
  * grading's, what settling a sitting writes, and what the test runtime's programs write of a
- * sitting. The presence window is {@link PresenceRunner}'s.
+ * sitting, its signs of presence among them.
  */
 const Suite = g.role(ResultLevel, "result_runner", g.wholeEntriesOf(ResultLevel), {
   insert: [
@@ -157,9 +161,9 @@ const Suite = g.role(ResultLevel, "result_runner", g.wholeEntriesOf(ResultLevel)
 
 /**
  * The suite's presence role, a role of its own: every relation to read, and the ledger's presence
- * grants alone (`presenceWrites`), the beacon's window and a pause's suspension. An insert into
- * Presence, whose key holds a span, has no READ COMMITTED form, so this role runs SERIALIZABLE;
- * {@link Suite} holds every other write.
+ * grants alone (`presenceWrites`), the beacon's window and clocks and a pause's suspension, each
+ * put under the child's exclusive borrow, as {@link Suite}'s entries, starts, saves and
+ * presentations, signs of presence too, put them.
  */
 const PresenceRunner = g.role(
   ResultLevel,
@@ -182,31 +186,12 @@ const namedSitting = g
   .rule((r) => r.find({ child: r.param("child", LearnerId), stage: r.param("stage", SittingKey) }));
 
 /**
- * A timed sitting's first budget, `remaining`, beside its start: what an application's level
- * writes from its applied limit (edullm's `firstBudget`), here the call's.
+ * A timed sitting's applied limits, as host rows: each timed part's `PartBudget` or
+ * `PartUnlimited`, what an application's level writes at the take, computed with AfA PNP 3.0's one
+ * function (`@qti-pie/afa-pnp/time.ts` maxTimeWithAdditionalTime), here the call's, which the
+ * suite computes with the same function.
  */
-const firstBudget = g.ChangeSet.empty(ResultLevel).insert(
-  TestBudget,
-  g.query(ResultLevel).rule((r) => {
-    const sittings = r.relation("sittings", sittingHeading);
-    const { child, stage } = g.v(sittings, "budgetedSitting");
-
-    return r
-      .match(sittings, { child, stage })
-      .match(TestSession, { child, stage })
-      .where(r.not(TestVisit, { child, stage }))
-      .find({
-        child,
-        k: 0n,
-        remaining: g.Type.cast(
-          r.param("remaining", g.numeric(20, 0)),
-          TestBudget.fields.remaining,
-          microsKey,
-        ),
-        stage,
-      });
-  }),
-);
+const budgetFacts = g.ChangeSet.empty(ResultLevel).insertAll({ PartBudget: [], PartUnlimited: [] });
 
 /**
  * The sitting a call names as an application's decision makes one, by its key, its test and its
@@ -526,17 +511,34 @@ const durationsOf = g.query(ResultLevel).rule((r) => {
 });
 
 /**
- * The child's sittings' presence windows (`Presence`), each by its sitting and its ends, half-open
- * in microseconds on the database's clock.
+ * The child's sittings' presence windows (`Presence`), each by its sitting, its ordinal and its
+ * ends, half-open in microseconds on the database's clock, with its candidate session, that
+ * session's start and what it holds of the window before it.
  */
 const windowsOf = g.query(ResultLevel).rule((r) => {
-  const { stage, during } = g.v(Presence, "window");
+  const { began, stage, during, k, n, priorEnd, priorK } = g.v(Presence, "window");
 
-  return r.match(Presence, { child: r.param("child", LearnerId), during, stage }).find({
-    from: g.Range.lower(during, Moment),
-    stage,
-    to: g.Range.upper(during, Moment),
-  });
+  return r
+    .match(Presence, {
+      began,
+      child: r.param("child", LearnerId),
+      during,
+      k,
+      n,
+      priorEnd,
+      priorK,
+      stage,
+    })
+    .find({
+      began,
+      from: g.Range.lower(during, Moment),
+      k,
+      n,
+      priorEnd,
+      priorK,
+      stage,
+      to: g.Range.upper(during, Moment),
+    });
 });
 
 /**
@@ -568,6 +570,28 @@ const lastPresencesOf = g.query(ResultLevel).rule((r) => {
 const windowFacts = g.ChangeSet.empty(ResultLevel).insert(Presence, []);
 
 /**
+ * A part clock as host rows, written as no sign of presence writes one: its current stretch
+ * (`PartClock`, a put), an earlier stretch (`PartStretch`), a window (`Presence`) and the latest
+ * windows, each a fact the clock's laws judge ("Clock on screen", "Banked time", "Stretches in
+ * turn", "Windows in turn", "Latest window", "Rolled below its budget").
+ */
+const clockFacts = g.ChangeSet.empty(ResultLevel)
+  .put(ResultLevel.relations.PartClock, [])
+  .insert(ResultLevel.relations.PartStretch, [])
+  .put(Presence, [])
+  .put(ResultLevel.relations.PresenceLatest, [])
+  .put(ResultLevel.relations.PresenceSessionLast, []);
+
+/**
+ * A part's end as host rows, written as no end writes one: an end at a window its statement did not
+ * read, which "End at a window" judges, at the moment of the sitting the same statement stamps
+ * (`TestMoment`).
+ */
+const endFacts = g.ChangeSet.empty(ResultLevel)
+  .insert(ResultLevel.relations.TestMoment, [])
+  .insert(ResultLevel.relations.PartEnd, []);
+
+/**
  * An application's decision of an item stage as host rows, as its decision writes them
  * (`sessionWrites`): the stage of one item (`ItemStage`) and the control it states beside it
  * (`StageControl`).
@@ -583,14 +607,99 @@ const stageFacts = g.ChangeSet.empty(ResultLevel)
 const itemAnswerInputs = g.clocked(itemAnswerInputsOf(ResultLevel), { readAt: "micros" });
 
 /**
- * The child's sittings' candidate session budgets (`TestBudget`), each by its sitting and place.
+ * The parts of the sitting a call names with their clocks, as every application reads them every
+ * second (`#ledger/part-clock.ts` partClockOf).
  */
-const budgetsOf = g.query(ResultLevel).rule((r) => {
-  const { stage, k, remaining } = g.v(TestBudget, "budgetRow");
+const partClocksOf = g
+  .query(ResultLevel)
+  .rule((r) => r.find({ child: r.param("child", LearnerId), stage: r.param("stage", SittingKey) }))
+  .attach("parts", partClockOf(ResultLevel), "array");
+
+/**
+ * The child's first sitting, by the child alone: what the reads the suite counts the rows of bind
+ * as their `sittings`.
+ */
+const childSitting = g.query(ResultLevel).rule((r) =>
+  r.find({
+    child: r.param("child", LearnerId),
+    stage: g.Type.literal(SittingKey, toSittingKey(1n)),
+  }),
+);
+
+/**
+ * What a sign of presence reads of the child's first sitting at the database's instant, the
+ * clocks it moves by the window it puts (`#ledger/sitting-programs.ts` presenceClocks, which reads
+ * signWindows), one statement: the read the suite counts the rows of, the one every sign, a
+ * beacon's and a save's alike, makes before it writes.
+ */
+const childSignOf = g.clocked(
+  g.query(ResultLevel).rule((r) => {
+    const clocks = sittingPrograms.presenceClocks.bind({
+      now: r.param("now", Reading),
+      sittings: childSitting.bind({ child: r.param("child", LearnerId) }),
+    });
+    const { banked, child, during, n, part, stage, window } = g.v(clocks, "signClock");
+
+    return r
+      .match(clocks, { banked, child, during, n, part, stage, window })
+      .find({ banked, child, during, n, part, stage, window });
+  }),
+  { now: "micros" },
+  { now: readingKey },
+);
+
+/**
+ * The parts of the child's sittings with their clocks ({@link partClocksOf}), by the child alone,
+ * the read the suite counts the rows of.
+ */
+const childPartClocksOf = g
+  .query(ResultLevel)
+  .rule((r) =>
+    r.find({
+      child: r.param("child", LearnerId),
+      stage: g.Type.literal(SittingKey, toSittingKey(1n)),
+    }),
+  )
+  .attach("parts", partClockOf(ResultLevel), "array");
+
+/**
+ * The parts of the test the call names (`TestPart`), each by its identifier with its element's
+ * place, the key a part's applied limit is stated at (`PartBudget`).
+ */
+const testPartsOf = g.query(ResultLevel).rule((r) => {
+  const { part, start } = g.v(TestPart, "testPart");
 
   return r
-    .match(TestBudget, { child: r.param("child", LearnerId), k, remaining, stage })
-    .find({ k, remaining, stage });
+    .match(TestPart, {
+      package: r.param("package", PackageName),
+      part,
+      path: r.param("path", TestSession.fields.path),
+      start,
+    })
+    .find({ part, start });
+});
+
+/**
+ * The child's parts' on-screen time by its definition (`OnScreenTime`), linear in the sitting's
+ * windows, which the stored clock is held equal to.
+ */
+const onScreenTimesOf = g.query(ResultLevel).rule((r) => {
+  const { stage, part, micros } = g.v(OnScreenTime, "onScreen");
+
+  return r
+    .match(OnScreenTime, { child: r.param("child", LearnerId), micros, part, stage })
+    .find({ micros, part, stage });
+});
+
+/**
+ * The child's parts' run-outs by their definition (`OnScreenRunOut`).
+ */
+const onScreenRunOutsOf = g.query(ResultLevel).rule((r) => {
+  const { stage, part, at } = g.v(OnScreenRunOut, "onScreenRunOut");
+
+  return r
+    .match(OnScreenRunOut, { at, child: r.param("child", LearnerId), part, stage })
+    .find({ at, part, stage });
 });
 
 /**
@@ -806,22 +915,29 @@ const endPartUnfinal = endPartStrataOf(ResultLevel).bind({ sittings: namedSittin
  * A presentation's write, graded: the presentation of the member the call names and the ends of
  * every part it leaves, over the sitting the call names.
  */
-const presentGraded = presentGradedOf(ResultLevel).bind({ sittings: namedSitting });
+const presentGraded = g.clocked(
+  presentGradedOf(ResultLevel).bind({ sittings: namedSitting }),
+  { now: "micros" },
+  { now: readingKey },
+);
 
 /**
  * A start at the member the call names.
  */
-const startTest = namedStart.bind({ sittings: namedSitting });
-
-/**
- * A timed start, with the first budget the call gives.
- */
-const startTimedTest = g.ChangeSet.union(namedStart, firstBudget).bind({ sittings: namedSitting });
+const startTest = g.clocked(
+  namedStart.bind({ sittings: namedSitting }),
+  { now: "micros" },
+  { now: readingKey },
+);
 
 /**
  * A resumption at the member the call names.
  */
-const resumeTest = namedResume.bind({ sittings: namedSitting });
+const resumeTest = g.clocked(
+  namedResume.bind({ sittings: namedSitting }),
+  { now: "micros" },
+  { now: readingKey },
+);
 
 /**
  * A pause: a beacon, then a suspension, in one transaction, on the database's clock.
@@ -837,7 +953,11 @@ const pauseTest = g.clocked(
 /**
  * A save of the member the call names.
  */
-const saveTestItem = sittingPrograms.saveTestItem.bind({ sittings: namedSitting });
+const saveTestItem = g.clocked(
+  sittingPrograms.saveTestItem.bind({ sittings: namedSitting }),
+  { now: "micros" },
+  { now: readingKey },
+);
 
 /**
  * The suspension of the sitting the call names.
@@ -850,11 +970,23 @@ const suspendTest = sittingPrograms.suspendTest.bind({ sittings: namedSitting })
 const takeSitting = sittingPrograms.take.bind({ taken: namedTaken });
 
 /**
- * The presence role's workload: the beacon, the pause and a window written as host rows, each an
- * insert into Presence. The login's own, and compiled for a moved clock beside
- * {@link clockedWorkload} (`#ledger/test/result-clock.ts`).
+ * The test runtime's own take of the sitting the call names, with its timed parts' applied limits
+ * as host rows ({@link budgetFacts}), in the take's one transaction, as an application's take
+ * writes them.
  */
-export const presenceWorkload = g.workload(PresenceRunner, { beaconTest, pauseTest, windowFacts });
+const takeTimed = g.ChangeSet.union(sittingPrograms.take, budgetFacts).bind({ taken: namedTaken });
+
+/**
+ * The presence role's workload: the beacon, the pause and a window written as host rows, each an
+ * insert into Presence. The login's own, compiled with it for a moved clock
+ * (`#ledger/test/result-clock.ts`).
+ */
+export const presenceWorkload = g.workload(PresenceRunner, {
+  beaconTest,
+  clockFacts,
+  pauseTest,
+  windowFacts,
+});
 
 /**
  * The suite's login, `result_suite`, acting as two roles: `result_runner`, and `presence_runner`,
@@ -864,17 +996,23 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
   workload: [
     g.workload(Suite, {
       answerEnding,
-      answerGraded: answerGradedOf(ResultLevel).bind({ sittings: namedSitting }),
+      answerGraded: g.clocked(
+        answerGradedOf(ResultLevel).bind({ sittings: namedSitting }),
+        { now: "micros" },
+        { now: readingKey },
+      ),
       answerInputs,
       applicationsOf,
       attemptsOf,
       awaitingEvaluationsOf,
-      budgetsOf,
+      childPartClocksOf,
+      childSignOf,
       completionsOf,
       creditsOf,
       deliveredTestsOf,
       drawsOf,
       durationsOf,
+      endFacts,
       endInputs,
       endPartGraded,
       endPartUnfinal,
@@ -888,13 +1026,20 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
       maximaOf,
       moveEnding,
       moveInputs,
+      onScreenRunOutsOf,
+      onScreenTimesOf,
       operandsOf,
+      partClocksOf,
       placesOf,
       presentGraded,
       presentTimesOf,
       presentationsOf,
       publish: publishWriteOf(ResultLevel),
-      resumeLastTest: lastResume.bind({ sittings: namedSitting }),
+      resumeLastTest: g.clocked(
+        lastResume.bind({ sittings: namedSitting }),
+        { now: "micros" },
+        { now: readingKey },
+      ),
       resumeTest,
       reviewOf,
       saveTestItem,
@@ -906,15 +1051,20 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
       snapshotMultiplesOf,
       snapshotSinglesOf,
       stageFacts,
-      startFirstTest: firstStart.bind({ sittings: namedSitting }),
+      startFirstTest: g.clocked(
+        firstStart.bind({ sittings: namedSitting }),
+        { now: "micros" },
+        { now: readingKey },
+      ),
       startTest,
-      startTimedTest,
       statusesOf,
       submittedSavesOf,
       suspendTest,
       takeGuarded: sittingPrograms.take.bind({ taken: guardedTaken }),
       takeSitting,
+      takeTimed,
       testOutcomeSinglesOf,
+      testPartsOf,
       testRunsOf,
       windowsOf,
     }),

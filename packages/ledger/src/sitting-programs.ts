@@ -14,27 +14,34 @@
  *   takeItem), under the seed it draws from the sitting's decision seed, and nothing of it is
  *   stored. The application binds `taken` to its query of what its decision wrote, in the stratum
  *   after it, its guard in that query (`ChangeSet.sequence(appDecide, take.bind({ taken: appTaken
- *   }))`).
- * - `startTest`, `resumeTest` { sittings, entries }: a sitting's candidate session (§1.5, §2.2.1),
- *   presenting the member its entry names by its item document, the application binding `entries`
- *   to the entries its call makes (`firstEntries`, the member its sitting places first;
+ *   }))`). Every program below that the candidate's screen makes (a start, a resumption, a
+ *   presentation, a save, an answer) is also a sign of presence at `now`, the database's clock
+ *   (each served `clocked(…, { now: "micros" })`), one rule for every sign, the beacon's
+ *   (`presenceAt`; QTI 3.0.1 §2.8.5: a part's time is "the durations of all the item sessions plus
+ *   any other time spent navigating that part of the test"; the ruling of 2026-12-01), so a client
+ *   that saves and sends no beacon is on screen as one that beacons, and its part runs out at its
+ *   `max-time`.
+ * - `startTest`, `resumeTest` { sittings, entries, now }: a sitting's candidate session (§1.5,
+ *   §2.2.1), presenting the member its entry names by its item document, the application binding
+ *   `entries` to the entries its call makes (`firstEntries`, the member its sitting places first;
  *   `lastEntries`, where its candidate left it; `namedEntries`, the member a call names by its item
  *   ref's identifier): in a nonlinear part "the candidate is free to navigate to any item in the
  *   test at any time" (the overview, from TestPart's `navigation-mode`, Table 5.159.4), and in a
  *   linear part the delivery level's laws hold it to the member order ("Linear in order", "Linear
  *   never back") and, in an individual part, to the member the candidate is on ("In turn"). A start
- *   opens a sitting never entered, its first session (`k` 0), and a timed start's budget is the
- *   application's applied limit, which it unions in; a resumption opens a suspended sitting's next,
- *   its `k` the count of the sessions before it, with what the suspended session left
- *   (`NextBudget`) as a timed sitting's budget. They are two writes, each its own statement, so a
- *   start never plans a resumption's budget and a resumption never plans a start. Each answers the
- *   member it presented (`entered`), so the application's first show of it presents it no second
- *   time.
- * - `presentItem` { sittings, item }: the candidate moves to the member whose item ref is `item`,
- *   ending every part the move leaves: the first stratum of the graded presentation
+ *   opens a sitting never entered, its first session (`k` 0), which starts its first part's clock;
+ *   a resumption opens a suspended sitting's next, its `k` the count of the sessions before it. A
+ *   timed part's applied limit is the application's, stated at the take (`PartBudget`), and its
+ *   clock reads its presence alone (`presenceAt`). A resumption into a part whose time ran out
+ *   presents nothing of it, so the application ends it. They are two writes, each its own
+ *   statement, so a start never plans a resumption and a resumption never plans a start. Each
+ *   answers the member it presented (`entered`), so the application's first show of it presents it
+ *   no second time.
+ * - `presentItem` { sittings, item, now }: the candidate moves to the member whose item ref is
+ *   `item`, ending every part the move leaves: the first stratum of the graded presentation
  *   (`#ledger/grading/writes.ts` presentGradedOf), every presentation's one path, never served
  *   alone, since a part it ends is closed and graded in that write ("Ended on a read").
- * - `saveTestItem` { sittings, item, given, …values }: a response given and not submitted, QTI's
+ * - `saveTestItem` { sittings, item, given, now, …values }: a response given and not submitted, QTI's
  *   suspended values (§2.2.4). Its values are four lists, one a cardinality, each row a cell
  *   (`QtiValue`) with its variable and where it stands: `singles` { variable, value }, `multiples`
  *   { variable, value, count }, each distinct value once, `ordereds` { variable, place, value } and
@@ -43,20 +50,22 @@
  *   part's attempt (Table 7.19.1: one attempt for a non-adaptive item, any number for an item ref
  *   whose `max-attempts` is 0) with its values, and the member `next` names presented where it
  *   names one: the rows of an answer and of a skip, which the graded answer write
- *   (`#ledger/grading/writes.ts` answerGradedOf) writes once its TypeScript grade admitted it.
+ *   (`#ledger/grading/writes.ts` answerGradedOf) writes once its TypeScript grade admitted it, with
+ *   its sign of presence at `now`.
  * - `beaconTest` { sittings, now }: the open candidate session's presence beacon at `now`, the
  *   database's clock (served `clocked(…, { now: "micros" })`), the application's sign that its
- *   candidate is there: one put of the sitting's presence window, grown or opened (`Presence`),
- *   which the session's time is charged up to (`#delivery.ts`, H10) and time credit is read from,
- *   served through a role of its own ({@link presenceWrites}).
+ *   candidate is there: a sign of presence alone (`presenceAt`), one put of the sitting's presence
+ *   window, grown or opened (`Presence`), and of its part clocks, which the session's time is
+ *   charged up to (`#delivery.ts`, H10) and time credit is read from.
  * - `suspendTest` { sittings }: the open candidate session suspended. A pause the candidate makes is
- *   `beaconTest`, then `suspendTest`, in one transaction, charged to the pause, served through the
- *   presence role ({@link presenceWrites}); an application that finds a session abandoned suspends
- *   it alone, charged to its last sign of presence.
- * - `endPart` { sittings, part }: every part of the sitting's test through the part `part` names (its
- *   `qti-test-part` identifier) that has not ended, ended in order at one instant (`PartEnd`): the
- *   candidate's submission of a part, or a forced end through the test's last part. The end of the
- *   last part is the sitting's (`SittingEnd`). A move into a later part (`presentItem`,
+ *   `beaconTest`, then `suspendTest`, in one transaction, charged to the pause; an application that
+ *   finds a session abandoned suspends it alone, charged to its last sign of presence.
+ * - `endPart` { sittings, part, by }: every part of the sitting's test through the part `part` names
+ *   (its `qti-test-part` identifier) that has not ended, ended in order at one instant (`PartEnd`),
+ *   by `by`: `candidate`, the candidate's submission of a part, or `event`, the delivery's
+ *   "expected event" (§2.5), an administration's end through the test's last part. A part whose
+ *   time ran out ends by time whoever closes it (`#delivery.ts` PartRunOut). The end of the last
+ *   part is the sitting's (`SittingEnd`). A move into a later part (`presentItem`,
  *   `answerTestItem`, `skipTestItem` with `next`) ends every part it leaves itself, at its instant:
  *   parts are one sequence (§5.98), with nothing between them. No part's end is ever stored
  *   ungraded ("Ended on a read"): each program that may end a part is written only inside a graded
@@ -68,15 +77,14 @@
  * its own query of the sittings it may act on, edullm's the authenticated child's, so a sitting it
  * names nothing of is unreachable, and every rule matches each with its test session. An item is
  * named by its `qti-assessment-item-ref`'s identifier, resolved through the sitting's test to its
- * document and item session; a candidate session's `k` is read in
- * the statement, never passed. A move of a sitting's candidate sessions (entering, presenting,
- * suspending, ending) whose sitting is not in the state it needs writes nothing and answers
- * `unchanged`: a second tab, a double start. A response is the delivery level's to judge: one
- * outside a candidate session, or arriving past its time and the in-flight grace, is refused,
- * naming "Inside a candidate session" or "Response in time" (`#delivery.ts`), whoever writes it.
- * Each program reads back what it wrote, and `standing`, each of its sittings' standing after it
- * (`#ledger/sitting-queries.ts` sittingStandingOf), so a caller maps an `unchanged` outcome in the
- * call's own transaction.
+ * document and item session; a candidate session's `k` is read in the statement, never passed. A
+ * move of a sitting's candidate sessions (entering, presenting, suspending, ending) whose sitting
+ * is not in the state it needs writes nothing and answers `unchanged`: a second tab, a double
+ * start. A response is the delivery level's to judge: one outside a candidate session, or arriving
+ * past its part's run-out and the in-flight grace, is refused, naming "Inside a candidate session"
+ * or "Response in time" (`#delivery.ts`), whoever writes it. Each program reads back what it wrote,
+ * and `standing`, each of its sittings' standing after it (`#ledger/sitting-queries.ts`
+ * sittingStandingOf), so a caller maps an `unchanged` outcome in the call's own transaction.
  *
  * Builders over the delivery level, grizzle's design for a library's programs (`ChangeSet.over`):
  * each builds its program over the level below every application's role and is taken over the
@@ -88,8 +96,8 @@
  *
  * Instants are microseconds on the database's clock, which stamps every row these programs write;
  * `given` is the browser's reading, recorded beside a response, never ordered by and never
- * admitting one: what arrives by a timed session's deadline and the in-flight grace, by the
- * database's stamp, is admitted, the latest save winning.
+ * admitting one: what arrives by a timed part's run-out and the in-flight grace, by the database's
+ * stamp, is admitted, the latest save winning.
  */
 import * as g from "@bjornpagen/grizzle";
 import { presenceGraceMicros } from "#ledger/delivery.ts";
@@ -102,17 +110,39 @@ import {
   sittingStandingOf,
   takenHeading,
 } from "#ledger/sitting-queries.ts";
-import { BrowserReading, Moment, momentKey, Reading } from "#ledger/sittings.ts";
+import {
+  asMicros,
+  BrowserReading,
+  clockTop,
+  Moment,
+  momentKey,
+  Reading,
+  readingKey,
+  toMicros,
+} from "#ledger/sittings.ts";
 
 /**
  * The relations the test runtime's programs write of a sitting beside its item sessions, by name
  * and by the mode a role writes each by: its test session, its moments, candidate sessions,
  * suspensions, budgets, presentations and end, a snapshot's given reading, the close's
  * `DefaultSubmission` of a presented member with no save, and its take's ranks of a shuffling
- * section's members, each closed, so a role's insert list names it. A save is its snapshot alone,
- * of kind `save`; a snapshot, a default submission and a grade's predecessor are the graded writes'
+ * section's members, each closed, so a role's insert list names it; and its presence, since a
+ * start, a resumption, a presentation, a save and an answer are each a sign of presence
+ * ({@link presenceWrites}): the window, the sitting's and its session's latest window and the part
+ * clocks a sign puts, `Presence`, `PresenceLatest`, `PresenceSessionLast` and `PartClock` its
+ * write list names, and the stretch a roll banks. A save is its snapshot alone, of kind `save`; a
+ * snapshot, a default submission and a grade's predecessor are the graded writes'
  * (`#ledger/grading/writes.ts` gradeWrites), which every role that writes a sitting's programs
- * holds beside these, since every attempt is graded in the write that records it.
+ * holds beside these, since every attempt is graded in the write that records it. A sign updates
+ * those open relations in place, under the child's exclusive borrow (the learner's unit), so a
+ * save, a presentation or an answer that overlaps a beacon of its sitting waits for it and reads
+ * what it committed: no sign aborts, and a sign whose reading the beacon's window already reaches
+ * adds nothing. That is why the open decision on that abort (spec reading `part-time-on-screen`)
+ * is moot here; the decision itself is still open. An application's close
+ * (`suspendTest`) that began before a beacon committed first, the beacon's reading past the
+ * close's stamp, is refused by "Window in its session": its session's last window would end after
+ * its suspension. The close sent again is stamped after the beacon and admitted; no sign is ever
+ * refused for it.
  */
 export const sittingWrites = {
   insert: [
@@ -120,7 +150,8 @@ export const sittingWrites = {
     "TestMoment",
     "TestVisit",
     "TestSuspension",
-    "TestBudget",
+    "PartBudget",
+    "PartUnlimited",
     "TestPresented",
     "PartEnd",
     "SnapshotGiven",
@@ -129,27 +160,21 @@ export const sittingWrites = {
     "SavedFirst",
     "ShuffleRank",
     "MemberPlace",
+    "PartStretch",
   ],
-  write: [],
+  write: ["Presence", "PresenceLatest", "PresenceSessionLast", "PartClock"],
 } as const;
 
 /**
- * The grants of a presence role, the one declaration every composition spreads into a role of its
- * own, by name and by the mode a role writes each by: `Presence`, the ledger's one open relation,
- * whose window a beacon's put displaces (`beaconTest`), so its write list names it; and what a
- * pause's suspension inserts after its beacon in the same transaction (`suspendTest`'s moment and
- * suspension), so its insert list names them.
- *
- * A role of its own, never beside a composition's other writes: an insert into `Presence`, whose
- * primary key holds a span, has no READ COMMITTED form (its exclusion constraint arbitrates by ON
- * CONFLICT DO NOTHING alone), so the role that serves it runs SERIALIZABLE (grizzle's generate:
- * "move each ChangeSet that inserts into a relation whose primary key holds a span to a role of
- * its own"). A role that holds it with every other write runs all of them SERIALIZABLE, a
- * package's publish and grading with the beacons; one that leaves it out runs READ COMMITTED.
+ * The grants of a role that serves the beacon and the pause alone, by name and by the mode a role
+ * writes each by: the windows and the part clocks a sign of presence puts (`beaconTest`), so its
+ * write list names them; the stretch a roll banks; and what a pause's suspension inserts after its
+ * beacon in the same transaction (`suspendTest`'s moment and suspension), so its insert list names
+ * them. Every sign of presence takes one rule (`presenceAt`), a beacon's and a save's alike.
  */
 export const presenceWrites = {
-  insert: ["TestMoment", "TestSuspension"],
-  write: ["Presence"],
+  insert: ["TestMoment", "TestSuspension", "PartStretch"],
+  write: ["Presence", "PresenceLatest", "PresenceSessionLast", "PartClock"],
 } as const;
 
 /**
@@ -253,13 +278,91 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   });
 
   /**
+   * The part each of the call's sittings is in, in its open candidate session: the part it entered
+   * (the first at the sitting's first candidate session, a later one at the stop of the part before
+   * it, `PartStop`, `PriorPart`) that has not ended, with its start, in microseconds on the
+   * database's clock: the test's parts, a few a test, each probed by its key.
+   */
+  const openPart = g
+    .query(delivery)
+    .rule((r) => {
+      const open = openVisit.bind({ sittings: r.relation("sittings", sittingHeading) });
+      const { child, stage } = g.v(open, "firstPartSitting");
+      const { package: pkg, path } = g.v(f.TestSession, "firstPartTest");
+      const { start: part } = g.v(f.TestPart, "firstOpenPart");
+      const { at: start } = g.v(f.TestVisit, "firstPartVisit");
+
+      return r
+        .match(open, { child, stage })
+        .match(f.TestSession, { child, package: pkg, path, stage })
+        .match(f.TestPart, { package: pkg, path, start: part })
+        .match(f.TestVisit, { at: start, child, k: 0n, stage })
+        .where(
+          r.not(f.PriorPart, { package: pkg, part, path }),
+          r.not(f.PartEnd, { child, part, stage }),
+        )
+        .find({ child, part, stage, start: g.Type.base(start) });
+    })
+    .rule((r) => {
+      const open = openVisit.bind({ sittings: r.relation("sittings", sittingHeading) });
+      const { child, stage } = g.v(open, "laterPartSitting");
+      const { package: pkg, path } = g.v(f.TestSession, "laterPartTest");
+      const { part, prior } = g.v(f.PriorPart, "laterOpenPart");
+      const { at: start } = g.v(f.PartStop, "priorOpenPartStop");
+
+      return r
+        .match(open, { child, stage })
+        .match(f.TestSession, { child, package: pkg, path, stage })
+        .match(f.PriorPart, { package: pkg, part, path, prior })
+        .match(f.PartStop, { at: start, child, part: prior, stage })
+        .where(r.not(f.PartEnd, { child, part, stage }))
+        .find({ child, part, stage, start });
+    });
+
+  /**
+   * Each of the call's sittings' latest presence window ((`PresenceLatest`)), by its ordinal, with
+   * what it holds of the window before it: the one window a sign of presence grows or is stale
+   * against, and the one an end reads its reach from. Two key probes.
+   */
+  const latestWindows = g.query(delivery).rule((r) => {
+    const sittings = r.relation("sittings", sittingHeading);
+    const { child, stage } = g.v(sittings, "latestSitting");
+    const { n } = g.v(f.PresenceLatest, "latestOrdinal");
+    const { during, k, priorEnd, priorK } = g.v(f.Presence, "latestWindow");
+
+    return r
+      .match(sittings, { child, stage })
+      .match(f.PresenceLatest, { child, n, stage })
+      .match(f.Presence, { child, during, k, n, priorEnd, priorK, stage })
+      .find({ child, during, k, n, priorEnd, priorK, stage });
+  });
+
+  /**
+   * Each of the call's sittings' presence as an end writes it: `reach`, the end of its latest
+   * window ({@link latestWindows}), one past its last sign, and `window`, that window's ordinal. A
+   * sign of presence is stamped by no clock, so one committed before the end may read an instant
+   * past the end's own stamp; the part's clock stops at the later (`#ledger/delivery.ts`
+   * PartStop), so the end is never refused for a sign before it and the next part counts nothing
+   * the ended part counted. A sitting is entered by a sign, so every sitting an end ends has a
+   * window.
+   */
+  const endReaches = g.query(delivery).rule((r) => {
+    const latest = latestWindows.bind({ sittings: r.relation("sittings", sittingHeading) });
+    const { child, stage, during, n } = g.v(latest, "reach");
+
+    return r
+      .match(latest, { child, during, n, stage })
+      .find({ child, reach: g.Range.upper(during, Moment), stage, window: n });
+  });
+
+  /**
    * The item session a response is given in, while it takes another attempt: the member's ({@link
    * sittingMember}), one rule per way. A member under QTI's default `max-attempts`, 1, has no
    * attempt yet, since its one attempt closes it (Table 7.19.1) and "Once in the closed state the
    * values of the response variables are fixed" (§2.2.1); an unlimited member (`UnlimitedMember`,
    * its item ref's `max-attempts` 0: "A value of 0 indicates no limit", Table 7.19.1) takes one
    * after each. Its sitting's state is the delivery level's laws': a response lies inside a
-   * candidate session, and a timed one's arrives within its time and the in-flight grace
+   * candidate session, and a timed part's arrives by the part's run-out and the in-flight grace
    * (`#delivery.ts`), each refused, naming it, where it does not.
    */
   const responseTarget = g
@@ -297,35 +400,6 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * read-back every program carries as `standing`.
    */
   const standing = sittingStandingOf(delivery);
-
-  /**
-   * Each of the call's timed sittings' latest suspended session, by its `k`, bound to the call's
-   * sittings before its maximum, so it reads their budgets alone.
-   */
-  const lastNext = g.query(delivery).rule((r) => {
-    const sittings = r.relation("sittings", sittingHeading);
-    const { child, stage } = g.v(sittings, "budgetedSitting");
-    const { k, left } = g.v(f.NextBudget, "lastNextBudget");
-
-    return r
-      .match(sittings, { child, stage })
-      .match(f.NextBudget, { child, k, left, stage })
-      .find({ child, k: r.max(k), stage });
-  });
-
-  /**
-   * What each of the call's timed sittings' last candidate session left ({@link lastNext}).
-   */
-  const lastLeft = g.query(delivery).rule((r) => {
-    const lastAt = lastNext.bind({ sittings: r.relation("sittings", sittingHeading) });
-    const { child, stage, k } = g.v(lastAt, "lastNext");
-    const { left } = g.v(f.NextBudget, "lastLeft");
-
-    return r
-      .match(lastAt, { child, k, stage })
-      .match(f.NextBudget, { child, k, left, stage })
-      .find({ child, left, stage });
-  });
 
   /**
    * A sitting of `sittings` that has no open candidate session and has not ended, with its test.
@@ -693,9 +767,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   /**
    * A sitting's start: its moment, its first candidate session (`k` 0) and the member its entry
    * names ({@link startingSitting}) presented in it, read back (`entered`) with that member's item
-   * ref, so the application's first show of it presents it no second time. A timed start's budget
-   * is the application's applied limit, which it unions in. A sitting entered before, or ended, is
-   * no start's: its call writes nothing and answers `unchanged`.
+   * ref, so the application's first show of it presents it no second time. A timed part's applied
+   * limit is the application's, stated at the take (`PartBudget`). A sitting entered before, or
+   * ended, is no start's: its call writes nothing and answers `unchanged`.
    */
   const startTest = g.ChangeSet.empty(delivery)
     .insert(
@@ -754,12 +828,53 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     .read("standing", () => standing);
 
   /**
+   * Each sitting's part whose time ran out (`PartRunOut`) and whose time limits allow no late
+   * submission (`LatePart`): a part none of whose members is presented again past the in-flight
+   * grace ("Presented in time"), so a resumption presents none of them.
+   */
+  const timedOutParts = g.query(delivery).rule((r) => {
+    const { child, stage, part } = g.v(f.PartRunOut, "timedOutPart");
+    const { package: pkg, path } = g.v(f.TestSession, "timedOutTest");
+
+    return r
+      .match(f.PartRunOut, { child, part, stage })
+      .match(f.TestSession, { child, package: pkg, path, stage })
+      .where(r.not(f.LatePart, { package: pkg, part, path }))
+      .find({ child, part, stage });
+  });
+
+  /**
+   * Each resumption's entry ({@link resumingSitting}, bound as `resuming`) whose member is of a
+   * part whose time has not run out ({@link timedOutParts}): what a resumption presents.
+   */
+  const presentableResumptions = g.query(delivery).rule((r) => {
+    const resuming = r.relation("resuming", {
+      child: f.TestSession.fields.child,
+      package: f.TestSession.fields.package,
+      path: f.TestPresented.fields.path,
+      stage: f.TestSession.fields.stage,
+      test: f.TestSession.fields.path,
+    });
+    const { child, stage, package: pkg, path, test } = g.v(resuming, "presentableEntry");
+    const { part } = g.v(f.TestMember, "presentablePart");
+
+    return r
+      .match(resuming, { child, package: pkg, path, stage, test })
+      .match(f.TestMember, { document: path, package: pkg, part, path: test })
+      .where(r.not(timedOutParts, { child, part, stage }))
+      .find({ child, package: pkg, path, stage });
+  });
+
+  /**
    * A sitting's resumption: its moment, its next candidate session, its `k` the count of the
    * sessions before it (they run gapless from 0, each after the one before it was suspended), the
-   * member its entry names ({@link resumingSitting}) presented in it, and a timed sitting's budget,
-   * what its suspended session left (`NextBudget`), read back (`entered`) with the presented
-   * member's item ref as a start's is. A sitting never entered, open or ended is no resumption's:
-   * its call writes nothing and answers `unchanged`. Each fold binds its source's whole key.
+   * member its entry names ({@link resumingSitting}) presented in it, read back (`entered`) with
+   * the presented member's item ref as a start's is, and its sign of presence. A resumption into a
+   * part whose time ran out ({@link timedOutParts}) opens the candidate session and presents
+   * nothing (`entered` empty): the part ended by time, and the application ends it (`endPart`,
+   * whose end is the end by time) or moves the candidate out of it, so a sitting suspended past its
+   * run-out is never wedged. A sitting never entered, open or ended is no resumption's: its call
+   * writes nothing and answers `unchanged`. Each fold binds its source's whole key.
    */
   const resumeTest = g.ChangeSet.empty(delivery)
     .insert(
@@ -797,38 +912,14 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           entries: r.relation("entries", entryHeading),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, stage, package: pkg, path, test } = g.v(resuming, "resumedMember");
+        const presentable = presentableResumptions.bind({ resuming });
+        const { child, stage, package: pkg, path } = g.v(presentable, "resumedMember");
         const { k: visited, at } = g.v(f.TestVisit, "resumedVisit");
 
         return r
-          .match(resuming, { child, package: pkg, path, stage, test })
+          .match(presentable, { child, package: pkg, path, stage })
           .match(f.TestVisit, { at, child, k: visited, stage })
           .find({ child, k: r.count(), package: pkg, path, stage });
-      }),
-    )
-    .insert(
-      f.TestBudget,
-      g.query(delivery).rule((r) => {
-        const sittings = r.relation("sittings", sittingHeading);
-        const resuming = resumingSitting.bind({
-          entries: r.relation("entries", entryHeading),
-          sittings,
-        });
-        const leftOf = lastLeft.bind({ sittings });
-        const { child, stage, package: pkg, path, test } = g.v(resuming, "resumedBudget");
-        const { k: visited, at } = g.v(f.TestVisit, "budgetVisit");
-        const { left } = g.v(leftOf, "left");
-
-        return r
-          .match(resuming, { child, package: pkg, path, stage, test })
-          .match(f.TestVisit, { at, child, k: visited, stage })
-          .match(leftOf, { child, left, stage })
-          .find({
-            child,
-            k: r.count(),
-            remaining: left,
-            stage,
-          });
       }),
     )
     .read("entered", (delta) =>
@@ -887,9 +978,14 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
+        const reaches = endReaches.bind({ sittings: r.relation("sittings", sittingHeading) });
         const { child, stage, k, part } = g.v(crossed, "crossed");
+        const { reach, window } = g.v(reaches, "crossedReach");
 
-        return r.match(crossed, { child, k, part, stage }).find({ child, k, part, stage });
+        return r
+          .match(crossed, { child, k, part, stage })
+          .match(reaches, { child, reach, stage, window })
+          .find({ by: f.PartEndBy.handle("candidate"), child, k, part, reach, stage, window });
       }),
     )
     .read("presented", (delta) =>
@@ -911,10 +1007,8 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
 
   /**
    * The open candidate session's suspension, AlphaTest's pause, or an application's close of a
-   * session it found abandoned: charged up to the session's last sign of presence, and refused
-   * where that ran past its deadline and the test allows no late submission ("Suspended in time").
-   * A pause the candidate makes sequences `beaconTest` before it, so it is charged to the
-   * pause.
+   * session it found abandoned: charged up to the session's last sign of presence. A pause the
+   * candidate makes sequences `beaconTest` before it, so its part's clock runs to the pause.
    */
   const suspendTest = g.ChangeSet.empty(delivery)
     .insert(
@@ -947,88 +1041,460 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     .read("standing", () => standing);
 
   /**
-   * What a beacon at `now`, the database's clock as the call reads it, joins into one window, each
-   * by its ends, half-open in microseconds: its reading, `[now, now + 1 µs)`, and every window of
-   * its sitting within the grace of it on either side (`presenceGraceMicros`). Only an open
-   * candidate session's sitting has any.
+   * The reading of a sign of presence at `now`, the database's clock as the call reads it, in each
+   * of the call's sittings' open candidate session, by its open part ({@link openPart}): `now`, or
+   * the later of the open part's start and the session's where `now` is earlier (a call that began
+   * before an end or a resumption committed before it), so no sign lies before the part or the
+   * session it is a sign of.
    */
-  const beaconNear = g
-    .query(delivery)
-    .rule((r) => {
-      const open = openVisit.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { child, stage } = g.v(open, "beaconReading");
-      const now = g.Type.base(r.param("now", Reading));
-
-      return r.match(open, { child, stage }).find({
-        child,
-        end: g.Type.cast(g.Num.add(now, 1n), Moment, momentKey),
-        stage,
-        start: g.Type.cast(now, Moment, momentKey),
-      });
-    })
-    .rule((r) => {
-      const open = openVisit.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { child, stage } = g.v(open, "beaconNearWindow");
-      const { during } = g.v(f.Presence, "nearWindow");
-      const now = g.Type.base(r.param("now", Reading));
-      const start = g.Range.lower(during, Moment);
-      const end = g.Range.upper(during, Moment);
-
-      return r
-        .match(open, { child, stage })
-        .match(f.Presence, { child, during, stage })
-        .where(
-          r.gt(g.Num.add(g.Type.base(end), presenceGraceMicros), now),
-          r.lt(g.Type.base(start), g.Num.add(now, 1n + presenceGraceMicros)),
-        )
-        .find({ child, end, stage, start });
-    });
-
-  /**
-   * The window a beacon puts, by its sitting: the hull of what it joins ({@link beaconNear}), from
-   * the least start to the greatest end.
-   */
-  const beaconHull = g.query(delivery).rule((r) => {
-    const near = beaconNear.bind({
-      now: r.param("now", Reading),
-      sittings: r.relation("sittings", sittingHeading),
-    });
-    const { child, stage, start, end } = g.v(near, "hullOf");
+  const signReadings = g.query(delivery).rule((r) => {
+    const sittings = r.relation("sittings", sittingHeading);
+    const open = openPart.bind({ sittings });
+    const visit = openVisit.bind({ sittings });
+    const { child, stage, part, start } = g.v(open, "signedPart");
+    const { k } = g.v(visit, "signedVisit");
+    const { at: began } = g.v(f.TestVisit, "signedVisitStart");
+    const now = r.param("now", Reading);
 
     return r
-      .match(near, { child, end, stage, start })
-      .find({ child, end: r.max(end), stage, start: r.min(start) });
+      .match(open, { child, part, stage, start })
+      .match(visit, { child, k, stage })
+      .match(f.TestVisit, { at: began, child, k, stage })
+      .find({
+        child,
+        k,
+        part,
+        reading: g.Logic.when(
+          g.Num.within(
+            g.Logic.greatest(g.Type.base(now), start, g.Type.base(began)),
+            0n,
+            clockTop - 1n,
+          ),
+          (reading) => g.Type.cast(reading, Reading, readingKey),
+          now,
+        ),
+        stage,
+        start,
+      });
   });
 
   /**
-   * The open candidate session's presence beacon at `now`, the database's clock as the call reads
-   * it (an application serves it `clocked(…, { now: "micros" })`): the application's sign that its
-   * candidate is there, which a session's time is charged up to (`#delivery.ts`'s presence signs,
-   * H10) and every application's time credit is read from (`#delivery.ts` PresentTime). One put of
-   * the sitting's window (`Presence`), the hull of its reading and every window within the grace of
-   * it ({@link beaconHull}), which displaces each window it covers: with its readings in order, it
-   * grows the latest window to `now` where that window's last beacon is within the grace, and
-   * opens `[now, now + 1 µs)` otherwise, so a sitting holds one row a stretch of presence, never
-   * one a beacon; with a reading out of order (a call's clock is read at its BEGIN, before its
-   * borrow), it still keeps every reading inside a window and none overlapping. A window is no
-   * moment of the sitting's clock, so it ends no presentation's span; a sitting with no open
-   * candidate session writes nothing and reads back `unchanged`.
+   * {@link signReadings} with no sitting whose latest window already reaches its reading, a call
+   * that read the clock before a later one committed: a sign at or before the latest sign adds
+   * nothing, so the windows are the signs' in the order they commit. One probe of the latest
+   * window ({@link latestWindows}).
    */
-  const beaconTest = g.ChangeSet.empty(delivery)
+  const staleReadings = g.query(delivery).rule((r) => {
+    const sittings = r.relation("sittings", sittingHeading);
+    const signed = signReadings.bind({ now: r.param("now", Reading), sittings });
+    const latest = latestWindows.bind({ sittings });
+    const { child, stage, reading } = g.v(signed, "staleReading");
+    const { during } = g.v(latest, "reachedWindow");
+
+    return r
+      .match(signed, { child, reading, stage })
+      .match(latest, { child, during, stage })
+      .where(r.gt(g.Type.base(g.Range.upper(during, Moment)), g.Type.base(reading)))
+      .find({ child, stage });
+  });
+
+  const presenceReadings = g.query(delivery).rule((r) => {
+    const sittings = r.relation("sittings", sittingHeading);
+    const signed = signReadings.bind({ now: r.param("now", Reading), sittings });
+    const stale = staleReadings.bind({ now: r.param("now", Reading), sittings });
+    const { child, stage, k, part, reading, start } = g.v(signed, "freshReading");
+
+    return r
+      .match(signed, { child, k, part, reading, stage, start })
+      .where(r.not(stale, { child, stage }))
+      .find({ child, k, part, reading, stage, start });
+  });
+
+  /**
+   * The window a sign of presence at its reading ({@link presenceReadings}) puts, by its ordinal
+   * `n` and its ends, half-open in microseconds: the sitting's latest window grown to the reading,
+   * `[first, reading + 1 µs)`, where its last sign is within the grace of the reading
+   * (`presenceGraceMicros`) in the same candidate session; else a window of its own, `[reading,
+   * reading + 1 µs)`, at the ordinal after the latest, or 0 for the sitting's first. Each rule one
+   * probe of the latest window: a window never spans a suspension, since a session's duration
+   * excludes "any time the session was in the suspended state" (QTI 3.0.1 §2.2.2.2), so a
+   * resumption opens a window of its own however soon it follows the pause.
+   */
+  const signWindows = g
+    .query(delivery)
+    .rule((r) => {
+      const sittings = r.relation("sittings", sittingHeading);
+      const readings = presenceReadings.bind({ now: r.param("now", Reading), sittings });
+      const latest = latestWindows.bind({ sittings });
+      const { child, stage, k, reading } = g.v(readings, "grownReading");
+      const { during, n, priorEnd, priorK } = g.v(latest, "grownWindow");
+      const { at: began } = g.v(f.TestVisit, "grownVisit");
+
+      return r
+        .match(readings, { child, k, reading, stage })
+        .match(latest, { child, during, k, n, priorEnd, priorK, stage })
+        .match(f.TestVisit, { at: began, child, k, stage })
+        .where(
+          r.gt(
+            g.Num.add(g.Type.base(g.Range.upper(during, Moment)), presenceGraceMicros),
+            g.Type.base(reading),
+          ),
+        )
+        .find({
+          began,
+          child,
+          end: g.Type.cast(g.Num.add(g.Type.base(reading), 1n), Moment, momentKey),
+          k,
+          n,
+          priorEnd,
+          priorK,
+          stage,
+          start: g.Range.lower(during, Moment),
+        });
+    })
+    .rule((r) => {
+      const sittings = r.relation("sittings", sittingHeading);
+      const readings = presenceReadings.bind({ now: r.param("now", Reading), sittings });
+      const latest = latestWindows.bind({ sittings });
+      const { child, stage, k, reading } = g.v(readings, "nextReading");
+      const { during, k: latestK, n } = g.v(latest, "nextAfter");
+      const { at: began } = g.v(f.TestVisit, "nextVisit");
+
+      return r
+        .match(readings, { child, k, reading, stage })
+        .match(latest, { child, during, k: latestK, n, stage })
+        .match(f.TestVisit, { at: began, child, k, stage })
+        .where(
+          r.or([
+            r.ne(latestK, k),
+            r.le(
+              g.Num.add(g.Type.base(g.Range.upper(during, Moment)), presenceGraceMicros),
+              g.Type.base(reading),
+            ),
+          ]),
+        )
+        .find({
+          began,
+          child,
+          end: g.Type.cast(g.Num.add(g.Type.base(reading), 1n), Moment, momentKey),
+          k,
+          n: g.Logic.when(
+            g.Num.within(g.Num.add(g.Type.base(n), 1n), 0n, clockTop),
+            (next) => g.Type.cast(next, f.Presence.fields.n),
+            n,
+          ),
+          priorEnd: g.Range.upper(during, Moment),
+          priorK: latestK,
+          stage,
+          start: g.Type.cast(g.Type.base(reading), Moment, momentKey),
+        });
+    })
+    .rule((r) => {
+      const sittings = r.relation("sittings", sittingHeading);
+      const readings = presenceReadings.bind({ now: r.param("now", Reading), sittings });
+      const { child, stage, k, reading } = g.v(readings, "firstReading");
+      const { at: began } = g.v(f.TestVisit, "firstVisit");
+
+      return r
+        .match(readings, { child, k, reading, stage })
+        .match(f.TestVisit, { at: began, child, k, stage })
+        .where(r.not(f.PresenceLatest, { child, stage }))
+        .find({
+          began,
+          child,
+          end: g.Type.cast(g.Num.add(g.Type.base(reading), 1n), Moment, momentKey),
+          k,
+          n: g.Type.literal(f.Presence.fields.n, 0n),
+          priorEnd: g.Type.cast(g.Type.base(reading), Moment, momentKey),
+          priorK: k,
+          stage,
+          start: g.Type.cast(g.Type.base(reading), Moment, momentKey),
+        });
+    });
+
+  /**
+   * The clock a sign of presence puts for each part it moves (`PartClock`), by the window it puts
+   * ({@link signWindows}): the part's time on screen from its start, each stretch the cut of a
+   * window to the part, `[from, last sign + 1 µs)`, naming the window by its ordinal, and its
+   * banked time the credit of its earlier stretches, so each stretch is exactly its window's piece
+   * of the part ("Clock on screen"). One rule a move, each probing a part's clock by its key:
+   *
+   * - **Open**: the open part with no clock yet, its first stretch from the later of the window's
+   *   start and the part's.
+   * - **Extend**: the window is the open part's current stretch's and reaches past it, so the stretch
+   *   grows to the window's end, whether or not the part's time ran out: the run-out lies in the
+   *   stretch and stands where it was.
+   * - **Roll**: the window is a later one, the candidate away between them or a new candidate
+   *   session, so the stretch is banked (`PartStretch`, {@link presenceStretches}) and the window's
+   *   cut is the next one. A part whose time ran out rolls no more: its counted time is its limit.
+   * - **Close**: an ended part whose stretch is in the window and has not reached its stop
+   *   (`PartStop`) grows to the earlier of the window's end and one past its stop: the candidate
+   *   was on screen to the end.
+   * - **Closed**: an ended part with no clock whose span the window credits, a part that started and
+   *   ended between two signs, gets the window's cut as its one stretch.
+   */
+  const presenceClocks = g
+    .query(delivery)
+    .rule((r) => {
+      const sittings = r.relation("sittings", sittingHeading);
+      const now = r.param("now", Reading);
+      const windows = signWindows.bind({ now, sittings });
+      const readings = presenceReadings.bind({ now, sittings });
+      const { child, stage, n, start, end } = g.v(windows, "openedWindow");
+      const { part, start: partStart } = g.v(readings, "openedPart");
+
+      return r
+        .match(windows, { child, end, n, stage, start })
+        .match(readings, { child, part, stage, start: partStart })
+        .where(r.not(f.PartClock, { child, part, stage }))
+        .find({
+          banked: g.Type.literal(f.PartClock.fields.banked, toMicros(0n)),
+          child,
+          during: r.range(
+            g.Logic.when(
+              g.Num.within(g.Logic.greatest(g.Type.base(start), partStart), 0n, clockTop),
+              (from) => g.Type.cast(from, Moment, momentKey),
+              start,
+            ),
+            end,
+          ),
+          n: g.Type.literal(f.PartClock.fields.n, 0n),
+          part,
+          stage,
+          window: n,
+        });
+    })
+    .rule((r) => {
+      const sittings = r.relation("sittings", sittingHeading);
+      const now = r.param("now", Reading);
+      const windows = signWindows.bind({ now, sittings });
+      const readings = presenceReadings.bind({ now, sittings });
+      const { child, stage, n: window, end } = g.v(windows, "extendedWindow");
+      const { part } = g.v(readings, "extendedPart");
+      const { banked, during, n } = g.v(f.PartClock, "extendedClock");
+
+      return r
+        .match(windows, { child, end, n: window, stage })
+        .match(readings, { child, part, stage })
+        .match(f.PartClock, { banked, child, during, n, part, stage, window })
+        .where(r.gt(g.Type.base(end), g.Type.base(g.Range.upper(during, Moment))))
+        .find({
+          banked,
+          child,
+          during: r.range(g.Range.lower(during, Moment), end),
+          n,
+          part,
+          stage,
+          window,
+        });
+    })
+    .rule((r) => {
+      const sittings = r.relation("sittings", sittingHeading);
+      const now = r.param("now", Reading);
+      const windows = signWindows.bind({ now, sittings });
+      const readings = presenceReadings.bind({ now, sittings });
+      const { child, stage, n: window, start, end } = g.v(windows, "rolledWindow");
+      const { part } = g.v(readings, "rolledPart");
+      const { banked, during, n, window: was } = g.v(f.PartClock, "rolledClock");
+
+      return r
+        .match(windows, { child, end, n: window, stage, start })
+        .match(readings, { child, part, stage })
+        .match(f.PartClock, { banked, child, during, n, part, stage, window: was })
+        .where(r.ne(was, window), r.not(f.PartRunOut, { child, part, stage }))
+        .find({
+          banked: asMicros(
+            g.Num.add(
+              g.Type.base(banked),
+              g.Num.numeric(
+                g.Num.sub(
+                  g.Num.sub(
+                    g.Type.base(g.Range.upper(during, Moment)),
+                    g.Type.base(g.Range.lower(during, Moment)),
+                  ),
+                  1n,
+                ),
+              ),
+            ),
+          ),
+          child,
+          during: r.range(start, end),
+          n: g.Logic.when(
+            g.Num.within(g.Num.add(g.Type.base(n), 1n), 0n, clockTop),
+            (next) => g.Type.cast(next, f.PartClock.fields.n),
+            n,
+          ),
+          part,
+          stage,
+          window,
+        });
+    })
+    .rule((r) => {
+      const sittings = r.relation("sittings", sittingHeading);
+      const windows = signWindows.bind({ now: r.param("now", Reading), sittings });
+      const { child, stage, n: window, end } = g.v(windows, "closingWindow");
+      const { part, banked, during, n } = g.v(f.PartClock, "closedClock");
+      const { at: stop } = g.v(f.PartStop, "closedPartStop");
+      const to = g.Logic.least(
+        g.Type.base(end),
+        g.Logic.when(
+          g.Num.within(g.Num.add(stop, 1n), 0n, clockTop),
+          (next) => g.Type.cast(next, g.int8),
+          stop,
+        ),
+      );
+
+      return r
+        .match(windows, { child, end, n: window, stage })
+        .match(f.PartClock, { banked, child, during, n, part, stage, window })
+        .match(f.PartStop, { at: stop, child, part, stage })
+        .where(r.lt(g.Type.base(g.Range.upper(during, Moment)), to))
+        .find({
+          banked,
+          child,
+          during: r.range(
+            g.Range.lower(during, Moment),
+            g.Logic.when(
+              g.Num.within(to, 0n, clockTop),
+              (upper) => g.Type.cast(upper, Moment, momentKey),
+              end,
+            ),
+          ),
+          n,
+          part,
+          stage,
+          window,
+        });
+    })
+    .rule((r) => {
+      const sittings = r.relation("sittings", sittingHeading);
+      const windows = signWindows.bind({ now: r.param("now", Reading), sittings });
+      const { child, stage, n: window, start, end } = g.v(windows, "closedNewWindow");
+      const { part, at: partStart } = g.v(f.PartStart, "closedNewStart");
+      const { at: stop } = g.v(f.PartStop, "closedNewStop");
+      const from = g.Logic.greatest(g.Type.base(start), partStart);
+      const to = g.Logic.least(
+        g.Type.base(end),
+        g.Logic.when(
+          g.Num.within(g.Num.add(stop, 1n), 0n, clockTop),
+          (next) => g.Type.cast(next, g.int8),
+          stop,
+        ),
+      );
+
+      return r
+        .match(windows, { child, end, n: window, stage, start })
+        .match(f.PartStart, { at: partStart, child, part, stage })
+        .match(f.PartStop, { at: stop, child, part, stage })
+        .where(r.not(f.PartClock, { child, part, stage }), r.lt(g.Num.add(from, 1n), to))
+        .find({
+          banked: g.Type.literal(f.PartClock.fields.banked, toMicros(0n)),
+          child,
+          during: r.range(
+            g.Logic.when(
+              g.Num.within(from, 0n, clockTop),
+              (lower) => g.Type.cast(lower, Moment, momentKey),
+              start,
+            ),
+            g.Logic.when(
+              g.Num.within(to, 0n, clockTop),
+              (upper) => g.Type.cast(upper, Moment, momentKey),
+              end,
+            ),
+          ),
+          n: g.Type.literal(f.PartClock.fields.n, 0n),
+          part,
+          stage,
+          window,
+        });
+    });
+
+  /**
+   * The stretch a sign's roll banks ({@link presenceClocks}, Roll): the open part's current
+   * stretch, with the time banked before it, at its place `n`, in its window.
+   */
+  const presenceStretches = g.query(delivery).rule((r) => {
+    const sittings = r.relation("sittings", sittingHeading);
+    const now = r.param("now", Reading);
+    const windows = signWindows.bind({ now, sittings });
+    const readings = presenceReadings.bind({ now, sittings });
+    const { child, stage, n: window } = g.v(windows, "bankedWindow");
+    const { part } = g.v(readings, "bankedPart");
+    const { banked, during, n, window: was } = g.v(f.PartClock, "bankedClock");
+
+    return r
+      .match(windows, { child, n: window, stage })
+      .match(readings, { child, part, stage })
+      .match(f.PartClock, { banked, child, during, n, part, stage, window: was })
+      .where(r.ne(was, window), r.not(f.PartRunOut, { child, part, stage }))
+      .find({ before: banked, child, during, n, part, stage, window: was });
+  });
+
+  /**
+   * A sign of presence at `now`, the database's clock as the call reads it (served
+   * `clocked(…, { now: "micros" })`), in each of the call's sittings' open candidate session: the
+   * one rule every sign takes, a beacon's, a start's, a resumption's, a presentation's, a save's
+   * and an answer's alike (QTI 3.0.1 §2.8.5: a part's time is "the durations of all the item
+   * sessions plus any other time spent navigating that part of the test"). One put of the window
+   * it grows or opens ({@link signWindows}, `Presence`) and of the sitting's latest window
+   * (`PresenceLatest`), and of the clock of every part the window moves ({@link presenceClocks}),
+   * each a few key probes whatever the sitting's history. A sign whose reading the sitting's
+   * latest window already reaches, or of a sitting with no open candidate session, writes nothing.
+   * A window is no moment of the sitting's clock, so it ends no presentation's span.
+   */
+  const presenceAt = g.ChangeSet.empty(delivery)
     .put(
       f.Presence,
       g.query(delivery).rule((r) => {
-        const hull = beaconHull.bind({
+        const windows = signWindows.bind({
           now: r.param("now", Reading),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, stage, start, end } = g.v(hull, "beaconWindow");
+        const { began, child, stage, k, n, priorEnd, priorK, start, end } = g.v(
+          windows,
+          "signWindow",
+        );
 
         return r
-          .match(hull, { child, end, stage, start })
-          .find({ child, during: r.range(start, end), stage });
+          .match(windows, { began, child, end, k, n, priorEnd, priorK, stage, start })
+          .find({ began, child, during: r.range(start, end), k, n, priorEnd, priorK, stage });
       }),
     )
+    .put(
+      f.PresenceLatest,
+      g.query(delivery).rule((r) => {
+        const windows = signWindows.bind({
+          now: r.param("now", Reading),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const { child, stage, k, n } = g.v(windows, "signLatest");
+
+        return r.match(windows, { child, k, n, stage }).find({ child, k, n, stage });
+      }),
+    )
+    .put(
+      f.PresenceSessionLast,
+      g.query(delivery).rule((r) => {
+        const windows = signWindows.bind({
+          now: r.param("now", Reading),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const { child, stage, k, n } = g.v(windows, "signSessionLast");
+
+        return r.match(windows, { child, k, n, stage }).find({ child, k, n, stage });
+      }),
+    )
+    .put(f.PartClock, presenceClocks)
+    .insert(f.PartStretch, presenceStretches);
+
+  /**
+   * The open candidate session's presence beacon at `now` (an application serves it
+   * `clocked(…, { now: "micros" })`): the application's sign that its candidate is there, which a
+   * session's time is charged up to (`#delivery.ts`'s presence signs, H10) and every application's
+   * time credit is read from (`#delivery.ts` PresentTime), a sign of presence ({@link presenceAt})
+   * with nothing else, read back (`presence`, the window it put).
+   */
+  const beaconTest = presenceAt
     .read("presence", (delta) =>
       g.query(delivery).rule((r) => {
         const { child, stage, during } = g.v(delta.added(f.Presence), "beaconed");
@@ -1099,9 +1565,14 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           part: r.param("part", PartRef),
           sittings: r.relation("sittings", sittingHeading),
         });
+        const reaches = endReaches.bind({ sittings: r.relation("sittings", sittingHeading) });
         const { child, stage, k, part } = g.v(ending, "ended");
+        const { reach, window } = g.v(reaches, "endedReach");
 
-        return r.match(ending, { child, k, part, stage }).find({ child, k, part, stage });
+        return r
+          .match(ending, { child, k, part, stage })
+          .match(reaches, { child, reach, stage, window })
+          .find({ by: r.param("by", f.PartEnd.fields.by), child, k, part, reach, stage, window });
       }),
     )
     .read("ended", (delta) =>
@@ -1437,11 +1908,14 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const { stage, k, part } = g.v(crossed, "crossedOn");
         const { path: test } = g.v(f.TestSession, "answeredTest");
         const { part: answeredPart } = g.v(f.TestMember, "answeredMember");
+        const reaches = endReaches.bind({ sittings: r.relation("sittings", sittingHeading) });
+        const { reach, window } = g.v(reaches, "answeredReach");
 
         return r
           .match(response, { child, package: pkg, path })
           .match(next, { item: nextItem })
           .match(crossed, { child, k, part, stage })
+          .match(reaches, { child, reach, stage, window })
           .match(f.TestSession, { child, package: pkg, path: test, stage })
           .match(f.TestMember, { document: path, package: pkg, part: answeredPart, path: test })
           .match(f.TestPart, {
@@ -1450,7 +1924,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
             start: answeredPart,
             submission: f.SubmissionMode.handle("individual"),
           })
-          .find({ child, k, part, stage });
+          .find({ by: f.PartEndBy.handle("candidate"), child, k, part, reach, stage, window });
       }),
     );
 
@@ -1464,12 +1938,15 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     memberTarget,
     namedEntries,
     openVisit,
-    presentItem,
+    presenceAt,
+    presenceClocks,
+    presentItem: g.ChangeSet.sequence(presentItem, presenceAt),
     responseTarget,
-    resumeTest,
-    saveTestItem,
+    resumeTest: g.ChangeSet.sequence(resumeTest, presenceAt),
+    saveTestItem: g.ChangeSet.sequence(saveTestItem, presenceAt),
+    signWindows,
     snapshotValues,
-    startTest,
+    startTest: g.ChangeSet.sequence(startTest, presenceAt),
     suspendTest,
     take,
   };

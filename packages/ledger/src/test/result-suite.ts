@@ -44,7 +44,8 @@ export type ResultFile =
   | "member_reads"
   | "app_operands"
   | "media_served"
-  | "item_stage";
+  | "item_stage"
+  | "clock_budget";
 
 /**
  * The suite's login, compiled from the run's snapshot, and the file's connection, which every role
@@ -100,3 +101,24 @@ export const suiteLayerOf = (file: ResultFile) =>
       );
     }),
   ).pipe(Layer.provideMerge(NodeServices.layer));
+
+/**
+ * `effect` on a session of the suite's login of its own: a database layer built for it alone,
+ * never the file's (`local`, a memo map of its own), whose pool opens its one session at its first
+ * lease and, when `effect` ends, waits for that session's backend to exit (grizzle's pool release),
+ * so the session's statistics are reported and it leaves no backend on the copy.
+ *
+ * @param effect - The calls, each of which opens the suite login's role.
+ */
+export const onSuiteSession = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.gen(function* suiteSession() {
+    const { connection, suite } = yield* SuiteLogin;
+
+    return yield* Effect.provide(
+      effect,
+      gRuntime.DbLayer.make({ ...connection, login: suite, pool: onePool }).pipe(
+        Layer.provide(gRuntime.LiveSource.layer({ ...connection, login: suite })),
+      ),
+      { local: true },
+    );
+  });

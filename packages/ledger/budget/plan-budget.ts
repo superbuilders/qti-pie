@@ -402,7 +402,7 @@ const finishThrough = (db: SuiteDb, child: string, part: string) =>
         write: (params) =>
           db.workload.endPartGraded.once({
             facts: {},
-            params: { ...sittingOf(child), ...params, next: [], part },
+            params: { ...sittingOf(child), ...params, by: "event", next: [], part },
           }),
       },
       programs,

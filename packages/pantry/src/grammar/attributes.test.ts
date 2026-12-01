@@ -1302,6 +1302,19 @@ describe("The spec readings", () => {
     assert.isFalse(matches(ref, "1EXT"));
   });
 
+  it("max-time and min-time are seconds, an xs:double: a duration such as PT20M is no value of either, so a test that writes one is refused at import", () => {
+    const domain = Option.getOrThrow(domainAt("qti-time-limits", "max-time"));
+    assert.deepStrictEqual(
+      domainAt("qti-time-limits", "min-time"),
+      Option.some(domain),
+      "min-time has max-time's domain",
+    );
+    assert.isTrue(matches(domain, "1200"), "1200 seconds");
+    assert.isTrue(matches(domain, "1200.5"), "fractions of a second");
+    assert.isFalse(matches(domain, "PT20M"), "an xs:duration");
+    assert.isFalse(matches(domain, "20m"), "a unit");
+  });
+
   it("read 16: normal-maximum is greater than zero", () => {
     assert.deepStrictEqual(
       Option.getOrThrow(domainAt("qti-outcome-declaration", "normal-maximum")).bound,

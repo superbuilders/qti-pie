@@ -35,20 +35,29 @@ export const ledgerLaws = {
     source:
       "src/ledger.ts: every processed attempt is of an item whose mode its package states, pantry's ItemMode, one row a published item document, adaptive or not; so Delivery's CompletedSession reads ItemMode at a key its own row names, and grizzle stores it in the learner's unit (its schema docs, 'Derived tables': a sealed unit's content read by reference)",
   },
+  "Banked time": {
+    source: `${info}#DerivedCharacteristic_TimeLimits (§7.40: 'the time limits relate to the durations of all the item sessions plus any other time spent navigating that part of the test'): a part clock's banked time is the credit of its earlier stretches, each its last beacon less its first, so the clock's counted time is its definition's, one probe a write: each stretch past the first banks the one before it, the time banked before it beside that stretch's generated reach, a containment of their fields (src/sittings.ts PartClock, PartStretch; src/delivery.ts ClockStep; spec reading part-time-on-screen)`,
+  },
   "Browser reading": {
     source:
       "src/sittings.ts BrowserReading: 'The browser's reading of the database's clock when the candidate gave a response, in microseconds since the Unix epoch', a type of its own that no law relates to an instant",
   },
-  "Budget chain": {
-    source:
-      "src/delivery.ts BudgetChain: each later candidate session's budget is what its sitting's previous candidate session left it, charged up to its last sign of presence (src/sittings.ts TestBudget, the time a candidate session begins with; Presence)",
+  "Budget never below its limit": {
+    source: `${info}#DerivedCharacteristic_TimeLimits.Attr_max-time (Table 7.40.2, 'This is the maximum duration, in seconds, allocated to the test'; §2.8.5, 'the durations may be changed depending on the relevant accessibility values in the Personal Needs & Preferences settings for the learner'; AfA PNP 3.0 Table 4.1.20, additional-testing-time: 'the user will be allowed additional time'): a timed part's applied limit is never below its max-time (src/delivery.ts BudgetFloor)`,
   },
-  "Budget of a visit": {
-    source:
-      "src/sittings.ts TestBudget: 'the time a candidate session begins with', of a candidate session of the sitting",
+  "Budget of a timed part": {
+    source: `${info}#DerivedCharacteristic_TimeLimits (Table 7.40, 'Parents: ... AssessmentTest, TestPart'): a part's applied limit, or its unlimited grant, is of a part of its sitting's test that states a max-time, its own or, in a test of one part, its test's (src/delivery.ts TimedSittingPart; src/sittings.ts PartBudget, PartUnlimited)`,
   },
   "Candidate session place": {
-    source: `${info}#Main2p2 (§2.2.1: 'During each attempt the candidate interacts with the item through one or more candidate sessions'): a sitting's candidate sessions by their place k, a visit, its suspension and its budget one a place (src/sittings.ts TestVisit, TestSuspension, TestBudget)`,
+    source: `${info}#Main2p2 (§2.2.1: 'During each attempt the candidate interacts with the item through one or more candidate sessions'): a sitting's candidate sessions by their place k, a visit and its suspension one a place (src/sittings.ts TestVisit, TestSuspension)`,
+  },
+  "Clock of a started part": {
+    source:
+      "src/sittings.ts PartClock: a part's clock is of a part its sitting entered, the first at the sitting's first candidate session and each later one at the stop of the part before it (src/delivery.ts PartStart, PartStop)",
+  },
+  "Clock on screen": {
+    source:
+      "src/sittings.ts PartClock, PartStretch: each stretch is its window's cut to the part, the stretches' windows run from the part's anchor to the latest, and no window credits the part outside them, so the clock is OnScreenTime up to its limit and its run-out OnScreenRunOut (src/delivery.ts ClockReach, StretchReach, FirstWindow, ClockLatest, ClockNext, UnclockedOpen, UnclockedEnded)",
   },
   "Closed answer never rewritten": {
     source: `${info}#DataCharacteristic_ItemBody (§5.79: in the closed or review state 'the interactions must be disabled so as to prevent the candidate from setting or updating the values of the associated response variables'; Table 7.19.1, max-attempts 1 by default): no response snapshot of a member that takes one attempt follows that attempt, keyed on its item session and its item ref's control (src/test-laws.ts ClosedSnapshot)`,
@@ -94,6 +103,10 @@ export const ledgerLaws = {
   },
   "Distinct values": {
     source: `${info}#Enumerated_CardinalityEnum (§8.17, CardinalityEnum: 'multiple' - 'containers may contain multiple occurrences of the same value'): 'a multiple's distinct values, each with how many times it occurs', each distinct value one row, keyed by its cell's image (src/ledger.ts)`,
+  },
+  "End at a window": {
+    source:
+      "src/sittings.ts PartEnd: an end records the sitting's latest presence window when it was written, by its ordinal, so the next part's anchor is a window of its sitting (src/delivery.ts partAnchors), and the presence's reach it records lies in that window, past its first sign and at most its end (src/delivery.ts EndReach)",
   },
   "End of a visit": {
     source:
@@ -189,6 +202,10 @@ export const ledgerLaws = {
     source:
       "src/delivery.ts LastBeacon: 'A sitting's last beacon: the last microsecond of a window, one before its end, so never past the last microsecond of the clock's top'",
   },
+  "Latest window": {
+    source:
+      "src/sittings.ts PresenceLatest, PresenceSessionLast: each sitting with a presence window names its latest by ordinal and session, past which none of it stands (src/delivery.ts PastLatest), and each candidate session its last, a window of that session: the latest window's, and the window before each window that opens a later session, containments of their fields; the one window a sign of presence grows or is stale against, and the one a session's last sign is read from, each one key probe",
+  },
   "Learner id": {
     source:
       "src/keys.ts LearnerId: 'an opaque text of one byte or more the application assigns ... of at most learnerIdBytes UTF-8 bytes' (69, edullm's Clerk user ids)",
@@ -243,6 +260,10 @@ export const ledgerLaws = {
   },
   "One attempt": {
     source: `${info}#DataCharacteristic_TestPart.Attr_submission-mode (Table 5.159.5; the overview: 'By definition the candidate can take one and only one attempt at each item'), and a non-adaptive item's max-attempts, 1 by default (${info}#DerivedCharacteristic_ItemSessionControl.Attr_max-attempts, Table 7.19.1: 'A value of 0 indicates no limit'): at most one attempt per member's item session, but a member whose item ref, in an individual part, sets max-attempts 0 (src/test-laws.ts, src/member-controls.ts)`,
+  },
+  "One budget a part": {
+    source:
+      "AfA PNP 3.0 Table 5.6, AdditionalTestingTime: 'Only one of the available options can be selected': a sitting's part has one applied limit, or the unlimited grant, never both (src/sittings.ts PartBudget, PartUnlimited; src/delivery.ts BudgetTwice)",
   },
   "One context value": {
     source:
@@ -344,6 +365,10 @@ export const ledgerLaws = {
   "Ordered gapless": {
     source: `${info}#Enumerated_CardinalityEnum (§8.17, CardinalityEnum: 'ordered' - '[A,B,C] is equivalent to a similar one with value [C,B,A] whereas these two values would be considered distinct for containers with cardinality ordered'): 'an ordered's values at their places from 0, gapless' (src/ledger.ts)`,
   },
+  "Part clock": {
+    source:
+      "src/sittings.ts PartClock, PartStretch: one clock a sitting's part, its current stretch and its banked time, and each earlier stretch of it by its place n",
+  },
   "Part of its test": {
     source:
       "src/sittings.ts PartEnd: 'the end of the sitting's test part whose element starts at `part` (pantry's `TestPart.start`)', a part of its sitting's test (src/part-ends.ts EndedPart)",
@@ -392,11 +417,14 @@ export const ledgerLaws = {
   },
   "Presence window": {
     source:
-      "src/sittings.ts Presence: 'No two windows of a sitting overlap: its key is `(child, stage, during WITHOUT OVERLAPS)`', one row a stretch of presence (the owner's presence design, 2026-11-23, option (ii))",
+      "src/sittings.ts Presence, PresenceLatest, PresenceSessionLast: a sitting's windows keyed by their ordinal, its latest window and each candidate session's last by the sitting's key, one row a stretch of presence (the owner's presence design, 2026-11-23, option (ii)); no two overlap by 'Windows in turn'",
   },
   "Presented in a visit": {
     source:
       "src/sittings.ts TestPresented: 'the item the candidate is shown from its instant on', in a candidate session of the sitting",
+  },
+  "Presented in time": {
+    source: `${info}#DerivedCharacteristic_TimeLimits.Attr_max-time (Table 7.40.2, 'This is the maximum duration, in seconds, allocated to the test'): no member of a timed part is presented, by the database's stamp, past the part's run-out and the in-flight grace, unless the part's time limits allow late submission (src/delivery.ts TimedPresentation, PartRunOut; src/ledger.ts LatePart)`,
   },
   "Presented item session": {
     source:
@@ -437,7 +465,10 @@ export const ledgerLaws = {
       "src/operands.ts ReplyBound: a machine's reply is at most its application's maximum at the attempt",
   },
   "Response in time": {
-    source: `${info}#DerivedCharacteristic_TimeLimits.Attr_allow-late-submission (Table 7.40.3: 'The allow-late-submission attribute regulates whether a candidate's response that is beyond the max-time should still be accepted', 'Default = false'): a response given and arrived within its candidate session's budget (src/delivery.ts TimedResponse)`,
+    source: `${info}#DerivedCharacteristic_TimeLimits.Attr_allow-late-submission (Table 7.40.3: 'The allow-late-submission attribute regulates whether a candidate's response that is beyond the max-time should still be accepted', 'Default = "false".'): a response the candidate gave to a member of a timed part whose time limits allow no late submission, each part's own, arrived, by the database's stamp, by the instant the part's time ran out and the in-flight grace past it (src/delivery.ts TimedResponse, PartRunOut; src/ledger.ts LatePart)`,
+  },
+  "Rolled below its budget": {
+    source: `${info}#DerivedCharacteristic_TimeLimits.Attr_max-time (Table 7.40.2, 'This is the maximum duration, in seconds, allocated to the test'): a timed part's clock closes a stretch only below the part's applied limit, its banked time below it, so its run-out lies in its current stretch and reads in one probe (src/delivery.ts BankedBudget, PartRunOut)`,
   },
   "Rubric grader key": {
     source:
@@ -503,6 +534,10 @@ export const ledgerLaws = {
   "Some occurrence": {
     source: `${info}#Enumerated_CardinalityEnum (§8.17, CardinalityEnum: 'multiple' - 'containers may contain multiple occurrences of the same value'): 'a multiple's distinct values, each with how many times it occurs' (src/ledger.ts), at least once`,
   },
+  "Stretches in turn": {
+    source:
+      "src/sittings.ts PartStretch: a part clock's stretches run gapless from 0 up to its current one, each in the window after the one before it, a containment of each stretch's place and window before its own into the earlier stretch's (src/delivery.ts ClockStep, ClockAhead)",
+  },
   "Submitted by an attempt": {
     source:
       "src/ledger.ts SubmittedSave: the save an attempt submitted, named by an attempt (a snapshot of kind attempt)",
@@ -514,9 +549,6 @@ export const ledgerLaws = {
   "Submitted together": {
     source: `${info}#DataCharacteristic_TestPart.Attr_submission-mode (Table 5.159.5: 'simultaneous ... all submitted together at the end of the testPart'): a simultaneous part's attempts exist only with that part's end (PartEnd), and its end submits every member of it the candidate was shown (src/test-laws.ts)`,
   },
-  "Suspended in time": {
-    source: `${info}#DerivedCharacteristic_TimeLimits.Attr_max-time (Table 7.40: 'This is the maximum duration, in seconds, allocated to the test'): a suspended candidate session of a timed sitting whose test allows no late submission ran, up to its last sign of presence, within the time it began with (src/delivery.ts SuspensionInTime)`,
-  },
   "Suspension of a visit": {
     source:
       "src/sittings.ts TestSuspension: 'a TestSuspension ends one' candidate session, a visit of the sitting",
@@ -524,6 +556,9 @@ export const ledgerLaws = {
   "Test snapshot of its session": {
     source:
       "src/delivery.ts TestSnapshot: a test member's response snapshot is one taken inside a candidate session of its sitting (SessionSnapshot)",
+  },
+  "Timed part budgeted": {
+    source: `${info}#DerivedCharacteristic_TimeLimits (§2.8.5, 'the durations may be changed depending on the relevant accessibility values in the Personal Needs & Preferences settings for the learner'): every timed part of a sitting has its applied limit or its unlimited grant, stated by the application at the take (src/delivery.ts TimedSittingPart, PartAllowance)`,
   },
   "Unended sitting key": {
     source:
@@ -547,6 +582,13 @@ export const ledgerLaws = {
   },
   "Visits between suspensions": {
     source: `${info}#Main2p2 (§2.2.1: 'At the end of a candidate session the item may be placed into the suspended state ready for the next candidate session'): each later candidate session follows a suspension of the one before it (src/sittings.ts TestVisit)`,
+  },
+  "Window in its session": {
+    source: `${info}#Main2p2 (§2.2.2.2: a session's duration excludes 'any time the session was in the suspended state'): a presence window lies in one candidate session, by its place k, its first sign at or after the session's start, which it records (a containment into the session's visit and a row check), and its session's last window ends at or before its suspension (src/delivery.ts WindowSuspension), so no window spans one`,
+  },
+  "Windows in turn": {
+    source:
+      "src/sittings.ts Presence: a sitting's presence windows run gapless from ordinal 0, each starting at or after the end of the one before it and in its candidate session or a later one, so no two overlap and their ordinals are their order: each window records the end and session of the one before it, a containment of those fields into that window's and row checks of its own",
   },
 } as const satisfies Readonly<Record<string, LedgerLaw>>;
 

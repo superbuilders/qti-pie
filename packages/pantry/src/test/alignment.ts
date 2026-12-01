@@ -171,6 +171,11 @@ const readingEntries = {
     owner: "the anyURI domain's pattern, RFC 2396 with RFC 2732 (Q3's builtinDomainOf, Q9)",
     status: "G",
   },
+  "applied-limit-at-take": {
+    owner:
+      'the ledger\'s `PartBudget` and `PartUnlimited` (`@qti-pie/ledger/sittings.ts`), the application\'s applied limit stated at the take with AfA PNP 3.0\'s `maxTimeWithAdditionalTime` (`@qti-pie/afa-pnp/time.ts`), held by "Timed part budgeted", "Budget of a timed part", "One budget a part" and "Budget never below its limit" (`@qti-pie/ledger/delivery.ts`); pantry stores `max-time` as written',
+    status: "G",
+  },
   "area-coords-fit": { owner: "plate scores; pantry stores `coords` as written", status: "G" },
   "area-mapping": { owner: "plate scores; pantry stores the mapping as written", status: "G" },
   "area-mapping-points": {
@@ -374,6 +379,11 @@ const readingEntries = {
   "end-attempt-validation": {
     owner:
       "`@qti-pie/processing`'s `gradeAnswer` and sitting admission, `validate-responses` applied only where the attempt counts (`src/grade.ts`, `countsAttempt` in `src/session.ts`); pantry stores `count-attempt` as written",
+    status: "G",
+  },
+  "end-by-time-derived": {
+    owner:
+      'the ledger\'s `PartRunOut`, one probe of the part\'s clock (`@qti-pie/ledger/delivery.ts`), its end by time derived at read by `partClockOf` (`@qti-pie/ledger/part-clock.ts`), and "Response in time" and "Presented in time" past the run-out and the in-flight grace; no timer writes it',
     status: "G",
   },
   "engine-size-limit": {
@@ -735,6 +745,11 @@ const readingEntries = {
     owner: "withdrawn: plate's test-delivery engine is deleted",
     status: "meta",
   },
+  "max-time-zero": {
+    owner:
+      "the ledger's delivered shape (`undeliveredKinds` and the time-limit clauses, `@qti-pie/ledger/delivery.ts`): a `max-time` of 0 is not delivered; pantry stores it as written",
+    status: "G",
+  },
   "media-max-plays": {
     owner:
       "plate's Media validation refuses a count above a `max-plays` that is not 0 in tier (a) (`#plate/interactions/media.ts`); pantry stores no response",
@@ -876,6 +891,11 @@ const readingEntries = {
   "part-end-closes": {
     owner:
       'the ledger: "Submitted together", "Closed with its part" (`src/test-laws.ts`), "Ended part never presented" and "Ended part never saved" (`src/part-ends.ts`), and `ItemSessionOpen` closed from a member\'s part\'s end (`src/session-control.ts`)',
+    status: "G",
+  },
+  "part-time-on-screen": {
+    owner:
+      'the ledger\'s part clock, `PartClock` and `PartStretch` over the numbered windows `Presence`, `PresenceLatest` and `PresenceSessionLast` (`@qti-pie/ledger/sittings.ts`), which every sign of presence extends in its one put (`presenceAt`, `@qti-pie/ledger/sitting-programs.ts`), held equal to its definition `OnScreenTime` up to its limit by "Clock on screen", "Windows in turn", "Latest window", "Stretches in turn" and "Banked time" (`@qti-pie/ledger/delivery.ts`)',
     status: "G",
   },
   "parts-in-order": {
@@ -1055,6 +1075,11 @@ const readingEntries = {
   "review-without-solution": {
     owner:
       "plate's review marks against `<Item>`'s `graded` (`Graded` and `Reveals`, `#plate/ui/item/context.ts`), each missed part, a Control's right answer and a bank chip left behind drawn only where it reveals the solution (`missedShown`, `#plate/ui/item/interactions/marks.ts`), and plate's UI suite's M1 and M2 (`packages/specimen/src/ui/rules.ts`); pantry stores no response",
+    status: "G",
+  },
+  "root-limit-multi-part": {
+    owner:
+      "the ledger's delivered shape (`@qti-pie/ledger/delivery.ts`): a root `qti-time-limits` in a test of more than one part is not delivered; pantry stores it as written",
     status: "G",
   },
   "root-namespace-refusal": {

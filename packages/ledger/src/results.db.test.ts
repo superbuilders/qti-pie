@@ -15,28 +15,31 @@
  * A test's responses (`startTest`, `saveTestItem`, `suspendTest`, and the end), held to their table
  * ({@link responseExpectedOf}): a save lies inside a candidate session, so one before the sitting's
  * first, after its suspension or after its end is refused by "Inside a candidate session" (QTI
- * 3.0.1 §2.2.1); and a save in a timed one arrives, by the database's stamp, within its time and
- * the in-flight grace past it, so one arriving past the grace is refused by "Response in time",
- * unless the test allows late submission (Table 7.40.3, `allow-late-submission`), whatever the
- * browser's reading of when it was given says, a reading a day ahead of the stamp included, which
- * no law holds to it (`BrowserReading`). Every program reads back its sitting's standing,
- * which the table holds after each move. And the latest save admitted is what the end submits: a
- * save superseding an in-time one before the deadline or up to the in-flight grace past it, its
- * last microsecond included, is submitted, and one past it is refused, so the in-time one is
- * ({@link supersedeExpectedOf}). And a candidate session is charged
- * up to its last sign of presence (its start, a beacon, a presentation, a response), never a closed
- * tab's time: a pause, which carries a beacon, to the pause, a session suspended after a closed tab
- * to its last beacon, even across its deadline, and one whose last sign is past its deadline is
- * refused its suspension ({@link presenceExpectedOf}).
+ * 3.0.1 §2.2.1); and a save in a timed part, the candidate on screen from the entry, arrives, by
+ * the database's stamp, by the part's run-out and the in-flight grace past it, so one arriving past
+ * the grace is refused by "Response in time", unless the test allows late submission (Table 7.40.3,
+ * `allow-late-submission`), whatever the browser's reading of when it was given says, a reading a
+ * day ahead of the stamp included, which no law holds to it (`BrowserReading`). Every program reads
+ * back its sitting's standing, which the table holds after each move. And the latest save admitted
+ * is what the end submits: a save superseding an in-time one before the deadline or up to the
+ * in-flight grace past it, its last microsecond included, is submitted, and one past it is refused,
+ * so the in-time one is ({@link supersedeExpectedOf}). And a two-part timed test's part clocks,
+ * over every schedule of beacons, pauses and ends, read as every application reads them
+ * (`partClockOf`) and by their definition (`OnScreenTime`, `OnScreenRunOut`), are the reference's
+ * ({@link referenceClockOf}): the presence windows cut to each part's span, its run-out where that
+ * reaches its limit, and an end at or after the run-out the end by time; and a timed part's
+ * responses and presentations past its run-out and the in-flight grace are refused
+ * ({@link holdTimeLimit}).
  *
  * And a sitting's presence windows (`beaconTest`, served on the database's clock), held to their
  * table ({@link windowExpectedOf}): a beacon within 3 s of the sitting's latest window grows it,
- * one past the grace opens a window of its own, a window overlapping another is refused by
- * Presence's key and one from its end admitted, half-open, and a question visit is credited from
- * the first beacon to the last, cut at a suspension and never charged a closed tab's tail
- * (`PresentTime`, `LastPresence`). And any run of up to twelve beacons, in order or not, across a
- * UTC midnight or not, leaves the windows, the visit's present time by day and the last beacon a
- * serial reference gives ({@link windowsOfReadings}, {@link creditByDayOf}).
+ * one past the grace or in a later candidate session opens a window of its own, a window at a taken
+ * ordinal is refused by Presence's key and one over the window before it by "Windows in turn", and
+ * a question visit is credited from the first sign to the last, cut at a suspension and never
+ * charged a closed tab's tail (`PresentTime`, `LastPresence`). And any run of up to twelve
+ * beacons, in order or not, across a UTC midnight or not, leaves the windows, the visit's present
+ * time by day and the last sign a serial reference gives, a beacon out of order adding nothing
+ * ({@link windowsOfSigns}, {@link creditByDayOf}).
  *
  * Each family whose verdict turns on time (the responses, the supersedes, the presences, the
  * windows and the beacon runs) runs over a moved clock (`#ledger/test/result-clock.ts`): its case
@@ -141,9 +144,17 @@ import type { Value } from "@qti-pie/processing/value.ts";
 import type { QtiSingle } from "#ledger/scalars.ts";
 import { toBrowserReading } from "#ledger/sittings.ts";
 import { inFlightGraceMicros, presenceGraceMicros } from "#ledger/delivery.ts";
+import type { TestingTimeAllowance } from "@qti-pie/afa-pnp/model.ts";
+import { maxTimeWithAdditionalTime } from "@qti-pie/afa-pnp/time.ts";
 import type { LedgerLawName } from "#ledger/laws.ts";
-import { MovedSuite, movedSuiteLayer, onMovedClock } from "#ledger/test/result-clock.ts";
-import { lease, SuiteLogin, suiteLayerOf } from "#ledger/test/result-suite.ts";
+import {
+  MovedSuite,
+  movedSuiteLayer,
+  onMovedClock,
+  onOwnSession,
+} from "#ledger/test/result-clock.ts";
+import { lease, onSuiteSession, SuiteLogin, suiteLayerOf } from "#ledger/test/result-suite.ts";
+import { callTuplesOf, scannedRowsOf } from "#ledger/test/scanned-rows.ts";
 import { grader, ResultLevel, rubricUse } from "#ledger/test/result-level.ts";
 import { framePage } from "@qti-pie/plate/ui/pci-frame";
 import { Digest as DigestService } from "effect/crypto";
@@ -173,6 +184,12 @@ const UNTIMED_TEST = "untimed.xml";
 const TIMED_TEST = "timed.xml";
 
 const LATE_TEST = "late.xml";
+
+/**
+ * A test of one part whose root states a `max-time` of 0, a limit of no time, which this runtime
+ * does not deliver (spec reading `max-time-zero`).
+ */
+const ZERO_TEST = "zero.xml";
 
 /**
  * The extended-text items under a word minimum, each its own document: the validated, unlimited
@@ -834,6 +851,71 @@ const PARTS_TEST = "parts.xml";
 const PARTS_FREE_TEST = "parts-free.xml";
 
 /**
+ * The two-part test of {@link PARTS_FREE_TEST}'s modes whose parts are each timed, the first by
+ * {@link firstPartSeconds}, the second by {@link secondPartSeconds}, its root by nothing: a
+ * multi-part test's limits stand on its parts.
+ */
+const PARTS_TIMED_TEST = "parts-timed.xml";
+
+/**
+ * {@link PARTS_TIMED_TEST} with each part's time limits allowing late submission (Table 7.40.3), so
+ * nothing a candidate does after a run-out is refused.
+ */
+const PARTS_LATE_TEST = "parts-late.xml";
+
+/**
+ * The two-part test with a `max-time` on its root, which this runtime does not deliver: a root
+ * limit would cap the total its parts' extended limits add to (spec reading
+ * `root-limit-multi-part`).
+ */
+const ROOT_PARTS_TEST = "parts-root.xml";
+
+/**
+ * {@link PARTS_TIMED_TEST} whose first part's time limits allow late submission and whose second
+ * part's do not: Table 7.40.3's attribute is each `qti-time-limits` element's, so the first part's
+ * late submission is no grant of the second's.
+ */
+const PARTS_MIXED_LATE_TEST = "parts-mixed-late.xml";
+
+/**
+ * A test of three untimed parts, each nonlinear and individual: {@link PARTS_TEST}'s two, the
+ * first's modes on both, and a third of one member, the short text entry.
+ */
+const PARTS_THREE_TEST = "parts-three.xml";
+
+/**
+ * A test of three timed parts whose time limits each allow late submission (Table 7.40.3), so
+ * nothing a candidate does after a run-out is refused: {@link PARTS_LATE_TEST}'s two and a third of
+ * one member, the short text entry, timed by {@link thirdPartSeconds}. The test the part clocks'
+ * schedules run on.
+ */
+const PARTS_THREE_LATE_TEST = "parts-three-late.xml";
+
+/**
+ * {@link PARTS_THREE_LATE_TEST} whose time limits allow no late submission (Table 7.40.3, its
+ * default false), so a response past a part's run-out and the in-flight grace is refused.
+ */
+const PARTS_THREE_TIMED_TEST = "parts-three-timed.xml";
+
+/**
+ * The third part's `max-time`, in seconds.
+ */
+const thirdPartSeconds = 5;
+
+/**
+ * The two-part test whose first part states a `max-time` of 0, which this runtime does not deliver
+ * on a part any more than on a root (spec reading `max-time-zero`).
+ */
+const PARTS_ZERO_TEST = "parts-zero.xml";
+
+/**
+ * The timed parts' `max-time`s, in seconds.
+ */
+const firstPartSeconds = 4;
+
+const secondPartSeconds = 6;
+
+/**
  * The session control a gate form writes on each part: one attempt, no review, no feedback, no
  * solution, no comment, may skip, no validation.
  */
@@ -841,21 +923,28 @@ const gatePartControl =
   '<qti-item-session-control max-attempts="1" show-feedback="false" allow-review="false" show-solution="false" allow-comment="false" allow-skipping="true" validate-responses="false"/>';
 
 /**
+ * The time limits of a two-part test with none: no `qti-time-limits` on either part or the root.
+ */
+const untimedParts = { first: "", root: "", second: "" } as const;
+
+/**
  * A two-part test over {@link partMembers}: each part under {@link gatePartControl}, its members in
  * one invisible section, `part-u`'s ref under `max-attempts` 0 where its part is individual.
  *
  * @param identifier - The test's identifier.
  * @param first - The first part's navigation and submission modes.
+ * @param limits - The `qti-time-limits` of each part and of the root, none where one is empty.
  */
 const partsTestXmlOf = (
   identifier: string,
   first: readonly ["linear" | "nonlinear", "individual" | "simultaneous"],
+  limits: Readonly<{ first: string; root: string; second: string }>,
 ) => {
   const partXml = (
     part: "first" | "second",
     [navigation, submission]: readonly [string, "individual" | "simultaneous"],
   ) =>
-    `<qti-test-part identifier="${part}" navigation-mode="${navigation}" submission-mode="${submission}">${gatePartControl}<qti-assessment-section identifier="${part}-items" title="${identifier}" visible="false">${partMembers
+    `<qti-test-part identifier="${part}" navigation-mode="${navigation}" submission-mode="${submission}">${gatePartControl}${limits[part]}<qti-assessment-section identifier="${part}-items" title="${identifier}" visible="false">${partMembers
       .filter((member) => member.part === part)
       .map(({ path, ref }) =>
         refXml(
@@ -869,17 +958,43 @@ const partsTestXmlOf = (
       .join("")}</qti-assessment-section></qti-test-part>`;
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-test xmlns="${asi}" identifier="${identifier}" title="${identifier}">${partXml("first", first)}${partXml("second", ["linear", "individual"])}</qti-assessment-test>`;
+<qti-assessment-test xmlns="${asi}" identifier="${identifier}" title="${identifier}">${limits.root}${partXml("first", first)}${partXml("second", ["linear", "individual"])}</qti-assessment-test>`;
 };
 
 /**
- * The tests: untimed; timed, an hour, allowing no late submission (Table 7.40.3: "Default =
- * false"); and timed, allowing it.
+ * A `max-time` of a fraction of a microsecond past a second, `1.0000005`: its applied limit with no
+ * additional time is the microsecond at or above it, 1,000,001, never the 1,000,000 rounding to
+ * the nearest gives, which lies below the limit.
+ */
+const fractionSeconds = "1.0000005";
+
+/**
+ * The test of one part timed by {@link fractionSeconds}.
+ */
+const FRACTION_TEST = "fraction.xml";
+
+/**
+ * The timed tests' root `max-time`, in seconds: each is a test of one part, so its root's limit
+ * times its part (§7.40).
+ */
+const maxTimeSeconds = 10;
+
+/**
+ * The tests: untimed; timed, ten seconds, allowing no late submission (Table 7.40.3: "Default =
+ * false"); timed, allowing it; and timed by a limit of no time.
  */
 const tests = [
   [UNTIMED_TEST, testXml("untimed", "")],
-  [TIMED_TEST, testXml("timed", '<qti-time-limits max-time="3600"/>')],
-  [LATE_TEST, testXml("late", '<qti-time-limits max-time="3600" allow-late-submission="true"/>')],
+  [FRACTION_TEST, testXml("fraction", `<qti-time-limits max-time="${fractionSeconds}"/>`)],
+  [TIMED_TEST, testXml("timed", `<qti-time-limits max-time="${String(maxTimeSeconds)}"/>`)],
+  [
+    LATE_TEST,
+    testXml(
+      "late",
+      `<qti-time-limits max-time="${String(maxTimeSeconds)}" allow-late-submission="true"/>`,
+    ),
+  ],
+  [ZERO_TEST, testXml("zero", '<qti-time-limits max-time="0"/>')],
 ] as const;
 
 const testResource = (path: string, dependencies: readonly string[]) =>
@@ -897,6 +1012,11 @@ const manifest = `<?xml version="1.0" encoding="UTF-8"?>
 <manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${PACKAGE}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="short" type="imsqti_item_xmlv3p0" href="${SHORT}"><file href="${SHORT}"/></resource><resource identifier="other" type="imsqti_item_xmlv3p0" href="${OTHER}"><file href="${OTHER}"/></resource>${[ESSAY_MIN, MEMBER_MIN, DRAFT_MIN, OPEN, ESSAY].map(itemResource).join("")}${[ESSAY_ANSWERED_TEST, ESSAY_ENDED_TEST].map((path) => testResource(path, [ESSAY_ITEM])).join("")}${tests.map(([path]) => testResource(path, ["short", "other"])).join("")}${controlTests.map(([path]) => testResource(path, ["essay-min", "member-min", "draft-min", "other"])).join("")}${testResource(SHOWING_TEST, ["short", "other", "member-min", "draft-min"])}${testResource(SHOWN_TEST, ["short", OPEN_REF])}${testResource(LINEAR_TEST, ["short", "other"])}${testResource(LINEAR_TOGETHER_TEST, ["short", "other"])}${[SHUFFLED_TEST, SHUFFLED_INDIVIDUAL_TEST, SHUFFLED_MIXED_TEST, SHUFFLED_FREE_TEST].map((path) => testResource(path, sixMembers)).join("")}${[SHUFFLED_LOOSE_TEST, SHUFFLED_NESTED_TEST, SHUFFLED_FIXED_TEST, SHUFFLED_EXTENDED_TEST, SHUFFLED_MARKUP_TEST].map((path) => testResource(path, ["short", "other"])).join("")}<resource identifier="rubric" type="imsqti_test_xmlv3p0" href="${RUBRIC_TEST}"><file href="${RUBRIC_TEST}"/>${[...rubricFiles.keys()].map((file) => `<file href="${file}"/>`).join("")}<dependency identifierref="short"/><dependency identifierref="other"/><dependency identifierref="member-min"/></resource>${[RUBRIC_SCORER_ROOT_TEST, RUBRIC_ROOT_ONLY_TEST].map((path) => testResource(path, ["short", "other"])).join("")}${testResource(RUBRIC_OTHER_VIEWS_TEST, ["short"])}${[RUBRIC_SECTION_TEST, RUBRIC_SECTION_TWIN, RUBRIC_PRINTED_TEST, RUBRIC_PRINTED_TWIN].map((path) => testResource(path, ["short"])).join("")}${partMembers.map(({ path }) => itemResource(path)).join("")}${[
   PARTS_TEST,
   PARTS_FREE_TEST,
+  PARTS_TIMED_TEST,
+  PARTS_LATE_TEST,
+  ROOT_PARTS_TEST,
+  PARTS_MIXED_LATE_TEST,
+  PARTS_ZERO_TEST,
 ]
   .map((path) =>
     testResource(
@@ -904,7 +1024,9 @@ const manifest = `<?xml version="1.0" encoding="UTF-8"?>
       partMembers.map(({ ref }) => ref),
     ),
   )
-  .join("")}</resources></manifest>`;
+  .join(
+    "",
+  )}${[PARTS_THREE_TEST, PARTS_THREE_LATE_TEST, PARTS_THREE_TIMED_TEST].map((path) => testResource(path, [...partMembers.map(({ ref }) => ref), "short"])).join("")}</resources></manifest>`;
 
 /**
  * The package's documents, each its source text by its path: the text-entry items, the minimal
@@ -957,8 +1079,77 @@ const documents: ReadonlyMap<string, string> = new Map([
   ],
   [RUBRIC_PRINTED_TWIN, rubricPrintedTestXmlOf("rubric-printed-twin", "")],
   ...partMembers.map(({ materials, path, ref }) => [path, partItemXml(ref, materials)] as const),
-  [PARTS_TEST, partsTestXmlOf("parts", ["linear", "individual"])],
-  [PARTS_FREE_TEST, partsTestXmlOf("parts-free", ["nonlinear", "simultaneous"])],
+  [PARTS_TEST, partsTestXmlOf("parts", ["linear", "individual"], untimedParts)],
+  [PARTS_FREE_TEST, partsTestXmlOf("parts-free", ["nonlinear", "simultaneous"], untimedParts)],
+  [
+    PARTS_TIMED_TEST,
+    partsTestXmlOf("parts-timed", ["nonlinear", "simultaneous"], {
+      first: `<qti-time-limits max-time="${String(firstPartSeconds)}"/>`,
+      root: "",
+      second: `<qti-time-limits max-time="${String(secondPartSeconds)}"/>`,
+    }),
+  ],
+  [
+    PARTS_LATE_TEST,
+    partsTestXmlOf("parts-late", ["nonlinear", "simultaneous"], {
+      first: `<qti-time-limits max-time="${String(firstPartSeconds)}" allow-late-submission="true"/>`,
+      root: "",
+      second: `<qti-time-limits max-time="${String(secondPartSeconds)}" allow-late-submission="true"/>`,
+    }),
+  ],
+  [
+    ROOT_PARTS_TEST,
+    partsTestXmlOf("parts-root", ["nonlinear", "simultaneous"], {
+      first: "",
+      root: '<qti-time-limits max-time="600"/>',
+      second: "",
+    }),
+  ],
+  [
+    PARTS_MIXED_LATE_TEST,
+    partsTestXmlOf("parts-mixed-late", ["nonlinear", "simultaneous"], {
+      first: `<qti-time-limits max-time="${String(firstPartSeconds)}" allow-late-submission="true"/>`,
+      root: "",
+      second: `<qti-time-limits max-time="${String(secondPartSeconds)}"/>`,
+    }),
+  ],
+  [
+    PARTS_ZERO_TEST,
+    partsTestXmlOf("parts-zero", ["nonlinear", "simultaneous"], {
+      first: '<qti-time-limits max-time="0"/>',
+      root: "",
+      second: "",
+    }),
+  ],
+  [
+    PARTS_THREE_LATE_TEST,
+    partsTestXmlOf("parts-three-late", ["nonlinear", "simultaneous"], {
+      first: `<qti-time-limits max-time="${String(firstPartSeconds)}" allow-late-submission="true"/>`,
+      root: "",
+      second: `<qti-time-limits max-time="${String(secondPartSeconds)}" allow-late-submission="true"/>`,
+    }).replace(
+      "</qti-assessment-test>",
+      `<qti-test-part identifier="third" navigation-mode="nonlinear" submission-mode="individual">${gatePartControl}<qti-time-limits max-time="${String(thirdPartSeconds)}" allow-late-submission="true"/><qti-assessment-section identifier="third-items" title="parts-three-late" visible="false">${refXml(MEMBER, SHORT, "")}</qti-assessment-section></qti-test-part></qti-assessment-test>`,
+    ),
+  ],
+  [
+    PARTS_THREE_TIMED_TEST,
+    partsTestXmlOf("parts-three-timed", ["nonlinear", "simultaneous"], {
+      first: `<qti-time-limits max-time="${String(firstPartSeconds)}"/>`,
+      root: "",
+      second: `<qti-time-limits max-time="${String(secondPartSeconds)}"/>`,
+    }).replace(
+      "</qti-assessment-test>",
+      `<qti-test-part identifier="third" navigation-mode="nonlinear" submission-mode="individual">${gatePartControl}<qti-time-limits max-time="${String(thirdPartSeconds)}"/><qti-assessment-section identifier="third-items" title="parts-three-timed" visible="false">${refXml(MEMBER, SHORT, "")}</qti-assessment-section></qti-test-part></qti-assessment-test>`,
+    ),
+  ],
+  [
+    PARTS_THREE_TEST,
+    partsTestXmlOf("parts-three", ["nonlinear", "individual"], untimedParts).replace(
+      "</qti-assessment-test>",
+      `<qti-test-part identifier="third" navigation-mode="nonlinear" submission-mode="individual">${gatePartControl}<qti-assessment-section identifier="third-items" title="parts-three" visible="false">${refXml(MEMBER, SHORT, "")}</qti-assessment-section></qti-test-part></qti-assessment-test>`,
+    ),
+  ],
 ]);
 
 /**
@@ -1342,7 +1533,7 @@ const holdEssay = (c: EssayCase, child: string, note: (situation: EssaySituation
       });
       assert.strictEqual(saved._tag, "accepted", `${c.name}: the save`);
 
-      const ended = yield* calls.endPart({ ...sitting, part: "part" });
+      const ended = yield* calls.endPart({ ...sitting, by: "candidate", part: "part" });
       assert.strictEqual(ended._tag, "accepted", `${c.name}: the end, graded`);
     }
 
@@ -1490,20 +1681,31 @@ const clockedDb = Effect.gen(function* openClocked() {
  *
  * @param db - The case's runner Db over the moved clock.
  * @param programs - The compiled programs of the package's documents.
- * @param sitting - The sitting and the part its end ends through (its `qti-test-part` identifier).
+ * @param sitting - The sitting, the part its end ends through (its `qti-test-part` identifier)
+ *   and who ends it.
  */
 const movedEndPart = (
   db: ClockedDb["db"],
   programs: ReturnType<typeof programsOfPackage>,
-  sitting: Readonly<{ child: string; part: string; stage: SittingKeyValue }>,
+  sitting: Readonly<{
+    by: "candidate" | "event";
+    child: string;
+    part: string;
+    stage: SittingKeyValue;
+  }>,
 ) =>
   endPartGraded(
     {
-      read: Effect.flatMap(db.workload.endInputs.once({ facts: {}, params: sitting }), (rows) =>
-        Option.match(Arr.head(Arr.fromIterable(rows)), {
-          onNone: () => Effect.die(`no sitting of ${sitting.child}`),
-          onSome: (row) => Effect.succeed(Option.some(row)),
+      read: Effect.flatMap(
+        db.workload.endInputs.once({
+          facts: {},
+          params: { child: sitting.child, part: sitting.part, stage: sitting.stage },
         }),
+        (rows) =>
+          Option.match(Arr.head(Arr.fromIterable(rows)), {
+            onNone: () => Effect.die(`no sitting of ${sitting.child}`),
+            onSome: (row) => Effect.succeed(Option.some(row)),
+          }),
       ),
       write: (params) =>
         db.workload.endPartGraded.once({ facts: {}, params: { ...sitting, ...params, next: [] } }),
@@ -1552,6 +1754,130 @@ const entryInstantsOf = (reads: Readonly<{ entered: Iterable<Readonly<{ at: bigi
   Arr.fromIterable(reads.entered).map((row) => row.at);
 
 /**
+ * A timed part's allowance as an application states it at the take: its applied limit, in
+ * microseconds, or the candidate's unlimited time (AfA PNP 3.0 Table 5.6.3).
+ */
+type Allowance = Readonly<{ kind: "budget"; micros: bigint }> | Readonly<{ kind: "unlimited" }>;
+
+/**
+ * A part's allowance as an application computes it at the take: its `max-time` with the
+ * candidate's additional testing time applied by AfA PNP 3.0's one function
+ * (`@qti-pie/afa-pnp/time.ts` maxTimeWithAdditionalTime), in whole microseconds, the resolution of
+ * the database's clock, the least at or above it (its ceiling: a limit rounded to the nearest
+ * microsecond may fall below the `max-time`, which "Budget never below its limit" refuses); none is
+ * the candidate's unlimited time.
+ *
+ * @param seconds - The part's `max-time`.
+ * @param additional - The candidate's additional testing time, none where the profile gives none.
+ */
+const allowanceAt = (seconds: number, additional: Option.Option<TestingTimeAllowance>): Allowance =>
+  Option.match(maxTimeWithAdditionalTime(seconds, additional), {
+    onNone: (): Allowance => ({ kind: "unlimited" }),
+    onSome: (allowed): Allowance => ({
+      kind: "budget",
+      micros: BigInt(Math.ceil(allowed * 1_000_000)),
+    }),
+  });
+
+/**
+ * An allowance's applied limit, in microseconds, which an allowance of a finite additional time
+ * has.
+ *
+ * @param allowance - The allowance.
+ */
+const budgetOf = (allowance: Allowance) => (allowance.kind === "budget" ? allowance.micros : 0n);
+
+/**
+ * A candidate's additional testing time: none, a time multiplier of 1 to 2 in quarters, or no
+ * extra fixed minutes or one, each a third of the draws (AfA PNP 3.0 Table 5.6); the unlimited
+ * grant is its own draw where a space states it.
+ */
+const additionalOf: Gen<Option.Option<TestingTimeAllowance>> = oneOf([
+  constant(Option.none<TestingTimeAllowance>()),
+  map(int(4, 8), (quarters) =>
+    Option.some<TestingTimeAllowance>({ _tag: "time-multiplier", multiplier: quarters / 4 }),
+  ),
+  map(int(0, 1), (minutes) =>
+    Option.some<TestingTimeAllowance>({ _tag: "fixed-minutes", minutes }),
+  ),
+]);
+
+/**
+ * The take of a sitting of the timed test `path` with each timed part's allowance, by the part's
+ * identifier, in the take's one transaction (`takeTimed`), as an application's take writes them.
+ *
+ * @param path - The test.
+ * @param sitting - The sitting's key.
+ * @param allowances - Each timed part's allowance, by its identifier.
+ */
+const takeTimedOf = (
+  path: string,
+  sitting: Readonly<{ child: string; stage: SittingKeyValue }>,
+  allowances: Readonly<Record<string, Allowance>>,
+) =>
+  Effect.gen(function* takeTimed() {
+    const { db } = yield* clockedDb;
+    const parts = Arr.fromIterable(
+      yield* db.workload.testPartsOf.once({ facts: {}, params: { package: PACKAGE, path } }),
+    );
+    const placed = Object.entries(allowances).flatMap(([identifier, allowance]) =>
+      parts
+        .filter((part) => part.part === identifier)
+        .map((part) => ({ allowance, part: part.start })),
+    );
+    assert.strictEqual(
+      placed.length,
+      Object.keys(allowances).length,
+      `${path}: every timed part's allowance names a part of the test`,
+    );
+
+    return yield* db.workload.takeTimed.once({
+      facts: {
+        insert: {
+          PartBudget: rowsOf(
+            "PartBudget",
+            placed.flatMap(({ allowance, part }) =>
+              allowance.kind === "budget" ? [{ ...sitting, micros: allowance.micros, part }] : [],
+            ),
+          ),
+          PartUnlimited: rowsOf(
+            "PartUnlimited",
+            placed.flatMap(({ allowance, part }) =>
+              allowance.kind === "unlimited" ? [{ ...sitting, part }] : [],
+            ),
+          ),
+        },
+      },
+      params: { ...sitting, package: PACKAGE, path, seed: DECISION },
+    });
+  });
+
+/**
+ * The beacons a candidate on screen sends from `from` up to, not including, `until`, one every
+ * {@link presenceGraceMicros}, the longest gap a window bridges: each extends the window before
+ * it, so the open part's clock runs from `from` to the last of them, each accepted.
+ *
+ * @param sitting - The sitting's key.
+ * @param from - The first beacon's instant.
+ * @param until - The instant the run stops before.
+ */
+const beaconsBetween = (
+  sitting: Readonly<{ child: string; stage: SittingKeyValue }>,
+  from: bigint,
+  until: bigint,
+) =>
+  Effect.gen(function* beacons() {
+    const { at, presence } = yield* clockedDb;
+    for (let instant = from; instant < until; instant += presenceGraceMicros) {
+      const sent = yield* at(
+        instant,
+        presence.workload.beaconTest.once({ facts: {}, params: sitting }),
+      );
+      assert.strictEqual(sent._tag, "accepted", `the beacon at ${String(instant)}`);
+    }
+  });
+
+/**
  * When a response case's save is given: before the sitting's first candidate session, in its open
  * one, after its suspension, or after its end, every place a save can fall among a sitting's
  * candidate sessions.
@@ -1570,11 +1896,12 @@ const whenOf: Gen<When> = weighted<When>([
 ]);
 
 /**
- * A timed test's limits: its `max-time`, an hour, late submission allowed (the late test) or not
- * (the timed test; Table 7.40.3, `allow-late-submission`, its default false), with `remaining`, the
- * first budget its candidate session begins with, in microseconds, the application's grant.
+ * A timed test's limits: its `max-time`, ten seconds on its root, so on its one part, late
+ * submission allowed (the late test) or not (the timed test; Table 7.40.3,
+ * `allow-late-submission`, its default false), with `budget`, the part's applied limit in
+ * microseconds, the application's grant, never below the `max-time`.
  */
-type TimedLimits = Readonly<{ kind: "timed"; lateAllowed: boolean; remaining: number }>;
+type TimedLimits = Readonly<{ budget: number; kind: "timed"; lateAllowed: boolean }>;
 
 /**
  * A response case's test's time limits: none, the untimed test, or the timed ones'.
@@ -1582,22 +1909,22 @@ type TimedLimits = Readonly<{ kind: "timed"; lateAllowed: boolean; remaining: nu
 type Limits = Readonly<{ kind: "untimed" }> | TimedLimits;
 
 /**
- * The timed tests' `max-time`, an hour, in microseconds.
+ * The hour an untimed save may arrive in, in microseconds.
  */
-const maxTimeMicros = 3_600_000_000;
+const hourMicros = 3_600_000_000;
 
 /**
  * A response case's limits: timed three draws in four, shrinking toward it, late submission allowed
- * or not, its first budget anywhere from none to the test's `max-time`, the range's ends most
- * often; else untimed.
+ * or not, its applied limit the test's `max-time` with an additional testing time drawn
+ * ({@link additionalOf}, applied by AfA PNP 3.0's one function); else untimed.
  */
 const limitsOf: Gen<Limits> = weighted<Limits>([
   [
     3,
     (source) => ({
+      budget: Number(budgetOf(allowanceAt(maxTimeSeconds, source.draw(additionalOf)))),
       kind: "timed",
       lateAllowed: source.draw(boolean),
-      remaining: source.draw(int(0, maxTimeMicros)),
     }),
   ],
   [1, constant<Limits>({ kind: "untimed" })],
@@ -1640,10 +1967,10 @@ const arrivalOf =
   (source) => {
     const earliest = earliestArrivalOf(when);
     if (limits.kind === "untimed") {
-      return source.draw(int(earliest, earliest + maxTimeMicros));
+      return source.draw(int(earliest, earliest + hourMicros));
     }
 
-    const edge = limits.remaining + graceMicros;
+    const edge = limits.budget + graceMicros;
 
     return source.draw(boolean)
       ? edge + source.draw(int(-1, 1))
@@ -1677,7 +2004,7 @@ const responseSpace: Gen<ResponseCase> = (source) => {
   const tested =
     limits.kind === "untimed"
       ? "untimed"
-      : `timed${limits.lateAllowed ? ", late submission allowed," : ""} from ${String(limits.remaining)} µs`;
+      : `timed${limits.lateAllowed ? ", late submission allowed," : ""} by ${String(limits.budget)} µs`;
 
   return {
     arrives,
@@ -1745,7 +2072,7 @@ const responseExpectedOf = (c: ResponseCase): ResponseExpected => {
 
   return c.limits.kind === "timed" &&
     !c.limits.lateAllowed &&
-    c.arrives > c.limits.remaining + graceMicros
+    c.arrives > c.limits.budget + graceMicros
     ? { kind: "refused", laws: ["Response in time"] }
     : { kind: "accepted" };
 };
@@ -1794,7 +2121,7 @@ const saveSituationsOf = (
   const timed: Option.Option<TimedLimits> =
     c.limits.kind === "timed" ? Option.some(c.limits) : Option.none();
   const strict = Option.filter(timed, (limits) => !limits.lateAllowed);
-  const pastEdge = (limits: TimedLimits) => c.arrives - (limits.remaining + graceMicros);
+  const pastEdge = (limits: TimedLimits) => c.arrives - (limits.budget + graceMicros);
   if (want.kind === "refused") {
     return [
       "refused: Response in time",
@@ -1812,7 +2139,7 @@ const saveSituationsOf = (
     ...(Option.exists(timed, (limits) => limits.lateAllowed && pastEdge(limits) > 0)
       ? ["accepted past its deadline: late submission allowed" as const]
       : []),
-    ...(Option.exists(strict, (limits) => c.given > limits.remaining)
+    ...(Option.exists(strict, (limits) => c.given > limits.budget)
       ? [
           "accepted though the browser read it past its deadline: the database's stamp decides" as const,
         ]
@@ -1837,13 +2164,14 @@ const standingsOf = (reads: Readonly<{ standing: Iterable<Readonly<{ standing: s
  * One response case: a fresh child's sitting of the case's test, taken by the test runtime's own
  * take (`takeSitting`, its members' sessions and starts the take's) and, but for a save before its
  * first candidate session, entered at {@link SAVED}, the member the case saves ("Shown before
- * saved"), a timed entry with the case's first budget, then suspended, or ended as the case says,
- * an attempt of {@link MEMBER}, presented, before the end, which nothing grades, so the ended
- * sitting waits on it and is not final; then a save of {@link SAVED} with no value, arriving and
- * given the case's times from the session's beginning, held to the table, and every move's
- * `standing` read-back to the sitting's standing after it. Every instant is the moved clock's: the
- * take at {@link clockStart}, the entry a second after it, each move between it and the save a
- * tenth of a second after the one before.
+ * saved"), a timed sitting taken with its part's applied limit and, saving in the open session, the
+ * candidate on screen from the entry (a beacon every presence grace), then suspended, or ended as
+ * the case says, an attempt of {@link MEMBER}, presented, before the end, which nothing grades, so
+ * the ended sitting waits on it and is not final; then a save of {@link SAVED} with no value,
+ * arriving and given the case's times from the session's beginning, held to the table, and every
+ * move's `standing` read-back to the sitting's standing after it. Every instant is the moved
+ * clock's: the take at {@link clockStart}, the entry a second after it, each move between it and the
+ * save a tenth of a second after the one before.
  *
  * @param c - The case.
  * @param child - The run's fresh child.
@@ -1858,27 +2186,28 @@ const holdResponse = (
     const { at, db } = yield* clockedDb;
     const programs = programsOfPackage(yield* suiteRead);
     const sitting = { child, stage: toSittingKey(1n) };
-    const taken = yield* db.workload.takeSitting.once({
-      facts: {},
-      params: { ...sitting, package: PACKAGE, path: responseTestOf(c.limits), seed: DECISION },
-    });
+    const taken =
+      c.limits.kind === "timed"
+        ? yield* takeTimedOf(responseTestOf(c.limits), sitting, {
+            part: { kind: "budget", micros: BigInt(c.limits.budget) },
+          })
+        : yield* db.workload.takeSitting.once({
+            facts: {},
+            params: {
+              ...sitting,
+              package: PACKAGE,
+              path: responseTestOf(c.limits),
+              seed: DECISION,
+            },
+          });
     assert.strictEqual(taken._tag, "accepted", `${c.name}: the sitting, as the take writes it`);
 
     const began = clockStart + oneSecond;
     if (c.when !== "unstarted") {
-      const entered =
-        c.limits.kind === "timed"
-          ? yield* at(
-              began,
-              db.workload.startTimedTest.once({
-                facts: {},
-                params: { ...sitting, item: SAVED, remaining: BigInt(c.limits.remaining) },
-              }),
-            )
-          : yield* at(
-              began,
-              db.workload.startTest.once({ facts: {}, params: { ...sitting, item: SAVED } }),
-            );
+      const entered = yield* at(
+        began,
+        db.workload.startTest.once({ facts: {}, params: { ...sitting, item: SAVED } }),
+      );
       assert.deepStrictEqual<unknown>(
         {
           at: entryInstantsOf(entered.reads),
@@ -1913,7 +2242,7 @@ const holdResponse = (
 
       const ended = yield* at(
         began + 3n * tenth,
-        movedEndPart(db, programs, { ...sitting, part: "part" }),
+        movedEndPart(db, programs, { ...sitting, by: "candidate", part: "part" }),
       );
       assert.deepStrictEqual<unknown>(
         { kind: ended._tag, standing: "reads" in ended ? standingsOf(ended.reads) : [] },
@@ -1932,6 +2261,10 @@ const holdResponse = (
         `${c.name}: a suspension of the final sitting writes nothing and reads back its standing`,
       );
       note("an unchanged move reads back its standing");
+    }
+
+    if (c.when === "open" && c.limits.kind === "timed") {
+      yield* beaconsBetween(sitting, began, began + BigInt(c.arrives));
     }
 
     const values = yield* cellRowsOf(new Map());
@@ -2585,7 +2918,7 @@ const holdControls = (
       }
     }
 
-    const ended = yield* calls.endPart({ ...sitting, part: "part" });
+    const ended = yield* calls.endPart({ ...sitting, by: "candidate", part: "part" });
     assert.strictEqual(ended._tag, "accepted", `${c.name}: the engine's close, graded`);
 
     const attempts = Arr.fromIterable(
@@ -2878,7 +3211,7 @@ const holdShown = (c: ShownCase, child: string, note: (situation: ShownSituation
     );
     assert.isFalse(yield* awaitingNow, `${c.name}: an open sitting awaits no evaluation`);
 
-    const ended = yield* calls.endPart({ ...sitting, part: "part" });
+    const ended = yield* calls.endPart({ ...sitting, by: "candidate", part: "part" });
     assert.strictEqual(ended._tag, "accepted", `${c.name}: the engine's close, graded`);
 
     const attempts = Arr.fromIterable(
@@ -3421,11 +3754,11 @@ const holdEntry = (c: EntryCase, child: string, note: (situation: EntrySituation
 type SupersedeCase = Readonly<{ name: string; pastMicros: bigint }>;
 
 /**
- * The budget a supersede case's candidate session begins with, two seconds: the first save lands a
- * second into it, and the later one at the case's offset past it, each at the instant the case
- * states on the moved clock.
+ * The applied limit of a supersede case's part, the timed test's `max-time`, the candidate on
+ * screen from the entry: the first save lands a second into it, and the later one at the case's
+ * offset past it, each at the instant the case states on the moved clock.
  */
-const supersedeBudgetMicros = 2_000_000n;
+const supersedeBudgetMicros = budgetOf(allowanceAt(maxTimeSeconds, Option.none()));
 
 /**
  * How many odd seconds past the deadline the supersede box's sweep holds: the in-flight grace's
@@ -3439,7 +3772,7 @@ const sweepSeconds = Number(inFlightGraceMicros / oneSecond);
  * it, a microsecond past it), the in-flight grace's edge (its last microsecond but one, its last,
  * and the first past it), and a sweep of every odd second from one past the deadline to one short
  * of twice the grace past it, so every offset from the deadline to twice the grace lies within a
- * second of a case: 16 cases. The first save lands a second into the two-second budget, so every
+ * second of a case: 16 cases. The first save lands a second into the ten-second limit, so every
  * later save comes after it.
  */
 const supersedeSpace: Gen<SupersedeCase> = map(
@@ -3489,7 +3822,8 @@ type SupersedeSituation = (typeof supersedeSituations)[number];
 
 /**
  * One supersede case: a fresh child's sitting of the timed test, taken by the test runtime's own
- * take (`takeSitting`), entered with the case's budget, which presents {@link MEMBER}; its save of
+ * take with the part's applied limit (`takeTimed`), entered at {@link MEMBER}, the candidate on
+ * screen from the entry (a beacon every presence grace up to the later save); its save of
  * the first text a second into the session; then, at the case's offset past the deadline, its save
  * of the later text, held to the table; then, a second later, the end, graded, and the
  * member's one attempt held to submit the text the table says. Every instant is the moved clock's:
@@ -3526,19 +3860,15 @@ const holdSupersede = (
     const { at, db } = yield* clockedDb;
     const programs = programsOfPackage(yield* suiteRead);
     const sitting = { child, stage: toSittingKey(1n) };
-    const taken = yield* db.workload.takeSitting.once({
-      facts: {},
-      params: { ...sitting, package: PACKAGE, path: TIMED_TEST, seed: DECISION },
+    const taken = yield* takeTimedOf(TIMED_TEST, sitting, {
+      part: allowanceAt(maxTimeSeconds, Option.none()),
     });
     assert.strictEqual(taken._tag, "accepted", `${c.name}: the sitting, as the take writes it`);
 
     const began = clockStart + oneSecond;
     const entered = yield* at(
       began,
-      db.workload.startTimedTest.once({
-        facts: {},
-        params: { ...sitting, item: MEMBER, remaining: supersedeBudgetMicros },
-      }),
+      db.workload.startTest.once({ facts: {}, params: { ...sitting, item: MEMBER } }),
     );
     assert.deepStrictEqual<unknown>(
       { at: entryInstantsOf(entered.reads), kind: entered._tag },
@@ -3576,6 +3906,7 @@ const holdSupersede = (
     );
 
     const arrives = began + supersedeBudgetMicros + c.pastMicros;
+    yield* beaconsBetween(sitting, began, arrives);
     const later = yield* at(arrives, saveOf(supersedeTexts.later));
     if (want.later === "accepted") {
       assert.isTrue(
@@ -3593,7 +3924,7 @@ const holdSupersede = (
 
     const ended = yield* at(
       arrives + oneSecond,
-      movedEndPart(db, programs, { ...sitting, part: "part" }),
+      movedEndPart(db, programs, { ...sitting, by: "candidate", part: "part" }),
     );
     assert.strictEqual(ended._tag, "accepted", `${c.name}: the end, graded`);
 
@@ -3620,227 +3951,6 @@ const holdSupersede = (
       ),
       [[want.submitted]],
       `${c.name}: the end submits the latest save admitted`,
-    );
-  });
-
-/**
- * How a presence case's first candidate session ends at its last sign of presence: the candidate's
- * pause there (a beacon, then a suspension, in one transaction), or a closed tab, a beacon there
- * and then `absence` microseconds of no sign before the application suspends the session it finds
- * abandoned.
- */
-type PresenceEnding =
-  | Readonly<{ kind: "pause" }>
-  | Readonly<{ absence: number; kind: "closedTab" }>;
-
-/**
- * A presence case: a fresh child's sitting of the timed test, its first candidate session begun
- * with `budget` microseconds, its last sign of presence `sign` microseconds in, and how it ends
- * there, each instant on the moved clock and stated from the session's beginning; where the
- * suspension is accepted, the candidate resumes a second after it.
- */
-type PresenceCase = Readonly<{
-  budget: number;
-  ending: PresenceEnding;
-  name: string;
-  sign: number;
-}>;
-
-/**
- * Every presence case: a budget of up to two seconds or up to ten minutes; its last sign at the
- * deadline's own microsecond or one on either side half the draws, else anywhere from a microsecond
- * in to two seconds past the deadline; and a closed tab of up to ten minutes two draws in three,
- * shrinking toward it, else a pause.
- */
-const presenceSpace: Gen<PresenceCase> = (source) => {
-  const budget = source.draw(oneOf([int(2, 2_000_000), int(2, 600_000_000)]));
-  const sign = source.draw(boolean)
-    ? budget + source.draw(int(-1, 1))
-    : source.draw(int(1, budget + 2_000_000));
-  const ending = source.draw(
-    weighted<PresenceEnding>([
-      [2, map(int(1, 600_000_000), (absence): PresenceEnding => ({ absence, kind: "closedTab" }))],
-      [1, constant<PresenceEnding>({ kind: "pause" })],
-    ]),
-  );
-  const ends = ending.kind === "pause" ? "a pause" : `a closed tab of ${String(ending.absence)} µs`;
-
-  return {
-    budget,
-    ending,
-    name: `a budget of ${String(budget)} µs, its last sign at ${String(sign)} µs, then ${ends}`,
-    sign,
-  };
-};
-
-/**
- * The presence table: a candidate session is charged up to its last sign of presence (its start, a
- * beacon, a presentation, a response): the time after it, a closed tab's, is no time the candidate
- * used (H10). So a pause, which carries a beacon, is charged to the pause; a session suspended
- * after a closed tab is charged to its last beacon, and resumes with the rest, even where the
- * deadline passed while the tab was closed; a last sign at the deadline's own microsecond is
- * charged the whole budget, and resumes with none left; and a session whose last sign is past its
- * deadline is refused its suspension by "Suspended in time" (Table 7.40), the test allowing no late
- * submission, whether the candidate's pause or the application's suspension asks for it.
- *
- * @param c - The case.
- */
-const presenceExpectedOf = (c: PresenceCase) =>
-  c.sign > c.budget
-    ? ({ kind: "refused", law: "Suspended in time" } as const)
-    : ({ kind: "charged to the last sign" } as const);
-
-/**
- * The situations the presence space must reach.
- */
-const presenceSituations = [
-  "a pause charged to the pause",
-  "a closed tab's time not charged",
-  "a closed tab across the deadline resumes with the rest",
-  "a last sign at the deadline's own microsecond charged the whole budget",
-  "a sign past the deadline refused its suspension",
-  "a pause past the deadline refused",
-  "an item's duration ends at the last sign of presence",
-] as const;
-
-type PresenceSituation = (typeof presenceSituations)[number];
-
-/**
- * The situations a presence case reaches, read off the case and what the table expects of it.
- *
- * @param c - The case.
- */
-const presenceSituationsOf = (c: PresenceCase): readonly PresenceSituation[] => {
-  if (presenceExpectedOf(c).kind === "refused") {
-    return [
-      "a sign past the deadline refused its suspension",
-      ...(c.ending.kind === "pause" ? ["a pause past the deadline refused" as const] : []),
-    ];
-  }
-
-  return [
-    "an item's duration ends at the last sign of presence",
-    c.ending.kind === "pause" ? "a pause charged to the pause" : "a closed tab's time not charged",
-    ...(c.ending.kind === "closedTab" && c.sign + c.ending.absence > c.budget
-      ? ["a closed tab across the deadline resumes with the rest" as const]
-      : []),
-    ...(c.sign === c.budget
-      ? ["a last sign at the deadline's own microsecond charged the whole budget" as const]
-      : []),
-  ];
-};
-
-/**
- * One presence case: a fresh child's sitting of the timed test, taken by the test runtime's own
- * take (`takeSitting`), entered with the case's budget; then its ending, held to the table; and,
- * where the suspension is accepted, a resumption a second after it, whose budget is held to the
- * first budget less the time the table charges, from the session's start to its last sign of
- * presence, and the member the start presented, whose built-in `duration` (the CQPM window's part)
- * is held to the same time: a closed tab's time counts against neither the budget nor a child's
- * rate. Every instant is the moved clock's: the take at {@link clockStart}, the entry a second
- * after it.
- *
- * @param c - The case.
- * @param child - The run's fresh child.
- * @param note - Records the situation the case reaches.
- */
-const holdPresence = (
-  c: PresenceCase,
-  child: string,
-  note: (situation: PresenceSituation) => void,
-) =>
-  Effect.gen(function* hold() {
-    const want = presenceExpectedOf(c);
-    for (const situation of presenceSituationsOf(c)) {
-      note(situation);
-    }
-
-    const { at, db, presence } = yield* clockedDb;
-    const sitting = { child, stage: toSittingKey(1n) };
-    const taken = yield* db.workload.takeSitting.once({
-      facts: {},
-      params: { ...sitting, package: PACKAGE, path: TIMED_TEST, seed: DECISION },
-    });
-    assert.strictEqual(taken._tag, "accepted", `${c.name}: the sitting, as the take writes it`);
-
-    const budget = BigInt(c.budget);
-    const began = clockStart + oneSecond;
-    const entered = yield* at(
-      began,
-      db.workload.startTimedTest.once({
-        facts: {},
-        params: { ...sitting, item: MEMBER, remaining: budget },
-      }),
-    );
-    assert.deepStrictEqual<unknown>(
-      { at: entryInstantsOf(entered.reads), kind: entered._tag },
-      { at: [began], kind: "accepted" },
-      `${c.name}: the timed entry, at the instant the case states`,
-    );
-
-    const sign = began + BigInt(c.sign);
-    const suspension = c.ending.kind === "pause" ? sign : sign + BigInt(c.ending.absence);
-    if (c.ending.kind === "pause") {
-      const paused = yield* Effect.result(
-        at(sign, presence.workload.pauseTest.once({ facts: {}, params: sitting })),
-      );
-      assert.isTrue(
-        want.kind === "refused"
-          ? Result.isFailure(paused) &&
-              paused.failure._tag === "refused" &&
-              refusedBy(paused.failure.refused, [want.law])
-          : Result.isSuccess(paused) && paused.success._tag === "accepted",
-        `${c.name}: the pause, ${want.kind === "refused" ? `refused by ${want.law}` : "accepted"}, got ${Formatter.format(paused)}`,
-      );
-    } else {
-      const beaconed = yield* at(
-        sign,
-        presence.workload.beaconTest.once({ facts: {}, params: sitting }),
-      );
-      assert.strictEqual(beaconed._tag, "accepted", `${c.name}: the beacon`);
-
-      const suspended = yield* Effect.result(
-        at(suspension, db.workload.suspendTest.once({ facts: {}, params: sitting })),
-      );
-      assert.isTrue(
-        want.kind === "refused"
-          ? Result.isFailure(suspended) &&
-              suspended.failure._tag === "refused" &&
-              refusedBy(suspended.failure.refused, [want.law])
-          : Result.isSuccess(suspended) && suspended.success._tag === "accepted",
-        `${c.name}: the suspension, ${want.kind === "refused" ? `refused by ${want.law}` : "accepted"}, got ${Formatter.format(suspended)}`,
-      );
-    }
-
-    if (want.kind === "refused") {
-      return;
-    }
-
-    const resumed = yield* at(
-      suspension + oneSecond,
-      db.workload.resumeTest.once({
-        facts: {},
-        params: { ...sitting, item: MEMBER },
-      }),
-    );
-    assert.strictEqual(resumed._tag, "accepted", `${c.name}: the resumption`);
-
-    const budgets = Arr.fromIterable(
-      yield* db.workload.budgetsOf.once({ facts: {}, params: { child } }),
-    );
-    assert.deepStrictEqual<unknown>(
-      budgets.filter((row) => row.k === 1n).map((row) => String(row.remaining)),
-      [String(budget - BigInt(c.sign))],
-      `${c.name}: the resumption's budget, the first less the time to the last sign of presence`,
-    );
-
-    const durations = Arr.fromIterable(
-      yield* db.workload.durationsOf.once({ facts: {}, params: { child } }),
-    ).filter((row) => row.package === PACKAGE && row.path === SHORT);
-    assert.deepStrictEqual<unknown>(
-      durations.map((row) => String(row.micros)),
-      [String(c.sign)],
-      `${c.name}: the member's duration, from its presentation at the start to the last sign of presence`,
     );
   });
 
@@ -4362,7 +4472,7 @@ const holdShowing = (c: ShowingCase, child: string, note: (situation: ShowingSit
       return;
     }
 
-    const ended = yield* calls.endPart({ ...sitting, part: "part" });
+    const ended = yield* calls.endPart({ ...sitting, by: "candidate", part: "part" });
     assert.strictEqual(ended._tag, "accepted", `${c.name}: the end, graded`);
     yield* checkpoint(c.answered.length + 1);
   });
@@ -4589,21 +4699,33 @@ const grace = presenceGraceMicros;
 const dayMicros = 86_400_000_000n;
 
 /**
- * The windows a sitting's beacons at these readings leave, by the presence rule stated apart from
- * the put, for readings sent in any order: the readings sorted, each run of them whose gaps are
- * each within the grace one window, `[first, last + 1 µs)`.
- *
- * @param readings - The beacons' readings.
+ * A sign of presence as the reference reads it: its reading on the moved clock, and the candidate
+ * session it was made in, by its place.
  */
-const windowsOfReadings = (readings: readonly bigint[]): readonly Window[] => {
-  const sorted = [...new Set(readings)].toSorted((a, b) => (a < b ? -1 : 1));
-  const runs: [bigint, bigint][] = [];
-  for (const reading of sorted) {
+type Sign = Readonly<{ at: bigint; session: number }>;
+
+/**
+ * The windows a sitting's signs of presence leave (a beacon's, a pause's, an entry's, a
+ * resumption's, a presentation's and a save's alike), by the presence rule stated apart from the
+ * put, for signs in the order they commit: a sign at or before the latest window's last sign adds
+ * nothing; one within the grace of it, in the same candidate session, grows it to the sign; any
+ * other opens `[sign, sign + 1 µs)`. A window never spans a suspension (QTI 3.0.1 §2.2.2.2: a
+ * session's duration excludes "any time the session was in the suspended state").
+ *
+ * @param signs - The signs, in the order they commit.
+ */
+const windowsOfSigns = (signs: readonly Sign[]): readonly Window[] => {
+  const runs: [bigint, bigint, number][] = [];
+  for (const { at, session } of signs) {
     const run = runs.at(-1);
-    if (run !== undefined && reading - run[1] <= grace) {
-      run[1] = reading;
+    if (run !== undefined && at <= run[1]) {
+      continue;
+    }
+
+    if (run?.[2] === session && at - run[1] <= grace) {
+      run[1] = at;
     } else {
-      runs.push([reading, reading]);
+      runs.push([at, at, session]);
     }
   }
 
@@ -4623,6 +4745,2162 @@ const sumOf = (parts: Iterable<bigint>) => {
 
   return sum;
 };
+
+/**
+ * A save of the member `item` names at `instant` on a case's moved Db, with no value, as the
+ * candidate's: its outcome, or its refusal.
+ *
+ * @param clocked - The case's Dbs over the moved clock.
+ * @param sitting - The sitting's key.
+ * @param item - The member's item ref.
+ * @param instant - The save's instant.
+ */
+const movedSave = (
+  clocked: ClockedDb,
+  sitting: Readonly<{ child: string; stage: SittingKeyValue }>,
+  item: string,
+  instant: bigint,
+) =>
+  Effect.result(
+    clocked.at(
+      instant,
+      Effect.gen(function* saved() {
+        return yield* clocked.db.workload.saveTestItem.once({
+          facts: {},
+          params: {
+            ...sitting,
+            given: toBrowserReading(instant),
+            item,
+            ...(yield* cellRowsOf(new Map())),
+            ...(yield* saveAnchorOf(
+              clocked.db.workload.answerInputs.once({
+                facts: {},
+                params: { child: sitting.child, item, stage: sitting.stage },
+              }),
+            )),
+          },
+        });
+      }),
+    ),
+  );
+
+/**
+ * One step of a part clock case, after the step before it by `gap` microseconds on the moved clock:
+ * a beacon of the candidate on screen; a beacon that read the clock before the latest sign
+ * committed (`stale`, at the latest sign less `gap`), out of order, which adds nothing; a save of
+ * the member on screen; the move out of the first part into the second part's first member
+ * (`cross`), which ends the part it leaves; a pause (a beacon, then the suspension, in one
+ * transaction) and the resumption `away` microseconds later; the candidate's end of the open part
+ * (`end`) with its finish; or the delivery's end of the sitting through its last part, an "expected
+ * event" (§2.5), with its finish.
+ */
+type ClockStep =
+  | Readonly<{ gap: number; kind: "beacon" | "cross" | "end" | "endSitting" | "save" | "stale" }>
+  | Readonly<{ away: number; gap: number; kind: "pause" }>;
+
+/**
+ * A part clock case: a fresh child's sitting of the three-part timed test, allowing late submission
+ * on each part ({@link PARTS_THREE_LATE_TEST}), so a step after a run-out stands, or allowing none
+ * ({@link PARTS_THREE_TIMED_TEST}), so a save past a run-out and the in-flight grace is refused and
+ * a resumption into a part that ran out presents nothing; each part's allowance; and its steps from
+ * the entry on.
+ */
+type ClockCase = Readonly<{
+  allowances: readonly Allowance[];
+  late: boolean;
+  name: string;
+  steps: readonly ClockStep[];
+}>;
+
+/**
+ * A gap between two steps: within the presence grace, at it, a microsecond past it, or well past
+ * it, the candidate away, each a quarter of the draws.
+ */
+const clockGapOf: Gen<number> = oneOf([
+  int(1, Number(presenceGraceMicros) - 1),
+  constant(Number(presenceGraceMicros)),
+  constant(Number(presenceGraceMicros) + 1),
+  int(Number(presenceGraceMicros) + 2, 20_000_000),
+]);
+
+/**
+ * A part's allowance: its `max-time` with an additional testing time ({@link additionalOf})
+ * three draws in four, else the candidate's unlimited time, each applied by AfA PNP 3.0's one
+ * function ({@link allowanceAt}).
+ *
+ * @param seconds - The part's `max-time`.
+ */
+const allowanceOf = (seconds: number): Gen<Allowance> =>
+  weighted<Allowance>([
+    [3, map(additionalOf, (additional) => allowanceAt(seconds, additional))],
+    [1, constant(allowanceAt(seconds, Option.some<TestingTimeAllowance>({ _tag: "unlimited" })))],
+  ]);
+
+/**
+ * The three-part late test's parts, in order, each with its `max-time` and the member a move
+ * into it presents first.
+ */
+const threeParts = [
+  { entry: "part-a", identifier: "first", seconds: firstPartSeconds },
+  { entry: "part-c", identifier: "second", seconds: secondPartSeconds },
+  { entry: MEMBER, identifier: "third", seconds: thirdPartSeconds },
+] as const;
+
+/**
+ * Every part clock case: each part's allowance, and up to twenty steps, beacons most often, saves,
+ * stale beacons, the move out of the first part and ends of a part sometimes, a pause now and then,
+ * and the sitting's end, where it comes, last.
+ */
+const clockSpace: Gen<ClockCase> = (source) => {
+  const allowances = threeParts.map(({ seconds }) => source.draw(allowanceOf(seconds)));
+  const late = source.draw(boolean);
+  const drawn = source.draw(
+    array(
+      weighted<ClockStep>([
+        [8, map(clockGapOf, (gap): ClockStep => ({ gap, kind: "beacon" }))],
+        [2, map(clockGapOf, (gap): ClockStep => ({ gap, kind: "save" }))],
+        [1, map(clockGapOf, (gap): ClockStep => ({ gap, kind: "stale" }))],
+        [
+          1,
+          (inner) => ({
+            away: inner.draw(clockGapOf),
+            gap: inner.draw(clockGapOf),
+            kind: "pause",
+          }),
+        ],
+        [1, map(clockGapOf, (gap): ClockStep => ({ gap, kind: "cross" }))],
+        [1, map(clockGapOf, (gap): ClockStep => ({ gap, kind: "end" }))],
+        [1, map(clockGapOf, (gap): ClockStep => ({ gap, kind: "endSitting" }))],
+      ]),
+      { max: 20, min: 0 },
+    ),
+  );
+  const ended = drawn.findIndex((step) => step.kind === "endSitting");
+  const steps = ended === -1 ? drawn : drawn.slice(0, ended + 1);
+  const allowed = (allowance: Allowance) =>
+    allowance.kind === "budget" ? String(allowance.micros) : "unlimited";
+
+  return {
+    allowances,
+    late,
+    name: `${late ? "late" : "on time"}, parts ${allowances.map(allowed).join(", ")}: ${steps.map((step) => `${step.kind}+${String(step.gap)}${step.kind === "pause" ? `~${String(step.away)}` : ""}`).join(" ")}`,
+    steps,
+  };
+};
+
+/**
+ * A part as the reference reads it: its span on the moved clock, from its start to its end where
+ * it ended, and who ended it.
+ */
+type ReferencePart = Readonly<{
+  by: Option.Option<"candidate" | "event">;
+  end: Option.Option<bigint>;
+  start: Option.Option<bigint>;
+}>;
+
+/**
+ * What the reference expects of one part's clock: its counted time by the definition, uncapped,
+ * the instant its time ran out where it did, and where it stands.
+ */
+type ReferenceClock = Readonly<{
+  counted: bigint;
+  endedBy: Option.Option<"candidate" | "event" | "time">;
+  ranOut: Option.Option<bigint>;
+  state: "entry" | "open" | "ended";
+}>;
+
+/**
+ * A part's on-screen time by the specification's reading, stated apart from the code: the sitting's
+ * presence windows ({@link windowsOfSigns}, the candidate's signs of presence: the entry, the
+ * beacons, a pause and a resumption), each credited from its first beacon to its last, cut to the
+ * part's span, from its start to its end (part-time-on-screen); and the instant its counted time
+ * first reaches its limit, in the window where it does: the window's cut start and what the limit
+ * had left after the windows before it.
+ *
+ * @param windows - The sitting's windows, in order.
+ * @param part - The part's span and end.
+ * @param allowance - Its allowance, none for an untimed part.
+ */
+const referenceClockOf = (
+  windows: readonly Window[],
+  part: ReferencePart,
+  allowance: Allowance,
+): ReferenceClock => {
+  if (Option.isNone(part.start)) {
+    return { counted: 0n, endedBy: Option.none(), ranOut: Option.none(), state: "entry" };
+  }
+
+  const start = part.start.value;
+  let counted = 0n;
+  let ranOut = Option.none<bigint>();
+  for (const [first, end] of windows) {
+    const from = first > start ? first : start;
+    const last = end - 1n;
+    const to = Option.match(part.end, {
+      onNone: () => last,
+      onSome: (ended) => (last < ended ? last : ended),
+    });
+    if (from < to) {
+      if (
+        Option.isNone(ranOut) &&
+        allowance.kind === "budget" &&
+        counted + (to - from) >= allowance.micros
+      ) {
+        ranOut = Option.some(from + (allowance.micros - counted));
+      }
+
+      counted += to - from;
+    }
+  }
+
+  return {
+    counted,
+    endedBy: Option.map(part.by, (by) =>
+      Option.exists(ranOut, (out) => Option.exists(part.end, (ended) => out <= ended))
+        ? "time"
+        : by,
+    ),
+    ranOut,
+    state: Option.isSome(part.end) ? "ended" : "open",
+  };
+};
+
+/**
+ * The situations the part clock space must reach.
+ */
+const clockSituations = [
+  "a part's time on screen across beacons within the grace",
+  "the candidate away past the grace, not counted",
+  "a pause and a resumption within the grace, the pause not counted",
+  "a save is a sign of presence",
+  "a save past a part's run-out refused",
+  "a beacon out of order adds nothing",
+  "a move into the next part ends the part it leaves",
+  "a part's time ran out mid-stretch",
+  "a part ended by time",
+  "a part ended by the candidate",
+  "a part ended by an expected event",
+  "a later part's clock from the end of the part before it",
+  "the third part's clock",
+  "an unlimited part never runs out",
+  "a part entered and never on screen",
+] as const;
+
+type ClockSituation = (typeof clockSituations)[number];
+
+/**
+ * One part clock case: a fresh child's sitting of the three-part timed late test, taken with each
+ * part's allowance, entered at its first member; then each step at its instant on the moved clock,
+ * until the sitting ends; then the parts' clocks as every application reads them (`partClockOf`)
+ * held to the reference ({@link referenceClockOf} over {@link windowsOfSigns}): each part's state,
+ * its counted time at most its limit, its run-out and who ended it; and the clock's definition,
+ * linear in the windows (`OnScreenTime`, `OnScreenRunOut`), held to the same reference uncapped,
+ * so the stored clock, one probe a part, is its definition, up to its limit, over every schedule.
+ *
+ * @param c - The case.
+ * @param child - The run's fresh child.
+ * @param note - Records the situations the case reaches.
+ */
+const holdClock = (c: ClockCase, child: string, note: (situation: ClockSituation) => void) =>
+  Effect.gen(function* hold() {
+    const clocked = yield* clockedDb;
+    const { at, db, presence } = clocked;
+    const programs = programsOfPackage(yield* suiteRead);
+    const sitting = { child, stage: toSittingKey(1n) };
+    const taken = yield* takeTimedOf(
+      c.late ? PARTS_THREE_LATE_TEST : PARTS_THREE_TIMED_TEST,
+      sitting,
+      Object.fromEntries(
+        threeParts.map(({ identifier }, place) => [
+          identifier,
+          Option.getOrThrow(Arr.get(c.allowances, place)),
+        ]),
+      ),
+    );
+    assert.strictEqual(taken._tag, "accepted", `${c.name}: the sitting with its parts' allowances`);
+
+    const began = clockStart + oneSecond;
+    const entered = yield* at(
+      began,
+      db.workload.startTest.once({ facts: {}, params: { ...sitting, item: "part-a" } }),
+    );
+    assert.strictEqual(entered._tag, "accepted", `${c.name}: the entry`);
+
+    const signs: Sign[] = [{ at: began, session: 0 }];
+    const spans: {
+      by: Option.Option<"candidate" | "event">;
+      end: Option.Option<bigint>;
+      start: Option.Option<bigint>;
+    }[] = threeParts.map((_, place) => ({
+      by: Option.none(),
+      end: Option.none(),
+      start: place === 0 ? Option.some(began) : Option.none(),
+    }));
+    let open = 0;
+    let shown = "part-a";
+    let presented = true;
+    let session = 0;
+    let sessionStart = began;
+    let now = began;
+    const latestSign = () => signs.reduce((most, sign) => (sign.at > most ? sign.at : most), 0n);
+    const sign = (reading: bigint) => {
+      const partStart = Option.getOrThrow(Option.getOrThrow(Arr.get(spans, open)).start);
+      const clamped = [reading, partStart, sessionStart].reduce((most, instant) =>
+        instant > most ? instant : most,
+      );
+      if (clamped > latestSign()) {
+        signs.push({ at: clamped, session });
+
+        return true;
+      }
+
+      return false;
+    };
+    const ranOutWith = (extra: readonly Sign[]) =>
+      referenceClockOf(
+        windowsOfSigns([...signs, ...extra]),
+        Option.getOrThrow(Arr.get(spans, open)),
+        Option.getOrThrow(Arr.get(c.allowances, open)),
+      ).ranOut;
+    const endThrough = (through: number, instant: bigint, by: "candidate" | "event") => {
+      for (let place = open; place <= through; place += 1) {
+        const span = Option.getOrThrow(Arr.get(spans, place));
+        span.start = place === open ? span.start : Option.some(instant);
+        span.end = Option.some(instant);
+        span.by = Option.some(by);
+      }
+
+      open = through + 1;
+      if (open < threeParts.length) {
+        Option.getOrThrow(Arr.get(spans, open)).start = Option.some(instant);
+        shown = Option.getOrThrow(Arr.get(threeParts, open)).entry;
+      }
+    };
+
+    for (const step of c.steps) {
+      if (open >= threeParts.length) {
+        break;
+      }
+
+      now += BigInt(step.gap);
+      const name = `${c.name}: the ${step.kind} at ${String(now)}`;
+      if (step.kind === "beacon") {
+        const sent = yield* at(
+          now,
+          presence.workload.beaconTest.once({ facts: {}, params: sitting }),
+        );
+        assert.strictEqual(sent._tag, sign(now) ? "accepted" : "unchanged", name);
+      } else if (step.kind === "stale") {
+        const reading = latestSign() - BigInt(step.gap);
+        const sent = yield* at(
+          reading,
+          presence.workload.beaconTest.once({ facts: {}, params: sitting }),
+        );
+        const counted = sign(reading);
+        assert.strictEqual(sent._tag, counted ? "accepted" : "unchanged", name);
+        if (!counted) {
+          note("a beacon out of order adds nothing");
+        }
+      } else if (step.kind === "save") {
+        if (!presented) {
+          continue;
+        }
+
+        const saved = yield* movedSave(clocked, sitting, shown, now);
+        const lateBy = Option.exists(
+          ranOutWith([{ at: now, session }]),
+          (out) => !c.late && now - inFlightGraceMicros > out,
+        );
+        if (lateBy) {
+          assert.isTrue(
+            Result.isFailure(saved) &&
+              saved.failure._tag === "refused" &&
+              refusedBy(saved.failure.refused, ["Response in time"]),
+            `${name}: a save past the run-out refused, ${Formatter.format(saved)}`,
+          );
+          note("a save past a part's run-out refused");
+        } else {
+          assert.isTrue(
+            Result.isSuccess(saved) && saved.success._tag === "accepted",
+            `${name}: ${Formatter.format(saved)}`,
+          );
+          sign(now);
+          note("a save is a sign of presence");
+        }
+      } else if (step.kind === "cross") {
+        if (open === 0) {
+          const next = Option.getOrThrow(Arr.get(threeParts, open + 1)).entry;
+          const crossed = yield* at(now, movedPresent(db, programs, { ...sitting, item: next }));
+          assert.strictEqual(crossed._tag, "accepted", name);
+          endThrough(open, now, "candidate");
+          presented = true;
+          sign(now);
+          note("a move into the next part ends the part it leaves");
+        }
+      } else if (step.kind === "pause") {
+        const paused = yield* at(
+          now,
+          presence.workload.pauseTest.once({ facts: {}, params: sitting }),
+        );
+        assert.strictEqual(paused._tag, "accepted", name);
+        sign(now);
+        now += BigInt(step.away);
+        const resumed = yield* at(
+          now,
+          db.workload.resumeTest.once({ facts: {}, params: { ...sitting, item: shown } }),
+        );
+        assert.strictEqual(resumed._tag, "accepted", `${c.name}: the resumption at ${String(now)}`);
+        session += 1;
+        sessionStart = now;
+        presented = c.late || Option.isNone(ranOutWith([]));
+        sign(now);
+        if (BigInt(step.away) <= presenceGraceMicros) {
+          note("a pause and a resumption within the grace, the pause not counted");
+        }
+      } else {
+        const through = step.kind === "end" ? open : threeParts.length - 1;
+        const by = step.kind === "end" ? "candidate" : "event";
+        const ended = yield* at(
+          now,
+          movedEndPart(db, programs, {
+            ...sitting,
+            by,
+            part: Option.getOrThrow(Arr.get(threeParts, through)).identifier,
+          }),
+        );
+        assert.strictEqual(ended._tag, "accepted", name);
+        endThrough(through, now, by);
+        presented = false;
+      }
+    }
+
+    const windows = windowsOfSigns(signs);
+    const want = threeParts.map((_, place) =>
+      referenceClockOf(
+        windows,
+        Option.getOrThrow(Arr.get(spans, place)),
+        Option.getOrThrow(Arr.get(c.allowances, place)),
+      ),
+    );
+
+    const read = Arr.fromIterable(
+      yield* db.workload.partClocksOf.once({ facts: {}, params: sitting }),
+    ).flatMap((row) => Arr.fromIterable(row.parts));
+    const capped = (clock: ReferenceClock, allowance: Allowance) =>
+      allowance.kind === "budget" && clock.counted > allowance.micros
+        ? allowance.micros
+        : clock.counted;
+    assert.deepStrictEqual<unknown>(
+      read.map((row) => ({
+        counted: String(row.counted),
+        endedBy: Arr.fromIterable(row.endedBy).map((by) => by.by),
+        identifier: row.identifier,
+        ranOut: Option.map(row.ranOutAt, (out) => String(out.at)),
+        state: row.state,
+      })),
+      threeParts.map(({ identifier }, place) => {
+        const clock = Option.getOrThrow(Arr.get(want, place));
+
+        return {
+          counted: String(capped(clock, Option.getOrThrow(Arr.get(c.allowances, place)))),
+          endedBy: Option.match(clock.endedBy, { onNone: () => [], onSome: (by) => [by] }),
+          identifier,
+          ranOut: Option.map(clock.ranOut, String),
+          state: clock.state,
+        };
+      }),
+      `${c.name}: each part's clock, as every application reads it, is the reference's`,
+    );
+
+    const places = new Map(read.map((row) => [row.part, row.identifier]));
+    const onScreen = Arr.fromIterable(
+      yield* db.workload.onScreenTimesOf.once({ facts: {}, params: { child } }),
+    );
+    const runOuts = Arr.fromIterable(
+      yield* db.workload.onScreenRunOutsOf.once({ facts: {}, params: { child } }),
+    );
+    assert.deepStrictEqual<unknown>(
+      threeParts.map(({ identifier }) => ({
+        counted: String(
+          onScreen
+            .filter((row) => places.get(row.part) === identifier)
+            .map((row) => row.micros)
+            .reduce((sum, micros) => sum + BigInt(String(micros)), 0n),
+        ),
+        identifier,
+        ranOut: runOuts
+          .filter((row) => places.get(row.part) === identifier)
+          .map((row) => String(row.at)),
+      })),
+      threeParts.map(({ identifier }, place) => {
+        const clock = Option.getOrThrow(Arr.get(want, place));
+
+        return {
+          counted: String(clock.counted),
+          identifier,
+          ranOut: Option.match(clock.ranOut, { onNone: () => [], onSome: (out) => [String(out)] }),
+        };
+      }),
+      `${c.name}: the clock's definition, linear in the windows, is the reference's`,
+    );
+
+    if (windows.some(([first, end]) => end - first > 1n)) {
+      note("a part's time on screen across beacons within the grace");
+    }
+
+    if (windows.length > 1) {
+      note("the candidate away past the grace, not counted");
+    }
+
+    for (const [place, clock] of want.entries()) {
+      if (
+        Option.exists(clock.ranOut, (out) =>
+          windows.some(([first, end]) => first < out && out < end - 1n),
+        )
+      ) {
+        note("a part's time ran out mid-stretch");
+      }
+
+      if (Option.contains(clock.endedBy, "time")) {
+        note("a part ended by time");
+      }
+
+      if (Option.contains(clock.endedBy, "candidate")) {
+        note("a part ended by the candidate");
+      }
+
+      if (Option.contains(clock.endedBy, "event")) {
+        note("a part ended by an expected event");
+      }
+
+      if (
+        Option.getOrThrow(Arr.get(c.allowances, place)).kind === "unlimited" &&
+        clock.counted > 0n
+      ) {
+        note("an unlimited part never runs out");
+      }
+
+      if (clock.state !== "entry" && clock.counted === 0n) {
+        note("a part entered and never on screen");
+      }
+
+      if (place > 0 && clock.state !== "entry" && clock.counted > 0n) {
+        note("a later part's clock from the end of the part before it");
+      }
+
+      if (place === 2 && clock.state !== "entry" && clock.counted > 0n) {
+        note("the third part's clock");
+      }
+    }
+  });
+
+/**
+ * The microseconds of the first part's applied limit in the time limit cases: its `max-time`.
+ */
+const limitBudgetMicros = budgetOf(allowanceAt(firstPartSeconds, Option.none()));
+
+/**
+ * The time limit cases' instants after the first part's run-out, each a response or a
+ * presentation of a member of the first part: at the in-flight grace's last microsecond, admitted,
+ * and a microsecond past it, refused.
+ */
+const limitOffsets = [inFlightGraceMicros, inFlightGraceMicros + 1n] as const;
+
+/**
+ * One time limit case: a fresh child's sitting of the two-part timed test, its first part limited
+ * to its `max-time` and its second unlimited, the candidate on screen from the entry (a beacon
+ * every {@link presenceGraceMicros}) past the first part's run-out, so it runs out mid-stretch, at
+ * the entry and its limit exactly; then, at `offset` past the run-out, a save of the member the
+ * entry presented and a presentation of another member of the part at the same instant, each
+ * held to Table 7.40.3: by the run-out and the in-flight grace admitted, past it refused ("Response
+ * in time", "Presented in time"); then the candidate's move into the second part with its finish,
+ * the candidate on screen across it, the first part ended by time; and a beacon a second later,
+ * the second part's clock counting from the first part's end.
+ *
+ * @param offset - The save's microseconds past the run-out.
+ * @param child - The case's fresh child.
+ */
+const holdTimeLimit = (offset: bigint, child: string) =>
+  Effect.gen(function* hold() {
+    const name = `a save ${String(offset)} µs past the first part's run-out`;
+    const { at, db, presence } = yield* clockedDb;
+    const programs = programsOfPackage(yield* suiteRead);
+    const sitting = { child, stage: toSittingKey(1n) };
+    const taken = yield* takeTimedOf(PARTS_TIMED_TEST, sitting, {
+      first: allowanceAt(firstPartSeconds, Option.none()),
+      second: allowanceAt(secondPartSeconds, Option.some({ _tag: "unlimited" })),
+    });
+    assert.strictEqual(taken._tag, "accepted", `${name}: the sitting`);
+
+    const began = clockStart + oneSecond;
+    const entered = yield* at(
+      began,
+      db.workload.startTest.once({ facts: {}, params: { ...sitting, item: "part-a" } }),
+    );
+    assert.strictEqual(entered._tag, "accepted", `${name}: the entry`);
+
+    const ranOut = began + limitBudgetMicros;
+    const arrives = ranOut + offset;
+    yield* beaconsBetween(sitting, began, arrives);
+
+    const values = yield* cellRowsOf(new Map());
+    const saved = yield* Effect.result(
+      at(
+        arrives,
+        Effect.gen(function* anchored() {
+          return yield* db.workload.saveTestItem.once({
+            facts: {},
+            params: {
+              ...sitting,
+              given: toBrowserReading(arrives),
+              item: "part-a",
+              ...values,
+              ...(yield* saveAnchorOf(
+                db.workload.answerInputs.once({
+                  facts: {},
+                  params: { child: sitting.child, item: "part-a", stage: sitting.stage },
+                }),
+              )),
+            },
+          });
+        }),
+      ),
+    );
+    const shown = yield* Effect.result(
+      at(arrives, movedPresent(db, programs, { ...sitting, item: "part-b" })),
+    );
+    if (offset <= inFlightGraceMicros) {
+      assert.isTrue(
+        Result.isSuccess(saved) && saved.success._tag === "accepted",
+        `${name}: the save admitted, got ${Formatter.format(saved)}`,
+      );
+      assert.isTrue(
+        Result.isSuccess(shown) && shown.success._tag === "accepted",
+        `${name}: the presentation admitted, got ${Formatter.format(shown)}`,
+      );
+    } else {
+      assert.isTrue(
+        Result.isFailure(saved) &&
+          saved.failure._tag === "refused" &&
+          refusedBy(saved.failure.refused, ["Response in time"]),
+        `${name}: the save refused by "Response in time", got ${Formatter.format(saved)}`,
+      );
+      assert.isTrue(
+        Result.isFailure(shown) &&
+          shown.failure._tag === "refused" &&
+          refusedBy(shown.failure.refused, ["Presented in time"]),
+        `${name}: the presentation refused by "Presented in time", got ${Formatter.format(shown)}`,
+      );
+    }
+
+    const moved = arrives + 2n;
+    const stayed = yield* at(
+      arrives + 1n,
+      presence.workload.beaconTest.once({ facts: {}, params: sitting }),
+    );
+    assert.strictEqual(stayed._tag, "accepted", `${name}: a beacon before the move`);
+    const crossed = yield* at(moved, movedPresent(db, programs, { ...sitting, item: "part-c" }));
+    assert.strictEqual(crossed._tag, "accepted", `${name}: the move into the second part`);
+
+    const later = yield* at(
+      moved + oneSecond,
+      presence.workload.beaconTest.once({ facts: {}, params: sitting }),
+    );
+    assert.strictEqual(later._tag, "accepted", `${name}: a beacon in the second part`);
+
+    const read = Arr.fromIterable(
+      yield* db.workload.partClocksOf.once({ facts: {}, params: sitting }),
+    ).flatMap((row) => Arr.fromIterable(row.parts));
+    assert.deepStrictEqual<unknown>(
+      read.map((row) => ({
+        budget: Option.map(row.budget, (budget) => String(budget.micros)),
+        counted: String(row.counted),
+        endedAt: Option.map(row.endedAt, (end) => end.at),
+        endedBy: Arr.fromIterable(row.endedBy).map((by) => by.by),
+        identifier: row.identifier,
+        ranOut: Option.map(row.ranOutAt, (out) => String(out.at)),
+        state: row.state,
+        unlimited: Option.isSome(row.unlimited),
+      })),
+      [
+        {
+          budget: Option.some(String(limitBudgetMicros)),
+          counted: String(limitBudgetMicros),
+          endedAt: Option.some(moved),
+          endedBy: ["time"],
+          identifier: "first",
+          ranOut: Option.some(String(ranOut)),
+          state: "ended",
+          unlimited: false,
+        },
+        {
+          budget: Option.none(),
+          counted: String(oneSecond),
+          endedAt: Option.none(),
+          endedBy: [],
+          identifier: "second",
+          ranOut: Option.none(),
+          state: "open",
+          unlimited: true,
+        },
+      ],
+      `${name}: the first part ended by time at its run-out, mid-stretch, its counted time its limit, and the second part's clock from the first part's end, unlimited`,
+    );
+  });
+
+/**
+ * A sitting's parts as every application reads them (`partClockOf`), each by its identifier: its
+ * state, its counted time, its run-out and who ended it.
+ *
+ * @param db - A runner Db.
+ * @param sitting - The sitting's key.
+ */
+const clocksOf = (
+  db: ClockedDb["db"],
+  sitting: Readonly<{ child: string; stage: SittingKeyValue }>,
+) =>
+  Effect.map(db.workload.partClocksOf.once({ facts: {}, params: sitting }), (rows) =>
+    Arr.fromIterable(rows)
+      .flatMap((row) => Arr.fromIterable(row.parts))
+      .map((row) => ({
+        counted: String(row.counted),
+        endedBy: Arr.fromIterable(row.endedBy).map((by) => by.by),
+        identifier: row.identifier,
+        ranOut: Option.map(row.ranOutAt, (out) => String(out.at)),
+        state: row.state,
+      })),
+  );
+
+/**
+ * The start of each part of a test, by its identifier: what a part clock's row names it by.
+ *
+ * @param db - A runner Db.
+ * @param path - The test.
+ */
+const partStartsOf = (db: ClockedDb["db"], path: string) =>
+  Effect.map(
+    db.workload.testPartsOf.once({ facts: {}, params: { package: PACKAGE, path } }),
+    (rows) => new Map(Arr.fromIterable(rows).map((row) => [row.part, row.start])),
+  );
+
+/**
+ * A part clock case's sitting: a fresh child's take of `path` with each timed part's allowance,
+ * entered at `item` at {@link clockStart} plus a second, a sign of presence.
+ *
+ * @param path - The test.
+ * @param child - The fresh child.
+ * @param allowances - Each timed part's allowance, by its identifier.
+ * @param item - The member the entry presents.
+ */
+const enteredTimed = (
+  path: string,
+  child: string,
+  allowances: Readonly<Record<string, Allowance>>,
+  item: string,
+) =>
+  Effect.gen(function* enter() {
+    const clocked = yield* clockedDb;
+    const sitting = { child, stage: toSittingKey(1n) };
+    const taken = yield* takeTimedOf(path, sitting, allowances);
+    assert.strictEqual(taken._tag, "accepted", `${child}: the sitting`);
+    const began = clockStart + oneSecond;
+    const entered = yield* clocked.at(
+      began,
+      clocked.db.workload.startTest.once({ facts: {}, params: { ...sitting, item } }),
+    );
+    assert.strictEqual(entered._tag, "accepted", `${child}: the entry`);
+
+    return { ...clocked, began, programs: programsOfPackage(yield* suiteRead), sitting } as const;
+  });
+
+/**
+ * The part clock's edges, each a fixed schedule on the moved clock, held to its reading
+ * (`part-time-on-screen`, `end-by-time-derived`):
+ *
+ * - **A part between two beacons**: of three parts, the first ended a fifth of a second after the
+ *   last beacon, the second half a second later, the next beacon a second after the last: the first
+ *   counts to its end, the second its whole half second, and the third from the second's end (the
+ *   beacon closes every part it passed).
+ * - **An end behind a beacon**: a beacon that read a later instant commits before the end that read
+ *   an earlier one; the end is accepted, and the part's clock stops at the beacon, the next part's
+ *   starting there.
+ * - **A resumption after the run-out**: the candidate paused after the part's time ran out and came
+ *   back past the in-flight grace; the resumption opens a candidate session and presents nothing of
+ *   the part, and the end that follows ends it by time, the sitting with it.
+ * - **Late submission is each part's**: of a test whose first part allows late submission and whose
+ *   second does not, a save past the first part's run-out and grace is admitted, and one past the
+ *   second's refused ("Response in time").
+ * - **Saves within the grace are presence**: a candidate who sends no beacon and saves within the
+ *   grace of each save before runs out at the part's `max-time`, its save past the run-out and
+ *   grace refused (reading `part-time-on-screen`: a sparser saver is credited nothing between its
+ *   saves).
+ */
+const holdClockEdges = Effect.gen(function* clockEdges() {
+  const second = oneSecond;
+
+  {
+    const name = "a part between two beacons";
+    const { at, began, db, presence, programs, sitting } = yield* enteredTimed(
+      PARTS_THREE_TEST,
+      "user_ledgeredge_gap",
+      {},
+      "part-a",
+    );
+    const last = began + 100n * second;
+    yield* beaconsBetween(sitting, began + second, last + 1n);
+    const firstEnd = last + 2n * tenth;
+    const secondEnd = last + 7n * tenth;
+    const firstEnded = yield* at(
+      firstEnd,
+      movedEndPart(db, programs, { ...sitting, by: "candidate", part: "first" }),
+    );
+    assert.strictEqual(firstEnded._tag, "accepted", `${name}: the first part's end`);
+    const secondEnded = yield* at(
+      secondEnd,
+      movedEndPart(db, programs, { ...sitting, by: "candidate", part: "second" }),
+    );
+    assert.strictEqual(secondEnded._tag, "accepted", `${name}: the second part's end`);
+
+    const next = yield* at(
+      last + second,
+      presence.workload.beaconTest.once({ facts: {}, params: sitting }),
+    );
+    assert.strictEqual(next._tag, "accepted", `${name}: the beacon after both ends`);
+    assert.deepStrictEqual<unknown>(
+      yield* clocksOf(db, sitting),
+      [
+        { counted: String(firstEnd - began), identifier: "first", state: "ended" },
+        { counted: String(secondEnd - firstEnd), identifier: "second", state: "ended" },
+        { counted: String(last + second - secondEnd), identifier: "third", state: "open" },
+      ].map((row) => ({
+        ...row,
+        endedBy: row.state === "ended" ? ["candidate"] : [],
+        ranOut: Option.none(),
+      })),
+      `${name}: each part counts its own span of the window, the middle one its whole half second`,
+    );
+  }
+
+  {
+    const name = "an end behind a beacon";
+    const { at, began, db, presence, programs, sitting } = yield* enteredTimed(
+      PARTS_TEST,
+      "user_ledgeredge_race",
+      {},
+      "part-a",
+    );
+    const end = began + 5n * second;
+    yield* beaconsBetween(sitting, began + second, end);
+    const ahead = end + 5n * tenth;
+    const beaconed = yield* at(
+      ahead,
+      presence.workload.beaconTest.once({ facts: {}, params: sitting }),
+    );
+    assert.strictEqual(
+      beaconed._tag,
+      "accepted",
+      `${name}: the beacon that read the later instant`,
+    );
+    const ended = yield* at(
+      end,
+      movedEndPart(db, programs, { ...sitting, by: "candidate", part: "first" }),
+    );
+    assert.strictEqual(ended._tag, "accepted", `${name}: the end behind it, never refused`);
+    const after = yield* at(
+      ahead + second,
+      presence.workload.beaconTest.once({ facts: {}, params: sitting }),
+    );
+    assert.strictEqual(after._tag, "accepted", `${name}: a beacon in the second part`);
+    assert.deepStrictEqual<unknown>(
+      yield* clocksOf(db, sitting),
+      [
+        {
+          counted: String(ahead - began),
+          endedBy: ["candidate"],
+          identifier: "first",
+          ranOut: Option.none(),
+          state: "ended",
+        },
+        {
+          counted: String(second),
+          endedBy: [],
+          identifier: "second",
+          ranOut: Option.none(),
+          state: "open",
+        },
+      ],
+      `${name}: the first part stops at the beacon committed before its end, the second starts there`,
+    );
+  }
+
+  {
+    const name = "a resumption after the run-out";
+    const budget = budgetOf(allowanceAt(maxTimeSeconds, Option.none()));
+    const clocked = yield* enteredTimed(
+      TIMED_TEST,
+      "user_ledgeredge_resume",
+      { part: allowanceAt(maxTimeSeconds, Option.none()) },
+      MEMBER,
+    );
+    const { at, began, db, presence, programs, sitting } = clocked;
+    const ranOut = began + budget;
+    yield* beaconsBetween(sitting, began + second, ranOut + second);
+    const paused = yield* at(
+      ranOut + second,
+      presence.workload.pauseTest.once({ facts: {}, params: sitting }),
+    );
+    assert.strictEqual(paused._tag, "accepted", `${name}: the pause after the run-out`);
+    const back = ranOut + second + inFlightGraceMicros + second;
+    const resumed = yield* at(
+      back,
+      db.workload.resumeTest.once({ facts: {}, params: { ...sitting, item: MEMBER } }),
+    );
+    assert.deepStrictEqual<unknown>(
+      {
+        entered: entryInstantsOf(resumed.reads),
+        kind: resumed._tag,
+        standing: standingsOf(resumed.reads),
+      },
+      { entered: [], kind: "accepted", standing: ["open"] },
+      `${name}: the resumption opens a session and presents nothing of the part that ran out`,
+    );
+    const ended = yield* at(
+      back + 1n,
+      movedEndPart(db, programs, { ...sitting, by: "event", part: "part" }),
+    );
+    assert.strictEqual(ended._tag, "accepted", `${name}: the end after it`);
+    assert.deepStrictEqual<unknown>(
+      yield* clocksOf(db, sitting),
+      [
+        {
+          counted: String(budget),
+          endedBy: ["time"],
+          identifier: "part",
+          ranOut: Option.some(String(ranOut)),
+          state: "ended",
+        },
+      ],
+      `${name}: the part ended by time, the sitting with it`,
+    );
+  }
+
+  {
+    const name = "late submission is each part's";
+    const clocked = yield* enteredTimed(
+      PARTS_MIXED_LATE_TEST,
+      "user_ledgeredge_late",
+      {
+        first: allowanceAt(firstPartSeconds, Option.none()),
+        second: allowanceAt(secondPartSeconds, Option.none()),
+      },
+      "part-a",
+    );
+    const { at, began, db, programs, sitting } = clocked;
+    const firstOut = began + budgetOf(allowanceAt(firstPartSeconds, Option.none()));
+    yield* beaconsBetween(sitting, began + second, firstOut + inFlightGraceMicros + second);
+    const late = yield* movedSave(
+      clocked,
+      sitting,
+      "part-a",
+      firstOut + inFlightGraceMicros + second,
+    );
+    assert.isTrue(
+      Result.isSuccess(late) && late.success._tag === "accepted",
+      `${name}: the first part allows late submission, got ${Formatter.format(late)}`,
+    );
+    const moved = firstOut + inFlightGraceMicros + 2n * second;
+    const crossed = yield* at(moved, movedPresent(db, programs, { ...sitting, item: "part-c" }));
+    assert.strictEqual(crossed._tag, "accepted", `${name}: the move into the second part`);
+    const secondOut = moved + budgetOf(allowanceAt(secondPartSeconds, Option.none()));
+    yield* beaconsBetween(sitting, moved + second, secondOut + inFlightGraceMicros + second);
+    const refused = yield* movedSave(
+      clocked,
+      sitting,
+      "part-c",
+      secondOut + inFlightGraceMicros + second,
+    );
+    assert.isTrue(
+      Result.isFailure(refused) &&
+        refused.failure._tag === "refused" &&
+        refusedBy(refused.failure.refused, ["Response in time"]),
+      `${name}: the second part does not, refused by "Response in time", got ${Formatter.format(refused)}`,
+    );
+  }
+
+  {
+    const name = "saves within the grace are presence";
+    const budget = budgetOf(allowanceAt(maxTimeSeconds, Option.none()));
+    const clocked = yield* enteredTimed(
+      TIMED_TEST,
+      "user_ledgeredge_saves",
+      { part: allowanceAt(maxTimeSeconds, Option.none()) },
+      MEMBER,
+    );
+    const { began, db, sitting } = clocked;
+    const ranOut = began + budget;
+    for (
+      let instant = began + 2n * second;
+      instant <= ranOut + inFlightGraceMicros;
+      instant += 2n * second
+    ) {
+      const saved = yield* movedSave(clocked, sitting, MEMBER, instant);
+      assert.isTrue(
+        Result.isSuccess(saved) && saved.success._tag === "accepted",
+        `${name}: the save at ${String(instant - began)} µs, got ${Formatter.format(saved)}`,
+      );
+    }
+
+    const past = yield* movedSave(clocked, sitting, MEMBER, ranOut + inFlightGraceMicros + second);
+    assert.isTrue(
+      Result.isFailure(past) &&
+        past.failure._tag === "refused" &&
+        refusedBy(past.failure.refused, ["Response in time"]),
+      `${name}: a save past the run-out and the grace refused, got ${Formatter.format(past)}`,
+    );
+    assert.deepStrictEqual<unknown>(
+      Arr.map(yield* clocksOf(db, sitting), (row) => row.ranOut),
+      [Option.some(String(ranOut))],
+      `${name}: with no beacon, the part runs out at its max-time`,
+    );
+  }
+});
+
+/**
+ * Each law of the part clock and its limit, witnessed refusing a write that breaks it, each held
+ * to the one check that refuses it by its name, so a mutant that drops the check fails here:
+ *
+ * - At the take: a timed part with no allowance ("Timed part budgeted"), a limit of an untimed part
+ *   ("Budget of a timed part"), both a limit and the unlimited grant ("One budget a part"), a limit
+ *   a microsecond below the `max-time`, and a fractional `max-time`'s limit rounded to the nearest
+ *   microsecond, below it ("Budget never below its limit"), beside its ceiling, admitted.
+ * - On the clock and the windows, as host rows (`clockFacts`), each over a clock the signs left:
+ *   Clock_from_nothing, Clock_to_its_cut, Clock_from_its_cut, a clock with no earlier stretch
+ *   ("Stretches in turn"), Clock_past_its_stretches, Clock_at_the_latest_window, Latest_is_last,
+ *   Window_after_window, an earlier stretch short of its window's end and a later one starting
+ *   after its window's first sign ("Clock on screen", into Presence), Stretch_from_its_cut,
+ *   Clock_window_in_turn, a stretch skipping a window ("Stretches in turn") or banked past the one
+ *   before it ("Banked time", each into PartStretch), Clock_banked, Clock_from_its_anchor, a clock
+ *   of a part not started ("Clock of a started part"), Rolled_below_its_budget,
+ *   Unclocked_open_part_unseen, Clock_to_its_last_window, Unclocked_ended_part_unseen (its anchor
+ *   crediting the part, and a one-sign window after the anchor with a later one crediting it),
+ *   Stretch_from_nothing, a gap in the windows' ordinals and a window whose record of the one
+ *   before it is false ("Windows in turn"), a latest window that is no window ("Latest window"), an
+ *   ended part's stretch past its stop (Clock_to_its_cut), Window_in_its_session_order,
+ *   Window_from_its_session, Window_to_its_suspension, a session's last window in another session
+ *   and a session's last window with a later window of the session after it ("Latest window"), and
+ *   a window of a sitting with no latest window, of a session with no last window and of no
+ *   candidate session ("Latest window", "Window in its session"), each containment pinned by its
+ *   law and its two relations.
+ * - On an end, as host rows (`endFacts`): an end at a window the sitting does not have ("End at a
+ *   window") and an end whose reach is past its window's end or at its first sign
+ *   (End_within_its_window).
+ */
+const holdClockLaws = Effect.gen(function* clockLaws() {
+  const second = oneSecond;
+  const refusedOn = (
+    outcome: Result.Result<unknown, Readonly<{ _tag: string }>>,
+    by: boolean,
+    law: LedgerLawName,
+    what: string,
+  ) => {
+    assert.isTrue(by, `${what}: refused by "${law}", got ${Formatter.format(outcome)}`);
+  };
+
+  const { db } = yield* clockedDb;
+  const takeOf = (
+    path: string,
+    child: string,
+    budgets: readonly (readonly [string, bigint])[],
+    unlimited: readonly string[],
+  ) =>
+    Effect.gen(function* take() {
+      const starts = yield* partStartsOf(db, path);
+      const sitting = { child, stage: toSittingKey(1n) };
+      const startOf = (identifier: string) =>
+        Option.getOrThrow(Option.fromUndefinedOr(starts.get(identifier)));
+
+      return yield* Effect.result(
+        db.workload.takeTimed.once({
+          facts: {
+            insert: {
+              PartBudget: rowsOf(
+                "PartBudget",
+                budgets.map(([identifier, micros]) => ({
+                  ...sitting,
+                  micros,
+                  part: startOf(identifier),
+                })),
+              ),
+              PartUnlimited: rowsOf(
+                "PartUnlimited",
+                unlimited.map((identifier) => ({ ...sitting, part: startOf(identifier) })),
+              ),
+            },
+          },
+          params: { ...sitting, package: PACKAGE, path, seed: DECISION },
+        }),
+      );
+    });
+  {
+    const outcome = yield* takeOf(
+      PARTS_TIMED_TEST,
+      "user_ledgerlaw_unbudgeted",
+      [["first", 4_000_000n]],
+      [],
+    );
+    refusedOn(
+      outcome,
+      Result.isFailure(outcome) &&
+        outcome.failure._tag === "refused" &&
+        refusedBy(outcome.failure.refused, ["Timed part budgeted"]),
+      "Timed part budgeted",
+      "a timed part with no allowance",
+    );
+  }
+  {
+    const outcome = yield* takeOf(
+      PARTS_TEST,
+      "user_ledgerlaw_untimed",
+      [["first", 4_000_000n]],
+      [],
+    );
+    refusedOn(
+      outcome,
+      Result.isFailure(outcome) &&
+        outcome.failure._tag === "refused" &&
+        refusedBy(outcome.failure.refused, ["Budget of a timed part"]),
+      "Budget of a timed part",
+      "a limit of an untimed part",
+    );
+  }
+  {
+    const outcome = yield* takeOf(
+      TIMED_TEST,
+      "user_ledgerlaw_twice",
+      [["part", 10_000_000n]],
+      ["part"],
+    );
+    refusedOn(
+      outcome,
+      Result.isFailure(outcome) &&
+        outcome.failure._tag === "refused" &&
+        refusedBy(outcome.failure.refused, ["One budget a part"]),
+      "One budget a part",
+      "a part's limit beside its unlimited grant",
+    );
+  }
+  {
+    const outcome = yield* takeOf(TIMED_TEST, "user_ledgerlaw_below", [["part", 9_999_999n]], []);
+    refusedOn(
+      outcome,
+      Result.isFailure(outcome) &&
+        outcome.failure._tag === "refused" &&
+        refusedBy(outcome.failure.refused, ["Budget never below its limit"]),
+      "Budget never below its limit",
+      "a limit a microsecond below the max-time",
+    );
+  }
+  {
+    const outcome = yield* takeOf(
+      FRACTION_TEST,
+      "user_ledgerlaw_rounded",
+      [["part", 1_000_000n]],
+      [],
+    );
+    refusedOn(
+      outcome,
+      Result.isFailure(outcome) &&
+        outcome.failure._tag === "refused" &&
+        refusedBy(outcome.failure.refused, ["Budget never below its limit"]),
+      "Budget never below its limit",
+      "a fractional max-time's limit rounded to the nearest microsecond",
+    );
+  }
+  const ceiling = budgetOf(allowanceAt(Number(fractionSeconds), Option.none()));
+  const admitted = yield* takeOf(FRACTION_TEST, "user_ledgerlaw_ceiling", [["part", ceiling]], []);
+  assert.isTrue(
+    Result.isSuccess(admitted) && admitted.success._tag === "accepted" && ceiling === 1_000_001n,
+    `the fractional max-time's ceiling, ${String(ceiling)} µs, admitted, got ${Formatter.format(admitted)}`,
+  );
+
+  /**
+   * A part clock's host rows over a sitting's first part, each a field set of one row: its clock
+   * (`PartClock`, put), its earlier stretches (`PartStretch`), windows inserted or moved
+   * (`Presence`, put), its latest window (`PresenceLatest`, put), each session's last
+   * (`PresenceSessionLast`, put), each window `[start, end)` at an
+   * ordinal in candidate session 0 unless it names one. A window's record of the one before it and
+   * its session's start are the stored windows' where the rows leave them out: the end and session
+   * of the window before it, among the rows or the sitting's, and the start its session's windows
+   * record (the child's first window's, of another sitting, where the sitting has none), so each
+   * row is a true one but for what it states.
+   */
+  type ClockRows = Readonly<{
+    clock?: readonly Readonly<{
+      banked: bigint;
+      end: bigint;
+      n: bigint;
+      part?: bigint;
+      start: bigint;
+      window: bigint;
+    }>[];
+    latest?: readonly bigint[];
+    sessions?: readonly Readonly<{ k: bigint; n: bigint }>[];
+    stretches?: readonly Readonly<{
+      before: bigint;
+      end: bigint;
+      n: bigint;
+      start: bigint;
+      window: bigint;
+    }>[];
+    windows?: readonly Readonly<{
+      end: bigint;
+      k?: bigint;
+      n: bigint;
+      priorEnd?: bigint;
+      start: bigint;
+    }>[];
+  }>;
+  const factsAt = (
+    clocked: ClockedDb,
+    sitting: Readonly<{ child: string; stage: SittingKeyValue }>,
+    part: bigint,
+    instant: bigint,
+    rows: ClockRows,
+  ) =>
+    Effect.gen(function* facts() {
+      const childs = Arr.fromIterable(
+        yield* clocked.db.workload.windowsOf.once({
+          facts: {},
+          params: { child: sitting.child },
+        }),
+      );
+      const stored = childs.filter((row) => row.stage === sitting.stage);
+      const windowOf = (n: bigint) => {
+        const given = (rows.windows ?? []).find((row) => row.n === n);
+        const kept = stored.find((row) => row.n === n);
+
+        return given === undefined
+          ? kept === undefined
+            ? undefined
+            : { end: kept.to, k: kept.k }
+          : { end: given.end, k: given.k ?? 0n };
+      };
+      const beganOf = (k: bigint) =>
+        (stored.find((row) => row.k === k) ?? Option.getOrThrow(Arr.head(childs))).began;
+      const kOf = (n: bigint) => windowOf(n)?.k ?? 0n;
+
+      return yield* Effect.result(
+        clocked.at(
+          instant,
+          clocked.presence.workload.clockFacts.once({
+            facts: {
+              insert: {
+                PartStretch: rowsOf(
+                  "PartStretch",
+                  (rows.stretches ?? []).map(({ before, end, n, start, window }) => ({
+                    ...sitting,
+                    before,
+                    during: { end, start },
+                    n,
+                    part,
+                    window,
+                  })),
+                ),
+              },
+              put: {
+                PartClock: rowsOf(
+                  "PartClock",
+                  (rows.clock ?? []).map(({ banked, end, n, part: other, start, window }) => ({
+                    ...sitting,
+                    banked,
+                    during: { end, start },
+                    n,
+                    part: other ?? part,
+                    window,
+                  })),
+                ),
+                Presence: rowsOf(
+                  "Presence",
+                  (rows.windows ?? []).map(({ end, k, n, priorEnd, start }) => {
+                    const session = k ?? 0n;
+                    const before = n === 0n ? undefined : windowOf(n - 1n);
+
+                    return {
+                      ...sitting,
+                      began: beganOf(session),
+                      during: { end, start },
+                      k: session,
+                      n,
+                      priorEnd: priorEnd ?? before?.end ?? start,
+                      priorK: before?.k ?? session,
+                    };
+                  }),
+                ),
+                PresenceLatest: rowsOf(
+                  "PresenceLatest",
+                  (rows.latest ?? []).map((n) => ({ ...sitting, k: kOf(n), n })),
+                ),
+                PresenceSessionLast: rowsOf(
+                  "PresenceSessionLast",
+                  (rows.sessions ?? (rows.latest ?? []).map((n) => ({ k: kOf(n), n }))).map(
+                    ({ k, n }) => ({ ...sitting, k, n }),
+                  ),
+                ),
+              },
+            },
+            params: {},
+          }),
+        ),
+      );
+    });
+  type FactsFailure =
+    Effect.Success<ReturnType<typeof factsAt>> extends Result.Result<unknown, infer E> ? E : never;
+  const refusedAt = (
+    outcome: Result.Result<unknown, FactsFailure>,
+    check: string,
+    what: string,
+  ) => {
+    assert.isTrue(
+      Result.isFailure(outcome) &&
+        outcome.failure._tag === "refused" &&
+        refusedLawsOf(outcome.failure.refused).some(
+          ({ law }) => law.kind === "check" && law.name === check,
+        ),
+      `${what}: refused by the check ${check}, got ${Formatter.format(outcome)}`,
+    );
+  };
+  const refusedInto = (
+    outcome: Result.Result<unknown, FactsFailure>,
+    containment: Readonly<{ from: string; law: LedgerLawName; to: string }>,
+    what: string,
+  ) => {
+    const { from, law: name, to } = containment;
+    assert.isTrue(
+      Result.isFailure(outcome) &&
+        outcome.failure._tag === "refused" &&
+        refusedLawsOf(outcome.failure.refused).some(
+          ({ law }) =>
+            law.kind === "contained" &&
+            law.entry.name === name &&
+            law.from.relation === from &&
+            law.to.relation === to,
+        ),
+      `${what}: refused by "${name}", a containment of ${from} in ${to}, got ${Formatter.format(outcome)}`,
+    );
+  };
+
+  const clocked = yield* enteredTimed(
+    PARTS_TIMED_TEST,
+    "user_ledgerlaw_clock",
+    {
+      first: allowanceAt(firstPartSeconds, Option.none()),
+      second: allowanceAt(secondPartSeconds, Option.some({ _tag: "unlimited" })),
+    },
+    "part-a",
+  );
+  const { at, began, sitting } = clocked;
+  const starts = yield* partStartsOf(clocked.db, PARTS_TIMED_TEST);
+  const first = Option.getOrThrow(Option.fromUndefinedOr(starts.get("first")));
+  const secondPart = Option.getOrThrow(Option.fromUndefinedOr(starts.get("second")));
+  const beaconed = yield* at(
+    began + second,
+    clocked.presence.workload.beaconTest.once({ facts: {}, params: sitting }),
+  );
+  assert.strictEqual(beaconed._tag, "accepted", "the beacon a second after the entry");
+  const reach = began + second + 1n;
+  const credit = reach - began - 1n;
+  const now = began + 2n * second;
+  const factsOf = (rows: ClockRows) => factsAt(clocked, sitting, first, now, rows);
+  const later = (n: bigint) => ({
+    end: began + (10n * n + 1n) * second,
+    n,
+    start: began + 10n * n * second,
+  });
+  const width = second - 1n;
+  const clockAt = (window: bigint, n: bigint, banked: bigint) => {
+    const { end, start } = later(window);
+
+    return { banked, end, n, start, window };
+  };
+  const firstStretch = { before: 0n, end: reach, n: 0n, start: began, window: 0n };
+
+  refusedAt(
+    yield* factsOf({
+      clock: [{ banked: 1_000_000_000n, end: reach, n: 0n, start: began, window: 0n }],
+    }),
+    "Clock_from_nothing",
+    "banked time at the first stretch",
+  );
+  refusedAt(
+    yield* factsOf({ clock: [{ banked: 0n, end: reach - 1n, n: 0n, start: began, window: 0n }] }),
+    "Clock_to_its_cut",
+    "a current stretch short of its window's end",
+  );
+  refusedAt(
+    yield* factsOf({ clock: [{ banked: 0n, end: reach, n: 0n, start: began + 1n, window: 0n }] }),
+    "Clock_from_its_cut",
+    "a current stretch starting after its window's cut",
+  );
+  {
+    const outcome = yield* factsOf({
+      clock: [{ banked: 0n, end: reach, n: 1n, start: began, window: 0n }],
+    });
+    assert.isTrue(
+      Result.isFailure(outcome) &&
+        outcome.failure._tag === "refused" &&
+        refusedBy(outcome.failure.refused, ["Stretches in turn"]),
+      `a clock at its second stretch with no first: refused by "Stretches in turn", got ${Formatter.format(outcome)}`,
+    );
+  }
+  refusedAt(
+    yield* factsOf({
+      clock: [{ banked: 0n, end: reach, n: 0n, start: began, window: 0n }],
+      stretches: [firstStretch],
+    }),
+    "Clock_past_its_stretches",
+    "a stretch at the clock's own place",
+  );
+  refusedAt(
+    yield* factsOf({ latest: [1n], windows: [later(1n)] }),
+    "Clock_at_the_latest_window",
+    "a window after the open clock's that it does not hold",
+  );
+  refusedAt(
+    yield* factsOf({ windows: [later(1n)] }),
+    "Latest_is_last",
+    "a window past the sitting's latest",
+  );
+  refusedAt(
+    yield* factsOf({
+      clock: [{ banked: credit, end: reach, n: 1n, start: began + 1n, window: 1n }],
+      latest: [1n],
+      stretches: [firstStretch],
+      windows: [{ end: reach, n: 1n, start: began + 1n }],
+    }),
+    "Window_after_window",
+    "a window overlapping the one before it",
+  );
+  refusedInto(
+    yield* factsOf({
+      clock: [clockAt(1n, 1n, credit - 1n)],
+      latest: [1n],
+      stretches: [{ ...firstStretch, end: reach - 1n }],
+      windows: [later(1n)],
+    }),
+    { from: "PartStretch", law: "Clock on screen", to: "Presence" },
+    "an earlier stretch short of its window's end",
+  );
+  refusedAt(
+    yield* factsOf({
+      clock: [clockAt(1n, 1n, credit - 1n)],
+      latest: [1n],
+      stretches: [{ ...firstStretch, start: began + 1n }],
+      windows: [later(1n)],
+    }),
+    "Stretch_from_its_cut",
+    "an earlier stretch starting after its window's cut",
+  );
+  refusedAt(
+    yield* factsOf({
+      clock: [clockAt(2n, 1n, credit)],
+      latest: [2n],
+      stretches: [firstStretch],
+      windows: [later(1n), later(2n)],
+    }),
+    "Clock_window_in_turn",
+    "a clock skipping a window after its last stretch's",
+  );
+  refusedInto(
+    yield* factsOf({
+      clock: [clockAt(3n, 2n, credit + width)],
+      latest: [3n],
+      stretches: [firstStretch, { ...later(2n), before: credit, n: 1n, window: 2n }],
+      windows: [later(1n), later(2n), later(3n)],
+    }),
+    { from: "PartStretch", law: "Stretches in turn", to: "PartStretch" },
+    "a stretch skipping a window after the one before it",
+  );
+  refusedInto(
+    yield* factsOf({
+      clock: [clockAt(2n, 2n, credit + 1n + width)],
+      latest: [2n],
+      stretches: [firstStretch, { ...later(1n), before: credit + 1n, n: 1n, window: 1n }],
+      windows: [later(1n), later(2n)],
+    }),
+    { from: "PartStretch", law: "Banked time", to: "PartStretch" },
+    "a stretch banked past the stretches before it",
+  );
+  refusedInto(
+    yield* factsOf({
+      clock: [clockAt(2n, 2n, credit + width - 1n)],
+      latest: [2n],
+      stretches: [
+        firstStretch,
+        { ...later(1n), before: credit, n: 1n, start: later(1n).start + 1n, window: 1n },
+      ],
+      windows: [later(1n), later(2n)],
+    }),
+    { from: "PartStretch", law: "Clock on screen", to: "Presence" },
+    "a later stretch starting after its window's first sign",
+  );
+  refusedAt(
+    yield* factsOf({
+      clock: [clockAt(1n, 1n, credit + 1n)],
+      latest: [1n],
+      stretches: [firstStretch],
+      windows: [later(1n)],
+    }),
+    "Clock_banked",
+    "a clock banked past its stretches",
+  );
+  refusedAt(
+    yield* factsOf({ clock: [clockAt(1n, 0n, 0n)], latest: [1n], windows: [later(1n)] }),
+    "Clock_from_its_anchor",
+    "a first stretch past a window that credits the part",
+  );
+  {
+    const outcome = yield* factsOf({
+      clock: [{ banked: 0n, end: reach, n: 0n, part: secondPart, start: began, window: 0n }],
+    });
+    assert.isTrue(
+      Result.isFailure(outcome) &&
+        outcome.failure._tag === "refused" &&
+        refusedBy(outcome.failure.refused, ["Clock of a started part"]),
+      `a clock of a part not started: refused by "Clock of a started part", got ${Formatter.format(outcome)}`,
+    );
+  }
+
+  yield* beaconsBetween(sitting, began + 3n * second, began + 7n * second);
+  const ranOutReach = began + 6n * second + 1n;
+  refusedAt(
+    yield* factsAt(clocked, sitting, first, began + 7n * second, {
+      clock: [clockAt(1n, 1n, ranOutReach - began - 1n)],
+      latest: [1n],
+      stretches: [{ ...firstStretch, end: ranOutReach }],
+      windows: [later(1n)],
+    }),
+    "Rolled_below_its_budget",
+    "a stretch banked at or past the part's limit",
+  );
+  const eventEnd = began + 8n * second;
+  const eventEnded = yield* at(
+    eventEnd,
+    movedEndPart(clocked.db, clocked.programs, { ...sitting, by: "event", part: "first" }),
+  );
+  assert.strictEqual(eventEnded._tag, "accepted", "the first part's end by an expected event");
+  refusedAt(
+    yield* factsAt(clocked, sitting, first, eventEnd + second, {
+      latest: [1n],
+      windows: [{ end: eventEnd + 3n * second, n: 1n, start: eventEnd + 2n * second }],
+    }),
+    "Unclocked_open_part_unseen",
+    "a window after an open part's anchor that no clock holds",
+  );
+
+  const gap = yield* enteredTimed(PARTS_TEST, "user_ledgerlaw_gap", {}, "part-a");
+  const gapFirst = Option.getOrThrow(
+    Option.fromUndefinedOr((yield* partStartsOf(gap.db, PARTS_TEST)).get("first")),
+  );
+  const gapEnd = gap.began + 6n * second;
+  const gapEnded = yield* gap.at(
+    gapEnd,
+    movedEndPart(gap.db, gap.programs, { ...gap.sitting, by: "candidate", part: "first" }),
+  );
+  assert.strictEqual(gapEnded._tag, "accepted", "the candidate's end six seconds after the entry");
+  refusedAt(
+    yield* factsAt(gap, gap.sitting, gapFirst, gapEnd + second, {
+      windows: [{ end: gapEnd + 1n, n: 1n, start: gap.began + 3n * second }],
+    }),
+    "Clock_to_its_last_window",
+    "a window before an ended part's stop that its clock does not hold",
+  );
+
+  const unclocked = yield* enteredTimed(PARTS_TEST, "user_ledgerlaw_unclocked", {}, "part-a");
+  const firstEnded = yield* unclocked.at(
+    unclocked.began + 2n * second,
+    movedEndPart(unclocked.db, unclocked.programs, {
+      ...unclocked.sitting,
+      by: "event",
+      part: "first",
+    }),
+  );
+  assert.strictEqual(firstEnded._tag, "accepted", "the first part's end by an expected event");
+  const secondEnded = yield* unclocked.at(
+    unclocked.began + 3n * second,
+    movedEndPart(unclocked.db, unclocked.programs, {
+      ...unclocked.sitting,
+      by: "event",
+      part: "second",
+    }),
+  );
+  assert.strictEqual(secondEnded._tag, "accepted", "the second part's end by an expected event");
+  refusedAt(
+    yield* factsAt(unclocked, unclocked.sitting, 0n, unclocked.began + 4n * second, {
+      windows: [{ end: unclocked.began + 2n * second + 5n * tenth, n: 0n, start: unclocked.began }],
+    }),
+    "Unclocked_ended_part_unseen",
+    "a window crediting an ended part with no clock",
+  );
+  refusedAt(
+    yield* factsAt(unclocked, unclocked.sitting, 0n, unclocked.began + 5n * second, {
+      latest: [2n],
+      windows: [
+        {
+          end: unclocked.began + 2n * second + tenth + 1n,
+          n: 1n,
+          start: unclocked.began + 2n * second + tenth,
+        },
+        {
+          end: unclocked.began + 2n * second + 5n * tenth,
+          n: 2n,
+          start: unclocked.began + 2n * second + 2n * tenth,
+        },
+      ],
+    }),
+    "Unclocked_ended_part_unseen",
+    "a one-sign window after an ended part's anchor, inside its span, and a window after it crediting it",
+  );
+
+  refusedAt(
+    yield* factsOf({
+      clock: [clockAt(1n, 1n, 1_000_000_000n + credit)],
+      latest: [1n],
+      stretches: [{ ...firstStretch, before: 1_000_000_000n }],
+      windows: [later(1n)],
+    }),
+    "Stretch_from_nothing",
+    "time banked before the first stretch",
+  );
+  refusedInto(
+    yield* factsOf({ latest: [3n], windows: [later(3n)] }),
+    { from: "Presence", law: "Windows in turn", to: "Presence" },
+    "a window past a gap in the ordinals",
+  );
+  refusedInto(
+    yield* factsOf({ latest: [1n], windows: [{ ...later(1n), priorEnd: reach - 1n }] }),
+    { from: "Presence", law: "Windows in turn", to: "Presence" },
+    "a window whose record of the one before it is not that window's end",
+  );
+  refusedInto(
+    yield* factsOf({ latest: [9n], sessions: [] }),
+    { from: "PresenceLatest", law: "Latest window", to: "Presence" },
+    "a latest window that is no window",
+  );
+  const endAt = (window: bigint, ended: bigint) =>
+    Effect.result(
+      at(
+        now,
+        clocked.db.workload.endFacts.once({
+          facts: {
+            insert: {
+              PartEnd: rowsOf("PartEnd", [
+                {
+                  ...sitting,
+                  by: "candidate",
+                  k: 0n,
+                  part: secondPart,
+                  reach: ended,
+                  window,
+                },
+              ]),
+              TestMoment: rowsOf("TestMoment", [sitting]),
+            },
+          },
+          params: {},
+        }),
+      ),
+    );
+  refusedInto(
+    yield* endAt(9n, reach),
+    { from: "PartEnd", law: "End at a window", to: "Presence" },
+    "an end at a window the sitting does not have",
+  );
+  refusedAt(
+    yield* endAt(0n, reach + second),
+    "End_within_its_window",
+    "an end whose presence's reach is past its window's end",
+  );
+  refusedAt(
+    yield* endAt(0n, began),
+    "End_within_its_window",
+    "an end whose presence's reach is at its window's first sign",
+  );
+
+  const cut = yield* enteredTimed(PARTS_TEST, "user_ledgerlaw_cut", {}, "part-a");
+  yield* beaconsBetween(cut.sitting, cut.began + second, cut.began + 2n * second + 1n);
+  const cutEnd = cut.began + 2n * second + 5n * tenth;
+  const cutEnded = yield* cut.at(
+    cutEnd,
+    movedEndPart(cut.db, cut.programs, { ...cut.sitting, by: "event", part: "first" }),
+  );
+  assert.strictEqual(cutEnded._tag, "accepted", "the first part's end by an expected event");
+  const cutBeacon = yield* cut.at(
+    cut.began + 3n * second,
+    cut.presence.workload.beaconTest.once({ facts: {}, params: cut.sitting }),
+  );
+  assert.strictEqual(cutBeacon._tag, "accepted", "a beacon past the end, within the grace");
+  const cutFirst = Option.getOrThrow(
+    Option.fromUndefinedOr((yield* partStartsOf(cut.db, PARTS_TEST)).get("first")),
+  );
+  refusedAt(
+    yield* factsAt(cut, cut.sitting, cutFirst, cut.began + 4n * second, {
+      clock: [
+        {
+          banked: 0n,
+          end: cut.began + 3n * second + 1n,
+          n: 0n,
+          start: cut.began,
+          window: 0n,
+        },
+      ],
+    }),
+    "Clock_to_its_cut",
+    "an ended part's stretch past its stop, to its window's end",
+  );
+
+  const session = yield* enteredTimed(PARTS_TEST, "user_ledgerlaw_session", {}, "part-a");
+  const paused = yield* session.at(
+    session.began + second,
+    session.presence.workload.pauseTest.once({ facts: {}, params: session.sitting }),
+  );
+  assert.strictEqual(paused._tag, "accepted", "the pause a second in");
+  const resumed = yield* session.at(
+    session.began + 2n * second,
+    session.db.workload.resumeTest.once({
+      facts: {},
+      params: { ...session.sitting, item: "part-a" },
+    }),
+  );
+  assert.strictEqual(resumed._tag, "accepted", "the resumption a second later");
+  const sessionFirst = Option.getOrThrow(
+    Option.fromUndefinedOr((yield* partStartsOf(session.db, PARTS_TEST)).get("first")),
+  );
+  const sessionFacts = (rows: ClockRows) =>
+    factsAt(session, session.sitting, sessionFirst, session.began + 4n * second, rows);
+  refusedAt(
+    yield* sessionFacts({
+      latest: [2n],
+      sessions: [
+        { k: 0n, n: 2n },
+        { k: 1n, n: 1n },
+      ],
+      windows: [
+        { end: session.began + 6n * second, k: 0n, n: 2n, start: session.began + 5n * second },
+      ],
+    }),
+    "Window_in_its_session_order",
+    "a window of an earlier candidate session after one of a later",
+  );
+  refusedAt(
+    yield* sessionFacts({
+      windows: [
+        {
+          end: session.began + 2n * second + 1n,
+          k: 1n,
+          n: 1n,
+          start: session.began + 3n * tenth * 5n,
+        },
+      ],
+    }),
+    "Window_from_its_session",
+    "a window starting before its candidate session",
+  );
+  refusedAt(
+    yield* sessionFacts({
+      windows: [{ end: session.began + 15n * tenth, k: 0n, n: 0n, start: session.began }],
+    }),
+    "Window_to_its_suspension",
+    "a window past its candidate session's suspension",
+  );
+  refusedInto(
+    yield* sessionFacts({
+      sessions: [{ k: 1n, n: 0n }],
+    }),
+    { from: "PresenceSessionLast", law: "Latest window", to: "Presence" },
+    "a session's last window in another session",
+  );
+  refusedInto(
+    yield* sessionFacts({
+      latest: [2n],
+      sessions: [
+        { k: 0n, n: 0n },
+        { k: 1n, n: 2n },
+      ],
+      windows: [
+        { end: session.began + 16n * tenth, k: 0n, n: 1n, start: session.began + 15n * tenth },
+        { end: session.began + 2n * second + 1n, k: 1n, n: 2n, start: session.began + 2n * second },
+      ],
+    }),
+    { from: "Presence", law: "Latest window", to: "PresenceSessionLast" },
+    "a session's last window with a later one of the session after it, the next session's first window naming it",
+  );
+
+  const stranger = yield* clockedDb;
+  const otherSitting = { child: session.sitting.child, stage: toSittingKey(2n) };
+  const otherTaken = yield* stranger.db.workload.takeSitting.once({
+    facts: {},
+    params: { ...otherSitting, package: PACKAGE, path: UNTIMED_TEST, seed: DECISION },
+  });
+  assert.strictEqual(otherTaken._tag, "accepted", "a second sitting, never entered");
+  const stray = yield* factsAt(stranger, otherSitting, 0n, session.began + 4n * second, {
+    sessions: [],
+    windows: [{ end: session.began + second, n: 0n, start: session.began }],
+  });
+  refusedInto(
+    stray,
+    { from: "Presence", law: "Latest window", to: "PresenceLatest" },
+    "a window of a sitting with no latest window",
+  );
+  refusedInto(
+    stray,
+    { from: "Presence", law: "Latest window", to: "PresenceSessionLast" },
+    "a window of a session with no last window",
+  );
+  refusedInto(
+    stray,
+    { from: "Presence", law: "Window in its session", to: "TestVisit" },
+    "a window of no candidate session",
+  );
+});
+
+/**
+ * A test of two parts a clock history is taken over, and each timed part's allowance.
+ */
+type HistoryTest = Readonly<{ allowances: Readonly<Record<string, Allowance>>; path: string }>;
+
+/**
+ * The two-part timed test, both parts unlimited.
+ */
+const timedHistory: HistoryTest = {
+  allowances: {
+    first: allowanceAt(firstPartSeconds, Option.some({ _tag: "unlimited" })),
+    second: allowanceAt(secondPartSeconds, Option.some({ _tag: "unlimited" })),
+  },
+  path: PARTS_TIMED_TEST,
+};
+
+/**
+ * Where a clock history is taken: its test, its sitting's key, the instant of its entry and the
+ * stretches a part.
+ */
+type HistoryPlace = Readonly<{
+  entry: bigint;
+  stage: bigint;
+  stretches: number;
+  test: HistoryTest;
+}>;
+
+/**
+ * A sitting of a two-part test whose candidate came back to screen `stretches` times in each part,
+ * each a beacon a microsecond past the grace after the one before and a second beacon a second
+ * later, the first part ended by the candidate between: a history of `stretches` banked stretches
+ * and windows a part, from its entry on. Every instant is the moved clock's, and every call runs on
+ * a session of its own (`onOwnSession`), so the history leaves no backend on the copy.
+ *
+ * @param child - The sitting's child.
+ * @param place - Its test, its sitting, its entry and its stretches.
+ * @returns The sitting's key, its programs and the instant of its last step.
+ */
+const clockHistoryOf = (child: string, place: HistoryPlace) =>
+  onOwnSession(
+    Effect.gen(function* history() {
+      const { at, db, presence } = yield* clockedDb;
+      const programs = programsOfPackage(yield* suiteRead);
+      const sitting = { child, stage: toSittingKey(place.stage) };
+      const taken = yield* takeTimedOf(place.test.path, sitting, place.test.allowances);
+      assert.strictEqual(taken._tag, "accepted", `${child}: the sitting`);
+
+      let now = place.entry;
+      const entered = yield* at(
+        now,
+        db.workload.startTest.once({ facts: {}, params: { ...sitting, item: "part-a" } }),
+      );
+      assert.strictEqual(entered._tag, "accepted", `${child}: the entry`);
+
+      for (const part of ["first", "second"] as const) {
+        for (let stretch = 0; stretch < place.stretches; stretch += 1) {
+          for (const gap of [presenceGraceMicros + 1n, oneSecond]) {
+            now += gap;
+            const sent = yield* at(
+              now,
+              presence.workload.beaconTest.once({ facts: {}, params: sitting }),
+            );
+            assert.strictEqual(sent._tag, "accepted", `${child}: the beacon at ${String(now)}`);
+          }
+        }
+
+        if (part === "first") {
+          now += 1n;
+          const ended = yield* at(
+            now,
+            movedEndPart(db, programs, { ...sitting, by: "candidate", part: "first" }),
+          );
+          assert.strictEqual(ended._tag, "accepted", `${child}: the first part's end`);
+        }
+      }
+
+      return { now, programs, sitting } as const;
+    }),
+  );
+
+/**
+ * A sitting of the two-part timed test entered at `entry`, a beacon a second later and ended by
+ * the delivery's event through its last part a second after that: an ended sitting of one window,
+ * on a session of its own.
+ *
+ * @param child - The sitting's child.
+ * @param stage - Its key.
+ * @param entry - The instant of its entry.
+ */
+const endedSittingOf = (child: string, stage: bigint, entry: bigint) =>
+  onOwnSession(
+    Effect.gen(function* ended() {
+      const { at, db, presence } = yield* clockedDb;
+      const programs = programsOfPackage(yield* suiteRead);
+      const sitting = { child, stage: toSittingKey(stage) };
+      const taken = yield* takeTimedOf(timedHistory.path, sitting, timedHistory.allowances);
+      assert.strictEqual(taken._tag, "accepted", `${child} ${String(stage)}: the sitting`);
+      const entered = yield* at(
+        entry,
+        db.workload.startTest.once({ facts: {}, params: { ...sitting, item: "part-a" } }),
+      );
+      assert.strictEqual(entered._tag, "accepted", `${child} ${String(stage)}: the entry`);
+      const sent = yield* at(
+        entry + oneSecond,
+        presence.workload.beaconTest.once({ facts: {}, params: sitting }),
+      );
+      assert.strictEqual(sent._tag, "accepted", `${child} ${String(stage)}: the beacon`);
+      const closed = yield* at(
+        entry + 2n * oneSecond,
+        movedEndPart(db, programs, { ...sitting, by: "event", part: "second" }),
+      );
+      assert.strictEqual(closed._tag, "accepted", `${child} ${String(stage)}: the sitting's end`);
+    }),
+  );
+
+/**
+ * The sitting relations a beacon reads, each of which its plan reads through an index, never
+ * whole: what grows with a sitting's history and with every other sitting.
+ */
+const beaconReadRelations: ReadonlySet<string> = new Set([
+  "PresenceLatest",
+  "PartClock",
+  "PartEnd",
+  "PartStretch",
+  "Presence",
+  "TestSession",
+  "TestVisit",
+]);
+
+/**
+ * The relations a plan reads whole (a scan whose target is a relation's table, not one of its
+ * indexes), among {@link beaconReadRelations}.
+ *
+ * @param plan - A statement's plan.
+ * @returns The relations it reads whole.
+ */
+const wholeReadsOf = (plan: gRuntime.StatementPlan["plan"]): readonly string[] => [
+  ...(plan.on.kind === "relation" &&
+  plan.node.endsWith("Scan") &&
+  beaconReadRelations.has(plan.on.relation)
+    ? [plan.on.relation]
+    : []),
+  ...plan.children.flatMap(wholeReadsOf),
+];
+
+/**
+ * The signs of presence measured at a history, each a whole transaction on a session of its own,
+ * its tuples of every table (`callTuplesOf`): the second part's first member presented, a beacon
+ * and a save within the grace, each growing the latest window and the open part's clock; a beacon
+ * past the grace, which opens a window and rolls the clock, banking its stretch; the candidate's
+ * pause; and the resumption, a sign in a new candidate session, which opens a window and rolls the
+ * clock again.
+ *
+ * @param history - The history, as {@link clockHistoryOf} leaves it.
+ * @returns Each sign's tuples, by its name, in that order.
+ */
+const signTuplesOf = (history: Effect.Success<ReturnType<typeof clockHistoryOf>>) =>
+  Effect.gen(function* signTuples() {
+    const { now, programs, sitting } = history;
+    const rolled = now + 3n * oneSecond + presenceGraceMicros + 1n;
+    const measured = <E, R>(
+      what: string,
+      instant: bigint,
+      call: (clocked: ClockedDb) => Effect.Effect<Readonly<{ _tag: string }>, E, R>,
+    ) =>
+      callTuplesOf(
+        "clock_budget",
+        onOwnSession(
+          Effect.gen(function* sign() {
+            const clocked = yield* clockedDb;
+            const outcome = yield* clocked.at(instant, call(clocked));
+            assert.strictEqual(outcome._tag, "accepted", `${sitting.child}: ${what}`);
+          }),
+        ),
+      );
+    const present = yield* measured(
+      "the second part's first member presented",
+      now + oneSecond,
+      (c) => movedPresent(c.db, programs, { ...sitting, item: "part-c" }),
+    );
+    const beacon = yield* measured("a beacon within the grace", now + 2n * oneSecond, (c) =>
+      c.presence.workload.beaconTest.once({ facts: {}, params: sitting }),
+    );
+    const save = yield* measured("a save within the grace", now + 3n * oneSecond, (c) =>
+      Effect.gen(function* anchored() {
+        return yield* c.db.workload.saveTestItem.once({
+          facts: {},
+          params: {
+            ...sitting,
+            given: toBrowserReading(now + 3n * oneSecond),
+            item: "part-c",
+            ...(yield* cellRowsOf(new Map())),
+            ...(yield* saveAnchorOf(
+              c.db.workload.answerInputs.once({
+                facts: {},
+                params: { child: sitting.child, item: "part-c", stage: sitting.stage },
+              }),
+            )),
+          },
+        });
+      }),
+    );
+    const roll = yield* measured("a beacon past the grace, rolling the clock", rolled, (c) =>
+      c.presence.workload.beaconTest.once({ facts: {}, params: sitting }),
+    );
+    const pause = yield* measured("the pause", rolled + oneSecond, (c) =>
+      c.presence.workload.pauseTest.once({ facts: {}, params: sitting }),
+    );
+    const resume = yield* measured("the resumption", rolled + 2n * oneSecond, (c) =>
+      c.db.workload.resumeTest.once({ facts: {}, params: { ...sitting, item: "part-c" } }),
+    );
+
+    return [
+      ["present", present],
+      ["beacon", beacon],
+      ["save", save],
+      ["roll", roll],
+      ["pause", pause],
+      ["resume", resume],
+    ] as const;
+  });
+
+/**
+ * The part clock's budget, on a copy of the result database of its own (`clock_budget`), every
+ * call of it on a session of its own, so the measurer is the copy's one backend at every count:
+ *
+ * - The signs of presence ({@link signTuplesOf}: a presentation, a beacon and a save that grow the
+ *   latest window, a beacon that opens one and rolls the clock, a pause and a resumption) at a
+ *   history of one stretch a part, about three windows, measured before any other history exists,
+ *   then at fifty stretches a part, about a hundred windows, beside twelve other children's
+ *   sittings, and at one stretch a part for a child with twenty earlier ended sittings: each reads
+ *   no more tuples than at the first, so no sign's statements, law checks or upkeep read a
+ *   sitting's windows or stretches, another child's rows or the child's other sittings.
+ * - A sitting's part clocks read as every application reads them (`partClockOf`) and a sign's reads
+ *   (`childSignOf`) scan no more rows at fifty stretches a part than at one.
+ * - The beacon sends the same statements at either history, each reading the sitting's relations
+ *   through an index, never whole.
+ *
+ * Every law over a sitting's windows and stretches is a containment of stored fields or a check of
+ * one row (`#ledger/sittings.ts`), each probed from the rows a write writes, and every other a
+ * stored relation kept by key or a rule driven by the sitting's parts or suspensions, which the
+ * histories hold alike. Each count is PostgreSQL's own, which no load moves, and the bound is the
+ * call's own count at the first history, so no number here is a tuned allowance.
+ */
+const holdClockBudget = Effect.gen(function* clockBudget() {
+  const atOne = (stage: bigint, entry: bigint): HistoryPlace => ({
+    entry,
+    stage,
+    stretches: 1,
+    test: timedHistory,
+  });
+  const small = yield* clockHistoryOf("user_ledgerbudget_small", atOne(1n, clockStart + oneSecond));
+  const smallTuples = yield* signTuplesOf(small);
+
+  for (let other = 0; other < 12; other += 1) {
+    yield* clockHistoryOf(`user_ledgerbudget_other${String(other)}`, {
+      ...atOne(1n, clockStart + oneSecond),
+      stretches: 3,
+    });
+  }
+  const large = yield* clockHistoryOf("user_ledgerbudget_large", {
+    ...atOne(1n, clockStart + oneSecond),
+    stretches: 50,
+  });
+  const earlier = 20;
+  for (let stage = 1; stage <= earlier; stage += 1) {
+    yield* endedSittingOf(
+      "user_ledgerbudget_many",
+      BigInt(stage),
+      clockStart + BigInt(stage) * 10n * oneSecond,
+    );
+  }
+  const many = yield* clockHistoryOf(
+    "user_ledgerbudget_many",
+    atOne(BigInt(earlier + 1), clockStart + BigInt(earlier + 2) * 10n * oneSecond),
+  );
+  const largeTuples = yield* signTuplesOf(large);
+  const manyTuples = yield* signTuplesOf(many);
+  for (const [[sign, bound], [, atLarge], [, atMany]] of Arr.zip(
+    Arr.zip(smallTuples, largeTuples),
+    manyTuples,
+  ).map(([[first, second], third]) => [first, second, third] as const)) {
+    assert.isAtMost(
+      Number(atLarge),
+      Number(bound),
+      `the ${sign}'s whole transaction reads ${String(atLarge)} tuples at about a hundred windows beside twelve other children, ${String(bound)} at three with no other history`,
+    );
+    assert.isAtMost(
+      Number(atMany),
+      Number(bound),
+      `the ${sign}'s whole transaction reads ${String(atMany)} tuples for a child with ${String(earlier)} earlier sittings, ${String(bound)} for one with none`,
+    );
+  }
+
+  const smallRows = yield* scannedRowsOf("clock_budget", "childPartClocksOf", [
+    small.sitting.child,
+  ]);
+  const largeRows = yield* scannedRowsOf("clock_budget", "childPartClocksOf", [
+    large.sitting.child,
+  ]);
+  assert.isAtMost(
+    largeRows,
+    smallRows,
+    `the part clocks' rows: ${String(largeRows)} at fifty stretches a part, ${String(smallRows)} at one`,
+  );
+
+  const smallSign = yield* scannedRowsOf("clock_budget", "childSignOf", [small.sitting.child]);
+  const largeSign = yield* scannedRowsOf("clock_budget", "childSignOf", [large.sitting.child]);
+  assert.isAtMost(
+    largeSign,
+    smallSign,
+    `a sign of presence's reads, a beacon's and a save's alike: ${String(largeSign)} rows at about a hundred windows, ${String(smallSign)} at three`,
+  );
+
+  const explainedAt = (history: typeof small) =>
+    onOwnSession(
+      Effect.gen(function* explained() {
+        const { presence } = yield* clockedDb;
+
+        return yield* presence.workload.beaconTest.explain({
+          facts: {},
+          params: history.sitting,
+        });
+      }),
+    );
+  const smallPlans = yield* explainedAt(small);
+  const largePlans = yield* explainedAt(large);
+  assert.deepStrictEqual(
+    largePlans.map((plan) => plan.statement),
+    smallPlans.map((plan) => plan.statement),
+    "the beacon sends the same statements at either history",
+  );
+  assert.deepStrictEqual(
+    largePlans.flatMap((plan) => wholeReadsOf(plan.plan)),
+    [],
+    "the beacon reads no sitting relation whole at fifty stretches a part",
+  );
+});
 
 /**
  * The UTC day a microsecond of the database's clock falls in, as its date's ISO 8601 text, the
@@ -4684,15 +6962,17 @@ type WindowExpected = Readonly<{
  *
  * - Every move is accepted but a beacon of a suspended sitting, which finds no open candidate
  *   session, so it writes nothing and reads back `unchanged`.
- * - An open session's beacon, a pause's among them, puts a window, and the windows are
- *   {@link windowsOfReadings}'s of those beacons' instants: a run whose gaps are each within the
- *   grace one window, `[first, last + 1 µs)`, whatever falls between them.
+ * - Every sign of presence puts a window: the entry, an open session's beacon, a pause's among them,
+ *   and a resumption (a presentation, the ruling of 2026-12-01 that a presentation and a save are
+ *   presence as a beacon is). The windows are {@link windowsOfSigns}'s: a run of one candidate
+ *   session whose gaps are each within the grace one window, `[first, last + 1 µs)`, and a
+ *   resumption a window of its own however soon it follows the pause.
  * - A question visit is a presentation, the entry's and each resumption's, its span running to the
  *   sitting's next moment (a pause, a suspension or a resumption; a beacon is none) or, for the one
  *   on screen at the sitting's latest moment, unended. A visit is credited each window's part from
  *   its first beacon to its last that lies in its span, so a suspension's time and a closed tab's
  *   after the last beacon are credited to nothing, and a visit credited nothing has no row.
- * - The last beacon is the latest beacon a window holds.
+ * - The last beacon is the latest sign a window holds.
  *
  * @param c - The case.
  */
@@ -4706,12 +6986,19 @@ const windowExpectedOf = (c: WindowCase): WindowExpected => {
     });
   }
 
-  const beacons = moves
-    .filter(
-      ({ move, outcome }) => (move === "beacon" || move === "pause") && outcome === "accepted",
-    )
-    .map(({ after }) => after);
-  const windows = windowsOfReadings(beacons);
+  const signs: Sign[] = [{ at: 0n, session: 0 }];
+  let session = 0;
+  for (const { after, move, outcome } of moves) {
+    if (move === "resume") {
+      session += 1;
+    }
+
+    if (move !== "suspend" && outcome === "accepted") {
+      signs.push({ at: after, session });
+    }
+  }
+
+  const windows = windowsOfSigns(signs);
   const moments = [0n, ...moves.filter(({ move }) => move !== "beacon").map(({ after }) => after)];
   const visits = [0n, ...moves.filter(({ move }) => move === "resume").map(({ after }) => after)];
   const credits = visits.flatMap((visit) => {
@@ -4733,7 +7020,7 @@ const windowExpectedOf = (c: WindowCase): WindowExpected => {
 
   return {
     credits,
-    last: Option.getOrThrow(Arr.last(beacons)),
+    last: Option.getOrThrow(Arr.last(signs)).at,
     moves,
     windows,
   };
@@ -4746,8 +7033,8 @@ const windowSituations = [
   "a window grown within the grace",
   "a gap of exactly the grace joins",
   "a gap past the grace opens a window",
-  "an overlapping window refused, an adjacent one admitted",
-  "a pause's suspended time credited to nothing",
+  "a window at a taken ordinal or over the one before it refused",
+  "a resumption within the grace opens a window of its own",
   "a closed tab's tail credited to nothing",
   "a beacon of a suspended sitting writes nothing",
 ] as const;
@@ -4755,20 +7042,22 @@ const windowSituations = [
 type WindowSituation = (typeof windowSituations)[number];
 
 /**
- * Whether a pause is followed by its resumption with one window running from before the pause to
- * past the resumption, the suspended time between them inside it and credited to nothing.
+ * Whether a pause is followed by its resumption within the grace, the resumption a window of its
+ * own: the suspended time between them credited to nothing.
  *
  * @param want - What a case's table expects.
  * @param at - The pause's place among its moves.
  */
-const pausedInsideWindow = (want: WindowExpected, at: number) => {
+const resumedWithinGrace = (want: WindowExpected, at: number) => {
   const paused = Option.getOrThrow(Arr.get(want.moves, at)).after;
   const resumed = Arr.findFirst(want.moves.slice(at + 1), ({ move }) => move !== "beacon");
 
   return Option.exists(
     resumed,
     ({ after, move }) =>
-      move === "resume" && want.windows.some(([start, end]) => start <= paused && after < end - 1n),
+      move === "resume" &&
+      after - paused <= grace &&
+      want.windows.some(([start]) => start === after),
   );
 };
 
@@ -4786,12 +7075,12 @@ const windowSituationsOf = (want: WindowExpected): readonly WindowSituation[] =>
   const gaps = Arr.zip(beacons, beacons.slice(1)).map(([earlier, later]) => later - earlier);
 
   return [
-    "an overlapping window refused, an adjacent one admitted",
+    "a window at a taken ordinal or over the one before it refused",
     ...(gaps.some((gap) => gap < grace) ? ["a window grown within the grace" as const] : []),
     ...(gaps.some((gap) => gap === grace) ? ["a gap of exactly the grace joins" as const] : []),
     ...(want.windows.length > 1 ? ["a gap past the grace opens a window" as const] : []),
-    ...(want.moves.some(({ move }, at) => move === "pause" && pausedInsideWindow(want, at))
-      ? ["a pause's suspended time credited to nothing" as const]
+    ...(want.moves.some(({ move }, at) => move === "pause" && resumedWithinGrace(want, at))
+      ? ["a resumption within the grace opens a window of its own" as const]
       : []),
     ...(want.moves.some(({ move }) => move === "suspend")
       ? ["a closed tab's tail credited to nothing" as const]
@@ -4805,10 +7094,9 @@ const windowSituationsOf = (want: WindowExpected): readonly WindowSituation[] =>
 /**
  * One presence-window case, held to {@link windowExpectedOf}: its moves, each at the instant the
  * table states and with the outcome it states, then its reads; then a window written as host rows
- * from its first window's start to a microsecond past that window's end, overlapping it and no copy
- * of it (a copy is the same fact, which the write leaves unchanged), refused by Presence's key,
- * since no two windows of a sitting overlap, and one from its latest window's end, admitted, a
- * window being half-open.
+ * at its first window's ordinal, refused by Presence's key, and one at the ordinal after its
+ * latest, over that window, refused by "Windows in turn" (Window_after_window), since a sitting's
+ * windows run in order and no two overlap.
  *
  * @param c - The case.
  * @param child - The run's fresh child.
@@ -4837,13 +7125,28 @@ const holdWindow = (c: WindowCase, child: string, note: (situation: WindowSituat
       `${c.name}: the windows, each visit's present time and the last beacon`,
     );
 
-    const windowAt = ([start, end]: Window) =>
+    const stored = Arr.fromIterable(
+      yield* db.workload.windowsOf.once({ facts: {}, params: { child: sitting.child } }),
+    );
+    const latest = stored.reduce(
+      (was, row) => (row.n > was.n ? row : was),
+      Option.getOrThrow(Arr.head(stored)),
+    );
+    const windowAt = ([start, end]: Window, n: bigint) =>
       Effect.result(
         presence.workload.windowFacts.once({
           facts: {
             insert: {
               Presence: rowsOf("Presence", [
-                { ...sitting, during: { end: began + end, start: began + start } },
+                {
+                  ...sitting,
+                  began: latest.began,
+                  during: { end: began + end, start: began + start },
+                  k: latest.k,
+                  n,
+                  priorEnd: n === 0n ? began + start : latest.to,
+                  priorK: latest.k,
+                },
               ]),
             },
           },
@@ -4851,21 +7154,25 @@ const holdWindow = (c: WindowCase, child: string, note: (situation: WindowSituat
         }),
       );
     const [start, end] = Option.getOrThrow(Arr.head(want.windows));
-    const over = yield* windowAt([start, end + 1n]);
+    const taken = yield* windowAt([start, end + 1n], 0n);
+    assert.isTrue(
+      Result.isFailure(taken) &&
+        taken.failure._tag === "refused" &&
+        refusedLawsOf(taken.failure.refused).some(
+          (refusal) => refusal.law.kind === "primaryKey" && refusal.law.relation === "Presence",
+        ),
+      `${c.name}: a window at its first's ordinal refused by Presence's key, got ${Formatter.format(taken)}`,
+    );
+
+    const [latestStart, latestEnd] = Option.getOrThrow(Arr.last(want.windows));
+    const over = yield* windowAt([latestStart, latestEnd + 1n], BigInt(want.windows.length));
     assert.isTrue(
       Result.isFailure(over) &&
         over.failure._tag === "refused" &&
         refusedLawsOf(over.failure.refused).some(
-          (refusal) => refusal.law.kind === "primaryKey" && refusal.law.relation === "Presence",
+          ({ law }) => law.kind === "check" && law.name === "Window_after_window",
         ),
-      `${c.name}: a window over its first refused by Presence's key, got ${Formatter.format(over)}`,
-    );
-
-    const [, latest] = Option.getOrThrow(Arr.last(want.windows));
-    const adjacent = yield* windowAt([latest, latest + 1n]);
-    assert.isTrue(
-      Result.isSuccess(adjacent) && adjacent.success._tag === "accepted",
-      `${c.name}: a window from its latest's end admitted, half-open, got ${Formatter.format(adjacent)}`,
+      `${c.name}: a window over its latest, at the next ordinal, refused by Window_after_window, got ${Formatter.format(over)}`,
     );
   });
 
@@ -5266,8 +7573,7 @@ const beaconSituations = [
   "a window grown",
   "a gap of exactly the grace joins",
   "a gap past the grace opens a window",
-  "a beacon out of order",
-  "a beacon joins two windows",
+  "a beacon out of order adds nothing",
   "a window across a UTC midnight",
   "a lone beacon credits nothing",
 ] as const;
@@ -5296,24 +7602,28 @@ const holdBeacons = (run: BeaconRun, child: string, note: (situation: BeaconSitu
     const base = run.midnight ? (began / dayMicros + 2n) * dayMicros - span / 2n : began;
     const readings = offsets.map((offset) => base + offset);
 
+    const signs: Sign[] = [{ at: began, session: 0 }];
     for (const place of run.order) {
       const reading = Arr.getUnsafe(readings, place);
-      const sent = readings.filter(
-        (_, index) => run.order.indexOf(index) <= run.order.indexOf(place),
-      );
-      const before = windowsOfReadings(sent.filter((other) => other !== reading)).length;
+      const latest = signs.reduce((most, sign) => (sign.at > most ? sign.at : most), 0n);
       const beaconed = yield* at(
         reading,
         presence.workload.beaconTest.once({ facts: {}, params: sitting }),
       );
-      assert.include(["accepted", "unchanged"], beaconed._tag, `the beacon at ${String(reading)}`);
-      if (windowsOfReadings(sent).length < before) {
-        note("a beacon joins two windows");
+      assert.strictEqual(
+        beaconed._tag,
+        reading > latest ? "accepted" : "unchanged",
+        `the beacon at ${String(reading)}: a reading at or before the latest sign adds nothing`,
+      );
+      if (reading < latest) {
+        note("a beacon out of order adds nothing");
       }
+
+      signs.push({ at: reading, session: 0 });
     }
 
-    const sorted = readings.toSorted((a, b) => (a < b ? -1 : 1));
-    const expected = windowsOfReadings(readings);
+    const sorted = signs.map((sign) => sign.at).toSorted((a, b) => (a < b ? -1 : 1));
+    const expected = windowsOfSigns(signs);
     const credit = creditByDayOf(expected, began);
     const reads = yield* presenceReadsOf(db, child);
     assert.deepStrictEqual<unknown>(
@@ -5354,10 +7664,6 @@ const holdBeacons = (run: BeaconRun, child: string, note: (situation: BeaconSitu
 
     if (expected.length > 1) {
       note("a gap past the grace opens a window");
-    }
-
-    if (run.order.some((place, index) => place !== index)) {
-      note("a beacon out of order");
     }
 
     if (credit.size > 1) {
@@ -6477,7 +8783,11 @@ const holdParts = (run: PartsRun, child: string, note: (situation: PartsSituatio
             );
           }
           case "finish": {
-            return yield* calls.endPart({ ...sitting, part: move.last ? "second" : "first" });
+            return yield* calls.endPart({
+              ...sitting,
+              by: "candidate",
+              part: move.last ? "second" : "first",
+            });
           }
           case "suspend": {
             return yield* db.workload.suspendTest.once({ facts: {}, params: sitting });
@@ -6761,9 +9071,9 @@ describe.skipIf(Option.isNone(lease))(
         );
 
         it.effect(
-          "charges a candidate session up to its last sign of presence, never a closed tab's time",
+          "keeps each part's clock, one probe a part, equal to its time on screen up to its limit over every schedule of signs of three parts, beacons, saves, moves, pauses and out-of-order beacons, and ends a timed part by time at its run-out",
           (ctx) =>
-            Effect.gen(function* holdEveryPresenceCase() {
+            Effect.gen(function* holdEveryClockCase() {
               yield* Effect.scoped(published);
 
               const runs = yield* Ref.make(0);
@@ -6773,26 +9083,26 @@ describe.skipIf(Option.isNone(lease))(
                   explore(
                     {
                       caseHang,
-                      coverage: required<PresenceSituation>(presenceSituations, {
+                      coverage: required<ClockSituation>(clockSituations, {
                         cases: mostCases,
                         sense: notesOnly,
                       }),
-                      draw: drawnBy(presenceSpace),
-                      floor: 6,
+                      draw: drawnBy(clockSpace),
+                      floor: 12,
                       kept: [],
-                      literal: (c) => JSON.stringify(c),
+                      literal: (c) => c.name,
                       oracle: {
                         kind: "specification",
-                        name: "presenceExpectedOf: a candidate session is charged up to its last sign of presence (H10), and one whose last sign is past its deadline is refused its suspension (Table 7.40)",
+                        name: "referenceClockOf: a part's time is the sitting's presence windows (windowsOfSigns: every sign of presence, a beacon's, a save's, an entry's, a move's and a resumption's alike, in commit order, a stale one adding nothing, a window never across a suspension) cut to the part's span, first sign to last (§2.8.5, spec reading part-time-on-screen), the part's start the first candidate session or the prior part's end (§5.98), its run-out the instant that time reaches its applied limit (Table 7.40.2), an end at or after it the end by time",
                       },
                       shrink: completeShrink,
                       steerEvery: 8,
-                      suite: "ledger/results/presence",
+                      suite: "ledger/results/clocks",
                     },
                     (row, c) =>
                       Ref.getAndUpdate(runs, (k) => k + 1).pipe(
                         Effect.flatMap((k) =>
-                          holdPresence(row, `user_ledgerpres${String(k)}`, (situation) => {
+                          holdClock(row, `user_ledgerclock${String(k)}`, (situation) => {
                             c.note(situation);
                           }),
                         ),
@@ -6801,7 +9111,38 @@ describe.skipIf(Option.isNone(lease))(
                   ),
                 ),
               );
-              yield* Effect.log(`the presences held over ${String(explored.cases)} cases`);
+              yield* Effect.log(`the part clocks held over ${String(explored.cases)} cases`);
+            }).pipe(Effect.orDie),
+        );
+
+        it.effect(
+          "admits a timed part's responses and presentations by its run-out and the in-flight grace, refuses them past it, and starts the next part's clock at its end",
+          () =>
+            Effect.gen(function* holdEveryTimeLimit() {
+              yield* Effect.scoped(published);
+              yield* onMovedClock(
+                Effect.forEach(limitOffsets, (offset, k) =>
+                  holdTimeLimit(offset, `user_ledgerlimit${String(k)}`),
+                ),
+              );
+            }).pipe(Effect.orDie),
+        );
+
+        it.effect(
+          "keeps a part's clock at its edges: a part between two beacons, an end behind a beacon, a resumption after the run-out, each part's late submission, and saves within the grace running out at max-time",
+          () =>
+            Effect.gen(function* holdEveryClockEdge() {
+              yield* Effect.scoped(published);
+              yield* onMovedClock(holdClockEdges);
+            }).pipe(Effect.orDie),
+        );
+
+        it.effect(
+          "refuses each write that breaks one law of the part clock or its limit, so no law stands unwitnessed",
+          () =>
+            Effect.gen(function* holdEveryClockLaw() {
+              yield* Effect.scoped(published);
+              yield* onMovedClock(holdClockLaws);
             }).pipe(Effect.orDie),
         );
 
@@ -6851,7 +9192,7 @@ describe.skipIf(Option.isNone(lease))(
         );
 
         it.effect(
-          "puts the windows the serial reference gives for any run of beacons, in any order, and credits them by UTC day",
+          "puts the windows the serial reference gives for any run of beacons in the order they commit, a stale reading adding nothing, and credits them by UTC day",
           (ctx) =>
             Effect.gen(function* holdEveryBeaconRun() {
               yield* Effect.scoped(published);
@@ -6873,7 +9214,7 @@ describe.skipIf(Option.isNone(lease))(
                       literal: (run) => JSON.stringify(run),
                       oracle: {
                         kind: "second-implementation",
-                        name: "windowsOfReadings and creditByDayOf: the readings sorted, each run whose gaps are within the grace one window, credited first beacon to last and split at UTC midnights",
+                        name: "windowsOfSigns and creditByDayOf: the entry and the readings in the order they commit, a reading at or before the latest adding nothing, each run whose gaps are within the grace one window, credited first sign to last and split at UTC midnights",
                       },
                       shrink: completeShrink,
                       steerEvery: 16,
@@ -7060,7 +9401,7 @@ describe.skipIf(Option.isNone(lease))(
                 "the earlier sitting, started",
               );
               accepted(
-                yield* calls.endPart({ ...ended, part: "second" }),
+                yield* calls.endPart({ ...ended, by: "candidate", part: "second" }),
                 "the earlier sitting, ended through its last part",
               );
               const first = partMembers.find(({ ref }) => ref === "part-a")?.path ?? "";
@@ -7108,7 +9449,10 @@ describe.skipIf(Option.isNone(lease))(
                 { feedback: false, marks: false, solution: false },
                 "nothing of part-a's results, not even feedback, while its part is open",
               );
-              accepted(yield* calls.endPart({ ...sitting, part: "first" }), "the first part's end");
+              accepted(
+                yield* calls.endPart({ ...sitting, by: "candidate", part: "first" }),
+                "the first part's end",
+              );
 
               const during = yield* read;
               assertThat<Iterable<string>>(
@@ -7179,7 +9523,7 @@ describe.skipIf(Option.isNone(lease))(
               );
 
               accepted(
-                yield* calls.endPart({ ...sitting, part: "second" }),
+                yield* calls.endPart({ ...sitting, by: "candidate", part: "second" }),
                 "the last part's end, the sitting's",
               );
 
@@ -7274,7 +9618,7 @@ describe.skipIf(Option.isNone(lease))(
                     write: (params) =>
                       db.workload.endPartUnfinal.once({
                         facts: {},
-                        params: { ...call, ...params, next: [] },
+                        params: { ...call, ...params, by: "candidate", next: [] },
                       }),
                   },
                   programs,
@@ -7291,7 +9635,7 @@ describe.skipIf(Option.isNone(lease))(
                   write: (params) =>
                     db.workload.endPartGraded.once({
                       facts: {},
-                      params: { ...call, ...params, next: [] },
+                      params: { ...call, ...params, by: "candidate", next: [] },
                     }),
                 },
                 programs,
@@ -7795,7 +10139,7 @@ describe.skipIf(Option.isNone(lease))(
               });
               assert.strictEqual(started._tag, "accepted", "started, its member shown");
 
-              const ended = yield* calls.endPart({ ...sitting, part: "part" });
+              const ended = yield* calls.endPart({ ...sitting, by: "candidate", part: "part" });
               assert.deepStrictEqual(
                 { kind: ended._tag, standing: "reads" in ended ? standingsOf(ended.reads) : [] },
                 { kind: "accepted", standing: ["final"] },
@@ -7832,6 +10176,25 @@ describe.skipIf(Option.isNone(lease))(
                   [PARTS_FREE_TEST, true],
                 ],
                 'a test of two parts delivered, its parts in document order (§5.98: "The sequence starts with the first item of the first section of the first test part")',
+              );
+              assert.deepStrictEqual<unknown>(
+                [
+                  PARTS_TIMED_TEST,
+                  PARTS_LATE_TEST,
+                  ROOT_PARTS_TEST,
+                  TIMED_TEST,
+                  ZERO_TEST,
+                  PARTS_ZERO_TEST,
+                ].map((path) => [path, delivered.has(path)]),
+                [
+                  [PARTS_TIMED_TEST, true],
+                  [PARTS_LATE_TEST, true],
+                  [ROOT_PARTS_TEST, false],
+                  [TIMED_TEST, true],
+                  [ZERO_TEST, false],
+                  [PARTS_ZERO_TEST, false],
+                ],
+                "a multi-part test's limits stand on its parts (Table 7.40, 'Parents: ... TestPart'), so one timed on each part is delivered and one timed at its root is not (spec reading root-limit-multi-part); a one-part test's root limit times its part (§7.40); and a max-time of 0, a limit of no time, on its root or a part, is not delivered (spec reading max-time-zero)",
               );
               yield* servedPair;
 
@@ -7872,5 +10235,23 @@ describe.skipIf(Option.isNone(lease))(
         );
       },
     );
+  },
+);
+
+describe.skipIf(Option.isNone(lease))(
+  "the part clock's budget, on a copy of the result database no long-lived session holds",
+  () => {
+    layer(movedSuiteLayer.pipe(Layer.provideMerge(suiteLayerOf("clock_budget"))), {
+      excludeTestServices: true,
+    })("every call on a session of its own, so the measurer is the copy's one backend", (it) => {
+      it.effect(
+        "signs, rolls and resumes in the same tuples however long the sitting's history, however many other children and earlier sittings",
+        () =>
+          Effect.gen(function* holdTheClockBudget() {
+            yield* onSuiteSession(Effect.scoped(published));
+            yield* holdClockBudget;
+          }).pipe(Effect.orDie),
+      );
+    });
   },
 );

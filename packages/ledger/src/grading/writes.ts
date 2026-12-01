@@ -824,7 +824,8 @@ const closeOf = (delivery: DeliveryLevel) => {
 /**
  * An end through the part the call's `part` names (`#ledger/sitting-programs.ts` endPart: every
  * unended part through it, at one instant), graded ({@link closeOf}), over a Delivery level:
- * the candidate's submission of a part, or a forced end through the test's last part.
+ * the candidate's submission of a part, or a forced end through the test's last part. An end is no
+ * sign of presence: the candidate's last sign before it is.
  *
  * @param delivery - The Delivery level.
  * @returns The write, over the call's `sittings`, its `part`, an empty `next` (it moves to no
@@ -879,7 +880,8 @@ export const presentGradedOf = (delivery: DeliveryLevel) =>
  * `sittings`, `item`, `given`, `next` and the value lists, the responses the grade graded, a
  * response the values in force hide holding none), which ends every part a move into a later part
  * leaves, a skip's default submission, and, after it, what each of those ends submits and the
- * grade of every attempt the write inserted, the answer's among them ({@link closeOf}). The
+ * grade of every attempt the write inserted, the answer's among them ({@link closeOf}), and the
+ * answer's sign of presence (`#ledger/sitting-programs.ts` presenceAt, at the call's `now`). The
  * grade admitted the answer: a refused one is never written.
  *
  * @param delivery - The Delivery level.
@@ -888,7 +890,7 @@ export const presentGradedOf = (delivery: DeliveryLevel) =>
  */
 export const answerGradedOf = (delivery: DeliveryLevel) => {
   const f = delivery.relations;
-  const { answerAttempt, responseTarget, snapshotValues } = sittingProgramsOf(delivery);
+  const { answerAttempt, presenceAt, responseTarget, snapshotValues } = sittingProgramsOf(delivery);
 
   const answer = g.ChangeSet.union(answerAttempt, snapshotValues).insert(
     f.DefaultSubmission,
@@ -909,7 +911,10 @@ export const answerGradedOf = (delivery: DeliveryLevel) => {
 
   return g.ChangeSet.sequence(
     g.ChangeSet.sequence(
-      g.ChangeSet.sequence(g.ChangeSet.union(answer, closeOf(delivery)), gradesOf(delivery).grades),
+      g.ChangeSet.sequence(
+        g.ChangeSet.sequence(g.ChangeSet.union(answer, closeOf(delivery)), presenceAt),
+        gradesOf(delivery).grades,
+      ),
       settledOf(delivery),
     ),
     finalOf(delivery),

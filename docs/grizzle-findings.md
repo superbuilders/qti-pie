@@ -3569,3 +3569,81 @@ return r.match(A, { k, t }).find({ k, t }) }))` and the statement `check("C", S,
 Text.pattern("^[0-9]+$")))`; `grizzle generate` refuses it as above. pantry's views that carry a check
 (`RoundingModeFigures`, `ToleranceToken`, `UsageValueBaseType`) are plain `derived` until it is fixed, their
 `Text.matches` under grizzle's byte guard where the text is unbounded, since a rule over a query reads one only so.
+
+## A rule over one sitting's growing rows was judged by reading the whole sitting, and the documented remedy, a unit of a longer key, is now refused as a nested unit (grizzle limit, its remedy contradicted; at the pin `6efc42825`, lane ISEE-PARTS, car 1, 2026-12-01)
+
+The part clock's laws hold a sitting's presence windows and a part clock's stretches in turn: each window after the
+first starts at or after the end of the one before it, and each stretch banks the one before it. Car 1 first stated
+them as checks over derived relations that join a row to its predecessor by key (`WindowStep`, `StretchStep`), in a
+unit of their own, `unit("Sitting", { stage, child })`, beside the learner's `unit("Learner", { child })`.
+
+**The judge choice.** grizzle decides once, when the schema compiles, how a rule over a query is judged, and judges a
+unit-local one whole: `analysis/theory/laws.ts:1630-1660` (`#queryRule`) takes `wholeRule`
+(`analysis/theory/unit.ts:2280`) wherever it returns one, and the probes only where it does not; a containment over a
+mutable source the same way (`laws/model/plan.ts:1008-1041`, `containmentDischarge`). A whole rule reads the unit
+each write wrote, once per rule (`docs/schema.md:838-881`, "The cost of a unit-local rule is a read of each unit the
+transaction wrote, whole"). Its violation query's outermost relation is read at the unit, so a check over "each window
+beside the one before it", live as `WindowStep` was at the pin `0cbc2a9a`, reads every window of the sitting at every
+beacon: O(w) for one row written, where the bound is the written row's few key probes. There is no cost comparison
+with the probes. That is documented, a limit, not a defect. The car worked around it by joining each such definition to `TestSession`, a relation of the learner's unit
+whose row is always there and whose match changes no fact: two borrows, so `wholeRule` returned nothing and the
+probes judged it. That join holds no meaning in the domain, so it is a workaround. It is gone.
+
+**The remedy is refused.** schema.md:876-881 gives the fix for a relation written row by row into large units: declare
+it "in a unit of a longer key than the one its rules join within". At this pin, any unit whose heading holds another
+unit's fields of the same types is refused (`schema/own.ts:602-608`, `nests`, `MalformedDescription`: "a lock on the
+inner key would not exclude a holder of the outer one; declare one of them"). Every longer key of a sitting's rows
+holds the child, so the remedy cannot be stated beside the learner's unit. That is the defect to report: the
+documentation and the compiler disagree, and only the compiler is right about the locks.
+
+**The model now.** The rows sit in the learner's unit, keyed `(child, stage, …)`, as the rest of the sitting's facts
+do. Every law that quantifies over a sitting's windows or stretches is a containment of stored fields or a row check,
+which no rule over a query judges (`src/sittings.ts`):
+
+- Each window stores what it holds of the one before it, `priorEnd` and `priorK`, and the start of its session,
+  `began` (`instant.stored`); `end`, `from` and `prior` (n − 1) are generated. Row checks hold `from ≥ priorEnd`,
+  `k ≥ priorK` and `from ≥ began`. A selected containment holds the record true:
+  `on(select(Presence, n > 0), child, stage, prior, priorEnd, priorK) ⊆ on(Presence, child, stage, n, end, k)`, and
+  `on(Presence, child, stage, k, began) ⊆ on(TestVisit, child, stage, k, at)`.
+- A session's last window is held by containments alone: the latest window's and the window before each one that
+  opens a session (`select(Presence, priorK < k)`) are its session's `PresenceSessionLast`.
+- Each stretch generates `reached`, `prior` and `priorWindow`; `on(select(PartStretch, n > 0), …, prior, before) ⊆
+  on(PartStretch, …, n, reached)` banks it, and `(prior, priorWindow) ⊆ (n, window)` keeps its windows in turn;
+  `(window, end)` and, past the first, `(window, from)` into the window's fields hold each stretch to its window.
+
+A containment of field terms into a relation a write changes is held by its own row triggers, each written row one
+probe (`laws/model/plan.ts:1056-1062`, `changingTargetDischarge`, chosen before any whole judging), and one into an
+immutable target by a foreign key or the probes. The remaining checks over derived relations read one row of a part
+or of a sitting at a time: at this pin a derived relation whose upkeep its delta bounds is stored, its checks its
+table's CHECK (`analysis/derived/storage.ts:149-170`, `283-320`), so `ClockStep`, `ClockAhead`, `PastLatest`,
+`BankedBudget`, `WindowSuspension` and `EndReach` are tables kept by key. `FirstWindow`, `UnclockedOpen` and
+`UnclockedEnded` are live (`unboundedUpkeep` in `snapshot.json`'s `derived.liveDerived`), and their checks are rules
+over queries. They read `TestPart` through the part starts and anchors, a content relation of the package's unit, so
+`wholeRule`'s `unitAt` finds no width every relation they read leads with (`analysis/theory/unit.ts:2185-2215`,
+`unitKey`), and they are judged by their probes, never whole. `WindowSuspension` reads one row for each suspension
+of the sitting.
+
+Reproduction of the refusal, with nothing from this repository (grizzle `6efc42825`): `grizzle generate` of
+
+```ts
+const sKey = Symbol("S");
+const S = g.domain<typeof sKey>()("S", g.int8, (s) => g.Num.within(s, 0n, 2n ** 62n));
+const Row = g.relation("Row", { s: S, n: g.natural }, ["s", "n"]);
+const Win = g.relation("Win", { s: S, t: S, n: g.natural }, ["t", "s", "n"]);
+export const Nest = g.schema(
+  "Nest",
+  [Row, Win],
+  [g.unit("A", { s: S }), g.unit("B", { t: S, s: S })],
+);
+```
+
+refuses unit B, `MalformedDescription` at `schema/own.ts:602`, each unit holding a relation its key leads (`Row`
+under A, `Win` under B), though B's key is the longer one schema.md:876-881 recommends. The judge choice needs no reproduction of its own: which judge a check over a derived relation gets turns
+on the relation's holding (`analysis/derived/storage.ts:149-170`). A definition whose delta bounds its upkeep is
+stored, and its check is its table's CHECK. One whose upkeep is unbounded is live, and a check over it is a rule over a
+query (`analysis/theory/laws.ts:1290-1300`), judged whole wherever it is unit-local. Car 1's `WindowStep` was live
+(`unboundedUpkeep`) in the snapshot `grizzle generate` drew at the pin `0cbc2a9a`.
+
+Asked of grizzle: either drop the remedy from schema.md:876-881, or admit a unit that nests another's heading when
+every relation under it leads with the longer key and no write borrows both, and judge a unit-local rule by its probes
+where the probes' reads are bounded by the written rows' keys and the whole unit's are not.

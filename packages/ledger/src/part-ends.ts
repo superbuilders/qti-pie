@@ -343,5 +343,5 @@ export const partEndsOf = (ledger: LedgerLevel) => {
     ),
   ] as const;
 
-  return { laws, relations, sittingEnds } as const;
+  return { laws, priorParts, relations, sittingEnds } as const;
 };

@@ -23,36 +23,50 @@
  *   test and its parts, never on a section, and prints no variable in one (reading
  *   `test-rubric-on-entry`: the candidate's are shown on entering their structure,
  *   `#ledger/served-item.ts` openTestRubrics), holds no test feedback, stylesheet or template
- *   default, times only the whole test with `max-time` (no `min-time`) and only a test of one part,
- *   and refers to no adaptive item and no item with template processing (whose template values the
- *   take would draw: §2.7.3, "Template processing consists of one or more TemplateRules that are
- *   followed by the cloning engine or delivery system in order to assign values to the template
- *   variables"), and no item that holds a `qti-upload-interaction` or declares a variable of
- *   base-type `file`: this runtime's page posts no file and AlphaTest's served tests hold none, so
- *   no file value reaches a delivered session (authoring still admits them). Every other valid test
- *   is content pantry admits and this runtime does not open: "Delivered shape" holds every
- *   sitting's test to a key of DeliveredTest, which the sealed Package stores at publication, so no
- *   test is ever delivered half to its rules and no write of a sitting re-derives its test's
- *   clauses. Each construct it leaves out has no form in AlphaTest's 2,825 served tests
+ *   default, times only with a positive `max-time` (no `min-time`), on a test's parts or on the
+ *   root of a test of one part (spec readings `root-limit-multi-part`, `max-time-zero`), and refers
+ *   to no adaptive item and no item with template processing (whose template values the take would
+ *   draw: §2.7.3, "Template processing consists of one or more TemplateRules that are followed by
+ *   the cloning engine or delivery system in order to assign values to the template variables"),
+ *   and no item that holds a `qti-upload-interaction` or declares a variable of base-type `file`:
+ *   this runtime's page posts no file and AlphaTest's served tests hold none, so no file value
+ *   reaches a delivered session (authoring still admits them). Every other valid test is content
+ *   pantry admits and this runtime does not open: "Delivered shape" holds every sitting's test to a
+ *   key of DeliveredTest, which the sealed Package stores at publication, so no test is ever
+ *   delivered half to its rules and no write of a sitting re-derives its test's clauses. Each
+ *   construct it leaves out has no form in AlphaTest's 2,825 served tests
  *   (`qti-port/registry/tests.md`, T-ABSENT and T-FORM-01; 0 of 2,825 refused, QP-CONVERTER's
  *   count), and each is lifted by the runtime that delivers it.
- * - The laws of a sitting's candidate sessions: each later budget is the time its sitting has left,
- *   no candidate session ran, up to its last sign of presence, past its deadline unless the test
- *   allows late submission (a closed tab's time, after the last sign, is not charged: H10) (Table
- *   7.40.3), nothing of the sitting follows its end (its last part's, `SittingEnd`), its end falls
- *   in an open candidate session, every presentation falls in its candidate session, and a linear
- *   part's presentations never go back (Table 5.159.4). A sitting's first budget, its applied limit
- *   with what the application grants the learner, is the application's level's, above this one.
+ * - The laws of a sitting's candidate sessions and parts: nothing of the sitting follows its end (its
+ *   last part's, `SittingEnd`), its end falls in an open candidate session, every presentation
+ *   falls in its candidate session, and a linear part's presentations never go back (Table
+ *   5.159.4).
+ * - Each part's clock (§7.40: "the time limits relate to the durations of all the item sessions plus
+ *   any other time spent navigating that part of the test"): its time on screen from its start, a
+ *   fact every sign of presence (a beacon, a start, a resumption, a presentation, a save, an
+ *   answer) extends in its one put (`PartClock`, `PartStretch`), each stretch naming its presence
+ *   window by its ordinal, held equal to its definition over the windows (`OnScreenTime`), up to
+ *   its limit, by laws each a few key probes from the rows a sign writes ("Windows in turn",
+ *   "Latest window", "Banked time", "Stretches in turn", "Clock on screen": each stretch is its
+ *   window's cut to the part, its windows in turn from the part's anchor to the latest, and no
+ *   window credits the part outside them), each a containment of stored fields, a check of one row
+ *   or a check read one part at a time, so no law reads the sitting's windows, held by the ledger's
+ *   budget test; its end at its stop (`PartStop`), the later of its end and a sign committed before
+ *   it; a timed part's applied limit (`PartBudget`, or `PartUnlimited`), the application's, stated
+ *   at the take by AfA PNP 3.0's one function; and its run-out (`PartRunOut`), the instant its
+ *   counted time reaches the limit, one probe of its clock, the part's end "by time", derived at
+ *   read, written by no timer.
  * - Each item session's control and whether it takes another attempt (`#ledger/session-control.ts`):
  *   a member's from its test, an item stage's from the `StageControl` the application's decision
  *   states, the one statement of what a served item takes and shows.
  * - The laws of a sitting's responses: every response snapshot of a sitting's item session, a save or
  *   an attempt, lies inside one of its candidate sessions ("During each attempt the candidate
  *   interacts with the item through one or more candidate sessions", §2.2.1), and every response
- *   the candidate gave in a timed one arrived, by the database's stamp, within its time and the
- *   in-flight grace past it ({@link inFlightGraceMicros}), unless the test allows late submission
- *   (Table 7.40.3). The browser's reading of when it was given decides nothing. Each is the
- *   sitting's state as a law, so a write outside it is refused, naming it, whoever writes.
+ *   the candidate gave to a member of a timed part arrived, by the database's stamp, by the part's
+ *   run-out and the in-flight grace past it ({@link inFlightGraceMicros}), and every presentation
+ *   of one stands by them, unless the test allows late submission (Table 7.40.3). The browser's
+ *   reading of when it was given decides nothing. Each is the sitting's state as a law, so a write
+ *   outside it is refused, naming it, whoever writes.
  * - The readers of a sitting's presence, which store nothing (`Presence`, its windows of an
  *   application's beacons): **PresentTime**, the time the candidate was there in each question
  *   visit by UTC day, every application's time credit, and **LastPresence**, each sitting's last
@@ -117,9 +131,9 @@ const undeliveredKinds = [
 export const longestMaxTime = 1e12;
 
 /**
- * InFlightGrace: how long after a timed candidate session's deadline a response may still arrive,
- * by the database's stamp, in microseconds, ten seconds. The database is the clock: what arrives by
- * the deadline and this grace is admitted, the latest save winning, and what arrives after it is
+ * InFlightGrace: how long after a timed part's run-out a response may still arrive, by the
+ * database's stamp, in microseconds, ten seconds. The database is the clock: what arrives by the
+ * run-out and this grace is admitted, the latest save winning, and what arrives after it is
  * refused, so the end submits the latest save admitted (`#ledger/sitting-queries.ts`, the close
  * rule); the browser's reading `given` (`BrowserReading`) is evidence and admits nothing.
  * allow-late-submission refuses "a candidate's response that is beyond the max-time" (Table
@@ -133,7 +147,7 @@ export const longestMaxTime = 1e12;
  * @limitKind published
  * @owner AlphaTest's backend (trilogy-group/beyond-masterytrack-be 3a2119e9, app/backend/utils/cqpm.ts)
  * @unit microseconds
- * @scope each response of a timed candidate session whose test allows no late submission, arriving after its deadline
+ * @scope each response to a member of a timed part whose time limits allow no late submission, arriving after the part's run-out
  * @constraint compile-time constant
  * @source https://github.com/trilogy-group/beyond-masterytrack-be/blob/3a2119e98419c5e04a9371bc8e0d9ee3c89a9a32/app/backend/utils/cqpm.ts#L146
  * @quote export const CQPM_WINDOW_GRACE_SECONDS = 10;
@@ -226,13 +240,18 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     MemberPlace,
     NavigationMode,
     Node,
+    PartBudget,
+    PartClock,
     PartEnd,
+    PartStretch,
+    PartUnlimited,
     ResponseSnapshot,
     SectionShuffle,
     SessionControl,
     SnapshotGiven,
     Presence,
-    TestBudget,
+    PresenceLatest,
+    PresenceSessionLast,
     TestMember,
     TestMoment,
     TestPart,
@@ -245,26 +264,27 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
 
   /**
    * The test documents this runtime does not deliver, by their document: one holds an element of
-   * {@link undeliveredKinds}, a time limit on a section or item ref, a `min-time`, a time limit in a
-   * test of more than one part (its parts' clocks and a whole test's close across them are no
-   * runtime's yet), a `max-time` past {@link longestMaxTime}, an item ref to an adaptive item, to
-   * one with template processing, or to one that holds a `qti-upload-interaction` or declares a
-   * variable of base-type `file` (this runtime's page posts no file, and AlphaTest's served tests
-   * hold none, so no file value ever reaches a delivered item's session; authoring still admits
-   * them), a rubric block of a section (no page shows one: a test's and a part's are served to a
-   * renderer by `openTestRubrics`, reading `section-rubric-display`), a `qti-printed-variable`
-   * anywhere in the test (one stands only in a rubric block or test feedback there, and prints a
-   * test outcome during the test, which outcome processing run once at the sitting's end does not
-   * serve: reading `outcome-once-at-sitting-end`), an ordering extended by an element of any
-   * namespace or none (§5.98.3: its character data, comments and instructions extend nothing), or a
-   * shuffling section that holds a section or a fixed item ref (§5.98.1, §5.6.3: a fixed one's
-   * place, a section's visibility and keep-together, which the sitting's ranks do not keep).
+   * {@link undeliveredKinds}, a time limit on a section or item ref, a `min-time`, a time limit on
+   * the root of a test of more than one part (spec reading `root-limit-multi-part`: a root limit
+   * would cap the total its parts' extended limits add to), a `max-time` of 0 (spec reading
+   * `max-time-zero`) or past {@link longestMaxTime}, an item ref to an adaptive item, to one with
+   * template processing, or to one that holds a `qti-upload-interaction` or declares a variable of
+   * base-type `file` (this runtime's page posts no file, and AlphaTest's served tests hold none, so
+   * no file value ever reaches a delivered item's session; authoring still admits them), a rubric
+   * block of a section (no page shows one: a test's and a part's are served to a renderer by
+   * `openTestRubrics`, reading `section-rubric-display`), a `qti-printed-variable` anywhere in the
+   * test (one stands only in a rubric block or test feedback there, and prints a test outcome
+   * during the test, which outcome processing run once at the sitting's end does not serve: reading
+   * `outcome-once-at-sitting-end`), an ordering extended by an element of any namespace or none
+   * (§5.98.3: its character data, comments and instructions extend nothing), or a shuffling section
+   * that holds a section or a fixed item ref (§5.98.1, §5.6.3: a fixed one's place, a section's
+   * visibility and keep-together, which the sitting's ranks do not keep).
    */
   /**
-   * The elements a delivered test's time limits may stand on, and the tests that allow late
-   * submission, the Ledger's (`TimingScope`, `LateTest`).
+   * The elements a delivered test's time limits may stand on, and the timed parts that allow late
+   * submission, the Ledger's (`TimingScope`, `LatePart`).
    */
-  const { LateTest, TimingScope } = ledger.relations;
+  const { LatePart, TimingScope } = ledger.relations;
 
   /**
    * The item refs whose own item-session-control a delivered test admits, the Ledger's
@@ -351,7 +371,12 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
         .match(TestRoot, { package: pkg, path })
         .match(TestPart, { package: pkg, path, start: first.start })
         .match(TestPart, { package: pkg, path, start: second.start })
-        .match(Node, { kind: "qti-time-limits", package: pkg, path })
+        .match(Node, {
+          kind: "qti-time-limits",
+          package: pkg,
+          parentKind: "qti-assessment-test",
+          path,
+        })
         .where(r.lt(first.start, second.start))
         .find({ package: pkg, path });
     })
@@ -362,7 +387,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
       return r
         .match(TimingScope, { package: pkg, path, scope: start })
         .match(MaxTime, { package: pkg, path, scope: start, seconds })
-        .where(r.or([r.lt(seconds, 0), r.gt(seconds, longestMaxTime)]))
+        .where(r.or([r.le(seconds, 0), r.gt(seconds, longestMaxTime)]))
         .find({ package: pkg, path });
     })
     .rule((r) => {
@@ -640,181 +665,1054 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
   const SessionSnapshot = g.derived("SessionSnapshot", sessionSnapshots);
 
   /**
-   * Each sign that a candidate session's candidate was there, by its instant in microseconds on the
-   * database's clock (a sign of the sitting's clock, a window's and a response of its item
-   * session's, read as readings of one clock, as {@link sessionSnapshots} compares them): the
-   * session's start, an application's presence window in it ({@link Presence}), its last beacon
-   * (one microsecond before its end, a window being `[first, last + 1 µs)`) where the session was
-   * still open then, else the session's suspension or end, a presentation in it, a response
-   * snapshot inside it, a save or an answer, and the sitting's end in it, the candidate's
-   * submission or the close at the deadline while the candidate is there (an application suspends a
-   * session it finds abandoned, never ends it). A window lies in the candidate sessions it
-   * overlaps: it opens and grows only while one is open, and a beacon within the grace of a pause
-   * and a resumption extends the window across them. A session is charged up to its last sign: the
-   * time after it, a closed tab's or a lost connection's, is no time the candidate used (H10), so
-   * an application suspends a session it finds abandoned, and the suspension, stamped when it is
-   * written, charges nothing past the last sign; a pause the candidate makes carries a beacon of
-   * its own, first in the pause's transaction, and is charged to the pause.
+   * Each candidate session's last sign of presence, by its instant in microseconds on the
+   * database's clock: the last sign of its last presence window ({@link PresenceSessionLast}, one
+   * microsecond before the window's end, a window being `[first, last + 1 µs)`), or its start where
+   * it holds none, two key probes. Every sign of presence takes one rule (a beacon, an entry, a
+   * resumption, a presentation, a save and an answer, `#ledger/sitting-programs.ts` presenceAt),
+   * and a window lies in its session ("Window in its session"). A session is charged up to its last
+   * sign: the time after it, a closed tab's or a lost connection's, is no time the candidate used
+   * (H10), and an end is no sign, so an administration's end of an abandoned sitting charges
+   * nothing past the candidate's last sign.
    */
-  const presenceSigns = g
+  const lastPresences = g
     .query(ledger)
     .rule((r) => {
-      const { child, stage, k, at } = g.v(TestVisit, "visitSign");
+      const { child, stage, k } = g.v(TestVisit, "signedVisit");
+      const { n } = g.v(PresenceSessionLast, "signedSessionLast");
+      const { during } = g.v(Presence, "signedLastWindow");
+
+      return r
+        .match(TestVisit, { child, k, stage })
+        .match(PresenceSessionLast, { child, k, n, stage })
+        .match(Presence, { child, during, n, stage })
+        .find({
+          at: g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n), g.int8),
+          child,
+          k,
+          stage,
+        });
+    })
+    .rule((r) => {
+      const { child, stage, k, at } = g.v(TestVisit, "unsignedVisit");
 
       return r
         .match(TestVisit, { at, child, k, stage })
-        .find({ at: g.Type.base(at), child, k, stage });
-    })
-    .rule((r) => {
-      const { child, stage, k, at: began } = g.v(TestVisit, "openWindowVisit");
-      const { during } = g.v(Presence, "openWindow");
-      const last = g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n), g.int8);
-
-      return r
-        .match(TestVisit, { at: began, child, k, stage })
-        .match(Presence, { child, during, stage })
-        .where(
-          r.ge(last, g.Type.base(began)),
-          r.not(TestSuspension, { child, k, stage }),
-          r.not(sittingEnds, { child, stage }),
-        )
-        .find({ at: last, child, k, stage });
-    })
-    .rule((r) => {
-      const { child, stage, k, at: began } = g.v(TestVisit, "suspendedWindowVisit");
-      const { at: suspended } = g.v(TestSuspension, "windowSuspension");
-      const { during } = g.v(Presence, "suspendedWindow");
-      const last = g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n), g.int8);
-
-      return r
-        .match(TestVisit, { at: began, child, k, stage })
-        .match(TestSuspension, { at: suspended, child, k, stage })
-        .match(Presence, { child, during, stage })
-        .where(
-          r.ge(last, g.Type.base(began)),
-          r.le(g.Type.base(g.Range.lower(during, Moment)), g.Type.base(suspended)),
-        )
-        .find({
-          at: g.Logic.least(last, g.Type.base(suspended)),
-          child,
-          k,
-          stage,
-        });
-    })
-    .rule((r) => {
-      const { child, stage, k, at: began } = g.v(TestVisit, "endedWindowVisit");
-      const { at: end } = g.v(sittingEnds, "windowEnd");
-      const { during } = g.v(Presence, "endedWindow");
-      const last = g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n), g.int8);
-
-      return r
-        .match(TestVisit, { at: began, child, k, stage })
-        .match(sittingEnds, { at: end, child, k, stage })
-        .match(Presence, { child, during, stage })
-        .where(
-          r.ge(last, g.Type.base(began)),
-          r.le(g.Type.base(g.Range.lower(during, Moment)), g.Type.base(end)),
-        )
-        .find({
-          at: g.Logic.least(last, g.Type.base(end)),
-          child,
-          k,
-          stage,
-        });
-    })
-    .rule((r) => {
-      const { child, stage, k, at } = g.v(TestPresented, "presentedSign");
-
-      return r
-        .match(TestPresented, { at, child, k, stage })
-        .find({ at: g.Type.base(at), child, k, stage });
-    })
-    .rule((r) => {
-      const { child, stage, k, at } = g.v(sessionSnapshots, "responseSign");
-
-      return r
-        .match(sessionSnapshots, { at, child, k, stage })
-        .find({ at: g.Type.base(at), child, k, stage });
-    })
-    .rule((r) => {
-      const { child, stage, k, at } = g.v(PartEnd, "endSign");
-
-      return r
-        .match(PartEnd, { at, child, k, stage })
+        .where(r.not(PresenceSessionLast, { child, k, stage }))
         .find({ at: g.Type.base(at), child, k, stage });
     });
 
   /**
-   * Each candidate session's last sign of presence ({@link presenceSigns}): its start where it
-   * holds no later one. The visit is matched first, so its child, sitting and place are bound
-   * before the greatest is taken, and each reader reads its own sessions' signs by key.
+   * Each member's part, by its test and its item document, as distinct values, which a fold binds
+   * whole: a test names an item document once (pantry's TestMember).
    */
-  const lastPresences = g.query(ledger).rule((r) => {
-    const { child, stage, k } = g.v(TestVisit, "signedVisit");
-    const { at } = g.v(presenceSigns, "lastSign");
+  const memberParts = g.query(ledger).rule((r) => {
+    const { document, package: pkg, part, path } = g.v(TestMember, "memberPart");
 
     return r
-      .match(TestVisit, { child, k, stage })
-      .match(presenceSigns, { at, child, k, stage })
-      .find({ at: r.max(at), child, k, stage });
+      .match(TestMember, { document, package: pkg, part, path })
+      .find({ document, package: pkg, part, path });
   });
+
+  /**
+   * Each timed part of a test, by its place `part`, with the `max-time` it is timed by, in seconds:
+   * its own (Table 7.40: "Parents: AssessmentItemRef, AssessmentSection, AssessmentTest,
+   * TestPart"), or its test's where its test states one, which a delivered test does only where it
+   * has one part ({@link undeliveredTests}), so the root's limit times the same span: "the time
+   * limits relate to the durations of all the item sessions plus any other time spent navigating
+   * that part of the test" (§7.40).
+   */
+  const timedParts = g
+    .query(ledger)
+    .rule((r) => {
+      const { package: pkg, path, start: part } = g.v(TestPart, "ownLimitPart");
+      const { seconds } = g.v(MaxTime, "ownLimit");
+
+      return r
+        .match(TestPart, { package: pkg, path, start: part })
+        .match(MaxTime, { package: pkg, path, scope: part, seconds })
+        .find({ package: pkg, part, path, seconds });
+    })
+    .rule((r) => {
+      const { package: pkg, path, start: part } = g.v(TestPart, "rootLimitPart");
+      const { start: root } = g.v(TestRoot, "rootLimitTest");
+      const { seconds } = g.v(MaxTime, "rootLimit");
+
+      return r
+        .match(TestPart, { package: pkg, path, start: part })
+        .match(TestRoot, { package: pkg, path, start: root })
+        .match(MaxTime, { package: pkg, path, scope: root, seconds })
+        .find({ package: pkg, part, path, seconds });
+    });
+
+  /**
+   * Each timed part of a sitting's test ({@link timedParts}), by the sitting and the part's place,
+   * with its `max-time` in seconds.
+   */
+  const timedSittingParts = g.query(ledger).rule((r) => {
+    const { child, stage, package: pkg, path } = g.v(TestSession, "timedSitting");
+    const { part, seconds } = g.v(timedParts, "timedSittingPart");
+
+    return r
+      .match(TestSession, { child, package: pkg, path, stage })
+      .match(timedParts, { package: pkg, part, path, seconds })
+      .find({ child, part, seconds, stage });
+  });
+
+  const TimedSittingPart = g.derived("TimedSittingPart", timedSittingParts);
+
+  /**
+   * Each sitting's part the application stated an allowance of: its applied limit (`PartBudget`)
+   * or the candidate's unlimited time (`PartUnlimited`), by the sitting and the part's place.
+   */
+  const PartAllowance = g.derived(
+    "PartAllowance",
+    g
+      .query(ledger)
+      .rule((r) => {
+        const { child, stage, part } = g.v(PartBudget, "budgetAllowance");
+
+        return r.match(PartBudget, { child, part, stage }).find({ child, part, stage });
+      })
+      .rule((r) => {
+        const { child, stage, part } = g.v(PartUnlimited, "unlimitedAllowance");
+
+        return r.match(PartUnlimited, { child, part, stage }).find({ child, part, stage });
+      }),
+  );
+
+  /**
+   * Each sitting's part with both an applied limit and the unlimited grant, which "One budget a
+   * part" refuses: AfA PNP 3.0 Table 5.6, "Only one of the available options can be selected".
+   */
+  const BudgetTwice = g.derived(
+    "BudgetTwice",
+    g.query(ledger).rule((r) => {
+      const { child, stage, part, micros } = g.v(PartBudget, "twiceBudget");
+
+      return r
+        .match(PartBudget, { child, micros, part, stage })
+        .match(PartUnlimited, { child, part, stage })
+        .find({ child, micros, part, stage });
+    }),
+  );
+
+  /**
+   * Each timed part's applied limit beside its `max-time` in microseconds: additional testing time
+   * is time "the user will be allowed" in addition (AfA PNP 3.0 Table 4.1.20), so the limit is
+   * never below it.
+   */
+  const BudgetFloor = g.derived(
+    "BudgetFloor",
+    g.query(ledger).rule((r) => {
+      const { child, stage, part, micros } = g.v(PartBudget, "flooredBudget");
+      const { seconds } = g.v(timedSittingParts, "flooredLimit");
+
+      return r
+        .match(PartBudget, { child, micros, part, stage })
+        .match(timedSittingParts, { child, part, seconds, stage })
+        .find({
+          child,
+          floor: g.Num.mul(g.Num.numeric(seconds), 1_000_000n),
+          micros,
+          part,
+          stage,
+        });
+    }),
+  );
+
+  /**
+   * Each ended part's stop, the instant its clock stops, in microseconds on the database's clock:
+   * its end (`PartEnd.at`), or, where a sign of presence committed before the end read a later
+   * instant (a sign is stamped by no clock, so a call that began after the end's may commit before
+   * it), that sign's (`PartEnd.reach`, one past it). So every sign committed before an end lies by
+   * its part's stop, and none after it lies before it: a sign committed after the end sees it, and
+   * its reading is clamped to the next part's start (`#ledger/sitting-programs.ts` presenceAt).
+   * One probe of the end by its key.
+   */
+  const partStops = g.query(ledger).rule((r) => {
+    const { child, stage, part, at, reach } = g.v(PartEnd, "stoppedEnd");
+
+    return r.match(PartEnd, { at, child, part, reach, stage }).find({
+      at: g.Logic.greatest(g.Type.base(at), g.Type.cast(g.Num.sub(g.Type.base(reach), 1n), g.int8)),
+      child,
+      part,
+      stage,
+    });
+  });
+
+  /**
+   * {@link partStops} as a relation: where each ended part's clock stops, which its pieces, the
+   * next part's start, the clock's laws and the beacon read by the part's key.
+   */
+  const PartStop = g.derived("PartStop", partStops);
+
+  /**
+   * Each part's start, the instant its clock starts, in microseconds on the database's clock: the
+   * first part's at the sitting's first candidate session, and each later part's at the stop of the
+   * part before it ({@link PartStop}), since parts are one sequence with nothing between them
+   * (§5.98). A part not yet entered has none. Its rules read the test's parts, a few per test, and
+   * each part's stop by its key.
+   */
+  const partStarts = g
+    .query(ledger)
+    .rule((r) => {
+      const { child, stage, package: pkg, path } = g.v(TestSession, "firstPartSitting");
+      const { start: part } = g.v(TestPart, "firstPart");
+      const { at } = g.v(TestVisit, "firstPartVisit");
+
+      return r
+        .match(TestSession, { child, package: pkg, path, stage })
+        .match(TestPart, { package: pkg, path, start: part })
+        .match(TestVisit, { at, child, k: 0n, stage })
+        .where(r.not(parts.priorParts, { package: pkg, part, path }))
+        .find({ at: g.Type.base(at), child, part, stage });
+    })
+    .rule((r) => {
+      const { child, stage, package: pkg, path } = g.v(TestSession, "laterPartSitting");
+      const { part, prior } = g.v(parts.priorParts, "laterPart");
+      const { at } = g.v(partStops, "priorPartStop");
+
+      return r
+        .match(TestSession, { child, package: pkg, path, stage })
+        .match(parts.priorParts, { package: pkg, part, path, prior })
+        .match(partStops, { at, child, part: prior, stage })
+        .find({ at, child, part, stage });
+    });
+
+  /**
+   * {@link partStarts} as a relation: what the beacon reads the open part's start from
+   * (`#ledger/sitting-programs.ts` beaconTest), and the part clock's laws and readers.
+   */
+  const PartStart = g.derived("PartStart", partStarts);
+
+  /**
+   * Each piece of a part's on-screen time, in microseconds on the database's clock: a presence
+   * window of its sitting ({@link Presence}, from its first sign of presence to its last) cut to
+   * the part's span, from its start ({@link partStarts}) to its stop ({@link partStops}), or, while
+   * it is open, to the window's last sign. Time the candidate was away, the tab hidden or closed,
+   * the connection lost, lies in no window, so no piece holds it: a part's time is the time it was
+   * in front of the candidate (QTI counts "the durations of all the item sessions plus any other
+   * time spent navigating that part of the test", §7.40, a navigation screen's time among it; spec
+   * reading `part-time-on-screen`). The definition the stored clock is held to ({@link
+   * OnScreenTime}).
+   */
+  const partPieces = g
+    .query(ledger)
+    .rule((r) => {
+      const { at: start, child, part, stage } = g.v(partStarts, "openPieceStart");
+      const { during } = g.v(Presence, "openPieceWindow");
+      const from = g.Logic.greatest(g.Type.base(g.Range.lower(during, Moment)), start);
+      const to = g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n), g.int8);
+
+      return r
+        .match(partStarts, { at: start, child, part, stage })
+        .match(Presence, { child, during, stage })
+        .where(r.not(PartEnd, { child, part, stage }), r.lt(from, to))
+        .find({ child, during, from, part, stage, to });
+    })
+    .rule((r) => {
+      const { at: start, child, part, stage } = g.v(partStarts, "endedPieceStart");
+      const { at: ended } = g.v(partStops, "endedPieceStop");
+      const { during } = g.v(Presence, "endedPieceWindow");
+      const from = g.Logic.greatest(g.Type.base(g.Range.lower(during, Moment)), start);
+      const to = g.Logic.least(
+        g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n), g.int8),
+        ended,
+      );
+
+      return r
+        .match(partStarts, { at: start, child, part, stage })
+        .match(partStops, { at: ended, child, part, stage })
+        .match(Presence, { child, during, stage })
+        .where(r.lt(from, to))
+        .find({ child, during, from, part, stage, to });
+    });
+
+  /**
+   * Each piece of a part's on-screen time with the part's time through it, `through`: the sum of
+   * the part's pieces up to and including it, in order of their starts, and `before`, the sum of
+   * those before it.
+   */
+  const piecesThrough = g.query(ledger).rule((r) => {
+    const through = r.interior((s) => {
+      const { child, stage, part, during, from, to } = g.v(partPieces, "throughPiece");
+      const earlier = g.v(partPieces, "earlierPiece");
+
+      return s
+        .match(partPieces, { child, during, from, part, stage, to })
+        .match(partPieces, {
+          child,
+          during: earlier.during,
+          from: earlier.from,
+          part,
+          stage,
+          to: earlier.to,
+        })
+        .where(s.le(earlier.from, from))
+        .find({
+          child,
+          during,
+          from,
+          part,
+          stage,
+          through: s.sum(g.Num.numeric(g.Num.sub(earlier.to, earlier.from))),
+          to,
+        });
+    });
+    const { child, stage, part, during, from, to, through: sum } = g.v(through, "pieceThrough");
+
+    return r.match(through, { child, during, from, part, stage, through: sum, to }).find({
+      before: g.Num.sub(sum, g.Num.numeric(g.Num.sub(to, from))),
+      child,
+      during,
+      from,
+      part,
+      stage,
+      through: sum,
+    });
+  });
+
+  /**
+   * OnScreenTime: each part's on-screen time so far, in microseconds, the sum of its pieces ({@link
+   * partPieces}): an ended part's to its stop, an open part's to its last sign of presence. A part
+   * with no piece, entered and never on screen, has none: it counted nothing. The definition of a
+   * part's counted time, linear in the sitting's windows, which no program and no law reads: the
+   * stored clock ({@link PartClock}) is held equal to it up to the part's limit by laws of a few
+   * key probes a write ("Clock on screen", "Banked time", "Stretches in turn", "Windows in turn":
+   * each stretch is its window's cut to the part, no window credits the part before, between or
+   * after them, and a part with none has no credited window), its run-out to {@link OnScreenRunOut}
+   * always, and every reader reads the clock, one key probe. A part whose time ran out banks no
+   * further stretch, so past the limit the clock stays at it while this definition grows.
+   */
+  const OnScreenTime = g.derived(
+    "OnScreenTime",
+    g.query(ledger).rule((r) => {
+      const { child, stage, part, during, from, to } = g.v(partPieces, "countedPiece");
+
+      return r
+        .match(partPieces, { child, during, from, part, stage, to })
+        .find({ child, micros: r.sum(g.Num.sub(to, from)), part, stage });
+    }),
+  );
+
+  /**
+   * OnScreenRunOut: each timed part whose on-screen time ({@link OnScreenTime}) reached its applied
+   * limit, at the instant it did, in microseconds on the database's clock, the piece where the
+   * part's time first reaches the limit: `before` it below the limit, `through` it at or above. The
+   * definition of a part's run-out, which no program and no law reads ({@link PartRunOut} is the
+   * clock's, one key probe).
+   */
+  const OnScreenRunOut = g.derived(
+    "OnScreenRunOut",
+    g.query(ledger).rule((r) => {
+      const { child, stage, part, from, before, through } = g.v(piecesThrough, "runOutPiece");
+      const { micros } = g.v(PartBudget, "runOutBudget");
+
+      return r
+        .match(piecesThrough, { before, child, from, part, stage, through })
+        .match(PartBudget, { child, micros, part, stage })
+        .where(r.lt(before, g.Type.base(micros)), r.le(g.Type.base(micros), through))
+        .find({
+          at: g.Num.add(g.Num.numeric(from), g.Num.sub(g.Type.base(micros), before)),
+          child,
+          part,
+          stage,
+        });
+    }),
+  );
+
+  /**
+   * PartRunOut: each timed part whose clock reached its applied limit, at the instant it did, in
+   * microseconds on the database's clock: the part ends there "by time", a fact derived at every
+   * read, written by no timer. The clock is rolled only below its limit ("Rolled below its
+   * budget"), so the run-out lies in its current stretch, `during`, and is one key probe of the
+   * clock and its budget: the stretch's first microsecond and the time the limit had left after
+   * the earlier stretches, `banked`. The beacon never changes a clock that ran out, so the instant
+   * stands once known.
+   */
+  const clockRunOuts = g.query(ledger).rule((r) => {
+    const { child, stage, part, banked, during } = g.v(PartClock, "runOutClock");
+    const { micros } = g.v(PartBudget, "runOutClockBudget");
+    const lower = g.Type.base(g.Range.lower(during, Moment));
+    const last = g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n);
+
+    return r
+      .match(PartClock, { banked, child, during, part, stage })
+      .match(PartBudget, { child, micros, part, stage })
+      .where(
+        r.le(
+          g.Type.base(micros),
+          g.Num.add(g.Type.base(banked), g.Num.numeric(g.Num.sub(last, lower))),
+        ),
+      )
+      .find({
+        at: g.Num.add(g.Num.numeric(lower), g.Num.sub(g.Type.base(micros), g.Type.base(banked))),
+        child,
+        part,
+        stage,
+      });
+  });
+
+  const PartRunOut = g.derived("PartRunOut", clockRunOuts);
+
+  /**
+   * Each sitting's latest window ({@link PresenceLatest}) beside a window past it: none stands, so
+   * the latest is the window of the greatest ordinal, the one a sign grows or is stale against.
+   * Driven by the latest window, one row a sitting, and one probe by its successor key.
+   */
+  const PastLatest = g.derived(
+    "PastLatest",
+    g.query(ledger).rule((r) => {
+      const { child, stage, n } = g.v(PresenceLatest, "pastLatest");
+      const { n: past } = g.v(Presence, "pastWindow");
+
+      return r
+        .match(PresenceLatest, { child, n, stage })
+        .match(Presence, { child, n: past, stage })
+        .where(r.eq(g.Type.base(past), g.Num.add(g.Type.base(n), 1n)))
+        .find({ child, n, stage });
+    }),
+  );
+
+  /**
+   * Each part's end beside the window it recorded ({@link PartEnd}'s `window`): the presence's
+   * reach the end recorded beside that window's first sign and its end. "End at a window" holds
+   * the reach inside the window, past its first sign and at most its end, which a later sign in it
+   * may grow. Driven by the sitting's part ends, one row a part, each a key probe.
+   */
+  const EndReach = g.derived(
+    "EndReach",
+    g.query(ledger).rule((r) => {
+      const { child, part, reach, stage, window } = g.v(PartEnd, "reachedEnd");
+      const { end, from } = g.v(Presence, "reachedWindow");
+
+      return r
+        .match(PartEnd, { child, part, reach, stage, window })
+        .match(Presence, { child, end, from, n: window, stage })
+        .find({
+          child,
+          end: g.Type.base(end),
+          from: g.Type.base(from),
+          part,
+          reach: g.Type.base(reach),
+          stage,
+        });
+    }),
+  );
+
+  /**
+   * Each suspended candidate session beside its last window ({@link PresenceSessionLast}): the
+   * suspension's instant beside the window's last sign. "Window in its session" holds the window
+   * at or before the suspension, so no window spans a suspension (QTI 3.0.1 §2.2.2.2: a session's
+   * duration excludes "any time the session was in the suspended state"); the windows run in turn,
+   * so the session's last is its latest. Driven by the sitting's suspensions, one row a session it
+   * suspended, each two key probes.
+   */
+  const WindowSuspension = g.derived(
+    "WindowSuspension",
+    g.query(ledger).rule((r) => {
+      const { at: suspended, child, k, stage } = g.v(TestSuspension, "windowSuspension");
+      const { n } = g.v(PresenceSessionLast, "suspendedSessionLast");
+      const { during } = g.v(Presence, "suspendedSessionWindow");
+
+      return r
+        .match(TestSuspension, { at: suspended, child, k, stage })
+        .match(PresenceSessionLast, { child, k, n, stage })
+        .match(Presence, { child, during, n, stage })
+        .find({
+          child,
+          k,
+          last: g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n), g.int8),
+          stage,
+          suspended: g.Type.base(suspended),
+        });
+    }),
+  );
+
+  /**
+   * Each part's anchor: the latest window of its sitting when it started, by its ordinal, the one
+   * window a sign committed before its start may have reached past it in. The first part's is the
+   * sitting's first window, which the start's own sign opens at the part's start; a later part's
+   * the window its predecessor's end recorded (`PartEnd.window`). Every window after the anchor
+   * opened after the part's start, and every window before it ended before the start.
+   */
+  const partAnchors = g
+    .query(ledger)
+    .rule((r) => {
+      const { child, stage, package: pkg, path } = g.v(TestSession, "anchoredSitting");
+      const { start: part } = g.v(TestPart, "anchoredFirstPart");
+
+      return r
+        .match(TestSession, { child, package: pkg, path, stage })
+        .match(TestPart, { package: pkg, path, start: part })
+        .match(TestVisit, { child, k: 0n, stage })
+        .where(r.not(parts.priorParts, { package: pkg, part, path }))
+        .find({ child, part, stage, window: g.Type.literal(g.natural, 0n) });
+    })
+    .rule((r) => {
+      const { child, stage, package: pkg, path } = g.v(TestSession, "anchoredLaterSitting");
+      const { part, prior } = g.v(parts.priorParts, "anchoredLaterPart");
+      const { window } = g.v(PartEnd, "anchoredPriorEnd");
+
+      return r
+        .match(TestSession, { child, package: pkg, path, stage })
+        .match(parts.priorParts, { package: pkg, part, path, prior })
+        .match(PartEnd, { child, part: prior, stage, window })
+        .find({ child, part, stage, window });
+    });
+
+  /**
+   * Each part clock past its first stretch ({@link PartClock}), beside its last stretch before the
+   * current one ({@link PartStretch}): `banked`, the time the clock holds before its current
+   * stretch, beside `reached`, the earlier stretch's banked time and its own credit; and the
+   * clock's window beside the earlier stretch's. The clock generates the place before its own
+   * (`prior`), so the earlier stretch is one probe of its key by construction.
+   */
+  const ClockStep = g.derived(
+    "ClockStep",
+    g.query(ledger).rule((r) => {
+      const {
+        child,
+        stage,
+        part,
+        n,
+        banked,
+        prior: before,
+        window,
+      } = g.v(PartClock, "steppedClock");
+      const prior = g.v(PartStretch, "clockPriorStretch");
+
+      return r
+        .match(PartClock, { banked, child, n, part, prior: before, stage, window })
+        .match(PartStretch, {
+          child,
+          n: before,
+          part,
+          reached: prior.reached,
+          stage,
+          window: prior.window,
+        })
+        .where(r.gt(n, 0n))
+        .find({
+          banked,
+          child,
+          part,
+          priorWindow: prior.window,
+          reached: prior.reached,
+          stage,
+          window,
+        });
+    }),
+  );
+
+  /**
+   * Each part clock beside a stretch of its own place, `n`: none stands, so with the stretches
+   * gapless from 0 ("Stretches in turn") a clock's stretches are exactly 0 to `n` - 1. Judged at
+   * the part, one probe by the clock's key.
+   */
+  const ClockAhead = g.derived(
+    "ClockAhead",
+    g.query(ledger).rule((r) => {
+      const { child, stage, part, n } = g.v(PartClock, "aheadClock");
+
+      return r
+        .match(PartClock, { child, n, part, stage })
+        .match(PartStretch, { child, n, part, stage })
+        .find({ child, n, part, stage });
+    }),
+  );
+
+  /**
+   * Each part clock's current stretch ({@link PartClock}) beside its window ({@link Presence}, by
+   * the ordinal it names): `lower` and `upper`, its ends, beside `from` and `to`, the window cut
+   * to the part, from the later of the window's first sign and the part's start ({@link
+   * PartStart}) to the window's end, or, for an ended part, to the earlier of it and one past the
+   * part's stop ({@link PartStop}). "Clock on screen" holds them equal, so the current stretch is
+   * exactly its window's piece of the part ({@link partPieces}). Keyed probes of the window, the
+   * start and the stop.
+   */
+  const ClockReach = g.derived(
+    "ClockReach",
+    g
+      .query(ledger)
+      .rule((r) => {
+        const { child, stage, part, during, window: n } = g.v(PartClock, "openReachClock");
+        const { during: window } = g.v(Presence, "openReachWindow");
+        const { at: start } = g.v(partStarts, "openReachStart");
+
+        return r
+          .match(PartClock, { child, during, part, stage, window: n })
+          .match(Presence, { child, during: window, n, stage })
+          .match(partStarts, { at: start, child, part, stage })
+          .where(r.not(PartEnd, { child, part, stage }))
+          .find({
+            child,
+            from: g.Logic.greatest(g.Type.base(g.Range.lower(window, Moment)), start),
+            lower: g.Type.base(g.Range.lower(during, Moment)),
+            part,
+            stage,
+            to: g.Type.base(g.Range.upper(window, Moment)),
+            upper: g.Type.base(g.Range.upper(during, Moment)),
+          });
+      })
+      .rule((r) => {
+        const { child, stage, part, during, window: n } = g.v(PartClock, "endedReachClock");
+        const { during: window } = g.v(Presence, "endedReachWindow");
+        const { at: start } = g.v(partStarts, "endedReachStart");
+        const { at: stop } = g.v(partStops, "endedReachStop");
+
+        return r
+          .match(PartClock, { child, during, part, stage, window: n })
+          .match(Presence, { child, during: window, n, stage })
+          .match(partStarts, { at: start, child, part, stage })
+          .match(partStops, { at: stop, child, part, stage })
+          .find({
+            child,
+            from: g.Logic.greatest(g.Type.base(g.Range.lower(window, Moment)), start),
+            lower: g.Type.base(g.Range.lower(during, Moment)),
+            part,
+            stage,
+            to: g.Logic.least(
+              g.Type.base(g.Range.upper(window, Moment)),
+              g.Logic.when(
+                g.Num.within(g.Num.add(stop, 1n), 0n, clockTop),
+                (next) => g.Type.cast(next, g.int8),
+                stop,
+              ),
+            ),
+            upper: g.Type.base(g.Range.upper(during, Moment)),
+          });
+      }),
+  );
+
+  /**
+   * Each part's first earlier stretch ({@link PartStretch} at 0) beside its window, as {@link
+   * ClockReach}: its first microsecond beside the window's cut to the part, the later of the
+   * window's first sign and the part's start. A stretch ends at its window's end, and a later one
+   * starts at its window's first sign, each held by a containment of their fields into the window
+   * ("Clock on screen", `#ledger/sittings.ts`): a stretch is banked only when the clock rolls into
+   * a later window while its part is open, so its window had ended, and a window after the part's
+   * first stretch opened after the part's start, a sign's reading never before the open part's
+   * start. Driven by the sitting's part starts, one row a started part, each a few key probes.
+   */
+  const StretchReach = g.derived(
+    "StretchReach",
+    g.query(ledger).rule((r) => {
+      const { at: start, child, part, stage } = g.v(partStarts, "reachStretchStart");
+      const { during, window: w } = g.v(PartStretch, "reachStretch");
+      const { during: window } = g.v(Presence, "reachStretchWindow");
+
+      return r
+        .match(partStarts, { at: start, child, part, stage })
+        .match(PartStretch, { child, during, n: 0n, part, stage, window: w })
+        .match(Presence, { child, during: window, n: w, stage })
+        .find({
+          child,
+          from: g.Logic.greatest(g.Type.base(g.Range.lower(window, Moment)), start),
+          lower: g.Type.base(g.Range.lower(during, Moment)),
+          part,
+          stage,
+        });
+    }),
+  );
+
+  /**
+   * Each part's first stretch (its earlier stretch 0, or its clock at 0) beside its anchor ({@link
+   * partAnchors}): its window's ordinal `first`, the anchor's `anchor`, the anchor window's last
+   * sign `anchorLast` and the part's start. "Clock on screen" holds the first stretch in the anchor
+   * window, or in the one after it where the anchor window's last sign is at or before the part's
+   * start, so no window before the first stretch credits the part: the windows before the anchor
+   * ended before the start, and the windows run in turn. Keyed probes.
+   */
+  const FirstWindow = g.derived(
+    "FirstWindow",
+    g
+      .query(ledger)
+      .rule((r) => {
+        const { at: start, child, part, stage } = g.v(partStarts, "firstStretchStart");
+        const { window: first } = g.v(PartStretch, "firstStretchWindow");
+        const { window: anchor } = g.v(partAnchors, "firstStretchAnchor");
+        const { during } = g.v(Presence, "firstStretchAnchorWindow");
+
+        return r
+          .match(partStarts, { at: start, child, part, stage })
+          .match(PartStretch, { child, n: 0n, part, stage, window: first })
+          .match(partAnchors, { child, part, stage, window: anchor })
+          .match(Presence, { child, during, n: anchor, stage })
+          .find({
+            anchor,
+            anchorLast: g.Type.cast(
+              g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n),
+              g.int8,
+            ),
+            child,
+            first,
+            part,
+            stage,
+            start,
+          });
+      })
+      .rule((r) => {
+        const { child, stage, part, window: first } = g.v(PartClock, "firstClockWindow");
+        const { window: anchor } = g.v(partAnchors, "firstClockAnchor");
+        const { during } = g.v(Presence, "firstClockAnchorWindow");
+        const { at: start } = g.v(partStarts, "firstClockStart");
+
+        return r
+          .match(PartClock, { child, n: 0n, part, stage, window: first })
+          .match(partAnchors, { child, part, stage, window: anchor })
+          .match(Presence, { child, during, n: anchor, stage })
+          .match(partStarts, { at: start, child, part, stage })
+          .find({
+            anchor,
+            anchorLast: g.Type.cast(
+              g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n),
+              g.int8,
+            ),
+            child,
+            first,
+            part,
+            stage,
+            start,
+          });
+      }),
+  );
+
+  /**
+   * Each open part's clock that has not run out ({@link PartRunOut}), beside its sitting's latest
+   * window ({@link PresenceLatest}): "Clock on screen" holds its current stretch in the latest
+   * window, so no window after it credits the part. A part whose time ran out rolls no more: its
+   * counted time is its limit. Keyed probes.
+   */
+  const ClockLatest = g.derived(
+    "ClockLatest",
+    g.query(ledger).rule((r) => {
+      const { child, stage, part, window } = g.v(PartClock, "latestClock");
+      const { n: latest } = g.v(PresenceLatest, "clockLatest");
+
+      return r
+        .match(PartClock, { child, part, stage, window })
+        .match(PresenceLatest, { child, n: latest, stage })
+        .where(r.not(PartEnd, { child, part, stage }), r.not(clockRunOuts, { child, part, stage }))
+        .find({ child, latest, part, stage, window });
+    }),
+  );
+
+  /**
+   * Each ended part's clock that has not run out, beside the window after its current stretch's,
+   * where one stands: that window's first sign beside the part's stop. "Clock on screen" holds it
+   * at or after the stop, so no later window credits the part. Keyed probes.
+   */
+  const ClockNext = g.derived(
+    "ClockNext",
+    g.query(ledger).rule((r) => {
+      const { child, stage, part, window } = g.v(PartClock, "nextClock");
+      const { at: stop } = g.v(partStops, "nextClockStop");
+      const { n, during } = g.v(Presence, "nextWindow");
+
+      return r
+        .match(PartClock, { child, part, stage, window })
+        .match(partStops, { at: stop, child, part, stage })
+        .match(Presence, { child, during, n, stage })
+        .where(
+          r.eq(g.Type.base(n), g.Num.add(g.Type.base(window), 1n)),
+          r.not(clockRunOuts, { child, part, stage }),
+        )
+        .find({ child, from: g.Type.base(g.Range.lower(during, Moment)), part, stage, stop });
+    }),
+  );
+
+  /**
+   * Each started part with no clock, beside its anchor window ({@link partAnchors}) and its
+   * sitting's latest window: the anchor window's last sign beside the part's start, and, for an
+   * open part, the latest window's ordinal beside the anchor's. "Clock on screen" holds an open
+   * part with no clock to no window after its anchor and an anchor that does not reach past its
+   * start, so no window credits it. Keyed probes.
+   */
+  const UnclockedOpen = g.derived(
+    "UnclockedOpen",
+    g.query(ledger).rule((r) => {
+      const { at: start, child, part, stage } = g.v(partStarts, "unclockedOpenStart");
+      const { window: anchor } = g.v(partAnchors, "unclockedOpenAnchor");
+      const { during } = g.v(Presence, "unclockedOpenWindow");
+      const { n: latest } = g.v(PresenceLatest, "unclockedOpenLatest");
+
+      return r
+        .match(partStarts, { at: start, child, part, stage })
+        .match(partAnchors, { child, part, stage, window: anchor })
+        .match(Presence, { child, during, n: anchor, stage })
+        .match(PresenceLatest, { child, n: latest, stage })
+        .where(r.not(PartClock, { child, part, stage }), r.not(PartEnd, { child, part, stage }))
+        .find({
+          anchor,
+          anchorLast: g.Type.cast(
+            g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n),
+            g.int8,
+          ),
+          child,
+          latest,
+          part,
+          stage,
+          start,
+        });
+    }),
+  );
+
+  /**
+   * Each ended part with no clock, beside its anchor window and the window after it: for the
+   * anchor, the credit it gives the part's span, from the later of its first sign and the part's
+   * start to the earlier of its last sign and the part's stop; for the one after it, its first sign
+   * in the span beside the part's stop. "Clock on screen" holds the anchor's credit at none and the
+   * next window's first sign at or after the stop, so every later window opens after the stop and
+   * no window credits the part, as {@link ClockNext} holds an ended clock's. Keyed probes.
+   */
+  const UnclockedEnded = g.derived(
+    "UnclockedEnded",
+    g
+      .query(ledger)
+      .rule((r) => {
+        const { at: start, child, part, stage } = g.v(partStarts, "unclockedEndedStart");
+        const { at: stop } = g.v(partStops, "unclockedEndedStop");
+        const { window: n } = g.v(partAnchors, "unclockedEndedAnchor");
+        const { during } = g.v(Presence, "unclockedEndedWindow");
+
+        return r
+          .match(partStarts, { at: start, child, part, stage })
+          .match(partStops, { at: stop, child, part, stage })
+          .match(partAnchors, { child, part, stage, window: n })
+          .match(Presence, { child, during, n, stage })
+          .where(r.not(PartClock, { child, part, stage }))
+          .find({
+            child,
+            from: g.Logic.greatest(g.Type.base(g.Range.lower(during, Moment)), start),
+            n,
+            part,
+            stage,
+            to: g.Logic.least(
+              g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n), g.int8),
+              stop,
+            ),
+          });
+      })
+      .rule((r) => {
+        const { at: start, child, part, stage } = g.v(partStarts, "unclockedNextStart");
+        const { at: stop } = g.v(partStops, "unclockedNextStop");
+        const { window: anchor } = g.v(partAnchors, "unclockedNextAnchor");
+        const { n, during } = g.v(Presence, "unclockedNextWindow");
+
+        return r
+          .match(partStarts, { at: start, child, part, stage })
+          .match(partStops, { at: stop, child, part, stage })
+          .match(partAnchors, { child, part, stage, window: anchor })
+          .match(Presence, { child, during, n, stage })
+          .where(
+            r.not(PartClock, { child, part, stage }),
+            r.eq(g.Type.base(n), g.Num.add(g.Type.base(anchor), 1n)),
+          )
+          .find({
+            child,
+            from: g.Logic.greatest(g.Type.base(g.Range.lower(during, Moment)), start),
+            n,
+            part,
+            stage,
+            to: stop,
+          });
+      }),
+  );
+
+  /**
+   * Each timed part's clock past its first stretch, with the time its earlier stretches banked,
+   * beside the part's applied limit: the clock rolls only below the limit, so the run-out lies in
+   * its current stretch ({@link PartRunOut}). The stretches bank in turn ("Banked time"), each its
+   * credit, none negative, so the clock's banked time is the greatest any earlier stretch reached.
+   * Judged at the part, one clock row and its budget's key probe.
+   */
+  const BankedBudget = g.derived(
+    "BankedBudget",
+    g.query(ledger).rule((r) => {
+      const { banked, child, n, part, stage } = g.v(PartClock, "budgetedClock");
+      const { micros } = g.v(PartBudget, "bankedBudget");
+
+      return r
+        .match(PartClock, { banked, child, n, part, stage })
+        .match(PartBudget, { child, micros, part, stage })
+        .where(r.gt(n, 0n))
+        .find({
+          banked: g.Num.numeric(g.Type.base(banked)),
+          child,
+          micros: g.Num.numeric(g.Type.base(micros)),
+          part,
+          stage,
+        });
+    }),
+  );
+
+  /**
+   * Each test part's question range, by its test and its place: `first` and `last`, the first and
+   * the last place its members take in a sitting's order (`MemberPlace`). A sitting's order is the
+   * test's order but within a shuffling section (§5.98, §5.98.1), and a section lies inside one
+   * part, so a part's members take the places after every earlier part's members, the same in
+   * every sitting: `last` the count of the test's members in the part and the parts before it, and
+   * `first` that less the part's own count, plus one. A test's content, known once its package is
+   * published, which every reader probes by the part's key.
+   */
+  const memberPlaces = g.query(ledger).rule((r) => {
+    const { package: pkg, part, path, start } = g.v(TestMember, "placedMember");
+
+    return r
+      .match(TestMember, { package: pkg, part, path, start })
+      .find({ package: pkg, part, path, start });
+  });
+  const testParts = g.query(ledger).rule((r) => {
+    const { package: pkg, path, start } = g.v(TestPart, "rangedPart");
+
+    return r.match(TestPart, { package: pkg, path, start }).find({ package: pkg, path, start });
+  });
+  const throughCounts = g.query(ledger).rule((r) => {
+    const { package: pkg, path, start: part } = g.v(testParts, "throughPart");
+    const member = g.v(memberPlaces, "throughMember");
+
+    return r
+      .match(testParts, { package: pkg, path, start: part })
+      .match(memberPlaces, { package: pkg, part: member.part, path, start: member.start })
+      .where(r.le(member.part, part))
+      .find({ package: pkg, part, path, through: r.count() });
+  });
+  const partSizes = g.query(ledger).rule((r) => {
+    const { package: pkg, part, path, start } = g.v(memberPlaces, "sizedMember");
+
+    return r
+      .match(memberPlaces, { package: pkg, part, path, start })
+      .find({ package: pkg, part, path, size: r.count() });
+  });
+  const PartRange = g.derived(
+    "PartRange",
+    g.query(ledger).rule((r) => {
+      const { package: pkg, path, part, through } = g.v(throughCounts, "rangeThrough");
+      const { size } = g.v(partSizes, "rangeSize");
+
+      return r
+        .match(throughCounts, { package: pkg, part, path, through })
+        .match(partSizes, { package: pkg, part, path, size })
+        .find({
+          first: g.Num.add(g.Num.sub(through, size), 1n),
+          last: through,
+          package: pkg,
+          part,
+          path,
+        });
+    }),
+  );
+
+  /**
+   * Each response the candidate gave to a member of a timed part whose time ran out and whose time
+   * limits allow no late submission ({@link LatePart}; Table 7.40.3, its default false): its
+   * snapshot ({@link TestSnapshot}, which carries the browser's reading `given`, so it is the
+   * candidate's), with `arrived`, the database's stamp less the in-flight grace ({@link
+   * inFlightGraceMicros}), beside the instant the part ran out ({@link PartRunOut}). The end's
+   * attempts, which the browser gave nothing of, are none of these.
+   */
+  const TimedResponse = g.derived(
+    "TimedResponse",
+    g.query(ledger).rule((r) => {
+      const { child, stage, package: pkg, path, at } = g.v(testSnapshots, "timed");
+      const { path: test } = g.v(TestSession, "timedSitting");
+      const { part } = g.v(TestMember, "timedMember");
+      const { at: ranOut } = g.v(clockRunOuts, "timedRunOut");
+
+      return r
+        .match(testSnapshots, { at, child, package: pkg, path, stage })
+        .match(SnapshotGiven, { at, child, package: pkg, path, stage })
+        .match(TestSession, { child, package: pkg, path: test, stage })
+        .match(TestMember, { document: path, package: pkg, part, path: test })
+        .match(clockRunOuts, { at: ranOut, child, part, stage })
+        .where(r.not(LatePart, { package: pkg, part, path: test }))
+        .find({
+          arrived: g.Num.numeric(g.Num.sub(g.Type.base(at), inFlightGraceMicros)),
+          at,
+          child,
+          package: pkg,
+          path,
+          ranOut,
+          stage,
+        });
+    }),
+  );
+
+  /**
+   * Each presentation of a member of a timed part whose time ran out and whose time limits allow no
+   * late submission ({@link LatePart}), with `arrived`, its instant less the in-flight grace,
+   * beside the instant the part ran out. A presentation is the browser's request as a response is,
+   * and the clock learns of the run-out at the first beacon past it, at most the presence grace
+   * later ({@link presenceGraceMicros}), within the in-flight grace, so no presentation made before
+   * the run-out was known is refused when it becomes known.
+   */
+  const TimedPresentation = g.derived(
+    "TimedPresentation",
+    g.query(ledger).rule((r) => {
+      const { child, stage, package: pkg, path, at } = g.v(TestPresented, "timedPresented");
+      const { path: test } = g.v(TestSession, "timedPresentedSitting");
+      const { part } = g.v(TestMember, "timedPresentedMember");
+      const { at: ranOut } = g.v(clockRunOuts, "timedPresentedRunOut");
+
+      return r
+        .match(TestPresented, { at, child, package: pkg, path, stage })
+        .match(TestSession, { child, package: pkg, path: test, stage })
+        .match(TestMember, { document: path, package: pkg, part, path: test })
+        .match(clockRunOuts, { at: ranOut, child, part, stage })
+        .where(r.not(LatePart, { package: pkg, part, path: test }))
+        .find({
+          arrived: g.Num.numeric(g.Num.sub(g.Type.base(at), inFlightGraceMicros)),
+          at,
+          child,
+          ranOut,
+          stage,
+        });
+    }),
+  );
 
   /**
    * Each member's built-in `duration`, in microseconds, exactly, its seconds a millionth of it:
    * "the accumulated time (in seconds) of all Candidate Sessions for all Attempts … the time
    * between the beginning and the end of the item session minus any time the session was in the
    * suspended state" (§2.2.2.2), the sum of its presentations' spans on the sitting's one clock,
-   * each ending at the sitting's next moment, never past its candidate session's last sign of
-   * presence (a closed tab's time is no time the item was used, H10) and, in a timed sitting, never
-   * past its candidate session's deadline. A member's next presentation is stamped in the call that
-   * ends its predecessor's attempt, so a linear part's spans meet with no gap and their sum is the
-   * part's time (research/14 §3.6). Every member has one, read whether or not its item is time
-   * dependent (pantry's spec reading `duration-without-time-dependence`; §2.2.2.2's "must not be
-   * used" stands in a section the information model marks not normative, info:4599). Each rule sums
-   * a member's spans in an interior stage and holds the sum as a {@link Micros} ({@link asMicros}):
-   * a sum of spans of one sitting, each within the sitting's time.
+   * each from the later of the presentation and its part's start (a move into a part is stamped at
+   * its end, which may precede the part's stop, `PartStop`), ending at the sitting's next moment,
+   * never past its candidate session's last sign of presence (a closed tab's time is no time the
+   * item was used, H10) and, in a timed part whose time limits allow no late submission, never past
+   * its part's run-out ({@link PartRunOut}), each span at least 0: a presentation admitted within
+   * the in-flight grace after the run-out spans none of the part's time. A member's next
+   * presentation is stamped in the call that ends its predecessor's attempt, so a linear part's
+   * spans meet with no gap and their sum is the part's time (research/14 §3.6). Every member has
+   * one, read whether or not its item is time dependent (pantry's spec reading
+   * `duration-without-time-dependence`; §2.2.2.2's "must not be used" stands in a section the
+   * information model marks not normative, info:4599). Each rule sums a member's spans in an
+   * interior stage and holds the sum as a {@link Micros} ({@link asMicros}): a sum of spans of one
+   * sitting, each within the sitting's time.
    */
+  /**
+   * Each timed part's run-out ({@link clockRunOuts}) where its time limits allow no late submission
+   * ({@link LatePart}): the parts whose members' durations stop at the run-out. A part that allows
+   * late submission takes the candidate's work past it, so its members' durations do not stop.
+   */
+  const unlateRunOuts = g.query(ledger).rule((r) => {
+    const { child, stage, part, at } = g.v(clockRunOuts, "unlateRunOut");
+    const { package: pkg, path } = g.v(TestSession, "unlateSitting");
+
+    return r
+      .match(clockRunOuts, { at, child, part, stage })
+      .match(TestSession, { child, package: pkg, path, stage })
+      .where(r.not(LatePart, { package: pkg, part, path }))
+      .find({ at, child, part, stage });
+  });
+
   const ItemDuration = g.derived(
     "ItemDuration",
     g
       .query(ledger)
       .rule((r) => {
-        const timed = r.interior((s) => {
-          const { child, stage, at, k, package: pkg, path, end } = g.v(presentedSpans, "timedSpan");
-          const { at: began } = g.v(TestVisit, "timedSpanVisit");
-          const { remaining } = g.v(TestBudget, "timedSpanBudget");
-          const { at: last } = g.v(lastPresences, "timedSpanPresence");
-
-          return s
-            .match(presentedSpans, { at, child, end, k, package: pkg, path, stage })
-            .match(TestVisit, { at: began, child, k, stage })
-            .match(TestBudget, { child, k, remaining, stage })
-            .match(lastPresences, { at: last, child, k, stage })
-            .find({
-              child,
-              micros: s.sum(
-                g.Logic.least(
-                  g.Num.numeric(g.Num.sub(g.Type.base(end), g.Type.base(at))),
-                  g.Num.sub(
-                    g.Num.add(g.Num.numeric(g.Type.base(began)), g.Type.base(remaining)),
-                    g.Num.numeric(g.Type.base(at)),
-                  ),
-                  g.Num.numeric(g.Num.sub(last, g.Type.base(at))),
-                ),
-              ),
-              package: pkg,
-              path,
-              stage,
-            });
-        });
-        const { child, micros, package: pkg, path, stage } = g.v(timed, "timedDuration");
-
-        return r
-          .match(timed, { child, micros, package: pkg, path, stage })
-          .find({ child, micros: asMicros(micros), package: pkg, path, stage });
-      })
-      .rule((r) => {
-        const untimed = r.interior((s) => {
+        const ranOut = r.interior((s) => {
           const {
             child,
             stage,
@@ -823,19 +1721,32 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
             package: pkg,
             path,
             end,
-          } = g.v(presentedSpans, "untimedSpan");
-          const { at: last } = g.v(lastPresences, "untimedSpanPresence");
+          } = g.v(presentedSpans, "ranOutSpan");
+          const { path: test } = g.v(TestSession, "ranOutSitting");
+          const { part } = g.v(memberParts, "ranOutMember");
+          const { at: out } = g.v(clockRunOuts, "ranOutAt");
+          const { at: last } = g.v(lastPresences, "ranOutPresence");
+          const { at: partStart } = g.v(partStarts, "ranOutPartStart");
+          const from = g.Logic.greatest(g.Type.base(at), partStart);
 
           return s
             .match(presentedSpans, { at, child, end, k, package: pkg, path, stage })
+            .match(TestSession, { child, package: pkg, path: test, stage })
+            .match(memberParts, { document: path, package: pkg, part, path: test })
+            .match(clockRunOuts, { at: out, child, part, stage })
             .match(lastPresences, { at: last, child, k, stage })
-            .where(s.not(TestBudget, { child, k, stage }))
+            .match(partStarts, { at: partStart, child, part, stage })
+            .where(s.not(LatePart, { package: pkg, part, path: test }))
             .find({
               child,
               micros: s.sum(
-                g.Logic.least(
-                  g.Num.numeric(g.Num.sub(g.Type.base(end), g.Type.base(at))),
-                  g.Num.numeric(g.Num.sub(last, g.Type.base(at))),
+                g.Logic.greatest(
+                  g.Logic.least(
+                    g.Num.numeric(g.Num.sub(g.Type.base(end), from)),
+                    g.Num.sub(out, g.Num.numeric(from)),
+                    g.Num.numeric(g.Num.sub(last, from)),
+                  ),
+                  g.Num.numeric(g.Type.literal(g.int8, 0n)),
                 ),
               ),
               package: pkg,
@@ -843,10 +1754,56 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
               stage,
             });
         });
-        const { child, micros, package: pkg, path, stage } = g.v(untimed, "untimedDuration");
+        const { child, micros, package: pkg, path, stage } = g.v(ranOut, "ranOutDuration");
 
         return r
-          .match(untimed, { child, micros, package: pkg, path, stage })
+          .match(ranOut, { child, micros, package: pkg, path, stage })
+          .find({ child, micros: asMicros(micros), package: pkg, path, stage });
+      })
+      .rule((r) => {
+        const inTime = r.interior((s) => {
+          const {
+            child,
+            stage,
+            at,
+            k,
+            package: pkg,
+            path,
+            end,
+          } = g.v(presentedSpans, "inTimeSpan");
+          const { path: test } = g.v(TestSession, "inTimeSitting");
+          const { part } = g.v(memberParts, "inTimeMember");
+          const { at: last } = g.v(lastPresences, "inTimePresence");
+          const { at: partStart } = g.v(partStarts, "inTimePartStart");
+          const from = g.Logic.greatest(g.Type.base(at), partStart);
+
+          return s
+            .match(presentedSpans, { at, child, end, k, package: pkg, path, stage })
+            .match(TestSession, { child, package: pkg, path: test, stage })
+            .match(memberParts, { document: path, package: pkg, part, path: test })
+            .match(lastPresences, { at: last, child, k, stage })
+            .match(partStarts, { at: partStart, child, part, stage })
+            .where(s.not(unlateRunOuts, { child, part, stage }))
+            .find({
+              child,
+              micros: s.sum(
+                g.Logic.greatest(
+                  g.Logic.least(
+                    g.Num.numeric(g.Num.sub(g.Type.base(end), from)),
+                    g.Num.numeric(g.Num.sub(last, from)),
+                  ),
+                  g.Num.numeric(g.Type.literal(g.int8, 0n)),
+                ),
+              ),
+              package: pkg,
+              path,
+              stage,
+            });
+        });
+        const { child, micros, package: pkg, path, stage } = g.v(inTime, "inTimeDuration");
+
+        return r
+          .match(inTime, { child, micros, package: pkg, path, stage })
           .find({ child, micros: asMicros(micros), package: pkg, path, stage });
       }),
   );
@@ -866,8 +1823,8 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
    * last, its width less 1 µs) cut to a presentation's span, from the presentation's instant to the
    * sitting's next moment (the candidate moved, suspended the sitting or its part ended), or, for
    * the presentation on screen now, the sitting's latest moment, to the window's last beacon. A
-   * suspension's time lies in no presentation's span, so a window a pause and a resumption fall
-   * inside is cut at both.
+   * suspension's time lies in no presentation's span, and no window spans a suspension (each lies
+   * in one candidate session), so a pause's time is credited to nothing.
    */
   const presentPieces = g
     .query(ledger)
@@ -968,131 +1925,19 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
   const LastPresence = g.derived(
     "LastPresence",
     g.query(ledger).rule((r) => {
-      const { child, stage } = g.v(TestSession, "lastWindowSitting");
+      const { child, stage, n } = g.v(PresenceLatest, "lastLatest");
       const { during } = g.v(Presence, "lastWindow");
 
       return r
-        .match(TestSession, { child, stage })
-        .match(Presence, { child, during, stage })
+        .match(PresenceLatest, { child, n, stage })
+        .match(Presence, { child, during, n, stage })
         .find({
-          at: r.max(
-            g.Type.cast(
-              g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n),
-              LastBeacon,
-              lastBeaconKey,
-            ),
+          at: g.Type.cast(
+            g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n),
+            LastBeacon,
+            lastBeaconKey,
           ),
           child,
-          stage,
-        });
-    }),
-  );
-
-  /**
-   * The budget each suspended candidate session of a timed sitting leaves its next, by the
-   * suspended session's own `k`: the time it began with, less the time it ran, from its start to
-   * its last sign of presence ({@link lastPresences}), two instants of the database's clock, a
-   * {@link Micros}. The one statement of a later budget: a resumption's budget is read from it, the
-   * budget of the candidate session `k` + 1, and "Budget chain" holds it there.
-   */
-  const nextBudgets = g.query(ledger).rule((r) => {
-    const { child, stage, k, remaining } = g.v(TestBudget, "nextBudgetBudget");
-    const { at: began } = g.v(TestVisit, "nextBudgetVisit");
-    const { at: last } = g.v(lastPresences, "nextBudgetPresence");
-
-    return r
-      .match(TestBudget, { child, k, remaining, stage })
-      .match(TestVisit, { at: began, child, k, stage })
-      .match(TestSuspension, { child, k, stage })
-      .match(lastPresences, { at: last, child, k, stage })
-      .find({
-        child,
-        k,
-        left: asMicros(
-          g.Num.sub(g.Type.base(remaining), g.Num.numeric(g.Num.sub(last, g.Type.base(began)))),
-        ),
-        stage,
-      });
-  });
-
-  const NextBudget = g.derived("NextBudget", nextBudgets);
-
-  /**
-   * Each later budget beside what its sitting's previous candidate session left it.
-   */
-  const BudgetChain = g.derived(
-    "BudgetChain",
-    g.query(ledger).rule((r) => {
-      const { child, stage, k, remaining } = g.v(TestBudget, "budget");
-      const { k: before, left } = g.v(nextBudgets, "before");
-
-      return r
-        .match(TestBudget, { child, k, remaining, stage })
-        .match(nextBudgets, { child, k: before, left, stage })
-        .where(r.eq(g.Type.base(k), g.Num.add(g.Type.base(before), 1n)))
-        .find({ child, k, left, remaining, stage });
-    }),
-  );
-
-  /**
-   * Each suspended candidate session of a timed sitting whose test allows no late submission, with
-   * the time it ran, up to its last sign of presence ({@link lastPresences}), and the time it began
-   * with.
-   */
-  const SuspensionInTime = g.derived(
-    "SuspensionInTime",
-    g.query(ledger).rule((r) => {
-      const { child, stage, package: pkg, path } = g.v(TestSession, "sitting");
-      const { k, remaining } = g.v(TestBudget, "budget");
-      const { at: began } = g.v(TestVisit, "visit");
-      const { at: last } = g.v(lastPresences, "presence");
-
-      return r
-        .match(TestSession, { child, package: pkg, path, stage })
-        .match(TestBudget, { child, k, remaining, stage })
-        .match(TestVisit, { at: began, child, k, stage })
-        .match(TestSuspension, { child, k, stage })
-        .match(lastPresences, { at: last, child, k, stage })
-        .where(r.not(LateTest, { package: pkg, path }))
-        .find({
-          child,
-          k,
-          ran: g.Num.sub(last, g.Type.base(began)),
-          remaining,
-          stage,
-        });
-    }),
-  );
-
-  /**
-   * Each response the candidate gave in a timed candidate session of a sitting whose test allows no
-   * late submission (Table 7.40.3, its default false): its snapshot inside that session ({@link
-   * SessionSnapshot}), with `arrived`, the time from the session's beginning to the database's
-   * stamp less the in-flight grace ({@link inFlightGraceMicros}), beside the time the session began
-   * with. A response the candidate gave carries the browser's reading `given`, which marks it as
-   * theirs and decides nothing; the end's attempts, which the browser gave nothing of, hold none
-   * and are none of these.
-   */
-  const TimedResponse = g.derived(
-    "TimedResponse",
-    g.query(ledger).rule((r) => {
-      const { child, stage, package: pkg, path, at, k, began } = g.v(sessionSnapshots, "timed");
-      const { remaining } = g.v(TestBudget, "timedBudget");
-      const { package: testPackage, path: test } = g.v(TestSession, "timedSitting");
-
-      return r
-        .match(sessionSnapshots, { at, began, child, k, package: pkg, path, stage })
-        .match(SnapshotGiven, { at, child, package: pkg, path, stage })
-        .match(TestBudget, { child, k, remaining, stage })
-        .match(TestSession, { child, package: testPackage, path: test, stage })
-        .where(r.not(LateTest, { package: testPackage, path: test }))
-        .find({
-          arrived: g.Num.sub(g.Num.sub(g.Type.base(at), inFlightGraceMicros), g.Type.base(began)),
-          at,
-          child,
-          package: pkg,
-          path,
-          remaining,
           stage,
         });
     }),
@@ -1279,9 +2124,30 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
   const deliveryRelations = [
     DeliveredTest,
     ItemDuration,
-    NextBudget,
-    BudgetChain,
-    SuspensionInTime,
+    TimedSittingPart,
+    PartAllowance,
+    BudgetTwice,
+    BudgetFloor,
+    PartStart,
+    OnScreenTime,
+    OnScreenRunOut,
+    PartRunOut,
+    PastLatest,
+    WindowSuspension,
+    EndReach,
+    ClockStep,
+    ClockAhead,
+    PartStop,
+    ClockReach,
+    StretchReach,
+    FirstWindow,
+    ClockLatest,
+    ClockNext,
+    UnclockedOpen,
+    UnclockedEnded,
+    BankedBudget,
+    PartRange,
+    TimedPresentation,
     SittingOrder,
     LinearPresentations,
     TestSnapshot,
@@ -1312,14 +2178,12 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
   );
 
   /**
-   * Response in time: a timed session's response arrived, by the database's stamp, within its time
-   * and the in-flight grace past it.
+   * Response in time: a response the candidate gave to a member of a timed part arrived, by the
+   * database's stamp, by the instant the part's time ran out and the in-flight grace past it.
    */
   const responseInTime = named(
     "Response in time",
-    g.check("Response_in_time", TimedResponse, (t) =>
-      t.le(g.Num.numeric(t.arrived), g.Type.base(t.remaining)),
-    ),
+    g.check("Response_in_time", TimedResponse, (t) => t.le(t.arrived, t.ranOut)),
   );
 
   const deliveryLaws = [
@@ -1328,14 +2192,127 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
       g.contained(g.on(TestSession, "package", "path"), g.on(DeliveredTest, "package", "path")),
     ),
     named(
-      "Budget chain",
-      g.check("Budget_chain", BudgetChain, (b) => b.eq(g.Type.base(b.remaining), b.left)),
+      "Timed part budgeted",
+      g.contained(
+        g.on(TimedSittingPart, "child", "stage", "part"),
+        g.on(PartAllowance, "child", "stage", "part"),
+      ),
     ),
     named(
-      "Suspended in time",
-      g.check("Suspended_in_time", SuspensionInTime, (s) =>
-        s.le(g.Num.numeric(s.ran), g.Type.base(s.remaining)),
+      "Budget of a timed part",
+      g.contained(
+        g.on(PartBudget, "child", "stage", "part"),
+        g.on(TimedSittingPart, "child", "stage", "part"),
       ),
+    ),
+    named(
+      "Budget of a timed part",
+      g.contained(
+        g.on(PartUnlimited, "child", "stage", "part"),
+        g.on(TimedSittingPart, "child", "stage", "part"),
+      ),
+    ),
+    named(
+      "One budget a part",
+      g.check("One_budget_a_part", BudgetTwice, (b) => b.lt(b.micros, b.micros)),
+    ),
+    named(
+      "Budget never below its limit",
+      g.check("Budget_never_below_its_limit", BudgetFloor, (b) =>
+        b.ge(g.Type.base(b.micros), b.floor),
+      ),
+    ),
+    named(
+      "Presented in time",
+      g.check("Presented_in_time", TimedPresentation, (p) => p.le(p.arrived, p.ranOut)),
+    ),
+    named(
+      "Clock of a started part",
+      g.contained(
+        g.on(PartClock, "child", "stage", "part"),
+        g.on(PartStart, "child", "stage", "part"),
+      ),
+    ),
+    named(
+      "Latest window",
+      g.check("Latest_is_last", PastLatest, (l) => l.lt(l.n, l.n)),
+    ),
+    named(
+      "Window in its session",
+      g.check("Window_to_its_suspension", WindowSuspension, (w) => w.le(w.last, w.suspended)),
+    ),
+    named(
+      "End at a window",
+      g.check("End_within_its_window", EndReach, (e) =>
+        e.and([e.lt(e.from, e.reach), e.le(e.reach, e.end)]),
+      ),
+    ),
+    named(
+      "Clock on screen",
+      g.contained(
+        g.on(PartClock, "child", "stage", "part"),
+        g.on(ClockReach, "child", "stage", "part"),
+      ),
+    ),
+    named(
+      "Clock on screen",
+      g.check("Clock_from_its_cut", ClockReach, (c) => c.eq(c.lower, c.from)),
+    ),
+    named(
+      "Clock on screen",
+      g.check("Clock_to_its_cut", ClockReach, (c) => c.eq(c.upper, c.to)),
+    ),
+    named(
+      "Clock on screen",
+      g.check("Stretch_from_its_cut", StretchReach, (c) => c.eq(c.lower, c.from)),
+    ),
+    named(
+      "Clock on screen",
+      g.check("Clock_from_its_anchor", FirstWindow, (f) =>
+        f.or([
+          f.eq(f.first, f.anchor),
+          f.and([
+            f.eq(g.Type.base(f.first), g.Num.add(g.Type.base(f.anchor), 1n)),
+            f.le(f.anchorLast, f.start),
+          ]),
+        ]),
+      ),
+    ),
+    named(
+      "Clock on screen",
+      g.check("Clock_at_the_latest_window", ClockLatest, (c) => c.eq(c.window, c.latest)),
+    ),
+    named(
+      "Clock on screen",
+      g.check("Clock_to_its_last_window", ClockNext, (c) => c.ge(c.from, c.stop)),
+    ),
+    named(
+      "Clock on screen",
+      g.check("Unclocked_open_part_unseen", UnclockedOpen, (u) =>
+        u.and([u.eq(u.latest, u.anchor), u.le(u.anchorLast, u.start)]),
+      ),
+    ),
+    named(
+      "Clock on screen",
+      g.check("Unclocked_ended_part_unseen", UnclockedEnded, (u) => u.ge(u.from, u.to)),
+    ),
+    named(
+      "Stretches in turn",
+      g.check("Clock_window_in_turn", ClockStep, (s) =>
+        s.eq(g.Type.base(s.window), g.Num.add(g.Type.base(s.priorWindow), 1n)),
+      ),
+    ),
+    named(
+      "Stretches in turn",
+      g.check("Clock_past_its_stretches", ClockAhead, (c) => c.lt(c.n, c.n)),
+    ),
+    named(
+      "Banked time",
+      g.check("Clock_banked", ClockStep, (s) => s.eq(s.banked, s.reached)),
+    ),
+    named(
+      "Rolled below its budget",
+      g.check("Rolled_below_its_budget", BankedBudget, (b) => b.lt(b.banked, b.micros)),
     ),
     named(
       "Sitting order",

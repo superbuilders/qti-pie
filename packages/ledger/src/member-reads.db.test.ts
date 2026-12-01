@@ -22,32 +22,20 @@
  * credit of every attempt of the database, 16.8M pages a read at 1x, and the player derived every
  * item session's state over 1.4M attempts at each question move (QP-SITTING-READ, X6).
  *
- * The work is PostgreSQL's own count, which no load moves: the read's statement as its login's
- * served file holds it (the planning budget's reading, `@qti-pie/plan-budget/served.ts`), run
- * under EXPLAIN ANALYZE as every grizzle session plans it, generically (`plan_cache_mode` at
- * `force_generic_plan`, each login role's fixed default), in a read-only transaction rolled back;
- * and of it the rows every scan of a relation returns, over all its loops, a keyed probe's one row
- * among them. Rows, not pages: a probe's pages grow with its index's depth, the bound's own log
- * factor, where its rows do not. The bound is the read's own count at the smaller sitting, so no
+ * The work is PostgreSQL's own count, which no load moves (`#ledger/test/scanned-rows.ts`): the
+ * rows every scan of a relation returns under the read's served statement. The bound is the
+ * read's own count at the smaller sitting, so no
  * number here is a tuned allowance. The content is the planning budget's
  * (`@qti-pie/plan-budget/content.ts`): `rate.xml`, 20 choice items, and `drill.xml`, a FastMath
  * drill's 210, each taken as the test runtime takes one (`takeSitting`).
  *
- * The served statement under plain EXPLAIN ANALYZE ({@link scannedRowsOf}) stands in for grizzle's
- * own `db.workload.sessionsOf.explainAnalyze`, whose decode refuses every plan that reads a stored
- * derived relation's table ("statement 0 answered rows grizzle cannot read"; a read of
- * `DeliveredTest` alone is the least case), as this read's plan does. When grizzle decodes those
- * plans, the count reads its ExecutedPlan and the stand-in goes.
- *
  * @module
  */
 import { randomBytes } from "node:crypto";
-import path from "node:path";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { assert, describe, layer } from "@effect/vitest";
 import { publicationRowsOf } from "#ledger/publication.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
-import { migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
 import {
   choiceItems,
   choicePackage,
@@ -57,17 +45,11 @@ import {
   stdTest,
   writeChoicePackage,
 } from "@qti-pie/plan-budget/content.ts";
-import { actionsOf } from "@qti-pie/plan-budget/served.ts";
-import { ConfigProvider, Effect, FileSystem, Option, Schema } from "effect";
-import type { QueryResultRow } from "pg";
-import {
-  resultDatabaseOf,
-  resultMigrations,
-  resultSettingsOf,
-} from "#ledger/test/result-database.ts";
+import { Effect, FileSystem, Option } from "effect";
 import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
 import { gradedCallsOf } from "#ledger/test/graded-calls.ts";
 import { lease, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
+import { scannedRowsOf as rowsScannedOf } from "#ledger/test/scanned-rows.ts";
 
 /**
  * The file's copy of the result database (`#ledger/test/result-suite.ts` ResultFile).
@@ -85,103 +67,20 @@ const run = randomBytes(6).toString("hex");
 const DECISION = toDecisionSeed("7d3c2a4e-58b1-4f6a-9c0d-2b8e5f1a6c34");
 
 /**
- * A node of PostgreSQL's EXPLAIN (ANALYZE, FORMAT JSON), as far as the count reads it: the relation
- * a scan names, what it returned a loop and how many loops it ran, and its children.
- */
-interface PlanNode {
-  readonly "Relation Name"?: string;
-  readonly "Actual Rows": number;
-  readonly "Actual Loops": number;
-  readonly Plans?: readonly PlanNode[];
-}
-
-/**
- * The schema of a {@link PlanNode}.
- */
-const PlanNodeSchema: Schema.Codec<PlanNode> = Schema.Struct({
-  "Actual Loops": Schema.Number,
-  "Actual Rows": Schema.Number,
-  Plans: Schema.optionalKey(
-    Schema.Array(Schema.suspend((): Schema.Codec<PlanNode> => PlanNodeSchema)),
-  ),
-  "Relation Name": Schema.optionalKey(Schema.String),
-});
-
-/**
- * EXPLAIN (ANALYZE, FORMAT JSON)'s one row: the plan of its one statement, outside data decoded
- * once here.
- */
-const ExplainRow = Schema.Struct({
-  "QUERY PLAN": Schema.Tuple([Schema.Struct({ Plan: PlanNodeSchema })]),
-});
-
-/**
- * The rows every scan of a relation under `node` returned, over all its loops.
- *
- * @param node - A plan's node.
- * @returns The rows its scans and its descendants' returned.
- */
-const scannedRows = (node: PlanNode): number =>
-  (node["Relation Name"] === undefined ? 0 : node["Actual Rows"] * node["Actual Loops"]) +
-  (node.Plans ?? []).reduce((sum, child) => sum + scannedRows(child), 0);
-
-/**
  * The reads whose counted work this file holds.
  */
 type CountedRead = "awaitingEvaluationsOf" | "reviewOf" | "sessionsOf";
 
 /**
- * A read's one statement, as the result suite's served file holds it.
- *
- * @param read - The read's name in the suite's workload.
- * @returns Its text.
- */
-const servedStatement = (read: CountedRead): string => {
-  const action = actionsOf(path.join(resultMigrations, "qti"), "result_suite", [], new Map()).find(
-    ({ action: name }) => name.endsWith(`.${read}`),
-  );
-  const [step, ...more] = action?.steps ?? [];
-
-  assert.isTrue(step?.kind === "plan" && more.length === 0, `${read} is one planned statement`);
-
-  return step?.sql ?? "";
-};
-
-/**
- * The rows a read's scans return for its parameters, on the file's copy of the result database,
- * as a grizzle session plans it.
+ * The rows a read's scans return for its parameters, on the file's copy of the result database, as
+ * a grizzle session plans it (`#ledger/test/scanned-rows.ts`).
  *
  * @param read - The read's name in the suite's workload.
  * @param params - Its parameters' values in its statement's order, the child's first.
  * @returns The rows its scans returned.
  */
 const scannedRowsOf = (read: CountedRead, params: readonly string[]) =>
-  Effect.acquireUseRelease(
-    migrationClientOf(`${resultDatabaseOf(Option.getOrThrow(lease))}_${file}`).pipe(
-      Effect.provide(
-        ConfigProvider.layer(
-          ConfigProvider.fromUnknown(resultSettingsOf(process.env, Option.getOrThrow(lease))),
-        ),
-      ),
-      Effect.tap((client) => Effect.promise(() => client.connect())),
-    ),
-    (client) =>
-      Effect.promise(async () => {
-        await client.query("BEGIN READ ONLY");
-        await client.query("SET LOCAL plan_cache_mode = force_generic_plan");
-        await client.query(`PREPARE member_reads AS ${servedStatement(read)}`);
-        const explained = await client.query<QueryResultRow>(
-          `EXPLAIN (ANALYZE, FORMAT JSON) EXECUTE member_reads(${params.map((param) => client.escapeLiteral(param)).join(", ")})`,
-        );
-        await client.query("ROLLBACK");
-
-        return explained.rows;
-      }).pipe(
-        Effect.flatMap(Schema.decodeUnknownEffect(Schema.Tuple([ExplainRow]))),
-        Effect.map(([row]) => scannedRows(row["QUERY PLAN"][0].Plan)),
-      ),
-    (client) => Effect.promise(() => client.end()),
-  );
+  rowsScannedOf(file, read, params);
 
 /**
  * The planning budget's package, published through the suite's own `publish`: accepted the first
@@ -273,7 +172,7 @@ const endedSitting = (child: string) =>
     assert.strictEqual(entered._tag, "accepted", `${child}: entered`);
 
     const calls = yield* gradedCallsOf(yield* packageRead);
-    const ended = yield* calls.endPart({ ...sitting, part: "P" });
+    const ended = yield* calls.endPart({ ...sitting, by: "candidate", part: "P" });
     assert.strictEqual(ended._tag, "accepted", `${child}: ended, graded and final`);
   });
 

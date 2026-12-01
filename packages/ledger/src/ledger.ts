@@ -10,7 +10,14 @@ import { keyedDigest, orderingRank } from "#ledger/ordering.ts";
 import { memberControlsOf } from "#ledger/member-controls.ts";
 import type { RegistryLevel } from "#ledger/registry/levels.ts";
 import { QtiFloat, QtiValue } from "#ledger/scalars.ts";
-import { BrowserReading, SittingStanding, sittingTablesOf } from "#ledger/sittings.ts";
+import {
+  BrowserReading,
+  PartEndBy,
+  PartEndedBy,
+  PartState,
+  SittingStanding,
+  sittingTablesOf,
+} from "#ledger/sittings.ts";
 
 /**
  * QTI's built-in `completionStatus` outcome, which no item declares (QTI 3.0 information model,
@@ -230,7 +237,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
     RecordedApplication,
     TypedDeclarationName,
   } = qti.relations;
-  const { ItemMode, LateSubmission, TestPart, TestRoot } = qti.relations;
+  const { ItemMode, LateSubmission, MaxTime, TestPart, TestRoot } = qti.relations;
 
   /**
    * QTI's typed item variables (§2.2.2): every variable an item declares with a base type, by its
@@ -382,24 +389,41 @@ export const ledgerOf = (qti: RegistryLevel) => {
   const TimingScope = g.derived("TimingScope", timingScopes);
 
   /**
-   * The tests whose time limits allow late submission, at their root or their part (Table 7.40.3,
-   * default false).
+   * The timed parts whose time limits allow late submission, by their test and their place: the
+   * `qti-time-limits` whose `max-time` times the part, its own or, in a test of one part, its
+   * test's, states `allow-late-submission="true"` (Table 7.40.3: "Default = "false"."). The
+   * attribute is the time limits element's, so a test of several parts allows it part by part: one
+   * part's late submission is no other part's.
    */
-  const lateTests = g.query(qti).rule((r) => {
-    const { package: pkg, path, scope } = g.v(timingScopes, "lateScope");
+  const lateParts = g
+    .query(qti)
+    .rule((r) => {
+      const { package: pkg, path, start: part } = g.v(TestPart, "lateOwnPart");
 
-    return r
-      .match(timingScopes, { package: pkg, path, scope })
-      .match(LateSubmission, { package: pkg, path, scope })
-      .find({ package: pkg, path });
-  });
+      return r
+        .match(TestPart, { package: pkg, path, start: part })
+        .match(MaxTime, { package: pkg, path, scope: part })
+        .match(LateSubmission, { package: pkg, path, scope: part })
+        .find({ package: pkg, part, path });
+    })
+    .rule((r) => {
+      const { package: pkg, path, start: part } = g.v(TestPart, "lateRootPart");
+      const { start: root } = g.v(TestRoot, "lateRoot");
+
+      return r
+        .match(TestPart, { package: pkg, path, start: part })
+        .match(TestRoot, { package: pkg, path, start: root })
+        .match(MaxTime, { package: pkg, path, scope: root })
+        .match(LateSubmission, { package: pkg, path, scope: root })
+        .find({ package: pkg, part, path });
+    });
 
   /**
-   * {@link lateTests} stored: a test's content, known once its package is published, which the
-   * learner part's judge reads at every timed response's COMMIT ("Response in time", "Suspended in
-   * time"), so it reads the table, never the timing scopes again.
+   * {@link lateParts} stored: a test's content, known once its package is published, which the
+   * learner part's judge reads at every timed response's and presentation's COMMIT ("Response in
+   * time", "Presented in time"), so it reads the table, never the time limits again.
    */
-  const LateTest = g.derived("LateTest", lateTests);
+  const LatePart = g.derived("LatePart", lateParts);
 
   /**
    * The item-session control of each member of a test (`#ledger/member-controls.ts`), a test's
@@ -1177,7 +1201,14 @@ export const ledgerOf = (qti: RegistryLevel) => {
   /**
    * The learner is the unit, not the sitting: an attempt's key carries no stage, every learner key
    * leads with the child, and a child sits one live test session at a time, so holding the child
-   * queues nothing but the child's own calls (the read-committed cutover, 2026-11-23).
+   * queues nothing but the child's own calls (the read-committed cutover, 2026-11-23). A sitting's
+   * presence windows and part clocks sit in it too, keyed `(child, stage, …)`, so a sign of
+   * presence and an end of one sitting take turns; grizzle admits no unit of the sitting beside it,
+   * since two units whose headings nest are refused (`docs/grizzle-findings.md`). A rule within
+   * the unit is judged by reading the units a write wrote whole ("Unit-local rules are judged
+   * whole"), so every law that quantifies over a sitting's windows or stretches is a containment
+   * or a row check of stored fields (`#ledger/sittings.ts`), each probed from the rows a write
+   * writes: a sign's law checks are its few rows' probes whatever the sitting's history.
    */
   const learnerUnit = g.unit("Learner", { child: LearnerId });
 
@@ -1191,7 +1222,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
       MarkKind,
       ItemStage,
       TimingScope,
-      LateTest,
+      LatePart,
       MemberControl,
       IndividualRef,
       ValidatedMember,
@@ -1236,14 +1267,22 @@ export const ledgerOf = (qti: RegistryLevel) => {
       sittings.tables.TestMoment,
       sittings.tables.TestVisit,
       sittings.tables.TestSuspension,
-      sittings.tables.TestBudget,
+      sittings.tables.PartBudget,
+      sittings.tables.PartUnlimited,
       sittings.tables.TestPresented,
       sittings.tables.SittingFinal,
       sittings.tables.PartEnd,
+      sittings.tables.PartClock,
+      sittings.tables.PartStretch,
       sittings.tables.Presence,
+      sittings.tables.PresenceLatest,
+      sittings.tables.PresenceSessionLast,
       sittings.tables.ShuffleRank,
       sittings.tables.MemberPlace,
       SittingStanding,
+      PartEndBy,
+      PartEndedBy,
+      PartState,
       ItemVariable,
       ItemSessionVariable,
       ItemRecordVariable,

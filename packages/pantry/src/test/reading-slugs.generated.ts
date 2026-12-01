@@ -294,6 +294,11 @@ export const readingSlugs = [
   "outcome-part",
   "rubric-use-optional",
   "test-rubric-on-entry",
+  "part-time-on-screen",
+  "root-limit-multi-part",
+  "applied-limit-at-take",
+  "end-by-time-derived",
+  "max-time-zero",
 ] as const;
 
 /**

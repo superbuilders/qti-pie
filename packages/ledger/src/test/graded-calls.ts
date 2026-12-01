@@ -250,17 +250,24 @@ export const gradedCallsOf = (read: QtiPackage) =>
       );
 
     /**
-     * An end of the sitting through the part `part` names (its `qti-test-part` identifier), graded:
-     * a forced end names the test's last part.
+     * An end of the sitting through the part `part` names (its `qti-test-part` identifier), graded,
+     * by `by`: `candidate`, the candidate's submission of a part, or `event`, the delivery's
+     * "expected event" (§2.5), a forced end, which names the test's last part.
      *
-     * @param call - The sitting and the part.
+     * @param call - The sitting, the part and who ends it.
      * @returns The write's outcome.
      */
-    const endPart = (call: SittingCall & { readonly part: string }) =>
+    const endPart = (
+      call: SittingCall & { readonly by: "candidate" | "event"; readonly part: string },
+    ) =>
       endPartGraded(
         {
-          read: Effect.flatMap(db.workload.endInputs.once({ facts: {}, params: call }), (rows) =>
-            Effect.map(theRow(call.child, rows), Option.some),
+          read: Effect.flatMap(
+            db.workload.endInputs.once({
+              facts: {},
+              params: { child: call.child, part: call.part, stage: call.stage },
+            }),
+            (rows) => Effect.map(theRow(call.child, rows), Option.some),
           ),
           write: (params) =>
             db.workload.endPartGraded.once({ facts: {}, params: { ...call, ...params, next: [] } }),
