@@ -1176,10 +1176,11 @@ const readableOf = (
 /**
  * Each block of the module no case of this suite runs, reviewed, so a block newly unrun fails and
  * one a case comes to run fails until it is taken out. Reachable, and unrun since QPIE-TESTCULL
- * (97d0637e) deleted the tests that ran them: `keyToggle` and its `keydown` listener, SP7's two
- * keyboard tests'; the reads of a state handed back (`JSON.parse(state)`, its `shaded`, a bound
- * count beside a state), SP5's "the stored response decides between it and a state". No case
- * has reached the rest: a text node's empty content, and a circle's part past half a turn.
+ * (97d0637e) deleted the tests that ran them: the reads of a state handed back
+ * (`JSON.parse(state)`, its `shaded`, a bound count beside a state), SP5's "the stored response
+ * decides between it and a state". No case has reached the rest: a text node's empty content, a
+ * circle's part past half a turn, and a held key's repeat, which SP7's presses never send (a press
+ * is one keydown and one keyup).
  */
 const reviewedUnrun: readonly string[] = [
   's                   )         =>\n    names.length < 2\n       ⟨? names.join("")⟩',
@@ -1188,8 +1189,7 @@ const reviewedUnrun: readonly string[] = [
   '=> {\n    const read          = typeof state === "string"  ⟨? JSON.parse(state)⟩',
   '"object" && read !== null && "shaded" in read ? read.shaded  ⟨: undefined⟩',
   "t shaded = new Set(\n      bound === undefined || stateShaded ⟨?.length⟩",
-  '* @param index Its place.\n     */\n    const keyToggle =  ⟨(event               , element            , index        )       => {\n      const chord = event.altKey || event.ctrlKey || event.metaKey;\n\n      if ((event.key !== "Enter" && event.key !== " ") || chord) {\n        return;\n      }\n\n      event.preventDefault();\n\n      if (event.repeat) {\n        return;\n      }\n\n      toggle(element, index);\n    }⟩',
-  'index);\n      });\n      element.addEventListener("keydown",  ⟨(event) => {\n        keyToggle(event, element, index);\n      }⟩',
+  "}\n\n      event.preventDefault();\n\n      if (event.repeat)  ⟨{\n        return;\n      }⟩",
 ];
 
 layer(ShadeLayer)("the shade-parts PCI", (it) => {
@@ -1338,6 +1338,42 @@ layer(ShadeLayer)("the shade-parts PCI", (it) => {
                 );
               }),
           ),
+        );
+      }),
+  );
+
+  it.effect(
+    "SP7: a part is a button the keyboard works: Enter and Space toggle the focused part once each, and a chord or any other key toggles nothing",
+    () =>
+      Effect.gen(function* keyboard() {
+        const page = yield* Shade;
+        const golden = goldens.find((each) => each.name === "rectangle-vertical-4");
+        const item = yield* Effect.orDie(shadeItem("rectangle-vertical-4"));
+        const holds = (shaded: ReadonlySet<number>) =>
+          Effect.gen(function* shading() {
+            const drawn = yield* Effect.orDie(page.drawn);
+
+            if (golden !== undefined) {
+              holdsShading(golden, drawn, shaded);
+            }
+          });
+
+        yield* started(page, item, {});
+        yield* Effect.orDie(page.press(["Tab", "Enter"]));
+        yield* holds(new Set([0]));
+        yield* Effect.orDie(page.press(["Space"]));
+        yield* holds(new Set());
+        yield* Effect.orDie(page.press(["Control+Enter", "Alt+Space", "Meta+Enter", "a"]));
+        yield* holds(new Set());
+        yield* Effect.orDie(page.press(["Enter"]));
+        yield* holds(new Set([0]));
+
+        const { response } = yield* finished(page);
+
+        assert.deepStrictEqual(
+          response,
+          responseOf(1),
+          "the response is the one part the keyboard left shaded",
         );
       }),
   );
