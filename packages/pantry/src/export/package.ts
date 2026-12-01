@@ -7,17 +7,17 @@
  *
  * A package's entries are its `Entry` rows, by path, each read with its media digest where it is
  * media (`#pantry/export/scan.ts` `entriesOf`). A document is read by one ordered scan of its nodes
- * at its key, the package and its path, page by page (`documentScan`, `#pantry/export/pages.ts`),
+ * at its key, the package and its path, in one answered read (`documentScan`, `#pantry/export/pages.ts`),
  * assembled with one stack (`#pantry/model/assemble.ts`) and written by `unshred` in its export
  * charset; a media file is the bytes `MediaStore` (`#pantry/package/media.ts`) holds under its
  * digest. No tree is walked and no query recurses.
  */
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
-import { Effect, FileSystem, Option, Path, Schema, Stream } from "effect";
+import { Effect, FileSystem, Option, Path, Schema } from "effect";
 import type { PlatformError } from "effect";
 import { AuthorLogin } from "#pantry/db/served.ts";
 
-import { addRow, emptyScan, scannedRows } from "#pantry/export/pages.ts";
+import { addRow, emptyScan } from "#pantry/export/pages.ts";
 import { scanXml } from "#pantry/export/render.ts";
 import type { Composed } from "#pantry/model/composed.ts";
 import { MediaStore } from "#pantry/package/media.ts";
@@ -25,25 +25,6 @@ import type { MediaMissing } from "#pantry/package/media.ts";
 import { writeZip } from "#pantry/package/zip.ts";
 import type { ZipEntry } from "#pantry/package/zip.ts";
 import type { AuthorRole } from "#pantry/qti/roles.ts";
-
-/**
- * The rows each page of a document's export scan asks for. A page is one flight of the scan's
- * statements, so its size trades round trips against the rows held at once: a document of the
- * corpus is a few pages of this size, and a page holds a few thousand rows with their attributes.
- *
- * @limitKind provisional
- * @owner pantry's export (src/export/package.ts, exportEntries)
- * @unit rows
- * @scope each page of one document's export scan
- * @guards a scan of no pages holds a whole document's rows and their attributes at once, and one flight's answer grows
- *   with the largest document
- * @measure export the corpus's largest documents from a private cluster at pages of 100, 1,000 and 10,000 rows,
- *   recording the time and the peak memory of each, and keep the smallest page past which the time stops falling
- * @origin written in qti-pie before it moved into edullm, and carried in with it (f66ecbbd8, 2026-11-13), with no
- *   evidence
- * @recorded 2026-11-16
- */
-const exportPageRows = 1000;
 
 /**
  * An export of a name that no imported package has.
@@ -71,15 +52,15 @@ type EntriesError = gRuntime.OpenError | gRuntime.CallError | PackageNotFound | 
 /**
  * The entries an export of the package `name` names writes, by path, without writing any.
  *
- * The entries are read once, each media entry with its digest. Each document is scanned in pages of
- * {@link exportPageRows} rows, assembled, and written by `unshred` in its export charset, which the
+ * The entries are read once, each media entry with its digest. Each document is scanned in one
+ * answered read, assembled, and written by `unshred` in its export charset, which the
  * import chose as one that writes it (`scanXml` of `#pantry/export/render.ts`). Each media
  * entry is the bytes the store holds under its digest. Every document is an entry of kind
  * `document` and every media row one of kind `media`: the database holds it, as the law "Entry
  * kind" states (`#pantry/qti/package.ts`), and refused every write that broke it, so the export
  * reads each entry by its kind and checks the law again nowhere.
  *
- * The entries and each page are separate reads, each in a snapshot of its own. They agree because
+ * The entries and each document's scan are separate reads, each in a snapshot of its own. They agree because
  * a package is written once, in one transaction, and never changed: no relation of the schema is
  * mutable, and an immutable owner's family is fixed when it is inserted.
  *
@@ -96,7 +77,7 @@ export const exportEntries = Effect.fn("export.exportEntries")(function* exportE
   EntriesError,
   AuthorLogin | gRuntime.DbLayer<AuthorRole> | MediaStore
 > {
-  yield* Effect.annotateCurrentSpan({ package: name, pageSize: exportPageRows });
+  yield* Effect.annotateCurrentSpan({ package: name });
 
   const login = yield* AuthorLogin;
   const store = yield* MediaStore;
@@ -119,19 +100,8 @@ export const exportEntries = Effect.fn("export.exportEntries")(function* exportE
         return Effect.map(store.get(media.value.digest), (bytes) => ({ bytes, path }));
       }
 
-      return Stream.runFold(
-        scannedRows(
-          (window) =>
-            db.workload.documentScan.once({
-              facts: {},
-              params: { package: name, path },
-              window,
-            }),
-          exportPageRows,
-        ),
-        emptyScan<Composed>,
-        addRow,
-      ).pipe(
+      return db.workload.documentScan.once({ facts: {}, params: { package: name, path } }).pipe(
+        Effect.map((rows) => [...rows].reduce(addRow, emptyScan<Composed>())),
         Effect.flatMap((scan) => scanXml({ package: name, path }, scan)),
         Effect.map((bytes) => ({ bytes, path })),
         Effect.withSpan("export.scanDocument", { attributes: { package: name, path } }),

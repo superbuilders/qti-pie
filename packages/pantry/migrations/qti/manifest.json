@@ -2052,27 +2052,6 @@
 			"use": "key lookup"
 		},
 		{
-			"fixed": 2,
-			"keys": [
-				{
-					"dir": "asc",
-					"expr": "package"
-				},
-				{
-					"dir": "asc",
-					"expr": "path"
-				},
-				{
-					"dir": "asc",
-					"expr": "start"
-				}
-			],
-			"method": "btree",
-			"relation": "Node",
-			"role": "access",
-			"use": "page seek"
-		},
-		{
 			"fixed": 3,
 			"keys": [
 				{
@@ -2092,27 +2071,6 @@
 			"relation": "Node",
 			"role": "access",
 			"use": "key lookup"
-		},
-		{
-			"fixed": 2,
-			"keys": [
-				{
-					"dir": "asc",
-					"expr": "package"
-				},
-				{
-					"dir": "asc",
-					"expr": "path"
-				},
-				{
-					"dir": "desc",
-					"expr": "start"
-				}
-			],
-			"method": "btree",
-			"relation": "Node",
-			"role": "access",
-			"use": "page seek"
 		},
 		{
 			"fixed": 2,
@@ -87708,7 +87666,7 @@
 	},
 	"schema": "qti",
 	"schemaName": "Qti",
-	"seal": "0f43b5c26ea6770c1a1cdc6bb66627d57d6b9b1ac099342a824105bdbcf24674",
+	"seal": "4f91263558ba4c377024ee5cba5317a68681fa38680fe3b95f36656126b732a4",
 	"theory": {
 		"laws": {
 			"__anchored_id_key_package_assembly_anchor_id_digest_5ksp7mxkzx": {
@@ -100840,69 +100798,6 @@
 						"method": "btree",
 						"relation": "Namespace",
 						"use": "equality lookup"
-					},
-					{
-						"derived": false,
-						"fixed": 2,
-						"keys": [
-							{
-								"dir": "asc",
-								"field": "package"
-							},
-							{
-								"dir": "asc",
-								"field": "path"
-							},
-							{
-								"dir": "asc",
-								"field": "start"
-							}
-						],
-						"method": "btree",
-						"relation": "Node",
-						"use": "page seek"
-					},
-					{
-						"derived": false,
-						"fixed": 3,
-						"keys": [
-							{
-								"dir": "asc",
-								"field": "package"
-							},
-							{
-								"dir": "asc",
-								"field": "path"
-							},
-							{
-								"dir": "asc",
-								"field": "start"
-							}
-						],
-						"method": "btree",
-						"relation": "Node",
-						"use": "key lookup"
-					},
-					{
-						"derived": false,
-						"fixed": 2,
-						"keys": [
-							{
-								"dir": "asc",
-								"field": "package"
-							},
-							{
-								"dir": "asc",
-								"field": "path"
-							},
-							{
-								"dir": "desc",
-								"field": "start"
-							}
-						],
-						"method": "btree",
-						"relation": "Node",
-						"use": "page seek"
 					},
 					{
 						"derived": false,

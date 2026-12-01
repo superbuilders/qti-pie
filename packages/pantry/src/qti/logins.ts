@@ -84,7 +84,7 @@ export const authorWrites = { insert: Author.insert, write: Author.write } as co
  * `Qti`, so a workload of any author role holds them.
  */
 export const authorReads = {
-  documentScan: g.paged(documentScan),
+  documentScan,
   entriesOf,
   packageOf: Qti.relations.Package,
 } as const;

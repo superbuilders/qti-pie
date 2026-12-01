@@ -1,15 +1,13 @@
 /**
- * The read half of export, without a database: the rows one document's scan delivers, paged
- * (fin.md §4.6, trees.md §3), folded into the rows `assemble` rebuilds the document from.
+ * The read half of export, without a database: the rows one document's scan delivers (fin.md §4.6,
+ * trees.md §3), folded into the rows `assemble` rebuilds the document from.
  *
  * `#pantry/export/scan.ts` states the scan: `Node` at one document's key, its package and path,
  * ordered by `start`, each row with its own characters, its comment, instruction, doctype and
  * foreign element's name at most once each, the document node with the document's `Document` row,
  * its XML declaration and the declaration's encoding and standalone at most once each, and its
  * attributes and open attributes, each with its entity references, and its namespace declarations.
- * A page is a window of those rows; {@link scannedRows} reads the window after a page's last row
- * until one holds fewer rows than it asked for, so the stream it gives is the scan's rows, whatever
- * the cuts.
+ * The export reads them in one answered read, one statement and one snapshot.
  *
  * Every row is folded by its own key, never by where it arrives: a node by its `start`, an
  * attribute by its element's `start` and its name, an open attribute by its element's `start` and
@@ -19,8 +17,7 @@
  * order of theirs is read either. So paging is invisible: the same rows cut into any pages give the
  * same document.
  */
-import { Array as Arr, Effect, Option, Stream } from "effect";
-import type * as gRuntime from "@bjornpagen/grizzle/runtime";
+import { Array as Arr, Option } from "effect";
 import type { Place } from "#pantry/qti/schema.ts";
 import { readDocument } from "#pantry/model/assemble.ts";
 import type {
@@ -337,52 +334,4 @@ export const assembleScan = <V extends XdmVocabulary>(
     whitespace: scan.whitespace,
     xmlDecls: scan.xmlDecls,
   });
-};
-
-/**
- * A window's rows as {@link scannedRows} reads them, each with its key, in the window's order: a
- * paged member's value, grizzle's `KeyedList`, is one.
- */
-export interface WindowRows<Row> {
-  readonly entries: () => Iterable<{ readonly key: gRuntime.RowKey; readonly row: Row }>;
-}
-
-/**
- * Stream an ordered query's rows page by page, each page the window after the one before ends.
- *
- * The first window is the `size` rows from the start; while a window holds `size` rows, the next is
- * the `size` rows after its last row's key. A window of fewer rows is the query's last, since a
- * window is one statement of at most `size` rows, so the stream ends there. Each window's rows are
- * emitted in its order, and nothing is buffered beyond the window being read.
- *
- * @param window - Reads one window of the query: a paged workload member's `once`, with the query's
- *   parameters bound.
- * @param size - The rows each window asks for, at least 1.
- * @returns The rows of every window, in order; fails with the first window's read error.
- */
-/**
- * GRIZZLE-ANSWERED: Q15 (a stream over an ordered query), closed by grizzle as R52 (a) at
- * 596c99cf0c: closed content reads alike at every snapshot and an answered read is one snapshot
- * already. grizzle reads an ordered query a window at a time and streams none, so the export reads
- * the windows itself until lane Q-CUTOVER's cutover.
- */
-export const scannedRows = <Row, E, R>(
-  window: (window: gRuntime.Window) => Effect.Effect<WindowRows<Row>, E, R>,
-  size: number,
-): Stream.Stream<Row, E, R> => {
-  const first: gRuntime.Window = { anchor: { kind: "start" }, size };
-
-  return Stream.paginate(first, (at: gRuntime.Window) =>
-    Effect.map(window(at), (rows) => {
-      const entries = [...rows.entries()];
-      const last = entries.at(-1);
-
-      return [
-        entries.map(({ row }) => row),
-        last === undefined || entries.length < size
-          ? Option.none()
-          : Option.some<gRuntime.Window>({ anchor: { key: last.key, kind: "after" }, size }),
-      ] as const;
-    }),
-  );
 };
