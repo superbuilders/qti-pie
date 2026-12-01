@@ -12,7 +12,7 @@
   },
   {
     "field": "compiled",
-    "graded": "\"refused: undeclared-scoring: bound every mapping within the item's maximum: a container's lower-bound of 0 or more and upper-bound of at most the item's declared maximum, a single response's default and every mapped value within them (QTI 3.0.1 §5.83, §5.108; reading `mapping-bounds`)\"",
+    "graded": "\"refused: undeclared-scoring: bound every mapping within the item's maximum: a container's lower-bound of 0 or more and upper-bound of at most the item's declared maximum, a single response's default and every mapped value within them (reading `mapping-bounds`)\"",
     "key": "bank-ram|*",
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
@@ -111,7 +111,7 @@
   },
   {
     "field": "compiled",
-    "graded": "\"refused: undeclared-scoring: declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0, or a single float MAXSCORE whose default is above 0 (QTI 3.0.1 §5.108, §4.5; reading `declared-maximum`)\"",
+    "graded": "\"refused: undeclared-scoring: declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0, or a single float MAXSCORE whose default is above 0 (reading `declared-maximum`)\"",
     "key": "corpus|*",
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
@@ -133,7 +133,7 @@
   },
   {
     "field": "compiled",
-    "graded": "\"refused: undeclared-scoring: bound every mapping within the item's maximum: a container's lower-bound of 0 or more and upper-bound of at most the item's declared maximum, a single response's default and every mapped value within them (QTI 3.0.1 §5.83, §5.108; reading `mapping-bounds`)\"",
+    "graded": "\"refused: undeclared-scoring: bound every mapping within the item's maximum: a container's lower-bound of 0 or more and upper-bound of at most the item's declared maximum, a single response's default and every mapped value within them (reading `mapping-bounds`)\"",
     "key": "corpus|*",
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
@@ -1376,7 +1376,7 @@
   },
   {
     "field": "compiled",
-    "graded": "\"refused: undeclared-scoring: declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0, or a single float MAXSCORE whose default is above 0 (QTI 3.0.1 §5.108, §4.5; reading `declared-maximum`)\"",
+    "graded": "\"refused: undeclared-scoring: declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0, or a single float MAXSCORE whose default is above 0 (reading `declared-maximum`)\"",
     "key": "pantry-fixtures|*",
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
@@ -1409,7 +1409,7 @@
   },
   {
     "field": "compiled",
-    "graded": "\"refused: undeclared-scoring: bound every mapping within the item's maximum: a container's lower-bound of 0 or more and upper-bound of at most the item's declared maximum, a single response's default and every mapped value within them (QTI 3.0.1 §5.83, §5.108; reading `mapping-bounds`)\"",
+    "graded": "\"refused: undeclared-scoring: bound every mapping within the item's maximum: a container's lower-bound of 0 or more and upper-bound of at most the item's declared maximum, a single response's default and every mapped value within them (reading `mapping-bounds`)\"",
     "key": "plate-fixtures|*",
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
@@ -1431,7 +1431,7 @@
   },
   {
     "field": "compiled",
-    "graded": "\"refused: undeclared-scoring: declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0, or a single float MAXSCORE whose default is above 0 (QTI 3.0.1 §5.108, §4.5; reading `declared-maximum`)\"",
+    "graded": "\"refused: undeclared-scoring: declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0, or a single float MAXSCORE whose default is above 0 (reading `declared-maximum`)\"",
     "key": "plate-fixtures|*",
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
@@ -1563,7 +1563,7 @@
   },
   {
     "field": "compiled",
-    "graded": "\"refused: undeclared-scoring: bound every mapping within the item's maximum: a container's lower-bound of 0 or more and upper-bound of at most the item's declared maximum, a single response's default and every mapped value within them (QTI 3.0.1 §5.83, §5.108; reading `mapping-bounds`)\"",
+    "graded": "\"refused: undeclared-scoring: bound every mapping within the item's maximum: a container's lower-bound of 0 or more and upper-bound of at most the item's declared maximum, a single response's default and every mapped value within them (reading `mapping-bounds`)\"",
     "key": "served|*",
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
@@ -1574,7 +1574,7 @@
   },
   {
     "field": "compiled",
-    "graded": "\"refused: undeclared-scoring: declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0, or a single float MAXSCORE whose default is above 0 (QTI 3.0.1 §5.108, §4.5; reading `declared-maximum`)\"",
+    "graded": "\"refused: undeclared-scoring: declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0, or a single float MAXSCORE whose default is above 0 (reading `declared-maximum`)\"",
     "key": "served|*",
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {
@@ -1640,7 +1640,7 @@
   },
   {
     "field": "compiled",
-    "graded": "\"refused: member Choicemultiple_871212949: undeclared-scoring: bound every mapping within the item's maximum: a container's lower-bound of 0 or more and upper-bound of at most the item's declared maximum, a single response's default and every mapped value within them (QTI 3.0.1 §5.83, §5.108; reading `mapping-bounds`)\"",
+    "graded": "\"refused: member Choicemultiple_871212949: undeclared-scoring: bound every mapping within the item's maximum: a container's lower-bound of 0 or more and upper-bound of at most the item's declared maximum, a single response's default and every mapped value within them (reading `mapping-bounds`)\"",
     "key": "sql|*",
     "mom": "The item does not declare how it scores, so it is not graded by a rule the grader invents; metis fixes the content (normal-maximum, mapping bounds, response processing) before it is served.",
     "reading": {

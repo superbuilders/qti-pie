@@ -364,7 +364,7 @@ const partialMaximumOf = (
     return refused(
       "undeclared-scoring",
       processing.start,
-      "declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0, or a single float MAXSCORE whose default is above 0 (QTI 3.0.1 §5.108, §4.5; reading `declared-maximum`)",
+      "declare the maximum of an item whose credit can be partial: SCORE's normal-maximum above 0, or a single float MAXSCORE whose default is above 0 (reading `declared-maximum`)",
     );
   }
 
@@ -385,7 +385,7 @@ const partialMaximumOf = (
     ? refused(
         "undeclared-scoring",
         processing.start,
-        "bound every mapping within the item's maximum: a container's lower-bound of 0 or more and upper-bound of at most the item's declared maximum, a single response's default and every mapped value within them (QTI 3.0.1 §5.83, §5.108; reading `mapping-bounds`)",
+        "bound every mapping within the item's maximum: a container's lower-bound of 0 or more and upper-bound of at most the item's declared maximum, a single response's default and every mapped value within them (reading `mapping-bounds`)",
       )
     : checked(declared);
 };
