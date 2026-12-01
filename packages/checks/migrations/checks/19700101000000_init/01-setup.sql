@@ -30,11 +30,11 @@ RETURN '{"gate-allow-review","gate-part-modes","record-no-custom-keys","record-r
 
 REVOKE ALL ON FUNCTION "checks"."__check_names_ketpnmcchy"() FROM PUBLIC;
 
-CREATE FUNCTION "checks"."__code_names_jqiwzuwdr7"() RETURNS "pg_catalog"."name"[]
+CREATE FUNCTION "checks"."__code_names_xq3p5dlm2j"() RETURNS "pg_catalog"."name"[]
 LANGUAGE sql IMMUTABLE PARALLEL SAFE
-RETURN '{"custom-key-present","document-unreadable","metadata-not-object","modes-not-grade","modes-outside-subset","navigation-mode-missing","not-an-assessment-test","part-without-items","review-allowed","review-not-boolean","review-scope-disagrees","section-ref-unresolved","submission-mode-missing","test-part-missing"}'::"pg_catalog"."name"[];
+RETURN '{"custom-key-present","document-unreadable","metadata-not-object","modes-not-normal","modes-outside-subset","navigation-mode-missing","not-an-assessment-test","part-without-items","review-denied","review-not-boolean","review-scope-disagrees","section-ref-unresolved","submission-mode-missing","test-part-missing"}'::"pg_catalog"."name"[];
 
-REVOKE ALL ON FUNCTION "checks"."__code_names_jqiwzuwdr7"() FROM PUBLIC;
+REVOKE ALL ON FUNCTION "checks"."__code_names_xq3p5dlm2j"() FROM PUBLIC;
 
 CREATE FUNCTION "checks"."__gate_grade_names_aptvx24adr"() RETURNS "pg_catalog"."name"[]
 LANGUAGE sql IMMUTABLE PARALLEL SAFE
