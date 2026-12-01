@@ -299,6 +299,7 @@ export const readingSlugs = [
   "applied-limit-at-take",
   "end-by-time-derived",
   "max-time-zero",
+  "min-time-floor",
 ] as const;
 
 /**

@@ -45,6 +45,18 @@ import { asMicros, Micros, Moment, toMicros } from "#ledger/sittings.ts";
  *   an open timed part with a clock, the instant it ends by time if the candidate stays on screen:
  *   its last sign and the time it has left (its current stretch's first microsecond and the limit
  *   less its banked time); none before its first sign, whose clock reads its start and its limit.
+ * - `minimum`, its minimum time in microseconds (`PartMinimum`, its `min-time`, Table 7.40.1), for a
+ *   part with one, whether or not it has a clock yet, so a reader tells a part with no minimum from
+ *   one not yet on screen.
+ * - `unlockAt`, for an open part with a minimum time (`PartMinimum`, its `min-time`, Table 7.40.1,
+ *   never scaled by additional time), the instant its counted time reaches the minimum if the
+ *   candidate stays on screen ("Ended past its minimum"): its current stretch's first microsecond
+ *   and what the minimum has left after its banked time, at or before that stretch's start where an
+ *   earlier stretch reached it already; none before the part's first sign of presence, while its
+ *   clock has counted nothing. It is a projection, as `endsAt` is: the clock counts to the last
+ *   sign and an end is no sign, so the candidate's end after `unlockAt` is admitted only once a
+ *   sign at or after `unlockAt` has committed, and refused while the last sign lies before it. A
+ *   host that unlocks its control at `unlockAt` sends a beacon at or after it before the end.
  * - `endedAt`, its end's instant; `endedBy` (`PartEndedBy`), `time` where its time ran out by its
  *   end, else who ended it (`PartEnd.by`): a list of at most one, its three rules disjoint (an end
  *   by time, or one by its writer with no run-out by it), which grizzle's evidence proves no option
@@ -60,6 +72,7 @@ export const partClockOf = (delivery: DeliveryLevel) => {
     PartClock,
     PartEnd,
     PartEndedBy,
+    PartMinimum,
     PartRange,
     PartRunOut,
     PartState,
@@ -402,6 +415,38 @@ export const partClockOf = (delivery: DeliveryLevel) => {
                 at: g.Num.add(
                   g.Num.numeric(g.Type.base(g.Range.lower(during, Moment))),
                   g.Num.sub(g.Type.base(micros), g.Type.base(banked)),
+                ),
+              });
+          }),
+        "option",
+      )
+      .attach(
+        "minimum",
+        (p) =>
+          g.query(delivery).rule((r) => {
+            const { micros } = g.v(PartMinimum, "partMinimum");
+
+            return r
+              .match(PartMinimum, { child: p.child, micros, part: p.part, stage: p.stage })
+              .find({ micros });
+          }),
+        "option",
+      )
+      .attach(
+        "unlockAt",
+        (p) =>
+          g.query(delivery).rule((r) => {
+            const { banked, during } = g.v(PartClock, "unlockingClock");
+            const { micros } = g.v(PartMinimum, "unlockingMinimum");
+
+            return r
+              .match(PartClock, { banked, child: p.child, during, part: p.part, stage: p.stage })
+              .match(PartMinimum, { child: p.child, micros, part: p.part, stage: p.stage })
+              .where(r.not(PartEnd, { child: p.child, part: p.part, stage: p.stage }))
+              .find({
+                at: g.Num.add(
+                  g.Num.numeric(g.Type.base(g.Range.lower(during, Moment))),
+                  g.Num.sub(micros, g.Type.base(banked)),
                 ),
               });
           }),

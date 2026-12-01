@@ -63,14 +63,22 @@
  * - `endPart` { sittings, part, by }: every part of the sitting's test through the part `part` names
  *   (its `qti-test-part` identifier) that has not ended, ended in order at one instant (`PartEnd`),
  *   by `by`: `candidate`, the candidate's submission of a part, or `event`, the delivery's
- *   "expected event" (§2.5), an administration's end through the test's last part. A part whose
- *   time ran out ends by time whoever closes it (`#delivery.ts` PartRunOut). The end of the last
- *   part is the sitting's (`SittingEnd`). A move into a later part (`presentItem`,
- *   `answerTestItem`, `skipTestItem` with `next`) ends every part it leaves itself, at its instant:
- *   parts are one sequence (§5.98), with nothing between them. No part's end is ever stored
- *   ungraded ("Ended on a read"): each program that may end a part is written only inside a graded
- *   write (`#ledger/grading/writes.ts` endPartGradedOf, presentGradedOf, answerGradedOf), which
- *   closes what each end submits, grades it, and settles the sitting once its last part has ended.
+ *   "expected event" (§2.5), an administration's end through the test's last part. `by` is the
+ *   host's honest label, which no law confines: a candidate's click is sent as `candidate`, and
+ *   only the delivery's own end as `event`. A part with a `min-time` cannot be ended by the
+ *   candidate below it (`#delivery.ts` "Ended past its minimum", spec reading `min-time-floor`);
+ *   its clock counts to its last sign and an end is no sign, so an end sent as `candidate` at or
+ *   after `partClockOf`'s `unlockAt` is admitted only once a sign at or after `unlockAt` has
+ *   committed, and one at the projected run-out (`endsAt`) with no sign at or after it has not run
+ *   out, refused where the part's `min-time` is its `max-time`: the host sends a beacon at or after
+ *   the instant first, or the end at run-out as the delivery's `event`. A part whose time ran out
+ *   ends by time whoever closes it (`#delivery.ts` PartRunOut). The end of the last part is the
+ *   sitting's (`SittingEnd`). A move into a later part (`presentItem`, `answerTestItem`,
+ *   `skipTestItem` with `next`) ends every part it leaves itself, at its instant: parts are one
+ *   sequence (§5.98), with nothing between them. No part's end is ever stored ungraded ("Ended on a
+ *   read"): each program that may end a part is written only inside a graded write
+ *   (`#ledger/grading/writes.ts` endPartGradedOf, presentGradedOf, answerGradedOf), which closes
+ *   what each end submits, grades it, and settles the sitting once its last part has ended.
  *
  * `sittings` is the relation parameter every builder but the take reads
  * (`#ledger/sitting-queries.ts` sittingHeading), which the application binds once per program to

@@ -23,20 +23,21 @@
  *   test and its parts, never on a section, and prints no variable in one (reading
  *   `test-rubric-on-entry`: the candidate's are shown on entering their structure,
  *   `#ledger/served-item.ts` openTestRubrics), holds no test feedback, stylesheet or template
- *   default, times only with a positive `max-time` (no `min-time`), on a test's parts or on the
- *   root of a test of one part (spec readings `root-limit-multi-part`, `max-time-zero`), and refers
- *   to no adaptive item and no item with template processing (whose template values the take would
- *   draw: §2.7.3, "Template processing consists of one or more TemplateRules that are followed by
- *   the cloning engine or delivery system in order to assign values to the template variables"),
- *   and no item that holds a `qti-upload-interaction` or declares a variable of base-type `file`:
- *   this runtime's page posts no file and AlphaTest's served tests hold none, so no file value
- *   reaches a delivered session (authoring still admits them). Every other valid test is content
- *   pantry admits and this runtime does not open: "Delivered shape" holds every sitting's test to a
- *   key of DeliveredTest, which the sealed Package stores at publication, so no test is ever
- *   delivered half to its rules and no write of a sitting re-derives its test's clauses. Each
- *   construct it leaves out has no form in AlphaTest's 2,825 served tests
- *   (`qti-port/registry/tests.md`, T-ABSENT and T-FORM-01; 0 of 2,825 refused, QP-CONVERTER's
- *   count), and each is lifted by the runtime that delivers it.
+ *   default, times only with a positive `max-time`, and a `min-time` at most {@link longestMaxTime}
+ *   and at most its scope's `max-time`, on a test's parts or on the root of a test of one part
+ *   (spec readings `root-limit-multi-part`, `max-time-zero`, `min-time-floor`), and refers to no
+ *   adaptive item and no item with template processing (whose template values the take would draw:
+ *   §2.7.3, "Template processing consists of one or more TemplateRules that are followed by the
+ *   cloning engine or delivery system in order to assign values to the template variables"), and no
+ *   item that holds a `qti-upload-interaction` or declares a variable of base-type `file`: this
+ *   runtime's page posts no file and AlphaTest's served tests hold none, so no file value reaches a
+ *   delivered session (authoring still admits them). Every other valid test is content pantry
+ *   admits and this runtime does not open: "Delivered shape" holds every sitting's test to a key of
+ *   DeliveredTest, which the sealed Package stores at publication, so no test is ever delivered
+ *   half to its rules and no write of a sitting re-derives its test's clauses. Each construct it
+ *   leaves out has no form in AlphaTest's 2,825 served tests (`qti-port/registry/tests.md`,
+ *   T-ABSENT and T-FORM-01; 0 of 2,825 refused, QP-CONVERTER's count), and each is lifted by the
+ *   runtime that delivers it.
  * - The laws of a sitting's candidate sessions and parts: nothing of the sitting follows its end (its
  *   last part's, `SittingEnd`), its end falls in an open candidate session, every presentation
  *   falls in its candidate session, and a linear part's presentations never go back (Table
@@ -237,12 +238,14 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     ItemMode,
     MaxAttempts,
     MaxTime,
+    MinTime,
     MemberPlace,
     NavigationMode,
     Node,
     PartBudget,
     PartClock,
     PartEnd,
+    PartEndBy,
     PartStretch,
     PartUnlimited,
     ResponseSnapshot,
@@ -264,7 +267,9 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
 
   /**
    * The test documents this runtime does not deliver, by their document: one holds an element of
-   * {@link undeliveredKinds}, a time limit on a section or item ref, a `min-time`, a time limit on
+   * {@link undeliveredKinds}, a time limit on a section or item ref, a `min-time` past
+   * {@link longestMaxTime} or past its scope's `max-time` (a minimum no candidate standard time
+   * could reach), a time limit on
    * the root of a test of more than one part (spec reading `root-limit-multi-part`: a root limit
    * would cap the total its parts' extended limits add to), a `max-time` of 0 (spec reading
    * `max-time-zero`) or past {@link longestMaxTime}, an item ref to an adaptive item, to one with
@@ -355,11 +360,25 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
         .find({ package: pkg, path });
     })
     .rule((r) => {
-      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
+      const { package: pkg, path, scope: start } = g.v(TimingScope, "undeliveredMinimumScope");
+      const { seconds } = g.v(MinTime, "undeliveredMinimum");
 
       return r
-        .match(TestRoot, { package: pkg, path })
-        .match(Attribute, { kind: "qti-time-limits", name: "min-time", package: pkg, path })
+        .match(TimingScope, { package: pkg, path, scope: start })
+        .match(MinTime, { package: pkg, path, scope: start, seconds })
+        .where(r.gt(seconds, longestMaxTime))
+        .find({ package: pkg, path });
+    })
+    .rule((r) => {
+      const { package: pkg, path, scope: start } = g.v(TimingScope, "undeliveredOverScope");
+      const { seconds: minimum } = g.v(MinTime, "undeliveredOverMinimum");
+      const { seconds: maximum } = g.v(MaxTime, "undeliveredOverMaximum");
+
+      return r
+        .match(TimingScope, { package: pkg, path, scope: start })
+        .match(MinTime, { package: pkg, path, scope: start, seconds: minimum })
+        .match(MaxTime, { package: pkg, path, scope: start, seconds: maximum })
+        .where(r.gt(minimum, maximum))
         .find({ package: pkg, path });
     })
     .rule((r) => {
@@ -760,6 +779,61 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
   });
 
   const TimedSittingPart = g.derived("TimedSittingPart", timedSittingParts);
+
+  /**
+   * Each part of a test with a minimum time, by its place, with the `min-time` that bounds it, in
+   * seconds, as {@link timedParts} reads `max-time`: its own, or its test's where the test has one
+   * part ("This is the minimum duration, in seconds, allocated to the test", Table 7.40.1). A
+   * part's minimum is the standard time, never scaled: a candidate's additional testing time
+   * extends the maximum alone (AfA PNP 3.0 Table 4.1.20; spec reading `min-time-floor`).
+   */
+  const minimumParts = g
+    .query(ledger)
+    .rule((r) => {
+      const { package: pkg, path, start: part } = g.v(TestPart, "ownMinimumPart");
+      const { seconds } = g.v(MinTime, "ownMinimum");
+
+      return r
+        .match(TestPart, { package: pkg, path, start: part })
+        .match(MinTime, { package: pkg, path, scope: part, seconds })
+        .find({ package: pkg, part, path, seconds });
+    })
+    .rule((r) => {
+      const { package: pkg, path, start: part } = g.v(TestPart, "rootMinimumPart");
+      const { start: root } = g.v(TestRoot, "rootMinimumTest");
+      const { seconds } = g.v(MinTime, "rootMinimum");
+
+      return r
+        .match(TestPart, { package: pkg, path, start: part })
+        .match(TestRoot, { package: pkg, path, start: root })
+        .match(MinTime, { package: pkg, path, scope: root, seconds })
+        .find({ package: pkg, part, path, seconds });
+    });
+
+  /**
+   * PartMinimum: each sitting's part with a minimum time, in microseconds, its `min-time` exactly
+   * ({@link minimumParts}), its own or, in a test of one part, its test's, one of the two, since a
+   * delivered test states time limits on its root or on its part, never both: the counted time
+   * below which the candidate cannot end the part ("Ended past its minimum"). Its rows are keyed by
+   * the part, which the fold proves (grizzle keys a derived relation by what its definition proves,
+   * and a union of the two scopes proves none), each folding the one `min-time` its part has.
+   */
+  const sittingMinimums = g.query(ledger).rule((r) => {
+    const { child, stage, package: pkg, path } = g.v(TestSession, "minimumSitting");
+    const { part, seconds } = g.v(minimumParts, "minimumPart");
+
+    return r
+      .match(TestSession, { child, package: pkg, path, stage })
+      .match(minimumParts, { package: pkg, part, path, seconds })
+      .find({
+        child,
+        micros: r.max(g.Num.mul(g.Num.numeric(seconds), 1_000_000n)),
+        part,
+        stage,
+      });
+  });
+
+  const PartMinimum = g.derived("PartMinimum", sittingMinimums);
 
   /**
    * Each sitting's part the application stated an allowance of: its applied limit (`PartBudget`)
@@ -1375,6 +1449,68 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
             part,
             stage,
             start,
+          });
+      }),
+  );
+
+  /**
+   * Each part the candidate ended (`PartEnd.by` candidate, their submission or a move out of it)
+   * that has a minimum time ({@link PartMinimum}): its counted time at the end, its clock's banked
+   * time and its current stretch's credit, or none where it has no clock, beside its minimum.
+   * "Ended past its minimum" holds the counted time at or above it: "This is the minimum duration,
+   * in seconds, allocated to the test" (Table 7.40.1), so the candidate cannot leave the part
+   * sooner (spec reading `min-time-floor`). An end by the delivery's expected event, an
+   * administration's, is not bound by it, and an end by time meets it: a delivered minimum is at
+   * most its `max-time`, which the applied limit is never below, so a part whose time ran out has
+   * counted its minimum. It reads `PartMinimum`'s stored table, the query its definition imports. A
+   * clock only grows after its part's end, so a law the end met holds after it. Keyed probes.
+   */
+  const MinimumEnd = g.derived(
+    "MinimumEnd",
+    g
+      .query(ledger)
+      .rule((r) => {
+        const { child, stage, part } = g.v(PartEnd, "minimumEnd");
+        const { micros } = g.v(sittingMinimums, "minimumOfEnd");
+        const { banked, during } = g.v(PartClock, "minimumClock");
+
+        return r
+          .match(PartEnd, { by: PartEndBy.handle("candidate"), child, part, stage })
+          .match(sittingMinimums, { child, micros, part, stage })
+          .match(PartClock, { banked, child, during, part, stage })
+          .find({
+            child,
+            counted: g.Num.add(
+              g.Type.base(banked),
+              g.Num.numeric(
+                g.Num.sub(
+                  g.Num.sub(
+                    g.Type.base(g.Range.upper(during, Moment)),
+                    g.Type.base(g.Range.lower(during, Moment)),
+                  ),
+                  1n,
+                ),
+              ),
+            ),
+            micros,
+            part,
+            stage,
+          });
+      })
+      .rule((r) => {
+        const { child, stage, part } = g.v(PartEnd, "minimumUnclockedEnd");
+        const { micros } = g.v(sittingMinimums, "minimumOfUnclockedEnd");
+
+        return r
+          .match(PartEnd, { by: PartEndBy.handle("candidate"), child, part, stage })
+          .match(sittingMinimums, { child, micros, part, stage })
+          .where(r.not(PartClock, { child, part, stage }))
+          .find({
+            child,
+            counted: g.Num.numeric(g.Type.literal(g.int8, 0n)),
+            micros,
+            part,
+            stage,
           });
       }),
   );
@@ -2145,6 +2281,8 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     ClockNext,
     UnclockedOpen,
     UnclockedEnded,
+    PartMinimum,
+    MinimumEnd,
     BankedBudget,
     PartRange,
     TimedPresentation,
@@ -2309,6 +2447,10 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     named(
       "Banked time",
       g.check("Clock_banked", ClockStep, (s) => s.eq(s.banked, s.reached)),
+    ),
+    named(
+      "Ended past its minimum",
+      g.check("Ended_past_its_minimum", MinimumEnd, (m) => m.ge(m.counted, m.micros)),
     ),
     named(
       "Rolled below its budget",

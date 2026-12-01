@@ -6843,3 +6843,28 @@ C2: the oracle's own reader.)
      a test that states `max-time="0"` on its root or a part (`DeliveredTest`). A `max-time` in `xs:duration` form
      (`PT20M`) is no `NonNegativeDouble` and is refused at import. This binds pantry and the ledger. This is not a case
      of documents in conflict. (Stated 2026-11-30 by lane ISEE-PARTS, car 1.)
+
+297. [`min-time-floor`] **While a part's counted time is below its `min-time`, the candidate cannot end it; its time
+     running out, or the delivery's expected event, still ends it, and additional testing time never scales it.** The
+     information model says of `min-time`: "This is the minimum duration, in seconds, allocated to the test" (Table
+     7.40.1, TimeLimits), and of a section's or an item's that "Minimum times are applicable to qti-assessment-sections
+     and qti-assessment-items only when linear navigation mode is in effect"; this runtime delivers time limits on a
+     test's parts and on the root of a test of one part only (reading `root-limit-multi-part`). The part's time is its
+     clock's (reading `part-time-on-screen`), so a part with a `min-time` is one the candidate cannot leave, by their
+     submission or by moving on, until that clock has counted its minimum ("Ended past its minimum", `MinimumEnd`), and
+     `partClockOf` gives the instant it will (`unlockAt`). Bjorn ruled it so, D4 = A (ISEE-BUILD, 2026-12-01): "while a
+     part's counted time is below min-time, the candidate cannot end it; max-time expiry or staff still end it. Extra
+     time scales max-time only." So an end by the delivery's expected event (`PartEnd.by` event, an administration's) is
+     not bound, and the minimum is the `min-time` as written, never extended by AfA PNP 3.0's additional testing time,
+     which "the user will be allowed" as more time, not more required (Table 4.1.20). A `min-time` past its scope's
+     `max-time` is a minimum no standard time reaches, so this runtime does not deliver it (refuse, never default): with
+     the minimum at most the `max-time` and the applied limit never below it, a part whose time ran out has counted its
+     minimum, and the end by time meets the law with no exception of its own. An end names who sends it (`by`), the
+     host's honest label, which no law confines: a candidate's click is sent as the candidate's, and only the delivery's
+     own end as its event. The clock counts to the last sign and an end is no sign, so `partClockOf`'s `unlockAt` and
+     `endsAt` are projections: an end the host sends as the candidate's at or after `unlockAt` is admitted only once a
+     sign at or after that instant has committed, and refused while the last sign lies before it; so is one sent as the
+     candidate's at the projected run-out where the part's `min-time` is its `max-time`. The host sends a beacon at or
+     after the instant first, or sends the end at run-out as the delivery's event. This binds the ledger and every
+     delivery over it. This is not a case of documents in conflict. (Stated 2026-12-01 by lane ISEE-PARTS, car 4, under
+     ISEE-BUILD's ruling D4 = A.)

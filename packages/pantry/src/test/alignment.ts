@@ -790,6 +790,11 @@ const readingEntries = {
       "`@qti-pie/processing`'s `qti-min` and `qti-max`, NULL of a NaN operand (`src/operators/arithmetic.ts`); pantry runs no processing",
     status: "G",
   },
+  "min-time-floor": {
+    owner:
+      "the ledger's \"Ended past its minimum\" (`MinimumEnd`, `PartMinimum`, `@qti-pie/ledger/delivery.ts`): a candidate's end of a part below its min-time is refused; `partClockOf`'s `unlockAt`",
+    status: "G",
+  },
   "namespace-declaration-value": {
     owner:
       "crust's namespace pass (`packages/crust/src/namespaces.ts` `bindingViolation`, `namespacesVersionOf`) over `packages/crust/src/uri.ts` (`uriReference`, RFC 3986's URI-reference, which pantry's `NamespaceUri` reads; `isNamespaceName`, RFC 3987's IRI-reference under Namespaces 1.1); held by `src/test/genetic-codec.test.ts`'s fixed seed N2",

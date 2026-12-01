@@ -974,6 +974,41 @@ const fractionSeconds = "1.0000005";
 const FRACTION_TEST = "fraction.xml";
 
 /**
+ * The `min-time` of {@link MIN_TEST}'s one part, in seconds: "the minimum duration, in seconds,
+ * allocated" (Table 7.40.1).
+ */
+const minimumSeconds = 3;
+
+/**
+ * A test of one untimed part with a minimum time of {@link minimumSeconds} on its root.
+ */
+const MIN_TEST = "minimum.xml";
+
+/**
+ * A test of one part with a `min-time` of 2 and a `max-time` of 4, the one a candidate's
+ * additional testing time scales, its minimum never.
+ */
+const MIN_MAX_TEST = "minimum-maximum.xml";
+
+/**
+ * A test of one part whose `min-time`, 5, is past its `max-time`, 4: a minimum no standard time
+ * reaches, which this runtime does not deliver.
+ */
+const MIN_OVER_TEST = "minimum-over.xml";
+
+/**
+ * A test of one part whose `min-time` is past {@link longestMaxTime}, not delivered.
+ */
+const MIN_LONG_TEST = "minimum-long.xml";
+
+/**
+ * The two-part test whose first part's `min-time` equals its `max-time`, 2 (a timed section's
+ * standard time as both, at the suite's scale), and whose second part has a `min-time` of 1 and no
+ * maximum.
+ */
+const PARTS_MIN_TEST = "parts-minimum.xml";
+
+/**
  * The timed tests' root `max-time`, in seconds: each is a test of one part, so its root's limit
  * times its part (§7.40).
  */
@@ -986,6 +1021,10 @@ const maxTimeSeconds = 10;
 const tests = [
   [UNTIMED_TEST, testXml("untimed", "")],
   [FRACTION_TEST, testXml("fraction", `<qti-time-limits max-time="${fractionSeconds}"/>`)],
+  [MIN_TEST, testXml("minimum", `<qti-time-limits min-time="${String(minimumSeconds)}"/>`)],
+  [MIN_MAX_TEST, testXml("minimum-maximum", '<qti-time-limits min-time="2" max-time="4"/>')],
+  [MIN_OVER_TEST, testXml("minimum-over", '<qti-time-limits min-time="5" max-time="4"/>')],
+  [MIN_LONG_TEST, testXml("minimum-long", '<qti-time-limits min-time="10000000000000"/>')],
   [TIMED_TEST, testXml("timed", `<qti-time-limits max-time="${String(maxTimeSeconds)}"/>`)],
   [
     LATE_TEST,
@@ -1017,6 +1056,7 @@ const manifest = `<?xml version="1.0" encoding="UTF-8"?>
   ROOT_PARTS_TEST,
   PARTS_MIXED_LATE_TEST,
   PARTS_ZERO_TEST,
+  PARTS_MIN_TEST,
 ]
   .map((path) =>
     testResource(
@@ -1111,6 +1151,14 @@ const documents: ReadonlyMap<string, string> = new Map([
       first: `<qti-time-limits max-time="${String(firstPartSeconds)}" allow-late-submission="true"/>`,
       root: "",
       second: `<qti-time-limits max-time="${String(secondPartSeconds)}"/>`,
+    }),
+  ],
+  [
+    PARTS_MIN_TEST,
+    partsTestXmlOf("parts-minimum", ["nonlinear", "simultaneous"], {
+      first: '<qti-time-limits min-time="2" max-time="2"/>',
+      root: "",
+      second: '<qti-time-limits min-time="1"/>',
     }),
   ],
   [
@@ -5766,6 +5814,301 @@ const holdClockEdges = Effect.gen(function* clockEdges() {
 });
 
 /**
+ * A part's minimum time (reading `min-time-floor`, Table 7.40.1, D4 = A), each on the moved clock
+ * over the one-part test with a `min-time` of {@link minimumSeconds} ({@link MIN_TEST}):
+ *
+ * - **The refusal and the unlock**: on screen from the entry, a beacon a second apart, the
+ *   candidate's end two and a half seconds in is refused ("Ended past its minimum"), and the part's
+ *   clock reads its unlock at the entry and the minimum (`unlockAt`); a beacon past it, and the
+ *   candidate's end is admitted.
+ * - **An expected event's end**: the delivery's end of the sitting a second in, below the minimum, is
+ *   admitted: the minimum binds the candidate alone.
+ * - **An end at the minimum exactly** is admitted: the counted time at or above it.
+ * - **An unlock past banked time**: paused and resumed, the clock's earlier stretch banked, the
+ *   unlock is the resumption and what the minimum has left past the banked time, and the row gives
+ *   the part's `minimum`.
+ * - **A minimum never scaled**: a part of `min-time` 2 and `max-time` 4 taken with its limit doubled
+ *   unlocks at 2 seconds, refuses an end before it and admits one at it.
+ * - **A test of parts** ({@link PARTS_MIN_TEST}, its first part's minimum its maximum): a move out of
+ *   the first part below its minimum and an end through the last part are refused; after the first
+ *   part's run-out, an end through the last part is still refused, its second part never entered
+ *   and so below its minimum, which only the rule of a part with no clock judges, and an end of the
+ *   first part is admitted, its end by time.
+ */
+const holdMinimum = Effect.gen(function* minimum() {
+  const second = oneSecond;
+  const floor = BigInt(minimumSeconds) * second;
+
+  {
+    const name = "the refusal and the unlock";
+    const { at, began, db, presence, programs, sitting } = yield* enteredTimed(
+      MIN_TEST,
+      "user_ledgermin_unlock",
+      {},
+      MEMBER,
+    );
+    yield* beaconsBetween(sitting, began + second, began + 2n * second + 1n);
+    const unlock = yield* db.workload.partClocksOf.once({ facts: {}, params: sitting });
+    assert.deepStrictEqual<unknown>(
+      Arr.fromIterable(unlock)
+        .flatMap((row) => Arr.fromIterable(row.parts))
+        .map((row) => Option.map(row.unlockAt, (reached) => String(reached.at))),
+      [Option.some(String(began + floor))],
+      `${name}: the part unlocks at its entry and its minimum`,
+    );
+    const early = yield* Effect.result(
+      at(
+        began + 2n * second + 5n * tenth,
+        movedEndPart(db, programs, { ...sitting, by: "candidate", part: "part" }),
+      ),
+    );
+    assert.isTrue(
+      Result.isFailure(early) &&
+        early.failure._tag === "refused" &&
+        refusedLawsOf(early.failure.refused).some(
+          ({ law }) => law.kind === "check" && law.name === "Ended_past_its_minimum",
+        ),
+      `${name}: the candidate's end below the minimum refused, got ${Formatter.format(early)}`,
+    );
+    const past = yield* at(
+      began + floor + second,
+      presence.workload.beaconTest.once({ facts: {}, params: sitting }),
+    );
+    assert.strictEqual(past._tag, "accepted", `${name}: a beacon past the minimum`);
+    const ended = yield* at(
+      began + floor + second + 1n,
+      movedEndPart(db, programs, { ...sitting, by: "candidate", part: "part" }),
+    );
+    assert.strictEqual(ended._tag, "accepted", `${name}: the candidate's end past the minimum`);
+  }
+
+  {
+    const name = "an expected event's end";
+    const { at, began, db, programs, sitting } = yield* enteredTimed(
+      MIN_TEST,
+      "user_ledgermin_event",
+      {},
+      MEMBER,
+    );
+    const ended = yield* at(
+      began + second,
+      movedEndPart(db, programs, { ...sitting, by: "event", part: "part" }),
+    );
+    assert.strictEqual(ended._tag, "accepted", `${name}: the delivery's end below the minimum`);
+  }
+
+  {
+    const name = "an end at its minimum exactly";
+    const { at, began, db, presence, programs, sitting } = yield* enteredTimed(
+      MIN_TEST,
+      "user_ledgermin_exact",
+      {},
+      MEMBER,
+    );
+    const beaconed = yield* at(
+      began + floor,
+      presence.workload.beaconTest.once({ facts: {}, params: sitting }),
+    );
+    assert.strictEqual(beaconed._tag, "accepted", `${name}: a beacon the grace after the entry`);
+    const ended = yield* at(
+      began + floor + 1n,
+      movedEndPart(db, programs, { ...sitting, by: "candidate", part: "part" }),
+    );
+    assert.strictEqual(ended._tag, "accepted", `${name}: counted its minimum exactly, admitted`);
+  }
+
+  {
+    const name = "an unlock past banked time";
+    const { at, began, db, presence, sitting } = yield* enteredTimed(
+      MIN_TEST,
+      "user_ledgermin_banked",
+      {},
+      MEMBER,
+    );
+    yield* beaconsBetween(sitting, began + second, began + second + 1n);
+    const pausedAt = began + 15n * tenth;
+    const paused = yield* at(
+      pausedAt,
+      presence.workload.pauseTest.once({ facts: {}, params: sitting }),
+    );
+    assert.strictEqual(paused._tag, "accepted", `${name}: the pause`);
+    const back = began + 5n * second;
+    const resumed = yield* at(
+      back,
+      db.workload.resumeTest.once({ facts: {}, params: { ...sitting, item: MEMBER } }),
+    );
+    assert.strictEqual(resumed._tag, "accepted", `${name}: the resumption`);
+    assert.deepStrictEqual<unknown>(
+      Arr.fromIterable(yield* db.workload.partClocksOf.once({ facts: {}, params: sitting }))
+        .flatMap((row) => Arr.fromIterable(row.parts))
+        .map((row) => ({
+          minimum: Option.map(row.minimum, (held) => String(held.micros)),
+          unlockAt: Option.map(row.unlockAt, (reached) => String(reached.at)),
+        })),
+      [
+        {
+          minimum: Option.some(String(floor)),
+          unlockAt: Option.some(String(back + floor - (pausedAt - began))),
+        },
+      ],
+      `${name}: the unlock is the resumption and what the minimum has left past the banked time`,
+    );
+  }
+
+  {
+    const name = "a minimum never scaled";
+    const { at, began, db, presence, programs, sitting } = yield* enteredTimed(
+      MIN_MAX_TEST,
+      "user_ledgermin_scaled",
+      {
+        part: allowanceAt(
+          4,
+          Option.some<TestingTimeAllowance>({ _tag: "time-multiplier", multiplier: 2 }),
+        ),
+      },
+      MEMBER,
+    );
+    const least = 2n * second;
+    assert.deepStrictEqual<unknown>(
+      Arr.fromIterable(yield* db.workload.partClocksOf.once({ facts: {}, params: sitting }))
+        .flatMap((row) => Arr.fromIterable(row.parts))
+        .map((row) => ({
+          budget: Option.map(row.budget, (budget) => String(budget.micros)),
+          minimum: Option.map(row.minimum, (held) => String(held.micros)),
+          unlockAt: Option.map(row.unlockAt, (reached) => String(reached.at)),
+        })),
+      [
+        {
+          budget: Option.some(String(8n * second)),
+          minimum: Option.some(String(least)),
+          unlockAt: Option.some(String(began + least)),
+        },
+      ],
+      `${name}: the limit doubled, the minimum its min-time`,
+    );
+    yield* beaconsBetween(sitting, began + second, began + second + 1n);
+    const early = yield* Effect.result(
+      at(
+        began + 15n * tenth,
+        movedEndPart(db, programs, { ...sitting, by: "candidate", part: "part" }),
+      ),
+    );
+    assert.isTrue(
+      Result.isFailure(early) &&
+        early.failure._tag === "refused" &&
+        refusedLawsOf(early.failure.refused).some(
+          ({ law }) => law.kind === "check" && law.name === "Ended_past_its_minimum",
+        ),
+      `${name}: an end below the minimum refused, got ${Formatter.format(early)}`,
+    );
+    const beaconed = yield* at(
+      began + least,
+      presence.workload.beaconTest.once({ facts: {}, params: sitting }),
+    );
+    assert.strictEqual(beaconed._tag, "accepted", `${name}: a beacon at the minimum`);
+    const ended = yield* at(
+      began + least + 1n,
+      movedEndPart(db, programs, { ...sitting, by: "candidate", part: "part" }),
+    );
+    assert.strictEqual(ended._tag, "accepted", `${name}: the end at the minimum, not the doubled`);
+  }
+
+  const partsAllowance = { first: allowanceAt(2, Option.none()) };
+
+  {
+    const name = "a move out of a part below its minimum";
+    const { at, began, db, presence, programs, sitting } = yield* enteredTimed(
+      PARTS_MIN_TEST,
+      "user_ledgermin_cross",
+      partsAllowance,
+      "part-a",
+    );
+    const beaconed = yield* at(
+      began + second,
+      presence.workload.beaconTest.once({ facts: {}, params: sitting }),
+    );
+    assert.strictEqual(beaconed._tag, "accepted", `${name}: a beacon`);
+    const crossed = yield* Effect.result(
+      at(began + 15n * tenth, movedPresent(db, programs, { ...sitting, item: "part-c" })),
+    );
+    assert.isTrue(
+      Result.isFailure(crossed) &&
+        crossed.failure._tag === "refused" &&
+        refusedLawsOf(crossed.failure.refused).some(
+          ({ law }) => law.kind === "check" && law.name === "Ended_past_its_minimum",
+        ),
+      `${name}: refused by Ended_past_its_minimum, got ${Formatter.format(crossed)}`,
+    );
+  }
+
+  {
+    const name = "an end through the last part below the minimums";
+    const { at, began, db, presence, programs, sitting } = yield* enteredTimed(
+      PARTS_MIN_TEST,
+      "user_ledgermin_through",
+      partsAllowance,
+      "part-a",
+    );
+    const beaconed = yield* at(
+      began + second,
+      presence.workload.beaconTest.once({ facts: {}, params: sitting }),
+    );
+    assert.strictEqual(beaconed._tag, "accepted", `${name}: a beacon`);
+    const ended = yield* Effect.result(
+      at(
+        began + 15n * tenth,
+        movedEndPart(db, programs, { ...sitting, by: "candidate", part: "second" }),
+      ),
+    );
+    assert.isTrue(
+      Result.isFailure(ended) &&
+        ended.failure._tag === "refused" &&
+        refusedLawsOf(ended.failure.refused).some(
+          ({ law }) => law.kind === "check" && law.name === "Ended_past_its_minimum",
+        ),
+      `${name}: refused by Ended_past_its_minimum, got ${Formatter.format(ended)}`,
+    );
+  }
+
+  {
+    const name = "an end after the run-out of a part whose minimum is its maximum";
+    const { at, began, db, programs, sitting } = yield* enteredTimed(
+      PARTS_MIN_TEST,
+      "user_ledgermin_runout",
+      partsAllowance,
+      "part-a",
+    );
+    yield* beaconsBetween(sitting, began + second, began + 4n * second + 1n);
+    const through = yield* Effect.result(
+      at(
+        began + 45n * tenth,
+        movedEndPart(db, programs, { ...sitting, by: "candidate", part: "second" }),
+      ),
+    );
+    assert.isTrue(
+      Result.isFailure(through) &&
+        through.failure._tag === "refused" &&
+        refusedLawsOf(through.failure.refused).some(
+          ({ law }) => law.kind === "check" && law.name === "Ended_past_its_minimum",
+        ),
+      `${name}: the candidate's end through the second part, the first's minimum met and the second unentered at 0 of its 1 s, refused by Ended_past_its_minimum, got ${Formatter.format(through)}`,
+    );
+    const ended = yield* at(
+      began + 45n * tenth,
+      movedEndPart(db, programs, { ...sitting, by: "candidate", part: "first" }),
+    );
+    assert.strictEqual(ended._tag, "accepted", `${name}: admitted`);
+    assert.deepStrictEqual<unknown>(
+      Arr.fromIterable(yield* db.workload.partClocksOf.once({ facts: {}, params: sitting }))
+        .flatMap((row) => Arr.fromIterable(row.parts))
+        .map((row) => Arr.fromIterable(row.endedBy).map((by) => by.by)),
+      [["time"], []],
+      `${name}: the first part ended by time`,
+    );
+  }
+});
+
+/**
  * Each law of the part clock and its limit, witnessed refusing a write that breaks it, each held
  * to the one check that refuses it by its name, so a mutant that drops the check fails here:
  *
@@ -6644,21 +6987,22 @@ const clockHistoryOf = (child: string, place: HistoryPlace) =>
   );
 
 /**
- * A sitting of the two-part timed test entered at `entry`, a beacon a second later and ended by
- * the delivery's event through its last part a second after that: an ended sitting of one window,
- * on a session of its own.
+ * A sitting of a two-part test entered at `entry`, a beacon a second later and ended by the
+ * delivery's event through its last part a second after that: an ended sitting of one window, on
+ * a session of its own.
  *
  * @param child - The sitting's child.
  * @param stage - Its key.
  * @param entry - The instant of its entry.
+ * @param test - The test and its allowances.
  */
-const endedSittingOf = (child: string, stage: bigint, entry: bigint) =>
+const endedSittingOf = (child: string, stage: bigint, entry: bigint, test: HistoryTest) =>
   onOwnSession(
     Effect.gen(function* ended() {
       const { at, db, presence } = yield* clockedDb;
       const programs = programsOfPackage(yield* suiteRead);
       const sitting = { child, stage: toSittingKey(stage) };
-      const taken = yield* takeTimedOf(timedHistory.path, sitting, timedHistory.allowances);
+      const taken = yield* takeTimedOf(test.path, sitting, test.allowances);
       assert.strictEqual(taken._tag, "accepted", `${child} ${String(stage)}: the sitting`);
       const entered = yield* at(
         entry,
@@ -6833,6 +7177,7 @@ const holdClockBudget = Effect.gen(function* clockBudget() {
       "user_ledgerbudget_many",
       BigInt(stage),
       clockStart + BigInt(stage) * 10n * oneSecond,
+      timedHistory,
     );
   }
   const many = yield* clockHistoryOf(
@@ -6899,6 +7244,90 @@ const holdClockBudget = Effect.gen(function* clockBudget() {
     largePlans.flatMap((plan) => wholeReadsOf(plan.plan)),
     [],
     "the beacon reads no sitting relation whole at fifty stretches a part",
+  );
+});
+
+/**
+ * The two-part test with min-times ({@link PARTS_MIN_TEST}), its first part unlimited, so a
+ * history of two stretches or more a part meets each part's minimum.
+ */
+const minimumHistory: HistoryTest = {
+  allowances: { first: allowanceAt(2, Option.some({ _tag: "unlimited" })) },
+  path: PARTS_MIN_TEST,
+};
+
+/**
+ * The end write's budget on a test with min-times ({@link minimumHistory}), on the budget's copy
+ * ({@link holdClockBudget}'s): the candidate's end through the last part, its clocked read, its
+ * grade and its COMMIT's laws among them, "Ended past its minimum" over each part's clock and
+ * minimum (`MinimumEnd`, `PartMinimum`, each a stored table kept by key), on a session of its
+ * own, reads no more tuples of the database's tables at about a hundred windows, nor for a child
+ * with twenty earlier ended sittings of the min-time test, each with its own minimums, than at
+ * five windows (`callTuplesOf`), so the minimum's law reads each part by key, never the sitting's
+ * windows nor the child's other sittings and their minimums. The five-window history is the first
+ * of the min-time test on the copy, measured before the others, after the clock budget's
+ * histories of the timed test, which both sides of each comparison see alike. PostgreSQL's own
+ * count, the bound the call's own count at the five-window history.
+ */
+const holdMinimumBudget = Effect.gen(function* minimumBudget() {
+  const endOf = (history: Effect.Success<ReturnType<typeof clockHistoryOf>>) =>
+    callTuplesOf(
+      "clock_budget",
+      onOwnSession(
+        Effect.gen(function* ended() {
+          const { at, db } = yield* clockedDb;
+          const outcome = yield* at(
+            history.now + oneSecond,
+            movedEndPart(db, history.programs, {
+              ...history.sitting,
+              by: "candidate",
+              part: "second",
+            }),
+          );
+          assert.strictEqual(
+            outcome._tag,
+            "accepted",
+            `${history.sitting.child}: the candidate's end through the last part, each minimum met`,
+          );
+        }),
+      ),
+    );
+  const place = (stage: bigint, entry: bigint, stretches: number): HistoryPlace => ({
+    entry,
+    stage,
+    stretches,
+    test: minimumHistory,
+  });
+  const small = yield* endOf(
+    yield* clockHistoryOf("user_ledgerminbudget_small", place(1n, clockStart + oneSecond, 2)),
+  );
+  const large = yield* endOf(
+    yield* clockHistoryOf("user_ledgerminbudget_large", place(1n, clockStart + oneSecond, 50)),
+  );
+  const earlier = 20;
+  for (let stage = 1; stage <= earlier; stage += 1) {
+    yield* endedSittingOf(
+      "user_ledgerminbudget_many",
+      BigInt(stage),
+      clockStart + BigInt(stage) * 10n * oneSecond,
+      minimumHistory,
+    );
+  }
+  const many = yield* endOf(
+    yield* clockHistoryOf(
+      "user_ledgerminbudget_many",
+      place(BigInt(earlier + 1), clockStart + BigInt(earlier + 2) * 10n * oneSecond, 2),
+    ),
+  );
+  assert.isAtMost(
+    Number(large),
+    Number(small),
+    `the end write on a test with min-times, its whole transaction, reads ${String(large)} tuples at about a hundred windows, ${String(small)} at five`,
+  );
+  assert.isAtMost(
+    Number(many),
+    Number(small),
+    `the end write on a test with min-times reads ${String(many)} tuples for a child with ${String(earlier)} earlier sittings, ${String(small)} for one with none`,
   );
 });
 
@@ -9138,6 +9567,15 @@ describe.skipIf(Option.isNone(lease))(
         );
 
         it.effect(
+          "refuses the candidate's end of a part below its min-time, unlocks it once the clock reaches the minimum, and admits an expected event's end below it",
+          () =>
+            Effect.gen(function* holdEveryMinimum() {
+              yield* Effect.scoped(published);
+              yield* onMovedClock(holdMinimum);
+            }).pipe(Effect.orDie),
+        );
+
+        it.effect(
           "refuses each write that breaks one law of the part clock or its limit, so no law stands unwitnessed",
           () =>
             Effect.gen(function* holdEveryClockLaw() {
@@ -10185,6 +10623,11 @@ describe.skipIf(Option.isNone(lease))(
                   TIMED_TEST,
                   ZERO_TEST,
                   PARTS_ZERO_TEST,
+                  MIN_TEST,
+                  MIN_MAX_TEST,
+                  MIN_OVER_TEST,
+                  MIN_LONG_TEST,
+                  PARTS_MIN_TEST,
                 ].map((path) => [path, delivered.has(path)]),
                 [
                   [PARTS_TIMED_TEST, true],
@@ -10193,8 +10636,13 @@ describe.skipIf(Option.isNone(lease))(
                   [TIMED_TEST, true],
                   [ZERO_TEST, false],
                   [PARTS_ZERO_TEST, false],
+                  [MIN_TEST, true],
+                  [MIN_MAX_TEST, true],
+                  [MIN_OVER_TEST, false],
+                  [MIN_LONG_TEST, false],
+                  [PARTS_MIN_TEST, true],
                 ],
-                "a multi-part test's limits stand on its parts (Table 7.40, 'Parents: ... TestPart'), so one timed on each part is delivered and one timed at its root is not (spec reading root-limit-multi-part); a one-part test's root limit times its part (§7.40); and a max-time of 0, a limit of no time, on its root or a part, is not delivered (spec reading max-time-zero)",
+                "a multi-part test's limits stand on its parts (Table 7.40, 'Parents: ... TestPart'), so one timed on each part is delivered and one timed at its root is not (spec reading root-limit-multi-part); a one-part test's root limit times its part (§7.40); and a max-time of 0, a limit of no time, on its root or a part, is not delivered (spec reading max-time-zero), and a min-time is, but past its scope's max-time or longestMaxTime (spec reading min-time-floor)",
               );
               yield* servedPair;
 
@@ -10250,6 +10698,15 @@ describe.skipIf(Option.isNone(lease))(
           Effect.gen(function* holdTheClockBudget() {
             yield* onSuiteSession(Effect.scoped(published));
             yield* holdClockBudget;
+          }).pipe(Effect.orDie),
+      );
+
+      it.effect(
+        "ends a part of a test with min-times in the same tuples, however long its history, however many earlier sittings",
+        () =>
+          Effect.gen(function* holdTheMinimumBudget() {
+            yield* onSuiteSession(Effect.scoped(published));
+            yield* holdMinimumBudget;
           }).pipe(Effect.orDie),
       );
     });

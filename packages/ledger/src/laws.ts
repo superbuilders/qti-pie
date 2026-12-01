@@ -122,6 +122,9 @@ export const ledgerLaws = {
   "Ended part never saved": {
     source: `${info}#DataCharacteristic_ItemBody (§5.79: in the closed state 'the interactions must be disabled so as to prevent the candidate from setting or updating the values of the associated response variables'): every response snapshot of a member of a part is at or before its part's end, the close's own attempt stamped with it (src/part-ends.ts PartSnapshot)`,
   },
+  "Ended past its minimum": {
+    source: `${info}#DerivedCharacteristic_TimeLimits.Attr_min-time (Table 7.40.1: 'This is the minimum duration, in seconds, allocated to the test'; Bjorn's D4 = A, 2026-12-01): the candidate ends a part with a min-time only once its counted time reaches it, a minimum at most its max-time, so an end by time meets it; an expected event's end is not bound (src/delivery.ts MinimumEnd, PartMinimum)`,
+  },
   "Ends in turn": {
     source: `${info}#DataCharacteristic_Ordering (§5.98: 'The sequence starts with the first item of the first section of the first test part and continues through to the last item of the last section of the last test part. This sequence is constant throughout the test.'): a part's end has the end of the part before it, a forced end writing every remaining part's at one instant (src/part-ends.ts EndedPrior)`,
   },
