@@ -7,7 +7,8 @@
  * the body places it, then `after`, with a play control beside each part that names a pre-recorded
  * read-aloud card.
  *
- * - **A block interaction, a child of the body.** `before` and `after` are the body around it.
+ * - **A block interaction, a child of the body.** `before` and `after` are the body around it, the
+ *   body's one interaction.
  * - **Text entries.** A text entry stands inside a paragraph (an inline interaction), so for a body
  *   whose interactions are all text entries `inline` is the body's own blocks that hold them, from
  *   the first to the last, as authored: the interaction renders those, and the flow the blocks
@@ -17,13 +18,25 @@
  *   that block as authored with the interaction's element replaced by {@link interactionSlot}: a
  *   host draws the holder and the interaction in its slot, where the body places it.
  *
- * Offsets, not a DOM: every part is the item's markup as authored, so a host shows the very bytes
- * the author wrote. `spoken` maps each read-aloud card the parts name to its recording.
+ * **One reading of the markup.** Every reader here walks one token stream ({@link tokensOf}): tags,
+ * each name read once without its namespace prefix as well as as written, and CDATA sections; a
+ * comment, a processing instruction or a declaration is passed over by every reader alike, so no
+ * reader sees a tag a comment holds. The walk is one pass, linear in the markup: each token is
+ * found from the last one's end, a quoted value never holds `<` (XML 1.0's AttValue), so a broken
+ * tag costs only the text up to the next `<`, and a comment, section or instruction that never ends
+ * ends the read. A character reference that names no XML character makes the item ill-formed: it
+ * has no flow, and no reader throws.
+ *
+ * Offsets, not a DOM: every part is the item's markup as authored, the space around it trimmed, so
+ * a host shows the very bytes the author wrote. `spoken` maps each read-aloud card the parts name
+ * to its recording.
  *
  * **Why a leaf.** It imports nothing but arkregex, so a host outside qti-pie imports it from its
  * path with none of plate's dependencies installed: AlphaTest's backend and its player both do.
  *
  * @module
+ * @see https://www.w3.org/TR/xml/#NT-AttValue
+ * @see https://www.w3.org/TR/xml/#NT-Char
  * @see https://www.imsglobal.org/spec/qti/v3p0/info#Data_ItemBody
  * @see https://www.imsglobal.org/spec/qti/v3p0/impl#h.read-aloud
  */
@@ -60,9 +73,13 @@ export interface BodyFlow {
 export const stemCatalog = "audio-stem";
 
 /**
- * Where a holder's interaction stands: the empty element the interaction's element is replaced by.
+ * Where a holder's interaction stands: the empty element the interaction's element is replaced by,
+ * a `span`, which HTML lets every element that holds text hold, so a host that parses a holder as
+ * HTML keeps the slot where the holder put it, inside a paragraph too.
+ *
+ * @see https://html.spec.whatwg.org/multipage/dom.html#phrasing-content
  */
-export const interactionSlot = '<div data-body-flow-slot=""></div>';
+export const interactionSlot = '<span data-body-flow-slot=""></span>';
 
 /**
  * The interactions QTI 3 places inside a paragraph's text; an item body never holds one directly.
@@ -73,99 +90,321 @@ const inlineInteractions: ReadonlySet<string> = new Set([
   "qti-end-attempt-interaction",
 ]);
 
-const isInteraction = (name: string): boolean => regex("^qti-[a-z-]+-interaction$").test(name);
-
 /**
- * One token of XML markup: a comment, a CDATA section or a processing instruction (no capture), or
- * a tag with its closing slash, its name and its self-closing slash. An attribute's quoted value
- * may hold a `>`, so a tag ends only after its last quoted value; it never holds a `<` (XML 1.0's
- * AttValue), so a quote left open ends its tag's match at the next `<` and no read is slower than
- * linear in the markup's tags.
+ * A QTI interaction's element name.
  */
-const tokens = () =>
-  regex(
-    "<!--[\\s\\S]*?-->|<!\\[CDATA\\[[\\s\\S]*?\\]\\]>|<\\?[\\s\\S]*?\\?>|<(/?)([A-Za-z_][\\w.:-]*)(?:\\s+[^\\s=/>]+\\s*=\\s*(?:\"[^\"<]*\"|'[^'<]*'))*\\s*(/?)>",
-    "gu",
-  );
+const interactionName = regex("^qti-[a-z-]+-interaction$");
+
+const isInteraction = (name: string): boolean => interactionName.test(name);
 
 /**
- * A tag's name without its namespace prefix.
- */
-const localName = (name: string): string => name.slice(name.indexOf(":") + 1);
-
-/**
- * XML's five predefined entities and its character references, decoded, as an attribute value is
- * read.
- */
-const decodeXml = (text: string): string =>
-  text.replace(
-    regex("&(?:(lt|gt|quot|apos|amp)|#(\\d+)|#x([\\da-fA-F]+));", "gu"),
-    (
-      whole: string,
-      named: string | undefined,
-      decimal: string | undefined,
-      hex: string | undefined,
-    ) =>
-      named === "lt"
-        ? "<"
-        : named === "gt"
-          ? ">"
-          : named === "quot"
-            ? '"'
-            : named === "apos"
-              ? "'"
-              : named === "amp"
-                ? "&"
-                : decimal !== undefined
-                  ? String.fromCodePoint(Number(decimal))
-                  : hex !== undefined
-                    ? String.fromCodePoint(Number.parseInt(hex, 16))
-                    : whole,
-  );
-
-/**
- * One start or end tag of a document: whether it closes, its name, the text of its attributes, and
- * where the text after it starts.
+ * One start, end or empty-element tag: its name as written and without its prefix, its attributes
+ * as written (each value still encoded), and where it starts and ends.
  */
 interface Tag {
+  readonly kind: "tag";
   readonly close: boolean;
+  readonly empty: boolean;
+  readonly qualified: string;
   readonly name: string;
-  readonly attributes: string;
+  readonly attributes: ReadonlyArray<readonly [string, string]>;
+  readonly start: number;
   readonly end: number;
 }
 
 /**
- * Every start and end tag of `xml`, in order, in one pass: an attribute's quoted value may hold
- * `>` and never a `<` (XML 1.0's AttValue), so a broken tag costs only the text up to the next `<`.
+ * A CDATA section and its text, or a comment, processing instruction or declaration, which carries
+ * nothing any reader reads.
  */
-function* tagsOf(xml: string): Generator<Tag> {
-  const tag = regex(
-    "<(/?)([A-Za-z][\\w:.-]*)(?![\\w:.-])((?:[^<>\"']|\"[^\"<]*\"|'[^'<]*')*)>",
-    "gu",
-  );
-  for (let found = tag.exec(xml); found !== null; found = tag.exec(xml)) {
-    yield {
-      attributes: found[3],
-      close: found[1] === "/",
-      end: tag.lastIndex,
-      name: found[2],
-    };
+interface Passage {
+  readonly kind: "cdata" | "passed";
+  readonly text: string;
+  readonly start: number;
+  readonly end: number;
+}
+
+/**
+ * One token of markup.
+ */
+type Token = Tag | Passage;
+
+/**
+ * Whether the code unit at a place is XML's space: a space, a tab, a line feed or a carriage
+ * return.
+ */
+const isSpace = (code: number): boolean =>
+  code === 0x20 || code === 0x9 || code === 0xa || code === 0xd;
+
+/**
+ * Whether the code unit at a place may start an element's name, as the reader takes one: a Latin
+ * letter or `_`.
+ */
+const isNameStart = (code: number): boolean =>
+  (code >= 0x41 && code <= 0x5a) || (code >= 0x61 && code <= 0x7a) || code === 0x5f;
+
+/**
+ * Whether the code unit at a place may continue an element's name: a name's start, a digit, `.`,
+ * `:` or `-`.
+ */
+const isNameCharacter = (code: number): boolean =>
+  isNameStart(code) ||
+  (code >= 0x30 && code <= 0x39) ||
+  code === 0x2e ||
+  code === 0x3a ||
+  code === 0x2d;
+
+/**
+ * Whether the code unit at a place ends an attribute's name: space, `=`, `/`, `>`, `<`, a quote,
+ * or the end of the markup (`NaN`).
+ */
+const endsAttributeName = (code: number): boolean =>
+  Number.isNaN(code) ||
+  isSpace(code) ||
+  code === 0x3d ||
+  code === 0x2f ||
+  code === 0x3e ||
+  code === 0x3c ||
+  code === 0x22 ||
+  code === 0x27;
+
+/**
+ * The tag at `start`, a `<` that opens no passage, or `undefined` when none stands there: XML's
+ * start, end and empty-element tags, each attribute a name, `=` and a quoted value, separated from
+ * the name before it by space. It never reads past the next `<`, which no tag holds.
+ */
+function tagAt(xml: string, start: number): Tag | undefined {
+  let at = start + 1;
+  const close = xml.charCodeAt(at) === 0x2f;
+  if (close) {
+    at += 1;
+  }
+  const nameStart = at;
+  if (!isNameStart(xml.charCodeAt(at))) {
+    return undefined;
+  }
+  while (isNameCharacter(xml.charCodeAt(at))) {
+    at += 1;
+  }
+  const qualified = xml.slice(nameStart, at);
+  const attributes: Array<readonly [string, string]> = [];
+  for (;;) {
+    const spaced = isSpace(xml.charCodeAt(at));
+    while (isSpace(xml.charCodeAt(at))) {
+      at += 1;
+    }
+    const next = xml.charCodeAt(at);
+    const empty = next === 0x2f && !close && xml.charCodeAt(at + 1) === 0x3e;
+    if (next === 0x3e || empty) {
+      return {
+        attributes,
+        close,
+        empty,
+        end: at + (empty ? 2 : 1),
+        kind: "tag",
+        name: qualified.slice(qualified.indexOf(":") + 1),
+        qualified,
+        start,
+      };
+    }
+    if (Number.isNaN(next) || next === 0x3c || close || !spaced) {
+      return undefined;
+    }
+    const attributeStart = at;
+    while (!endsAttributeName(xml.charCodeAt(at))) {
+      at += 1;
+    }
+    const attribute = xml.slice(attributeStart, at);
+    while (isSpace(xml.charCodeAt(at))) {
+      at += 1;
+    }
+    if (attribute === "" || xml.charCodeAt(at) !== 0x3d) {
+      return undefined;
+    }
+    at += 1;
+    while (isSpace(xml.charCodeAt(at))) {
+      at += 1;
+    }
+    const quote = xml.charCodeAt(at);
+    if (quote !== 0x22 && quote !== 0x27) {
+      return undefined;
+    }
+    const valueStart = at + 1;
+    at = valueStart;
+    while (at < xml.length && xml.charCodeAt(at) !== quote && xml.charCodeAt(at) !== 0x3c) {
+      at += 1;
+    }
+    if (xml.charCodeAt(at) !== quote) {
+      return undefined;
+    }
+    attributes.push([attribute, xml.slice(valueStart, at)]);
+    at += 1;
   }
 }
 
 /**
- * One attribute of a tag, by its exact name, whichever quote it is written in and whatever space
- * stands around its `=`, decoded as XML reads it; `undefined` where the tag has none.
+ * A kind of passage: the text that opens it, the text that ends it, and whether it is CDATA, whose
+ * text is read, or passed over.
  */
-function attributeOf(attributes: string, name: string): string | undefined {
-  const pair = regex("([^\\s=/>\"']+)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')", "gu");
-  for (let found = pair.exec(attributes); found !== null; found = pair.exec(attributes)) {
-    if (found[1] === name) {
-      return decodeXml(found[2] ?? found[3] ?? "");
+interface PassageKind {
+  readonly kind: Passage["kind"];
+  readonly opener: string;
+  readonly closer: string;
+}
+
+const comment: PassageKind = { closer: "-->", kind: "passed", opener: "<!--" };
+const cdata: PassageKind = { closer: "]]>", kind: "cdata", opener: "<![CDATA[" };
+const instruction: PassageKind = { closer: "?>", kind: "passed", opener: "<?" };
+const declaration: PassageKind = { closer: ">", kind: "passed", opener: "<!" };
+
+/**
+ * The passage a `<!` or `<?` at `start` opens, or `undefined` where the `<` opens none.
+ */
+function passageAt(xml: string, start: number): PassageKind | undefined {
+  const second = xml.charCodeAt(start + 1);
+  if (second === 0x3f) {
+    return instruction;
+  }
+  if (second !== 0x21) {
+    return undefined;
+  }
+  return xml.startsWith(comment.opener, start)
+    ? comment
+    : xml.startsWith(cdata.opener, start)
+      ? cdata
+      : declaration;
+}
+
+/**
+ * Every token of `xml`, in order, in one pass: each found from the last one's end, a `<` that
+ * opens no token passed over as text, and a passage that never ends ending the read, since no
+ * later one of its kind could end either.
+ */
+function* tokensOf(xml: string): Generator<Token> {
+  let at = xml.indexOf("<");
+  while (at !== -1) {
+    const passage = passageAt(xml, at);
+    if (passage === undefined) {
+      const tag = tagAt(xml, at);
+      if (tag !== undefined) {
+        yield tag;
+      }
+      at = xml.indexOf("<", tag === undefined ? at + 1 : tag.end);
+    } else {
+      const closed = xml.indexOf(passage.closer, at + passage.opener.length);
+      if (closed === -1) {
+        return;
+      }
+      const end = closed + passage.closer.length;
+      yield {
+        end,
+        kind: passage.kind,
+        start: at,
+        text: xml.slice(at + passage.opener.length, closed),
+      };
+      at = xml.indexOf("<", end);
     }
   }
-  return undefined;
 }
+
+/**
+ * Whether a code point is a character XML admits.
+ */
+const isXmlCharacter = (point: number): boolean =>
+  point === 0x9 ||
+  point === 0xa ||
+  point === 0xd ||
+  (point >= 0x20 && point <= 0xd7ff) ||
+  (point >= 0xe000 && point <= 0xfffd) ||
+  (point >= 0x10000 && point <= 0x10ffff);
+
+/**
+ * The longest reference this reader decodes with its `&` and `;`, `&#x10FFFF;`: a `;` farther
+ * from its `&` ends no reference.
+ */
+const longestReference = 10;
+
+/**
+ * XML's five predefined entities, by name.
+ */
+const predefined: ReadonlyMap<string, string> = new Map([
+  ["amp", "&"],
+  ["apos", "'"],
+  ["gt", ">"],
+  ["lt", "<"],
+  ["quot", '"'],
+]);
+
+/**
+ * A character reference's hexadecimal digits.
+ */
+const hexDigits = regex("^[0-9A-Fa-f]+$");
+
+/**
+ * A character reference's decimal digits.
+ */
+const decimalDigits = regex("^[0-9]+$");
+
+/**
+ * The code point a character reference's body (`#n` or `#xh`) writes, `undefined` when the body
+ * is no character reference, and `NaN` when it is one that names no XML character.
+ */
+function pointOf(body: string): number | undefined {
+  const hex = body.startsWith("#x");
+  const digits = body.slice(hex ? 2 : 1);
+  if (!body.startsWith("#")) {
+    return undefined;
+  }
+  const written =
+    digits !== "" && (hex ? hexDigits : decimalDigits).test(digits)
+      ? hex
+        ? Number.parseInt(digits, 16)
+        : Number.parseInt(digits, 10)
+      : Number.NaN;
+  return isXmlCharacter(written) ? written : Number.NaN;
+}
+
+/**
+ * Text as XML reads it: its five predefined entities and its character references decoded, any
+ * other `&` kept as written; `undefined` when a character reference names no XML character, which
+ * makes the text ill-formed. One pass: each `&`'s `;` is looked for within the longest reference.
+ */
+function decoded(text: string): string | undefined {
+  let out = "";
+  let cursor = 0;
+  for (let amp = text.indexOf("&"); amp !== -1; amp = text.indexOf("&", amp + 1)) {
+    const semicolon = text.slice(amp, amp + longestReference).indexOf(";");
+    const body = semicolon === -1 ? "" : text.slice(amp + 1, amp + semicolon);
+    const point = pointOf(body);
+    if (Number.isNaN(point)) {
+      return undefined;
+    }
+    const character =
+      predefined.get(body) ?? (point === undefined ? undefined : String.fromCodePoint(point));
+    if (character !== undefined) {
+      out += text.slice(cursor, amp) + character;
+      cursor = amp + semicolon + 1;
+    }
+  }
+  return out + text.slice(cursor);
+}
+
+/**
+ * One attribute of a tag, by its exact name, decoded as XML reads it; `undefined` where the tag has
+ * none or its value is ill-formed.
+ */
+const attributeOf = (tag: Tag, name: string): string | undefined => {
+  const found = tag.attributes.find(([attribute]) => attribute === name);
+  return found === undefined ? undefined : decoded(found[1]);
+};
+
+/**
+ * Whether every attribute value of the tokens reads as XML text.
+ */
+const referencesHold = (tokens: ReadonlyArray<Token>): boolean =>
+  tokens.every(
+    (token) =>
+      token.kind !== "tag" || token.attributes.every(([, value]) => decoded(value) !== undefined),
+  );
 
 /**
  * Whether `record` holds `key` itself, never through its prototype (a catalog id like
@@ -174,12 +413,13 @@ function attributeOf(attributes: string, name: string): string | undefined {
 export const ownKey = (record: object, key: string): boolean => Object.hasOwn(record, key);
 
 /**
- * Every catalog an element of `fragment` names with `data-catalog-idref`.
+ * Every catalog a start or empty-element tag among the tokens names with `data-catalog-idref`.
  */
-export function catalogsNamedIn(fragment: string): Set<string> {
+function catalogsOf(tokens: Iterable<Token>): Set<string> {
   const named = new Set<string>();
-  for (const tag of tagsOf(fragment)) {
-    const catalog = tag.close ? undefined : attributeOf(tag.attributes, "data-catalog-idref");
+  for (const token of tokens) {
+    const catalog =
+      token.kind === "tag" && !token.close ? attributeOf(token, "data-catalog-idref") : undefined;
     if (catalog !== undefined && catalog !== "") {
       named.add(catalog);
     }
@@ -188,36 +428,46 @@ export function catalogsNamedIn(fragment: string): Set<string> {
 }
 
 /**
+ * Every catalog an element of `fragment` names with `data-catalog-idref`.
+ */
+export const catalogsNamedIn = (fragment: string): Set<string> => catalogsOf(tokensOf(fragment));
+
+/**
  * A recording a player may play: an http(s) URL, and nothing else (javascript:, data:, a relative
  * path).
  */
-const isPlayable = (url: string): boolean => regex("^https?://\\S", "iu").test(url);
+const playable = regex("^https?://\\S", "iu");
+
+const isPlayable = (url: string): boolean => playable.test(url);
 
 /**
- * The recording each `<qti-catalog id>` holds on its spoken card (QTI 3 pre-recorded read-aloud:
- * `qti-catalog > qti-card support="spoken" > qti-card-entry > qti-file-href`), for the ids asked:
- * the first such file of each catalog that a player may play (http or https; any other is no
- * recording).
+ * The recording of each catalog asked for among an item's tokens ({@link spokenCards}).
  */
-export function spokenCards(rawXml: string, ids: ReadonlySet<string>): Record<string, string> {
+function spokenOf(
+  rawXml: string,
+  tokens: Iterable<Token>,
+  ids: ReadonlySet<string>,
+): Record<string, string> {
   const found: Record<string, string> = {};
   if (ids.size === 0) {
     return found;
   }
   let catalog: string | undefined;
   let spoken = false;
-  for (const tag of tagsOf(rawXml)) {
-    if (tag.name === "qti-catalog") {
-      const id = tag.close ? undefined : attributeOf(tag.attributes, "id");
-      catalog = id !== undefined && ids.has(id) && !ownKey(found, id) ? id : undefined;
-      spoken = false;
-    } else if (tag.name === "qti-card") {
-      spoken =
-        !tag.close && catalog !== undefined && attributeOf(tag.attributes, "support") === "spoken";
-    } else if (tag.name === "qti-file-href" && !tag.close && spoken && catalog !== undefined) {
-      const textEnd = rawXml.indexOf("<", tag.end);
-      const url = decodeXml(rawXml.slice(tag.end, textEnd === -1 ? rawXml.length : textEnd).trim());
-      if (isPlayable(url)) {
+  let file: { readonly from: number; readonly text: string } | undefined;
+  for (const token of tokens) {
+    if (file !== undefined) {
+      const text = decoded(rawXml.slice(file.from, token.start));
+      if (token.kind !== "tag" && text !== undefined) {
+        file = {
+          from: token.end,
+          text: file.text + text + (token.kind === "cdata" ? token.text : ""),
+        };
+        continue;
+      }
+      const url = text === undefined ? "" : (file.text + text).trim();
+      file = undefined;
+      if (catalog !== undefined && isPlayable(url)) {
         Object.defineProperty(found, catalog, {
           configurable: true,
           enumerable: true,
@@ -228,30 +478,64 @@ export function spokenCards(rawXml: string, ids: ReadonlySet<string>): Record<st
         spoken = false;
       }
     }
+    if (token.kind !== "tag") {
+      continue;
+    }
+    if (token.name === "qti-catalog") {
+      const id = token.close ? undefined : attributeOf(token, "id");
+      catalog = id !== undefined && ids.has(id) && !ownKey(found, id) ? id : undefined;
+      spoken = false;
+    } else if (token.name === "qti-card") {
+      spoken = !token.close && catalog !== undefined && attributeOf(token, "support") === "spoken";
+    } else if (token.name === "qti-file-href" && !token.close && !token.empty && spoken) {
+      file = { from: token.end, text: "" };
+    }
   }
   return found;
 }
 
 /**
- * The body without its feedback: every `qti-modal-feedback`, `qti-feedback-block` and
- * `qti-feedback-inline` with everything inside it, the tags paired first and only the outermost
- * paired spans removed. A closing tag pairs with the nearest open tag of its kind, and open tags
- * above that one were never closed and pair with nothing, so a feedback element nested in another
- * goes with its parent and an opening tag with no partner stays as written. One pass, linear in the
- * body; the markup around the feedback is kept byte for byte.
+ * The recording each `<qti-catalog id>` holds on its spoken card (QTI 3 pre-recorded read-aloud:
+ * `qti-catalog > qti-card support="spoken" > qti-card-entry > qti-file-href`), for the ids asked:
+ * the first such file of each catalog that a player may play (http or https; any other is no
+ * recording). A file is its text and CDATA up to the next tag, decoded and trimmed.
  */
-function withoutFeedback(html: string): string {
-  const open: [number[], number[], number[]] = [[], [], []];
-  const spans: Array<{ readonly start: number; readonly end: number }> = [];
-  const heads = regex("<(/?)qti-(?:(modal-feedback)|(feedback-block)|(feedback-inline))\\b", "gu");
-  for (let head = heads.exec(html); head !== null; head = heads.exec(html)) {
-    const close = html.indexOf(">", heads.lastIndex);
-    if (close === -1) {
-      break;
+export const spokenCards = (rawXml: string, ids: ReadonlySet<string>): Record<string, string> =>
+  spokenOf(rawXml, tokensOf(rawXml), ids);
+
+/**
+ * The feedback elements QTI 3 keeps from the candidate until their outcome shows them: the modal,
+ * the block and the inline kind.
+ */
+const feedbackKinds: ReadonlyArray<string> = [
+  "qti-modal-feedback",
+  "qti-feedback-block",
+  "qti-feedback-inline",
+];
+
+/**
+ * A stretch of the item's markup, by its offsets.
+ */
+interface Span {
+  readonly start: number;
+  readonly end: number;
+}
+
+/**
+ * The feedback spans among the tokens, outermost, disjoint and in order: the tags paired first and
+ * only the outermost paired spans kept. A closing tag pairs with the nearest open tag of its kind,
+ * and open tags above that one were never closed and pair with nothing, so a feedback element
+ * nested in another goes with its parent and an opening tag with no partner stays as written.
+ */
+function feedbackOf(tokens: ReadonlyArray<Token>): ReadonlyArray<Span> {
+  const open: ReadonlyArray<Array<number>> = feedbackKinds.map((): Array<number> => []);
+  const spans: Array<Span> = [];
+  for (const token of tokens) {
+    const starts = token.kind === "tag" ? open[feedbackKinds.indexOf(token.name)] : undefined;
+    if (token.kind !== "tag" || starts === undefined) {
+      continue;
     }
-    heads.lastIndex = close + 1;
-    const starts = open[head[2] !== undefined ? 0 : head[3] !== undefined ? 1 : 2];
-    if (head[1] === "/") {
+    if (token.close) {
       const partner = starts.pop();
       if (partner === undefined) {
         continue;
@@ -264,163 +548,215 @@ function withoutFeedback(html: string): string {
       while (spans.length > 0 && (spans.at(-1)?.start ?? -1) > partner) {
         spans.pop();
       }
-      spans.push({ end: close + 1, start: partner });
-    } else if (html[close - 1] === "/") {
-      spans.push({ end: close + 1, start: head.index });
+      spans.push({ end: token.end, start: partner });
+    } else if (token.empty) {
+      spans.push({ end: token.end, start: token.start });
     } else {
-      starts.push(head.index);
+      starts.push(token.start);
     }
   }
-  let kept = "";
-  let cursor = 0;
-  for (const span of spans) {
-    kept += html.slice(cursor, span.start);
+  return spans;
+}
+
+/**
+ * An item's body as the child is shown it, read from the item's tokens: where its markup starts
+ * and ends, its feedback, and its tokens but the feedback's, each in the item's offsets.
+ */
+interface Shown {
+  readonly start: number;
+  readonly end: number;
+  readonly feedback: ReadonlyArray<Span>;
+  readonly tokens: ReadonlyArray<Token>;
+}
+
+/**
+ * The body among an item's tokens: from the end of its first start tag to the start of the first
+ * end tag of a body after it, its feedback and the tokens the feedback does not hold; `undefined`
+ * when the item has no body.
+ */
+function shownOf(tokens: ReadonlyArray<Token>): Shown | undefined {
+  const open = tokens.findIndex(
+    (token) =>
+      token.kind === "tag" && token.name === "qti-item-body" && !token.close && !token.empty,
+  );
+  const close = tokens.findIndex(
+    (token, at) =>
+      at > open && token.kind === "tag" && token.name === "qti-item-body" && token.close,
+  );
+  const [first, last] = [tokens[open], tokens[close]];
+  if (open === -1 || close === -1 || first === undefined || last === undefined) {
+    return undefined;
+  }
+  const inside = tokens.slice(open + 1, close);
+  const feedback = feedbackOf(inside);
+  let next = 0;
+  const kept = inside.filter((token) => {
+    while ((feedback[next]?.end ?? Number.POSITIVE_INFINITY) <= token.start) {
+      next += 1;
+    }
+    const span = feedback[next];
+    return span === undefined || token.start < span.start;
+  });
+  return { end: last.start, feedback, start: first.end, tokens: kept };
+}
+
+/**
+ * The item's markup from `start` to `end` as the child is shown it: the feedback spans in it cut
+ * out, the rest byte for byte.
+ */
+function shownText(rawXml: string, shown: Shown, start: number, end: number): string {
+  let text = "";
+  let cursor = start;
+  for (const span of shown.feedback) {
+    if (span.end <= cursor || span.start >= end) {
+      continue;
+    }
+    text += rawXml.slice(cursor, span.start);
     cursor = span.end;
   }
-  return kept + html.slice(cursor);
+  return text + rawXml.slice(cursor, end);
 }
 
 /**
  * The inside of an item's `qti-item-body` as the child is shown it, its feedback removed, or
- * `undefined` when the item has no body: the body opens at the first `>` after its head and closes
- * at the first closing tag after that.
+ * `undefined` when the item has no body: from the end of the body's first start tag to the start
+ * of the first end tag of a body after it.
  */
 export function shownItemBody(rawXml: string): string | undefined {
-  const head = rawXml.search(regex("<qti-item-body\\b", "iu"));
-  if (head === -1) {
-    return undefined;
-  }
-  const headEnd = rawXml.indexOf(">", head);
-  if (headEnd === -1) {
-    return undefined;
-  }
-  const rest = rawXml.slice(headEnd + 1);
-  const length = rest.search(regex("</qti-item-body>", "iu"));
-  return length === -1 ? undefined : withoutFeedback(rest.slice(0, length));
+  const shown = shownOf([...tokensOf(rawXml)]);
+  return shown === undefined ? undefined : shownText(rawXml, shown, shown.start, shown.end);
 }
 
 /**
- * A child of the body: its name, its span, the interactions it is or holds, and the outermost ones'
- * spans inside it.
+ * A child of the body: its name, its span, the interactions it is or holds, and the outermost
+ * ones' spans inside it.
  */
 interface Child {
   readonly name: string;
   readonly start: number;
   readonly end: number;
   readonly interactions: ReadonlyArray<string>;
-  readonly held: ReadonlyArray<{ readonly start: number; readonly end: number }>;
+  readonly held: ReadonlyArray<Span>;
 }
 
 /**
- * The body's children, or `undefined` when its markup does not nest.
+ * The body's children from its shown tokens, or `undefined` when its markup does not nest: every
+ * end tag closes the element open last, by the name it was opened with (a stack of the open
+ * elements' names).
  */
-function childrenOf(shown: string): ReadonlyArray<Child> | undefined {
+function childrenOf(tokens: ReadonlyArray<Token>): ReadonlyArray<Child> | undefined {
   const children: Array<Child> = [];
-  let depth = 0;
+  const opened: Array<string> = [];
   let open:
-    | {
-        name: string;
-        start: number;
-        interactions: Array<string>;
-        held: Array<{ start: number; end: number }>;
-      }
+    | { qualified: string; start: number; interactions: Array<string>; held: Array<Span> }
     | undefined;
-  let inner: { name: string; start: number; depth: number } | undefined;
-  const scan = tokens();
-  for (let token = scan.exec(shown); token !== null; token = scan.exec(shown)) {
-    const [text, closing, name, selfClosing] = token;
-    if (name === undefined) {
+  let inner: { start: number; depth: number } | undefined;
+  for (const token of tokens) {
+    if (token.kind !== "tag") {
       continue;
     }
-    const end = token.index + text.length;
-    if (closing === "/") {
-      depth -= 1;
-      if (depth < 0) {
+    if (token.close) {
+      if (opened.pop() !== token.qualified) {
         return undefined;
       }
-      if (depth === inner?.depth) {
-        if (name !== inner.name) {
-          return undefined;
-        }
-        open?.held.push({ end, start: inner.start });
+      if (opened.length === inner?.depth) {
+        open?.held.push({ end: token.end, start: inner.start });
         inner = undefined;
       }
-      if (depth === 0 && open !== undefined) {
-        if (name !== open.name) {
-          return undefined;
-        }
+      if (opened.length === 0 && open !== undefined) {
         children.push({
-          end,
+          end: token.end,
           held: open.held,
           interactions: open.interactions,
-          name: localName(name),
+          name: token.name,
           start: open.start,
         });
         open = undefined;
       }
       continue;
     }
-    const interaction = isInteraction(localName(name)) ? [localName(name)] : [];
-    if (depth === 0) {
-      if (selfClosing === "/") {
+    const interaction = isInteraction(token.name);
+    if (opened.length === 0) {
+      if (token.empty) {
         children.push({
-          end,
+          end: token.end,
           held: [],
-          interactions: interaction,
-          name: localName(name),
-          start: token.index,
+          interactions: interaction ? [token.name] : [],
+          name: token.name,
+          start: token.start,
         });
       } else {
-        open = { held: [], interactions: interaction, name, start: token.index };
+        open = {
+          held: [],
+          interactions: interaction ? [token.name] : [],
+          qualified: token.qualified,
+          start: token.start,
+        };
       }
-    } else if (open !== undefined) {
-      for (const one of interaction) {
-        open.interactions.push(one);
-      }
-      if (interaction.length > 0 && inner === undefined) {
-        if (selfClosing === "/") {
-          open.held.push({ end, start: token.index });
+    } else if (open !== undefined && interaction) {
+      open.interactions.push(token.name);
+      if (inner === undefined) {
+        if (token.empty) {
+          open.held.push({ end: token.end, start: token.start });
         } else {
-          inner = { depth, name, start: token.index };
+          inner = { depth: opened.length, start: token.start };
         }
       }
     }
-    if (selfClosing !== "/") {
-      depth += 1;
+    if (!token.empty) {
+      opened.push(token.qualified);
     }
   }
-  return depth === 0 ? children : undefined;
+  return opened.length === 0 ? children : undefined;
 }
 
 /**
- * The body flow of an item: the body around its one block interaction that is a child of
+ * The shown tokens that stand wholly inside one of the spans.
+ */
+const tokensWithin = (tokens: ReadonlyArray<Token>, spans: ReadonlyArray<Span>): Array<Token> =>
+  tokens.filter((token) =>
+    spans.some((span) => token.start >= span.start && token.end <= span.end),
+  );
+
+/**
+ * The body flow of an item: the body around its one interaction, a block one and a child of
  * `qti-item-body`; or, when no interaction is a child of the body and every interaction in it is a
  * text entry, the body around the blocks that hold them (`inline`); or, when no interaction is a
  * child of the body and one child of it holds the body's one interaction, a block one, the body
  * around that child, which is the `holder`. With nothing around the interaction its parts are
  * absent, and the flow still holds it. `undefined` when the item has no body, when its body holds
- * two or more interactions as its children or an inline one there, when no case fits, or when the
- * markup does not nest.
+ * an interaction beside the one a case takes, when no case fits, when the markup does not nest, or
+ * when a character reference in it names no XML character.
+ *
+ * The item is read once into tokens, and every part, and every card a part names, is read from
+ * those tokens, so the read is one pass over the markup and a walk of its tokens.
  */
 export function bodyFlow(rawXml: string): BodyFlow | undefined {
-  const shown = shownItemBody(rawXml);
-  if (shown === undefined) {
+  const tokens = [...tokensOf(rawXml)];
+  const shown = shownOf(tokens);
+  if (shown === undefined || !referencesHold(tokens)) {
     return undefined;
   }
-  const children = childrenOf(shown);
+  const children = childrenOf(shown.tokens);
   if (children === undefined) {
     return undefined;
   }
   const direct = children.filter((child) => isInteraction(child.name));
   const holders = children.filter((child) => child.interactions.length > 0);
-  const [first] = direct;
   const [only] = holders;
   const last = holders.at(-1);
-  let around: { readonly start: number; readonly end: number };
-  let inline = "";
-  let holder = "";
-  if (direct.length === 1 && first !== undefined && !inlineInteractions.has(first.name)) {
-    around = first;
+  const one =
+    holders.length === 1 &&
+    only?.interactions.length === 1 &&
+    !inlineInteractions.has(only.interactions[0] ?? "")
+      ? only
+      : undefined;
+  const [held] = one?.held ?? [];
+  let around: Span;
+  let inline: Span | undefined;
+  let holder: ReadonlyArray<Span> = [];
+  if (one !== undefined && direct.length === 1) {
+    around = one;
   } else if (
     direct.length === 0 &&
     only !== undefined &&
@@ -430,37 +766,41 @@ export function bodyFlow(rawXml: string): BodyFlow | undefined {
     )
   ) {
     around = { end: last.end, start: only.start };
-    inline = shown.slice(around.start, around.end);
-  } else if (
-    direct.length === 0 &&
-    holders.length === 1 &&
-    only?.interactions.length === 1 &&
-    only.held.length === 1 &&
-    !inlineInteractions.has(only.interactions[0] ?? "")
-  ) {
-    const [held] = only.held;
-    if (held === undefined) {
-      return undefined;
-    }
-    around = only;
-    holder = `${shown.slice(around.start, held.start)}${interactionSlot}${shown.slice(held.end, around.end)}`;
+    inline = around;
+  } else if (one !== undefined && direct.length === 0 && held !== undefined) {
+    around = one;
+    holder = [
+      { end: held.start, start: one.start },
+      { end: one.end, start: held.end },
+    ];
   } else {
     return undefined;
   }
 
-  const before = shown.slice(0, around.start).trim();
-  const after = shown.slice(around.end).trim();
-  const named = catalogsNamedIn(`${before}${holder}${after}`);
-  for (const catalog of catalogsNamedIn(inline)) {
+  const text = (span: Span): string => shownText(rawXml, shown, span.start, span.end);
+  const beforeSpan: Span = { end: around.start, start: shown.start };
+  const afterSpan: Span = { end: shown.end, start: around.end };
+  const before = text(beforeSpan).trim();
+  const after = text(afterSpan).trim();
+  const [heldBefore, heldAfter] = holder;
+  const holderText =
+    heldBefore === undefined || heldAfter === undefined
+      ? ""
+      : `${text(heldBefore)}${interactionSlot}${text(heldAfter)}`;
+  const inlineText = inline === undefined ? "" : text(inline);
+  const named = catalogsOf(tokensWithin(shown.tokens, [beforeSpan, ...holder, afterSpan]));
+  for (const catalog of catalogsOf(
+    tokensWithin(shown.tokens, inline === undefined ? [] : [inline]),
+  )) {
     if (catalog !== stemCatalog) {
       named.add(catalog);
     }
   }
-  const spoken = spokenCards(rawXml, named);
+  const spoken = spokenOf(rawXml, tokens, named);
   return {
     ...(before === "" ? {} : { before }),
-    ...(inline === "" ? {} : { inline }),
-    ...(holder === "" ? {} : { holder }),
+    ...(inlineText === "" ? {} : { inline: inlineText }),
+    ...(holderText === "" ? {} : { holder: holderText }),
     ...(after === "" ? {} : { after }),
     ...(Object.keys(spoken).length > 0 ? { spoken } : {}),
   };
@@ -476,8 +816,21 @@ export const flowSaysStem = (flow: BodyFlow | undefined): boolean =>
   ownKey(flow?.spoken ?? {}, stemCatalog);
 
 /**
+ * Whether a delivered `spoken` is one {@link bodyFlow} writes: absent, or an object whose every own
+ * value is a recording a player may play.
+ */
+const spokenHolds = (spoken: unknown): boolean =>
+  spoken === undefined ||
+  (typeof spoken === "object" &&
+    spoken !== null &&
+    !Array.isArray(spoken) &&
+    Object.values(spoken).every((url: unknown) => typeof url === "string" && isPlayable(url)));
+
+/**
  * The body flow a delivered item body carries (its `"body-flow"` field, which delivery writes from
- * {@link bodyFlow}), when it is one: an object whose parts are each absent or a string.
+ * {@link bodyFlow}), when it is one: an object whose own parts are each absent or a string and
+ * whose own `spoken` is absent or maps each card to a recording a player may play, read into a
+ * flow of its own, so nothing its prototype holds reaches a host.
  */
 export function deliveredBodyFlow(itemBody: unknown): BodyFlow | undefined {
   if (typeof itemBody !== "object" || itemBody === null) {
@@ -489,8 +842,31 @@ export function deliveredBodyFlow(itemBody: unknown): BodyFlow | undefined {
   if (typeof flow !== "object" || flow === null || Array.isArray(flow)) {
     return undefined;
   }
-  const parts = ["before", "inline", "holder", "after"].map((part): unknown =>
-    Reflect.get(flow, part),
-  );
-  return parts.every((part) => part === undefined || typeof part === "string") ? flow : undefined;
+  const own = (part: string): unknown =>
+    Object.hasOwn(flow, part) ? Reflect.get(flow, part) : undefined;
+  const [before, inline, holder, after] = ["before", "inline", "holder", "after"].map(own);
+  const spoken = own("spoken");
+  if (
+    ![before, inline, holder, after].every(
+      (part) => part === undefined || typeof part === "string",
+    ) ||
+    !spokenHolds(spoken)
+  ) {
+    return undefined;
+  }
+  return {
+    ...(typeof before === "string" ? { before } : {}),
+    ...(typeof inline === "string" ? { inline } : {}),
+    ...(typeof holder === "string" ? { holder } : {}),
+    ...(typeof after === "string" ? { after } : {}),
+    ...(typeof spoken === "object" && spoken !== null
+      ? {
+          spoken: Object.fromEntries(
+            Object.entries(spoken).filter(
+              (entry): entry is [string, string] => typeof entry[1] === "string",
+            ),
+          ),
+        }
+      : {}),
+  };
 }
