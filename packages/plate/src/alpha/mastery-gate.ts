@@ -1,9 +1,10 @@
 /**
  * Alpha's rules for a mastery gate's test, the one home of each (BACK-BUTTON's contract, rules 2 to
  * 4, approved by the owner on 2026-11-30): what a gate's parts navigate and submit by its grade,
- * that no gate's item is reviewed once submitted, and the two settings its store record declares.
+ * and that no gate's item is reviewed once submitted.
  * metis's forms are written from {@link gatePartModes}, and the check ETL holds every stored gate
- * to {@link gateRefusalsOf}, so no reader keeps a second copy of a rule.
+ * to {@link gatePartModesRefusalsOf} and {@link gateAllowReviewRefusalsOf}, so no reader keeps a
+ * second copy of a rule.
  *
  * - **Modes by grade** ({@link gatePartModes}): Kindergarten to Grade 2 forward only, item by item
  *   (`linear` with `individual`), since those children are not trained to review their answers;
@@ -26,12 +27,9 @@
  *   is under false. The rule is total: a part with no item reference, or one holding a
  *   `qti-assessment-section-ref` (whose items this document does not hold), is refused, never
  *   passed having checked nothing.
- * - **The record's settings** (`gate-record-metadata`): the stored test record's metadata declares
- *   `notepad` as `"false"` (AlphaTest's scratchpad and cross-out off) and `resume` as `"same-day"`
- *   (an attempt reopened on a later local day is closed). QTI 3.0.1's `qti-assessment-test` admits
- *   no `qti-metadata`, so these are the record's, never the document's; a check reads the record's
- *   metadata beside the document, and a value is compared as stored, so a boolean `false` is no
- *   `"false"`.
+ * - A gate's record carries no setting of its own: its scratchpad is the sitting's Access for All PNP
+ *   and its same-day rule the sitting's administration rule (BACK-BUTTON's contract, amendment of
+ *   2026-12-01 03:1xZ); every record's custom keys are held by `#plate/alpha/record-keys.ts`.
  *
  * **Which tests are gates.** A gate and its grade are a declared fact the caller supplies
  * ({@link Gate}): the host takes them from the publish record that lists every gate form, never
@@ -121,37 +119,6 @@ export const gatePartModes: Readonly<Record<GateGrade, TestPartModes>> = {
 };
 
 /**
- * The store record's metadata a gate declares, each value as stored.
- */
-export const gateRecordMetadata = { notepad: "false", resume: "same-day" } as const;
-
-/**
- * A key of {@link gateRecordMetadata}, in the order a gate's record is checked.
- */
-export const gateRecordKeys = ["notepad", "resume"] as const;
-
-/**
- * A key of {@link gateRecordKeys}.
- */
-export type GateRecordKey = (typeof gateRecordKeys)[number];
-
-/**
- * A value of a store record's metadata as stored, which its reader admits once: absent, a string,
- * or any other JSON value, kept as its JSON text, so a boolean `false` is never the string
- * `"false"`.
- */
-export type StoredValue =
-  | { readonly kind: "absent" }
-  | { readonly kind: "json"; readonly json: string }
-  | { readonly kind: "text"; readonly text: string };
-
-/**
- * The store record's metadata the checks read, each key as stored: a gate's two settings, and the
- * navigation marker every record is held to the absence of (`#plate/alpha/checks.ts`).
- */
-export type RecordMetadata = Readonly<Record<GateRecordKey | "navigation", StoredValue>>;
-
-/**
  * Every code of the part-modes rule.
  */
 export const gatePartModesCodes = ["modes-not-grade"] as const;
@@ -170,11 +137,6 @@ export const gateAllowReviewCodes = [
 ] as const;
 
 /**
- * Every code of the record rule.
- */
-export const gateRecordCodes = ["record-setting-undeclared"] as const;
-
-/**
  * A scope inside a part that states `allow-review`: a section or an item reference, by identifier
  * and place among the part's scopes of its kind in document order (from 0).
  */
@@ -185,8 +147,8 @@ export interface NearerScope {
 }
 
 /**
- * A gate's rule refused, naming where: a part by identifier and place (from 0), an item reference
- * by identifier and place among the part's references in document order (from 0), a record key.
+ * A gate's rule refused, naming where: a part by identifier and place (from 0), or a section or
+ * item reference by identifier and place among the part's of its kind in document order (from 0).
  */
 export type GateRefusal =
   | {
@@ -234,13 +196,6 @@ export type GateRefusal =
       readonly part: string | undefined;
       readonly position: number;
       readonly rule: "gate-allow-review";
-    }
-  | {
-      readonly code: (typeof gateRecordCodes)[number];
-      readonly expected: string;
-      readonly key: GateRecordKey;
-      readonly rule: "gate-record-metadata";
-      readonly stored: StoredValue;
     };
 
 /**
@@ -418,38 +373,3 @@ export const gateAllowReviewRefusalsOf = (root: Element): readonly GateRefusal[]
   (testPartsOf(root) ?? []).flatMap(({ element, identifier, position }) =>
     partReviewRefusalsOf(element, identifier, position),
   );
-
-/**
- * A gate's store record held to its declared settings: every key of {@link gateRecordMetadata}
- * whose stored value is not exactly the string it names.
- */
-export const gateRecordRefusalsOf = (metadata: RecordMetadata): readonly GateRefusal[] =>
-  gateRecordKeys.flatMap((key) => {
-    const stored = metadata[key];
-
-    return stored.kind === "text" && stored.text === gateRecordMetadata[key]
-      ? []
-      : [
-          {
-            code: "record-setting-undeclared",
-            expected: gateRecordMetadata[key],
-            key,
-            rule: "gate-record-metadata",
-            stored,
-          } as const,
-        ];
-  });
-
-/**
- * Every refusal of a gate's rules, of its test document and its store record's metadata: its
- * parts' modes, its items' review, its record's settings, in that order.
- */
-export const gateRefusalsOf = (
-  gate: Gate,
-  root: Element,
-  metadata: RecordMetadata,
-): readonly GateRefusal[] => [
-  ...gatePartModesRefusalsOf(gate, root),
-  ...gateAllowReviewRefusalsOf(root),
-  ...gateRecordRefusalsOf(metadata),
-];
