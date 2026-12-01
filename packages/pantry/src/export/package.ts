@@ -7,10 +7,10 @@
  *
  * A package's entries are its `Entry` rows, by path, each read with its media digest where it is
  * media (`#pantry/export/scan.ts` `entriesOf`). A document is read by one ordered scan of its nodes
- * at its key, the package and its path, in one answered read (`documentScan`, `#pantry/export/pages.ts`),
- * assembled with one stack (`#pantry/model/assemble.ts`) and written by `unshred` in its export
- * charset; a media file is the bytes `MediaStore` (`#pantry/package/media.ts`) holds under its
- * digest. No tree is walked and no query recurses.
+ * at its key, the package and its path, in one answered read (`documentScan`,
+ * `#pantry/export/pages.ts`), assembled with one stack (`#pantry/model/assemble.ts`) and written by
+ * `unshred` in its export charset; a media file is the bytes `MediaStore`
+ * (`#pantry/package/media.ts`) holds under its digest. No tree is walked and no query recurses.
  */
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Effect, FileSystem, Option, Path, Schema } from "effect";
@@ -60,9 +60,9 @@ type EntriesError = gRuntime.OpenError | gRuntime.CallError | PackageNotFound | 
  * kind" states (`#pantry/qti/package.ts`), and refused every write that broke it, so the export
  * reads each entry by its kind and checks the law again nowhere.
  *
- * The entries and each document's scan are separate reads, each in a snapshot of its own. They agree because
- * a package is written once, in one transaction, and never changed: no relation of the schema is
- * mutable, and an immutable owner's family is fixed when it is inserted.
+ * The entries and each document's scan are separate reads, each in a snapshot of its own. They
+ * agree because a package is written once, in one transaction, and never changed: no relation of
+ * the schema is mutable, and an immutable owner's family is fixed when it is inserted.
  *
  * Fails with `PackageNotFound` when no imported package has the name, before any scan.
  *
