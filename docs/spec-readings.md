@@ -6669,3 +6669,21 @@ C2: the oracle's own reader.)
      ledger's other reads of a sitting (its marks, its outcomes, an item's solution) are a host's to serve after the
      end. This binds the ledger. This is not a case of documents in conflict. (Stated 2026-12-01 by lane ISEE-PARTS,
      under ISEE-BUILD's ruling of that day.)
+
+289. [`outcome-part`] **A test's outcome is over one test part when every item-subset filter its processing depends
+     on names a section of that part, and over the test otherwise.** The information model gives a test outcome no
+     part of its own: an outcome is declared at the test (section 4.5) and set by the test's outcome processing,
+     whose item-subset expressions select "only variables from items in the qti-assessment-section with matching
+     identifier" where they write a `section-identifier` (sections 7.27.1, 7.28.1, 7.39.1), and a section stands in
+     one test part (section 5.159). So the part an outcome reports on is a fact of its processing, read where the
+     test is compiled, and no host guesses it: the processing package's `declaredOutcomes` gives each outcome `over`,
+     the part when every filter it depends on names a section of that one part, nested or empty sections included,
+     and the test when it depends on no section, on a filter that names none, or on sections of several parts. An
+     outcome depends on the filters of the expressions that set it and of every condition that decides whether a
+     setting of it runs (each branch's up to the one it stands in, every branch's for the else, at every depth, and
+     those that decide whether an earlier `qti-exit-test` ends the processing first), and, through
+     each test variable those read (a stanine's lookup reads its raw count), on that variable's; an item variable
+     read through its item ref names no section. This is qti-pie's reading for reports, not the
+     specification's "must"; it narrows nothing a test may write. This binds the processing package and every host
+     that groups a test's outcomes by part. This is not a case of documents in conflict. (Stated 2026-12-01 by lane
+     ISEE-LAWS, under ISEE-BUILD's ruling of that day.)

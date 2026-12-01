@@ -852,6 +852,11 @@ const readingEntries = {
     status: "G",
   },
   "outcome-only-expressions": { owner: "Q5.10 O4 (an ancestry flag)", status: "P" },
+  "outcome-part": {
+    owner:
+      "`@qti-pie/processing`'s `declaredOutcomes` `over` (`src/declared-outcomes.ts`) over the compiled test's `sectionParts` (`src/compile/document.ts`); pantry stores the test's parts, sections and outcome processing as written",
+    status: "G",
+  },
   "outside-grader-family": {
     owner:
       "`@qti-pie/processing`'s outside-grader family (`src/alpha/operators/outside-graders.ts`) and its reply decoders (`src/alpha/operators/grader-replies.ts`); pantry stores the definition as written",

@@ -84,7 +84,7 @@ export type {
 
 export { views } from "#processing/program.ts";
 
-export type { DeclaredOutcome } from "#processing/declared-outcomes.ts";
+export type { DeclaredOutcome, Over } from "#processing/declared-outcomes.ts";
 
 export { declaredOutcomes } from "#processing/declared-outcomes.ts";
 

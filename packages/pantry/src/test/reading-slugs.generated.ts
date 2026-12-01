@@ -291,6 +291,7 @@ export const readingSlugs = [
   "lookup-table-reachable",
   "declared-outcome-views",
   "results-after-the-test",
+  "outcome-part",
 ] as const;
 
 /**

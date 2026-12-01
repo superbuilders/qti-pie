@@ -291,4 +291,10 @@ export interface CompiledTest {
   readonly itemRefs: readonly CompiledItemRef[];
   readonly kind: "test";
   readonly outcomeProcessing: readonly OutcomeRule[];
+  /**
+   * Each `qti-assessment-section` of the test document, at any depth, by identifier, with the
+   * identifier of the test part that holds it: a section stands in one part (§5.159), whether or
+   * not an item ref stands in it.
+   */
+  readonly sectionParts: ReadonlyMap<string, string>;
 }

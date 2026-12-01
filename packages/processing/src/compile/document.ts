@@ -1124,6 +1124,27 @@ const itemRefsOf = (
   });
 
 /**
+ * Each section of a test, a test part or a section, at any depth, with the test part that holds it.
+ *
+ * @param element - The test, a test part or a section.
+ * @param part - The test part that holds it ("" at the test).
+ * @returns Each section's identifier and its part, in document order.
+ */
+const sectionPartsOf = (
+  element: XmlElement,
+  part: string,
+): readonly (readonly [string, string])[] =>
+  qtiChildren(element).flatMap((child): readonly (readonly [string, string])[] => {
+    if (child.local === "qti-test-part") {
+      return sectionPartsOf(child, collapsed(attributeOf(child, "identifier") ?? ""));
+    }
+
+    return child.local === "qti-assessment-section"
+      ? [[collapsed(attributeOf(child, "identifier") ?? ""), part], ...sectionPartsOf(child, part)]
+      : [];
+  });
+
+/**
  * An occurrence number and the variable after it, as `N.VAR` writes them.
  */
 const occurrencePrefix = regex("^(?<occurrence>[1-9][0-9]*)\\.(?<variable>.+)$", "u");
@@ -1300,6 +1321,7 @@ export const compileTestWith = <K extends ExpressionKind>(
           itemRefs,
           kind: "test",
           outcomeProcessing: outcomes.value,
+          sectionParts: new Map(sectionPartsOf(root, "")),
         },
         placeAtStart,
       )
