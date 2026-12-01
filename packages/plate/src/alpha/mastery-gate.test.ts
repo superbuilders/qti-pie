@@ -1,6 +1,6 @@
 /**
  * Alpha's gate rules (`#plate/alpha/mastery-gate.ts`) and the check registry
- * (`#plate/alpha/checks.ts`) over parsed test documents and record metadata: each grade's modes,
+ * (`#plate/alpha/checks.ts`) over parsed test documents and record keys: each grade's modes,
  * the review in force for every item, the record's two settings, and the rows a subject's checks
  * write, with every row keyed by its check, code and path.
  *
@@ -18,7 +18,8 @@ import { readXml } from "@qti-pie/crust/read.ts";
 import type { Element } from "@qti-pie/crust/tree.ts";
 import type { CheckSubject } from "#plate/alpha/checks.ts";
 import { checkCodes, checkIds, checkRowsOf, checksRunOn } from "#plate/alpha/checks.ts";
-import type { GateRecordKey, RecordMetadata, StoredValue } from "#plate/alpha/mastery-gate.ts";
+import type { CustomRecordKey, RecordCustomKeys, StoredValue } from "#plate/alpha/record-keys.ts";
+import { customKeyPlaces, customRecordKeys } from "#plate/alpha/record-keys.ts";
 import {
   gateAllowReviewRefusalsOf,
   gateGradeOfStoreCode,
@@ -26,10 +27,6 @@ import {
   gateGradeStoreCodes,
   gatePartModes,
   gatePartModesRefusalsOf,
-  gateRecordKeys,
-  gateRecordMetadata,
-  gateRecordRefusalsOf,
-  gateRefusalsOf,
 } from "#plate/alpha/mastery-gate.ts";
 import { partModesOf } from "#plate/alpha/test-part-modes.ts";
 
@@ -106,32 +103,31 @@ const text = (value: string) => ({ kind: "text", text: value }) as const;
 const absent = { kind: "absent" } as const;
 
 /**
- * A record's metadata with nothing stated.
+ * No custom key, at one place.
  */
-const unstated: RecordMetadata = { navigation: absent, notepad: absent, resume: absent };
-
-/**
- * A gate's record as declared, with no marker.
- */
-const gateRecord: RecordMetadata = {
+const noKeys: Readonly<Record<CustomRecordKey, StoredValue>> = {
   navigation: absent,
-  notepad: text("false"),
-  resume: text("same-day"),
+  notepad: absent,
+  resume: absent,
+  toolsEnabled: absent,
 };
 
 /**
- * Whether a stored value is the string a gate's record declares for the key: the rule as the
- * contract writes it, the oracle of the record's check.
+ * A record with no custom key anywhere.
  */
-const declared = (key: GateRecordKey, stored: StoredValue): boolean =>
-  stored.kind === "text" && stored.text === gateRecordMetadata[key];
+const unstated: RecordCustomKeys = { metadata: noKeys, record: noKeys };
+
+/**
+ * A gate's record as the contract has it: no custom key.
+ */
+const gateRecord = unstated;
 
 /**
  * A subject, an ordinary test of one free part unless the overrides say otherwise.
  */
 const subject = (overrides: Partial<CheckSubject>): CheckSubject => ({
   gate: undefined,
-  metadata: unstated,
+  keys: unstated,
   root: testDocument(part("p", free, section("s", ref("i1")))),
   test: "t",
   ...overrides,
@@ -146,7 +142,7 @@ const review = (written: string): string => `<qti-item-session-control allow-rev
  * The codes and paths of a gate document's review rows.
  */
 const reviewRefusalsOf = (root: Element): readonly (readonly [string, string])[] =>
-  checkRowsOf(subject({ gate: { grade: "1" }, metadata: gateRecord, root }))
+  checkRowsOf(subject({ gate: { grade: "1" }, keys: gateRecord, root }))
     .filter((row) => row.check === "gate-allow-review")
     .map(({ code, path }) => [code, path]);
 
@@ -370,34 +366,37 @@ describe("a gate's review", () => {
 });
 
 /**
- * Every value a record's key is drawn from: absent, two JSON values that are no string, and seven
- * strings, the declared two and a padded one among them.
+ * Every value a record's key is drawn from: absent, and the two present values nearest to it,
+ * JSON null and the empty string, each of which the law refuses as present.
  */
 const storedValues: readonly [StoredValue, ...StoredValue[]] = [
   absent,
-  { json: "false", kind: "json" },
   { json: "null", kind: "json" },
-  text("false"),
-  text(" false"),
-  text("False"),
-  text("same-day"),
-  text("any-day"),
   text(""),
 ];
 
 /**
- * A record's metadata, each key drawn from {@link storedValues}.
+ * One place's custom keys, each drawn from {@link storedValues}.
  */
-const recordCase: Gen<RecordMetadata> = (source) => ({
+const placeCase: Gen<Readonly<Record<CustomRecordKey, StoredValue>>> = (source) => ({
   navigation: source.draw(element(storedValues)),
   notepad: source.draw(element(storedValues)),
   resume: source.draw(element(storedValues)),
+  toolsEnabled: source.draw(element(storedValues)),
+});
+
+/**
+ * A record's custom keys at both places.
+ */
+const recordCase: Gen<RecordCustomKeys> = (source) => ({
+  metadata: placeCase(source),
+  record: placeCase(source),
 });
 
 /**
  * The records {@link recordCase} draws.
  */
-const RECORD_CASES = storedValues.length ** 3;
+const RECORD_CASES = storedValues.length ** (customRecordKeys.length * customKeyPlaces.length);
 
 /**
  * What a drawn record reaches.
@@ -409,13 +408,17 @@ const recordSituations = ["admitted", "refused"] as const;
  */
 type RecordSituation = (typeof recordSituations)[number];
 
-describe("a gate's record", () => {
-  it("admits notepad false and resume same-day, as stored", () => {
-    assert.deepStrictEqual(gateRecordRefusalsOf(gateRecord), []);
-  });
+/**
+ * The custom-keys law's rows of a subject, each its path and test.
+ */
+const customRowsOf = (overrides: Partial<CheckSubject>): readonly (readonly string[])[] =>
+  checkRowsOf(subject(overrides))
+    .filter((row) => row.check === "record-no-custom-keys")
+    .map(({ path, test }) => [path, test]);
 
+describe("a record's custom keys", () => {
   it.effect(
-    `refuses every stored value but the declared string, a boolean false, a padding and a case change included, and holds every record to no marker: ${String(RECORD_CASES)} records`,
+    `refuses each custom key a record stores, whatever its value, on gates and ordinary tests alike: ${String(RECORD_CASES)} records`,
     (ctx) =>
       Effect.andThen(
         boxHolds(recordCase, RECORD_CASES),
@@ -423,42 +426,31 @@ describe("a gate's record", () => {
           ctx,
           exhaust(
             {
-              box: "navigation, notepad and resume each absent, the JSON value false or null, or the string false, ' false', False, same-day, any-day or empty",
+              box: "navigation, notepad, resume and toolsEnabled, in the metadata and among the record's own fields, each absent, the JSON value null or the empty string",
               caseHang: Duration.seconds(30),
               coverage: requiredInSpace<RecordSituation>(recordSituations),
               generator: recordCase,
               literal: Formatter.format,
               oracle: {
                 kind: "specification",
-                name: "BACK-BUTTON's contract, rules 1 and 4: a gate's record declares notepad as the string false and resume as the string same-day, each compared as stored, and no record keeps the navigation marker",
+                name: "BACK-BUTTON's contract, amendment of 2026-12-01 03:1xZ: a test record carries no navigation, notepad, resume or toolsEnabled key, in its metadata or among its own fields, whatever its value",
               },
-              suite: "plate/alpha/mastery-gate/record",
+              suite: "plate/alpha/record-keys",
             },
             (drawn, c) =>
               Effect.sync(() => {
-                const expected = gateRecordKeys.filter((key) => !declared(key, drawn[key]));
-                const rows = checkRowsOf(subject({ gate: { grade: "1" }, metadata: drawn }));
-                const markerRows = rows.filter((row) => row.check === "record-navigation-marker");
+                const expected = customKeyPlaces.flatMap((place) =>
+                  customRecordKeys
+                    .filter((key) => drawn[place][key].kind !== "absent")
+                    .map((key) => [`${place}.${key}`, "t"]),
+                );
 
                 c.note(expected.length === 0 ? "admitted" : "refused");
 
+                assert.deepStrictEqual(customRowsOf({ keys: drawn }), expected);
                 assert.deepStrictEqual(
-                  gateRecordRefusalsOf(drawn).map((refusal) =>
-                    refusal.code === "record-setting-undeclared"
-                      ? [refusal.key, refusal.stored]
-                      : [],
-                  ),
-                  expected.map((key) => [key, drawn[key]]),
-                );
-                assert.deepStrictEqual(
-                  rows
-                    .filter((row) => row.check === "gate-record-metadata")
-                    .map(({ path, test }) => [path, test]),
-                  expected.map((key) => [`metadata.${key}`, "t"]),
-                );
-                assert.deepStrictEqual(
-                  markerRows.map(({ path, test }) => [path, test]),
-                  drawn.navigation.kind === "absent" ? [] : [["metadata.navigation", "t"]],
+                  customRowsOf({ gate: { grade: "1" }, keys: drawn }),
+                  expected,
                 );
               }),
           ),
@@ -467,24 +459,10 @@ describe("a gate's record", () => {
   );
 });
 
-describe("a gate's every rule", () => {
-  it("names its refusals in the order of the rules", () => {
-    const root = testDocument(part("p", linear, section("s", ref("i1"))));
-
-    assert.deepStrictEqual(
-      gateRefusalsOf({ grade: "3" }, root, unstated).map((refusal) => refusal.rule),
-      ["gate-part-modes", "gate-allow-review", "gate-record-metadata", "gate-record-metadata"],
-    );
-  });
-});
-
 describe("the check registry", () => {
   it("passes an ordinary test whose parts state an Alpha pair, whatever its review or settings", () => {
     assert.deepStrictEqual(checkRowsOf(subject({})), []);
-    assert.deepStrictEqual(checksRunOn(subject({})), [
-      "test-part-modes",
-      "record-navigation-marker",
-    ]);
+    assert.deepStrictEqual(checksRunOn(subject({})), ["test-part-modes", "record-no-custom-keys"]);
   });
 
   it("holds every test to the test-part law, naming each missing attribute on its part's path", () => {
@@ -515,7 +493,7 @@ describe("the check registry", () => {
     );
 
     assert.deepStrictEqual(
-      checkRowsOf(subject({ gate: { grade: "1" }, metadata: gateRecord, root })).map(
+      checkRowsOf(subject({ gate: { grade: "1" }, keys: gateRecord, root })).map(
         ({ check, code }) => [check, code],
       ),
       [["test-part-modes", "submission-mode-missing"]],
@@ -523,13 +501,15 @@ describe("the check registry", () => {
   });
 
   it("holds an ordinary test's record to no navigation marker, and runs only the every-test checks on it", () => {
-    const marked = subject({ metadata: { ...unstated, navigation: text("navigation-mode") } });
+    const marked = subject({
+      keys: { ...unstated, metadata: { ...noKeys, navigation: text("navigation-mode") } },
+    });
 
     assert.deepStrictEqual(
       checkRowsOf(marked).map(({ check, code, path }) => [check, code, path]),
-      [["record-navigation-marker", "marker-present", "metadata.navigation"]],
+      [["record-no-custom-keys", "custom-key-present", "metadata.navigation"]],
     );
-    assert.deepStrictEqual(checksRunOn(marked), ["test-part-modes", "record-navigation-marker"]);
+    assert.deepStrictEqual(checksRunOn(marked), ["test-part-modes", "record-no-custom-keys"]);
   });
 
   it("runs a gate's rules only on a subject declared a gate, and says so", () => {
@@ -546,8 +526,6 @@ describe("the check registry", () => {
       [
         ["gate-part-modes", "qti-test-part[0]", "t"],
         ["gate-allow-review", "qti-test-part[0]", "t"],
-        ["gate-record-metadata", "metadata.notepad", "t"],
-        ["gate-record-metadata", "metadata.resume", "t"],
       ],
     );
   });
@@ -556,7 +534,7 @@ describe("the check registry", () => {
     const root = testDocument(partUnder("forward", linear, section("s", ref("i1")), noReview));
 
     assert.deepStrictEqual(
-      checkRowsOf(subject({ gate: { grade: "K" }, metadata: gateRecord, root })),
+      checkRowsOf(subject({ gate: { grade: "K" }, keys: gateRecord, root })),
       [],
     );
   });
@@ -568,7 +546,14 @@ describe("the check registry", () => {
       partUnder("c", linear, section("u", ""), review("maybe")),
     );
     const rows = checkRowsOf(
-      subject({ gate: { grade: "5" }, metadata: { ...unstated, navigation: text("x") }, root }),
+      subject({
+        gate: { grade: "5" },
+        keys: {
+          metadata: { ...noKeys, navigation: text("x") },
+          record: { ...noKeys, toolsEnabled: text("y") },
+        },
+        root,
+      }),
     );
     const keys = rows.map(({ check, code, path }) => `${check} ${code} ${path}`);
 

@@ -18,6 +18,7 @@
     "./alpha/styles/theme.css": "./src/alpha/styles/theme.css",
     "./alpha/checks": "./src/alpha/checks.ts",
     "./alpha/mastery-gate": "./src/alpha/mastery-gate.ts",
+    "./alpha/record-keys": "./src/alpha/record-keys.ts",
     "./alpha/test-part-modes": "./src/alpha/test-part-modes.ts",
     "./codec": "./src/codec/values.ts",
     "./rich-text": "./src/rich-text/xhtml.ts",
