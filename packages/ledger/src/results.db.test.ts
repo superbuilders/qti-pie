@@ -7388,10 +7388,10 @@ describe.skipIf(Option.isNone(lease))(
                     [RUBRIC_PICTURE]: { address: pictureAddress, kind: "served" },
                     [RUBRIC_WITHHELD]: { kind: "withheld" },
                   },
-                  catalog: ["spoken"],
+                  catalog: [],
                   readAloud: Option.some("computer-read-aloud"),
                 })),
-                "the picture the policy serves addressed by the SHA-256 of its bytes, the one it withholds withheld, and a read-aloud candidate's spoken support at computer-read-aloud (AfA PNP, information model §5.29)",
+                "the picture the policy serves addressed by the SHA-256 of its bytes, the one it withholds withheld, and a read-aloud candidate's computer-read-aloud reading type alone, no catalog support: read-aloud plays the host's speech of each said sentence, never a spoken card (AfA PNP, information model §5.29)",
               );
 
               const scorerRoot = (yield* servedOf(RUBRIC_SCORER_ROOT_TEST, false)).rubrics;

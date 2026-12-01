@@ -7,8 +7,9 @@
  * case states every instant of its sitting, and no real time between its statements, however
  * loaded the machine, moves its verdict.
  *
- * What is compiled is the login with its clocked workload alone, the programs those families call
- * (`ClockedSuite`), from the snapshot the run's `grizzle generate` wrote beside the suite's served
+ * What is compiled is the suite's one login with its own workload (a role is in exactly one login,
+ * so the moved clock is a compile of that login, never a second login over its roles), from the
+ * snapshot the run's `grizzle generate` wrote beside the suite's served
  * file, once for the test file, when the first of those families runs, and served over the test
  * file's own copy of the result database with the suite's connection. Its layer is provided around
  * a family's search alone, where it stands in for the generated file's under the login's one key.
@@ -21,14 +22,13 @@ import * as gCompile from "@bjornpagen/grizzle/compile";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Context, Effect, FileSystem, Layer, Schema } from "effect";
 import { resultMigrations } from "#ledger/test/result-database.ts";
-import { ClockedResultSuite } from "#ledger/test/result-level.ts";
-import type { ClockedSuite } from "#ledger/test/result-level.ts";
+import { ResultSuite } from "#ledger/test/result-level.ts";
 import { onePool, SuiteLogin } from "#ledger/test/result-suite.ts";
 
 /**
  * The clocked login served from its file compiled for a moved clock.
  */
-type MovedLogin = gRuntime.ServedLogin<ClockedSuite>;
+type MovedLogin = gRuntime.ServedLogin<typeof ResultSuite>;
 
 /**
  * The database layer of the moved login over the file's copy, one session, as the suite's own.
@@ -54,9 +54,9 @@ const movedOf = (connection: gRuntime.DbConnection, fs: FileSystem.FileSystem) =
       yield* fs.readFileString(`${resultMigrations}/qti/snapshot.json`),
     );
     const suite: MovedLogin = yield* gCompile.compileServedMoved(
-      ClockedResultSuite,
+      ResultSuite,
       snapshot,
-      ClockedResultSuite.workload,
+      ResultSuite.workload,
     );
 
     return { layer: movedLayerOf(suite, connection), suite } as const;
