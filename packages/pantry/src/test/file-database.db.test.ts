@@ -15,7 +15,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { Array as Arr, ConfigProvider, Effect, Function, Redacted, Result } from "effect";
 import { Client } from "pg";
-import { preloadedLibraries } from "@qti-pie/plan-budget/database.ts";
+import { createDatabaseStatements, preloadedLibraries } from "@qti-pie/plan-budget/database.ts";
 import { clusterDatabase, migrationConnection, roleConnections } from "#pantry/db/connection.ts";
 import {
   FileDatabaseRefused,
@@ -252,7 +252,8 @@ describe.skipIf(!hasLease)("A test file's database, on the lease", () => {
         const lane = yield* clusterDatabase;
         const template = `${lane}_held`;
         yield* asOwner(`DROP DATABASE IF EXISTS "${template}" WITH (FORCE)`, []);
-        yield* asOwner(`CREATE DATABASE "${template}" TEMPLATE template0`, []);
+        const [create] = createDatabaseStatements(`"${template}"`, { template: "template0" });
+        yield* asOwner(create, []);
 
         const refused = yield* Effect.scoped(
           Effect.gen(function* hold() {
