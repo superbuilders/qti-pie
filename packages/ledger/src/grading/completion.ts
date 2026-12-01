@@ -545,7 +545,7 @@ export const completionOf = Effect.fnUntraced(function* completionOf<E, R>(
 
 /**
  * A sitting's completion graded in TypeScript and written in one statement with the call's
- * evaluations: read, pure grade, write, under the shell's one retry of a stale read
+ * evaluations: read, pure grade, write, once, a stale read answered as stale
  * ({@link gradedWrite}).
  *
  * @param call - The application's completion read of the sitting, its one row, and its write over

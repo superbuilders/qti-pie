@@ -304,15 +304,19 @@ export const sittingProgramsFor = Effect.fnUntraced(function* sittingProgramsFor
 });
 
 /**
- * A sitting's context values, by the test's context declarations.
+ * A sitting's context values, by its scope's context declarations: a test's, or an item stage's
+ * item's.
  *
- * @param test - The test's program.
+ * @param scope - The test's program, or the item stage's item's.
  * @param contexts - The sitting's context rows.
  * @returns The values.
  */
-export const contextOf = (test: CompiledTest, contexts: SubmitRows["contexts"]) =>
+export const contextOf = (
+  scope: Pick<CompiledItem | CompiledTest, "declarations">,
+  contexts: SubmitRows["contexts"],
+) =>
   valuesOf(
-    [...test.declarations.values()]
+    [...scope.declarations.values()]
       .filter((declaration) => declaration.role === "context")
       .map((declaration) => ({ type: declaration.type, variable: declaration.identifier })),
     {
@@ -371,6 +375,28 @@ export const takeOf = (
       ? Effect.die(new TakeFailed({ identifier, reason: take.failure.kind }))
       : Effect.succeed(take);
   });
+
+/**
+ * An item stage's item's take: its template processing under its session's seed, with no test's
+ * template defaults, since an item stage is no test's member (`#ledger/served-item.ts`
+ * openSessionItem, `defaults` none for an item stage's).
+ *
+ * @param item - The item's program.
+ * @param context - The stage's context values.
+ * @param seed - The session's seed.
+ * @returns The take; a refused one dies, a stated limit, never the candidate's.
+ */
+export const stageTakeOf = (
+  item: CompiledItem,
+  context: ReadonlyMap<string, Value>,
+  seed: ReturnType<typeof processingSeed>,
+) => {
+  const take = takeItem(item, seed, new Map(), context);
+
+  return "kind" in take
+    ? Effect.die(new TakeFailed({ identifier: item.identifier, reason: take.failure.kind }))
+    : Effect.succeed(take);
+};
 
 /**
  * The built-in outcome QTI's completion status is (§2.2.2.3), which a processed attempt's

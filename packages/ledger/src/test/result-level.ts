@@ -32,6 +32,7 @@ import {
   answerEndingOf,
   answerInputsOf,
   endInputsOf,
+  itemAnswerInputsOf,
   evaluationInputsOf,
   moveEndingOf,
   moveInputsOf,
@@ -41,6 +42,7 @@ import {
   endPartGradedOf,
   evaluationGradedOf,
   gradeWrites,
+  itemAnswerGradedOf,
   presentGradedOf,
 } from "#ledger/grading/writes.ts";
 import { LearnerId, SittingKey } from "#ledger/keys.ts";
@@ -565,6 +567,21 @@ const lastPresencesOf = g.query(ResultLevel).rule((r) => {
 const windowFacts = g.ChangeSet.empty(ResultLevel).insert(Presence, []);
 
 /**
+ * An application's decision of an item stage as host rows, as its decision writes them
+ * (`sessionWrites`): the stage of one item (`ItemStage`) and the control it states beside it
+ * (`StageControl`).
+ */
+const stageFacts = g.ChangeSet.empty(ResultLevel)
+  .insert(ResultLevel.relations.ItemStage, [])
+  .insert(ResultLevel.relations.StageControl, []);
+
+/**
+ * The item-stage answer read, clocked on the database's instant: what an answer of an item stage's
+ * item reads of its item session.
+ */
+const itemAnswerInputs = g.clocked(itemAnswerInputsOf(ResultLevel), { readAt: "micros" });
+
+/**
  * The child's sittings' candidate session budgets (`TestBudget`), each by its sitting and place.
  */
 const budgetsOf = g.query(ResultLevel).rule((r) => {
@@ -844,6 +861,8 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
       evaluationInputs: evaluationInputsOf(ResultLevel),
       finalsOf,
       gradersOf,
+      itemAnswerGraded: itemAnswerGradedOf(ResultLevel).bind({ sittings: namedSitting }),
+      itemAnswerInputs,
       lastPresencesOf,
       maximaOf,
       moveEnding,
@@ -863,6 +882,7 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
       sessionsOf,
       snapshotMultiplesOf,
       snapshotSinglesOf,
+      stageFacts,
       startFirstTest: firstStart.bind({ sittings: namedSitting }),
       startTest,
       startTimedTest,

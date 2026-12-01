@@ -387,7 +387,7 @@ export const endParamsOf = Effect.fnUntraced(function* endParamsOf<E, R>(
 /**
  * A graded write that may end parts, graded in TypeScript: the application's read, the pure grades
  * of the parts it ends ({@link endParamsOf}), none where it ends none, and the application's graded
- * write, built from the grades alone, once more where the state moved under the grade
+ * write, built from the grades alone, once, a state that moved under the grade answered as stale
  * (`#ledger/grading/shell.ts`): an end through a part (its read `endInputsOf`, its write
  * `#ledger/grading/writes.ts` endPartGradedOf), or a presentation, which ends every part it leaves
  * (its read `moveInputsOf`, its write presentGradedOf). The end submits every member it closes

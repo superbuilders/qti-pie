@@ -111,7 +111,9 @@ import { BrowserReading, Moment, momentKey, Reading } from "#ledger/sittings.ts"
  * suspensions, budgets, presentations and end, a snapshot's given reading, the close's
  * `DefaultSubmission` of a presented member with no save, and its take's ranks of a shuffling
  * section's members, each closed, so a role's insert list names it. A save is its snapshot alone,
- * of kind `save` (the ledger's `sessionWrites`).
+ * of kind `save`; a snapshot, a default submission and a grade's predecessor are the graded writes'
+ * (`#ledger/grading/writes.ts` gradeWrites), which every role that writes a sitting's programs
+ * holds beside these, since every attempt is graded in the write that records it.
  */
 export const sittingWrites = {
   insert: [
@@ -123,10 +125,7 @@ export const sittingWrites = {
     "TestPresented",
     "PartEnd",
     "SnapshotGiven",
-    "DefaultSubmission",
     "SubmittedSave",
-    "GradedOn",
-    "GradedFirst",
     "SavedOn",
     "SavedFirst",
     "ShuffleRank",

@@ -42,9 +42,10 @@ import { closeReadsOf, sittingHeading } from "#ledger/sitting-queries.ts";
 /**
  * The relations the graded writes insert beside the sitting programs'
  * (`#ledger/sitting-programs.ts` sittingWrites), by name and by the mode a role writes each by,
- * each closed, so a role's insert list names it: an attempt's processing, its demands, its credit
- * and marks and its outcomes' cells, and a sitting's run, its test outcomes' cells and its turning
- * final.
+ * each closed, so a role's insert list names it: an attempt and a save (`ResponseSnapshot`), a
+ * default submission, the processed attempt a grade followed or none, an attempt's processing, its
+ * demands, its credit and marks and its outcomes' cells, and a sitting's run, its test outcomes'
+ * cells and its turning final. A sitting's member's and an item stage's attempts alike.
  */
 export const gradeWrites = {
   insert: [
@@ -53,6 +54,10 @@ export const gradeWrites = {
     "AttemptCredit",
     "AttemptMark",
     "AttemptUnscored",
+    "DefaultSubmission",
+    "GradedFirst",
+    "GradedOn",
+    "ResponseSnapshot",
     "EndDuration",
     "EndPending",
     "EndRead",
@@ -106,12 +111,14 @@ const finalOf = (delivery: DeliveryLevel) => {
  * demands it waits on (`demands`), the processed attempt its grade followed (`gradedOn`, its
  * instant in microseconds, L4) or none (`gradedFirst`), its credit (`credits`) and its marks
  * (`marks`), and its outcomes' cells (`outcomeSingles`, `outcomeMultiples`, `outcomeOrdereds`,
- * `outcomeFields`).
+ * `outcomeFields`). The one grade stratum every graded write sequences, a sitting's member's and an
+ * item stage's ({@link itemAnswerGradedOf}) alike, so every attempt is held to the same graded
+ * laws by the same rows.
  *
  * @param delivery - The Delivery level.
  * @returns The stratum, over the call's `sittings` and those parameters.
  */
-const gradesOf = (delivery: DeliveryLevel) => {
+export const gradesOf = (delivery: DeliveryLevel) => {
   const f = delivery.relations;
   const processedHeading = {
     completionStatus: f.ProcessedAttempt.fields.completionStatus,
@@ -920,4 +927,157 @@ export const evaluationGradedOf = (delivery: DeliveryLevel) => {
     ),
     finalOf(delivery),
   );
+};
+
+/**
+ * An answer or a skip of an item stage's item, graded, over a Delivery level: the attempt of the
+ * item session of the call's `package` and `path` in one of the call's `sittings` that is an item
+ * stage (`ItemStage`) and takes another attempt (`ItemSessionOpen`, under the stage's
+ * `StageControl`), its values (the call's `singles`, `multiples`, `ordereds` and `fields`, the
+ * responses the grade graded), its default submission where the grade graded its defaults
+ * (`submittedDefaults`), and, one stratum after it, its grade ({@link gradesOf}, the sitting
+ * writes' one). An item stage is no test's sitting: it ends no part and runs no test outcome
+ * processing, so nothing settles it. A session that takes no other attempt writes nothing. The
+ * grade admitted the answer: a refused one is never written.
+ *
+ * @param delivery - The Delivery level.
+ * @returns The write, over those parameters and the grade's.
+ */
+export const itemAnswerGradedOf = (delivery: DeliveryLevel) => {
+  const f = delivery.relations;
+  /**
+   * The item session the answer is given in: the item stage's, open for another attempt.
+   */
+  const target = g.query(delivery).rule((r) => {
+    const sittings = r.relation("sittings", sittingHeading);
+    const { child, stage } = g.v(sittings, "itemSitting");
+    const pkg = r.param("package", f.ItemStage.fields.package);
+    const path = r.param("path", f.ItemStage.fields.path);
+
+    return r
+      .match(sittings, { child, stage })
+      .match(f.ItemStage, { child, package: pkg, path, stage })
+      .match(f.ItemSessionOpen, { child, package: pkg, path, stage })
+      .find({ child, package: pkg, path, stage });
+  });
+  const targetIn = (r: g.Rule<DeliveryLevel>) =>
+    target.bind({
+      package: r.param("package", f.ItemStage.fields.package),
+      path: r.param("path", f.ItemStage.fields.path),
+      sittings: r.relation("sittings", sittingHeading),
+    });
+
+  const answer = g.ChangeSet.empty(delivery)
+    .insert(
+      f.ResponseSnapshot,
+      g.query(delivery).rule((r) => {
+        const session = targetIn(r);
+        const { child, package: pkg, path, stage } = g.v(session, "attempted");
+
+        return r
+          .match(session, { child, package: pkg, path, stage })
+          .find({ child, kind: SnapshotKind.handle("attempt"), package: pkg, path, stage });
+      }),
+    )
+    .insert(
+      f.SnapshotSingle,
+      g.query(delivery).rule((r) => {
+        const session = targetIn(r);
+        const { child, package: pkg, path, stage } = g.v(session, "valued");
+        const given = r.relation("singles", {
+          value: f.SnapshotSingle.fields.value,
+          variable: f.SnapshotSingle.fields.variable,
+        });
+        const { value, variable } = g.v(given, "given");
+
+        return r
+          .match(session, { child, package: pkg, path, stage })
+          .match(given, { value, variable })
+          .find({ child, package: pkg, path, stage, value, variable });
+      }),
+    )
+    .insert(
+      f.SnapshotMultiple,
+      g.query(delivery).rule((r) => {
+        const session = targetIn(r);
+        const { child, package: pkg, path, stage } = g.v(session, "valued");
+        const given = r.relation("multiples", {
+          count: f.SnapshotMultiple.fields.count,
+          value: f.SnapshotMultiple.fields.value,
+          variable: f.SnapshotMultiple.fields.variable,
+        });
+        const { count, value, variable } = g.v(given, "given");
+
+        return r
+          .match(session, { child, package: pkg, path, stage })
+          .match(given, { count, value, variable })
+          .find({ child, count, package: pkg, path, stage, value, variable });
+      }),
+    )
+    .insert(
+      f.SnapshotOrdered,
+      g.query(delivery).rule((r) => {
+        const session = targetIn(r);
+        const { child, package: pkg, path, stage } = g.v(session, "valued");
+        const given = r.relation("ordereds", {
+          place: f.SnapshotOrdered.fields.place,
+          value: f.SnapshotOrdered.fields.value,
+          variable: f.SnapshotOrdered.fields.variable,
+        });
+        const { place, value, variable } = g.v(given, "given");
+
+        return r
+          .match(session, { child, package: pkg, path, stage })
+          .match(given, { place, value, variable })
+          .find({ child, package: pkg, path, place, stage, value, variable });
+      }),
+    )
+    .insert(
+      f.SnapshotRecord,
+      g.query(delivery).rule((r) => {
+        const session = targetIn(r);
+        const { child, package: pkg, path, stage } = g.v(session, "valued");
+        const given = r.relation("fields", {
+          field: f.SnapshotRecord.fields.field,
+          value: f.SnapshotRecord.fields.value,
+          variable: f.SnapshotRecord.fields.variable,
+        });
+        const { field, value, variable } = g.v(given, "given");
+
+        return r
+          .match(session, { child, package: pkg, path, stage })
+          .match(given, { field, value, variable })
+          .find({ child, field, package: pkg, path, stage, value, variable });
+      }),
+    )
+    .insert(
+      f.DefaultSubmission,
+      g.query(delivery).rule((r) => {
+        const session = targetIn(r);
+        const defaulted = r.relation("submittedDefaults", { path: f.ResponseSnapshot.fields.path });
+        const { child, package: pkg, path, stage } = g.v(session, "defaulted");
+
+        return r
+          .match(session, { child, package: pkg, path, stage })
+          .match(defaulted, { path })
+          .find({ child, package: pkg, path, stage });
+      }),
+    )
+    .read("attempt", (delta) =>
+      g.query(delivery).rule((r) => {
+        const {
+          child,
+          package: pkg,
+          path,
+          stage,
+          at,
+        } = g.v(delta.added(f.ResponseSnapshot), "written");
+
+        return r
+          .match(delta.added(f.ResponseSnapshot), { at, child, package: pkg, path, stage })
+          .find({ at, child, package: pkg, path, stage });
+      }),
+    );
+
+  return g.ChangeSet.sequence(answer, gradesOf(delivery).grades);
 };

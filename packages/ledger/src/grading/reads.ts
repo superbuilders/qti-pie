@@ -31,7 +31,7 @@
  */
 import * as g from "@bjornpagen/grizzle";
 import { attemptRowsOf } from "#ledger/attempt-rows.ts";
-import type { AttemptKey as AttemptTerms } from "#ledger/attempt-rows.ts";
+import type { AttemptKey as AttemptTerms, SessionTerms } from "#ledger/attempt-rows.ts";
 import { savedRowsOf } from "#ledger/saved-rows.ts";
 import type { SittingTerms } from "#ledger/saved-rows.ts";
 import { sittingProgramsOf } from "#ledger/sitting-programs.ts";
@@ -820,6 +820,49 @@ export const moveInputsOf = (delivery: DeliveryLevel) => {
 };
 
 /**
+ * The reads an answer read attaches under an item session's row, by its key: its attempts
+ * `numAttempts` counts (`countOf`, one row) and its presented time (`durationOf`), a member's and
+ * an item stage's session alike.
+ *
+ * @param delivery - The Delivery level.
+ * @returns The two attachments' reads.
+ */
+const sessionReadsOf = (delivery: DeliveryLevel) => {
+  const { CountedAttempt, ItemDuration } = delivery.relations;
+
+  return {
+    countOf: (session: SessionTerms) =>
+      g.query(delivery).rule((r) => {
+        const { at } = g.v(CountedAttempt, "counted");
+
+        return r
+          .match(CountedAttempt, {
+            at,
+            child: session.child,
+            package: session.package,
+            path: session.path,
+            stage: session.stage,
+          })
+          .find({ count: r.count() });
+      }),
+    durationOf: (session: SessionTerms) =>
+      g.query(delivery).rule((r) => {
+        const { micros } = g.v(ItemDuration, "duration");
+
+        return r
+          .match(ItemDuration, {
+            child: session.child,
+            micros,
+            package: session.package,
+            path: session.path,
+            stage: session.stage,
+          })
+          .find({ micros });
+      }),
+  } as const;
+};
+
+/**
  * The answer read over a Delivery level: one item session's, the one an answer to the call's `item`
  * in the call's sitting is given in (`#ledger/sitting-programs.ts` responseTarget, so a
  * session that takes no other attempt reads no row and its answer writes nothing). Its row: the
@@ -833,8 +876,9 @@ export const moveInputsOf = (delivery: DeliveryLevel) => {
  * @returns The read, over the call's sitting, `child` and `stage`, its `item` and its `readAt`.
  */
 export const answerInputsOf = (delivery: DeliveryLevel) => {
-  const { CountedAttempt, ItemDuration, Named, TestMember, TestSession } = delivery.relations;
+  const { Named, TestMember, TestSession } = delivery.relations;
   const attempts = attemptRowsOf(delivery);
+  const session = sessionReadsOf(delivery);
   const { responseTarget } = sittingProgramsOf(delivery);
   const { contextsOf, membersOf, sittingAt } = sittingReadsOf(delivery);
 
@@ -871,42 +915,47 @@ export const answerInputsOf = (delivery: DeliveryLevel) => {
     })
     .attach("members", membersOf, "array")
     .attach("attempts", attempts.session, "array")
-    .attach(
-      "count",
-      (session) =>
-        g.query(delivery).rule((r) => {
-          const { at } = g.v(CountedAttempt, "counted");
+    .attach("count", session.countOf, "array")
+    .attach("duration", session.durationOf, "array")
+    .attach("contexts", contextsOf, "array");
+};
 
-          return r
-            .match(CountedAttempt, {
-              at,
-              child: session.child,
-              package: session.package,
-              path: session.path,
-              stage: session.stage,
-            })
-            .find({ count: r.count() });
-        }),
-      "array",
-    )
-    .attach(
-      "duration",
-      (session) =>
-        g.query(delivery).rule((r) => {
-          const { micros } = g.v(ItemDuration, "duration");
+/**
+ * The item-stage answer read over a Delivery level: the item session of the call's `package` and
+ * `path` in the call's sitting, `child` and `stage`, that is an item stage (`ItemStage`) and takes
+ * another attempt (`ItemSessionOpen`, under the stage's `StageControl`), so a session that takes no
+ * other attempt reads no row and its answer writes nothing (`#ledger/grading/writes.ts`
+ * itemAnswerGradedOf). Its row: the stage's key, the item's package and document, the stage's
+ * decision seed and the read's instant. Attached to it, as the sitting answer read attaches them
+ * ({@link answerInputsOf}): the session's `attempts` (its latest attempt, at most one row), its
+ * `count` and its `duration`, and the stage's `contexts`.
+ *
+ * @param delivery - The Delivery level.
+ * @returns The read, over the call's `child`, `stage`, `package`, `path` and `readAt`.
+ */
+export const itemAnswerInputsOf = (delivery: DeliveryLevel) => {
+  const { ItemSessionOpen, ItemStage } = delivery.relations;
+  const attempts = attemptRowsOf(delivery);
+  const session = sessionReadsOf(delivery);
+  const { contextsOf } = sittingReadsOf(delivery);
 
-          return r
-            .match(ItemDuration, {
-              child: session.child,
-              micros,
-              package: session.package,
-              path: session.path,
-              stage: session.stage,
-            })
-            .find({ micros });
-        }),
-      "array",
-    )
+  return g
+    .query(delivery)
+    .rule((r) => {
+      const child = r.param("child", LearnerId);
+      const stage = r.param("stage", SittingKey);
+      const pkg = r.param("package", ItemStage.fields.package);
+      const path = r.param("path", ItemStage.fields.path);
+      const { seed } = g.v(ItemStage, "answeredStage");
+
+      return r
+        .match(ItemStage, { child, package: pkg, path, seed, stage })
+        .match(ItemSessionOpen, { child, package: pkg, path, stage })
+        .find({ child, package: pkg, path, readAt: r.param("readAt", g.int8), seed, stage });
+    })
+    .attach("attempts", attempts.session, "array")
+    .attach("count", session.countOf, "array")
+    .attach("duration", session.durationOf, "array")
     .attach("contexts", contextsOf, "array");
 };
 

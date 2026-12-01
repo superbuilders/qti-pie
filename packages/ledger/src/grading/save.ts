@@ -38,7 +38,7 @@ export type SaveOutcome<Outcome> =
  * The save write's parameters, built from an admitted map alone: its value lists, and the attempt
  * its admission read its session at (`savedOn`, the latest attempt's instant in microseconds), or
  * none (`savedFirst`), which the write stores beside the save, so a session that took an attempt
- * since is refused as stale ("Saved on its session's latest attempt") and admitted again.
+ * since is refused as stale ("Saved on its session's latest attempt"), answered as such.
  */
 export interface SaveParams extends CellRows {
   readonly savedFirst: readonly { readonly first: true }[];
@@ -76,9 +76,9 @@ export const saveParamsOf = Effect.fnUntraced(function* saveParamsOf<E, R>(
 
 /**
  * A save, admitted then written in one statement: its read, processing's tier (a) admission, and
- * the save's write of the admitted map's rows with the attempt it was admitted under, under the
- * shell's one retry of a stale read ({@link gradedWrite}): a save whose session took an attempt
- * since its read is refused by "Saved on its session's latest attempt" and admitted again. A
+ * the save's write of the admitted map's rows with the attempt it was admitted under, once
+ * ({@link gradedWrite}): a save whose session took an attempt since its read is refused by "Saved
+ * on its session's latest attempt" and answered as stale (`Stale`), never admitted again here. A
  * refused save and a save of no open session write nothing.
  *
  * @param call - The application's read of the member's item session (the answer read, its one row

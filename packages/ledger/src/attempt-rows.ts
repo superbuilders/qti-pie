@@ -79,7 +79,7 @@ export type AttemptKey = Readonly<{
 /**
  * An item session's key as a parent row carries it.
  */
-type SessionTerms = Readonly<{
+export type SessionTerms = Readonly<{
   child: TextTerm;
   package: TextTerm;
   path: TextTerm;

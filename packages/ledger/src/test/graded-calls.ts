@@ -1,5 +1,6 @@
 /**
- * The suite's graded calls, as an application makes them: an answer or a skip (`answerItem`), with
+ * The suite's graded calls, as an application makes them: an item stage's answer or skip
+ * (`answerStage`); an answer or a skip (`answerItem`), with
  * the ends its move into a later part makes; an end through a part (`endPart`) and a presentation
  * (`present`), which ends every part it leaves, each a graded end (`endPartGraded`); and an
  * evaluator's call with the completion it makes (`completeSitting`), each the served read clocked
@@ -14,7 +15,7 @@ import type { SittingKeyValue } from "#ledger/keys.ts";
 import type * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Array as Arr, Effect, Option, Schema } from "effect";
-import { answerItem } from "#ledger/grading/answer.ts";
+import { answerItem, answerStageItem } from "#ledger/grading/answer.ts";
 import type { DeclineReason, ReplyScoreValue } from "#ledger/evaluations.ts";
 import { completeSitting } from "#ledger/grading/completion.ts";
 import type { Posted } from "#ledger/grading/answer.ts";
@@ -127,7 +128,7 @@ export const saveAnchorOf = <E, R>(
  * The suite's graded calls over its login.
  *
  * @param read - The suite's package, as the import read it.
- * @returns `answer`, `endPart`, `evaluate` and `present`.
+ * @returns `answer`, `answerStage`, `endPart`, `evaluate` and `present`.
  */
 export const gradedCallsOf = (read: QtiPackage) =>
   Effect.gen(function* gradedCalls() {
@@ -224,6 +225,31 @@ export const gradedCallsOf = (read: QtiPackage) =>
       );
 
     /**
+     * An answer, or a skip where `posted` is the default submission, of the item of an item stage
+     * the call names by its package and document, graded (`answerStageItem`): its item session's
+     * read, the pure grade of the item answered alone and the item-stage graded write.
+     *
+     * @param call - The stage, and the item's package and document.
+     * @param posted - What the candidate submitted.
+     * @returns The write's outcome, the refusal or the closed session.
+     */
+    const answerStage = (
+      call: SittingCall & { readonly package: string; readonly path: string },
+      posted: Posted,
+    ) =>
+      answerStageItem(
+        {
+          read: Effect.map(db.workload.itemAnswerInputs.once({ facts: {}, params: call }), (rows) =>
+            Arr.head(Arr.fromIterable(rows)),
+          ),
+          write: (params) =>
+            db.workload.itemAnswerGraded.once({ facts: {}, params: { ...call, ...params } }),
+        },
+        posted,
+        programs,
+      );
+
+    /**
      * An end of the sitting through the part `part` names (its `qti-test-part` identifier), graded:
      * a forced end names the test's last part.
      *
@@ -305,5 +331,5 @@ export const gradedCallsOf = (read: QtiPackage) =>
         programs,
       );
 
-    return { answer, endPart, evaluate, present } as const;
+    return { answer, answerStage, endPart, evaluate, present } as const;
   });

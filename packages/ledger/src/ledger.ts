@@ -193,12 +193,13 @@ export const SnapshotKind = g.closed.ordered("SnapshotKind", ["attempt", "save"]
  */
 /**
  * The relations of a learner's item sessions, by name and by the mode a role writes each by: an
- * item stage (`ItemStage`), the control its decision states beside it (`StageControl`), and the
- * snapshots and attempts a candidate's responses write, each closed, so a role's insert list names
- * it. An item session and its seed are derived, never written.
+ * item stage (`ItemStage`) and the control its decision states beside it (`StageControl`), each
+ * closed, so a role's insert list names it. An item session and its seed are derived, never
+ * written; a snapshot and an attempt are a graded write's alone (`#ledger/grading/writes.ts`
+ * gradeWrites), so no attempt is stored ungraded.
  */
 export const sessionWrites = {
-  insert: ["ItemStage", "StageControl", "ResponseSnapshot"],
+  insert: ["ItemStage", "StageControl"],
   write: [],
 } as const;
 
@@ -836,7 +837,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * The attempt a save's admission read its session at (its `prior`): the instant of its item
    * session's latest attempt when `#ledger/grading/save.ts` admitted the saved values under the
    * values in force that attempt left, so a save whose session took an attempt between its read
-   * and its write is refused ("Saved on its session's latest attempt") and admitted again. A save
+   * and its write is refused ("Saved on its session's latest attempt"), answered as stale. A save
    * admitted before any attempt is {@link SavedFirst}'s.
    */
   const SavedOn = named(

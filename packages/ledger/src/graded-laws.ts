@@ -14,15 +14,15 @@
  * - **Graded on its predecessor** (L4): an attempt's grade followed its item session's latest
  *   processed attempt when it was graded: no processed attempt lies between the one it followed
  *   (`GradedOn`) and it, and none precedes an attempt graded on none (`GradedFirst`). Two answers
- *   graded on one predecessor are one too many, so the second's write is refused and the shell
- *   grades it again on the first.
+ *   graded on one predecessor are one too many, so the second's write is refused, answered as stale
+ *   (`#ledger/grading/shell.ts` Stale), and its caller sends it again.
  * - **Saved with its admission**: every save names the attempt its admission read its session at
  *   (`SavedOn`) or none (`SavedFirst`), so no save is stored that `#ledger/grading/save.ts` did not
  *   admit.
  * - **Saved on its session's latest attempt**: no attempt of its item session lies between the one a
  *   save's admission read (`SavedOn`) and the save, and none precedes a save admitted on none
  *   (`SavedFirst`): an answer that committed between the save's read and its write moved the values
- *   in force, so the save is refused and admitted again on the answer.
+ *   in force, so the save is refused, answered as stale, and its caller sends it again.
  * - **One pending attempt a session**: an item session holds at most one attempt waiting on a demand,
  *   so an answer to a session whose attempt pends is refused: no grade follows a pending
  *   predecessor.

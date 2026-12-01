@@ -40,7 +40,8 @@ export type ResultFile =
   | "module_held"
   | "member_reads"
   | "app_operands"
-  | "media_served";
+  | "media_served"
+  | "item_stage";
 
 /**
  * The suite's login as `grizzle generate` compiled it, and the file's connection as that login,

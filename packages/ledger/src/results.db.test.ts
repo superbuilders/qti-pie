@@ -7039,7 +7039,7 @@ describe.skipIf(Option.isNone(lease))(
         );
 
         it.effect(
-          "refuses a save whose session took an attempt since its admission read it, and admits it again on the answer; the save that skips the stale check is killed",
+          "refuses a save whose session took an attempt since its admission read it, answered as stale and never admitted again; the save that skips the stale check is killed",
           () =>
             Effect.gen(function* holdStaleSave() {
               yield* Effect.scoped(published);
@@ -7153,17 +7153,27 @@ describe.skipIf(Option.isNone(lease))(
                   return { reads: yield* Ref.get(reads), saved } as const;
                 });
 
+              const expected = {
+                laws: ["Saved on its session's latest attempt"],
+                reads: 1,
+                saved: "stale",
+              };
+              const verdictOf = (outcome: Effect.Success<ReturnType<typeof interleaved>>) => ({
+                laws: outcome.saved._tag === "stale" ? outcome.saved.laws : [],
+                reads: outcome.reads,
+                saved: outcome.saved._tag,
+              });
               const held = yield* interleaved("user_ledgerstalesave", false);
-              assert.deepStrictEqual(
-                { reads: held.reads, saved: held.saved._tag },
-                { reads: 2, saved: "saved" },
-                "the save is refused as stale once, read again and admitted on the answer",
+              assert.deepStrictEqual<unknown>(
+                verdictOf(held),
+                expected,
+                "the save is refused as stale, answered as such after its one read, and never admitted again",
               );
 
               const mutant = yield* interleaved("user_ledgerstalesavemutant", true);
-              assert.notDeepEqual(
-                { reads: mutant.reads, saved: mutant.saved._tag },
-                { reads: 2, saved: "saved" },
+              assert.notDeepEqual<unknown>(
+                verdictOf(mutant),
+                expected,
                 "the save that skips the stale check stores what its stale read admitted, and is killed",
               );
             }).pipe(Effect.orDie),
@@ -7194,7 +7204,7 @@ describe.skipIf(Option.isNone(lease))(
 
               const ended = yield* calls.endPart({ ...sitting, part: "part" });
               assert.deepStrictEqual(
-                { kind: ended._tag, standing: standingsOf(ended.reads) },
+                { kind: ended._tag, standing: "reads" in ended ? standingsOf(ended.reads) : [] },
                 { kind: "accepted", standing: ["final"] },
                 "the end and its grade, one write, final",
               );
