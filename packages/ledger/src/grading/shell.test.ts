@@ -13,12 +13,13 @@ import { Effect, Result } from "effect";
 import { gradedWrite } from "#ledger/grading/shell.ts";
 
 /**
- * A serialization failure, as a call fails with one.
+ * A write that met a concurrent one, as a call fails with it: a deadlock, one of the transient
+ * reasons grizzle names under READ COMMITTED.
  */
 const transient: gRuntime.CallError = {
   _tag: "transient",
-  message: "could not serialize access",
-  reason: "SerializationFailure",
+  message: "deadlock detected",
+  reason: "Deadlock",
   retry: "safe",
 };
 
