@@ -11,7 +11,6 @@
     "./charset.ts": "./src/charset.ts",
     "./encode.ts": "./src/encode.ts",
     "./errors.ts": "./src/errors.ts",
-    "./names.ts": "./src/names.ts",
     "./namespaces.ts": "./src/namespaces.ts",
     "./read.ts": "./src/read.ts",
     "./regex.ts": "./src/regex.ts",

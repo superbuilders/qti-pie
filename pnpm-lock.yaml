@@ -167,6 +167,9 @@ importers:
 
   packages/afa-pnp:
     dependencies:
+      '@bjornpagen/grizzle-text':
+        specifier: workspace:*
+        version: link:../../vendor/grizzle/packages/text
       '@qti-pie/crust':
         specifier: workspace:*
         version: link:../crust

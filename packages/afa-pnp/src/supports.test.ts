@@ -5,9 +5,12 @@
  *
  * @module
  */
+import { has } from "@bjornpagen/grizzle-text/regex/charset";
+import { nameChar, nameStart } from "@bjornpagen/grizzle-text/regex/xml";
 import { assert, describe, it } from "@effect/vitest";
+import { regex } from "arkregex";
 import { Effect, Option, Result, Schema } from "effect";
-import { pnpNamespace } from "#afa-pnp/model.ts";
+import { LocalName, emptyProfile, pnpNamespace } from "#afa-pnp/model.ts";
 import type { TestingTimeAllowance } from "#afa-pnp/model.ts";
 import { readPnpDocument } from "#afa-pnp/read.ts";
 import type { InvalidPnp } from "#afa-pnp/read.ts";
@@ -19,7 +22,8 @@ import {
   pnpSupportsOf,
 } from "#afa-pnp/supports.ts";
 import type { PnpSupports } from "#afa-pnp/supports.ts";
-import { fixtures } from "#afa-pnp/test/fixtures.ts";
+import { floatText } from "#afa-pnp/float.ts";
+import { everyChild, fixtures } from "#afa-pnp/test/fixtures.ts";
 
 /**
  * A profile of the given children, as bytes.
@@ -375,5 +379,361 @@ describe("the one JSON form of PnpSupports", () => {
     const { tools: _tools, ...withoutTools } = gateJson;
 
     assert.isTrue(refused(withoutTools), "a field left out");
+  });
+});
+
+/**
+ * The gate wire with one field changed, as JSON.
+ *
+ * @param changes The fields to change.
+ * @returns The wire.
+ */
+const wireWith = (changes: Readonly<Record<string, unknown>>): unknown => ({
+  ...gateJson,
+  ...changes,
+});
+
+/**
+ * The spoken preferences' wire, with the guide's defaults.
+ */
+const spokenWire = {
+  linkIndication: null,
+  pitch: 0.5,
+  readingType: "screen-reader",
+  restrictions: [],
+  speechRate: 180,
+  typingEcho: null,
+  volume: 0.5,
+} as const;
+
+/**
+ * The gate wire with the spoken support active, its preferences changed.
+ *
+ * @param changes The spoken preferences to change.
+ * @returns The wire.
+ */
+const spokenWith = (changes: Readonly<Record<string, unknown>>): unknown =>
+  wireWith({
+    catalog: ["spoken"],
+    features: ["spoken"],
+    readAloud: "screen-reader",
+    spoken: { ...spokenWire, ...changes },
+  });
+
+/**
+ * The gate wire with text appearance active, its preferences beyond the colours changed.
+ *
+ * @param changes The text preferences to change.
+ * @returns The wire.
+ */
+const textWith = (changes: Readonly<Record<string, unknown>>): unknown =>
+  wireWith({
+    display: {
+      ...gateJson.display,
+      text: {
+        fontNames: [],
+        fontSize: null,
+        genericFontFace: null,
+        letterSpacing: null,
+        lineHeight: null,
+        lineSpacing: null,
+        uniformFontSizing: false,
+        wordSpacing: null,
+        wordWrapping: false,
+        ...changes,
+      },
+    },
+    features: ["text-appearance"],
+  });
+
+describe("the one JSON form refuses what no PNP reads into", () => {
+  it("accepts the controls it is built from", () => {
+    assert.isFalse(refused(spokenWith({})));
+    assert.isFalse(refused(textWith({ fontSize: { kind: "points", value: 18 } })));
+    assert.isFalse(refused(textWith({ fontSize: { kind: "factor", value: 1.5 } })));
+    assert.isFalse(
+      refused(spokenWith({ pitch: "NaN" })),
+      "an xs:float may be NaN, as the reader reads it",
+    );
+  });
+
+  it("refuses a number outside its model type: Volume, xs:integer, binary32, no -0", () => {
+    assert.isTrue(refused(spokenWith({ volume: 2 })), "a volume above 1.0 (VolumeDType)");
+    assert.isTrue(refused(spokenWith({ volume: "Infinity" })), "an infinite volume");
+    assert.isTrue(refused(spokenWith({ speechRate: 1.5 })), "a speech rate that is no integer");
+    assert.isTrue(refused(spokenWith({ speechRate: 1e300 })), "a speech rate past a safe integer");
+    assert.isTrue(refused(spokenWith({ speechRate: "-Infinity" })), "an infinite speech rate");
+    assert.isTrue(refused(spokenWith({ pitch: 0.1 })), "a pitch that is no binary32 value");
+    assert.isTrue(refused(spokenWith({ pitch: -0 })), "a pitch of -0, which the model holds as 0");
+    assert.isTrue(
+      refused(wireWith({ display: { ...gateJson.display, magnification: 0.1 } })),
+      "a magnification that is no binary32 value",
+    );
+    assert.isTrue(
+      refused(wireWith({ display: { ...gateJson.display, magnification: 0 } })),
+      "a magnification of 0",
+    );
+    assert.isTrue(
+      refused(wireWith({ display: { ...gateJson.display, magnification: "NaN" } })),
+      "a magnification that is NaN",
+    );
+    assert.isTrue(refused(textWith({ fontSize: { kind: "points", value: 1 } })), "points under 4");
+    assert.isTrue(
+      refused(textWith({ fontSize: { kind: "factor", value: 100 } })),
+      "a factor of 4 or more",
+    );
+    assert.isTrue(refused(textWith({ letterSpacing: 0.1 })), "a spacing that is no binary32 value");
+    assert.isTrue(
+      refused(textWith({ fontNames: ["a\tb"] })),
+      "a font name that is no normalizedString",
+    );
+  });
+
+  it("refuses a text outside its model type: a language tag, a hex colour, an extension's name", () => {
+    assert.isTrue(refused(wireWith({ signLanguage: "!!! not bcp47" })), "no language tag");
+    assert.isTrue(refused(wireWith({ keywordTranslationLanguage: "" })), "an empty language");
+    assert.isTrue(
+      refused(wireWith({ features: ["item-translation"], languages: { "item-translation": "" } })),
+      "an empty language in the map",
+    );
+    assert.isTrue(
+      refused(
+        wireWith({
+          display: {
+            ...gateJson.display,
+            textAppearance: { backgroundColor: "url(x)", fontColor: null },
+          },
+          features: ["text-appearance"],
+        }),
+      ),
+      "a colour that is no hex colour",
+    );
+    assert.isTrue(
+      refused(wireWith({ toolSettings: { calculatorType: null, highlightColor: "red" } })),
+      "a highlight colour that is no hex colour",
+    );
+    assert.isTrue(
+      refused(wireWith({ ignored: ["not-a-qname"] })),
+      "an extension name without a namespace",
+    );
+    assert.isTrue(
+      refused(wireWith({ ignored: ["{urn:x}1a"] })),
+      "an extension name whose local name is no NCName",
+    );
+    assert.isFalse(refused(wireWith({ ignored: ["{urn:program}own"] })));
+  });
+
+  it("refuses a map key outside its vocabulary, a prototype key among them, never dropping it", () => {
+    assert.isTrue(refused(wireWith({ languages: JSON.parse('{"__proto__":"en"}') })), "__proto__");
+    assert.isTrue(refused(wireWith({ languages: { constructor: "en" } })), "constructor");
+    assert.isTrue(
+      refused(wireWith({ languages: { "keyword-translation": "en" } })),
+      "another feature",
+    );
+  });
+
+  it("refuses fields that disagree with each other as no profile can make them", () => {
+    assert.isTrue(
+      refused(
+        wireWith({
+          catalog: ["spoken"],
+          features: ["spoken"],
+          prohibited: ["spoken"],
+          readAloud: "screen-reader",
+          spoken: spokenWire,
+        }),
+      ),
+      "a feature both prohibited and active",
+    );
+    assert.isTrue(refused(wireWith({ readAloud: "screen-reader" })), "readAloud without spoken");
+    assert.isTrue(
+      refused(spokenWith({ readingType: "computer-read-aloud" })),
+      "readAloud not spoken's reading type",
+    );
+    assert.isTrue(
+      refused(wireWith({ catalog: ["braille"] })),
+      "a catalog support whose feature is not active",
+    );
+    assert.isTrue(
+      refused(wireWith({ features: ["braille"] })),
+      "an active catalog feature missing from the catalog",
+    );
+    assert.isTrue(
+      refused(wireWith({ tools: ["line-reader"] })),
+      "a tool whose feature is not active",
+    );
+    assert.isTrue(
+      refused(wireWith({ atStart: ["tactile"] })),
+      "a feature active at start that is not active",
+    );
+    assert.isTrue(refused(wireWith({ hazards: ["flashing"] })), "hazards without hazard avoidance");
+    assert.isTrue(refused(wireWith({ captions: true })), "captions on without its feature");
+    assert.isTrue(
+      refused(wireWith({ optional: ["spoken"], prohibited: ["spoken"] })),
+      "a feature both prohibited and optional",
+    );
+    assert.isTrue(
+      refused(wireWith({ display: { ...gateJson.display, layoutSingleColumn: true } })),
+      "a single column without its feature",
+    );
+    assert.isTrue(
+      refused(wireWith({ features: ["tactile"] })),
+      "an active catalog feature the catalog leaves out",
+    );
+    assert.isTrue(
+      refused(wireWith({ features: ["line-reader"] })),
+      "an active tool the tools leave out",
+    );
+    assert.isTrue(
+      refused(wireWith({ additionalTestingTime: { _tag: "unlimited" } })),
+      "additional testing time without its feature",
+    );
+    assert.isTrue(
+      refused(wireWith({ display: { ...gateJson.display, keywordEmphasis: true } })),
+      "keyword emphasis on without its feature",
+    );
+  });
+});
+
+describe("LocalName is xs:NCName over XML 1.0 Second Edition's tables (readings `ncname-characters`, `ncname-names`)", () => {
+  it("refuses the code points Fifth Edition's name test would take", () => {
+    const isLocal = Schema.is(LocalName);
+
+    assert.isTrue(isLocal("own"));
+    assert.isTrue(isLocal("_a-b.c"));
+    assert.isFalse(isLocal("a:b"));
+    assert.isFalse(isLocal(""));
+
+    const secondEdition = (point: number, start: boolean): boolean =>
+      point !== 0x3a && has(start ? nameStart : nameChar, point);
+
+    for (let point = 0; point <= 0x10ffff; point += 1) {
+      if (point >= 0xd800 && point <= 0xdfff) {
+        continue;
+      }
+
+      const character = String.fromCodePoint(point);
+
+      assert.strictEqual(
+        isLocal(character),
+        secondEdition(point, true),
+        `U+${point.toString(16)} first`,
+      );
+      assert.strictEqual(
+        isLocal(`a${character}`),
+        secondEdition(point, false),
+        `U+${point.toString(16)} after a`,
+      );
+    }
+
+    assert.isFalse(
+      [0x132, 0x17f, 0x1c4, 0x1cc, 0x37f, 0x200c, 0x3005, 0xf900, 0x10000].some((point) =>
+        isLocal(String.fromCodePoint(point)),
+      ),
+      "Fifth Edition's name characters that Second Edition's tables refuse",
+    );
+  });
+});
+
+describe("pnpSupportsOf reads the moved laws", () => {
+  it("leaves a prohibited feature out of atStart, optional and features, even of a profile built by hand", () => {
+    const prohibitSet = Option.some({ extensions: [], features: ["spoken" as const] });
+    const supports = pnpSupportsOf({
+      ...emptyProfile,
+      activateAsOptionSet: prohibitSet,
+      activateAtInitializationSet: prohibitSet,
+      prohibitSet,
+    });
+
+    assert.deepStrictEqual(supports.atStart, new Set());
+    assert.deepStrictEqual(supports.optional, new Set());
+    assert.deepStrictEqual(supports.features, new Set());
+    assert.deepStrictEqual(supports.prohibited, new Set(["spoken"]));
+  });
+
+  it("shows the long description exactly where hide-visually is false", () => {
+    assert.isTrue(supportsOf('<long-description hide-visually="false"/>').longDescriptionVisible);
+    assert.isFalse(supportsOf('<long-description hide-visually="true"/>').longDescriptionVisible);
+    assert.isFalse(supportsOf("<long-description/>").longDescriptionVisible);
+  });
+
+  it("reads breaks from an assigned environment", () => {
+    assert.isTrue(supportsOf("<environment><breaks>true</breaks></environment>").breaks);
+    assert.isFalse(supportsOf("<environment><breaks>false</breaks></environment>").breaks);
+    assert.isFalse(supportsOf("").breaks);
+  });
+});
+
+/**
+ * The name of the element a child of a profile opens with.
+ */
+const elementName = regex("^<(?<name>[a-z-]+)", "u");
+
+/**
+ * The ways a profile can hold a feature's element: assigned alone, also named by
+ * activate-at-initialization-set or by activate-as-option-set, or the set alone.
+ *
+ * @param child The feature's element.
+ * @returns The profiles' children.
+ */
+const dispositions = (child: string): string[] => {
+  const name = elementName.exec(child)?.groups.name ?? "";
+
+  return [
+    child,
+    `${child}<activate-at-initialization-set><${name}/></activate-at-initialization-set>`,
+    `${child}<activate-as-option-set><${name}/></activate-as-option-set>`,
+    `<activate-at-initialization-set><${name}/></activate-at-initialization-set>`,
+    `<activate-as-option-set><${name}/></activate-as-option-set>`,
+    `<prohibit-set><${name}/></prohibit-set>`,
+  ];
+};
+
+describe("encode, JSON text and decode are the identity on every value the reader reads", () => {
+  it("for every class's element in every way a profile holds it, and for every class at once", () => {
+    let read = 0;
+
+    const profilesHeld = everyChild.flatMap(dispositions);
+
+    profilesHeld.push(everyChild.join(""));
+
+    for (const children of profilesHeld) {
+      const document = Effect.runSync(Effect.result(readPnpDocument(profileBytes(children))));
+
+      if (Result.isFailure(document) || document.success._tag !== "access-for-all-pnp") {
+        continue;
+      }
+
+      const supports = pnpSupportsOf(document.success.profile);
+      const wire: unknown = JSON.parse(JSON.stringify(pnpSupportsJson(supports)));
+
+      assert.deepStrictEqual(Result.getOrThrow(pnpSupportsFromJson(wire)), supports, children);
+      read += 1;
+    }
+
+    assert.isAbove(read, everyChild.length * 3);
+  });
+
+  it("for the binary32 values at a float's edges, as pitch, spacing, font size and zoom", () => {
+    const largest = (2 - 2 ** -23) * 2 ** 127;
+    const edges = [2 ** -149, 2 ** -126, Math.fround(0.1), 1, Math.fround(4 - 2 ** -21), 4, largest]
+      .flatMap((value) => [floatText(value), floatText(-value)])
+      .concat(["0", "-0", "INF", "-INF", "NaN"]);
+
+    for (const edge of edges) {
+      const children = `<spoken><reading-type>screen-reader</reading-type><pitch>${edge}</pitch><link-indication>none</link-indication><typing-echo>none</typing-echo></spoken><text-appearance><font-size>${edge}</font-size><letter-spacing>${edge}</letter-spacing></text-appearance><magnification><all-content zoom-amount="${edge}"/></magnification>`;
+      const document = Effect.runSync(Effect.result(readPnpDocument(profileBytes(children))));
+
+      assert.isTrue(Result.isSuccess(document), edge);
+
+      if (Result.isFailure(document) || document.success._tag !== "access-for-all-pnp") {
+        continue;
+      }
+
+      const supports = pnpSupportsOf(document.success.profile);
+      const wire: unknown = JSON.parse(JSON.stringify(pnpSupportsJson(supports)));
+
+      assert.deepStrictEqual(Result.getOrThrow(pnpSupportsFromJson(wire)), supports, edge);
+    }
   });
 });

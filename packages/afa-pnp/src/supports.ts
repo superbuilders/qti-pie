@@ -34,7 +34,14 @@ import { Option, Result, Schema, SchemaTransformation } from "effect";
 import type { AccessForAllPnp, Braille, Spoken, TextAppearance } from "#afa-pnp/model.ts";
 import {
   ExtensionString,
+  Hex,
+  Language,
+  LocalName,
+  NormalizedString,
+  SafeInteger,
   TestingTimeAllowance,
+  Volume,
+  XsdFloat,
   assigns,
   brailleTypes,
   controlFlexibilities,
@@ -275,9 +282,14 @@ export const languageFeatures = ["item-translation"] as const;
 export type LanguageFeature = (typeof languageFeatures)[number];
 
 /**
- * A finite number above 0: a magnification.
+ * A magnification: an `xs:float` zoom amount that is a finite number above 0, the amounts
+ * {@link pnpSupportsOf} reads.
  */
-const positive = Schema.Finite.check(Schema.isGreaterThan(0));
+const positive = XsdFloat.check(
+  Schema.makeFilter((value: number) =>
+    Number.isFinite(value) && value > 0 ? undefined : "a magnification is a finite number above 0",
+  ),
+);
 
 /**
  * The pattern of `SupportExtStringDType`, `(ext:)[a-zA-Z0-9_\.\-]+` (the ASI XSD), anchored.
@@ -295,15 +307,19 @@ const catalogSupport = Schema.Union([
 ]);
 
 /**
- * An optional colour or language, as written.
+ * An optional language, a language tag as the model holds one (`Language`, IM §5.12.1).
  */
-const written = option(Schema.String);
+const language = option(Language);
 
 /**
- * The text and background colours a candidate chose, each as a CSS colour, none for the
- * default.
+ * An optional colour, a hex colour as the model holds one (`Hex`, IM §7.3).
  */
-const textAppearance = Schema.Struct({ backgroundColor: written, fontColor: written });
+const colour = option(Hex);
+
+/**
+ * The text and background colours a candidate chose, each a hex colour, none for the default.
+ */
+const textAppearance = Schema.Struct({ backgroundColor: colour, fontColor: colour });
 
 /**
  * A value of a PNP vocabulary, or an `ext:` extension of it.
@@ -315,9 +331,14 @@ const extensible = <const Values extends readonly string[]>(values: Values) =>
   Schema.Union([Schema.Literals(values), ExtensionString]);
 
 /**
- * The colours of `invert-display-polarity`, each as written.
+ * A `font-size` under this value is a factor; any other is points.
  */
-const polarityColors = Schema.Struct({ background: written, foreground: written });
+const fontSizeFactorLimit = 4;
+
+/**
+ * The colours of `invert-display-polarity`, each a hex colour.
+ */
+const polarityColors = Schema.Struct({ background: colour, foreground: colour });
 
 /**
  * A `font-size` as the document gives it: the information model's points (IM §5.18.3) or the
@@ -325,26 +346,40 @@ const polarityColors = Schema.Struct({ background: written, foreground: written 
  * other is points, since no readable text is 3 points tall and no candidate asks for text 4 times
  * the base.
  */
-const fontSize = Schema.Struct({
-  kind: Schema.Literals(["factor", "points"]),
-  value: Schema.Number,
-});
+const fontSize = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("factor"),
+    value: XsdFloat.check(
+      Schema.makeFilter((value: number) =>
+        value < fontSizeFactorLimit ? undefined : "a factor is under 4; 4 and above is points",
+      ),
+    ),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("points"),
+    value: XsdFloat.check(
+      Schema.makeFilter((value: number) =>
+        value < fontSizeFactorLimit ? "a size under 4 is a factor, not points" : undefined,
+      ),
+    ),
+  }),
+]);
 
 /**
  * The Schema of {@link TextPreferences}.
  *
  * `fontNames` are the `font-name` values of `font-face`, in order. `letterSpacing`, `lineSpacing`,
- * `lineHeight` and `wordSpacing` are the numbers as written.
+ * `lineHeight` and `wordSpacing` are the `xs:float` values as written.
  */
 const textPreferences = Schema.Struct({
-  fontNames: Schema.Array(Schema.String),
+  fontNames: Schema.Array(NormalizedString),
   fontSize: option(fontSize),
   genericFontFace: option(Schema.Literals(genericFontFaces)),
-  letterSpacing: option(Schema.Number),
-  lineHeight: option(Schema.Number),
-  lineSpacing: option(Schema.Number),
+  letterSpacing: option(XsdFloat),
+  lineHeight: option(XsdFloat),
+  lineSpacing: option(XsdFloat),
   uniformFontSizing: Schema.Boolean,
-  wordSpacing: option(Schema.Number),
+  wordSpacing: option(XsdFloat),
   wordWrapping: Schema.Boolean,
 });
 
@@ -371,7 +406,7 @@ const displayPreferences = Schema.Struct({
   invertDisplayPolarity: Schema.Boolean,
   invertedColors: option(polarityColors),
   keywordEmphasis: Schema.Boolean,
-  languageOfInterface: option(Schema.String),
+  languageOfInterface: language,
   layoutSingleColumn: Schema.Boolean,
   magnification: option(positive),
   text: option(textPreferences),
@@ -402,7 +437,7 @@ const braillePreferences = Schema.Struct({
   brailleType: option(extensible(brailleTypes)),
   deliveryMode: Schema.Literals(deliveryModes),
   grade: Schema.Literals(grades),
-  language: written,
+  language,
   mathType: option(extensible(mathTypes)),
 });
 
@@ -432,9 +467,9 @@ const supportsFields = {
   braille: option(braillePreferences),
   catalog: setOf(catalogSupport),
   display: displaySupports,
-  keywordTranslationLanguage: written,
+  keywordTranslationLanguage: language,
   readAloud: option(Schema.Literals(readingTypes)),
-  signLanguage: written,
+  signLanguage: language,
 } as const;
 
 /**
@@ -470,12 +505,12 @@ export const noSupports: Supports = {
  */
 const spokenPreferences = Schema.Struct({
   linkIndication: option(Schema.Literals(linkIndications)),
-  pitch: Schema.Number,
+  pitch: XsdFloat,
   readingType: Schema.Literals(readingTypes),
   restrictions: setOf(extensible(restrictionTypes)),
-  speechRate: Schema.Number,
+  speechRate: SafeInteger,
   typingEcho: option(Schema.Literals(typingEchoes)),
-  volume: Schema.Number,
+  volume: Volume,
 });
 
 /**
@@ -489,13 +524,134 @@ export type SpokenPreferences = typeof spokenPreferences.Type;
  */
 const toolSettings = Schema.Struct({
   calculatorType: option(extensible(calculatorTypes)),
-  highlightColor: written,
+  highlightColor: colour,
 });
 
 /**
  * A PNP feature, by the schema's local name.
  */
 const pnpFeature = Schema.Literals(pnpFeatures);
+
+/**
+ * An extension element's name as `ignored` writes it, `{namespace}local`: its namespace, any
+ * text, and its local name, an NCName, after the last brace.
+ */
+const ignoredPattern = regex.as<`{${string}}${string}`, { names: { local: string } }>(
+  "^\\{.*\\}(?<local>[^{}]+)$",
+  "u",
+);
+
+/**
+ * An extension element's name, `{namespace}local`, the form {@link pnpSupportsOf} writes.
+ */
+const ignoredName = Schema.String.check(
+  Schema.makeFilter((name: string) =>
+    Schema.is(LocalName)(ignoredPattern.exec(name)?.groups.local ?? "")
+      ? undefined
+      : "an extension's name is {namespace}local, its local name an NCName",
+  ),
+);
+
+/**
+ * Facts a {@link PnpSupports}'s fields state of each other, as {@link pnpSupportsOf} derives
+ * them, so a value that breaks one is refused: a prohibited feature is in no other set
+ * (IG §5.3.3); a feature active at start is active; the catalog supports and the tools are the
+ * active features of their vocabularies, so a PNP's catalog holds no `ext:` support, which a host's
+ * {@link Supports} may; the spoken support, braille, the additional testing time
+ * and the hazards are given only while their feature is active, and `readAloud` is the spoken
+ * support's reading type; each on-or-off preference is on exactly while its feature is active.
+ *
+ * @param supports The supports, each field already checked.
+ * @returns Undefined when they agree, else what disagrees.
+ */
+const coherent = (supports: {
+  readonly additionalTestingTime: Option.Option<unknown>;
+  readonly alternativeText: boolean;
+  readonly answerMasking: boolean;
+  readonly atStart: ReadonlySet<PnpFeature>;
+  readonly braille: Option.Option<unknown>;
+  readonly captions: boolean;
+  readonly catalog: ReadonlySet<string>;
+  readonly display: {
+    readonly invertDisplayPolarity: boolean;
+    readonly keywordEmphasis: boolean;
+    readonly layoutSingleColumn: boolean;
+  };
+  readonly features: ReadonlySet<PnpFeature>;
+  readonly hazards: ReadonlySet<string>;
+  readonly optional: ReadonlySet<PnpFeature>;
+  readonly prohibited: ReadonlySet<PnpFeature>;
+  readonly readAloud: Option.Option<string>;
+  readonly spoken: Option.Option<{ readonly readingType: string }>;
+  readonly tools: ReadonlySet<string>;
+}): string | undefined => {
+  const { features } = supports;
+  const active: ReadonlySet<string> = features;
+  const sameAs = (held: ReadonlySet<string>, vocabulary: readonly string[]) =>
+    held.size === vocabulary.filter((name) => active.has(name)).length &&
+    [...held].every((name) => vocabulary.includes(name) && active.has(name));
+  const facts: readonly (readonly [boolean, string])[] = [
+    [
+      [...supports.prohibited].every(
+        (feature) =>
+          !features.has(feature) &&
+          !supports.atStart.has(feature) &&
+          !supports.optional.has(feature),
+      ),
+      "a prohibited feature is in no other set",
+    ],
+    [
+      [...supports.atStart].every((feature) => features.has(feature)),
+      "a feature active at start is active",
+    ],
+    [
+      sameAs(supports.catalog, catalogSupports),
+      "the catalog supports are the active catalog features",
+    ],
+    [sameAs(supports.tools, toolPreferences), "the tools are the active tool features"],
+    [
+      Option.isSome(supports.spoken) === features.has("spoken"),
+      "spoken is given exactly while it is active",
+    ],
+    [
+      Option.isSome(supports.braille) === features.has("braille"),
+      "braille is given exactly while it is active",
+    ],
+    [
+      Option.isNone(supports.additionalTestingTime) || features.has("additional-testing-time"),
+      "additional testing time is given only while it is active",
+    ],
+    [
+      supports.hazards.size === 0 || features.has("hazard-avoidance"),
+      "hazards are given only while hazard avoidance is active",
+    ],
+    [
+      Option.getOrUndefined(supports.readAloud) ===
+        Option.getOrUndefined(Option.map(supports.spoken, (held) => held.readingType)),
+      "readAloud is the spoken support's reading type",
+    ],
+    [
+      supports.alternativeText === features.has("alternative-text"),
+      "alternativeText is its feature's",
+    ],
+    [supports.answerMasking === features.has("answer-masking"), "answerMasking is its feature's"],
+    [supports.captions === features.has("captions"), "captions is its feature's"],
+    [
+      supports.display.invertDisplayPolarity === features.has("invert-display-polarity"),
+      "invertDisplayPolarity is its feature's",
+    ],
+    [
+      supports.display.keywordEmphasis === features.has("keyword-emphasis"),
+      "keywordEmphasis is its feature's",
+    ],
+    [
+      supports.display.layoutSingleColumn === features.has("layout-single-column"),
+      "layoutSingleColumn is its feature's",
+    ],
+  ];
+
+  return facts.find(([holds]) => !holds)?.[1];
+};
 
 /**
  * The checks of a {@link PnpSupports}: the checks of {@link SupportsSchema}, and every PNP-only
@@ -544,9 +700,9 @@ export const PnpSupportsSchema = Schema.Struct({
   display: displayPreferences,
   features: setOf(pnpFeature),
   hazards: setOf(extensible(hazards)),
-  ignored: Schema.Array(Schema.String),
+  ignored: Schema.Array(ignoredName),
   inputRequirements: setOf(extensible(controlFlexibilities)),
-  languages: map(Schema.Literals(languageFeatures), Schema.String),
+  languages: map(Schema.Literals(languageFeatures), Language),
   longDescriptionVisible: Schema.Boolean,
   optional: setOf(pnpFeature),
   prohibited: setOf(pnpFeature),
@@ -554,7 +710,7 @@ export const PnpSupportsSchema = Schema.Struct({
   suppressTts: Schema.Boolean,
   toolSettings,
   tools: setOf(Schema.Literals(toolPreferences)),
-});
+}).check(Schema.makeFilter(coherent));
 
 /**
  * The supports a PNP asks for: the contract's {@link Supports}, every field of it as the PNP sets
@@ -604,11 +760,6 @@ export const noPnpSupports: PnpSupports = {
   toolSettings: { calculatorType: Option.none(), highlightColor: Option.none() },
   tools: new Set(),
 };
-
-/**
- * A `font-size` under this value is a factor; any other is points.
- */
-const fontSizeFactorLimit = 4;
 
 /**
  * The features a profile assigns: each whose element it holds (`assigns`, IG §5.3.3's "assigned to

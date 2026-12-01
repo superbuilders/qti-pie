@@ -37,7 +37,7 @@
  */
 import { regex } from "arkregex";
 import { Option, Schema } from "effect";
-import { nameViolation } from "@qti-pie/crust/names.ts";
+import { isNcName } from "@bjornpagen/grizzle-text/regex/xml";
 import { isFloatValue } from "#afa-pnp/float.ts";
 
 /**
@@ -150,7 +150,7 @@ export const XmlText = Schema.String.check(xmlCharacters);
  */
 export const LocalName = Schema.String.check(
   Schema.makeFilter((name: string) =>
-    Option.isNone(nameViolation(name, "NCName"))
+    isNcName(name)
       ? undefined
       : "a local name is an NCName: a letter or _ first, then no space or colon",
   ),
