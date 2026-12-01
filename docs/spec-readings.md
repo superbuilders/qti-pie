@@ -443,7 +443,14 @@ against it. A reading that is not an information-model-over-XSD case says which 
    value that is used to set the outcome when a match is found", as an interpolation table entry's `target-value` is,
    and the implementation guide's own examples write numbers there (`0.5`). This follows the information model's
    description and sets aside the XSD and the attribute table that matches it, with the guide's examples as supporting
-   evidence: the base-type-name reading would make 1EdTech's examples invalid. (2026-11-04.)
+   evidence: the base-type-name reading would make 1EdTech's examples invalid. (2026-11-04.) Checked 2026-12-01
+   with `xmllint --schema` against the 3.0.1 XSD (`imsqti_asiv3p0p1_v1p0.xsd`): a test whose integer
+   outcome declares `<qti-match-table default-value="1"><qti-match-table-entry source-value="37" target-value="7"/>`
+   fails strict validation ("The value '7' is not an element of the set {'boolean', 'directedPair', ..., 'uri'}", the
+   enumeration facet), the same entry with `target-value="integer"` validates, and the same mapping as
+   `<qti-interpolation-table-entry source-value="37" target-value="7"/>` validates (`xs:string`). So content that a
+   strict validator must also accept writes a numeric lookup as an interpolation table; this reading still grades a
+   match table's numeric targets.
 9. [`schematron-intent`] **The Schematron's rules are read by their intent, not their text.** QTI's Schematron has rules that cannot do what
    they say: misspelled element names, rules that omit an ancestor, base-type tests that run against any declaration in
    the document instead of the one the content is bound to, an inline-choice rule whose test can never fail, a media
@@ -6526,3 +6533,95 @@ C2: the oracle's own reader.)
      (`fullMarksOf`, `src/summary.ts`). This binds the processing package's compiler; pantry, which scores nothing,
      still holds MAXSCORE to a float by reading `score-rules`. This is not a case of documents in conflict. (Stated
      2026-12-01 by lane QP-SITTING-WRITE, edullm-bd, on Bjorn's reading of OutcomeDeclaration and his decision (b).)
+
+## A test's scoring laws
+
+285. [`test-scoring-laws`] **A test is compiled for grading only where its scoring is defined: its parts, sections and
+     item refs are named once, every section filter names a section, every item a number-correct or number-incorrect
+     counts carries its own key, and a count's declared bounds are its range.** The information model says "The
+     identifier of the test part must be unique within the test and must not be the identifier of any
+     qti-assessment-section or qti-assessment-item-ref" (section 5.159.1) and "The identifier of the section or item
+     reference must be unique within the test and must not be the identifier of any testPart" (section 4.2.1; reading
+     `test-identifier-namespace`); of a filter, "only variables from items in the qti-assessment-section with matching
+     identifier are matched. Items in sub-sections are included in this definition" (sections 7.27.1, 7.28.1, 7.39.1);
+     of number correct, it "calculates the number of items in a given sub-set, for which the all defined response
+     variables match their associated qti-correct-response. Only items for which all declared response variables have
+     correct responses defined are considered" (section 2.11.2.1, and 2.11.2.2 of number incorrect); of
+     `normal-maximum`, it "optionally defines the maximum magnitude of numeric outcome variables, it must be a positive
+     value" (section 4.5.7); of `normal-minimum`, "the minimum value of numeric outcome variables" (section 4.5.8); and
+     an outcome's value is "reset to their defaults prior to carrying out the instructions" (section 5.102). The
+     processing package's compiler (`src/compile/test-laws.ts`) refuses:
+     - two of the test document's parts, sections, section refs and item refs that share an identifier, compared
+       collapsed;
+     - a `section-identifier` on any of the eight item-subset expressions that names no `qti-assessment-section` of the
+       test document, since it counts nothing for every candidate. A section ref's identifier is none: `compileTest`
+       grades the test document's own item refs and reads no section document (a stated limit of the grader; pantry's
+       law reads the assembled test, reading `section-document`);
+     - a `qti-number-correct` or `qti-number-incorrect` that keeps an item declaring no response, or one of whose
+       responses declares no `qti-correct-response`, or one whose template processing sets that correct response
+       anywhere (a set may give NULL, and a branch or an exit may pass it by, so the key would be fixed only at the
+       take): the count would pass such an item over at run time and "right answers" would no longer be the items the
+       count names. An item with no response is refused though the sentence reads vacuously of it, since the engine
+       judges no such item (reading `null-results`, item 5);
+     - an outcome every setter of which, at any depth of the outcome processing, is a `qti-number-correct` or a
+       `qti-number-incorrect`, and which
+       declares a `normal-maximum` other than the most item refs one setter's filter keeps (none where the filter keeps
+       no item, since 0 is not positive), or a `normal-minimum` other than 0, or a default outside that range (the value
+       it keeps where no setter runs; one that writes none starts at 0, reading `numeric-outcome-default`), or either
+       bound over items a `qti-selection` of a section that holds them draws
+       (its range is then the selection's, whatever it selects).
+       The first follows the specification's "must"; the other three are qti-pie's grader laws over valid content, its
+       delivery profile and not the specification's "must" (the filter and the key, where the specification passes the content over silently, and the declared range, where it
+       says `normal-maximum` "has no affect on ... the values that the outcome variable itself can take"), by the lead's
+       ruling of 2026-12-01 that scoring content the grader cannot define is refused, never defaulted. Such a test is
+       valid QTI, which pantry stores (reading `nothing-valid-refused`), and this compiler does not grade.
+       `normal-maximum`
+       is read as the maximum, not a bound above it: "maximum magnitude". An outcome with any other setter, or none, is
+       not held by the bounds law, since its range is no count's. This binds the processing package's compiler, so every
+       host that grades a test through `compileTest` refuses the same tests; pantry's laws "section-identifier-target"
+       and the test-identifier namespace hold the first two over the assembled test on import. This is not a case of
+       documents in conflict. (2026-12-01.)
+
+286. [`lookup-table-reachable`] **Every entry of a lookup table is reachable, every table declares its default, and a
+     lookup's value is one its table looks up.** The information model says "An interpolationTable transforms a source
+     float (or integer) by finding the first interpolationTableEntry with a sourceValue that is less than or equal to
+     (subject to includeBoundary) the source value" (section 5.78), `include-boundary` "Determines if an exact match
+     of source-value matches this entry. If 'true', the default, then an exact match of the value is considered a
+     match of this entry" (section 7.18.2), and a match table "transforms a source integer by finding the first
+     qti-match-table-entry with an exact match to the source" (the XSD's `MatchTableDType`; section 5.90); of each
+     table's `default-value`, "The default outcome value to be used when no matching table entry is found. If
+     omitted, the NULL value is used" (sections 5.78.1 and 5.90.1). Under first-match an interpolation entry matches
+     the values at or above its source-value (above it where it excludes its boundary), so an entry whose range lies
+     within an earlier entry's is never reached, nor is one whose source-value is NaN, nor one above INF. The processing
+     package's
+     compiler (`lookupOf`, `src/compile/declarations.ts`) refuses an interpolation table whose entries do not stand in
+     strictly descending source-value (the one equal pair it admits an entry that excludes its boundary followed by
+     one of the same source-value that includes it, which then matches the value itself), an entry whose source-value
+     is NaN, or INF excluding its boundary, a match table that repeats a source-value (read as an integer, so `3` and
+     `+3` are one), a table of either
+     kind without a `default-value`, and, as before, a target or default not of the outcome's base type. A lookup
+     (`qti-lookup-outcome-value`, `src/compile/rules.ts`) of an expression whose static type no table looks up (reading
+     `lookup-operand`), or that is the literal `qti-null`, is refused; a value of a dynamic expression that is no single
+     integer, float
+     or duration (an integer for a match table) fails the run as a set of the wrong type (`runLookup`,
+     `src/engine.ts`), and a NULL maps to the default, since no entry matches it. Every one of these is a grader law
+     over valid content: the specification makes such an entry dead and allows an omitted default, NULL, but forbids
+     neither, so pantry stores such a table (reading `nothing-valid-refused`); they are qti-pie's grader laws, its
+     delivery profile and not the specification's "must", and hold by the lead's ruling of
+     2026-12-01 (reading `test-scoring-laws`) that a lookup never silently gives its default or NULL for content the
+     author wrote. This binds the processing package's compiler and run, in items and tests alike. This is not a case
+     of documents in conflict. (2026-12-01.)
+
+287. [`declared-outcome-views`] **A test's declared outcomes are reported with their views, an outcome that writes no
+     view
+     holding every view.** The information model says "The intended audience for an outcome variable can be set with
+     the view attribute. If no view is specified the outcome is treated as relevant to all views ... Systems may
+     exclude outcomes from result reports on the basis of their declared view if appropriate" (section 4.5.4), its
+     value space "A list from an enumerated value set of: { author | candidate | proctor | scorer | testConstructor |
+     tutor }", which the XSD writes as an `xs:list` of `ViewEnumDType`, space-separated, where the prose says "comma
+     delimited" (reading `rubric-view-list`). The processing package's `declaredOutcomes` gives each outcome a test
+     declares, in document order, its type, its views (every view where it writes none, in the vocabulary's order),
+     its `interpretation` as written (section 4.5.5) and its `normal-minimum` and `normal-maximum`, so a host shows
+     exactly the outcomes whose views hold its reader's audience, labelled by their interpretation, and reads no
+     outcome by a fixed name. This binds the processing package and every host that reports a test's outcomes through
+     it. This is not a case of documents in conflict. (2026-12-01.)

@@ -79,7 +79,14 @@ export type {
   CompiledTest,
   Declaration,
   LookupTable,
+  View,
 } from "#processing/program.ts";
+
+export { views } from "#processing/program.ts";
+
+export type { DeclaredOutcome } from "#processing/declared-outcomes.ts";
+
+export { declaredOutcomes } from "#processing/declared-outcomes.ts";
 
 export type { Demand, Evaluation, OperatorSite, ProcessingFailure } from "#processing/run.ts";
 

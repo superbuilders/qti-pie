@@ -18,6 +18,7 @@ import { childNamed, childrenNamed, declarationsOf } from "#processing/compile/d
 import { expressionCompiler } from "#processing/compile/expression.ts";
 import { earningKey, enterableKey } from "#processing/compile/key.ts";
 import { outcomeRulesOf, responseRulesOf, templateRulesOf } from "#processing/compile/rules.ts";
+import { testLawsOf } from "#processing/compile/test-laws.ts";
 import { scoreReadMappings } from "#processing/compile/score-reads.ts";
 import type { RulesContext } from "#processing/compile/rules.ts";
 import { readBoolean } from "#processing/lexical.ts";
@@ -1070,7 +1071,8 @@ const memberRef = (
 };
 
 /**
- * Compile a test, against its items' compiled programs.
+ * Compile a test, against its items' compiled programs, held to its scoring laws
+ * (`#processing/compile/test-laws.ts`).
  *
  * @param root - The test's `qti-assessment-test`.
  * @param digest - The stored document's digest.
@@ -1183,13 +1185,17 @@ export const compileTestWith = <K extends ExpressionKind>(
   );
 
   return outcomes.ok
-    ? checked({
-        declarations: declared,
-        digest,
-        identifier: collapsed(attributeOf(root, "identifier") ?? ""),
-        itemRefs,
-        kind: "test",
-        outcomeProcessing: outcomes.value,
-      })
+    ? testLawsOf(
+        root,
+        {
+          declarations: declared,
+          digest,
+          identifier: collapsed(attributeOf(root, "identifier") ?? ""),
+          itemRefs,
+          kind: "test",
+          outcomeProcessing: outcomes.value,
+        },
+        placeAtStart,
+      )
     : outcomes;
 };

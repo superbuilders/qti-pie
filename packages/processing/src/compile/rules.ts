@@ -139,8 +139,12 @@ const assignedOf = (
 };
 
 /**
- * A `qti-lookup-outcome-value`: an outcome with a lookup table, set to what it maps (§5.72). An
- * outcome without one, `completionStatus` among them, is refused (reading `lookup-outcome-table`).
+ * A `qti-lookup-outcome-value`: an outcome with a lookup table, set to what it maps (§5.87). An
+ * outcome without one, `completionStatus` among them, is refused (reading `lookup-outcome-table`),
+ * and so is an expression whose static type no table looks up: a single integer, float or duration,
+ * an integer for a match table (reading `lookup-operand`), or a NULL, so no lookup falls to its
+ * default for every value. A dynamic expression is held by the run, which fails a value of another
+ * type (`runLookup`).
  *
  * @param element - The rule.
  * @param rules - The compiler's context.
@@ -165,16 +169,38 @@ const lookupOf = (element: XmlElement, rules: RulesContext): Checked<LookupRule>
   }
 
   const expression = soleExpression(element, rules);
+  if (!expression.ok) {
+    return expression;
+  }
 
-  return expression.ok
-    ? checked({
-        expression: expression.value,
-        kind: "lookup-outcome",
-        place,
-        table,
-        target: target.value,
-      })
-    : expression;
+  const { type } = expression.value;
+  if (type.kind === "dynamic" && type.cause === "null") {
+    return refused(
+      "set-type",
+      place,
+      `look up a value in ${collapsed(attributeOf(element, "identifier") ?? "")}'s table, not NULL, which every run maps to the table's default (reading \`lookup-operand\`)`,
+    );
+  }
+
+  const looked = table.kind === "match" ? ["integer"] : ["duration", "float", "integer"];
+  if (
+    type.kind === "typed" &&
+    (type.type.cardinality !== "single" || !looked.includes(type.type.base))
+  ) {
+    return refused(
+      "set-type",
+      place,
+      `look up a single ${looked.join(" or ")} in ${collapsed(attributeOf(element, "identifier") ?? "")}'s ${table.kind} table, not a ${typeName(type.type)} (reading \`lookup-operand\`)`,
+    );
+  }
+
+  return checked({
+    expression: expression.value,
+    kind: "lookup-outcome",
+    place,
+    table,
+    target: target.value,
+  });
 };
 
 /**

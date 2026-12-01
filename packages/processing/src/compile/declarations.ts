@@ -14,7 +14,8 @@ import type { ImageSize } from "#processing/compile/area.ts";
 import { readBoolean, readDouble, readInteger, readSingle } from "#processing/lexical.ts";
 import { checked, refused } from "#processing/operators/operator.ts";
 import type { Checked } from "#processing/operators/operator.ts";
-import type { Declaration, LookupTable } from "#processing/program.ts";
+import { views } from "#processing/program.ts";
+import type { Declaration, LookupTable, View } from "#processing/program.ts";
 import { baseTypes, container, nullOf, recordOf, textValue } from "#processing/value.ts";
 import type { BaseType, RecordField, Single, Value, ValueType } from "#processing/value.ts";
 import { attributeOf, qtiChildren, textOf } from "#processing/xml.ts";
@@ -61,40 +62,29 @@ export const childrenNamed = (element: XmlElement, local: string): readonly XmlE
   qtiChildren(element).filter((child) => child.local === local);
 
 /**
- * The views QTI 3.0.1 names (its View vocabulary): who an outcome is intended for.
- */
-const views: ReadonlySet<string> = new Set([
-  "author",
-  "candidate",
-  "proctor",
-  "scorer",
-  "testConstructor",
-  "tutor",
-]);
-
-/**
- * Whether a candidate may see a declared variable: an outcome's `view`, a list of views, names who
- * it is intended for (QTI 3.0.1, OutcomeDeclaration's view), so one that writes a view the
- * candidate is not among is no candidate's (our box programs' working outcomes are `view="author"`,
- * and hold normalised answer keys); one that writes none is everyone's.
+ * Who a declaration is intended for: an outcome's `view`, a list of views (QTI 3.0.1 §4.5.4; the
+ * XSD makes it a space-separated `xs:list`, reading `rubric-view-list`), in the vocabulary's order;
+ * every view where it writes none, since "If no view is specified the outcome is treated as
+ * relevant to all views". Our box programs' working outcomes are `view="author"`, and hold
+ * normalised answer keys, so they are no candidate's.
  *
  * @param element - The declaration.
  * @param place - Its place.
- * @returns Whether it is the candidate's, or the refusal of a view QTI does not name.
+ * @returns The views, or the refusal of a view QTI does not name.
  */
-const candidateView = (element: XmlElement, place: number): Checked<boolean> => {
+const viewsOf = (element: XmlElement, place: number): Checked<readonly View[]> => {
   const written = attributeOf(element, "view");
   if (written === undefined) {
-    return checked(true);
+    return checked(views);
   }
 
   const listed = collapsed(written)
     .split(" ")
     .filter((view) => view !== "");
-  const unknown = listed.find((view) => !views.has(view));
+  const unknown = listed.find((view) => !views.some((each) => each === view));
 
   return unknown === undefined && listed.length > 0
-    ? checked(listed.includes("candidate"))
+    ? checked(views.filter((view) => listed.includes(view)))
     : refused(
         "attribute",
         place,
@@ -463,7 +453,13 @@ const areaMappingOf = (
 };
 
 /**
- * An outcome's lookup table (§5.71, §5.89), its targets in the outcome's base type.
+ * An outcome's lookup table (§5.78, §5.90), its targets and its default in the outcome's base type,
+ * every entry reachable, and a default given (reading `lookup-table-reachable`): a table maps "by
+ * finding the first" entry that matches, so a match table's entry after one of its source-value,
+ * and an interpolation table's entry whose range is within an earlier one's (its source-value not
+ * below the earlier one's, the one exception an equal source-value after an earlier entry that
+ * excludes its boundary while it includes its own), is never reached; and a table without a default
+ * leaves its outcome NULL wherever no entry matches.
  *
  * @param declaration - The outcome declaration.
  * @param type - Its type.
@@ -498,7 +494,15 @@ const lookupOf = (
   };
   const writtenDefault = attributeOf(table, "default-value");
   const defaultValue = target(writtenDefault);
-  if (writtenDefault !== undefined && defaultValue === undefined) {
+  if (writtenDefault === undefined) {
+    return refused(
+      "attribute",
+      place,
+      `give the ${table.local} a default-value, the value no entry gives, or a lookup leaves its outcome NULL where none matches (reading \`lookup-table-reachable\`)`,
+    );
+  }
+
+  if (defaultValue === undefined) {
     return refused(
       "attribute",
       place,
@@ -516,6 +520,14 @@ const lookupOf = (
           "attribute",
           placeOf(entry),
           "write each match table entry's source-value and target-value",
+        );
+      }
+
+      if (entries.some((earlier) => earlier.source === source)) {
+        return refused(
+          "attribute",
+          placeOf(entry),
+          `write each match table entry's source-value once: the first entry of source-value ${source} is the one a lookup finds, so this one is never reached (reading \`lookup-table-reachable\`)`,
         );
       }
 
@@ -541,6 +553,29 @@ const lookupOf = (
         "attribute",
         placeOf(entry),
         "write each interpolation table entry's source-value and target-value",
+      );
+    }
+
+    if (Number.isNaN(source) || (source === Number.POSITIVE_INFINITY && !includeBoundary)) {
+      return refused(
+        "attribute",
+        placeOf(entry),
+        "write the interpolation table entry's source-value as a number some value is at or above: NaN is at most no value, and no value is above INF, so the entry is never reached (reading `lookup-table-reachable`)",
+      );
+    }
+
+    const previous = entries.at(-1);
+    if (
+      previous !== undefined &&
+      !(
+        source < previous.source ||
+        (source === previous.source && !previous.includeBoundary && includeBoundary)
+      )
+    ) {
+      return refused(
+        "attribute",
+        placeOf(entry),
+        `write the interpolation table's entries in strictly descending source-value: a lookup takes the first entry whose source-value is at most its value, so this entry of source-value ${source} after one of ${previous.source} is never reached (§5.78, reading \`lookup-table-reachable\`)`,
       );
     }
 
@@ -592,21 +627,24 @@ const roles = {
 const isDeclaration = (local: string): local is keyof typeof roles => Object.hasOwn(roles, local);
 
 /**
- * An outcome declaration's bounds and audience: its `normal-maximum`, `normal-minimum` and
- * `mastery-value`, each an `xs:double` where written, and whether a candidate may see it.
+ * An outcome declaration's bounds, audience and label: its `normal-maximum`, `normal-minimum` and
+ * `mastery-value`, each an `xs:double` where written, its views and its `interpretation` (an
+ * `xs:string`, kept as written).
  *
  * @param element - The declaration.
  * @param place - Its place.
- * @returns The four, or the first refusal.
+ * @returns The five, or the first refusal.
  */
 const outcomeAttributes = (
   element: XmlElement,
   place: number,
-): Checked<Pick<Declaration, "candidate" | "masteryValue" | "normalMaximum" | "normalMinimum">> => {
+): Checked<
+  Pick<Declaration, "interpretation" | "masteryValue" | "normalMaximum" | "normalMinimum" | "views">
+> => {
   const normalMaximum = doubleAttribute(element, "normal-maximum", noBound, place);
   const normalMinimum = doubleAttribute(element, "normal-minimum", noBound, place);
   const masteryValue = doubleAttribute(element, "mastery-value", noBound, place);
-  const candidate = candidateView(element, place);
+  const viewed = viewsOf(element, place);
   if (!normalMaximum.ok) {
     return normalMaximum;
   }
@@ -619,14 +657,15 @@ const outcomeAttributes = (
     return masteryValue;
   }
 
-  return candidate.ok
+  return viewed.ok
     ? checked({
-        candidate: candidate.value,
+        interpretation: attributeOf(element, "interpretation"),
         masteryValue: masteryValue.value,
         normalMaximum: normalMaximum.value,
         normalMinimum: normalMinimum.value,
+        views: viewed.value,
       })
-    : candidate;
+    : viewed;
 };
 
 /**
@@ -702,10 +741,10 @@ const declarationOf = (
  */
 const builtIn = (identifier: string, type: ValueType): Declaration => ({
   areaMapping: undefined,
-  candidate: true,
   correct: nullOf(type),
   default: nullOf(type),
   identifier,
+  interpretation: undefined,
   lookup: undefined,
   mapping: undefined,
   masteryValue: undefined,
@@ -713,6 +752,7 @@ const builtIn = (identifier: string, type: ValueType): Declaration => ({
   normalMinimum: undefined,
   role: "built-in",
   type,
+  views,
 });
 
 /**

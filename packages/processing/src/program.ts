@@ -17,18 +17,19 @@ import type { Demand } from "#processing/run.ts";
 import type { Single, Value, ValueType } from "#processing/value.ts";
 
 /**
- * A lookup table (§5.71, §5.89): a match table's integer sources, or an interpolation table's
- * float sources each with whether it includes its boundary (default true), in document order, and
- * the value no entry gives.
+ * A lookup table (§5.78, §5.90): a match table's integer sources, or an interpolation table's
+ * float sources each with whether it includes its boundary (default true), in document order, every
+ * entry reachable, and the value no entry gives, which every table declares (reading
+ * `lookup-table-reachable`).
  */
 export type LookupTable =
   | {
-      readonly defaultValue: Single | undefined;
+      readonly defaultValue: Single;
       readonly entries: readonly { readonly source: bigint; readonly target: Single }[];
       readonly kind: "match";
     }
   | {
-      readonly defaultValue: Single | undefined;
+      readonly defaultValue: Single;
       readonly entries: readonly {
         readonly includeBoundary: boolean;
         readonly source: number;
@@ -47,10 +48,6 @@ export type LookupTable =
  */
 export interface Declaration {
   /**
-   * Whether a candidate may see it: it declares no `view`, or its view lists `candidate`.
-   */
-  readonly candidate: boolean;
-  /**
    * The correct response a response declares, NULL where none (and for every other role).
    */
   readonly correct: Value;
@@ -59,6 +56,11 @@ export interface Declaration {
    */
   readonly default: Value;
   readonly identifier: string;
+  /**
+   * An outcome's `interpretation`, "a human interpretation of the variable's value" (QTI 3.0.1
+   * §4.5.5), as written; none where it writes none.
+   */
+  readonly interpretation: string | undefined;
   /**
    * An outcome's lookup table.
    */
@@ -86,7 +88,31 @@ export interface Declaration {
   readonly normalMinimum: number | undefined;
   readonly role: VariableRole;
   readonly type: ValueType;
+  /**
+   * Who it is intended for: an outcome's `view`, in QTI 3.0.1's order of its View vocabulary; every
+   * view where it writes none, since "If no view is specified the outcome is treated as relevant to
+   * all views" (§4.5.4), and every view for every other role.
+   */
+  readonly views: readonly View[];
 }
+
+/**
+ * The views QTI 3.0.1 names, its View vocabulary (§4.5.4, the XSD's `ViewEnumDType`), in its order:
+ * who an outcome is intended for.
+ */
+export const views = [
+  "author",
+  "candidate",
+  "proctor",
+  "scorer",
+  "testConstructor",
+  "tutor",
+] as const;
+
+/**
+ * A view: one audience of an outcome.
+ */
+export type View = (typeof views)[number];
 
 /**
  * A condition's branch: its test, and the rules it runs when the test is true.

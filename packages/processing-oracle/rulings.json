@@ -1692,5 +1692,16 @@
       "text": "an item whose response processing reads duration is graded; the SQL grader failed the finish with 'undeclared variable duration'"
     },
     "recorded": "\"failed: Error: the write failed: undeclared variable duration {}\""
+  },
+  {
+    "field": "compiled",
+    "graded": "\"refused: attribute: write the interpolation table's entries in strictly descending source-value: a lookup takes the first entry whose source-value is at most its value, so this entry of source-value 2.5 after one of 0 is never reached (§5.78, reading `lookup-table-reachable`)\"",
+    "key": "pantry-fixtures|valid/response-mapped.xml",
+    "mom": "Its lookup table's second entry (above 2.5) lies within its first (at or above 0), so no value reaches it; the grader refuses a table with a dead entry rather than grade a mapping the author did not get (lead's ruling of 2026-12-01). pantry still stores it as valid QTI.",
+    "reading": {
+      "section": "§5.78 InterpolationTable, §7.18.2 include-boundary (reading `lookup-table-reachable`)",
+      "text": "'An interpolationTable transforms a source float (or integer) by finding the first interpolationTableEntry with a sourceValue that is less than or equal to (subject to includeBoundary) the source value': an entry whose range lies within an earlier entry's is never reached"
+    },
+    "recorded": "\"accepted\""
   }
 ]

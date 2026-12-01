@@ -252,13 +252,30 @@ export const testVariablesOf = (
 };
 
 /**
+ * Whether an item's sections and categories pass a filter (§7.39, reading `null-results` item 4):
+ * a member's in a run, and an item ref's in the test's laws (`#processing/compile/test-laws.ts`).
+ *
+ * @param item - The item session or item ref.
+ * @param filter - The filter.
+ * @returns Whether it is kept.
+ */
+export const keeps = (
+  item: { readonly categories: readonly string[]; readonly sections: readonly string[] },
+  filter: ItemFilter,
+): boolean =>
+  (filter.section === undefined || item.sections.includes(filter.section)) &&
+  (filter.includeCategories.length === 0 ||
+    filter.includeCategories.some((category) => item.categories.includes(category))) &&
+  !filter.excludeCategories.some((category) => item.categories.includes(category));
+
+/**
  * An item filter's attributes: `section-identifier`, `include-category` and `exclude-category`
  * (section 7.39).
  *
  * @param element - The element.
  * @returns The filter.
  */
-const filterOf = (element: XmlElement): ItemFilter => ({
+export const filterOf = (element: XmlElement): ItemFilter => ({
   excludeCategories: listAttribute(element, "exclude-category"),
   includeCategories: listAttribute(element, "include-category"),
   section: optionalName(element, "section-identifier"),

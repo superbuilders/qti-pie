@@ -206,9 +206,9 @@ export const summaryOf = (
 
 /**
  * The outcomes a done grade may show its candidate: every outcome whose declaration a candidate may
- * see (`Declaration.candidate`: it writes no `view`, or one that lists `candidate`), NULLs left
- * out, `completionStatus` where the attempt left it other than `unknown`, and MAXSCORE, full marks,
- * where the item declares them.
+ * see (its `Declaration.views` hold `candidate`: it writes no `view`, or one that lists it), NULLs
+ * left out, `completionStatus` where the attempt left it other than `unknown`, and MAXSCORE, full
+ * marks, where the item declares them.
  *
  * @param item - The item.
  * @param result - The done result.
@@ -234,7 +234,7 @@ export const candidateOutcomes = (
 
       const declaration = item.declarations.get(identifier);
 
-      return declaration?.role === "outcome" && declaration.candidate;
+      return declaration?.role === "outcome" && declaration.views.includes("candidate");
     }),
   );
   const fullMarks = fullMarksOf(item);

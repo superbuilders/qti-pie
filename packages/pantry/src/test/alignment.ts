@@ -311,6 +311,11 @@ const readingEntries = {
       "`@qti-pie/processing`'s scoring law (`src/compile/document.ts` declaredMaximumOf and maxScoreOf): SCORE's normal-maximum, else MAXSCORE's default, bounds a partial-capable item; pantry stores both declarations as written",
     status: "G",
   },
+  "declared-outcome-views": {
+    owner:
+      "`@qti-pie/processing`'s `declaredOutcomes` (`src/declared-outcomes.ts`) and the declarations' views (`viewsOf`, `src/compile/declarations.ts`); pantry stores the view list as written (AL1 `viewList`)",
+    status: "G",
+  },
   "default-hotspot": {
     owner:
       "default hotspot last slot (`qti-hotspot-choice` only), Graphic gap match default hotspot",
@@ -648,6 +653,11 @@ const readingEntries = {
   "lookup-sets-single-outcome": {
     owner:
       "Q5.11's `Lookup_table_cardinality` check on `LookupTableCardinality`, a lookup table's node beside its declaration's cardinality, and `Typed_attribute_value` on `LookupValueType`, each `LookupValue` beside its table's declaration's base type (`src/qti/overlay-queries/declaration.ts`); the oracle's `Lookup table cardinality` and `Typed attribute value`",
+    status: "G",
+  },
+  "lookup-table-reachable": {
+    owner:
+      "`@qti-pie/processing`'s compiler (`lookupOf`, `src/compile/declarations.ts`), in items and tests; pantry stores such a table as valid QTI",
     status: "G",
   },
   "manifest-document": {
@@ -1205,6 +1215,11 @@ const readingEntries = {
   "test-rubric-feedback-content": {
     owner:
       "the ancestry facet's `test` flag, which a test's rubric block and test feedback enter and under which no interaction and no template sits (`asi`, `src/grammar/facets.ts`; `interactionBans`, `src/grammar/ancestry.ts`), under the ancestry laws, and a printed variable there resolves in the test's declarations (`referringRoots`, `src/vocab/terms/interactions.ts`); the oracle's ancestry laws read the composed grammar's, and its content references are `src/test/oracle-laws/content.ts`'s",
+    status: "G",
+  },
+  "test-scoring-laws": {
+    owner:
+      "`@qti-pie/processing`'s compiler (`testLawsOf`, `src/compile/test-laws.ts`); pantry holds the namespace and section-filter halves on import (`Named`, `AssembledName`, `SectionFilter`, `src/qti/overlay-queries/tests.ts`) and stores the rest as valid QTI",
     status: "G",
   },
   "test-session-parts": {

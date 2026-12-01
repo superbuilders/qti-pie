@@ -19,7 +19,8 @@
  *
  * @module
  */
-import type { Expression, ExpressionKind, ItemFilter, Node, VariableRef } from "#processing/ir.ts";
+import type { Expression, ExpressionKind, Node, VariableRef } from "#processing/ir.ts";
+import { keeps } from "#processing/operators/test-level.ts";
 import type { Operator, OperatorTable } from "#processing/operators/operator.ts";
 import type {
   Condition,
@@ -113,19 +114,6 @@ const heldBy = <K extends ExpressionKind>(
   table: OperatorTable<K>,
   expression: Expression,
 ): expression is Node<K> => Object.hasOwn(table, expression.kind);
-
-/**
- * Whether a member's sections and categories pass a filter (§7.39, reading `null-results` item 4).
- *
- * @param member - The member.
- * @param filter - The filter.
- * @returns Whether it is kept.
- */
-const kept = (member: MemberState, filter: ItemFilter): boolean =>
-  (filter.section === undefined || member.sections.includes(filter.section)) &&
-  (filter.includeCategories.length === 0 ||
-    filter.includeCategories.some((category) => member.categories.includes(category))) &&
-  !filter.excludeCategories.some((category) => member.categories.includes(category));
 
 /**
  * The value a member holds of a variable: any variable's value, a response's correct response or
@@ -242,7 +230,7 @@ const runOver = <K extends ExpressionKind>(
     fail: (failure) => {
       state.failure ??= failure;
     },
-    members: (filter) => input.members.filter((each) => kept(each, filter)),
+    members: (filter) => input.members.filter((each) => keeps(each, filter)),
     read: (variable) =>
       variable.scope === "member"
         ? memberValue(member(variable), variable, "value")
@@ -331,14 +319,14 @@ const numberOf = (value: Single): number | undefined => {
 /**
  * The value a lookup table maps a value to (§5.72): a match table's first entry whose source is the
  * integer; an interpolation table's first entry, in document order, whose source is at most the
- * number (below it where the entry excludes its boundary); the table's default where none does,
- * NULL where it has none (§5.71.1, §5.89.1).
+ * number (below it where the entry excludes its boundary); the table's default where none does
+ * (§5.78, §5.90).
  *
  * @param table - The table.
  * @param value - The value looked up: a single integer, float or duration.
- * @returns The target, or `undefined`.
+ * @returns The target.
  */
-const lookedUp = (table: LookupTable, value: Value): Single | undefined => {
+const lookedUp = (table: LookupTable, value: Value): Single => {
   if (value.kind !== "single") {
     return table.defaultValue;
   }
@@ -402,7 +390,9 @@ const runSet = (
 };
 
 /**
- * Run a lookup.
+ * Run a lookup: NULL maps to the table's default (no entry matches it); a value no table looks up,
+ * which a dynamic expression may give, fails the run as a set of the wrong type (reading
+ * `lookup-operand`), never a default.
  *
  * @param run - The run.
  * @param state - The state.
@@ -414,10 +404,25 @@ const runLookup = (run: Run, state: State, rule: LookupRule): void => {
     return;
   }
 
-  const target = lookedUp(rule.table, value);
+  const looked =
+    value.kind === "null" ||
+    (value.kind === "single" &&
+      (rule.table.kind === "match" ? value.base === "integer" : numberOf(value) !== undefined));
+  if (!looked) {
+    run.fail({
+      actual: valueTypeOf(value),
+      expected: { base: rule.table.kind === "match" ? "integer" : "float", cardinality: "single" },
+      identifier: rule.target.scope === "own" ? rule.target.identifier : rule.target.variable,
+      kind: "set-type",
+      place: rule.place,
+    });
+
+    return;
+  }
+
   state.values.set(
     rule.target.scope === "own" ? rule.target.identifier : rule.target.variable,
-    target ?? nullOf(rule.target.type),
+    lookedUp(rule.table, value),
   );
 };
 

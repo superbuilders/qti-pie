@@ -287,6 +287,9 @@ export const readingSlugs = [
   "afa-pnp-safe-integer",
   "afa-pnp-records",
   "declared-maximum",
+  "test-scoring-laws",
+  "lookup-table-reachable",
+  "declared-outcome-views",
 ] as const;
 
 /**
