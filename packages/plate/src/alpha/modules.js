@@ -13,7 +13,8 @@ import * as entry1 from "@qti-pie/plate/alpha/math-entry";
 import * as entry2 from "@qti-pie/plate/alpha/pci-modules";
 import * as entry3 from "@qti-pie/plate/alpha/checks";
 import * as entry4 from "@qti-pie/plate/alpha/mastery-gate";
-import * as entry5 from "@qti-pie/plate/alpha/test-part-modes";
+import * as entry5 from "@qti-pie/plate/alpha/record-keys";
+import * as entry6 from "@qti-pie/plate/alpha/test-part-modes";
 import * as client0 from "#plate/alpha/math-entry/math-entry.tsx";
 
 /**
@@ -25,7 +26,8 @@ export const entries = Object.freeze([
   ["./alpha/pci-modules", Object.entries(entry2)],
   ["./alpha/checks", Object.entries(entry3)],
   ["./alpha/mastery-gate", Object.entries(entry4)],
-  ["./alpha/test-part-modes", Object.entries(entry5)],
+  ["./alpha/record-keys", Object.entries(entry5)],
+  ["./alpha/test-part-modes", Object.entries(entry6)],
 ]);
 
 /**
