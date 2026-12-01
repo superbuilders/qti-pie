@@ -74,8 +74,16 @@ const roundPositive = (numerator: bigint, denominator: bigint): number => {
 };
 
 /**
- * The parts of a decimal literal: its sign, its digits as an integer, and the power of ten they
- * are scaled by.
+ * The significant digits a literal is rounded from: 120 decimal digits place it against every
+ * binary32 midpoint (a midpoint has at most 113 significant decimal digits), and one more digit,
+ * a 1, stands for every nonzero digit after them, so the rounding is the literal's and its cost is
+ * one pass over the text.
+ */
+const significantDigits = 120;
+
+/**
+ * The parts of a decimal literal: its sign, its leading significant digits as an integer (a sticky
+ * 1 after them when a later digit is nonzero), and the power of ten they are scaled by.
  *
  * @param text A literal of `xs:float`'s decimal form, collapsed.
  * @returns Its parts.
@@ -92,11 +100,22 @@ const decimalParts = (
   const point = mantissa.indexOf(".");
   const whole = point === -1 ? mantissa : mantissa.slice(0, point);
   const fraction = point === -1 ? "" : mantissa.slice(point + 1);
+  const all = `${whole}${fraction}`;
+  let first = 0;
+
+  while (first < all.length && all[first] === "0") {
+    first += 1;
+  }
+
+  const kept = all.slice(first, first + significantDigits);
+  const rest = all.slice(first + significantDigits);
+  const sticky = rest.replaceAll("0", "") !== "";
+  const scale = all.length - first - kept.length;
 
   return {
-    digits: BigInt(`${whole}${fraction}` === "" ? "0" : `${whole}${fraction}`),
+    digits: kept === "" ? 0n : BigInt(sticky ? `${kept}1` : kept),
     negative,
-    power: exponent - fraction.length,
+    power: exponent - fraction.length + scale - (sticky ? 1 : 0),
   };
 };
 

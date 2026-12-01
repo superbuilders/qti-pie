@@ -70,9 +70,20 @@ const brokenProfiles = (pnp: AccessForAllPnp): Readonly<Record<string, AccessFor
         fontFace: Option.some({ fontNames: ["a\u0000"], genericFontFace: "serif" }),
       }),
     },
+    "a U+FFFE in a font name": {
+      ...pnp,
+      textAppearance: Option.some({
+        ...text,
+        fontFace: Option.some({ fontNames: ["a\uFFFE"], genericFontFace: "serif" }),
+      }),
+    },
     "a feature listed twice in a set": {
       ...pnp,
       prohibitSet: Option.some({ extensions: [], features: ["tactile", "tactile"] }),
+    },
+    "a feature named twice in a set no other law reads": {
+      ...pnp,
+      activateAsOptionSet: Option.some({ extensions: [], features: ["captions", "captions"] }),
     },
     "a hex colour that is no hex": {
       ...pnp,
@@ -131,6 +142,10 @@ const brokenProfiles = (pnp: AccessForAllPnp): Readonly<Record<string, AccessFor
       ],
     },
     "an extension named with a space": { ...pnp, extensions: [extension({ local: "a b" })] },
+    "an extension whose namespace holds a control character": {
+      ...pnp,
+      extensions: [extension({ namespace: "urn:a\u0001" })],
+    },
     "an extension with a namespace declaration as an attribute": {
       ...pnp,
       extensions: [extension({ attributes: [{ local: "xmlns", namespace: "", value: "urn:x" }] })],
@@ -171,6 +186,10 @@ const brokenProfiles = (pnp: AccessForAllPnp): Readonly<Record<string, AccessFor
     "features out of order in a set": {
       ...pnp,
       prohibitSet: Option.some({ extensions: [], features: ["tactile", "spoken"] }),
+    },
+    "features out of order in a set no other law reads": {
+      ...pnp,
+      activateAsOptionSet: Option.some({ extensions: [], features: ["transcript", "captions"] }),
     },
     "fractional minutes": {
       ...pnp,

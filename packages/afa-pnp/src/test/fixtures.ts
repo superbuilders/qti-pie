@@ -282,6 +282,12 @@ export const fixtures: readonly Fixture[] = [
     true,
     "valid",
   ),
+  inProfile(
+    "an extension holding an element of the XML namespace",
+    "<e:any-content><xml:note>text</xml:note></e:any-content>",
+    true,
+    "valid",
+  ),
   {
     name: "IG §5.5: a record that names one appointment twice is still one profile",
     reader: "valid",

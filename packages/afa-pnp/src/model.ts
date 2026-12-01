@@ -759,7 +759,7 @@ export type LanguageSupport = (typeof languageSupports)[number];
  */
 export const ForeignAttribute = Schema.Struct({
   local: LocalName,
-  namespace: Schema.String,
+  namespace: XmlText,
   value: XmlText,
 }).check(
   Schema.makeFilter((attribute: { readonly local: string; readonly namespace: string }) =>
@@ -821,7 +821,7 @@ export const ForeignElement: Schema.Codec<ForeignElement> = Schema.Struct({
     ),
   ),
   local: LocalName,
-  namespace: Schema.String.check(
+  namespace: XmlText.check(
     Schema.makeFilter((namespace: string) =>
       namespace === "http://www.w3.org/2000/xmlns/"
         ? "no element is in the namespace of namespace declarations (Namespaces in XML 1.0 §3)"
