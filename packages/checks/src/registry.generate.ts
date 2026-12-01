@@ -4,12 +4,12 @@
  * file that names it (`import.meta.resolve` with the file as its parent, which Node takes under
  * `--experimental-import-meta-resolve`, the scripts' flag). A file of this repository's packages is
  * followed and framed by its path and bytes; a package outside them is framed by its name and
- * version, and not followed: a vendored submodule's package by the submodule's checked-out commit
- * (grizzle and grizzle-text, `vendor/grizzle`), an installed one by the version its `package.json`
- * states, which the frozen lockfile fixes (saxes, effect, arkregex), and Node's built-ins by Node's
- * version. A specifier the resolver cannot resolve, or that resolves anywhere else, stops the
- * generator: nothing the rules reach escapes the digest. The registry version every pull states is
- * drawn from it (`#checks/pull.ts` registryVersion).
+ * version, and not followed: a vendored submodule's package by the gitlink the superproject records
+ * for it (grizzle and grizzle-text, `vendor/grizzle`; `#checks/gitlink.ts`), an installed one by
+ * the version its `package.json` states, which the frozen lockfile fixes (saxes, effect, arkregex),
+ * and Node's built-ins by Node's version. A specifier the resolver cannot resolve, or that resolves
+ * anywhere else, stops the generator: nothing the rules reach escapes the digest. The registry
+ * version every pull states is drawn from it (`#checks/pull.ts` registryVersion).
  *
  * With `--check`, it exits 1 where the committed file is not what it would write, which the
  * package's test runs first, so a rule, or a parser under it, changed without its digest fails.
@@ -24,6 +24,7 @@ import { Sha256 } from "@bjornpagen/grizzle";
 import { regex } from "arkregex";
 import { Effect, Schema } from "effect";
 import { framed } from "#checks/framing.ts";
+import { recordedGitlinkOf } from "#checks/gitlink.ts";
 
 /**
  * A specifier the generator could not place: unresolved, or resolved outside every place it frames.
@@ -144,27 +145,17 @@ const manifestAt = (folder: string) =>
   Schema.decodeUnknownEffect(Manifest)(readFileSync(path.join(folder, "package.json"), "utf8"));
 
 /**
- * A git command's output in a folder, trimmed.
- */
-const git = (cwd: string, args: readonly string[]): string =>
-  execFileSync("git", ["-C", cwd, ...args])
-    .toString()
-    .trim();
-
-/**
- * The commit the superproject records for a vendored submodule (its gitlink), refusing a submodule
- * whose checkout is another commit or holds uncommitted changes.
+ * The commit the superproject records for a vendored submodule (its gitlink, `#checks/gitlink.ts`),
+ * refusing a submodule its HEAD records no gitlink for.
  */
 const gitlinkOf = (submodule: string) =>
   Effect.gen(function* gitlink() {
-    const recorded = git(root, ["ls-tree", "--object-only", "HEAD", submodule]);
-    const checkedOut = git(path.join(root, submodule), ["rev-parse", "HEAD"]);
-    const dirty = git(path.join(root, submodule), ["status", "--porcelain"]);
+    const recorded = recordedGitlinkOf(root, submodule);
 
-    if (recorded !== checkedOut || dirty !== "") {
+    if (recorded === undefined) {
       return yield* new SpecifierUnplaced({
         file: submodule,
-        reason: `is not the commit the superproject records (${recorded}) clean: checked out ${checkedOut}${dirty === "" ? "" : ", with changes"}`,
+        reason: "has no gitlink in the superproject's HEAD",
         specifier: submodule,
       });
     }
