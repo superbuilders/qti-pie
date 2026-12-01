@@ -695,14 +695,16 @@ describe("pantry's media policy", () => {
 
   it("has one home: no other module of pantry's src/ writes a row of it (an extension with the media type the policy gives it)", () => {
     const pantrySrc = fileURLToPath(new URL("../packages/pantry/src/", import.meta.url));
-    const copies = readdirSync(pantrySrc, { recursive: true, encoding: "utf-8" })
+    const copies = readdirSync(pantrySrc, { encoding: "utf-8", recursive: true })
       .filter((file) => regex("\\.[cm]?tsx?$", "u").test(file))
       .map((file) => path.join(pantrySrc, file))
       .filter((file) => file !== mediaPolicyFile)
       .flatMap((file) => {
         const read = recordRowsIn(readFileSync(file, "utf-8"), mediaPolicy);
 
-        return read.kind === "unread" ? [`${file}: unread`] : read.rows.map((row) => `${file}: ${row}`);
+        return read.kind === "unread"
+          ? [`${file}: unread`]
+          : read.rows.map((row) => `${file}: ${row}`);
       });
 
     assert.deepStrictEqual(copies, []);

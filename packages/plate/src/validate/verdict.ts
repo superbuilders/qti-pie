@@ -198,6 +198,14 @@ interface TestFields {
    * attribute securing removed, and each URL dropped.
    */
   readonly test: TestRubrics;
+  /**
+   * The said sentences of the test's candidate rubric blocks as the database holds the document,
+   * its source before securing (`saidSentences` in `#plate/speech/voiced.ts`), or its QC refusals:
+   * the parts `<Rubric>`'s read-aloud controls play, as an item's {@link
+   * AcceptedFields.said} are,
+   * at the same paths the publish law reads.
+   */
+  readonly said: Sentences;
 }
 
 /**
@@ -974,7 +982,7 @@ const checkTest = (source: SourceDocument, visits: readonly Visit[], tables: Tab
   };
 
   return {
-    accepted: acceptTest({ document, test }),
+    accepted: acceptTest({ document, said: saidSentences(source), test }),
     document,
     kind: "test",
     verdict: "accepted-with-unsupported",

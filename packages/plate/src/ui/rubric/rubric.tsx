@@ -21,15 +21,15 @@
  * body's is, under plate's own parts, vocabulary and stylesheets (`plate-test-rubric` is styled as
  * `plate-item` is: both spread the one content root's attributes, `contentRootOf` in
  * `#plate/ui/attributes.ts`), each block a `plate-rubric` part. Its catalogs, the test document's
- * one set, are presented as an item's are: a glossary card beside its term, read-aloud's control at
- * the first part that names a `spoken` card that gives audio, under the candidate's supports, named
- * by the page's one namer the host hands every `<Item>` and `<Rubric>` of the page, every control
- * in one read-aloud session keyed by the instance, and every other kept card listed after the
- * blocks (`#plate/ui/item/contents/catalog.tsx`). The voicing job and the publish law find the same
- * blocks' said parts (`saidOf`, `#plate/speech/said.ts`). A rubric holds no interaction (reading
- * `test-rubric-feedback-content`), so the walk's interaction seams are defects, as a stimulus's
- * are, and it has no review or solution state: what it shows is the same whenever the candidate
- * opens it.
+ * one set, are presented as an item's are: a glossary card beside its term, and read-aloud's
+ * controls, one per said sentence of the blocks at the part that shows it, under the candidate's
+ * supports and the host's speech, named by the page's one namer the host hands every `<Item>` and
+ * `<Rubric>` of the page, every control in one read-aloud session keyed by the instance, and every
+ * other kept card listed after the blocks (`#plate/ui/item/contents/catalog.tsx`). The voicing job
+ * and the publish law find the same blocks' said parts (`saidOf`, `#plate/speech/said.ts`). A
+ * rubric holds no interaction (reading `test-rubric-feedback-content`), so the walk's interaction
+ * seams are defects, as a stimulus's are, and it has no review or solution state: what it shows is
+ * the same whenever the candidate opens it.
  *
  * The parts it writes: `plate-test-rubric`, the root, a `div` carrying a content root's attributes
  * (the content-root marker and `data-keyword-emphasis` while the candidate's keyword emphasis
@@ -48,6 +48,8 @@ import { checkInstance, scopedId } from "#plate/instance.ts";
 import { message } from "#plate/messages.ts";
 import type { StructureRubric, TestStructure } from "#plate/model/item.ts";
 import type { Namer } from "#plate/read-aloud/naming.ts";
+import { planOf } from "#plate/read-aloud/placement.ts";
+import { referencesIn } from "#plate/read-aloud/references.ts";
 import { redactTestRubric } from "#plate/redact/walk.ts";
 import { noSupports } from "@qti-pie/afa-pnp/supports.ts";
 import {
@@ -56,20 +58,15 @@ import {
   noSlots,
   noSpoken,
   nodesOf,
-  spokenIn,
 } from "#plate/ui/item/content.tsx";
 import type { Holding, Walk } from "#plate/ui/item/content.tsx";
-import {
-  glossaryOf,
-  listing,
-  missingInCatalog,
-  readAloudOf,
-} from "#plate/ui/item/contents/catalog.tsx";
+import { glossaryOf, listing, missingInCatalog } from "#plate/ui/item/contents/catalog.tsx";
 import { InvalidInstance, UnrenderedNode } from "#plate/ui/item/errors.ts";
 import type { Addressing } from "#plate/ui/item/html.ts";
 import type { RubricProps } from "#plate/ui/props.ts";
 import { contentRootOf } from "#plate/ui/attributes.ts";
 import { ReadAloudItem } from "#plate/ui/read-aloud/session.tsx";
+import { speechReadAloud } from "#plate/ui/read-aloud/speech.ts";
 import {
   RubricAssetMissing,
   RubricMissing,
@@ -181,13 +178,24 @@ export const Rubric = (props: RubricProps & { readonly namer: Namer }): ReactNod
   }
 
   /**
-   * The rubric's read-aloud controls, one per catalog, each made as the walk writes the part it
-   * stands at, so the page's namer names them in the order the page shows them, as `<Item>`'s are.
+   * The rubric's read-aloud controls, as `<Item>`'s: a control for each said sentence of the
+   * test's candidate rubric blocks, computed from the test's source when it was accepted (`said` of
+   * `AcceptedTest`), at the part of the shown blocks that shows it (`planOf` in
+   * `#plate/read-aloud/placement.ts`), playing the host's recording (`HostFacts.speech`), where the
+   * candidate's supports read aloud by computer (`Supports.readAloud`); none otherwise, and none
+   * for a test whose sentences the QC level refused. A test rubric shows no conditional content, so
+   * nothing is shown in place. The walk makes each control as it writes the part it stands at, so
+   * the page's namer names them in the order the page shows them.
    */
-  const spoken: Holding = {
-    plan: spokenIn(redacted.body),
-    readAloud: readAloudOf(catalogs, addressing, props.namer, configuration.locale),
-  };
+  const { said } = props.test;
+  const spoken: Holding =
+    Option.exists(supports.readAloud, (reading) => reading === "computer-read-aloud") &&
+    props.host?.speech !== undefined
+      ? {
+          plan: planOf(referencesIn(redacted.body), said.ok ? said.sentences : [], new Set()),
+          readAloud: speechReadAloud(props.host.speech, props.namer, configuration.locale),
+        }
+      : noSpoken;
   const outside: Walk = {
     addressing,
     credit: Option.none(),

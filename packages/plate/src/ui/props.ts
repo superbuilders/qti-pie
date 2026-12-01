@@ -157,11 +157,16 @@ export interface RubricProps {
   readonly structure: TestStructure;
   /**
    * The accessibility supports the host enabled for the candidate, as `<Item>`'s: the catalog
-   * supports keep the cards the rubric's content names, the spoken support at
-   * `computer-read-aloud` among them, so read-aloud plays its spoken cards, and keyword emphasis
-   * emphasises its `qti-keyword-emphasis` text. None enabled when absent.
+   * supports keep the cards the rubric's content names, the `computer-read-aloud` reading type
+   * draws read-aloud's controls where `host` gives `speech`, and keyword emphasis emphasises its
+   * `qti-keyword-emphasis` text. None enabled when absent.
    */
   readonly supports?: Supports;
+  /**
+   * What the host knows and plate does not, as `<Item>`'s: the rubric reads `speech` alone, the
+   * address of each said sentence's recording, without which it draws no read-aloud control.
+   */
+  readonly host?: HostFacts;
   /**
    * The test `openAdmitted` accepted, as `acceptedTest` gives it.
    */

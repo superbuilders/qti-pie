@@ -434,7 +434,10 @@ const restrictions: ReadonlyArray<Restriction> = [
   importsOn(["packages/specimen/src/ui/chrome.ts"], coreRefusesAlpha),
   {
     ...importsOn(
-      ["packages/specimen/src/ui/frame-parent.test.ts", "packages/specimen/src/ui/portable-custom.test.ts"],
+      [
+        "packages/specimen/src/ui/frame-parent.test.ts",
+        "packages/specimen/src/ui/portable-custom.test.ts",
+      ],
       coreRefusesAlpha,
     ),
     restrictedProperties: frameWaitProperties,

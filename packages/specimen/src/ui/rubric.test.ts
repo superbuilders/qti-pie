@@ -14,11 +14,15 @@
  *   naming the test block's glossary card among them: "catalog ids within assessment content files
  *   (items, sections, stimulus, parts/tests) MUST be unique" (implementation guide §3.7.10.2), and
  *   a card is "dormant content that can be made active ... based on the candidate's PNP
- *   information" (information model §5.28). A spoken card plays its recording through a control;
- *   one whose file the configuration gives no address is refused (`RubricAssetMissing`) once the
- *   card is active.
+ *   information" (information model §5.28). A spoken card plays nothing (read-aloud plays the
+ *   host's recording of each said sentence, never a catalog's), but one whose file the
+ *   configuration gives no address is refused (`RubricAssetMissing`) once the card is active.
  * - RR3, one page of names: a page that shows a test's rubric, a part's and an item, handed one
- *   namer, names no two read-aloud controls alike (WCAG 2.4.6; reading `read-aloud-controls`).
+ *   namer, the candidate reading aloud by computer and the host giving speech, draws one control
+ *   per said sentence, playing the host's address of its key, and names no two alike (WCAG 2.4.6;
+ *   reading `read-aloud-controls`). Its rubrics are the catalog test's, whose blocks the QC level
+ *   refuses (no `xml:lang`, speech cards), so they draw none: a test whose blocks say English
+ *   sentences waits on the admission run (a database run).
  * - RR5, the block's own files: a package URL in a block's content, a picture's, whose file the
  *   configuration gives no address is refused (`RubricAssetMissing`), and one it gives is written
  *   as that address.
@@ -252,6 +256,11 @@ const recordings = {
 const addressOf = (path: string): string => `https://media.example/${path}`;
 
 /**
+ * The host's address of a said sentence's recording, by its key.
+ */
+const speechAddress = (key: string): string => `https://speech.example/${key}.webm`;
+
+/**
  * The catalog test of RR2 and RR3: the test's block holds the glossary card `gloss` and the spoken
  * card `tts-test`, and its words reference both; P1's block holds the spoken card `tts-part`, and
  * its words reference it and the test block's `gloss`.
@@ -264,10 +273,27 @@ const catalogTestXml = testXml({
 });
 
 /**
- * An item whose one paragraph has a spoken card, beside which RR3 renders the rubrics.
+ * The item of RR3: the read-aloud suite's English item (`read-aloud.test.ts`), byte for byte, so
+ * the admission run that admitted it admitted this one, its said sentences each a control. The
+ * catalog test's blocks (catalogTestXml) write no `xml:lang` and name speech cards, which the QC
+ * level refuses, so its rubrics draw no control: an English rubric test waits on the admission
+ * run.
  */
-const spokenItemXml = `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="item" time-dependent="false" title="Item"><qti-item-body><p data-catalog-idref="tts-item">Read the passage.</p></qti-item-body><qti-catalog-info><qti-catalog id="tts-item"><qti-card support="spoken"><qti-card-entry data-reading-type="computer-read-aloud" default="true"><qti-file-href mime-type="audio/mpeg">media/77ab.mp3</qti-file-href></qti-card-entry></qti-card></qti-catalog></qti-catalog-info></qti-assessment-item>
+const saidItemXml = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="read_aloud" title="Read aloud" adaptive="false" time-dependent="false" xml:lang="en-US">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
+    <qti-correct-response><qti-value>B</qti-value></qti-correct-response>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-item-body>
+    <p>Canada and the United States share four of the five Great Lakes.</p>
+    <qti-choice-interaction response-identifier="RESPONSE" max-choices="1">
+      <qti-prompt><p>Which lake is entirely within the United States?</p></qti-prompt>
+      <qti-simple-choice identifier="A"><p>Erie</p></qti-simple-choice>
+      <qti-simple-choice identifier="B"><p>Michigan</p></qti-simple-choice>
+    </qti-choice-interaction>
+  </qti-item-body>
+  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct"/>
+</qti-assessment-item>
 `;
 
 /**
@@ -521,7 +547,12 @@ describe("<Rubric>", () => {
                   [...page.querySelectorAll('[data-slot="plate-read-aloud"] audio > source')].map(
                     (source) => source.getAttribute("src"),
                   ),
-                  spoken ? [addressOf(`tests/${recording}`)] : [],
+                  [],
+                  "a spoken card plays nothing, and no host gives speech",
+                );
+                assert.notInclude(
+                  result.success,
+                  addressOf(`tests/${recording}`),
                   "the spoken card",
                 );
               }),
@@ -538,7 +569,7 @@ describe("<Rubric>", () => {
         const item = yield* Effect.orDie(
           Effect.fromOption(
             acceptedItem(
-              yield* admitted("items/rubric-beside.xml", new TextEncoder().encode(spokenItemXml)),
+              yield* admitted("items/rubric-beside.xml", new TextEncoder().encode(saidItemXml)),
             ),
           ),
         );
@@ -551,6 +582,23 @@ describe("<Rubric>", () => {
         });
         const supports = supportsOf(["spoken"], false);
 
+        const itemControls = factsOf(
+          renderToStaticMarkup(
+            createElement(Item, {
+              configuration,
+              host: { speech: speechAddress },
+              instance: "item",
+              item,
+              mode: "answering",
+              namer: pageNamer(),
+              renderers: standardRenderers,
+              showFeedback: false,
+              supports,
+            }),
+          ),
+        ).controls.filter((control) => control.name.startsWith("Listen")).length;
+
+        assert.isAbove(itemControls, 0, "the item's said sentences, each a control");
         yield* boxHolds(paged, PAGED);
         yield* searched(
           ctx,
@@ -580,6 +628,7 @@ describe("<Rubric>", () => {
                   part === "item"
                     ? createElement(Item, {
                         configuration,
+                        host: { speech: speechAddress },
                         instance: "item",
                         item,
                         key: part,
@@ -591,6 +640,7 @@ describe("<Rubric>", () => {
                       })
                     : createElement(Rubric, {
                         configuration,
+                        host: { speech: speechAddress },
                         instance: part,
                         key: part,
                         namer,
@@ -603,11 +653,23 @@ describe("<Rubric>", () => {
                         test,
                       }),
                 );
-                const names = factsOf(renderToStaticMarkup(createElement("div", {}, parts)))
+                const html = renderToStaticMarkup(createElement("div", {}, parts));
+                const names = factsOf(html)
                   .controls.map((control) => control.name)
                   .filter((name) => name.startsWith("Listen"));
 
-                assert.strictEqual(names.length, page.length, names.join(", "));
+                const sources = [
+                  ...documentOf(html).querySelectorAll(
+                    '[data-slot="plate-read-aloud"] audio > source',
+                  ),
+                ].map((source) => source.getAttribute("src") ?? "");
+
+                assert.strictEqual(names.length, itemControls, names.join(", "));
+                assert.isTrue(
+                  sources.length === itemControls &&
+                    sources.every((src) => src.startsWith("https://speech.example/")),
+                  sources.join(", "),
+                );
                 assert.strictEqual(new Set(names).size, names.length, names.join(", "));
               }),
           ),
