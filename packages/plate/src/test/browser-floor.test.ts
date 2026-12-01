@@ -2,9 +2,14 @@
  * The hosts' browser floor (`#plate/browser-floor.ts`) held over plate's stylesheets, the CSS of
  * Alpha's PCI modules and the source of the island that hosts a PCI, against MDN's browser
  * compatibility data (`#plate/test/browser-floor.ts`): every feature they use is fully supported at
- * the floor, or listed here as a finding, so the next one that is not fails qti-pie's gate. The
- * frame's boot and the modules' own scripts are held where they run: `frame-boot.test.ts` and
- * `alpha/pci-modules.test.ts`, and specimen's suites in Chrome.
+ * the floor, or listed here as a finding, so the next one that is not fails qti-pie's gate. Each
+ * is also held where it runs, in a realm without the members the floor lacks: the frame's boot in
+ * `frame-boot.test.ts`'s `node:vm` runs and the modules' scripts in `alpha/pci-modules.test.ts`;
+ * in Chrome, the frame and each module in specimen's frame-parent and Alpha suites, the CSS each
+ * frame applies among it (`#specimen/ui/frame-watch.ts`), and the island in every hydrated page
+ * of specimen's suites (`#specimen/ui/hydrated.ts`'s floored pages, `portable-custom.test.ts`).
+ * Beside them: the members a run keeps that a browser of the floor has only in part, the ones the
+ * checked code may reach by name, and the source reader's refusals.
  *
  * The CSS is read by `#plate/test/css-features.ts`, whose oracle is the specifications, written by
  * hand: CSS Syntax 3's tokenizer (a comment and a string hold no token of a selector), Selectors
