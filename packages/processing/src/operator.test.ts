@@ -163,7 +163,6 @@ describe("custom operators", () => {
           type: { base: "integer", cardinality: "single" },
         },
       ],
-      reply: ({ score }) => ({ kind: "reply", value: single("float", score) }),
       result: { cardinality: "record" },
     });
     assert.isTrue(rubric.admits([undefined, undefined, single("integer", 2n)]));

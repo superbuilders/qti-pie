@@ -32,7 +32,7 @@ import type {
   RedactedLevel,
   SimpleChoice,
 } from "#plate/model/item.ts";
-import { writeValue } from "@qti-pie/processing/value.ts";
+import { format } from "#plate/model/values.ts";
 import type { Declared } from "#plate/model/values.ts";
 
 /**
@@ -262,7 +262,7 @@ export const inlineChoiceModule: InteractionModule<
     label: interaction.label,
     placeholder: interaction.placeholder,
     response: interaction.response,
-    restore: Option.map(Option.fromUndefinedOr(kit.shown(interaction.response)[0]), writeValue),
+    restore: Option.map(Option.fromUndefinedOr(kit.shown(interaction.response)[0]), format),
   }),
   /**
    * The regions of the Inline Choice's own content, in document order: its Label, then each

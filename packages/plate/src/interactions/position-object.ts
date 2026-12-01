@@ -80,9 +80,8 @@ import type {
   Nodes,
   RedactedLevel,
 } from "#plate/model/item.ts";
-import type { Single } from "@qti-pie/processing/value.ts";
 import { trimXmlSpace } from "#plate/model/values.ts";
-import type { Declared } from "#plate/model/values.ts";
+import type { Declared, Single } from "#plate/model/values.ts";
 
 /**
  * Position Object's identifier in the QTI 3.0 conformance list, Appendix A.
@@ -226,7 +225,7 @@ const wholeOf = (value: string): Option.Option<number> =>
  */
 const shownOf = (values: readonly Single[]): readonly ShownPosition[] =>
   values.flatMap((single) =>
-    single.base === "point" ? [{ x: Number(single.value.x), y: Number(single.value.y) }] : [],
+    single.baseType === "point" ? [{ x: Number(single.value[0]), y: Number(single.value[1]) }] : [],
   );
 
 /**

@@ -421,10 +421,10 @@ const packageQueryLawsByName = {
     ),
   ]),
   "Item ref target": declared("Item ref target", [
-    contained(on(UntargetedItemRef, "package", "target"), on(UnreadTypeHref, "package", "target")),
-    contained(
-      on(itemTargets, "package", "path", "start", "target"),
-      on(ItemRefDocument, "package", "path", "start", "target"),
+    g.contained(g.on(UntargetedItemRef, "package", "target"), g.on(UnreadTypeHref, "package", "target")),
+    g.contained(
+      g.on(itemTargets, "package", "path", "start", "target"),
+      g.on(ItemRefDocument, "package", "path", "start", "target"),
     ),
     g.contained(
       g.on(itemTargets, "package", "path", "start", "target"),
@@ -1379,10 +1379,10 @@ const templateNeeds: readonly {
  */
 const expressionQueryLawsByName = {
   "E1 derived": declared("E1 derived", [
-    check("E1_derived", DeclaredPlacement, (d) => d.eq(d.resolution, "declared")),
-    contained(
-      on(ExpressionAttribute, "package", "assembly", "instance", "path", "start", "baseType"),
-      on(PlacedExpression, "package", "assembly", "instance", "path", "start", "baseType"),
+    g.check("E1_derived", DeclaredPlacement, (d) => d.eq(d.resolution, "declared")),
+    g.contained(
+      g.on(ExpressionAttribute, "package", "assembly", "instance", "path", "start", "baseType"),
+      g.on(PlacedExpression, "package", "assembly", "instance", "path", "start", "baseType"),
     ),
     g.check("E1_derived", UntypedUnweighted, (u) => u.eq(u.baseType, "unknown")),
     g.check("E1_derived", UntypedWeighted, (u) => u.eq(u.baseType, "float")),
@@ -1397,9 +1397,9 @@ const expressionQueryLawsByName = {
         ]),
       ]),
     ),
-    contained(
-      on(InterpolatedLookup, "package", "assembly", "declaration"),
-      on(declarationTables("qti-interpolation-table"), "package", "path", "declaration"),
+    g.contained(
+      g.on(InterpolatedLookup, "package", "assembly", "declaration"),
+      g.on(declarationTables("qti-interpolation-table"), "package", "path", "declaration"),
     ),
   ]),
   "Outcome only": declared("Outcome only", [

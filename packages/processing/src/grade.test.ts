@@ -18,7 +18,7 @@ import {
   templateDefaultsWith,
 } from "#processing/grade.ts";
 import type { ClosingMember, ItemSession, SittingInput, Submitted } from "#processing/grade.ts";
-import { alphaDefinitionPrefix, declineOf, recordedOperator } from "#processing/operator.ts";
+import { alphaDefinitionPrefix, recordedOperator } from "#processing/operator.ts";
 import { operatorTable } from "#processing/operators/table.ts";
 import type { CompiledItem } from "#processing/program.ts";
 import { takeWith } from "#processing/session.ts";
@@ -675,7 +675,6 @@ const essayScore = recordedOperator({
     { form: "expression", name: "essay", type: { base: "string", cardinality: "single" } },
     { form: "expression", name: "maximum", type: { base: "float", cardinality: "single" } },
   ],
-  reply: (reply) => declineOf(reply) ?? { kind: "reply", value: single("float", reply.score) },
   result: { base: "float", cardinality: "single" },
 });
 

@@ -141,22 +141,11 @@ layer(shared, { excludeTestServices: true })("the Portable Custom island, floore
           changes.map((responses) => {
             const response = responses["RESPONSE"];
 
-            if (response === undefined) {
-              return [];
-            }
-
-            if (response.kind === "single") {
-              return [
-                Predicate.isBigInt(response.value) ? response.value.toString() : "no integer",
-              ];
-            }
-
-            const scalars =
-              response.kind === "multiple" || response.kind === "ordered" ? response.values : [];
-
-            return scalars.map((value) =>
-              Predicate.isBigInt(value) ? value.toString() : "no integer",
-            );
+            return response === undefined || response.cardinality === "record"
+              ? []
+              : response.values.map(({ value }) =>
+                  Predicate.isBigInt(value) ? value.toString() : "no integer",
+                );
           }),
           [["1"], ["2"]],
           "each press reaches the island, in a page with nothing past the floor, as the count pressed",

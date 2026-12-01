@@ -23,8 +23,7 @@ import { growthFactor, growthLimit, growthRatio } from "@qti-pie/crust/test/grow
 import { Array as Arr, Duration, Effect, Option, Result } from "effect";
 import { readRecord, readTyped } from "#plate/model/typed-text.ts";
 import type { TypedReading, UnreadReason } from "#plate/model/typed-text.ts";
-import { nullOf, recordOf, single, textValue } from "@qti-pie/processing/value.ts";
-import type { Null, RecordField, RecordValue, Single, Value } from "@qti-pie/processing/value.ts";
+import type { RecordField, RecordValue, Single } from "#plate/model/values.ts";
 import { boxHolds } from "#plate/test/box.ts";
 
 /**
@@ -59,41 +58,47 @@ const read = (
  * @param value The integer.
  * @returns The single.
  */
-const integer = (value: bigint): Single => single("integer", value);
+const integer = (value: bigint): Single => ({ baseType: "integer", value });
 
 /**
  * Construct a string single.
  *
- * @param text The string, not empty.
+ * @param text The string.
  * @returns The single.
  */
-const stringOf = (text: string): Single => {
-  const value = textValue("string", text);
-
-  return value.kind === "null" ? assert.fail("a test's string is never empty") : value;
-};
+const stringOf = (text: string): Single => ({ baseType: "string", value: text });
 
 /**
  * Construct a field of a record.
  *
- * @param name The field's name.
- * @param value The field's value.
+ * @param name The field's identifier.
+ * @param single The field's value.
  * @returns The field.
  */
-const field = (name: string, value: Single): RecordField => ({ name, value });
+const field = (name: string, single: Single): RecordField => ({ identifier: name, value: single });
 
 /**
  * Construct an integer field of a record.
  *
- * @param name The field's name.
+ * @param name The field's identifier.
  * @param value The field's value.
  * @returns The field.
  */
 const integerField = (name: string, value: bigint): RecordField => field(name, integer(value));
 
 /**
- * Construct the record a typed number reads as, its fields sorted by name, as every record holds
- * them.
+ * Construct a record for a test.
+ *
+ * @param fields Its fields, in order.
+ * @returns The record.
+ */
+const record = (fields: readonly RecordField[]): RecordValue => ({
+  cardinality: "record",
+  fields,
+});
+
+/**
+ * Construct the record a typed number reads as, its fields in `readRecord`'s order.
  *
  * @param text The typed text, its `stringValue`.
  * @param counts The number's fields: `floatValue`, then the integer fields by their identifiers,
@@ -111,10 +116,10 @@ const numberRecord = (
     readonly nsf: bigint;
     readonly exponent?: bigint;
   },
-): Null | RecordValue =>
-  recordOf([
+): RecordValue =>
+  record([
     field("stringValue", stringOf(text)),
-    field("floatValue", single("float", counts.floatValue)),
+    field("floatValue", { baseType: "float", value: counts.floatValue }),
     ...(counts.integerValue === undefined
       ? []
       : [integerField("integerValue", counts.integerValue)]),
@@ -129,16 +134,14 @@ const numberRecord = (
  * Give a record's field of an identifier.
  *
  * @param value The record.
- * @param name The field's name.
- * @returns The field's value, or none when the value is no record with such a field.
+ * @param name The field's identifier.
+ * @returns The field's value, or none when the record has no such field.
  */
-const fieldOf = (value: Value, name: string): Option.Option<Single> =>
-  value.kind === "record"
-    ? Option.map(
-        Option.fromUndefinedOr(value.fields.find((each) => each.name === name)),
-        (found) => found.value,
-      )
-    : Option.none();
+const fieldOf = (value: RecordValue, name: string): Option.Option<Single> =>
+  Option.map(
+    Option.fromUndefinedOr(value.fields.find((each) => each.identifier === name)),
+    (found) => found.value,
+  );
 
 /**
  * Read a box's text as a record, failing with why it is unread.
@@ -146,7 +149,7 @@ const fieldOf = (value: Value, name: string): Option.Option<Single> =>
  * @param text The box's text.
  * @returns The record.
  */
-const typedRecord = (text: string): Effect.Effect<Null | RecordValue, UnreadReason> =>
+const recordOf = (text: string): Effect.Effect<RecordValue, UnreadReason> =>
   Effect.fromResult(readRecord(text, false));
 
 /**
@@ -344,7 +347,7 @@ const floatBoxExpected = (
   const value = Number(lexical);
 
   return Number.isFinite(value)
-    ? [Result.succeedSome(single("float", value)), "a finite numeral"]
+    ? [Result.succeedSome({ baseType: "float", value }), "a finite numeral"]
     : [Result.fail("number"), "a numeral past the largest double"];
 };
 
@@ -360,10 +363,10 @@ describe("readTyped", () => {
           Option.none(),
           '"where a response consists only of white-space characters … it should be treated as an empty string (NULL)" (TextFormatEnum, plain and preformatted).',
         );
-        assert.deepStrictEqual(
-          yield* Effect.fromResult(readRecord(blank, true)),
-          nullOf({ cardinality: "record" }),
-        );
+        assert.deepStrictEqual(yield* Effect.fromResult(readRecord(blank, true)), {
+          cardinality: "record",
+          fields: [],
+        });
         assert.deepStrictEqual(
           yield* read(blank, reading("string", 10, false)),
           Option.some(stringOf(" \t\n ")),
@@ -453,7 +456,7 @@ describe("readRecord", () => {
   it.effect("1e400 gives the floatValue INF, exponent 400 and ndp -400", () =>
     Effect.gen(function* beyondDouble() {
       assert.deepStrictEqual(
-        yield* typedRecord("1e400"),
+        yield* recordOf("1e400"),
         numberRecord("1e400", {
           exponent: 400n,
           floatValue: Number.POSITIVE_INFINITY,
@@ -468,14 +471,14 @@ describe("readRecord", () => {
 
   it.effect("a 10,000-digit numeral gives an exact integerValue and leftDigits 10000", () =>
     Effect.gen(function* longNumeral() {
-      const long = yield* typedRecord("7".repeat(10_000));
+      const long = yield* recordOf("7".repeat(10_000));
       const sevens = (7n * (10n ** 10_000n - 1n)) / 9n;
 
       assert.deepStrictEqual(fieldOf(long, "integerValue"), Option.some(integer(sevens)));
       assert.deepStrictEqual(fieldOf(long, "leftDigits"), Option.some(integer(10_000n)));
       assert.deepStrictEqual(
         fieldOf(long, "floatValue"),
-        Option.some(single("float", Number.POSITIVE_INFINITY)),
+        Option.some({ baseType: "float", value: Number.POSITIVE_INFINITY }),
       );
     }),
   );

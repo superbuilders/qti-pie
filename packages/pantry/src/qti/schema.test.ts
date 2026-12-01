@@ -141,7 +141,7 @@ describe("qti/schema.ts, composed", () => {
   });
 
   it("holds each module's law array once, each statement once, and no other statement", () => {
-    const seen = new Map<Statement, string>();
+    const seen = new Map<g.Statement, string>();
     const repeats = composedLaws.flatMap(([module, laws]) =>
       laws.flatMap((law) => {
         const first = seen.get(law);

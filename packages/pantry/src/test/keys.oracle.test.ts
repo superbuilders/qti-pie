@@ -16,9 +16,8 @@
  *   names is one of those rows' fields, and every rule the database would refuse it under is one
  *   the oracle names: one cause, one rule, `key-text-bound` at both seats.
  */
-import { keyTextBytes } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { isRegexFlags } from "@bjornpagen/grizzle-text/regex/parse";
-import type { LawSide } from "@bjornpagen/grizzle";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it, layer } from "@effect/vitest";
 import { drawn, exhaust, explore } from "@bjornpagen/testing/explore";

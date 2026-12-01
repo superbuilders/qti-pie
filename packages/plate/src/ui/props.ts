@@ -15,7 +15,7 @@
  */
 import type { Configuration } from "#plate/configuration.ts";
 import type { Showing } from "#plate/model/record.ts";
-import type { Value } from "@qti-pie/processing/value.ts";
+import type { ResponseValue } from "#plate/model/values.ts";
 import type { RenderMode } from "#plate/payload.ts";
 import type { HostFacts } from "#plate/pci/host.ts";
 import type { Supports } from "#plate/supports.ts";
@@ -26,6 +26,8 @@ import type { OutcomeView } from "#plate/vocabulary.ts";
 export type { Credit, Graded, GradedMarks, Reveals } from "#plate/ui/item/context.ts";
 
 export type { AnswerMark, PartMark } from "#plate/ui/item/interactions/marks.ts";
+
+export { isNullResponse } from "#plate/model/values.ts";
 
 export type { Held, Typed } from "#plate/held.ts";
 
@@ -100,7 +102,7 @@ interface ItemFields {
    * `values`), in `solution` the correct ones (`solution`'s). None in `answering`, where the host's
    * `<Responses>` holds them.
    */
-  readonly values?: Readonly<Record<string, Value>>;
+  readonly values?: Readonly<Record<string, ResponseValue>>;
   /**
    * The view the item is shown to, one of QTI's six, the candidate's when absent.
    */

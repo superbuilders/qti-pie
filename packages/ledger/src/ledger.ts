@@ -988,10 +988,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
   const runFields = { at: g.instant, child: LearnerId, stage: SittingKey } as const;
   const runKey = ["child", "stage", "at"] as const;
   const runValue = { ...runFields, variable: VariableName } as const;
-  const runValueKey = ["child", "stage", "at", "variable"] as const satisfies readonly [
-    ...typeof runKey,
-    "variable",
-  ];
+  const runValueKey = [...runKey, "variable"] as const;
   const runFielded = { ...runValue, field: QtiIdentifier } as const;
   const runFieldedKey = [...runValueKey, "field"] as const;
 

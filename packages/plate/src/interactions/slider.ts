@@ -42,8 +42,7 @@ import type {
   ReaderKit,
 } from "#plate/interactions/contract.ts";
 import type { Level, ModelLevel, Nodes, RedactedLevel } from "#plate/model/item.ts";
-import { writeValue } from "@qti-pie/processing/value.ts";
-import { trimXmlSpace } from "#plate/model/values.ts";
+import { format, trimXmlSpace } from "#plate/model/values.ts";
 import type { Declared } from "#plate/model/values.ts";
 
 /**
@@ -358,7 +357,7 @@ export const sliderModule: InteractionModule<"slider", SliderByLevel, SliderPayl
       prompt: interaction.prompt,
       response: interaction.response,
       reverse: interaction.reverse,
-      start: startOf(kit.shown(interaction.response).map(writeValue)),
+      start: startOf(kit.shown(interaction.response).map(format)),
       step: range.step,
       steps: interaction.stepLabel ? stepsOf(range) : [],
       upper: range.upper,

@@ -4,7 +4,7 @@
  *
  * @module
  */
-import type { RecordValue, Value } from "@qti-pie/processing/value.ts";
+import type { RecordValue, Value } from "#plate/model/values.ts";
 
 /**
  * One item session's values as the QTI database returned them for the attempt a page shows, each

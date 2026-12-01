@@ -345,9 +345,6 @@ importers:
       '@qti-pie/crust':
         specifier: workspace:*
         version: link:../crust
-      '@qti-pie/processing':
-        specifier: workspace:*
-        version: link:../processing
       '@ui-sdk/core':
         specifier: 'catalog:'
         version: 0.1.0-beta.17
@@ -492,9 +489,6 @@ importers:
       '@qti-pie/plate':
         specifier: workspace:*
         version: link:../plate
-      '@qti-pie/processing':
-        specifier: workspace:*
-        version: link:../processing
       arkregex:
         specifier: 'catalog:'
         version: 0.0.15

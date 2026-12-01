@@ -171,7 +171,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     return r
       .match(sittings, { child, stage })
       .match(f.TestVisit, { child, k, stage })
-      .where(r.not(f.TestSuspension, { child, k, stage }), r.not(f.SittingEnd, { child, stage }))
+      .where(r.not(f.TestSuspension, { child, k, stage }), r.not(f.TestEnd, { child, stage }))
       .find({ child, k, stage });
   });
 
@@ -206,36 +206,6 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       .match(open, { child, k, stage })
       .match(member, { child, package: pkg, path, stage })
       .find({ child, k, package: pkg, path, stage });
-  });
-
-  /**
-   * The parts a move to the member a call names ({@link memberTarget}) crosses, in its sitting's
-   * open candidate session, by their places: every part of the sitting's test before the member's
-   * part that has not ended. A test's parts are one sequence (§5.98: "The sequence starts with the
-   * first item of the first section of the first test part and continues through to the last item
-   * of the last section of the last test part"), so the move into a later part is the end of every
-   * part it leaves, written at the move's own instant, with nothing between them: no screen, no
-   * call of its own. The finish an application sequences after the move closes what each end
-   * submits (`#ledger/finish.ts`): in an individual linear part nothing, its member on screen
-   * having its attempt already ("In turn": moving on submits, a skip with no response).
-   */
-  const crossedParts = query(delivery).rule((r) => {
-    const member = memberTarget.bind({
-      item: r.param("item", ItemRef),
-      sittings: r.relation("sittings", sittingHeading),
-    });
-    const { child, stage, k, package: pkg, path } = v(member, "crossingTo");
-    const { path: test } = v(f.TestSession, "crossingTest");
-    const { part } = v(f.TestMember, "crossingMember");
-    const { start: before } = v(f.TestPart, "crossedPart");
-
-    return r
-      .match(member, { child, k, package: pkg, path, stage })
-      .match(f.TestSession, { child, package: pkg, path: test, stage })
-      .match(f.TestMember, { document: path, package: pkg, part, path: test })
-      .match(f.TestPart, { package: pkg, path: test, start: before })
-      .where(r.lt(before, part), r.not(f.PartEnd, { child, part: before, stage }))
-      .find({ child, k, part: before, stage });
   });
 
   /**
@@ -325,7 +295,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     return r
       .match(sittings, { child, stage })
       .match(f.TestSession, { child, package: pkg, path, stage })
-      .where(r.not(open, { child, stage }), r.not(f.SittingEnd, { child, stage }))
+      .where(r.not(open, { child, stage }), r.not(f.TestEnd, { child, stage }))
       .find({ child, package: pkg, path, stage });
   });
 
@@ -426,8 +396,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * for the unshuffled members alone); a member of one at the count of the members its sitting
    * presents at or before it ({@link takenPredecessors}), so a shuffling section's members take the
    * positions its run holds, in ascending rank (§5.98.1). grizzle has no window function at run
-   * time, so a place is the count it is, once, at the take. The query's key is not proven at the
-   * type level, so each rule's count binds its sources' whole headings.
+   * time, so a place is the count it is, once, at the take.
    */
   const takenCounts = g
     .query(delivery)
@@ -437,6 +406,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       const placed = g.v(f.TestMember, "placedRef");
       const earlier = g.v(f.TestMember, "placedAfter");
 
+      // The query's key is not proven at the type level, so the count binds its sources' whole headings.
       return r
         .match(taken, { child, package: pkg, path: test, seed, stage })
         .match(f.TestMember, {
@@ -485,6 +455,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         section,
       } = g.v(predecessors, "placedShuffled");
 
+      // The query's key is not proven at the type level, so the count binds its source's whole heading.
       return r
         .match(predecessors, { child, package: pkg, path, predecessor, ref, section, stage })
         .find({ child, package: pkg, path, place: r.count(), ref, section, stage });
@@ -494,9 +465,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * {@link takenCounts} as `MemberPlace` holds them, each with the place before it and its item
    * ref's place and section: written once, beside the ranks, so every reader of the order reads one
    * number by the sitting's key, a member's neighbour is one key probe, and a law over two
-   * neighbours reads their item refs from their places. A count of a sitting's members is far
-   * inside bigint; one past it would take prior -1, which "Placed from the first" refuses, so the
-   * take fails rather than place a member wrongly.
+   * neighbours reads their item refs from their places.
    */
   const takenPlaces = g.query(delivery).rule((r) => {
     const counts = takenCounts.bind({ taken: r.relation("taken", takenHeading) });
@@ -573,50 +542,15 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
 
   /**
    * The entries that resume each of the call's sittings where its candidate left it: the member its
-   * last candidate session presented ({@link lastPresented}), where its part has not ended, the
-   * same delivery's choice as {@link firstEntries}'; and where its part has ended (the candidate
-   * ended it, `endPart`, and left), the first member of the part after it, the member its sitting
-   * places just after the ended part's last (§5.98, one sequence; "Ended part never presented").
+   * last candidate session presented ({@link lastPresented}), the same delivery's choice as
+   * {@link firstEntries}'.
    */
   const lastEntries = g.query(delivery).rule((r) => {
     const shown = lastPresented.bind({ sittings: r.relation("sittings", sittingHeading) });
     const { child, stage, path } = g.v(shown, "resumedAt");
 
-      return r
-        .match(shown, { child, package: pkg, path, stage })
-        .match(f.TestSession, { child, package: pkg, path: test, stage })
-        .match(f.TestMember, { document: path, package: pkg, part, path: test })
-        .where(r.not(f.PartEnd, { child, part, stage }))
-        .find({ child, path, stage });
-    })
-    .rule((r) => {
-      const shown = lastPresented.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { child, stage, package: pkg, path: left } = v(shown, "leftEnded");
-      const { path: test } = v(f.TestSession, "leftTest");
-      const { part: ended } = v(f.TestMember, "leftMember");
-      const { part: next } = v(f.PriorPart, "nextPart");
-      const first = v(f.MemberPlace, "firstOfNext");
-      const before = v(f.MemberPlace, "lastOfEnded");
-
-      return r
-        .match(shown, { child, package: pkg, path: left, stage })
-        .match(f.TestSession, { child, package: pkg, path: test, stage })
-        .match(f.TestMember, { document: left, package: pkg, part: ended, path: test })
-        .match(f.PartEnd, { child, part: ended, stage })
-        .match(f.PriorPart, { package: pkg, part: next, path: test, prior: ended })
-        .match(f.MemberPlace, { child, package: pkg, path: first.path, prior: first.prior, stage })
-        .match(f.TestMember, { document: first.path, package: pkg, part: next, path: test })
-        .match(f.MemberPlace, {
-          child,
-          package: pkg,
-          path: before.path,
-          place: before.place,
-          stage,
-        })
-        .where(r.eq(Type.base(before.place), first.prior))
-        .match(f.TestMember, { document: before.path, package: pkg, part: ended, path: test })
-        .find({ child, path: first.path, stage });
-    });
+    return r.match(shown, { child, path, stage }).find({ child, path, stage });
+  });
 
   /**
    * The entries that present, in each of the call's sittings, the member a call names by its item
@@ -652,7 +586,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       .match(sittings, { child, stage })
       .match(f.TestSession, { child, package: pkg, stage })
       .match(entries, { child, path, stage })
-      .where(r.not(f.TestVisit, { child, stage }), r.not(f.SittingEnd, { child, stage }))
+      .where(r.not(f.TestVisit, { child, stage }), r.not(f.TestEnd, { child, stage }))
       .find({ child, package: pkg, path, stage });
   });
 
@@ -833,8 +767,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     .read("standing", () => standing);
 
   /**
-   * The candidate's move to the member `item` names, in its sitting's open candidate session, and
-   * the end of every part the move leaves ({@link crossedParts}), at its instant.
+   * The candidate's move to the member `item` names, in its sitting's open candidate session.
    */
   const presentItem = g.ChangeSet.empty(delivery)
     .insert(
@@ -861,18 +794,6 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         return r
           .match(member, { child, k, package: pkg, path, stage })
           .find({ child, k, package: pkg, path, stage });
-      }),
-    )
-    .insert(
-      f.PartEnd,
-      query(delivery).rule((r) => {
-        const crossed = crossedParts.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, stage, k, part } = v(crossed, "crossed");
-
-        return r.match(crossed, { child, k, part, stage }).find({ child, k, part, stage });
       }),
     )
     .read("presented", (delta) =>
@@ -1027,40 +948,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     .read("standing", () => standing);
 
   /**
-   * The parts an end through the part `part` names (its `qti-test-part` identifier) ends, in each
-   * of the call's sittings' open candidate session, by their places: every part of its test up to
-   * and including that one that has not ended, so a forced end of a sitting, through its last
-   * part, ends every remaining part in order at one instant ("Ends in turn").
-   */
-  const endingParts = query(delivery).rule((r) => {
-    const open = openVisit.bind({ sittings: r.relation("sittings", sittingHeading) });
-    const { child, stage, k } = v(open, "endingVisit");
-    const { package: pkg, path: test } = v(f.TestSession, "endingTest");
-    const { start: through } = v(f.TestPart, "endingThrough");
-    const { start: part } = v(f.TestPart, "endingPart");
-
-    return r
-      .match(open, { child, k, stage })
-      .match(f.TestSession, { child, package: pkg, path: test, stage })
-      .match(f.TestPart, {
-        package: pkg,
-        part: r.param("part", PartRef),
-        path: test,
-        start: through,
-      })
-      .match(f.TestPart, { package: pkg, path: test, start: part })
-      .where(r.le(part, through), r.not(f.PartEnd, { child, part, stage }))
-      .find({ child, k, part, stage });
-  });
-
-  /**
-   * The end of the sitting's parts through the part `part` names, in its open candidate session
-   * ({@link endingParts}): the candidate's submission of a part, or the delivery's close of the
-   * sitting through its last part, a forced end (§4.6: an attempt ends "in direct response to a
-   * user action or in response to some expected event, such as the end of a test"). The end of the
-   * test's last part is the sitting's (`SittingEnd`). What each end submits, its processing and the
-   * sitting's settling are the finish's statement (`#ledger/finish.ts`), sequenced after it; a
-   * sitting with no part left to end writes nothing and answers `unchanged`.
+   * The end of the sitting's part in its open candidate session: the candidate's submission, or the
+   * close at the deadline, which may come after it (§2.2.4: an attempt ends "in response to some
+   * expected event, such as the end of a test"). Its attempts and their processing are the grader's
+   * statement, sequenced after it.
    */
   const endTest = g.ChangeSet.empty(delivery)
     .insert(
@@ -1069,7 +960,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const open = openVisit.bind({ sittings: r.relation("sittings", sittingHeading) });
         const { child, stage } = g.v(open, "ending");
 
-        return r.match(ending, { child, stage }).find({ child, stage });
+        return r.match(open, { child, stage }).find({ child, stage });
       }),
     )
     .insert(
@@ -1078,16 +969,14 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         const open = openVisit.bind({ sittings: r.relation("sittings", sittingHeading) });
         const { child, stage, k } = g.v(open, "ended");
 
-        return r.match(ending, { child, k, part, stage }).find({ child, k, part, stage });
+        return r.match(open, { child, k, stage }).find({ child, k, stage });
       }),
     )
     .read("ended", (delta) =>
       g.query(delivery).rule((r) => {
         const { child, stage, k } = g.v(delta.added(f.TestEnd), "endedSitting");
 
-        return r
-          .match(delta.added(f.PartEnd), { child, k, part, stage })
-          .find({ child, k, part, stage });
+        return r.match(delta.added(f.TestEnd), { child, k, stage }).find({ child, k, stage });
       }),
     )
     .read("standing", () => standing);
@@ -1390,46 +1279,12 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           .match(member, { child, k, package: pkg, path, stage })
           .find({ child, k, package: pkg, path, stage });
       }),
-    )
-    .insert(
-      f.PartEnd,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path } = v(response, "movedAcross");
-        const next = r.relation("next", { item: ItemRef });
-        const { item: nextItem } = v(next, "nextAcross");
-        const crossed = crossedParts.bind({
-          item: nextItem,
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { stage, k, part } = v(crossed, "crossedOn");
-        const { path: test } = v(f.TestSession, "answeredTest");
-        const { part: answeredPart } = v(f.TestMember, "answeredMember");
-
-        return r
-          .match(response, { child, package: pkg, path })
-          .match(next, { item: nextItem })
-          .match(crossed, { child, k, part, stage })
-          .match(f.TestSession, { child, package: pkg, path: test, stage })
-          .match(f.TestMember, { document: path, package: pkg, part: answeredPart, path: test })
-          .match(f.TestPart, {
-            package: pkg,
-            path: test,
-            start: answeredPart,
-            submission: f.SubmissionMode.handle("individual"),
-          })
-          .where(r.not(admission.reasonsIn(r), {}))
-          .find({ child, k, part, stage });
-      }),
     );
 
   return {
     answerAttempt: attemptAndMove,
     beaconTest,
-    endPart,
+    endTest,
     firstEntries,
     lastEntries,
     memberTarget,

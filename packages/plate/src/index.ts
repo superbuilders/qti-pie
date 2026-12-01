@@ -12,23 +12,21 @@
  * `redact` copies the item into the form a page may know, `shownResponses` names the responses its
  * page's interactions write, and `startingResponses` gives the responses an attempt starts from,
  * which a host's `<Responses>` holds. A host posts them typed, as `PostedResponses` in
- * `@qti-pie/plate/codec` encodes them, and its server decodes them once with the same Schema. A
- * value is `@qti-pie/processing`'s `Value`, read and written by its lexical reader and writer;
- * plate adds a response's declaration typing (`Declared`, `RecordDeclared`), `Responses`, and
- * `fromSingles`, `singlesIn` and `writable`, which build and read a value by its declared type. The
- * QTI database admits or refuses the answers in the statement that grades them, and
- * `refusalMessages` words a refused answer's reasons for its page. `textOfXhtml` reads an `xhtml`
- * Extended Text's value back as the text its box shows, the text the QTI database matches its
- * `pattern-mask` against (reading `xhtml-pattern-mask-text`). `typedResponseOf` reads a typed
- * response from its boxes' texts as a Text Entry's and an Extended Text's islands do, by
- * `readTyped` and `readRecord`, one box's reading, so server code reads typed text as a page does,
- * and `typedEntry` and `takesTyped` say which texts a box takes at all, its `pattern-mask` among
- * what decides it, as a page's boxes refuse the rest. `restore` reads a record's shown values
- * back, and `solution` gives the item's correct responses as its interactions show them.
- * `assetPaths` names the package files an item body's URL attribute names. `Supports` is the
- * accessibility supports a host enables for one candidate, `<Item>`'s `supports`, and
- * `noSupports` enables none, from which a host enables the spoken support at a reading type, as a
- * candidate's read-aloud setting asks.
+ * `@qti-pie/plate/codec` encodes them, and its server decodes them once with the same Schema.
+ * `format` writes a value in its base type's lexical form, which `parseLexical` reads back, and
+ * `readIeeeDouble` reads an `xs:double` as plate reads every one. The QTI database admits or
+ * refuses the answers in the statement that grades them, and `refusalMessages` words a refused
+ * answer's reasons for its page. `textOfXhtml` reads an `xhtml` Extended Text's value back as the
+ * text its box shows, the text the QTI database matches its `pattern-mask` against (reading
+ * `xhtml-pattern-mask-text`). `typedResponseOf` reads a typed response from its boxes' texts as a
+ * Text Entry's and an Extended Text's islands do, by `readTyped` and `readRecord`, one box's
+ * reading, so server code reads typed text as a page does, and `typedEntry` and `takesTyped` say
+ * which texts a box takes at all, its `pattern-mask` among what decides it, as a page's boxes
+ * refuse the rest. `restore` reads a record's shown values back, and `solution` gives the item's
+ * correct responses as its interactions show them. `assetPaths` names the package files an item
+ * body's URL attribute names. `Supports` is the accessibility supports a host enables for one
+ * candidate, `<Item>`'s `supports`, and `noSupports` enables none, from which a host enables the
+ * spoken support at a reading type, as a candidate's read-aloud setting asks.
  *
  * A Portable Custom Interaction runs where the host says: `pciModulesIn` gives each PCI of an item
  * with its module facts as written, `resolvePciModules` resolves them against the package's files
@@ -48,7 +46,9 @@
  *
  * Nothing else under `src/` is reachable from outside the package but the UI's four entries,
  * `./codec`, the posted body's codec and the value model's Schemas, which a browser bundle loads,
- * `./test/admitted`, the test support that tells a document the database
+ * `./admission-codes`, the reason codes `refusalMessages` words, the one list (generated from the
+ * QTI database's machine) the ledger builds its closed roster `AdmissionCode` from without loading
+ * the rest of plate, `./test/admitted`, the test support that tells a document the database
  * admitted, which specimen's UI suite sweeps the corpus by as plate's own sweeps do, and
  * `./test/records`, the record a test shows an item by before its first attempt. The tests' seams
  * (`acceptForTest` and its kin) and the redacted item's brand constructor (`brandRedacted`) are
@@ -102,12 +102,21 @@ export { assetPaths } from "#plate/model/url.ts";
 
 export type {
   Declared,
-  DeliveredBaseType,
+  ModelledBaseType,
   RecordDeclared,
+  RecordValue,
   Responses,
+  ResponseValue,
+  Value,
 } from "#plate/model/values.ts";
 
-export { deliveredBaseTypes, fromSingles, singlesIn, writable } from "#plate/model/values.ts";
+export {
+  format,
+  isModelled,
+  isNullResponse,
+  parseLexical,
+  readIeeeDouble,
+} from "#plate/model/values.ts";
 
 export type { HostFacts, PciHostFacts, PciModuleRoute } from "#plate/pci/host.ts";
 

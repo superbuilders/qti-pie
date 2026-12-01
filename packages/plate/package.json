@@ -9,6 +9,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./admission-codes": "./src/admission-codes.ts",
     "./browser-floor": "./src/browser-floor.ts",
     "./alpha": "./src/alpha/renderers.ts",
     "./alpha/math-entry": "./src/alpha/math-entry/field.ts",
@@ -47,7 +48,6 @@
   },
   "dependencies": {
     "@qti-pie/crust": "workspace:*",
-    "@qti-pie/processing": "workspace:*",
     "@ui-sdk/core": "catalog:",
     "@ui-sdk/react": "catalog:",
     "arkregex": "catalog:",

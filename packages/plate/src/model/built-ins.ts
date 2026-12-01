@@ -5,8 +5,7 @@
  * @module
  */
 import { Option } from "effect";
-import type { DeliveredBaseType } from "#plate/model/values.ts";
-import type { Cardinality } from "#plate/vocabulary.ts";
+import type { BaseType, Cardinality } from "#plate/vocabulary.ts";
 
 /**
  * The kind of variable a built-in stands as: "There are two built-in response variables:
@@ -20,7 +19,7 @@ export type BuiltInKind = "context" | "outcome" | "response";
  * of its own.
  */
 export interface BuiltInType {
-  readonly baseType: Option.Option<DeliveredBaseType>;
+  readonly baseType: Option.Option<BaseType>;
   readonly cardinality: Cardinality;
 }
 
@@ -46,7 +45,7 @@ export interface BuiltIn {
  * The type of a built-in whose value is single: its base type, with the single cardinality.
  */
 export interface SingleBuiltInType {
-  readonly baseType: DeliveredBaseType;
+  readonly baseType: BaseType;
   readonly cardinality: "single";
 }
 

@@ -80,10 +80,9 @@ import type {
   Unsupported,
 } from "#plate/model/item.ts";
 import type { AttributeReaders } from "#plate/model/reader.ts";
-import type { Value, Writable } from "@qti-pie/processing/value.ts";
+import type { ResponseValue, Single, Value } from "#plate/model/values.ts";
 import type { HostFacts } from "#plate/pci/host.ts";
-import type { DeliveredBaseType } from "#plate/model/values.ts";
-import type { Cardinality } from "#plate/vocabulary.ts";
+import type { BaseType, Cardinality } from "#plate/vocabulary.ts";
 
 /**
  * The module kinds, each once: the one place that names them. The table of modules in
@@ -265,7 +264,7 @@ export type BoundDeclaration =
        * The declaration's `base-type`, which every declaration of another cardinality than
        * `record` carries in a checked document (the database's "AL3 required").
        */
-      readonly baseType: DeliveredBaseType;
+      readonly baseType: BaseType;
       readonly cardinality: Exclude<Cardinality, "record">;
       readonly identifier: string;
     };
@@ -280,7 +279,7 @@ export type BoundDeclaration =
 export type ModuleBinding =
   | "any"
   | {
-      readonly baseTypes: readonly DeliveredBaseType[];
+      readonly baseTypes: readonly BaseType[];
       readonly cardinalities: readonly Cardinality[];
     };
 
@@ -332,7 +331,7 @@ class UnboundDeclaration extends Data.TaggedError("UnboundDeclaration")<{
  * A declaration narrowed to one of a module's bindings: the base type and cardinality its table
  * names.
  */
-export interface BoundBinding<B extends DeliveredBaseType, C extends Cardinality> {
+export interface BoundBinding<B extends BaseType, C extends Cardinality> {
   readonly baseType: B;
   readonly cardinality: C;
 }
@@ -350,7 +349,7 @@ export interface BoundBinding<B extends DeliveredBaseType, C extends Cardinality
  * @throws {UnboundDeclaration} When the declaration is outside the binding, which the body walk
  *   rules out.
  */
-export const boundIn = <const B extends DeliveredBaseType, const C extends Cardinality>(
+export const boundIn = <const B extends BaseType, const C extends Cardinality>(
   binding: { readonly baseTypes: readonly B[]; readonly cardinalities: readonly C[] },
   declaration: BoundDeclaration,
 ): BoundBinding<B, C> => {
@@ -543,7 +542,7 @@ export interface RedactKit {
    * @param response The response identifier, one of the module's `bindings`.
    * @returns The values shown.
    */
-  readonly shown: (response: string) => readonly Writable[];
+  readonly shown: (response: string) => readonly Single[];
 }
 
 /**
@@ -915,5 +914,5 @@ export interface InteractionModule<
    * `redact` reads them back through the kit's `shown`. Absent for a kind that shows a value as it
    * is; Graphic Associate and Graphic Order keep a value to the hotspots they hold.
    */
-  readonly shown?: (interaction: NodeAt<F>, value: Value) => Value;
+  readonly shown?: (interaction: NodeAt<F>, value: ResponseValue) => ResponseValue;
 }

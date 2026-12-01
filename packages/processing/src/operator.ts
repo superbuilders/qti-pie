@@ -257,11 +257,6 @@ export interface RecordedOperator<
    */
   readonly maximum: number | undefined;
   readonly operands: Operands;
-  /**
-   * A grader's reply as the operator's recorded value, of its result type, or the decline it is (a
-   * score that is no finite number, or out of range), which is no input.
-   */
-  readonly reply: (reply: RecordedReply) => RecordedAnswer;
   readonly result: R;
 }
 
@@ -531,6 +526,5 @@ export const recordedOperator = <
   maximum: operator.maximum,
   name: keyName(operator.key),
   operands: operator.operands,
-  reply: operator.reply,
   result: operator.result,
 });

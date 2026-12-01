@@ -69,8 +69,7 @@ import type {
   Unsupported,
 } from "#plate/model/item.ts";
 import { readersOf } from "#plate/model/reader.ts";
-import { deliveredBaseTypes } from "#plate/model/values.ts";
-import { cardinalities, isAuthorData } from "#plate/vocabulary.ts";
+import { baseTypes, cardinalities, isAuthorData } from "#plate/vocabulary.ts";
 
 /**
  * Replace a body part with its notice, and record the notice.
@@ -460,7 +459,7 @@ const boundOf = (build: Build, element: SourceElement): Option.Option<BoundDecla
         (cardinality): Option.Option<BoundDeclaration> =>
           cardinality === "record"
             ? Option.some({ cardinality, identifier })
-            : Option.map(spelled(declaration, "base-type", deliveredBaseTypes), (baseType) => ({
+            : Option.map(spelled(declaration, "base-type", baseTypes), (baseType) => ({
                 baseType,
                 cardinality,
                 identifier,

@@ -1,17 +1,16 @@
 /**
- * The words of a refused answer: the reasons `@qti-pie/processing`'s response admission gives (its
- * `Admission`, QTI 3.0.1 §7.19.7, which the ledger runs before it grades an answer), each worded in
- * the item's own terms, so the page says why its answer was not taken. Admission judges every
- * limit; plate only writes the words: each reason's code picks its catalog text, the singular where
- * its count is 1, filled from the reason's attributes, with the author's
- * `data-max-selections-message`, `data-min-selections-message` or `data-patternmask-message` in its
- * place where the interaction writes one, and an area named as the page names it (its label, else
- * its place, "Area 2 of 4").
+ * The words of a refused answer: the reasons the QTI database's admission gives (`admission_of` in
+ * `@qti-pie/ledger`'s machine), each worded in the item's own terms, so the page says why its
+ * answer was not taken. The database judges every limit; plate only writes the words: each reason's
+ * code picks its catalog text, the singular where its count is 1, filled from the reason's
+ * attributes, with the author's `data-max-selections-message`, `data-min-selections-message` or
+ * `data-patternmask-message` in its place where the interaction writes one, and an area named as
+ * the page names it (its label, else its place, "Area 2 of 4").
  *
  * @module
  */
-import type { Admission } from "@qti-pie/processing";
 import { Array as Arr, Data, Option, Order } from "effect";
+import type { admissionCodes } from "#plate/admission-codes.ts";
 import { areaNames } from "#plate/interactions/area.ts";
 import { counted, message, numeral } from "#plate/messages.ts";
 import type { Locale } from "#plate/messages.ts";
@@ -58,8 +57,8 @@ export interface RefusalNumber {
 }
 
 /**
- * A refused answer as admission gives it: its reasons, at least one, and each one's attributes by
- * form.
+ * A refused answer as the database reads it back: its reasons, at least one, and each one's
+ * attributes by form.
  */
 export interface Refusal {
   readonly counts: readonly RefusalCount[];
@@ -150,13 +149,13 @@ const areaName = (said: Said, identifier: string): string =>
   });
 
 /**
- * A reason code of `@qti-pie/processing`'s response admission: the code of one of its
- * `Admission`'s reasons, its closed roster's, tier (a)'s and tier (b)'s.
+ * A reason code of the database's admission: a handle of its closed roster `AdmissionCode`, whose
+ * one list {@link admissionCodes} is generated from the machine's SQL.
  */
-export type AdmissionCode = Admission["reasons"][number]["code"];
+export type AdmissionCode = (typeof admissionCodes)[number];
 
 /**
- * Each reason code's words, by the code: every {@link AdmissionCode} and no other.
+ * Each reason code's words, by the code: every code of {@link admissionCodes} and no other.
  */
 const wordings = {
   associateAtLeast: (said: Said) =>
@@ -428,9 +427,8 @@ const wordings = {
 } as const satisfies Readonly<Record<AdmissionCode, (said: Said) => string>>;
 
 /**
- * A reason without an attribute its words name: admission gives every code the attributes its
- * words read (`@qti-pie/processing`'s `Admission`), so this is a defect of that contract, thrown,
- * never returned.
+ * A reason without an attribute its words name: the database gives every code the attributes its
+ * words read (`admission_of`), so this is a defect of that contract, thrown, never returned.
  */
 class RefusalAttributeDefect extends Data.TaggedError("RefusalAttributeDefect")<{
   readonly code: AdmissionCode;
@@ -440,7 +438,7 @@ class RefusalAttributeDefect extends Data.TaggedError("RefusalAttributeDefect")<
    * The broken contract, and what to do with it.
    */
   override get message(): string {
-    return `Admission's ${this.code} reason holds no ${this.name}, which its words name. This is a defect in @qti-pie/processing's admission or in what carries its reasons here; report it with the answer that caused it.`;
+    return `The database's ${this.code} reason holds no ${this.name}, which its words name. This is a defect in admission_of or in the read that carries its rows; report it with the answer that caused it.`;
   }
 }
 
@@ -474,9 +472,9 @@ const one = <Row extends { readonly name: string }>(
  *
  * @param item The item the answer was for, whose interactions give the author's own words and the
  *   areas' names.
- * @param refusal The reasons and their attributes, as admission gave them.
+ * @param refusal The reasons and their attributes, as the database read them back.
  * @param locale The locale to write in.
- * @returns Each reason's response and words, one per reason, in the order admission gave them.
+ * @returns Each reason's response and words, one per reason, in the order the database gave them.
  */
 export const refusalMessages = (
   item: Item,

@@ -124,8 +124,8 @@ const fieldTextsOf = Fn.memoize(
               [
                 relation.name,
                 new Map(
-                  Object.entries<Parameters<typeof codecText>[0]>(relation.fields).map(
-                    ([name, field]) => [name, codecText(field)],
+                  Object.entries<Parameters<typeof gCompile.codecText>[0]>(relation.fields).map(
+                    ([name, field]) => [name, gCompile.codecText(field)],
                   ),
                 ),
               ] as const,
@@ -341,60 +341,6 @@ const containedOf = (
     law: statedLawOf({ from: from.law, kind: "contained", to: to.law }, laws),
     to,
   }));
-
-/**
- * Read an `alternatives` statement's containments from its laws: between the parent's rows of each
- * arm, the rows whose discriminator holds the arm's handle, and the arm's relation, each way.
- *
- * @param statement - The statement.
- * @param laws - Its laws, as grizzle's `lawsOf` names them.
- * @returns Its containments.
- */
-const alternativesOf = (
-  statement: Extract<QtiStatement, { readonly kind: "alternatives" }>,
-  laws: readonly Law[],
-): readonly JudgedLaw[] => {
-  const { discriminator, parent } = statement;
-  const arms: readonly (readonly [string, RelationOf<typeof Qti>])[] = Object.entries(
-    statement.arms,
-  );
-  const sideFor = (side: LawSide, other: LawSide): JudgedSide => {
-    if (side.relation !== parent.name) {
-      const own = arms.find(([, relation]) => relation.name === side.relation);
-      if (own === undefined) {
-        throw new Error(
-          `The alternatives over ${parent.name} states a law of ${side.relation}, which is none of its arms. Read an alternatives' laws as its arms state them.`,
-        );
-      }
-
-      return { law: side, relation: side.relation, selection: { kind: "whole" }, source: own[1] };
-    }
-
-    const arm = arms.find(([, relation]) => relation.name === other.relation);
-    if (arm === undefined) {
-      throw new Error(
-        `The alternatives over ${parent.name} states a law between it and ${other.relation}, which is none of its arms. Read an alternatives' laws as its arms state them.`,
-      );
-    }
-
-    return {
-      law: side,
-      relation: side.relation,
-      selection: { discriminator, handle: arm[0], kind: "arm" },
-      source: parent,
-    };
-  };
-
-  return laws.flatMap((law): readonly JudgedLaw[] => {
-    if (law.kind !== "contained") {
-      return [];
-    }
-
-    return [
-      { from: sideFor(law.from, law.to), kind: "contained", law, to: sideFor(law.to, law.from) },
-    ];
-  });
-};
 
 /**
  * Read one statement as the laws the host judges it by, each as this module reads it from the

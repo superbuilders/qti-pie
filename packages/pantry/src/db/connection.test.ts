@@ -4,19 +4,10 @@
  * refusal that script gives them, a required setting left unset or empty refused, naming it, and
  * every combination of them is exhausted.
  */
+import * as g from "@bjornpagen/grizzle";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import net from "node:net";
 import { fileURLToPath } from "node:url";
-import {
-  login,
-  natural,
-  relation,
-  role as worldRole,
-  schema,
-  wholeEntriesOf,
-} from "@bjornpagen/grizzle";
-import type { MigrationConnectionConfig } from "@bjornpagen/grizzle";
-import type { DbConnection } from "@bjornpagen/grizzle/runtime";
-import { CredentialError, roleNameOf } from "@bjornpagen/grizzle/runtime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
@@ -551,9 +542,9 @@ const isPasswordCommandError = (cause: unknown): cause is PasswordCommandError =
  * @returns The `CredentialError`'s cause where it is a password command's error, else nothing.
  */
 const attemptCause = (
-  failure: CredentialError | Effect.Error<SideBuild> | undefined,
+  failure: gRuntime.CredentialError | Effect.Error<SideBuild> | undefined,
 ): PasswordCommandError | undefined => {
-  assert.instanceOf(failure, CredentialError);
+  assert.instanceOf(failure, gRuntime.CredentialError);
 
   return isPasswordCommandError(failure.cause) ? failure.cause : undefined;
 };

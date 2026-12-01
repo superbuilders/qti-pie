@@ -647,18 +647,6 @@ const placesOf = g
   .orderBy(["stage", "asc"], ["place", "asc"]);
 
 /**
- * The child's runs of their tests' outcome processing (`TestOutcomeRun`), each by its stage and its
- * instant: none before the sitting's end ("Run after the end").
- */
-const testRunsOf = query(ResultLevel).rule((r) => {
-  const { stage, at } = v(TestOutcomeRun, "run");
-
-  return r
-    .match(TestOutcomeRun, { at, child: r.param("child", LearnerId), stage })
-    .find({ at, stage });
-});
-
-/**
  * The child's final sittings (`SittingFinal`), each by its stage: an ended sitting none of whose
  * attempts waits for its response processing or an external score.
  */
@@ -814,7 +802,6 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
       maximaOf,
       operandsOf,
       placesOf,
-      presentFinished,
       presentItem,
       presentTimesOf,
       presentationsOf,

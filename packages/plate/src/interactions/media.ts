@@ -56,8 +56,7 @@ import type {
   Parsed,
 } from "#plate/interactions/contract.ts";
 import type { BodyNode, Level, ModelLevel, Nodes, RedactedLevel } from "#plate/model/item.ts";
-import { writeValue } from "@qti-pie/processing/value.ts";
-import { trimXmlSpace } from "#plate/model/values.ts";
+import { format, trimXmlSpace } from "#plate/model/values.ts";
 import type { Declared } from "#plate/model/values.ts";
 
 /**
@@ -283,7 +282,7 @@ export const mediaModule: InteractionModule<"media", MediaByLevel, MediaPayload>
     minPlays: interaction.minPlays,
     prompt: interaction.prompt,
     response: interaction.response,
-    restore: countOf(kit.shown(interaction.response).map(writeValue)),
+    restore: countOf(kit.shown(interaction.response).map(format)),
   }),
   /**
    * The regions of the node's own content, in document order: its Prompt, then the media element.

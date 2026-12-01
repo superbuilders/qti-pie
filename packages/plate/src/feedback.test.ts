@@ -35,9 +35,8 @@ import type { Configuration } from "#plate/configuration.ts";
 import { qtiNamespace } from "#plate/document/source.ts";
 import type { BodyNode, FeedbackContent } from "#plate/model/item.ts";
 import type { ItemRecord, Showing } from "#plate/model/record.ts";
-import { nullOf } from "@qti-pie/processing/value.ts";
-import type { Value } from "@qti-pie/processing/value.ts";
-import { singlesIn } from "#plate/model/values.ts";
+import { nullOf } from "#plate/model/values.ts";
+import type { Value } from "#plate/model/values.ts";
 import { shownResponses } from "#plate/starting.ts";
 import { redact } from "#plate/redact.ts";
 import { feedbackBlockTag } from "#plate/redact/walk.ts";
@@ -637,13 +636,12 @@ const GRID_IDENTIFIERS = ["A", "B", "C"] as const;
  */
 const gridValue = (cardinality: GridCardinality): Gen<Value> =>
   cardinality === "single"
-    ? oneOf([
-        constant(nullOf({ base: "identifier", cardinality: "single" })),
-        map(element(["A", "B"]), identifier),
-      ])
-    : map(array(element(GRID_IDENTIFIERS), { max: 2, min: 0 }), (members) =>
-        identifiers(...members),
-      );
+    ? oneOf([constant(nullOf("identifier", "single")), map(element(["A", "B"]), identifier)])
+    : map(array(element(GRID_IDENTIFIERS), { max: 2, min: 0 }), (members): Value => ({
+        baseType: "identifier",
+        cardinality: "multiple",
+        values: members.map((value) => ({ baseType: "identifier", value })),
+      }));
 
 /**
  * A page of the grid box: one with no record; one under a record whose attempt response processing
@@ -702,8 +700,8 @@ const GRID_CASES = 1 + 3 + (3 + 1) + (1 + 13 + (13 + 1));
  * @returns The markers shown, in {@link gridMarkers}' order.
  */
 const gridExpected = (value: Value, submitted: boolean): readonly string[] => {
-  const matches = singlesIn(value).some(
-    (member) => member.base === "identifier" && member.value === "A",
+  const matches = value.values.some(
+    (single) => single.baseType === "identifier" && single.value === "A",
   );
 
   return gridMarkers.filter(
@@ -929,7 +927,7 @@ const templatedXml = (): string =>
   ].join("");
 
 /**
- * Write an adaptive item whose feedback holds content plate shows as a notice, a Custom
+ * Write an adaptive item whose feedback holds content plate shows as a notice, an Upload
  * interaction, and nests: a feedback inline in a feedback block, and a feedback block in a template
  * block, each over its own outcome.
  *
@@ -938,14 +936,14 @@ const templatedXml = (): string =>
 const nestedXml = (): string =>
   [
     `<qti-assessment-item xmlns="${qtiNamespace}" identifier="nested" title="Nested" adaptive="true" time-dependent="false">`,
-    '<qti-response-declaration identifier="WORK" cardinality="single" base-type="identifier"/>',
+    '<qti-response-declaration identifier="WORK" cardinality="single" base-type="file"/>',
     '<qti-outcome-declaration identifier="OUTER" cardinality="single" base-type="identifier"/>',
     '<qti-outcome-declaration identifier="INNER" cardinality="single" base-type="identifier"/>',
     '<qti-template-declaration identifier="T" cardinality="single" base-type="identifier"><qti-default-value><qti-value>on</qti-value></qti-default-value></qti-template-declaration>',
     "<qti-item-body>",
     '<qti-feedback-block outcome-identifier="OUTER" identifier="O" id="tip" class="tip" xml:lang="fr"><qti-content-body>',
     '<p>OUTER-TEXT <qti-feedback-inline outcome-identifier="INNER" identifier="I">INNER-TEXT</qti-feedback-inline></p>',
-    '<qti-custom-interaction response-identifier="WORK"/>',
+    '<qti-upload-interaction response-identifier="WORK"/>',
     "</qti-content-body></qti-feedback-block>",
     '<qti-template-block template-identifier="T" identifier="on"><qti-content-body>',
     '<qti-feedback-block outcome-identifier="INNER" identifier="I"><qti-content-body><p>TEMPLATED-TEXT</p></qti-content-body></qti-feedback-block>',
@@ -959,10 +957,7 @@ const nestedXml = (): string =>
  * both outcomes NULL.
  */
 const nestedStart: ItemRecord = recordOf({
-  outcomes: {
-    INNER: nullOf({ base: "identifier", cardinality: "single" }),
-    OUTER: nullOf({ base: "identifier", cardinality: "single" }),
-  },
+  outcomes: { INNER: nullOf("identifier", "single"), OUTER: nullOf("identifier", "single") },
   templates: { T: identifier("on") },
 });
 

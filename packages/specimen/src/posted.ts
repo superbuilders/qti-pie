@@ -6,45 +6,13 @@
  *
  * @module
  */
-import { container, isText, nullOf, single } from "@qti-pie/processing/value.ts";
-import type {
-  BaseType,
-  ContainerCardinality,
-  ContainerOf,
-  Null,
-  Scalars,
-  SingleOf,
-  Value,
-} from "@qti-pie/processing/value.ts";
-import type { Responses } from "@qti-pie/plate";
+import { isNullResponse } from "@qti-pie/plate";
+import type { Responses, Value } from "@qti-pie/plate";
 
 /**
  * The cardinality of a response of a base type.
  */
-type Cardinality = "single" | ContainerCardinality;
-
-/**
- * A value of one base type in a declared cardinality: a `single`'s first member, a container of
- * every member, each NULL when there is none (QTI 3.0.1 information model §2.2.2).
- *
- * @param base The base type.
- * @param cardinality The response's declared cardinality.
- * @param members The members, in order.
- * @returns The value.
- */
-const valueOf = <B extends BaseType, C extends ContainerCardinality>(
-  base: B,
-  cardinality: "single" | C,
-  members: readonly Scalars[B][],
-): ContainerOf<B, C> | Null | SingleOf<B> => {
-  if (cardinality !== "single") {
-    return container(cardinality, base, members);
-  }
-
-  const [first] = members;
-
-  return first === undefined ? nullOf({ base, cardinality }) : single(base, first);
-};
+type Cardinality = Value["cardinality"];
 
 /**
  * A value of identifiers, as a Choice, a Hotspot, a Hot Text, an Inline Choice, an Order or a
@@ -54,8 +22,14 @@ const valueOf = <B extends BaseType, C extends ContainerCardinality>(
  * @param identifiers The identifiers, in order.
  * @returns The value.
  */
-export const identifierValue = (cardinality: Cardinality, identifiers: readonly string[]): Value =>
-  valueOf("identifier", cardinality, identifiers.filter(isText));
+export const identifierValue = (
+  cardinality: Cardinality,
+  identifiers: readonly string[],
+): Value => ({
+  baseType: "identifier",
+  cardinality,
+  values: identifiers.map((value) => ({ baseType: "identifier", value })),
+});
 
 /**
  * A value of pairs, as an Associate or a Graphic Associate holds one: each pair's two identifiers
@@ -68,14 +42,11 @@ export const identifierValue = (cardinality: Cardinality, identifiers: readonly 
 export const pairValue = (
   cardinality: Cardinality,
   pairs: readonly (readonly [string, string])[],
-): Value =>
-  valueOf(
-    "pair",
-    cardinality,
-    pairs.flatMap(([first, second]) =>
-      isText(first) && isText(second) ? [{ first, second }] : [],
-    ),
-  );
+): Value => ({
+  baseType: "pair",
+  cardinality,
+  values: pairs.map((value) => ({ baseType: "pair", value })),
+});
 
 /**
  * A value of directed pairs, as a Match, a Gap Match or a Graphic Gap Match holds one: each pair's
@@ -88,14 +59,11 @@ export const pairValue = (
 export const directedPairValue = (
   cardinality: Cardinality,
   pairs: readonly (readonly [string, string])[],
-): Value =>
-  valueOf(
-    "directedPair",
-    cardinality,
-    pairs.flatMap(([source, target]) =>
-      isText(source) && isText(target) ? [{ source, target }] : [],
-    ),
-  );
+): Value => ({
+  baseType: "directedPair",
+  cardinality,
+  values: pairs.map((value) => ({ baseType: "directedPair", value })),
+});
 
 /**
  * A value of points, as a Select Point or a Position Object holds one: each point x then y, in the
@@ -108,23 +76,25 @@ export const directedPairValue = (
 export const pointValue = (
   cardinality: Cardinality,
   points: readonly (readonly [x: number, y: number])[],
-): Value =>
-  valueOf(
-    "point",
-    cardinality,
-    points.map(([x, y]) => ({ x: BigInt(x), y: BigInt(y) })),
-  );
+): Value => ({
+  baseType: "point",
+  cardinality,
+  values: points.map(([x, y]) => ({ baseType: "point", value: [BigInt(x), BigInt(y)] })),
+});
 
 /**
  * A value of strings, as a Text Entry or an Extended Text holds one: each text as the child typed
- * it, an empty one NULL.
+ * it.
  *
  * @param cardinality The response's declared cardinality.
  * @param texts The texts, in order.
  * @returns The value.
  */
-export const stringValue = (cardinality: Cardinality, texts: readonly string[]): Value =>
-  valueOf("string", cardinality, texts.filter(isText));
+export const stringValue = (cardinality: Cardinality, texts: readonly string[]): Value => ({
+  baseType: "string",
+  cardinality,
+  values: texts.map((value) => ({ baseType: "string", value })),
+});
 
 /**
  * A single integer, as a Media's count of plays or a Portable Custom Interaction's answer holds
@@ -133,7 +103,11 @@ export const stringValue = (cardinality: Cardinality, texts: readonly string[]):
  * @param integer The integer, exact.
  * @returns The value.
  */
-export const integerValue = (integer: bigint): Value => single("integer", integer);
+export const integerValue = (integer: bigint): Value => ({
+  baseType: "integer",
+  cardinality: "single",
+  values: [{ baseType: "integer", value: integer }],
+});
 
 /**
  * A single number of a Slider's base type: an `integer`, exact, or a `float`.
@@ -143,7 +117,9 @@ export const integerValue = (integer: bigint): Value => single("integer", intege
  * @returns The value.
  */
 export const numberValue = (baseType: "float" | "integer", number: number): Value =>
-  baseType === "integer" ? integerValue(BigInt(number)) : single("float", number);
+  baseType === "integer"
+    ? integerValue(BigInt(number))
+    : { baseType, cardinality: "single", values: [{ baseType, value: number }] };
 
 /**
  * A single boolean, as an End Attempt holds one.
@@ -151,7 +127,11 @@ export const numberValue = (baseType: "float" | "integer", number: number): Valu
  * @param boolean The boolean.
  * @returns The value.
  */
-export const booleanValue = (boolean: boolean): Value => single("boolean", boolean);
+export const booleanValue = (boolean: boolean): Value => ({
+  baseType: "boolean",
+  cardinality: "single",
+  values: [{ baseType: "boolean", value: boolean }],
+});
 
 /**
  * Name a value under its response, as a case's response holds it: a value the child gave is named,
@@ -163,4 +143,4 @@ export const booleanValue = (boolean: boolean): Value => single("boolean", boole
  * @returns The response, or none.
  */
 export const responding = (response: string, value: Value): Responses =>
-  value.kind === "null" ? {} : { [response]: value };
+  isNullResponse(value) ? {} : { [response]: value };

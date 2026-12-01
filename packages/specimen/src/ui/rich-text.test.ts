@@ -41,7 +41,6 @@ import { Array as Arr, Effect, Exit, Formatter, Option } from "effect";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { acceptedItem, configure } from "@qti-pie/plate";
-import { textValue } from "@qti-pie/processing/value.ts";
 import {
   indentLevels,
   isWritten,
@@ -393,7 +392,11 @@ const reviewHtml = (xhtml: string) =>
         renderers: standardRenderers,
         showFeedback: false,
         values: {
-          RESPONSE: textValue("string", xhtml),
+          RESPONSE: {
+            baseType: "string",
+            cardinality: "single",
+            values: [{ baseType: "string", value: xhtml }],
+          },
         },
       }),
     );

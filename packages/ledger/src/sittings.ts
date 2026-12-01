@@ -22,15 +22,11 @@
  *   {@link TestPresented} is the item the candidate is shown from its instant on, the item session
  *   entering the interacting state, so the items a linear part presents run in document order and
  *   never back.
- * - **The end of a part** (§5.159.5, §4.6): "In simultaneous mode the candidate's responses are all
- *   submitted together at the end of the testPart." {@link PartEnd} is a part's end, the
- *   candidate's move on out of it, its submission, or the delivery engine's close: "The end of an
- *   attempt, and therefore response processing, must only take place in direct response to a user
- *   action or in response to some expected event, such as the end of a test" (§4.6). A test's parts
- *   are one sequence, "the first item of the first section of the first test part … through to the
- *   last item of the last section of the last test part" (§5.98), so they end in that order, and
- *   the sitting's end is its last part's (`SittingEnd`, `#ledger/part-ends.ts`), derived, never
- *   stored.
+ * - **The end** (§2.8.2, §2.9): "In simultaneous mode the candidate's responses are all submitted
+ *   together at the end of the qti-test-part." {@link TestEnd} is that end, the candidate's
+ *   submission or the delivery engine's close at the deadline: "The end of an attempt, and
+ *   therefore response processing, must only take place in direct response to a user action or in
+ *   response to some expected event, such as the end of a test" (§2.2.4).
  * - **Time limits** (§2.8.5, Table 7.40): "max-time … This is the maximum duration, in seconds,
  *   allocated to the test", and "The allow-late-submission attribute regulates whether a
  *   candidate's response that is beyond the max-time should still be accepted", "Default = false".
@@ -179,10 +175,9 @@ export type BrowserReadingValue = g.Marked<bigint, typeof browserReadingKey>;
 /**
  * A sitting's standing, in the order a sitting moves through them (§2.2.1, the item session's
  * states as its candidate sessions take them): `unstarted` before its first candidate session,
- * `open` in one, `suspended` between two, `ended` once its last part has ended, and `final` once
- * its outcomes are (`SittingFinal`). What each sitting program reads back
- * (`#ledger/sitting-queries.ts` sittingStandingOf), so an application maps a call's outcome in its
- * own transaction.
+ * `open` in one, `suspended` between two, `ended` once its part has ended, and `final` once its
+ * outcomes are (`SittingFinal`). What each sitting program reads back (`#ledger/sitting-queries.ts`
+ * sittingStandingOf), so an application maps a call's outcome in its own transaction.
  */
 export const SittingStanding = g.closed.ordered("SittingStanding", [
   "unstarted",
@@ -226,8 +221,7 @@ export const SittingStanding = g.closed.ordered("SittingStanding", [
  *   charged up to its last sign (H10), and an item's duration stays its presentations'
  *   (`#ledger/delivery.ts` ItemDuration).
  * - **SittingFinal** `(child, stage, at)`: the sitting's outcomes are final, at the instant they
- *   became so; one per sitting, and only of an ended one (`#ledger/part-ends.ts`, "Final after the
- *   end").
+ *   became so; one per sitting, and only of an ended one.
  * - **ShuffleRank** `(child, stage, package, path) → rank, ref, section`: the rank the member whose
  *   item document is `path` (its item ref at `ref`) takes in its sitting's order, where its section
  *   (`section`, the section's place in the test) has a `qti-ordering` that shuffles: "If 'true'
@@ -360,7 +354,7 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
     ),
   );
   const moment = (
-    r: typeof TestVisit | typeof TestSuspension | typeof TestPresented | typeof PartEnd,
+    r: typeof TestVisit | typeof TestSuspension | typeof TestPresented | typeof TestEnd,
   ) =>
     named(
       "Moment",
@@ -369,35 +363,17 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
 
   const tables = {
     MemberPlace,
-    PartEnd,
     Presence,
     ShuffleRank,
     SittingFinal,
     TestBudget,
+    TestEnd,
     TestMoment,
     TestPresented,
     TestSession,
     TestSuspension,
     TestVisit,
   } as const;
-
-  /**
-   * Placed from the first: each prior of a place after a sitting's first is a member's place, so
-   * with the check that a place follows its prior by one, a sitting's places are 1 to its count of
-   * members.
-   */
-  const placedPriors = named(
-    "Placed from the first",
-    contained(
-      on(
-        select(MemberPlace, (p) => p.gt(p.place, 1n)),
-        "child",
-        "stage",
-        "prior",
-      ),
-      on(MemberPlace, "child", "stage", "place"),
-    ),
-  );
 
   const laws = [
     named(

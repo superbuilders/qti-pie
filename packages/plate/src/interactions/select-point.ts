@@ -49,8 +49,7 @@ import type {
 } from "#plate/interactions/contract.ts";
 import { authoredSizeOf, imageElementOf, sizeCarrierOf } from "#plate/interactions/image-size.ts";
 import type { BodyNode, Level, ModelLevel, Nodes, RedactedLevel } from "#plate/model/item.ts";
-import type { Single } from "@qti-pie/processing/value.ts";
-import type { Declared } from "#plate/model/values.ts";
+import type { Declared, Single } from "#plate/model/values.ts";
 
 /**
  * Select Point's identifier in the QTI 3.0 conformance list, Appendix A.
@@ -196,7 +195,7 @@ const groupsOf = (
  */
 const shownPoints = (singles: readonly Single[]): readonly PointText[] =>
   singles.flatMap((single) =>
-    single.base === "point" ? [{ x: String(single.value.x), y: String(single.value.y) }] : [],
+    single.baseType === "point" ? [{ x: String(single.value[0]), y: String(single.value[1]) }] : [],
   );
 
 /**

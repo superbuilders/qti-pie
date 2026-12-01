@@ -124,15 +124,11 @@ describe("xmlElementOf", () => {
   it.effect(
     "reads every generated document's tree from its rows, each element at its pre-order place",
     (ctx) =>
-      // Oracle: a universal one, the recursive pre-order count over the tree the rows are
-      // flattened from, apart from the rows. Bound: the generator's drawn bounds, up to 200
-      // nodes and depth 7 a tree.
       searched(
         ctx,
         explore(
           {
             caseHang,
-            concurrency: 1,
             coverage: required<XdmFeature>(
               ["element", "wildcard", "text", "ws", "comment", "pi", "entityRef", "attribute"],
               { cases: 200, sense: notesOnly },

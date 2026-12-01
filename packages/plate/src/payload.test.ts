@@ -35,18 +35,8 @@ import type {
 import { boxHolds } from "#plate/test/box.ts";
 import { recordOf } from "#plate/test/records.ts";
 import type { ItemRecord, RedactRecord, Showing } from "#plate/model/record.ts";
-import {
-  container,
-  isText,
-  nullOf,
-  single,
-  textValue,
-  valueTypeOf,
-  writeValue,
-} from "@qti-pie/processing/value.ts";
-import type { BaseType, Text, Value } from "@qti-pie/processing/value.ts";
-import { singlesIn, writable } from "#plate/model/values.ts";
-import type { DeliveredBaseType, Declared } from "#plate/model/values.ts";
+import { format, nullOf, nullRecord } from "#plate/model/values.ts";
+import type { Declared, ResponseValue, Value } from "#plate/model/values.ts";
 import { interactionPayload } from "#plate/payload.ts";
 import type { PairedInteraction, View } from "#plate/payload.ts";
 import { redact } from "#plate/redact.ts";
@@ -78,17 +68,14 @@ import type { Accepted } from "#plate/validate/verdict.ts";
  */
 const secretsOf = (subject: Item): readonly string[] => [
   ...[...subject.responses.values()].flatMap((declaration) => [
-    ...Option.toArray(declaration.correct).flatMap((value) => singlesIn(value).map(writeValue)),
+    ...Option.toArray(declaration.correct).flatMap((value) => value.values.map(format)),
     ...Option.match(declaration.mapping, {
       onNone: () => [],
-      onSome: (mapping) =>
-        mapping.entries.flatMap((entry) =>
-          entry.key.kind === "null" ? [] : writable(entry.key).map(writeValue),
-        ),
+      onSome: (mapping) => mapping.entries.map((entry) => format(entry.key)),
     }),
   ]),
   ...[...subject.outcomes.values()].flatMap((declaration) =>
-    Option.toArray(declaration.defaultValue).flatMap((value) => singlesIn(value).map(writeValue)),
+    Option.toArray(declaration.defaultValue).flatMap((value) => value.values.map(format)),
   ),
 ];
 
@@ -104,18 +91,16 @@ const responseDefault = "MarkerResponseDefault";
 const instance = "6f1c2e9a-0d4b-4f3e-9a51-3b7d2c8e1f40";
 
 /**
- * Give a test's text as a processing `Text`.
+ * Construct a single value.
  *
- * @param written The text, not empty.
- * @returns It.
+ * @param single The one value it holds.
+ * @returns The value of `single`'s base type, of cardinality `single`.
  */
-const textOf = (written: string): Text =>
-  isText(written) ? written : assert.fail("a test's text is never empty");
-
-/**
- * The NULL record.
- */
-const nullRecord: Value = nullOf({ cardinality: "record" });
+const one = (single: Value["values"][number]): Value => ({
+  baseType: single.baseType,
+  cardinality: "single",
+  values: [single],
+});
 
 /**
  * Construct a text node of the body.
@@ -307,7 +292,7 @@ const item: Item = {
       {
         baseType: "identifier",
         cardinality: "single",
-        defaultValue: Option.some(textValue("identifier", "MarkerOutcomeDefault")),
+        defaultValue: Option.some(one({ baseType: "identifier", value: "MarkerOutcomeDefault" })),
         identifier: "FEEDBACK",
         interpretation: Option.none(),
         longInterpretation: Option.none(),
@@ -327,7 +312,7 @@ const item: Item = {
         areaMapping: Option.none(),
         baseType: "identifier",
         cardinality: "single",
-        correct: Option.some(textValue("identifier", "MarkerCorrectChoice")),
+        correct: Option.some(one({ baseType: "identifier", value: "MarkerCorrectChoice" })),
         defaultValue: Option.none(),
         identifier: "CAPITAL",
         mapping: Option.some({
@@ -335,7 +320,7 @@ const item: Item = {
           entries: [
             {
               caseSensitive: false,
-              key: textValue("identifier", "MarkerMapKey"),
+              key: { baseType: "identifier", value: "MarkerMapKey" },
               value: 1,
             },
           ],
@@ -350,7 +335,7 @@ const item: Item = {
         areaMapping: Option.none(),
         baseType: "string",
         cardinality: "single",
-        correct: Option.some(textValue("string", "MarkerCorrectText")),
+        correct: Option.some(one({ baseType: "string", value: "MarkerCorrectText" })),
         defaultValue: Option.none(),
         identifier: "FIRST",
         mapping: Option.none(),
@@ -367,7 +352,7 @@ const item: Item = {
             correct: Option.none(),
             defaultValue:
               identifier === "NAMED"
-                ? Option.some(textValue("string", "MarkerResponseDefault"))
+                ? Option.some(one({ baseType: "string", value: "MarkerResponseDefault" }))
                 : Option.none(),
             identifier,
             mapping: Option.none(),
@@ -459,9 +444,9 @@ const ARIA_CASES = (1 + 13) * (1 + 3);
  * The values the author's flow holds for this instance: `CAPITAL` answered `A` and `FIRST`
  * answered `Marseille`.
  */
-const held: ReadonlyMap<string, Value> = new Map<string, Value>([
-  ["CAPITAL", textValue("identifier", "A")],
-  ["FIRST", textValue("string", "Marseille")],
+const held: ReadonlyMap<string, Value> = new Map([
+  ["CAPITAL", one({ baseType: "identifier", value: "A" })],
+  ["FIRST", one({ baseType: "string", value: "Marseille" })],
 ]);
 
 /**
@@ -781,8 +766,11 @@ const stages = (count: number): readonly string[] =>
  * @param members Its strings, in order.
  * @returns The value.
  */
-const orderedOf = (members: readonly string[]): Value =>
-  container("ordered", "string", members.filter(isText));
+const orderedOf = (members: readonly string[]): Value => ({
+  baseType: "string",
+  cardinality: "ordered",
+  values: members.map((value) => ({ baseType: "string", value })),
+});
 
 describe("redactItem", () => {
   it("keeps no correct response, mapping key or outcome default, and keeps the response default a Text Entry starts at", () => {
@@ -799,7 +787,7 @@ describe("redactItem", () => {
     assert.include(written, "Which city is the capital of France?");
     assert.deepStrictEqual(
       redacted.responses.flatMap((binding) =>
-        Option.isSome<Value>(binding.defaultValue) ? [binding.identifier] : [],
+        Option.isSome<ResponseValue>(binding.defaultValue) ? [binding.identifier] : [],
       ),
       ["NAMED"],
     );
@@ -859,7 +847,7 @@ describe("redactItem", () => {
       {
         baseType: "string",
         cardinality: "single",
-        defaultValue: Option.some(textValue("string", responseDefault)),
+        defaultValue: Option.some(one({ baseType: "string", value: responseDefault })),
         identifier: "NAMED",
       },
       {
@@ -1102,7 +1090,7 @@ describe("redactItem on printed variables", () => {
  * @param value The integer.
  * @returns The value.
  */
-const integerValue = (value: bigint): Value => single("integer", value);
+const integerValue = (value: bigint): Value => one({ baseType: "integer", value });
 
 /**
  * Construct a single float value.
@@ -1110,7 +1098,7 @@ const integerValue = (value: bigint): Value => single("integer", value);
  * @param value The float.
  * @returns The value.
  */
-const floatValue = (value: number): Value => single("float", value);
+const floatValue = (value: number): Value => one({ baseType: "float", value });
 
 /**
  * Construct an ordered integer value.
@@ -1118,17 +1106,11 @@ const floatValue = (value: number): Value => single("float", value);
  * @param values The integers, in order.
  * @returns The value.
  */
-const orderedIntegers = (values: readonly bigint[]): Value =>
-  container("ordered", "integer", values);
-
-/**
- * Give a base type a delivered item declares, failing the test for `file`.
- *
- * @param base The base type.
- * @returns It.
- */
-const deliveredOf = (base: BaseType): DeliveredBaseType =>
-  base === "file" ? assert.fail("no delivered item declares a file") : base;
+const orderedIntegers = (values: readonly bigint[]): Value => ({
+  baseType: "integer",
+  cardinality: "ordered",
+  values: values.map((value) => ({ baseType: "integer", value })),
+});
 
 /**
  * Construct a template declaration, neither a parameter nor a math variable.
@@ -1138,20 +1120,14 @@ const deliveredOf = (base: BaseType): DeliveredBaseType =>
  *   none.
  * @returns The declaration.
  */
-const templateOf = (identifier: string, declared: Value): TemplateDeclaration => {
-  const type = valueTypeOf(declared);
-
-  return type.cardinality === "record"
-    ? assert.fail("a template declaration here is of a base type")
-    : {
-        baseType: deliveredOf(type.base),
-        cardinality: type.cardinality,
-        defaultValue: declared.kind === "null" ? Option.none() : Option.some(declared),
-        identifier,
-        mathVariable: false,
-        paramVariable: false,
-      };
-};
+const templateOf = (identifier: string, declared: Value): TemplateDeclaration => ({
+  baseType: declared.baseType,
+  cardinality: declared.cardinality,
+  defaultValue: declared.values.length === 0 ? Option.none() : Option.some(declared),
+  identifier,
+  mathVariable: false,
+  paramVariable: false,
+});
 
 /**
  * The paragraph every printed variable of {@link templated} sits in.
@@ -1206,7 +1182,7 @@ const templated: Item = {
   templates: new Map(
     [
       templateOf("N", integerValue(3n)),
-      templateOf("POS", nullOf({ base: "integer", cardinality: "single" })),
+      templateOf("POS", nullOf("integer", "single")),
       templateOf("RADIX", integerValue(16n)),
       templateOf("LIST", orderedIntegers([10n, 20n, 30n])),
     ].map((declaration) => [declaration.identifier, declaration] as const),
@@ -1284,7 +1260,7 @@ describe("redactItem with a record", () => {
       shownToCandidate,
       underRecord({
         ...drawn,
-        templates: { ...drawn.templates, N: nullOf({ base: "integer", cardinality: "single" }) },
+        templates: { ...drawn.templates, N: nullOf("integer", "single") },
       }),
     );
 
@@ -1354,7 +1330,7 @@ describe("redactItem with a record", () => {
  * @param value The identifier.
  * @returns The value.
  */
-const identifierValue = (value: string): Value => textValue("identifier", value);
+const identifierValue = (value: string): Value => one({ baseType: "identifier", value });
 
 /**
  * Construct a multiple identifier value.
@@ -1362,8 +1338,11 @@ const identifierValue = (value: string): Value => textValue("identifier", value)
  * @param values The identifiers, in order.
  * @returns The value.
  */
-const multipleOf = (...values: readonly string[]): Value =>
-  container("multiple", "identifier", values.filter(isText));
+const multipleOf = (...values: readonly string[]): Value => ({
+  baseType: "identifier",
+  cardinality: "multiple",
+  values: values.map((value) => ({ baseType: "identifier", value })),
+});
 
 /**
  * Construct the template visibility of a part `VISIBLE` controls.
@@ -1529,9 +1508,13 @@ const VISIBLE_IDENTIFIERS = ["W", "X", "Y"] as const;
  * 0 to 2 of them in any order, the empty one NULL.
  */
 const visibleValue: Gen<Value> = oneOf([
-  constant(nullOf({ base: "identifier", cardinality: "single" })),
+  constant(nullOf("identifier", "single")),
   map(element(VISIBLE_IDENTIFIERS), identifierValue),
-  map(array(element(VISIBLE_IDENTIFIERS), { max: 2, min: 0 }), (members) => multipleOf(...members)),
+  map(array(element(VISIBLE_IDENTIFIERS), { max: 2, min: 0 }), (members): Value => ({
+    baseType: "identifier",
+    cardinality: "multiple",
+    values: members.map((value) => ({ baseType: "identifier", value })),
+  })),
 ]);
 
 /**
@@ -1582,7 +1565,7 @@ const visibilityCase: Gen<VisibilityCase> = (source) => ({
  * @returns Whether the part shows.
  */
 const shownByRule = (showHide: TemplateVisibility["showHide"], value: Value): boolean =>
-  singlesIn(value).some((member) => member.base === "identifier" && member.value === "X") ===
+  value.values.some((single) => single.baseType === "identifier" && single.value === "X") ===
   (showHide === "show");
 
 /**
@@ -1637,9 +1620,7 @@ const templateNamesOf = (
         governing.templateIdentifier,
       ]),
     ),
-    ...singlesIn(value)
-      .map(writeValue)
-      .filter((member) => !identifiers.has(member)),
+    ...value.values.map(format).filter((member) => !identifiers.has(member)),
   ];
 };
 
@@ -1648,7 +1629,7 @@ const templateNamesOf = (
  * identifier `clue`, or another.
  */
 const clueValue: Gen<Value> = oneOf([
-  constant(nullOf({ base: "identifier", cardinality: "single" })),
+  constant(nullOf("identifier", "single")),
   map(element(["clue", "other"]), identifierValue),
 ]);
 
@@ -2476,7 +2457,7 @@ describe("payload", () => {
 
     const valued: View = {
       ...answering,
-      values: new Map([["RIVER", textValue("identifier", "S")]]),
+      values: new Map([["RIVER", one({ baseType: "identifier", value: "S" })]]),
     };
     assert.deepStrictEqual(
       inlineChoiceFor(pageFor(riverRedacted, valued), "RIVER").restore,
@@ -2677,7 +2658,7 @@ describe("payload", () => {
     };
     const view: View = {
       ...answering,
-      values: new Map([["HEX", single("integer", 255n)]]),
+      values: new Map([["HEX", one({ baseType: "integer", value: 255n })]]),
     };
 
     assert.strictEqual(
@@ -2709,7 +2690,7 @@ describe("payload", () => {
   it("gives a single Extended Text one Control, restoring the text its control shows", () => {
     const built = pageFor(redacted, {
       ...answering,
-      values: new Map([["ESSAY", textValue("string", "Rivers")]]),
+      values: new Map([["ESSAY", one({ baseType: "string", value: "Rivers" })]]),
     });
     const essayPayload = extendedTextFor(built, "ESSAY");
 
@@ -2799,7 +2780,19 @@ describe("payload", () => {
     const list = listOf(Option.some(3n), 0n);
     const shownValues = pageFor(list, {
       ...answering,
-      values: new Map([["LIST", orderedOf(["evaporation", "condensation"])]]),
+      values: new Map([
+        [
+          "LIST",
+          {
+            baseType: "string",
+            cardinality: "ordered",
+            values: [
+              { baseType: "string", value: "evaporation" },
+              { baseType: "string", value: "condensation" },
+            ],
+          },
+        ],
+      ]),
     });
 
     assert.deepStrictEqual(extendedTextFor(shownValues, "LIST").restores, [
@@ -2942,8 +2935,7 @@ describe("choiceOrder", () => {
  * @param baseType Its declared base type.
  * @returns The NULL.
  */
-const nullSingle = (baseType: DeliveredBaseType): Value =>
-  nullOf({ base: baseType, cardinality: "single" });
+const nullSingle = (baseType: Value["baseType"]): Value => nullOf(baseType, "single");
 
 /**
  * The responses of the smaller item the growth check reads, each bound to its own Text Entry,
@@ -3080,14 +3072,22 @@ describe("startingResponses", () => {
       /**
        * A Text Entry starts at its response's default (spec reading `response-default`).
        */
-      NAMED: textValue("string", responseDefault),
+      NAMED: one({ baseType: "string", value: responseDefault }),
       SECOND: nullSingle("string"),
     });
   });
 
   it("starts every End Attempt the page does not show, inside hidden feedback, at false whatever its default, and one the page shows at false too, and shows only the one it shows (SV-RP-01)", () => {
-    const yes: Value = single("boolean", true);
-    const no: Value = single("boolean", false);
+    const yes: Value = {
+      baseType: "boolean",
+      cardinality: "single",
+      values: [{ baseType: "boolean", value: true }],
+    };
+    const no: Value = {
+      baseType: "boolean",
+      cardinality: "single",
+      values: [{ baseType: "boolean", value: false }],
+    };
     const hidden: Item = {
       ...item,
       body: [
@@ -3123,7 +3123,11 @@ describe("startingResponses", () => {
   it.effect(
     "shows an End Attempt inside feedback the record shows only where the page shows feedback, and starts it at false either way (show-feedback, 7.19.2), under no record and FEEDBACK at NULL, the block's identifier or another, feedback shown or not: 7 pages",
     (ctx) => {
-      const no: Value = single("boolean", false);
+      const no: Value = {
+        baseType: "boolean",
+        cardinality: "single",
+        values: [{ baseType: "boolean", value: false }],
+      };
       const clue: Item = {
         ...item,
         body: [
@@ -3164,13 +3168,11 @@ describe("startingResponses", () => {
             },
             (showing, c) =>
               Effect.sync(() => {
-                const feedback = showing.record?.outcomes["FEEDBACK"];
                 const shown =
                   showing.showFeedback &&
-                  (feedback === undefined ||
-                    !singlesIn(feedback).some(
-                      (member) => member.base === "identifier" && member.value === "clue",
-                    ));
+                  showing.record.outcomes["FEEDBACK"]?.values.some(
+                    (single) => single.baseType === "identifier" && single.value === "clue",
+                  ) !== true;
 
                 c.note(shown ? "shown" : "not shown");
 
@@ -3364,14 +3366,14 @@ const parameterDocument = doc(
  * `PLAIN` 7.
  */
 const parameterValues = holding({
-  B: single("boolean", true),
-  D: single("directedPair", { source: textOf("B"), target: textOf("A") }),
+  B: one({ baseType: "boolean", value: true }),
+  D: one({ baseType: "directedPair", value: ["B", "A"] }),
   F: floatValue(1_234_567.5),
   N: integerValue(255n),
-  P: single("point", { x: 3n, y: 4n }),
+  P: one({ baseType: "point", value: [3n, 4n] }),
   PLAIN: integerValue(7n),
-  Q: single("pair", { first: textOf("A"), second: textOf("B") }),
-  T: single("duration", 5400.25),
+  Q: one({ baseType: "pair", value: ["A", "B"] }),
+  T: one({ baseType: "duration", value: 5400.25 }),
 });
 
 /**
@@ -3547,7 +3549,7 @@ const containerParameterDocument = doc(
  */
 const containerParameterValues = holding({
   LIST: orderedIntegers([1n, 2n, 3n]),
-  NONE: nullOf({ base: "integer", cardinality: "single" }),
+  NONE: nullOf("integer", "single"),
   SET: multipleOf("A", "B"),
 });
 
@@ -3727,8 +3729,11 @@ const repeatedDocument = (
  * @param count How many times the container holds it.
  * @returns The value.
  */
-const repeatedStrings = (value: string, count: number): Value =>
-  container("ordered", "string", Array.from({ length: count }, () => value).filter(isText));
+const repeatedStrings = (value: string, count: number): Value => ({
+  baseType: "string",
+  cardinality: "ordered",
+  values: Array.from({ length: count }, () => ({ baseType: "string", value })),
+});
 
 /**
  * A case of the printing box: a route to a long printed text, integers under `%999999i` or strings
@@ -3945,35 +3950,19 @@ interface CountedValue {
  */
 const counted = (value: Value): CountedValue => {
   let reads = 0;
-  const watched = <V extends Value>(read: V, key: keyof V): V =>
-    Object.defineProperty({ ...read }, key, {
-      enumerable: true,
-      get: () => {
+
+  return {
+    reads: () => reads,
+    value: {
+      baseType: value.baseType,
+      cardinality: value.cardinality,
+      get values() {
         reads += 1;
 
-        return read[key];
+        return value.values;
       },
-    });
-
-  const wrapped = (): Value => {
-    switch (value.kind) {
-      case "null": {
-        return value;
-      }
-      case "single": {
-        return watched(value, "value");
-      }
-      case "multiple":
-      case "ordered": {
-        return watched(value, "values");
-      }
-      case "record": {
-        return watched(value, "fields");
-      }
-    }
+    },
   };
-
-  return { reads: () => reads, value: wrapped() };
 };
 
 /**
@@ -4160,7 +4149,7 @@ describe("redactStructure", () => {
 
 describe("redactItem records the first text past its bound on content the page sees", () => {
   it("records only the first printed variable past the bound, in the order the walk meets them: the Choice's Prompt before its choices", () => {
-    const huge = textValue("string", "y".repeat(1_000_001));
+    const huge = one({ baseType: "string", value: "y".repeat(1_000_001) });
     const emptied = redactItem(
       printing,
       shownToCandidate,
@@ -4216,7 +4205,7 @@ describe("redactItem records the first text past its bound on content the page s
   });
 
   it("formats nothing and records nothing on content the page does not see: a printed variable past the bound in a template block the record hides", () => {
-    const lengthy = counted(textValue("string", "y".repeat(1_000_001)));
+    const lengthy = counted(one({ baseType: "string", value: "y".repeat(1_000_001) }));
     const hidden: Item = {
       ...visibility,
       body: [
@@ -4292,7 +4281,7 @@ const slotted = (count: number): Item => ({ ...templated, body: [slots(count)] }
 
 describe("redactItem under an output budget", () => {
   it("stops formatting once the printed text passes the budget: 4,500 slots of 100 characters under { outputBudget: 10_000 } format at most 101, print the first 100, and record S with the bound 10,000", () => {
-    const value = counted(textValue("string", slotText));
+    const value = counted(one({ baseType: "string", value: slotText }));
     const redaction = redactItem(
       slotted(4500),
       { ...shownToCandidate, configuration: { outputBudget: 10_000 } },
@@ -4312,7 +4301,7 @@ describe("redactItem under an output budget", () => {
 
   it("prints every slot and records nothing under a budget of exactly the item's whole printed text, and records the last slot one character under it", () => {
     const whole = 4500 * slotText.length;
-    const value = textValue("string", slotText);
+    const value = one({ baseType: "string", value: slotText });
     const exact = redactItem(
       slotted(4500),
       { ...shownToCandidate, configuration: { outputBudget: whole } },
@@ -4334,7 +4323,7 @@ describe("redactItem under an output budget", () => {
   });
 
   it("formats nothing, spends nothing and records nothing in a template block the record hides: its 4,500 slots are never read, and the 50 slots after it all print under { outputBudget: 10_000 }", () => {
-    const value = counted(textValue("string", slotText));
+    const value = counted(one({ baseType: "string", value: slotText }));
     const hidden: Item = {
       ...visibility,
       body: [templatePart("template-block", byVisible("show"), [slots(4500)], []), slots(50)],
@@ -4354,7 +4343,7 @@ describe("redactItem under an output budget", () => {
   });
 
   it("runs under the default budget, 16,777,216, when given none: 17 slots of 1,000,000 characters print 16 and record the 17th with that bound", () => {
-    const value = counted(textValue("string", "y".repeat(1_000_000)));
+    const value = counted(one({ baseType: "string", value: "y".repeat(1_000_000) }));
     const redaction = redactItem(
       slotted(17),
       shownToCandidate,
@@ -4414,7 +4403,7 @@ describe("redactItem names which limit a text passed", () => {
     const redaction = redactItem(
       slotted(4),
       { ...shownToCandidate, configuration: { outputBudget: 1_000_000 } },
-      underRecord(holding({ S: textValue("string", "y".repeat(300_000)) })),
+      underRecord(holding({ S: one({ baseType: "string", value: "y".repeat(300_000) }) })),
     );
 
     assert.strictEqual(paragraphOf(redaction).length, 3);
@@ -4449,7 +4438,7 @@ describe("redactItem names which limit a text passed", () => {
     const redaction = redactItem(
       slotted(1),
       shownToCandidate,
-      underRecord(holding({ S: textValue("string", "y".repeat(1_000_001)) })),
+      underRecord(holding({ S: one({ baseType: "string", value: "y".repeat(1_000_001) }) })),
     );
 
     assert.deepStrictEqual(paragraphOf(redaction), []);

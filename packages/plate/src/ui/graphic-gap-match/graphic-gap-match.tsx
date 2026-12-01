@@ -37,9 +37,8 @@
 import { Option } from "effect";
 import { useMemo, useState } from "react";
 import type { FocusEvent, ReactNode } from "react";
-import type { Value } from "@qti-pie/processing/value.ts";
-import type { Declared } from "#plate/model/values.ts";
-import { singlesIn } from "#plate/model/values.ts";
+import { isRecordValue } from "#plate/model/record-value.ts";
+import type { Declared, ResponseValue } from "#plate/model/values.ts";
 import { flag } from "#plate/ui/attributes.ts";
 import type { Authored, NameAttributes } from "#plate/ui/attributes.ts";
 import type { ArrowDirection } from "#plate/interactions/area.ts";
@@ -377,8 +376,10 @@ const StagePlotPins = (props: StagePlot) => {
  * @param value The shading interaction's response, as the item's state holds it.
  * @returns Its identifiers, in order; none for a value of another type.
  */
-const picksIn = (value: Value): readonly string[] =>
-  singlesIn(value).flatMap((member) => Option.toArray(identifierSingles.read(member)));
+const picksIn = (value: ResponseValue): readonly string[] =>
+  isRecordValue(value)
+    ? []
+    : value.values.flatMap((single) => Option.toArray(identifierSingles.read(single)));
 
 /**
  * Render a Graphic Gap Match for the child to answer, holding its response in the item's

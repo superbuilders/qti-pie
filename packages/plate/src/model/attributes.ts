@@ -5,15 +5,14 @@
  * child, is a broken contract: {@link inadmissible} throws it as a defect, located in the document
  * being read, and no reader returns it.
  *
- * It is a leaf of the model. Its imports are only `#plate/document/source.ts`, ^ *
- * `#plate/model/values.ts`, `@qti-pie/processing` and `effect`, and it
- * imports nothing from `item.ts`, so the item model and each expression family's reader
- * value-import it without a cycle.
+ * It is a leaf of the model. Its imports are only `#plate/document/source.ts`,
+ * `#plate/model/values.ts` and `effect`, and it imports nothing from `item.ts`, so the item model
+ * and each expression family's reader value-import it without a cycle.
  *
  * @module
  */
 import { regex } from "arkregex";
-import { Array as Arr, Data, Option } from "effect";
+import { Array as Arr, Data, Option, Result } from "effect";
 import { attributePath, qtiNamespace, xmlNamespace } from "#plate/document/source.ts";
 import type { SourceAttribute, SourceDocument, SourceElement } from "#plate/document/source.ts";
 import type { BodyAttribute } from "#plate/model/item.ts";
@@ -148,7 +147,7 @@ export const textOf = (element: SourceElement): string =>
  * A broken invariant of a model build's own walk or parse, a defect of this module that no input
  * can cause.
  *
- * It cannot occur: every element a build reads is in its walk, and a value {@link readValue}
+ * It cannot occur: every element a build reads is in its walk, and a value {@link parseLexical}
  * gave for `float` or `integer` holds that base type. It is thrown, never returned.
  */
 class BuildDefect extends Data.TaggedError("BuildDefect")<{
@@ -223,51 +222,54 @@ export const inadmissible = (
 };
 
 /**
- * Read a lexical read of an admitted document's text, which holds its type.
+ * Read a value parse of an admitted document's text, which holds its type.
  *
  * @param build The build.
  * @param path The path of the element or attribute that holds the value.
- * @param read The read.
- * @returns The value read, NULL for an empty string.
- * @throws {InadmissibleDocument} When the read refused the text, a value outside its type.
+ * @param parsed The parse.
+ * @returns The parsed value.
+ * @throws {InadmissibleDocument} When the parse failed, a value outside its type.
  */
-export const typed = (build: ModelWalk, path: string, read: LexicalRead): Null | Single =>
-  read.kind === "read"
-    ? read.value
-    : inadmissible(build, "value-type", path, {
-        baseType: read.base,
-        lexical: read.text,
-        reason: read.reason,
-      });
+export const typed = <A>(
+  build: ModelWalk,
+  path: string,
+  parsed: Result.Result<A, InvalidValue>,
+): A =>
+  Result.getOrElse(parsed, (invalid) =>
+    inadmissible(build, "value-type", path, {
+      baseType: invalid.baseType,
+      lexical: invalid.lexical,
+    }),
+  );
 
 /**
  * Read the number a float value holds.
  *
- * @param single A value that {@link readValue} gave for `float`.
+ * @param single A value that {@link parseLexical} gave for `float`.
  * @returns Its number.
- * @throws {BuildDefect} When the value is not a float, which {@link readValue} never gives.
+ * @throws {BuildDefect} When the value is not a float, which {@link parseLexical} never gives.
  */
-export const floatOf = (single: Null | Single): number => {
-  if (single.kind === "single" && single.base === "float") {
+export const floatOf = (single: Single): number => {
+  if (single.baseType === "float") {
     return single.value;
   }
 
-  throw new BuildDefect({ detail: `A ${single.kind} value holds no float.` });
+  throw new BuildDefect({ detail: `A ${single.baseType} value holds no float.` });
 };
 
 /**
  * Read the exact integer an integer value holds.
  *
- * @param single A value that {@link readValue} gave for `integer`.
+ * @param single A value that {@link parseLexical} gave for `integer`.
  * @returns Its integer.
- * @throws {BuildDefect} When the value is not an integer, which {@link readValue} never gives.
+ * @throws {BuildDefect} When the value is not an integer, which {@link parseLexical} never gives.
  */
-export const integerOf = (single: Null | Single): bigint => {
-  if (single.kind === "single" && single.base === "integer") {
+export const integerOf = (single: Single): bigint => {
+  if (single.baseType === "integer") {
     return single.value;
   }
 
-  throw new BuildDefect({ detail: `A ${single.kind} value holds no integer.` });
+  throw new BuildDefect({ detail: `A ${single.baseType} value holds no integer.` });
 };
 
 /**
@@ -448,7 +450,7 @@ const xsIntegerOf = (
       typed(
         build,
         attributePath(pathOf(build, element), attribute),
-        readValue("integer", attribute.value),
+        parseLexical("integer", trimXmlSpace(attribute.value)),
       ),
     ),
   );
@@ -556,7 +558,7 @@ export const floatAttribute = (
       typed(
         build,
         attributePath(pathOf(build, element), attribute),
-        readValue("float", attribute.value),
+        parseLexical("float", trimXmlSpace(attribute.value)),
       ),
     ),
   );
@@ -592,7 +594,7 @@ export const coordsOf = (
       });
     }
 
-    const single = typed(build, path, readValue("float", digits));
+    const single = typed(build, path, parseLexical("float", digits));
     coords.push([floatOf(single), written.endsWith("%")]);
   }
 
@@ -617,12 +619,11 @@ export const doubleAttribute = (
 ): Option.Option<number> =>
   Option.map(attributeOf(element, name), (attribute) => {
     const lexical = trimXmlSpace(attribute.value);
-    const read = readValue("float", lexical);
 
     return floatOf(
-      read.kind === "read"
-        ? read.value
-        : refuse(attribute, "value-type", { baseType: "xs:double", lexical }),
+      Result.getOrElse(parseLexical("float", lexical), () =>
+        refuse(attribute, "value-type", { baseType: "xs:double", lexical }),
+      ),
     );
   });
 

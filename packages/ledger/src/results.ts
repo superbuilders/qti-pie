@@ -26,7 +26,6 @@
 import * as g from "@bjornpagen/grizzle";
 import type { LedgerLevel } from "#ledger/delivery.ts";
 import { named } from "#ledger/laws.ts";
-import type { partEndsOf } from "#ledger/part-ends.ts";
 
 /**
  * The status of an attempt's item variables (Results Reporting, Table 2.7.7, SessionStatusEnum),
@@ -95,8 +94,8 @@ export const pendingApplicationsOf = (ledger: LedgerLevel) => {
  *   over SettledSitting itself, a negation of a negation, is an UnsupportedLawFamily): every final
  *   sitting has ended and holds no attempt not final (`UnsettledFinal` empty), and every ended
  *   sitting with no row holds one (`AwaitingEvaluation` ⊆ `UnsettledSitting`).
- * - **AwaitingEvaluation** `(child, stage)`: each sitting awaiting evaluation, ended (`SittingEnd`)
- *   and not final (no `SittingFinal`), the one statement of it every screen reads.
+ * - **AwaitingEvaluation** `(child, stage)`: each sitting awaiting evaluation, ended (`TestEnd`) and
+ *   not final (no `SittingFinal`), the one statement of it every screen reads.
  * - **TestRunInForce** `(child, stage) → at`: each sitting's outcome processing run in force.
  *
  * @param ledger - The ledger level.
@@ -175,17 +174,17 @@ export const resultRelationsOf = (ledger: LedgerLevel) => {
   );
 
   /**
-   * Each sitting that has ended (`SittingEnd`) with no attempt of its item sessions pending,
-   * neither its response processing nor an external score (Results Reporting, Table 2.7.7): the
-   * condition the ledger's `SittingFinal` holds, derived. Its outcomes are its run in force's
-   * ({@link TestRunInForce}): outcome processing "happens after any (item level) response
-   * processing triggered by the submission" (ASI Table 5.102), so the run after its last attempt's
-   * processing and its last assertion is the final one.
+   * Each sitting that has ended (`TestEnd`) with no attempt of its item sessions pending, neither
+   * its response processing nor an external score (Results Reporting, Table 2.7.7): the condition
+   * the ledger's `SittingFinal` holds, derived. Its outcomes are its run in force's ({@link
+   * TestRunInForce}): outcome processing "happens after any (item level) response processing
+   * triggered by the submission" (ASI Table 5.102), so the run after its last attempt's processing
+   * and its last assertion is the final one.
    */
   /**
-   * Each test session not yet ended (no `SittingEnd`), with its test: the sitting a take of that
-   * test meets. At most one per child and test (its key, below): a second take while one stands
-   * unended is a fact that did not happen, which the take's guard makes write nothing
+   * Each test session not yet ended (no `TestEnd`), with its test: the sitting a take of that test
+   * meets. At most one per child and test (its key, below): a second take while one stands unended
+   * is a fact that did not happen, which the take's guard makes write nothing
    * (`#ledger/sitting-queries.ts` unendedSittingsOf reads this relation) and which the key makes
    * unrepresentable for any writer.
    */
@@ -196,7 +195,7 @@ export const resultRelationsOf = (ledger: LedgerLevel) => {
 
       return r
         .match(TestSession, { child, package: pkg, path, stage })
-        .where(r.not(sittingEnds, { child, stage }))
+        .where(r.not(TestEnd, { child, stage }))
         .find({ child, package: pkg, path, stage });
     }),
   );
@@ -224,7 +223,7 @@ export const resultRelationsOf = (ledger: LedgerLevel) => {
 
   /**
    * Each final sitting that holds an attempt not final, `settled` false: none may stand ("Final
-   * settled"). With SittingFinal ⊆ SittingEnd, it states SittingFinal ⊆ {@link SettledSitting} one
+   * settled"). With SittingFinal ⊆ TestEnd, it states SittingFinal ⊆ {@link SettledSitting} one
    * negation deep, as grizzle states a law.
    */
   const UnsettledFinal = g.derived(
@@ -240,8 +239,8 @@ export const resultRelationsOf = (ledger: LedgerLevel) => {
   );
 
   /**
-   * Each sitting awaiting evaluation: ended (`SittingEnd`) with no SittingFinal row. By the two
-   * laws below these are exactly the ended sittings that hold an attempt not final, its response
+   * Each sitting awaiting evaluation: ended (`TestEnd`) with no SittingFinal row. By the two laws
+   * below these are exactly the ended sittings that hold an attempt not final, its response
    * processing or an external score pending (Results Reporting, Table 2.7.7,
    * `pendingResponseProcessing` and `pendingExternalScoring`): "Unfinal ended" puts each of them in
    * {@link UnsettledSitting}, and "Final settled" puts no final sitting there. So a screen reads it
@@ -255,7 +254,7 @@ export const resultRelationsOf = (ledger: LedgerLevel) => {
       const { child, stage } = g.v(TestEnd, "awaitingEnd");
 
       return r
-        .match(sittingEnds, { child, stage })
+        .match(TestEnd, { child, stage })
         .where(r.not(SittingFinal, { child, stage }))
         .find({ child, stage });
     }),

@@ -2797,14 +2797,14 @@ export const UnplacedInclude = g.derived(
           targetNearestPath,
         })
         .where(
-          r.and(
-            r.or(r.ne(nearestKind, "document"), r.ne(targetNearestKind, "document")),
-            r.or(
+          r.and([
+            r.or([r.ne(nearestKind, "document"), r.ne(targetNearestKind, "document")]),
+            r.or([
               r.ne(path, targetNearestPath),
               r.ne(nearest, targetNearest),
               r.ne(nearestKind, targetNearestKind),
-            ),
-          ),
+            ]),
+          ]),
         )
         .find({ cause: UnplacedCause.handle("context"), package: pkg, path, start });
     }),

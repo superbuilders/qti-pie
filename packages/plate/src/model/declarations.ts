@@ -6,15 +6,6 @@
  *
  * @module
  */
-import { readValue, recordOf } from "@qti-pie/processing/value.ts";
-import type {
-  ContainerCardinality,
-  Null,
-  RecordField,
-  RecordValue,
-  Single,
-  Value,
-} from "@qti-pie/processing/value.ts";
 import { Array as Arr, Option, pipe } from "effect";
 import { attributePath } from "#plate/document/source.ts";
 import type { SourceElement } from "#plate/document/source.ts";
@@ -58,19 +49,27 @@ import type {
   UnheldDeclaration,
 } from "#plate/model/item.ts";
 import {
-  deliveredBaseTypes,
-  fromSingles,
+  isModelled,
+  parseElementText,
+  parseLexical,
   replaceXmlSpace,
   trimXmlSpace,
 } from "#plate/model/values.ts";
-import type { DeliveredBaseType } from "#plate/model/values.ts";
+import type {
+  ModelledBaseType,
+  RecordField,
+  RecordValue,
+  Single,
+  Value,
+} from "#plate/model/values.ts";
 import {
   areaGeometries,
+  baseTypes,
   cardinalities,
   externalScorings,
   outcomeViews,
 } from "#plate/vocabulary.ts";
-import type { Cardinality, OutcomeView } from "#plate/vocabulary.ts";
+import type { BaseType, Cardinality, OutcomeView } from "#plate/vocabulary.ts";
 
 /**
  * Read a container of `qti-value` children, such as `qti-correct-response`, as one value.
@@ -84,21 +83,21 @@ import type { Cardinality, OutcomeView } from "#plate/vocabulary.ts";
 const valueIn = (
   build: ModelWalk,
   container: SourceElement,
-  baseType: DeliveredBaseType,
-  cardinality: "single" | ContainerCardinality,
+  baseType: ModelledBaseType,
+  cardinality: Value["cardinality"],
 ): Value => {
-  const parsed: (Null | Single)[] = [];
+  const parsed: Option.Option<Single>[] = [];
   for (const value of childrenNamed(container, "qti-value")) {
     parsed.push(
-      typed(build, pathOf(build, value), readValue(baseType, replaceXmlSpace(textOf(value)))),
+      typed(
+        build,
+        pathOf(build, value),
+        parseElementText(baseType, replaceXmlSpace(textOf(value))),
+      ),
     );
   }
 
-  return fromSingles(
-    baseType,
-    cardinality,
-    parsed.flatMap((read) => (read.kind === "single" ? [read] : [])),
-  );
+  return { baseType, cardinality, values: parsed.flatMap(Option.toArray) };
 };
 
 /**
@@ -109,6 +108,7 @@ const valueIn = (
  * @param local The container's name, `qti-correct-response` or `qti-default-value`.
  * @param declared The declaration's base type and cardinality.
  * @returns The value, none when the declaration has no such container.
+ * `value-type`.
  */
 const optionalValue = (
   build: ModelWalk,
@@ -124,8 +124,8 @@ const optionalValue = (
  * The identifier, base type and cardinality of a declaration the model holds.
  */
 interface Declared {
-  readonly baseType: DeliveredBaseType;
-  readonly cardinality: "single" | ContainerCardinality;
+  readonly baseType: ModelledBaseType;
+  readonly cardinality: Value["cardinality"];
   readonly identifier: string;
 }
 
@@ -133,15 +133,13 @@ interface Declared {
  * A declaration's identifier, and its base type and cardinality as written, each none when absent.
  */
 interface WrittenType {
-  readonly baseType: Option.Option<DeliveredBaseType>;
+  readonly baseType: Option.Option<BaseType>;
   readonly cardinality: Option.Option<Cardinality>;
   readonly identifier: string;
 }
 
 /**
- * Read a declaration's identifier, base type and cardinality as written. Its `base-type` is one a
- * delivered item declares ({@link deliveredBaseTypes}): `file`, which the ledger's delivered scope
- * holds no variable of, is refused here as a name outside the list is.
+ * Read a declaration's identifier, base type and cardinality as written.
  *
  * @param build The build.
  * @param declaration A response, outcome or template declaration.
@@ -152,7 +150,7 @@ const writtenType = (build: ModelWalk, declaration: SourceElement): WrittenType 
   requiredAttribute(build, declaration, "cardinality");
 
   const cardinality = enumerated(build, declaration, "cardinality", cardinalities);
-  const baseType = enumerated(build, declaration, "base-type", deliveredBaseTypes);
+  const baseType = enumerated(build, declaration, "base-type", baseTypes);
 
   return { baseType, cardinality, identifier };
 };
@@ -162,14 +160,14 @@ const writtenType = (build: ModelWalk, declaration: SourceElement): WrittenType 
  *
  * @param build The build.
  * @param declaration A response, outcome or template declaration.
- * @returns Them, none when the base type is absent or the cardinality is `record`.
+ * @returns Them, none when the base type is absent or not modelled or the cardinality is `record`.
  */
 const declared = (build: ModelWalk, declaration: SourceElement): Option.Option<Declared> =>
   pipe(writtenType(build, declaration), ({ baseType, cardinality, identifier }) =>
     Option.flatMap(Option.all({ baseType, cardinality }), (read) =>
-      read.cardinality === "record"
-        ? Option.none()
-        : Option.some({ baseType: read.baseType, cardinality: read.cardinality, identifier }),
+      read.cardinality !== "record" && isModelled(read.baseType)
+        ? Option.some({ baseType: read.baseType, cardinality: read.cardinality, identifier })
+        : Option.none(),
     ),
   );
 
@@ -207,7 +205,7 @@ export const unheldDeclaration = (
  * @param value The attribute's value.
  * @returns The text its base type's lexical space is read over.
  */
-const typedLexicalOf = (baseType: DeliveredBaseType, value: string): string =>
+const typedLexicalOf = (baseType: ModelledBaseType, value: string): string =>
   baseType === "string" ? value : collapseXmlSpace(value);
 
 /**
@@ -219,7 +217,7 @@ const typedLexicalOf = (baseType: DeliveredBaseType, value: string): string =>
  *   `typed-value-whitespace`).
  * @returns The mapping.
  */
-const mappingOf = (build: Build, mapping: SourceElement, baseType: DeliveredBaseType): Mapping => {
+const mappingOf = (build: Build, mapping: SourceElement, baseType: ModelledBaseType): Mapping => {
   const defaultValue = floatAttribute(build, mapping, "default-value");
   const lowerBound = floatAttribute(build, mapping, "lower-bound");
   const upperBound = floatAttribute(build, mapping, "upper-bound");
@@ -236,9 +234,15 @@ const mappingOf = (build: Build, mapping: SourceElement, baseType: DeliveredBase
           key: typed(
             build,
             attributePath(path, key),
-            readValue(baseType, typedLexicalOf(baseType, key.value)),
+            parseLexical(baseType, typedLexicalOf(baseType, key.value)),
           ),
-          value: floatOf(typed(build, attributePath(path, value), readValue("float", value.value))),
+          value: floatOf(
+            typed(
+              build,
+              attributePath(path, value),
+              parseLexical("float", trimXmlSpace(value.value)),
+            ),
+          ),
         };
       })(),
     );
@@ -274,7 +278,7 @@ const areaEntryOf = (build: Build, entry: SourceElement) => {
   return {
     entry: {
       coords: coords.map(([number]) => number),
-      mappedValue: floatOf(typed(build, path, readValue("float", value.value))),
+      mappedValue: floatOf(typed(build, path, parseLexical("float", trimXmlSpace(value.value)))),
       shape,
     } satisfies AreaMapEntry,
     percent: coords.some(([, percent]) => percent),
@@ -307,36 +311,36 @@ const areaMappingOf = (build: Build, mapping: SourceElement): AreaMapping => {
 };
 
 /**
- * A field one `qti-value` of a record declaration's value writes: its name and its value, NULL
- * for an empty string.
+ * A field one `qti-value` of a record declaration's value writes: its identifier and its value,
+ * none when the value is NULL. A field of base type `file` is a value as any other, a file known
+ * by its written name (`parseLexical` in `#plate/model/values.ts`).
  */
 interface WrittenField {
-  readonly name: string;
-  readonly value: Null | Single;
+  readonly identifier: string;
+  readonly value: Option.Option<Single>;
 }
 
 /**
  * Read the field a `qti-value` of a record declaration's value writes: the one its
- * `field-identifier` names, as `identifierOf` reads it, of the `base-type` it writes, one a
- * delivered item declares ({@link deliveredBaseTypes}), its value its text as an element's text of
- * that base type is read (reading `typed-value-whitespace`).
+ * `field-identifier` names, as `identifierOf` reads it, of the `base-type` it writes, its value its
+ * text as `parseElementText` reads that base type (reading `typed-value-whitespace`).
  *
  * @param build The build.
  * @param value The `qti-value`.
  * @returns The field.
  */
 const writtenField = (build: ModelWalk, value: SourceElement): WrittenField => {
-  const name = identifierAttribute(build, value, "field-identifier");
+  const identifier = identifierAttribute(build, value, "field-identifier");
   const baseType = pipe(requiredAttribute(build, value, "base-type"), (attribute) =>
-    listed(build, value, "base-type", attribute, deliveredBaseTypes),
+    listed(build, value, "base-type", attribute, baseTypes),
   );
   const single = typed(
     build,
     pathOf(build, value),
-    readValue(baseType, replaceXmlSpace(textOf(value))),
+    parseElementText(baseType, replaceXmlSpace(textOf(value))),
   );
 
-  return { name, value: single };
+  return { identifier, value: single };
 };
 
 /**
@@ -363,19 +367,25 @@ const writtenFields = (
   });
 
 /**
- * Construct the record some written fields give, through processing's `recordOf`. A NULL field is
- * no field, so fields that are all NULL give the NULL record, and of the fields that name one
- * identifier the last written is kept, as processing reads the same declaration.
+ * Construct the record some written fields give. A NULL field is no field, so fields that are all
+ * NULL give the NULL record, and of the fields that name one identifier the first written is kept,
+ * so each identifier is one field.
  *
  * @param fields The fields, in document order.
  * @returns The record.
  */
-const writtenRecord = (fields: readonly WrittenField[]): Null | RecordValue =>
-  recordOf(
-    fields.flatMap(({ name, value }): RecordField[] =>
-      value.kind === "single" ? [{ name, value }] : [],
-    ),
-  );
+const recordOf = (fields: readonly WrittenField[]): RecordValue => {
+  const named = new Set<string>();
+  const kept: RecordField[] = [];
+  for (const field of fields) {
+    if (Option.isSome(field.value) && !named.has(field.identifier)) {
+      named.add(field.identifier);
+      kept.push({ identifier: field.identifier, value: field.value.value });
+    }
+  }
+
+  return { cardinality: "record", fields: kept };
+};
 
 /**
  * What the model reads of a `qti-response-declaration`: a record response, which it holds; or
@@ -388,8 +398,9 @@ type RecordResponse =
 /**
  * Read a `qti-response-declaration` of cardinality `record`, whatever interaction binds it: its
  * `qti-correct-response` and its `qti-default-value` each give the record its fields write
- * ({@link writtenRecord}). The declaration's own `base-type` types none of them: each `qti-value`
- * writes its own, so every record response is held.
+ * ({@link recordOf}). The declaration's own `base-type` types none of them: each `qti-value` writes
+ * its own, a `file` among them, and a field of `file` is a single of `file`, so every record
+ * response is held.
  *
  * @param build The build.
  * @param declaration The declaration.
@@ -407,8 +418,8 @@ export const recordResponse = (build: ModelWalk, declaration: SourceElement): Re
   const defaultValue = writtenFields(build, declaration, "qti-default-value");
   const held: RecordResponse = {
     declaration: {
-      correct: correct.pipe(Option.map(writtenRecord)),
-      defaultValue: defaultValue.pipe(Option.map(writtenRecord)),
+      correct: correct.pipe(Option.map(recordOf)),
+      defaultValue: defaultValue.pipe(Option.map(recordOf)),
       identifier,
     },
     kind: "held",
@@ -516,13 +527,13 @@ const outcomeReporting = (declaration: SourceElement, refuse: AttributeFault): O
 const tableDefault = (
   build: ModelWalk,
   table: SourceElement,
-  baseType: DeliveredBaseType,
-): Option.Option<Null | Single> =>
+  baseType: ModelledBaseType,
+): Option.Option<Single> =>
   Option.map(attributeOf(table, "default-value"), (attribute) =>
     typed(
       build,
       attributePath(pathOf(build, table), attribute),
-      readValue(baseType, typedLexicalOf(baseType, attribute.value)),
+      parseLexical(baseType, typedLexicalOf(baseType, attribute.value)),
     ),
   );
 
@@ -535,16 +546,12 @@ const tableDefault = (
  * @param baseType The outcome's base type.
  * @returns The value.
  */
-const targetValue = (
-  build: ModelWalk,
-  entry: SourceElement,
-  baseType: DeliveredBaseType,
-): Null | Single =>
+const targetValue = (build: ModelWalk, entry: SourceElement, baseType: ModelledBaseType): Single =>
   pipe(requiredAttribute(build, entry, "target-value"), (attribute) =>
     typed(
       build,
       attributePath(pathOf(build, entry), attribute),
-      readValue(baseType, typedLexicalOf(baseType, attribute.value)),
+      parseLexical(baseType, typedLexicalOf(baseType, attribute.value)),
     ),
   );
 
@@ -560,12 +567,12 @@ const targetValue = (
 const matchEntryOf = (
   build: ModelWalk,
   entry: SourceElement,
-  baseType: DeliveredBaseType,
+  baseType: ModelledBaseType,
 ): MatchTableEntry => {
   const source = requiredAttribute(build, entry, "source-value");
   const path = attributePath(pathOf(build, entry), source);
   const lexical = trimXmlSpace(source.value);
-  const sourceValue = integerOf(typed(build, path, readValue("integer", lexical)));
+  const sourceValue = integerOf(typed(build, path, parseLexical("integer", lexical)));
 
   return { sourceValue, targetValue: targetValue(build, entry, baseType) };
 };
@@ -583,11 +590,15 @@ const matchEntryOf = (
 const interpolationEntryOf = (
   build: ModelWalk,
   entry: SourceElement,
-  baseType: DeliveredBaseType,
+  baseType: ModelledBaseType,
 ): InterpolationTableEntry => {
   const source = requiredAttribute(build, entry, "source-value");
   const sourceValue = floatOf(
-    typed(build, attributePath(pathOf(build, entry), source), readValue("float", source.value)),
+    typed(
+      build,
+      attributePath(pathOf(build, entry), source),
+      parseLexical("float", trimXmlSpace(source.value)),
+    ),
   );
 
   return {
@@ -609,7 +620,7 @@ const interpolationEntryOf = (
 const lookupTableOf = (
   build: ModelWalk,
   declaration: SourceElement,
-  baseType: DeliveredBaseType,
+  baseType: ModelledBaseType,
 ): Option.Option<LookupTable> =>
   Option.orElse(
     Option.map(Arr.head(childrenNamed(declaration, "qti-match-table")), (table): LookupTable => {

@@ -35,15 +35,14 @@ export const takenHeading = {
 
 /**
  * Each of the call's sittings with its standing (`SittingStanding`): `unstarted` before its first
- * candidate session, `open` in one, `suspended` between two, `ended` once its last part has ended
- * (`SittingEnd`), and
+ * candidate session, `open` in one, `suspended` between two, `ended` once its part has ended, and
  * `final` once its outcomes are (`SittingFinal`). What every sitting program reads back as
  * `standing`, after its writes, so an application maps the call's outcome in its own transaction: a
  * write that found its sitting in no state it acts on answers `unchanged` with the standing that
  * explains it.
  */
 export const sittingStandingOf = (delivery: DeliveryLevel) => {
-  const { SittingEnd, SittingFinal, SittingStanding, TestSession, TestSuspension, TestVisit } =
+  const { SittingFinal, SittingStanding, TestEnd, TestSession, TestSuspension, TestVisit } =
     delivery.relations;
 
   /**
@@ -77,7 +76,7 @@ export const sittingStandingOf = (delivery: DeliveryLevel) => {
       return r
         .match(sittings, { child, stage })
         .match(unsuspended, { child, stage })
-        .where(r.not(SittingEnd, { child, stage }))
+        .where(r.not(TestEnd, { child, stage }))
         .find({ child, stage, standing: SittingStanding.handle("open") });
     })
     .rule((r) => {
@@ -87,7 +86,7 @@ export const sittingStandingOf = (delivery: DeliveryLevel) => {
       return r
         .match(sittings, { child, stage })
         .match(TestSuspension, { child, stage })
-        .where(r.not(unsuspended, { child, stage }), r.not(SittingEnd, { child, stage }))
+        .where(r.not(unsuspended, { child, stage }), r.not(TestEnd, { child, stage }))
         .find({ child, stage, standing: SittingStanding.handle("suspended") });
     })
     .rule((r) => {
@@ -96,7 +95,7 @@ export const sittingStandingOf = (delivery: DeliveryLevel) => {
 
       return r
         .match(sittings, { child, stage })
-        .match(SittingEnd, { child, stage })
+        .match(TestEnd, { child, stage })
         .where(r.not(SittingFinal, { child, stage }))
         .find({ child, stage, standing: SittingStanding.handle("ended") });
     })
@@ -158,11 +157,10 @@ export const unendedSittingsOf = (delivery: DeliveryLevel) => {
 };
 
 /**
- * Each ended part of each of the call's sittings: the sitting's key, its test, the part's place and
- * its end's instant (`PartEnd`), each part the close reads the members of.
+ * Each of the call's sittings once it has ended: its key, its test, and its end's instant.
  */
-const endedPartsOf = (delivery: DeliveryLevel) => {
-  const { PartEnd, TestSession } = delivery.relations;
+export const endedSittingOf = (delivery: DeliveryLevel) => {
+  const { TestEnd, TestSession } = delivery.relations;
 
   return g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
@@ -173,8 +171,8 @@ const endedPartsOf = (delivery: DeliveryLevel) => {
     return r
       .match(sittings, { child, stage })
       .match(TestSession, { child, package: pkg, path, stage })
-      .match(PartEnd, { at, child, part, stage })
-      .find({ at, child, package: pkg, part, path, stage });
+      .match(TestEnd, { at, child, stage })
+      .find({ at, child, package: pkg, path, stage });
   });
 };
 
@@ -439,10 +437,9 @@ const closingOf = (delivery: DeliveryLevel, saves: LatestSaves) => {
   const inProgress = inProgressOf(delivery, saves);
   const shownSave = shownSaveOf(delivery, saves);
   /**
-   * The member on screen, the sitting's latest presentation: in an ended individual linear part,
-   * the one member of it whose attempt its end may find in progress.
+   * The member on screen, by its item session, where its latest save holds a value.
    */
-  const shown = shownMemberOf(delivery);
+  const shownHeld = shownHeldOf(delivery, shownSave);
 
   return g
     .query(delivery)

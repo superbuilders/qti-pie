@@ -35,7 +35,7 @@
  * @module
  * @see https://html.spec.whatwg.org/multipage/image-maps.html#image-map-processing-model
  */
-import { Option } from "effect";
+import { Array as Arr, Option } from "effect";
 import type { SourceElement } from "#plate/document/source.ts";
 import { areaLabel, coordinatesOf } from "#plate/interactions/area.ts";
 import type { AreaCoordinate } from "#plate/interactions/area.ts";
@@ -58,10 +58,9 @@ import type {
   RedactedLevel,
   ReferencingChoice,
 } from "#plate/model/item.ts";
-import { isText, single, writeValue } from "@qti-pie/processing/value.ts";
-import type { Value } from "@qti-pie/processing/value.ts";
-import { fromSingles } from "#plate/model/values.ts";
-import type { Declared } from "#plate/model/values.ts";
+import { format } from "#plate/model/values.ts";
+import { isRecordValue } from "#plate/model/record-value.ts";
+import type { Declared, ResponseValue } from "#plate/model/values.ts";
 import { areaGeometries } from "#plate/vocabulary.ts";
 import type { AreaGeometry } from "#plate/vocabulary.ts";
 
@@ -238,21 +237,22 @@ const keptOf = (
  * @returns The value the interaction shows; a record, which an `ordered` identifier never is, as it
  *   was.
  */
-const shownValue = (interaction: GraphicOrderInteraction, stored: Value): Value => {
-  if (stored.kind !== "ordered" || stored.base !== "identifier") {
+const shownValue = (interaction: GraphicOrderInteraction, stored: ResponseValue): ResponseValue => {
+  if (isRecordValue(stored)) {
     return stored;
   }
 
   const kept = keptOf(
     { hotspots: interaction.hotspots, max: boundsOf(interaction).max },
-    stored.values,
+    stored.values.map(format),
   );
 
-  return fromSingles(
-    "identifier",
-    "ordered",
-    kept.flatMap((identifier) => (isText(identifier) ? [single("identifier", identifier)] : [])),
-  );
+  return {
+    ...stored,
+    values: kept.flatMap((identifier) =>
+      Option.toArray(Arr.findFirst(stored.values, (single) => format(single) === identifier)),
+    ),
+  };
 };
 
 /**
@@ -336,7 +336,7 @@ const redactGraphicOrder = (
     minChoices: min,
     ordered: keptOf(
       { hotspots: interaction.hotspots, max },
-      kit.shown(interaction.response).map(writeValue),
+      kit.shown(interaction.response).map(format),
     ),
     prompt: interaction.prompt,
     response: interaction.response,

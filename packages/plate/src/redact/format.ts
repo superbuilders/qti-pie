@@ -26,11 +26,9 @@
  * @see https://www.imsglobal.org/spec/qti/v3p0/info#Derived_PrintedVariable
  */
 import { regex } from "arkregex";
-import { Function, Option, pipe } from "effect";
-import { writeValue } from "@qti-pie/processing/value.ts";
-import type { Single, Value, Writable } from "@qti-pie/processing/value.ts";
-import { singleAt, writable } from "#plate/model/values.ts";
-import type { DeliveredBaseType } from "#plate/model/values.ts";
+import { Option, pipe } from "effect";
+import { format as lexicalForm } from "#plate/model/values.ts";
+import type { ModelledBaseType, Single, Value } from "#plate/model/values.ts";
 
 /**
  * The attributes of a `qti-printed-variable` that shape its text, each already resolved: a
@@ -78,16 +76,12 @@ export const plainPrinting: PrintOptions = {
  * The base types `format` applies to: QTI's numerical values, integers and floats, and a
  * duration, whose seconds print as a float's do (section 7.30).
  */
-const formattedBaseTypes: ReadonlySet<DeliveredBaseType> = new Set([
-  "integer",
-  "float",
-  "duration",
-]);
+const formattedBaseTypes: ReadonlySet<ModelledBaseType> = new Set(["integer", "float", "duration"]);
 
 /**
  * A value `format` applies to: an integer, a float or a duration.
  */
-type Formatted = Extract<Single, { readonly base: "integer" | "float" | "duration" }>;
+type Formatted = Extract<Single, { readonly baseType: "integer" | "float" | "duration" }>;
 
 /**
  * Report whether `format` applies to a value.
@@ -95,7 +89,8 @@ type Formatted = Extract<Single, { readonly base: "integer" | "float" | "duratio
  * @param single The value.
  * @returns Whether its base type is one of {@link formattedBaseTypes}.
  */
-const isFormatted = (single: Writable): single is Formatted => formattedBaseTypes.has(single.base);
+const isFormatted = (single: Single): single is Formatted =>
+  formattedBaseTypes.has(single.baseType);
 
 /**
  * The conversion letters a value is printed under (section 2.3.4). C's `d`, which reading
@@ -603,7 +598,7 @@ const fieldOf = (
 ): Field => {
   const isInteger = "ioXx".includes(conversion.code);
 
-  if (single.base === "integer") {
+  if (single.baseType === "integer") {
     const magnitude = single.value < 0n ? -single.value : single.value;
 
     return isInteger
@@ -736,9 +731,9 @@ const layoutOf = (format: string): Layout => {
  *   n`, as the information model words `power-form`.
  * @returns The text.
  */
-const defaultForm = (single: Writable, powerForm: boolean): string => {
-  if (single.base !== "float" && single.base !== "duration") {
-    return writeValue(single);
+const defaultForm = (single: Single, powerForm: boolean): string => {
+  if (single.baseType !== "float" && single.baseType !== "duration") {
+    return lexicalForm(single);
   }
 
   const x = single.value;
@@ -771,11 +766,11 @@ const defaultForm = (single: Writable, powerForm: boolean): string => {
  *   printed.
  */
 const printerOf = (
-  baseType: DeliveredBaseType,
+  baseType: ModelledBaseType,
   options: PrintOptions,
-): Option.Option<(single: Writable) => string> => {
+): Option.Option<(single: Single) => string> => {
   const { base, powerForm } = options;
-  const plain = (single: Writable): string => defaultForm(single, powerForm);
+  const plain = (single: Single): string => defaultForm(single, powerForm);
   if (!formattedBaseTypes.has(baseType)) {
     return Option.some(plain);
   }
@@ -792,7 +787,7 @@ const printerOf = (
           return Option.some(() => layout.text);
         }
         case "conversion": {
-          return Option.some((single: Writable) =>
+          return Option.some((single: Single) =>
             isFormatted(single)
               ? `${layout.before}${fitted(fieldOf(single, layout.conversion, base, powerForm), layout.conversion)}${layout.after}`
               : plain(single),
@@ -804,13 +799,6 @@ const printerOf = (
 };
 
 /**
- * The members of a value a printer reads, one at a time by place from 0: the member there, or none
- * past the last. A printer reads a member only to print it, so it reads no member past the bound
- * it stops at.
- */
-type Members = (at: number) => Writable | undefined;
-
-/**
  * Pick the members of a value to print: an `ordered` value's `index`-th member, counting from 1,
  * when `index` names one; otherwise every member (reading `format-float-rounding`).
  *
@@ -818,40 +806,16 @@ type Members = (at: number) => Writable | undefined;
  * @param index The resolved `index`, none when absent.
  * @returns The members, none for NULL.
  */
-const shownOf = (value: Value, index: Option.Option<bigint>): Members => {
-  switch (value.kind) {
-    case "null":
-    case "record": {
-      return Function.constUndefined;
-    }
-    case "single": {
-      const [only] = writable(value);
-
-      return (at) => (at === 0 ? only : undefined);
-    }
-    case "multiple":
-    case "ordered": {
-      return Option.match(
-        index.pipe(
-          Option.filter((at) => value.kind === "ordered" && at >= 1n),
-          Option.flatMap((at) => Option.fromUndefinedOr(singleAt(value, Number(at - 1n)))),
-        ),
-        {
-          onNone: (): Members => (at) => singleAt(value, at),
-          onSome:
-            (member): Members =>
-            (at) =>
-              at === 0 ? member : undefined,
-        },
-      );
-    }
-  }
-};
+const shownOf = (value: Value, index: Option.Option<bigint>): readonly Single[] =>
+  index.pipe(
+    Option.filter((at) => value.cardinality === "ordered" && at >= 1n),
+    Option.flatMap((at) => Option.fromUndefinedOr(value.values[Number(at - 1n)])),
+    Option.match({ onNone: () => value.values, onSome: (member) => [member] }),
+  );
 
 /**
  * Join members' texts by a delimiter, printing each member only while the text so far stays within
- * a bound, so no text past it is ever built, and no member past the one that would pass it is read:
- * the member that would pass it is the last printed.
+ * a bound, so no text past it is ever built: the member that would pass it is the last printed.
  *
  * @param members The members to print, in order.
  * @param print The printer of one member.
@@ -860,16 +824,14 @@ const shownOf = (value: Value, index: Option.Option<bigint>): Members => {
  * @returns The joined text, or none as soon as it would pass `bound`.
  */
 const joinedWithin = (
-  members: Members,
-  print: (single: Writable) => string,
+  members: readonly Single[],
+  print: (single: Single) => string,
   delimiter: string,
   bound: number,
 ): Option.Option<string> => {
   const texts: string[] = [];
   let length = 0;
-  let at = 0;
-  let member = members(at);
-  while (member !== undefined) {
+  for (const member of members) {
     const text = print(member);
     length += (texts.length === 0 ? 0 : delimiter.length) + text.length;
     if (length > bound) {
@@ -877,8 +839,6 @@ const joinedWithin = (
     }
 
     texts.push(text);
-    at += 1;
-    member = members(at);
   }
 
   return Option.some(texts.join(delimiter));
@@ -918,12 +878,11 @@ export const formatPrinted = (
   bound: number,
 ): Option.Option<string> => {
   const shown = shownOf(value, options.index);
-  const first = shown(0);
-  if (first === undefined) {
+  if (shown.length === 0) {
     return Option.some("");
   }
 
-  return Option.flatMap(printerOf(first.base, options), (print) =>
+  return Option.flatMap(printerOf(value.baseType, options), (print) =>
     joinedWithin(shown, print, options.delimiter, bound < textBound ? bound : textBound),
   );
 };

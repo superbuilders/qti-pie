@@ -6,6 +6,8 @@ import { defineConfig } from "vitest/config";
  * library's work guard; a test that runs no search is the gate's to see hung, by its unit's lack of
  * progress.
  */
+const unbounded = 0;
+
 export default defineConfig({
   test: {
     /**
@@ -14,12 +16,12 @@ export default defineConfig({
      * names its lease.
      */
     globalSetup: ["@bjornpagen/testing/vitest/global-setup", "./src/test/result-install.ts"],
-    hookTimeout: 0,
+    hookTimeout: unbounded,
     include: ["src/**/*.test.ts"],
     reporters: [
       "default",
       ["@bjornpagen/testing/vitest/reporter", { examples: { kind: "allowed" } }],
     ],
-    testTimeout: 0,
+    testTimeout: unbounded,
   },
 });

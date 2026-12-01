@@ -10,7 +10,7 @@
  *
  * @module
  */
-import { writeValue } from "@qti-pie/processing/value.ts";
+import { format } from "#plate/model/values.ts";
 import { valuesMarked } from "#plate/ui/item/interactions/marks.ts";
 import type { AnswerMark, Marking } from "#plate/ui/item/interactions/marks.ts";
 import type { Words } from "#plate/ui/item/interactions/words.tsx";
@@ -73,7 +73,7 @@ export const marksOf = (
     }
     case "marked": {
       const handed = (mark: AnswerMark): ReadonlySet<string> =>
-        new Set(valuesMarked(marking, mark).map(writeValue));
+        new Set(valuesMarked(marking, mark).map(format));
       const right = handed("right");
       const wrong = handed("wrong");
       const missed = handed("missed");

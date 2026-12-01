@@ -5,11 +5,10 @@
  * over generated documents, and its membership checks test the handle of the node's own `Position`
  * field, as the host judge reads them. PostgreSQL judges the laws themselves.
  */
+import * as g from "@bjornpagen/grizzle";
+import * as gCompile from "@bjornpagen/grizzle/compile";
 import nodePath from "node:path";
 import { regex } from "arkregex";
-import { ChangeSet, login, role } from "@bjornpagen/grizzle";
-import type { Addition, RelationOf } from "@bjornpagen/grizzle";
-import type { RowEvaluation, RowSource } from "@bjornpagen/grizzle/compile";
 import { nativeSession, openProject } from "@bjornpagen/devtools/native-api";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it, layer } from "@effect/vitest";
@@ -992,7 +991,7 @@ const sources: Sources = { capped: cappedKey, node: Qti.relations.Node };
  * @param evaluation - A row's evaluation as a row of `Node`.
  * @returns Each law's verdict.
  */
-const nodeChecks = ({ checks }: RowEvaluation<typeof Qti, RelationOf<typeof Qti>>) => ({
+const nodeChecks = ({ checks }: gCompile.RowEvaluation<typeof Qti, g.RelationOf<typeof Qti>>) => ({
   "N5 Follow": checks.N5_Follow,
   "N5 admitted": checks.N5_admitted,
   "N7 Last": checks.N7_Last,

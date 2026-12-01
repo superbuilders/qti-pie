@@ -42,19 +42,17 @@ describe("rubric-score's reply", () => {
         },
         ({ feedback, score }) => {
           const reply = rubricReply(score, maximum, feedback);
-          const fields =
-            reply.kind === "reply" && reply.value.kind === "record" ? reply.value.fields : [];
           assert.deepStrictEqual(
-            fields.map((field) => field.name),
+            reply?.fields.map((field) => field.name),
             feedback === "" ? ["score"] : ["feedback", "score"],
           );
-          assert.deepStrictEqual(fields.at(-1)?.value, single("float", score));
+          assert.deepStrictEqual(reply?.fields.at(-1)?.value, single("float", score));
         },
       ),
   );
 
   it.effect(
-    "records no input for a score outside the range or not finite: a decline, with its reason",
+    "records no input for a score outside the range or not finite, which a decline is",
     (ctx) =>
       everyMember(
         ctx,
@@ -72,10 +70,7 @@ describe("rubric-score's reply", () => {
           suite: "processing/alpha/rubric-reply-declined",
         },
         (score) => {
-          assert.deepStrictEqual(rubricReply(score, maximum, "feedback"), {
-            kind: "decline",
-            reason: Number.isFinite(score) ? "out-of-range" : "not-finite",
-          });
+          assert.isUndefined(rubricReply(score, maximum, "feedback"));
         },
       ),
   );

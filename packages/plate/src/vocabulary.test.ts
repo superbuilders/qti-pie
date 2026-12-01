@@ -12,8 +12,8 @@ import { catalogSupports } from "#plate/supports.ts";
 import type { CatalogSupport, Supports } from "#plate/supports.ts";
 import { boxHolds } from "#plate/test/box.ts";
 import { tables } from "#plate/validate/tables.ts";
-import { deliveredBaseTypes } from "#plate/model/values.ts";
 import {
+  baseTypes,
   carriedClass,
   interactionNames,
   isAuthorData,
@@ -74,8 +74,8 @@ describe("the closed value sets", () => {
     }
   });
 
-  it("marks no base type a delivered item declares, since the value model holds every one", () => {
-    for (const baseType of deliveredBaseTypes) {
+  it("marks no base type, since the value model holds all eleven", () => {
+    for (const baseType of baseTypes) {
       assert.notInclude(
         modelled.marks.map((mark) => mark.feature),
         `base-type="${baseType}"`,

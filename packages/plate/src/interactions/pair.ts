@@ -9,7 +9,7 @@
  *
  * @module
  */
-import type { Single } from "@qti-pie/processing/value.ts";
+import type { Single } from "#plate/model/values.ts";
 
 /**
  * One `directedPair` of a response: `chip`, its first identifier, the choice a child moves (a
@@ -37,9 +37,7 @@ export type UnorderedPair = readonly [string, string];
  */
 export const pairsOf = (singles: readonly Single[]): readonly Pair[] =>
   singles.flatMap((single) =>
-    single.base === "directedPair"
-      ? [{ chip: single.value.source, target: single.value.target }]
-      : [],
+    single.baseType === "directedPair" ? [{ chip: single.value[0], target: single.value[1] }] : [],
   );
 
 /**
@@ -50,14 +48,12 @@ export const pairsOf = (singles: readonly Single[]): readonly Pair[] =>
  * @returns The pairs.
  */
 export const unorderedPairsOf = (singles: readonly Single[]): readonly UnorderedPair[] =>
-  singles.flatMap((single) =>
-    single.base === "pair" ? [[single.value.first, single.value.second] as const] : [],
-  );
+  singles.flatMap((single) => (single.baseType === "pair" ? [single.value] : []));
 
 /**
- * Write a pair in the lexical form of a `directedPair`, as processing's `writeValue` writes one:
- * the chip, one space, the target, which a review keys and shows a placement by, and two pairs with
- * one text are one pair.
+ * Write a pair in plate's lexical form of a `directedPair`, as `format` in `#plate/model/values.ts`
+ * writes one: the chip, one space, the target, which a review keys and shows a placement by, and
+ * two pairs with one text are one pair.
  *
  * @param pair The pair.
  * @returns Its lexical form.

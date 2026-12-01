@@ -33,10 +33,10 @@
  * - The laws of a sitting's candidate sessions: each later budget is the time its sitting has left,
  *   no candidate session ran, up to its last sign of presence, past its deadline unless the test
  *   allows late submission (a closed tab's time, after the last sign, is not charged: H10) (Table
- *   7.40.3), nothing of the sitting follows its end (its last part's, `SittingEnd`), its end falls
- *   in an open candidate session, every presentation falls in its candidate session, and a linear
- *   part's presentations never go back (Table 5.159.4). A sitting's first budget, its applied limit
- *   with what the application grants the learner, is the application's level's, above this one.
+ *   7.40.3), nothing of the sitting follows its end, its end falls in an open candidate session,
+ *   every presentation falls in its candidate session, and a linear part's presentations never go
+ *   back (§2.8.2). A sitting's first budget, its applied limit with what the application grants the
+ *   learner, is the application's level's, above this one.
  * - Each item session's control and whether it takes another attempt (`#ledger/session-control.ts`):
  *   a member's from its test, an item stage's from the `StageControl` the application's decision
  *   states, the one statement of what a served item takes and shows.
@@ -64,7 +64,6 @@ import { itemSessionsOf } from "#ledger/item-sessions.ts";
 import { named } from "#ledger/laws.ts";
 import type { ledgerOf } from "#ledger/ledger.ts";
 import { moduleHeldOf } from "#ledger/module-held.ts";
-import { openPresentationsOf, partEndsOf } from "#ledger/part-ends.ts";
 import { applicationOperandRelationsOf } from "#ledger/operands.ts";
 import { resultRelationsOf } from "#ledger/results.ts";
 import { servableOf } from "#ledger/servable.ts";
@@ -218,13 +217,13 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     MemberPlace,
     NavigationMode,
     Node,
-    PartEnd,
     ResponseSnapshot,
     SectionShuffle,
     SessionControl,
     SnapshotGiven,
     Presence,
     TestBudget,
+    TestEnd,
     TestMember,
     TestMoment,
     TestPart,
@@ -258,19 +257,6 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
    * (`IndividualRef`, `#ledger/member-controls.ts`).
    */
   const { IndividualRef } = ledger.relations;
-
-  /**
-   * A sitting's parts in turn and their ends, and the sitting's end, its last part's
-   * (`#ledger/part-ends.ts`).
-   */
-  const parts = partEndsOf(ledger);
-  const { sittingEnds } = parts;
-
-  /**
-   * Each presentation made while its part was open (`#ledger/part-ends.ts`): what the linear laws
-   * read, so a presentation after its part's end is refused by "Ended part never presented" alone.
-   */
-  const openPresented = openPresentationsOf(ledger);
 
   /**
    * Each item session's control, a member's from its test and an item stage's from its stage, and
@@ -317,7 +303,6 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
         .match(TestRoot, { package: pkg, path })
         .match(TestPart, { package: pkg, path, start: first.start })
         .match(TestPart, { package: pkg, path, start: second.start })
-        .match(Node, { kind: "qti-time-limits", package: pkg, path })
         .where(r.lt(first.start, second.start))
         .find({ package: pkg, path });
     })
@@ -574,7 +559,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
         .where(
           r.le(began, at),
           r.not(TestSuspension, { child, k, stage }),
-          r.not(sittingEnds, { child, stage }),
+          r.not(TestEnd, { child, stage }),
         )
         .find({ at, began, child, k, package: pkg, path, stage });
     })
@@ -598,7 +583,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
       return r
         .match(testSnapshots, { at, child, package: pkg, path, stage })
         .match(TestVisit, { at: began, child, k, stage })
-        .match(sittingEnds, { at: end, child, k, stage })
+        .match(TestEnd, { at: end, child, k, stage })
         .where(r.le(began, at), r.le(at, end))
         .find({ at, began, child, k, package: pkg, path, stage });
     });
@@ -642,7 +627,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
         .where(
           r.ge(last, g.Type.base(began)),
           r.not(TestSuspension, { child, k, stage }),
-          r.not(sittingEnds, { child, stage }),
+          r.not(TestEnd, { child, stage }),
         )
         .find({ at: last, child, k, stage });
     })
@@ -675,7 +660,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
 
       return r
         .match(TestVisit, { at: began, child, k, stage })
-        .match(sittingEnds, { at: end, child, k, stage })
+        .match(TestEnd, { at: end, child, k, stage })
         .match(Presence, { child, during, stage })
         .where(
           r.ge(last, g.Type.base(began)),
@@ -1164,23 +1149,15 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
   );
 
   /**
-   * Each presentation of a member of a linear part of a sitting beside each presentation of the
-   * member its sitting places next in the same part (`MemberPlace`, the next one's prior its place;
-   * `TestMember.part`, both members' one part, linear): "Once the candidate moves on they are not
-   * permitted to return" (Table 5.159.4), so every presentation of a member comes before every
-   * presentation of the member after it. With "Linear in order" (each presented member's
-   * predecessor in its part presented) that is every later presentation never of a member before
-   * the earlier's: a later presentation of a member behind an earlier one's has, between the two,
-   * the member after it presented no later than the earlier one, its predecessors all presented by
-   * then. So one key probe a presentation, each way, states the law, where every earlier
-   * presentation of the sitting would be read. The sitting's places are one chain through every
-   * part, and a pair that crosses a part boundary is no pair of this relation: a part's order
-   * against the part before it is "Parts in turn" (`#ledger/part-ends.ts`), so a nonlinear part is
-   * free within itself, and a linear part's first member needs no member of the part before it.
-   * Both places and both members' part are matched before either presentation: from either
-   * presentation a judge reads its member's place by its path, the other member's by place and
-   * prior, each member's part by its document, and the other's presentations by that member's path,
-   * never the sitting's every presentation.
+   * Each presentation of a member of a sitting whose part is linear beside each presentation of the
+   * member its sitting places next (`MemberPlace`, the next one's prior its place): "Once the
+   * candidate moves on they are not permitted to return" (§2.8.2), so every presentation of a
+   * member comes before every presentation of the member after it. With "Linear in order" (each
+   * presented member's predecessor presented) that is every later presentation never of a member
+   * before the earlier's: a later presentation of a member behind an earlier one's has, between the
+   * two, the member after it presented no later than the earlier one, its predecessors all
+   * presented by then. So one key probe a presentation, each way, states the law, where every
+   * earlier presentation of the sitting would be read.
    */
   const LinearPresentations = g.derived(
     "LinearPresentations",
@@ -1253,7 +1230,6 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     TimedResponse,
     PresentTime,
     LastPresence,
-    ...parts.relations,
     ...testLaws.relations,
     ...servable.relations,
     ...modules.relations,
@@ -1263,29 +1239,6 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     ...operands.relations,
     ...graded.relations,
   ] as const;
-  /**
-   * Inside a candidate session: every response snapshot of a sitting lies inside one of its
-   * candidate sessions.
-   */
-  const testSnapshotOfItsSession = named(
-    "Test snapshot of its session",
-    contained(
-      on(TestSnapshot, "child", "stage", "package", "path", "n", "at"),
-      on(SessionSnapshot, "child", "stage", "package", "path", "n", "at"),
-    ),
-  );
-
-  /**
-   * Response in time: a timed session's response arrived, by the database's stamp, within its time
-   * and the in-flight grace past it.
-   */
-  const responseInTime = named(
-    "Response in time",
-    check("Response_in_time", TimedResponse, (t) =>
-      t.le(Num.numeric(t.arrived), Type.base(t.remaining)),
-    ),
-  );
-
   const deliveryLaws = [
     named(
       "Delivered shape",

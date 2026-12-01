@@ -10,9 +10,8 @@ import { Option } from "effect";
 import { absentValueOf, interactionsIn } from "#plate/model/interactions.ts";
 import type { Interaction } from "#plate/model/item.ts";
 import type { Showing } from "#plate/model/record.ts";
-import { nullOf } from "@qti-pie/processing/value.ts";
-import type { Value } from "@qti-pie/processing/value.ts";
-import type { Responses } from "#plate/model/values.ts";
+import { nullOf, nullRecord } from "#plate/model/values.ts";
+import type { Responses, ResponseValue } from "#plate/model/values.ts";
 import { redactStructure } from "#plate/redact/walk.ts";
 import type { RedactedFields, ResponseBinding } from "#plate/redact/walk.ts";
 import type { Accepted } from "#plate/validate/verdict.ts";
@@ -48,14 +47,14 @@ const firstBinding = (body: RedactedFields["body"]): ReadonlyMap<string, Interac
  * @param interaction The first interaction that binds it.
  * @returns The value.
  */
-const startOf = (binding: ResponseBinding, interaction: Interaction): Value =>
-  Option.getOrElse(absentValueOf(interaction), (): Value => {
+const startOf = (binding: ResponseBinding, interaction: Interaction): ResponseValue =>
+  Option.getOrElse(absentValueOf(interaction), (): ResponseValue => {
     if (binding.cardinality === "record") {
-      return Option.getOrElse(binding.defaultValue, (): Value => nullOf({ cardinality: "record" }));
+      return Option.getOrElse(binding.defaultValue, () => nullRecord);
     }
 
     return Option.getOrElse(binding.defaultValue, () =>
-      nullOf({ base: binding.baseType, cardinality: binding.cardinality }),
+      nullOf(binding.baseType, binding.cardinality),
     );
   });
 

@@ -27,10 +27,9 @@ import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
 import { interactionsIn } from "#plate/model/interactions.ts";
 import { recordOf } from "#plate/test/records.ts";
-import { nullOf, single, textValue, writeValue } from "@qti-pie/processing/value.ts";
-import type { Value } from "@qti-pie/processing/value.ts";
-import { own, singlesIn, writable } from "#plate/model/values.ts";
-import type { Responses } from "#plate/model/values.ts";
+import { format, isNullResponse, nullOf, own } from "#plate/model/values.ts";
+import { isRecordValue } from "#plate/model/record-value.ts";
+import type { Responses, ResponseValue, Value } from "#plate/model/values.ts";
 import { redact } from "#plate/redact.ts";
 import type { Redacted } from "#plate/redact/walk.ts";
 import { sameResponse } from "#plate/held.ts";
@@ -62,7 +61,11 @@ const atDefault: Start = { kind: "default" };
  * The value an End Attempt's response starts at whatever its default: `false`, the response's
  * value until the candidate ends the attempt with it (information model 2.4.5).
  */
-const endAttemptStart: Value = single("boolean", false);
+const endAttemptStart: Value = {
+  baseType: "boolean",
+  cardinality: "single",
+  values: [{ baseType: "boolean", value: false }],
+};
 
 /**
  * Open an item, failing the test where `admitted` does not accept it.
@@ -141,23 +144,20 @@ const secretsOf = (accepted: Accepted): readonly string[] => {
   const declarations = [...accepted.item.responses.values()];
   const defaults = new Set(
     declarations.flatMap((declaration) =>
-      Option.toArray(declaration.defaultValue).flatMap((value) => singlesIn(value).map(writeValue)),
+      Option.toArray(declaration.defaultValue).flatMap((value) => value.values.map(format)),
     ),
   );
 
   return declarations
     .flatMap((declaration) => [
-      ...Option.toArray(declaration.correct).flatMap(singlesIn),
+      ...Option.toArray(declaration.correct).flatMap((value) => value.values),
       ...Option.match(declaration.mapping, {
         onNone: () => [],
-        onSome: (mapping) =>
-          mapping.entries.flatMap((entry) =>
-            entry.key.kind === "single" ? writable(entry.key) : [],
-          ),
+        onSome: (mapping) => mapping.entries.map((entry) => entry.key),
       }),
     ])
-    .filter((member) => member.base !== "identifier" && member.base !== "directedPair")
-    .map(writeValue)
+    .filter((single) => single.baseType !== "identifier" && single.baseType !== "directedPair")
+    .map(format)
     .filter((secret) => !defaults.has(secret));
 };
 
@@ -169,7 +169,7 @@ const secretsOf = (accepted: Accepted): readonly string[] => {
  * @param where The item, for the failure message.
  * @returns The value.
  */
-const startedAt = (started: Responses, response: string, where: string): Value =>
+const startedAt = (started: Responses, response: string, where: string): ResponseValue =>
   (Object.hasOwn(started, response) ? started[response] : undefined) ??
   assert.fail(`${where}: the start holds no ${response}`);
 
@@ -209,15 +209,20 @@ const holdsStart = (
     const value = startedAt(started, response, where);
     const expected = start.kind === "default" ? declared : start.holds;
 
-    assert.notStrictEqual(value.kind, "record", `${where}: ${response} starts as a record`);
-    assert.isTrue(
-      sameResponse(value, expected),
-      `${where}: ${response} starts at ${JSON.stringify(singlesIn(value).map(writeValue))}, not ${JSON.stringify(singlesIn(expected).map(writeValue))}`,
-    );
+    assert.isFalse(isRecordValue(value), `${where}: ${response} starts as a record`);
+
+    if (!isRecordValue(value)) {
+      assert.isTrue(
+        sameResponse(value, expected),
+        `${where}: ${response} starts at ${JSON.stringify(value.values.map(format))}, not ${JSON.stringify(expected.values.map(format))}`,
+      );
+    }
   }
 
   const startedTexts = new Set(
-    Object.values(started).flatMap((value) => singlesIn(value).map(writeValue)),
+    Object.values(started).flatMap((value) =>
+      isRecordValue(value) ? [] : value.values.map(format),
+    ),
   );
   const json = jsonOf(redacted);
 
@@ -247,7 +252,7 @@ const declaredStarts = (accepted: Accepted): ReadonlyMap<string, Start> =>
               declaredStart(
                 accepted,
                 declaration.identifier,
-                nullOf({ base: declaration.baseType, cardinality: declaration.cardinality }),
+                nullOf(declaration.baseType, declaration.cardinality),
               ),
             ] as const,
           ]
@@ -296,7 +301,13 @@ describe("a fresh attempt's start", () => {
 
         assert.deepStrictEqual(
           startingResponses(accepted, feedbackHidden),
-          { RESPONSE: single("float", 0.75) },
+          {
+            RESPONSE: {
+              baseType: "float",
+              cardinality: "single",
+              values: [{ baseType: "float", value: 0.75 }],
+            },
+          },
           "slider-float starts at its default",
         );
       }),
@@ -309,17 +320,18 @@ describe("a fresh attempt's start", () => {
       const started = startedAt(startingResponses(accepted, feedbackHidden), "RESPONSE", location);
       const restored = restore(
         accepted,
-        recordOf({
-          attempt: "submitted",
-          responses: { RESPONSE: nullOf({ base: "string", cardinality: "single" }) },
-        }),
+        recordOf({ attempt: "submitted", responses: { RESPONSE: nullOf("string", "single") } }),
       );
       const shown = Option.getOrElse(own(restored.values, "RESPONSE"), () =>
         assert.fail("the record holds no RESPONSE"),
       );
 
-      assert.deepStrictEqual(started, textValue("string", "six"));
-      assert.strictEqual(shown.kind, "null");
+      assert.deepStrictEqual(started, {
+        baseType: "string",
+        cardinality: "single",
+        values: [{ baseType: "string", value: "six" }],
+      });
+      assert.isTrue(isNullResponse(shown));
     }),
   );
 });

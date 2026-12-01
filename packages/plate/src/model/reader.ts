@@ -9,8 +9,7 @@
  *
  * @module
  */
-import type { LexicalRead, Null, Single } from "@qti-pie/processing/value.ts";
-import type { Option } from "effect";
+import type { Option, Result } from "effect";
 import type { SourceAttribute, SourceElement } from "#plate/document/source.ts";
 import {
   attributeOf,
@@ -42,6 +41,7 @@ import {
   xsInt,
 } from "#plate/model/attributes.ts";
 import type { ModelWalk } from "#plate/model/attributes.ts";
+import type { InvalidValue } from "#plate/model/values.ts";
 
 /**
  * A reader of `#plate/model/attributes.ts` with its model walk bound: the same arguments but the
@@ -111,13 +111,13 @@ export interface AttributeReaders {
   readonly requiredValue: Bound<typeof requiredValue>;
   readonly textOf: typeof textOf;
   /**
-   * Read a lexical read of the admitted document's text, as `typed` does.
+   * Read a value parse of the admitted document's text, as `typed` does.
    *
    * @param path The path of the element or attribute that holds the value.
-   * @param read The read.
-   * @returns The value read; a refused read throws `InadmissibleDocument`.
+   * @param parsed The parse.
+   * @returns The parsed value; a failed parse throws `InadmissibleDocument`.
    */
-  readonly typed: (path: string, read: LexicalRead) => Null | Single;
+  readonly typed: <A>(path: string, parsed: Result.Result<A, InvalidValue>) => A;
   readonly valueOf: typeof valueOf;
   readonly xsBoolean: Bound<typeof xsBoolean>;
   readonly xsBooleanOf: typeof xsBooleanOf;
@@ -153,7 +153,7 @@ export const readersOf = (walk: ModelWalk): AttributeReaders => ({
   requiredChild: (element, local) => requiredChild(walk, element, local),
   requiredValue: (element, name) => requiredValue(walk, element, name),
   textOf,
-  typed: (path, read) => typed(walk, path, read),
+  typed: (path, parsed) => typed(walk, path, parsed),
   valueOf,
   xsBoolean: (element, name, absent) => xsBoolean(walk, element, name, absent),
   xsBooleanOf,

@@ -87,16 +87,7 @@ export const ledgerLaws = {
   },
   "End of a visit": {
     source:
-      "src/sittings.ts PartEnd: the end of a sitting's test part, 'the candidate's move on out of it, its submission, or the delivery engine's close', ends a candidate session of it",
-  },
-  "Ended part never presented": {
-    source: `${info}#DataCharacteristic_ItemBody (§5.79: in the closed or review state 'the interactions must be disabled so as to prevent the candidate from setting or updating the values of the associated response variables'; §7.19.3, allow-review false: 'the candidate can not review the qti-item-body or their responses once they have submitted their last attempt'): every presentation of a member of a part, the item session entering the interacting state, comes before its part's end (src/part-ends.ts PartPresentation)`,
-  },
-  "Ended part never saved": {
-    source: `${info}#DataCharacteristic_ItemBody (§5.79: in the closed state 'the interactions must be disabled so as to prevent the candidate from setting or updating the values of the associated response variables'): every response snapshot of a member of a part is at or before its part's end, the close's own attempt stamped with it (src/part-ends.ts PartSnapshot)`,
-  },
-  "Ends in turn": {
-    source: `${info}#DataCharacteristic_Ordering (§5.98: 'The sequence starts with the first item of the first section of the first test part and continues through to the last item of the last section of the last test part. This sequence is constant throughout the test.'): a part's end has the end of the part before it, a forced end writing every remaining part's at one instant (src/part-ends.ts EndedPrior)`,
+      "src/sittings.ts TestEnd: the end of a sitting, 'the candidate's submission or the delivery engine's close at the deadline', ends a candidate session of it",
   },
   "Ended on a read": {
     source:
@@ -127,7 +118,7 @@ export const ledgerLaws = {
   },
   "Final after the end": {
     source:
-      "src/sittings.ts SittingFinal: 'A sitting whose outcomes are final', stored once its sitting has ended (src/part-ends.ts SittingEnd, its last part's PartEnd)",
+      "src/sittings.ts SittingFinal: 'A sitting whose outcomes are final', stored once its sitting has ended (TestEnd)",
   },
   "Final instant": {
     source:
@@ -187,10 +178,10 @@ export const ledgerLaws = {
     source: `${info}#Enumerated_BaseTypeEnum (§8.14, BaseTypeEnum: 'pair' - 'The association is undirected so (A,B) and (B,A) are equivalent'): 'pair its two identifiers in code-point order, least and greatest, so the two orders of one pair are one value' (src/scalars.ts QtiValue)`,
   },
   "Linear in order": {
-    source: `${info}#DataCharacteristic_TestPart.Attr_navigation-mode (Table 5.159.4: 'A testPart in linear mode restricts the candidate to attempt each item in turn'): in a linear part every member before a presented member was presented, so presentations run in member order from the first, a skip being a presentation submitted with no response (Table 7.19.6); member order is the sitting's (src/sittings.ts MemberPlace): TestMember's place, but among a shuffling section's members their sitting's ranks (§5.98.1, ShuffleRank), sound while a delivered test holds no qti-selection, qti-pre-condition or qti-branch-rule and shuffles only sections of item refs none of which is fixed (src/delivery.ts undeliveredKinds; §5.159.7, §5.23, §5.98) (src/test-laws.ts LinearPreceding: each presented member's predecessor presented where both are of one linear part, which is every member of its part before it in turn)`,
+    source: `${info}#DataCharacteristic_TestPart.Attr_navigation-mode (Table 5.159.4: 'A testPart in linear mode restricts the candidate to attempt each item in turn'): in a linear part every member before a presented member was presented, so presentations run in member order from the first, a skip being a presentation submitted with no response (Table 7.19.6); member order is the sitting's (src/sittings.ts MemberPlace): TestMember's place, but among a shuffling section's members their sitting's ranks (§5.98.1, ShuffleRank), sound while a delivered test holds no qti-selection, qti-pre-condition or qti-branch-rule and shuffles only sections of item refs none of which is fixed (src/delivery.ts undeliveredKinds; §2.8.3, §5.23, §5.98) (src/test-laws.ts LinearPreceding: each presented member's predecessor in its part presented, which is every member before it in turn)`,
   },
   "Linear never back": {
-    source: `${info}#DataCharacteristic_TestPart.Attr_navigation-mode (Table 5.159.4: 'Once the candidate moves on they are not permitted to return'): a linear part's later presentation is never of a member before the earlier's in its sitting's order, stated with Linear in order as every presentation of a member before every presentation of the member its sitting places next in the same linear part (src/sittings.ts MemberPlace; src/delivery.ts LinearPresentations)`,
+    source: `${info}#Main2p8p2 (§2.8.2: 'Once the candidate moves on they are not permitted to return'): a linear part's later presentation is never of a member before the earlier's in its sitting's order, stated with Linear in order as every presentation of a member before every presentation of the member its sitting places next (src/sittings.ts MemberPlace; src/delivery.ts LinearPresentations)`,
   },
   "Marks of a processed attempt": {
     source: "src/ledger.ts AttemptMark: a mark is of a processed attempt",
@@ -253,8 +244,8 @@ export const ledgerLaws = {
     source:
       "src/ledger.ts ApplicationDemand: one demand per application and attempt, its key the attempt's and the operator's place (`start`): a run demands an application it reached once, and a later run never again once it is evaluated",
   },
-  "One end a part": {
-    source: `${info}#DataCharacteristic_TestPart.Attr_submission-mode (Table 5.159.5: 'all submitted together at the end of the testPart'): 'PartEnd is a part's end', one a part of a sitting (src/sittings.ts)`,
+  "One end a sitting": {
+    source: `${info}#DataCharacteristic_TestPart.Attr_submission-mode (Table 5.159.5: 'all submitted together at the end'): 'TestEnd is that end', one a sitting (src/sittings.ts)`,
   },
   "One end duration a session": {
     source:
@@ -425,9 +416,6 @@ export const ledgerLaws = {
     source:
       "src/registry/levels.ts RubricGrader: 'The `rubric-score` grader each item configures, by its natural key, its document and the `id` of the scorer rubric block its applications name': one grader a rubric group, however many applications name it and however many assemblies place its document",
   },
-  "Run after the end": {
-    source: `${info}#DataCharacteristic_OutcomeProcessing (§5.102: 'The values of the test's outcome variables are always reset to their defaults prior to carrying out the instructions'): a test's outcome processing runs once its sitting has ended (src/part-ends.ts SittingEnd), the value its run after every submission would leave while a delivered test holds no test feedback, qti-pre-condition or qti-branch-rule that reads one mid-test (docs/spec-readings.md outcome-once-at-sitting-end)`,
-  },
   "Run instant": {
     source:
       "src/ledger.ts TestOutcomeRun: 'one run, by its sitting and its instant, a clock whose child is the sitting, stamped by the insert that adds it'",
@@ -494,7 +482,7 @@ export const ledgerLaws = {
       "src/ledger.ts SubmittedSave: 'the instant of the save, of the attempt's own item session, whose values are the attempt's responses' (a snapshot of kind save)",
   },
   "Submitted together": {
-    source: `${info}#DataCharacteristic_TestPart.Attr_submission-mode (Table 5.159.5: 'simultaneous ... all submitted together at the end of the testPart'): a simultaneous part's attempts exist only with that part's end (PartEnd), and its end submits every member of it the candidate was shown (src/test-laws.ts)`,
+    source: `${info}#DataCharacteristic_TestPart.Attr_submission-mode (Table 5.159.5: 'simultaneous ... all submitted together at the end'): a simultaneous part's attempts exist only with its sitting's end, and its end submits every member the candidate was shown (src/test-laws.ts)`,
   },
   "Suspended in time": {
     source: `${info}#DerivedCharacteristic_TimeLimits.Attr_max-time (Table 7.40: 'This is the maximum duration, in seconds, allocated to the test'): a suspended candidate session of a timed sitting whose test allows no late submission ran, up to its last sign of presence, within the time it began with (src/delivery.ts SuspensionInTime)`,
@@ -513,7 +501,7 @@ export const ledgerLaws = {
   },
   "Unfinal ended": {
     source:
-      "src/results.ts AwaitingEvaluation: 'Each sitting awaiting evaluation: ended (`SittingEnd`) with no SittingFinal row', each an ended sitting that holds an attempt not final",
+      "src/results.ts AwaitingEvaluation: 'Each sitting awaiting evaluation: ended (`TestEnd`) with no SittingFinal row', each an ended sitting that holds an attempt not final",
   },
   "Unscored a processed attempt": {
     source:

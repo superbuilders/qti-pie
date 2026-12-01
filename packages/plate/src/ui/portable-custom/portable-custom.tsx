@@ -63,8 +63,8 @@
 import { Result } from "effect";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { nullOf } from "@qti-pie/processing/value.ts";
-import type { Value } from "@qti-pie/processing/value.ts";
+import { nullOf, nullRecord } from "#plate/model/values.ts";
+import type { ResponseValue } from "#plate/model/values.ts";
 import { toPciJson } from "#plate/pci/json.ts";
 import type { PciJsonRefused } from "#plate/pci/json.ts";
 import { flag } from "#plate/ui/attributes.ts";
@@ -144,14 +144,10 @@ const templateSelector = ':scope > [data-slot="plate-portable-custom-template"]'
  * Give the NULL value of a PCI's response, of its declaration's type.
  *
  * @param declared The response's declaration.
- * @returns NULL of the declared type.
+ * @returns NULL: the NULL record, or no values.
  */
-const nullOfDeclared = (declared: PciDeclared): Value =>
-  nullOf(
-    declared.cardinality === "record"
-      ? { cardinality: "record" }
-      : { base: declared.baseType, cardinality: declared.cardinality },
-  );
+const nullOfDeclared = (declared: PciDeclared): ResponseValue =>
+  declared.cardinality === "record" ? nullRecord : nullOf(declared.baseType, declared.cardinality);
 
 /**
  * Give the text of the elements an `aria-labelledby` names, in order, as one line.
@@ -227,8 +223,8 @@ export const PortableCustom = (props: PortableCustomProps) => {
    *
    * @param read The value, or why the JSON does not fit.
    */
-  const respond = useEffectEvent((read: Result.Result<Value, PciJsonRefused>) => {
-    const next = Result.getOrElse(read, (): Value => nullOfDeclared(posted));
+  const respond = useEffectEvent((read: Result.Result<ResponseValue, PciJsonRefused>) => {
+    const next = Result.getOrElse(read, (): ResponseValue => nullOfDeclared(posted));
 
     if (!sameResponse(next, value)) {
       set(next);

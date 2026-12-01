@@ -63,24 +63,16 @@
  */
 import { regex } from "arkregex";
 import { Option, Result, Schema } from "effect";
-import {
-  restore,
-  shownResponses,
-  singlesIn,
-  solution,
-  startingResponses,
-  writable,
-} from "@qti-pie/plate";
+import { format, restore, shownResponses, solution, startingResponses } from "@qti-pie/plate";
 import type {
   Accepted,
   AcceptedStimulus,
   Configuration,
   HostFacts,
   ItemRecord,
+  ResponseValue,
   Responses,
 } from "@qti-pie/plate";
-import { nullOf, valueTypeOf, writeValue } from "@qti-pie/processing/value.ts";
-import type { Value, Writable } from "@qti-pie/processing/value.ts";
 import { PostedResponses } from "@qti-pie/plate/codec";
 import { recordOf } from "@qti-pie/plate/test/records";
 import type { Graded, ItemProps, Reveals } from "@qti-pie/plate/ui";
@@ -148,10 +140,10 @@ export interface SourceItem {
  */
 export interface DrawnResponse {
   readonly class: ResponseClass;
-  readonly correct: Value;
+  readonly correct: ResponseValue;
   readonly identifier: string;
-  readonly start: Value;
-  readonly value: Value;
+  readonly start: ResponseValue;
+  readonly value: ResponseValue;
 }
 
 /**
@@ -190,13 +182,24 @@ export interface Seen {
 export const instance = "suite";
 
 /**
+ * Give NULL of a response's type, as a response with no correct response is drawn.
+ *
+ * @param start The value the response starts at, of its declared type.
+ * @returns NULL of that type.
+ */
+const nullOf = (start: ResponseValue): ResponseValue =>
+  start.cardinality === "record"
+    ? { cardinality: "record", fields: [] }
+    : { baseType: start.baseType, cardinality: start.cardinality, values: [] };
+
+/**
  * Give the value a set of responses holds for one, read from its own keys alone.
  *
  * @param responses The responses.
  * @param identifier The response.
  * @returns Its value, none where they hold none.
  */
-const valueIn = (responses: Responses, identifier: string): Option.Option<Value> =>
+const valueIn = (responses: Responses, identifier: string): Option.Option<ResponseValue> =>
   Object.hasOwn(responses, identifier)
     ? Option.fromUndefinedOr(responses[identifier])
     : Option.none();
@@ -230,7 +233,7 @@ const noticedOf = (item: SourceItem): readonly string[] => [
  * One response the page shows, with what the suite draws it from: its identifier, its correct
  * response, the identifiers its interaction offers, and the value it starts at.
  */
-type StartedDrawable = Drawable & { readonly start: Value };
+type StartedDrawable = Drawable & { readonly start: ResponseValue };
 
 /**
  * Give the responses a showing shows, by identifier: in solution the correct ones; under `given`
@@ -246,7 +249,7 @@ const valuesShown = (
   item: SourceItem,
   showing: Showing,
   drawables: readonly StartedDrawable[],
-): Option.Option<Readonly<Record<string, Value>>> => {
+): Option.Option<Readonly<Record<string, ResponseValue>>> => {
   if (showing.mode === "solution") {
     return Option.some(
       Object.fromEntries(drawables.map((each) => [each.identifier, each.correct])),
@@ -287,7 +290,10 @@ const revealed = {
  * @param values The responses drawn, by identifier, a record response's a record.
  * @returns The record.
  */
-const attempted = (before: ItemRecord, values: Readonly<Record<string, Value>>): ItemRecord => {
+const attempted = (
+  before: ItemRecord,
+  values: Readonly<Record<string, ResponseValue>>,
+): ItemRecord => {
   const entries = Object.entries(values);
 
   return {
@@ -297,7 +303,7 @@ const attempted = (before: ItemRecord, values: Readonly<Record<string, Value>>):
       ...before.records,
       ...Object.fromEntries(
         entries.flatMap(([identifier, value]) =>
-          value.kind === "record" ? [[identifier, value] as const] : [],
+          value.cardinality === "record" ? [[identifier, value] as const] : [],
         ),
       ),
     },
@@ -305,7 +311,7 @@ const attempted = (before: ItemRecord, values: Readonly<Record<string, Value>>):
       ...before.responses,
       ...Object.fromEntries(
         entries.flatMap(([identifier, value]) =>
-          value.kind === "record" ? [] : [[identifier, value] as const],
+          value.cardinality === "record" ? [] : [[identifier, value] as const],
         ),
       ),
     },
@@ -339,7 +345,7 @@ export const see = (
       outcomes: Object.fromEntries(
         Array.from(accepted.item.outcomes, ([identifier, declared]) => [
           identifier,
-          nullOf({ base: declared.baseType, cardinality: declared.cardinality }),
+          { baseType: declared.baseType, cardinality: declared.cardinality, values: [] },
         ]),
       ),
     }),
@@ -354,7 +360,7 @@ export const see = (
   const drawables = shownResponses(accepted, shownBy).flatMap((identifier) =>
     Option.toArray(
       Option.map(valueIn(start, identifier), (started): StartedDrawable => ({
-        correct: Option.getOrElse(valueIn(correct, identifier), () => nullOf(valueTypeOf(started))),
+        correct: Option.getOrElse(valueIn(correct, identifier), () => nullOf(started)),
         identifier,
         offered: item.offered.get(identifier) ?? [],
         start: started,
@@ -366,9 +372,7 @@ export const see = (
     onNone: (): readonly DrawnResponse[] => [],
     onSome: (values) =>
       drawables.map((each): DrawnResponse => {
-        const value = Option.getOrElse(valueIn(values, each.identifier), () =>
-          nullOf(valueTypeOf(each.start)),
-        );
+        const value = Option.getOrElse(valueIn(values, each.identifier), () => nullOf(each.start));
 
         return {
           class: classOf(value, each.correct),
@@ -523,55 +527,19 @@ const marksAllowed = (
 };
 
 /**
- * Write singles in their lexical forms, processing's `writeValue`.
- *
- * @param members The singles, each one plate writes (`singlesIn`, `writable`).
- * @returns Their texts, in order.
- */
-const lexicalOf = (members: readonly Writable[]): readonly string[] => members.map(writeValue);
-
-/**
- * Write a value's type: its cardinality, then its base type but for a record.
- *
- * @param value The value.
- * @returns Its type's text.
- */
-const typeText = (value: Value): string => {
-  const type = valueTypeOf(value);
-
-  return type.cardinality === "record" ? "record" : `${type.cardinality} ${type.base}`;
-};
-
-/**
- * Give a response's declaration as an island's props name it: its identifier, cardinality and, but
- * for a record, base type.
- *
- * @param identifier The response.
- * @param start The value it starts at, of its declared type.
- * @returns The declaration.
- */
-const declaredOf = (identifier: string, start: Value) => {
-  const type = valueTypeOf(start);
-
-  return type.cardinality === "record"
-    ? { cardinality: type.cardinality, identifier }
-    : { baseType: type.base, cardinality: type.cardinality, identifier };
-};
-
-/**
- * Write a value as the form carries it, so two values compare by their text: its type and values
- * in order, each by its lexical form, or a record's fields in name order.
+ * Write a value as the form carries it, so two values compare by their text: its cardinality, base
+ * type and values in order, each by its lexical form, or a record's fields in name order.
  *
  * @param value The value.
  * @returns Its text.
  */
-const carriedText = (value: Value): string =>
-  value.kind === "record"
+const carriedText = (value: ResponseValue): string =>
+  value.cardinality === "record"
     ? `record ${value.fields
-        .flatMap((field) => lexicalOf(writable(field.value)).map((text) => `${field.name}=${text}`))
+        .map((field) => `${field.identifier}=${format(field.value)}`)
         .toSorted()
         .join(",")}`
-    : `${typeText(value)} ${lexicalOf(singlesIn(value)).join(",")}`;
+    : `${value.cardinality} ${value.baseType} ${value.values.map(format).join(",")}`;
 
 /**
  * Write a value for a failure message.
@@ -579,10 +547,10 @@ const carriedText = (value: Value): string =>
  * @param value The value.
  * @returns Its lexical form.
  */
-const shownValue = (value: Value): string =>
-  value.kind === "record"
-    ? `{${value.fields.flatMap((field) => lexicalOf(writable(field.value)).map((text) => `${field.name}: ${text}`)).join(", ")}}`
-    : `${typeText(value)} [${lexicalOf(singlesIn(value)).join(", ")}]`;
+const shownValue = (value: ResponseValue): string =>
+  value.cardinality === "record"
+    ? `{${value.fields.map((field) => `${field.identifier}: ${format(field.value)}`).join(", ")}}`
+    : `${value.cardinality} ${value.baseType} [${value.values.map(format).join(", ")}]`;
 
 /**
  * Count the values a response holds, as M3 bounds the marks drawn on it: a record's none, since
@@ -591,7 +559,8 @@ const shownValue = (value: Value): string =>
  * @param value The response.
  * @returns How many values it holds.
  */
-const valuesHeld = (value: Value): number => singlesIn(value).length;
+const valuesHeld = (value: ResponseValue): number =>
+  value.cardinality === "record" ? 0 : value.values.length;
 
 /**
  * The marks a review draws on an answer, by the responses whose values bound how many of them a
@@ -800,7 +769,11 @@ export const rules: Readonly<Record<RuleName, Rule>> = {
       }
 
       const names = seen.drawn.map(({ identifier, start }) =>
-        JSON.stringify(declaredOf(identifier, start)),
+        JSON.stringify(
+          start.cardinality === "record"
+            ? { cardinality: start.cardinality, identifier }
+            : { baseType: start.baseType, cardinality: start.cardinality, identifier },
+        ),
       );
 
       return pagesOf(seen).flatMap((page) => [

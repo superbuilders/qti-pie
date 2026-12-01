@@ -5,8 +5,7 @@
  *
  * @module
  */
-import { readValue } from "@qti-pie/processing/value.ts";
-import { trimXmlSpace } from "#plate/model/values.ts";
+import { parseLexical, trimXmlSpace } from "#plate/model/values.ts";
 
 /**
  * An integer attribute that may name a variable: a `literal`, an exact integer at any size (reading
@@ -35,9 +34,9 @@ export type IntegerOrRef =
  */
 export const integerOrRefOf = (written: string): IntegerOrRef => {
   const lexical = trimXmlSpace(written);
-  const read = readValue("integer", lexical);
+  const parsed = parseLexical("integer", lexical);
 
-  return read.kind === "read" && read.value.kind === "single" && read.value.base === "integer"
-    ? { _tag: "literal", value: read.value.value }
+  return parsed._tag === "Success" && parsed.success.baseType === "integer"
+    ? { _tag: "literal", value: parsed.success.value }
     : { _tag: "ref", identifier: lexical };
 };
