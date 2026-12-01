@@ -2780,8 +2780,8 @@ const shownSituationsOf = (expected: ShownExpected) => {
  * test runtime's own programs (the graded `present`, `saveTestItem`), its outcome held to the rule,
  * a refused save to name "Shown before saved" and to leave the essay with no save; then the end,
  * graded in its write (the graded calls' `endPart`), and each member's attempts, their statuses,
- * the sitting's finality and whether it awaits evaluation (`AwaitingEvaluation`, held equal to the
- * `UnsettledSitting` it replaces) held to the rule.
+ * the sitting's finality and whether it awaits evaluation (`AwaitingEvaluation`, held to the
+ * complement of `SettledSitting` on the ended sitting) held to the rule.
  *
  * @param c - The case.
  * @param child - The run's fresh child.
@@ -2873,8 +2873,8 @@ const holdShown = (c: ShownCase, child: string, note: (situation: ShownSituation
       (rows) => Arr.fromIterable(rows).some((row) => row.stage === sitting.stage),
     );
     const unsettledNow = Effect.map(
-      db.workload.unsettledSittingsOf.once({ facts: {}, params: { child } }),
-      (rows) => Arr.fromIterable(rows).some((row) => row.stage === sitting.stage),
+      db.workload.settledSittingsOf.once({ facts: {}, params: { child } }),
+      (rows) => !Arr.fromIterable(rows).some((row) => row.stage === sitting.stage),
     );
     assert.isFalse(yield* awaitingNow, `${c.name}: an open sitting awaits no evaluation`);
 
@@ -2939,7 +2939,7 @@ const holdShown = (c: ShownCase, child: string, note: (situation: ShownSituation
     assert.strictEqual(
       awaiting,
       yield* unsettledNow,
-      `${c.name}: an ended sitting awaits evaluation exactly where it holds an attempt not final (UnsettledSitting), the definition AwaitingEvaluation replaces`,
+      `${c.name}: an ended sitting awaits evaluation exactly where it is not settled (SettledSitting: ended, no attempt not final)`,
     );
   });
 
@@ -7234,6 +7234,73 @@ describe.skipIf(Option.isNone(lease))(
                 ),
               );
               yield* Effect.log(`the shown members held over ${String(exhausted.cases)} cases`);
+            }).pipe(Effect.orDie),
+        );
+
+        it.effect(
+          'refuses an end that leaves its sitting settled with no SittingFinal row, naming "Unfinal ended" alone, and stores the graded end\'s',
+          () =>
+            Effect.gen(function* holdUnfinalEnd() {
+              yield* Effect.scoped(published);
+
+              const { suite } = yield* SuiteLogin;
+              const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
+              const programs = programsOfPackage(yield* suiteRead);
+              const sitting = { child: "user_ledgerunfinal", stage: toSittingKey(1n) };
+              const taken = yield* db.workload.takeSitting.once({
+                facts: {},
+                params: { ...sitting, package: PACKAGE, path: SHOWN_TEST, seed: DECISION },
+              });
+              assert.strictEqual(taken._tag, "accepted", "the sitting, as the take writes it");
+              const entered = yield* db.workload.startTest.once({
+                facts: {},
+                params: { ...sitting, item: MEMBER },
+              });
+              assert.strictEqual(entered._tag, "accepted", "the entry");
+
+              const call = { ...sitting, part: "part" };
+              const read = Effect.flatMap(
+                db.workload.endInputs.once({ facts: {}, params: call }),
+                (rows) =>
+                  Option.match(Arr.head(Arr.fromIterable(rows)), {
+                    onNone: () => Effect.die("no sitting of user_ledgerunfinal"),
+                    onSome: (row) => Effect.succeed(Option.some(row)),
+                  }),
+              );
+              const unfinal = yield* Effect.flip(
+                endPartGraded(
+                  {
+                    read,
+                    write: (params) =>
+                      db.workload.endPartUnfinal.once({
+                        facts: {},
+                        params: { ...call, ...params, next: [] },
+                      }),
+                  },
+                  programs,
+                ),
+              );
+              assert.isTrue(
+                unfinal._tag === "refused" && refusedAlone(unfinal.refused, "Unfinal ended"),
+                `the end with no final stratum: ${Formatter.format(unfinal)}`,
+              );
+
+              const ended = yield* endPartGraded(
+                {
+                  read,
+                  write: (params) =>
+                    db.workload.endPartGraded.once({
+                      facts: {},
+                      params: { ...call, ...params, next: [] },
+                    }),
+                },
+                programs,
+              );
+              assert.strictEqual(
+                ended._tag,
+                "accepted",
+                "the graded end, its final stratum with it",
+              );
             }).pipe(Effect.orDie),
         );
 

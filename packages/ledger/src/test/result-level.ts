@@ -40,6 +40,7 @@ import {
 import {
   answerGradedOf,
   endPartGradedOf,
+  endPartStrataOf,
   evaluationGradedOf,
   gradeWrites,
   itemAnswerGradedOf,
@@ -114,6 +115,7 @@ const {
   ProcessedAttempt,
   ResponseSnapshot,
   RubricGrader,
+  SettledSitting,
   SittingFinal,
   SnapshotMultiple,
   SnapshotSingle,
@@ -125,7 +127,6 @@ const {
   TestSession,
   TestVisit,
   UnendedSitting,
-  UnsettledSitting,
 } = ResultLevel.relations;
 
 /**
@@ -706,14 +707,14 @@ const awaitingEvaluationsOf = g.query(ResultLevel).rule((r) => {
 });
 
 /**
- * The child's sittings that hold an attempt not final (`UnsettledSitting`), each by its stage: the
- * derivation "Unfinal ended" reads, which {@link awaitingEvaluationsOf} is held equal to on every
- * ended sitting.
+ * The child's settled sittings (`SettledSitting`), each by its stage: ended with no attempt not
+ * final, the derivation SittingFinal is held to both ways, so an ended sitting awaits evaluation
+ * ({@link awaitingEvaluationsOf}) exactly where it is not here.
  */
-const unsettledSittingsOf = g.query(ResultLevel).rule((r) => {
-  const { stage } = g.v(UnsettledSitting, "unsettled");
+const settledSittingsOf = g.query(ResultLevel).rule((r) => {
+  const { stage } = g.v(SettledSitting, "settled");
 
-  return r.match(UnsettledSitting, { child: r.param("child", LearnerId), stage }).find({ stage });
+  return r.match(SettledSitting, { child: r.param("child", LearnerId), stage }).find({ stage });
 });
 
 /**
@@ -795,6 +796,13 @@ const answerInputs = g.clocked(answerInputsOf(ResultLevel), { readAt: "micros" }
 const endPartGraded = endPartGradedOf(ResultLevel).bind({ sittings: namedSitting });
 
 /**
+ * The graded end without its final stratum (`endPartStrataOf`): a sitting it leaves settled holds
+ * no SittingFinal row, the write "Unfinal ended" refuses, which the suite plants as that law's
+ * kill.
+ */
+const endPartUnfinal = endPartStrataOf(ResultLevel).bind({ sittings: namedSitting });
+
+/**
  * A presentation's write, graded: the presentation of the member the call names and the ends of
  * every part it leaves, over the sitting the call names.
  */
@@ -869,6 +877,7 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
       durationsOf,
       endInputs,
       endPartGraded,
+      endPartUnfinal,
       evaluationGraded: evaluationGradedOf(ResultLevel).bind({ sittings: namedSitting }),
       evaluationInputs: evaluationInputsOf(ResultLevel),
       finalsOf,
@@ -893,6 +902,7 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
       servedItemOf,
       servedTestOf,
       sessionsOf,
+      settledSittingsOf,
       snapshotMultiplesOf,
       snapshotSinglesOf,
       stageFacts,
@@ -906,7 +916,6 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
       takeSitting,
       testOutcomeSinglesOf,
       testRunsOf,
-      unsettledSittingsOf,
       windowsOf,
     }),
     presenceWorkload,

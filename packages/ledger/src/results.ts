@@ -90,11 +90,10 @@ export const pendingApplicationsOf = (ledger: LedgerLevel) => {
  * - **SettledSitting** `(child, stage)`: each sitting that has ended with no attempt pending,
  *   derived.
  * - The laws of the ledger's stored **SittingFinal** `(child, stage, at)` (`#sittings.ts`), keyed by
- *   `(child, stage)` too, the same sittings as SettledSitting, `at` its insert's stamp; its laws
- *   hold it to SettledSitting both ways, each one negation deep, as grizzle states a law (a law
- *   over SettledSitting itself, a negation of a negation, is an UnsupportedLawFamily): every final
- *   sitting has ended and holds no attempt not final (`UnsettledFinal` empty), and every ended
- *   sitting with no row holds one (`AwaitingEvaluation` ⊆ `UnsettledSitting`).
+ *   `(child, stage)` too, the same sittings as SettledSitting, `at` its insert's stamp: its laws
+ *   hold it to SettledSitting both ways, each a containment of one in the other ("Final settled",
+ *   "Unfinal ended"), grizzle reading a law over a negation that negates in turn (grizzle
+ *   834b1f78).
  * - **AwaitingEvaluation** `(child, stage)`: each sitting awaiting evaluation, ended (`SittingEnd`)
  *   and not final (no `SittingFinal`), the one statement of it every screen reads.
  * - **TestRunInForce** `(child, stage) → at`: each sitting's outcome processing run in force.
@@ -219,40 +218,14 @@ export const resultRelationsOf = (
   );
 
   /**
-   * Each sitting that holds an attempt not final, unprocessed or unscored, by the sitting.
-   */
-  const unsettledSittings = g.query(ledger).rule((r) => {
-    const { child, stage } = g.v(unprocessedAttempts, "unsettledUnprocessed");
-
-    return r.match(unprocessedAttempts, { child, stage }).find({ child, stage });
-  });
-
-  /**
-   * Each final sitting that holds an attempt not final, `settled` false: none may stand ("Final
-   * settled"). With SittingFinal ⊆ SittingEnd, it states SittingFinal ⊆ {@link SettledSitting} one
-   * negation deep, as grizzle states a law.
-   */
-  const UnsettledFinal = g.derived(
-    "UnsettledFinal",
-    g.query(ledger).rule((r) => {
-      const { child, stage } = g.v(SittingFinal, "unsettledFinal");
-
-      return r
-        .match(SittingFinal, { child, stage })
-        .match(unsettledSittings, { child, stage })
-        .find({ child, settled: g.Type.literal(g.bool, false), stage });
-    }),
-  );
-
-  /**
    * Each sitting awaiting evaluation: ended (`SittingEnd`) with no SittingFinal row. By the two
    * laws below these are exactly the ended sittings that hold an attempt not final, its response
    * processing or an external score pending (Results Reporting, Table 2.7.7,
-   * `pendingResponseProcessing` and `pendingExternalScoring`): "Unfinal ended" puts each of them in
-   * {@link UnsettledSitting}, and "Final settled" puts no final sitting there. So a screen reads it
-   * by the sitting's key, two stored keyed facts, and never derives which attempts are pending:
-   * every relation it reads leads with the learner and its negation is correlated at the sitting,
-   * so grizzle stores it (README, "Derived tables").
+   * `pendingResponseProcessing` and `pendingExternalScoring`): SittingFinal is
+   * {@link SettledSitting}, both ways. So a screen reads it by the sitting's key, two stored keyed
+   * facts, and never derives which attempts are pending: every relation it reads leads with the
+   * learner and its negation is correlated at the sitting, so grizzle stores it (README, "Derived
+   * tables").
    */
   const AwaitingEvaluation = g.derived(
     "AwaitingEvaluation",
@@ -265,13 +238,6 @@ export const resultRelationsOf = (
         .find({ child, stage });
     }),
   );
-
-  /**
-   * Each sitting that holds an attempt not final, as a relation of the level, for law 2 to read.
-   * It derives every attempt's status, so no screen reads it: a screen reads {@link
-   * AwaitingEvaluation}.
-   */
-  const UnsettledSitting = g.derived("UnsettledSitting", unsettledSittings);
 
   /**
    * Each sitting's outcome processing run in force: its latest (`TestOutcomeRun`, whose instant is
@@ -296,9 +262,7 @@ export const resultRelationsOf = (
     ItemSessionStatus,
     LatestAttempt,
     SettledSitting,
-    UnsettledFinal,
     AwaitingEvaluation,
-    UnsettledSitting,
     TestRunInForce,
     UnendedSitting,
   ] as const;
@@ -306,14 +270,11 @@ export const resultRelationsOf = (
   const laws = [
     named(
       "Final settled",
-      g.check("Final_settled", UnsettledFinal, (u) => u.settled),
+      g.contained(g.on(SittingFinal, "child", "stage"), g.on(SettledSitting, "child", "stage")),
     ),
     named(
       "Unfinal ended",
-      g.contained(
-        g.on(AwaitingEvaluation, "child", "stage"),
-        g.on(UnsettledSitting, "child", "stage"),
-      ),
+      g.contained(g.on(SettledSitting, "child", "stage"), g.on(SittingFinal, "child", "stage")),
     ),
     named("Unended sitting key", g.key(g.on(UnendedSitting, "child", "package", "path"))),
   ] as const;

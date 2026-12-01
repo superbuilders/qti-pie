@@ -148,7 +148,7 @@ export const ledgerLaws = {
   },
   "Final settled": {
     source:
-      "src/results.ts UnsettledFinal: 'Each final sitting that holds an attempt not final, `settled` false: none may stand'",
+      "src/results.ts SittingFinal ⊆ SettledSitting: a final sitting has ended and holds no attempt not final",
   },
   "Given snapshot": {
     source:
@@ -531,7 +531,7 @@ export const ledgerLaws = {
   },
   "Unfinal ended": {
     source:
-      "src/results.ts AwaitingEvaluation: 'Each sitting awaiting evaluation: ended (`SittingEnd`) with no SittingFinal row', each an ended sitting that holds an attempt not final",
+      "src/results.ts SettledSitting ⊆ SittingFinal: an ended sitting with no attempt not final is final, so each sitting awaiting evaluation (AwaitingEvaluation) holds an attempt not final",
   },
   "Unscored a processed attempt": {
     source:

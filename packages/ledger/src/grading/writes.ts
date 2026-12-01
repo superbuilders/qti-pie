@@ -831,15 +831,25 @@ const closeOf = (delivery: DeliveryLevel) => {
  *   member, so its close is of the ends it stores, {@link closeOf}) and the grade's parameters.
  */
 export const endPartGradedOf = (delivery: DeliveryLevel) =>
+  g.ChangeSet.sequence(endPartStrataOf(delivery), finalOf(delivery));
+
+/**
+ * The strata of {@link endPartGradedOf} before its last, the sitting turning final ({@link
+ * finalOf}): the end, its close, its grades and what settles. The graded end sequences them with
+ * the final stratum; a test that ends a sitting without it plants the write "Unfinal ended" refuses
+ * (SettledSitting ⊆ SittingFinal).
+ *
+ * @param delivery - The Delivery level.
+ * @returns The strata, over the call's `sittings`, its `part`, an empty `next` and the grade's
+ *   parameters.
+ */
+export const endPartStrataOf = (delivery: DeliveryLevel) =>
   g.ChangeSet.sequence(
     g.ChangeSet.sequence(
-      g.ChangeSet.sequence(
-        g.ChangeSet.sequence(sittingProgramsOf(delivery).endPart, closeOf(delivery)),
-        gradesOf(delivery).grades,
-      ),
-      settledOf(delivery),
+      g.ChangeSet.sequence(sittingProgramsOf(delivery).endPart, closeOf(delivery)),
+      gradesOf(delivery).grades,
     ),
-    finalOf(delivery),
+    settledOf(delivery),
   );
 
 /**
