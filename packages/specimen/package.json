@@ -19,6 +19,7 @@
     "@bjornpagen/testing": "workspace:*",
     "@qti-pie/crust": "workspace:*",
     "@qti-pie/plate": "workspace:*",
+    "@qti-pie/processing": "workspace:*",
     "arkregex": "catalog:",
     "effect": "catalog:"
   },

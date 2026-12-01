@@ -5,9 +5,8 @@
  * a refusal of it carries. Each compiles `Qti`'s law model, which takes seconds, so production
  * never runs it: a refusal is named by its laws' entries alone.
  */
-import { sameLaw } from "@bjornpagen/grizzle";
-import { lawsByStatement, lawsOf } from "@bjornpagen/grizzle/compile";
-import type { AnySchema, Law, StatedLaw, Statement } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
+import * as gCompile from "@bjornpagen/grizzle/compile";
 import { Array as Arr, Function as Fn, Match, Option } from "effect";
 import { attributeLawsByName } from "#pantry/qti/attributes.ts";
 import { expressionLawsByName } from "#pantry/qti/expressions.ts";
@@ -30,7 +29,7 @@ import type { LawName, RefusalLaw } from "#pantry/import/refusal.ts";
 
 /**
  * The relation each side of a law reads, in the order the law names its sides: the part of a law
- * {@link bucketOf} files it under beside its kind. A contract reads no relation, a unit's seal is
+ * {@link bucketOf} files it under beside its kind. A domain reads no relation, a unit's seal is
  * filed under its unit's name, every relation of the unit its side, and a law of a level above the
  * schema reads its own law's relations: `Qti` is one level, which no level extends,
  * so no outcome names one (grizzle `999facc6`'s `above`), and none is in the table.
@@ -38,14 +37,14 @@ import type { LawName, RefusalLaw } from "#pantry/import/refusal.ts";
  * @param law - A law as grizzle names it.
  * @returns Its sides' relations.
  */
-export const relationsOf = (law: Law): readonly string[] =>
+export const relationsOf = (law: g.Law): readonly string[] =>
   Match.value(law).pipe(
     Match.discriminatorsExhaustive("kind")({
       above: ({ law: stated }) => relationsOf(stated),
       check: ({ relation }) => [relation],
       contained: ({ from, to }) => [from.relation, to.relation],
-      contract: () => [],
       coverage: ({ from, to }) => [from.relation, to.relation],
+      domain: () => [],
       family: ({ member, slots }) => [member.relation, slots.owner],
       fold: ({ end, family, step }) => [family.owner, step.relation, end.relation],
       generated: ({ relation }) => [relation],
@@ -54,6 +53,7 @@ export const relationsOf = (law: Law): readonly string[] =>
       primaryKey: ({ relation }) => [relation],
       sealed: ({ unit }) => [unit],
       tree: ({ member, slots }) => [member.relation, slots.owner],
+      variant: ({ relation }) => [relation],
     }),
   );
 
@@ -69,19 +69,19 @@ export const relationsOf = (law: Law): readonly string[] =>
  * @param law - A law as grizzle names it.
  * @returns Its bucket.
  */
-export const bucketOf = (law: Law): string => [law.kind, ...relationsOf(law)].join(" ");
+export const bucketOf = (law: g.Law): string => [law.kind, ...relationsOf(law)].join(" ");
 
 /**
  * The law of a given kind.
  */
-export type LawOf<Kind extends Law["kind"]> = Extract<Law, { readonly kind: Kind }>;
+export type LawOf<Kind extends g.Law["kind"]> = Extract<g.Law, { readonly kind: Kind }>;
 
 /**
  * A module's statements by the law each states, the law's name its key: `nodeLawsByName` of
  * `#pantry/qti/node.ts` and its peers, so a law is named where it is stated and this module reads
  * the name rather than restating the law.
  */
-type LawsByName = { readonly [Name in LawName]?: readonly Statement[] };
+type LawsByName = { readonly [Name in LawName]?: readonly g.Statement[] };
 
 /**
  * The modules that name their laws where they state them, each a {@link LawsByName}: the stored
@@ -111,7 +111,7 @@ export const namedLaws: readonly LawsByName[] = [
  * @param byName - The module's statements by law.
  * @returns Its groups.
  */
-const groupsOf = (byName: LawsByName): readonly (readonly [LawName, readonly Statement[]])[] =>
+const groupsOf = (byName: LawsByName): readonly (readonly [LawName, readonly g.Statement[]])[] =>
   Object.entries(byName).flatMap(([held, statements]) =>
     lawNames.flatMap((name) => (name === held ? [[name, statements] as const] : [])),
   );
@@ -146,22 +146,22 @@ export const databaseJudgedLawNames: ReadonlySet<string> = new Set<string>(
  * read one law model per process. Loading this module compiles none.
  */
 export const statementLawsOf = (schema: typeof Qti) => {
-  const lawsOfStatement = lawsByStatement(schema);
+  const lawsOfStatement = gCompile.lawsByStatement(schema);
 
   return schema.statements.map((statement) => ({ laws: lawsOfStatement(statement), statement }));
 };
 
 /**
  * Every law a schema states, as grizzle's `lawsOf` lists them, each once and in its canonical
- * order: the primary keys, the statements' laws, the contracts, the pattern laws and the generated
+ * order: the primary keys, the statements' laws, the domains, the pattern laws and the generated
  * fields' laws (grizzle `3ba13e38`, `program/laws.ts`). Read from grizzle's `lawsOf`, which lists
  * them beside their ids, the ones a refusal carries, from the schema's one law model.
  *
  * The importer reads none of it: `#pantry/import/refusal.ts` names a law by the entry it carries.
  * It is the list the census and the tests read the law table against.
  */
-export const schemaLawsOf = Fn.memoize((schema: AnySchema): readonly Law[] =>
-  lawsOf(schema).map(({ law }) => law),
+export const schemaLawsOf = Fn.memoize((schema: g.AnySchema): readonly g.Law[] =>
+  gCompile.lawsOf(schema).map(({ law }) => law),
 );
 
 /**
@@ -172,7 +172,7 @@ export const schemaLawsOf = Fn.memoize((schema: AnySchema): readonly Law[] =>
  * @param schema - The schema, `Qti`.
  * @returns Its laws, with their names.
  */
-const statedIn = Fn.memoize((schema: typeof Qti): readonly (readonly [Law, LawName])[] =>
+const statedIn = Fn.memoize((schema: typeof Qti): readonly (readonly [g.Law, LawName])[] =>
   schemaLawsOf(schema).flatMap((law) =>
     law.kind === "check"
       ? []
@@ -188,7 +188,7 @@ const statedIn = Fn.memoize((schema: typeof Qti): readonly (readonly [Law, LawNa
  *
  * @returns The laws, with their names.
  */
-export const statedLaws = (): readonly (readonly [Law, LawName])[] => statedIn(Qti);
+export const statedLaws = (): readonly (readonly [g.Law, LawName])[] => statedIn(Qti);
 
 /**
  * The law `Qti` states that a law's shape spells, as grizzle's `lawsOf` names it, its catalog entry
@@ -198,30 +198,30 @@ export const statedLaws = (): readonly (readonly [Law, LawName])[] => statedIn(Q
  * @param spelled - The law as its sides spell it.
  * @returns The stated law, or none where `Qti` states no such law.
  */
-export const schemaLawOf = (spelled: StatedLaw): Option.Option<Law> =>
+export const schemaLawOf = (spelled: g.StatedLaw): Option.Option<g.Law> =>
   Arr.findFirst(
     schemaLawsOf(Qti),
-    (law) => law.kind !== "above" && sameLaw(law, { ...spelled, entry: law.entry }),
+    (law) => law.kind !== "above" && g.sameLaw(law, { ...spelled, entry: law.entry }),
   );
 
 /**
  * A law no statement of `Qti` states, planted by a test, with an entry of grizzle's derived kind,
  * as a law no author names carries: named as grizzle names one (grizzle's `runtime/law-entry.ts`
- * `derivedEntry`), a check and a contract by their own names and any other law here by its kind,
+ * `derivedEntry`), a check and a domain by their own names and any other law here by its kind,
  * and sourced by what the test plants it for.
  *
  * @param spelled - The law as its sides spell it.
  * @param source - What the test plants it for.
  * @returns The law.
  */
-export const plantedLaw = (spelled: StatedLaw, source: string): Law => ({
+export const plantedLaw = (spelled: g.StatedLaw, source: string): g.Law => ({
   ...spelled,
   entry: {
     kind: "derived",
     name: Match.value(spelled).pipe(
       Match.discriminators("kind")({
         check: ({ name }) => name,
-        contract: ({ contract }) => contract,
+        domain: ({ domain }) => domain,
       }),
       Match.orElse(({ kind }) => kind),
     ),
@@ -238,7 +238,7 @@ export const plantedLaw = (spelled: StatedLaw, source: string): Law => ({
  * `sameLaw` within the law's bucket.
  */
 const identifiedByBucket = Fn.memoize((schema: typeof Qti) =>
-  Arr.groupBy(lawsOf(schema), ({ law }) => bucketOf(law)),
+  Arr.groupBy(gCompile.lawsOf(schema), ({ law }) => bucketOf(law)),
 );
 
 /**
@@ -248,9 +248,9 @@ const identifiedByBucket = Fn.memoize((schema: typeof Qti) =>
  * @param law - A law of `lawsOf(Qti)`, or one pantry's own model builds.
  * @returns Its id, or none for a law `Qti` does not state.
  */
-const lawIdOf = (law: Law): Option.Option<string> =>
+const lawIdOf = (law: g.Law): Option.Option<string> =>
   Option.map(
-    Arr.findFirst(identifiedByBucket(Qti)[bucketOf(law)] ?? [], (held) => sameLaw(held.law, law)),
+    Arr.findFirst(identifiedByBucket(Qti)[bucketOf(law)] ?? [], (held) => g.sameLaw(held.law, law)),
     ({ id }) => id,
   );
 
@@ -261,7 +261,7 @@ const lawIdOf = (law: Law): Option.Option<string> =>
  * @param law - A law of `lawsOf(Qti)`.
  * @returns The refused law.
  */
-export const refusedOf = (law: Law): RefusalLaw => ({
+export const refusedOf = (law: g.Law): RefusalLaw => ({
   id: Option.getOrElse(lawIdOf(law), () => ""),
   law,
 });

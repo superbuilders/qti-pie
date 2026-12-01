@@ -38,19 +38,14 @@
  * configuration in a `.json` file is withheld.
  */
 import { createHash, randomBytes } from "node:crypto";
-import type { BrokenLaws } from "@bjornpagen/grizzle";
-import { Db } from "@bjornpagen/grizzle/runtime";
-import { aimed, explore } from "@bjornpagen/testing/explore";
-import { required } from "@bjornpagen/testing/features";
-import { boolean, constant, int, map, oneOf, weighted } from "@bjornpagen/testing/gen";
-import type { Gen } from "@bjornpagen/testing/gen";
-import { notesOnly } from "@bjornpagen/testing/sense";
-import { completeShrink } from "@bjornpagen/testing/shrink";
+import * as g from "@bjornpagen/grizzle";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
+import { exhaust } from "@bjornpagen/testing/explore";
+import { requiredInSpace } from "@bjornpagen/testing/features";
+import { element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
-import { framePage } from "@qti-pie/plate/ui/pci-frame";
-import { Digest as DigestService } from "effect/crypto";
-import { importRowsOf } from "@qti-pie/pantry/import/program.ts";
+import { publicationRowsOf } from "#ledger/publication.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import { MediaStore, memoryMediaStore } from "@qti-pie/pantry/package/media.ts";
 import { mediaPolicy } from "@qti-pie/pantry/qti/media.ts";
@@ -973,7 +968,7 @@ const addressOf = (text: string) => `media/${sha256Hex(text)}`;
  * @param broken The refusal.
  * @returns The names.
  */
-const lawNamesOf = (broken: BrokenLaws): readonly string[] =>
+const lawNamesOf = (broken: g.BrokenLaws): readonly string[] =>
   broken.kind === "above"
     ? assert.fail(`a refusal by a level above the suite's: ${Formatter.format(broken)}`)
     : Arr.dedupe(broken.laws.map(({ law }) => law.entry.name));
@@ -1005,31 +1000,29 @@ const publishCase = Effect.fn("module-held.publish")(function* publishCase(
   }
 
   const read = yield* readPackage(dir, name);
-  const rows = yield* importRowsOf(read);
-  const db = yield* Db.open(suite.roles.result_runner, {});
+  const rows = yield* publicationRowsOf(read);
+  const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
   const outcome = yield* Effect.result(
     db.workload.publish.once({ facts: { insert: rows.insert }, params: { package: rows.package } }),
   );
 
   if (Result.isSuccess(outcome)) {
-    assert.include(
-      ["accepted", "unchanged"],
-      outcome.success.kind,
-      `${name}: published, or unchanged where a case run again (an exploration's replay or shrink of a failing case) meets the package its first run published`,
-    );
+    // A case run again (an exploration's replay of a failing case) meets the package its first run
+    // published.
+    assert.include(["accepted", "unchanged"], outcome.success._tag, `${c.name}: published`);
 
     return { kind: "accepted" } as const;
   }
 
   assert.strictEqual(
-    outcome.failure.kind,
+    outcome.failure._tag,
     "refused",
     `${name}: a refusal, got ${Formatter.format(outcome.failure)}`,
   );
 
   return {
     kind: "refused",
-    laws: outcome.failure.kind === "refused" ? lawNamesOf(outcome.failure.refused) : [],
+    laws: outcome.failure._tag === "refused" ? lawNamesOf(outcome.failure.refused) : [],
   } as const;
 });
 
@@ -1051,7 +1044,7 @@ const routedCase = Effect.fn("module-held.routed")(function* routedCase(
   name: string,
 ) {
   const { suite } = yield* SuiteLogin;
-  const db = yield* Db.open(suite.roles.result_runner, {});
+  const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
   const found = yield* db.workload.servedItemOf.once({
     facts: {},
     params: { package: name, path: ITEM },
@@ -1064,7 +1057,7 @@ const routedCase = Effect.fn("module-held.routed")(function* routedCase(
   const files = filesOf(c);
   for (const [, text] of files) {
     const bytes = new TextEncoder().encode(text);
-    yield* store.put(bytes);
+    yield* store.put(g.Sha256.ofBytes(bytes), bytes);
   }
   const served = yield* openServedItem(rows, "seed", { readAloud: false }, host);
   const facts = yield* pciFactsOf(host, served.item, rows);

@@ -7,30 +7,29 @@
  * - **DeliveredTest**: the tests this runtime delivers, exactly to QTI 3.0.1, and the one stated
  *   limit of what it delivers: IMPL-TESTS' DeliverableTest (no section ref, include under a
  *   section, with-replacement or adaptive selection, or item ref naming no item of the package),
- *   and beyond it a test of one part or of several taken in document order (§5.98: "The sequence
- *   starts with the first item of the first section of the first test part and continues through to
- *   the last item of the last section of the last test part"), each part ended in turn
- *   (`#ledger/part-ends.ts`), which neither selects, branches nor conditions, orders only by a
- *   section's shuffle, of a section of item refs none of which is fixed, its ordering extended by
- *   no element (each sitting's ranks and places, `#ledger/sittings.ts` ShuffleRank and MemberPlace;
- *   QTI's OrderingDType admits a foreign attribute only as its declaration validates it strictly,
- *   and pantry holds no such declaration, so it admits none), and controls item sessions only as
- *   `#ledger/member-controls.ts` reads them (each setting inherited from the nearest scope that
- *   writes it, its part, its sections, its item ref; show-feedback and show-solution at any scope,
- *   what a served item shows of them `#ledger/session-control.ts`'s; an item ref of an individual
- *   part may set `validate-responses` true and `max-attempts` 0 on its own control; allow-comment
- *   stays false, allow-skipping true and max-attempts at most 1), holds no test rubric, test
- *   feedback, stylesheet or template default, times only the whole test with `max-time` (no
- *   `min-time`) and only a test of one part, and refers to no adaptive item and no item with
- *   template processing (whose template values the take would draw: §2.7.3, "Template processing
- *   consists of one or more TemplateRules that are followed by the cloning engine or delivery
- *   system in order to assign values to the template variables"). Every other valid test is content
- *   pantry admits and this runtime does not open: "Delivered shape" holds every sitting's test to a
- *   key of DeliveredTest, which the sealed Package stores at publication, so no test is ever
- *   delivered half to its rules and no write of a sitting re-derives its test's clauses. Each
- *   construct it leaves out has no form in AlphaTest's 2,825 served tests
- *   (`qti-port/registry/tests.md`, T-ABSENT and T-FORM-01; 0 of 2,825 refused, QP-CONVERTER's
- *   count), and each is lifted by the runtime that delivers it.
+ *   and beyond it a test of one part, which neither selects, branches nor conditions, orders only
+ *   by a section's shuffle, of a section of item refs none of which is fixed, its ordering extended
+ *   by no element (each sitting's ranks and places, `#ledger/sittings.ts` ShuffleRank and
+ *   MemberPlace; QTI's OrderingDType admits a foreign attribute only as its declaration validates
+ *   it strictly, and pantry holds no such declaration, so it admits none), and controls item
+ *   sessions only as `#ledger/member-controls.ts` reads them (each setting inherited from the
+ *   nearest scope that writes it, its part, its sections, its item ref; show-feedback and
+ *   show-solution at any scope, what a served item shows of them `#ledger/session-control.ts`'s; an
+ *   item ref of an individual part may set `validate-responses` true and `max-attempts` 0 on its
+ *   own control; allow-comment stays false, allow-skipping true and max-attempts at most 1), holds
+ *   no test rubric, test feedback, stylesheet or template default, times only the whole test with
+ *   `max-time` (no `min-time`), and refers to no adaptive item and no item with template processing
+ *   (whose template values the take would draw: §2.7.3, "Template processing consists of one or
+ *   more TemplateRules that are followed by the cloning engine or delivery system in order to
+ *   assign values to the template variables"), and no item that holds a `qti-upload-interaction` or
+ *   declares a variable of base-type `file`: this runtime's page posts no file and AlphaTest's
+ *   served tests hold none, so no file value reaches a delivered session (authoring still admits
+ *   them). Every other valid test is content pantry admits and this runtime does not open:
+ *   "Delivered shape" holds every sitting's test to a key of DeliveredTest, which the sealed
+ *   Package stores at publication, so no test is ever delivered half to its rules and no write of a
+ *   sitting re-derives its test's clauses. Each construct it leaves out has no form in AlphaTest's
+ *   2,825 served tests (`qti-port/registry/tests.md`, T-ABSENT and T-FORM-01; 0 of 2,825 refused,
+ *   QP-CONVERTER's count), and each is lifted by the runtime that delivers it.
  * - The laws of a sitting's candidate sessions: each later budget is the time its sitting has left,
  *   no candidate session ran, up to its last sign of presence, past its deadline unless the test
  *   allows late submission (a closed tab's time, after the last sign, is not charged: H10) (Table
@@ -57,45 +56,28 @@
  * Instants are microseconds on the database's clock; a duration is the difference of two instants
  * of the sitting's clock, read as the bigint it is (`Type.base`).
  */
-import {
-  check,
-  contained,
-  contract,
-  derived,
-  Logic,
-  Num,
-  on,
-  pg,
-  query,
-  Range,
-  schema,
-  Time,
-  Type,
-  v,
-} from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { booleanTrue } from "@qti-pie/pantry/grammar/domains.ts";
 import { nonElementKinds } from "@qti-pie/pantry/grammar/install.ts";
-import { assertionViewsOf } from "#ledger/assertion-views.ts";
-import { creditRelationsOf } from "#ledger/credit-relations.ts";
+import { gradedLawsOf } from "#ledger/graded-laws.ts";
+import { itemSessionsOf } from "#ledger/item-sessions.ts";
 import { named } from "#ledger/laws.ts";
 import type { ledgerOf } from "#ledger/ledger.ts";
 import { moduleHeldOf } from "#ledger/module-held.ts";
 import { openPresentationsOf, partEndsOf } from "#ledger/part-ends.ts";
 import { applicationOperandRelationsOf } from "#ledger/operands.ts";
 import { resultRelationsOf } from "#ledger/results.ts";
-import { responseProgramsOf } from "#ledger/response-programs.ts";
 import { servableOf } from "#ledger/servable.ts";
 import { sessionAttemptsOf } from "#ledger/session-attempts.ts";
 import { sessionControlsOf } from "#ledger/session-control.ts";
 import { asMicros, clockTop, Moment } from "#ledger/sittings.ts";
-import { storedContentOf } from "#ledger/stored-content.ts";
 import { testLawsOf } from "#ledger/test-laws.ts";
-import { walksOf } from "#ledger/walks.ts";
 
 /**
- * The Ledger level the delivery level extends.
+ * The Sessions level the delivery level extends: the ledger's stored relations with its derived
+ * item sessions (`#ledger/item-sessions.ts`).
  */
-export type LedgerLevel = ReturnType<typeof ledgerOf>;
+export type LedgerLevel = ReturnType<typeof itemSessionsOf>;
 
 /**
  * The elements a delivered test holds none of: what this runtime does not deliver, each a construct
@@ -180,9 +162,13 @@ const dayMicros = 86_400_000_000n;
  * end, so never past the last microsecond of the clock's top; its lower end the one before a
  * window's earliest end ({@link Moment}).
  */
+const lastBeaconKey = Symbol("LastBeacon");
+
 const LastBeacon = named(
   "Last beacon",
-  contract("LastBeacon", pg.bigint, (t) => Num.within(t, -1n, clockTop - 1n)),
+  g.domain<typeof lastBeaconKey>()("LastBeacon", g.int8, (t) =>
+    g.Num.within(t, -1n, clockTop - 1n),
+  ),
 );
 
 /**
@@ -190,9 +176,13 @@ const LastBeacon = named(
  * its window's first beacon and its presentation's instant, so never before the clock's 0, which a
  * window's start is not ({@link Moment}).
  */
+const pieceStartKey = Symbol("PieceStart");
+
 const PieceStart = named(
   "Piece start",
-  contract("PieceStart", pg.bigint, (t) => Num.within(t, 0n, 2n ** 63n - 1n)),
+  g.domain<typeof pieceStartKey>()("PieceStart", g.int8, (t) =>
+    g.Num.within(t, 0n, 2n ** 63n - 1n),
+  ),
 );
 
 /**
@@ -200,24 +190,29 @@ const PieceStart = named(
  * microsecond: the earlier of its window's last beacon and its presentation's end, so never past
  * the last microsecond of the clock's top, which a window's end is not ({@link Moment}).
  */
+const pieceEndKey = Symbol("PieceEnd");
+
 const PieceEnd = named(
   "Piece end",
-  contract("PieceEnd", pg.bigint, (t) => Num.within(t, -(2n ** 63n), clockTop - 1n)),
+  g.domain<typeof pieceEndKey>()("PieceEnd", g.int8, (t) =>
+    g.Num.within(t, -(2n ** 63n), clockTop - 1n),
+  ),
 );
 
 /**
- * The delivery level over the ledger.
+ * The delivery level over the ledger, above its derived item sessions (`#ledger/item-sessions.ts`).
  *
- * @param ledger The Ledger level, the installation's composition of qti-pie's levels below this
+ * @param stored The Ledger level, the installation's composition of qti-pie's levels below this
  *   one.
  * @returns The Delivery level.
  */
-export const deliveryOf = (ledger: LedgerLevel) => {
+export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
+  const ledger = itemSessionsOf(stored);
   const {
     Attribute,
+    DeclarationBaseType,
     DeliverableTest,
     ItemMode,
-    ItemSession,
     MaxAttempts,
     MaxTime,
     MemberPlace,
@@ -242,13 +237,15 @@ export const deliveryOf = (ledger: LedgerLevel) => {
 
   /**
    * The test documents this runtime does not deliver, by their document: one holds an element of
-   * {@link undeliveredKinds}, a time limit on a section or item ref, a `min-time`, a time limit in a
-   * test of more than one part (its parts' clocks and a whole test's close across them are no
-   * runtime's yet), a `max-time` past {@link longestMaxTime}, an item ref to an adaptive item or to
-   * one with template processing, an ordering extended by an element of any namespace or none
-   * (§5.98.3: its character data, comments and instructions extend nothing), or a shuffling section
-   * that holds a section or a fixed item ref (§5.98.1, §5.6.3: a fixed one's place, a section's
-   * visibility and keep-together, which the sitting's ranks do not keep).
+   * {@link undeliveredKinds}, a time limit on a part, section or item ref, a `min-time`, a second
+   * part, a `max-time` past {@link longestMaxTime}, an item ref to an adaptive item, to one with
+   * template processing, or to one that holds a `qti-upload-interaction` or declares a variable of
+   * base-type `file` (this runtime's page posts no file, and AlphaTest's served tests hold none, so
+   * no file value ever reaches a delivered item's session; authoring still admits them), an
+   * ordering extended by an element of any namespace or none (§5.98.3: its character data, comments
+   * and instructions extend nothing), or a shuffling section that holds a section or a fixed item
+   * ref (§5.98.1, §5.6.3: a fixed one's place, a section's visibility and keep-together, which the
+   * sitting's ranks do not keep).
    */
   /**
    * The elements a delivered test's time limits may stand on, and the tests that allow late
@@ -281,10 +278,11 @@ export const deliveryOf = (ledger: LedgerLevel) => {
    */
   const sessionControls = sessionControlsOf(ledger);
 
-  const undeliveredTests = query(ledger)
+  const undeliveredTests = g
+    .query(ledger)
     .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
-      const { kind } = v(Node, "undeliveredNode");
+      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
+      const { kind } = g.v(Node, "undeliveredNode");
 
       return r
         .match(TestRoot, { package: pkg, path })
@@ -293,8 +291,8 @@ export const deliveryOf = (ledger: LedgerLevel) => {
         .find({ package: pkg, path });
     })
     .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
-      const { parentKind } = v(Node, "undeliveredLimits");
+      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
+      const { parentKind } = g.v(Node, "undeliveredLimits");
 
       return r
         .match(TestRoot, { package: pkg, path })
@@ -303,7 +301,7 @@ export const deliveryOf = (ledger: LedgerLevel) => {
         .find({ package: pkg, path });
     })
     .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
+      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
 
       return r
         .match(TestRoot, { package: pkg, path })
@@ -311,9 +309,9 @@ export const deliveryOf = (ledger: LedgerLevel) => {
         .find({ package: pkg, path });
     })
     .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
-      const first = v(TestPart, "undeliveredFirst");
-      const second = v(TestPart, "undeliveredSecond");
+      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
+      const first = g.v(TestPart, "undeliveredFirst");
+      const second = g.v(TestPart, "undeliveredSecond");
 
       return r
         .match(TestRoot, { package: pkg, path })
@@ -324,18 +322,18 @@ export const deliveryOf = (ledger: LedgerLevel) => {
         .find({ package: pkg, path });
     })
     .rule((r) => {
-      const { package: pkg, path, scope: start } = v(TimingScope, "undeliveredScope");
-      const { seconds } = v(MaxTime, "undeliveredLimit");
+      const { package: pkg, path, scope: start } = g.v(TimingScope, "undeliveredScope");
+      const { seconds } = g.v(MaxTime, "undeliveredLimit");
 
       return r
         .match(TimingScope, { package: pkg, path, scope: start })
         .match(MaxTime, { package: pkg, path, scope: start, seconds })
-        .where(r.or(r.lt(seconds, 0), r.gt(seconds, longestMaxTime)))
+        .where(r.or([r.lt(seconds, 0), r.gt(seconds, longestMaxTime)]))
         .find({ package: pkg, path });
     })
     .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
-      const { document: itemPath } = v(TestMember, "undeliveredRef");
+      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
+      const { document: itemPath } = g.v(TestMember, "undeliveredRef");
 
       return r
         .match(TestRoot, { package: pkg, path })
@@ -344,8 +342,8 @@ export const deliveryOf = (ledger: LedgerLevel) => {
         .find({ package: pkg, path });
     })
     .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
-      const { document: itemPath } = v(TestMember, "undeliveredRef");
+      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
+      const { document: itemPath } = g.v(TestMember, "undeliveredRef");
 
       return r
         .match(TestRoot, { package: pkg, path })
@@ -354,9 +352,29 @@ export const deliveryOf = (ledger: LedgerLevel) => {
         .find({ package: pkg, path });
     })
     .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
-      const { start: limits } = v(Node, "undeliveredRootLimits");
-      const { start: partLimits } = v(Node, "undeliveredPartLimits");
+      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
+      const { document: itemPath } = g.v(TestMember, "uploadRef");
+
+      return r
+        .match(TestRoot, { package: pkg, path })
+        .match(TestMember, { document: itemPath, package: pkg, path })
+        .match(Node, { kind: "qti-upload-interaction", package: pkg, path: itemPath })
+        .find({ package: pkg, path });
+    })
+    .rule((r) => {
+      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
+      const { document: itemPath } = g.v(TestMember, "fileRef");
+
+      return r
+        .match(TestRoot, { package: pkg, path })
+        .match(TestMember, { document: itemPath, package: pkg, path })
+        .match(DeclarationBaseType, { code: "file", package: pkg, path: itemPath })
+        .find({ package: pkg, path });
+    })
+    .rule((r) => {
+      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
+      const { start: limits } = g.v(Node, "undeliveredRootLimits");
+      const { start: partLimits } = g.v(Node, "undeliveredPartLimits");
 
       return r
         .match(TestRoot, { package: pkg, path })
@@ -377,8 +395,8 @@ export const deliveryOf = (ledger: LedgerLevel) => {
         .find({ package: pkg, path });
     })
     .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
-      const { parent: ref } = v(Node, "undeliveredRefControl");
+      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
+      const { parent: ref } = g.v(Node, "undeliveredRefControl");
 
       return r
         .match(TestRoot, { package: pkg, path })
@@ -393,7 +411,7 @@ export const deliveryOf = (ledger: LedgerLevel) => {
         .find({ package: pkg, path });
     })
     .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
+      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
 
       return r
         .match(TestRoot, { package: pkg, path })
@@ -401,7 +419,7 @@ export const deliveryOf = (ledger: LedgerLevel) => {
         .find({ package: pkg, path });
     })
     .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
+      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
 
       return r
         .match(TestRoot, { package: pkg, path })
@@ -409,8 +427,8 @@ export const deliveryOf = (ledger: LedgerLevel) => {
         .find({ package: pkg, path });
     })
     .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
-      const { scope } = v(SessionControl, "undeliveredValidation");
+      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
+      const { scope } = g.v(SessionControl, "undeliveredValidation");
 
       return r
         .match(TestRoot, { package: pkg, path })
@@ -425,8 +443,8 @@ export const deliveryOf = (ledger: LedgerLevel) => {
         .find({ package: pkg, path });
     })
     .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
-      const { attempts } = v(MaxAttempts, "undeliveredAttempts");
+      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
+      const { attempts } = g.v(MaxAttempts, "undeliveredAttempts");
 
       return r
         .match(TestRoot, { package: pkg, path })
@@ -435,8 +453,8 @@ export const deliveryOf = (ledger: LedgerLevel) => {
         .find({ package: pkg, path });
     })
     .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
-      const { scope } = v(MaxAttempts, "undeliveredNoLimit");
+      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
+      const { scope } = g.v(MaxAttempts, "undeliveredNoLimit");
 
       return r
         .match(TestRoot, { package: pkg, path })
@@ -445,18 +463,18 @@ export const deliveryOf = (ledger: LedgerLevel) => {
         .find({ package: pkg, path });
     })
     .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
-      const { kind } = v(Node, "orderingExtension");
+      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
+      const { kind } = g.v(Node, "orderingExtension");
 
       return r
         .match(TestRoot, { package: pkg, path })
         .match(Node, { kind, package: pkg, parentKind: "qti-ordering", path })
-        .where(Logic.not(r.in(kind, nonElementKinds)))
+        .where(g.Logic.not(r.in(kind, nonElementKinds)))
         .find({ package: pkg, path });
     })
     .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
-      const { section } = v(SectionShuffle, "undeliveredShuffle");
+      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
+      const { section } = g.v(SectionShuffle, "undeliveredShuffle");
 
       return r
         .match(TestRoot, { package: pkg, path })
@@ -465,10 +483,10 @@ export const deliveryOf = (ledger: LedgerLevel) => {
         .find({ package: pkg, path });
     })
     .rule((r) => {
-      const { package: pkg, path } = v(TestRoot, "undeliveredTest");
-      const { section } = v(SectionShuffle, "undeliveredShuffle");
-      const { start: ref } = v(Node, "undeliveredFixedRef");
-      const { value } = v(Attribute, "undeliveredFixed");
+      const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
+      const { section } = g.v(SectionShuffle, "undeliveredShuffle");
+      const { start: ref } = g.v(Node, "undeliveredFixedRef");
+      const { value } = g.v(Attribute, "undeliveredFixed");
 
       return r
         .match(TestRoot, { package: pkg, path })
@@ -492,10 +510,10 @@ export const deliveryOf = (ledger: LedgerLevel) => {
         .find({ package: pkg, path });
     });
 
-  const DeliveredTest = derived(
+  const DeliveredTest = g.derived(
     "DeliveredTest",
-    query(ledger).rule((r) => {
-      const { package: pkg, path } = v(DeliverableTest, "test");
+    g.query(ledger).rule((r) => {
+      const { package: pkg, path } = g.v(DeliverableTest, "test");
 
       return r
         .match(DeliverableTest, { package: pkg, path })
@@ -511,9 +529,9 @@ export const deliveryOf = (ledger: LedgerLevel) => {
    * no end yet; it is read only from recorded instants, never the clock, so a read of a sitting is
    * a function of its facts.
    */
-  const presentedSpans = query(ledger).rule((r) => {
-    const { child, stage, at, k, package: pkg, path } = v(TestPresented, "spanPresented");
-    const { at: next } = v(TestMoment, "spanNext");
+  const presentedSpans = g.query(ledger).rule((r) => {
+    const { child, stage, at, k, package: pkg, path } = g.v(TestPresented, "spanPresented");
+    const { at: next } = g.v(TestMoment, "spanNext");
 
     return r
       .match(TestPresented, { at, child, k, package: pkg, path, stage })
@@ -526,18 +544,16 @@ export const deliveryOf = (ledger: LedgerLevel) => {
    * Each response snapshot of a sitting's item session, with its stage: a save or an attempt, the
    * candidate's or the end's.
    */
-  const testSnapshots = query(ledger).rule((r) => {
-    const { child, package: pkg, path, n, at } = v(ResponseSnapshot, "testSnapshot");
-    const { stage } = v(ItemSession, "snapshotSession");
+  const testSnapshots = g.query(ledger).rule((r) => {
+    const { child, package: pkg, path, stage, at } = g.v(ResponseSnapshot, "testSnapshot");
 
     return r
-      .match(ResponseSnapshot, { at, child, n, package: pkg, path })
-      .match(ItemSession, { child, n, package: pkg, path, stage })
+      .match(ResponseSnapshot, { at, child, package: pkg, path, stage })
       .match(TestSession, { child, stage })
-      .find({ at, child, n, package: pkg, path, stage });
+      .find({ at, child, package: pkg, path, stage });
   });
 
-  const TestSnapshot = derived("TestSnapshot", testSnapshots);
+  const TestSnapshot = g.derived("TestSnapshot", testSnapshots);
 
   /**
    * Each response snapshot of a sitting inside one of its candidate sessions, with that session's
@@ -546,47 +562,48 @@ export const deliveryOf = (ledger: LedgerLevel) => {
    * candidate session's the sitting's, so they compare as readings of one database clock (<=),
    * never as one clock's order; the end's attempts share the end's instant.
    */
-  const sessionSnapshots = query(ledger)
+  const sessionSnapshots = g
+    .query(ledger)
     .rule((r) => {
-      const { child, stage, package: pkg, path, n, at } = v(testSnapshots, "openSnapshot");
-      const { k, at: began } = v(TestVisit, "openVisit");
+      const { child, stage, package: pkg, path, at } = g.v(testSnapshots, "openSnapshot");
+      const { k, at: began } = g.v(TestVisit, "openVisit");
 
       return r
-        .match(testSnapshots, { at, child, n, package: pkg, path, stage })
+        .match(testSnapshots, { at, child, package: pkg, path, stage })
         .match(TestVisit, { at: began, child, k, stage })
         .where(
           r.le(began, at),
           r.not(TestSuspension, { child, k, stage }),
           r.not(sittingEnds, { child, stage }),
         )
-        .find({ at, began, child, k, n, package: pkg, path, stage });
+        .find({ at, began, child, k, package: pkg, path, stage });
     })
     .rule((r) => {
-      const { child, stage, package: pkg, path, n, at } = v(testSnapshots, "suspendedSnapshot");
-      const { k, at: began } = v(TestVisit, "suspendedVisit");
-      const { at: suspended } = v(TestSuspension, "suspension");
+      const { child, stage, package: pkg, path, at } = g.v(testSnapshots, "suspendedSnapshot");
+      const { k, at: began } = g.v(TestVisit, "suspendedVisit");
+      const { at: suspended } = g.v(TestSuspension, "suspension");
 
       return r
-        .match(testSnapshots, { at, child, n, package: pkg, path, stage })
+        .match(testSnapshots, { at, child, package: pkg, path, stage })
         .match(TestVisit, { at: began, child, k, stage })
         .match(TestSuspension, { at: suspended, child, k, stage })
         .where(r.le(began, at), r.le(at, suspended))
-        .find({ at, began, child, k, n, package: pkg, path, stage });
+        .find({ at, began, child, k, package: pkg, path, stage });
     })
     .rule((r) => {
-      const { child, stage, package: pkg, path, n, at } = v(testSnapshots, "endedSnapshot");
-      const { k, at: began } = v(TestVisit, "endedVisit");
-      const { at: end } = v(sittingEnds, "end");
+      const { child, stage, package: pkg, path, at } = g.v(testSnapshots, "endedSnapshot");
+      const { k, at: began } = g.v(TestVisit, "endedVisit");
+      const { at: end } = g.v(TestEnd, "end");
 
       return r
-        .match(testSnapshots, { at, child, n, package: pkg, path, stage })
+        .match(testSnapshots, { at, child, package: pkg, path, stage })
         .match(TestVisit, { at: began, child, k, stage })
         .match(sittingEnds, { at: end, child, k, stage })
         .where(r.le(began, at), r.le(at, end))
-        .find({ at, began, child, k, n, package: pkg, path, stage });
+        .find({ at, began, child, k, package: pkg, path, stage });
     });
 
-  const SessionSnapshot = derived("SessionSnapshot", sessionSnapshots);
+  const SessionSnapshot = g.derived("SessionSnapshot", sessionSnapshots);
 
   /**
    * Each sign that a candidate session's candidate was there, by its instant in microseconds on the
@@ -605,89 +622,92 @@ export const deliveryOf = (ledger: LedgerLevel) => {
    * written, charges nothing past the last sign; a pause the candidate makes carries a beacon of
    * its own, first in the pause's transaction, and is charged to the pause.
    */
-  const presenceSigns = query(ledger)
+  const presenceSigns = g
+    .query(ledger)
     .rule((r) => {
-      const { child, stage, k, at } = v(TestVisit, "visitSign");
+      const { child, stage, k, at } = g.v(TestVisit, "visitSign");
 
       return r
         .match(TestVisit, { at, child, k, stage })
-        .find({ at: Type.base(at), child, k, stage });
+        .find({ at: g.Type.base(at), child, k, stage });
     })
     .rule((r) => {
-      const { child, stage, k, at: began } = v(TestVisit, "openWindowVisit");
-      const { during } = v(Presence, "openWindow");
-      const last = Type.cast(Num.sub(Type.base(Range.upper(during, Moment)), 1n), pg.bigint);
+      const { child, stage, k, at: began } = g.v(TestVisit, "openWindowVisit");
+      const { during } = g.v(Presence, "openWindow");
+      const last = g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n), g.int8);
 
       return r
         .match(TestVisit, { at: began, child, k, stage })
         .match(Presence, { child, during, stage })
         .where(
-          r.ge(last, Type.base(began)),
+          r.ge(last, g.Type.base(began)),
           r.not(TestSuspension, { child, k, stage }),
           r.not(sittingEnds, { child, stage }),
         )
         .find({ at: last, child, k, stage });
     })
     .rule((r) => {
-      const { child, stage, k, at: began } = v(TestVisit, "suspendedWindowVisit");
-      const { at: suspended } = v(TestSuspension, "windowSuspension");
-      const { during } = v(Presence, "suspendedWindow");
-      const last = Type.cast(Num.sub(Type.base(Range.upper(during, Moment)), 1n), pg.bigint);
+      const { child, stage, k, at: began } = g.v(TestVisit, "suspendedWindowVisit");
+      const { at: suspended } = g.v(TestSuspension, "windowSuspension");
+      const { during } = g.v(Presence, "suspendedWindow");
+      const last = g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n), g.int8);
 
       return r
         .match(TestVisit, { at: began, child, k, stage })
         .match(TestSuspension, { at: suspended, child, k, stage })
         .match(Presence, { child, during, stage })
         .where(
-          r.ge(last, Type.base(began)),
-          r.le(Type.base(Range.lower(during, Moment)), Type.base(suspended)),
+          r.ge(last, g.Type.base(began)),
+          r.le(g.Type.base(g.Range.lower(during, Moment)), g.Type.base(suspended)),
         )
         .find({
-          at: Logic.least(last, Type.base(suspended)),
+          at: g.Logic.least(last, g.Type.base(suspended)),
           child,
           k,
           stage,
         });
     })
     .rule((r) => {
-      const { child, stage, k, at: began } = v(TestVisit, "endedWindowVisit");
-      const { at: end } = v(sittingEnds, "windowEnd");
-      const { during } = v(Presence, "endedWindow");
-      const last = Type.cast(Num.sub(Type.base(Range.upper(during, Moment)), 1n), pg.bigint);
+      const { child, stage, k, at: began } = g.v(TestVisit, "endedWindowVisit");
+      const { at: end } = g.v(TestEnd, "windowEnd");
+      const { during } = g.v(Presence, "endedWindow");
+      const last = g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n), g.int8);
 
       return r
         .match(TestVisit, { at: began, child, k, stage })
         .match(sittingEnds, { at: end, child, k, stage })
         .match(Presence, { child, during, stage })
         .where(
-          r.ge(last, Type.base(began)),
-          r.le(Type.base(Range.lower(during, Moment)), Type.base(end)),
+          r.ge(last, g.Type.base(began)),
+          r.le(g.Type.base(g.Range.lower(during, Moment)), g.Type.base(end)),
         )
         .find({
-          at: Logic.least(last, Type.base(end)),
+          at: g.Logic.least(last, g.Type.base(end)),
           child,
           k,
           stage,
         });
     })
     .rule((r) => {
-      const { child, stage, k, at } = v(TestPresented, "presentedSign");
+      const { child, stage, k, at } = g.v(TestPresented, "presentedSign");
 
       return r
         .match(TestPresented, { at, child, k, stage })
-        .find({ at: Type.base(at), child, k, stage });
+        .find({ at: g.Type.base(at), child, k, stage });
     })
     .rule((r) => {
-      const { child, stage, k, at } = v(sessionSnapshots, "responseSign");
+      const { child, stage, k, at } = g.v(sessionSnapshots, "responseSign");
 
       return r
         .match(sessionSnapshots, { at, child, k, stage })
-        .find({ at: Type.base(at), child, k, stage });
+        .find({ at: g.Type.base(at), child, k, stage });
     })
     .rule((r) => {
-      const { child, stage, k, at } = v(PartEnd, "endSign");
+      const { child, stage, k, at } = g.v(TestEnd, "endSign");
 
-      return r.match(PartEnd, { at, child, k, stage }).find({ at: Type.base(at), child, k, stage });
+      return r
+        .match(TestEnd, { at, child, k, stage })
+        .find({ at: g.Type.base(at), child, k, stage });
     });
 
   /**
@@ -695,9 +715,9 @@ export const deliveryOf = (ledger: LedgerLevel) => {
    * holds no later one. The visit is matched first, so its child, sitting and place are bound
    * before the greatest is taken, and each reader reads its own sessions' signs by key.
    */
-  const lastPresences = query(ledger).rule((r) => {
-    const { child, stage, k } = v(TestVisit, "signedVisit");
-    const { at } = v(presenceSigns, "lastSign");
+  const lastPresences = g.query(ledger).rule((r) => {
+    const { child, stage, k } = g.v(TestVisit, "signedVisit");
+    const { at } = g.v(presenceSigns, "lastSign");
 
     return r
       .match(TestVisit, { child, k, stage })
@@ -720,15 +740,16 @@ export const deliveryOf = (ledger: LedgerLevel) => {
    * a member's spans in an interior stage and holds the sum as a {@link Micros} ({@link asMicros}):
    * a sum of spans of one sitting, each within the sitting's time.
    */
-  const ItemDuration = derived(
+  const ItemDuration = g.derived(
     "ItemDuration",
-    query(ledger)
+    g
+      .query(ledger)
       .rule((r) => {
         const timed = r.interior((s) => {
-          const { child, stage, at, k, package: pkg, path, end } = v(presentedSpans, "timedSpan");
-          const { at: began } = v(TestVisit, "timedSpanVisit");
-          const { remaining } = v(TestBudget, "timedSpanBudget");
-          const { at: last } = v(lastPresences, "timedSpanPresence");
+          const { child, stage, at, k, package: pkg, path, end } = g.v(presentedSpans, "timedSpan");
+          const { at: began } = g.v(TestVisit, "timedSpanVisit");
+          const { remaining } = g.v(TestBudget, "timedSpanBudget");
+          const { at: last } = g.v(lastPresences, "timedSpanPresence");
 
           return s
             .match(presentedSpans, { at, child, end, k, package: pkg, path, stage })
@@ -738,13 +759,13 @@ export const deliveryOf = (ledger: LedgerLevel) => {
             .find({
               child,
               micros: s.sum(
-                Logic.least(
-                  Num.numeric(Num.sub(Type.base(end), Type.base(at))),
-                  Num.sub(
-                    Num.add(Num.numeric(Type.base(began)), Type.base(remaining)),
-                    Num.numeric(Type.base(at)),
+                g.Logic.least(
+                  g.Num.numeric(g.Num.sub(g.Type.base(end), g.Type.base(at))),
+                  g.Num.sub(
+                    g.Num.add(g.Num.numeric(g.Type.base(began)), g.Type.base(remaining)),
+                    g.Num.numeric(g.Type.base(at)),
                   ),
-                  Num.numeric(Num.sub(last, Type.base(at))),
+                  g.Num.numeric(g.Num.sub(last, g.Type.base(at))),
                 ),
               ),
               package: pkg,
@@ -752,7 +773,7 @@ export const deliveryOf = (ledger: LedgerLevel) => {
               stage,
             });
         });
-        const { child, micros, package: pkg, path, stage } = v(timed, "timedDuration");
+        const { child, micros, package: pkg, path, stage } = g.v(timed, "timedDuration");
 
         return r
           .match(timed, { child, micros, package: pkg, path, stage })
@@ -760,8 +781,16 @@ export const deliveryOf = (ledger: LedgerLevel) => {
       })
       .rule((r) => {
         const untimed = r.interior((s) => {
-          const { child, stage, at, k, package: pkg, path, end } = v(presentedSpans, "untimedSpan");
-          const { at: last } = v(lastPresences, "untimedSpanPresence");
+          const {
+            child,
+            stage,
+            at,
+            k,
+            package: pkg,
+            path,
+            end,
+          } = g.v(presentedSpans, "untimedSpan");
+          const { at: last } = g.v(lastPresences, "untimedSpanPresence");
 
           return s
             .match(presentedSpans, { at, child, end, k, package: pkg, path, stage })
@@ -770,9 +799,9 @@ export const deliveryOf = (ledger: LedgerLevel) => {
             .find({
               child,
               micros: s.sum(
-                Logic.least(
-                  Num.numeric(Num.sub(Type.base(end), Type.base(at))),
-                  Num.numeric(Num.sub(last, Type.base(at))),
+                g.Logic.least(
+                  g.Num.numeric(g.Num.sub(g.Type.base(end), g.Type.base(at))),
+                  g.Num.numeric(g.Num.sub(last, g.Type.base(at))),
                 ),
               ),
               package: pkg,
@@ -780,7 +809,7 @@ export const deliveryOf = (ledger: LedgerLevel) => {
               stage,
             });
         });
-        const { child, micros, package: pkg, path, stage } = v(untimed, "untimedDuration");
+        const { child, micros, package: pkg, path, stage } = g.v(untimed, "untimedDuration");
 
         return r
           .match(untimed, { child, micros, package: pkg, path, stage })
@@ -791,8 +820,8 @@ export const deliveryOf = (ledger: LedgerLevel) => {
   /**
    * Each sitting's latest moment: the instant of its last visit, presentation, suspension or end.
    */
-  const latestMoments = query(ledger).rule((r) => {
-    const { child, stage, at } = v(TestMoment, "latestMoment");
+  const latestMoments = g.query(ledger).rule((r) => {
+    const { child, stage, at } = g.v(TestMoment, "latestMoment");
 
     return r.match(TestMoment, { at, child, stage }).find({ at: r.max(at), child, stage });
   });
@@ -806,14 +835,15 @@ export const deliveryOf = (ledger: LedgerLevel) => {
    * suspension's time lies in no presentation's span, so a window a pause and a resumption fall
    * inside is cut at both.
    */
-  const presentPieces = query(ledger)
+  const presentPieces = g
+    .query(ledger)
     .rule((r) => {
-      const { child, stage, at, k, package: pkg, path, end } = v(presentedSpans, "pieceSpan");
-      const { during } = v(Presence, "pieceWindow");
-      const from = Logic.greatest(Type.base(Range.lower(during, Moment)), Type.base(at));
-      const to = Logic.least(
-        Type.cast(Num.sub(Type.base(Range.upper(during, Moment)), 1n), pg.bigint),
-        Type.base(end),
+      const { child, stage, at, k, package: pkg, path, end } = g.v(presentedSpans, "pieceSpan");
+      const { during } = g.v(Presence, "pieceWindow");
+      const from = g.Logic.greatest(g.Type.base(g.Range.lower(during, Moment)), g.Type.base(at));
+      const to = g.Logic.least(
+        g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n), g.int8),
+        g.Type.base(end),
       );
 
       return r
@@ -823,19 +853,19 @@ export const deliveryOf = (ledger: LedgerLevel) => {
         .find({
           at,
           child,
-          from: Type.cast(from, PieceStart),
+          from: g.Type.cast(from, PieceStart, pieceStartKey),
           k,
           package: pkg,
           path,
           stage,
-          to: Type.cast(to, PieceEnd),
+          to: g.Type.cast(to, PieceEnd, pieceEndKey),
         });
     })
     .rule((r) => {
-      const { child, stage, at, k, package: pkg, path } = v(TestPresented, "onScreen");
-      const { during } = v(Presence, "onScreenWindow");
-      const from = Logic.greatest(Type.base(Range.lower(during, Moment)), Type.base(at));
-      const to = Type.cast(Num.sub(Type.base(Range.upper(during, Moment)), 1n), pg.bigint);
+      const { child, stage, at, k, package: pkg, path } = g.v(TestPresented, "onScreen");
+      const { during } = g.v(Presence, "onScreenWindow");
+      const from = g.Logic.greatest(g.Type.base(g.Range.lower(during, Moment)), g.Type.base(at));
+      const to = g.Type.cast(g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n), g.int8);
 
       return r
         .match(TestPresented, { at, child, k, package: pkg, path, stage })
@@ -845,12 +875,12 @@ export const deliveryOf = (ledger: LedgerLevel) => {
         .find({
           at,
           child,
-          from: Type.cast(from, PieceStart),
+          from: g.Type.cast(from, PieceStart, pieceStartKey),
           k,
           package: pkg,
           path,
           stage,
-          to: Type.cast(to, PieceEnd),
+          to: g.Type.cast(to, PieceEnd, pieceEndKey),
         });
     });
 
@@ -867,13 +897,13 @@ export const deliveryOf = (ledger: LedgerLevel) => {
    * connection's time after the last beacon credits nothing. It is no QTI duration, which stays
    * its presentations' ({@link ItemDuration}).
    */
-  const PresentTime = derived(
+  const PresentTime = g.derived(
     "PresentTime",
-    query(ledger).rule((r) => {
-      const { child, stage, at, k, package: pkg, path, from, to } = v(presentPieces, "timePiece");
-      const days = r.series(Num.div(from, dayMicros), Num.div(Num.sub(to, 1n), dayMicros));
-      const { at: day } = v(days, "timeDay");
-      const dayStart = Num.mul(day, dayMicros);
+    g.query(ledger).rule((r) => {
+      const { child, stage, at, k, package: pkg, path, from, to } = g.v(presentPieces, "timePiece");
+      const days = r.series(g.Num.div(from, dayMicros), g.Num.div(g.Num.sub(to, 1n), dayMicros));
+      const { at: day } = g.v(days, "timeDay");
+      const dayStart = g.Num.mul(day, dayMicros);
 
       return r
         .match(presentPieces, { at, child, from, k, package: pkg, path, stage, to })
@@ -881,12 +911,12 @@ export const deliveryOf = (ledger: LedgerLevel) => {
         .find({
           at,
           child,
-          day: Time.dateOfEpochDay(Type.cast(day, pg.bigint)),
+          day: g.Time.dateOfEpochDay(g.Type.cast(day, g.int8)),
           k,
           micros: r.sum(
-            Num.sub(
-              Logic.least(Num.numeric(to), Num.numeric(Num.add(dayStart, dayMicros))),
-              Logic.greatest(Num.numeric(from), Num.numeric(dayStart)),
+            g.Num.sub(
+              g.Logic.least(g.Num.numeric(to), g.Num.numeric(g.Num.add(dayStart, dayMicros))),
+              g.Logic.greatest(g.Num.numeric(from), g.Num.numeric(dayStart)),
             ),
           ),
           package: pkg,
@@ -901,17 +931,23 @@ export const deliveryOf = (ledger: LedgerLevel) => {
    * its latest window's end, which an application reads its candidate's absence from, by its own
    * threshold: the time since it, never a stored state.
    */
-  const LastPresence = derived(
+  const LastPresence = g.derived(
     "LastPresence",
-    query(ledger).rule((r) => {
-      const { child, stage } = v(TestSession, "lastWindowSitting");
-      const { during } = v(Presence, "lastWindow");
+    g.query(ledger).rule((r) => {
+      const { child, stage } = g.v(TestSession, "lastWindowSitting");
+      const { during } = g.v(Presence, "lastWindow");
 
       return r
         .match(TestSession, { child, stage })
         .match(Presence, { child, during, stage })
         .find({
-          at: r.max(Type.cast(Num.sub(Type.base(Range.upper(during, Moment)), 1n), LastBeacon)),
+          at: r.max(
+            g.Type.cast(
+              g.Num.sub(g.Type.base(g.Range.upper(during, Moment)), 1n),
+              LastBeacon,
+              lastBeaconKey,
+            ),
+          ),
           child,
           stage,
         });
@@ -925,10 +961,10 @@ export const deliveryOf = (ledger: LedgerLevel) => {
    * {@link Micros}. The one statement of a later budget: a resumption's budget is read from it, the
    * budget of the candidate session `k` + 1, and "Budget chain" holds it there.
    */
-  const nextBudgets = query(ledger).rule((r) => {
-    const { child, stage, k, remaining } = v(TestBudget, "nextBudgetBudget");
-    const { at: began } = v(TestVisit, "nextBudgetVisit");
-    const { at: last } = v(lastPresences, "nextBudgetPresence");
+  const nextBudgets = g.query(ledger).rule((r) => {
+    const { child, stage, k, remaining } = g.v(TestBudget, "nextBudgetBudget");
+    const { at: began } = g.v(TestVisit, "nextBudgetVisit");
+    const { at: last } = g.v(lastPresences, "nextBudgetPresence");
 
     return r
       .match(TestBudget, { child, k, remaining, stage })
@@ -938,26 +974,28 @@ export const deliveryOf = (ledger: LedgerLevel) => {
       .find({
         child,
         k,
-        left: asMicros(Num.sub(Type.base(remaining), Num.numeric(Num.sub(last, Type.base(began))))),
+        left: asMicros(
+          g.Num.sub(g.Type.base(remaining), g.Num.numeric(g.Num.sub(last, g.Type.base(began)))),
+        ),
         stage,
       });
   });
 
-  const NextBudget = derived("NextBudget", nextBudgets);
+  const NextBudget = g.derived("NextBudget", nextBudgets);
 
   /**
    * Each later budget beside what its sitting's previous candidate session left it.
    */
-  const BudgetChain = derived(
+  const BudgetChain = g.derived(
     "BudgetChain",
-    query(ledger).rule((r) => {
-      const { child, stage, k, remaining } = v(TestBudget, "budget");
-      const { k: before, left } = v(nextBudgets, "before");
+    g.query(ledger).rule((r) => {
+      const { child, stage, k, remaining } = g.v(TestBudget, "budget");
+      const { k: before, left } = g.v(nextBudgets, "before");
 
       return r
         .match(TestBudget, { child, k, remaining, stage })
         .match(nextBudgets, { child, k: before, left, stage })
-        .where(r.eq(Type.base(k), Num.add(Type.base(before), 1n)))
+        .where(r.eq(g.Type.base(k), g.Num.add(g.Type.base(before), 1n)))
         .find({ child, k, left, remaining, stage });
     }),
   );
@@ -967,13 +1005,13 @@ export const deliveryOf = (ledger: LedgerLevel) => {
    * the time it ran, up to its last sign of presence ({@link lastPresences}), and the time it began
    * with.
    */
-  const SuspensionInTime = derived(
+  const SuspensionInTime = g.derived(
     "SuspensionInTime",
-    query(ledger).rule((r) => {
-      const { child, stage, package: pkg, path } = v(TestSession, "sitting");
-      const { k, remaining } = v(TestBudget, "budget");
-      const { at: began } = v(TestVisit, "visit");
-      const { at: last } = v(lastPresences, "presence");
+    g.query(ledger).rule((r) => {
+      const { child, stage, package: pkg, path } = g.v(TestSession, "sitting");
+      const { k, remaining } = g.v(TestBudget, "budget");
+      const { at: began } = g.v(TestVisit, "visit");
+      const { at: last } = g.v(lastPresences, "presence");
 
       return r
         .match(TestSession, { child, package: pkg, path, stage })
@@ -985,7 +1023,7 @@ export const deliveryOf = (ledger: LedgerLevel) => {
         .find({
           child,
           k,
-          ran: Num.sub(last, Type.base(began)),
+          ran: g.Num.sub(last, g.Type.base(began)),
           remaining,
           stage,
         });
@@ -1001,24 +1039,23 @@ export const deliveryOf = (ledger: LedgerLevel) => {
    * theirs and decides nothing; the end's attempts, which the browser gave nothing of, hold none
    * and are none of these.
    */
-  const TimedResponse = derived(
+  const TimedResponse = g.derived(
     "TimedResponse",
-    query(ledger).rule((r) => {
-      const { child, stage, package: pkg, path, n, at, k, began } = v(sessionSnapshots, "timed");
-      const { remaining } = v(TestBudget, "timedBudget");
-      const { package: testPackage, path: test } = v(TestSession, "timedSitting");
+    g.query(ledger).rule((r) => {
+      const { child, stage, package: pkg, path, at, k, began } = g.v(sessionSnapshots, "timed");
+      const { remaining } = g.v(TestBudget, "timedBudget");
+      const { package: testPackage, path: test } = g.v(TestSession, "timedSitting");
 
       return r
-        .match(sessionSnapshots, { at, began, child, k, n, package: pkg, path, stage })
-        .match(SnapshotGiven, { at, child, n, package: pkg, path })
+        .match(sessionSnapshots, { at, began, child, k, package: pkg, path, stage })
+        .match(SnapshotGiven, { at, child, package: pkg, path, stage })
         .match(TestBudget, { child, k, remaining, stage })
         .match(TestSession, { child, package: testPackage, path: test, stage })
         .where(r.not(LateTest, { package: testPackage, path: test }))
         .find({
-          arrived: Num.sub(Num.sub(Type.base(at), inFlightGraceMicros), Type.base(began)),
+          arrived: g.Num.sub(g.Num.sub(g.Type.base(at), inFlightGraceMicros), g.Type.base(began)),
           at,
           child,
-          n,
           package: pkg,
           path,
           remaining,
@@ -1032,96 +1069,97 @@ export const deliveryOf = (ledger: LedgerLevel) => {
    * instant where `strict` is false. Every pair is of the sitting's one clock, so its order is the
    * order the calls were committed.
    */
-  const SittingOrder = derived(
+  const SittingOrder = g.derived(
     "SittingOrder",
-    query(ledger)
+    g
+      .query(ledger)
       .rule((r) => {
-        const { child, stage, k, at: earlier } = v(TestVisit, "visit");
-        const { at: later } = v(TestSuspension, "suspension");
+        const { child, stage, k, at: earlier } = g.v(TestVisit, "visit");
+        const { at: later } = g.v(TestSuspension, "suspension");
 
         return r
           .match(TestVisit, { at: earlier, child, k, stage })
           .match(TestSuspension, { at: later, child, k, stage })
-          .find({ child, earlier, later, stage, strict: Type.literal(pg.boolean, true) });
+          .find({ child, earlier, later, stage, strict: g.Type.literal(g.bool, true) });
       })
       .rule((r) => {
-        const next = v(TestVisit, "next");
-        const { k, at: earlier } = v(TestSuspension, "suspension");
+        const next = g.v(TestVisit, "next");
+        const { k, at: earlier } = g.v(TestSuspension, "suspension");
 
         return r
           .match(TestSuspension, { at: earlier, child: next.child, k, stage: next.stage })
           .match(TestVisit, { at: next.at, child: next.child, k: next.k, stage: next.stage })
-          .where(r.eq(Type.base(next.k), Num.add(Type.base(k), 1n)))
+          .where(r.eq(g.Type.base(next.k), g.Num.add(g.Type.base(k), 1n)))
           .find({
             child: next.child,
             earlier,
             later: next.at,
             stage: next.stage,
-            strict: Type.literal(pg.boolean, true),
+            strict: g.Type.literal(g.bool, true),
           });
       })
       .rule((r) => {
-        const { child, stage, k, at: earlier } = v(TestVisit, "visit");
-        const { at: later } = v(TestPresented, "presented");
+        const { child, stage, k, at: earlier } = g.v(TestVisit, "visit");
+        const { at: later } = g.v(TestPresented, "presented");
 
         return r
           .match(TestVisit, { at: earlier, child, k, stage })
           .match(TestPresented, { at: later, child, k, stage })
-          .find({ child, earlier, later, stage, strict: Type.literal(pg.boolean, false) });
+          .find({ child, earlier, later, stage, strict: g.Type.literal(g.bool, false) });
       })
       .rule((r) => {
-        const { child, stage, k, at: later } = v(TestSuspension, "suspension");
-        const { at: earlier } = v(TestPresented, "presented");
+        const { child, stage, k, at: later } = g.v(TestSuspension, "suspension");
+        const { at: earlier } = g.v(TestPresented, "presented");
 
         return r
           .match(TestSuspension, { at: later, child, k, stage })
           .match(TestPresented, { at: earlier, child, k, stage })
-          .find({ child, earlier, later, stage, strict: Type.literal(pg.boolean, true) });
+          .find({ child, earlier, later, stage, strict: g.Type.literal(g.bool, true) });
       })
       .rule((r) => {
-        const { child, stage, k, at: earlier } = v(TestVisit, "visit");
-        const { at: later } = v(sittingEnds, "end");
+        const { child, stage, k, at: earlier } = g.v(TestVisit, "visit");
+        const { at: later } = g.v(TestEnd, "end");
 
         return r
           .match(TestVisit, { at: earlier, child, k, stage })
-          .match(sittingEnds, { at: later, child, k, stage })
-          .find({ child, earlier, later, stage, strict: Type.literal(pg.boolean, true) });
+          .match(TestEnd, { at: later, child, k, stage })
+          .find({ child, earlier, later, stage, strict: g.Type.literal(g.bool, true) });
       })
       .rule((r) => {
-        const { child, stage, k, at: later } = v(TestSuspension, "suspension");
-        const { at: earlier } = v(sittingEnds, "end");
+        const { child, stage, k, at: later } = g.v(TestSuspension, "suspension");
+        const { at: earlier } = g.v(TestEnd, "end");
 
         return r
           .match(TestSuspension, { at: later, child, k, stage })
-          .match(sittingEnds, { at: earlier, child, k, stage })
-          .find({ child, earlier, later, stage, strict: Type.literal(pg.boolean, true) });
+          .match(TestEnd, { at: earlier, child, k, stage })
+          .find({ child, earlier, later, stage, strict: g.Type.literal(g.bool, true) });
       })
       .rule((r) => {
-        const { child, stage, at: earlier } = v(TestVisit, "visit");
-        const { at: later } = v(sittingEnds, "end");
+        const { child, stage, at: earlier } = g.v(TestVisit, "visit");
+        const { at: later } = g.v(TestEnd, "end");
 
         return r
           .match(TestVisit, { at: earlier, child, stage })
-          .match(sittingEnds, { at: later, child, stage })
-          .find({ child, earlier, later, stage, strict: Type.literal(pg.boolean, true) });
+          .match(TestEnd, { at: later, child, stage })
+          .find({ child, earlier, later, stage, strict: g.Type.literal(g.bool, true) });
       })
       .rule((r) => {
-        const { child, stage, at: earlier } = v(TestSuspension, "suspension");
-        const { at: later } = v(sittingEnds, "end");
+        const { child, stage, at: earlier } = g.v(TestSuspension, "suspension");
+        const { at: later } = g.v(TestEnd, "end");
 
         return r
           .match(TestSuspension, { at: earlier, child, stage })
-          .match(sittingEnds, { at: later, child, stage })
-          .find({ child, earlier, later, stage, strict: Type.literal(pg.boolean, true) });
+          .match(TestEnd, { at: later, child, stage })
+          .find({ child, earlier, later, stage, strict: g.Type.literal(g.bool, true) });
       })
       .rule((r) => {
-        const { child, stage, at: earlier } = v(TestPresented, "presented");
-        const { at: later } = v(sittingEnds, "end");
+        const { child, stage, at: earlier } = g.v(TestPresented, "presented");
+        const { at: later } = g.v(TestEnd, "end");
 
         return r
           .match(TestPresented, { at: earlier, child, stage })
-          .match(sittingEnds, { at: later, child, stage })
-          .find({ child, earlier, later, stage, strict: Type.literal(pg.boolean, true) });
+          .match(TestEnd, { at: later, child, stage })
+          .find({ child, earlier, later, stage, strict: g.Type.literal(g.bool, true) });
       }),
   );
 
@@ -1144,32 +1182,30 @@ export const deliveryOf = (ledger: LedgerLevel) => {
    * prior, each member's part by its document, and the other's presentations by that member's path,
    * never the sitting's every presentation.
    */
-  const LinearPresentations = derived(
+  const LinearPresentations = g.derived(
     "LinearPresentations",
-    query(ledger).rule((r) => {
-      const { child, stage, package: pkg, path } = v(TestSession, "sitting");
-      const member = v(openPresented, "member");
-      const after = v(openPresented, "after");
-      const { place } = v(MemberPlace, "memberPlace");
-      const { prior } = v(MemberPlace, "afterPlace");
-      const { part } = v(TestMember, "memberPart");
+    g.query(ledger).rule((r) => {
+      const { child, stage, package: pkg, path } = g.v(TestSession, "sitting");
+      const member = g.v(TestPresented, "member");
+      const after = g.v(TestPresented, "after");
+      const { place } = g.v(MemberPlace, "memberPlace");
+      const { prior } = g.v(MemberPlace, "afterPlace");
 
-      return r
-        .match(TestSession, { child, package: pkg, path, stage })
-        .match(MemberPlace, { child, package: pkg, path: member.path, place, stage })
-        .match(MemberPlace, { child, package: pkg, path: after.path, prior, stage })
-        .match(TestMember, { document: member.path, package: pkg, part, path })
-        .match(TestMember, { document: after.path, package: pkg, part, path })
-        .match(TestPart, {
-          navigation: NavigationMode.handle("linear"),
-          package: pkg,
-          path,
-          start: part,
-        })
-        .match(openPresented, { at: member.at, child, package: pkg, path: member.path, stage })
-        .match(openPresented, { at: after.at, child, package: pkg, path: after.path, stage })
-        .where(r.eq(prior, Type.base(place)))
-        .find({ after: after.at, child, member: member.at, stage });
+      return (
+        r
+          .match(TestSession, { child, package: pkg, path, stage })
+          .match(TestRoot, { package: pkg, path })
+          .match(TestPart, { navigation: NavigationMode.handle("linear"), package: pkg, path })
+          // Both places before either presentation: from either presentation a judge reads its
+          // member's place by its path, the other member's by place and prior, and the other's
+          // presentations by that member's path, never the sitting's every presentation.
+          .match(MemberPlace, { child, package: pkg, path: member.path, place, stage })
+          .match(MemberPlace, { child, package: pkg, path: after.path, prior, stage })
+          .match(TestPresented, { at: member.at, child, package: pkg, path: member.path, stage })
+          .match(TestPresented, { at: after.at, child, package: pkg, path: after.path, stage })
+          .where(r.eq(prior, g.Type.base(place)))
+          .find({ after: after.at, child, member: member.at, stage })
+      );
     }),
   );
 
@@ -1181,15 +1217,10 @@ export const deliveryOf = (ledger: LedgerLevel) => {
   const testLaws = testLawsOf(ledger);
 
   /**
-   * The outcomes in force after external scoring, and the kind law (IMPL-ASSERT).
-   */
-  const assertions = assertionViewsOf(ledger);
-
-  /**
    * Each attempt's status and what it waits for, the sittings that are final, and each sitting's
    * run in force.
    */
-  const results = resultRelationsOf(ledger, assertions, parts.sittingEnds);
+  const results = resultRelationsOf(ledger);
 
   /**
    * What a recorded application's request is made of, and the laws that bound its answer.
@@ -1202,26 +1233,12 @@ export const deliveryOf = (ledger: LedgerLevel) => {
   const servable = servableOf(ledger);
 
   /**
-   * The program each item's response processing runs, by the item (COMPILE-AT-PUBLISH C2).
-   */
-  const programs = responseProgramsOf(ledger);
-
-  /**
    * The modules a package holds for its portable custom interactions: every one a PCI names is a
    * file of its package ("Module held").
    */
   const modules = moduleHeldOf(ledger);
 
-  /**
-   * The walk of every processing program a package holds, by the document that holds it
-   * (COMPILE-AT-PUBLISH C2, the walk).
-   */
-  const walks = walksOf(ledger);
-
-  /**
-   * The content of a package's documents the grader and admission read, stored at publication.
-   */
-  const content = storedContentOf(ledger);
+  const graded = gradedLawsOf(ledger);
 
   const deliveryRelations = [
     DeliveredTest,
@@ -1238,17 +1255,13 @@ export const deliveryOf = (ledger: LedgerLevel) => {
     LastPresence,
     ...parts.relations,
     ...testLaws.relations,
-    ...assertions.relations,
     ...servable.relations,
-    ...programs.relations,
     ...modules.relations,
-    ...walks.relations,
-    ...content.relations,
-    ...creditRelationsOf(ledger, assertions),
     ...results.relations,
     ...sessionAttemptsOf(ledger),
     ...sessionControls.relations,
     ...operands.relations,
+    ...graded.relations,
   ] as const;
   /**
    * Inside a candidate session: every response snapshot of a sitting lies inside one of its
@@ -1276,40 +1289,61 @@ export const deliveryOf = (ledger: LedgerLevel) => {
   const deliveryLaws = [
     named(
       "Delivered shape",
-      contained(on(TestSession, "package", "path"), on(DeliveredTest, "package", "path")),
+      g.contained(g.on(TestSession, "package", "path"), g.on(DeliveredTest, "package", "path")),
     ),
     named(
       "Budget chain",
-      check("Budget_chain", BudgetChain, (b) => b.eq(Type.base(b.remaining), b.left)),
+      g.check("Budget_chain", BudgetChain, (b) => b.eq(g.Type.base(b.remaining), b.left)),
     ),
     named(
       "Suspended in time",
-      check("Suspended_in_time", SuspensionInTime, (s) =>
-        s.le(Num.numeric(s.ran), Type.base(s.remaining)),
+      g.check("Suspended_in_time", SuspensionInTime, (s) =>
+        s.le(g.Num.numeric(s.ran), g.Type.base(s.remaining)),
       ),
     ),
     named(
       "Sitting order",
-      check("Sitting_order", SittingOrder, (o) =>
-        o.or(o.gt(o.later, o.earlier), o.and(o.eq(o.strict, false), o.eq(o.later, o.earlier))),
+      g.check("Sitting_order", SittingOrder, (o) =>
+        o.or([o.gt(o.later, o.earlier), o.and([o.eq(o.strict, false), o.eq(o.later, o.earlier)])]),
       ),
     ),
     named(
       "Linear never back",
-      check("Linear_never_back", LinearPresentations, (p) => p.lt(p.member, p.after)),
+      g.check("Linear_never_back", LinearPresentations, (p) => p.lt(p.member, p.after)),
     ),
-    testSnapshotOfItsSession,
-    responseInTime,
-    ...parts.laws,
+    /**
+     * Inside a candidate session: every response snapshot of a sitting lies inside one of its
+     * candidate sessions.
+     */
+    named(
+      "Test snapshot of its session",
+      g.contained(
+        g.on(TestSnapshot, "child", "stage", "package", "path", "at"),
+        g.on(SessionSnapshot, "child", "stage", "package", "path", "at"),
+      ),
+    ),
+    /**
+     * Response in time: a timed session's response arrived, by the database's stamp, within its
+     * time and the in-flight grace past it.
+     */
+    named(
+      "Response in time",
+      g.check("Response_in_time", TimedResponse, (t) =>
+        t.le(g.Num.numeric(t.arrived), g.Type.base(t.remaining)),
+      ),
+    ),
     ...testLaws.laws,
-    ...assertions.laws,
     ...servable.laws,
-    ...programs.laws,
     ...modules.laws,
     ...results.laws,
     ...sessionControls.laws,
     ...operands.laws,
   ] as const;
 
-  return schema.extend([ledger], "Delivery", [...deliveryRelations], [...deliveryLaws]);
+  return g.schema.extend(
+    [ledger],
+    "Delivery",
+    [...deliveryRelations],
+    [...deliveryLaws, ...graded.laws],
+  );
 };

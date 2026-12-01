@@ -15,6 +15,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { Array as Arr, ConfigProvider, Effect, Function, Redacted, Result } from "effect";
 import { Client } from "pg";
+import { preloadedLibraries } from "@qti-pie/plan-budget/database.ts";
 import { clusterDatabase, migrationConnection, roleConnections } from "#pantry/db/connection.ts";
 import {
   FileDatabaseRefused,
@@ -117,6 +118,43 @@ const asOwner = (statement: string, values: readonly unknown[]) =>
   );
 
 describe.skipIf(!hasLease)("A test file's database, on the lease", () => {
+  it.effect(
+    "preloads pg_plan_advice in every fresh session, set on the copy itself, which CREATE DATABASE … TEMPLATE never copies",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* preloaded() {
+          const named = yield* fileDatabase(file);
+          const { loaded, own } = yield* Effect.acquireUseRelease(
+            migrationClientOf(named).pipe(
+              Effect.tap((client) => {
+                client.on("error", Function.constVoid);
+
+                return Effect.promise(() => client.connect());
+              }),
+            ),
+            (client) =>
+              Effect.promise(async () => {
+                const settings = await client.query<{ own: string }>(
+                  "SELECT coalesce((SELECT array_to_string(setconfig, ',') FROM pg_db_role_setting WHERE setdatabase = (SELECT oid FROM pg_database WHERE datname = current_database()) AND setrole = 0), '') AS own",
+                );
+                const library = await client.query<{ loaded: boolean }>(
+                  "SELECT count(*) > 0 AS loaded FROM pg_settings WHERE name LIKE 'pg_plan_advice.%'",
+                );
+
+                return {
+                  loaded: library.rows[0]?.loaded ?? false,
+                  own: settings.rows[0]?.own ?? "",
+                };
+              }),
+            (client) => Effect.promise(() => client.end()),
+          );
+
+          assert.strictEqual(own, `session_preload_libraries=${preloadedLibraries}`);
+          assert.isTrue(loaded, "a fresh session of the copy has pg_plan_advice loaded");
+        }),
+      ).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   it.effect(
     "is dropped with a login's session still open in it: the drop ends the session, the owner holding every login's privileges",
     () =>

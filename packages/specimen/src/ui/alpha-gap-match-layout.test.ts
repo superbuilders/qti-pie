@@ -56,6 +56,7 @@ import { chromeFor } from "#specimen/ui/chrome.ts";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { acceptedItem, configure, startingResponses } from "@qti-pie/plate";
+import { directedPairValue } from "#specimen/posted.ts";
 import { admitted } from "@qti-pie/plate/test/admitted";
 import { Item, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
@@ -224,11 +225,10 @@ const pageOf = (laid: Laid) =>
       seed: "alpha-layout",
     });
     const values = {
-      RESPONSE: {
-        baseType: "directedPair" as const,
-        cardinality: laid.fixture === "comparison" ? ("single" as const) : ("multiple" as const),
-        values: laid.pairs.map((value) => ({ baseType: "directedPair" as const, value })),
-      },
+      RESPONSE: directedPairValue(
+        laid.fixture === "comparison" ? "single" : "multiple",
+        laid.pairs,
+      ),
     };
     const shown: ItemProps = {
       configuration,

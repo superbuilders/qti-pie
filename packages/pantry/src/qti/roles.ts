@@ -4,7 +4,7 @@
  * never an update or a delete: a package is published whole (`insertWrite` of
  * `#pantry/qti/logins.ts`) and never changed or removed.
  */
-import { role, wholeEntriesOf, wholeWritesOf } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { Qti } from "#pantry/qti/schema.ts";
 
 /**
@@ -23,7 +23,7 @@ import { Qti } from "#pantry/qti/schema.ts";
  * declares its own role over its own level, `authorWrites` of `#pantry/qti/logins.ts` spread into
  * its insert and write lists beside its own relations.
  */
-export const Author = role(Qti, "author", wholeEntriesOf(Qti), wholeWritesOf(Qti));
+export const Author = g.role(Qti, "author", g.wholeEntriesOf(Qti), g.wholeWritesOf(Qti));
 
 /**
  * The author role, the type of {@link Author}.

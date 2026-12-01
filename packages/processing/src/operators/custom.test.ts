@@ -1,5 +1,10 @@
 import { assert, describe, it } from "@effect/vitest";
-import { alphaDefinitionPrefix, inlineOperator, recordedOperator } from "#processing/operator.ts";
+import {
+  alphaDefinitionPrefix,
+  declineOf,
+  inlineOperator,
+  recordedOperator,
+} from "#processing/operator.ts";
 import { customOperators } from "#processing/operators/custom.ts";
 import { valuesOperators } from "#processing/operators/values.ts";
 import { element, literal, nodeOf, testContext, testRun, text } from "#processing/test/run.ts";
@@ -45,6 +50,7 @@ const scored = recordedOperator({
     { form: "expression", name: "essay", type: { base: "string", cardinality: "single" } },
     { form: "expression", name: "maximum", type: { base: "float", cardinality: "single" } },
   ],
+  reply: (reply) => declineOf(reply) ?? { kind: "reply", value: single("float", reply.score) },
   result: { base: "float", cardinality: "single" },
 });
 

@@ -34,32 +34,7 @@
  * - A check is named by an identifier, so each is named by its oracle law with spaces written as
  *   underscores (`N1_sentinel` for "N1 sentinel"); no law name holds an underscore.
  */
-import {
-  accumulated,
-  bits,
-  Bits,
-  check,
-  closedId,
-  contained,
-  Crypto,
-  drawn,
-  fin,
-  fold,
-  generated,
-  key,
-  law,
-  Logic,
-  Monoid,
-  on,
-  pred,
-  relation,
-  select,
-  sha256,
-  str,
-  Text,
-  tree,
-} from "@bjornpagen/grizzle";
-import type { RowScalars } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import {
   AdmissionIn,
   AnonymousType,
@@ -122,7 +97,7 @@ const prefixPattern = `^(?:[${ncNameStart}][${ncNameContinuation}]*)?$`;
  * The text type of an element's prefix: {@link prefixPattern}, of any length. Exported for
  * `src/import/refusal.ts`, which names its pattern law.
  */
-export const Prefix = law(entryOf("XML production"), str.regex(prefixPattern));
+export const Prefix = g.law(entryOf("XML production"), g.str.regex(prefixPattern));
 
 /**
  * The type of a node's first or last character: one code point, or the empty string where the node
@@ -131,7 +106,7 @@ export const Prefix = law(entryOf("XML production"), str.regex(prefixPattern));
  * node's neighbours compares (`#pantry/qti/overlay-queries/quotation.ts`, spec reading
  * `quotation-around-q`). Exported for `src/import/refusal.ts`, which names its pattern law.
  */
-export const EndCharacter = law(entryOf("E1 derived"), str.regex("^.?$", "su"));
+export const EndCharacter = g.law(entryOf("E1 derived"), g.str.regex("^.?$", "su"));
 
 /**
  * One node of a document: an element, a run of character data, a comment, an instruction, an entity
@@ -169,57 +144,63 @@ export const EndCharacter = law(entryOf("E1 derived"), str.regex("^.?$", "su"));
  * Its fields are declared in key order, which the lint's `sort-keys` holds and which is column
  * order, the generated ones after the rest.
  */
-export const Node = law(
+export const Node = g.law(
   entryOf("Node key"),
-  relation.generated(
+  g.relation.generated(
     "Node",
     {
-      ancestry: bits(Flag),
-      at: drawn(natural),
-      attributes: drawn(natural),
-      attrs: accumulated(bits(AttributeSlot), Bits.of(AttributeSlot, [])),
-      barredChildren: accumulated(natural, 0n),
+      ancestry: g.bit(Flag),
+      at: g.drawn(natural),
+      attributes: g.drawn(natural),
+      attrs: g.accumulated(g.bit(AttributeSlot), g.Bit.of(AttributeSlot, [])),
+      barredChildren: g.accumulated(natural, 0n),
       chars: Chars,
-      charsAfter: accumulated(matchedText, ""),
-      charsWas: accumulated(matchedText, ""),
-      children: drawn(natural),
-      countedChildren: accumulated(natural, 0n),
-      elementChildren: accumulated(natural, 0n),
-      elements: accumulated(natural, 0n),
-      elementsWas: accumulated(natural, 0n),
-      end: drawn(natural),
+      charsAfter: g.accumulated(matchedText, ""),
+      charsWas: g.accumulated(matchedText, ""),
+      children: g.drawn(natural),
+      countedChildren: g.accumulated(natural, 0n),
+      elementChildren: g.accumulated(natural, 0n),
+      elements: g.accumulated(natural, 0n),
+      elementsWas: g.accumulated(natural, 0n),
+      end: g.drawn(natural),
       first: EndCharacter,
-      governor: closedId(Governor),
-      kind: closedId(NodeKind),
+      governor: g.closedId(Governor),
+      kind: g.closedId(NodeKind),
       last: EndCharacter,
-      lastState: accumulated(closedId(Position), "0"),
+      lastState: g.accumulated(g.closedId(Position), "0"),
       nearest: natural,
-      nearestKind: closedId(NodeKind),
+      nearestKind: g.closedId(NodeKind),
       nearestPath: EntryPath,
-      openAttributes: drawn(natural),
+      openAttributes: g.drawn(natural),
       package: PackageName,
-      parent: drawn(natural),
-      parentAncestry: accumulated(bits(Flag), Bits.of(Flag, [])),
-      parentGovernor: accumulated(closedId(Governor), "document"),
-      parentKind: accumulated(closedId(NodeKind), "document"),
-      parentNearest: accumulated(natural, 0n),
-      parentNearestKind: accumulated(closedId(NodeKind), "document"),
-      parentNearestPath: accumulated(EntryPath, manifestPath),
-      parentParentKind: accumulated(closedId(NodeKind), "document"),
+      parent: g.drawn(natural),
+      parentAncestry: g.accumulated(g.bit(Flag), g.Bit.of(Flag, [])),
+      parentGovernor: g.accumulated(g.closedId(Governor), "document"),
+      parentKind: g.accumulated(g.closedId(NodeKind), "document"),
+      parentNearest: g.accumulated(natural, 0n),
+      parentNearestKind: g.accumulated(g.closedId(NodeKind), "document"),
+      parentNearestPath: g.accumulated(EntryPath, manifestPath),
+      parentParentKind: g.accumulated(g.closedId(NodeKind), "document"),
       path: EntryPath,
       prefix: Prefix,
-      start: drawn(natural),
-      state: closedId(Position),
-      stringValue: accumulated(matchedText, ""),
-      was: accumulated(closedId(Position), "0"),
+      start: g.drawn(natural),
+      state: g.closedId(Position),
+      stringValue: g.accumulated(matchedText, ""),
+      was: g.accumulated(g.closedId(Position), "0"),
     },
     ["package", "path", "start"],
     (n) => ({
-      charsAfterDigest: law(entryOf("E1 derived"), generated(sha256, Crypto.sha256(n.charsAfter))),
-      charsWasDigest: law(entryOf("E1 derived"), generated(sha256, Crypto.sha256(n.charsWas))),
-      stringValueDigest: law(
+      charsAfterDigest: g.law(
         entryOf("E1 derived"),
-        generated(sha256, Crypto.sha256(n.stringValue)),
+        g.generated(g.sha256, g.Crypto.sha256(n.charsAfter)),
+      ),
+      charsWasDigest: g.law(
+        entryOf("E1 derived"),
+        g.generated(g.sha256, g.Crypto.sha256(n.charsWas)),
+      ),
+      stringValueDigest: g.law(
+        entryOf("E1 derived"),
+        g.generated(g.sha256, g.Crypto.sha256(n.stringValue)),
       ),
     }),
   ),
@@ -228,7 +209,7 @@ export const Node = law(
 /**
  * A `Node` row as a row check or a selection reads it.
  */
-type NodeRow = RowScalars<typeof Node>;
+type NodeRow = g.RowScalars<typeof Node>;
 
 /**
  * A vocabulary element's governing type, keyed by its element, where a named type governs it (XML
@@ -241,17 +222,17 @@ type NodeRow = RowScalars<typeof Node>;
  *   type; and its element's `governor` and `kind`, copied through the `(package, path, start, kind,
  *   governor)` tuple the attribute and identity overlays copy too.
  */
-export const ElementType = law(
+export const ElementType = g.law(
   entryOf("E1 derived"),
-  relation(
+  g.relation(
     "ElementType",
     {
-      governor: closedId(Governor),
-      kind: closedId(NodeKind),
+      governor: g.closedId(Governor),
+      kind: g.closedId(NodeKind),
       package: PackageName,
       path: EntryPath,
       start: natural,
-      type: closedId(TypeName),
+      type: g.closedId(TypeName),
     },
     ["package", "path", "start"],
   ),
@@ -273,7 +254,7 @@ export const typeGovernorOf = (
   kind: Parameters<typeof GoverningOf.has>[0],
   type: Parameters<typeof GoverningOf.has>[1],
 ) =>
-  Logic.cond(
+  g.Logic.cond(
     GoverningOf.has(kind, type),
     GoverningOf.at("governor", kind, type),
     KindGovernor.at("governor", kind),
@@ -306,7 +287,7 @@ const element = (n: NodeRow) => n.not(n.in(n.kind, nonElementKinds));
  * @param n - The row.
  * @returns The predicate.
  */
-const modeled = (n: NodeRow) => n.or(element(n), n.eq(n.kind, "document"));
+const modeled = (n: NodeRow) => n.or([element(n), n.eq(n.kind, "document")]);
 
 /**
  * State that a row is a vocabulary element: an element of no foreign kind, which a declaration
@@ -316,7 +297,7 @@ const modeled = (n: NodeRow) => n.or(element(n), n.eq(n.kind, "document"));
  * @returns The predicate.
  */
 const vocabularyElement = (n: NodeRow) =>
-  n.and(element(n), n.not(n.in(n.kind, openElementClasses)));
+  n.and([element(n), n.not(n.in(n.kind, openElementClasses))]);
 
 /**
  * State that a vocabulary element has a named governing type, its {@link ElementType}: its kind's
@@ -327,7 +308,8 @@ const vocabularyElement = (n: NodeRow) =>
  * @param n - The row.
  * @returns The predicate.
  */
-const namedlyTyped = (n: NodeRow) => n.and(vocabularyElement(n), n.not(AnonymousType.has(n.kind)));
+const namedlyTyped = (n: NodeRow) =>
+  n.and([vocabularyElement(n), n.not(AnonymousType.has(n.kind))]);
 
 /**
  * Read the admission map of a member's parent's family (`ContentModelOf`'s `admission`).
@@ -372,7 +354,8 @@ const positionOf = (n: NodeRow) => AdmissionIn.at("position", admissionOf(n), n.
  * @param n - The row.
  * @returns The predicate.
  */
-const positioned = (n: NodeRow) => n.and(admitsHere(n), n.or(element(n), n.ne(positionOf(n), "0")));
+const positioned = (n: NodeRow) =>
+  n.and([admitsHere(n), n.or([element(n), n.ne(positionOf(n), "0")])]);
 
 /**
  * State that a row is an element whose text TextDomain checks: its governor is one of
@@ -454,7 +437,7 @@ const foldedLangStrings = [
  * @returns The predicate.
  */
 export const copiedLangStringText = (n: NodeRow) =>
-  n.and(n.eq(n.parentKind, "lom:string"), n.in(n.parentParentKind, foldedLangStrings));
+  n.and([n.eq(n.parentKind, "lom:string"), n.in(n.parentParentKind, foldedLangStrings)]);
 
 /**
  * State that a member's characters make its parent's string value: it is a member, and its parent's
@@ -465,10 +448,10 @@ export const copiedLangStringText = (n: NodeRow) =>
  * @returns The predicate.
  */
 const inStringValue = (n: NodeRow) =>
-  n.and(
+  n.and([
     member(n),
-    n.or(inCheckedText(n), n.in(n.parentKind, copiedTextKinds), copiedLangStringText(n)),
-  );
+    n.or([inCheckedText(n), n.in(n.parentKind, copiedTextKinds), copiedLangStringText(n)]),
+  ]);
 
 /**
  * State that a foreign element is governed by a simple type: its governor is the (kind, type) pair,
@@ -489,7 +472,7 @@ const simplyGoverned = (n: NodeRow) => n.not(n.in(n.governor, openElementClasses
  *
  * Grizzle states its family over the members (φ₀), its intervals, T0 to T6 and the root pin.
  */
-export const nodeTree = tree(on(Node, "parent", "at"), fin(Node, "children"), {
+export const nodeTree = g.tree(g.on(Node, "parent", "at"), g.fin(Node, "children"), {
   root: ["package", "path"],
 });
 
@@ -498,7 +481,7 @@ export const nodeTree = tree(on(Node, "parent", "at"), fin(Node, "children"), {
  * that rides one of the tree's axes. `(package, path, parent, at)` names one member alone: the root
  * is its own parent at slot 0, as its first child is.
  */
-export const members = select(Node, member);
+export const members = g.select(Node, member);
 
 /**
  * The document node's position in its document, `Node.start` of the root, 0: the parent a
@@ -516,7 +499,7 @@ export const documentStart = 0n;
  * and adds no index: an include's site copies the include's ancestry and nearest interaction
  * through it, and `Document` its document node's context.
  */
-export const nodeContext = on(
+export const nodeContext = g.on(
   Node,
   "package",
   "path",
@@ -535,18 +518,18 @@ export const nodeContext = on(
  * The elements fold (Q4.01's hand-off): each member element counts once, so `elements` is its
  * element rank among its siblings, 1-based, and its parent's `elementChildren` its element count.
  */
-const elementsFold = fold(
+const elementsFold = g.fold(
   nodeTree,
-  Monoid.count,
-  on(
-    select(Node, (n) => n.and(member(n), element(n))),
+  g.Monoid.count,
+  g.on(
+    g.select(Node, (n) => n.and([member(n), element(n)])),
     "package",
     "path",
     "parent",
     "elementsWas",
     "elements",
   ),
-  on(Node, "package", "path", "start", "elementChildren"),
+  g.on(Node, "package", "path", "start", "elementChildren"),
 );
 
 /**
@@ -554,23 +537,23 @@ const elementsFold = fold(
  * model whose count `CountedOf` bounds beside the automaton, none in a family `CountedOf` has no
  * row of.
  */
-const countedFold = fold(
+const countedFold = g.fold(
   nodeTree,
-  Monoid.count,
-  on(
-    select(Node, (n) =>
-      n.and(
+  g.Monoid.count,
+  g.on(
+    g.select(Node, (n) =>
+      n.and([
         member(n),
         element(n),
         CountedOf.has(n.parentKind),
         n.eq(n.state, CountedOf.at("position", n.parentKind)),
-      ),
+      ]),
     ),
     "package",
     "path",
     "parent",
   ),
-  on(Node, "package", "path", "start", "countedChildren"),
+  g.on(Node, "package", "path", "start", "countedChildren"),
 );
 
 /**
@@ -579,35 +562,35 @@ const countedFold = fold(
  * path, parent, state)` holds to one child each. A position names one kind alone where a reading
  * caps it (`content.ts`, `cappedBy`), so the key holds the kind to one child of the family.
  */
-const cappedChildren = select(Node, (n) =>
-  n.and(
+const cappedChildren = g.select(Node, (n) =>
+  n.and([
     member(n),
     element(n),
-    n.eq(Bits.subset(Bits.singleton(n.state), Capped.row(n.parentKind)), true),
-  ),
+    n.eq(g.Bit.subset(g.Bit.singleton(n.state), Capped.row(n.parentKind)), true),
+  ]),
 );
 
 /**
  * The barred position's fold (N7, C15): the element children at the position `BarredOf` bars when
  * its parent carries the barring attribute, none in a family `BarredOf` has no row of.
  */
-const barredFold = fold(
+const barredFold = g.fold(
   nodeTree,
-  Monoid.count,
-  on(
-    select(Node, (n) =>
-      n.and(
+  g.Monoid.count,
+  g.on(
+    g.select(Node, (n) =>
+      n.and([
         member(n),
         element(n),
         BarredOf.has(n.parentKind),
         n.eq(n.state, BarredOf.at("position", n.parentKind)),
-      ),
+      ]),
     ),
     "package",
     "path",
     "parent",
   ),
-  on(Node, "package", "path", "start", "barredChildren"),
+  g.on(Node, "package", "path", "start", "barredChildren"),
 );
 
 /**
@@ -633,11 +616,11 @@ const barredFold = fold(
  * "Families", `fold`), so a member whose characters alone pass the bound is refused by
  * `charsAfter`'s.
  */
-const stringValueFold = fold(
+const stringValueFold = g.fold(
   nodeTree,
-  Monoid.concat,
-  on(
-    select(Node, inStringValue),
+  g.Monoid.concat,
+  g.on(
+    g.select(Node, inStringValue),
     "package",
     "path",
     "parent",
@@ -645,7 +628,7 @@ const stringValueFold = fold(
     "charsWasDigest",
     "charsAfterDigest",
   ),
-  on(Node, "package", "path", "start", "stringValueDigest"),
+  g.on(Node, "package", "path", "start", "stringValueDigest"),
 );
 
 /**
@@ -701,177 +684,180 @@ const stringValueFold = fold(
  */
 export const nodeLawsByName = {
   "E1 derived": declared("E1 derived", [
-    check("E1_derived", Node, (n) =>
-      n.and(
-        n.or(n.eq(n.start, 0n), n.eq(n.ancestry, Bits.union(n.parentAncestry, Enters.row(n.kind)))),
-        n.or(
+    g.check("E1_derived", Node, (n) =>
+      n.and([
+        n.or([
+          n.eq(n.start, 0n),
+          n.eq(n.ancestry, g.Bit.union(n.parentAncestry, Enters.row(n.kind))),
+        ]),
+        n.or([
           n.eq(n.governor, KindGovernor.at("governor", n.kind)),
           n.in(n.kind, openElementClasses),
           namedlyTyped(n),
-        ),
-        n.or(n.in(n.kind, ["text", "ws", "entityRef"]), n.eq(n.chars, "")),
-        n.or(
-          n.and(n.eq(n.chars, ""), n.eq(n.first, ""), n.eq(n.last, "")),
-          n.and(
+        ]),
+        n.or([n.in(n.kind, ["text", "ws", "entityRef"]), n.eq(n.chars, "")]),
+        n.or([
+          n.and([n.eq(n.chars, ""), n.eq(n.first, ""), n.eq(n.last, "")]),
+          n.and([
             n.ne(n.first, ""),
             n.ne(n.last, ""),
-            n.eq(Text.startsWith(n.chars, n.first), true),
-            n.eq(Text.endsWith(n.chars, n.last), true),
-          ),
-        ),
-      ),
+            n.eq(g.Text.startsWith(n.chars, n.first), true),
+            n.eq(g.Text.endsWith(n.chars, n.last), true),
+          ]),
+        ]),
+      ]),
     ),
     stringValueFold,
-    contained(
-      on(ElementType, "package", "path", "start", "kind", "governor"),
-      on(Node, "package", "path", "start", "kind", "governor"),
+    g.contained(
+      g.on(ElementType, "package", "path", "start", "kind", "governor"),
+      g.on(Node, "package", "path", "start", "kind", "governor"),
     ),
-    check("E1_derived", ElementType, (t) => t.eq(t.governor, typeGovernorOf(t.kind, t.type))),
+    g.check("E1_derived", ElementType, (t) => t.eq(t.governor, typeGovernorOf(t.kind, t.type))),
   ]),
   "Foreign simple content": declared("Foreign simple content", [
-    check("Foreign_simple_content", Node, (n) =>
-      n.or(
+    g.check("Foreign_simple_content", Node, (n) =>
+      n.or([
         n.not(n.in(n.kind, openElementClasses)),
         n.not(simplyGoverned(n)),
         n.eq(n.elementChildren, 0n),
-      ),
+      ]),
     ),
   ]),
   "N1 sentinel": declared("N1 sentinel", [
-    check("N1_sentinel", Node, (n) =>
-      n.or(
-        n.and(member(n), n.ne(n.kind, "document")),
-        n.and(
+    g.check("N1_sentinel", Node, (n) =>
+      n.or([
+        n.and([member(n), n.ne(n.kind, "document")]),
+        n.and([
           n.eq(n.start, 0n),
           n.eq(n.kind, "document"),
           n.eq(n.parent, n.start),
           n.eq(n.state, "0"),
           n.eq(n.governor, "document"),
-        ),
-      ),
+        ]),
+      ]),
     ),
   ]),
   "N2 tree": declared("N2 tree", [nodeTree]),
   "N5 Follow": declared("N5 Follow", [
-    check("N5_Follow", Node, (n) =>
-      n.or(
+    g.check("N5_Follow", Node, (n) =>
+      n.or([
         n.not(member(n)),
         n.not(positioned(n)),
         n.eq(
-          Bits.subset(
-            Bits.singleton(n.state),
+          g.Bit.subset(
+            g.Bit.singleton(n.state),
             FollowMember.row(
               FollowSetOf.at("set", ContentModelOf.at("model", n.parentKind), n.was),
             ),
           ),
           true,
         ),
-      ),
+      ]),
     ),
   ]),
   "N5 admitted": declared("N5 admitted", [
-    check("N5_admitted", Node, (n) =>
-      n.or(
+    g.check("N5_admitted", Node, (n) =>
+      n.or([
         n.eq(n.start, 0n),
-        n.and(n.ne(positionOf(n), "0"), n.eq(n.state, positionOf(n))),
-        n.and(n.eq(positionOf(n), "0"), n.not(element(n)), n.eq(n.state, n.was)),
-        n.and(
+        n.and([n.ne(positionOf(n), "0"), n.eq(n.state, positionOf(n))]),
+        n.and([n.eq(positionOf(n), "0"), n.not(element(n)), n.eq(n.state, n.was)]),
+        n.and([
           n.eq(positionOf(n), "0"),
           element(n),
           SharedModelOf.has(n.parentKind),
           SymbolSetOf.has(SharedModelOf.at("model", n.parentKind), n.kind),
           n.eq(
-            Bits.subset(
-              Bits.singleton(n.state),
+            g.Bit.subset(
+              g.Bit.singleton(n.state),
               SymbolMember.row(
                 SymbolSetOf.at("set", SharedModelOf.at("model", n.parentKind), n.kind),
               ),
             ),
             true,
           ),
-        ),
-      ),
+        ]),
+      ]),
     ),
   ]),
   "N5 fold": declared("N5 fold", [
-    contained(
-      on(members, "package", "path", "parent", pred("at"), "was"),
-      on(members, "package", "path", "parent", "at", "state"),
+    g.contained(
+      g.on(members, "package", "path", "parent", g.pred("at"), "was"),
+      g.on(members, "package", "path", "parent", "at", "state"),
     ),
     elementsFold,
   ]),
   "N6 ancestry": declared("N6 ancestry", [
-    check("N6_ancestry", Node, (n) =>
-      n.and(
-        n.eq(Bits.disjoint(n.parentAncestry, Banned.row(n.kind)), true),
-        n.eq(Bits.subset(Needs.row(n.kind), n.parentAncestry), true),
-      ),
+    g.check("N6_ancestry", Node, (n) =>
+      n.and([
+        n.eq(g.Bit.disjoint(n.parentAncestry, Banned.row(n.kind)), true),
+        n.eq(g.Bit.subset(Needs.row(n.kind), n.parentAncestry), true),
+      ]),
     ),
   ]),
   "N7 Counted": declared("N7 Counted", [
     countedFold,
-    check("N7_Counted", Node, (n) =>
-      n.or(
+    g.check("N7_Counted", Node, (n) =>
+      n.or([
         n.not(modeled(n)),
         n.not(CountedOf.has(n.kind)),
-        n.and(
+        n.and([
           n.ge(n.countedChildren, CountedOf.at("min", n.kind)),
-          n.or(
+          n.or([
             n.not(CountedMax.has(n.kind)),
             n.le(n.countedChildren, CountedMax.at("max", n.kind)),
-          ),
-        ),
-      ),
+          ]),
+        ]),
+      ]),
     ),
-    key(on(cappedChildren, "package", "path", "parent", "state")),
+    g.key(g.on(cappedChildren, "package", "path", "parent", "state")),
   ]),
   "N7 Last": declared("N7 Last", [
-    check("N7_Last", Node, (n) =>
-      n.or(
+    g.check("N7_Last", Node, (n) =>
+      n.or([
         n.not(modeled(n)),
         n.eq(FollowSetOf.at("ends", ContentModelOf.at("model", n.kind), n.lastState), true),
-      ),
+      ]),
     ),
   ]),
   "N7 barred by": declared("N7 barred by", [
     barredFold,
-    check("N7_barred_by", Node, (n) =>
-      n.or(
+    g.check("N7_barred_by", Node, (n) =>
+      n.or([
         n.not(modeled(n)),
         n.not(BarredOf.has(n.kind)),
-        n.eq(Bits.disjoint(Bits.singleton(BarredOf.at("slot", n.kind)), n.attrs), true),
+        n.eq(g.Bit.disjoint(g.Bit.singleton(BarredOf.at("slot", n.kind)), n.attrs), true),
         n.eq(n.barredChildren, 0n),
-      ),
+      ]),
     ),
   ]),
   "N7 last slot": declared("N7 last slot", [
-    contained(
-      on(Node, "package", "path", "start", pred("children"), "lastState"),
-      on(members, "package", "path", "parent", "at", "state"),
+    g.contained(
+      g.on(Node, "package", "path", "start", g.pred("children"), "lastState"),
+      g.on(members, "package", "path", "parent", "at", "state"),
     ),
   ]),
   "N8 nearest": declared("N8 nearest", [
-    check("N8_nearest", Node, (n) =>
-      n.or(
+    g.check("N8_nearest", Node, (n) =>
+      n.or([
         n.eq(n.start, 0n),
-        n.and(
+        n.and([
           n.in(n.parentKind, interactionKinds),
           n.eq(n.nearest, n.parent),
           n.eq(n.nearestKind, n.parentKind),
           n.eq(n.nearestPath, n.path),
-        ),
-        n.and(
+        ]),
+        n.and([
           n.not(n.in(n.parentKind, interactionKinds)),
           n.eq(n.nearest, n.parentNearest),
           n.eq(n.nearestKind, n.parentNearestKind),
           n.eq(n.nearestPath, n.parentNearestPath),
-        ),
-      ),
+        ]),
+      ]),
     ),
   ]),
   "T3 first child": declared("T3 first child", [
-    contained(
-      on(
+    g.contained(
+      g.on(
         members,
         "package",
         "path",
@@ -884,7 +870,7 @@ export const nodeLawsByName = {
         "parentNearestPath",
         "parentParentKind",
       ),
-      on(
+      g.on(
         Node,
         "package",
         "path",
@@ -900,11 +886,11 @@ export const nodeLawsByName = {
     ),
   ]),
   "XsiType derived": declared("XsiType derived", [
-    contained(
-      on(select(Node, namedlyTyped), "package", "path", "start"),
-      on(ElementType, "package", "path", "start"),
+    g.contained(
+      g.on(g.select(Node, namedlyTyped), "package", "path", "start"),
+      g.on(ElementType, "package", "path", "start"),
     ),
-    contained(on(ElementType, "kind", "type"), on(XsiType, "kind", "type")),
+    g.contained(g.on(ElementType, "kind", "type"), g.on(XsiType, "kind", "type")),
   ]),
 } as const;
 

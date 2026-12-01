@@ -19,7 +19,7 @@
  */
 import { regex } from "arkregex";
 import { Option } from "effect";
-import type { Addition } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import { isNcName } from "@bjornpagen/grizzle-text/regex/xml";
 import { BuiltInVariable } from "#pantry/grammar/install.ts";
 import { valueAt } from "#pantry/import/names.ts";
@@ -47,8 +47,8 @@ import { booleanTrue } from "#pantry/grammar/domains.ts";
  * The numbered readings of a package's tests, one keyed set.
  */
 export interface NumberedReadingRows {
-  readonly LinkReading: ReadonlyMap<string, Addition<typeof LinkReading>>;
-  readonly NumberedReading: ReadonlyMap<string, Addition<typeof NumberedReading>>;
+  readonly LinkReading: ReadonlyMap<string, g.Addition<typeof LinkReading>>;
+  readonly NumberedReading: ReadonlyMap<string, g.Addition<typeof NumberedReading>>;
 }
 
 /**
@@ -58,9 +58,9 @@ export interface NumberedReadingRows {
 export interface ReadingDocument {
   readonly declared: ReadonlySet<string>;
   readonly itemRefs: ReadonlyMap<bigint, string>;
-  readonly names: readonly Addition<typeof Named>[];
+  readonly names: readonly g.Addition<typeof Named>[];
   readonly path: string;
-  readonly references: readonly Addition<typeof VariableRef>[];
+  readonly references: readonly g.Addition<typeof VariableRef>[];
   readonly view: DocumentView;
 }
 
@@ -194,7 +194,7 @@ const namesThrough = (
  */
 interface Scope {
   readonly holder: ReadingDocument;
-  readonly name: Addition<typeof Named>;
+  readonly name: g.Addition<typeof Named>;
   readonly placement: Placement;
 }
 
@@ -210,7 +210,7 @@ interface Scope {
 const scopesOf = (
   placements: readonly Placement[],
   documents: ReadonlyMap<string, ReadingDocument>,
-  kept: (holder: ReadingDocument, name: Addition<typeof Named>, placement: Placement) => boolean,
+  kept: (holder: ReadingDocument, name: g.Addition<typeof Named>, placement: Placement) => boolean,
 ): readonly Scope[] =>
   placements.flatMap((placement) => {
     const holder = documents.get(placement.document);
@@ -241,9 +241,9 @@ const scopesOf = (
  */
 const linkReadingOf = (
   root: InstanceRoot,
-  reference: Addition<typeof VariableRef>,
+  reference: g.Addition<typeof VariableRef>,
   scope: Scope,
-): Option.Option<Addition<typeof LinkReading>> => {
+): Option.Option<g.Addition<typeof LinkReading>> => {
   const prefix = `${scope.name.identifier}.`;
   const variable = reference.identifier.slice(prefix.length);
 
@@ -275,10 +275,10 @@ const linkReadingOf = (
  */
 const numberedReadingOf = (
   root: InstanceRoot,
-  reference: Addition<typeof VariableRef>,
+  reference: g.Addition<typeof VariableRef>,
   scope: Scope,
   documents: ReadonlyMap<string, ReadingDocument>,
-): Option.Option<Addition<typeof NumberedReading>> => {
+): Option.Option<g.Addition<typeof NumberedReading>> => {
   const prefix = `${scope.name.identifier}.`;
   const rest = reference.identifier.slice(prefix.length);
   const dot = rest.indexOf(".");
@@ -315,7 +315,7 @@ const numberedReadingOf = (
  * @param holder - The placement's document.
  * @returns The references.
  */
-const prefixingOf = (holder: ReadingDocument): readonly Addition<typeof VariableRef>[] =>
+const prefixingOf = (holder: ReadingDocument): readonly g.Addition<typeof VariableRef>[] =>
   holder.references.filter((reference) => {
     const kind = holder.view.rows.nodes.find((node) => node.start === reference.start)?.kind;
 
@@ -336,8 +336,8 @@ export const numberedReadingRowsOf = (input: {
   readonly instances: Iterable<InstanceRoot>;
 }): NumberedReadingRows => {
   const documents = new Map(input.documents.map((document) => [document.path, document] as const));
-  const numbered = new Map<string, Addition<typeof NumberedReading>>();
-  const links = new Map<string, Addition<typeof LinkReading>>();
+  const numbered = new Map<string, g.Addition<typeof NumberedReading>>();
+  const links = new Map<string, g.Addition<typeof LinkReading>>();
   for (const root of [...input.instances].filter(({ assemblyKind }) => assemblyKind === testKind)) {
     const placements = placementsOf(root, documents);
     const linkScopes = scopesOf(
@@ -466,7 +466,7 @@ export interface AssembledTypeInput<Type extends ReadingType> {
  */
 interface TypedAssembly<Type extends ReadingType> {
   readonly documents: ReadonlyMap<string, ReadingDocument>;
-  readonly numberedAt: ReadonlyMap<string, readonly Addition<typeof NumberedReading>[]>;
+  readonly numberedAt: ReadonlyMap<string, readonly g.Addition<typeof NumberedReading>[]>;
   readonly placements: readonly Placement[];
   readonly root: InstanceRoot;
   readonly scopes: readonly Scope[];
@@ -546,7 +546,7 @@ const durationReadingsOf = <Type extends ReadingType>(
  */
 const numberedReadingsOf = <Type extends ReadingType>(
   assembly: TypedAssembly<Type>,
-  reference: Addition<typeof VariableRef>,
+  reference: g.Addition<typeof VariableRef>,
 ): readonly Reading<Type>[] =>
   (
     assembly.numberedAt.get(
@@ -574,7 +574,7 @@ const numberedReadingsOf = <Type extends ReadingType>(
 const referenceReadingsOf = <Type extends ReadingType>(
   assembly: TypedAssembly<Type>,
   prefixing: boolean,
-  reference: Addition<typeof VariableRef>,
+  reference: g.Addition<typeof VariableRef>,
 ): readonly Reading<Type>[] =>
   prefixing
     ? [
@@ -605,7 +605,7 @@ export const scopedReadingsOf = <Type extends ReadingType>(input: {
   readonly instances: Iterable<InstanceRoot>;
   readonly readings: NumberedReadingRows;
   readonly types: AssembledTypeInput<Type>;
-}): ((assembly: string, reference: Addition<typeof VariableRef>) => readonly Reading<Type>[]) => {
+}): ((assembly: string, reference: g.Addition<typeof VariableRef>) => readonly Reading<Type>[]) => {
   const documents = new Map(input.documents.map((document) => [document.path, document] as const));
   const numberedAt = Map.groupBy(input.readings.NumberedReading.values(), (row) =>
     keyTextOf(row.assembly, row.path, row.start, row.attribute),
@@ -660,10 +660,10 @@ export const scopedReadingsOf = <Type extends ReadingType>(input: {
  */
 export const readingDocumentOf = (input: {
   readonly declared: Iterable<string>;
-  readonly itemRefDocuments: Iterable<Addition<typeof ItemRefDocument>>;
-  readonly names: Iterable<Addition<typeof Named>>;
+  readonly itemRefDocuments: Iterable<g.Addition<typeof ItemRefDocument>>;
+  readonly names: Iterable<g.Addition<typeof Named>>;
   readonly path: string;
-  readonly references: Iterable<Addition<typeof VariableRef>>;
+  readonly references: Iterable<g.Addition<typeof VariableRef>>;
   readonly view: DocumentView;
 }): ReadingDocument => ({
   declared: new Set(input.declared),

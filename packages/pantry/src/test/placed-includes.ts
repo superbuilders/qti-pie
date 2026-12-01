@@ -6,7 +6,7 @@
  * (`#pantry/test/host-judge.ts`), so a test of the import's rows reads these, as
  * `catalog-assembly.test.ts` restates "Catalog reference".
  */
-import type { PreviewRows } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import { assert } from "@effect/vitest";
 import { Predicate } from "effect";
 import { fallbackKind, includeKind } from "#pantry/grammar/include.ts";
@@ -41,7 +41,7 @@ const at = (row: HeldRow, field: string): bigint | boolean | string => {
  * @param rows - The import's rows as the database holds them.
  * @returns The rows of a relation, and a row's place, read at its own `start` or another field.
  */
-const readerOf = (rows: PreviewRows<typeof Qti>) => {
+const readerOf = (rows: g.PreviewRows<typeof Qti>) => {
   const view: ReadonlyMap<string, readonly HeldRow[]> = new Map(Object.entries(rows));
 
   return {
@@ -57,7 +57,7 @@ const readerOf = (rows: PreviewRows<typeof Qti>) => {
  * @param rows - The import's rows.
  * @returns The places.
  */
-const placesOf = (rows: PreviewRows<typeof Qti>) => {
+const placesOf = (rows: g.PreviewRows<typeof Qti>) => {
   const { placeOf, rowsOf } = readerOf(rows);
 
   return {
@@ -77,7 +77,7 @@ const placesOf = (rows: PreviewRows<typeof Qti>) => {
  * @param rows - The import's rows.
  * @returns The rows, with their fallbacks and targets.
  */
-const entryIncludesOf = (rows: PreviewRows<typeof Qti>) => {
+const entryIncludesOf = (rows: g.PreviewRows<typeof Qti>) => {
   const { placeOf, rowsOf } = readerOf(rows);
   const { fallbacks, targets } = placesOf(rows);
 
@@ -97,7 +97,7 @@ const entryIncludesOf = (rows: PreviewRows<typeof Qti>) => {
  * @param rows - The import's rows.
  * @returns The rows that break the containment.
  */
-export const includeTargetBreachesOf = (rows: PreviewRows<typeof Qti>): readonly HeldRow[] =>
+export const includeTargetBreachesOf = (rows: g.PreviewRows<typeof Qti>): readonly HeldRow[] =>
   entryIncludesOf(rows).flatMap(({ fallback, row, targeted }) =>
     fallback || targeted ? [] : [row],
   );
@@ -109,7 +109,7 @@ export const includeTargetBreachesOf = (rows: PreviewRows<typeof Qti>): readonly
  * @param rows - The import's rows.
  * @returns Whether the containment breaks.
  */
-export const breaksIncludeTarget = (rows: PreviewRows<typeof Qti>): boolean =>
+export const breaksIncludeTarget = (rows: g.PreviewRows<typeof Qti>): boolean =>
   includeTargetBreachesOf(rows).length > 0;
 
 /**
@@ -121,7 +121,7 @@ export const breaksIncludeTarget = (rows: PreviewRows<typeof Qti>): boolean =>
  * @param rows - The import's rows.
  * @returns The causes.
  */
-export const unplacedCausesOf = (rows: PreviewRows<typeof Qti>): readonly Cause[] => {
+export const unplacedCausesOf = (rows: g.PreviewRows<typeof Qti>): readonly Cause[] => {
   const { rowsOf } = readerOf(rows);
 
   return [

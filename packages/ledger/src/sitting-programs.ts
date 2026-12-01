@@ -5,14 +5,16 @@
  * to QTI 3.0.1, written once for every application (edullm's QTI app, metis).
  *
  * - `take` { taken }: each sitting the application's decision made (`taken`, its key, its test and
- *   its decision's seed), its test session, and an item session "in the initial state for all items
- *   at the start of the test" (§2.2.1) per member with the seed its processing draws under, the
- *   rank each member of a shuffling section takes in the sitting's order (`ShuffleRank`, §5.98.1)
- *   and every member's place in it (`MemberPlace`), each with its item ref and section, and beside
- *   them the template processing of each and the record it begins with (`#ledger/grade.ts`
- *   takeValuesOf), all in one stratum, so `taken` is read once. The application binds `taken` to
- *   its query of what its decision wrote, in the stratum after it, its guard in that query
- *   (`ChangeSet.sequence(appDecide, take.bind({ taken: appTaken }))`).
+ *   its decision's seed), its test session with that seed, of which each member's item session "in
+ *   the initial state for all items at the start of the test" (§2.2.1: "In effect") is derived,
+ *   never written (`#ledger/ledger.ts` ItemSession), the rank each member of a shuffling section
+ *   takes in the sitting's order (`ShuffleRank`, §5.98.1) and every member's place in it
+ *   (`MemberPlace`), each with its item ref and section, all in one stratum, so `taken` is read
+ *   once. Its template processing is the TypeScript grade's and render's (`@qti-pie/processing`
+ *   takeItem), under the seed it draws from the sitting's decision seed, and nothing of it is
+ *   stored. The application binds `taken` to its query of what its decision wrote, in the stratum
+ *   after it, its guard in that query (`ChangeSet.sequence(appDecide, take.bind({ taken: appTaken
+ *   }))`).
  * - `startTest`, `resumeTest` { sittings, entries }: a sitting's candidate session (§1.5, §2.2.1),
  *   presenting the member its entry names by its item document, the application binding `entries`
  *   to the entries its call makes (`firstEntries`, the member its sitting places first;
@@ -30,39 +32,33 @@
  *   time.
  * - `presentItem` { sittings, item }: the candidate moves to the member whose item ref is `item`.
  * - `saveTestItem` { sittings, item, given, …values }: a response given and not submitted, QTI's
- *   suspended values (§2.2.4).
- * - `skipTestItem` { sittings, item, given, …values, next }: a skip, the same attempt and move with
- *   no value written, every response submitted at its default (Table 7.19.6), `DefaultSubmission`;
- *   its value lists are empty, which its admission judges.
- * - `answerTestItem` { sittings, item, given, …values, next }: an individual part's attempt (Table
- *   7.19.1: one attempt for a non-adaptive item, any number for an item ref whose `max-attempts` is
- *   0), and the member `next` names presented where it names one, each only where the member's
- *   response admission, under its item ref's validate-responses, gives no reason
- *   (`#ledger/grade.ts` memberAnswerAdmissionOf, over `sittings` and `item`).
+ *   suspended values (§2.2.4). Its values are four lists, one a cardinality, each row a cell
+ *   (`QtiValue`) with its variable and where it stands: `singles` { variable, value }, `multiples`
+ *   { variable, value, count }, each distinct value once, `ordereds` { variable, place, value } and
+ *   `fields` { variable, field, value }, a record's.
+ * - `answerAttempt` { sittings, item, given, next } with `snapshotValues` { …values }: an individual
+ *   part's attempt (Table 7.19.1: one attempt for a non-adaptive item, any number for an item ref
+ *   whose `max-attempts` is 0) with its values, and the member `next` names presented where it
+ *   names one: the rows of an answer and of a skip, which the graded answer write
+ *   (`#ledger/grading/writes.ts` answerGradedOf) writes once its TypeScript grade admitted it.
  * - `beaconTest` { sittings, now }: the open candidate session's presence beacon at `now`, the
  *   database's clock (served `clocked(…, { now: "micros" })`), the application's sign that its
  *   candidate is there: one put of the sitting's presence window, grown or opened (`Presence`),
  *   which the session's time is charged up to (`#delivery.ts`, H10) and time credit is read from,
  *   served through a role of its own ({@link presenceWrites}).
- * - `suspendTest` { sittings }: the open candidate session suspended. A pause the candidate makes is
- *   `beaconTest`, then `suspendTest`, in one transaction, charged to the pause, served through the
- *   presence role ({@link presenceWrites}); an application that finds a session abandoned suspends
- *   it alone, charged to its last sign of presence.
- * - `endPart` { sittings, part }: every part of the sitting's test through the part `part` names (its
- *   `qti-test-part` identifier) that has not ended, ended in order at one instant (`PartEnd`): the
- *   candidate's submission of a part, or a forced end through the test's last part. The end of the
- *   last part is the sitting's (`SittingEnd`). A move into a later part (`presentItem`,
- *   `answerTestItem`, `skipTestItem` with `next`) ends every part it leaves itself, at its instant:
- *   parts are one sequence (§5.98), with nothing between them. An application sequences the finish
- *   (`#ledger/finish.ts` finishTestOf) after every program that may end a part, which closes what
- *   each end submits and settles the sitting once its last part has ended.
+ * - `suspendTest` { sittings }, `endTest` { sittings }: the open candidate session suspended; the
+ *   sitting's part ended, one write whoever ends it, the candidate or the engine's close, which the
+ *   graded submit write sequences its grade after (`#ledger/grading/writes.ts` submitGradedOf). A
+ *   pause the candidate makes is `beaconTest`, then `suspendTest`, in one transaction, charged to
+ *   the pause, served through the presence role ({@link presenceWrites}); an application that finds
+ *   a session abandoned suspends it alone, charged to its last sign of presence.
  *
  * `sittings` is the relation parameter every builder but the take reads
  * (`#ledger/sitting-queries.ts` sittingHeading), which the application binds once per program to
  * its own query of the sittings it may act on, edullm's the authenticated child's, so a sitting it
  * names nothing of is unreachable, and every rule matches each with its test session. An item is
  * named by its `qti-assessment-item-ref`'s identifier, resolved through the sitting's test to its
- * document and item session; a candidate session's `k` and an item session's place `n` are read in
+ * document and item session; a candidate session's `k` is read in
  * the statement, never passed. A move of a sitting's candidate sessions (entering, presenting,
  * suspending, ending) whose sitting is not in the state it needs writes nothing and answers
  * `unchanged`: a second tab, a double start. A response is the delivery level's to judge: one
@@ -86,11 +82,10 @@
  * admitting one: what arrives by a timed session's deadline and the in-flight grace, by the
  * database's stamp, is admitted, the latest save winning.
  */
-import { ChangeSet, Fn, Logic, Num, pg, query, Range, Type, v } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { presenceGraceMicros } from "#ledger/delivery.ts";
 import type { deliveryOf } from "#ledger/delivery.ts";
-import { memberAnswerAdmissionOf, takeValuesOf } from "#ledger/grade.ts";
-import { orderingRank, processingSeed } from "#ledger/grading.ts";
+import { orderingRank } from "#ledger/ordering.ts";
 import { SnapshotKind } from "#ledger/ledger.ts";
 import {
   shownMemberOf,
@@ -98,14 +93,15 @@ import {
   sittingStandingOf,
   takenHeading,
 } from "#ledger/sitting-queries.ts";
-import { BrowserReading, Moment, Reading } from "#ledger/sittings.ts";
+import { BrowserReading, Moment, momentKey, Reading } from "#ledger/sittings.ts";
 
 /**
  * The relations the test runtime's programs write of a sitting beside its item sessions, by name
  * and by the mode a role writes each by: its test session, its moments, candidate sessions,
- * suspensions, budgets, presentations and end, a save's rows and its snapshot's given reading, the
- * close's `DefaultSubmission` of a presented member with no save, and its take's ranks of a
- * shuffling section's members, each closed, so a role's insert list names it.
+ * suspensions, budgets, presentations and end, a snapshot's given reading, the close's
+ * `DefaultSubmission` of a presented member with no save, and its take's ranks of a shuffling
+ * section's members, each closed, so a role's insert list names it. A save is its snapshot alone,
+ * of kind `save` (the ledger's `sessionWrites`).
  */
 export const sittingWrites = {
   insert: [
@@ -115,10 +111,14 @@ export const sittingWrites = {
     "TestSuspension",
     "TestBudget",
     "TestPresented",
-    "PartEnd",
-    "Save",
+    "TestEnd",
     "SnapshotGiven",
     "DefaultSubmission",
+    "SubmittedSave",
+    "GradedOn",
+    "GradedFirst",
+    "SavedOn",
+    "SavedFirst",
     "ShuffleRank",
     "MemberPlace",
   ],
@@ -161,27 +161,12 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   const ItemRef = f.Named.fields.identifier;
 
   /**
-   * A test part as a call names it, by its `qti-test-part` identifier (`TestPart.part`), an
-   * element's identifier as `Named` holds it.
-   */
-  const PartRef = f.Named.fields.identifier;
-
-  /**
-   * Response admission of the member an answer posts to (`#ledger/grade.ts`'s
-   * memberAnswerAdmissionOf, over the call's `sittings` and `item`): an answer it gives a
-   * reason against writes nothing, and a response its values in force hide keeps its value: NULL
-   * at a member's first attempt, and an unlimited member's latest attempt's after it
-   * (`responseTarget`).
-   */
-  const admission = memberAnswerAdmissionOf(delivery);
-
-  /**
    * Each sitting's open candidate session: its visit with no suspension, the sitting not ended.
    */
-  const openVisit = query(delivery).rule((r) => {
+  const openVisit = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
-    const { child, stage } = v(sittings, "openSitting");
-    const { k } = v(f.TestVisit, "openVisit");
+    const { child, stage } = g.v(sittings, "openSitting");
+    const { k } = g.v(f.TestVisit, "openVisit");
 
     return r
       .match(sittings, { child, stage })
@@ -193,36 +178,34 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   /**
    * The member a call names by its item ref's identifier, in its sitting, with its item session.
    */
-  const sittingMember = query(delivery).rule((r) => {
+  const sittingMember = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
-    const { child, stage } = v(sittings, "memberSitting");
-    const { package: pkg, path: test } = v(f.TestSession, "memberTest");
-    const { document } = v(f.TestMember, "member");
-    const { n } = v(f.ItemSession, "memberSession");
+    const { child, stage } = g.v(sittings, "memberSitting");
+    const { package: pkg, path: test } = g.v(f.TestSession, "memberTest");
+    const { document } = g.v(f.TestMember, "member");
 
     return r
       .match(sittings, { child, stage })
       .match(f.TestSession, { child, package: pkg, path: test, stage })
       .match(f.TestMember, { document, item: r.param("item", ItemRef), package: pkg, path: test })
-      .match(f.ItemSession, { child, n, package: pkg, path: document, stage })
-      .find({ child, n, package: pkg, path: document, stage });
+      .find({ child, package: pkg, path: document, stage });
   });
 
   /**
    * The member a call names ({@link sittingMember}) in its sitting's open candidate session: what
    * a presentation shows, in that session's `k`.
    */
-  const memberTarget = query(delivery).rule((r) => {
+  const memberTarget = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
     const open = openVisit.bind({ sittings });
     const member = sittingMember.bind({ item: r.param("item", ItemRef), sittings });
-    const { child, stage, k } = v(open, "memberOpen");
-    const { package: pkg, path, n } = v(member, "memberShown");
+    const { child, stage, k } = g.v(open, "memberOpen");
+    const { package: pkg, path } = g.v(member, "memberShown");
 
     return r
       .match(open, { child, k, stage })
-      .match(member, { child, n, package: pkg, path, stage })
-      .find({ child, k, n, package: pkg, path, stage });
+      .match(member, { child, package: pkg, path, stage })
+      .find({ child, k, package: pkg, path, stage });
   });
 
   /**
@@ -265,18 +248,19 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * candidate session, and a timed one's arrives within its time and the in-flight grace
    * (`#delivery.ts`), each refused, naming it, where it does not.
    */
-  const responseTarget = query(delivery)
+  const responseTarget = g
+    .query(delivery)
     .rule((r) => {
       const member = sittingMember.bind({
         item: r.param("item", ItemRef),
         sittings: r.relation("sittings", sittingHeading),
       });
-      const { child, stage, package: pkg, path, n } = v(member, "response");
+      const { child, stage, package: pkg, path } = g.v(member, "response");
 
       return r
-        .match(member, { child, n, package: pkg, path, stage })
-        .where(r.not(f.Attempt, { child, n, package: pkg, path }))
-        .find({ child, n, package: pkg, path, stage });
+        .match(member, { child, package: pkg, path, stage })
+        .where(r.not(f.ResponseSnapshot, { child, kind: "attempt", package: pkg, path, stage }))
+        .find({ child, package: pkg, path, stage });
     })
     .rule((r) => {
       const item = r.param("item", ItemRef);
@@ -284,14 +268,14 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         item,
         sittings: r.relation("sittings", sittingHeading),
       });
-      const { child, stage, package: pkg, path, n } = v(member, "unlimitedResponse");
-      const { path: test } = v(f.TestSession, "unlimitedTest");
+      const { child, stage, package: pkg, path } = g.v(member, "unlimitedResponse");
+      const { path: test } = g.v(f.TestSession, "unlimitedTest");
 
       return r
-        .match(member, { child, n, package: pkg, path, stage })
+        .match(member, { child, package: pkg, path, stage })
         .match(f.TestSession, { child, package: pkg, path: test, stage })
         .match(f.UnlimitedMember, { item, package: pkg, path: test })
-        .find({ child, n, package: pkg, path, stage });
+        .find({ child, package: pkg, path, stage });
     });
 
   /**
@@ -304,10 +288,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * Each of the call's timed sittings' latest suspended session, by its `k`, bound to the call's
    * sittings before its maximum, so it reads their budgets alone.
    */
-  const lastNext = query(delivery).rule((r) => {
+  const lastNext = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
-    const { child, stage } = v(sittings, "budgetedSitting");
-    const { k, left } = v(f.NextBudget, "lastNextBudget");
+    const { child, stage } = g.v(sittings, "budgetedSitting");
+    const { k, left } = g.v(f.NextBudget, "lastNextBudget");
 
     return r
       .match(sittings, { child, stage })
@@ -318,10 +302,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   /**
    * What each of the call's timed sittings' last candidate session left ({@link lastNext}).
    */
-  const lastLeft = query(delivery).rule((r) => {
+  const lastLeft = g.query(delivery).rule((r) => {
     const lastAt = lastNext.bind({ sittings: r.relation("sittings", sittingHeading) });
-    const { child, stage, k } = v(lastAt, "lastNext");
-    const { left } = v(f.NextBudget, "lastLeft");
+    const { child, stage, k } = g.v(lastAt, "lastNext");
+    const { left } = g.v(f.NextBudget, "lastLeft");
 
     return r
       .match(lastAt, { child, k, stage })
@@ -332,10 +316,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   /**
    * A sitting of `sittings` that has no open candidate session and has not ended, with its test.
    */
-  const closedSitting = query(delivery).rule((r) => {
+  const closedSitting = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
-    const { child, stage } = v(sittings, "closedSitting");
-    const { package: pkg, path } = v(f.TestSession, "closedTest");
+    const { child, stage } = g.v(sittings, "closedSitting");
+    const { package: pkg, path } = g.v(f.TestSession, "closedTest");
     const open = openVisit.bind({ sittings });
 
     return r
@@ -346,45 +330,15 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   });
 
   /**
-   * The take, in one stratum, so every write of it reads `taken` once, in one statement: each
-   * sitting of `taken` (the rows the application binds it to), its test session, and per member of
-   * its test an item session in the initial state (§2.2.1: "item sessions are created in the
-   * initial state for all items at the start of the test"), at its next place, with the seed its
-   * template and response processing draw under (`SessionSeed`, the machine's `processing_seed`)
-   * from its decision's seed and the item's identifier; beside them, in the same statement, the
-   * template processing of each and the record each begins with (`#ledger/grade.ts` takeValuesOf),
-   * over the same members ({@link takenMembers}), so nothing the take writes is read back by it.
-   * The application's guard (no unended sitting of the test for the child, `#ledger/results.ts`
-   * UnendedSitting) is in the query it binds `taken` to, and holds for every write of the take.
-   */
-  const takenMembers = query(delivery).rule((r) => {
-    const taken = r.relation("taken", takenHeading);
-    const { child, stage, package: pkg, path: test, seed: decision } = v(taken, "takenSitting");
-    const { document } = v(f.TestMember, "takenMember");
-    const { value: identifier } = v(f.ObjectIdentifier, "takenItem");
-
-    return r
-      .match(taken, { child, package: pkg, path: test, seed: decision, stage })
-      .match(f.TestMember, { document, package: pkg, path: test })
-      .match(f.ObjectIdentifier, { package: pkg, path: document, value: identifier })
-      .find({
-        child,
-        package: pkg,
-        path: document,
-        seed: Fn.call(processingSeed, { decision, identifier, package: pkg }),
-        stage,
-      });
-  });
-  /**
    * The ranks of the take's members in shuffling sections, each with its section's place: each
    * member's from its decision's seed over the test's package and its item ref's identifier (the
-   * SQL grader's `orderingRank`, keyed as plate's digests are), so its sitting presents the section
-   * in a draw of its own, the same at every read of the sitting.
+   * `#ledger/ordering.ts` orderingRank, keyed as plate's digests are), so its sitting presents the
+   * section in a draw of its own, the same at every read of the sitting.
    */
-  const takenRanked = query(delivery).rule((r) => {
+  const takenRanked = g.query(delivery).rule((r) => {
     const taken = r.relation("taken", takenHeading);
-    const { child, stage, package: pkg, path: test, seed: decision } = v(taken, "rankedSitting");
-    const { document, item, section, start: ref } = v(f.TestMember, "rankedMember");
+    const { child, stage, package: pkg, path: test, seed: decision } = g.v(taken, "rankedSitting");
+    const { document, item, section, start: ref } = g.v(f.TestMember, "rankedMember");
 
     return r
       .match(taken, { child, package: pkg, path: test, seed: decision, stage })
@@ -394,7 +348,11 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         child,
         package: pkg,
         path: document,
-        rank: Fn.call(orderingRank, { decision, identifier: item, package: pkg }),
+        rank: g.Fn.call(orderingRank, {
+          decision: g.Type.base(decision),
+          identifier: item,
+          package: pkg,
+        }),
         ref,
         section,
         stage,
@@ -404,9 +362,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   /**
    * {@link takenRanked} as `ShuffleRank` holds it, each rank with its item ref and section.
    */
-  const takenRanks = query(delivery).rule((r) => {
+  const takenRanks = g.query(delivery).rule((r) => {
     const ranked = takenRanked.bind({ taken: r.relation("taken", takenHeading) });
-    const { child, stage, package: pkg, path, rank, ref, section } = v(ranked, "rank");
+    const { child, stage, package: pkg, path, rank, ref, section } = g.v(ranked, "rank");
 
     return r
       .match(ranked, { child, package: pkg, path, rank, ref, section, stage })
@@ -419,12 +377,13 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * or below its own, itself among them. A shuffling section holds item refs alone, so its members
    * are one run of places and no member outside it is placed between two of them.
    */
-  const takenPredecessors = query(delivery)
+  const takenPredecessors = g
+    .query(delivery)
     .rule((r) => {
       const taken = r.relation("taken", takenHeading);
-      const { child, stage, package: pkg, path: test } = v(taken, "precededSitting");
-      const { document, section, start: ref } = v(f.TestMember, "precededMember");
-      const before = v(f.TestMember, "beforeSection");
+      const { child, stage, package: pkg, path: test } = g.v(taken, "precededSitting");
+      const { document, section, start: ref } = g.v(f.TestMember, "precededMember");
+      const before = g.v(f.TestMember, "beforeSection");
 
       return r
         .match(taken, { child, package: pkg, path: test, stage })
@@ -449,8 +408,8 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     })
     .rule((r) => {
       const ranked = takenRanked.bind({ taken: r.relation("taken", takenHeading) });
-      const { child, stage, package: pkg, path, rank, ref, section } = v(ranked, "rankedMember");
-      const lower = v(ranked, "lowerMember");
+      const { child, stage, package: pkg, path, rank, ref, section } = g.v(ranked, "rankedMember");
+      const lower = g.v(ranked, "lowerMember");
 
       return r
         .match(ranked, { child, package: pkg, path, rank, ref, section, stage })
@@ -470,12 +429,13 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * time, so a place is the count it is, once, at the take. The query's key is not proven at the
    * type level, so each rule's count binds its sources' whole headings.
    */
-  const takenCounts = query(delivery)
+  const takenCounts = g
+    .query(delivery)
     .rule((r) => {
       const taken = r.relation("taken", takenHeading);
-      const { child, stage, package: pkg, path: test, seed } = v(taken, "placedSitting");
-      const placed = v(f.TestMember, "placedRef");
-      const earlier = v(f.TestMember, "placedAfter");
+      const { child, stage, package: pkg, path: test, seed } = g.v(taken, "placedSitting");
+      const placed = g.v(f.TestMember, "placedRef");
+      const earlier = g.v(f.TestMember, "placedAfter");
 
       return r
         .match(taken, { child, package: pkg, path: test, seed, stage })
@@ -523,7 +483,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         predecessor,
         ref,
         section,
-      } = v(predecessors, "placedShuffled");
+      } = g.v(predecessors, "placedShuffled");
 
       return r
         .match(predecessors, { child, package: pkg, path, predecessor, ref, section, stage })
@@ -538,18 +498,20 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * inside bigint; one past it would take prior -1, which "Placed from the first" refuses, so the
    * take fails rather than place a member wrongly.
    */
-  const takenPlaces = query(delivery).rule((r) => {
+  const takenPlaces = g.query(delivery).rule((r) => {
     const counts = takenCounts.bind({ taken: r.relation("taken", takenHeading) });
-    const { child, stage, package: pkg, path, place, ref, section } = v(counts, "counted");
+    const { child, stage, package: pkg, path, place, ref, section } = g.v(counts, "counted");
 
     return r.match(counts, { child, package: pkg, path, place, ref, section, stage }).find({
       child,
       package: pkg,
       path,
       place,
-      prior: Logic.when(
-        Num.within(Num.sub(Type.base(place), 1n), 0n, 2n ** 62n),
-        (before) => Type.cast(before, pg.bigint),
+      // A count of a sitting's members is far inside bigint; one past it would take prior -1, which
+      // "Placed from the first" refuses, so the take fails rather than place a member wrongly.
+      prior: g.Logic.when(
+        g.Num.within(g.Num.sub(g.Type.base(place), 1n), 0n, 2n ** 62n),
+        (before) => g.Type.cast(before, g.int8),
         -1n,
       ),
       ref,
@@ -558,45 +520,20 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     });
   });
 
-  const take = ChangeSet.union(
-    ChangeSet.empty(delivery)
-      .insert(
-        f.TestSession,
-        query(delivery).rule((r) => {
-          const taken = r.relation("taken", takenHeading);
-          const { child, stage, package: pkg, path } = v(taken, "takenTest");
+  const take = g.ChangeSet.empty(delivery)
+    .insert(
+      f.TestSession,
+      g.query(delivery).rule((r) => {
+        const taken = r.relation("taken", takenHeading);
+        const { child, stage, package: pkg, path, seed } = g.v(taken, "takenTest");
 
-          return r
-            .match(taken, { child, package: pkg, path, stage })
-            .find({ child, package: pkg, path, stage });
-        }),
-      )
-      .insert(
-        f.ItemSession,
-        query(delivery).rule((r) => {
-          const members = takenMembers.bind({ taken: r.relation("taken", takenHeading) });
-          const { child, stage, package: pkg, path } = v(members, "takenSession");
-
-          return r
-            .match(members, { child, package: pkg, path, stage })
-            .find({ child, package: pkg, path, stage });
-        }),
-      )
-      .insert(
-        f.SessionSeed,
-        query(delivery).rule((r) => {
-          const members = takenMembers.bind({ taken: r.relation("taken", takenHeading) });
-          const { child, stage, package: pkg, path, seed } = v(members, "seededSession");
-
-          return r
-            .match(members, { child, package: pkg, path, seed, stage })
-            .find({ child, package: pkg, path, seed, stage });
-        }),
-      )
-      .insert(f.ShuffleRank, takenRanks)
-      .insert(f.MemberPlace, takenPlaces),
-    takeValuesOf(delivery).bind({ takenSessions: takenMembers }),
-  );
+        return r
+          .match(taken, { child, package: pkg, path, seed, stage })
+          .find({ child, package: pkg, path, seed, stage });
+      }),
+    )
+    .insert(f.ShuffleRank, takenRanks)
+    .insert(f.MemberPlace, takenPlaces);
 
   /**
    * The entries a call makes, the `entries` relation parameter a start or a resumption reads
@@ -623,10 +560,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * other entry. It is a member of the sitting by the row it is read from, so it reads none of the
    * test's members.
    */
-  const firstEntries = query(delivery).rule((r) => {
+  const firstEntries = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
-    const { child, stage } = v(sittings, "startedAt");
-    const { path } = v(f.MemberPlace, "firstPlaced");
+    const { child, stage } = g.v(sittings, "startedAt");
+    const { path } = g.v(f.MemberPlace, "firstPlaced");
 
     return r
       .match(sittings, { child, stage })
@@ -641,12 +578,9 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * ended it, `endPart`, and left), the first member of the part after it, the member its sitting
    * places just after the ended part's last (§5.98, one sequence; "Ended part never presented").
    */
-  const lastEntries = query(delivery)
-    .rule((r) => {
-      const shown = lastPresented.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { child, stage, package: pkg, path } = v(shown, "resumedAt");
-      const { path: test } = v(f.TestSession, "resumedTest");
-      const { part } = v(f.TestMember, "resumedMember");
+  const lastEntries = g.query(delivery).rule((r) => {
+    const shown = lastPresented.bind({ sittings: r.relation("sittings", sittingHeading) });
+    const { child, stage, path } = g.v(shown, "resumedAt");
 
       return r
         .match(shown, { child, package: pkg, path, stage })
@@ -690,11 +624,11 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * its candidate sessions. An identifier that names no member of the sitting's test names no
    * entry.
    */
-  const namedEntries = query(delivery).rule((r) => {
+  const namedEntries = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
-    const { child, stage } = v(sittings, "namedAt");
-    const { package: pkg, path: test } = v(f.TestSession, "namedTest");
-    const { document } = v(f.TestMember, "namedMember");
+    const { child, stage } = g.v(sittings, "namedAt");
+    const { package: pkg, path: test } = g.v(f.TestSession, "namedTest");
+    const { document } = g.v(f.TestMember, "namedMember");
 
     return r
       .match(sittings, { child, stage })
@@ -707,12 +641,12 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * A sitting of `sittings` the call starts: one never entered (no candidate session) and not
    * ended, with the member its entry names (`entries`, {@link entryHeading}), by its item document.
    */
-  const startingSitting = query(delivery).rule((r) => {
+  const startingSitting = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
     const entries = r.relation("entries", entryHeading);
-    const { child, stage } = v(sittings, "startingSitting");
-    const { package: pkg } = v(f.TestSession, "startingTest");
-    const { path } = v(entries, "startEntry");
+    const { child, stage } = g.v(sittings, "startingSitting");
+    const { package: pkg } = g.v(f.TestSession, "startingTest");
+    const { path } = g.v(entries, "startEntry");
 
     return r
       .match(sittings, { child, stage })
@@ -727,11 +661,11 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * ended), entered before (its first candidate session, `k` 0), with the member its entry names
    * (`entries`, {@link entryHeading}), by its item document.
    */
-  const resumingSitting = query(delivery).rule((r) => {
+  const resumingSitting = g.query(delivery).rule((r) => {
     const closed = closedSitting.bind({ sittings: r.relation("sittings", sittingHeading) });
     const entries = r.relation("entries", entryHeading);
-    const { child, stage, package: pkg, path: test } = v(closed, "resumingTest");
-    const { path } = v(entries, "resumeEntry");
+    const { child, stage, package: pkg, path: test } = g.v(closed, "resumingTest");
+    const { path } = g.v(entries, "resumeEntry");
 
     return r
       .match(closed, { child, package: pkg, path: test, stage })
@@ -747,39 +681,39 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * is the application's applied limit, which it unions in. A sitting entered before, or ended, is
    * no start's: its call writes nothing and answers `unchanged`.
    */
-  const startTest = ChangeSet.empty(delivery)
+  const startTest = g.ChangeSet.empty(delivery)
     .insert(
       f.TestMoment,
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const starting = startingSitting.bind({
           entries: r.relation("entries", entryHeading),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, stage } = v(starting, "started");
+        const { child, stage } = g.v(starting, "started");
 
         return r.match(starting, { child, stage }).find({ child, stage });
       }),
     )
     .insert(
       f.TestVisit,
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const starting = startingSitting.bind({
           entries: r.relation("entries", entryHeading),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, stage } = v(starting, "startedVisit");
+        const { child, stage } = g.v(starting, "startedVisit");
 
         return r.match(starting, { child, stage }).find({ child, k: 0n, stage });
       }),
     )
     .insert(
       f.TestPresented,
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const starting = startingSitting.bind({
           entries: r.relation("entries", entryHeading),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, stage, package: pkg, path } = v(starting, "startedMember");
+        const { child, stage, package: pkg, path } = g.v(starting, "startedMember");
 
         return r
           .match(starting, { child, package: pkg, path, stage })
@@ -787,11 +721,11 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       }),
     )
     .read("entered", (delta) =>
-      query(delivery).rule((r) => {
-        const { child, stage, k, at } = v(delta.added(f.TestVisit), "enteredVisit");
-        const { package: pkg, path } = v(delta.added(f.TestPresented), "enteredMember");
-        const { path: test } = v(f.TestSession, "enteredTest");
-        const { item } = v(f.TestMember, "enteredRef");
+      g.query(delivery).rule((r) => {
+        const { child, stage, k, at } = g.v(delta.added(f.TestVisit), "enteredVisit");
+        const { package: pkg, path } = g.v(delta.added(f.TestPresented), "enteredMember");
+        const { path: test } = g.v(f.TestSession, "enteredTest");
+        const { item } = g.v(f.TestMember, "enteredRef");
 
         return r
           .match(delta.added(f.TestVisit), { at, child, k, stage })
@@ -811,28 +745,28 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * member's item ref as a start's is. A sitting never entered, open or ended is no resumption's:
    * its call writes nothing and answers `unchanged`. Each fold binds its source's whole key.
    */
-  const resumeTest = ChangeSet.empty(delivery)
+  const resumeTest = g.ChangeSet.empty(delivery)
     .insert(
       f.TestMoment,
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const resuming = resumingSitting.bind({
           entries: r.relation("entries", entryHeading),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, stage } = v(resuming, "resumed");
+        const { child, stage } = g.v(resuming, "resumed");
 
         return r.match(resuming, { child, stage }).find({ child, stage });
       }),
     )
     .insert(
       f.TestVisit,
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const resuming = resumingSitting.bind({
           entries: r.relation("entries", entryHeading),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, stage, package: pkg, path, test } = v(resuming, "resumedVisit");
-        const { k: visited, at } = v(f.TestVisit, "visited");
+        const { child, stage, package: pkg, path, test } = g.v(resuming, "resumedVisit");
+        const { k: visited, at } = g.v(f.TestVisit, "visited");
 
         return r
           .match(resuming, { child, package: pkg, path, stage, test })
@@ -842,13 +776,13 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     )
     .insert(
       f.TestPresented,
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const resuming = resumingSitting.bind({
           entries: r.relation("entries", entryHeading),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, stage, package: pkg, path, test } = v(resuming, "resumedMember");
-        const { k: visited, at } = v(f.TestVisit, "resumedVisit");
+        const { child, stage, package: pkg, path, test } = g.v(resuming, "resumedMember");
+        const { k: visited, at } = g.v(f.TestVisit, "resumedVisit");
 
         return r
           .match(resuming, { child, package: pkg, path, stage, test })
@@ -858,16 +792,16 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     )
     .insert(
       f.TestBudget,
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const sittings = r.relation("sittings", sittingHeading);
         const resuming = resumingSitting.bind({
           entries: r.relation("entries", entryHeading),
           sittings,
         });
         const leftOf = lastLeft.bind({ sittings });
-        const { child, stage, package: pkg, path, test } = v(resuming, "resumedBudget");
-        const { k: visited, at } = v(f.TestVisit, "budgetVisit");
-        const { left } = v(leftOf, "left");
+        const { child, stage, package: pkg, path, test } = g.v(resuming, "resumedBudget");
+        const { k: visited, at } = g.v(f.TestVisit, "budgetVisit");
+        const { left } = g.v(leftOf, "left");
 
         return r
           .match(resuming, { child, package: pkg, path, stage, test })
@@ -882,11 +816,11 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       }),
     )
     .read("entered", (delta) =>
-      query(delivery).rule((r) => {
-        const { child, stage, k, at } = v(delta.added(f.TestVisit), "enteredVisit");
-        const { package: pkg, path } = v(delta.added(f.TestPresented), "enteredMember");
-        const { path: test } = v(f.TestSession, "enteredTest");
-        const { item } = v(f.TestMember, "enteredRef");
+      g.query(delivery).rule((r) => {
+        const { child, stage, k, at } = g.v(delta.added(f.TestVisit), "enteredVisit");
+        const { package: pkg, path } = g.v(delta.added(f.TestPresented), "enteredMember");
+        const { path: test } = g.v(f.TestSession, "enteredTest");
+        const { item } = g.v(f.TestMember, "enteredRef");
 
         return r
           .match(delta.added(f.TestVisit), { at, child, k, stage })
@@ -902,27 +836,27 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * The candidate's move to the member `item` names, in its sitting's open candidate session, and
    * the end of every part the move leaves ({@link crossedParts}), at its instant.
    */
-  const presentItem = ChangeSet.empty(delivery)
+  const presentItem = g.ChangeSet.empty(delivery)
     .insert(
       f.TestMoment,
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const member = memberTarget.bind({
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, stage } = v(member, "moving");
+        const { child, stage } = g.v(member, "moving");
 
         return r.match(member, { child, stage }).find({ child, stage });
       }),
     )
     .insert(
       f.TestPresented,
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const member = memberTarget.bind({
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, stage, k, package: pkg, path } = v(member, "moved");
+        const { child, stage, k, package: pkg, path } = g.v(member, "moved");
 
         return r
           .match(member, { child, k, package: pkg, path, stage })
@@ -942,14 +876,14 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       }),
     )
     .read("presented", (delta) =>
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const {
           child,
           stage,
           k,
           package: pkg,
           path,
-        } = v(delta.added(f.TestPresented), "presentedMember");
+        } = g.v(delta.added(f.TestPresented), "presentedMember");
 
         return r
           .match(delta.added(f.TestPresented), { child, k, package: pkg, path, stage })
@@ -965,28 +899,28 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * A pause the candidate makes sequences `beaconTest` before it, so it is charged to the
    * pause.
    */
-  const suspendTest = ChangeSet.empty(delivery)
+  const suspendTest = g.ChangeSet.empty(delivery)
     .insert(
       f.TestMoment,
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const open = openVisit.bind({ sittings: r.relation("sittings", sittingHeading) });
-        const { child, stage } = v(open, "suspending");
+        const { child, stage } = g.v(open, "suspending");
 
         return r.match(open, { child, stage }).find({ child, stage });
       }),
     )
     .insert(
       f.TestSuspension,
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const open = openVisit.bind({ sittings: r.relation("sittings", sittingHeading) });
-        const { child, stage, k } = v(open, "suspended");
+        const { child, stage, k } = g.v(open, "suspended");
 
         return r.match(open, { child, k, stage }).find({ child, k, stage });
       }),
     )
     .read("suspended", (delta) =>
-      query(delivery).rule((r) => {
-        const { child, stage, k } = v(delta.added(f.TestSuspension), "suspendedVisit");
+      g.query(delivery).rule((r) => {
+        const { child, stage, k } = g.v(delta.added(f.TestSuspension), "suspendedVisit");
 
         return r
           .match(delta.added(f.TestSuspension), { child, k, stage })
@@ -1001,33 +935,34 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * its sitting within the grace of it on either side (`presenceGraceMicros`). Only an open
    * candidate session's sitting has any.
    */
-  const beaconNear = query(delivery)
+  const beaconNear = g
+    .query(delivery)
     .rule((r) => {
       const open = openVisit.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { child, stage } = v(open, "beaconReading");
-      const now = Type.base(r.param("now", Reading));
+      const { child, stage } = g.v(open, "beaconReading");
+      const now = g.Type.base(r.param("now", Reading));
 
       return r.match(open, { child, stage }).find({
         child,
-        end: Type.cast(Num.add(now, 1n), Moment),
+        end: g.Type.cast(g.Num.add(now, 1n), Moment, momentKey),
         stage,
-        start: Type.cast(now, Moment),
+        start: g.Type.cast(now, Moment, momentKey),
       });
     })
     .rule((r) => {
       const open = openVisit.bind({ sittings: r.relation("sittings", sittingHeading) });
-      const { child, stage } = v(open, "beaconNearWindow");
-      const { during } = v(f.Presence, "nearWindow");
-      const now = Type.base(r.param("now", Reading));
-      const start = Range.lower(during, Moment);
-      const end = Range.upper(during, Moment);
+      const { child, stage } = g.v(open, "beaconNearWindow");
+      const { during } = g.v(f.Presence, "nearWindow");
+      const now = g.Type.base(r.param("now", Reading));
+      const start = g.Range.lower(during, Moment);
+      const end = g.Range.upper(during, Moment);
 
       return r
         .match(open, { child, stage })
         .match(f.Presence, { child, during, stage })
         .where(
-          r.gt(Num.add(Type.base(end), presenceGraceMicros), now),
-          r.lt(Type.base(start), Num.add(now, 1n + presenceGraceMicros)),
+          r.gt(g.Num.add(g.Type.base(end), presenceGraceMicros), now),
+          r.lt(g.Type.base(start), g.Num.add(now, 1n + presenceGraceMicros)),
         )
         .find({ child, end, stage, start });
     });
@@ -1036,12 +971,12 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * The window a beacon puts, by its sitting: the hull of what it joins ({@link beaconNear}), from
    * the least start to the greatest end.
    */
-  const beaconHull = query(delivery).rule((r) => {
+  const beaconHull = g.query(delivery).rule((r) => {
     const near = beaconNear.bind({
       now: r.param("now", Reading),
       sittings: r.relation("sittings", sittingHeading),
     });
-    const { child, stage, start, end } = v(near, "hullOf");
+    const { child, stage, start, end } = g.v(near, "hullOf");
 
     return r
       .match(near, { child, end, stage, start })
@@ -1062,30 +997,30 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * moment of the sitting's clock, so it ends no presentation's span; a sitting with no open
    * candidate session writes nothing and reads back `unchanged`.
    */
-  const beaconTest = ChangeSet.empty(delivery)
+  const beaconTest = g.ChangeSet.empty(delivery)
     .put(
       f.Presence,
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const hull = beaconHull.bind({
           now: r.param("now", Reading),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, stage, start, end } = v(hull, "beaconWindow");
+        const { child, stage, start, end } = g.v(hull, "beaconWindow");
 
         return r
           .match(hull, { child, end, stage, start })
-          .find({ child, during: r.span(start, end), stage });
+          .find({ child, during: r.range(start, end), stage });
       }),
     )
     .read("presence", (delta) =>
-      query(delivery).rule((r) => {
-        const { child, stage, during } = v(delta.added(f.Presence), "beaconed");
+      g.query(delivery).rule((r) => {
+        const { child, stage, during } = g.v(delta.added(f.Presence), "beaconed");
 
         return r.match(delta.added(f.Presence), { child, during, stage }).find({
           child,
-          end: Range.upper(during, Moment),
+          end: g.Range.upper(during, Moment),
           stage,
-          start: Range.lower(during, Moment),
+          start: g.Range.lower(during, Moment),
         });
       }),
     )
@@ -1127,34 +1062,28 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * sitting's settling are the finish's statement (`#ledger/finish.ts`), sequenced after it; a
    * sitting with no part left to end writes nothing and answers `unchanged`.
    */
-  const endPart = ChangeSet.empty(delivery)
+  const endTest = g.ChangeSet.empty(delivery)
     .insert(
       f.TestMoment,
-      query(delivery).rule((r) => {
-        const ending = endingParts.bind({
-          part: r.param("part", PartRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, stage } = v(ending, "ending");
+      g.query(delivery).rule((r) => {
+        const open = openVisit.bind({ sittings: r.relation("sittings", sittingHeading) });
+        const { child, stage } = g.v(open, "ending");
 
         return r.match(ending, { child, stage }).find({ child, stage });
       }),
     )
     .insert(
-      f.PartEnd,
-      query(delivery).rule((r) => {
-        const ending = endingParts.bind({
-          part: r.param("part", PartRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, stage, k, part } = v(ending, "ended");
+      f.TestEnd,
+      g.query(delivery).rule((r) => {
+        const open = openVisit.bind({ sittings: r.relation("sittings", sittingHeading) });
+        const { child, stage, k } = g.v(open, "ended");
 
         return r.match(ending, { child, k, part, stage }).find({ child, k, part, stage });
       }),
     )
     .read("ended", (delta) =>
-      query(delivery).rule((r) => {
-        const { child, stage, k, part } = v(delta.added(f.PartEnd), "endedPart");
+      g.query(delivery).rule((r) => {
+        const { child, stage, k } = g.v(delta.added(f.TestEnd), "endedSitting");
 
         return r
           .match(delta.added(f.PartEnd), { child, k, part, stage })
@@ -1163,2951 +1092,236 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     )
     .read("standing", () => standing);
 
-  const recordedSingles = ChangeSet.empty(delivery)
-    .insert(
-      f.SnapshotSingleIdentifier,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("singleIdentifier", {
-          value: f.SnapshotSingleIdentifier.fields.value,
-          variable: f.SnapshotSingleIdentifier.fields.variable,
-        });
-        const { variable, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { value, variable })
-          .find({ child, n, package: pkg, path, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotSingleBoolean,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("singleBoolean", {
-          value: f.SnapshotSingleBoolean.fields.value,
-          variable: f.SnapshotSingleBoolean.fields.variable,
-        });
-        const { variable, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { value, variable })
-          .find({ child, n, package: pkg, path, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotSingleInteger,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("singleInteger", {
-          value: f.SnapshotSingleInteger.fields.value,
-          variable: f.SnapshotSingleInteger.fields.variable,
-        });
-        const { variable, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { value, variable })
-          .find({ child, n, package: pkg, path, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotSingleFloat,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("singleFloat", {
-          value: f.SnapshotSingleFloat.fields.value,
-          variable: f.SnapshotSingleFloat.fields.variable,
-        });
-        const { variable, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { value, variable })
-          .find({ child, n, package: pkg, path, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotSingleString,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("singleString", {
-          value: f.SnapshotSingleString.fields.value,
-          variable: f.SnapshotSingleString.fields.variable,
-        });
-        const { variable, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { value, variable })
-          .find({ child, n, package: pkg, path, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotSinglePoint,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("singlePoint", {
-          variable: f.SnapshotSinglePoint.fields.variable,
-          x: f.SnapshotSinglePoint.fields.x,
-          y: f.SnapshotSinglePoint.fields.y,
-        });
-        const { variable, x, y } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { variable, x, y })
-          .find({ child, n, package: pkg, path, variable, x, y });
-      }),
-    )
-    .insert(
-      f.SnapshotSinglePair,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("singlePair", {
-          greatest: f.SnapshotSinglePair.fields.greatest,
-          least: f.SnapshotSinglePair.fields.least,
-          variable: f.SnapshotSinglePair.fields.variable,
-        });
-        const { variable, least, greatest } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { greatest, least, variable })
-          .find({ child, greatest, least, n, package: pkg, path, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotSingleDirectedPair,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("singleDirectedPair", {
-          source: f.SnapshotSingleDirectedPair.fields.source,
-          target: f.SnapshotSingleDirectedPair.fields.target,
-          variable: f.SnapshotSingleDirectedPair.fields.variable,
-        });
-        const { variable, source, target } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { source, target, variable })
-          .find({ child, n, package: pkg, path, source, target, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotSingleDuration,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("singleDuration", {
-          value: f.SnapshotSingleDuration.fields.value,
-          variable: f.SnapshotSingleDuration.fields.variable,
-        });
-        const { variable, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { value, variable })
-          .find({ child, n, package: pkg, path, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotSingleUri,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("singleUri", {
-          value: f.SnapshotSingleUri.fields.value,
-          variable: f.SnapshotSingleUri.fields.variable,
-        });
-        const { variable, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { value, variable })
-          .find({ child, n, package: pkg, path, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotSingleFile,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("singleFile", {
-          digest: f.SnapshotSingleFile.fields.digest,
-          name: f.SnapshotSingleFile.fields.name,
-          type: f.SnapshotSingleFile.fields.type,
-          variable: f.SnapshotSingleFile.fields.variable,
-        });
-        const { variable, digest, name, type } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { digest, name, type, variable })
-          .find({ child, digest, n, name, package: pkg, path, type, variable });
-      }),
-    );
-
   /**
-   * An attempt's multiples, one sidecar each.
+   * A response snapshot's values: each cardinality's rows from its parameter list (`singles`,
+   * `multiples`, `ordereds`, `fields`, each a cell with its variable and where it stands), of the
+   * response's item session (`responseTarget`), at its stamped instant: a save's; an answer's are
+   * the same rows.
    */
-  const recordedMultiples = ChangeSet.empty(delivery)
+  const snapshotValues = g.ChangeSet.empty(delivery)
     .insert(
-      f.SnapshotMultipleIdentifier,
-      query(delivery).rule((r) => {
+      f.SnapshotSingle,
+      g.query(delivery).rule((r) => {
         const response = responseTarget.bind({
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("multipleIdentifier", {
-          count: f.SnapshotMultipleIdentifier.fields.count,
-          value: f.SnapshotMultipleIdentifier.fields.value,
-          variable: f.SnapshotMultipleIdentifier.fields.variable,
+        const { child, package: pkg, path, stage } = g.v(response, "valued");
+        const given = r.relation("singles", {
+          value: f.SnapshotSingle.fields.value,
+          variable: f.SnapshotSingle.fields.variable,
         });
-        const { variable, value, count } = v(given, "given");
+        const { value, variable } = g.v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
+          .match(given, { value, variable })
+          .find({ child, package: pkg, path, stage, value, variable });
+      }),
+    )
+    .insert(
+      f.SnapshotMultiple,
+      g.query(delivery).rule((r) => {
+        const response = responseTarget.bind({
+          item: r.param("item", ItemRef),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const { child, package: pkg, path, stage } = g.v(response, "valued");
+        const given = r.relation("multiples", {
+          count: f.SnapshotMultiple.fields.count,
+          value: f.SnapshotMultiple.fields.value,
+          variable: f.SnapshotMultiple.fields.variable,
+        });
+        const { count, value, variable } = g.v(given, "given");
+
+        return r
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { count, value, variable })
-          .find({
-            child,
-            count,
-            n,
-            package: pkg,
-            path,
-            value,
-            variable,
-          });
+          .find({ child, count, package: pkg, path, stage, value, variable });
       }),
     )
     .insert(
-      f.SnapshotMultipleBoolean,
-      query(delivery).rule((r) => {
+      f.SnapshotOrdered,
+      g.query(delivery).rule((r) => {
         const response = responseTarget.bind({
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("multipleBoolean", {
-          count: f.SnapshotMultipleBoolean.fields.count,
-          value: f.SnapshotMultipleBoolean.fields.value,
-          variable: f.SnapshotMultipleBoolean.fields.variable,
+        const { child, package: pkg, path, stage } = g.v(response, "valued");
+        const given = r.relation("ordereds", {
+          place: f.SnapshotOrdered.fields.place,
+          value: f.SnapshotOrdered.fields.value,
+          variable: f.SnapshotOrdered.fields.variable,
         });
-        const { variable, value, count } = v(given, "given");
+        const { place, value, variable } = g.v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { count, value, variable })
-          .find({ child, count, n, package: pkg, path, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotMultipleInteger,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("multipleInteger", {
-          count: f.SnapshotMultipleInteger.fields.count,
-          value: f.SnapshotMultipleInteger.fields.value,
-          variable: f.SnapshotMultipleInteger.fields.variable,
-        });
-        const { variable, value, count } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { count, value, variable })
-          .find({ child, count, n, package: pkg, path, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotMultipleFloat,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("multipleFloat", {
-          bits: f.SnapshotMultipleFloat.fields.bits,
-          count: f.SnapshotMultipleFloat.fields.count,
-          value: f.SnapshotMultipleFloat.fields.value,
-          variable: f.SnapshotMultipleFloat.fields.variable,
-        });
-        const { variable, bits, value, count } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { bits, count, value, variable })
-          .find({ bits, child, count, n, package: pkg, path, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotMultipleString,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("multipleString", {
-          count: f.SnapshotMultipleString.fields.count,
-          value: f.SnapshotMultipleString.fields.value,
-          variable: f.SnapshotMultipleString.fields.variable,
-        });
-        const { variable, value, count } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { count, value, variable })
-          .find({
-            child,
-            count,
-            n,
-            package: pkg,
-            path,
-            value,
-            variable,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotMultiplePoint,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("multiplePoint", {
-          count: f.SnapshotMultiplePoint.fields.count,
-          variable: f.SnapshotMultiplePoint.fields.variable,
-          x: f.SnapshotMultiplePoint.fields.x,
-          y: f.SnapshotMultiplePoint.fields.y,
-        });
-        const { variable, x, y, count } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { count, variable, x, y })
-          .find({ child, count, n, package: pkg, path, variable, x, y });
-      }),
-    )
-    .insert(
-      f.SnapshotMultiplePair,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("multiplePair", {
-          count: f.SnapshotMultiplePair.fields.count,
-          greatest: f.SnapshotMultiplePair.fields.greatest,
-          least: f.SnapshotMultiplePair.fields.least,
-          variable: f.SnapshotMultiplePair.fields.variable,
-        });
-        const { variable, least, greatest, count } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { count, greatest, least, variable })
-          .find({
-            child,
-            count,
-            greatest,
-            least,
-            n,
-            package: pkg,
-            path,
-            variable,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotMultipleDirectedPair,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("multipleDirectedPair", {
-          count: f.SnapshotMultipleDirectedPair.fields.count,
-          source: f.SnapshotMultipleDirectedPair.fields.source,
-          target: f.SnapshotMultipleDirectedPair.fields.target,
-          variable: f.SnapshotMultipleDirectedPair.fields.variable,
-        });
-        const { variable, source, target, count } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { count, source, target, variable })
-          .find({
-            child,
-            count,
-            n,
-            package: pkg,
-            path,
-            source,
-            target,
-            variable,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotMultipleDuration,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("multipleDuration", {
-          bits: f.SnapshotMultipleDuration.fields.bits,
-          count: f.SnapshotMultipleDuration.fields.count,
-          value: f.SnapshotMultipleDuration.fields.value,
-          variable: f.SnapshotMultipleDuration.fields.variable,
-        });
-        const { variable, bits, value, count } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { bits, count, value, variable })
-          .find({ bits, child, count, n, package: pkg, path, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotMultipleUri,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("multipleUri", {
-          count: f.SnapshotMultipleUri.fields.count,
-          value: f.SnapshotMultipleUri.fields.value,
-          variable: f.SnapshotMultipleUri.fields.variable,
-        });
-        const { variable, value, count } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { count, value, variable })
-          .find({
-            child,
-            count,
-            n,
-            package: pkg,
-            path,
-            value,
-            variable,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotMultipleFile,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("multipleFile", {
-          count: f.SnapshotMultipleFile.fields.count,
-          digest: f.SnapshotMultipleFile.fields.digest,
-          name: f.SnapshotMultipleFile.fields.name,
-          type: f.SnapshotMultipleFile.fields.type,
-          variable: f.SnapshotMultipleFile.fields.variable,
-        });
-        const { variable, digest, name, type, count } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { count, digest, name, type, variable })
-          .find({
-            child,
-            count,
-            digest,
-            n,
-            name,
-            package: pkg,
-            path,
-            type,
-            variable,
-          });
-      }),
-    );
-
-  /**
-   * An attempt's ordered values, one sidecar each.
-   */
-  const recordedOrdereds = ChangeSet.empty(delivery)
-    .insert(
-      f.SnapshotOrderedIdentifier,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("orderedIdentifier", {
-          place: f.SnapshotOrderedIdentifier.fields.place,
-          value: f.SnapshotOrderedIdentifier.fields.value,
-          variable: f.SnapshotOrderedIdentifier.fields.variable,
-        });
-        const { variable, place, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
+          .match(response, { child, package: pkg, path, stage })
           .match(given, { place, value, variable })
-          .find({ child, n, package: pkg, path, place, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotOrderedBoolean,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("orderedBoolean", {
-          place: f.SnapshotOrderedBoolean.fields.place,
-          value: f.SnapshotOrderedBoolean.fields.value,
-          variable: f.SnapshotOrderedBoolean.fields.variable,
-        });
-        const { variable, place, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { place, value, variable })
-          .find({ child, n, package: pkg, path, place, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotOrderedInteger,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("orderedInteger", {
-          place: f.SnapshotOrderedInteger.fields.place,
-          value: f.SnapshotOrderedInteger.fields.value,
-          variable: f.SnapshotOrderedInteger.fields.variable,
-        });
-        const { variable, place, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { place, value, variable })
-          .find({ child, n, package: pkg, path, place, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotOrderedFloat,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("orderedFloat", {
-          place: f.SnapshotOrderedFloat.fields.place,
-          value: f.SnapshotOrderedFloat.fields.value,
-          variable: f.SnapshotOrderedFloat.fields.variable,
-        });
-        const { variable, place, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { place, value, variable })
-          .find({ child, n, package: pkg, path, place, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotOrderedString,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("orderedString", {
-          place: f.SnapshotOrderedString.fields.place,
-          value: f.SnapshotOrderedString.fields.value,
-          variable: f.SnapshotOrderedString.fields.variable,
-        });
-        const { variable, place, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { place, value, variable })
-          .find({ child, n, package: pkg, path, place, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotOrderedPoint,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("orderedPoint", {
-          place: f.SnapshotOrderedPoint.fields.place,
-          variable: f.SnapshotOrderedPoint.fields.variable,
-          x: f.SnapshotOrderedPoint.fields.x,
-          y: f.SnapshotOrderedPoint.fields.y,
-        });
-        const { variable, place, x, y } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { place, variable, x, y })
-          .find({ child, n, package: pkg, path, place, variable, x, y });
-      }),
-    )
-    .insert(
-      f.SnapshotOrderedPair,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("orderedPair", {
-          greatest: f.SnapshotOrderedPair.fields.greatest,
-          least: f.SnapshotOrderedPair.fields.least,
-          place: f.SnapshotOrderedPair.fields.place,
-          variable: f.SnapshotOrderedPair.fields.variable,
-        });
-        const { variable, place, least, greatest } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { greatest, least, place, variable })
-          .find({ child, greatest, least, n, package: pkg, path, place, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotOrderedDirectedPair,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("orderedDirectedPair", {
-          place: f.SnapshotOrderedDirectedPair.fields.place,
-          source: f.SnapshotOrderedDirectedPair.fields.source,
-          target: f.SnapshotOrderedDirectedPair.fields.target,
-          variable: f.SnapshotOrderedDirectedPair.fields.variable,
-        });
-        const { variable, place, source, target } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { place, source, target, variable })
-          .find({ child, n, package: pkg, path, place, source, target, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotOrderedDuration,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("orderedDuration", {
-          place: f.SnapshotOrderedDuration.fields.place,
-          value: f.SnapshotOrderedDuration.fields.value,
-          variable: f.SnapshotOrderedDuration.fields.variable,
-        });
-        const { variable, place, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { place, value, variable })
-          .find({ child, n, package: pkg, path, place, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotOrderedUri,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("orderedUri", {
-          place: f.SnapshotOrderedUri.fields.place,
-          value: f.SnapshotOrderedUri.fields.value,
-          variable: f.SnapshotOrderedUri.fields.variable,
-        });
-        const { variable, place, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { place, value, variable })
-          .find({ child, n, package: pkg, path, place, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotOrderedFile,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("orderedFile", {
-          digest: f.SnapshotOrderedFile.fields.digest,
-          name: f.SnapshotOrderedFile.fields.name,
-          place: f.SnapshotOrderedFile.fields.place,
-          type: f.SnapshotOrderedFile.fields.type,
-          variable: f.SnapshotOrderedFile.fields.variable,
-        });
-        const { variable, place, digest, name, type } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { digest, name, place, type, variable })
-          .find({ child, digest, n, name, package: pkg, path, place, type, variable });
-      }),
-    );
-
-  /**
-   * An attempt's record fields, each with its header, one sidecar each.
-   */
-  const recordedRecords = ChangeSet.empty(delivery)
-    .insert(
-      f.SnapshotRecordIdentifier,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("recordIdentifier", {
-          field: f.SnapshotRecord.fields.field,
-          value: f.SnapshotRecordIdentifier.fields.value,
-          variable: f.SnapshotRecordIdentifier.fields.variable,
-        });
-        const { variable, field, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { field, value, variable })
-          .find({
-            child,
-            field,
-            n,
-            package: pkg,
-            path,
-            value,
-            variable,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotRecordBoolean,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("recordBoolean", {
-          field: f.SnapshotRecord.fields.field,
-          value: f.SnapshotRecordBoolean.fields.value,
-          variable: f.SnapshotRecordBoolean.fields.variable,
-        });
-        const { variable, field, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { field, value, variable })
-          .find({
-            child,
-            field,
-            n,
-            package: pkg,
-            path,
-            value,
-            variable,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotRecordInteger,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("recordInteger", {
-          field: f.SnapshotRecord.fields.field,
-          value: f.SnapshotRecordInteger.fields.value,
-          variable: f.SnapshotRecordInteger.fields.variable,
-        });
-        const { variable, field, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { field, value, variable })
-          .find({
-            child,
-            field,
-            n,
-            package: pkg,
-            path,
-            value,
-            variable,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotRecordFloat,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("recordFloat", {
-          field: f.SnapshotRecord.fields.field,
-          value: f.SnapshotRecordFloat.fields.value,
-          variable: f.SnapshotRecordFloat.fields.variable,
-        });
-        const { variable, field, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { field, value, variable })
-          .find({
-            child,
-            field,
-            n,
-            package: pkg,
-            path,
-            value,
-            variable,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotRecordString,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("recordString", {
-          field: f.SnapshotRecord.fields.field,
-          value: f.SnapshotRecordString.fields.value,
-          variable: f.SnapshotRecordString.fields.variable,
-        });
-        const { variable, field, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { field, value, variable })
-          .find({
-            child,
-            field,
-            n,
-            package: pkg,
-            path,
-            value,
-            variable,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotRecordPoint,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("recordPoint", {
-          field: f.SnapshotRecord.fields.field,
-          variable: f.SnapshotRecordPoint.fields.variable,
-          x: f.SnapshotRecordPoint.fields.x,
-          y: f.SnapshotRecordPoint.fields.y,
-        });
-        const { variable, field, x, y } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { field, variable, x, y })
-          .find({
-            child,
-            field,
-            n,
-            package: pkg,
-            path,
-            variable,
-            x,
-            y,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotRecordPair,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("recordPair", {
-          field: f.SnapshotRecord.fields.field,
-          greatest: f.SnapshotRecordPair.fields.greatest,
-          least: f.SnapshotRecordPair.fields.least,
-          variable: f.SnapshotRecordPair.fields.variable,
-        });
-        const { variable, field, least, greatest } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { field, greatest, least, variable })
-          .find({
-            child,
-            field,
-            greatest,
-            least,
-            n,
-            package: pkg,
-            path,
-            variable,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotRecordDirectedPair,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("recordDirectedPair", {
-          field: f.SnapshotRecord.fields.field,
-          source: f.SnapshotRecordDirectedPair.fields.source,
-          target: f.SnapshotRecordDirectedPair.fields.target,
-          variable: f.SnapshotRecordDirectedPair.fields.variable,
-        });
-        const { variable, field, source, target } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { field, source, target, variable })
-          .find({
-            child,
-            field,
-            n,
-            package: pkg,
-            path,
-            source,
-            target,
-            variable,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotRecordDuration,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("recordDuration", {
-          field: f.SnapshotRecord.fields.field,
-          value: f.SnapshotRecordDuration.fields.value,
-          variable: f.SnapshotRecordDuration.fields.variable,
-        });
-        const { variable, field, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { field, value, variable })
-          .find({
-            child,
-            field,
-            n,
-            package: pkg,
-            path,
-            value,
-            variable,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotRecordUri,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("recordUri", {
-          field: f.SnapshotRecord.fields.field,
-          value: f.SnapshotRecordUri.fields.value,
-          variable: f.SnapshotRecordUri.fields.variable,
-        });
-        const { variable, field, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { field, value, variable })
-          .find({
-            child,
-            field,
-            n,
-            package: pkg,
-            path,
-            value,
-            variable,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotRecordFile,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("recordFile", {
-          digest: f.SnapshotRecordFile.fields.digest,
-          field: f.SnapshotRecord.fields.field,
-          name: f.SnapshotRecordFile.fields.name,
-          type: f.SnapshotRecordFile.fields.type,
-          variable: f.SnapshotRecordFile.fields.variable,
-        });
-        const { variable, field, digest, name, type } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { digest, field, name, type, variable })
-          .find({
-            child,
-            digest,
-            field,
-            n,
-            name,
-            package: pkg,
-            path,
-            type,
-            variable,
-          });
+          .find({ child, package: pkg, path, place, stage, value, variable });
       }),
     )
     .insert(
       f.SnapshotRecord,
-      query(delivery)
-        .rule((r) => {
-          const response = responseTarget.bind({
-            item: r.param("item", ItemRef),
-            sittings: r.relation("sittings", sittingHeading),
-          });
-          const { child, package: pkg, path, n } = v(response, "valued");
-          const given = r.relation("recordIdentifier", {
-            field: f.SnapshotRecord.fields.field,
-            value: f.SnapshotRecordIdentifier.fields.value,
-            variable: f.SnapshotRecordIdentifier.fields.variable,
-          });
-          const { variable, field, value } = v(given, "given");
-
-          return r
-            .match(response, { child, n, package: pkg, path })
-            .match(given, { field, value, variable })
-            .find({
-              baseType: f.BaseType.handle("identifier"),
-              child,
-              field,
-              n,
-              package: pkg,
-              path,
-              variable,
-            });
-        })
-        .rule((r) => {
-          const response = responseTarget.bind({
-            item: r.param("item", ItemRef),
-            sittings: r.relation("sittings", sittingHeading),
-          });
-          const { child, package: pkg, path, n } = v(response, "valued");
-          const given = r.relation("recordBoolean", {
-            field: f.SnapshotRecord.fields.field,
-            value: f.SnapshotRecordBoolean.fields.value,
-            variable: f.SnapshotRecordBoolean.fields.variable,
-          });
-          const { variable, field, value } = v(given, "given");
-
-          return r
-            .match(response, { child, n, package: pkg, path })
-            .match(given, { field, value, variable })
-            .find({
-              baseType: f.BaseType.handle("boolean"),
-              child,
-              field,
-              n,
-              package: pkg,
-              path,
-              variable,
-            });
-        })
-        .rule((r) => {
-          const response = responseTarget.bind({
-            item: r.param("item", ItemRef),
-            sittings: r.relation("sittings", sittingHeading),
-          });
-          const { child, package: pkg, path, n } = v(response, "valued");
-          const given = r.relation("recordInteger", {
-            field: f.SnapshotRecord.fields.field,
-            value: f.SnapshotRecordInteger.fields.value,
-            variable: f.SnapshotRecordInteger.fields.variable,
-          });
-          const { variable, field, value } = v(given, "given");
-
-          return r
-            .match(response, { child, n, package: pkg, path })
-            .match(given, { field, value, variable })
-            .find({
-              baseType: f.BaseType.handle("integer"),
-              child,
-              field,
-              n,
-              package: pkg,
-              path,
-              variable,
-            });
-        })
-        .rule((r) => {
-          const response = responseTarget.bind({
-            item: r.param("item", ItemRef),
-            sittings: r.relation("sittings", sittingHeading),
-          });
-          const { child, package: pkg, path, n } = v(response, "valued");
-          const given = r.relation("recordFloat", {
-            field: f.SnapshotRecord.fields.field,
-            value: f.SnapshotRecordFloat.fields.value,
-            variable: f.SnapshotRecordFloat.fields.variable,
-          });
-          const { variable, field, value } = v(given, "given");
-
-          return r
-            .match(response, { child, n, package: pkg, path })
-            .match(given, { field, value, variable })
-            .find({
-              baseType: f.BaseType.handle("float"),
-              child,
-              field,
-              n,
-              package: pkg,
-              path,
-              variable,
-            });
-        })
-        .rule((r) => {
-          const response = responseTarget.bind({
-            item: r.param("item", ItemRef),
-            sittings: r.relation("sittings", sittingHeading),
-          });
-          const { child, package: pkg, path, n } = v(response, "valued");
-          const given = r.relation("recordString", {
-            field: f.SnapshotRecord.fields.field,
-            value: f.SnapshotRecordString.fields.value,
-            variable: f.SnapshotRecordString.fields.variable,
-          });
-          const { variable, field, value } = v(given, "given");
-
-          return r
-            .match(response, { child, n, package: pkg, path })
-            .match(given, { field, value, variable })
-            .find({
-              baseType: f.BaseType.handle("string"),
-              child,
-              field,
-              n,
-              package: pkg,
-              path,
-              variable,
-            });
-        })
-        .rule((r) => {
-          const response = responseTarget.bind({
-            item: r.param("item", ItemRef),
-            sittings: r.relation("sittings", sittingHeading),
-          });
-          const { child, package: pkg, path, n } = v(response, "valued");
-          const given = r.relation("recordPoint", {
-            field: f.SnapshotRecord.fields.field,
-            variable: f.SnapshotRecordPoint.fields.variable,
-            x: f.SnapshotRecordPoint.fields.x,
-            y: f.SnapshotRecordPoint.fields.y,
-          });
-          const { variable, field, x, y } = v(given, "given");
-
-          return r
-            .match(response, { child, n, package: pkg, path })
-            .match(given, { field, variable, x, y })
-            .find({
-              baseType: f.BaseType.handle("point"),
-              child,
-              field,
-              n,
-              package: pkg,
-              path,
-              variable,
-            });
-        })
-        .rule((r) => {
-          const response = responseTarget.bind({
-            item: r.param("item", ItemRef),
-            sittings: r.relation("sittings", sittingHeading),
-          });
-          const { child, package: pkg, path, n } = v(response, "valued");
-          const given = r.relation("recordPair", {
-            field: f.SnapshotRecord.fields.field,
-            greatest: f.SnapshotRecordPair.fields.greatest,
-            least: f.SnapshotRecordPair.fields.least,
-            variable: f.SnapshotRecordPair.fields.variable,
-          });
-          const { variable, field, least, greatest } = v(given, "given");
-
-          return r
-            .match(response, { child, n, package: pkg, path })
-            .match(given, { field, greatest, least, variable })
-            .find({
-              baseType: f.BaseType.handle("pair"),
-              child,
-              field,
-              n,
-              package: pkg,
-              path,
-              variable,
-            });
-        })
-        .rule((r) => {
-          const response = responseTarget.bind({
-            item: r.param("item", ItemRef),
-            sittings: r.relation("sittings", sittingHeading),
-          });
-          const { child, package: pkg, path, n } = v(response, "valued");
-          const given = r.relation("recordDirectedPair", {
-            field: f.SnapshotRecord.fields.field,
-            source: f.SnapshotRecordDirectedPair.fields.source,
-            target: f.SnapshotRecordDirectedPair.fields.target,
-            variable: f.SnapshotRecordDirectedPair.fields.variable,
-          });
-          const { variable, field, source, target } = v(given, "given");
-
-          return r
-            .match(response, { child, n, package: pkg, path })
-            .match(given, { field, source, target, variable })
-            .find({
-              baseType: f.BaseType.handle("directedPair"),
-              child,
-              field,
-              n,
-              package: pkg,
-              path,
-              variable,
-            });
-        })
-        .rule((r) => {
-          const response = responseTarget.bind({
-            item: r.param("item", ItemRef),
-            sittings: r.relation("sittings", sittingHeading),
-          });
-          const { child, package: pkg, path, n } = v(response, "valued");
-          const given = r.relation("recordDuration", {
-            field: f.SnapshotRecord.fields.field,
-            value: f.SnapshotRecordDuration.fields.value,
-            variable: f.SnapshotRecordDuration.fields.variable,
-          });
-          const { variable, field, value } = v(given, "given");
-
-          return r
-            .match(response, { child, n, package: pkg, path })
-            .match(given, { field, value, variable })
-            .find({
-              baseType: f.BaseType.handle("duration"),
-              child,
-              field,
-              n,
-              package: pkg,
-              path,
-              variable,
-            });
-        })
-        .rule((r) => {
-          const response = responseTarget.bind({
-            item: r.param("item", ItemRef),
-            sittings: r.relation("sittings", sittingHeading),
-          });
-          const { child, package: pkg, path, n } = v(response, "valued");
-          const given = r.relation("recordUri", {
-            field: f.SnapshotRecord.fields.field,
-            value: f.SnapshotRecordUri.fields.value,
-            variable: f.SnapshotRecordUri.fields.variable,
-          });
-          const { variable, field, value } = v(given, "given");
-
-          return r
-            .match(response, { child, n, package: pkg, path })
-            .match(given, { field, value, variable })
-            .find({
-              baseType: f.BaseType.handle("uri"),
-              child,
-              field,
-              n,
-              package: pkg,
-              path,
-              variable,
-            });
-        })
-        .rule((r) => {
-          const response = responseTarget.bind({
-            item: r.param("item", ItemRef),
-            sittings: r.relation("sittings", sittingHeading),
-          });
-          const { child, package: pkg, path, n } = v(response, "valued");
-          const given = r.relation("recordFile", {
-            digest: f.SnapshotRecordFile.fields.digest,
-            field: f.SnapshotRecord.fields.field,
-            name: f.SnapshotRecordFile.fields.name,
-            type: f.SnapshotRecordFile.fields.type,
-            variable: f.SnapshotRecordFile.fields.variable,
-          });
-          const { variable, field, digest, name, type } = v(given, "given");
-
-          return r
-            .match(response, { child, n, package: pkg, path })
-            .match(given, { digest, field, name, type, variable })
-            .find({
-              baseType: f.BaseType.handle("file"),
-              child,
-              field,
-              n,
-              package: pkg,
-              path,
-              variable,
-            });
-        }),
-    );
-
-  /**
-   * A response snapshot's values: each sidecar's rows from the parameter list of its name, of the
-   * response's item session (`responseTarget`), at its stamped instant, and each record field's
-   * header beside its arm: a save's; an answer's are the same rows under its admission
-   * (`answeredValues`).
-   */
-  const snapshotValues = ChangeSet.union(
-    ChangeSet.union(recordedSingles, recordedMultiples),
-    ChangeSet.union(recordedOrdereds, recordedRecords),
-  );
-
-  const answeredSingles = ChangeSet.empty(delivery)
-    .insert(
-      f.SnapshotSingleIdentifier,
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const response = responseTarget.bind({
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("singleIdentifier", {
-          value: f.SnapshotSingleIdentifier.fields.value,
-          variable: f.SnapshotSingleIdentifier.fields.variable,
+        const { child, package: pkg, path, stage } = g.v(response, "valued");
+        const given = r.relation("fields", {
+          field: f.SnapshotRecord.fields.field,
+          value: f.SnapshotRecord.fields.value,
+          variable: f.SnapshotRecord.fields.variable,
         });
-        const { variable, value } = v(given, "given");
+        const { field, value, variable } = g.v(given, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotSingleBoolean,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("singleBoolean", {
-          value: f.SnapshotSingleBoolean.fields.value,
-          variable: f.SnapshotSingleBoolean.fields.variable,
-        });
-        const { variable, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotSingleInteger,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("singleInteger", {
-          value: f.SnapshotSingleInteger.fields.value,
-          variable: f.SnapshotSingleInteger.fields.variable,
-        });
-        const { variable, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotSingleFloat,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("singleFloat", {
-          value: f.SnapshotSingleFloat.fields.value,
-          variable: f.SnapshotSingleFloat.fields.variable,
-        });
-        const { variable, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotSingleString,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("singleString", {
-          value: f.SnapshotSingleString.fields.value,
-          variable: f.SnapshotSingleString.fields.variable,
-        });
-        const { variable, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotSinglePoint,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("singlePoint", {
-          variable: f.SnapshotSinglePoint.fields.variable,
-          x: f.SnapshotSinglePoint.fields.x,
-          y: f.SnapshotSinglePoint.fields.y,
-        });
-        const { variable, x, y } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { variable, x, y })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, variable, x, y });
-      }),
-    )
-    .insert(
-      f.SnapshotSinglePair,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("singlePair", {
-          greatest: f.SnapshotSinglePair.fields.greatest,
-          least: f.SnapshotSinglePair.fields.least,
-          variable: f.SnapshotSinglePair.fields.variable,
-        });
-        const { variable, least, greatest } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { greatest, least, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, greatest, least, n, package: pkg, path, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotSingleDirectedPair,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("singleDirectedPair", {
-          source: f.SnapshotSingleDirectedPair.fields.source,
-          target: f.SnapshotSingleDirectedPair.fields.target,
-          variable: f.SnapshotSingleDirectedPair.fields.variable,
-        });
-        const { variable, source, target } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { source, target, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, source, target, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotSingleDuration,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("singleDuration", {
-          value: f.SnapshotSingleDuration.fields.value,
-          variable: f.SnapshotSingleDuration.fields.variable,
-        });
-        const { variable, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotSingleUri,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("singleUri", {
-          value: f.SnapshotSingleUri.fields.value,
-          variable: f.SnapshotSingleUri.fields.variable,
-        });
-        const { variable, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotSingleFile,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("singleFile", {
-          digest: f.SnapshotSingleFile.fields.digest,
-          name: f.SnapshotSingleFile.fields.name,
-          type: f.SnapshotSingleFile.fields.type,
-          variable: f.SnapshotSingleFile.fields.variable,
-        });
-        const { variable, digest, name, type } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { digest, name, type, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, digest, n, name, package: pkg, path, type, variable });
+          .match(response, { child, package: pkg, path, stage })
+          .match(given, { field, value, variable })
+          .find({ child, field, package: pkg, path, stage, value, variable });
       }),
     );
-
-  /**
-   * An attempt's multiples, one sidecar each.
-   */
-  const answeredMultiples = ChangeSet.empty(delivery)
-    .insert(
-      f.SnapshotMultipleIdentifier,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("multipleIdentifier", {
-          count: f.SnapshotMultipleIdentifier.fields.count,
-          value: f.SnapshotMultipleIdentifier.fields.value,
-          variable: f.SnapshotMultipleIdentifier.fields.variable,
-        });
-        const { variable, value, count } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { count, value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({
-            child,
-            count,
-            n,
-            package: pkg,
-            path,
-            value,
-            variable,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotMultipleBoolean,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("multipleBoolean", {
-          count: f.SnapshotMultipleBoolean.fields.count,
-          value: f.SnapshotMultipleBoolean.fields.value,
-          variable: f.SnapshotMultipleBoolean.fields.variable,
-        });
-        const { variable, value, count } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { count, value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, count, n, package: pkg, path, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotMultipleInteger,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("multipleInteger", {
-          count: f.SnapshotMultipleInteger.fields.count,
-          value: f.SnapshotMultipleInteger.fields.value,
-          variable: f.SnapshotMultipleInteger.fields.variable,
-        });
-        const { variable, value, count } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { count, value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, count, n, package: pkg, path, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotMultipleFloat,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("multipleFloat", {
-          bits: f.SnapshotMultipleFloat.fields.bits,
-          count: f.SnapshotMultipleFloat.fields.count,
-          value: f.SnapshotMultipleFloat.fields.value,
-          variable: f.SnapshotMultipleFloat.fields.variable,
-        });
-        const { variable, bits, value, count } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { bits, count, value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ bits, child, count, n, package: pkg, path, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotMultipleString,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("multipleString", {
-          count: f.SnapshotMultipleString.fields.count,
-          value: f.SnapshotMultipleString.fields.value,
-          variable: f.SnapshotMultipleString.fields.variable,
-        });
-        const { variable, value, count } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { count, value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({
-            child,
-            count,
-            n,
-            package: pkg,
-            path,
-            value,
-            variable,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotMultiplePoint,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("multiplePoint", {
-          count: f.SnapshotMultiplePoint.fields.count,
-          variable: f.SnapshotMultiplePoint.fields.variable,
-          x: f.SnapshotMultiplePoint.fields.x,
-          y: f.SnapshotMultiplePoint.fields.y,
-        });
-        const { variable, x, y, count } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { count, variable, x, y })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, count, n, package: pkg, path, variable, x, y });
-      }),
-    )
-    .insert(
-      f.SnapshotMultiplePair,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("multiplePair", {
-          count: f.SnapshotMultiplePair.fields.count,
-          greatest: f.SnapshotMultiplePair.fields.greatest,
-          least: f.SnapshotMultiplePair.fields.least,
-          variable: f.SnapshotMultiplePair.fields.variable,
-        });
-        const { variable, least, greatest, count } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { count, greatest, least, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({
-            child,
-            count,
-            greatest,
-            least,
-            n,
-            package: pkg,
-            path,
-            variable,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotMultipleDirectedPair,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("multipleDirectedPair", {
-          count: f.SnapshotMultipleDirectedPair.fields.count,
-          source: f.SnapshotMultipleDirectedPair.fields.source,
-          target: f.SnapshotMultipleDirectedPair.fields.target,
-          variable: f.SnapshotMultipleDirectedPair.fields.variable,
-        });
-        const { variable, source, target, count } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { count, source, target, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({
-            child,
-            count,
-            n,
-            package: pkg,
-            path,
-            source,
-            target,
-            variable,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotMultipleDuration,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("multipleDuration", {
-          bits: f.SnapshotMultipleDuration.fields.bits,
-          count: f.SnapshotMultipleDuration.fields.count,
-          value: f.SnapshotMultipleDuration.fields.value,
-          variable: f.SnapshotMultipleDuration.fields.variable,
-        });
-        const { variable, bits, value, count } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { bits, count, value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ bits, child, count, n, package: pkg, path, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotMultipleUri,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("multipleUri", {
-          count: f.SnapshotMultipleUri.fields.count,
-          value: f.SnapshotMultipleUri.fields.value,
-          variable: f.SnapshotMultipleUri.fields.variable,
-        });
-        const { variable, value, count } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { count, value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({
-            child,
-            count,
-            n,
-            package: pkg,
-            path,
-            value,
-            variable,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotMultipleFile,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("multipleFile", {
-          count: f.SnapshotMultipleFile.fields.count,
-          digest: f.SnapshotMultipleFile.fields.digest,
-          name: f.SnapshotMultipleFile.fields.name,
-          type: f.SnapshotMultipleFile.fields.type,
-          variable: f.SnapshotMultipleFile.fields.variable,
-        });
-        const { variable, digest, name, type, count } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { count, digest, name, type, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({
-            child,
-            count,
-            digest,
-            n,
-            name,
-            package: pkg,
-            path,
-            type,
-            variable,
-          });
-      }),
-    );
-
-  /**
-   * An attempt's ordered values, one sidecar each.
-   */
-  const answeredOrdereds = ChangeSet.empty(delivery)
-    .insert(
-      f.SnapshotOrderedIdentifier,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("orderedIdentifier", {
-          place: f.SnapshotOrderedIdentifier.fields.place,
-          value: f.SnapshotOrderedIdentifier.fields.value,
-          variable: f.SnapshotOrderedIdentifier.fields.variable,
-        });
-        const { variable, place, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { place, value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, place, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotOrderedBoolean,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("orderedBoolean", {
-          place: f.SnapshotOrderedBoolean.fields.place,
-          value: f.SnapshotOrderedBoolean.fields.value,
-          variable: f.SnapshotOrderedBoolean.fields.variable,
-        });
-        const { variable, place, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { place, value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, place, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotOrderedInteger,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("orderedInteger", {
-          place: f.SnapshotOrderedInteger.fields.place,
-          value: f.SnapshotOrderedInteger.fields.value,
-          variable: f.SnapshotOrderedInteger.fields.variable,
-        });
-        const { variable, place, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { place, value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, place, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotOrderedFloat,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("orderedFloat", {
-          place: f.SnapshotOrderedFloat.fields.place,
-          value: f.SnapshotOrderedFloat.fields.value,
-          variable: f.SnapshotOrderedFloat.fields.variable,
-        });
-        const { variable, place, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { place, value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, place, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotOrderedString,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("orderedString", {
-          place: f.SnapshotOrderedString.fields.place,
-          value: f.SnapshotOrderedString.fields.value,
-          variable: f.SnapshotOrderedString.fields.variable,
-        });
-        const { variable, place, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { place, value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, place, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotOrderedPoint,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("orderedPoint", {
-          place: f.SnapshotOrderedPoint.fields.place,
-          variable: f.SnapshotOrderedPoint.fields.variable,
-          x: f.SnapshotOrderedPoint.fields.x,
-          y: f.SnapshotOrderedPoint.fields.y,
-        });
-        const { variable, place, x, y } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { place, variable, x, y })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, place, variable, x, y });
-      }),
-    )
-    .insert(
-      f.SnapshotOrderedPair,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("orderedPair", {
-          greatest: f.SnapshotOrderedPair.fields.greatest,
-          least: f.SnapshotOrderedPair.fields.least,
-          place: f.SnapshotOrderedPair.fields.place,
-          variable: f.SnapshotOrderedPair.fields.variable,
-        });
-        const { variable, place, least, greatest } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { greatest, least, place, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, greatest, least, n, package: pkg, path, place, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotOrderedDirectedPair,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("orderedDirectedPair", {
-          place: f.SnapshotOrderedDirectedPair.fields.place,
-          source: f.SnapshotOrderedDirectedPair.fields.source,
-          target: f.SnapshotOrderedDirectedPair.fields.target,
-          variable: f.SnapshotOrderedDirectedPair.fields.variable,
-        });
-        const { variable, place, source, target } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { place, source, target, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, place, source, target, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotOrderedDuration,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("orderedDuration", {
-          place: f.SnapshotOrderedDuration.fields.place,
-          value: f.SnapshotOrderedDuration.fields.value,
-          variable: f.SnapshotOrderedDuration.fields.variable,
-        });
-        const { variable, place, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { place, value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, place, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotOrderedUri,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("orderedUri", {
-          place: f.SnapshotOrderedUri.fields.place,
-          value: f.SnapshotOrderedUri.fields.value,
-          variable: f.SnapshotOrderedUri.fields.variable,
-        });
-        const { variable, place, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { place, value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, n, package: pkg, path, place, value, variable });
-      }),
-    )
-    .insert(
-      f.SnapshotOrderedFile,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("orderedFile", {
-          digest: f.SnapshotOrderedFile.fields.digest,
-          name: f.SnapshotOrderedFile.fields.name,
-          place: f.SnapshotOrderedFile.fields.place,
-          type: f.SnapshotOrderedFile.fields.type,
-          variable: f.SnapshotOrderedFile.fields.variable,
-        });
-        const { variable, place, digest, name, type } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { digest, name, place, type, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({ child, digest, n, name, package: pkg, path, place, type, variable });
-      }),
-    );
-
-  /**
-   * An attempt's record fields, each with its header, one sidecar each.
-   */
-  const answeredRecords = ChangeSet.empty(delivery)
-    .insert(
-      f.SnapshotRecordIdentifier,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("recordIdentifier", {
-          field: f.SnapshotRecord.fields.field,
-          value: f.SnapshotRecordIdentifier.fields.value,
-          variable: f.SnapshotRecordIdentifier.fields.variable,
-        });
-        const { variable, field, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { field, value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({
-            child,
-            field,
-            n,
-            package: pkg,
-            path,
-            value,
-            variable,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotRecordBoolean,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("recordBoolean", {
-          field: f.SnapshotRecord.fields.field,
-          value: f.SnapshotRecordBoolean.fields.value,
-          variable: f.SnapshotRecordBoolean.fields.variable,
-        });
-        const { variable, field, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { field, value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({
-            child,
-            field,
-            n,
-            package: pkg,
-            path,
-            value,
-            variable,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotRecordInteger,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("recordInteger", {
-          field: f.SnapshotRecord.fields.field,
-          value: f.SnapshotRecordInteger.fields.value,
-          variable: f.SnapshotRecordInteger.fields.variable,
-        });
-        const { variable, field, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { field, value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({
-            child,
-            field,
-            n,
-            package: pkg,
-            path,
-            value,
-            variable,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotRecordFloat,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("recordFloat", {
-          field: f.SnapshotRecord.fields.field,
-          value: f.SnapshotRecordFloat.fields.value,
-          variable: f.SnapshotRecordFloat.fields.variable,
-        });
-        const { variable, field, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { field, value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({
-            child,
-            field,
-            n,
-            package: pkg,
-            path,
-            value,
-            variable,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotRecordString,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("recordString", {
-          field: f.SnapshotRecord.fields.field,
-          value: f.SnapshotRecordString.fields.value,
-          variable: f.SnapshotRecordString.fields.variable,
-        });
-        const { variable, field, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { field, value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({
-            child,
-            field,
-            n,
-            package: pkg,
-            path,
-            value,
-            variable,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotRecordPoint,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("recordPoint", {
-          field: f.SnapshotRecord.fields.field,
-          variable: f.SnapshotRecordPoint.fields.variable,
-          x: f.SnapshotRecordPoint.fields.x,
-          y: f.SnapshotRecordPoint.fields.y,
-        });
-        const { variable, field, x, y } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { field, variable, x, y })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({
-            child,
-            field,
-            n,
-            package: pkg,
-            path,
-            variable,
-            x,
-            y,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotRecordPair,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("recordPair", {
-          field: f.SnapshotRecord.fields.field,
-          greatest: f.SnapshotRecordPair.fields.greatest,
-          least: f.SnapshotRecordPair.fields.least,
-          variable: f.SnapshotRecordPair.fields.variable,
-        });
-        const { variable, field, least, greatest } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { field, greatest, least, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({
-            child,
-            field,
-            greatest,
-            least,
-            n,
-            package: pkg,
-            path,
-            variable,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotRecordDirectedPair,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("recordDirectedPair", {
-          field: f.SnapshotRecord.fields.field,
-          source: f.SnapshotRecordDirectedPair.fields.source,
-          target: f.SnapshotRecordDirectedPair.fields.target,
-          variable: f.SnapshotRecordDirectedPair.fields.variable,
-        });
-        const { variable, field, source, target } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { field, source, target, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({
-            child,
-            field,
-            n,
-            package: pkg,
-            path,
-            source,
-            target,
-            variable,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotRecordDuration,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("recordDuration", {
-          field: f.SnapshotRecord.fields.field,
-          value: f.SnapshotRecordDuration.fields.value,
-          variable: f.SnapshotRecordDuration.fields.variable,
-        });
-        const { variable, field, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { field, value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({
-            child,
-            field,
-            n,
-            package: pkg,
-            path,
-            value,
-            variable,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotRecordUri,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("recordUri", {
-          field: f.SnapshotRecord.fields.field,
-          value: f.SnapshotRecordUri.fields.value,
-          variable: f.SnapshotRecordUri.fields.variable,
-        });
-        const { variable, field, value } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { field, value, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({
-            child,
-            field,
-            n,
-            package: pkg,
-            path,
-            value,
-            variable,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotRecordFile,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "valued");
-        const given = r.relation("recordFile", {
-          digest: f.SnapshotRecordFile.fields.digest,
-          field: f.SnapshotRecord.fields.field,
-          name: f.SnapshotRecordFile.fields.name,
-          type: f.SnapshotRecordFile.fields.type,
-          variable: f.SnapshotRecordFile.fields.variable,
-        });
-        const { variable, field, digest, name, type } = v(given, "given");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .match(given, { digest, field, name, type, variable })
-          .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-          .find({
-            child,
-            digest,
-            field,
-            n,
-            name,
-            package: pkg,
-            path,
-            type,
-            variable,
-          });
-      }),
-    )
-    .insert(
-      f.SnapshotRecord,
-      query(delivery)
-        .rule((r) => {
-          const response = responseTarget.bind({
-            item: r.param("item", ItemRef),
-            sittings: r.relation("sittings", sittingHeading),
-          });
-          const { child, package: pkg, path, n } = v(response, "valued");
-          const given = r.relation("recordIdentifier", {
-            field: f.SnapshotRecord.fields.field,
-            value: f.SnapshotRecordIdentifier.fields.value,
-            variable: f.SnapshotRecordIdentifier.fields.variable,
-          });
-          const { variable, field, value } = v(given, "given");
-
-          return r
-            .match(response, { child, n, package: pkg, path })
-            .match(given, { field, value, variable })
-            .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-            .find({
-              baseType: f.BaseType.handle("identifier"),
-              child,
-              field,
-              n,
-              package: pkg,
-              path,
-              variable,
-            });
-        })
-        .rule((r) => {
-          const response = responseTarget.bind({
-            item: r.param("item", ItemRef),
-            sittings: r.relation("sittings", sittingHeading),
-          });
-          const { child, package: pkg, path, n } = v(response, "valued");
-          const given = r.relation("recordBoolean", {
-            field: f.SnapshotRecord.fields.field,
-            value: f.SnapshotRecordBoolean.fields.value,
-            variable: f.SnapshotRecordBoolean.fields.variable,
-          });
-          const { variable, field, value } = v(given, "given");
-
-          return r
-            .match(response, { child, n, package: pkg, path })
-            .match(given, { field, value, variable })
-            .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-            .find({
-              baseType: f.BaseType.handle("boolean"),
-              child,
-              field,
-              n,
-              package: pkg,
-              path,
-              variable,
-            });
-        })
-        .rule((r) => {
-          const response = responseTarget.bind({
-            item: r.param("item", ItemRef),
-            sittings: r.relation("sittings", sittingHeading),
-          });
-          const { child, package: pkg, path, n } = v(response, "valued");
-          const given = r.relation("recordInteger", {
-            field: f.SnapshotRecord.fields.field,
-            value: f.SnapshotRecordInteger.fields.value,
-            variable: f.SnapshotRecordInteger.fields.variable,
-          });
-          const { variable, field, value } = v(given, "given");
-
-          return r
-            .match(response, { child, n, package: pkg, path })
-            .match(given, { field, value, variable })
-            .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-            .find({
-              baseType: f.BaseType.handle("integer"),
-              child,
-              field,
-              n,
-              package: pkg,
-              path,
-              variable,
-            });
-        })
-        .rule((r) => {
-          const response = responseTarget.bind({
-            item: r.param("item", ItemRef),
-            sittings: r.relation("sittings", sittingHeading),
-          });
-          const { child, package: pkg, path, n } = v(response, "valued");
-          const given = r.relation("recordFloat", {
-            field: f.SnapshotRecord.fields.field,
-            value: f.SnapshotRecordFloat.fields.value,
-            variable: f.SnapshotRecordFloat.fields.variable,
-          });
-          const { variable, field, value } = v(given, "given");
-
-          return r
-            .match(response, { child, n, package: pkg, path })
-            .match(given, { field, value, variable })
-            .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-            .find({
-              baseType: f.BaseType.handle("float"),
-              child,
-              field,
-              n,
-              package: pkg,
-              path,
-              variable,
-            });
-        })
-        .rule((r) => {
-          const response = responseTarget.bind({
-            item: r.param("item", ItemRef),
-            sittings: r.relation("sittings", sittingHeading),
-          });
-          const { child, package: pkg, path, n } = v(response, "valued");
-          const given = r.relation("recordString", {
-            field: f.SnapshotRecord.fields.field,
-            value: f.SnapshotRecordString.fields.value,
-            variable: f.SnapshotRecordString.fields.variable,
-          });
-          const { variable, field, value } = v(given, "given");
-
-          return r
-            .match(response, { child, n, package: pkg, path })
-            .match(given, { field, value, variable })
-            .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-            .find({
-              baseType: f.BaseType.handle("string"),
-              child,
-              field,
-              n,
-              package: pkg,
-              path,
-              variable,
-            });
-        })
-        .rule((r) => {
-          const response = responseTarget.bind({
-            item: r.param("item", ItemRef),
-            sittings: r.relation("sittings", sittingHeading),
-          });
-          const { child, package: pkg, path, n } = v(response, "valued");
-          const given = r.relation("recordPoint", {
-            field: f.SnapshotRecord.fields.field,
-            variable: f.SnapshotRecordPoint.fields.variable,
-            x: f.SnapshotRecordPoint.fields.x,
-            y: f.SnapshotRecordPoint.fields.y,
-          });
-          const { variable, field, x, y } = v(given, "given");
-
-          return r
-            .match(response, { child, n, package: pkg, path })
-            .match(given, { field, variable, x, y })
-            .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-            .find({
-              baseType: f.BaseType.handle("point"),
-              child,
-              field,
-              n,
-              package: pkg,
-              path,
-              variable,
-            });
-        })
-        .rule((r) => {
-          const response = responseTarget.bind({
-            item: r.param("item", ItemRef),
-            sittings: r.relation("sittings", sittingHeading),
-          });
-          const { child, package: pkg, path, n } = v(response, "valued");
-          const given = r.relation("recordPair", {
-            field: f.SnapshotRecord.fields.field,
-            greatest: f.SnapshotRecordPair.fields.greatest,
-            least: f.SnapshotRecordPair.fields.least,
-            variable: f.SnapshotRecordPair.fields.variable,
-          });
-          const { variable, field, least, greatest } = v(given, "given");
-
-          return r
-            .match(response, { child, n, package: pkg, path })
-            .match(given, { field, greatest, least, variable })
-            .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-            .find({
-              baseType: f.BaseType.handle("pair"),
-              child,
-              field,
-              n,
-              package: pkg,
-              path,
-              variable,
-            });
-        })
-        .rule((r) => {
-          const response = responseTarget.bind({
-            item: r.param("item", ItemRef),
-            sittings: r.relation("sittings", sittingHeading),
-          });
-          const { child, package: pkg, path, n } = v(response, "valued");
-          const given = r.relation("recordDirectedPair", {
-            field: f.SnapshotRecord.fields.field,
-            source: f.SnapshotRecordDirectedPair.fields.source,
-            target: f.SnapshotRecordDirectedPair.fields.target,
-            variable: f.SnapshotRecordDirectedPair.fields.variable,
-          });
-          const { variable, field, source, target } = v(given, "given");
-
-          return r
-            .match(response, { child, n, package: pkg, path })
-            .match(given, { field, source, target, variable })
-            .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-            .find({
-              baseType: f.BaseType.handle("directedPair"),
-              child,
-              field,
-              n,
-              package: pkg,
-              path,
-              variable,
-            });
-        })
-        .rule((r) => {
-          const response = responseTarget.bind({
-            item: r.param("item", ItemRef),
-            sittings: r.relation("sittings", sittingHeading),
-          });
-          const { child, package: pkg, path, n } = v(response, "valued");
-          const given = r.relation("recordDuration", {
-            field: f.SnapshotRecord.fields.field,
-            value: f.SnapshotRecordDuration.fields.value,
-            variable: f.SnapshotRecordDuration.fields.variable,
-          });
-          const { variable, field, value } = v(given, "given");
-
-          return r
-            .match(response, { child, n, package: pkg, path })
-            .match(given, { field, value, variable })
-            .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-            .find({
-              baseType: f.BaseType.handle("duration"),
-              child,
-              field,
-              n,
-              package: pkg,
-              path,
-              variable,
-            });
-        })
-        .rule((r) => {
-          const response = responseTarget.bind({
-            item: r.param("item", ItemRef),
-            sittings: r.relation("sittings", sittingHeading),
-          });
-          const { child, package: pkg, path, n } = v(response, "valued");
-          const given = r.relation("recordUri", {
-            field: f.SnapshotRecord.fields.field,
-            value: f.SnapshotRecordUri.fields.value,
-            variable: f.SnapshotRecordUri.fields.variable,
-          });
-          const { variable, field, value } = v(given, "given");
-
-          return r
-            .match(response, { child, n, package: pkg, path })
-            .match(given, { field, value, variable })
-            .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-            .find({
-              baseType: f.BaseType.handle("uri"),
-              child,
-              field,
-              n,
-              package: pkg,
-              path,
-              variable,
-            });
-        })
-        .rule((r) => {
-          const response = responseTarget.bind({
-            item: r.param("item", ItemRef),
-            sittings: r.relation("sittings", sittingHeading),
-          });
-          const { child, package: pkg, path, n } = v(response, "valued");
-          const given = r.relation("recordFile", {
-            digest: f.SnapshotRecordFile.fields.digest,
-            field: f.SnapshotRecord.fields.field,
-            name: f.SnapshotRecordFile.fields.name,
-            type: f.SnapshotRecordFile.fields.type,
-            variable: f.SnapshotRecordFile.fields.variable,
-          });
-          const { variable, field, digest, name, type } = v(given, "given");
-
-          return r
-            .match(response, { child, n, package: pkg, path })
-            .match(given, { digest, field, name, type, variable })
-            .where(r.not(admission.reasonsIn(r), {}), r.not(admission.hiddenIn(r), { variable }))
-            .find({
-              baseType: f.BaseType.handle("file"),
-              child,
-              field,
-              n,
-              package: pkg,
-              path,
-              variable,
-            });
-        }),
-    );
-
-  /**
-   * An answer's values: the snapshot write's, each row only where admission gives no reason, and
-   * none of a response the values in force hide.
-   */
-  const answeredValues = ChangeSet.union(
-    ChangeSet.union(answeredSingles, answeredMultiples),
-    ChangeSet.union(answeredOrdereds, answeredRecords),
-  );
 
   /**
    * A save's response rows, every one reading the response's item session (`responseTarget`): its
    * snapshot, of kind `save`, and the browser's reading `given` beside it.
    */
-  const saveSnapshot = ChangeSet.empty(delivery)
+  const saveSnapshot = g.ChangeSet.empty(delivery)
     .insert(
       f.ResponseSnapshot,
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const response = responseTarget.bind({
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "snapshot");
+        const { child, package: pkg, path, stage } = g.v(response, "snapshot");
 
         return r
-          .match(response, { child, n, package: pkg, path })
-          .find({ child, kind: SnapshotKind.handle("save"), n, package: pkg, path });
+          .match(response, { child, package: pkg, path, stage })
+          .find({ child, kind: SnapshotKind.handle("save"), package: pkg, path, stage });
       }),
     )
     .insert(
       f.SnapshotGiven,
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const response = responseTarget.bind({
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "given");
+        const { child, package: pkg, path, stage } = g.v(response, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
-          .find({ child, given: r.param("given", BrowserReading), n, package: pkg, path });
+          .match(response, { child, package: pkg, path, stage })
+          .find({ child, given: r.param("given", BrowserReading), package: pkg, path, stage });
+      }),
+    )
+    .insert(
+      f.SavedOn,
+      g.query(delivery).rule((r) => {
+        const response = responseTarget.bind({
+          item: r.param("item", ItemRef),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const admitted = r.relation("savedOn", { prior: g.int8 });
+        const { child, package: pkg, path, stage } = g.v(response, "admittedSave");
+        const { prior: read } = g.v(admitted, "admittedPrior");
+        const { at: prior } = g.v(f.ResponseSnapshot, "admittedAttempt");
+
+        return r
+          .match(response, { child, package: pkg, path, stage })
+          .match(admitted, { prior: read })
+          .match(f.ResponseSnapshot, {
+            at: prior,
+            child,
+            kind: "attempt",
+            package: pkg,
+            path,
+            stage,
+          })
+          .where(r.eq(g.Type.base(prior), read))
+          .find({ child, package: pkg, path, prior, stage });
+      }),
+    )
+    .insert(
+      f.SavedFirst,
+      g.query(delivery).rule((r) => {
+        const response = responseTarget.bind({
+          item: r.param("item", ItemRef),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const admitted = r.relation("savedFirst", { first: g.bool });
+        const { child, package: pkg, path, stage } = g.v(response, "admittedFirst");
+
+        return r
+          .match(response, { child, package: pkg, path, stage })
+          .match(admitted, { first: true })
+          .find({ child, package: pkg, path, stage });
       }),
     )
     .read("snapshot", (delta) =>
-      query(delivery).rule((r) => {
-        const { child, package: pkg, path, n, at } = v(delta.added(f.ResponseSnapshot), "written");
+      g.query(delivery).rule((r) => {
+        const {
+          child,
+          package: pkg,
+          path,
+          stage,
+          at,
+        } = g.v(delta.added(f.ResponseSnapshot), "written");
 
         return r
-          .match(delta.added(f.ResponseSnapshot), { at, child, n, package: pkg, path })
-          .find({ at, child, n, package: pkg, path });
+          .match(delta.added(f.ResponseSnapshot), { at, child, package: pkg, path, stage })
+          .find({ at, child, package: pkg, path, stage });
       }),
     )
     .read("standing", () => standing);
 
   /**
    * An answer's response rows: the snapshot of kind `attempt` and the browser's reading `given`
-   * beside it, each only where admission gives no reason.
+   * beside it.
    */
-  const answerSnapshot = ChangeSet.empty(delivery)
+  const answerSnapshot = g.ChangeSet.empty(delivery)
     .insert(
       f.ResponseSnapshot,
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const response = responseTarget.bind({
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "snapshot");
+        const { child, package: pkg, path, stage } = g.v(response, "snapshot");
 
         return r
-          .match(response, { child, n, package: pkg, path })
-          .where(r.not(admission.reasonsIn(r), {}))
-          .find({ child, kind: SnapshotKind.handle("attempt"), n, package: pkg, path });
+          .match(response, { child, package: pkg, path, stage })
+          .find({ child, kind: SnapshotKind.handle("attempt"), package: pkg, path, stage });
       }),
     )
     .insert(
       f.SnapshotGiven,
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const response = responseTarget.bind({
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, package: pkg, path, n } = v(response, "given");
+        const { child, package: pkg, path, stage } = g.v(response, "given");
 
         return r
-          .match(response, { child, n, package: pkg, path })
-          .where(r.not(admission.reasonsIn(r), {}))
-          .find({ child, given: r.param("given", BrowserReading), n, package: pkg, path });
+          .match(response, { child, package: pkg, path, stage })
+          .find({ child, given: r.param("given", BrowserReading), package: pkg, path, stage });
       }),
     )
     .read("snapshot", (delta) =>
-      query(delivery).rule((r) => {
-        const { child, package: pkg, path, n, at } = v(delta.added(f.ResponseSnapshot), "written");
+      g.query(delivery).rule((r) => {
+        const {
+          child,
+          package: pkg,
+          path,
+          stage,
+          at,
+        } = g.v(delta.added(f.ResponseSnapshot), "written");
 
         return r
-          .match(delta.added(f.ResponseSnapshot), { at, child, n, package: pkg, path })
-          .find({ at, child, n, package: pkg, path });
+          .match(delta.added(f.ResponseSnapshot), { at, child, package: pkg, path, stage })
+          .find({ at, child, package: pkg, path, stage });
       }),
     )
     .read("standing", () => standing);
@@ -4122,101 +1336,58 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
    * its responses now: what a reopened item restores and what the end of a simultaneous part
    * submits. A save with no value is an answer the candidate cleared.
    */
-  const saveTestItem = ChangeSet.union(
-    saveSnapshot.insert(
-      f.Save,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "saved");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .find({ child, n, package: pkg, path });
-      }),
-    ),
-    snapshotValues,
-  );
+  const saveTestItem = g.ChangeSet.union(saveSnapshot, snapshotValues);
 
   /**
    * The attempt an answer and a skip in an individual part record, which the delivery level's laws
    * hold inside a candidate session and in time; and, where the candidate moves on, the member
-   * `next` names presented, at most one row. Every row only where the member's response admission
-   * gives no reason (QTI 3.0.1 §7.19.7: tier (a) whatever validate-responses says, and tier (b)
-   * where its item ref's own control sets it true, a `ValidatedMember`: "the candidates are not
-   * allowed to submit the item until they have provided valid responses for all interactions",
-   * Table 7.19.7), so a refused answer or skip writes nothing. Navigation, a suspension and the end
-   * are no candidate's submission, and no admission holds them back (§4.6). A move into a later
-   * part ends every part it leaves ({@link crossedParts}), at the move's instant, where the member
-   * answered is of an individual part: in a simultaneous part "the candidate's responses are all
-   * submitted together at the end of the testPart" (Table 5.159.5, im:26511), so an answer there is
-   * no submission and its move ends no part; its attempt, with no end of its part, is refused
-   * ("Submitted together"), and the candidate leaves a simultaneous part by a presentation, with
-   * the finish that submits it, or by its end.
+   * `next` names presented, at most one row. Its admission (QTI 3.0.1 §7.19.7) is the TypeScript
+   * grade's (`@qti-pie/processing` gradeAnswer), which writes nothing of an answer it refuses.
    */
   const attemptAndMove = answerSnapshot
     .insert(
-      f.Attempt,
-      query(delivery).rule((r) => {
-        const response = responseTarget.bind({
-          item: r.param("item", ItemRef),
-          sittings: r.relation("sittings", sittingHeading),
-        });
-        const { child, package: pkg, path, n } = v(response, "attempted");
-
-        return r
-          .match(response, { child, n, package: pkg, path })
-          .where(r.not(admission.reasonsIn(r), {}))
-          .find({ child, n, package: pkg, path });
-      }),
-    )
-    .insert(
       f.TestMoment,
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const response = responseTarget.bind({
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child } = v(response, "movingOn");
+        const { child } = g.v(response, "movingOn");
         const next = r.relation("next", { item: ItemRef });
-        const { item: nextItem } = v(next, "nextItem");
+        const { item: nextItem } = g.v(next, "nextItem");
         const member = memberTarget.bind({
           item: nextItem,
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { stage } = v(member, "nextMember");
+        const { stage } = g.v(member, "nextMember");
 
         return r
           .match(response, { child })
           .match(next, { item: nextItem })
           .match(member, { child, stage })
-          .where(r.not(admission.reasonsIn(r), {}))
           .find({ child, stage });
       }),
     )
     .insert(
       f.TestPresented,
-      query(delivery).rule((r) => {
+      g.query(delivery).rule((r) => {
         const response = responseTarget.bind({
           item: r.param("item", ItemRef),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child } = v(response, "movedOn");
+        const { child } = g.v(response, "movedOn");
         const next = r.relation("next", { item: ItemRef });
-        const { item: nextItem } = v(next, "nextPresented");
+        const { item: nextItem } = g.v(next, "nextPresented");
         const member = memberTarget.bind({
           item: nextItem,
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { stage, k, package: pkg, path } = v(member, "presentedNext");
+        const { stage, k, package: pkg, path } = g.v(member, "presentedNext");
 
         return r
           .match(response, { child })
           .match(next, { item: nextItem })
           .match(member, { child, k, package: pkg, path, stage })
-          .where(r.not(admission.reasonsIn(r), {}))
           .find({ child, k, package: pkg, path, stage });
       }),
     )
@@ -4255,39 +1426,8 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       }),
     );
 
-  /**
-   * An answer in an individual part: the attempt and the move, with the posted values (a response
-   * the values in force hide is written with no value). Its response processing, and the completion
-   * status after it (§2.2.2.3), are the grader's statement, sequenced after it (`gradeAttemptOf`).
-   */
-  const answerTestItem = ChangeSet.union(attemptAndMove, answeredValues);
-
-  /**
-   * A skip in an individual part: the answer's attempt and move with no value, every response
-   * submitted at its default (Table 7.19.6: "all response variables are submitted with their
-   * default value or are NULL"), which `DefaultSubmission` records; its response processing, which
-   * starts the responses at their defaults, is the grader's statement, sequenced after it. Its
-   * admission judges no posted value, so it refuses only what validate-responses needs, which only
-   * a validated member's item ref sets (`ValidatedMember`).
-   */
-  const skipTestItem = attemptAndMove.insert(
-    f.DefaultSubmission,
-    query(delivery).rule((r) => {
-      const response = responseTarget.bind({
-        item: r.param("item", ItemRef),
-        sittings: r.relation("sittings", sittingHeading),
-      });
-      const { child, package: pkg, path, n } = v(response, "defaulted");
-
-      return r
-        .match(response, { child, n, package: pkg, path })
-        .where(r.not(admission.reasonsIn(r), {}))
-        .find({ child, n, package: pkg, path });
-    }),
-  );
-
   return {
-    answerTestItem,
+    answerAttempt: attemptAndMove,
     beaconTest,
     endPart,
     firstEntries,
@@ -4299,7 +1439,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     responseTarget,
     resumeTest,
     saveTestItem,
-    skipTestItem,
+    snapshotValues,
     startTest,
     suspendTest,
     take,

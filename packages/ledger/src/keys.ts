@@ -1,8 +1,8 @@
 /**
- * The ledger's texts its writers brand their values with, which load no schema: a learner's id, a
- * scorer's id and any text.
+ * The ledger's keys and texts its writers brand their values with, which load no schema: a
+ * learner's id, a sitting's key, a scorer's id and any text.
  */
-import { str } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { named } from "#ledger/laws.ts";
 
 /**
@@ -23,39 +23,61 @@ const learnerIdBytes = 69;
  * reads the empty string as NULL (information model, isNull), a file's name, since an empty name
  * names no file (plate's `parseLexical`), a learner's id and a scorer's id.
  */
-export const someText = named("Nonempty text", str.regex("^.+$", "su"));
+export const someText = named("Nonempty text", g.str.regex("^.+$", "su"));
 
 /**
  * A learner's id: an opaque text of one byte or more the application assigns, which QTI names
  * nowhere (a candidate is the delivery system's own), of at most {@link learnerIdBytes} UTF-8 bytes.
  * An application's own level states what it is (edullm's Identity level: a Clerk user).
  */
-export const LearnerId = named("Learner id", str.bytes(learnerIdBytes, someText));
+export const LearnerId = named("Learner id", g.str.bytes(learnerIdBytes, someText));
 
 /**
- * The most UTF-8 bytes of a scorer's id: the widest id an installation names a person who scores
- * by. edullm's are Clerk user ids, `user_` and at most 64 ASCII letters or digits, 69 bytes.
- *
- * @limitKind derived
- * @owner the QTI ledger
- * @unit UTF-8 bytes
- * @scope every scorer id an assertion or a person's value holds
- * @derivation `user_` (5 bytes) and Clerk's at most 64 ASCII letters or digits, the bound edullm's Clerk user id states
+ * A sitting's key: the opaque key the application assigns the sitting it serves a learner in (its
+ * stage), one of the learner's, which every ledger relation of a sitting and of its item sessions
+ * holds as `stage` beside the learner (`child`), and which QTI names nowhere. An application keys
+ * its own facts of a sitting by this same scalar, so a join of its sittings and the ledger's is one
+ * variable: edullm's is its decision's instant, in microseconds since the Unix epoch, a nonnegative
+ * bigint; any nonnegative bigint is one.
  */
-const scorerIdBytes = 69;
+export const sittingKeyKey = Symbol("SittingKey");
+
+export const SittingKey = named(
+  "Sitting key",
+  g.domain<typeof sittingKeyKey>()("SittingKey", g.int8, (k) =>
+    g.Num.within(k, 0n, 2n ** 63n - 1n),
+  ),
+);
 
 /**
- * A scorer's id: the person who scores an external-scored outcome or a rubric group by hand, an
- * opaque text of one byte or more the application assigns, of at most {@link scorerIdBytes} UTF-8
- * bytes. QTI names the human scorer ("a human must score the Item", information model Table 8.21)
- * and no form of their identity; an application's own level states who may score (edullm's admin
- * rule over its Clerk users). A scorer is no learner: {@link LearnerId} is another fact, whatever
- * text the two admit.
+ * A sitting's key as an application states it: edullm's decision's instant, any nonnegative bigint.
  */
-export const ScorerId = named("Scorer id", str.bytes(scorerIdBytes, someText));
+export const toSittingKey = g.mintOf(sittingKeyKey);
+
+/**
+ * A sitting's key as a value: a bigint minted under the key's contract.
+ */
+export type SittingKeyValue = g.Marked<bigint, typeof sittingKeyKey>;
+
+/**
+ * A decision's seed: the version 4 UUID an application's decision draws for a sitting, which every
+ * draw the sitting makes keys from (a member's processing seed, a shuffling section's ranks), so
+ * the same sitting draws the same at every read.
+ */
+export const decisionSeedKey = Symbol("DecisionSeed");
+
+export const DecisionSeed = named(
+  "Decision seed",
+  g.domain<typeof decisionSeedKey>()("DecisionSeed", g.uuid),
+);
+
+/**
+ * A decision's seed as an application draws it: a version 4 UUID in its canonical lowercase text.
+ */
+export const toDecisionSeed = g.mintOf(decisionSeedKey);
 
 /**
  * Any text: a value of a text base type (`identifier`, `uri`, a pair's sides, a file's type), or an
  * email, which no law reads. Its pattern admits everything, so grizzle installs it as plain text.
  */
-export const anyText = str.regex("^.*$", "su");
+export const anyText = g.str.regex("^.*$", "su");

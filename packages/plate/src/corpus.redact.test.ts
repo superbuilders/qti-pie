@@ -1,6 +1,6 @@
 import { regex } from "arkregex";
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Exit, Option, Predicate, Result } from "effect";
+import { Effect, Exit, Option, Predicate } from "effect";
 import { bodyModuleFor } from "#plate/content/modules.ts";
 import { readSource } from "#plate/document/read.ts";
 import { walk as walkSource } from "#plate/document/source.ts";
@@ -12,10 +12,13 @@ import type {
   TemplateVisibility,
 } from "#plate/model/item.ts";
 import type { ItemRecord } from "#plate/model/record.ts";
-import { format, isModelled, parseLexical } from "#plate/model/values.ts";
+import { readValue, writeValue } from "@qti-pie/processing/value.ts";
+import type { Writable } from "@qti-pie/processing/value.ts";
+import { deliveredBaseTypes, singlesIn, writable } from "#plate/model/values.ts";
 import { redact } from "#plate/redact.ts";
 import type { RedactedFields } from "#plate/redact/walk.ts";
 import { showingOf, shownToCandidate } from "#plate/test/page.ts";
+import { identifier, integer } from "#plate/test/fixtures.ts";
 import { recordOf } from "#plate/test/records.ts";
 import { acceptedOf, noRecord } from "#plate/test/sweep.ts";
 import type { Member, RecordState } from "#plate/test/sweep.ts";
@@ -252,13 +255,17 @@ const ownLiteralsOf = (element: SourceElement): readonly Secret[] => {
 
     return Option.match(attribute("base-type"), {
       onNone: () => [],
-      onSome: (baseType) =>
-        isModelled(baseType)
-          ? Result.match(parseLexical(baseType, written), {
-              onFailure: () => [],
-              onSuccess: (single) => [{ origin: "processing base value", text: format(single) }],
-            })
-          : [],
+      onSome: (baseType) => {
+        const base = deliveredBaseTypes.find((name) => name === baseType);
+        const read = base === undefined ? undefined : readValue(base, written);
+
+        return read?.kind === "read" && read.value.kind === "single"
+          ? writable(read.value).map((single) => ({
+              origin: "processing base value" as const,
+              text: writeValue(single),
+            }))
+          : [];
+      },
     });
   }
 
@@ -324,18 +331,20 @@ const candidatesOf = ({
     ...Option.match(declaration.correct, {
       onNone: () => [],
       onSome: (value) =>
-        value.values.map((single) => ({
+        singlesIn(value).map((single) => ({
           origin: "correct response" as const,
-          text: format(single),
+          text: writeValue(single),
         })),
     }),
     ...Option.match(declaration.mapping, {
       onNone: () => [],
       onSome: (mapping) =>
-        mapping.entries.map((entry) => ({
-          origin: "mapping key" as const,
-          text: format(entry.key),
-        })),
+        mapping.entries.flatMap((entry) =>
+          (entry.key.kind === "single" ? writable(entry.key) : []).map((key) => ({
+            origin: "mapping key" as const,
+            text: writeValue(key),
+          })),
+        ),
     }),
     ...Option.match(declaration.areaMapping, {
       onNone: () => [],
@@ -350,6 +359,20 @@ const candidatesOf = ({
 ];
 
 /**
+ * Give the two identifiers of a pair or a directed pair.
+ *
+ * @param single The value.
+ * @returns Its two identifiers, none for a value of another base type.
+ */
+const pairNames = (single: Writable): readonly string[] => {
+  if (single.base === "pair") {
+    return [single.value.first, single.value.second];
+  }
+
+  return single.base === "directedPair" ? [single.value.source, single.value.target] : [];
+};
+
+/**
  * Give the pair values among an item's correct responses and mapping keys whose two identifiers
  * its body source gives a choice: none is a secret, since the page names both choices and may
  * write any pair of them, as a Match's matrix writes every pair of its two sets, so the pair's text
@@ -362,20 +385,23 @@ const publicPairsOf = (subject: Subject): ReadonlySet<string> =>
   new Set(
     [...subject.item.responses.values()]
       .flatMap((declaration) => [
-        ...Option.match(declaration.correct, { onNone: () => [], onSome: (value) => value.values }),
+        ...Option.match(declaration.correct, { onNone: () => [], onSome: singlesIn }),
         ...Option.match(declaration.mapping, {
           onNone: () => [],
-          onSome: (mapping) => mapping.entries.map((entry) => entry.key),
+          onSome: (mapping) =>
+            mapping.entries.flatMap((entry) =>
+              entry.key.kind === "single" ? writable(entry.key) : [],
+            ),
         }),
       ])
-      .flatMap((single) =>
-        (single.baseType === "pair" || single.baseType === "directedPair") &&
-        single.value.every((identifier) =>
-          occursIn(subject.bodySource, `identifier="${identifier}"`),
-        )
-          ? [format(single)]
-          : [],
-      ),
+      .flatMap((single) => {
+        const names = pairNames(single);
+
+        return names.length > 0 &&
+          names.every((name) => occursIn(subject.bodySource, `identifier="${name}"`))
+          ? [writeValue(single)]
+          : [];
+      }),
   );
 
 /**
@@ -555,16 +581,8 @@ describe("the template sweep over the corpus", () => {
           record: Option.some(
             recordOf({
               templates: {
-                NUMBER: {
-                  baseType: "integer",
-                  cardinality: "single",
-                  values: [{ baseType: "integer", value: 123n }],
-                },
-                SHOWN: {
-                  baseType: "identifier",
-                  cardinality: "single",
-                  values: [{ baseType: "identifier", value: "A" }],
-                },
+                NUMBER: integer(123n),
+                SHOWN: identifier("A"),
               },
             }),
           ),

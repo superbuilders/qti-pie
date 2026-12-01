@@ -431,9 +431,10 @@ const fixtureFiles: Effect.Effect<ReadonlyMap<string, Uint8Array>, CounterTrayFa
  */
 const targetOf = (accepted: Accepted, response: string): Option.Option<number> => {
   const correct = solution(accepted, recordOf({}))[response];
-  const [single] = correct !== undefined && "values" in correct ? correct.values : [];
 
-  return single?.baseType === "integer" ? Option.some(Number(single.value)) : Option.none();
+  return correct?.kind === "single" && correct.base === "integer"
+    ? Option.some(Number(correct.value))
+    : Option.none();
 };
 
 /**

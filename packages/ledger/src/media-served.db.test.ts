@@ -23,7 +23,7 @@
  */
 import { randomBytes } from "node:crypto";
 import path from "node:path";
-import { Db } from "@bjornpagen/grizzle/runtime";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { drawn as drawnBy, explore } from "@bjornpagen/testing/explore";
 import { required } from "@bjornpagen/testing/features";
 import type { Gen } from "@bjornpagen/testing/gen";
@@ -32,7 +32,7 @@ import { notesOnly } from "@bjornpagen/testing/sense";
 import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
-import { importRowsOf } from "@qti-pie/pantry/import/program.ts";
+import { publicationRowsOf } from "#ledger/publication.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import { mediaPolicy } from "@qti-pie/pantry/qti/media.ts";
 import { migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
@@ -346,14 +346,14 @@ const publishedItemOf = (pkg: string, entries: readonly string[]) =>
         yield* fs.writeFileString(`${dir}/${entry}`, entry);
       }
 
-      const rows = yield* importRowsOf(yield* readPackage(dir, pkg));
-      const db = yield* Db.open(suite.roles.result_runner, {});
+      const rows = yield* publicationRowsOf(yield* readPackage(dir, pkg));
+      const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
       const published = yield* db.workload.publish.once({
         facts: { insert: rows.insert },
         params: { package: rows.package },
       });
 
-      assert.include(["accepted", "unchanged"], published.kind, `${pkg}: published`);
+      assert.include(["accepted", "unchanged"], published._tag, `${pkg}: published`);
 
       const found = yield* db.workload.servedItemOf.once({
         facts: {},

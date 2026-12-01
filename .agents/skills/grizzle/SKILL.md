@@ -41,9 +41,7 @@ no submodule). Take every API spelling from there; this file holds the recipes a
 7. `scripts/db.sh migrate`.
 
 Data work the schema doesn't describe: `pnpm grizzle generate grizzle.config.ts --custom --name <name>`, add
-`01-<words>.sql`…, check, commit, migrate. After a grizzle bump that changes the snapshot format, every command
-refuses at stage `format`: run `grizzle upgrade grizzle.config.ts` against the live database, from the deployed
-commit, with the new grizzle.
+`01-<words>.sql`…, check, commit, migrate.
 
 When grizzle behaves wrongly or a limit blocks a correct model, triage it as AGENTS.md says and record it in
 `docs/grizzle-findings.md`. Never code around it here.

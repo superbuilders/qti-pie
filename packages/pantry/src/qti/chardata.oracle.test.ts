@@ -1,4 +1,4 @@
-import { schema } from "@bjornpagen/grizzle";
+import * as g from "@bjornpagen/grizzle";
 import { assert, describe, it } from "@effect/vitest";
 import {
   AttributeSlot,

@@ -209,7 +209,7 @@ describe("Node's declarations", () => {
      * compiler's: the scratch `grizzle generate` in the slice report drafts the same schema.
      */
     const built = scratchSchema();
-    const author = role(
+    const author = g.role(
       built,
       "author",
       { Node, StandInAttribute },
@@ -219,7 +219,7 @@ describe("Node's declarations", () => {
     );
 
     assert.strictEqual(built.name, "NodeScratch");
-    assert.strictEqual(login(built, "scratch_app", [author]).name, "scratch_app");
+    assert.strictEqual(g.login(built, "scratch_app", [author]).name, "scratch_app");
   });
 
   it("names every check by an oracle law, each mapped to a rule, and states each law once on each relation", () => {
@@ -272,10 +272,10 @@ describe("Node's declarations", () => {
       path: true,
       prefix: true,
       state: true,
-    } as const satisfies Record<keyof Addition<typeof Node>, true>;
+    } as const satisfies Record<keyof g.Addition<typeof Node>, true>;
     const leaf = { ...written, children: [] } as const;
     const root = { package: "M", path: "item.xml" } as const;
-    const accepted = ChangeSet.empty(Scratch).insert(Node, [
+    const accepted = g.ChangeSet.empty(Scratch).insert(Node, [
       { ...leaf, ...root, children: [leaf], kind: "document", state: "0" },
     ]);
     const diagnostics = yield* compiledDiagnostics(
@@ -976,8 +976,8 @@ const cappedKey = (() => {
  * cappedKey}).
  */
 interface Sources {
-  readonly capped: RowSource<typeof Qti>;
-  readonly node: RelationOf<typeof Qti>;
+  readonly capped: gCompile.RowSource<typeof Qti>;
+  readonly node: g.RelationOf<typeof Qti>;
 }
 
 /**

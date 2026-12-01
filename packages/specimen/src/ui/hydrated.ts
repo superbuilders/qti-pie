@@ -42,6 +42,7 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import type { Responses as ResponseValues } from "@qti-pie/plate";
 import { solution, startingResponses } from "@qti-pie/plate";
+import { nullOf } from "@qti-pie/processing/value.ts";
 import { PostedResponses } from "@qti-pie/plate/codec";
 import { recordOf } from "@qti-pie/plate/test/records";
 import { Item, standardRenderers } from "@qti-pie/plate/ui";
@@ -111,7 +112,7 @@ export const solved = (item: SourceItem): Answering => {
       outcomes: Object.fromEntries(
         Array.from(accepted.item.outcomes, ([identifier, declared]) => [
           identifier,
-          { baseType: declared.baseType, cardinality: declared.cardinality, values: [] },
+          nullOf({ base: declared.baseType, cardinality: declared.cardinality }),
         ]),
       ),
     }),

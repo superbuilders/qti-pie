@@ -19,14 +19,15 @@
  * - `start`: a taken test started (`startTest`).
  * - `present`: a member presented (`presentItem`).
  * - `save`: a response saved (`saveTestItem`).
- * - `answer`: an individual part's attempt, graded in the same transaction (`answerTestItem`).
+ * - `answer`: an individual part's attempt, graded in TypeScript: its clocked read, the pure grade
+ *   and its one write (`answerInputs`, `answerGraded`).
  * - `suspend` and `resume`: the sitting suspended (`suspendTest`), and resumed (`resumeTest`).
- * - `submit`: the test ended and finished (`finishTest`: endPart through its one part, then
- *   finishTestOf).
+ * - `submit`: the test ended, graded in TypeScript: its clocked read, the pure grade and its one
+ *   write, the end, its attempts, their grades and the run (`submitInputs`, `submitGraded`).
  * - `beacon`: the sitting's presence beacon (`beaconTest`), measured warm at its own bar of 10 ms, on
  *   a connection that already sent one, as the browser sends one a second: from PRESENCE-LEDGER's
  *   Presence on, one put of the sitting's growing window.
- * - `drill-take`: the drill's take (`takeSitting`): its 210 item sessions, its ranks and its places.
+ * - `drill-take`: the drill's take (`takeSitting`): its test session, its 210 ranks and its places.
  * - `drill-start`: the drill entered where it begins (`startFirstTest`, at its first place).
  * - `drill-answer`: the drill's first member answered, the next named by its places.
  * - `drill-resume`: the suspended drill entered again (`resumeLastTest`, at the member last
@@ -56,11 +57,11 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { Db, DbLayer, LiveSource, roleNameOf, served } from "@bjornpagen/grizzle/runtime";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { clusterDatabase, loginConnection } from "@qti-pie/pantry/db/connection.ts";
-import { importRowsOf } from "@qti-pie/pantry/import/program.ts";
+import { publicationRowsOf } from "#ledger/publication.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import type { StudentAction, StudentCallFailed } from "@qti-pie/plan-budget/actions.ts";
 import { cold, warm } from "@qti-pie/plan-budget/actions.ts";
@@ -82,10 +83,16 @@ import {
 } from "@qti-pie/plan-budget/content.ts";
 import { copyUnits } from "@qti-pie/plan-budget/population.ts";
 import { measureActions } from "@qti-pie/plan-budget/run-actions.ts";
-import { Config, Effect, Layer } from "effect";
+import { textValue } from "@qti-pie/processing/value.ts";
+import { Array as Arr, Config, Effect, Layer, Option, Schema } from "effect";
 import { Client } from "pg";
-import { responseParamsOf } from "#ledger/served-values.ts";
-import { BrowserReading } from "#ledger/sittings.ts";
+import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
+import { answerItem } from "#ledger/grading/answer.ts";
+import { programCache } from "#ledger/grading/programs.ts";
+import { packageInputOf, saveAnchorOf } from "#ledger/test/graded-calls.ts";
+import { submitSitting } from "#ledger/grading/submit.ts";
+import { rowsOf } from "#ledger/value-cells.ts";
+import { toBrowserReading } from "#ledger/sittings.ts";
 import { resultMigrations } from "#ledger/test/result-database.ts";
 import type { ResultSuite } from "#ledger/test/result-level.ts";
 
@@ -99,7 +106,7 @@ const { values } = parseArgs({
   },
 });
 
-const suite = served<typeof ResultSuite>(
+const suite = gRuntime.served<typeof ResultSuite>(
   JSON.parse(readFileSync(path.join(resultMigrations, "qti/served/result_suite.json"), "utf-8")),
   "result_suite",
 );
@@ -135,45 +142,68 @@ const actionBarMs = 100;
 /**
  * The decision every seeded sitting is taken under: the seed its members' processing draws from.
  */
-const DECISION = "7d3c2a4e-58b1-4f6a-9c0d-2b8e5f1a6c34";
+const DECISION = toDecisionSeed("7d3c2a4e-58b1-4f6a-9c0d-2b8e5f1a6c34");
 
 const layerOf = Effect.gen(function* layerOfSuite() {
   const connectionOf = yield* loginConnection;
   const connection = connectionOf(suite);
 
   return () =>
-    DbLayer.make({
+    gRuntime.DbLayer.make({
       ...connection,
       login: suite,
       pool: { max: 1 },
-    }).pipe(Layer.provide(LiveSource.layer({ ...connection, login: suite })));
+    }).pipe(Layer.provide(gRuntime.LiveSource.layer({ ...connection, login: suite })));
 });
 
-const openDb = () => Db.open(suite.roles.result_runner, {});
+const openDb = () => gRuntime.Db.open(suite.roles.result_runner, {});
 
 type SuiteDb = Effect.Success<ReturnType<typeof openDb>>;
 
 /**
  * The suite's presence role, a role of its own, which serves the beacon.
  */
-const openPresenceDb = () => Db.open(suite.roles.presence_runner, {});
+const openPresenceDb = () => gRuntime.Db.open(suite.roles.presence_runner, {});
 
 type PresenceDb = Effect.Success<ReturnType<typeof openPresenceDb>>;
 
-const sittingOf = (child: string) => ({ child, stage: 1n });
-
-const choice = (value: string) =>
-  responseParamsOf({
-    RESPONSE: {
-      baseType: "identifier",
-      cardinality: "single",
-      values: [{ baseType: "identifier", value }],
-    },
-  });
+const sittingOf = (child: string) => ({ child, stage: toSittingKey(1n) });
 
 /**
- * A sitting taken as the test runtime takes one (`takeSitting`): its test session and each member's
- * item session, at the decision's seed.
+ * The package's documents, written once where the publish reads them and the grade's programs
+ * compile from, by their path.
+ */
+const packageDir = mkdtempSync(path.join(os.tmpdir(), `${choicePackage}-`));
+
+writeChoicePackage(packageDir);
+
+/**
+ * The programs the graded calls run, compiled once a document from its tree as the import reads it,
+ * the tree the publish stores.
+ */
+const programs = programCache().over(({ path: document }) =>
+  Effect.flatMap(Effect.orDie(readPackage(packageDir, choicePackage)), (listed) =>
+    packageInputOf(listed, document),
+  ).pipe(Effect.provide(NodeServices.layer)),
+);
+
+/**
+ * A choice's posted response: `RESPONSE` the identifier chosen.
+ */
+const choice = (value: string) =>
+  ({
+    kind: "posted",
+    values: new Map([["RESPONSE", textValue("identifier", value)]]),
+  }) as const;
+
+/**
+ * A submit of a sitting the installation holds no visit of: the run's defect.
+ */
+class NoSitting extends Schema.TaggedError<NoSitting>()("NoSitting", { child: Schema.String }) {}
+
+/**
+ * A sitting taken as the test runtime takes one (`takeSitting`): its test session at the
+ * decision's seed, of which each member's item session is derived.
  */
 const take = (db: SuiteDb, child: string, test: string) =>
   accepted(
@@ -209,32 +239,59 @@ const present = (db: SuiteDb, child: string, item: string) =>
   );
 
 const save = (db: SuiteDb, child: string, item: string, value: string) =>
-  Effect.flatMap(choice(value), (given) =>
-    accepted(
+  Effect.gen(function* saved() {
+    const given = yield* rowsOf(choice(value).values);
+    const sitting = sittingOf(child);
+    const anchor = yield* Effect.orDie(
+      saveAnchorOf(
+        db.workload.answerInputs.once({
+          facts: {},
+          params: { child, item, stage: sitting.stage },
+        }),
+      ),
+    );
+
+    return yield* accepted(
       "saveTestItem",
       db.workload.saveTestItem.once({
         facts: {},
-        params: { ...sittingOf(child), given: BrowserReading(1n), item, ...given },
+        params: { ...sitting, given: toBrowserReading(1n), item, ...given, ...anchor },
       }),
+    );
+  });
+
+/**
+ * An individual part's answer, graded (`answerItem`): its clocked read, the pure grade and its one
+ * write, the member `next` names presented.
+ */
+const gradedAnswer = (
+  db: SuiteDb,
+  child: string,
+  item: string,
+  value: string,
+  next: readonly { readonly item: string }[],
+) =>
+  accepted(
+    "answerGraded",
+    answerItem(
+      {
+        read: Effect.map(
+          db.workload.answerInputs.once({ facts: {}, params: { ...sittingOf(child), item } }),
+          (rows) => Arr.head(Arr.fromIterable(rows)),
+        ),
+        write: (params) =>
+          db.workload.answerGraded.once({
+            facts: {},
+            params: { ...sittingOf(child), ...params, given: toBrowserReading(1n), item, next },
+          }),
+      },
+      choice(value),
+      programs,
     ),
   );
 
 const answer = (db: SuiteDb, child: string, item: string, value: string) =>
-  Effect.flatMap(choice(value), (given) =>
-    accepted(
-      "answerTestItem",
-      db.workload.answerTestItem.once({
-        facts: {},
-        params: {
-          ...sittingOf(child),
-          given: BrowserReading(1n),
-          item,
-          next: nextOf(item),
-          ...given,
-        },
-      }),
-    ),
-  );
+  gradedAnswer(db, child, item, value, nextOf(item));
 
 const beacon = (db: PresenceDb, child: string) =>
   accepted("beaconTest", db.workload.beaconTest.once({ facts: {}, params: sittingOf(child) }));
@@ -244,50 +301,26 @@ const suspend = (db: SuiteDb, child: string) =>
 
 const finish = (db: SuiteDb, child: string) =>
   accepted(
-    "finishTest",
-    db.workload.finishTest.once({ facts: {}, params: { ...sittingOf(child), part: "P" } }),
+    "submitGraded",
+    submitSitting(
+      {
+        read: Effect.flatMap(
+          db.workload.submitInputs.once({ facts: {}, params: sittingOf(child) }),
+          (rows) =>
+            Option.match(Arr.head(Arr.fromIterable(rows)), {
+              onNone: () => Effect.die(new NoSitting({ child })),
+              onSome: Effect.succeed,
+            }),
+        ),
+        write: (params) =>
+          db.workload.submitGraded.once({
+            facts: {},
+            params: { ...sittingOf(child), ...params },
+          }),
+      },
+      programs,
+    ),
   );
-
-/**
- * The two-part test's last part's identifier, which its end names, and the identifier of the first.
- */
-const [firstPart, lastPart] = partIds;
-
-/**
- * A sitting ended through the part `part` names and finished (`finishTest`).
- */
-const finishThrough = (db: SuiteDb, child: string, part: string) =>
-  accepted(
-    "finishTest",
-    db.workload.finishTest.once({ facts: {}, params: { ...sittingOf(child), part } }),
-  );
-
-/**
- * A move to the member `item` names, with the finish after it (`presentFinished`), as an
- * application moves where the move may leave a part.
- */
-const presentAcross = (db: SuiteDb, child: string, item: string) =>
-  accepted(
-    "presentFinished",
-    db.workload.presentFinished.once({ facts: {}, params: { ...sittingOf(child), item } }),
-  );
-
-/**
- * The two-part test's members answered in order from its first, each moving on to the next, up to
- * the member before `upTo`.
- */
-const answeredUpTo = (db: SuiteDb, child: string, upTo: string) =>
-  Effect.forEach(
-    choiceItems.slice(0, Math.max(0, choiceItems.indexOf(upTo))),
-    (q, k) => answer(db, child, q, k % 3 === 0 ? "A" : "C"),
-    { discard: true },
-  );
-
-const [, secondPartItems] = partItems;
-
-const [firstOfSecond = "q11"] = secondPartItems;
-
-const lastItem = choiceItems.at(-1) ?? "q20";
 
 /**
  * A sitting started at the member its sitting places first (`startFirstTest`).
@@ -332,16 +365,7 @@ const answerPlaced = (
   child: string,
   item: string,
   next: readonly { readonly item: string }[],
-) =>
-  Effect.flatMap(choice("C"), (given) =>
-    accepted(
-      "answerTestItem",
-      db.workload.answerTestItem.once({
-        facts: {},
-        params: { ...sittingOf(child), given: BrowserReading(1n), item, next, ...given },
-      }),
-    ),
-  );
+) => gradedAnswer(db, child, item, "C", next);
 
 /**
  * The drill's first member answered, its next the member its sitting places second, both read from
@@ -438,11 +462,7 @@ const drilled = (child: string) =>
  */
 const publish = Effect.scoped(
   Effect.gen(function* publishPackage() {
-    const dir = mkdtempSync(path.join(os.tmpdir(), `${choicePackage}-`));
-
-    writeChoicePackage(dir);
-
-    const rows = yield* importRowsOf(yield* readPackage(dir, choicePackage));
+    const rows = yield* publicationRowsOf(yield* readPackage(packageDir, choicePackage));
     const layer = yield* layerOf;
     const context = yield* Layer.build(layer());
 
@@ -696,7 +716,7 @@ const program = (run: Run) =>
         subject: {
           database,
           layer,
-          loginRole: roleNameOf(suite, { rolePrefix: database }),
+          loginRole: gRuntime.roleNameOf(suite, { rolePrefix: database }),
           statistics,
         },
         unitOf: (name) => name,

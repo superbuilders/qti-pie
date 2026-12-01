@@ -4,7 +4,7 @@
  * served as the login's type, so the layer and every `Db.open` hold one value and no schema module
  * is evaluated.
  */
-import type { ServedLogin } from "@bjornpagen/grizzle/runtime";
+import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Context, Schema } from "effect";
 import { fileURLToPath } from "node:url";
 import type { AuthorAppLogin } from "#pantry/qti/logins.ts";
@@ -51,6 +51,7 @@ export const ServedText = Schema.fromJsonString(Schema.Unknown);
  * `#pantry/db/layer.ts` provides it beside the login's `DbLayer`, read from the file the install
  * names, so its roles are the layer's own.
  */
-export class AuthorLogin extends Context.Service<AuthorLogin, ServedLogin<AuthorAppLogin>>()(
-  "pantry/db/AuthorLogin",
-) {}
+export class AuthorLogin extends Context.Service<
+  AuthorLogin,
+  gRuntime.ServedLogin<AuthorAppLogin>
+>()("pantry/db/AuthorLogin") {}

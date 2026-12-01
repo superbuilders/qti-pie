@@ -17,7 +17,7 @@
  * judge names AL1 alone.
  */
 import { regex } from "arkregex";
-import type { PreviewRows } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import { Option } from "effect";
 import { collapse, namingText } from "#pantry/grammar/domains.ts";
 import {
@@ -118,7 +118,7 @@ interface Index {
   readonly kindAt: (place: string) => unknown;
   readonly nodeAt: (place: string) => HeldRow | undefined;
   readonly parentOf: (row: HeldRow) => string | undefined;
-  readonly rows: PreviewRows<typeof Qti>;
+  readonly rows: g.PreviewRows<typeof Qti>;
 }
 
 /**
@@ -127,7 +127,7 @@ interface Index {
  * @param rows - The import's rows, as the host fills them.
  * @returns The index.
  */
-const indexOf = (rows: PreviewRows<typeof Qti>): Index => {
+const indexOf = (rows: g.PreviewRows<typeof Qti>): Index => {
   const held: ReadonlyMap<string, readonly HeldRow[]> = new Map(
     [...readingsOf(rows)].map(([relation, read]) => [relation, read.map(({ values }) => values)]),
   );
@@ -772,7 +772,7 @@ const doubleForm = regex(
 /**
  * Read an attribute's lexical form as the scale views read it (`attributeDoubles` of
  * `#pantry/qti/names.ts`): collapsed, then the double it names where it is in {@link doubleForm},
- * as `Text.parseDouble` maps it (the nearest double, which `Number` computes), and none
+ * as `Text.parseFloat8` maps it (the nearest double, which `Number` computes), and none
  * otherwise.
  *
  * @param lexical - The form as written, none where the attribute is unwritten.
@@ -873,7 +873,7 @@ const masteryHolds = (index: Index): boolean => {
  * @param rows - The rows the import's write stores (`#pantry/test/host-judge.ts`).
  * @returns The laws' names, each once.
  */
-export const declarationQueryLawsOf = (rows: PreviewRows<typeof Qti>): readonly LawName[] => {
+export const declarationQueryLawsOf = (rows: g.PreviewRows<typeof Qti>): readonly LawName[] => {
   const index = indexOf(rows);
   const laws = [
     ["AreaMapping base type", areaHolds],

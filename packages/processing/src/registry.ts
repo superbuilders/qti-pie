@@ -158,3 +158,50 @@ export const customOperatorIn = (
  */
 export const customOperatorOf: (names: OperatorNames) => CustomOperator | undefined =
   customOperatorIn(registered);
+
+/**
+ * The reply rule of a table's recorded operators, by the name a demand carries
+ * (`Demand.operator`): an operator keyed by its URI is named by it, one keyed by its URI's SHA-256
+ * by its generic name. Entries sharing a name (one grader's two endpoints) share one rule, so the
+ * name decides it.
+ *
+ * @param table - The operators.
+ * @returns A grader's reply to a demand of that name as its recorded value, or its decline.
+ */
+export const recordedReplyIn = (
+  table: readonly CustomOperator[],
+): ((operator: string, reply: RecordedReply) => RecordedAnswer) => {
+  const byName = new Map<string, RecordedEntry>();
+  for (const entry of table) {
+    if (entry.kind !== "recorded") {
+      continue;
+    }
+
+    const named = byName.get(entry.name);
+    contract(
+      named === undefined || named.reply === entry.reply,
+      `recorded operators sharing the name ${entry.name} share one reply rule`,
+    );
+    byName.set(entry.name, entry);
+  }
+
+  return (operator, reply) => {
+    const entry = byName.get(operator);
+    contract(
+      entry !== undefined,
+      `a reply answers a demand of a recorded operator the registry lists; it lists none named ${operator}`,
+    );
+
+    return entry.reply(reply);
+  };
+};
+
+/**
+ * A grader's reply to a demand as the recorded value its operator reads, by the operator's own
+ * `reply` (one home for every recorded operator's reply rule), or the decline it is, which leaves
+ * the demand waiting. The caller names the operator as the demand does (`Demand.operator`), and
+ * hands in as the reply's maximum the demand's maximum, or the item's SCORE bound where the demand
+ * states none. A name the registry lists no recorded operator under is a broken contract.
+ */
+export const recordedReply: (operator: string, reply: RecordedReply) => RecordedAnswer =
+  recordedReplyIn(registered);

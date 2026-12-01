@@ -199,12 +199,12 @@ const ContainmentRead = Schema.Struct({
  * @param side - The side as grizzle keeps it.
  * @returns The side.
  */
-const lawSideOf = (side: typeof SideRead.Type): LawSide => ({
+const lawSideOf = (side: typeof SideRead.Type): g.LawSide => ({
   relation: "name" in side.source ? side.source.name : side.source.relation.name,
   selection: { conjuncts: [] },
   terms: pipe(
     side.terms,
-    Arr.map((term): LawSide["terms"][number] =>
+    Arr.map((term): g.LawSide["terms"][number] =>
       Predicate.isString(term)
         ? { field: term, kind: "field" }
         : { field: term.field, kind: "pred" },
@@ -478,7 +478,7 @@ const textOf = (letter: string, { count, script }: Drawn): string =>
  * `keyTextBytes`): no key can hold a longer text as itself, so a text past it is one no key text
  * type of `#pantry/qti/limits.ts` admits, only `matchedText` and a text no key holds.
  */
-const entryBytes = keyTextBytes([]);
+const entryBytes = g.keyTextBytes([]);
 
 /**
  * The UTF-8 bytes the cases write a text a key text type does not bound at, each past a bound a key

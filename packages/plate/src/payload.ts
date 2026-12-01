@@ -20,9 +20,8 @@ import type { ModuleKind, RedactKit } from "#plate/interactions/contract.ts";
 import { modulePayload, payloadAt } from "#plate/model/interactions.ts";
 import type { ModelOf, PayloadOf } from "#plate/model/interactions.ts";
 import type { Interaction, RedactedLevel } from "#plate/model/item.ts";
-import { recordText } from "#plate/model/values.ts";
-import { isRecordValue } from "#plate/model/record-value.ts";
-import type { ResponseValue, Single } from "#plate/model/values.ts";
+import type { Value, Writable } from "@qti-pie/processing/value.ts";
+import { singlesIn, writable } from "#plate/model/values.ts";
 import type { HostFacts } from "#plate/pci/host.ts";
 
 /**
@@ -62,7 +61,7 @@ export interface View {
    * flow recorded; NULL when absent. A record shows its `stringValue`, the text it was typed as,
    * and a record without one shows an empty control.
    */
-  readonly values: ReadonlyMap<string, ResponseValue>;
+  readonly values: ReadonlyMap<string, Value>;
 }
 
 /**
@@ -92,7 +91,7 @@ export type PairedInteraction = { readonly [K in ModuleKind]: Paired<K> }[Module
 /**
  * Give the values the view shows for a response.
  *
- * A record shows its `stringValue` field ({@link recordText}), the text it was typed as, in the
+ * A record shows its `stringValue` field, the text it was typed as, in the
  * string control a text interaction binds to it, so the text the candidate typed comes back as
  * typed. A record without that field, such as the NULL record or a correct response that declares
  * none, leaves the control empty. Restored text counts toward the output budget as any other.
@@ -102,13 +101,17 @@ export type PairedInteraction = { readonly [K in ModuleKind]: Paired<K> }[Module
  * @returns Its values, a record's `stringValue` alone; none when it is NULL, a record without a
  *   `stringValue`, or the view gives none.
  */
-const shown = (view: View, response: string): readonly Single[] => {
+const shown = (view: View, response: string): readonly Writable[] => {
   const value = view.values.get(response);
   if (value === undefined) {
     return [];
   }
 
-  return isRecordValue(value) ? recordText(value) : value.values;
+  return value.kind === "record"
+    ? value.fields.flatMap(({ name, value: field }) =>
+        name === "stringValue" ? writable(field) : [],
+      )
+    : singlesIn(value);
 };
 
 /**

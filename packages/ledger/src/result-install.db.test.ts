@@ -9,6 +9,7 @@
  * It runs only where a lane names its lease, as every database suite does, and is skipped
  * elsewhere.
  */
+import { createDatabaseStatements } from "@qti-pie/plan-budget/database.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { clusterDatabase } from "@qti-pie/pantry/db/connection.ts";
@@ -83,10 +84,12 @@ describe.skipIf(Option.isNone(lease))("the result setup's clear of a killed run'
           yield* Effect.forEach(
             [probe, ...left],
             (database) =>
-              Effect.promise(() =>
-                maintenance.query(
-                  `CREATE DATABASE ${maintenance.escapeIdentifier(database)} TEMPLATE template0`,
-                ),
+              Effect.forEach(
+                createDatabaseStatements(maintenance.escapeIdentifier(database), {
+                  template: "template0",
+                }),
+                (statement) => Effect.promise(() => maintenance.query(statement)),
+                { discard: true },
               ),
             { discard: true },
           );

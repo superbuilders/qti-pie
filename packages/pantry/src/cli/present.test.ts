@@ -1,5 +1,5 @@
 import path from "node:path";
-import type { Law, Witness } from "@bjornpagen/grizzle";
+import type * as g from "@bjornpagen/grizzle";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
@@ -232,7 +232,7 @@ const unownedLaw = {
   kind: "check",
   name: "not_a_law",
   relation: "Node",
-} as const satisfies Law;
+} as const satisfies g.Law;
 
 /**
  * A check as a refusal of it carries it, as the login's own law or as a level above states it. A
@@ -241,7 +241,7 @@ const unownedLaw = {
  * @param law - The check, or a level above's law of it.
  * @returns The refused law.
  */
-const refusedLawOf = (law: Law): RefusalLaw => ({ id: "", law });
+const refusedLawOf = (law: g.Law): RefusalLaw => ({ id: "", law });
 
 /**
  * A command named `name` that fails with what `failure` makes when it runs, or dies with it when
@@ -265,11 +265,17 @@ const ending = <F>(name: string, failure: () => F, dies: boolean) =>
  * none for a row a concurrent commit changed. A kind `WitnessKind` adds fails to compile here.
  */
 const witnessesByKind = {
+  drawn: {
+    drawn: { start: "place" },
+    kind: "drawn",
+    relation: "Node",
+    values: { package: "p", path: "items/q1.xml" },
+  },
   key: { kind: "key", relation: "Attribute", values: { local: "href", node: "n-1" } },
   unreported: { kind: "unreported" },
   unreproduced: { kind: "unreproduced" },
 } as const satisfies {
-  readonly [Kind in typeof WitnessKind.Type]: Witness & { readonly kind: Kind };
+  readonly [Kind in typeof WitnessKind.Type]: g.Witness & { readonly kind: Kind };
 };
 
 /**
@@ -278,6 +284,7 @@ const witnessesByKind = {
  */
 const helpByOrigin = {
   Reader: "Fix the package as the message says, then import it again.",
+  drawn: "by its key's written fields",
   key: "at the row the message names",
   unreported: "The database names no row for this law, so find what the law describes",
   unreproduced: "another write committed beside this one changed the row it refused",

@@ -1,6 +1,5 @@
-import type { CheckVerdict, Unevaluated } from "@bjornpagen/grizzle/compile";
-import { Sha256 } from "@bjornpagen/grizzle";
-import { rowEvaluator } from "@bjornpagen/grizzle/compile";
+import * as gCompile from "@bjornpagen/grizzle/compile";
+import * as g from "@bjornpagen/grizzle";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { element, int, map, oneOf } from "@bjornpagen/testing/gen";
@@ -8,7 +7,9 @@ import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
 import { QtiLom } from "@qti-pie/pantry/qti/lom.ts";
-import { Duration, Effect, Formatter, Option, Result } from "effect";
+import { Duration, Effect, Formatter, Result } from "effect";
+import { toReplyScore } from "#ledger/evaluations.ts";
+import { toSittingKey } from "#ledger/keys.ts";
 import { ledgerOf } from "#ledger/ledger.ts";
 import type { GraderVersion } from "#ledger/registry/contract.ts";
 import { registryOf } from "#ledger/registry/levels.ts";
@@ -32,30 +33,27 @@ const grader: GraderVersion = {
 };
 
 /**
- * The ledger over a registry of the general-purpose operators, that one grader version and a
- * one-entry seed.
+ * The ledger over a registry of the general-purpose operators and that one grader version.
  */
 const Ledger = ledgerOf(
   registryOf(QtiLom, {
-    bindings: [{ class: "quantity", place: 1, role: "unit-spellings", table: "unit-table" }],
     graders: [grader],
     operators: customOperators,
     rubricUses: ["ext:criteria"],
-    tables: [{ key: "mm", place: 1, table: "unit-table", value: Option.some("mm") }],
   }).Registry,
 );
 
 /**
  * Grizzle's evaluator of the ledger's rows, the one evaluator it judges a refused write's rows by.
  */
-const evaluator = Result.getOrThrow(rowEvaluator(Ledger));
+const evaluator = Result.getOrThrow(gCompile.rowEvaluator(Ledger));
 
-const { HumanOperatorValue, OperatorEvaluation, OperatorReply } = Ledger.relations;
+const { OperatorDecline, OperatorEvaluation } = Ledger.relations;
 
 /**
  * A request's SHA-256: the empty body's, 32 raw bytes, the form the ledger stores.
  */
-const emptyDigest = Sha256.ofBytes(new Uint8Array(0));
+const emptyDigest = g.Sha256.ofBytes(new Uint8Array(0));
 
 /**
  * The attempt and application every row below names: a child's attempt of an item, and its
@@ -65,10 +63,10 @@ const application = {
   at: 1_763_600_000_000_000n,
   child: "user_registry",
   evaluated: 1_763_600_000_000_001n,
-  n: 0n,
   operator: 7n,
   package: "registry",
   path: "items/essay.xml",
+  stage: toSittingKey(0n),
 } as const;
 
 /**
@@ -78,7 +76,10 @@ const application = {
  * @param what - The check and the row, for a failure's words.
  * @returns Whether the row holds the check; the case fails where the host does not evaluate it.
  */
-const holds = (verdict: Result.Result<CheckVerdict, Unevaluated>, what: string): boolean =>
+const holds = (
+  verdict: Result.Result<gCompile.CheckVerdict, gCompile.Unevaluated>,
+  what: string,
+): boolean =>
   Result.isSuccess(verdict)
     ? verdict.success === "holds"
     : assert.fail(`${what}: the host evaluates it`);
@@ -135,7 +136,7 @@ const holdRow = (row: Row, note: (situation: Situation) => void) => {
         class: row.class,
         grader: grader.version,
         request: emptyDigest,
-        result: "replied",
+        score: toReplyScore(1),
       }),
     );
     assert.strictEqual(
@@ -144,40 +145,40 @@ const holdRow = (row: Row, note: (situation: Situation) => void) => {
       `${row.class} by ${grader.version}`,
     );
 
+    const declined = Result.getOrThrow(
+      evaluator.admit(OperatorDecline, {
+        ...application,
+        class: row.class,
+        grader: grader.version,
+        reason: "refused",
+        request: emptyDigest,
+      }),
+    );
+    assert.strictEqual(
+      holds(evaluator(OperatorDecline, declined).checks.Decline_grader, row.class),
+      expected,
+      `a decline of ${row.class} by ${grader.version}`,
+    );
+
     return;
   }
 
   const expected = Number.isFinite(row.score) && row.score >= 0;
   note(expected ? "score held" : "score refused");
 
-  const reply = Result.getOrThrow(
-    evaluator.admit(OperatorReply, { ...application, score: row.score }),
-  );
-  assert.strictEqual(
-    holds(evaluator(OperatorReply, reply).checks.Reply_score, String(row.score)),
-    expected,
-    `a reply's score ${String(row.score)}`,
-  );
-
-  const human = Result.getOrThrow(
-    evaluator.admit(HumanOperatorValue, {
-      ...application,
-      asserted: application.evaluated,
-      rubric: "AI_RUBRIC",
-      score: row.score,
-      scorer: "user_teacher",
-    }),
-  );
-  assert.strictEqual(
-    holds(evaluator(HumanOperatorValue, human).checks.Human_score, String(row.score)),
-    expected,
-    `a person's score ${String(row.score)}`,
-  );
+  const reply = evaluator.admit(OperatorEvaluation, {
+    ...application,
+    class: grader.class,
+    grader: grader.version,
+    request: emptyDigest,
+    score: toReplyScore(row.score),
+  });
+  assert.strictEqual(Result.isSuccess(reply), expected, `a reply's score ${String(row.score)}`);
 };
 
 describe("an operator's ledger fact", () => {
   it.effect(
-    "names a grader version of its own class, and a reply's and a person's score of zero or more that is finite",
+    "names a grader version of its own class, a reply's and a decline's alike, and a reply's score of zero or more that is finite",
     (ctx) =>
       searched(
         ctx,

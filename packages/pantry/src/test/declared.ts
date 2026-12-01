@@ -21,8 +21,8 @@
  *
  * @see {@link https://github.com/bjornpagen/grizzle/blob/9059cfc2/packages/engine/src/schema/relation.ts | grizzle's closedRows and admitRoster, at the vendored commit}
  */
-import { closedId, CompileError } from "@bjornpagen/grizzle";
-import { closed } from "@bjornpagen/grizzle/dynamic";
+import * as g from "@bjornpagen/grizzle";
+import * as gDynamic from "@bjornpagen/grizzle/dynamic";
 import { Array as Arr, Option, Result } from "effect";
 import type { AnyField, AnyKeyField, Primitive, Roster } from "#pantry/grammar/closed.ts";
 
@@ -52,10 +52,10 @@ export type RowFault = "a handle twice" | "outside its roster" | "two facts at o
  * @returns What it declared, or grizzle's refusal.
  * @throws {unknown} What the declaration throws that is no `CompileError`.
  */
-const declaring = <A>(declare: () => A): Result.Result<A, CompileError> =>
+const declaring = <A>(declare: () => A): Result.Result<A, g.CompileError> =>
   Result.try({
     catch: (cause) => {
-      if (cause instanceof CompileError) {
+      if (cause instanceof g.CompileError) {
         return cause;
       }
 
@@ -88,11 +88,11 @@ const tailOf = (name: string): string => `${name.charAt(0).toUpperCase()}${name.
  */
 export const declaredRoster = (
   held: Roster<string>,
-): Result.Result<{ readonly handles: number }, CompileError> => {
+): Result.Result<{ readonly handles: number }, g.CompileError> => {
   const { handles, name } = held;
 
   return Arr.isReadonlyArrayNonEmpty(handles)
-    ? declaring(() => ({ handles: closed.ordered(name, handles).handles.length }))
+    ? declaring(() => ({ handles: gDynamic.closed.ordered(name, handles).handles.length }))
     : Result.succeed({ handles: 0 });
 };
 
@@ -118,7 +118,7 @@ const handlesOf = (field: AnyField | AnyKeyField): readonly string[] =>
  */
 export const declaredRelation = (
   relation: StatedRelation,
-): Result.Result<{ readonly facts: number }, CompileError> => {
+): Result.Result<{ readonly facts: number }, g.CompileError> => {
   const fields = [...relation.key, ...relation.payload];
   const key = relation.key.map(({ name }) => name);
   if (!Arr.isReadonlyArrayNonEmpty(relation.rows) || !Arr.isReadonlyArrayNonEmpty(key)) {
@@ -149,14 +149,17 @@ export const declaredRelation = (
 
         return [
           field.name,
-          closedId(
-            closed.ordered(name, Arr.isReadonlyArrayNonEmpty(handles) ? handles : [noHandle]),
+          g.closedId(
+            gDynamic.closed.ordered(
+              name,
+              Arr.isReadonlyArrayNonEmpty(handles) ? handles : [noHandle],
+            ),
           ),
         ];
       }),
     );
 
-    return { facts: closed.relation(relation.name, declared, key, rows).rows.length };
+    return { facts: gDynamic.closed.relation(relation.name, declared, key, rows).rows.length };
   });
 };
 
@@ -167,8 +170,8 @@ export const declaredRelation = (
  * @returns The first refusal, or none where grizzle declared each.
  */
 export const firstRefusal = (
-  declarations: readonly Result.Result<unknown, CompileError>[],
-): Option.Option<CompileError> =>
+  declarations: readonly Result.Result<unknown, g.CompileError>[],
+): Option.Option<g.CompileError> =>
   Arr.findFirst(declarations, Result.isFailure).pipe(Option.map(({ failure }) => failure));
 
 /**
@@ -177,7 +180,7 @@ export const firstRefusal = (
  * @param refusal - Grizzle's refusal.
  * @returns The fault, or none for a refusal of another rule, which no generator's rows meet.
  */
-export const rowFaultOf = (refusal: CompileError): RowFault | undefined => {
+export const rowFaultOf = (refusal: g.CompileError): RowFault | undefined => {
   const { reason } = refusal;
   if (reason._tag === "Refused") {
     if (reason.refusal === "a roster lists each handle once") {
