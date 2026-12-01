@@ -1,22 +1,24 @@
 CREATE TABLE "checks"."pull" (
   "kind" "checks"."pull_kind" NOT NULL,
   "registry" "checks"."__sha256" NOT NULL,
-  "source" "checks"."__domain_gfw43vigph" NOT NULL,
+  "source" "checks"."__domain_azhscbpabj" NOT NULL,
   "store" "checks"."__text_sg6rzm6gb5" NOT NULL,
   CONSTRAINT "__pull_pk_n7ucsbbm5f" PRIMARY KEY ("store", "source"),
   CONSTRAINT "__pull_key_store_source_registry_blpzykkl7o" UNIQUE NULLS DISTINCT ("store", "source", "registry")
 );
 
 CREATE TABLE "checks"."pull_done" (
-  "source" "checks"."__domain_gfw43vigph" NOT NULL,
+  "refused" "checks"."__domain_azhscbpabj" NOT NULL,
+  "source" "checks"."__domain_azhscbpabj" NOT NULL,
   "store" "checks"."__text_sg6rzm6gb5" NOT NULL,
+  "tests" "checks"."__domain_azhscbpabj" NOT NULL,
   CONSTRAINT "__pull_done_pk_kqgpgnkvvk" PRIMARY KEY ("store", "source")
 );
 
 CREATE TABLE "checks"."pull_test" (
   "digest" "checks"."__sha256" NOT NULL,
   "registry" "checks"."__sha256" NOT NULL,
-  "source" "checks"."__domain_gfw43vigph" NOT NULL,
+  "source" "checks"."__domain_azhscbpabj" NOT NULL,
   "store" "checks"."__text_sg6rzm6gb5" NOT NULL,
   "test" "checks"."__text_dnkyev2flm" NOT NULL,
   CONSTRAINT "__pull_test_pk_y46ake5hmw" PRIMARY KEY ("store", "source", "test")
@@ -35,13 +37,13 @@ CREATE TABLE "checks"."refusal" (
   "path" "checks"."__text_ptbuuwsap2" NOT NULL,
   "why" "checks"."__text_4f7z5e2bd6" NOT NULL,
   CONSTRAINT "__refusal_pk_y3oullttyc" PRIMARY KEY ("digest", "check", "code", "path"),
-  CONSTRAINT "__refusal_check_refusal_in_check_code_2bb4sov64s" CHECK (("checks"."__row_cvq7lczbzy"("check", "code")) IS TRUE)
+  CONSTRAINT "__refusal_check_refusal_in_check_code_2bb4sov64s" CHECK (("checks"."__row_krajr6bahw"("check", "code")) IS TRUE)
 );
 
 CREATE TABLE "checks"."refused_record" (
   "identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" NOT NULL,
-  "line" "checks"."__domain_gfw43vigph" NOT NULL,
-  "source" "checks"."__domain_gfw43vigph" NOT NULL,
+  "line" "checks"."__domain_azhscbpabj" NOT NULL,
+  "source" "checks"."__domain_azhscbpabj" NOT NULL,
   "store" "checks"."__text_sg6rzm6gb5" NOT NULL,
   "digest" "checks"."__sha256" GENERATED ALWAYS AS ("checks"."__text_digest_2x5x4iwe4m"("identifier")) STORED NOT NULL,
   "reason" "checks"."record_refusal" GENERATED ALWAYS AS ("checks"."__row_2qrg5vvd6w"("identifier")) STORED NOT NULL,
@@ -62,6 +64,38 @@ CREATE TABLE "checks"."subject_gate" (
   "grade" "checks"."gate_grade" NOT NULL,
   CONSTRAINT "__subject_gate_pk_vknfkykevr" PRIMARY KEY ("digest")
 );
+
+CREATE TRIGGER "__isolation"
+  BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE ON "checks"."pull"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__require_serializable"();
+
+CREATE TRIGGER "__isolation"
+  BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE ON "checks"."pull_done"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__require_serializable"();
+
+CREATE TRIGGER "__isolation"
+  BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE ON "checks"."pull_test"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__require_serializable"();
+
+CREATE TRIGGER "__isolation"
+  BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE ON "checks"."ran"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__require_serializable"();
+
+CREATE TRIGGER "__isolation"
+  BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE ON "checks"."refusal"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__require_serializable"();
+
+CREATE TRIGGER "__isolation"
+  BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE ON "checks"."refused_record"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__require_serializable"();
+
+CREATE TRIGGER "__isolation"
+  BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE ON "checks"."subject"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__require_serializable"();
+
+CREATE TRIGGER "__isolation"
+  BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE ON "checks"."subject_gate"
+  FOR EACH STATEMENT EXECUTE FUNCTION "checks"."__require_serializable"();
 
 ALTER TABLE "checks"."pull_done" ADD CONSTRAINT "__pull_done_fk_store_source_ww3memeyja" FOREIGN KEY ("store", "source") REFERENCES "checks"."pull" ("store", "source") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 

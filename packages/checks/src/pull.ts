@@ -1,7 +1,8 @@
 /**
  * A pull, admitted: the pure steps between a host's read of a content store and the Checks level's
  * three writes. {@link pullOf} gives a pull's open fact, stating what it is; {@link loadOf} gives
- * one page's facts, its records checked; {@link closeOf} gives its done fact. None reads a file or
+ * one page's facts, its records checked; {@link closeOf} gives its done fact, stating the tests and
+ * records kept apart its pages held. None reads a file or
  * the database, and each refuses, as data, what no row can hold.
  *
  * A record the boundary cannot read is no refusal of its page. One whose document crust cannot
@@ -94,6 +95,7 @@ export interface Page {
  * A pull's name, statement or page refused, as data: nothing of it is written.
  */
 export type PullRefusal =
+  | { readonly code: "count-negative"; readonly count: bigint }
   | { readonly code: "duplicate-gate"; readonly test: string }
   | { readonly code: "duplicate-line"; readonly line: bigint }
   | { readonly code: "duplicate-test"; readonly test: string }
@@ -223,14 +225,42 @@ export const pullOf = (
 };
 
 /**
- * A pull's done fact; or its name refused.
+ * What a pull's pages held, as the host counted them while it loaded them: its tests and its
+ * records kept apart. The level holds a close to them (`CheckPulls`).
  */
-export const closeOf = (name: PullName): Admitted<{ readonly PullDone: readonly PullName[] }> => {
-  const reasons = nameRefusalsOf(name);
+export interface PullCounts {
+  readonly refused: bigint;
+  readonly tests: bigint;
+}
+
+/**
+ * A pull's done fact, stating its counts; or its name or a count refused.
+ */
+export const closeOf = (
+  name: PullName,
+  counts: PullCounts,
+): Admitted<{ readonly PullDone: readonly (PullCounts & PullName)[] }> => {
+  const reasons: readonly PullRefusal[] = [
+    ...nameRefusalsOf(name),
+    ...(counts.tests < 0n ? [{ code: "count-negative", count: counts.tests } as const] : []),
+    ...(counts.refused < 0n ? [{ code: "count-negative", count: counts.refused } as const] : []),
+  ];
 
   return reasons.length > 0
     ? { kind: "refused", reasons }
-    : { facts: { PullDone: [{ source: name.source, store: name.store }] }, kind: "admitted" };
+    : {
+        facts: {
+          PullDone: [
+            {
+              refused: counts.refused,
+              source: name.source,
+              store: name.store,
+              tests: counts.tests,
+            },
+          ],
+        },
+        kind: "admitted",
+      };
 };
 
 /**

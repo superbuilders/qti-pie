@@ -74,7 +74,11 @@ role prefix (every role grizzle installs is `<database>__<role>`), so a lane nam
 db=edullm_<lane>; secrets=~/.local/var/qti-pie/$db; mkdir -p "$secrets"; chmod 700 "$secrets"
 (umask 077 && openssl rand -hex 24 > "$secrets/owner.password")
 psql -h localhost -d postgres -c "CREATE ROLE ${db}_owner LOGIN CREATEDB CREATEROLE REPLICATION PASSWORD '$(cat "$secrets/owner.password")'"
+psql -h localhost -d postgres -c "GRANT SET ON PARAMETER session_preload_libraries TO ${db}_owner"
 ```
+
+The grant lets the owner set `session_preload_libraries = 'pg_plan_advice'` on each database `scripts/db.sh create`
+makes: every session grizzle serves loads pg_plan_advice, and its migrate refuses a database that does not.
 
 Every setting is required, and a missing one is refused, naming it:
 

@@ -46,6 +46,7 @@ import {
   closedId,
   contained,
   Crypto,
+  derived,
   generated,
   login,
   Logic,
@@ -58,6 +59,7 @@ import {
   sha256,
   str,
   Text,
+  unit,
   v,
   workload,
 } from "@bjornpagen/grizzle";
@@ -153,9 +155,15 @@ const Pull = relation(
 );
 
 /**
- * A pull whose last page landed.
+ * A pull whose last page landed, and what it holds: its tests and its records kept apart, each
+ * count held to the pull's own rows by the level's laws (`CheckPulls`), so a page loaded after the
+ * close, or a close that miscounts, is refused.
  */
-const PullDone = relation("PullDone", { source: natural, store: Store }, ["store", "source"]);
+const PullDone = relation(
+  "PullDone",
+  { refused: natural, source: natural, store: Store, tests: natural },
+  ["store", "source"],
+);
 
 /**
  * What was checked: its digest, its test and the registry it was checked under.
@@ -226,7 +234,7 @@ const Refusal = relation(
  * subject and their refusals. A pull's done fact, subjects and kept-apart records are of a pull; a
  * gate, a run and a refusal are of a subject, a refusal of a run, its code one of its check's.
  */
-export const Checks = schema(
+const Stored = schema(
   "Checks",
   [
     Check,
@@ -253,16 +261,76 @@ export const Checks = schema(
     ),
     contained(on(RefusedRecord, "store", "source"), on(Pull, "store", "source")),
     rowCheck("RefusedRecordIsRefused", RefusedRecord, (r) =>
-      r.or(
+      r.or([
         r.eq(r.identifier, ""),
         Logic.not(Text.matches(r.identifier, admittedIdentifier)),
         r.gt(Text.octetLength(r.identifier), identifierMaxBytes),
-      ),
+      ]),
     ),
     contained(on(SubjectGate, "digest"), on(Subject, "digest")),
     contained(on(Ran, "digest"), on(Subject, "digest")),
     contained(on(Refusal, "digest", "check"), on(Ran, "digest", "check")),
     contained(on(Refusal, "check", "code"), on(CheckCode, "check", "code")),
+    unit("PullUnit", { source: natural, store: Store }),
+  ],
+);
+
+/**
+ * How many tests each pull holds: a count of its tests, and 0 for a pull that holds none, an arm
+ * the law needs, since a count over no rows derives no row.
+ */
+const TestTally = derived(
+  "TestTally",
+  query(Stored)
+    .rule((r) => {
+      const { source, store, test } = v(PullTest, "pulled");
+
+      return r.match(PullTest, { source, store, test }).find({ n: r.count(), source, store });
+    })
+    .rule((r) => {
+      const { source, store } = v(Pull, "pull");
+
+      return r
+        .match(Pull, { source, store })
+        .where(r.not(PullTest, { source, store }))
+        .find({ n: 0n, source, store });
+    }),
+);
+
+/**
+ * How many records each pull kept apart: a count of them, and 0 for a pull that kept none.
+ */
+const RefusalTally = derived(
+  "RefusalTally",
+  query(Stored)
+    .rule((r) => {
+      const { line, source, store } = v(RefusedRecord, "kept");
+
+      return r.match(RefusedRecord, { line, source, store }).find({ n: r.count(), source, store });
+    })
+    .rule((r) => {
+      const { source, store } = v(Pull, "pull");
+
+      return r
+        .match(Pull, { source, store })
+        .where(r.not(RefusedRecord, { source, store }))
+        .find({ n: 0n, source, store });
+    }),
+);
+
+/**
+ * The level as served: the stored facts, and the closed-pull laws: a pull's done fact states its
+ * tests and its records kept apart as its rows count them, so its close is held to the pages that
+ * landed before it, and a page after the close breaks the count its done fact states (grizzle main,
+ * 2026-12-01, item 3). Each pull is a unit (`PullUnit`), so a close reads its own counts alone.
+ */
+export const Checks = schema.extend(
+  [Stored],
+  "CheckPulls",
+  [TestTally, RefusalTally],
+  [
+    contained(on(PullDone, "store", "source", "tests"), on(TestTally, "store", "source", "n")),
+    contained(on(PullDone, "store", "source", "refused"), on(RefusalTally, "store", "source", "n")),
   ],
 );
 

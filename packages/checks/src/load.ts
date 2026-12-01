@@ -108,10 +108,10 @@ export const ReaderLayer = Layer.unwrap(
 /**
  * A write's law refusal, as {@link LoadRefused}; any other failure as it is.
  */
-const namedRefusal = <Failure extends { readonly kind: string; readonly message: string }>(
+const namedRefusal = <Failure extends { readonly _tag: string; readonly message: string }>(
   failure: Failure,
 ) =>
-  failure.kind === "refused" && "refused" in failure && "witness" in failure
+  failure._tag === "refused" && "refused" in failure && "witness" in failure
     ? new LoadRefused({
         laws: Formatter.format(failure.refused),
         message: `${failure.message}: ${Formatter.format(failure.refused)}`,

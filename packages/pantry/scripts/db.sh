@@ -124,15 +124,18 @@ as_migration() {
 }
 
 # The template is QTI_PIE_PG_TEMPLATE, read by create alone: one that carries what the schema needs of it, no extension
-# (template0 does).
+# (template0 does). Every session grizzle serves loads pg_plan_advice (grizzle's README, "Requirements"; its migrate
+# refuses a database that does not), so create sets session_preload_libraries on its database, made or found, which the owner
+# may because it holds SET on that parameter (AGENTS.md, "Local database").
 create() {
 	required QTI_PIE_PG_TEMPLATE
 	if exists; then
 		echo "$QTI_PIE_PG_DATABASE: exists"
-		return
+	else
+		as_owner postgres -c "CREATE DATABASE $QTI_PIE_PG_DATABASE OWNER $owner TEMPLATE $QTI_PIE_PG_TEMPLATE"
+		echo "$QTI_PIE_PG_DATABASE: created"
 	fi
-	as_owner postgres -c "CREATE DATABASE $QTI_PIE_PG_DATABASE OWNER $owner TEMPLATE $QTI_PIE_PG_TEMPLATE"
-	echo "$QTI_PIE_PG_DATABASE: created"
+	as_owner postgres -c "ALTER DATABASE $QTI_PIE_PG_DATABASE SET session_preload_libraries = 'pg_plan_advice'"
 }
 
 # grizzle reads no environment variable for where to connect: the config's connection (src/db/connection.ts) reads

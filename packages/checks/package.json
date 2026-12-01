@@ -36,6 +36,7 @@
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "@types/pg": "catalog:",
+    "oxfmt": "catalog:",
     "vitest": "catalog:"
   }
 }

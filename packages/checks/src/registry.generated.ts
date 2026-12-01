@@ -1,42 +1,43 @@
 /**
  * The digest of the rules the check ETL runs, written by `#checks/registry.generate.ts`: the
- * SHA-256 of the framed paths and bytes of every file below, then every package's name and
- * version. Do not edit; run `pnpm run generate`.
+ * SHA-256 of the framed paths and bytes of every file below, by path from the repository's root,
+ * then every installed package's name and version. Do not edit; run `pnpm run generate`.
  *
  * @module
  */
 
 /**
- * The files the digest covers, by path under `packages/`.
+ * The files the digest covers, by path from the repository's root, vendored ones among them.
  */
 export const rulesFiles = [
-  "checks/src/check.ts",
-  "checks/src/identifier.ts",
-  "crust/src/charset.ts",
-  "crust/src/decode.ts",
-  "crust/src/dtd.ts",
-  "crust/src/errors.ts",
-  "crust/src/names.ts",
-  "crust/src/namespaces.ts",
-  "crust/src/position.ts",
-  "crust/src/read.ts",
-  "crust/src/sentinels.ts",
-  "crust/src/tour.ts",
-  "crust/src/tree.ts",
-  "crust/src/uri.ts",
-  "plate/src/alpha/checks.ts",
-  "plate/src/alpha/mastery-gate.ts",
-  "plate/src/alpha/record-keys.ts",
-  "plate/src/alpha/test-part-modes.ts",
-  "plate/src/xs-boolean.ts",
+  "packages/checks/src/check.ts",
+  "packages/checks/src/identifier.ts",
+  "packages/crust/src/charset.ts",
+  "packages/crust/src/decode.ts",
+  "packages/crust/src/dtd.ts",
+  "packages/crust/src/errors.ts",
+  "packages/crust/src/names.ts",
+  "packages/crust/src/namespaces.ts",
+  "packages/crust/src/position.ts",
+  "packages/crust/src/read.ts",
+  "packages/crust/src/sentinels.ts",
+  "packages/crust/src/tour.ts",
+  "packages/crust/src/tree.ts",
+  "packages/crust/src/uri.ts",
+  "packages/plate/src/alpha/checks.ts",
+  "packages/plate/src/alpha/mastery-gate.ts",
+  "packages/plate/src/alpha/record-keys.ts",
+  "packages/plate/src/alpha/test-part-modes.ts",
+  "packages/plate/src/xs-boolean.ts",
+  "vendor/grizzle/packages/text/src/text.ts",
+  "vendor/grizzle/packages/text/src/uri.ts",
 ] as const;
 
 /**
- * The packages outside the repository the digest covers, each its name and version.
+ * The installed packages the digest covers, each its name and version.
  */
 export const rulesPackages = [
   "@ark/util@0.56.9",
-  "@bjornpagen/grizzle-text@vendor/grizzle@26760a212ce0f81e3bbc65e0fd942cd19b4bc1b3",
   "arkregex@0.0.15",
   "effect@4.1.4",
   "saxes@6.0.0",
@@ -47,6 +48,6 @@ export const rulesPackages = [
  * The rules' digest, 32 bytes.
  */
 export const rulesDigest: readonly number[] = [
-  158, 251, 28, 43, 153, 161, 225, 121, 162, 129, 188, 212, 247, 212, 89, 185, 14, 88, 72, 155, 16,
-  85, 181, 151, 222, 149, 7, 164, 101, 197, 119, 86,
+  189, 232, 194, 214, 77, 88, 149, 60, 98, 20, 220, 211, 60, 191, 13, 150, 111, 206, 13, 134, 230,
+  16, 235, 240, 128, 183, 236, 45, 254, 200, 162, 145,
 ];
