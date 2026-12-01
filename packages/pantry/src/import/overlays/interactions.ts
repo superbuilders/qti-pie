@@ -18,7 +18,8 @@ import type * as g from "@bjornpagen/grizzle";
 import { Array as Arr, Option } from "effect";
 import { booleanOf } from "#pantry/grammar/domains.ts";
 import { ChoiceBound, interactionKinds } from "#pantry/grammar/install.ts";
-import { attributeOf, foldAt, governorOf } from "#pantry/import/fold.ts";
+import { attributeOf, foldAt, governorOf, nearestUnder } from "#pantry/import/fold.ts";
+import type { DocumentContext } from "#pantry/import/context.ts";
 import type { AttributeIndex, DocumentView, Folds } from "#pantry/import/fold.ts";
 import { attributeValueOf, namedBy, valueAt } from "#pantry/import/names.ts";
 import { keyTextOf } from "#pantry/import/key-text.ts";
@@ -195,6 +196,11 @@ const heldAt = <K extends bigint | string, V>(map: ReadonlyMap<K, V>, key: K, ho
  */
 interface Context {
   readonly attributes: AttributeIndex;
+  /**
+   * The document's context (spec reading `fragment-placement`), whose nearest interaction a choice
+   * no interaction of its document encloses stands in.
+   */
+  readonly context: DocumentContext;
   readonly folds: Folds;
   readonly itemMode: Option.Option<boolean>;
   readonly nodes: ReadonlyMap<bigint, NodeRow<Composed>>;
@@ -285,6 +291,7 @@ const contextOf = (view: DocumentView, place: Place): Context => {
   const { rows } = view;
   const base = {
     attributes: view.attributes,
+    context: view.context,
     folds: view.folds,
     nodes: new Map(rows.nodes.map((node) => [node.start, node] as const)),
     place,
@@ -434,15 +441,15 @@ const choiceInteractionsOf = (
 ) =>
   new Map(
     [...choices].flatMap(([key, { package: pkg, path, start }]) => {
-      const fold = foldAt(context.folds, start);
+      const nearest = nearestUnder(foldAt(context.folds, start), context.context, path);
 
-      return interactions.has(fold.nearestKind)
+      return interactions.has(nearest.nearestKind)
         ? [
             [
               key,
               {
-                interaction: fold.nearest,
-                interactionPath: Option.getOrElse(fold.nearestPath, () => path),
+                interaction: nearest.nearest,
+                interactionPath: nearest.nearestPath,
                 package: pkg,
                 path,
                 start,

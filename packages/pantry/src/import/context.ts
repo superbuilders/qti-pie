@@ -25,8 +25,8 @@ import { Array as Arr, Equal, Option } from "effect";
 import type { Kind } from "#pantry/grammar/compose.ts";
 import { includeParentKinds } from "#pantry/grammar/install.ts";
 import type { Flag } from "#pantry/grammar/install.ts";
-import { foldAt, foldOf, ownContext } from "#pantry/import/fold.ts";
-import type { FlatDocument, Folded } from "#pantry/import/fold.ts";
+import { foldAt, foldOf, nearestUnder, ownContext } from "#pantry/import/fold.ts";
+import type { FlatDocument, Folded, Nearest } from "#pantry/import/fold.ts";
 import { valueAt } from "#pantry/import/names.ts";
 import { entryPathOf, hrefResolverOf } from "#pantry/import/overlays/package.ts";
 import type { Composed } from "#pantry/model/composed.ts";
@@ -194,18 +194,13 @@ const readOf = (listed: Listed): Read => {
 };
 
 /**
- * One site that names a listed document: the document's path, and the site's fold under its
- * including document's present context, with that document's path, where the fold's own nearest
- * lies.
+ * One site that names a listed document, under its including document's present context: the
+ * document's path, and the site's ancestry and nearest interaction there, its fold's within the
+ * including document joined with that document's context (spec reading `fragment-placement`).
  */
 interface Reach {
-  /**
-   * The site's ancestry in its including document's present context: its fold's, within that
-   * document, with the context's.
-   */
   readonly ancestry: ReadonlySet<FlagHandle>;
-  readonly folded: Folded;
-  readonly from: string;
+  readonly nearest: Nearest;
   readonly target: string;
 }
 
@@ -225,8 +220,7 @@ const reachOf = (
   target: string,
 ): Reach => ({
   ancestry: new Set([...context.ancestry, ...folded.ancestry]),
-  folded,
-  from,
+  nearest: nearestUnder(folded, context, from),
   target,
 });
 
@@ -242,14 +236,14 @@ const contextUnder = (reaches: readonly Reach[]): DocumentContext => {
   const ancestry = new Set(reaches.flatMap((reach) => [...reach.ancestry]));
 
   return Option.match(
-    Arr.findFirst(reaches, ({ folded }) => folded.nearestKind !== "document"),
+    Arr.findFirst(reaches, ({ nearest }) => nearest.nearestKind !== "document"),
     {
       onNone: () => ({ ...ownContext, ancestry }),
-      onSome: ({ folded: { nearest, nearestKind, nearestPath }, from }) => ({
+      onSome: ({ nearest: { nearest, nearestKind, nearestPath } }) => ({
         ancestry,
         nearest,
         nearestKind,
-        nearestPath: Option.orElseSome(nearestPath, () => from),
+        nearestPath: Option.some(nearestPath),
       }),
     },
   );
@@ -274,7 +268,7 @@ const stepOf = <L extends Listed>(
         return [];
       }
 
-      const folds = foldOf(nodes, context);
+      const folds = foldOf(nodes);
 
       return sites.flatMap(({ path, start }) =>
         named.has(path) ? [reachOf(foldAt(folds, start), context, listed.path, path)] : [],

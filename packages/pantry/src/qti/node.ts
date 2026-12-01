@@ -66,7 +66,6 @@ import {
   nonElementKinds,
   openElementClasses,
 } from "#pantry/grammar/install.ts";
-import { manifestPath } from "#pantry/vocab/terms/package.ts";
 import { EntryPath, matchedText, PackageName } from "#pantry/qti/limits.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
 import { entryOf } from "#pantry/vocab/laws.ts";
@@ -117,14 +116,10 @@ export const EndCharacter = g.law(entryOf("E1 derived"), g.str.regex("^.?$", "su
  *   grizzle fills on every member;
  * - **the host's:** `kind`, `governor` (what its attributes and text are read under: its kind's own
  *   `Governor` handle where no named type governs it, else `GoverningOf`'s of its
- *   {@link ElementType} or `OpenElementType`), `prefix`, `nearest` and `nearestPath` (its nearest
- *   interaction, or its document node where none is above it: the element's position and the path
- *   of the document it is in, its own, or, where the chain reaches its document node, its
- *   document's context's, `Document.contextPath`, an element of another file named as rule 3 names
- *   one), `nearestKind`, `state` (its content-automaton state, from `placedStep`), `chars` (a text
- *   or whitespace node's characters, an entity reference's `&name;`, empty elsewhere: the string
- *   value fold's step), and `first` and `last` (the first and last code points of its `chars`,
- *   empty where `chars` is);
+ *   {@link ElementType} or `OpenElementType`), `prefix`, `state` (its content-automaton state, from
+ *   `placedStep`), `chars` (a text or whitespace node's characters, an entity reference's `&name;`,
+ *   empty elsewhere: the string value fold's step), and `first` and `last` (the first and last code
+ *   points of its `chars`, empty where `chars` is);
  * - **drawn:** `at`, `children`, `start` (its position in document order, the document node's 0),
  *   `end`, `parent` (its parent's `start`, the root's its own, 0), and the counts of its closed and
  *   open attributes, whose families carry the copies and the `attrs` fold their laws read;
@@ -134,9 +129,14 @@ export const EndCharacter = g.law(entryOf("E1 derived"), g.str.regex("^.?$", "su
  *   `elements` and `elementChildren`; `countedChildren` and `barredChildren`; `charsWas`,
  *   `charsAfter` and `stringValue`; and `attrs`, the end of the attribute family's fold (AL2);
  * - **generated** by PostgreSQL: `ancestry` (`parentAncestry ∪ Enters(kind)`, the flags the node
- *   stands under within its document, the document node's none); and `charsWasDigest`,
- *   `charsAfterDigest` and `stringValueDigest`, the SHA-256 digests of the string value fold's
- *   running texts and end, which its axes carry in their places ({@link stringValueFold}).
+ *   stands under within its document, the document node's none); `nearest` and `nearestKind` (N8:
+ *   its parent and the parent's kind where the parent is an interaction, else its parent's own,
+ *   within its document, the document node's itself, of kind `document`; where no interaction of
+ *   its document encloses a node, its nearest is its document's context's, `Document`'s
+ *   `contextNearest`, which the query `ContextNode` reads, `#pantry/qti/names.ts`); and
+ *   `charsWasDigest`, `charsAfterDigest` and `stringValueDigest`, the SHA-256 digests of the string
+ *   value fold's running texts and end, which its axes carry in their places
+ *   ({@link stringValueFold}).
  *
  * Its document's type is no field of it: it is its `Document`'s alone (`#pantry/qti/chardata.ts`),
  * which a law reads by matching `Document` at the node's `(package, path)` (decision S3).
@@ -167,9 +167,6 @@ export const Node = g.law(
       kind: g.closedId(NodeKind),
       last: EndCharacter,
       lastState: g.accumulated(g.closedId(Position), "0"),
-      nearest: natural,
-      nearestKind: g.closedId(NodeKind),
-      nearestPath: EntryPath,
       openAttributes: g.drawn(natural),
       package: PackageName,
       parent: g.drawn(natural),
@@ -178,7 +175,6 @@ export const Node = g.law(
       parentKind: g.accumulated(g.closedId(NodeKind), "document"),
       parentNearest: g.accumulated(natural, 0n),
       parentNearestKind: g.accumulated(g.closedId(NodeKind), "document"),
-      parentNearestPath: g.accumulated(EntryPath, manifestPath),
       parentParentKind: g.accumulated(g.closedId(NodeKind), "document"),
       path: EntryPath,
       prefix: Prefix,
@@ -200,6 +196,20 @@ export const Node = g.law(
       charsWasDigest: g.law(
         entryOf("E1 derived"),
         g.generated(g.sha256, g.Crypto.sha256(n.charsWas)),
+      ),
+      nearest: g.law(
+        entryOf("N8 nearest"),
+        g.generated(
+          natural,
+          g.Logic.cond(n.in(n.parentKind, interactionKinds), n.parent, n.parentNearest),
+        ),
+      ),
+      nearestKind: g.law(
+        entryOf("N8 nearest"),
+        g.generated(
+          g.closedId(NodeKind),
+          g.Logic.cond(n.in(n.parentKind, interactionKinds), n.parentKind, n.parentNearestKind),
+        ),
       ),
       stringValueDigest: g.law(
         entryOf("E1 derived"),
@@ -513,7 +523,6 @@ export const nodeContext = g.on(
   "kind",
   "nearest",
   "nearestKind",
-  "nearestPath",
   "parentKind",
 );
 
@@ -640,10 +649,10 @@ const stringValueFold = g.fold(
  *   state and governed by its own kind. Its parent copies are grizzle's: the owner axis's foreign
  *   key leaves the root out, and grizzle pins each copy of a root at its start, the base its
  *   `accumulated` states (`laws/model/plan.ts` `#pin`, `start > 0 OR f = s`); its `state` is pinned
- *   here. Its nearest interaction is its document's context's (spec reading `fragment-placement`),
- *   which its `Document` row states (`#pantry/qti/chardata.ts`): itself for every document but an
- *   included fragment, whose content is judged in the context its includes stand in; its ancestry
- *   is none, and its document's context's flags are `Document.context`'s.
+ *   here. Its ancestry is none and its nearest interaction itself: its document's context (spec
+ *   reading `fragment-placement`) is its `Document` row's (`#pantry/qti/chardata.ts`), none and
+ *   itself for every document but an included fragment, whose content is judged in the context its
+ *   includes stand in.
  * - **N3:** the parent copies, riding the owner axis.
  * - **N5:** the predecessor copy, riding the predecessor axis; `N5_Follow`, one bit of its
  *   predecessor's follow set in its parent's model (`FollowMember` of `FollowSetOf`, under
@@ -667,8 +676,8 @@ const stringValueFold = g.fold(
  * - **N7:** the last-slot copy, riding the last axis; `N7_Last`, its own model's `FollowSetOf` ends
  *   at every modeled node's last state (the content grammar's `Last`); and the counted and barred
  *   positions' bounds, each on the owner, each vacuous where its position is 0.
- * - **N8:** a member's nearest interaction is its parent, in its own document, where the parent is
- *   one, else its parent's, wherever that is.
+ * - **N8:** a member's nearest interaction is its parent where the parent is one, else its parent's:
+ *   generated, so no statement proves it.
  * - **N12:** each vocabulary element whose kind declares a named type has an {@link ElementType}, and
  *   each type is one its kind may name in `xsi:type`; an element of an anonymous declared type has
  *   none, since its kind has no `XsiType` row; a foreign element is assessed laxly and is selected
@@ -815,25 +824,6 @@ export const nodeLawsByName = {
       g.on(members, "package", "path", "parent", "at", "state"),
     ),
   ]),
-  "N8 nearest": declared("N8 nearest", [
-    g.check("N8_nearest", Node, (n) =>
-      n.or([
-        n.eq(n.start, 0n),
-        n.and([
-          n.in(n.parentKind, interactionKinds),
-          n.eq(n.nearest, n.parent),
-          n.eq(n.nearestKind, n.parentKind),
-          n.eq(n.nearestPath, n.path),
-        ]),
-        n.and([
-          n.not(n.in(n.parentKind, interactionKinds)),
-          n.eq(n.nearest, n.parentNearest),
-          n.eq(n.nearestKind, n.parentNearestKind),
-          n.eq(n.nearestPath, n.parentNearestPath),
-        ]),
-      ]),
-    ),
-  ]),
   "T3 first child": declared("T3 first child", [
     g.contained(
       g.on(
@@ -846,7 +836,6 @@ export const nodeLawsByName = {
         "parentAncestry",
         "parentNearest",
         "parentNearestKind",
-        "parentNearestPath",
         "parentParentKind",
       ),
       g.on(
@@ -859,7 +848,6 @@ export const nodeLawsByName = {
         "ancestry",
         "nearest",
         "nearestKind",
-        "nearestPath",
         "parentKind",
       ),
     ),

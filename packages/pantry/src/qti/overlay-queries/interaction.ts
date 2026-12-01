@@ -48,6 +48,7 @@ import { keyedPattern, parsedNumericBytes, patternTextBytes } from "#pantry/qti/
 import { VariableRef } from "#pantry/qti/expressions.ts";
 import {
   attributeValues,
+  ContextNode,
   DeclarationName,
   QtiViews,
   TypedDeclarationName,
@@ -81,36 +82,37 @@ const InteractionNode = g.derived(
 );
 
 /**
- * Each choice beside its node's kind and nearest interaction, by its place: its {@link Choice}
- * row's identifier.
+ * Each choice beside its node's kind and its nearest interaction under its document's context
+ * (`ContextNode`), by its place: its {@link Choice} row's identifier.
  */
 const ChoiceNode = g.derived(
   "ChoiceNode",
-  g.query(QtiBase).rule((r) => {
+  g.query(QtiViews).rule((r) => {
     const { identifier, package: pkg, path, start } = g.v(Choice, "choice");
-    const { kind, nearest } = g.v(Node, "node");
+    const { kind, nearest } = g.v(ContextNode, "node");
 
     return r
       .match(Choice, { identifier, package: pkg, path, start })
-      .match(Node, { kind, nearest, package: pkg, path, start })
+      .match(ContextNode, { kind, nearest, package: pkg, path, start })
       .find({ identifier, kind, nearest, package: pkg, path, start });
   }),
 );
 
 /**
- * Each hottext beside its node's nearest interaction, by its place: the interaction's position
- * (`nearest`, the document node's 0 where it sits in none), its kind (`document` there), and the
- * document it is a position in (`nearestPath`: the hottext's own, or its document's context's).
+ * Each hottext beside its node's nearest interaction under its document's context, by its place
+ * (`ContextNode`): the interaction's position (`nearest`, the document node's 0 where it sits in
+ * none), its kind (`document` there), and the document it is a position in (`nearestPath`: the
+ * hottext's own, or its document's context's).
  */
 const HottextNode = g.derived(
   "HottextNode",
-  g.query(QtiBase).rule((r) => {
+  g.query(QtiViews).rule((r) => {
     const { package: pkg, path, start } = g.v(Hottext, "hottext");
-    const { nearest, nearestKind, nearestPath } = g.v(Node, "node");
+    const { nearest, nearestKind, nearestPath } = g.v(ContextNode, "node");
 
     return r
       .match(Hottext, { package: pkg, path, start })
-      .match(Node, { nearest, nearestKind, nearestPath, package: pkg, path, start })
+      .match(ContextNode, { nearest, nearestKind, nearestPath, package: pkg, path, start })
       .find({ nearest, nearestKind, nearestPath, package: pkg, path, start });
   }),
 );
@@ -820,15 +822,13 @@ export const PatternText = g.derived(
  */
 const OutsideFeedback = g.derived(
   "OutsideFeedback",
-  g.query(QtiBase).rule((r) => {
-    const { ancestry, kind, package: pkg, path, start } = g.v(Node, "node");
-    const { context } = g.v(Document, "document");
+  g.query(QtiViews).rule((r) => {
+    const { ancestry, kind, package: pkg, path, start } = g.v(ContextNode, "node");
 
     return r
-      .match(Node, { ancestry, kind, package: pkg, path, start })
-      .match(Document, { context, package: pkg, path })
+      .match(ContextNode, { ancestry, kind, package: pkg, path, start })
       .where(r.in(kind, interactionKinds))
-      .where(g.Bit.disjoint(g.Bit.union(ancestry, context), Enters.row(feedbackKind)))
+      .where(g.Bit.disjoint(ancestry, Enters.row(feedbackKind)))
       .find({ package: pkg, path, start });
   }),
 );

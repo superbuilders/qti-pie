@@ -1056,9 +1056,103 @@ export const CellTable = g.derived(
 );
 
 /**
+ * Each node as the laws read it under its document's context (spec reading `fragment-placement`),
+ * by its place: its kind; `ancestry`, its own ancestry within its document with its document's
+ * context (`Document.context`, the flags its document is included under), and `parentAncestry`,
+ * its parent's within the document with the same context; and its nearest interaction, `nearest`,
+ * `nearestKind` and the document `nearestPath` it is a position in: its own, within its document,
+ * where an interaction of its document encloses it, else its document's context's
+ * (`Document.contextNearest`, `contextNearestKind` and `contextPath`). The context is stored once,
+ * on `Document`, and every node of a document stands under it, so a fragment included under a
+ * flag, a paragraph in a rubric block, is judged under that flag, and a choice of a fragment placed
+ * in an interaction is that interaction's.
+ */
+export const ContextNode = g.derived(
+  "ContextNode",
+  g
+    .query(QtiBase)
+    .rule((r) => {
+      const {
+        ancestry,
+        kind,
+        nearest,
+        nearestKind,
+        package: pkg,
+        parentAncestry,
+        path,
+        start,
+      } = g.v(Node, "node");
+      const { context } = g.v(Document, "document");
+
+      return r
+        .match(Node, {
+          ancestry,
+          kind,
+          nearest,
+          nearestKind,
+          package: pkg,
+          parentAncestry,
+          path,
+          start,
+        })
+        .where(r.ne(nearestKind, "document"))
+        .match(Document, { context, package: pkg, path })
+        .find({
+          ancestry: g.Bit.union(ancestry, context),
+          kind,
+          nearest,
+          nearestKind,
+          nearestPath: path,
+          package: pkg,
+          parentAncestry: g.Bit.union(parentAncestry, context),
+          path,
+          start,
+        });
+    })
+    .rule((r) => {
+      const { ancestry, kind, package: pkg, parentAncestry, path, start } = g.v(Node, "node");
+      const { context, contextNearest, contextNearestKind, contextPath } = g.v(
+        Document,
+        "document",
+      );
+
+      return r
+        .match(Node, {
+          ancestry,
+          kind,
+          nearestKind: "document",
+          package: pkg,
+          parentAncestry,
+          path,
+          start,
+        })
+        .match(Document, {
+          context,
+          contextNearest,
+          contextNearestKind,
+          contextPath,
+          package: pkg,
+          path,
+        })
+        .find({
+          ancestry: g.Bit.union(ancestry, context),
+          kind,
+          nearest: contextNearest,
+          nearestKind: contextNearestKind,
+          nearestPath: contextPath,
+          package: pkg,
+          parentAncestry: g.Bit.union(parentAncestry, context),
+          path,
+          start,
+        });
+    }),
+);
+
+/**
  * The shared views, each carrying its own name.
  */
 export const viewRelations = [
+  ContextNode,
   DeclaredIdentifierText,
   DeclarationBaseType,
   DeclarationCardinality,

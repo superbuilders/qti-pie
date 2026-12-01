@@ -83,7 +83,6 @@ const checkedLaws: readonly LawName[] = [
   "N7 Counted",
   "N7 Last",
   "N7 barred by",
-  "N8 nearest",
 ];
 
 /**
@@ -262,9 +261,6 @@ describe("Node's declarations", () => {
       governor: true,
       kind: true,
       last: true,
-      nearest: true,
-      nearestKind: true,
-      nearestPath: true,
       package: true,
       path: true,
       prefix: true,
@@ -283,7 +279,7 @@ describe("Node's declarations", () => {
       ].join("\n"),
     );
 
-    assert.lengthOf(Object.keys(fields), 12);
+    assert.lengthOf(Object.keys(fields), 9);
     assert.isDefined(accepted);
     assert.deepStrictEqual(
       diagnostics.map(({ code, line }) => ({

@@ -189,8 +189,7 @@ interface View {
    */
   readonly contextAncestry: ReadonlySet<FlagHandle>;
   /**
-   * Each node's fold under the document's context: its ancestry within the document and its
-   * nearest interaction among them.
+   * Each node's fold within the document: its ancestry and its nearest interaction there.
    */
   readonly folds: Folds;
   readonly ids: TestIds;
@@ -434,10 +433,6 @@ const sitesOf = (
               external: hrefs.get(node.start)?.external ?? false,
               governor: governorOf(node.kind, node.governs),
               nearestKind: foldAt(view.folds, node.start).nearestKind,
-              nearestPath: Option.getOrElse(
-                foldAt(view.folds, node.start).nearestPath,
-                () => view.ids.path,
-              ),
               parentKind: parentKindOf(view, node),
             },
           ]

@@ -7,10 +7,10 @@
  * - `ancestry`, its parent's with the flags its kind enters, within its document: the document node's
  *   none, since its document's context is its `Document`'s (`Document.context`), which a law unites
  *   with it;
- * - `nearest`, `nearestPath` and `nearestKind`, its parent where the parent is an interaction, else
- *   its parent's (N8), the document node's its context's (spec reading `fragment-placement`): a
- *   position in the folded document, or in the document at `nearestPath` where the context gives
- *   it;
+ * - `nearest` and `nearestKind`, its parent where the parent is an interaction, else its parent's
+ *   (N8), within its document: the document node's itself, of kind `document`. Where none of its
+ *   document encloses it, its nearest interaction is its document's context's (spec reading
+ *   `fragment-placement`), which a reader takes from the context ({@link nearestUnder});
  * - `state`, its content-automaton state (C5, N5), the document node's 0;
  * - `elements`, the elements among its parent's children up to it, itself included where it is one,
  *   the document node's 0, and `elementChildren`, the elements among its own children, which the
@@ -45,11 +45,9 @@ import type { AttributeRow, FlatRows, NodeRow, XdmDocument } from "#pantry/model
 type FlagHandle = (typeof Flag.handles)[number];
 
 /**
- * What one node folds to. `nearest` is its nearest interaction's position, in the folded document
- * where `nearestPath` is none: an ancestor there, or its document node where it has no interaction
- * among its ancestors and no site places the document in one. Where its chain of nearest reaches
- * its document node and a site places the document in an interaction, that interaction is in the
- * document at `nearestPath`, the context's (`Document.contextPath`).
+ * What one node folds to, within its document: `nearest` is its nearest interaction's position
+ * there, an ancestor, or its document node, of kind `document`, where none of its ancestors is an
+ * interaction; its ancestry the flags its ancestors enter there.
  */
 export interface Folded {
   readonly ancestry: ReadonlySet<FlagHandle>;
@@ -61,7 +59,6 @@ export interface Folded {
   readonly kind: Kind;
   readonly nearest: bigint;
   readonly nearestKind: Kind;
-  readonly nearestPath: Option.Option<string>;
   readonly state: number;
 }
 
@@ -247,26 +244,24 @@ export const foldAt = (folds: Folds, start: bigint): Folded => {
 };
 
 /**
- * Fold a document's nodes under its context.
+ * Fold a document's nodes, within the document: its context is no part of any node's fold
+ * (`Document.context` and `contextNearest` hold it, once).
  *
  * The nodes come in document order, so each node's parent is folded before it, and its siblings
- * before it in slot order. The document node, its own parent, folds from the context alone; every
- * other node from its parent's fold and the state of the parent's child folded last,
- * {@link startState} for its first child.
+ * before it in slot order. The document node, its own parent, folds to no ancestry and itself as
+ * its nearest; every other node from its parent's fold and the state of the parent's child folded
+ * last, {@link startState} for its first child.
  *
  * @param nodes - The document's node rows as `flatten` writes them, in document order.
- * @param context - The document's context.
  * @returns Each node's fold, which {@link foldAt} reads.
  * @throws {Error} When a node comes before its parent, which `flatten`'s document order rules out:
  *   a defect of the caller, never of the document.
  */
 /**
  * GRIZZLE-ANSWERED: Q11, folds stepped by a closed relation, by grizzle's chains (0d63f37409; its
- * TODO closed at 596c99cf0c): the database is to draw state, lane Q-SCHEMA's cutover. ancestry
- * and nearest stay the host's: a document node's are its Document's context, from outside its tree
- * (spec reading `fragment-placement`), and grizzle pins a root's copies at their start.
+ * TODO closed at 596c99cf0c): the database is to draw state, lane Q-SCHEMA's cutover.
  */
-export const foldOf = (nodes: readonly NodeRow<Composed>[], context: DocumentContext): Folds => {
+export const foldOf = (nodes: readonly NodeRow<Composed>[]): Folds => {
   const folded = new Map<bigint, { readonly held: Held; readonly under: Under }>();
 
   for (const node of nodes) {
@@ -277,9 +272,8 @@ export const foldOf = (nodes: readonly NodeRow<Composed>[], context: DocumentCon
           ancestry: new Set(),
           elements: 0n,
           kind,
-          nearest: context.nearest,
-          nearestKind: context.nearestKind,
-          nearestPath: context.nearestPath,
+          nearest: documentStart,
+          nearestKind: "document",
           state: startState,
         },
         under: { elements: 0n, state: startState },
@@ -305,7 +299,6 @@ export const foldOf = (nodes: readonly NodeRow<Composed>[], context: DocumentCon
         kind,
         nearest: fromInteraction ? node.parent : parent.nearest,
         nearestKind: fromInteraction ? parent.kind : parent.nearestKind,
-        nearestPath: fromInteraction ? Option.none() : parent.nearestPath,
         state: under.state,
       },
       under: { elements: 0n, state: startState },
@@ -321,6 +314,35 @@ export const foldOf = (nodes: readonly NodeRow<Composed>[], context: DocumentCon
     ),
   };
 };
+
+/**
+ * A node's nearest interaction as the laws read it (spec reading `fragment-placement`): its fold's,
+ * in its own document, where an interaction of its document encloses it, else its document's
+ * context's, in the document at `nearestPath` (its own, where the context names none).
+ */
+export interface Nearest {
+  readonly nearest: bigint;
+  readonly nearestKind: Kind;
+  readonly nearestPath: string;
+}
+
+/**
+ * Read a node's nearest interaction under its document's context: its fold's where its document
+ * holds one above it, else the context's.
+ *
+ * @param folded - The node's fold, within its document.
+ * @param context - Its document's context.
+ * @param path - Its document's path.
+ * @returns Its nearest interaction.
+ */
+export const nearestUnder = (folded: Folded, context: DocumentContext, path: string): Nearest =>
+  folded.nearestKind === "document"
+    ? {
+        nearest: context.nearest,
+        nearestKind: context.nearestKind,
+        nearestPath: Option.getOrElse(context.nearestPath, () => path),
+      }
+    : { nearest: folded.nearest, nearestKind: folded.nearestKind, nearestPath: path };
 
 /**
  * A document's closed attributes, each element's by their name: `Attribute`'s key within its
@@ -415,7 +437,7 @@ export const viewOf = (
   tree: XdmDocument<Composed>,
   { attributes, rows }: FlatDocument,
   context: DocumentContext,
-): DocumentView => ({ attributes, context, folds: foldOf(rows.nodes, context), rows, tree });
+): DocumentView => ({ attributes, context, folds: foldOf(rows.nodes), rows, tree });
 
 /**
  * View a document no site names: flattened and judged in its own context ({@link ownContext}), as

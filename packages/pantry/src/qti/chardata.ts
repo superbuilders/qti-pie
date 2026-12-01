@@ -371,12 +371,13 @@ export const Doctype = g.law(
  *   and folded by `Monoid.or`), empty where none does: a ban is a disjointness, so the union is
  *   exact for every placement. It is stored here alone: a node's own `ancestry` is its ancestry
  *   within the document, and a law that reads the flags a node stands under unites the two (the
- *   query `ContextNode`, `#pantry/qti/overlay-queries/chardata.ts`). The nearest interaction its
- *   document node holds, which every node below it inherits along the tree's owner axis.
- *   `contextPath`, `contextNearest` and `contextNearestKind` are the host's: its own path, its
- *   document node's position, 0, and `document`, or the document and position of the one
- *   interaction the first site that names the document stands in; a site that stands in another
- *   places it unjudged, `UnplacedInclude`'s `context` (spec reading `fragment-placement`).
+ *   query `ContextNode`, `#pantry/qti/names.ts`). `contextNearest`, `contextNearestKind` and
+ *   `contextPath`, the nearest interaction a node of the document stands in where none of its own
+ *   document encloses it, are read the same way. `contextPath`, `contextNearest` and
+ *   `contextNearestKind` are the host's: its own path, its document node's position, 0, and
+ *   `document`, or the document and position of the one interaction the first site that names the
+ *   document stands in; a site that stands in another places it unjudged, `UnplacedInclude`'s
+ *   `context` (spec reading `fragment-placement`).
  * - **its assembly** (spec readings `inclusion-cycles` and `fragment-placement`): `assembled`, the
  *   host's, whether the document is in an assembly (it has a Q5.13 `AssembledDocument` row: a test
  *   or a section, or a document that holds a site or that a site names), so its IDREFs resolve per
@@ -571,10 +572,10 @@ const documentNodes = g.select(Node, (n) => n.and([n.eq(n.kind, "document"), n.e
  * - **"Document":** one row per document node, both ways; its root kind is its root element's; its
  *   XML declaration, where it writes one, is a document's; and an `encoding` or a `standalone` is a
  *   declaration's, since neither is written outside one (XML 1.0 §2.8, `XMLDecl`).
- * - **its context** (spec reading `fragment-placement`): its document node's nearest interaction is
- *   its `contextNearest` and `contextNearestKind`, through a containment into the document node its
- *   target fixes; and (`E1_derived`) the nearest is the document node itself, at 0 in its own path,
- *   unless sites name the document from inside one interaction.
+ * - **its context** (spec reading `fragment-placement`): (`E1_derived`) its nearest interaction is
+ *   the document node itself, at 0 in its own path, unless sites name the document from inside one
+ *   interaction; its document node's own `children` are its `nodeChildren`, through a containment
+ *   into the document node its target fixes.
  * - **"Namespace family":** each element's declarations stand at its node, one per prefix by the key
  *   (Namespaces in XML 1.0, §3: a prefix is declared once on an element, since an element's
  *   attributes are distinct by name).
@@ -633,15 +634,7 @@ export const chardataLawsByName = {
   ]),
   "E1 derived": declared("E1 derived", [
     g.contained(
-      g.on(
-        Document,
-        "package",
-        "path",
-        "nodeChildren",
-        "contextNearest",
-        "contextNearestKind",
-        "contextPath",
-      ),
+      g.on(Document, "package", "path", "nodeChildren"),
       g.on(
         g.select(Node, (n) =>
           n.and([
@@ -654,9 +647,6 @@ export const chardataLawsByName = {
         "package",
         "path",
         "children",
-        "nearest",
-        "nearestKind",
-        "nearestPath",
       ),
     ),
     g.check("E1_derived", Document, (d) =>

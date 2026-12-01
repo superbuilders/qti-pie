@@ -22,8 +22,7 @@
  *
  * No row carries a field grizzle draws or fills, or PostgreSQL generates: each is grizzle's insert
  * row type, which omits them. The host writes the fields the amendment's §C gives it, each proved
- * by a law: a node's `state` from `placedStep` (C5, N5), its nearest
- * interaction (N8), its `chars`, `first` and `last` (E1); an attribute's `slot` (AL2's step) and
+ * by a law: a node's `state` from `placedStep` (C5, N5), its `chars`, `first` and `last` (E1); an attribute's `slot` (AL2's step) and
  * its IDREF tokens with the whitespace around each, whose generated pieces concatenate to its
  * lexical form.
  *
@@ -449,15 +448,13 @@ interface WrittenMember {
  *
  * @param node - The node's row.
  * @param chars - Its characters, empty for a node that holds none.
- * @param folded - Its fold (`foldOf`): its nearest interaction and its state.
- * @param ids - Its document's path.
+ * @param folded - Its fold (`foldOf`): its state.
  * @returns The member, with the list its children are nested in.
  */
 const memberOf = (
   node: NodeRow<Composed>,
   chars: string,
   folded: Folded,
-  ids: Pick<DocumentPlace, "path">,
 ): WrittenMember => {
   const { kind } = node;
   const ends = endsOf(chars);
@@ -472,9 +469,6 @@ const memberOf = (
       governor: governorOf(kind, node.governs),
       kind,
       last: ends.last,
-      nearest: folded.nearest,
-      nearestKind: folded.nearestKind,
-      nearestPath: Option.getOrElse(folded.nearestPath, () => ids.path),
       prefix: node.prefix,
       state: positionHandle(folded.state),
     },
@@ -491,10 +485,9 @@ const memberOf = (
  * the nodes in document order as `flatten` does, so every other row of the document names a node by
  * the position the tree gives it. The host's fields are the ones the laws prove:
  *
- * - `state`, `nearest` and `nearestKind`, from the document's fold (`foldOf` of
- *   `#pantry/import/fold.ts`, under the document's context: C5, N8 and spec reading
- *   `fragment-placement`); the document node's are its context's, its state 0 (its `ancestry` is
- *   generated, within its document, and its context's flags are `Document.context`'s);
+ * - `state`, from the document's fold (`foldOf` of `#pantry/import/fold.ts`: C5), the document
+ *   node's 0 (its `ancestry`, `nearest` and `nearestKind` are generated, within its document, and
+ *   its context is `Document`'s: spec reading `fragment-placement`);
  * - `chars`, a text or whitespace node's characters and an entity reference's `&name;`, empty
  *   elsewhere, `first` and `last`, the first and last code points of `chars` (`endsOf`);
  * - `governor`, what its attributes and text are read under (`governorOf`, its kind's own for a node
@@ -510,7 +503,7 @@ const memberOf = (
  * @throws {Error} When `flatten` writes a node before its parent, which it never does.
  */
 export const rootInsertOf = (view: DocumentView, ids: Place): NodeRoot => {
-  const { context, folds, rows } = view;
+  const { folds, rows } = view;
   const chars = charactersAt(rows);
   const rootChildren: NodeMember[] = [];
   const root: NodeRoot = {
@@ -520,9 +513,6 @@ export const rootInsertOf = (view: DocumentView, ids: Place): NodeRoot => {
     governor: "document",
     kind: "document",
     last: "",
-    nearest: context.nearest,
-    nearestKind: context.nearestKind,
-    nearestPath: Option.getOrElse(context.nearestPath, () => ids.path),
     package: ids.package,
     path: ids.path,
     prefix: "",
@@ -538,7 +528,7 @@ export const rootInsertOf = (view: DocumentView, ids: Place): NodeRoot => {
       );
     }
 
-    const written = memberOf(node, chars.get(node.start) ?? "", foldAt(folds, node.start), ids);
+    const written = memberOf(node, chars.get(node.start) ?? "", foldAt(folds, node.start));
     siblings.push(written.member);
     children.set(node.start, written.children);
   }

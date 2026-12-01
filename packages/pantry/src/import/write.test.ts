@@ -620,8 +620,6 @@ describe("rootInsertOf", () => {
                 const label = `${node.kind} at ${String(start)}`;
                 assert.strictEqual(expected.start, start, label);
                 assert.strictEqual(Number(node.state), expected.derived.state, label);
-                assert.strictEqual(node.nearest, expected.nearest, label);
-                assert.strictEqual(node.nearestKind, expected.nearestKind, label);
                 assert.deepStrictEqual([node.first, node.last], [expected.first, expected.last]);
                 assertThat(
                   slots.get(start) ?? [],
@@ -814,9 +812,6 @@ describe("the written types", () => {
       governor: true,
       kind: true,
       last: true,
-      nearest: true,
-      nearestKind: true,
-      nearestPath: true,
       prefix: true,
       state: true,
     } as const satisfies Record<keyof NodeFields, true>;

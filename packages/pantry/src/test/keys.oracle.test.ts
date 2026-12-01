@@ -294,8 +294,6 @@ describe("the oracle's key-text list", () => {
         "Attribute.path",
         "Node.charsAfter",
         "Node.charsWas",
-        "Node.nearestPath",
-        "Node.parentNearestPath",
         "Node.path",
         "Node.stringValue",
       ]),

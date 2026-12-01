@@ -146,8 +146,8 @@ export const Named = g.law(
  * `include-as-information-model`), keyed by its element: the place where the document it names is
  * merged into its own (information model §2.12).
  *
- * - **the host's:** its node's context, the {@link nodeContext} tuple (`package`, `path`, `start`,
- *   `children`, `ancestry`, `governor`, `kind`, `nearest`, `nearestKind`, `nearestPath`,
+ * - **the host's:** its node's context within its document, the {@link nodeContext} tuple (`package`,
+ *   `path`, `start`, `children`, `ancestry`, `governor`, `kind`, `nearest`, `nearestKind`,
  *   `parentKind`); `parent`; and `external`, whether its href resolves outside the package, which
  *   its href's `Reference` row proves (an external include is stored as written and never
  *   fetched).
@@ -168,7 +168,6 @@ export const Site = g.law(
       kind: g.closedId(NodeKind),
       nearest: natural,
       nearestKind: g.closedId(NodeKind),
-      nearestPath: EntryPath,
       package: PackageName,
       parent: natural,
       parentKind: g.closedId(NodeKind),
@@ -980,7 +979,6 @@ export const testLawsByName = {
         "kind",
         "nearest",
         "nearestKind",
-        "nearestPath",
         "parentKind",
       ),
       nodeContext,

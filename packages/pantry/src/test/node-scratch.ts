@@ -124,9 +124,6 @@ export const written = {
   governor: "qti-assessment-item",
   kind: "qti-assessment-item",
   last: "",
-  nearest: 0n,
-  nearestKind: "document",
-  nearestPath: "item.xml",
   prefix: "",
   state: "3",
 } as const;
