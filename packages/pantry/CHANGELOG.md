@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased: the database derives a structure's names, and the importer writes none
+
+- `Named` is derived (`qti/overlay-queries/structure-names.ts`): each part's, section's, section ref's and item ref's
+  `identifier` in an assembled document, its value collapsed. AL1's value domain refuses an identifier that is no
+  NCName at its own insert, so every committed one names something (reading `ncname-names`). Rules over `QtiBase`
+  read the query `namedRows`; "Structure identifier" keys `Named` as before, at the query level.
+- The import writes no `Named` row. Removed with it, each held by construction now: "Test overlay"'s containments of
+  `Named` in `AssembledDocument` and in `TestIdentifier`, and of `StructureNaming` (every structure identifier of an
+  assembled document) in `Named`, with `StructureNaming` itself. The host's readings pass reads its names from
+  `structureNamesOf` (`import/overlays/tests.ts`) until its own car.
+
 ## Unreleased: the database derives each site and its href path, and the importer writes neither
 
 - `Site` and `SitePath` are derived (`qti/overlay-queries/sites.ts`): a site is each section ref and each `xi:include`

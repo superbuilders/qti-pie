@@ -34,7 +34,6 @@ import type { FlatRows, NodeRow } from "#pantry/model/xdm.ts";
 import type {
   Inclusion,
   Instance,
-  Named,
   SiteTarget,
   StimulusRef,
   AssembledDocument,
@@ -85,7 +84,6 @@ export interface TestIds {
 export interface TestRows {
   readonly AssembledDocument: ReadonlyMap<string, g.Addition<typeof AssembledDocument>>;
   readonly Inclusion: ReadonlyMap<string, g.Addition<typeof Inclusion>>;
-  readonly Named: ReadonlyMap<string, g.Addition<typeof Named>>;
   readonly SiteTarget: ReadonlyMap<string, g.Addition<typeof SiteTarget>>;
   readonly StimulusRef: ReadonlyMap<string, g.Addition<typeof StimulusRef>>;
 }
@@ -291,27 +289,41 @@ const placeOf = (view: View, node: NodeRow<Composed>): ElementPlace => ({
 type TokenOf = (node: NodeRow<Composed>) => Option.Option<string>;
 
 /**
- * Write a document's names: a bank's root section and each item ref whose identifier names
- * something, with its identifier. One that writes none names nothing, so it has no row, and AL3
- * refuses it alone (spec reading `unidentified-parts`). One whose identifier is no NCName ({@link
- * namedBy}) names nothing either, so it has no row, and its value domain refuses it alone (spec
+ * A structure's name as the host's readings pass reads it (`#pantry/import/overlays/readings.ts`):
+ * its element and its identifier. The database derives the names (`Named`,
+ * `#pantry/qti/overlay-queries/tests.ts`); the import writes none.
+ */
+export interface StructureName extends ElementPlace {
+  readonly identifier: string;
+}
+
+/**
+ * Read a document's names, where the document is in an assembly: a bank's root section and each
+ * item ref whose identifier names something, with its identifier. One that writes none names
+ * nothing, and AL3 refuses it alone (spec reading `unidentified-parts`); one whose identifier is no
+ * NCName ({@link namedBy}) names nothing either, and its value domain refuses it alone (spec
  * reading `ncname-names`, decision 457 (2)).
  *
- * @param view - The document.
- * @param token - Each node's identifier.
- * @returns The rows, by element.
+ * @param document - The document's view.
+ * @param ids - Where it stands in its package.
+ * @returns The names, in document order.
  */
-const namedOf = (view: View, token: TokenOf): ReadonlyMap<string, g.Addition<typeof Named>> =>
-  byElement(
-    view.rows.nodes
-      .filter(({ kind }) => among(namedKinds, kind))
-      .flatMap((node) =>
-        Option.toArray(Option.flatMap(token(node), namedBy)).map((identifier) => ({
-          ...placeOf(view, node),
-          identifier,
-        })),
-      ),
-  );
+export const structureNamesOf = (
+  document: DocumentView,
+  ids: TestIds,
+): readonly StructureName[] => {
+  const view = testViewOf(document, ids);
+
+  return ids.assembled
+    ? view.rows.nodes
+        .filter(({ kind }) => among(namedKinds, kind))
+        .flatMap((node) =>
+          Option.toArray(Option.flatMap(valueAt(view, node, "identifier"), namedBy)).map(
+            (identifier) => ({ ...placeOf(view, node), identifier }),
+          ),
+        )
+    : [];
+};
 
 /**
  * Whether a node is a site: an include under a parent whose model holds an explicit include
@@ -578,7 +590,6 @@ export const rowsOf = (document: DocumentView, ids: TestIds): TestRows => {
       new Map([[keyTextOf(ids.package, ids.path), { package: ids.package, path: ids.path }]]),
     ),
     Inclusion: inclusionsOf(targets),
-    Named: keptIf(ids.assembled, namedOf(view, token)),
     SiteTarget: targets,
     StimulusRef: stimulusRefsOf(view, token),
   };

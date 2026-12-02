@@ -26,7 +26,8 @@
  *
  * **The documents.** Every assembled document has a {@link AssembledDocument} row, the owner of its
  * sites' targets, a counted family ({@link SiteTarget}, each `xi:include` that names a document),
- * and of its names ({@link Named}, a bank's root section and each item ref), each a row at it. Each
+ * each a row at it, and its names are derived from its structure's identifiers (`Named`,
+ * `#pantry/qti/overlay-queries/tests.ts`). Each
  * href of an item ref or a site resolves, against its document's path or the `xml:base` in scope,
  * to an entry of the package through its `ReferencePath` (`#pantry/qti/package.ts` `hrefPaths`,
  * spec readings `href-resolution` and `file-references`).
@@ -111,29 +112,6 @@ export const AssembledDocument = g.law(
       targets: g.drawn(natural),
     },
     ["package", "path"],
-  ),
-);
-
-/**
- * A bank's root section or one of its item refs that writes an identifier, keyed by its element:
- * the elements whose identifiers are a bank's identity and its members'. One that writes none names
- * nothing and has no row: AL3 refuses it alone (reading `unidentified-parts`). AL1 holds a written
- * identifier to its domain, `IdentifierDType`, an NCName once collapsed, so every one names
- * something (spec reading `ncname-names`, decision 457 (2)).
- *
- * - **the host's:** `identifier`, its collapsed identifier, its attribute's `value`
- *   (`TestIdentifier`, `#pantry/qti/overlay-queries/tests.ts`). Its kind, parent and parent's kind
- *   are its node's, which its laws and the bank reads match in `Node`.
- *
- * The import writes its rows where its form names something (`namedBy` of
- * `#pantry/import/names.ts`, which lists every such relation), a gate no form AL1 admits closes.
- */
-export const Named = g.law(
-  entryOf("Test overlay"),
-  g.relation(
-    "Named",
-    { identifier: QtiIdentifier, package: PackageName, path: EntryPath, start: natural },
-    ["package", "path", "start"],
   ),
 );
 
@@ -382,7 +360,6 @@ export const testRelations = [
   Instance,
   ItemRefDocument,
   ItemRefHref,
-  Named,
   SiteTarget,
   StimulusRef,
   AssembledDocument,
@@ -745,9 +722,6 @@ export const testLawsByName = {
   "Stimulus ref key": declared("Stimulus ref key", [
     g.key(g.on(StimulusRef, "package", "path", "identifier")),
   ]),
-  "Structure identifier": declared("Structure identifier", [
-    g.key(g.on(Named, "package", "path", "identifier")),
-  ]),
   "Test overlay": declared("Test overlay", [
     g.contained(
       g.on(
@@ -759,7 +733,6 @@ export const testLawsByName = {
     ),
     siteFamily,
     sitesFold,
-    g.contained(g.on(Named, "package", "path"), g.on(AssembledDocument, "package", "path")),
     g.contained(
       g.on(Inclusion, "package", "path", "start", "parentKind", "places", "root", "splices"),
       g.on(SiteTarget, "package", "path", "start", "parentKind", "places", "targetRoot", "splices"),

@@ -158,7 +158,9 @@ export const valueAt = (
  * - The content references and a section's feedback names (`referenceSources` and `fragmentSources`
  *   of `#pantry/qti/interactions.ts`);
  * - `VariableRef` (`#pantry/qti/expressions.ts`), a bare processing reference;
- * - `Named` (`#pantry/qti/tests.ts`), a structure's `identifier`.
+ * - A structure's `identifier`, which the host's readings pass reads (`structureNamesOf` of
+ *   `#pantry/import/overlays/tests.ts`); the database derives `Named` from the attribute
+ *   (`#pantry/qti/overlay-queries/structure-names.ts`).
  *
  * The schema states each of their sources as a selection that matches `namingPattern`
  * (`#pantry/qti/attributes.ts`), and holds it forward only: each row the selection selects has its

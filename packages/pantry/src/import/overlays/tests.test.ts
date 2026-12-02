@@ -24,8 +24,18 @@ import { contextsOf } from "#pantry/import/context.ts";
 import { ownContext, ownViewOf } from "#pantry/import/fold.ts";
 import type { DocumentView } from "#pantry/import/fold.ts";
 import { piecesOf } from "#pantry/import/pieces.ts";
-import { assembledRowsOf, itemRefPathsOf, rowsOf } from "#pantry/import/overlays/tests.ts";
-import type { AssemblyInput, TestIds, TestRows } from "#pantry/import/overlays/tests.ts";
+import {
+  assembledRowsOf,
+  itemRefPathsOf,
+  rowsOf,
+  structureNamesOf,
+} from "#pantry/import/overlays/tests.ts";
+import type {
+  AssemblyInput,
+  StructureName,
+  TestIds,
+  TestRows,
+} from "#pantry/import/overlays/tests.ts";
 import type { Composed } from "#pantry/model/composed.ts";
 import { closedName } from "#pantry/model/xdm.ts";
 import type {
@@ -132,6 +142,21 @@ const idsOfPackage = (
 const rowsOfPackage = (
   documents: readonly (readonly [string, XdmDocument<Composed>])[],
 ): readonly TestRows[] => idsOfPackage(documents).map(([view, ids]) => rowsOf(view, ids));
+
+/**
+ * Read the names of a package's documents as the host's readings pass reads them
+ * ({@link structureNamesOf}), each document's beside its rows.
+ *
+ * @param documents - The documents by path, in order.
+ * @returns Each document's names and rows, in the same order.
+ */
+const namesOfPackage = (
+  documents: readonly (readonly [string, XdmDocument<Composed>])[],
+): readonly { readonly names: readonly StructureName[]; readonly rows: TestRows }[] =>
+  idsOfPackage(documents).map(([view, ids]) => ({
+    names: structureNamesOf(view, ids),
+    rows: rowsOf(view, ids),
+  }));
 
 /**
  * Read the rows of a package's documents as {@link assembledRowsOf} reads them, each beside its
@@ -622,7 +647,7 @@ const identifiersByWalk = (doc: XdmDocument<Composed>): ReadonlyMap<bigint, stri
  * @returns The bank's item ref rows' identifiers, in one list per document.
  */
 const itemRefsOf = (identifiers: readonly string[]): readonly (readonly string[])[] =>
-  rowsOfPackage([
+  namesOfPackage([
     [
       "b.xml",
       documentOf(
@@ -645,17 +670,11 @@ const itemRefsOf = (identifiers: readonly string[]): readonly (readonly string[]
         ),
       ),
     ],
-  ]).map((rows) =>
-    rows.Named.values()
-      .toArray()
-      .toSorted((a, b) => Number(a.start - b.start))
-      .slice(1)
-      .map(({ identifier }) => identifier),
-  );
+  ]).map(({ names }) => names.slice(1).map(({ identifier }) => identifier));
 
 describe("import/overlays/tests.ts, names", () => {
   it.effect(
-    "writes a Named or StimulusRef row exactly where its element writes an identifier that names something, holding it collapsed",
+    "reads a name or writes a StimulusRef row exactly where its element writes an identifier that names something, holding it collapsed",
     (ctx) =>
       searched(
         ctx,
@@ -681,10 +700,10 @@ describe("import/overlays/tests.ts, names", () => {
 
               const documents = namesDocuments(forms);
               assert.deepStrictEqual(
-                rowsOfPackage(documents).map(
-                  (rows) =>
+                namesOfPackage(documents).map(
+                  ({ names, rows }) =>
                     new Map(
-                      [...rows.Named.values(), ...rows.StimulusRef.values()].map(
+                      [...names, ...rows.StimulusRef.values()].map(
                         ({ identifier, start }) => [start, identifier] as const,
                       ),
                     ),
@@ -697,7 +716,7 @@ describe("import/overlays/tests.ts, names", () => {
   );
 
   it.effect(
-    "writes no Named row for an item ref whose identifier is no NCName, and one for each that is",
+    "reads no name for an item ref whose identifier is no NCName, and one for each that is",
     () =>
       Effect.sync(() => {
         assert.deepStrictEqual(
@@ -762,8 +781,8 @@ describe("import/overlays/tests.ts, names", () => {
     );
 
     assert.deepStrictEqual(
-      rowsOfPackage([["t.xml", test]]).map((rows) => [
-        rows.Named.size,
+      namesOfPackage([["t.xml", test]]).map(({ names, rows }) => [
+        names.length,
         rows.AssembledDocument.size,
       ]),
       [[3, 1]],

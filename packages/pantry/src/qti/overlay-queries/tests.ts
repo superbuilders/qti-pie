@@ -3,10 +3,10 @@
  * and the views of a test's structure every reader of a test reads (information model §2.8, §4.4,
  * §5.6, §5.159 and §7.40).
  *
- * A {@link Named} row holds an element's collapsed identifier, and a `StimulusRef` row its own,
- * each its attribute's `value`, which no row copies (C18); their laws read the element's kind and
- * its parent's kind, which only `Node` holds, and its document's type, which only `Document`
- * holds.
+ * A {@link Named} row is an element's collapsed identifier, derived from its attribute's `value`,
+ * and a `StimulusRef` row holds its own, which no row copies (C18); their laws read the element's
+ * kind and its parent's kind, which only `Node` holds, and its document's type, which only
+ * `Document` holds.
  *
  * **A test is its document, assembled.** A test document (`imsqti_test_xmlv3p0`) is its root
  * `qti-assessment-test` and everything under it, the head of its own assembly, which its section
@@ -39,13 +39,12 @@ import { itemSessionVariables } from "#pantry/qti/declarations.ts";
 import { attributeValues, NamedDeclaration, QtiViews } from "#pantry/qti/names.ts";
 import { Node } from "#pantry/qti/node.ts";
 import { parses, sitePaths, sites, xpointers } from "#pantry/qti/overlay-queries/sites.ts";
+import { Named, namedRows } from "#pantry/qti/overlay-queries/structure-names.ts";
 import {
-  AssembledDocument,
   Inclusion,
   Instance,
   ItemRefDocument,
   ItemRefHref,
-  Named,
   NavigationModeLexical,
   SiteTarget,
   StimulusRef,
@@ -94,11 +93,11 @@ const TestIdentifier = g.derived("TestIdentifier", testIdentifiers);
  * element.
  */
 export const structureNodeRows = g.query(QtiBase).rule((r) => {
-  const { identifier, package: pkg, path, start } = g.v(Named, "named");
+  const { identifier, package: pkg, path, start } = g.v(namedRows, "named");
   const { end, kind, parent } = g.v(Node, "node");
 
   return r
-    .match(Named, { identifier, package: pkg, path, start })
+    .match(namedRows, { identifier, package: pkg, path, start })
     .match(Node, { end, kind, package: pkg, parent, path, start })
     .find({ end, identifier, kind, package: pkg, parent, path, start });
 });
@@ -107,28 +106,6 @@ export const structureNodeRows = g.query(QtiBase).rule((r) => {
  * {@link structureNodeRows} as a relation of `Qti`.
  */
 const StructureNode = g.derived("StructureNode", structureNodeRows);
-
-/**
- * The identifiers of an assembled document's parts, sections, section refs and item refs ({@link
- * namedKinds}), by their element's place: each such element, and only it, has its {@link Named} row.
- * AL1 holds each to its domain, `IdentifierDType`, an NCName once collapsed, so each names
- * something (spec reading `ncname-names`, decision 457 (2)). A test, a section document and every
- * document a site places is assembled, which holds every document a test's structure stands in.
- */
-const structureNamingRows = g.query(QtiBase).rule((r) => {
-  const { kind, package: pkg, path, start } = g.v(testIdentifiers, "identifier");
-
-  return r
-    .match(testIdentifiers, { kind, package: pkg, path, start })
-    .match(AssembledDocument, { package: pkg, path })
-    .where(r.in(kind, namedKinds))
-    .find({ package: pkg, path, start });
-});
-
-/**
- * {@link structureNamingRows} as a relation of `Qti`.
- */
-const StructureNaming = g.derived("StructureNaming", structureNamingRows);
 
 /**
  * The `identifier` of each test's root, by its place: the attribute's `value`, collapsed.
@@ -2757,10 +2734,11 @@ const PointerParse = g.derived(
  * - **"E1 derived":** a name is a test part's, a section's or an item ref's;
  * - **"Include parse":** an include that writes an `xpointer` is parsed as XML
  *   ({@link PointerParse});
- * - **"Test overlay":** each identifier of a test's or a bank's part, section or item ref has its
- *   name ({@link StructureNaming}), and each name's and each stimulus ref's identifier is its
- *   attribute's value ({@link TestIdentifier}); the sites are the includes pantry reads by
- *   construction (`sites`, `#pantry/qti/overlay-queries/sites.ts`);
+ * - **"Structure identifier":** a name is one element's in its document ({@link Named}, derived from
+ *   each part's, section's and item ref's identifier);
+ * - **"Test overlay":** each stimulus ref's identifier is its attribute's value
+ *   ({@link TestIdentifier}); the names and the sites are the identifiers and the includes pantry
+ *   reads by construction ({@link Named}; `sites`, `#pantry/qti/overlay-queries/sites.ts`);
  * - **"Selection bound"** (§5.129.1, reading `selection-without-replacement`) and **"Selection
  *   required"** (§4.2.2, §5.6.2);
  * - **"Branch target"** and **"Branch forward"** (§5.23, §5.98, reading `branch-rule-targets`): each
@@ -2824,6 +2802,9 @@ export const testOverlayLawsByName = {
       g.on(RequirementMet, "package", "path", "section"),
     ),
   ]),
+  "Structure identifier": declared("Structure identifier", [
+    g.key(g.on(Named, "package", "path", "identifier")),
+  ]),
   "Template default target": declared("Template default target", [
     g.contained(
       g.on(PackagedTemplateDefault, "package", "path", "ref"),
@@ -2839,14 +2820,6 @@ export const testOverlayLawsByName = {
     g.key(g.on(AssembledName, "package", "assembly", "identifier")),
   ]),
   "Test overlay": declared("Test overlay", [
-    g.contained(
-      g.on(StructureNaming, "package", "path", "start"),
-      g.on(Named, "package", "path", "start"),
-    ),
-    g.contained(
-      g.on(Named, "package", "path", "start", "identifier"),
-      g.on(TestIdentifier, "package", "path", "start", "value"),
-    ),
     g.contained(
       g.on(StimulusRef, "package", "path", "start", "identifier"),
       g.on(TestIdentifier, "package", "path", "start", "value"),
@@ -2895,6 +2868,7 @@ export const testOverlayRelations = [
   MaxTime,
   MinTime,
   NamedItemRef,
+  Named,
   PackagedTemplateDefault,
   PlacedIncludePath,
   PointerParse,
@@ -2906,7 +2880,6 @@ export const testOverlayRelations = [
   SectionShuffle,
   SelectionWithoutReplacement,
   SessionControl,
-  StructureNaming,
   StructureNode,
   TestIdentifier,
   TestMember,

@@ -29,7 +29,8 @@ import { keyTextOf } from "#pantry/import/key-text.ts";
 import type { Composed } from "#pantry/model/composed.ts";
 import type { NodeRow } from "#pantry/model/xdm.ts";
 import type { VariableRef } from "#pantry/qti/expressions.ts";
-import type { ItemRefDocument, Named } from "#pantry/qti/tests.ts";
+import type { ItemRefDocument } from "#pantry/qti/tests.ts";
+import type { StructureName } from "#pantry/import/overlays/tests.ts";
 import { setterKinds } from "#pantry/vocab/terms/expression-types.ts";
 import {
   itemKind,
@@ -82,7 +83,7 @@ export interface NumberedReadingRows {
 export interface ReadingDocument {
   readonly declared: ReadonlySet<string>;
   readonly itemRefs: ReadonlyMap<bigint, string>;
-  readonly names: readonly g.Addition<typeof Named>[];
+  readonly names: readonly StructureName[];
   readonly path: string;
   readonly references: readonly g.Addition<typeof VariableRef>[];
   readonly view: DocumentView;
@@ -218,7 +219,7 @@ const namesThrough = (
  */
 interface Scope {
   readonly holder: ReadingDocument;
-  readonly name: g.Addition<typeof Named>;
+  readonly name: StructureName;
   readonly placement: Placement;
 }
 
@@ -234,7 +235,7 @@ interface Scope {
 const scopesOf = (
   placements: readonly Placement[],
   documents: ReadonlyMap<string, ReadingDocument>,
-  kept: (holder: ReadingDocument, name: g.Addition<typeof Named>, placement: Placement) => boolean,
+  kept: (holder: ReadingDocument, name: StructureName, placement: Placement) => boolean,
 ): readonly Scope[] =>
   placements.flatMap((placement) => {
     const holder = documents.get(placement.document);
@@ -685,7 +686,7 @@ export const scopedReadingsOf = <Type extends ReadingType>(input: {
 export const readingDocumentOf = (input: {
   readonly declared: Iterable<string>;
   readonly itemRefDocuments: Iterable<g.Addition<typeof ItemRefDocument>>;
-  readonly names: Iterable<g.Addition<typeof Named>>;
+  readonly names: Iterable<StructureName>;
   readonly path: string;
   readonly references: Iterable<g.Addition<typeof VariableRef>>;
   readonly view: DocumentView;

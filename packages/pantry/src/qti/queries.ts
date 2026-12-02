@@ -98,12 +98,12 @@ import {
   referenceCardinalityOf,
 } from "#pantry/qti/overlay-queries/reference.ts";
 import { NamedItemRef, TestMember } from "#pantry/qti/overlay-queries/tests.ts";
+import { namedRows } from "#pantry/qti/overlay-queries/structure-names.ts";
 import {
   Instance,
   instanceRoots,
   ItemRefDocument,
   ItemRefHref,
-  Named,
   SiteTarget,
   AssembledDocument,
 } from "#pantry/qti/tests.ts";
@@ -1519,12 +1519,12 @@ export const BankMember = g.derived(
   "BankMember",
   g.query(QtiBase).rule((r) => {
     const { package: pkg, path: bank } = g.v(Document, "bank");
-    const { identifier, start } = g.v(Named, "member");
+    const { identifier, start } = g.v(namedRows, "member");
     const { target: item } = g.v(ItemRefDocument, "item");
 
     return r
       .match(Document, { package: pkg, path: bank, rootKind: sectionKind })
-      .match(Named, { identifier, package: pkg, path: bank, start })
+      .match(namedRows, { identifier, package: pkg, path: bank, start })
       .match(Node, { kind: itemRefKind, package: pkg, path: bank, start })
       .match(ItemRefDocument, { package: pkg, path: bank, start, target: item })
       .find({ bank, identifier, item, package: pkg });

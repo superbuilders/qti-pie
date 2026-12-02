@@ -80,7 +80,6 @@ export const writtenRelations = {
   LiteralTyped: { name: "LiteralTyped" },
   Media: { name: "Media" },
   MostCount: { name: "MostCount" },
-  Named: { name: "Named" },
   Namespace: { name: "Namespace" },
   Node: { name: "Node" },
   OpenAttribute: { name: "OpenAttribute" },

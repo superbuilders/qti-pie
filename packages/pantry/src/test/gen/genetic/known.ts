@@ -340,39 +340,6 @@ export const fixed: readonly Known[] = [
   {
     files: [
       [
-        "imsmanifest.xml",
-        "xml",
-        `<?xml version="1.0" encoding="UTF-8"?>
-<manifest identifier="MANIFEST" xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1"><metadata><schemaversion>3.0.1</schemaversion></metadata><resources><resource type="imsqti_test_xmlv3p0" href="test.xml"/></resources></manifest>`,
-      ],
-      [
-        "test.xml",
-        "xml",
-        `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"><qti-test-part><qti-assessment-section identifier="1x"/><qti-assessment-section identifier="1x"/></qti-test-part></qti-assessment-test>`,
-      ],
-    ],
-    fix: "spec reading `ncname-names` and decision 457 (2): a test part's, section's, section ref's or item ref's identifier that is no NCName once collapsed names nothing, so it writes no Named row and its value domain refuses it alone, where the import wrote one for each and two such identifiers collided in Named's key",
-    owner: "genetic-repair-2 gr2-3",
-    signature: {
-      kind: "import-only-law",
-      law: {
-        kind: "key",
-        side: {
-          relation: "Named",
-          selection: { conjuncts: [] },
-          terms: [
-            { field: "package", kind: "field" },
-            { field: "path", kind: "field" },
-            { field: "identifier", kind: "field" },
-          ],
-        },
-      },
-    },
-  },
-  {
-    files: [
-      [
         "es/choice.xml",
         "xml",
         `<?xml version="1.0" encoding="UTF-8"?>
@@ -681,24 +648,5 @@ export const fixed: readonly Known[] = [
     fix: "fix (3): a package's records are read from its manifest and its record files alone (recordDocumentTypes), and the Manifest overlay selections read the manifest's cp:* attributes alone, each read in the manifest alone, the document at imsmanifest.xml, and a record's document by its Document's type (170356bd's reading)",
     owner: "GEN-A",
     signature: { kind: "oracle-only-law", law: "Key text bound" },
-  },
-  {
-    files: [
-      [
-        "imsmanifest.xml",
-        "xml",
-        `<?xml version="1.0" encoding="UTF-8"?>
-<manifest identifier="MANIFEST" xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1"><metadata><schemaversion>3.0.1</schemaversion></metadata><resources><resource type="imsqti_test_xmlv3p0" href="test.xml"/></resources></manifest>`,
-      ],
-      [
-        "test.xml",
-        "xml",
-        `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"><qti-test-part/><qti-test-part/></qti-assessment-test>`,
-      ],
-    ],
-    fix: "efafab06, reading `unidentified-parts`: an element that writes no identifier has no name in the law oracle, which read it as the empty one before, so two of one document, two test parts that write none, broke Structure identifier beside AL3 in the oracle alone (folded from import/overlays/unwritten-identifier.oracle.test.ts, unrun under the moratorium)",
-    owner: "FB-TESTS",
-    signature: { kind: "oracle-only-law", law: "Structure identifier" },
   },
 ];

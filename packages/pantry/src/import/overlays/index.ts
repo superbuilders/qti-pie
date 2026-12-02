@@ -65,7 +65,11 @@ import {
   typedPathsOf,
 } from "#pantry/import/overlays/package.ts";
 import type { PackageRows, ReferenceRows } from "#pantry/import/overlays/package.ts";
-import { assembledRowsOf, rowsOf as testRowsOf } from "#pantry/import/overlays/tests.ts";
+import {
+  assembledRowsOf,
+  rowsOf as testRowsOf,
+  structureNamesOf,
+} from "#pantry/import/overlays/tests.ts";
 import type { AssembledRows, TestRows } from "#pantry/import/overlays/tests.ts";
 import type { PlacedDocument } from "#pantry/import/write.ts";
 import { overlayRelations } from "#pantry/import/roster.ts";
@@ -273,7 +277,7 @@ export const overlayPartsOf = (
     readingDocumentOf({
       declared: documentNamesOf(document.view, document.ids).map(({ name }) => name),
       itemRefDocuments: referenced.ItemRefDocument.values(),
-      names: rows.tests.Named.values(),
+      names: structureNamesOf(document.view, document.ids),
       path: document.ids.path,
       references: rows.expressions.VariableRef.values(),
       view: document.view,
