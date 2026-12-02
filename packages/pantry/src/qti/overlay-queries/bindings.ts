@@ -11,16 +11,61 @@ import * as g from "@bjornpagen/grizzle";
 import { interactionKinds } from "#pantry/grammar/install.ts";
 import { QtiBase } from "#pantry/qti/base.ts";
 import { namePattern } from "#pantry/qti/declarations.ts";
+import { booleanTrue } from "#pantry/grammar/domains.ts";
+import { Document } from "#pantry/qti/chardata.ts";
 import {
   InteractionAttribute,
-  ItemMode,
   itemBindings,
+  PlacedBinding,
   responseIdentifiers,
 } from "#pantry/qti/interactions.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
 import { keyedIdentifier } from "#pantry/qti/limits.ts";
-import { bindingAttributes } from "#pantry/vocab/terms/interactions.ts";
+import { adaptiveName, bindingAttributes } from "#pantry/vocab/terms/interactions.ts";
 import { itemKind } from "#pantry/vocab/terms/tests.ts";
+
+/**
+ * Each item's `adaptive` read true, by its document: its value one of `xs:boolean`'s true forms
+ * (`booleanTrue`). A written form that is no boolean is no true form, and its attribute's value
+ * domain refuses it.
+ */
+const adaptiveItems = g.query(QtiBase).rule((r) => {
+  const { package: pkg, path, value } = g.v(InteractionAttribute, "adaptive");
+
+  return r
+    .match(InteractionAttribute, { kind: itemKind, name: adaptiveName, package: pkg, path, value })
+    .where(r.in(value, booleanTrue))
+    .find({ package: pkg, path });
+});
+
+/**
+ * Each item document's mode, by the document: whether it is adaptive, its root's `adaptive` read
+ * true, else its XSD default, false (`imsqti_asiv3p0p1_v1p0.xsd`, `qti-assessment-item`:
+ * `<xs:attribute name="adaptive" use="optional" default="false" type="xs:boolean" />`).
+ */
+export const itemModes = g
+  .query(QtiBase)
+  .rule((r) => {
+    const { package: pkg, path } = g.v(Document, "item");
+
+    return r
+      .match(Document, { package: pkg, path, rootKind: itemKind })
+      .match(adaptiveItems, { package: pkg, path })
+      .find({ adaptive: g.Type.literal(g.bool, true), package: pkg, path });
+  })
+  .rule((r) => {
+    const { package: pkg, path } = g.v(Document, "item");
+
+    return r
+      .match(Document, { package: pkg, path, rootKind: itemKind })
+      .where(r.not(adaptiveItems, { package: pkg, path }))
+      .find({ adaptive: g.Type.literal(g.bool, false), package: pkg, path });
+  });
+
+/**
+ * {@link itemModes} as a relation of `Qti`, which a placed binding's `adaptive` is held to.
+ */
+export const ItemMode = g.derived("ItemMode", itemModes);
 
 /**
  * Each binding of an item's interaction to a response variable, keyed by the interaction's place
@@ -31,7 +76,7 @@ import { itemKind } from "#pantry/vocab/terms/tests.ts";
  */
 export const boundVariables = g.query(QtiBase).rule((r) => {
   const { kind, name, package: pkg, path, start, value } = g.v(InteractionAttribute, "binding");
-  const { adaptive } = g.v(ItemMode, "item");
+  const { adaptive } = g.v(itemModes, "item");
 
   return r
     .match(InteractionAttribute, {
@@ -46,7 +91,7 @@ export const boundVariables = g.query(QtiBase).rule((r) => {
     .where(r.in(name, bindingAttributes))
     .where(r.in(kind, interactionKinds))
     .where(g.Text.matches(value, namePattern))
-    .match(ItemMode, { adaptive, package: pkg, path })
+    .match(itemModes, { adaptive, package: pkg, path })
     .find({
       adaptive,
       attribute: name,
@@ -66,15 +111,15 @@ export const BoundVariable = g.derived("BoundVariable", boundVariables);
 /**
  * The derived relations of the bindings, each carrying its own name.
  */
-export const bindingRelations = [BoundVariable] as const;
+export const bindingRelations = [BoundVariable, ItemMode] as const;
 
 /**
  * The laws over an item's bound variables, by the law each states:
  *
  * - **Binding unique:** an item binds each variable once;
  * - **E1 derived:** each binding of an item that names a variable is a bound variable, so an item
- *   with no mode binds none unrefused, and each bound variable's interaction has its read
- *   `response-identifier`.
+ *   with no mode binds none unrefused, each bound variable's interaction has its read
+ *   `response-identifier`, and each placed binding's `adaptive` is its assembly's item's mode.
  */
 export const bindingLawsByName = {
   "Binding unique": declared("Binding unique", [
@@ -88,6 +133,10 @@ export const bindingLawsByName = {
     g.contained(
       g.on(BoundVariable, "package", "path", "start"),
       g.on(responseIdentifiers, "package", "path", "start"),
+    ),
+    g.contained(
+      g.on(PlacedBinding, "package", "assembly", "adaptive"),
+      g.on(ItemMode, "package", "path", "adaptive"),
     ),
   ]),
 } as const;

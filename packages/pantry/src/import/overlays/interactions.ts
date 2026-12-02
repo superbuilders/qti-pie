@@ -34,7 +34,6 @@ import type {
   Hottext,
   Interaction,
   InteractionAttribute,
-  ItemMode,
   LeastCount,
   MostCount,
   PciModuleForm,
@@ -79,7 +78,6 @@ export interface InteractionRows {
   readonly Hottext: ReadonlyMap<string, g.Addition<typeof Hottext>>;
   readonly Interaction: ReadonlyMap<string, g.Addition<typeof Interaction>>;
   readonly InteractionAttribute: ReadonlyMap<string, g.Addition<typeof InteractionAttribute>>;
-  readonly ItemMode: ReadonlyMap<string, g.Addition<typeof ItemMode>>;
   readonly LeastCount: ReadonlyMap<string, g.Addition<typeof LeastCount>>;
   readonly MostCount: ReadonlyMap<string, g.Addition<typeof MostCount>>;
   readonly PciModuleForm: ReadonlyMap<string, g.Addition<typeof PciModuleForm>>;
@@ -267,6 +265,17 @@ const adaptiveOf = (context: Pick<Context, "attributes">, item: NodeRow<Composed
     onNone: () => adaptiveDefault,
     onSome: (form) => Option.contains(booleanOf(form), true),
   });
+
+/**
+ * An item document's mode as the host reads it to place its bindings: whether it is adaptive.
+ * The database derives the same (`ItemMode`, `#pantry/qti/overlay-queries/bindings.ts`); the import
+ * writes none.
+ */
+export interface ItemModeOf {
+  readonly adaptive: boolean;
+  readonly package: string;
+  readonly path: string;
+}
 
 /**
  * Read a document for the builders.
@@ -484,6 +493,16 @@ const bindingNamesOf = (context: Context): ReadonlyMap<string, g.Addition<typeof
 };
 
 /**
+ * Read a document's item mode: one where it is an item, none otherwise.
+ *
+ * @param view - The document's view.
+ * @param place - Where it stands in its package.
+ * @returns Its mode, as many as it is items.
+ */
+export const itemModesOf = (view: DocumentView, place: Place): readonly ItemModeOf[] =>
+  Option.toArray(contextOf(view, place).itemMode).map((adaptive) => ({ ...place, adaptive }));
+
+/**
  * Join two row sets on a key: each left row, in its order, with every right row whose key is its
  * own, none where no right row's is; a right row whose key no left row has joins nothing. Both
  * sides are grouped under the one key and each group is read whole, so no lookup by key can miss.
@@ -673,11 +692,6 @@ export const rowsOf = (view: DocumentView, ids: Place): InteractionRows => {
     Hottext: hottexts,
     Interaction: interactionRows,
     InteractionAttribute: read,
-    ItemMode: new Map(
-      Option.toArray(context.itemMode).map(
-        (adaptive) => [keyTextOf(place.package, place.path), { ...place, adaptive }] as const,
-      ),
-    ),
     LeastCount: counts.leasts,
     MostCount: counts.mosts,
     PciModuleForm: pciModuleFormsOf(context),
@@ -882,7 +896,7 @@ export interface PlacedBindingRows {
  * assembly's root document (`UnclaimedName`, `#pantry/qti/queries.ts`).
  *
  * @param input - The package's rows the bindings read.
- * @param input.adaptive - Every item's mode ({@link rowsOf}'s `ItemMode`).
+ * @param input.adaptive - Every item's mode ({@link itemModesOf}).
  * @param input.choices - Every document's choices ({@link rowsOf}'s `Choice`).
  * @param input.hottexts - Every document's hottexts ({@link rowsOf}'s `Hottext`).
  * @param input.instances - Every assembly's root instance, its tree nested (Q5.13's
@@ -891,7 +905,7 @@ export interface PlacedBindingRows {
  * @returns The rows.
  */
 export const placedBindingRowsOf = (input: {
-  readonly adaptive: Iterable<g.Addition<typeof ItemMode>>;
+  readonly adaptive: Iterable<ItemModeOf>;
   readonly choices: Iterable<g.Addition<typeof Choice>>;
   readonly hottexts: Iterable<g.Addition<typeof Hottext>>;
   readonly instances: Iterable<InstanceRoot>;

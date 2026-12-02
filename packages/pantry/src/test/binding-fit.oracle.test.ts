@@ -58,6 +58,7 @@ import type { PlacedBinding } from "#pantry/qti/interactions.ts";
 import { bindingAttributes } from "#pantry/vocab/terms/interactions.ts";
 import { itemKind } from "#pantry/vocab/terms/tests.ts";
 import { isNcName } from "@bjornpagen/grizzle-text/regex/xml";
+import { booleanTrue } from "#pantry/grammar/domains.ts";
 import { collapsed } from "#pantry/test/oracle-view.ts";
 import type { PackageInputs } from "#pantry/import/write.ts";
 import {
@@ -112,13 +113,27 @@ type BindingRow = ItemBinding | g.Addition<typeof PlacedBinding>;
 /**
  * Restate the database's derivation of an item's bound variables over the import's rows: each
  * binding attribute of an item's interaction whose value, collapsed, is an NCName, beside its
- * item's `ItemMode`.
+ * item's mode as `ItemMode` derives it (its `adaptive` read true, else false).
  *
  * @param inputs - The import's rows.
  * @returns The bound variables.
  */
 const boundVariablesOf = (inputs: PackageInputs): readonly ItemBinding[] => {
-  const modes = new Map([...inputs.ItemMode.values()].map((mode) => [mode.path, mode.adaptive]));
+  const adaptiveItems = new Set(
+    [...inputs.InteractionAttribute.values()]
+      .filter(
+        (row) =>
+          row.kind === itemKind &&
+          row.name === "adaptive" &&
+          booleanTrue.some((form) => form === collapsed(row.lexical)),
+      )
+      .map(({ path }) => path),
+  );
+  const modes = new Map(
+    [...inputs.Document.values()]
+      .filter(({ rootKind }) => rootKind === itemKind)
+      .map(({ path }) => [path, adaptiveItems.has(path)] as const),
+  );
   const names: ReadonlySet<string> = new Set(bindingAttributes);
   const kinds: ReadonlySet<string> = new Set(interactionKinds);
 

@@ -45,6 +45,7 @@ import {
 } from "#pantry/import/overlays/identity.ts";
 import type { IdentityRows, PlacedIdRows } from "#pantry/import/overlays/identity.ts";
 import {
+  itemModesOf,
   rowsOf as interactionRowsOf,
   placedBindingRowsOf,
   fragmentRowsOf,
@@ -329,7 +330,7 @@ export const overlayPartsOf = (
     referenced,
     placed,
     placedBindingRowsOf({
-      adaptive: built.flatMap(({ rows }) => [...rows.interactions.ItemMode.values()]),
+      adaptive: built.flatMap(({ document }) => itemModesOf(document.view, document.ids)),
       choices: built.flatMap(({ rows }) => [...rows.interactions.Choice.values()]),
       hottexts: built.flatMap(({ rows }) => [...rows.interactions.Hottext.values()]),
       instances: assembled.Instance.values(),

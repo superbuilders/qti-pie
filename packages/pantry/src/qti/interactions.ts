@@ -77,10 +77,10 @@
  * - A slider's two bounds (reading `schematron-intent`, the Schematron's 14Ba) and an element's two
  *   ARIA range bounds (§5.2.31: "Authors MUST ensure the value of 'aria-valuemax' is greater than
  *   or equal to the value of 'aria-valuemin'"), each pair read from {@link InteractionAttribute}
- *   through a query (`#pantry/qti/overlay-queries/interaction.ts`); and {@link ItemMode}, an item's
- *   `adaptive`, which "AdaptiveFeedback" reads (§5.49, §5.52: "A feedback element that forms part
- *   of a Non-adaptive Item must not contain an interaction object, either directly or
- *   indirectly").
+ *   through a query (`#pantry/qti/overlay-queries/interaction.ts`); and `ItemMode`
+ *   (`#pantry/qti/overlay-queries/bindings.ts`), an item's `adaptive`, which "AdaptiveFeedback"
+ *   reads (§5.49, §5.52: "A feedback element that forms part of a Non-adaptive Item must not
+ *   contain an interaction object, either directly or indirectly").
  * - The content references: `FeedbackRef`, `TemplateRef`, `PrintedVariableRef` (a printed variable's
  *   name, and its `base` or `index` where that names a variable) and `ContextRef`, an item's own
  *   derived by the database (`#pantry/qti/overlay-queries/content-references.ts`), each naming a
@@ -648,19 +648,6 @@ export const MostCount = g.law(
 );
 
 /**
- * A document's item mode, keyed by the document (`package`, `path`): whether it is an item whose
- * `adaptive` is true. Every adaptive item has its row, and so does every document a
- * `BoundVariable` (`#pantry/qti/overlay-queries/bindings.ts`) names.
- */
-export const ItemMode = g.law(
-  entryOf("E1 derived"),
-  g.relation("ItemMode", { adaptive: g.bool, package: PackageName, path: EntryPath }, [
-    "package",
-    "path",
-  ]),
-);
-
-/**
  * The fields of a content reference: the referring element's place and kind, the root kind of the
  * assembly it resolves in, which for an item's own reference is its document's own root kind, the
  * attribute it refers by, and the name it refers to, collapsed. A value that is no NCName ({@link
@@ -941,7 +928,6 @@ export const interactionRelations = [
   Hottext,
   Interaction,
   InteractionAttribute,
-  ItemMode,
   LeastCount,
   MostCount,
   PciModuleForm,
@@ -1442,27 +1428,7 @@ export const interactionLawsByName = {
       g.on(PlacedBinding, "package", "path", "start", "attribute", "identifier"),
       g.on(BindingName, "package", "path", "start", "attribute", "identifier"),
     ),
-    g.contained(
-      g.on(PlacedBinding, "package", "assembly", "adaptive"),
-      g.on(ItemMode, "package", "path", "adaptive"),
-    ),
     g.key(g.on(adaptiveTrue, "package", "path")),
-    g.contained(
-      g.on(
-        g.select(ItemMode, (m) => m.adaptive),
-        "package",
-        "path",
-      ),
-      g.on(adaptiveTrue, "package", "path"),
-    ),
-    g.contained(
-      g.on(adaptiveTrue, "package", "path"),
-      g.on(
-        g.select(ItemMode, (m) => m.adaptive),
-        "package",
-        "path",
-      ),
-    ),
     g.contained(
       g.on(readOf(["identifier"], choiceKinds), "package", "path", "start", "value"),
       g.on(Choice, "package", "path", "start", "identifier"),

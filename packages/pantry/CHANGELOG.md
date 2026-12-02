@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased: the database derives each item's mode, and the importer writes no ItemMode row
+
+- `ItemMode` is derived (`qti/overlay-queries/bindings.ts`): each item document, adaptive where its `adaptive` reads
+  one of `xs:boolean`'s true forms, else false, the XSD's default. `boundVariables` reads the query `itemModes`;
+  "E1 derived"'s containment of a placed binding's `adaptive` in its item's mode moves, unchanged, to the query level.
+- The import writes no `ItemMode` row; the host reads its items' modes (`itemModesOf`, `import/overlays/interactions.ts`)
+  only to place their bindings, until the placed tier. Removed: "E1 derived"'s containments of the adaptive modes in
+  the items' `adaptive` read true and back, which hold by construction. The key of an item's `adaptive` read true
+  stays.
+
 ## Unreleased: the database derives each node's processing language, and the importer writes no Expression or Processing row
 
 - `Node.language` is generated (`qti/node.ts`): the language a processing root opens (`RootLanguage`,

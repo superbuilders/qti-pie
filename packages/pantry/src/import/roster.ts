@@ -67,7 +67,6 @@ export const writtenRelations = {
   Instance: { name: "Instance" },
   Interaction: { name: "Interaction" },
   InteractionAttribute: { name: "InteractionAttribute" },
-  ItemMode: { name: "ItemMode" },
   ItemRefDocument: { name: "ItemRefDocument" },
   ItemRefHref: { name: "ItemRefHref" },
   LabelUse: { name: "LabelUse" },
