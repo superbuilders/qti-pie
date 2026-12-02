@@ -852,6 +852,32 @@ describe("saidOf", () => {
   );
 
   it.effect(
+    "speaks no part for a passage's line drawn in underscores alone, and keeps an item's blank",
+    () =>
+      Effect.gen(function* rules() {
+        const passage = yield* Effect.orDie(
+          readSource(
+            "stimulus.xml",
+            utf8.encode(
+              '<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="s" title="S" xml:lang="en-US">' +
+                "<qti-stimulus-body><p>The fox ran.</p><p>________</p><p>The hen sat.</p></qti-stimulus-body>" +
+                "</qti-assessment-stimulus>",
+            ),
+          ),
+        );
+        const item = yield* sourceOf(itemOf("<p>The fox ran.</p><p>__</p>", english, ""));
+
+        assert.deepStrictEqual(
+          [passage, item].map((source) => saidOf(source).parts.map((part) => part.text)),
+          [
+            ["The fox ran.", "The hen sat."],
+            ["The fox ran.", "__"],
+          ],
+        );
+      }),
+  );
+
+  it.effect(
     "speaks every other number as shown: decimals, units in choices and cells, equations, units' names, and two glued counts",
     () =>
       Effect.gen(function* nearMisses() {

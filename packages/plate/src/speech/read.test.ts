@@ -379,15 +379,16 @@ const characterCase: Gen<string> = map(int(0x20, 0x24_ff), (code) => String.from
 
 /**
  * The characters a shown text may hold, the rule written apart: letters, digits, white space, the
- * blank's, the signs said, the grouping symbols and a stacked fraction's braces, the root, the
- * absolute value's bars, the segment's bar, the symbols said (a copyright's and a trademark's
- * among them), the arrow, primes and quotation marks, the
+ * blank's, the signs said (plus or minus among them), the grouping symbols and a stacked
+ * fraction's braces, the roots (the cube's and the fourth's among them), the absolute value's
+ * bars, the segment's bar, the symbols said (a copyright's and a trademark's among them), theta
+ * and infinity, the arrow, primes and quotation marks, the
  * dashes, a bullet, an ellipsis and a zero-width space a voice pauses at, a sentence's marks, the
  * cent's and the dollar's signs, the fraction's slash, the superscript digits and minus, the
  * non-breaking hyphen, and the format characters (Unicode's Cf) that show nothing.
  */
 const ALPHABET = regex.as(
-  "^(?:[A-Za-z0-9_□☐▢+−×÷=<>≤≥≠–\\-()\\[\\]{}√|∣‾∠△π%°&©®™→∼~′'’‘“”\"—•…\\u200b.,?!;:¢$\\/⁰¹²³⁴⁵⁶⁷⁸⁹⁻‑]|\\s|\\p{Cf})$",
+  "^(?:[A-Za-z0-9_□☐▢+−×÷=<>≤≥≠±–\\-()\\[\\]{}√∛∜|∣‾∠△π%°&©®™θ∞→∼~′'’‘“”\"—•…\\u200b.,?!;:¢$\\/⁰¹²³⁴⁵⁶⁷⁸⁹⁻‑]|\\s|\\p{Cf})$",
   "u",
 );
 
@@ -1529,7 +1530,7 @@ describe("each rule family", () => {
     refuses("{3}/{4}", "{");
   });
 
-  it("says a small raised number glued before a root as a power only after a letter or a bracket, and refuses one after a digit or alone, a root's index there", () => {
+  it("says a small raised number glued before a root as a power only after a letter or a bracket, a five to nine alone there as the root's index, and refuses one after a digit or any other alone, a root's index there", () => {
     const radicands = Array.from({ length: 8 }, (_, k) => k + 2);
 
     assert.deepStrictEqual(
@@ -1555,7 +1556,7 @@ describe("each rule family", () => {
         "refused ³",
         "refused ⁴",
         "refused ²",
-        "refused ⁵",
+        `The fifth root of ${saidWords(`${n}`)} N.`,
         "refused ⁵",
         "refused ¹",
       ]),
@@ -1802,9 +1803,9 @@ describe("each rule family", () => {
     says("Find 7 − 2.", "Find seven minus two.");
   });
 
-  it("never drops a dash unsaid", () => {
+  it("never drops a dash unsaid, a text's last one said as its stop", () => {
     refuses("– 3", "–");
-    says("It most nearly means—", "It most nearly means,.");
+    says("It most nearly means—", "It most nearly means.");
     says("x – 3", "X minus three.");
     says("pages 4–9", "Pages four to nine.");
     says("He waited — then left.", "He waited, then left.");
@@ -2416,5 +2417,250 @@ describe("each rule family", () => {
         }),
       ],
     );
+  });
+
+  it("says a function's name before its argument as the function of it, a log's base as its base, and “sec” after a bare number as seconds", () => {
+    says("sin x", "Sine of X.");
+    says("cos 45°", "Cosine of forty-five degrees.");
+    says("tan(x − 9)", "Tangent of the quantity X minus nine.");
+    says("cos²x", "Cosine squared of X.");
+    says("3 sec(x)", "Three secant of X.");
+    says("Rest 4 sec.", "Rest four seconds.");
+    says("Run 5 sec (q) twice.", "Run five seconds, Q, twice.");
+    says("log₃ 9", "Log base three of nine.");
+    says("log(x)", "Log of X.");
+    says("Note log (B) weekly.", "Note log, B, weekly.");
+    says("Find 3 log 10.", "Find three log of ten.");
+    says("Find the row in log 8.", "Find the row in log eight.");
+    says("Find Ann by log C.", "Find Ann by log C.");
+    const determiners = ["One", "Some", "Any", "No", "Both", "Either", "Neither", "That"];
+    assert.deepStrictEqual(
+      determiners.map((determiner) => heard(`${determiner} log x feet long is here.`)),
+      determiners.map((determiner) => `${determiner} log X feet long is here.`),
+    );
+    says("Find which tan x is less.", "Find which tangent of X is less.");
+    says("ln(x + 8)", "Natural log of the quantity X plus eight.");
+    says("arccos x", "Arc cosine of X.");
+    says("tan θ = 1", "Tangent of theta equals one.");
+  });
+
+  it("says an interval reaching infinity in a sentence by its ends, each any operand, and refuses one standing alone, one with a word for an end, infinity in any other group or an arrow to infinity", () => {
+    says("The domain is (−∞, 7).", "The domain is the interval from negative infinity to seven.");
+    says("The range is [4, ∞).", "The range is the interval from four inclusive to infinity.");
+    const ends: readonly (readonly [string, string])[] = [
+      ["6", "six"],
+      ["−2", "negative two"],
+      ["1/3", "one third"],
+      ["√7", "the square root of seven"],
+      ["2√7", "two times the square root of seven"],
+      ["|k|", "the absolute value of K"],
+      ["h(5)", "H of five"],
+    ];
+    assert.deepStrictEqual(
+      ends.flatMap(([end]) => [
+        heard(`The range is (${end}, ∞).`),
+        heard(`The range is [${end}, ∞).`),
+        heard(`The domain is (−∞, ${end}).`),
+        heard(`The domain is (−∞, ${end}].`),
+        heard(`(${end}, ∞)`),
+      ]),
+      ends.flatMap(([, said]) => [
+        `The range is the interval from ${said} to infinity.`,
+        `The range is the interval from ${said} inclusive to infinity.`,
+        `The domain is the interval from negative infinity to ${said}.`,
+        `The domain is the interval from negative infinity to ${said} inclusive.`,
+        "refused ∞",
+      ]),
+    );
+    const words = ["see below", "the top"];
+    assert.deepStrictEqual(
+      words.flatMap((word) => [
+        heard(`The range is (${word}, ∞).`),
+        heard(`The domain is (−∞, ${word}).`),
+      ]),
+      words.flatMap(() => ["refused ∞", "refused ∞"]),
+    );
+    refuses("Let h(∞) = 0.", "∞");
+    refuses("The range is (√7, ∞, 2).", "∞");
+    refuses("x → ∞", "→");
+  });
+
+  it("says a caret before a group as the power of the group", () => {
+    says("c^(d)", "C to the power of D.");
+    says("x^(3/4)", "X to the power of three fourths.");
+    says("e^(0.07t)", "E to the power of zero point zero seven T.");
+    says("3^(x+2)", "Three to the power of X plus two.");
+  });
+
+  it("says a root's sign with its index as that root, and refuses an index written against a number", () => {
+    says("⁵√y", "The fifth root of Y.");
+    says("∛y", "The cube root of Y.");
+    says("∜(y + 2)", "The fourth root of the quantity Y plus two.");
+    refuses("3⁵√y", "⁵");
+  });
+
+  it("says a subscript after a letter as its “sub”, and refuses one after a chemical formula", () => {
+    says("y₁ + y₂", "Y sub one plus Y sub two.");
+    says("bₙ = bₙ₋₁ + 3", "B sub N equals B sub N minus one plus three.");
+    says("y₋₁", "Y sub negative one.");
+    refuses("CO₂", "CO");
+  });
+
+  it("says plus or minus, congruence, union, non-membership, theta, delta before a variable and a vector's brackets after “vector”, and refuses delta before a figure's points or brackets standing alone", () => {
+    says("y ± 4", "Y plus or minus four.");
+    says("△JKL ≅ △MNO", "Triangle J K L is congruent to triangle M N O.");
+    says("C ∪ D", "C union D.");
+    says("y ∉ {3, 4}", "Y is not an element of the set three, four.");
+    says("θ", "Theta.");
+    says("Δy", "Delta Y.");
+    says("the vector ⟨5, 6⟩", "The vector five, six.");
+    says("Find vector v = ⟨2, −3⟩.", "Find vector V equals the vector two, negative three.");
+    refuses("ΔPQR", "Δ");
+    refuses("⟨5, 6⟩", "⟨");
+  });
+
+  it("says braces around a list as its set and around a fraction's parts as the fraction, and refuses braces around one letter", () => {
+    says("{4, 7, 9}", "The set four, seven, nine.");
+    says("{{π}/{7}}", "The fraction with numerator pi and denominator seven.");
+    refuses("{y}", "{");
+  });
+
+  it("says a bar inside “P( )” as a probability given its condition", () => {
+    says("P(C | D)", "The probability of C given D.");
+    says("P(snow | wind) = 0.6", "The probability of snow given wind, equals zero point six.");
+  });
+
+  it("ends a line broken off at a comma, a semicolon, a colon or a dash with a stop, and refuses a lone “a” a line breaks off after a word", () => {
+    says("often,", "Often.");
+    says("over the river;", "Over the river.");
+    says("It says—", "It says.");
+    says("She called “wait—”", "She called wait.");
+    says("Let a", "Let A.");
+    says("Find the value of a", "Find the value of A.");
+    says("a", "A.");
+    refuses("Knit a", "a");
+    refuses("Solve for a", "a");
+  });
+
+  it("refuses a poem's line number set apart before a small letter, says a year after “a” or “an” as a year only before a word for an event, and ends no sentence at a number after an article", () => {
+    refuses("12   under the stars.", "12");
+    says("7   Rivers run deep", "Seven. Rivers run deep.");
+    says("a 1962 survey", "A nineteen sixty-two survey.");
+    says("a 1340 seat hall", "A one thousand three hundred forty seat hall.");
+    says("an 1880 election", "An eighteen eighty election.");
+    const nouns = ["song", "film", "report", "model"];
+    assert.deepStrictEqual(
+      nouns.map((noun) => heard(`a 1250 ${noun} list`)),
+      nouns.map((noun) => `A one thousand two hundred fifty ${noun} list.`),
+    );
+    says("the 1700 seats", "The one thousand seven hundred seats.");
+    says("Read a 1995 French census.", "Read a nineteen ninety-five French census.");
+    says("The 12 Dutch towns grew.", "The twelve Dutch towns grew.");
+  });
+
+  it("says “m” written against an angle's sign as the angle's measure", () => {
+    says("m∠W", "The measure of angle W.");
+    says("m∠R = m∠T", "The measure of angle R equals the measure of angle T.");
+    says("Find m∠V.", "Find the measure of angle V.");
+    says("Find the m∠V.", "Find the measure of angle V.");
+  });
+
+  it("reads each row of a system on its own line as its own sentence, and refuses rows a line break no longer parts", () => {
+    says("p = 5\n3p − q = 2", "P equals five. Three P minus Q equals two.");
+    says("q = 4p + 2\nq = p − 6", "Q equals four P plus two. Q equals P minus six.");
+    says("If p = 5, 3p = 15.", "If P equals five, three P equals fifteen.");
+    says("Let q = 3\nand p = 4.", "Let Q equals three and P equals four.");
+    says("q = 2\nx − q = 1", "Q equals two. X minus Q equals one.");
+    refuses("p = 7 4p − q = 12", "4");
+  });
+
+  it("marks a fraction's end in braces with a pause before what follows it", () => {
+    says(
+      "{−5}/{s−4}+7",
+      "The fraction with numerator negative five and denominator S minus four, plus seven.",
+    );
+    says(
+      "{6}/{s−3} < 0",
+      "The fraction with numerator six and denominator S minus three, is less than zero.",
+    );
+    says("{s}/{3}+4", "S over three plus four.");
+  });
+
+  it("ends a formula's sentence at a group's close only before a word that opens one, keeps a pause before a name, a lone capital or after words, and adds none after a mark", () => {
+    const openers =
+      "A An Are Calculate Choose Compute Determine Do Does Evaluate Explain Find Graph How If In Is Let Name Next Now Select Show Simplify So Solve The Then These This Use What Which Who Why Write".split(
+        " ",
+      );
+    const saidLower = (word: string): string => (word.length === 1 ? word : word.toLowerCase());
+    assert.deepStrictEqual(
+      [
+        ...openers.map((opener) => heard(`(p + 7) ${opener} q.`)),
+        ...openers.map((opener) => heard(`(p + 7) ${opener.toLowerCase()} q.`)),
+      ],
+      [
+        ...openers.map(
+          (opener) => `Open parenthesis, P plus seven, close parenthesis. ${opener} Q.`,
+        ),
+        ...openers.map(
+          (opener) => `Open parenthesis, P plus seven, close parenthesis, ${saidLower(opener)} Q.`,
+        ),
+      ],
+    );
+    const names = ["Dana", "Mr"];
+    assert.deepStrictEqual(
+      names.map((name) => heard(`The pair (4, 1) ${name} drew is here.`)),
+      names.map(
+        (name) => `The pair, open parenthesis, four, one, close parenthesis, ${name} drew is here.`,
+      ),
+    );
+    says("Tip (3 marks) Then rest.", "Tip, three marks, Then rest.");
+    says("Q(A and C) = 1", "Q, open parenthesis, A and C, close parenthesis, equals one.");
+    says(
+      "q = 2(p − 3) Name the slope.",
+      "Q equals two, open parenthesis, P minus three, close parenthesis. Name the slope.",
+    );
+    says("(p + 4) I think", "Open parenthesis, P plus four, close parenthesis, I think.");
+    says(
+      "The fox ran (as fast as a hare!) Then it slept.",
+      "The fox ran, as fast as a hare! Then it slept.",
+    );
+    says(
+      "{p+2}/{p−5} − 3 < 0",
+      "The fraction with numerator P plus two and denominator P minus five, minus three is less than zero.",
+    );
+  });
+
+  it("says no noun twice where the text names a set, a vector or a root before it, and refuses a lone “a” right after a set", () => {
+    says("The set is {3, 8}.", "The set is three, eight.");
+    says("The vector is ⟨7, 1⟩.", "The vector is seven, one.");
+    says("The cube root ∛8 is 2.", "The cube root of eight is two.");
+    refuses("Is {3, 8} a subset of {3, 8, 9}?", "a");
+  });
+
+  it("refuses a congruence or a membership a question's “Is” already asks, and says one after “that”", () => {
+    refuses("Is △JKL ≅ △MNO?", "≅");
+    refuses("Is 9 ∉ C?", "∉");
+    says("Show that △JKL ≅ △MNO.", "Show that triangle J K L is congruent to triangle M N O.");
+  });
+
+  it("says a function's name as the function only before its argument, and a line break inside prose as a space", () => {
+    says("sin p is small", "Sine of P is small.");
+    says("2 sin p", "Two sine of P.");
+    says("a sine wave", "A sine wave.");
+    says("She paused\nand left.", "She paused and left.");
+    says(
+      "The domain is (−∞, 4), so p < 4.",
+      "The domain is the interval from negative infinity to four, so P is less than four.",
+    );
+    refuses("Ca₂ forms.", "₂");
+  });
+
+  it("says a point's coordinates with a coefficient each in parentheses, and refuses a decimal one written against its letter", () => {
+    says(
+      "(3/4 s, 3/4 t)",
+      "Open parenthesis, three fourths S, three fourths T, close parenthesis.",
+    );
+    says("(9p, 9q)", "Open parenthesis, nine P, nine Q, close parenthesis.");
+    refuses("(1.5p, 4q)", "p");
   });
 });

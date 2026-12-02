@@ -1083,9 +1083,9 @@ const wordsOf = (text: string): string => {
 
 /**
  * Whether a stated reading's alias is already the words said: `read` gives it back unchanged but
- * for its case and its sentence's end, so a digit or a sign `read` would turn into words, a
- * character it refuses, and whitespace other than the space it says (a tab, a line break, a
- * no-break space, which `read` refuses) make no alias. The one test of an alias: the Stated law
+ * for its case, its whitespace (a tab or a line break said as the space it stands for) and its
+ * sentence's end, so a digit or a sign `read` would turn into words, a character it refuses, and a
+ * no-break space make no alias. The one test of an alias: the Stated law
  * (`#plate/speech/qc.ts`) refuses exactly the aliases this rejects, and the walk says exactly the
  * ones it accepts.
  *
@@ -1629,7 +1629,26 @@ const runTextOf = (
 };
 
 /**
- * Add a part, where its text says anything.
+ * A text drawn only with underscores ("________"): a blank where an answer goes, but in a passage's
+ * body, which no one answers in, a rule drawn across the page ({@link isRule}).
+ */
+const ruleLine = regex("^_+$", "u");
+
+/**
+ * Tell whether a part's text is a rule drawn across a passage's page ({@link ruleLine}): its text
+ * underscores only, its path inside a stimulus's body. A rule is said as nothing, no part.
+ *
+ * @param text The part's text, collapsed.
+ * @param path The part's path.
+ * @returns Whether it is.
+ */
+const isRule = (text: string, path: string): boolean =>
+  ruleLine.test(text) &&
+  path.split("/").some((step) => step.replace(stepIndex, "") === "qti-stimulus-body");
+
+/**
+ * Add a part, where its text says anything: no text, and no rule across a passage's page
+ * ({@link isRule}), says nothing.
  *
  * @param gathered The walk's state.
  * @param part The part.
@@ -1644,7 +1663,7 @@ const addPart = (
   const text = collapsed(
     feedbackChecked(scriptsResolved(part.text, gathered), part.path, false, gathered),
   );
-  if (text !== "") {
+  if (text !== "" && !isRule(text, part.path)) {
     gathered.parts.push({
       ...part,
       host: hostFound(part.path, Option.getOrUndefined(lead), gathered),
