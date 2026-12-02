@@ -2595,6 +2595,7 @@ describe("each rule family", () => {
         " ",
       );
     const saidLower = (word: string): string => (word.length === 1 ? word : word.toLowerCase());
+    const midway = new Set(["A", "An", "In", "Is", "So", "The", "This"]);
     assert.deepStrictEqual(
       [
         ...openers.map((opener) => heard(`(p + 7) ${opener} q.`)),
@@ -2602,7 +2603,8 @@ describe("each rule family", () => {
       ],
       [
         ...openers.map(
-          (opener) => `Open parenthesis, P plus seven, close parenthesis. ${opener} Q.`,
+          (opener) =>
+            `Open parenthesis, P plus seven, close parenthesis${midway.has(opener) ? "," : "."} ${opener} Q.`,
         ),
         ...openers.map(
           (opener) => `Open parenthesis, P plus seven, close parenthesis, ${saidLower(opener)} Q.`,
@@ -2614,6 +2616,12 @@ describe("each rule family", () => {
       names.map((name) => heard(`The pair (4, 1) ${name} drew is here.`)),
       names.map(
         (name) => `The pair, open parenthesis, four, one, close parenthesis, ${name} drew is here.`,
+      ),
+    );
+    assert.deepStrictEqual(
+      [...midway].map((opener) => heard(`(p + 7) ${opener} slope is q.`)),
+      [...midway].map(
+        (opener) => `Open parenthesis, P plus seven, close parenthesis. ${opener} slope is Q.`,
       ),
     );
     says("Tip (3 marks) Then rest.", "Tip, three marks, Then rest.");
@@ -3049,5 +3057,171 @@ describe("geometry's and relations' signs where their shape is not settled", () 
         "refused ∥",
       ],
     );
+  });
+
+  it("refuses a capital alone after a number where a figure names points, and says a unit's elsewhere", () => {
+    refuses("△ABC ∼ △DEF. AB = 2 N + 1.", "N");
+    refuses("In triangle LMN, LM = 3 N.", "N");
+    says("The force is 2 N.", "The force is two newtons.");
+  });
+
+  it("says each function of a pair or a list as the first is said", () => {
+    says("Find sin A and cos B.", "Find sine of A and cosine of B.");
+    says("Find sin A, cos B, and tan C.", "Find sine of A, cosine of B, and tangent of C.");
+    says("Find sin A, and the tan coat.", "Find sine of A, and the tan coat.");
+  });
+
+  it("refuses a similarity between plural figures, whose “is” would disagree", () => {
+    refuses("Triangles ABC ∼ triangles DEF.", "∼");
+    says("Triangles ABC and DEF are similar.", "Triangles A B C and D E F are similar.");
+  });
+
+  it("says a ratio of three terms term by term, and keeps a time's colons refused", () => {
+    says(
+      "In triangle ABC, AB : BC : CA = 3 : 4 : 5.",
+      "In triangle A B C, A B to B C to C A equals three to four to five.",
+    );
+    refuses("The time was 10:20:30.", ":");
+  });
+
+  it('says an "a" before a ratio, or between a ratio and a noun in the singular, as the article, one beside a sign or after "let" as the variable, and refuses one before a word shaped as a plural only in a text showing a letter or a ratio', () => {
+    says("Paint is mixed in a 1:2:3 ratio.", "Paint is mixed in a one to two to three ratio.");
+    says("Paint is mixed in a 1:2 ratio.", "Paint is mixed in a one to two ratio.");
+    says("Concrete is a 1 : 2 : 4 mix.", "Concrete is a one to two to four mix.");
+    says("Is 2:3:5 a simplified ratio?", "Is two to three to five a simplified ratio?");
+    says("Is 2:3 a ratio?", "Is two to three a ratio?");
+    says("The ratio of a to b is 2:3.", "The ratio of A to B is two to three.");
+    says("c 2 = a 2 + b 2", "C two equals A two plus B two.");
+    says("What is 3 + a 2?", "What is three plus A two?");
+    says("Let a 2-digit number be n.", "Let A two-digit number be N.");
+    says("Sam uses a cups of red paint.", "Sam uses a cups of red paint.");
+    says("Apples are sold at a farmers market.", "Apples are sold at a farmers market.");
+    says("Use a doubles fact to find 6 + 7.", "Use a doubles fact to find six plus seven.");
+    says("The cat gave a sideways glance.", "The cat gave a sideways glance.");
+    says("Gracias a todos.", "Gracias a todos.");
+    says("Let a cups be red.", "Let A cups be red.");
+    refuses("Mix paint in a 1:2 ratio; a cups are red.", "a");
+    says("Use a hundreds chart.", "Use a hundreds chart.");
+    says("Find a series of numbers.", "Find a series of numbers.");
+    says("She went to a girls’ school.", "She went to a girls school.");
+    refuses("Mix paint in a 2:3 ratio. If a cups are red, how many are blue?", "a");
+    refuses("Sand and clay are mixed in a 1:4 ratio. If a buckets are sand, what is a?", "a");
+  });
+
+  it("says a given with a negative value apart from the next, and refuses a sign set apart", () => {
+    says("AB = −6 BC = 8", "A B equals negative six. B C equals eight.");
+    refuses("AB = − 6 BC = 8", "BC");
+  });
+
+  it("says each interval of a union an interval's word names, and no pause before a small word after one but a stretch a preposition takes over", () => {
+    says(
+      "The domain is (a, b) ∪ (c, ∞).",
+      "The domain is the interval from A to B, union the interval from C to infinity.",
+    );
+    says(
+      "The range is [1, 2) ∪ (3, 4].",
+      "The range is the interval from one inclusive to two, union the interval from three to four inclusive.",
+    );
+    says("The interval (2, ∞) is open.", "The interval from two to infinity is open.");
+    says(
+      "The curve falls over (2, ∞) and rises.",
+      "The curve falls over the interval from two to infinity, and rises.",
+    );
+  });
+
+  it("says a capital after a parenthesis's close mid-sentence as the sentence going on", () => {
+    says("(x + 1) A = 5", "Open parenthesis, X plus one, close parenthesis, A equals five.");
+  });
+
+  it("says a year after “in” and a word for an event where its clause ends, a count's reading after “since”, “by” or “until”, and refuses four digits a year's words and a count's say otherwise fronted after “In” or “By” or ending a clause after “in”, or read a count beside four read a year", () => {
+    says("The election in 1960.", "The election in nineteen sixty.");
+    says("Since 1990, the city grew.", "Since one thousand nine hundred ninety, the city grew.");
+    says("The town grew since 1990.", "The town grew since one thousand nine hundred ninety.");
+    says(
+      "Since 1024, 512, and 256 are powers of two.",
+      "Since one thousand twenty-four, five hundred twelve, and two hundred fifty-six are powers of two.",
+    );
+    says(
+      "It has risen by one since 1250.",
+      "It has risen by one since one thousand two hundred fifty.",
+    );
+    says("Since 1024 is even, halve it.", "Since one thousand twenty-four is even, halve it.");
+    says("Multiply by 1024, then add 5.", "Multiply by one thousand twenty-four, then add five.");
+    says("Keep doubling until 1024.", "Keep doubling until one thousand twenty-four.");
+    says("Divide by 1000.", "Divide by one thousand.");
+    says("It grew by 1500.", "It grew by one thousand five hundred.");
+    says(
+      "What is the sum of the digits in 1024?",
+      "What is the sum of the digits in one thousand twenty-four?",
+    );
+    says("The dam opened in 2005.", "The dam opened in two thousand five.");
+    says("In 2005, the town grew.", "In two thousand five, the town grew.");
+    says("By 2000, the town grew.", "By two thousand, the town grew.");
+    refuses("The bridge opened in 1907.", "1907");
+    refuses("Penned in 1970, the essay holds.", "1970");
+    refuses("How many groups of 25 are in 1250?", "1250");
+    refuses("It was built in 1883 and opened in 1884.", "1884");
+    refuses("In 1871, the war ended.", "1871");
+    refuses("“In 1866, the law passed.”", "1866");
+    refuses("By 1900, the town grew.", "1900");
+    refuses("In 2012, Ohio built a dam.", "2012");
+    refuses("In 1871, the town had thousands of people.", "1871");
+    refuses("In 1984, the eight is worth eighty.", "1984");
+    refuses("In 1331, the number is a palindrome.", "1331");
+    refuses("By 1250, it beeps.", "1250");
+    refuses("In 1250, the number is even.", "1250");
+    refuses("In 1250, Sam counted the beads.", "1250");
+    refuses("In １８７１, the war ended.", "1871");
+    refuses("In 1871 , the war ended.", "1871");
+    refuses("“‘In 1871, the war ended.’”", "1871");
+    refuses("In 1871 the war ended.", "1871");
+    refuses("We met. By 1900 the town grew.", "1900");
+    refuses("In 1999, what digit repeats?", "1999");
+    refuses("In 1250, round off the tens.", "1250");
+    refuses("By 1250, subtract 5.", "1250");
+    refuses("In 1984, the 9 is in the hundreds place.", "1984");
+    refuses("By 1250, the total had doubled.", "1250");
+    refuses("In 1250, the 5 has what value?", "1250");
+    refuses("In 1871, the war ended. Then 1871 men went home.", "1871");
+    refuses("In 1871, the war ended. Name the tens digit.", "1871");
+    refuses("In 1234, find the hundreds digit.", "1234");
+    refuses("The election in 1960 and the election in 1964?", "1960");
+    refuses("The election in 1960, then since 1990.", "1990");
+    refuses("The year 1990 saw 1500 floods.", "1500");
+    says(
+      "The year 2005 saw 1500 floods.",
+      "The year two thousand five saw one thousand five hundred floods.",
+    );
+  });
+
+  it("says a function's letter raised to the power minus one as its inverse where its argument follows or the text names it a function, a trigonometric name so raised as its arc, any other letter's power only where the text shows a quantity, and refuses the rest", () => {
+    says("f⁻¹(x)", "F inverse of X.");
+    says("H⁻¹(2) = 7", "H inverse of two equals seven.");
+    says("3g⁻¹(t)", "Three G inverse of T.");
+    says("g = f⁻¹", "G equals F inverse.");
+    says("f⁻¹ = h", "F inverse equals H.");
+    says("If g(x) = 9x, find g⁻¹.", "If G of X equals nine X, find G inverse.");
+    says("Take the function h. Find h⁻¹.", "Take the function H. Find H inverse.");
+    says("sin⁻¹ x", "Arc sine of X.");
+    says("tan⁻¹(1)", "Arc tangent of one.");
+    says("Find cos⁻¹ B.", "Find arc cosine of B.");
+    says("Simplify 5y⁻¹.", "Simplify five Y to the negative first power.");
+    says("Let m = 4. Find m⁻¹.", "Let M equals four. Find M to the negative first power.");
+    says("y⁻¹ + 3 = 8", "Y to the negative first power plus three equals eight.");
+    says("6⁻¹", "Six to the negative first power.");
+    says(
+      "(2²)⁻¹",
+      "Open parenthesis, two squared, close parenthesis, to the negative first power.",
+    );
+    says("f⁻²(x)", "F to the negative second power, open parenthesis, X, close parenthesis.");
+    refuses("Find g⁻¹.", "⁻¹");
+    refuses("y = g⁻¹", "⁻¹");
+    refuses("m⁻¹", "⁻¹");
+    refuses("Find the matrix B⁻¹.", "⁻¹");
+    refuses("Find 6⁻¹ and m⁻¹.", "⁻¹");
+    refuses("Press the cos⁻¹ key.", "⁻¹");
+    refuses("cos⁻² x", "⁻²");
+    refuses("log⁻¹ x", "⁻¹");
+    refuses("ln⁻¹(x)", "⁻¹");
   });
 });

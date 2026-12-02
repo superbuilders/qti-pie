@@ -1182,10 +1182,11 @@ function passageShown(work: Work, pieces: ReadonlyArray<Piece>): Offence | undef
  * (Histogram.tsx), and a graph's or number line's names of its lines and points, `data-line-ids`
  * and `data-point-ids` (GraphicGapMatchLines.tsx, GraphicGapMatchQuadrants.tsx,
  * NumberLineLabelledPoints.tsx); `data-line-labels` and `data-point-labels` are flags those
- * renderers test against `"true"` and `"false"`, not text: the names are drawn when the flag is
- * absent and the ids are present, and skipped only when it is `"false"`. A graph's or number line's
- * line and point names are refused even when that flag (`data-line-labels` for `data-line-ids`,
- * `data-point-labels` for `data-point-ids`) is `"false"` and the renderer would not draw them, a
+ * renderers test against `"true"` and `"false"`, not text: a graph's names are drawn when its flag
+ * is absent and the ids are present, and skipped only when it is `"false"`; a number line's point
+ * names are drawn only when `data-point-labels` is exactly `"true"`. A graph's or number line's
+ * line and point names are refused whatever that flag (`data-line-labels` for `data-line-ids`,
+ * `data-point-labels` for `data-point-ids`) says, even where the renderer would not draw them, a
  * deliberate over-refusal. The check derives no said part from an attribute that is not QTI's, so
  * no take covers their words. The list applies on any element, an over-refusal by design, and
  * silencing does not exempt it, as the player's renderer draws the attribute's text outside the

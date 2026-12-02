@@ -852,6 +852,86 @@ describe("saidOf", () => {
   );
 
   it.effect(
+    "speaks a run-on verse line's number as a list's, a number after a line that ends its sentence or in a list whose capitals stand a space from their counts as a count, and keeps a verse line that ends in the article \"a\" refused, as main does",
+    () =>
+      Effect.gen(function* verse() {
+        const line = (text: string): string =>
+          `<p style="margin-top: 0; margin-bottom: 0">${text}</p>`;
+        const spoken = (body: string) =>
+          Effect.map(
+            Effect.orDie(
+              readSource(
+                "stimulus.xml",
+                utf8.encode(
+                  '<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="s" title="S" xml:lang="en-US">' +
+                    `<qti-stimulus-body>${body}</qti-stimulus-body></qti-assessment-stimulus>`,
+                ),
+              ),
+            ),
+            (passage) =>
+              saidOf(passage).parts.map((part) => {
+                const reading = read(part.spoken);
+
+                return reading.ok ? reading.script : `refused ${reading.character}`;
+              }),
+          );
+        const stanza = [
+          line("5 &#160; &#160; The path bends,"),
+          line("&#160; &#160; We climb a"),
+          line("&#160; &#160; tall"),
+          line("10 &#160; &#160;hill and rest,"),
+          line("&#160; &#160; Then we sing a"),
+          line("&#160; &#160; song we know"),
+          line("15 &#160; &#160;and go home."),
+          line("&#160; &#160; We draw a"),
+          "<p><br/></p>",
+          line("bird in flight."),
+          '<p><span class="line-number" data-qti-suppress-tts="computer-read-aloud">20</span>We see a</p>',
+          "<p>cool pond.</p>",
+        ].join("");
+
+        assert.deepStrictEqual(yield* spoken(stanza), [
+          "Five. The path bends.",
+          "refused a",
+          "Tall.",
+          "Ten. Hill and rest.",
+          "refused a",
+          "Song we know.",
+          "Fifteen. And go home.",
+          "refused a",
+          "Bird in flight.",
+          "refused a",
+          "Cool pond.",
+        ]);
+        assert.deepStrictEqual(
+          yield* spoken(
+            [
+              line("5 Students ran."),
+              line("10 &#160;students walked."),
+              line("15 Students biked."),
+            ].join(""),
+          ),
+          ["Five. Students ran.", "Ten students walked.", "Fifteen. Students biked."],
+        );
+        const bare = ["5 Students ran", "10 &#160;students walked", "15 Students biked"];
+        const lists = [
+          bare.map(line),
+          ["5 Students ran,", "10 &#160;students walked,", "15 Students biked."].map(line),
+          ["5 Students ran:", "10 &#160;students walked;", "15 Students biked."].map(line),
+          ["<ul>", ...bare.map((count) => `<li>${count}</li>`), "</ul>"],
+        ];
+        assert.deepStrictEqual(
+          yield* Effect.forEach(lists, (list) => spoken(list.join(""))),
+          lists.map(() => [
+            "Five. Students ran.",
+            "Ten students walked.",
+            "Fifteen. Students biked.",
+          ]),
+        );
+      }),
+  );
+
+  it.effect(
     "speaks no part for a passage's line drawn in underscores alone, and keeps an item's blank",
     () =>
       Effect.gen(function* rules() {
