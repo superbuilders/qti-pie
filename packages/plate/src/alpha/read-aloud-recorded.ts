@@ -72,13 +72,14 @@
  * answer; a test's and a test part's rubric blocks are not shown by AlphaTest's player; a hottext
  * is said within its stem; a slider's bounds, its step and its step labels (`step-label="true"`)
  * are configuration numbers, not words, and are not demanded; the player's own chrome is not the
- * content's words and is not demanded: a drop-down's default "Choose…", a histogram's default axis
- * captions, the passage header, choice letters and question numbers, a slider's scale numbers; an
- * element whose only words are an `aria-label` or a `title` (but an End Attempt's) is not demanded,
- * as the player shows no such text. The item's `metadata.tts` and the assignment's `ttsEnabled`,
- * which gate all playback in the player, are not in the input. The host's own record of each item
- * (for AlphaTest: Timeback's item type and metadata, and whether its test, as a whole, is a fluency
- * test) is in it, opaque to the check, which hands it to `played` with the item's markup.
+ * content's words and is not demanded: a drop-down's default "Choose...", a histogram's default
+ * axis captions, the header the player draws above a passage (not its title), choice letters and
+ * question numbers, a slider's scale numbers; an element whose only words are an `aria-label` or a
+ * `title` (but an End Attempt's) is not demanded, as the player shows no such text. The item's
+ * `metadata.tts` and the assignment's `ttsEnabled`, which gate all playback in the player, are not
+ * in the input. The host's own record of each item (for AlphaTest: Timeback's item type and
+ * metadata, and whether its test, as a whole, is a fluency test) is in it, opaque to the check,
+ * which hands it to `played` with the item's markup.
  *
  * **AlphaTest's own carriers, not QTI's.** The `tts-audio-title` and `tts-audio-content` catalog
  * ids, a URL in `qti-html-content`, a stimulus's `qti-resource`, and the record's `catalogInfo` are
@@ -1181,11 +1182,14 @@ function passageShown(work: Work, pieces: ReadonlyArray<Piece>): Offence | undef
  * (Histogram.tsx), and a graph's or number line's names of its lines and points, `data-line-ids`
  * and `data-point-ids` (GraphicGapMatchLines.tsx, GraphicGapMatchQuadrants.tsx,
  * NumberLineLabelledPoints.tsx); `data-line-labels` and `data-point-labels` are flags those
- * renderers test against `"true"`, not text. A graph's point and line names are refused even when
- * that flag is off and the renderer would not draw them, a deliberate over-refusal. The check
- * derives no said part from an attribute that is not QTI's, so no take covers their words. The list
- * applies on any element, an over-refusal by design, and silencing does not exempt it, as the
- * player's renderer draws the attribute's text outside the said text a silencing mark governs.
+ * renderers test against `"true"` and `"false"`, not text: the names are drawn when the flag is
+ * absent and the ids are present, and skipped only when it is `"false"`. A graph's or number line's
+ * line and point names are refused even when that flag (`data-line-labels` for `data-line-ids`,
+ * `data-point-labels` for `data-point-ids`) is `"false"` and the renderer would not draw them, a
+ * deliberate over-refusal. The check derives no said part from an attribute that is not QTI's, so
+ * no take covers their words. The list applies on any element, an over-refusal by design, and
+ * silencing does not exempt it, as the player's renderer draws the attribute's text outside the
+ * said text a silencing mark governs.
  */
 const shownAttributes = [
   "data-prompt",

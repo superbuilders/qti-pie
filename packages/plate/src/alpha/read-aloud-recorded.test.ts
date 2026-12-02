@@ -1494,6 +1494,9 @@ const ambiguousItems: Readonly<Record<string, AmbiguousItem>> = {
   "a graph's point names the player shows": beyondChoice(
     '<qti-graphic-gap-match-interaction response-identifier="G" data-point-labels="true" data-point-ids="P,Q" data-qti-suppress-tts="all"/>',
   ),
+  'a graph\'s point names whose labels flag is "false"': beyondChoice(
+    '<qti-graphic-gap-match-interaction response-identifier="G" data-point-labels="false" data-point-ids="P,Q" data-qti-suppress-tts="all"/>',
+  ),
   "a histogram's axis label the player shows": beyondChoice(
     '<qti-portable-custom-interaction response-identifier="H" custom-interaction-type-identifier="urn:x:histogram" data-x-axis-label="Apples picked"/>',
   ),
