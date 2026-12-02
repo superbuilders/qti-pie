@@ -18,6 +18,7 @@
  */
 import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it } from "@effect/vitest";
+import { regex } from "arkregex";
 import { Effect } from "effect";
 import { readSource } from "#plate/document/read.ts";
 import type { SourceDocument } from "#plate/document/source.ts";
@@ -238,7 +239,7 @@ const constructs: readonly Construct[] = [
   {
     laws: ["sayable"],
     markup:
-      '<qti-hotspot-interaction response-identifier="RESPONSE" max-choices="1"><img src="m.png" alt="a map"/>' +
+      '<qti-hotspot-interaction response-identifier="RESPONSE" max-choices="1"><img src="m.png" alt="a map of the town"/>' +
       '<qti-hotspot-choice identifier="H" shape="circle" coords="1,1,1" hotspot-label="the port" aria-label="the harbour"/>' +
       "</qti-hotspot-interaction>",
     name: "a hotspot with both a hotspot-label and an aria-label",
@@ -445,7 +446,8 @@ const constructs: readonly Construct[] = [
   },
   {
     laws: [],
-    markup: '<p>See <object data="chart.svg" type="image/svg+xml">A bar chart.</object></p>',
+    markup:
+      '<p>See <object data="chart.svg" type="image/svg+xml">A bar chart of rainfall.</object></p>',
     name: "an image object, said by its text",
   },
   {
@@ -568,7 +570,7 @@ const constructs: readonly Construct[] = [
   {
     laws: ["english"],
     markup:
-      '<qti-hotspot-interaction response-identifier="RESPONSE" max-choices="1"><img src="m.png" alt="a map"/>' +
+      '<qti-hotspot-interaction response-identifier="RESPONSE" max-choices="1"><img src="m.png" alt="a map of the town"/>' +
       '<qti-hotspot-choice identifier="H" shape="circle" coords="1,1,1" xml:lang="es" hotspot-label="el puerto"/>' +
       "</qti-hotspot-interaction>",
     name: "a hotspot labelled in Spanish",
@@ -805,6 +807,93 @@ const probeSlotCounts: readonly number[] = [1, 2];
 
 describe("saidOf", () => {
   it.effect(
+    "speaks a passage's paragraph numbers as a list's, written against their first words or set apart, and shows its text as written",
+    () =>
+      Effect.gen(function* passages() {
+        const numbers = Array.from({ length: 30 }, (_, k) => k + 1);
+        const shapes: readonly ((n: number) => string)[] = [
+          (n) => `${String(n)}Later we hiked far.`,
+          (n) => `${String(n)} A kite flew.`,
+          (n) => `${String(n)}I swam far.`,
+          (n) => `${String(n)}I’ll go on.`,
+          (n) => `${String(n)}“Look,” we said.`,
+          (n) => `${String(n)}It fizzed.`,
+          (n) => `${String(n)}That’s the end.`,
+          (n) => `We paid. ${String(n)}Later we hiked far.`,
+        ];
+        const listed = (shown: string): string =>
+          shown.replace(regex("(?<=^|\\.\\s)([0-9]+) ?", "u"), "$1. ");
+        const said = yield* Effect.forEach(shapes, (shape) =>
+          Effect.map(
+            sourceOf(itemOf(numbers.map((n) => `<p>${shape(n)}</p>`).join(""), english, "")),
+            (source) => saidOf(source).parts.map((part) => [part.text, part.spoken]),
+          ),
+        );
+
+        assert.deepStrictEqual(
+          said,
+          shapes.map((shape) => numbers.map((n) => [shape(n), listed(shape(n))])),
+        );
+      }),
+  );
+
+  it.effect("speaks a poem's line numbers, every fifth, as a list's", () =>
+    Effect.gen(function* poem() {
+      const lines = Array.from({ length: 30 }, (_, k) => 5 * (k + 1));
+      const source = yield* sourceOf(
+        itemOf(lines.map((n) => `<p>${String(n)} I sang on.</p>`).join(""), english, ""),
+      );
+
+      assert.deepStrictEqual(
+        saidOf(source).parts.map((part) => part.spoken),
+        lines.map((n) => `${String(n)}. I sang on.`),
+      );
+    }),
+  );
+
+  it.effect(
+    "speaks every other number as shown: decimals, units in choices and cells, equations, units' names, and two glued counts",
+    () =>
+      Effect.gen(function* nearMisses() {
+        const numbers = Array.from({ length: 12 }, (_, k) => k + 1);
+        const paragraphs = (shape: (n: number) => string): string =>
+          numbers.map((n) => `<p>${shape(n)}</p>`).join("");
+        const choices = (unit: string): string => {
+          const listed = numbers
+            .map(
+              (n) =>
+                `<qti-simple-choice identifier="C${String(n)}">${String(n)} ${unit}</qti-simple-choice>`,
+            )
+            .join("");
+
+          return `<qti-choice-interaction response-identifier="RESPONSE" max-choices="1">${listed}</qti-choice-interaction>`;
+        };
+        const bodies = [
+          paragraphs((n) => `It holds ${String(n)}.5 L now.`),
+          paragraphs((n) => `It weighs 9.${String(n)} N.`),
+          paragraphs((n) => `${String(n)}Kx + 3 = 5`),
+          paragraphs((n) => `${String(n)}Feet is the length.`),
+          paragraphs((n) => `${String(n)} Hours went by.`),
+          paragraphs((n) => `It is 4.${String(n)} Then we add.`),
+          ...["N", "A", "L", "J", "Hours", "Inches"].map(choices),
+          `<table><tr>${numbers.map((n) => `<td>${String(n)} A</td>`).join("")}</tr></table>`,
+          `<p>4Boys ran.</p><p>5Girls sat.</p>`,
+          `<p>5 A current flows.</p><p>6 A current flows.</p>`,
+        ];
+        const said = yield* Effect.forEach(bodies, (body) =>
+          Effect.map(sourceOf(itemOf(body, english, "")), (source) =>
+            saidOf(source).parts.filter((part) => part.spoken !== part.text),
+          ),
+        );
+
+        assert.deepStrictEqual(
+          said,
+          bodies.map(() => []),
+        );
+      }),
+  );
+
+  it.effect(
     "says a prompt and each choice on its own, an image by its alt, and nothing silenced",
     () =>
       Effect.gen(function* parts() {
@@ -851,7 +940,7 @@ describe("saidOf", () => {
               '<qti-simple-choice identifier="A"><div><p>Cats</p><p>Dogs</p></div></qti-simple-choice>' +
               '<qti-simple-choice identifier="B" data-ssml=\'{"sub":{"alias":"one half"}}\'>1/2</qti-simple-choice>' +
               "</qti-choice-interaction>" +
-              '<qti-hotspot-interaction response-identifier="RESPONSE" max-choices="1"><img src="m.png" alt="a map"/>' +
+              '<qti-hotspot-interaction response-identifier="RESPONSE" max-choices="1"><img src="m.png" alt="a map of the town"/>' +
               '<qti-hotspot-choice identifier="H" shape="circle" coords="1,1,1" aria-label="the airport"/>' +
               "</qti-hotspot-interaction>",
             english,
@@ -864,11 +953,56 @@ describe("saidOf", () => {
           [
             ["Cats Dogs", "A"],
             ["one half", "B"],
-            ["a map", ""],
+            ["a map of the town", ""],
             ["the airport", "H"],
           ],
         );
         assert.deepStrictEqual(qcOf(source), []);
+      }),
+  );
+
+  it.effect(
+    "keeps givens written one to a line apart, a line break, a new line or a blank line between them, each its own sentence",
+    () =>
+      Effect.gen(function* inRuns() {
+        const words = [
+          "one",
+          "two",
+          "three",
+          "four",
+          "five",
+          "six",
+          "seven",
+          "eight",
+          "nine",
+          "ten",
+        ];
+        const breaks = ["<br/>", "\n", "<br/><br/>"];
+        const numbers = Array.from({ length: 9 }, (_, k) => k + 1);
+        const scripts = yield* Effect.forEach(
+          numbers.flatMap((n) => breaks.map((gap) => ({ gap, n }))),
+          ({ gap, n }) =>
+            Effect.map(
+              sourceOf(
+                itemOf(`<p>In △PQR, PQ = ${String(n)}${gap}QR = ${String(n + 1)}</p>`, english, ""),
+              ),
+              (source) =>
+                saidOf(source)
+                  .parts.map((part) => read(part.spoken))
+                  .map((reading) => (reading.ok ? reading.script : "refused"))
+                  .join(" | "),
+            ),
+        );
+
+        assert.deepStrictEqual(
+          scripts,
+          numbers.flatMap((n) =>
+            breaks.map(
+              () =>
+                `In triangle P Q R, P Q equals ${words[n - 1] ?? ""}. Q R equals ${words[n] ?? ""}.`,
+            ),
+          ),
+        );
       }),
   );
 
@@ -884,7 +1018,7 @@ describe("saidOf", () => {
               '<p>Then press <qti-end-attempt-interaction response-identifier="RESPONSE" title="Finish"/> here.</p>' +
               '<qti-hottext-interaction response-identifier="RESPONSE" max-choices="1"><p>The <qti-hottext identifier="h">cat</qti-hottext> sat.</p></qti-hottext-interaction>' +
               '<qti-gap-match-interaction response-identifier="RESPONSE" max-associations="1"><qti-gap-text identifier="g" match-max="1">cats</qti-gap-text><p>I like <qti-gap identifier="G"/> best.</p></qti-gap-match-interaction>' +
-              '<qti-graphic-associate-interaction response-identifier="RESPONSE" max-associations="1"><img src="m.png" alt="a map"/><qti-associable-hotspot identifier="P" shape="circle" coords="1,1,1" match-max="1" hotspot-label="the park"/></qti-graphic-associate-interaction>',
+              '<qti-graphic-associate-interaction response-identifier="RESPONSE" max-associations="1"><img src="m.png" alt="a map of the town"/><qti-associable-hotspot identifier="P" shape="circle" coords="1,1,1" match-max="1" hotspot-label="the park"/></qti-graphic-associate-interaction>',
             english,
             "",
           ),
@@ -901,7 +1035,7 @@ describe("saidOf", () => {
             "cat",
             "cats",
             "I like __ best.",
-            "a map",
+            "a map of the town",
             "the park",
           ],
         );
@@ -1295,7 +1429,7 @@ describe("saidOf", () => {
 });
 
 describe("isPlaceholder", () => {
-  it("names every WCAG F30 placeholder in every frame a tool writes it in, and no real alternative", () => {
+  it("names every WCAG F30 placeholder and picture word followed by nothing but labels, stubs and (a generic one) places, “for” and anything among them, whatever its labels' forms and its separators, and no real alternative: a qualified type alone or with its place, a kind word with its place, a picture word with “of” and what it shows", () => {
     const words = [
       "image",
       "picture",
@@ -1305,10 +1439,15 @@ describe("isPlaceholder", () => {
       "illustration",
       "icon",
       "spacer",
+      "graph",
+      "chart",
+      "table",
+      "diagram",
+      "map",
     ];
     const framed = ["", "a ", "the "].flatMap((article) =>
       words.flatMap((word) =>
-        ["", " 1", " for this question", "."].flatMap((after) => [
+        ["", " 1", "."].flatMap((after) => [
           `${article}${word}${after}`,
           `${article}${word}${after}`.charAt(0).toUpperCase() +
             `${article}${word}${after}`.slice(1),
@@ -1316,6 +1455,16 @@ describe("isPlaceholder", () => {
       ),
     );
     const leaks = [
+      "Icon for this question",
+      "Placeholder for this question",
+      "Alt text for this question",
+      "Description for the question",
+      "image1",
+      "Figure2b for choice A",
+      "Picture of option B",
+      "Image of an item",
+      "Picture of answer choices",
+      "Image for step 2",
       "alt text",
       "untitled",
       "undefined",
@@ -1325,16 +1474,175 @@ describe("isPlaceholder", () => {
       "0001",
       "img_3",
     ];
-    const real = words.flatMap((word) => [`${word} of a dog`, `a red ${word} frame`]);
+    const kinds = ["coordinate", "fraction", "place value", "tape", "scatter", "box"].flatMap(
+      (first) => ["grid", "model", "diagram", "plot", "strips"].map((last) => `${first} ${last}`),
+    );
+    const shapes = ["triangle", "rectangle", "isosceles trapezoid", "analog clock", "protractor"];
+    const specific = [
+      ...kinds,
+      ...shapes,
+      "line graph",
+      "table",
+      "map",
+      "bar chart",
+      "number line",
+    ];
+    const generic = [
+      "image",
+      "picture",
+      "figure",
+      "graphic",
+      "photo",
+      "drawing",
+      "graph",
+      "diagram",
+      "chart",
+    ].flatMap((word) => [word, `${word}s`, `an ${word}`, `the ${word}s`]);
+    const abbreviated = ["fig", "Fig.", "pic", "img", "Imgs"];
+    const labels = ["1", "2", "10", "1a", "10b", "A1", "A", "C", "ii", "XIV", "one", "twenty"];
+    const nouns = [
+      "choice",
+      "answer choice",
+      "question",
+      "item",
+      "Part",
+      "page",
+      "exercise",
+      "problem",
+      "figure",
+      "example",
+    ];
+    const places = [
+      "for this question",
+      "for this item",
+      "for the passage",
+      "in the passage",
+      "of the passage",
+      ...nouns.flatMap((noun) =>
+        ["", "for ", "of ", "in ", "on ", "for the ", "in this "].flatMap((lead) => [
+          `${lead}${noun}`,
+          ...labels.map((label) => `${lead}${noun} ${label}`),
+        ]),
+      ),
+    ];
+    const stubs = [
+      "placeholder",
+      "here",
+      "TBD",
+      "to be added",
+      "goes here",
+      "missing",
+      "insert description here",
+    ];
+    const placed = (word: string): readonly string[] =>
+      places.flatMap((place) => [
+        `${word} ${place}`,
+        `${word.charAt(0).toUpperCase()}${word.slice(1)} ${place}.`,
+      ]);
+    const labelled = (word: string): readonly string[] =>
+      labels.flatMap((label) => [
+        `${word} ${label}`,
+        `${word} ${label} for this question`,
+        `${word} ${label} for choice A`,
+        `${word} ${label} of 3`,
+        `${word} ${label} and ${label}`,
+        `${word} ${label} placeholder`,
+      ]);
+    const glued = (word: string): readonly string[] =>
+      ["1", "2", "10", "1a", "10b"].flatMap((label) => [
+        `${word}${label}`,
+        `${word}${label} for this question`,
+      ]);
+    const stubbed = (word: string): readonly string[] => [
+      ...stubs.flatMap((stub) => [`${word} ${stub}`, `${word} 1a ${stub}`, `${word}: ${stub}`]),
+      `Insert ${word} here`,
+      `insert ${word.toLowerCase()} here`,
+    ];
+    const separators = [",", ";", " –", " -", " /", ":", " (", " ["];
+    const punctuated = (word: string): readonly string[] => [
+      ...separators.map((separator) => `${word}${separator} for this question`),
+      `[${word}] for choice 2`,
+      `${word} (choice B)`,
+      `${word} #1`,
+      `${word}, choice B`,
+      `${word} 1-A for this question`,
+      `${word} of choice B`,
+    ];
+    const purposed = [
+      "graph for y = 2x + 1",
+      "image for choice B, a cat",
+      "Figure for Exercise 3",
+      "Illustration for the story",
+      "Drawing for the poem",
+      "Image 2 for the poem",
+      "Figure ii for this question",
+      "Image one for this question",
+    ];
+    const contents = [
+      "a dog",
+      "y = x",
+      "y = x + 1",
+      "y = -x",
+      "x = 3",
+      "y = 3",
+      "y = 2x + 1",
+      "f(x)",
+      "y = x²",
+      "x and y",
+      "π",
+      "½",
+      "3",
+      "3 apples",
+      "the story's hero",
+    ];
+    const described = [
+      ...[...generic, ...abbreviated].flatMap((word) =>
+        contents.map((content) => `${word} of ${content}`),
+      ),
+      "image showing 3 apples",
+      "figure skater on ice",
+      "Picture B shows a cat",
+      "Picture one shows a cat",
+      "Image here shows a dog",
+      "Table 2: Data",
+      "Graph: y = x",
+      "Figure 1: A right triangle",
+      "Image of café",
+      "Photo of Zoë",
+    ];
+    const real = [
+      ...words.flatMap((word) => [`${word} of a dog`, `a red ${word} frame`]),
+      ...specific.flatMap(placed),
+      ...kinds,
+      ...shapes,
+      "line graph",
+      "bar chart",
+      "number line",
+      ...described,
+    ];
     const numerals = ["", "7", "1/2", "2001", "10-5", "3.5"];
 
     assert.deepStrictEqual(
-      [...framed, ...leaks].filter((alt) => !isPlaceholder(alt)),
-      [],
-    );
-    assert.deepStrictEqual(
-      [...real, ...numerals].filter((alt) => isPlaceholder(alt)),
-      [],
+      [
+        [
+          ...framed,
+          ...leaks,
+          ...[...generic, ...abbreviated].flatMap((word) => [
+            ...placed(word),
+            ...punctuated(word),
+            ...labelled(word),
+            ...glued(word),
+            ...stubbed(word),
+          ]),
+          ...["table", "Tables", "map"].flatMap((word) => [
+            ...labels.map((label) => `${word} ${label}`),
+            ...stubbed(word),
+          ]),
+          ...purposed,
+        ].filter((alt) => !isPlaceholder(alt)),
+        [...real, ...numerals].filter((alt) => isPlaceholder(alt)),
+      ],
+      [[], []],
     );
   });
 });
@@ -1364,7 +1672,7 @@ describe("voiced", () => {
 
         const keys = said.sentences.map((sentence) => sentence.key);
         for (const sentence of said.sentences) {
-          const reading = read(sentence.text);
+          const reading = read(sentence.spoken);
           assert.isTrue(reading.ok && speechKey(reading.script) === sentence.key);
         }
         const [first, , last] = keys;

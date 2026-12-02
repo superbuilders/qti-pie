@@ -71,7 +71,7 @@ import {
   promptKey,
 } from "#plate/read-aloud/placement.ts";
 import type { Seat } from "#plate/read-aloud/placement.ts";
-import { read } from "#plate/speech/read.ts";
+import { namesUnit, read } from "#plate/speech/read.ts";
 import { writtenTag } from "#plate/ui/item/html.ts";
 import { positionOf, standingBelow } from "#plate/ui/item/reach.ts";
 import type { Standing } from "#plate/ui/item/reach.ts";
@@ -79,8 +79,10 @@ import type { Standing } from "#plate/ui/item/reach.ts";
 /**
  * A part the page says: its element's path (the path `walk` gives, `#plate/document/source.ts`),
  * the run's place among its element's children where the part is a run (0 for a part that is its
- * element's whole content), its text as shown, and its language as written, none where no
- * `xml:lang` reaches it, and its element's `identifier` where the part is its element's whole
+ * element's whole content), its text as shown, the text a voice reads (`spoken`: the text as shown
+ * with its paragraph numbers written as a list's, {@link paragraphsWritten}), and its language as
+ * written, none where no `xml:lang` reaches it, and its element's `identifier` where the part is
+ * its element's whole
  * content and the element writes one (a choice's, a hotspot's), none for a run. `end` is the place
  * after the part's last child among its element's children, so a part is exactly the children
  * from `run` to before `end` (all of them for a part that is its element's whole content). `host`
@@ -99,6 +101,12 @@ export interface SaidPart {
   readonly lang: string | undefined;
   readonly path: string;
   readonly run: number;
+  /**
+   * The text `read` is given for the part: its text as shown, each paragraph number of its
+   * document written as a list's ("4Later we" "4. Later we", {@link paragraphsWritten}); the one
+   * text every reader of the part's words reads, so the QC level and the voicing job hear alike.
+   */
+  readonly spoken: string;
   readonly text: string;
 }
 
@@ -499,7 +507,10 @@ interface Gathered {
    * The document's root, from which a part's host is found by its path ({@link hostOf}).
    */
   readonly root: SourceElement;
-  readonly parts: SaidPart[];
+  /**
+   * The parts found so far, their spoken text written once all are found ({@link saidOf}).
+   */
+  readonly parts: Omit<SaidPart, "spoken">[];
   readonly scripts: {
     readonly name: "sub" | "sup";
     readonly path: string;
@@ -620,9 +631,305 @@ const placeholderWords: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The generic picture words of CONTRACT 50(2) (its 10:41Z note), each one or many, with the
+ * abbreviations an alt writes them with ("Fig. 1", "Pic 2", "Img"): alone they name that a picture
+ * stands and nothing it shows. One followed by nothing but its place ({@link isPlaceOnly}) is a
+ * placeholder; one followed by content ("Image of a dog", "Graph of y = x") is a description, an
+ * alternative. The list is closed.
+ */
+const genericWords: ReadonlySet<string> = new Set([
+  "image",
+  "img",
+  "picture",
+  "pic",
+  "photo",
+  "photograph",
+  "graphic",
+  "figure",
+  "fig",
+  "illustration",
+  "drawing",
+  "graph",
+  "diagram",
+  "chart",
+]);
+
+/**
+ * The kind words of CONTRACT 50(2) (its 10:41Z note), each one or many: a "Table" or a "Map" alone,
+ * with its labels or with a stub ("Table 1", "Table placeholder") is a placeholder; with a place
+ * ("Table for choice C") or content ("Map of Europe") it is an alternative. A qualified type ("Line
+ * graph", "Number line") is never a picture word. The list is closed.
+ */
+const kindWords: ReadonlySet<string> = new Set(["table", "map"]);
+
+/**
+ * The nouns a picture's place is written with ("choice B", "question 3", "page 2", "the passage",
+ * "option B", "step 2"), "answer" as in "answer choice" among them, each one or many ("answer
+ * choices").
+ */
+const placeNouns: ReadonlySet<string> = new Set([
+  "choice",
+  "answer",
+  "question",
+  "item",
+  "part",
+  "page",
+  "exercise",
+  "problem",
+  "passage",
+  "figure",
+  "example",
+  "option",
+  "step",
+]);
+
+/**
+ * The prepositions a place may follow ("of choice B", "in choice B", "on page 3"); "for" is no
+ * such word, for it names a purpose: after it anything is the place.
+ */
+const placePrepositions: ReadonlySet<string> = new Set(["of", "in", "on"]);
+
+/**
+ * The words a place noun may follow ("for this question", "in the passage", "of an item").
+ */
+const placeDeterminers: ReadonlySet<string> = new Set(["the", "this", "a", "an"]);
+
+/**
+ * The one-word stubs an authoring tool writes where an alt is to come ("Image placeholder", "Image
+ * here", "Image TBD", "Image missing").
+ */
+const stubWords: ReadonlySet<string> = new Set(["placeholder", "here", "tbd", "missing"]);
+
+/**
+ * The stubs of several words ("Image to be added", "Image goes here"); "insert … here" is one too
+ * ({@link stubEnds}).
+ */
+const stubPhrases: readonly (readonly string[])[] = [
+  ["to", "be", "added"],
+  ["goes", "here"],
+];
+
+/**
+ * A label of a picture or its place written with digits or letters: a digit run with a letter
+ * after it or not ("1", "10", "1a", "10b"), a letter with digits after it ("A1") or a single letter
+ * ("B").
+ */
+const writtenLabel = regex("^(?:[0-9]+[a-z]?|[a-z][0-9]*)$", "u");
+
+/**
+ * A label written with digits, a letter after them or not ("3", "10b"): the only label "of" may
+ * join to one before it ("1 of 3").
+ */
+const digitLabel = regex("^[0-9]+[a-z]?$", "u");
+
+/**
+ * A label written as a Roman numeral from i to xx ("ii", "XIV"), in lower case.
+ */
+const romanLabel = regex("^(?:x?(?:ix|iv|v?i{0,3})|xx)$", "u");
+
+/**
+ * The labels written as a number's word ("Image one"), one to twenty.
+ */
+const wordLabels: ReadonlySet<string> = new Set([
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
+  "eleven",
+  "twelve",
+  "thirteen",
+  "fourteen",
+  "fifteen",
+  "sixteen",
+  "seventeen",
+  "eighteen",
+  "nineteen",
+  "twenty",
+]);
+
+/**
+ * A run of characters that are neither letters, their marks, digits nor mathematical symbols, in
+ * any script, every separator an alt may write ("Image, for", "Image – for", "[Image] for", "Image
+ * / for", "Fig. 1"), collapsed to one space before an alt is matched against the place grammar. A
+ * letter or a digit outside ASCII ("π", "½", "²") and a mathematical symbol ("=", "+") are
+ * content, never a separator ("Graph: y = x" is a description).
+ */
+const separators = regex("[^\\p{L}\\p{M}\\p{N}\\p{Sm}]+", "gu");
+
+/**
+ * Tell whether a word is a label ({@link writtenLabel}, {@link romanLabel}, {@link wordLabels}).
+ *
+ * @param token The word, in lower case.
+ * @returns Whether it is.
+ */
+const isLabel = (token: string | undefined): boolean =>
+  token !== undefined &&
+  token !== "" &&
+  (writtenLabel.test(token) || romanLabel.test(token) || wordLabels.has(token));
+
+/**
+ * Give where a run of labels may end that starts at a word: after each label, one joined to the
+ * next by "and" ("2 and 3", "A and B") or by "of" before digits ({@link digitLabel}: "1 of 3"),
+ * none where no label starts there.
+ *
+ * @param tokens The alt's words.
+ * @param from The word's place.
+ * @returns The places the run may end before.
+ */
+const labelEnds = (tokens: readonly string[], from: number): readonly number[] => {
+  if (!isLabel(tokens[from])) {
+    return [];
+  }
+
+  const [joiner, next] = [tokens[from + 1], tokens[from + 2]];
+  const joined =
+    joiner === "and" || (joiner === "of" && digitLabel.test(next ?? ""))
+      ? labelEnds(tokens, from + 2)
+      : [];
+
+  return [from + 1, ...joined];
+};
+
+/**
+ * Give where a stub may end that starts at a word: a stub's word ({@link stubWords}), its phrase
+ * ({@link stubPhrases}), or "insert" and anything up to a "here".
+ *
+ * @param tokens The alt's words.
+ * @param from The word's place.
+ * @returns The places the stub may end before.
+ */
+const stubEnds = (tokens: readonly string[], from: number): readonly number[] => {
+  const token = tokens[from] ?? "";
+  const phrases = stubPhrases.flatMap((phrase) =>
+    phrase.every((word, at) => tokens[from + at] === word) ? [from + phrase.length] : [],
+  );
+  const inserted =
+    token === "insert"
+      ? tokens.flatMap((word, at) => (at > from && word === "here" ? [at + 1] : []))
+      : [];
+
+  return [...(stubWords.has(token) ? [from + 1] : []), ...phrases, ...inserted];
+};
+
+/**
+ * Give where a place may end that starts at a word: "for" and anything after it (a purpose, never
+ * content: "for choice A", "for the poem"); or a preposition ({@link placePrepositions}) or none,
+ * a determiner ({@link placeDeterminers}) or none, a place noun ({@link placeNouns}, "answer
+ * choice" as one) and its labels or none ("of choice B", "on page 3", "in the passage", "choice
+ * B").
+ *
+ * @param tokens The alt's words.
+ * @param from The word's place.
+ * @returns The places the place may end before.
+ */
+const placeEnds = (tokens: readonly string[], from: number): readonly number[] => {
+  if (tokens[from] === "for") {
+    return [tokens.length];
+  }
+
+  const afterPreposition = placePrepositions.has(tokens[from] ?? "") ? from + 1 : from;
+  const noun = placeDeterminers.has(tokens[afterPreposition] ?? "")
+    ? afterPreposition + 1
+    : afterPreposition;
+  if (!placeNouns.has(oneOf(tokens[noun] ?? ""))) {
+    return [];
+  }
+
+  const after =
+    tokens[noun] === "answer" && oneOf(tokens[noun + 1] ?? "") === "choice" ? noun + 2 : noun + 1;
+
+  return [after, ...labelEnds(tokens, after)];
+};
+
+/**
+ * Tell whether an alt's words from a place on are nothing but a sequence of labels, stubs and, for
+ * a generic picture word, places: the one place grammar of CONTRACT 50(2) (its 10:41Z note), so a
+ * picture word with nothing after it but where it stands or that it is to come is a placeholder.
+ *
+ * @param tokens The alt's words.
+ * @param from The place after the picture word.
+ * @param generic Whether the word is generic ({@link genericWords}), places allowed after it.
+ * @returns Whether they are.
+ */
+const isPlaceOnly = (tokens: readonly string[], from: number, generic: boolean): boolean =>
+  from === tokens.length ||
+  [
+    ...labelEnds(tokens, from),
+    ...stubEnds(tokens, from),
+    ...(generic ? placeEnds(tokens, from) : []),
+  ].some((end) => isPlaceOnly(tokens, end, generic));
+
+/**
+ * A word with a label glued after it ("image1", "Figure2b", "choice3"): its letters, then its
+ * digits and a letter after them or not.
+ */
+const gluedLabel = regex("^(?<head>\\p{L}+?)(?<label>[0-9]+[a-z]?)$", "u");
+
+/**
+ * Tell whether a word is one a label may be glued to: a picture word, a kind word or a place noun.
+ *
+ * @param word The word in its one form.
+ * @returns Whether it is.
+ */
+const isNamingWord = (word: string): boolean =>
+  genericWords.has(word) || kindWords.has(word) || placeNouns.has(word);
+
+/**
+ * The words an alt may open with before its picture word: an article, or "insert" ("Insert image
+ * here").
+ */
+const openers: ReadonlySet<string> = new Set(["a", "an", "the", "insert"]);
+
+/**
+ * Give a picture word's one form, its plural's "s" dropped ("figures" "figure").
+ *
+ * @param word The word.
+ * @returns Its one form.
+ */
+const oneOf = (word: string): string => (word.endsWith("s") ? word.slice(0, -1) : word);
+
+/**
+ * Tell whether an alt is a picture word and no alternative (CONTRACT 50(2), its 10:41Z note): its
+ * letters and digits alone, every separator one space ({@link separators}), a label glued to a
+ * word parted from it ({@link gluedLabel}: "image1" "image 1"), an opener first or
+ * not ({@link openers}), a generic picture word ({@link genericWords}) or a kind word
+ * ({@link kindWords}), followed by nothing but its place ({@link isPlaceOnly}). "For" names a
+ * purpose, so after a generic word "for" and anything is a place ("Figure ii for this question",
+ * "Graph for y = 2x + 1"); "of" names content, so with anything but a place noun after it the alt
+ * is a description ("Graph of y = x", "Image of π").
+ *
+ * @param text The alt in lower case.
+ * @returns Whether it is.
+ */
+const isPictureWord = (text: string): boolean => {
+  const words = text
+    .replaceAll(separators, " ")
+    .trim()
+    .split(" ")
+    .flatMap((token) => {
+      const [, head, label] = gluedLabel.exec(token) ?? [];
+      const named = head !== undefined && (isNamingWord(oneOf(head)) || isNamingWord(head));
+
+      return named && label !== undefined ? [head, label] : [token];
+    });
+  const start = openers.has(words[0] ?? "") ? (openers.has(words[1] ?? "") ? 2 : 1) : 0;
+  const word = oneOf(words[start] ?? "");
+  const generic = genericWords.has(word);
+
+  return (generic || kindWords.has(word)) && isPlaceOnly(words, start + 1, generic);
+};
+
+/**
  * What an authoring tool writes around a placeholder word: brackets or parentheses around it, an
  * article before it, a number, "for this question", "placeholder", a colon or a closing period
- * after it.
+ * after it. These and {@link placeholderWords} are main's, kept whole, so every alt main named a
+ * placeholder stays one; {@link isPictureWord} only adds to them.
  */
 const placeholderFrame = [
   regex("^[\\[(]\\s*", "u"),
@@ -655,8 +962,10 @@ const programmingReference = [regex("^0[0-9]+$", "u"), regex("^[a-z]+_[0-9a-z_]+
 /**
  * Whether an image's `alt` is no text alternative but a placeholder, a programming reference or a
  * file name (WCAG 2.2 failure F30: "filenames ... such as 'Oct.jpg'", programming references such
- * as "picture 1" and "0001"). An empty `alt` is none of these: it marks a decorative image, said as
- * nothing.
+ * as "picture 1" and "0001"). Per CONTRACT 50(2) (its 10:41Z note), a picture word with nothing but
+ * its place after it is one ({@link isPictureWord}); a qualified type, alone or with its place, and
+ * a picture word with what it shows are alternatives. An empty `alt` is none of these: it marks a
+ * decorative image, said as nothing.
  *
  * @param alt The `alt` as written.
  * @returns Whether it is one.
@@ -668,10 +977,11 @@ export const isPlaceholder = (alt: string): boolean => {
   }
 
   const bare = placeholderFrame.reduce((rest, frame) => rest.replace(frame, ""), text);
-  const word = !text.includes(" ") || placeholderWords.has(bare);
+  const picture = isPictureWord(text) || placeholderWords.has(bare);
+  const word = !text.includes(" ") || picture;
 
   return (
-    placeholderWords.has(bare) ||
+    picture ||
     (word && (imageExtension.test(text) || pathSeparator.test(text))) ||
     programmingReference.some((reference) => reference.test(text))
   );
@@ -1328,7 +1638,7 @@ const runTextOf = (
  */
 const addPart = (
   gathered: Gathered,
-  part: Omit<SaidPart, "host">,
+  part: Omit<SaidPart, "host" | "spoken">,
   lead: Option.Option<string>,
 ): void => {
   const text = collapsed(
@@ -2311,9 +2621,158 @@ const gatherRoots = (
 };
 
 /**
- * The parts a document says, in document order, and the findings that keep any from being said.
- * An item's, a stimulus's and a test's alike: the parts of its body, its modal feedback, its
- * stimulus body, and its own and its parts' rubric blocks for the candidate.
+ * The steps of a part's path that hold running text a paragraph's number may open: a body (an
+ * item's, a stimulus's) and the blocks of running text inside it. A part inside any other element
+ * (a choice, a prompt, an interaction, a table's cell, a label) holds no paragraph's number.
+ */
+const runningSteps: ReadonlySet<string> = new Set([
+  "qti-assessment-item",
+  "qti-assessment-stimulus",
+  "qti-item-body",
+  "qti-stimulus-body",
+  "div",
+  "p",
+  "li",
+  "ol",
+  "ul",
+  "section",
+  "article",
+  "blockquote",
+]);
+
+/**
+ * A step's element name, its index aside ("p[3]" "p").
+ */
+const stepIndex = regex("\\[[0-9]+\\]$", "u");
+
+/**
+ * Tell whether a part is running text a paragraph's number may open ({@link runningSteps}): a
+ * block of a body's, its every step one.
+ *
+ * @param part The part.
+ * @returns Whether it is.
+ */
+const isRunning = (part: Omit<SaidPart, "spoken">): boolean =>
+  part.path.split("/").every((step) => runningSteps.has(step.replace(stepIndex, "")));
+
+/**
+ * A number that may number a paragraph: at a part's start, or after a sentence's end (a stop after
+ * a letter or a closing mark, never a digit, so no decimal's point; a closing quotation mark after
+ * it or not) and white space (a no-break space among it), an opening quotation mark before its
+ * word or not; its word written against it or set apart: a capital and two lower-case letters or
+ * more, a contraction's ending after them or not ("That’s"), or one of the closed list of English
+ * words of two letters a sentence opens with (It, If, By, In, On, At, As, We, He, My, So, No, Do,
+ * Go, Oh, Up, Us, An, Or, To, Be, Me), then white space (a comma or another mark and a closing
+ * quotation mark before it or not) and a word
+ * ("4Later we", "4 Later, we", "6We ran"); the pronoun, a contraction's ending or not, and white
+ * space and a word in lower case ("8I swam", "8I’ll go"); or "A" or "In" set apart and white
+ * space and a word in lower case of two letters or more ("5 A kite"). A capital and one other
+ * letter outside the list ("2Kx", "5Hz") is no word. The word is told no unit's by
+ * {@link isParagraphWord}.
+ */
+const paragraphCandidate = regex.as<
+  string,
+  { names: { lead: string; number: string; gap: string; word: string } }
+>(
+  "(?<lead>^|(?<=[A-Za-z)\\]”’\"'])[.?!][”’\"']?\\s+)(?<number>[0-9]{1,3})(?<gap>\\s*)(?<word>[“‘\"']?(?:(?:[A-Z][a-z]{2,}(?:['’][a-z]+)?|It|If|By|In|On|At|As|We|He|My|So|No|Do|Go|Oh|Up|Us|An|Or|To|Be|Me)(?=[,!?;:]?[”’\"']?\\s+[A-Za-z])|I(?:['’][a-z]+)?(?=\\s+[a-z]))|(?<=[0-9]\\s+)(?:A|In)(?=\\s+[a-z]{2}))",
+  "gu",
+);
+
+/**
+ * An opening quotation mark before a paragraph's first word.
+ */
+const openingQuote = regex("^[“‘\"']", "u");
+
+/**
+ * Tell whether a candidate's word is a paragraph's first word: no unit's in any case ("12 Feet",
+ * "4Hours", {@link namesUnit}), but a short word a sentence opens with ({@link SHORT_OPENERS}).
+ *
+ * @param word The word, an opening quotation mark before it or not.
+ * @returns Whether it is.
+ */
+const isParagraphWord = (word: string): boolean => {
+  const bare = word.replace(openingQuote, "");
+
+  return SHORT_OPENERS.has(bare) || !namesUnit(bare);
+};
+
+/**
+ * The word a paragraph opens with that a unit's letters spell in another case ("In", "in" the
+ * inches'), a paragraph's word all the same: written so, a capital first, it is no unit.
+ */
+const SHORT_OPENERS: ReadonlySet<string> = new Set(["In"]);
+
+/**
+ * Give a part's paragraph-number candidates ({@link paragraphCandidate}, {@link isParagraphWord}),
+ * none where the part is no running text ({@link isRunning}).
+ *
+ * @param part The part.
+ * @returns The candidates' numbers.
+ */
+const candidatesOf = (part: Omit<SaidPart, "spoken">): readonly number[] =>
+  isRunning(part)
+    ? [...part.text.matchAll(paragraphCandidate)].flatMap((match) =>
+        isParagraphWord(match.groups?.["word"] ?? "") ? [Number(match.groups?.["number"])] : [],
+      )
+    : [];
+
+/**
+ * The step a poem numbers its lines by, every fifth line ("30 …", "35 …"): where every candidate of
+ * a document is a multiple of it, a neighbour that far counts as evidence too.
+ */
+const LINE_STEP = 5;
+
+/**
+ * Give the numbers a document numbers its paragraphs with: each candidate of its parts
+ * ({@link candidatesOf}) that stands in a run of three consecutive candidates of the same document
+ * ("3Later …", "4Then …", "5Once …"), or of three five apart where every candidate is a multiple of
+ * five, a poem's line numbers ({@link LINE_STEP}: "30 …", "35 I sang", "40 …"). A lone candidate,
+ * or two ("4Boys ran." beside "5Girls sat.", two currents "5 A" and "6 A"), is no evidence a
+ * document numbers its paragraphs. The risk left: three or more paragraphs of running text that
+ * each open with a count glued to its capitalized noun ("1Cup …", "2Cups …", "3Eggs …").
+ *
+ * @param parts The document's parts.
+ * @returns The numbers.
+ */
+const paragraphNumbersOf = (parts: readonly Omit<SaidPart, "spoken">[]): ReadonlySet<number> => {
+  const candidates = new Set(parts.flatMap(candidatesOf));
+  const step = [...candidates].every((n) => n % LINE_STEP === 0) ? LINE_STEP : 1;
+  const run = (n: number, by: number): boolean =>
+    [n - by, n, n + by].every((each) => candidates.has(each)) ||
+    [n - 2 * by, n - by].every((each) => candidates.has(each)) ||
+    [n + by, n + 2 * by].every((each) => candidates.has(each));
+
+  return new Set([...candidates].filter((n) => run(n, 1) || run(n, step)));
+};
+
+/**
+ * Give a part's spoken text: its text as shown, each paragraph number of its document
+ * ({@link paragraphNumbersOf}) written as a list's, its number and a stop before its first word
+ * ("3Later" "3. Later", "1 A kite" "1. A kite"), the form `read` says as a number ending its
+ * sentence ("Three. Later"); every other number as written, and every number of a part that is no
+ * running text ({@link isRunning}).
+ *
+ * @param part The part.
+ * @param numbers The document's paragraph numbers.
+ * @returns The text.
+ */
+const paragraphsWritten = (part: Omit<SaidPart, "spoken">, numbers: ReadonlySet<number>): string =>
+  isRunning(part)
+    ? part.text.replaceAll(
+        paragraphCandidate,
+        (whole: string, lead: string, number: string, _gap: string, word: string) =>
+          numbers.has(Number(number)) && isParagraphWord(word)
+            ? `${lead}${number}. ${word}`
+            : whole,
+      )
+    : part.text;
+
+/**
+ * The parts a document says, in document order, and the findings that keep any from being said. An
+ * item's, a stimulus's and a test's alike: the parts of its body, its modal feedback, its stimulus
+ * body, and its own and its parts' rubric blocks for the candidate. Each part's spoken text writes
+ * a paragraph's number a part of running text opens with, or a sentence of it opens with, as a
+ * list's where the document numbers a neighbouring paragraph too ({@link paragraphsWritten}).
  *
  * @param document The document's source.
  * @returns Its said parts and findings.
@@ -2332,5 +2791,10 @@ export const saidOf = (document: SourceDocument): Said => {
     gatherRoots(root, stepName(root), langOf(root), gathered);
   }
 
-  return gathered;
+  const numbers = paragraphNumbersOf(gathered.parts);
+
+  return {
+    findings: gathered.findings,
+    parts: gathered.parts.map((part) => ({ ...part, spoken: paragraphsWritten(part, numbers) })),
+  };
 };

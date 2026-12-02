@@ -215,6 +215,8 @@ const ENGLISH_ORDINALS: ReadonlyMap<string, string> = new Map([
   ["four", "fourth"],
   ["fourteen", "fourteenth"],
   ["hundred", "hundredth"],
+  ["million", "millionth"],
+  ["billion", "billionth"],
   ["nine", "ninth"],
   ["nineteen", "nineteenth"],
   ["ninety", "ninetieth"],
@@ -244,7 +246,7 @@ const WORD_BREAK = regex("(?<=[ \\-])", "u");
  * Give an ordinal's words by English's rule, apart from the code: the cardinal's words (held by the
  * number box) with the last made its English ordinal.
  *
- * @param n A whole number from 1 to 999,999.
+ * @param n A whole number from 1 to 999,999, or a power of ten below a trillion.
  * @returns Its ordinal's words.
  */
 const englishOrdinal = (n: number): string => {
@@ -255,10 +257,16 @@ const englishOrdinal = (n: number): string => {
 };
 
 /**
- * The situations of the fraction box: one part, several, halves, and a denominator with no part
- * the reading names.
+ * The situations of the fraction box: one part, several, halves, a whole said "over one", and a
+ * denominator with no part the reading names.
  */
-const fractionSituations = ["one part", "several parts", "halves", "no part named"] as const;
+const fractionSituations = [
+  "one part",
+  "several parts",
+  "halves",
+  "over one",
+  "no part named",
+] as const;
 
 /**
  * A {@link fractionSituations} member.
@@ -273,6 +281,10 @@ type FractionSituation = (typeof fractionSituations)[number];
  * @returns Its situation.
  */
 const fractionSituationOf = (numerator: number, denominator: number): FractionSituation => {
+  if (denominator === 1) {
+    return "over one";
+  }
+
   if (denominator === 2) {
     return "halves";
   }
@@ -294,18 +306,60 @@ interface FractionCase {
 }
 
 /**
+ * The powers of ten above a thousand the fraction box draws, to the largest below a trillion.
+ */
+const POWERS = Array.from({ length: 8 }, (_, k) => 10 ** (k + 4));
+
+/**
  * Draw a case of the fraction box: each of {@link NUMERATORS} over every denominator from 0 to
- * 1,001.
+ * 1,001 and over each of {@link POWERS}.
  */
 const fractionCase: Gen<FractionCase> = (source) => ({
-  denominator: source.draw(int(0, 1001)),
+  denominator: source.draw(
+    element([0, ...Array.from({ length: 1001 }, (_, d) => d + 1), ...POWERS]),
+  ),
   numerator: source.draw(element(NUMERATORS)),
 });
 
 /**
  * How many cases {@link fractionCase} draws.
  */
-const FRACTION_CASES = NUMERATORS.length * 1002;
+const FRACTION_CASES = NUMERATORS.length * (1002 + POWERS.length);
+
+/**
+ * Give the power of ten a denominator is, by its digits apart from the code.
+ *
+ * @param denominator The denominator.
+ * @returns How many zeros follow its one, or none where it is no power of ten.
+ */
+const powerOf = (denominator: number): number | undefined => {
+  const written = `${denominator}`;
+
+  return written === `1${"0".repeat(written.length - 1)}` ? written.length - 1 : undefined;
+};
+
+/**
+ * Tell whether a fraction names no part the reading says, the rule written apart: a denominator of
+ * 0; above a hundred, any but a power of ten from a thousand whose part's words start with no
+ * "hundred" (10⁵, 10⁸, 10¹¹ sound as a numerator's hundred); a part "ten-…" (10⁴, 10⁷, 10¹⁰)
+ * after a numerator of whole hundreds, which sounds as a numerator's ten.
+ *
+ * @param numerator The numerator.
+ * @param denominator The denominator.
+ * @returns Whether it does.
+ */
+const namesNoPart = (numerator: number, denominator: number): boolean => {
+  const power = powerOf(denominator);
+  if (denominator === 0) {
+    return true;
+  }
+
+  if (denominator <= 100) {
+    return false;
+  }
+
+  return power === undefined || power % 3 === 2 || (power % 3 === 1 && numerator % 100 === 0);
+};
 
 /**
  * The situations of the character box: a character the reading's alphabet holds, or one outside
@@ -326,13 +380,14 @@ const characterCase: Gen<string> = map(int(0x20, 0x24_ff), (code) => String.from
 /**
  * The characters a shown text may hold, the rule written apart: letters, digits, white space, the
  * blank's, the signs said, the grouping symbols and a stacked fraction's braces, the root, the
- * absolute value's bars, the segment's bar, the symbols said, primes and quotation marks, the
+ * absolute value's bars, the segment's bar, the symbols said (a copyright's and a trademark's
+ * among them), the arrow, primes and quotation marks, the
  * dashes, a bullet, an ellipsis and a zero-width space a voice pauses at, a sentence's marks, the
  * cent's and the dollar's signs, the fraction's slash, the superscript digits and minus, the
  * non-breaking hyphen, and the format characters (Unicode's Cf) that show nothing.
  */
 const ALPHABET = regex.as(
-  "^(?:[A-Za-z0-9_□☐▢+−×÷=<>≤≥≠–\\-()\\[\\]{}√|∣‾∠△π%°&′'’‘“”\"—•…\\u200b.,?!;:¢$\\/⁰¹²³⁴⁵⁶⁷⁸⁹⁻‑]|\\s|\\p{Cf})$",
+  "^(?:[A-Za-z0-9_□☐▢+−×÷=<>≤≥≠–\\-()\\[\\]{}√|∣‾∠△π%°&©®™→∼~′'’‘“”\"—•…\\u200b.,?!;:¢$\\/⁰¹²³⁴⁵⁶⁷⁸⁹⁻‑]|\\s|\\p{Cf})$",
   "u",
 );
 
@@ -418,6 +473,18 @@ const says = (text: string, script: string): void => {
  */
 const refuses = (text: string, character: string): void => {
   assert.deepStrictEqual(read(text), { character, ok: false, shown: text }, text);
+};
+
+/**
+ * Give what a voice hears for a text: its script, or "refused" and what its refusal names.
+ *
+ * @param text The text.
+ * @returns The script, or the refusal.
+ */
+const heard = (text: string): string => {
+  const said = read(text);
+
+  return said.ok ? said.script : `refused ${said.character}`;
 };
 
 describe("a number's words", () => {
@@ -532,7 +599,7 @@ describe("an ordinal", () => {
 
 describe("a fraction", () => {
   it.effect(
-    `is said as its numerator's words and its denominator's ordinal, plural unless the numerator is one, a denominator of 2 a half, and refused where its denominator names no part (0, 1, or above a hundred but a thousand): ${String(FRACTION_CASES)} cases`,
+    `is said as its numerator's words and its denominator's ordinal, plural unless the numerator is one, a denominator of 2 a half, of 1 "over one", a power of ten's part hyphenated, and refused where its denominator names no part (0, or above a hundred but a power of ten that sounds as no other number): ${String(FRACTION_CASES)} cases`,
     (ctx) =>
       Effect.andThen(
         boxHolds(fractionCase, FRACTION_CASES),
@@ -540,7 +607,7 @@ describe("a fraction", () => {
           ctx,
           exhaust(
             {
-              box: "the numerators 1, 2, 3, 11, 21, 100 and 999 over every denominator from 0 to 1,001",
+              box: "the numerators 1, 2, 3, 11, 21, 100 and 999 over every denominator from 0 to 1,001 and every power of ten from 10⁴ to 10¹¹",
               caseHang,
               concurrency: availableParallelism(),
               coverage: requiredInSpace<FractionSituation>(fractionSituations),
@@ -548,16 +615,24 @@ describe("a fraction", () => {
               literal: (drawn) => JSON.stringify(drawn),
               oracle: {
                 kind: "specification",
-                name: "English fractions: “three eighths”, “one half”, “three halves”, “three hundredths”, a round denominator's leading “one” unsaid; a denominator a voice may hear two ways (“3/120” as “300/20”) refused",
+                name: "English fractions: “three eighths”, “one half”, “three halves”, “three hundredths”, “three ten-thousandths”, “two over one”, a round denominator's leading “one” unsaid; a denominator a voice may hear two ways (“3/120” as “300/20”, “3/100000” as “300/1000”) refused",
               },
               suite: "plate/speech/read/fractions",
             },
             ({ denominator, numerator }, c) =>
               Effect.sync(() => {
                 const shown = `${numerator}/${denominator}`;
-                if (denominator < 2 || (denominator > 100 && denominator !== 1000)) {
+                if (namesNoPart(numerator, denominator)) {
                   c.note("no part named");
                   refuses(shown, shown);
+
+                  return;
+                }
+
+                const whole = saidWords(`${numerator}`);
+                if (denominator === 1) {
+                  c.note("over one");
+                  says(shown, `${whole.charAt(0).toUpperCase()}${whole.slice(1)} over one.`);
 
                   return;
                 }
@@ -565,11 +640,13 @@ describe("a fraction", () => {
                 const part =
                   denominator === 2
                     ? "half"
-                    : englishOrdinal(denominator).replace(regex("^one ", "u"), "");
+                    : englishOrdinal(denominator)
+                        .replace(regex("^one ", "u"), "")
+                        .replaceAll(" ", "-");
                 const parts = part === "half" ? "halves" : `${part}s`;
                 c.note(fractionSituationOf(numerator, denominator));
 
-                const words = `${saidWords(`${numerator}`)} ${numerator === 1 ? part : parts}`;
+                const words = `${whole} ${numerator === 1 ? part : parts}`;
                 says(shown, `${words.charAt(0).toUpperCase()}${words.slice(1)}.`);
               }),
           ),
@@ -1452,6 +1529,39 @@ describe("each rule family", () => {
     refuses("{3}/{4}", "{");
   });
 
+  it("says a small raised number glued before a root as a power only after a letter or a bracket, and refuses one after a digit or alone, a root's index there", () => {
+    const radicands = Array.from({ length: 8 }, (_, k) => k + 2);
+
+    assert.deepStrictEqual(
+      radicands.flatMap((n) => [
+        heard(`x² √${String(n)}`),
+        heard(`x³√${String(n)}`),
+        heard(`7ab²√(${String(n)}b)`),
+        heard(`(x + 1)²√${String(n)}`),
+        heard(`${String(n)}²√5`),
+        heard(`${String(n)}³√x`),
+        heard(`What is ${String(n)}⁴√16?`),
+        heard(`Find ²√${String(n)}.`),
+        heard(`⁵√(${String(n)}n)`),
+        heard(`${String(n)}⁵√(x)`),
+        heard(`¹²√${String(n)}`),
+      ]),
+      radicands.flatMap((n) => [
+        `X squared times the square root of ${saidWords(`${n}`)}.`,
+        `X cubed times the square root of ${saidWords(`${n}`)}.`,
+        `Seven A B squared times the square root of ${saidWords(`${n}`)} B.`,
+        `Open parenthesis, X plus one, close parenthesis, squared times the square root of ${saidWords(`${n}`)}.`,
+        "refused ²",
+        "refused ³",
+        "refused ⁴",
+        "refused ²",
+        "refused ⁵",
+        "refused ⁵",
+        "refused ¹",
+      ]),
+    );
+  });
+
   it("says lone letters, coefficients and points' names", () => {
     says("Let k be 5.", "Let K be five.");
     says("y = x + 3", "Y equals X plus three.");
@@ -1705,5 +1815,606 @@ describe("each rule family", () => {
     refuses(".", "");
     refuses("“”", "");
     refuses("?!", "");
+  });
+
+  it("says a word a direction shouts in capitals as the word in lower case reads", () => {
+    const words =
+      "NOT ALL BOTH EACH EVERY BEST LEAST MOST ONLY EXCEPT NEVER ALWAYS ONE TWO THREE FOUR FIVE SIX SEVEN EIGHT NINE TEN CORRECT INCORRECT".split(
+        " ",
+      );
+
+    assert.deepStrictEqual(
+      words.map((word) => heard(`Pick ${word} of these.`)),
+      words.map((word) => heard(`Pick ${word.toLowerCase()} of these.`)),
+    );
+  });
+
+  it("refuses every run of capitals no word list holds, with a vowel or none", () => {
+    const letters = "BCDFJMVXYAEIHZ".split("");
+    const pairs = letters.flatMap((first) => letters.map((second) => `${first}${second}`));
+    const triples = pairs.flatMap((pair) => letters.map((last) => `${pair}${last}`));
+    const runs = [...pairs, ...triples, ...pairs.map((run) => `${run}É`)];
+
+    assert.deepStrictEqual(
+      runs.map((run) => heard(`We saw the ${run} sign.`)),
+      runs.map((run) => `refused ${run}`),
+    );
+  });
+
+  it("says a word part a hyphen starts after “suffix” or “ending” as the part alone, and refuses the hyphen anywhere else", () => {
+    const parts = ["ship", "hood", "ward", "ish", "s", "y"];
+    const leads = ["suffix", "Suffix", "ending", "endings"];
+    const said = (part: string): string => (part.length === 1 ? part.toUpperCase() : part);
+    const words = parts.filter((part) => part.length > 1);
+
+    assert.deepStrictEqual(
+      [
+        ...leads.flatMap((lead) => parts.map((part) => heard(`The ${lead} -${part} counts.`))),
+        ...words.map((part) => heard(`Add -${part} here.`)),
+      ],
+      [
+        ...leads.flatMap((lead) => parts.map((part) => `The ${lead} ${said(part)} counts.`)),
+        ...words.map(() => "refused -"),
+      ],
+    );
+  });
+
+  it("says a file's name by its stem, “dot” and its extension's letters, and refuses any other shape", () => {
+    const stems = ["ka", "lo", "mi"].flatMap((first) =>
+      ["ven", "dor", "pel"].map((second) => `${first}${second}`),
+    );
+    const extensions = ["png", "jpg", "gif", "pdf", "txt"];
+    const names = stems.flatMap((stem) => extensions.map((extension) => ({ extension, stem })));
+
+    assert.deepStrictEqual(
+      [
+        ...names.map(({ extension, stem }) => heard(`Open ${stem}.${extension} now.`)),
+        ...stems.flatMap((stem) => [
+          heard(`Open my_${stem}.png now.`),
+          heard(`Open ${stem}.png's tab.`),
+          heard(`Open -${stem}.png now.`),
+          heard(`Open ${stem}.zzz now.`),
+          heard(`Open ${stem.slice(0, 2)}.png now.`),
+          heard(`Open ${stem.charAt(0)}${stem.slice(1).toUpperCase()}.png now.`),
+        ]),
+      ],
+      [
+        ...names.map(
+          ({ extension, stem }) =>
+            `Open ${stem} dot ${extension.toUpperCase().split("").join(" ")} now.`,
+        ),
+        ...stems.flatMap(() => [
+          "refused .",
+          "refused .",
+          "refused .",
+          "refused .",
+          "refused .",
+          "refused .",
+        ]),
+      ],
+    );
+  });
+
+  it("says a word holding Latin letters with diacritics as written, and refuses it in capitals or split", () => {
+    const words = ["é", "ü", "ñ", "ø", "å"].flatMap((letter) =>
+      ["b", "m", "t"].map((start) => `${start}${letter}rel`),
+    );
+
+    assert.deepStrictEqual(
+      [
+        ...words.map((word) => heard(`We said ${word} twice.`)),
+        ...words.map((word) => heard(`We said ${word.toUpperCase()} twice.`)),
+        ...words.map((word) => heard(`We said ${word.slice(0, 2)}​${word.slice(2)} twice.`)),
+      ],
+      [
+        ...words.map((word) => `We said ${word} twice.`),
+        ...words.map((word) => `refused ${word.toUpperCase()}`),
+        ...words.map(() => "refused ​"),
+      ],
+    );
+  });
+
+  it("says a copyright's sign once and its years as years, and leaves a trademark's mark unsaid", () => {
+    const years = Array.from({ length: 20 }, (_, k) => 1961 + k);
+    const year = (y: number): string => `nineteen ${saidWords(`${y % 100}`)}`;
+    const upper = (words: string): string => `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+
+    assert.deepStrictEqual(
+      years.flatMap((y) => [
+        heard(`© ${String(y)} by Acme.`),
+        heard(`Copyright © ${String(y)} Acme`),
+        heard(`© Copyright ${String(y)} Acme`),
+        heard(`© ${String(y)}–${String(y + 1)}`),
+        heard(`Copyright ${String(y)}`),
+        heard(`© ${String(y)}, ${String(y + 1)}, and ${String(y + 2)}`),
+        heard(`© ${String(y)} Copyright`),
+        heard(`© ${String(y)} ©`),
+        heard(`© ${String(y)} Copyright ${String(y + 1)}`),
+        heard(`© ${String(y)}—${String(y + 1)}; ${String(y + 2)}`),
+        heard(`Copyright © ${String(y % 10)}`),
+        heard(`© ${String(y)}, ${String(y % 100)}`),
+        heard(`© ${String(y)} (rev. ${String(y + 1)})`),
+        heard(`© ${String(y)} renewed ${String(y + 30)}`),
+        heard(`Zed® and Kel™ ${String(y)}`),
+        heard(`© ${String(y)} ${String((y % 9) + 1)}M Company`),
+        heard(`© ${String(y)} by Acme, Inc., and ${String(y + 1)}`),
+        heard(`© ${String(y)} Area ${String(y % 90)} Productions`),
+        heard(`© ${String(y)} Acme. ${String(y % 90)} apples are red.`),
+      ]),
+      years.flatMap((y) => [
+        `Copyright ${year(y)} by Acme.`,
+        `Copyright ${year(y)}, Acme.`,
+        `Copyright ${year(y)}, Acme.`,
+        `Copyright ${year(y)} to ${year(y + 1)}.`,
+        `Copyright ${saidWords(`${y}`)}.`,
+        `Copyright ${year(y)}, ${year(y + 1)}, and ${year(y + 2)}.`,
+        `Copyright ${year(y)}.`,
+        `Copyright ${year(y)}.`,
+        `Copyright ${year(y)}, ${year(y + 1)}.`,
+        `Copyright ${year(y)} to ${year(y + 1)}; ${year(y + 2)}.`,
+        `refused ${String(y % 10)}`,
+        "refused ,",
+        `refused ${String(y)}`,
+        `refused ${String(y + 30)}`,
+        `Zed and Kel ${saidWords(`${y}`)}.`,
+        `refused ${String((y % 9) + 1)}M`,
+        `refused ${String(y + 1)}`,
+        `refused ${String(y % 90)}`,
+        `Copyright ${year(y)}, Acme. ${upper(saidWords(`${y % 90}`))} apples are red.`,
+      ]),
+    );
+  });
+
+  it("refuses a hyphen glued between a number and a capital, or a lone small letter away from mathematics, a name's or a label's and no minus, a subtraction with nothing mathematical beside it refused too", () => {
+    const numbers = Array.from({ length: 9 }, (_, k) => k + 1);
+
+    assert.deepStrictEqual(
+      numbers.flatMap((n) => [
+        heard(`Which is NOT a ${String(n)}-D shape?`),
+        heard(`Which is NOT a K-${String(n)} school?`),
+        heard(`The ${String(n)}-H Club met.`),
+        heard(`Do Part ${String(n)}-b next.`),
+        heard(`Draw a ${String(n)}-d net.`),
+        heard(`Read Step ${String(n)}-c: wait.`),
+        heard(`Simplify ${String(n)}-a.`),
+        heard(`Solve ${String(n)}-x = 1.`),
+        heard(`Let y = ${String(n)}-x.`),
+        heard(`Find (${String(n)}-x).`),
+      ]),
+      numbers.flatMap((n) => [
+        "refused -",
+        "refused -",
+        "refused -",
+        "refused -",
+        "refused -",
+        "refused -",
+        "refused -",
+        `Solve ${saidWords(`${n}`)} minus X equals one.`,
+        `Let Y equals ${saidWords(`${n}`)} minus X.`,
+        `Find, open parenthesis, ${saidWords(`${n}`)} minus X, close parenthesis.`,
+      ]),
+    );
+  });
+
+  it("says a number before a run of capitals naming points written against it as its coefficient, no sentence's end, refuses one set apart but in the givens' shape, keeps givens one to a line apart, and says a colon set apart between two such runs as a ratio's", () => {
+    const numbers = Array.from({ length: 9 }, (_, k) => k + 1);
+    const breaks = [" ", "\n", "\n\n"];
+
+    assert.deepStrictEqual(
+      numbers.flatMap((n) => [
+        heard(`In △PQR, PQ = ${String(n)}QR.`),
+        heard(`In △PQR, ${String(n)}PQ = QR.`),
+        heard(`In △PQR, QR = ${String(n)}.5PQ.`),
+        heard(`In △PQR, PQ = ${String(n)} QR.`),
+        heard(`In △PQR, PQ = ${String(n)}/2 QR, so QR = 2.`),
+        ...breaks.map((gap) => heard(`In △PQR, PQ = ${String(n)}${gap}QR = ${String(n + 1)}.`)),
+        ...breaks.map((gap) => heard(`In △PQR, PQ = ${String(n)}${gap}QR is longer.`)),
+        heard(`In △PQR, PQ = ${String(n)} QR + RP.`),
+        heard(`In △PQR, PQ = ${String(n)} QR − RP.`),
+        heard(`In △PQR, PQ = ${String(n)} QR².`),
+        heard(`In △PQR, (PQ = ${String(n)} QR)`),
+        heard(`In △PQR, PQ = ${String(n)} QR and RP = 6.`),
+        heard(`In △PQR, PQ = ${String(n)} QR, so RP = 6.`),
+        heard(`In △PQR, ${String(n)} PQ = QR.`),
+        heard(`△PQR ∼ △STU. PQ = ${String(n)} ST + 1.`),
+        heard(`△PQR ∼ △STU, so PQ = ${String(n)} ST − 1.`),
+        heard(`If △PQR ∼ △STU, then PQ = ${String(n)} ST + 1.`),
+        heard(`△PQR ∼ △STU. PQ² = ${String(n)} ST².`),
+        heard(`x ∼ 3. ${String(n)} PQ = 6.`),
+        heard(`In △PQR, PQ : QR = ${String(n)} : 1.`),
+        heard(`In △PQR, PQ: QR = ${String(n)} : 1.`),
+        heard(`We ran ${String(n)} laps. It fizzed.`),
+      ]),
+      numbers.flatMap((n) => {
+        const said = saidWords(`${n}`);
+        const next = saidWords(`${n + 1}`);
+
+        return [
+          `In triangle P Q R, P Q equals ${said} Q R.`,
+          `In triangle P Q R, ${said} P Q equals Q R.`,
+          `In triangle P Q R, Q R equals ${said} point five P Q.`,
+          "refused QR",
+          "refused QR",
+          ...breaks.map(() => `In triangle P Q R, P Q equals ${said}. Q R equals ${next}.`),
+          ...breaks.map(() => "refused QR"),
+          ...Array.from({ length: 6 }, () => "refused QR"),
+          "refused PQ",
+          ...Array.from({ length: 4 }, () => "refused ST"),
+          "refused PQ",
+          `In triangle P Q R, P Q to Q R equals ${said} to one.`,
+          `In triangle P Q R, P Q: Q R equals ${said} to one.`,
+          `We ran ${said} laps. It fizzed.`,
+        ];
+      }),
+    );
+  });
+
+  it("reads a run of capitals that spells a shouted word as a name where it is glued to a digit or the text names its letters, and refuses the givens' shape in a text with a tilde", () => {
+    const numbers = Array.from({ length: 9 }, (_, k) => k + 1);
+    const figures = [
+      { figure: "MNO", name: "NO" },
+      { figure: "TEN", name: "TEN" },
+      { figure: "ONE", name: "ONE" },
+    ];
+    const cases = figures.flatMap((figure) => numbers.map((n) => ({ ...figure, n })));
+    const spelled = (text: string): string => text.split("").join(" ");
+
+    assert.deepStrictEqual(
+      cases.flatMap(({ figure, n, name }) => [
+        heard(`△${figure} ∼ △PQR. QR = ${String(n)}${name}.`),
+        heard(`△${figure} ∼ △PQR. QR = ${String(n)}${name} + 1.`),
+        heard(`In △${figure}, QR = ${String(n)}${name}.`),
+        heard(`△${figure} ∼ △PQR. QR = ${String(n)} ${name}.`),
+        heard(`△${figure} ∼ △PQR. QR = ${String(n)} ${name} + 1.`),
+        heard(`If △${figure} ∼ △PQR, then QR = ${String(n)} ${name}².`),
+        heard(`△${figure} ∼ △PQR. ${String(n)} ${name} = QR.`),
+        heard(`In △${figure}, QR = ${String(n)} ${name}.`),
+        heard(`△${figure} ∼ △PQR. PQ : ${figure.slice(0, 2)} = QR : ${name}.`),
+        heard(`△${figure} ∼ △PQR. ${name} : QR = ${String(n)} : 2.`),
+        heard(`△${figure} ∼ △PQR. PQ = ${String(n)} QR = ${String(n + 1)}.`),
+        heard(`△${figure} ∼ △PQR, so PQ = ${String(n)} QR = ${String(n + 1)}.`),
+        heard(`In △PQR, PQ = ${String(n)} QR = ${String(n + 1)}.`),
+        heard(`Choose ${String(n)} NOT ${String(n + 1)}.`),
+      ]),
+      cases.flatMap(({ figure, n, name }) => {
+        const said = saidWords(`${n}`);
+        const next = saidWords(`${n + 1}`);
+        const similar = `Triangle ${spelled(figure)} is similar to triangle P Q R.`;
+
+        return [
+          `${similar} Q R equals ${said} ${spelled(name)}.`,
+          `${similar} Q R equals ${said} ${spelled(name)} plus one.`,
+          `In triangle ${spelled(figure)}, Q R equals ${said} ${spelled(name)}.`,
+          `refused ${name}`,
+          `refused ${name}`,
+          `refused ${name}`,
+          `refused ${name}`,
+          `refused ${name}`,
+          `${similar} P Q to ${spelled(figure.slice(0, 2))} equals Q R to ${spelled(name)}.`,
+          `${similar} ${spelled(name)} to Q R equals ${said} to two.`,
+          "refused QR",
+          "refused QR",
+          `In triangle P Q R, P Q equals ${said}. Q R equals ${next}.`,
+          `Choose ${said}. Not ${next}.`,
+        ];
+      }),
+    );
+  });
+
+  it("refuses a number set apart before a word starting with a capital in a text holding a tilde, but its unit, and keeps main's sentence end elsewhere", () => {
+    const numbers = Array.from({ length: 9 }, (_, k) => k + 1);
+    const openers = ["△ABC ∼ △DEF.", "x ∼ 3.", "If △ABC ∼ △DEF, then"];
+    const rests = [
+      { rest: "NO + 1.", word: "NO" },
+      { rest: "TEN + 1.", word: "TEN" },
+      { rest: "ONE.", word: "ONE" },
+      { rest: "AND BC = 3.", word: "AND" },
+      { rest: "NOT 4.", word: "NOT" },
+      { rest: "Dx + 1.", word: "Dx" },
+      { rest: "Ab.", word: "Ab" },
+      { rest: "Find x.", word: "Find" },
+    ];
+    const cases = openers.flatMap((opener) =>
+      rests.flatMap((rest) => numbers.map((n) => ({ ...rest, n, opener }))),
+    );
+
+    assert.deepStrictEqual(
+      [
+        ...cases.map(({ n, opener, rest }) => heard(`${opener} AB = ${String(n)} ${rest}`)),
+        ...numbers.map((n) => heard(`Choose ${String(n)} NOT ${String(n + 1)}.`)),
+        ...numbers.map((n) => heard(`We ran ${String(n)} Find laps.`)),
+        ...numbers.map((n) => heard(`x ∼ ${String(n)} N.`)),
+      ],
+      [
+        ...cases.map(({ word }) => `refused ${word}`),
+        ...numbers.map((n) => `Choose ${saidWords(`${n}`)}. Not ${saidWords(`${n + 1}`)}.`),
+        ...numbers.map((n) => `We ran ${saidWords(`${n}`)}. Find laps.`),
+        ...numbers.map(
+          (n) => `X is approximately ${saidWords(`${n}`)} ${n === 1 ? "newton" : "newtons"}.`,
+        ),
+      ],
+    );
+  });
+
+  it("says a meridiem in capitals with its stop set apart", () => {
+    const hours = Array.from({ length: 12 }, (_, k) => k + 1);
+
+    assert.deepStrictEqual(
+      hours.flatMap((h) => [
+        heard(`By ${String(h)}:00 P.M . the bus left.`),
+        heard(`By ${String(h)}:00 A.M . the bus left.`),
+      ]),
+      hours.flatMap((h) => [
+        `By ${saidWords(`${h}`)} p.m. the bus left.`,
+        `By ${saidWords(`${h}`)} a.m. the bus left.`,
+      ]),
+    );
+  });
+
+  it("says “sq” between a number and a unit as the unit squared reads", () => {
+    const units = ["ft", "in", "yd", "m", "cm", "mi", "km", "mm"];
+    const counts = Array.from({ length: 12 }, (_, k) => k + 2);
+    const cases = units.flatMap((unit) => counts.map((n) => ({ n, unit })));
+
+    assert.deepStrictEqual(
+      [
+        ...cases.map(({ n, unit }) => heard(`It is ${String(n)} sq ${unit}.`)),
+        heard("Find sq ft."),
+      ],
+      [...cases.map(({ n, unit }) => heard(`It is ${String(n)} ${unit}².`)), "refused sq"],
+    );
+  });
+
+  it("says a letter written against a decimal as its variable only where the text uses it alone", () => {
+    const letters = "bcdkqrvw".split("");
+    const decimals = ["0.7", "4.25", "91.5"];
+    const cases = letters.flatMap((letter) => decimals.map((decimal) => ({ decimal, letter })));
+    const said = (decimal: string): string => saidWords(decimal);
+
+    assert.deepStrictEqual(
+      cases.flatMap(({ decimal, letter }) => [
+        heard(`y = ${decimal}${letter} + 5, where ${letter} is 2.`),
+        heard(`${decimal}${letter}`),
+      ]),
+      cases.flatMap(({ decimal, letter }) => [
+        `Y equals ${said(decimal)} ${letter.toUpperCase()} plus five, where ${letter.toUpperCase()} is two.`,
+        `refused ${letter}`,
+      ]),
+    );
+  });
+
+  it("says an arrow between two values “to”, and refuses one anywhere else", () => {
+    const numbers = Array.from({ length: 20 }, (_, k) => k + 1);
+
+    assert.deepStrictEqual(
+      numbers.flatMap((n) => [
+        heard(`${String(n)} → ${String(n + 1)}`),
+        heard(`Start ${String(n)} → End __`),
+        heard(`${String(n)} →`),
+        heard(`Press → ${String(n)} times.`),
+      ]),
+      numbers.flatMap((n) => {
+        const said = saidWords(`${n}`);
+
+        return [
+          `${said.charAt(0).toUpperCase()}${said.slice(1)} to ${saidWords(`${n + 1}`)}.`,
+          `Start ${said} to End blank.`,
+          "refused →",
+          "refused →",
+        ];
+      }),
+    );
+  });
+
+  it("says a group of numbers nested after an operation's sign as mathematics, and refuses one around words", () => {
+    const denominators = Array.from({ length: 7 }, (_, k) => k + 3);
+
+    assert.deepStrictEqual(
+      denominators.flatMap((d) => [
+        heard(`(8 × (1/${String(d)}))`),
+        heard(`(pears × (1/${String(d)}))`),
+      ]),
+      denominators.flatMap((d) => [
+        `Open parenthesis, eight times, open parenthesis, ${saidWords(`1/${d}`)}, close parenthesis, close parenthesis.`,
+        "refused )",
+      ]),
+    );
+  });
+
+  it("says “I” after a word that only opens a clause as the pronoun, and refuses it after a noun, a Roman numeral's place", () => {
+    const openers = ["Once", "Because", "While", "If", "Before", "Can", "Today", "Well", "Maybe"];
+    const nouns = ["Volume", "Chapter", "Table", "Part", "Act", "Henry", "Phase", "Book"];
+
+    assert.deepStrictEqual(
+      [
+        ...openers.flatMap((lead) => [
+          heard(`${lead} I swam.`),
+          heard(`We sat. “${lead} I swam.”`),
+        ]),
+        ...nouns.flatMap((noun) => [heard(`${noun} I holds maps.`), heard(`${noun} I`)]),
+      ],
+      [
+        ...openers.flatMap((lead) => [`${lead} I swam.`, `We sat. ${lead} I swam.`]),
+        ...nouns.flatMap(() => ["refused I", "refused I"]),
+      ],
+    );
+  });
+
+  it("drops single quotation marks around a number or a letter, never a foot's mark", () => {
+    const numbers = Array.from({ length: 120 }, (_, k) => k);
+    const letters = "bcqz".split("");
+
+    assert.deepStrictEqual(
+      [
+        ...numbers.map((n) => heard(`Pick '${String(n)}'`)),
+        ...letters.map((letter) => heard(`the letter ‘${letter}’`)),
+        ...numbers.map((n) => heard(`It is ${String(n)}' long.`)),
+      ],
+      [
+        ...numbers.map((n) => `Pick ${saidWords(`${n}`)}.`),
+        ...letters.map((letter) => `The letter ${letter.toUpperCase()}.`),
+        ...numbers.map(() => "refused '"),
+      ],
+    );
+  });
+
+  it("refuses a fraction of the widened range with letters written against it, and one over one before a unit or a letter", () => {
+    const numerators = Array.from({ length: 9 }, (_, k) => k + 1);
+
+    assert.deepStrictEqual(
+      numerators.flatMap((n) => [
+        heard(`${String(n)}/10000th`),
+        heard(`${String(n)}/1th`),
+        heard(`${String(n)}/1 h`),
+        heard(`${String(n)}/1 kg`),
+      ]),
+      numerators.flatMap((n) => [
+        `refused ${String(n)}/10000`,
+        `refused ${String(n)}/1`,
+        `refused ${String(n)}/1`,
+        `refused ${String(n)}/1`,
+      ]),
+    );
+  });
+
+  it("says a telephone number of North America's shapes digit by digit in its groups, and every other hyphenated run as main", () => {
+    const numbers = Array.from({ length: 40 }, (_, k) => ({
+      exchange: String(202 + k * 17),
+      line: String(1000 + k * 211),
+      region: String(230 + k),
+    }));
+    const digits = (group: string): string =>
+      group
+        .split("")
+        .map((digit) => saidWords(digit))
+        .join(" ");
+    const said = ({ exchange, line, region }: (typeof numbers)[number]): string =>
+      [region, exchange, line].map(digits).join(", ");
+
+    assert.deepStrictEqual(
+      numbers.flatMap((number) => [
+        heard(`Call ${number.region}-${number.exchange}-${number.line} now.`),
+        heard(`Call 1-${number.region}-${number.exchange}-${number.line} now.`),
+        heard(`Call (${number.region}) ${number.exchange}-${number.line} now.`),
+        heard(`Call ${number.exchange}-${number.line} now.`),
+        heard(`So ${number.region}-${number.exchange}-${number.line} + 1 = 2`),
+        heard(`Call 5${number.region}-${number.exchange}-${number.line} now.`),
+        heard(`Call ${number.region}-${number.exchange}-${number.line}% now.`),
+        heard(`Call ${number.region}-${number.exchange}-${number.line} minus 1.`),
+      ]),
+      numbers.flatMap((number) => [
+        `Call ${said(number)} now.`,
+        `Call one, ${said(number)} now.`,
+        `Call ${said(number)} now.`,
+        "refused -",
+        `refused ${number.region}-${number.exchange}-${number.line}`,
+        "refused -",
+        "refused -",
+        `refused ${number.region}-${number.exchange}-${number.line}`,
+      ]),
+    );
+  });
+
+  it("says a slash between blanks as a fraction's “over”, and a tilde only where its sentence is exactly an opener or none, relations (similarity between figures, approximation after a letter, a unit after each number) joined by “and”, and the sentence’s end or “so” or “then” and anything, refusing it anywhere else", () => {
+    const numbers = Array.from({ length: 20 }, (_, k) => k + 2);
+    const names = ["ABC", "PQR", "JKL"];
+
+    assert.deepStrictEqual(
+      [
+        ...numbers.flatMap((n) => [
+          heard(`It is __ / __ of ${String(n)} cups.`),
+          heard(`It is ${String(n)} / __ of a cup.`),
+          heard(`It is __, ${String(n)}, ${String(n + 1)} / __, 3, 4 of a cup.`),
+          heard(`x ∼ ${String(n)}.5`),
+          heard(`The mass is ∼ ${String(n)} kg.`),
+          heard(`It took ${String(n)} ∼ ${String(n + 1)} hours.`),
+          heard(`Is x ∼ ${String(n)}?`),
+          heard(`Let x ∼ ${String(n)}.`),
+          heard(`It is ${String(n)} / ${String(n + 1)} of a cup.`),
+          heard(`Ann ~ Poems ${String(n)}`),
+          heard(`x ∼ ${String(n)} and y ∼ ${String(n + 1)} cm.`),
+          heard(`π ∼ ${String(n)}.14 is close.`),
+          heard(`A ∼ ${String(n)}.`),
+          heard(`x ∼ ${String(n)} cm and y ∼ ${String(n + 1)} cm.`),
+          heard(`x ∼ ${String(n)}% and y ∼ ${String(n + 1)}%.`),
+          heard(`x ∼ ${String(n)} m/s.`),
+          heard(`x ∼ ${String(n)}, rounded, is the estimate.`),
+          heard(`x ∼ ${String(n)}, so y ∼ ${String(n + 1)}.`),
+          heard(`When x ∼ ${String(n)}, the curve turns.`),
+          heard(`Compare ${String(n)} and π ∼ 3.14.`),
+          heard(`x ∼ ${String(n)}, but y ∼ ${String(n + 1)}.`),
+          heard(`x ∼ ${String(n)} and y = 4 are the solutions.`),
+          heard(`x ∼ ${String(n)} and y are positive.`),
+          heard(`π ∼ ${String(n)}.14, which is close, is used.`),
+          heard(`x ∼ ${String(n)}, which is close.`),
+          heard(`If x ∼ ${String(n)}, then y ∼ ${String(n + 1)}.`),
+          heard(`x ∼ ${String(n)} then y ∼ ${String(n + 1)}.`),
+          heard(`x ∼ ${String(n)}, so y ∼ ${String(n + 1)} is close.`),
+        ]),
+        ...names.flatMap((name) => [
+          heard(`△${name} ∼ △DEF`),
+          heard(`Prove triangle ${name} ∼ triangle DEF.`),
+          heard(`Is △${name} ∼ △DEF?`),
+          heard(`${name} ∼ DEF`),
+          heard(`If △${name} ∼ △DEF, find x.`),
+          heard(`△${name} ∼ △DEF, as shown, is the conclusion.`),
+          heard(`Prove that △${name} ∼ △DEF.`),
+          heard(`△${name} ∼ △DEF, so x = 4.`),
+          heard(`△${name} ∼ △DEF and AB = 3.`),
+        ]),
+      ],
+      [
+        ...numbers.flatMap((n) => {
+          const said = saidWords(`${n}`);
+          const next = saidWords(`${n + 1}`);
+
+          return [
+            `It is blank over blank of ${said} cups.`,
+            `It is ${said} over blank of a cup.`,
+            `It is blank, ${said}, ${saidWords(`${n + 1}`)}, over, blank, three, four of a cup.`,
+            `X is approximately ${said} point five.`,
+            "refused ∼",
+            "refused ∼",
+            "refused ∼",
+            "refused ∼",
+            "refused /",
+            "refused ~",
+            `X is approximately ${said} and Y is approximately ${saidWords(`${n + 1}`)} centimeters.`,
+            "refused ∼",
+            "refused ∼",
+            `X is approximately ${said} centimeters and Y is approximately ${next} centimeters.`,
+            `X is approximately ${said} percent and Y is approximately ${next} percent.`,
+            `X is approximately ${said} meters per second.`,
+            "refused ∼",
+            `X is approximately ${said}, so Y is approximately ${next}.`,
+            "refused ∼",
+            "refused ∼",
+            "refused ∼",
+            "refused ∼",
+            "refused ∼",
+            "refused ∼",
+            "refused ∼",
+            `If X is approximately ${said}, then Y is approximately ${next}.`,
+            `X is approximately ${said} then Y is approximately ${next}.`,
+            "refused ∼",
+          ];
+        }),
+        ...names.flatMap((name) => {
+          const letters = name.split("").join(" ");
+
+          return [
+            `Triangle ${letters} is similar to triangle D E F.`,
+            `Prove triangle ${letters} is similar to triangle D E F.`,
+            "refused ∼",
+            "refused ∼",
+            "refused ∼",
+            "refused ∼",
+            `Prove that triangle ${letters} is similar to triangle D E F.`,
+            `Triangle ${letters} is similar to triangle D E F, so X equals four.`,
+            "refused ∼",
+          ];
+        }),
+      ],
+    );
   });
 });

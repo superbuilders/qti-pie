@@ -254,7 +254,7 @@ const partRefusals = (part: SaidPart): readonly Refusal[] => {
     return [{ law: "english", path: part.path, why: `this said part is in "${part.lang}"` }];
   }
 
-  const said = read(part.text);
+  const said = read(part.spoken);
 
   return said.ok
     ? []
