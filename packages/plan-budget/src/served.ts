@@ -85,6 +85,13 @@ export interface ActionStep {
  */
 export interface ServedAction {
   readonly action: string;
+  /**
+   * The plan advice a call of a read is served under, which grizzle's read frame sets local to its
+   * transaction before the statement (`set_config('pg_plan_advice.advice', advice, true)`): a
+   * read's or a key's own, a paged read's page's. A change has none here: each of its variants
+   * carries its own, which the call's fill contexts choose.
+   */
+  readonly advice: string | undefined;
   readonly login: string;
   readonly role: string;
   readonly steps: readonly ActionStep[];
@@ -491,6 +498,27 @@ export const loginsIn = (migrations: string): readonly string[] =>
     .toSorted();
 
 /**
+ * The plan advice a call of a served member is served under (ServedAction `advice`).
+ *
+ * @param member - The decoded member.
+ * @returns A read's or a key's own advice, a paged read's page's, none for a change.
+ */
+const adviceOf = (member: ServedMember): string | undefined => {
+  switch (member.kind) {
+    case "read":
+    case "key": {
+      return member.read.advice;
+    }
+    case "paged": {
+      return member.page.advice;
+    }
+    case "change": {
+      return undefined;
+    }
+  }
+};
+
+/**
  * Every action of a login: each program of each of its roles, its statements and the judge blocks
  * its writes arm.
  *
@@ -527,6 +555,7 @@ export const actionsOf = (
 
       return {
         action: `${login}.${role.name}.${member.name}`,
+        advice: adviceOf(member),
         judges: armed.length,
         login,
         role: role.name,

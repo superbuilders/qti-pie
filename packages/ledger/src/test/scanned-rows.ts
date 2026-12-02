@@ -83,25 +83,32 @@ const scannedRows = (node: PlanNode): number =>
   (node.Plans ?? []).reduce((sum, child) => sum + scannedRows(child), 0);
 
 /**
- * A read's one statement, as the result suite's served file holds it.
+ * A read as the result suite's served file holds it: its one statement, and the plan advice grizzle
+ * serves it under.
  *
  * @param read - The read's name in the suite's workload.
- * @returns Its text.
+ * @returns Its text and its advice.
  */
-const servedStatement = (read: string): string => {
+const servedRead = (read: string): { readonly sql: string; readonly advice: string } => {
   const action = actionsOf(path.join(resultMigrations, "qti"), "result_suite", [], new Map()).find(
     ({ action: name }) => name.endsWith(`.${read}`),
   );
   const [step, ...more] = action?.steps ?? [];
 
   assert.isTrue(step?.kind === "plan" && more.length === 0, `${read} is one planned statement`);
+  const advice = action?.advice;
 
-  return step?.sql ?? "";
+  assert.isDefined(advice, `${read} is served under its own advice`);
+
+  return { advice, sql: step?.sql ?? "" };
 };
 
 /**
  * The rows a read of one parameter, the child, scans for `child`, on a test file's copy of the
- * result database, as a grizzle session plans it.
+ * result database, as a grizzle session plans it: in a transaction whose plan advice is the read's
+ * own, set local to it as grizzle's read frame sets it (`set_config('pg_plan_advice.advice',
+ * advice, true)` in its prologue), in a session that loaded pg_plan_advice, as grizzle's guard
+ * refuses any other.
  *
  * @param file - The test file's copy (`#ledger/test/result-suite.ts` suiteLayerOf).
  * @param read - The read's name in the suite's workload.
@@ -120,9 +127,20 @@ export const scannedRowsOf = (file: string, read: string, params: readonly strin
     ),
     (client) =>
       Effect.promise(async () => {
+        const served = servedRead(read);
+
         await client.query("BEGIN READ ONLY");
         await client.query("SET LOCAL plan_cache_mode = force_generic_plan");
-        await client.query(`PREPARE scanned_rows AS ${servedStatement(read)}`);
+        const advised = await client.query<QueryResultRow>(
+          "SELECT EXISTS (SELECT FROM pg_get_loaded_modules() WHERE module_name = 'pg_plan_advice') AS loaded, set_config('pg_plan_advice.advice', $1, true) AS advice",
+          [served.advice],
+        );
+        assert.deepStrictEqual(
+          advised.rows,
+          [{ advice: served.advice, loaded: true }],
+          `${read} is planned under its advice`,
+        );
+        await client.query(`PREPARE scanned_rows AS ${served.sql}`);
         const explained = await client.query<QueryResultRow>(
           `EXPLAIN (ANALYZE, FORMAT JSON) EXECUTE scanned_rows(${params.map((param) => client.escapeLiteral(param)).join(", ")})`,
         );
