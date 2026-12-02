@@ -32,6 +32,15 @@
  * a host shows the very bytes the author wrote. `spoken` maps each read-aloud card the parts name
  * to its recording.
  *
+ * **One form of a media reference.** QTI 3.0.1 types a `qti-file-href`, like every media reference,
+ * as an anyURI, and a relative reference is resolved against the base of the document that holds it
+ * (RFC 3986 §5.1). So each recording is read once, where its document enters, into the one value it
+ * names: the absolute {@link URL}, resolved against the base its reader is given. A reference
+ * written absolute, written relative, or rewritten by a host's proxy into a same-origin path is the
+ * same value to every reader, and a host draws it through its own render function. What QTI admits
+ * is never narrowed here: a narrowing Alpha wants beyond QTI is a check of the checks ETL
+ * (`alpha/checks.ts`), never this reader.
+ *
  * **Why a leaf.** It imports nothing but arkregex, so a host outside qti-pie imports it from its
  * path with none of plate's dependencies installed: AlphaTest's backend and its player both do.
  *
@@ -144,11 +153,12 @@ export interface BodyFlow {
   readonly after?: string;
   /**
    * Each read-aloud card the parts name (QTI `data-catalog-idref` in `before`, `inline`, `holder`
-   * and `after`) to its recording's URL. The stem's card is here only where `before`, `holder` or
-   * `after` shows the stem: a stem that holds its box is the text entry's, said by the question's
-   * own stem recording, so it has one control.
+   * and `after`) to its recording, resolved against the document's base. The stem's card is here
+   * only where `before`, `holder` or `after` shows the stem: a stem that holds its box is the text
+   * entry's, said by the question's own stem recording, so it has one control. A flow written as
+   * JSON writes each recording as its `href` (`URL.prototype.toJSON`).
    */
-  readonly spoken?: Readonly<Record<string, string>>;
+  readonly spoken?: Readonly<Record<string, URL>>;
 }
 
 /**
@@ -706,15 +716,13 @@ function namedOf(work: Work, fragment: string): Set<string> {
 }
 
 /**
- * A recording a player may play: an http(s) URL, and nothing else (javascript:, data:, a relative
- * path).
+ * The media a reference names, resolved against its document's base (RFC 3986 §5), or `undefined`
+ * where the reference is no URI reference at all. An empty reference names no file.
  */
-const playable = regex("^https?://\\S", "iu");
+const resolvedAt = (work: Work, reference: string, base: URL): URL | undefined => {
+  scanned(work, reference.length);
 
-const isPlayable = (work: Work, url: string): boolean => {
-  scanned(work, url.length);
-
-  return playable.test(url);
+  return reference === "" ? undefined : (URL.parse(reference, base) ?? undefined);
 };
 
 /**
@@ -725,8 +733,9 @@ function spokenOf(
   rawXml: string,
   tokens: Tokens,
   ids: ReadonlySet<string>,
-): Record<string, string> {
-  const found: Record<string, string> = {};
+  base: URL,
+): Record<string, URL> {
+  const found: Record<string, URL> = {};
   if (ids.size === 0) {
     return found;
   }
@@ -752,9 +761,10 @@ function spokenOf(
         };
         continue;
       }
-      const url = text === undefined ? "" : trimOf(work, file.text + text);
+      const url =
+        text === undefined ? undefined : resolvedAt(work, trimOf(work, file.text + text), base);
       file = undefined;
-      if (catalog !== undefined && isPlayable(work, url)) {
+      if (catalog !== undefined && url !== undefined) {
         Object.defineProperty(found, catalog, {
           configurable: true,
           enumerable: true,
@@ -787,11 +797,14 @@ function spokenOf(
 /**
  * The recording each `<qti-catalog id>` holds on its spoken card (QTI 3 pre-recorded read-aloud:
  * `qti-catalog > qti-card support="spoken" > qti-card-entry > qti-file-href`), for the ids asked:
- * the first such file of each catalog that a player may play (http or https; any other is no
- * recording). A file is its text and CDATA up to the next tag, decoded and trimmed.
+ * the first such file of each catalog that is a URI reference, resolved against `base`, the base of
+ * the document `rawXml` is. A file is its text and CDATA up to the next tag, decoded and trimmed.
  */
-export const spokenCards = (rawXml: string, ids: ReadonlySet<string>): Record<string, string> =>
-  spokenCardsOf(meter(), rawXml, ids);
+export const spokenCards = (
+  rawXml: string,
+  ids: ReadonlySet<string>,
+  base: URL,
+): Record<string, URL> => spokenCardsOf(meter(), rawXml, ids, base);
 
 /**
  * {@link spokenCards}, counting its work.
@@ -800,7 +813,8 @@ const spokenCardsOf = (
   work: Work,
   rawXml: string,
   ids: ReadonlySet<string>,
-): Record<string, string> => spokenOf(work, rawXml, tokensIn(work, rawXml), ids);
+  base: URL,
+): Record<string, URL> => spokenOf(work, rawXml, tokensIn(work, rawXml), ids, base);
 
 /**
  * The feedback elements QTI 3 keeps from the candidate until their outcome shows them: the modal,
@@ -1077,16 +1091,17 @@ function* keptWithin(
  * when the item is not XML as this reader reads it ({@link wellFormed}).
  *
  * The item is read once into tokens, and every part, and every card a part names, is read from
- * those tokens, so the read is one pass over the markup and a walk of its tokens.
+ * those tokens, so the read is one pass over the markup and a walk of its tokens. Each recording is
+ * resolved against `base`, the base of the document `rawXml` is.
  */
-export function bodyFlow(rawXml: string): BodyFlow | undefined {
-  return flowOf(meter(), rawXml);
+export function bodyFlow(rawXml: string, base: URL): BodyFlow | undefined {
+  return flowOf(meter(), rawXml, base);
 }
 
 /**
  * {@link bodyFlow}, counting its work.
  */
-function flowOf(work: Work, rawXml: string): BodyFlow | undefined {
+function flowOf(work: Work, rawXml: string, base: URL): BodyFlow | undefined {
   const tokens = tokensIn(work, rawXml);
   const shown = shownOf(work, rawXml, tokens);
   if (shown === undefined || !wellFormed(work, rawXml, tokens)) {
@@ -1157,7 +1172,7 @@ function flowOf(work: Work, rawXml: string): BodyFlow | undefined {
       named.add(catalog);
     }
   }
-  const spoken = spokenOf(work, rawXml, tokens, named);
+  const spoken = spokenOf(work, rawXml, tokens, named, base);
   return {
     ...(before === "" ? {} : { before }),
     ...(inlineText === "" ? {} : { inline: inlineText }),
@@ -1177,67 +1192,106 @@ export const flowSaysStem = (flow: BodyFlow | undefined): boolean =>
   ownKey(flow?.spoken ?? {}, stemCatalog);
 
 /**
- * Whether a delivered `spoken` is one {@link bodyFlow} writes: absent, or an object whose every own
- * value is a recording a player may play.
+ * Why a delivered `"body-flow"` is not one {@link bodyFlow} writes.
  */
-const spokenHolds = (work: Work, spoken: unknown): boolean =>
-  spoken === undefined ||
-  (typeof spoken === "object" &&
-    spoken !== null &&
-    !Array.isArray(spoken) &&
-    Object.values(spoken).every(
-      (url: unknown) => typeof url === "string" && isPlayable(work, url),
-    ));
+export const flowRefusals = [
+  "no item body",
+  "no flow object",
+  "a part no string",
+  "spoken no map of references",
+  "a reference no URI",
+] as const;
+
+/**
+ * One of {@link flowRefusals}.
+ */
+export type FlowRefusal = (typeof flowRefusals)[number];
+
+/**
+ * What a delivered item body says of its flow: none (its interaction's prompt holds the question),
+ * the flow, or a refusal that names why it is no flow {@link bodyFlow} writes. There is no arm for a
+ * flow read as nothing: a flow delivery sent is read whole or refused, never dropped.
+ */
+export type DeliveredFlow =
+  | { readonly kind: "none" }
+  | { readonly kind: "flow"; readonly flow: BodyFlow }
+  | { readonly kind: "refused"; readonly refusal: FlowRefusal };
+
+/**
+ * A refusal.
+ *
+ * @param refusal - Why.
+ * @returns The refused arm.
+ */
+const refused = (refusal: FlowRefusal): DeliveredFlow => ({ kind: "refused", refusal });
 
 /**
  * The body flow a delivered item body carries (its `"body-flow"` field, which delivery writes from
- * {@link bodyFlow}), when it is one: an object whose own parts are each absent or a string and
- * whose own `spoken` is absent or maps each card to a recording a player may play, read into a
- * flow of its own, so nothing its prototype holds reaches a host.
+ * {@link bodyFlow}): none where the body has no such field of its own, the flow where the field is
+ * an object whose own parts are each absent or a string and whose own `spoken` is absent or maps
+ * each card to a URI reference, each resolved against `base`, the base of the document the item
+ * body came in; otherwise a refusal. The flow is read into an object of its own, so nothing its
+ * prototype holds reaches a host.
  */
-export function deliveredBodyFlow(itemBody: unknown): BodyFlow | undefined {
-  return deliveredFlowOf(meter(), itemBody);
+export function deliveredBodyFlow(itemBody: unknown, base: URL): DeliveredFlow {
+  return deliveredFlowOf(meter(), itemBody, base);
 }
 
 /**
  * {@link deliveredBodyFlow}, counting its work.
  */
-function deliveredFlowOf(work: Work, itemBody: unknown): BodyFlow | undefined {
+function deliveredFlowOf(work: Work, itemBody: unknown, base: URL): DeliveredFlow {
   if (typeof itemBody !== "object" || itemBody === null) {
-    return undefined;
+    return refused("no item body");
   }
-  const flow: unknown = Object.hasOwn(itemBody, "body-flow")
-    ? Reflect.get(itemBody, "body-flow")
-    : undefined;
+  if (!Object.hasOwn(itemBody, "body-flow")) {
+    return { kind: "none" };
+  }
+  const flow: unknown = Reflect.get(itemBody, "body-flow");
   if (typeof flow !== "object" || flow === null || Array.isArray(flow)) {
-    return undefined;
+    return refused("no flow object");
   }
   const own = (part: string): unknown =>
     Object.hasOwn(flow, part) ? Reflect.get(flow, part) : undefined;
   const [before, inline, holder, after] = ["before", "inline", "holder", "after"].map(own);
+  if (
+    ![before, inline, holder, after].every((part) => part === undefined || typeof part === "string")
+  ) {
+    return refused("a part no string");
+  }
   const spoken = own("spoken");
   if (
-    ![before, inline, holder, after].every(
-      (part) => part === undefined || typeof part === "string",
-    ) ||
-    !spokenHolds(work, spoken)
+    spoken !== undefined &&
+    (typeof spoken !== "object" || spoken === null || Array.isArray(spoken))
   ) {
-    return undefined;
+    return refused("spoken no map of references");
+  }
+  const recordings: Record<string, URL> = {};
+  for (const [card, reference] of Object.entries(spoken ?? {})) {
+    step(work);
+    if (typeof reference !== "string") {
+      return refused("spoken no map of references");
+    }
+    const url = resolvedAt(work, reference, base);
+    if (url === undefined) {
+      return refused("a reference no URI");
+    }
+    Object.defineProperty(recordings, card, {
+      configurable: true,
+      enumerable: true,
+      value: url,
+      writable: true,
+    });
   }
   return {
-    ...(typeof before === "string" ? { before } : {}),
-    ...(typeof inline === "string" ? { inline } : {}),
-    ...(typeof holder === "string" ? { holder } : {}),
-    ...(typeof after === "string" ? { after } : {}),
-    ...(typeof spoken === "object" && spoken !== null
-      ? {
-          spoken: Object.fromEntries(
-            Object.entries(spoken).filter(
-              (entry): entry is [string, string] => typeof entry[1] === "string",
-            ),
-          ),
-        }
-      : {}),
+    flow: {
+      ...(typeof before === "string" ? { before } : {}),
+      ...(typeof inline === "string" ? { inline } : {}),
+      ...(typeof holder === "string" ? { holder } : {}),
+      ...(typeof after === "string" ? { after } : {}),
+      ...(spoken === undefined ? {} : { spoken: recordings }),
+    },
+    kind: "flow",
   };
 }
 
@@ -1247,13 +1301,14 @@ function deliveredFlowOf(work: Work, itemBody: unknown): BodyFlow | undefined {
  *
  * @param rawXml - The item.
  * @param ids - The cards whose recordings are read.
+ * @param base - The item's base.
  * @returns The work.
  */
-export const readWork = (rawXml: string, ids: ReadonlySet<string>): number => {
+export const readWork = (rawXml: string, ids: ReadonlySet<string>, base: URL): number => {
   const work = meter();
-  flowOf(work, rawXml);
+  flowOf(work, rawXml, base);
   namedOf(work, rawXml);
-  spokenCardsOf(work, rawXml, ids);
+  spokenCardsOf(work, rawXml, ids, base);
 
   return work.done;
 };
