@@ -26,7 +26,11 @@
  * tag costs only the text up to the next `<`, and a comment, section or instruction that never ends
  * ends the read. An `&` that opens no complete reference XML admits (a numeric one naming an XML
  * character, or one of its five predefined entities) makes the item ill-formed: it has no flow, and
- * no reader throws.
+ * no reader throws. A host that reads more of a document than its flow reads it through the same
+ * reader: {@link markupPieces} gives a document's tags and text and the passages it reads as no
+ * tags, {@link documentPieces} its shown body as well, and {@link cardRecordings} its spoken cards
+ * under the host's own narrowing (Alpha's read-aloud check, `alpha/read-aloud-recorded.ts`, reads
+ * them).
  *
  * Offsets, not a DOM: every part is the item's markup as authored, the space around it trimmed, so
  * a host shows the very bytes the author wrote. `spoken` maps each read-aloud card the parts name
@@ -172,6 +176,11 @@ export interface BodyFlow {
  * The catalog every stem of Alpha's forms names (metis's audio.md): its said stem's card.
  */
 export const stemCatalog = "audio-stem";
+
+/**
+ * The element an item's body is.
+ */
+const itemBodyName: BodyName = "qti-item-body";
 
 /**
  * Where a holder's interaction stands: the empty element the interaction's element is replaced by,
@@ -733,20 +742,41 @@ const resolvedAt = (work: Work, reference: string, base: URL): URL | undefined =
 };
 
 /**
- * The recording of each catalog asked for among an item's tokens ({@link spokenCards}).
+ * A catalog's recording and where the markup it was read from stands: from the start of its
+ * `qti-catalog` start tag to the start of the tag that ends its file.
+ */
+export interface CardRecording {
+  /**
+   * The recording.
+   */
+  readonly recording: URL;
+  /**
+   * Where the catalog's start tag starts.
+   */
+  readonly from: number;
+  /**
+   * Where the tag after the file's text starts.
+   */
+  readonly to: number;
+}
+
+/**
+ * The recording of each catalog asked for among an item's tokens ({@link spokenCards}): the first
+ * file of its spoken card that `read` reads as one, with where the markup it was read from stands.
  */
 function spokenOf(
   work: Work,
   rawXml: string,
   tokens: Tokens,
   ids: ReadonlySet<string>,
-  base: URL,
-): Record<string, URL> {
-  const found: Record<string, URL> = {};
+  read: (work: Work, reference: string) => URL | undefined,
+): Record<string, CardRecording> {
+  const found: Record<string, CardRecording> = {};
   if (ids.size === 0) {
     return found;
   }
   let catalog: string | undefined;
+  let catalogFrom = 0;
   let spoken = false;
   let file: { readonly from: number; readonly text: string } | undefined;
   for (let i = 0; i < tokens.count; i += 1) {
@@ -768,14 +798,13 @@ function spokenOf(
         };
         continue;
       }
-      const url =
-        text === undefined ? undefined : resolvedAt(work, trimOf(work, file.text + text), base);
+      const url = text === undefined ? undefined : read(work, trimOf(work, file.text + text));
       file = undefined;
       if (catalog !== undefined && url !== undefined) {
         Object.defineProperty(found, catalog, {
           configurable: true,
           enumerable: true,
-          value: url,
+          value: { from: catalogFrom, recording: url, to: start },
           writable: true,
         });
         catalog = undefined;
@@ -788,6 +817,7 @@ function spokenOf(
     if (nameIs(rawXml, tokens, i, "qti-catalog")) {
       const id = kind === endTag ? undefined : attributeOf(work, rawXml, tokens, i, "id");
       catalog = id !== undefined && ids.has(id) && !ownKey(found, id) ? id : undefined;
+      catalogFrom = start;
       spoken = false;
     } else if (nameIs(rawXml, tokens, i, "qti-card")) {
       spoken =
@@ -799,6 +829,26 @@ function spokenOf(
     }
   }
   return found;
+}
+
+/**
+ * Each catalog's recording alone, as own keys.
+ */
+function recordingsOf(
+  work: Work,
+  found: Readonly<Record<string, CardRecording>>,
+): Record<string, URL> {
+  const recordings: Record<string, URL> = {};
+  for (const [catalog, { recording }] of Object.entries(found)) {
+    step(work);
+    Object.defineProperty(recordings, catalog, {
+      configurable: true,
+      enumerable: true,
+      value: recording,
+      writable: true,
+    });
+  }
+  return recordings;
 }
 
 /**
@@ -821,7 +871,66 @@ const spokenCardsOf = (
   rawXml: string,
   ids: ReadonlySet<string>,
   base: URL,
-): Record<string, URL> => spokenOf(work, rawXml, tokensIn(work, rawXml), ids, base);
+): Record<string, URL> =>
+  recordingsOf(
+    work,
+    spokenOf(work, rawXml, tokensIn(work, rawXml), ids, (counted, reference) =>
+      resolvedAt(counted, reference, base),
+    ),
+  );
+
+/**
+ * Each catalog's recording as {@link cardRecordings} reads it, with the work the read did.
+ */
+export interface CardReading {
+  /**
+   * Each catalog asked for that holds one, to its recording, as own keys.
+   */
+  readonly recordings: Readonly<Record<string, CardRecording>>;
+  /**
+   * The work the read did, as {@link readWork} counts it.
+   */
+  readonly work: number;
+}
+
+/**
+ * The recording each `<qti-catalog id>` asked for holds on its spoken card, read as
+ * {@link spokenCards} reads one, but each file taken only where `accept` makes it a recording (a
+ * host's own narrowing, such as a player that plays only an absolute `http(s)` URL): the first file
+ * of each catalog's spoken card that `accept` takes, given its text and CDATA up to the next tag,
+ * decoded and trimmed, with where the markup it was read from stands, so a host can hold that
+ * markup to a form of its own.
+ *
+ * @param rawXml - The document.
+ * @param ids - The catalogs asked for.
+ * @param accept - The recording a file names, or `undefined` where it names none.
+ * @returns Each catalog's recording, and the read's work.
+ */
+export const cardRecordings = (
+  rawXml: string,
+  ids: ReadonlySet<string>,
+  accept: (reference: string) => URL | undefined,
+): CardReading => {
+  const work = meter();
+  const recordings = acceptedOf(work, rawXml, ids, accept);
+
+  return { recordings, work: work.done };
+};
+
+/**
+ * {@link cardRecordings}' recordings, counting its work.
+ */
+const acceptedOf = (
+  work: Work,
+  rawXml: string,
+  ids: ReadonlySet<string>,
+  accept: (reference: string) => URL | undefined,
+): Record<string, CardRecording> =>
+  spokenOf(work, rawXml, tokensIn(work, rawXml), ids, (counted, reference) => {
+    scanned(counted, reference.length);
+
+    return accept(reference);
+  });
 
 /**
  * The elements QTI 3 keeps from the candidate while they answer: the feedback kinds, the modal, the
@@ -942,6 +1051,8 @@ function unshownOf(
  * and the indices of its tokens but theirs.
  */
 interface Shown {
+  readonly open: number;
+  readonly close: number;
   readonly start: number;
   readonly end: number;
   readonly unshown: ReadonlyArray<Span>;
@@ -949,16 +1060,17 @@ interface Shown {
 }
 
 /**
- * The body among an item's tokens: from the end of its first start tag to the start of the first
+ * The body among a document's tokens, the element named `body` (an item's `qti-item-body`, a
+ * stimulus's `qti-stimulus-body`): from the end of its first start tag to the start of the first
  * end tag of a body after it, the spans the child is not shown and the tokens they do not hold;
- * `undefined` when the item has no body.
+ * `undefined` when the document has no body.
  */
-function shownOf(work: Work, xml: string, tokens: Tokens): Shown | undefined {
+function shownOf(work: Work, xml: string, tokens: Tokens, body: BodyName): Shown | undefined {
   let open = -1;
   let close = -1;
   for (let i = 0; i < tokens.count && close === -1; i += 1) {
     step(work);
-    if (nameIs(xml, tokens, i, "qti-item-body")) {
+    if (nameIs(xml, tokens, i, body)) {
       if (open === -1 && tokens.kinds[i] === startTag) {
         open = i;
       } else if (open !== -1 && tokens.kinds[i] === endTag) {
@@ -987,8 +1099,10 @@ function shownOf(work: Work, xml: string, tokens: Tokens): Shown | undefined {
     }
   }
   return {
+    close,
     end: tokens.starts[close] ?? 0,
     kept: kept.subarray(0, length),
+    open,
     start: tokens.ends[open] ?? 0,
     unshown,
   };
@@ -1026,8 +1140,342 @@ export function shownItemBody(rawXml: string): string | undefined {
  * {@link shownItemBody}, counting its work.
  */
 function shownBodyOf(work: Work, rawXml: string): string | undefined {
-  const shown = shownOf(work, rawXml, tokensIn(work, rawXml));
+  const shown = shownOf(work, rawXml, tokensIn(work, rawXml), itemBodyName);
   return shown === undefined ? undefined : shownText(work, rawXml, shown, shown.start, shown.end);
+}
+
+/**
+ * A tag of a document as its one reader reads it: a start tag, an empty-element tag or an end tag,
+ * where it stands, its markup as written, its name as written and without its prefix, and its
+ * attributes, read once as the tag is read.
+ */
+export interface TagPiece {
+  /**
+   * Which tag it is.
+   */
+  readonly kind: "start" | "empty" | "end";
+  /**
+   * Where it starts in the document.
+   */
+  readonly at: number;
+  /**
+   * The tag as written, from its `<` to its `>`.
+   */
+  readonly written: string;
+  /**
+   * Its name as written, its prefix too.
+   */
+  readonly name: string;
+  /**
+   * Its name without its prefix.
+   */
+  readonly local: string;
+  /**
+   * Each attribute by its exact name, the first of a name, decoded as XML reads it (an end tag has
+   * none).
+   */
+  readonly attributes: ReadonlyMap<string, string>;
+  /**
+   * Each attribute by its exact name, the first of a name, its value as written, undecoded.
+   */
+  readonly writtenAttributes: ReadonlyMap<string, string>;
+}
+
+/**
+ * Text of a document as its one reader reads it: a run of character data between two tags, its
+ * references decoded, or a CDATA section's text.
+ */
+export interface TextPiece {
+  /**
+   * Text.
+   */
+  readonly kind: "text";
+  /**
+   * Where it starts in the document.
+   */
+  readonly at: number;
+  /**
+   * The text as written: its references undecoded, a CDATA section with its markers.
+   */
+  readonly written: string;
+  /**
+   * The text.
+   */
+  readonly text: string;
+}
+
+/**
+ * One piece of a document, in order: a tag or text. A comment, a processing instruction or a
+ * declaration is no piece, as every reader here passes over one.
+ */
+export type Piece = TagPiece | TextPiece;
+
+/**
+ * A passage of a document no tag reader reads as tags here: a comment, CDATA section, processing
+ * instruction or declaration, where it starts and as written.
+ */
+export interface UnreadPassage {
+  /**
+   * Where it starts in the document.
+   */
+  readonly at: number;
+  /**
+   * The passage as written, its markers too.
+   */
+  readonly written: string;
+}
+
+/**
+ * A document read into pieces by the one reader, with the work the read did.
+ */
+export interface MarkupPieces {
+  /**
+   * Every piece of the document, in order.
+   */
+  readonly pieces: ReadonlyArray<Piece>;
+  /**
+   * Every passage of the document no tag reader reads as tags here, as written, in order: each
+   * comment, CDATA section, processing instruction and declaration. A host whose other readers
+   * read tags inside such a passage tells from these where they would read apart from this one.
+   */
+  readonly unread: ReadonlyArray<UnreadPassage>;
+  /**
+   * The work the read did, as {@link readWork} counts it, so a host's own read that holds this one
+   * can be held linear as a whole.
+   */
+  readonly work: number;
+}
+
+/**
+ * The elements a document's body is: an item's and a stimulus's.
+ */
+export type BodyName = "qti-item-body" | "qti-stimulus-body";
+
+/**
+ * A document read into pieces by the one reader: all of it, and the body the candidate is shown.
+ */
+export interface DocumentPieces extends MarkupPieces {
+  /**
+   * The pieces inside the document's first body element as the candidate is shown it (its feedback
+   * and the rubric blocks of other views removed, {@link shownItemBody}), or `undefined` when it has
+   * no body.
+   */
+  readonly shown: ReadonlyArray<Piece> | undefined;
+}
+
+/**
+ * The tag kinds of {@link TagPiece}, by token kind.
+ */
+const tagPieceKinds: ReadonlyMap<number, TagPiece["kind"]> = new Map<number, TagPiece["kind"]>([
+  [startTag, "start"],
+  [emptyTag, "empty"],
+  [endTag, "end"],
+]);
+
+/**
+ * The attributes of tag `i`, the first of each name, as written and decoded.
+ */
+function attributeMaps(
+  work: Work,
+  xml: string,
+  tokens: Tokens,
+  i: number,
+): Pick<TagPiece, "attributes" | "writtenAttributes"> {
+  const attributes = new Map<string, string>();
+  const writtenAttributes = new Map<string, string>();
+  for (const [name, value] of attributesOf(work, xml, tokens, i)) {
+    step(work);
+    if (!writtenAttributes.has(name)) {
+      writtenAttributes.set(name, value);
+      attributes.set(name, decoded(work, value) ?? "");
+    }
+  }
+  return { attributes, writtenAttributes };
+}
+
+/**
+ * No attribute, an end tag's.
+ */
+const noAttributes: ReadonlyMap<string, string> = new Map<string, string>();
+
+/**
+ * The pieces of tokens `first` to `last`, with the text from `start` to the first and from each
+ * token to the next and from the last to `end`, every piece that starts inside one of `unshown`
+ * (outermost, disjoint and in order) left out.
+ */
+function piecesBetween(
+  work: Work,
+  xml: string,
+  tokens: Tokens,
+  range: Span & { readonly first: number; readonly last: number },
+  unshown: ReadonlyArray<Span>,
+): ReadonlyArray<Piece> {
+  const pieces: Array<Piece> = [];
+  let next = 0;
+  const outside = (offset: number): boolean => {
+    while ((unshown[next]?.end ?? Number.POSITIVE_INFINITY) <= offset) {
+      step(work);
+      next += 1;
+    }
+    const span = unshown[next];
+    return span === undefined || offset < span.start;
+  };
+  const text = (from: number, to: number): void => {
+    if (to > from && outside(from)) {
+      const written = sliceOf(work, xml, from, to);
+      pieces.push({ at: from, kind: "text", text: decoded(work, written) ?? "", written });
+    }
+  };
+  let cursor = range.start;
+  for (let i = range.first; i < range.last; i += 1) {
+    step(work);
+    const start = tokens.starts[i] ?? 0;
+    text(cursor, start);
+    cursor = tokens.ends[i] ?? 0;
+    if (!outside(start)) {
+      continue;
+    }
+    const tokenKind = tokens.kinds[i] ?? passedOver;
+    const kind = tagPieceKinds.get(tokenKind);
+    if (kind !== undefined) {
+      pieces.push({
+        at: start,
+        kind,
+        local: localNameOf(work, xml, tokens, i),
+        name: sliceOf(work, xml, tokens.names[i] ?? 0, tokens.nameEnds[i] ?? 0),
+        written: sliceOf(work, xml, start, cursor),
+        ...(kind === "end"
+          ? { attributes: noAttributes, writtenAttributes: noAttributes }
+          : attributeMaps(work, xml, tokens, i)),
+      });
+    } else if (tokenKind === cdataSection) {
+      pieces.push({
+        at: start,
+        kind: "text",
+        text: sliceOf(work, xml, start + cdata.opener.length, cursor - cdata.closer.length),
+        written: sliceOf(work, xml, start, cursor),
+      });
+    }
+  }
+  text(cursor, range.end);
+  return pieces;
+}
+
+/**
+ * Whether a document's tags nest: every end tag closes the element open last, by the name it was
+ * opened with, and every element opened is closed.
+ */
+function nests(work: Work, pieces: ReadonlyArray<Piece>): boolean {
+  const open: Array<string> = [];
+  for (const piece of pieces) {
+    step(work);
+    if (piece.kind === "start") {
+      open.push(piece.name);
+    } else if (piece.kind === "end" && open.pop() !== piece.name) {
+      return false;
+    }
+  }
+  return open.length === 0;
+}
+
+/**
+ * A document's tokens and pieces, read once, or `undefined` when it is not XML as this reader reads
+ * it ({@link wellFormed}) or its tags do not nest.
+ */
+function readPieces(
+  work: Work,
+  rawXml: string,
+):
+  | {
+      readonly tokens: Tokens;
+      readonly pieces: ReadonlyArray<Piece>;
+      readonly unread: ReadonlyArray<UnreadPassage>;
+    }
+  | undefined {
+  const tokens = tokensIn(work, rawXml);
+  if (!wellFormed(work, rawXml, tokens)) {
+    return undefined;
+  }
+  const pieces = piecesBetween(
+    work,
+    rawXml,
+    tokens,
+    { end: rawXml.length, first: 0, last: tokens.count, start: 0 },
+    [],
+  );
+  if (!nests(work, pieces)) {
+    return undefined;
+  }
+  const unread: Array<UnreadPassage> = [];
+  for (let i = 0; i < tokens.count; i += 1) {
+    step(work);
+    const kind = tokens.kinds[i];
+    if (kind === passedOver || kind === cdataSection) {
+      const at = tokens.starts[i] ?? 0;
+      unread.push({ at, written: sliceOf(work, rawXml, at, tokens.ends[i] ?? 0) });
+    }
+  }
+  return { pieces, tokens, unread };
+}
+
+/**
+ * A document read into pieces by the one reader every host holds ({@link tokensIn}), with the
+ * passages it reads as no tags; `undefined` when the document is not XML as this reader reads it
+ * ({@link wellFormed}) or its tags do not nest. A host that reads more of a document than its flow
+ * reads it here, so no host holds a second reader.
+ *
+ * @param rawXml - The document.
+ * @returns Its pieces, or `undefined`.
+ */
+export function markupPieces(rawXml: string): MarkupPieces | undefined {
+  const work = meter();
+  const read = readPieces(work, rawXml);
+  return read === undefined
+    ? undefined
+    : { pieces: read.pieces, unread: read.unread, work: work.done };
+}
+
+/**
+ * {@link markupPieces}, and the pieces of the document's first `body` element as the candidate is
+ * shown it.
+ *
+ * @param rawXml - The document.
+ * @param body - The element that is its body.
+ * @returns Its pieces, or `undefined`.
+ */
+export function documentPieces(rawXml: string, body: BodyName): DocumentPieces | undefined {
+  const work = meter();
+  const read = piecesOf(work, rawXml, body);
+  return read === undefined ? undefined : { ...read, work: work.done };
+}
+
+/**
+ * {@link documentPieces}, counting its work.
+ */
+function piecesOf(
+  work: Work,
+  rawXml: string,
+  body: BodyName,
+): Omit<DocumentPieces, "work"> | undefined {
+  const read = readPieces(work, rawXml);
+  if (read === undefined) {
+    return undefined;
+  }
+  const shown = shownOf(work, rawXml, read.tokens, body);
+  return {
+    pieces: read.pieces,
+    shown:
+      shown === undefined
+        ? undefined
+        : piecesBetween(
+            work,
+            rawXml,
+            read.tokens,
+            { end: shown.end, first: shown.open + 1, last: shown.close, start: shown.start },
+            shown.unshown,
+          ),
+    unread: read.unread,
+  };
 }
 
 /**
@@ -1154,7 +1602,7 @@ export function bodyFlow(rawXml: string, base: URL): BodyFlow | undefined {
  */
 function flowOf(work: Work, rawXml: string, base: URL): BodyFlow | undefined {
   const tokens = tokensIn(work, rawXml);
-  const shown = shownOf(work, rawXml, tokens);
+  const shown = shownOf(work, rawXml, tokens, itemBodyName);
   if (shown === undefined || !wellFormed(work, rawXml, tokens)) {
     return undefined;
   }
@@ -1223,7 +1671,12 @@ function flowOf(work: Work, rawXml: string, base: URL): BodyFlow | undefined {
       named.add(catalog);
     }
   }
-  const spoken = spokenOf(work, rawXml, tokens, named, base);
+  const spoken = recordingsOf(
+    work,
+    spokenOf(work, rawXml, tokens, named, (counted, reference) =>
+      resolvedAt(counted, reference, base),
+    ),
+  );
   return {
     ...(before === "" ? {} : { before }),
     ...(inlineText === "" ? {} : { inline: inlineText }),
@@ -1348,7 +1801,8 @@ function deliveredFlowOf(work: Work, itemBody: unknown, base: URL): DeliveredFlo
 
 /**
  * The work a read of an item does, as a host reads one: its flow, the catalogs its markup names,
- * and the recordings of the cards `ids` names, each counted as {@link Work} counts it.
+ * the recordings of the cards `ids` names, its pieces ({@link documentPieces}) and its cards' files
+ * under a narrowing ({@link cardRecordings}), each counted as {@link Work} counts it.
  *
  * @param rawXml - The item.
  * @param ids - The cards whose recordings are read.
@@ -1360,6 +1814,8 @@ export const readWork = (rawXml: string, ids: ReadonlySet<string>, base: URL): n
   flowOf(work, rawXml, base);
   namedOf(work, rawXml);
   spokenCardsOf(work, rawXml, ids, base);
+  piecesOf(work, rawXml, itemBodyName);
+  acceptedOf(work, rawXml, ids, (reference) => URL.parse(reference) ?? undefined);
 
   return work.done;
 };

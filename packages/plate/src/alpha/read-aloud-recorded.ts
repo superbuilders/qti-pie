@@ -1,0 +1,2081 @@
+/**
+ * Whether every read-aloud recording a test needs is present, the check AlphaTest's activation
+ * calls: a test is refused when its player would show a part that it says and would play no
+ * recording for it, so no test whose read-aloud is missing is made active ("blocking all content
+ * with missing accessibility"). It is pure and never throws: an ill-formed document is a refusal,
+ * not an error. Its work is linear in the markup it reads ({@link readAloudWork}).
+ *
+ * **What it reads.** A test, as raw XML, with the items and the stimuli it reaches, as AlphaTest
+ * holds them ({@link ReadAloudInput}). The items a test reaches are its `qti-assessment-item-ref`
+ * identifiers, through its sections; the stimuli (passages) an item reaches are its
+ * `qti-assessment-stimulus-ref` identifiers. Each is checked once, however many refer to it. A test
+ * holding a `qti-assessment-section-ref` is refused (`section-ref-unread`): the items it reaches
+ * are not in the input. A test reaching no item is refused (`test-empty`), and an item without a
+ * `qti-item-body` or a passage without a `qti-stimulus-body` is unreadable: activation never passes
+ * a document it read nothing from.
+ *
+ * **Recorded means what the deployed player plays.** A catalog's recording is the first
+ * `qti-file-href` of its `qti-card support="spoken"` that is an absolute `http:` or `https:` URL,
+ * the file the deployed reader takes too (spoken-cards.ts, its spoken card reader): a relative,
+ * `javascript:` or `data:` file before it is passed over by both. `data-reading-type` and
+ * `mime-type` are not read.
+ *
+ * **What is demanded.** Only the body the candidate is shown while answering is read: an item's
+ * `qti-item-body` and a passage's `qti-stimulus-body`, without feedback (an item holding a rubric
+ * block whose `view` does not name the candidate is refused, below). A part is said when it holds
+ * non-whitespace text, an `img` with a non-empty `alt`, a `math` with a non-empty `alttext` or an
+ * element with a non-empty `data-latex` (whose formula the voicing pipeline says in words), once
+ * every subtree whose `data-qti-suppress-tts` list names `computer-read-aloud` or `all` is dropped;
+ * a card element (a `qti-simple-choice`, `qti-inline-choice`, `qti-gap-text` or
+ * `qti-simple-associable-choice`) is silenced only by its own mark, as the player reads only the
+ * choice's own tag.
+ *
+ * - **Which parts the player plays** (`part-unplayable`). Which kinds of said part the host's player
+ *   plays a recording for in an item is the host's knowledge, not this check's: the host passes
+ *   `played` ({@link PlayedParts}), asked once for each item with the item's markup and the host's
+ *   own record of it ({@link HostItem}), and a said part of a kind ({@link PartKind}) it leaves out
+ *   is unplayable: the stem, a card, or a passage's title or content, which is asked of every item
+ *   that reaches the passage and played only where every one of them plays it. A test the host's
+ *   player voices nothing in (a fluency test, say) gets the empty set, and every said part of it is
+ *   refused.
+ * - **Stem** (`stem-unrecorded`). Every said part of an item's shown body outside a card element,
+ *   taken together, as the voicing pipeline records one stem take. It is recorded when an element
+ *   of the shown body names `data-catalog-idref="audio-stem"` and that catalog holds a recording.
+ *   The pipeline writes only `audio-stem`, so the check holds that form and does not take the
+ *   legacy `qti-resource identifier="tts-audio-title-0"` the deployed reader also plays.
+ * - **Cards** (`part-unrecorded`, `part-unplayable`). A said card must name, by `data-catalog-idref`,
+ *   a catalog with a recording, and must carry an identifier, the key the player plays it by.
+ *   Whatever the host says, a said choice of a match's first set or of an associate interaction is
+ *   unplayable, as the player plays only a match's second set (qti.service.ts, its match bin
+ *   reader). So a match item whose first set says something is refused until its first set is
+ *   silenced or the player plays it.
+ * - **Labels** (`part-unplayable`). A `hotspot-label` of a `qti-hotspot-choice` or
+ *   `qti-associable-hotspot`, and a `title` of a `qti-end-attempt-interaction`, holding more than
+ *   white space and not silenced: the player shows them and plays no recording for them (as the
+ *   review of the player's renderers found; no player file here states it).
+ * - **Passage** (`title-unrecorded`, `content-unrecorded`, `part-unplayable`). Its title is its first
+ *   `h1`-`h6` when that is said, its content every other said part. The recordings are read as the
+ *   deployed reader reads them: first the record's `catalogInfo`, whose ids name the part
+ *   (`tts-audio-title`, `tts-audio-content`) and whose content is not empty; only when it names
+ *   neither part, the markup's, for each part the first `<qti-html-content>` after the first
+ *   `<qti-catalog id="tts-audio-…">` that holds text alone, else the `href` of the first
+ *   `qti-resource` naming the part's identifier (with or without `-0`). A markup URL must hold no
+ *   `&`, as the deployed reader plays it undecoded, and must stand inside the catalog it was found
+ *   after. Where an item reaches two or more passages, counted by its stimulus references as the
+ *   serve counts them (qti.service.ts, its stimulus references; the player's
+ *   MultipleChoiceStandard.tsx, its passage tabs), the player plays only each passage's content,
+ *   and the voicing pipeline folds the title's words into that content take, so a said title
+ *   demands the content recording, not a title recording of its own. The check cannot hear a take:
+ *   it holds that a recording is there.
+ *
+ * **What is not demanded.** Feedback of every kind, a modal feedback included, is shown after an
+ * answer; a test's and a test part's rubric blocks are not shown by AlphaTest's player; a hottext
+ * is said within its stem; a slider's bounds, its step and its step labels (`step-label="true"`)
+ * are configuration numbers, not words, and are not demanded; the player's own chrome is not the
+ * content's words and is not demanded: a drop-down's default "Choose…", a histogram's default axis
+ * captions, the passage header, choice letters and question numbers, a slider's scale numbers; an
+ * element whose only words are an `aria-label` or a `title` (but an End Attempt's) is not demanded,
+ * as the player shows no such text. The item's `metadata.tts` and the assignment's `ttsEnabled`,
+ * which gate all playback in the player, are not in the input. The host's own record of each item
+ * (for AlphaTest: Timeback's item type and metadata, and whether its test, as a whole, is a fluency
+ * test) is in it, opaque to the check, which hands it to `played` with the item's markup.
+ *
+ * **AlphaTest's own carriers, not QTI's.** The `tts-audio-title` and `tts-audio-content` catalog
+ * ids, a URL in `qti-html-content`, a stimulus's `qti-resource`, and the record's `catalogInfo` are
+ * AlphaTest's deployed player's carriers, not QTI's spoken cards (LAW 55). The check reads them
+ * because that player plays them; it writes none, and requires none for QTI. Until the
+ * content-addressed migration, the passage carriers `tts-audio-title` and `tts-audio-content` are
+ * the form the voicing pipeline writes, so the check reads them as recordings (CONTRACT 65). The QC
+ * dialect law refuses the same carriers as content: the derivation of what a passage says reads the
+ * XML without them, while this activation check reads them as recordings. The content-addressed
+ * migration replaces both.
+ *
+ * **One reader, and only the forms both read alike.** Every document is read by body-flow's reader
+ * ({@link markupPieces}, {@link documentPieces}, {@link cardRecordings}), never a second one. The
+ * deployed player reads the same markup with a reader of its own, which reads tags inside comments
+ * and CDATA, decodes only XML's five predefined entities, reads an attribute only as
+ * `name="value"`, and keys a choice by its identifier wherever in the document it stands. So:
+ *
+ * - Every document, the test, each item and each stimulus, is held first to one predicate,
+ *   {@link plainForm}, which holds each tag only where a deployed pattern needs it
+ *   ({@link tagOffence}): `<qti-simple-match-set>`, `<qti-prompt>` and `<qti-html-content>` written
+ *   with no attribute and no white space; the end tags of the choices, gap texts, associable
+ *   choices, match sets, `qti-html-content`, the gap match interaction and the prompt written
+ *   exactly `</name>`, and none of them one empty-element tag; `id` first on a `tts-audio-*`
+ *   catalog and `identifier` first on a stimulus reference and a `qti-resource`; every attribute
+ *   written `name="value"` with no `>` in a value, any white space between, on a tag the deployed
+ *   matchers read attribute by attribute (a card's, a match set's, a catalog's and its card's,
+ *   entry's, file's and `qti-html-content`'s, a `qti-resource`'s, a reference's, and one naming a
+ *   catalog or carrying a silencing mark); and no `>` in a value of an interaction's tag. Every
+ *   other tag may be pretty-printed as XML admits. No element name, anywhere, has a namespace
+ *   prefix. Beside the tags: no comment, CDATA section or instruction holding a `<`, every card
+ *   element and match set inside its own interaction and nowhere else, no `qti-prompt` inside
+ *   feedback, a rubric block or a template, no card inside a card and no match set inside a match
+ *   set, one interaction of each kind that holds cards or match sets (a choice, order, gap match,
+ *   match or associate interaction), each stimulus referred to once, and no card identifier or
+ *   catalog id repeated or written with a `&`; and, on a tag the matchers read attribute by
+ *   attribute, no value holding an `=` (the matchers would take the text after it as an attribute).
+ *   An item holding a rubric block whose `view` does not name the candidate is refused the same
+ *   way, as the deployed serve may deliver the block to the candidate, and so is a passage holding
+ *   any feedback element or rubric block, or text outside its `qti-stimulus-body` and catalog info,
+ *   all of which the player shows with it. No element is named like one the deployed readers find
+ *   by its name's start (a body, feedback, rubric or template element, a card element, the match
+ *   set, the prompt, a catalog, an interaction); no attribute value holds a `<`, `>` or `"`,
+ *   written so or as a reference, on any tag of a passage or a test, whose values the deployed
+ *   serve writes back as HTML decoded, or on an item's `qti-item-body` tag, whose end it finds at
+ *   the first `>`; no tag inside an item's body (the body's own tag held by the rule before) holds
+ *   a `"` in a value, written so or as a reference, which the player, decoding what it is
+ *   delivered, would read as the value's end, nor, there or in a passage or the test, a value still
+ *   holding, once XML has decoded it, a reference the player decodes again (`&lt;`, `&gt;`, `&amp;`
+ *   or `&quot;`, case aside, a `data-latex` formula's too); no feedback block or inline feedback
+ *   stands inside a card element or a prompt, which the serve delivers as written; no feedback,
+ *   rubric or template tag holds a `/` or `>` in a value (a `/` written as a reference too, on
+ *   purpose, as the serve reads the decoded value); no HTML form control (`input`, `textarea`,
+ *   `select`, `button`, `option`) stands in an item's body or a passage's; and in an item, every
+ *   prompt, interaction, card element and match set stands inside its `qti-item-body`. An item
+ *   carrying on any element, with a non-empty value, an attribute that is not QTI's whose text the
+ *   player shows and no recording form carries ({@link shownAttributes}: a drop-down's placeholder,
+ *   a match's column header, a histogram's axis labels, a graph's line and point names) is refused
+ *   the same way, silenced or not. A document not in plain form is refused whole
+ *   (`form-ambiguous`), the first place it leaves it named.
+ * - A card's recording counts only where the markup it is read from (its tag, the tag naming the
+ *   stem's catalog, and the catalog from its `qti-catalog` start tag to its file's end) is plain:
+ *   unprefixed elements, every attribute `name="value"`, no CDATA, comment or instruction, and no
+ *   reference beyond the five predefined entities. Anything else is unrecorded, its `why` naming
+ *   the form ("written in a form the player does not read: CDATA").
+ *
+ * The check never passes a part the player cannot play, given a `played` that answers as the host's
+ * player does; it may refuse one the player would.
+ *
+ * **Who calls it.** Activation is the consumer: AlphaTest's backend calls {@link readAloudRefusals}
+ * (or {@link readAloudRecorded}) when a test is made active, and it blocks nothing until it does.
+ * It is not a check of `alpha/checks.ts`'s registry: the check ETL's subject is a test without its
+ * items, and this check reads the items.
+ *
+ * **Why a leaf.** It imports nothing but arkregex and body-flow, itself a leaf, so AlphaTest's
+ * backend imports it from its path with none of plate's dependencies installed (held by the lint's
+ * import rule for the three files).
+ *
+ * @module
+ * @see https://www.imsglobal.org/spec/qti/v3p0/impl#h.read-aloud
+ */
+import { regex } from "arkregex";
+import type { CardRecording, Piece, TagPiece, UnreadPassage } from "#plate/alpha/body-flow.ts";
+import {
+  cardRecordings,
+  documentPieces,
+  markupPieces,
+  ownKey,
+  stemCatalog,
+} from "#plate/alpha/body-flow.ts";
+import { namesCandidate } from "#plate/content/view.ts";
+
+/**
+ * Why a test is refused, a closed list.
+ */
+export const readAloudCodes = [
+  "test-unreadable",
+  "test-empty",
+  "section-ref-unread",
+  "item-absent",
+  "item-unreadable",
+  "form-ambiguous",
+  "stem-unrecorded",
+  "part-unrecorded",
+  "part-unplayable",
+  "stimulus-absent",
+  "stimulus-unreadable",
+  "title-unrecorded",
+  "content-unrecorded",
+] as const;
+
+/**
+ * One of {@link readAloudCodes}.
+ */
+export type ReadAloudCode = (typeof readAloudCodes)[number];
+
+/**
+ * The kinds of document a refusal is of.
+ */
+export type ReadAloudDocument = "test" | "item" | "stimulus";
+
+/**
+ * One refusal: its code, the kind and identifier of the document it is of, the part of it, and
+ * why, in words.
+ */
+export interface ReadAloudRefusal {
+  /**
+   * Why, as a code.
+   */
+  readonly code: ReadAloudCode;
+  /**
+   * The kind of document refused.
+   */
+  readonly of: ReadAloudDocument;
+  /**
+   * Its identifier: the test's own (empty where it cannot be read), or the item's or stimulus's as
+   * the input keys it.
+   */
+  readonly document: string;
+  /**
+   * The part refused: `"stem"`, a card's or label's identifier (or its element's name), `"title"`,
+   * `"content"`, `"offset N"` for a document not in plain form (the offset of the first place it
+   * leaves it), `"markup"` for any other document refused whole, or the reference that reaches an
+   * absent or unread one.
+   */
+  readonly where: string;
+  /**
+   * Why, in words.
+   */
+  readonly why: string;
+}
+
+/**
+ * One entry of a stimulus record's `catalogInfo`, as AlphaTest stores it.
+ */
+export interface CatalogInfoEntry {
+  /**
+   * The catalog's id, such as `tts-audio-title`.
+   */
+  readonly id: string;
+  /**
+   * What it holds: for a recording's catalog, the recording's URL.
+   */
+  readonly content: string;
+}
+
+/**
+ * A stimulus as AlphaTest holds it.
+ */
+export interface StimulusRecord {
+  /**
+   * The `qti-assessment-stimulus` XML.
+   */
+  readonly xml: string;
+  /**
+   * The record's `catalogInfo`, read before the markup's catalogs.
+   */
+  readonly catalogInfo: ReadonlyArray<CatalogInfoEntry>;
+}
+
+/**
+ * An item as the host holds it: its markup, and the host's own record of it, which this check
+ * never reads and hands, with the markup, to the host's `played` ({@link PlayedParts}).
+ */
+export interface HostItem<H> {
+  /**
+   * The `qti-assessment-item` XML.
+   */
+  readonly xml: string;
+  /**
+   * The host's own record of the item and its test (for AlphaTest: Timeback's item type and
+   * metadata, and whether its test is a fluency test), opaque to this check. A fact of the test is
+   * repeated in each item's record, and the host keeps it the same in all of them.
+   */
+  readonly host: H;
+}
+
+/**
+ * What the check reads: raw XML as the host holds it, each item with the host's own record.
+ */
+export interface ReadAloudInput<H> {
+  /**
+   * The `qti-assessment-test` XML.
+   */
+  readonly test: string;
+  /**
+   * Each item, by its identifier, the identifier a test's `qti-assessment-item-ref` names.
+   */
+  readonly items: ReadonlyMap<string, HostItem<H>>;
+  /**
+   * Each stimulus, by its identifier, the identifier an item's `qti-assessment-stimulus-ref` names.
+   */
+  readonly stimuli: ReadonlyMap<string, StimulusRecord>;
+}
+
+/**
+ * The work one check does: one for each iteration of its loops and one for each character a scan
+ * passes, its reads' work included. Each check makes its own.
+ */
+interface Work {
+  /**
+   * The work done so far.
+   */
+  done: number;
+}
+
+/**
+ * Count work.
+ *
+ * @param work - The check's work.
+ * @param amount - How much.
+ */
+const count = (work: Work, amount: number): void => {
+  work.done += amount;
+};
+
+/**
+ * The card elements: the parts a player stands a play control beside, each with its own recording.
+ */
+const cardElements: ReadonlySet<string> = new Set([
+  "qti-simple-choice",
+  "qti-inline-choice",
+  "qti-gap-text",
+  "qti-simple-associable-choice",
+]);
+
+/**
+ * The elements whose label attribute the player shows and plays no recording for, each with that
+ * attribute.
+ */
+const labelled: ReadonlyMap<string, string> = new Map([
+  ["qti-hotspot-choice", "hotspot-label"],
+  ["qti-associable-hotspot", "hotspot-label"],
+  ["qti-end-attempt-interaction", "title"],
+]);
+
+/**
+ * The tokens of a `data-qti-suppress-tts` list that keep the computer's voice off an element and
+ * everything inside it: QTI's token for a read-aloud by the computer, and its token for every
+ * kind of speech.
+ */
+const silencing: ReadonlySet<string> = new Set(["computer-read-aloud", "all"]);
+
+/**
+ * A run of the white space an XSD list's tokens are separated by.
+ */
+const separators = regex("[\t\n\r ]+");
+
+/**
+ * Text holding a character other than XML's white space.
+ */
+const holdsText = regex("[^\t\n\r ]");
+
+/**
+ * A heading's element name.
+ */
+const headingName = regex("^h[1-6]$");
+
+/**
+ * A reference the deployed player plays: an absolute `http:` or `https:` URL.
+ */
+const playable = regex("^https?://\\S", "i");
+
+/**
+ * The recording a reference is, or `undefined` where the deployed player plays none.
+ *
+ * @param reference - The reference.
+ * @returns The recording, or `undefined`.
+ */
+const recordingOf = (reference: string): URL | undefined =>
+  playable.test(reference) ? (URL.parse(reference) ?? undefined) : undefined;
+
+/**
+ * Whether a piece is a start or an empty-element tag.
+ *
+ * @param piece - The piece.
+ * @returns Whether it is.
+ */
+const opens = (piece: Piece): piece is TagPiece => piece.kind === "start" || piece.kind === "empty";
+
+/**
+ * Whether a tag's own mark keeps the computer's voice off it.
+ *
+ * @param work - The check's work.
+ * @param tag - The tag.
+ * @returns Whether it does.
+ */
+const silences = (work: Work, tag: TagPiece): boolean => {
+  const value = tag.attributes.get("data-qti-suppress-tts") ?? "";
+  count(work, value.length);
+
+  return value.split(separators).some((token) => silencing.has(token));
+};
+
+/**
+ * Whether a tag says something by itself: an `img` with a non-empty `alt`, a `math` with a
+ * non-empty `alttext`, any element with a non-empty `data-latex` (a formula the voicing pipeline
+ * says in words), or a label the player shows holding more than white space.
+ *
+ * @param tag - The tag.
+ * @returns Whether it does.
+ */
+const saysItself = (tag: TagPiece): boolean =>
+  (tag.local === "img" && (tag.attributes.get("alt") ?? "") !== "") ||
+  (tag.local === "math" && (tag.attributes.get("alttext") ?? "") !== "") ||
+  (tag.attributes.get("data-latex") ?? "") !== "" ||
+  holdsText.test(tag.attributes.get(labelled.get(tag.local) ?? "") ?? "");
+
+/**
+ * An element open in a walk of a body: its name as written, the part its content is of, and
+ * whether it is silenced.
+ */
+interface Open {
+  /**
+   * Its name as written.
+   */
+  readonly name: string;
+  /**
+   * The part its content is of.
+   */
+  readonly owner: number;
+  /**
+   * Whether it is silenced.
+   */
+  readonly silent: boolean;
+}
+
+/**
+ * The parts that say something among a body's pieces, each part a number `ownerOf` gives an element
+ * from the part of the element it stands in (the body's own part is 0), or `undefined` when the
+ * body does not nest. An element `isolated` names is silenced by its own mark alone.
+ *
+ * @param work - The check's work.
+ * @param shown - The body's pieces.
+ * @param ownerOf - The part an element's content is of, from the part of the element enclosing it.
+ * @param isolated - Whether an element is silenced by its own mark alone, never an ancestor's.
+ * @returns The parts said.
+ */
+function saidParts(
+  work: Work,
+  shown: ReadonlyArray<Piece>,
+  ownerOf: (tag: TagPiece, enclosing: number) => number,
+  isolated: (tag: TagPiece) => boolean,
+): ReadonlySet<number> | undefined {
+  const said = new Set<number>();
+  const open: Array<Open> = [];
+  for (const piece of shown) {
+    count(work, 1);
+    const top = open.at(-1) ?? { name: "", owner: 0, silent: false };
+    if (piece.kind === "text") {
+      count(work, piece.text.length);
+      if (!top.silent && holdsText.test(piece.text)) {
+        said.add(top.owner);
+      }
+    } else if (piece.kind === "end") {
+      if (open.pop()?.name !== piece.name) {
+        return undefined;
+      }
+    } else {
+      const own = silences(work, piece);
+      const silent = isolated(piece) ? own : top.silent || own;
+      const owner = ownerOf(piece, top.owner);
+      if (!silent && saysItself(piece)) {
+        said.add(owner);
+      }
+      if (piece.kind === "start") {
+        open.push({ name: piece.name, owner, silent });
+      }
+    }
+  }
+  return open.length === 0 ? said : undefined;
+}
+
+/**
+ * The identifiers a document's elements named `local` give, each once, in order.
+ *
+ * @param work - The check's work.
+ * @param pieces - The document's pieces.
+ * @param local - The elements' name without prefix.
+ * @returns The identifiers.
+ */
+const identifiersOf = (
+  work: Work,
+  pieces: ReadonlyArray<Piece>,
+  local: string,
+): ReadonlyArray<string> => {
+  const found = new Set<string>();
+  for (const piece of pieces) {
+    count(work, 1);
+    const identifier =
+      opens(piece) && piece.local === local ? piece.attributes.get("identifier") : undefined;
+    if (identifier !== undefined) {
+      found.add(identifier);
+    }
+  }
+  return [...found];
+};
+
+/**
+ * A refusal of a document refused whole.
+ *
+ * @param code - The code.
+ * @param of - The kind of document.
+ * @param document - Its identifier.
+ * @param why - Why, in words.
+ * @returns The refusal.
+ */
+const whole = (
+  code: ReadAloudCode,
+  of: ReadAloudDocument,
+  document: string,
+  why: string,
+): ReadAloudRefusal => ({ code, document, of, where: "markup", why });
+
+/**
+ * Why markup is unreadable.
+ */
+const notXml =
+  "its markup is not well-formed XML as Alpha's one reader reads it: a broken tag or reference, a passage that never ends, or tags that do not nest";
+
+/**
+ * Markup in the one form both readers read alike: plain text whose only references are XML's five
+ * predefined entities, which the deployed reader decodes, and tags of unprefixed elements whose
+ * every attribute is written `name="value"`, its value holding no `<`, `>` or other reference.
+ */
+const plainMarkup = regex(
+  '^(?:[^<&]|&(?:amp|lt|gt|quot|apos);|</?[A-Za-z][\\w.-]*(?:\\s+[A-Za-z_][\\w:.-]*="(?:[^"<>&]|&(?:amp|lt|gt|quot|apos);)*")*\\s*/?>)*$',
+);
+
+/**
+ * A tag of a prefixed element.
+ */
+const prefixedTag = regex("</?[A-Za-z][\\w.-]*:");
+
+/**
+ * An attribute's value opened by a single quote.
+ */
+const singleQuoted = regex("=\\s*'");
+
+/**
+ * A processing instruction or a declaration.
+ */
+const instructionOrDeclaration = regex("<[?!]");
+
+/**
+ * The form markup is written in that the deployed player's reader does not read as this reader
+ * does, named, or `undefined` where it is {@link plainMarkup}.
+ *
+ * @param work - The check's work.
+ * @param written - The markup as written.
+ * @returns The form's name, or `undefined`.
+ */
+const formOf = (work: Work, written: string): string | undefined => {
+  count(work, written.length);
+
+  return plainMarkup.exec(written) !== null
+    ? undefined
+    : written.includes("<![CDATA[")
+      ? "CDATA"
+      : written.includes("<!--")
+        ? "a comment"
+        : instructionOrDeclaration.test(written)
+          ? "a processing instruction or declaration"
+          : written.includes("&#")
+            ? "a character reference"
+            : prefixedTag.test(written)
+              ? "a prefixed element"
+              : singleQuoted.test(written)
+                ? "a single-quoted attribute"
+                : 'an attribute not written name="value"';
+};
+
+/**
+ * Words for a part whose markup is written in a form the player does not read.
+ *
+ * @param form - The form's name.
+ * @returns The words.
+ */
+const unreadForm = (form: string): string => `written in a form the player does not read: ${form}`;
+
+/**
+ * The QTI elements the deployed readers find by their name's start, case aside (a pattern of
+ * `<name\b` or of `<name` alone): the bodies, the feedback, rubric and template elements, the card
+ * elements, the match set, the prompt and the interactions. An element whose name starts with one
+ * of them, case aside, and is not one of them exactly is a look-alike those readers would take for
+ * it (qti.service.ts, its branch, card and prompt readers; composite-item-body.ts, its shown body
+ * and feedback readers).
+ */
+const locatedByPrefix: ReadonlyArray<string> = [
+  "qti-item-body",
+  "qti-stimulus-body",
+  "qti-modal-feedback",
+  "qti-feedback-block",
+  "qti-feedback-inline",
+  "qti-rubric-block",
+  "qti-template-block",
+  "qti-template-inline",
+  "qti-simple-choice",
+  "qti-inline-choice",
+  "qti-gap-text",
+  "qti-simple-associable-choice",
+  "qti-simple-match-set",
+  "qti-prompt",
+  "qti-catalog",
+  ...[
+    "associate",
+    "choice",
+    "drawing",
+    "end-attempt",
+    "extended-text",
+    "gap-match",
+    "graphic-associate",
+    "graphic-gap-match",
+    "graphic-order",
+    "hotspot",
+    "hottext",
+    "inline-choice",
+    "match",
+    "media",
+    "order",
+    "portable-custom",
+    "position-object",
+    "select-point",
+    "slider",
+    "text-entry",
+    "upload",
+  ].map((kind) => `qti-${kind}-interaction`),
+];
+
+/**
+ * The elements whose name starts with one of {@link locatedByPrefix} that are QTI's own, which the
+ * deployed readers tell apart: each listed name, and the catalog info.
+ */
+const prefixLocated: ReadonlySet<string> = new Set([...locatedByPrefix, "qti-catalog-info"]);
+
+/**
+ * A tag every attribute of which is written `name="value"`, any white space before each and before
+ * the tag's end, the value holding no `<`, `>` or `"` and no reference but XML's five predefined
+ * entities: the form the deployed reader's attribute matcher (spoken-cards.ts, its attribute
+ * reader) and its `[^>]*` tag patterns read as this reader does.
+ */
+const doubleQuotedTag = regex(
+  '^<[A-Za-z_][\\w:.-]*(?:[\t\n\r ]+[A-Za-z_][\\w:.-]*="(?:[^<>"&]|&(?:amp|lt|gt|quot|apos);)*")*[\t\n\r ]*/?>$',
+);
+
+/**
+ * The elements whose start tag the deployed reader matches as exactly `<name>`, no attribute and no
+ * white space (qti.service.ts, its match set, prompt and match item readers; read-aloud.ts, its
+ * passage reader; the player's passage cleaner, tts-helpers.ts, for the stimulus body).
+ */
+const bareStarts: ReadonlySet<string> = new Set([
+  "qti-stimulus-body",
+  "qti-simple-match-set",
+  "qti-prompt",
+  "qti-html-content",
+]);
+
+/**
+ * The elements whose end tag the deployed reader matches as exactly `</name>` (qti.service.ts, its
+ * choice, gap text, match set, match item, gap content and prompt readers; read-aloud.ts, its
+ * passage reader): each is written with a start and an end tag, never as one empty-element tag.
+ */
+const exactEnds: ReadonlySet<string> = new Set([
+  "qti-simple-choice",
+  "qti-gap-text",
+  "qti-simple-associable-choice",
+  "qti-simple-match-set",
+  "qti-html-content",
+  "qti-gap-match-interaction",
+  "qti-prompt",
+]);
+
+/**
+ * The elements the deployed reader finds only by an attribute written first, `="` after its name
+ * (read-aloud.ts, its passage reader; qti.service.ts, its stimulus references), each with that
+ * attribute; a `qti-catalog` only when its id names a passage carrier.
+ */
+const firstAttributes: ReadonlyMap<string, string> = new Map([
+  ["qti-catalog", "id"],
+  ["qti-assessment-stimulus-ref", "identifier"],
+  ["qti-resource", "identifier"],
+]);
+
+/**
+ * Whether a tag writes `attribute` as its first attribute, `="` after the name.
+ *
+ * @param tag - The tag.
+ * @param attribute - The attribute.
+ * @returns Whether it does.
+ */
+const writesFirst = (tag: TagPiece, attribute: string): boolean => {
+  const rest = tag.written.slice(1 + tag.name.length);
+  const attributes = rest.trimStart();
+  return attributes !== rest && attributes.startsWith(`${attribute}="`);
+};
+
+/**
+ * The elements a card element and a match set stand in: each may stand only inside one of its
+ * interactions, as the deployed delivery finds it.
+ */
+const ownInteractions: ReadonlyMap<string, ReadonlyArray<string>> = new Map([
+  ["qti-simple-choice", ["qti-choice-interaction", "qti-order-interaction"]],
+  ["qti-inline-choice", ["qti-inline-choice-interaction"]],
+  ["qti-gap-text", ["qti-gap-match-interaction", "qti-graphic-gap-match-interaction"]],
+  ["qti-simple-associable-choice", ["qti-match-interaction", "qti-associate-interaction"]],
+  ["qti-simple-match-set", ["qti-match-interaction"]],
+]);
+
+/**
+ * The elements kept from the candidate while they answer, which no card element or match set may
+ * stand in.
+ */
+const keptElements: ReadonlySet<string> = new Set([
+  "qti-modal-feedback",
+  "qti-feedback-block",
+  "qti-feedback-inline",
+  "qti-rubric-block",
+  "qti-template-block",
+  "qti-template-inline",
+]);
+
+/**
+ * The elements whose tags the deployed reader's text matchers read attribute by attribute
+ * (qti.service.ts's card, match set, passage and reference readers; spoken-cards.ts's catalog
+ * reader; read-aloud.ts's passage reader), so each is held to {@link doubleQuotedTag}. Those
+ * matchers take any white space between attributes, so a pretty-printed tag is read alike. Every
+ * other tag, the root's included, need only be XML; an interaction's need only hold no `>` in a
+ * value, which the matchers of its attributes stop at.
+ */
+const matcherElements: ReadonlySet<string> = new Set([
+  ...cardElements,
+  "qti-simple-match-set",
+  "qti-catalog",
+  "qti-card",
+  "qti-card-entry",
+  "qti-file-href",
+  "qti-html-content",
+  "qti-resource",
+  "qti-assessment-stimulus-ref",
+  "qti-assessment-item-ref",
+]);
+
+/**
+ * Whether the deployed reader's text matchers read a tag attribute by attribute: a tag of one of
+ * {@link matcherElements}, or the start tag of an element naming a catalog or carrying a silencing
+ * mark.
+ *
+ * @param tag - The tag.
+ * @returns Whether they do.
+ */
+const readByMatchers = (tag: TagPiece): boolean =>
+  matcherElements.has(tag.local) ||
+  tag.attributes.has("data-catalog-idref") ||
+  tag.attributes.has("data-qti-suppress-tts");
+
+/**
+ * The interaction kinds an item may hold only one of: those whose cards or match sets the deployed
+ * delivery reads from the first of its kind alone, so a second one's would go undelivered
+ * (qti.service.ts, its choice, order, gap match and match readers). Every other kind holds no card
+ * or match set and may repeat; an inline choice interaction may too, as qti.service.ts's inline
+ * choice reader gathers the catalogs of every `qti-inline-choice` of the item, and the player's
+ * InlineChoiceInteraction.tsx and CompositeItem.tsx build a drop-down, with those recordings, for
+ * every `qti-inline-choice-interaction`.
+ */
+const oneOfAKind: ReadonlySet<string> = new Set([
+  "qti-choice-interaction",
+  "qti-order-interaction",
+  "qti-gap-match-interaction",
+  "qti-match-interaction",
+  "qti-associate-interaction",
+]);
+
+/**
+ * Where a document leaves the plain form, and how.
+ */
+interface Offence {
+  /**
+   * Where: the offset of the offending tag or passage in the document.
+   */
+  readonly at: number;
+  /**
+   * How, in words, quoting the markup.
+   */
+  readonly why: string;
+}
+
+/**
+ * Markup quoted in a refusal: its first 80 characters.
+ *
+ * @param written - The markup.
+ * @returns It quoted.
+ */
+const quoted = (written: string): string =>
+  JSON.stringify(written.length > 80 ? `${written.slice(0, 80)}…` : written);
+
+/**
+ * A `<`, `>` or `"` in an attribute's value, as XML decodes it: written so or as a reference. The
+ * deployed serve writes values back undecoded into the HTML it delivers, and its readers end a tag
+ * at a `>`, so such a value can turn into shown text or cut a tag short.
+ */
+const markupInValue = regex('[<>"]');
+
+/**
+ * One of the references the player decodes a second time over the whole HTML it is delivered, case
+ * aside (`&lt;`, `&gt;`, `&amp;`, `&quot;`: MultipleChoiceStandard.tsx, its LaTeX processing of the
+ * HTML, and HottextChoices.tsx alike), in a value XML has decoded once, in an item's body, a
+ * passage or a test: such a value may turn into markup or close its attribute, a `data-latex`
+ * formula's as much as any. Other references (a formula's `\&#36;`) the player does not decode, so
+ * they stay as written.
+ */
+const referenceInValue = regex("&(?:lt|gt|amp|quot);", "i");
+
+/**
+ * The HTML form controls, which QTI 3.0.1's content model does not hold and whose values the player
+ * shows: none may stand in an item's body or a passage's (an inline choice holds only
+ * `qti-inline-choice`).
+ */
+const formControls: ReadonlySet<string> = new Set([
+  "input",
+  "textarea",
+  "select",
+  "button",
+  "option",
+]);
+
+/**
+ * An interaction's element name.
+ */
+const interactionName = regex("^qti-[a-z-]+-interaction$");
+
+/**
+ * The elements that may stand only inside an item's `qti-item-body`: the deployed serve finds its
+ * prompt, its interactions and their cards anywhere in the document, so one elsewhere would be
+ * delivered where this check does not read it.
+ *
+ * @param local - An element's name without prefix.
+ * @returns Whether it is one.
+ */
+const bodyBound = (local: string): boolean =>
+  local === "qti-prompt" ||
+  cardElements.has(local) ||
+  local === "qti-simple-match-set" ||
+  interactionName.test(local);
+
+/**
+ * How a tag leaves the form the deployed reader's text matchers read as this reader does, or
+ * `undefined` where it keeps it: no tag's name prefixed; a tag they read attribute by attribute
+ * ({@link readByMatchers}) {@link doubleQuotedTag}; the start tag of {@link bareStarts} exactly
+ * `<name>`; the end tag of {@link exactEnds} exactly `</name>`, and none written as one
+ * empty-element tag; the attribute of {@link firstAttributes} first; a feedback, rubric or template
+ * tag no `/` or `>` in a value as XML decodes it (a `&#47;` is refused on purpose, the deployed
+ * serve reading the value decoded); and an interaction's tag no `>` in a value. Any other tag may
+ * be written with any white space XML admits.
+ *
+ * @param tag - The tag.
+ * @returns How, or `undefined`.
+ */
+function tagOffence(tag: TagPiece): string | undefined {
+  if (tag.name !== tag.local) {
+    return "an element name with a namespace prefix";
+  }
+  const matched = readByMatchers(tag);
+  if (tag.kind === "end") {
+    return exactEnds.has(tag.local) && tag.written !== `</${tag.name}>`
+      ? `an end tag not written </${tag.local}>`
+      : undefined;
+  }
+  if (
+    keptElements.has(tag.local) &&
+    [...tag.attributes.values()].some((value) => value.includes("/") || value.includes(">"))
+  ) {
+    return `a ${tag.local} with a / or > in a value, which the deployed serve would read as its tag's end`;
+  }
+  if (bareStarts.has(tag.local)) {
+    return tag.kind === "start" && tag.written === `<${tag.name}>`
+      ? undefined
+      : `a ${tag.local} start tag not written <${tag.local}>`;
+  }
+  if (exactEnds.has(tag.local) && tag.kind === "empty") {
+    return `a ${tag.local} written as one empty-element tag`;
+  }
+  const first = firstAttributes.get(tag.local);
+  if (
+    first !== undefined &&
+    (tag.local !== "qti-catalog" || (tag.attributes.get("id") ?? "").startsWith("tts-audio-")) &&
+    !writesFirst(tag, first)
+  ) {
+    return `a ${tag.local} whose ${first} is not its first attribute, written ${first}="`;
+  }
+  if (matched && [...tag.writtenAttributes.values()].some((value) => value.includes("="))) {
+    return "an attribute value holds an attribute name the player's reader would take";
+  }
+  if (matched && doubleQuotedTag.exec(tag.written) === null) {
+    return 'a tag whose attributes are not each written name="value", with no > in a value';
+  }
+  if (
+    interactionName.test(tag.local) &&
+    [...tag.writtenAttributes.values()].some((value) => value.includes(">"))
+  ) {
+    return "an interaction's tag with a > in a value";
+  }
+  return undefined;
+}
+
+/**
+ * The first place a document leaves the plain form the deployed reader's text matchers read as
+ * this reader does, or `undefined` where it keeps it. Plain form is every one of:
+ *
+ * - Every tag in the form the deployed reader's text matchers read ({@link tagOffence}); any other
+ *   tag only XML, any white space inside it;
+ * - No comment, CDATA section or instruction holding a `<`;
+ * - No element named as a card element followed by `-`, but QTI's own inline choice interaction;
+ * - Every card element and every `qti-simple-match-set` inside its own interaction and outside
+ *   feedback, rubric blocks and templates, no card element inside another and no match set inside
+ *   another;
+ * - At most one interaction of each kind that holds cards or match sets ({@link oneOfAKind});
+ * - Each `qti-assessment-stimulus-ref` its `identifier` first, and no identifier referred to twice;
+ * - No card's identifier and no catalog's id on two elements, and none written with a `&`.
+ *
+ * The test, every item and every stimulus is held to it before anything else is read.
+ *
+ * @param work - The check's work.
+ * @param pieces - The document's pieces.
+ * @param unread - The passages it reads as no tags, as written.
+ * @param kind - The kind of document. The deployed serve writes every attribute value of a stimulus
+ *   (and the check holds a test alike) back as HTML, decoded, so none may hold a `<`, `>` or `"`;
+ *   in an item, the body's own start tag is held so, as the serve ends it at its first `>`, and
+ *   every other tag of the body holds no `"`, which the player, decoding the HTML it is delivered,
+ *   would read as a value's end.
+ * @returns The first offence, or `undefined`.
+ */
+function plainForm(
+  work: Work,
+  pieces: ReadonlyArray<Piece>,
+  unread: ReadonlyArray<UnreadPassage>,
+  kind: ReadAloudDocument,
+): Offence | undefined {
+  const valuesShown = kind !== "item";
+  for (const passage of unread) {
+    count(work, passage.written.length);
+    if (passage.written.slice(1).includes("<")) {
+      return {
+        at: passage.at,
+        why: `a comment, CDATA section or instruction holds markup: ${quoted(passage.written)}`,
+      };
+    }
+  }
+  const open: Array<string> = [];
+  const depth = new Map<string, number>();
+  const inside = (local: string): boolean => (depth.get(local) ?? 0) > 0;
+  let kept = 0;
+  let cards = 0;
+  const interactions = new Set<string>();
+  const references = new Set<string>();
+  const identifiers = new Map<string, number>();
+  const ids = new Map<string, number>();
+  const keys: Array<readonly ["identifier" | "id", string, string, number]> = [];
+  for (const piece of pieces) {
+    count(work, 1);
+    if (piece.kind === "text") {
+      continue;
+    }
+    count(work, piece.written.length);
+    const form = tagOffence(piece);
+    if (form !== undefined) {
+      return { at: piece.at, why: `${form}: ${quoted(piece.written)}` };
+    }
+    if (piece.kind === "end") {
+      const closed = open.pop() ?? "";
+      depth.set(closed, (depth.get(closed) ?? 1) - 1);
+      kept -= keptElements.has(closed) ? 1 : 0;
+      cards -= cardElements.has(closed) ? 1 : 0;
+      continue;
+    }
+    const lower = piece.name.toLowerCase();
+    count(work, locatedByPrefix.length);
+    const like = prefixLocated.has(piece.name)
+      ? undefined
+      : locatedByPrefix.find((name) => lower.startsWith(name));
+    if (like !== undefined) {
+      return {
+        at: piece.at,
+        why: `an element named like ${like}, which the deployed readers would take for it: ${quoted(piece.written)}`,
+      };
+    }
+    if (
+      (valuesShown || piece.local === "qti-item-body") &&
+      [...piece.attributes.values()].some((value) => markupInValue.test(value))
+    ) {
+      return {
+        at: piece.at,
+        why: `an attribute value holds markup the player would show or misread: ${quoted(piece.written)}`,
+      };
+    }
+    if (
+      inside("qti-item-body") &&
+      [...piece.attributes.values()].some((value) => value.includes('"'))
+    ) {
+      return {
+        at: piece.at,
+        why: `an attribute value holds a quote, which the player would read as the value's end: ${quoted(piece.written)}`,
+      };
+    }
+    if (
+      (inside("qti-item-body") || valuesShown) &&
+      [...piece.attributes.values()].some((value) => referenceInValue.test(value))
+    ) {
+      return {
+        at: piece.at,
+        why: `an attribute value still holds, once decoded, a reference the player decodes again: ${quoted(piece.written)}`,
+      };
+    }
+    if (
+      (piece.local === "qti-feedback-inline" || piece.local === "qti-feedback-block") &&
+      (cards > 0 || inside("qti-prompt"))
+    ) {
+      return {
+        at: piece.at,
+        why: `a ${piece.local} inside a card or a prompt, which the deployed serve delivers as written and the player shows: ${quoted(piece.written)}`,
+      };
+    }
+    if (formControls.has(piece.local) && (inside("qti-item-body") || inside("qti-stimulus-body"))) {
+      return {
+        at: piece.at,
+        why: `an HTML form control, which QTI's content model does not hold and the player shows: ${quoted(piece.written)}`,
+      };
+    }
+    if (bodyBound(piece.local) && !inside("qti-item-body")) {
+      return {
+        at: piece.at,
+        why: `a ${piece.local} outside the item's body, which the deployed serve reads wherever it stands: ${quoted(piece.written)}`,
+      };
+    }
+    if (piece.local === "qti-prompt" && kept > 0) {
+      return {
+        at: piece.at,
+        why: `a qti-prompt inside feedback, a rubric block or a template, which the deployed serve may take for the item's prompt: ${quoted(piece.written)}`,
+      };
+    }
+    const homes = ownInteractions.get(piece.local);
+    if (homes !== undefined) {
+      if (
+        kept > 0 ||
+        cards > 0 ||
+        !homes.some(inside) ||
+        (piece.local === "qti-simple-match-set" && inside("qti-simple-match-set"))
+      ) {
+        return {
+          at: piece.at,
+          why: `a ${piece.local} outside its own interaction, or inside feedback, a rubric block, a template, another card or another match set: ${quoted(piece.written)}`,
+        };
+      }
+    }
+    if (oneOfAKind.has(piece.local)) {
+      if (interactions.has(piece.local)) {
+        return { at: piece.at, why: `a second ${piece.local}` };
+      }
+      interactions.add(piece.local);
+    }
+    const identifier = piece.attributes.get("identifier");
+    if (piece.local === "qti-assessment-stimulus-ref") {
+      if (references.has(identifier ?? "")) {
+        return { at: piece.at, why: `a second reference to the stimulus "${identifier ?? ""}"` };
+      }
+      references.add(identifier ?? "");
+    }
+    const id = piece.attributes.get("id");
+    if (identifier !== undefined) {
+      identifiers.set(identifier, (identifiers.get(identifier) ?? 0) + 1);
+    }
+    if (id !== undefined) {
+      ids.set(id, (ids.get(id) ?? 0) + 1);
+    }
+    if (cardElements.has(piece.local) && identifier !== undefined) {
+      keys.push([
+        "identifier",
+        identifier,
+        piece.writtenAttributes.get("identifier") ?? "",
+        piece.at,
+      ]);
+    }
+    if (piece.local === "qti-catalog" && id !== undefined) {
+      keys.push(["id", id, piece.writtenAttributes.get("id") ?? "", piece.at]);
+    }
+    if (piece.kind === "start") {
+      open.push(piece.local);
+      depth.set(piece.local, (depth.get(piece.local) ?? 0) + 1);
+      kept += keptElements.has(piece.local) ? 1 : 0;
+      cards += cardElements.has(piece.local) ? 1 : 0;
+    }
+  }
+  for (const [attribute, value, written, at] of keys) {
+    count(work, written.length);
+    if (written.includes("&")) {
+      return { at, why: `the ${attribute} "${written}" is written with a reference` };
+    }
+    if (((attribute === "id" ? ids : identifiers).get(value) ?? 0) > 1) {
+      return { at, why: `the ${attribute} "${value}" stands on more than one element` };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The first rubric block of an item whose `view` does not name the candidate, as an offence, or
+ * `undefined`: the deployed serve keeps rubric blocks in the body it delivers for some items
+ * (composite-item-body.ts, its shown body, which drops only feedback), and the player shows
+ * whatever it is delivered, so such a block's words may reach the candidate unsaid. Every such
+ * item is refused whole, one rule for every item.
+ *
+ * @param work - The check's work.
+ * @param pieces - The item's pieces.
+ * @returns The offence, or `undefined`.
+ */
+function hiddenRubric(work: Work, pieces: ReadonlyArray<Piece>): Offence | undefined {
+  for (const piece of pieces) {
+    count(work, 1);
+    if (
+      opens(piece) &&
+      piece.local === "qti-rubric-block" &&
+      !namesCandidate(piece.attributes.get("view") ?? "")
+    ) {
+      return {
+        at: piece.at,
+        why: `a rubric block for a view that is not the candidate's, which the player may show the candidate: ${quoted(piece.written)}`,
+      };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The first place a passage shows the candidate more than its body as the check reads it, as an
+ * offence, or `undefined`: the deployed serve delivers the whole stimulus and the player keeps the
+ * inside of its body, dropping only its catalogs, so a feedback element or a rubric block in a
+ * passage is shown, whatever its view, and may tell an answer; and text outside the body and its
+ * catalog info is shown with it.
+ *
+ * @param work - The check's work.
+ * @param pieces - The passage's pieces.
+ * @returns The offence, or `undefined`.
+ */
+function passageShown(work: Work, pieces: ReadonlyArray<Piece>): Offence | undefined {
+  let body = 0;
+  let catalogs = 0;
+  for (const piece of pieces) {
+    count(work, 1);
+    if (piece.kind === "text") {
+      count(work, piece.text.length);
+      if (body === 0 && catalogs === 0 && holdsText.test(piece.text)) {
+        return { at: piece.at, why: `text outside the passage's body: ${quoted(piece.written)}` };
+      }
+      continue;
+    }
+    const nest = piece.kind === "start" ? 1 : piece.kind === "end" ? -1 : 0;
+    if (piece.local === "qti-stimulus-body") {
+      body += nest;
+    } else if (piece.local === "qti-catalog-info") {
+      catalogs += nest;
+    } else if (opens(piece) && keptElements.has(piece.local)) {
+      return {
+        at: piece.at,
+        why: `a ${piece.local} in a passage, which the player shows the candidate: ${quoted(piece.written)}`,
+      };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The attributes, none of them QTI's, whose text the player shows and no recording form carries,
+ * from the player renderers' attribute reads, checked exhaustively over the player's source files
+ * as reviewed (QuestionContent.tsx and the renderers it routes to, among them
+ * InlineChoiceInteraction.tsx, CompositeItem.tsx, MatchInteraction.tsx,
+ * AuthoredMatchInteraction.tsx, Histogram.tsx, GraphicGapMatchLines.tsx,
+ * GraphicGapMatchQuadrants.tsx, NumberLineLabelledPoints.tsx and the slider's; the player is
+ * private, so no lines or commits are cited); the text-rendering ones are these six plus the said
+ * ones (`alt`, `alttext`, `data-latex`, `hotspot-label`, an End Attempt's `title`): an inline
+ * choice interaction's `data-prompt` (its drop-down's placeholder), a match's
+ * `data-first-column-header`, a histogram's `data-x-axis-label` and `data-y-axis-label`
+ * (Histogram.tsx), and a graph's or number line's names of its lines and points, `data-line-ids`
+ * and `data-point-ids` (GraphicGapMatchLines.tsx, GraphicGapMatchQuadrants.tsx,
+ * NumberLineLabelledPoints.tsx); `data-line-labels` and `data-point-labels` are flags those
+ * renderers test against `"true"`, not text. A graph's point and line names are refused even when
+ * that flag is off and the renderer would not draw them, a deliberate over-refusal. The check
+ * derives no said part from an attribute that is not QTI's, so no take covers their words. The list
+ * applies on any element, an over-refusal by design, and silencing does not exempt it, as the
+ * player's renderer draws the attribute's text outside the said text a silencing mark governs.
+ */
+const shownAttributes = [
+  "data-prompt",
+  "data-first-column-header",
+  "data-x-axis-label",
+  "data-y-axis-label",
+  "data-line-ids",
+  "data-point-ids",
+] as const;
+
+/**
+ * The first tag of an item carrying one of {@link shownAttributes} with a non-empty value, as an
+ * offence, or `undefined`.
+ *
+ * @param work - The check's work.
+ * @param pieces - The item's pieces.
+ * @returns The offence, or `undefined`.
+ */
+function shownAttribute(work: Work, pieces: ReadonlyArray<Piece>): Offence | undefined {
+  for (const piece of pieces) {
+    count(work, 1);
+    const shown = opens(piece)
+      ? shownAttributes.find((name) => (piece.attributes.get(name) ?? "") !== "")
+      : undefined;
+    if (opens(piece) && shown !== undefined) {
+      return {
+        at: piece.at,
+        why: `the player shows this attribute's text (${shown}) and no recording covers it: ${quoted(piece.written)}`,
+      };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The refusal of a document not in plain form ({@link plainForm}), naming the first place it
+ * leaves it.
+ *
+ * @param of - The kind of document.
+ * @param document - Its identifier.
+ * @param offence - Where and how.
+ * @returns The refusal.
+ */
+const ambiguousRefusal = (
+  of: ReadAloudDocument,
+  document: string,
+  offence: Offence,
+): ReadAloudRefusal => ({
+  code: "form-ambiguous",
+  document,
+  of,
+  where: `offset ${String(offence.at)}`,
+  why: `the player's reader may read its markup apart from this one: ${offence.why}`,
+});
+
+/**
+ * A said part of an item that is not its stem: a card element or a label, where it is, and what
+ * the player does with it.
+ */
+interface Part {
+  /**
+   * Its element's name without prefix.
+   */
+  readonly local: string;
+  /**
+   * Its identifier, or its element's name where it has none.
+   */
+  readonly where: string;
+  /**
+   * The catalog its `data-catalog-idref` names, or `undefined`.
+   */
+  readonly catalog: string | undefined;
+  /**
+   * Why the player plays no recording for it whatever its catalog holds, or `undefined`.
+   */
+  readonly unplayable: string | undefined;
+  /**
+   * The form its tag is written in that the player does not read, or `undefined`.
+   */
+  readonly form: string | undefined;
+}
+
+/**
+ * Where an associable choice stands: in a match's first or second set, in an associate
+ * interaction, or elsewhere.
+ */
+type Placement = "first set" | "second set" | "associate" | "elsewhere";
+
+/**
+ * The placement of each associable choice of a body, by its tag.
+ *
+ * @param work - The check's work.
+ * @param shown - The body's pieces.
+ * @returns Each choice's placement.
+ */
+function placements(work: Work, shown: ReadonlyArray<Piece>): ReadonlyMap<TagPiece, Placement> {
+  const placed = new Map<TagPiece, Placement>();
+  const around = new Set([
+    "qti-simple-match-set",
+    "qti-associate-interaction",
+    "qti-match-interaction",
+  ]);
+  const nearest: Array<string> = [];
+  let sets = 0;
+  let set = 0;
+  for (const piece of shown) {
+    count(work, 1);
+    if (piece.kind === "end") {
+      nearest.pop();
+      continue;
+    }
+    if (!opens(piece)) {
+      continue;
+    }
+    if (piece.local === "qti-match-interaction") {
+      sets = 0;
+    } else if (piece.local === "qti-simple-match-set") {
+      sets += 1;
+      set = sets;
+    } else if (piece.local === "qti-simple-associable-choice") {
+      const inside = nearest.at(-1) ?? "";
+      placed.set(
+        piece,
+        inside === "qti-associate-interaction"
+          ? "associate"
+          : inside === "qti-simple-match-set"
+            ? set === 2
+              ? "second set"
+              : "first set"
+            : "elsewhere",
+      );
+    }
+    if (piece.kind === "start") {
+      nearest.push(around.has(piece.local) ? piece.local : (nearest.at(-1) ?? ""));
+    }
+  }
+  return placed;
+}
+
+/**
+ * The kinds of said part whose recording a host's player may play: an item's stem, each kind of
+ * card element, and a passage's title and content.
+ */
+export const partKinds = [
+  "stem",
+  "simple-choice",
+  "inline-choice",
+  "gap-text",
+  "associable-choice",
+  "passage-title",
+  "passage-content",
+] as const;
+
+/**
+ * One of {@link partKinds}.
+ */
+export type PartKind = (typeof partKinds)[number];
+
+/**
+ * Each card element's kind.
+ */
+const cardKindOf: ReadonlyMap<string, PartKind> = new Map<string, PartKind>([
+  ["qti-simple-choice", "simple-choice"],
+  ["qti-inline-choice", "inline-choice"],
+  ["qti-gap-text", "gap-text"],
+  ["qti-simple-associable-choice", "associable-choice"],
+]);
+
+/**
+ * An item as the host's `played` is asked about it: its identifier, its markup and the host's own
+ * record of it.
+ */
+export interface PlayedItem<H> extends HostItem<H> {
+  /**
+   * The item's identifier, as the input keys it.
+   */
+  readonly identifier: string;
+}
+
+/**
+ * Which kinds of said part the host's player plays a recording for in an item: the host's own
+ * knowledge of how it delivers and renders the item (its delivered title, its composite test, its
+ * item type, its metadata, whether the test is a fluency test), derived from the item's markup and
+ * the host's record, none of which this check derives. A passage's parts are asked of every item
+ * that reaches the passage, and a part is played only where every one of them plays it. A
+ * faithful host answers by running its own serve on the item with the item's passages, so a
+ * passage its serve delivers with no recording (as a reference document, say) gets no
+ * `passage-title` or `passage-content`. The check's guarantee holds only as far as `played`
+ * answers as the host's player does.
+ */
+export type PlayedParts<H> = (item: PlayedItem<H>) => ReadonlySet<PartKind>;
+
+/**
+ * Why a said part of a kind the host's player does not play is unplayable.
+ */
+const unplayedWhy = "the host's player does not play this part kind for this item";
+
+/**
+ * Why the player plays no recording for a part whatever its catalog holds, or `undefined`: a label
+ * it shows, an associable choice outside a match's second set, or a card of a kind the host's
+ * player does not play for the item.
+ *
+ * @param tag - The part's tag.
+ * @param placed - Where each associable choice stands.
+ * @param played - The part kinds the host's player plays for the item.
+ * @returns Why, or `undefined`.
+ */
+function unplayableOf(
+  tag: TagPiece,
+  placed: ReadonlyMap<TagPiece, Placement>,
+  played: ReadonlySet<PartKind>,
+): string | undefined {
+  const label = labelled.get(tag.local);
+  if (label !== undefined) {
+    return `the player shows its ${label} and plays no recording for it`;
+  }
+  const placement = placed.get(tag);
+  if (placement !== undefined && placement !== "second set") {
+    return placement === "elsewhere"
+      ? "the player plays no recording for an associable choice outside a match"
+      : `the player plays no recording for a choice of ${placement === "associate" ? "an associate interaction" : "a match's first set"}`;
+  }
+  const kind = cardKindOf.get(tag.local);
+  return kind === undefined || played.has(kind) ? undefined : unplayedWhy;
+}
+
+/**
+ * An item's refusals and the stimuli it reaches.
+ */
+interface ItemRead {
+  /**
+   * Its refusals.
+   */
+  readonly refusals: ReadonlyArray<ReadAloudRefusal>;
+  /**
+   * The identifiers of the stimuli it reaches.
+   */
+  readonly stimuli: ReadonlyArray<string>;
+  /**
+   * The passage parts the host's player plays for it.
+   */
+  readonly passages: PassagePlays;
+}
+
+/**
+ * Whether a host's player plays a passage's title and its content, for every item reaching it.
+ */
+interface PassagePlays {
+  /**
+   * Whether it plays the title.
+   */
+  readonly title: boolean;
+  /**
+   * Whether it plays the content.
+   */
+  readonly content: boolean;
+}
+
+/**
+ * How a passage is reached: whether an item reaching it reaches another passage too, and whether
+ * the host's player plays its title and content for every item reaching it.
+ */
+interface PassageReach extends PassagePlays {
+  /**
+   * Whether an item reaching it reaches another passage too.
+   */
+  readonly beside: boolean;
+}
+
+/**
+ * No passage part played: what an item the check cannot read lets a passage claim.
+ */
+const noPassageParts: PassagePlays = Object.freeze({ content: false, title: false });
+
+/**
+ * Why each catalog holds no recording the player plays, or `undefined` where it holds one: both
+ * readers read its spoken card's file alike, the markup from its `qti-catalog` start tag to the
+ * file's end written in the plain form ({@link formOf}). Each catalog is judged once.
+ *
+ * @param work - The check's work.
+ * @param xml - The item.
+ * @param recordings - Each catalog's recording as the one reader reads it.
+ * @returns Why a catalog is unrecorded, or `undefined`.
+ */
+const catalogJudge = (
+  work: Work,
+  xml: string,
+  recordings: Readonly<Record<string, CardRecording>>,
+): ((catalog: string) => string | undefined) => {
+  const judged = new Map<string, string | undefined>();
+  return (catalog) => {
+    if (judged.has(catalog)) {
+      return judged.get(catalog);
+    }
+    const found = ownKey(recordings, catalog) ? recordings[catalog] : undefined;
+    const form = found === undefined ? undefined : formOf(work, xml.slice(found.from, found.to));
+    const why =
+      found === undefined
+        ? `catalog "${catalog}" holds no spoken card with an absolute http(s) recording`
+        : form === undefined
+          ? undefined
+          : `catalog "${catalog}" is ${unreadForm(form)}`;
+    judged.set(catalog, why);
+    return why;
+  };
+};
+
+/**
+ * Why an item's said stem is unrecorded, or `undefined` where it is recorded: an element of the
+ * shown body, its tag in the plain form, names `audio-stem`, and that catalog is recorded.
+ *
+ * @param work - The check's work.
+ * @param shown - Its shown body's pieces.
+ * @param judge - Why a catalog is unrecorded.
+ * @returns Why, or `undefined`.
+ */
+function stemUnrecorded(
+  work: Work,
+  shown: ReadonlyArray<Piece>,
+  judge: (catalog: string) => string | undefined,
+): string | undefined {
+  let named = false;
+  let form: string | undefined;
+  for (const piece of shown) {
+    count(work, 1);
+    if (!opens(piece) || piece.attributes.get("data-catalog-idref") !== stemCatalog) {
+      continue;
+    }
+    named = true;
+    const written = formOf(work, piece.written);
+    if (written === undefined) {
+      return judge(stemCatalog);
+    }
+    form ??= written;
+  }
+  return named
+    ? `the element naming catalog "${stemCatalog}" is ${unreadForm(form ?? "")}`
+    : `no element of the shown body names catalog "${stemCatalog}"`;
+}
+
+/**
+ * An item's refusals: refused whole when unreadable or ambiguous, else its stem and each said
+ * card or label the player plays no recording for.
+ *
+ * @param work - The check's work.
+ * @param identifier - The item's identifier.
+ * @param item - Its markup and the host's record of it.
+ * @param played - The part kinds the host's player plays for an item.
+ * @returns Its refusals, the stimuli it reaches, and the passage parts the host plays for it.
+ */
+function itemRead<H>(
+  work: Work,
+  identifier: string,
+  item: HostItem<H>,
+  played: PlayedParts<H>,
+): ItemRead {
+  const xml = item.xml;
+  const read = documentPieces(xml, "qti-item-body");
+  count(work, read?.work ?? xml.length);
+  if (read === undefined) {
+    return {
+      passages: noPassageParts,
+      refusals: [whole("item-unreadable", "item", identifier, notXml)],
+      stimuli: [],
+    };
+  }
+  const kinds = played({ host: item.host, identifier, xml });
+  const passages = {
+    content: kinds.has("passage-content"),
+    title: kinds.has("passage-title"),
+  };
+  const stimuli = identifiersOf(work, read.pieces, "qti-assessment-stimulus-ref");
+  const offence =
+    plainForm(work, read.pieces, read.unread, "item") ??
+    hiddenRubric(work, read.pieces) ??
+    shownAttribute(work, read.pieces);
+  if (offence !== undefined) {
+    return { passages, refusals: [ambiguousRefusal("item", identifier, offence)], stimuli };
+  }
+  const shown = read.shown;
+  if (shown === undefined) {
+    return {
+      passages,
+      refusals: [whole("item-unreadable", "item", identifier, "it has no qti-item-body")],
+      stimuli,
+    };
+  }
+  const placed = placements(work, shown);
+  const parts: Array<Part> = [];
+  const said = saidParts(
+    work,
+    shown,
+    (tag, enclosing) => {
+      if (!cardElements.has(tag.local) && !labelled.has(tag.local)) {
+        return enclosing;
+      }
+      const card = tag.attributes.get("identifier");
+      parts.push({
+        catalog: tag.attributes.get("data-catalog-idref"),
+        form:
+          formOf(work, tag.written) ??
+          (card === undefined ? "a card without an identifier" : undefined),
+        local: tag.local,
+        unplayable: unplayableOf(tag, placed, kinds),
+        where: card ?? tag.attributes.get("response-identifier") ?? tag.local,
+      });
+      return parts.length;
+    },
+    (tag) => cardElements.has(tag.local),
+  );
+  if (said === undefined) {
+    return { passages, refusals: [whole("item-unreadable", "item", identifier, notXml)], stimuli };
+  }
+  const asked = new Set([stemCatalog]);
+  for (const part of parts) {
+    count(work, 1);
+    if (part.catalog !== undefined) {
+      asked.add(part.catalog);
+    }
+  }
+  const reading = cardRecordings(xml, asked, recordingOf);
+  count(work, reading.work);
+  const judge = catalogJudge(work, xml, reading.recordings);
+  const refusals: Array<ReadAloudRefusal> = [];
+  if (said.has(0) && !kinds.has("stem")) {
+    refusals.push({
+      code: "part-unplayable",
+      document: identifier,
+      of: "item",
+      where: "stem",
+      why: `the stem is said, and ${unplayedWhy}`,
+    });
+  }
+  const stem = said.has(0) && kinds.has("stem") ? stemUnrecorded(work, shown, judge) : undefined;
+  if (stem !== undefined) {
+    refusals.push({
+      code: "stem-unrecorded",
+      document: identifier,
+      of: "item",
+      where: "stem",
+      why: `the stem is said, and ${stem}`,
+    });
+  }
+  for (const [index, part] of parts.entries()) {
+    count(work, 1);
+    if (!said.has(index + 1)) {
+      continue;
+    }
+    const unrecorded =
+      part.form === undefined
+        ? part.catalog === undefined || part.catalog === ""
+          ? "it names no catalog"
+          : judge(part.catalog)
+        : `it is ${unreadForm(part.form)}`;
+    const why = part.unplayable ?? unrecorded;
+    if (why !== undefined) {
+      refusals.push({
+        code: part.unplayable === undefined ? "part-unrecorded" : "part-unplayable",
+        document: identifier,
+        of: "item",
+        where: part.where,
+        why: `the ${part.local} is said, and ${why}`,
+      });
+    }
+  }
+  return { passages, refusals, stimuli };
+}
+
+/**
+ * The parts of a passage that carry a recording.
+ */
+const passageParts = ["title", "content"] as const;
+
+/**
+ * One of {@link passageParts}.
+ */
+type PassagePart = (typeof passageParts)[number];
+
+/**
+ * A passage part's carrier as the deployed reader reads it: none, the reference it holds, or a
+ * reason it holds none the player plays.
+ */
+type Carrier =
+  | { readonly kind: "none" }
+  | { readonly kind: "reference"; readonly reference: string }
+  | { readonly kind: "refused"; readonly why: string };
+
+/**
+ * No carrier.
+ */
+const noCarrier: Carrier = Object.freeze({ kind: "none" });
+
+/**
+ * Whether a tag as written opens the catalog of a passage part as the deployed reader finds one:
+ * `<qti-catalog`, white space, then `id="tts-audio-<part>"` as its first attribute.
+ *
+ * @param work - The check's work.
+ * @param written - The tag as written.
+ * @param part - The part.
+ * @returns Whether it does.
+ */
+const opensPartCatalog = (work: Work, written: string, part: PassagePart): boolean => {
+  const name = "<qti-catalog";
+  if (!written.startsWith(name)) {
+    return false;
+  }
+  const rest = written.slice(name.length);
+  const attributes = rest.trimStart();
+  count(work, rest.length);
+  return attributes !== rest && attributes.startsWith(`id="tts-audio-${part}"`);
+};
+
+/**
+ * A markup URL as a carrier: refused where it holds an `&`, which the deployed reader plays
+ * undecoded.
+ *
+ * @param work - The check's work.
+ * @param reference - The URL as written.
+ * @returns The carrier.
+ */
+const markupCarrier = (work: Work, reference: string): Carrier => {
+  count(work, reference.length);
+
+  return reference.includes("&")
+    ? { kind: "refused", why: "its URL holds an &, which the player plays undecoded" }
+    : { kind: "reference", reference };
+};
+
+/**
+ * A passage part's `qti-html-content` carrier, as the deployed reader finds one: after the first
+ * tag that opens the part's catalog ({@link opensPartCatalog}), the first `<qti-html-content>`
+ * written so, holding one run of text and closed by `</qti-html-content>` at once, its text
+ * trimmed, as written. It is refused where it stands outside that catalog, the reader having passed
+ * the catalog's end.
+ *
+ * @param work - The check's work.
+ * @param pieces - The passage's pieces.
+ * @param part - The part.
+ * @returns The carrier.
+ */
+function htmlCarrier(work: Work, pieces: ReadonlyArray<Piece>, part: PassagePart): Carrier {
+  let opened = false;
+  let inside = false;
+  for (const [index, piece] of pieces.entries()) {
+    count(work, 1);
+    if (piece.kind === "text") {
+      continue;
+    }
+    if (!opened) {
+      opened = opens(piece) && opensPartCatalog(work, piece.written, part);
+      inside = opened && piece.kind === "start";
+      continue;
+    }
+    if (piece.local === "qti-catalog") {
+      inside = false;
+    }
+    const text = pieces[index + 1];
+    const close = pieces[index + 2];
+    count(work, piece.written.length);
+    if (
+      piece.written === "<qti-html-content>" &&
+      text?.kind === "text" &&
+      !text.written.startsWith("<") &&
+      close?.kind === "end" &&
+      close.written === "</qti-html-content>"
+    ) {
+      return inside
+        ? markupCarrier(work, text.written.trim())
+        : {
+            kind: "refused",
+            why: `the player reads its qti-html-content past the end of its tts-audio-${part} catalog`,
+          };
+    }
+  }
+  return noCarrier;
+}
+
+/**
+ * A passage part's `qti-resource` carrier, as the deployed reader finds one: the first tag written
+ * as `<qti-resource…` holding `identifier="tts-audio-<part>"` (or `-0`) and an `href="`. Its `href`
+ * is taken only where the tag's own `identifier` is the part's and it writes one `identifier="` and
+ * one `href="`, in that order, the `href` not empty; any other such tag is refused, the deployed
+ * reader's choice in it not being certain.
+ *
+ * @param work - The check's work.
+ * @param pieces - The passage's pieces.
+ * @param part - The part.
+ * @returns The carrier.
+ */
+function resourceCarrier(work: Work, pieces: ReadonlyArray<Piece>, part: PassagePart): Carrier {
+  const named = [`identifier="tts-audio-${part}"`, `identifier="tts-audio-${part}-0"`];
+  for (const piece of pieces) {
+    count(work, 1);
+    if (!opens(piece) || !piece.written.startsWith("<qti-resource")) {
+      continue;
+    }
+    const written = piece.written;
+    count(work, written.length * 4);
+    if (!named.some((name) => written.includes(name)) || !written.includes('href="')) {
+      continue;
+    }
+    const identifierAt = written.indexOf('identifier="');
+    const hrefAt = written.indexOf('href="');
+    const valueAt = hrefAt + 'href="'.length;
+    const valueEnd = written.indexOf('"', valueAt);
+    const own = piece.attributes.get("identifier") ?? "";
+    const single =
+      (own === `tts-audio-${part}` || own === `tts-audio-${part}-0`) &&
+      identifierAt === written.lastIndexOf('identifier="') &&
+      hrefAt === written.lastIndexOf('href="') &&
+      identifierAt < hrefAt &&
+      valueEnd > valueAt;
+    return single
+      ? markupCarrier(work, written.slice(valueAt, valueEnd))
+      : { kind: "refused", why: "its qti-resource is written so the player may read another href" };
+  }
+  return noCarrier;
+}
+
+/**
+ * A passage's carrier for each part, read as the deployed reader reads them: the record's
+ * `catalogInfo` first, the markup only when it holds neither part, its `qti-html-content` before
+ * its resource.
+ *
+ * @param work - The check's work.
+ * @param pieces - The passage's pieces.
+ * @param catalogInfo - Its record's `catalogInfo`.
+ * @returns Each part's carrier.
+ */
+function passageCarriers(
+  work: Work,
+  pieces: ReadonlyArray<Piece>,
+  catalogInfo: ReadonlyArray<CatalogInfoEntry>,
+): ReadonlyMap<PassagePart, Carrier> {
+  const fromInfo = new Map<PassagePart, Carrier>();
+  for (const held of catalogInfo) {
+    count(work, 1 + held.id.length);
+    const part = passageParts.find((name) => held.id === `tts-audio-${name}`);
+    if (part !== undefined && held.content !== "") {
+      fromInfo.set(part, { kind: "reference", reference: held.content });
+    }
+  }
+  if (fromInfo.size > 0) {
+    return fromInfo;
+  }
+  return new Map(
+    passageParts.map((part): readonly [PassagePart, Carrier] => {
+      const catalog = htmlCarrier(work, pieces, part);
+      return [
+        part,
+        catalog.kind === "refused" || (catalog.kind === "reference" && catalog.reference !== "")
+          ? catalog
+          : resourceCarrier(work, pieces, part),
+      ];
+    }),
+  );
+}
+
+/**
+ * Why a passage part's carrier is no recording the player plays, or `undefined` where it is one.
+ *
+ * @param part - The part.
+ * @param carrier - Its carrier.
+ * @returns Why, or `undefined`.
+ */
+const carrierUnrecorded = (part: PassagePart, carrier: Carrier): string | undefined =>
+  carrier.kind === "none"
+    ? `it carries no tts-audio-${part} recording`
+    : carrier.kind === "refused"
+      ? `its tts-audio-${part} recording is refused: ${carrier.why}`
+      : recordingOf(carrier.reference) === undefined
+        ? `its tts-audio-${part} recording is no absolute http(s) URL`
+        : undefined;
+
+/**
+ * The part a passage's title is in a walk of its body; its content is the body's own, 0.
+ */
+const titleOwner = 1;
+
+/**
+ * A passage's refusals: refused whole when unreadable or ambiguous, else its title and its content,
+ * each said without a recording the player plays; beside another passage, its title is said in its
+ * content's take.
+ *
+ * @param work - The check's work.
+ * @param identifier - The stimulus's identifier.
+ * @param stimulus - Its record.
+ * @param reach - How items reach it: whether one reaches another passage too, where the player
+ *   plays only each passage's content, whose take holds its title's words, and whether the host's
+ *   player plays its title and content for every item reaching it.
+ * @returns Its refusals.
+ */
+function passageRefusals(
+  work: Work,
+  identifier: string,
+  stimulus: StimulusRecord,
+  reach: PassageReach,
+): ReadonlyArray<ReadAloudRefusal> {
+  const beside = reach.beside;
+  const read = documentPieces(stimulus.xml, "qti-stimulus-body");
+  count(work, read?.work ?? stimulus.xml.length);
+  if (read === undefined) {
+    return [whole("stimulus-unreadable", "stimulus", identifier, notXml)];
+  }
+  const offence =
+    plainForm(work, read.pieces, read.unread, "stimulus") ?? passageShown(work, read.pieces);
+  if (offence !== undefined) {
+    return [ambiguousRefusal("stimulus", identifier, offence)];
+  }
+  if (read.shown === undefined) {
+    return [whole("stimulus-unreadable", "stimulus", identifier, "it has no qti-stimulus-body")];
+  }
+  let titled = false;
+  const said = saidParts(
+    work,
+    read.shown,
+    (tag, enclosing) => {
+      if (titled || !headingName.test(tag.local)) {
+        return enclosing;
+      }
+      titled = true;
+      return titleOwner;
+    },
+    () => false,
+  );
+  if (said === undefined) {
+    return [whole("stimulus-unreadable", "stimulus", identifier, notXml)];
+  }
+  const carriers = passageCarriers(work, read.pieces, stimulus.catalogInfo);
+  const demanded = (part: PassagePart): boolean =>
+    part === "title"
+      ? !beside && said.has(titleOwner)
+      : said.has(0) || (beside && said.has(titleOwner));
+  return passageParts.flatMap((part): ReadonlyArray<ReadAloudRefusal> => {
+    if (!demanded(part)) {
+      return [];
+    }
+    if (!reach[part]) {
+      return [
+        {
+          code: "part-unplayable",
+          document: identifier,
+          of: "stimulus",
+          where: part,
+          why: `the passage's ${part} is said, and the host's player does not play it for an item that shows the passage`,
+        },
+      ];
+    }
+    const why = carrierUnrecorded(part, carriers.get(part) ?? noCarrier);
+    return why === undefined
+      ? []
+      : [
+          {
+            code: part === "title" ? "title-unrecorded" : "content-unrecorded",
+            document: identifier,
+            of: "stimulus",
+            where: part,
+            why: `the passage's ${part} is said, and ${why}`,
+          },
+        ];
+  });
+}
+
+/**
+ * Every refusal of a test's read-aloud, counting its work.
+ *
+ * @param work - The check's work.
+ * @param input - The test, its items and its stimuli.
+ * @param played - The part kinds the host's player plays for an item.
+ * @returns The refusals.
+ */
+function refusalsOf<H>(
+  work: Work,
+  input: ReadAloudInput<H>,
+  played: PlayedParts<H>,
+): ReadonlyArray<ReadAloudRefusal> {
+  const test = markupPieces(input.test);
+  count(work, test?.work ?? input.test.length);
+  if (test === undefined) {
+    return [whole("test-unreadable", "test", "", notXml)];
+  }
+  const root = test.pieces.find(opens);
+  const testIdentifier = root?.attributes.get("identifier") ?? "";
+  const offence = plainForm(work, test.pieces, test.unread, "test");
+  if (offence !== undefined) {
+    return [ambiguousRefusal("test", testIdentifier, offence)];
+  }
+  const refusals: Array<ReadAloudRefusal> = [];
+  const sectionRefs = identifiersOf(work, test.pieces, "qti-assessment-section-ref");
+  for (const section of sectionRefs) {
+    refusals.push({
+      code: "section-ref-unread",
+      document: testIdentifier,
+      of: "test",
+      where: section,
+      why: "the test reaches items through a section reference, which the input does not hold",
+    });
+  }
+  const itemRefs = identifiersOf(work, test.pieces, "qti-assessment-item-ref");
+  if (itemRefs.length === 0 && sectionRefs.length === 0) {
+    refusals.push(whole("test-empty", "test", testIdentifier, "the test reaches no item"));
+  }
+  const stimuli = new Map<string, PassageReach>();
+  for (const identifier of itemRefs) {
+    count(work, 1);
+    const record = input.items.get(identifier);
+    if (record === undefined) {
+      refusals.push({
+        code: "item-absent",
+        document: identifier,
+        of: "item",
+        where: "qti-assessment-item-ref",
+        why: "the test reaches the item, and it is not among the items",
+      });
+      continue;
+    }
+    const item = itemRead(work, identifier, record, played);
+    for (const refusal of item.refusals) {
+      refusals.push(refusal);
+    }
+    for (const stimulus of item.stimuli) {
+      const reach = stimuli.get(stimulus);
+      stimuli.set(stimulus, {
+        beside: (reach?.beside ?? false) || item.stimuli.length > 1,
+        content: (reach?.content ?? true) && item.passages.content,
+        title: (reach?.title ?? true) && item.passages.title,
+      });
+    }
+  }
+  for (const [identifier, reach] of stimuli) {
+    count(work, 1);
+    const stimulus = input.stimuli.get(identifier);
+    if (stimulus === undefined) {
+      refusals.push({
+        code: "stimulus-absent",
+        document: identifier,
+        of: "stimulus",
+        where: "qti-assessment-stimulus-ref",
+        why: "an item reaches the passage, and it is not among the stimuli",
+      });
+      continue;
+    }
+    for (const refusal of passageRefusals(work, identifier, stimulus, reach)) {
+      refusals.push(refusal);
+    }
+  }
+  return refusals;
+}
+
+/**
+ * Every refusal of a test's read-aloud: the test's own (unreadable, empty, or reaching items
+ * through a section reference), each item it reaches that is absent, unreadable, ambiguous, or
+ * says a part the player plays no recording for, then each stimulus those items reach that is
+ * absent, unreadable, ambiguous, or says a title or content the player plays no recording for.
+ * Empty means every recording is present, as far as `played` answers as the host's player does.
+ * `played` is the host's ({@link PlayedParts}): it is asked once for each item read, with the
+ * item's markup and the host's own record of it, and a said part of a kind it leaves out is
+ * unplayable. The check itself never throws.
+ *
+ * @param input - The test, its items with the host's records, and its stimuli.
+ * @param played - The part kinds the host's player plays for an item.
+ * @returns The refusals, in the order the test reaches each document.
+ */
+export const readAloudRefusals = <H>(
+  input: ReadAloudInput<H>,
+  played: PlayedParts<H>,
+): ReadonlyArray<ReadAloudRefusal> => refusalsOf({ done: 0 }, input, played);
+
+/**
+ * Whether every read-aloud recording a test needs is present: {@link readAloudRefusals} is empty.
+ *
+ * @param input - The test, its items with the host's records, and its stimuli.
+ * @param played - The part kinds the host's player plays for an item.
+ * @returns Whether it may be made active.
+ */
+export const readAloudRecorded = <H>(input: ReadAloudInput<H>, played: PlayedParts<H>): boolean =>
+  readAloudRefusals(input, played).length === 0;
+
+/**
+ * The work a check of a test does, its reads' included: every iteration of its loops and every
+ * character its scans pass, which no machine's load moves, so its suite holds it linear in the
+ * markup.
+ *
+ * @param input - The test, its items with the host's records, and its stimuli.
+ * @param played - The part kinds the host's player plays for an item.
+ * @returns The work.
+ */
+export const readAloudWork = <H>(input: ReadAloudInput<H>, played: PlayedParts<H>): number => {
+  const work: Work = { done: 0 };
+  refusalsOf(work, input, played);
+
+  return work.done;
+};

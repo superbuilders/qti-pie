@@ -11,9 +11,12 @@
  *   Each body's flow is known from the parts it was built of.
  * - **Crowded.** A body that holds an interaction beside the one a case takes has no flow.
  * - **Never throws.** Every short string of markup's significant pieces, in a body and alone, is read
- *   without throwing, and a character reference that names no XML character leaves no flow.
+ *   without throwing, into a flow, into pieces and into cards alike, and a character reference that
+ *   names no XML character leaves no flow.
  * - **Linear.** Hostile bodies of every kind that once made a read quadratic are read with work
- *   linear in their size, counted by the leaf itself (`readWork`), never by a clock.
+ *   linear in their size, counted by the leaf itself (`readWork`, which counts the flow, the
+ *   catalogs named, the cards' recordings, the pieces and the cards under a narrowing), never by a
+ *   clock.
  * - **References.** A recording written absolute, relative to the item, or as a host's proxy path
  *   (AlphaTest's player rewrites every assets URL to `/media/<bucket>/<key>`, edu-maintenance#3470)
  *   is the one URL it names against the document's base, in an item and in a delivered flow alike.
@@ -34,10 +37,13 @@ import { boxHolds } from "#plate/test/box.ts";
 import type { BodyFlow, DeliveredFlow, FlowRefusal } from "#plate/alpha/body-flow.ts";
 import {
   bodyFlow,
+  cardRecordings,
   catalogsNamedIn,
   deliveredBodyFlow,
+  documentPieces,
   flowSaysStem,
   interactionSlot,
+  markupPieces,
   readWork,
   shownItemBody,
   spokenCards,
@@ -1011,6 +1017,49 @@ describe("Alpha's body flow", () => {
                   deliveredOf(flow),
                   flow === undefined ? { kind: "none" } : { flow: writtenFlow(flow), kind: "flow" },
                 );
+              }),
+          ),
+        ),
+      ),
+  );
+
+  it.effect(
+    `reads every short string of markup's pieces into pieces and cards without throwing: ${String(HOSTILE_CASES)} strings`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(drawnHostile, HOSTILE_CASES),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "every string of 0 to 3 of markup's openers, closers, quotes, an entity, two references naming no XML character and names, alone and as a body around one interaction, read into pieces with either body and into cards under a narrowing",
+              caseHang: Duration.seconds(30),
+              coverage: requiredInSpace<(typeof hostileSituations)[number]>(hostileSituations),
+              generator: drawnHostile,
+              literal: Formatter.format,
+              oracle: { kind: "universal", name: "a reader returns, never throws" },
+              suite: "plate/alpha/body-flow/pieces-never-throw",
+            },
+            (hostile, c) =>
+              Effect.sync(() => {
+                const item = itemOf(plain, `${blockOf("choice")}${hostile}`);
+                c.note(bodyFlow(item, base) === undefined ? "no flow" : "flow");
+
+                const readAll = (markup: string): void => {
+                  markupPieces(markup);
+                  documentPieces(markup, "qti-item-body");
+                  documentPieces(markup, "qti-stimulus-body");
+                  cardRecordings(
+                    markup,
+                    new Set([stemCatalog, "x"]),
+                    (reference) => URL.parse(reference) ?? undefined,
+                  );
+                };
+
+                assert.doesNotThrow(() => {
+                  readAll(hostile);
+                  readAll(item);
+                });
               }),
           ),
         ),

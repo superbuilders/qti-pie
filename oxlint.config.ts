@@ -526,6 +526,23 @@ const restrictions: ReadonlyArray<Restriction> = [
       },
     ],
   }),
+  importsOn(
+    [
+      "packages/plate/src/alpha/read-aloud-recorded.ts",
+      "packages/plate/src/alpha/body-flow.ts",
+      "packages/plate/src/content/view.ts",
+    ],
+    {
+      paths: [],
+      patterns: [
+        {
+          group: ["*", "**", "!arkregex", "!#plate/alpha/body-flow.ts", "!#plate/content/view.ts"],
+          message:
+            "Alpha's read-aloud check, its body-flow reader and the reading of a rubric block's view are leaves AlphaTest's backend imports from their paths: they import arkregex and each other alone.",
+        },
+      ],
+    },
+  ),
 ];
 
 /**
@@ -686,10 +703,15 @@ export default defineConfig(
         }),
       },
       {
-        files: ["packages/plate/src/model/url.test.ts", "packages/plate/src/payload.test.ts"],
+        files: [
+          "packages/plate/src/model/url.test.ts",
+          "packages/plate/src/payload.test.ts",
+          "packages/plate/src/alpha/read-aloud-recorded.test.ts",
+        ],
         /**
          * The URL classifier's suite and the payload's hand them `javascript:` URLs, the input
-         * classifying and securing must drop; the suites never navigate to one.
+         * classifying and securing must drop, and the read-aloud check's suite hands it one as a
+         * recording the player never plays; the suites never navigate to one.
          */
         rules: active({ "eslint/no-script-url": "off" }),
       },
