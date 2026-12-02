@@ -12,8 +12,12 @@
  * - **Crowded.** A body that holds an interaction beside the one a case takes has no flow.
  * - **Never throws.** Every short string of markup's significant pieces, in a body and alone, is read
  *   without throwing, and a character reference that names no XML character leaves no flow.
- * - **Linear.** Hostile bodies of every kind that once made a read quadratic are read within a CPU
- *   budget a linear read meets many times over.
+ * - **Linear.** Hostile bodies of every kind that once made a read quadratic are read with work
+ *   linear in their size, counted by the leaf itself (`readWork`), never by a clock.
+ * - **References.** A recording written absolute, relative to the item, or as a host's proxy path
+ *   (AlphaTest's player rewrites every assets URL to `/media/<bucket>/<key>`, edu-maintenance#3470)
+ *   is the one URL it names against the document's base, in an item and in a delivered flow alike.
+ * - **Delivered.** A delivered flow is read whole, none, or refused with its reason; never dropped.
  *
  * The words are made up for the suite: none is an item of a form.
  *
@@ -24,17 +28,17 @@ import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { array, element } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
-import { cpuMeter } from "@bjornpagen/testing/live";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect, Formatter } from "effect";
 import { boxHolds } from "#plate/test/box.ts";
-import type { BodyFlow } from "#plate/alpha/body-flow.ts";
+import type { BodyFlow, DeliveredFlow, FlowRefusal } from "#plate/alpha/body-flow.ts";
 import {
   bodyFlow,
   catalogsNamedIn,
   deliveredBodyFlow,
   flowSaysStem,
   interactionSlot,
+  readWork,
   shownItemBody,
   spokenCards,
   stemCatalog,
@@ -44,6 +48,65 @@ import {
  * A card's recording, as a catalog of the item holds it.
  */
 const recording = (catalog: string): string => `https://example.test/audio/${catalog}.mp3`;
+
+/**
+ * The base every item of the suite is read against: where its document was fetched from.
+ */
+const base = new URL("https://example.test/items/example.xml");
+
+/**
+ * A flow as JSON writes it: each recording its `href`.
+ */
+type WrittenFlow = Omit<BodyFlow, "spoken"> & {
+  readonly spoken?: Readonly<Record<string, string>>;
+};
+
+/**
+ * A flow as delivery writes it into JSON, or `undefined` for none.
+ *
+ * @param flow - The flow.
+ * @returns It written.
+ */
+const writtenFlow = (flow: BodyFlow | undefined): WrittenFlow | undefined => {
+  if (flow === undefined) {
+    return undefined;
+  }
+  const { spoken, ...parts } = flow;
+  return spoken === undefined
+    ? parts
+    : {
+        ...parts,
+        spoken: Object.fromEntries(Object.entries(spoken).map(([card, url]) => [card, url.href])),
+      };
+};
+
+/**
+ * A delivered read with its flow written, to compare.
+ */
+type WrittenRead =
+  | { readonly kind: "none" }
+  | { readonly kind: "flow"; readonly flow: WrittenFlow | undefined }
+  | { readonly kind: "refused"; readonly refusal: FlowRefusal };
+
+/**
+ * A delivered read, its flow written.
+ *
+ * @param read - The read.
+ * @returns It written.
+ */
+const writtenRead = (read: DeliveredFlow): WrittenRead =>
+  read.kind === "flow" ? { flow: writtenFlow(read.flow), kind: "flow" } : read;
+
+/**
+ * What a reader of delivery's JSON reads where delivery wrote `flow`: the flow, or none.
+ *
+ * @param flow - The flow delivery wrote, or none.
+ * @returns The read, its flow written.
+ */
+const deliveredOf = (flow: BodyFlow | undefined): WrittenRead => {
+  const wire = writtenFlow(flow);
+  return writtenRead(deliveredBodyFlow(wire === undefined ? {} : { "body-flow": wire }, base));
+};
 
 /**
  * The quotes a said part's catalog is written in.
@@ -95,8 +158,8 @@ const feedbacks = [
 ] as const;
 
 /**
- * How the stem's spoken card writes its recording: plainly, after a file no player may play, in a
- * CDATA section, or with its `id` and `support` in single quotes.
+ * How the stem's spoken card writes its recording: plainly, after a file that is no URI reference,
+ * in a CDATA section, or with its `id` and `support` in single quotes.
  */
 const cards = ["plain", "after a refused file", "cdata", "single quotes"] as const;
 
@@ -219,7 +282,7 @@ const catalogOf = (
     `<${prefix}qti-card-entry data-reading-type="computer-read-aloud" default="true"><${prefix}qti-file-href mime-type="audio/mpeg">${written}</${prefix}qti-file-href></${prefix}qti-card-entry>`;
   const files =
     card === "after a refused file"
-      ? `${file("data:audio/mpeg;base64,AAAA")}${file(url)}`
+      ? `${file("https://[")}${file(url)}`
       : card === "cdata"
         ? file(`<![CDATA[${url}]]>`)
         : file(url);
@@ -287,7 +350,7 @@ const placedOf = (body: Body): string => partsOf(body).placed;
  * and the cards the shown parts name, none that a comment or the feedback holds, and not the stem's
  * where only the paragraph holding its own box names it (that box's interaction says the stem).
  */
-const flowOf = (body: Body): BodyFlow => {
+const flowOf = (body: Body): WrittenFlow => {
   const { after, around, before, placed } = partsOf(body);
   const holder = body.place === "cell" || body.place === "row" ? around(interactionSlot) : "";
   const inline =
@@ -618,18 +681,34 @@ const illItemOf = (ill: Ill): string => {
 
 /**
  * A delivered `"body-flow"` no reader writes: no object, an array, a part that is no string, a
- * `spoken` that is an array, maps a card to no string or to a file no player may play, or a part
- * only the field's prototype holds.
+ * `spoken` that is an array, maps a card to no string or to a reference that is no URI reference,
+ * or a part only the field's prototype holds; and an item body that is no object.
  */
 const refusedDeliveries = [
+  "no item body",
   "no object",
   "an array",
   "a part no string",
   "spoken an array",
   "spoken no string",
-  "spoken not playable",
+  "spoken no URI",
   "a part on the prototype",
 ] as const;
+
+/**
+ * The refusal each refused delivery is read as; the prototype's part is no part of the flow.
+ */
+const refusalOf: Readonly<
+  Record<Exclude<(typeof refusedDeliveries)[number], "a part on the prototype">, FlowRefusal>
+> = {
+  "a part no string": "a part no string",
+  "an array": "no flow object",
+  "no item body": "no item body",
+  "no object": "no flow object",
+  "spoken an array": "spoken no map of references",
+  "spoken no URI": "a reference no URI",
+  "spoken no string": "spoken no map of references",
+};
 
 /**
  * A flow with no part of its own, whose prototype holds a part that is no string.
@@ -648,87 +727,72 @@ const inherited = new Inheriting();
 /**
  * The delivered item body of a refused delivery.
  */
-const refusedOf = (delivery: (typeof refusedDeliveries)[number]): unknown => ({
-  "body-flow":
-    delivery === "no object"
-      ? "<p>stem</p>"
-      : delivery === "an array"
-        ? ["<p>stem</p>"]
-        : delivery === "a part no string"
-          ? { before: 1 }
-          : delivery === "spoken an array"
-            ? { spoken: [recording(stemCatalog)] }
-            : delivery === "spoken no string"
-              ? { spoken: { [stemCatalog]: 1 } }
-              : delivery === "spoken not playable"
-                ? { spoken: { [stemCatalog]: "data:audio/mpeg;base64,AAAA" } }
-                : inherited,
-});
+const refusedOf = (delivery: (typeof refusedDeliveries)[number]): unknown =>
+  delivery === "no item body"
+    ? "<p>stem</p>"
+    : {
+        "body-flow":
+          delivery === "no object"
+            ? "<p>stem</p>"
+            : delivery === "an array"
+              ? ["<p>stem</p>"]
+              : delivery === "a part no string"
+                ? { before: 1 }
+                : delivery === "spoken an array"
+                  ? { spoken: [recording(stemCatalog)] }
+                  : delivery === "spoken no string"
+                    ? { spoken: { [stemCatalog]: 1 } }
+                    : delivery === "spoken no URI"
+                      ? { spoken: { [stemCatalog]: "https://[" } }
+                      : inherited,
+      };
+
+/**
+ * How a recording is written: absolute, relative to the item's own path, root-relative as
+ * AlphaTest's asset proxy rewrites it (`/media/<bucket>/<key>`, edu-maintenance#3470),
+ * protocol-relative, or as a data URI; each with the URL it names against {@link base}.
+ */
+const references = [
+  { url: "https://cdn.test/audio/stem.mp3", written: "https://cdn.test/audio/stem.mp3" },
+  { url: "https://example.test/items/audio/stem.mp3", written: "audio/stem.mp3" },
+  {
+    url: "https://example.test/media/prod-mastery-track-assets/72b8-mp3/audio-1.mp3",
+    written: "/media/prod-mastery-track-assets/72b8-mp3/audio-1.mp3",
+  },
+  { url: "https://cdn.test/audio/stem.mp3", written: "//cdn.test/audio/stem.mp3" },
+  { url: "data:audio/mpeg;base64,AAAA", written: "data:audio/mpeg;base64,AAAA" },
+] as const;
 
 /**
  * The sizes a hostile body is read at: a quarter of the largest, and the largest. A read linear in
- * the body spends four times the CPU on the larger; a read quadratic in it, sixteen times. At these
- * sizes even the cheapest kind that reads its whole body spends several milliseconds on the
- * smaller, well above the clock's grain.
+ * the body does four times the work on the larger; a read quadratic in it, sixteen times.
  */
 const hostileSizes = [200_000, 800_000] as const;
 
 /**
- * The CPU readings taken of each size, the least counted.
- */
-const hostileReadings = 5;
-
-/**
- * The most a read of the larger hostile body may cost against the smaller, as a ratio of their CPU.
+ * The most a read of the larger hostile body may work per character against the smaller, as a
+ * ratio of their work per character (the leaf's own count, `readWork`: every iteration of its
+ * loops and every character its scans pass), which no machine's load moves.
  *
  * @limitKind derived
  * @owner this suite (plate/alpha/body-flow/linear)
- * @unit ratio of CPU milliseconds, the larger body's to the smaller's
- * @scope one hostile kind, each size read {@link hostileReadings} times after a read of each to
- *   compile the reader, the least CPU of them counted
- * @derivation A linear read of a body four times as large costs four times as much (ratio 4); a
- *   quadratic one, sixteen. Six is the linear ratio with half again for a collection or a cache
- *   miss that lands in one read and not the other, and still well under the quadratic sixteen, so
- *   the law passes on any machine for a linear read and fails on any machine for a quadratic one.
+ * @unit ratio of work per character, the larger body's to the smaller's
+ * @scope one hostile kind, each size read once
+ * @derivation A linear read works a·n + b, b ≥ 0 (the item around the hostile part), so its work
+ *   per character at four times the size is at most the smaller's (ratio ≤ 1); a quadratic read's
+ *   grows four times (ratio ≈ 4). A quarter again above 1 holds a piece that overshoots its size by
+ *   less than one piece, and stays far under the quadratic 4.
  * @from {@link hostileSizes}
  */
-const linearRatio = 6;
-
-/**
- * The floor under the smaller read's CPU, so a read too fast to time well (a kind the reader stops
- * at once) is held only by {@link hostileCeiling}.
- *
- * @limitKind derived
- * @owner this suite (plate/alpha/body-flow/linear)
- * @unit milliseconds of CPU
- * @scope the smaller body's read of one hostile kind
- * @derivation Below a millisecond a CPU reading is mostly the clock's own grain (Node's
- *   process.cpuUsage counts microseconds, the scheduler's tick is coarser), so a ratio over it says
- *   nothing; one millisecond is where a read's own work dominates the reading.
- */
-const timedFloor = 1;
-
-/**
- * The most CPU a read of the larger hostile body may spend: a backstop that holds the read to
- * seconds, never a verdict on the machine.
- *
- * @limitKind derived
- * @owner this suite (plate/alpha/body-flow/linear)
- * @unit milliseconds of CPU
- * @scope the larger body's read of one hostile kind
- * @derivation A linear read of 800 KB is under a hundred milliseconds on any machine the suites
- *   run on; the quadratic reader this law replaced spent 8.6 s on 200 KB of `<?` (RED a7e115cf),
- *   so minutes on 800 KB. One second separates them with room for a machine ten times slower.
- */
-const hostileCeiling = 1000;
+const linearPerCharacter = 1.25;
 
 /**
  * The kinds of hostile body, each grown to a size of {@link hostileSizes} after one interaction.
  * Broken markup drives the tokenizer: an unclosed instruction, comment, CDATA section or
  * declaration, an open quote, an attribute with no value, a bare ampersand, an unclosed tag, nested
  * blocks, feedback heads and body heads. A CDATA section or declaration that never ends ends the
- * read at once, so those two kinds test only {@link hostileCeiling}. Well-formed markup drives the
- * later passes: many feedback blocks to pair and cut, many said parts whose distinct cards are
+ * read at once, so those two kinds' work is the item's around them alone. Well-formed markup drives
+ * the later passes: many feedback blocks to pair and cut, many said parts whose distinct cards are
  * looked up among as many catalogs, a holder with many cells each saying its own card, many
  * catalogs no part names, many paragraphs each holding a text entry (the inline path), and the
  * stem's recording written in many pieces of text, comments and CDATA.
@@ -849,7 +913,7 @@ describe("Alpha's body flow", () => {
             },
             (body, c) =>
               Effect.sync(() => {
-                const flow = bodyFlow(itemOf(body, placedOf(body)));
+                const flow = bodyFlow(itemOf(body, placedOf(body)), base);
                 const expected = flowOf(body);
 
                 c.note(
@@ -860,10 +924,10 @@ describe("Alpha's body flow", () => {
                     : "holder",
                 );
 
-                assert.deepStrictEqual(flow, expected);
+                assert.deepStrictEqual(writtenFlow(flow), expected);
                 assert.notInclude(JSON.stringify(flow ?? {}), "The second plate.");
                 assert.strictEqual(flowSaysStem(flow), body.before !== "nothing");
-                assert.deepStrictEqual(deliveredBodyFlow({ "body-flow": flow }), expected);
+                assert.deepStrictEqual(deliveredOf(flow), { flow: expected, kind: "flow" });
               }),
           ),
         ),
@@ -894,7 +958,7 @@ describe("Alpha's body flow", () => {
               Effect.sync(() => {
                 c.note("no flow");
 
-                assert.strictEqual(bodyFlow(crowdedItemOf(crowded)), undefined);
+                assert.strictEqual(bodyFlow(crowdedItemOf(crowded), base), undefined);
               }),
           ),
         ),
@@ -921,15 +985,18 @@ describe("Alpha's body flow", () => {
             (hostile, c) =>
               Effect.sync(() => {
                 const item = itemOf(plain, `${blockOf("choice")}${hostile}`);
-                const flow = bodyFlow(item);
+                const flow = bodyFlow(item, base);
 
                 c.note(flow === undefined ? "no flow" : "flow");
 
-                assert.strictEqual(bodyFlow(hostile), undefined);
+                assert.strictEqual(bodyFlow(hostile, base), undefined);
                 assert.typeOf(shownItemBody(hostile) ?? "", "string");
                 assert.instanceOf(catalogsNamedIn(hostile), Set);
-                assert.typeOf(spokenCards(hostile, new Set(["x"])), "object");
-                assert.deepStrictEqual(deliveredBodyFlow({ "body-flow": flow }), flow);
+                assert.typeOf(spokenCards(hostile, new Set(["x"]), base), "object");
+                assert.deepStrictEqual(
+                  deliveredOf(flow),
+                  flow === undefined ? { kind: "none" } : { flow: writtenFlow(flow), kind: "flow" },
+                );
               }),
           ),
         ),
@@ -959,8 +1026,11 @@ describe("Alpha's body flow", () => {
               const body: Body = { ...plain, place: ill.place };
               c.note("no flow");
 
-              assert.deepStrictEqual(bodyFlow(itemOf(body, placedOf(body))), flowOf(body));
-              assert.strictEqual(bodyFlow(illItemOf(ill)), undefined);
+              assert.deepStrictEqual(
+                writtenFlow(bodyFlow(itemOf(body, placedOf(body)), base)),
+                flowOf(body),
+              );
+              assert.strictEqual(bodyFlow(illItemOf(ill), base), undefined);
             }),
         ),
       ),
@@ -974,7 +1044,7 @@ describe("Alpha's body flow", () => {
         ctx,
         exhaust(
           {
-            box: "a delivered body-flow that is no object or an array, has a part that is no string or only on its prototype, or a spoken that is an array, maps a card to no string or to a file no player may play",
+            box: "an item body that is no object, a delivered body-flow that is no object or an array, has a part that is no string or only on its prototype, or a spoken that is an array, maps a card to no string or to a reference that is no URI reference",
             caseHang: Duration.seconds(30),
             coverage: requiredInSpace<"refused" | "prototype ignored">([
               "refused",
@@ -987,15 +1057,15 @@ describe("Alpha's body flow", () => {
           },
           (delivery, c) =>
             Effect.sync(() => {
-              const read = deliveredBodyFlow(refusedOf(delivery));
+              const read = writtenRead(deliveredBodyFlow(refusedOf(delivery), base));
               if (delivery === "a part on the prototype") {
                 c.note("prototype ignored");
 
-                assert.deepStrictEqual(read, {});
+                assert.deepStrictEqual(read, { flow: {}, kind: "flow" });
               } else {
                 c.note("refused");
 
-                assert.strictEqual(read, undefined);
+                assert.deepStrictEqual(read, { kind: "refused", refusal: refusalOf[delivery] });
               }
             }),
         ),
@@ -1003,7 +1073,51 @@ describe("Alpha's body flow", () => {
   );
 
   it.effect(
-    `reads a hostile body of every kind in time linear in its size: ${String(hostileKinds.length)} kinds`,
+    `reads every recording as the one URL it names against the base: ${String(references.length)} references`,
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "a recording written absolute, relative to the item, root-relative as a proxy path, protocol-relative or as a data URI, in an item's spoken card and in a delivered flow",
+            caseHang: Duration.seconds(30),
+            coverage: requiredInSpace<"resolved">(["resolved"] as const),
+            generator: (source) => source.draw(element(references)),
+            literal: Formatter.format,
+            oracle: {
+              kind: "specification",
+              name: "QTI 3.0.1 anyURI, resolved against the document's base (RFC 3986 §5)",
+            },
+            suite: "plate/alpha/body-flow/references",
+          },
+          (reference, c) =>
+            Effect.sync(() => {
+              const before = said('"', "p", stemCatalog, "Which plate holds more pears?");
+              const item = itemOf(plain, placedOf(plain)).replace(
+                recording(stemCatalog),
+                reference.written,
+              );
+              const delivered = {
+                "body-flow": { before, spoken: { [stemCatalog]: reference.written } },
+              };
+
+              c.note("resolved");
+
+              assert.strictEqual(
+                spokenCards(item, new Set([stemCatalog]), base)[stemCatalog]?.href,
+                reference.url,
+              );
+              assert.deepStrictEqual(writtenRead(deliveredBodyFlow(delivered, base)), {
+                flow: { before, spoken: { [stemCatalog]: reference.url } },
+                kind: "flow",
+              });
+            }),
+        ),
+      ),
+  );
+
+  it.effect(
+    `reads a hostile body of every kind with work linear in its size: ${String(hostileKinds.length)} kinds`,
     (ctx) =>
       searched(
         ctx,
@@ -1018,35 +1132,21 @@ describe("Alpha's body flow", () => {
             suite: "plate/alpha/body-flow/linear",
           },
           (kind, c) =>
-            Effect.gen(function* linearRead() {
+            Effect.sync(() => {
               const [smaller, larger] = hostileSizes.map((size) => hostileItemOf(kind, size));
-              const readAll = (item: string): void => {
-                bodyFlow(item);
-                catalogsNamedIn(item);
-                spokenCards(item, new Set([stemCatalog]));
-              };
-              const leastOf = (item: string) =>
-                Effect.gen(function* leastCpu() {
-                  readAll(item);
-                  let least = Number.POSITIVE_INFINITY;
-                  for (let run = 0; run < hostileReadings; run += 1) {
-                    const meter = yield* cpuMeter;
-                    readAll(item);
-                    least = Math.min(least, yield* meter);
-                  }
-                  return least;
-                });
-              const small = yield* leastOf(smaller ?? "");
-              const large = yield* leastOf(larger ?? "");
+              const ids = new Set([stemCatalog]);
+              const perCharacter = (item: string): number =>
+                readWork(item, ids, base) / item.length;
+              const small = perCharacter(smaller ?? "");
+              const large = perCharacter(larger ?? "");
 
               c.note("read");
 
-              assert.isBelow(
-                large / Math.max(small, timedFloor),
-                linearRatio,
-                `CPU of 800 KB over 200 KB of ${kind}: ${String(large)} ms over ${String(small)} ms`,
+              assert.isAtMost(
+                large / small,
+                linearPerCharacter,
+                `work per character of 800 KB over 200 KB of ${kind}: ${String(large)} over ${String(small)}`,
               );
-              assert.isBelow(large, hostileCeiling, `CPU, in ms, for 800 KB of ${kind}`);
             }),
         ),
       ),
