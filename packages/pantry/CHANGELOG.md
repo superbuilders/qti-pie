@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased: the database cuts each MathML number's parts, and the importer writes no cn row
+
+- "MathML cn form" (MathML 3 §4.2.1) is a rule over queries of `Node` and `Attribute`
+  (`qti/overlay-queries/mathml-cn.ts`): each `m:cn` whose content holds only text and `m:sep` is judged under its `type`
+  (`real` where it writes none) and its `base` (10 where it writes none); `CnPartText` holds each part's text, cut from
+  the running texts the tree folds over the `cn`'s children (`m:cn` is among `copiedTextKinds`) by `r.rest`.
+  `CnCount`, the part count the law holds to `CnParts`, moves with the law from `qti/overlay-queries/expression.ts`.
+- `CnPartText` is derived, no longer stored, and `MathCn` is removed: `CnCount` counts the parts of every `cn` of a
+  listed type, so `MathCn`'s count, the judged `cn`s' among them, was a copy its containment in `CnCount` held to it.
+  Their host builder (`import/overlays/mathml-cn.ts`), its test, the wrapper `import/overlays/mathml.ts` and the
+  statements of "E1 derived" that held their rows to the tree are removed. A part's place in `CnForm` holds by
+  construction (its form is read from `CnForm`), and a `cn` with a part past its type's places is refused by its count.
+
 ## Unreleased: the database walks each table cell, and the importer writes no alignment row
 
 - "MathML maction selection", "MathML align placement" and "MathML align first" are rules over queries of `Node` and

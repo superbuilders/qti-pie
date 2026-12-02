@@ -121,6 +121,7 @@ import {
   mathmlAlignLawsByName,
   mathmlAlignRelations,
 } from "#pantry/qti/overlay-queries/mathml-align.ts";
+import { mathmlCnLawsByName, mathmlCnRelations } from "#pantry/qti/overlay-queries/mathml-cn.ts";
 import { keyedLangText, keyedTemplateUri, langTextBytes } from "#pantry/qti/limits.ts";
 
 /**
@@ -2013,6 +2014,7 @@ const dataSsmlQueryLawsByName = {
  */
 export const queryRelations = [
   ...mathmlAlignRelations,
+  ...mathmlCnRelations,
   BankMember,
   ChoiceOrHottext,
   ChoiceSpaceName,
@@ -2067,6 +2069,7 @@ export const queryLawsByName = [
   testQueryLawsByName,
   interactionQueryLawsByName,
   mathmlAlignLawsByName,
+  mathmlCnLawsByName,
   ...overlayQueryLawsByName,
 ] as const;
 
@@ -2092,6 +2095,7 @@ type QueryStatement =
   | StatementOf<typeof testQueryLawsByName>
   | StatementOf<typeof interactionQueryLawsByName>
   | StatementOf<typeof mathmlAlignLawsByName>
+  | StatementOf<typeof mathmlCnLawsByName>
   | (typeof overlayQueryLaws)[number];
 
 /**
@@ -2107,5 +2111,6 @@ export const queryLaws: readonly QueryStatement[] = [
   ...Object.values(testQueryLawsByName).flat(),
   ...Object.values(interactionQueryLawsByName).flat(),
   ...Object.values(mathmlAlignLawsByName).flat(),
+  ...Object.values(mathmlCnLawsByName).flat(),
   ...overlayQueryLaws,
 ];

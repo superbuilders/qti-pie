@@ -464,6 +464,9 @@ const inCheckedText = (n: NodeRow) => CheckedText.has(n.parentGovernor);
  *   folded already.
  * - `qti-base-value`: Q5.10's expression overlay checks a literal's lexical form against its own base
  *   type (O4).
+ * - `m:cn`: "MathML cn form" judges each part of its content between its `m:sep` children (MathML 3
+ *   §4.2.1), which the database cuts from the running texts of its children
+ *   (`#pantry/qti/overlay-queries/mathml-cn.ts`).
  * - `ud:value`: Q5.12's metadata overlay checks a usage statistic's value against the base type its
  *   `baseType` names (O6, spec reading `usage-statistic-value`), not against its governing type's
  *   `xs:normalizedString`.
@@ -476,6 +479,7 @@ export const copiedTextKinds = [
   "lom:language",
   "lom:source",
   "lom:value",
+  "m:cn",
   "qti-value",
   "qti-base-value",
   "qti-resource-icon",

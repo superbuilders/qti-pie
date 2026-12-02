@@ -21,6 +21,7 @@
  * class) beside the positions the database's own tree (`Node`) gives its elements, a cell's table
  * read by a walk up `Node`'s parents written here.
  */
+import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as gCompile from "@bjornpagen/grizzle/compile";
@@ -34,16 +35,13 @@ import { AuthorAppLayer } from "#pantry/db/layer.ts";
 import { primedConnection } from "#pantry/db/connection.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
 import { Node } from "#pantry/qti/node.ts";
-import { PackageName } from "#pantry/qti/limits.ts";
+import { EntryPath, PackageName } from "#pantry/qti/limits.ts";
 import { LookupValue, MapKey } from "#pantry/qti/mapping.ts";
 import { CatalogId, CellTable, HeaderToken } from "#pantry/qti/names.ts";
 import { AssembledCatalog } from "#pantry/qti/overlay-queries/catalog.ts";
-import {
-  CnCount,
-  RoundingModeFigures,
-  ToleranceToken,
-} from "#pantry/qti/overlay-queries/expression.ts";
+import { RoundingModeFigures, ToleranceToken } from "#pantry/qti/overlay-queries/expression.ts";
 import { TableHeader } from "#pantry/qti/overlay-queries/html.ts";
+import { CnCount, CnPartText } from "#pantry/qti/overlay-queries/mathml-cn.ts";
 import { UsageValueBaseType } from "#pantry/qti/queries.ts";
 import { Author } from "#pantry/qti/roles.ts";
 import { Qti } from "#pantry/qti/schema.ts";
@@ -67,8 +65,10 @@ const mapKeys = ["York", "York", "New\tYork"] as const;
 /**
  * The item's `m:cn`s, in document order: a rational of two parts in a base outside 2 to 36, whose
  * digits are not judged, an integer of one part in that base, a `cn` that writes no `type`, so a
- * `real`, one whose `type` is written with whitespace around it, and one of a `type` no form lists,
- * which is text.
+ * `real`, one whose `type` is written with whitespace around it, one of a `type` no form lists,
+ * which is text, an integer whose `base` is written with whitespace around it, an integer in base
+ * 37, whose digits are not judged, and a rational whose parts hold whitespace and a comment, which
+ * add nothing to its text once collapsed.
  */
 const cns = [
   '<m:cn type="rational" base="40">1<m:sep/>2</m:cn>',
@@ -76,6 +76,9 @@ const cns = [
   "<m:cn>3</m:cn>",
   '<m:cn type=" rational&#10;">4<m:sep/>5</m:cn>',
   '<m:cn type="constant" base="40">1<m:sep/>2<m:sep/>3</m:cn>',
+  '<m:cn type="integer" base=" 16 ">12</m:cn>',
+  '<m:cn type="integer" base="37">12</m:cn>',
+  '<m:cn type="rational"> 6 <!--six--><m:sep/> 7 </m:cn>',
 ] as const;
 
 /**
@@ -197,6 +200,24 @@ const packageRows = {
       return r
         .match(CnCount, { package: r.param("package", PackageName), parts, path: at, start, type })
         .find({ parts, path: at, start, type });
+    }),
+  ),
+  cnParts: g.answered(
+    g.query(Qti).rule((r) => {
+      const { base, form, part, start, text, type } = g.v(CnPartText, "part");
+
+      return r
+        .match(CnPartText, {
+          base,
+          form,
+          package: r.param("package", PackageName),
+          part,
+          path: r.param("path", EntryPath),
+          start,
+          text,
+          type,
+        })
+        .find({ base, part, start, text, type });
     }),
   ),
   headerTokens: g.answered(
@@ -394,6 +415,7 @@ const collapsed = (text: string): string => text.replaceAll(regex("[\t\n\r ]+", 
 const viewsRead = Effect.gen(function* viewsRead() {
   const db = yield* gRuntime.Db.open((yield* ViewLogin).roles.author, {});
   const read = { facts: {}, params: { package: packageName } } as const;
+  const itemRead = { facts: {}, params: { package: packageName, path: "item.xml" } } as const;
   const nodes = [...(yield* db.workload.nodes.once(read))].filter(
     ({ path: at }) => at === "item.xml",
   );
@@ -545,8 +567,29 @@ const viewsRead = Effect.gen(function* viewsRead() {
       { parts: 1n, start: nth("m:cn", 1), type: "integer" },
       { parts: 1n, start: nth("m:cn", 2), type: "real" },
       { parts: 2n, start: nth("m:cn", 3), type: "rational" },
+      { parts: 1n, start: nth("m:cn", 5), type: "integer" },
+      { parts: 1n, start: nth("m:cn", 6), type: "integer" },
+      { parts: 2n, start: nth("m:cn", 7), type: "rational" },
     ],
     "CnCount: each cn of a listed type, real where it writes none, with one part more than its separators, whatever its base, by (path, start, type, parts)",
+  );
+  assertThat(
+    [...(yield* db.workload.cnParts.once(itemRead))].map(({ base, part, start, text, type }) => ({
+      base,
+      part,
+      start,
+      text,
+      type,
+    })),
+    setOf([
+      { base: "10", part: "0", start: nth("m:cn", 2), text: "3", type: "real" },
+      { base: "10", part: "0", start: nth("m:cn", 3), text: "4", type: "rational" },
+      { base: "10", part: "1", start: nth("m:cn", 3), text: "5", type: "rational" },
+      { base: "16", part: "0", start: nth("m:cn", 5), text: "12", type: "integer" },
+      { base: "10", part: "0", start: nth("m:cn", 7), text: "6", type: "rational" },
+      { base: "10", part: "1", start: nth("m:cn", 7), text: "7", type: "rational" },
+    ]),
+    "CnPartText: each part of a judged cn (a listed type in a radix base, read through whitespace, bases 37 and 40 judged nowhere, a type no form lists text), split at its m:sep and collapsed (MathML 3 §4.2.1, §2.1.7), by (path, start, part)",
   );
   assert.deepStrictEqual(
     [...(yield* db.workload.usageValues.once(read))].map(({ baseType, path: at, text }) => ({

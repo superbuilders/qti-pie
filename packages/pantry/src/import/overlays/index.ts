@@ -54,10 +54,8 @@ import type {
   PlacedBindingRows,
   FragmentRows,
 } from "#pantry/import/overlays/interactions.ts";
-import { mathmlRowsOf } from "#pantry/import/overlays/mathml.ts";
-import type { MathmlRows } from "#pantry/import/overlays/mathml.ts";
-import { placedShareRowsOf } from "#pantry/import/overlays/mathml-share.ts";
-import type { PlacedShareRows } from "#pantry/import/overlays/mathml-share.ts";
+import { placedShareRowsOf, rowsOf as shareRowsOf } from "#pantry/import/overlays/mathml-share.ts";
+import type { MathmlShareRows, PlacedShareRows } from "#pantry/import/overlays/mathml-share.ts";
 import {
   noPackageRows,
   rowsOf as packageRowsOf,
@@ -83,7 +81,7 @@ type OverlayRows = AssembledExpressionRows &
   ExpressionRows &
   IdentityRows &
   InteractionRows &
-  MathmlRows &
+  MathmlShareRows &
   PackageRows &
   PlacedBindingRows &
   PlacedIdRows &
@@ -101,7 +99,7 @@ interface DocumentRows {
   readonly expressions: ExpressionRows;
   readonly identity: IdentityRows;
   readonly interactions: InteractionRows;
-  readonly mathml: MathmlRows;
+  readonly shares: MathmlShareRows;
   readonly package: PackageRows;
   readonly references: ReferenceRows;
   readonly tests: TestRows;
@@ -124,9 +122,9 @@ const documentRowsOf = ({ ids, listed: { path }, view }: PlacedDocument): Docume
   expressions: expressionRowsOf(view, ids),
   identity: identityRowsOf(view, ids),
   interactions: interactionRowsOf(view, ids),
-  mathml: mathmlRowsOf(view, ids),
   package: path === manifestPath ? packageRowsOf(view, ids) : noPackageRows,
   references: referenceRowsOf(view, ids, referenceCensus),
+  shares: shareRowsOf(view, ids),
   tests: testRowsOf(view, ids),
 });
 
@@ -318,9 +316,9 @@ export const overlayPartsOf = (
       rows.expressions,
       rows.identity,
       rows.interactions,
-      rows.mathml,
       rows.package,
       rows.references,
+      rows.shares,
       rows.tests,
     ]),
     assembled,

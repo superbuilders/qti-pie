@@ -1604,8 +1604,7 @@ export const CnPattern = g.closed.relation(
 /**
  * `CnTypeLexical`: code → lexical, each {@link CnType}'s name (C17), which a `cn`'s `type`
  * attribute spells once collapsed (MathML 3 §2.1.7): a view reads a `cn`'s type by a join to it
- * (`CnCount`, `#pantry/qti/overlay-queries/expression.ts`), and `MathCn`'s check proves a written
- * type by it.
+ * (`CnCount`, `#pantry/qti/overlay-queries/mathml-cn.ts`).
  */
 export const CnTypeLexical = g.closed.relation(
   "CnTypeLexical",

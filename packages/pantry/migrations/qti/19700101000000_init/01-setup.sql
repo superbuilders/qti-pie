@@ -666,6 +666,11 @@ RETURN X'000000FFFFF0000000'::bit varying;
 
 REVOKE ALL ON FUNCTION "qti"."__constant_msqqdwhuf4"() FROM PUBLIC;
 
+-- closed cells: 1 rows in 3 cells, content 6c959bd52793395a11d4de2cd9c22a52798c316d414182f920136c8a9a39d155
+CREATE FUNCTION "qti"."__constant_rxjvzlwkdt"() RETURNS bigint[] LANGUAGE sql IMMUTABLE PARALLEL SAFE RETURN '{-1,0,1}'::bigint[];
+
+REVOKE ALL ON FUNCTION "qti"."__constant_rxjvzlwkdt"() FROM PUBLIC;
+
 -- closed cells: 23 rows in 1063888 cells, content 6dbbdef9c91ced60ec4c79a17bbf11d3e294c2b273f0f73c6902f6f9b764fa71
 CREATE FUNCTION "qti"."__constant_aafvty3wah"() RETURNS bigint[] LANGUAGE sql IMMUTABLE PARALLEL SAFE RETURN '{-1,18520,18521,20132,20133,20168,20169,20180,20181,21824,21825,23512,23513,25128,25129,160628,160629,187060,187061,188676,188677,190364,190365,191980,191981,236584,236585,253104,253105,254756,254757,256408,256409,258060,258061,267972,267973,305968,305969,307616,307617,330748,330749,332400,332401,345652,345653}'::bigint[];
 
@@ -862,6 +867,12 @@ CREATE FUNCTION "qti"."__constant_b7gaby5cp5"() RETURNS bigint[] LANGUAGE sql IM
 
 REVOKE ALL ON FUNCTION "qti"."__constant_b7gaby5cp5"() FROM PUBLIC;
 
+CREATE FUNCTION "qti"."__constant_pabas4pfzw"() RETURNS bit varying
+LANGUAGE sql IMMUTABLE PARALLEL SAFE
+RETURN X'00E000'::bit varying;
+
+REVOKE ALL ON FUNCTION "qti"."__constant_pabas4pfzw"() FROM PUBLIC;
+
 -- closed cells: 644 rows in 644 cells, content 873714a651dda9293e13dfadb6418cb9cc63cc097391d1d505d98822dba15aa5
 CREATE FUNCTION "qti"."__constant_hnm2zjjqct"() RETURNS bigint[] LANGUAGE sql IMMUTABLE PARALLEL SAFE RETURN '{-1,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13,14,14,15,15,16,16,17,17,18,18,19,19,20,20,21,21,22,22,23,23,24,24,25,25,26,26,27,27,28,28,29,29,30,30,31,31,32,32,33,33,34,34,35,35,36,36,37,37,38,38,39,39,40,40,41,41,42,42,43,43,44,44,45,45,46,46,47,47,48,48,49,49,50,50,51,51,52,52,53,53,54,54,55,55,56,56,57,57,58,58,59,59,60,60,61,61,62,62,63,63,64,64,65,65,66,66,67,67,68,68,69,69,70,70,71,71,72,72,73,73,74,74,75,75,76,76,77,77,78,78,79,79,80,80,81,81,82,82,83,83,84,84,85,85,86,86,87,87,88,88,89,89,90,90,91,91,92,92,93,93,94,94,95,95,96,96,97,97,98,98,99,99,100,100,101,101,102,102,103,103,104,104,105,105,106,106,107,107,108,108,109,109,110,110,111,111,112,112,113,113,114,114,115,115,116,116,117,117,118,118,119,119,120,120,121,121,122,122,123,123,124,124,125,125,126,126,127,127,128,128,129,129,130,130,131,131,132,132,133,133,134,134,135,135,136,136,137,137,138,138,139,139,140,140,141,141,142,142,143,143,144,144,145,145,146,146,147,147,148,148,149,149,150,150,151,151,152,152,153,153,154,154,155,155,156,156,157,157,158,158,159,159,160,160,161,161,162,162,163,163,164,164,165,165,166,166,167,167,168,168,169,169,170,170,171,171,172,172,173,173,174,174,175,175,176,176,177,177,178,178,179,179,180,180,181,181,182,182,183,183,184,184,185,185,186,186,187,187,188,188,189,189,190,190,191,191,192,192,193,193,194,194,195,195,196,196,197,197,198,198,199,199,200,200,201,201,202,202,203,203,204,204,205,205,206,206,207,207,208,208,209,209,210,210,211,211,212,212,213,213,214,214,215,215,216,216,217,217,218,218,219,219,220,220,221,221,222,222,223,223,224,224,225,225,226,226,227,227,228,228,229,229,230,230,231,231,232,232,233,233,234,234,235,235,236,236,237,237,238,238,239,239,240,240,241,241,242,242,243,243,244,244,245,245,246,246,247,247,248,248,249,249,250,250,251,251,252,252,253,253,254,254,255,255,256,256,257,257,258,258,259,259,260,260,261,261,262,262,263,263,264,264,265,265,266,266,267,267,268,268,269,269,270,270,271,271,272,272,273,273,274,274,275,275,276,276,277,277,278,278,279,279,280,280,281,281,282,282,283,283,284,284,285,285,286,286,287,287,288,288,289,289,290,290,291,291,292,292,293,293,294,294,295,295,296,296,297,297,298,298,299,299,300,300,301,301,302,302,303,303,304,304,305,305,306,306,307,307,308,308,309,309,310,310,311,311,312,312,313,313,314,314,315,315,316,316,317,317,318,318,319,319,320,320,321,321,322,322,323,323,324,324,325,325,326,326,327,327,328,328,329,329,330,330,331,331,332,332,333,333,334,334,335,335,336,336,337,337,338,338,339,339,340,340,341,341,342,342,343,343,344,344,345,345,346,346,347,347,348,348,349,349,350,350,351,351,352,352,353,353,354,354,355,355,356,356,357,357,358,358,359,359,360,360,361,361,362,362,363,363,364,364,365,365,366,366,367,367,368,368,369,369,370,370,371,371,372,372,373,373,374,374,375,375,376,376,377,377,378,378,379,379,380,380,381,381,382,382,383,383,384,384,385,385,386,386,387,387,388,388,389,389,390,390,391,391,392,392,393,393,394,394,395,395,396,396,397,397,398,398,399,399,400,400,401,401,402,402,403,403,404,404,405,405,406,406,407,407,408,408,409,409,410,410,411,411,412,412,413,413,414,414,415,415,416,416,417,417,418,418,419,419,420,420,421,421,422,422,423,423,424,424,425,425,426,426,427,427,428,428,429,429,430,430,431,431,432,432,433,433,434,434,435,435,436,436,437,437,438,438,439,439,440,440,441,441,442,442,443,443,444,444,445,445,446,446,447,447,448,448,449,449,450,450,451,451,452,452,453,453,454,454,455,455,456,456,457,457,458,458,459,459,460,460,461,461,462,462,463,463,464,464,465,465,466,466,467,467,468,468,469,469,470,470,471,471,472,472,473,473,474,474,475,475,476,476,477,477,478,478,479,479,480,480,481,481,482,482,483,483,484,484,485,485,486,486,487,487,488,488,489,489,490,490,491,491,492,492,493,493,494,494,495,495,496,496,497,497,498,498,499,499,500,500,501,501,502,502,503,503,504,504,505,505,506,506,507,507,508,508,509,509,510,510,511,511,512,512,513,513,514,514,515,515,516,516,517,517,518,518,519,519,520,520,521,521,522,522,523,523,524,524,525,525,526,526,527,527,528,528,529,529,530,530,531,531,532,532,533,533,534,534,535,535,536,536,537,537,538,538,539,539,540,540,541,541,542,542,543,543,544,544,545,545,546,546,547,547,548,548,549,549,550,550,551,551,552,552,553,553,554,554,555,555,556,556,557,557,558,558,559,559,560,560,561,561,562,562,563,563,564,564,565,565,566,566,567,567,568,568,569,569,570,570,571,571,572,572,573,573,574,574,575,575,576,576,577,577,578,578,579,579,580,580,581,581,582,582,583,583,584,584,585,585,586,586,587,587,588,588,589,589,590,590,591,591,592,592,593,593,594,594,595,595,596,596,597,597,598,598,599,599,600,600,601,601,602,602,603,603,604,604,605,605,606,606,607,607,608,608,609,609,610,610,611,611,612,612,613,613,614,614,615,615,616,616,617,617,618,618,619,619,620,620,621,621,622,622,623,623,624,624,625,625,626,626,627,627,628,628,629,629,630,630,631,631,632,632,633,633,634,634,635,635,636,636,637,637,638,638,639,639,640,640,641,641,642,642,643,643,644}'::bigint[];
 
@@ -921,6 +932,11 @@ LANGUAGE sql IMMUTABLE PARALLEL SAFE
 RETURN X'008000400020001000'::bit varying;
 
 REVOKE ALL ON FUNCTION "qti"."__constant_g5qxmyz64e"() FROM PUBLIC;
+
+-- closed cells: 3 rows in 3 cells, content 90bbfd9c00c035044ffb6c1d9685becc579e19b20b8b3072185c4de8cca73fb0
+CREATE FUNCTION "qti"."__constant_mxw7giz7vv"() RETURNS bigint[] LANGUAGE sql IMMUTABLE PARALLEL SAFE RETURN '{-1,0,1,1,2,2,3}'::bigint[];
+
+REVOKE ALL ON FUNCTION "qti"."__constant_mxw7giz7vv"() FROM PUBLIC;
 
 CREATE FUNCTION "qti"."__constant_gtvuz4tloe"() RETURNS bit varying
 LANGUAGE sql IMMUTABLE PARALLEL SAFE
@@ -1162,6 +1178,11 @@ REVOKE ALL ON FUNCTION "qti"."__constant_5rxec3s5g5"() FROM PUBLIC;
 CREATE FUNCTION "qti"."__constant_l6v6mdqq6b"() RETURNS bigint[] LANGUAGE sql IMMUTABLE PARALLEL SAFE RETURN '{-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,3,-1,6,-1,6,-1,6,-1,6,-1,6,-1,6,-1,6,-1,6,-1,6,-1,6,-1,6,-1,5,-1,5,-1,7,-1,7,-1,7,-1,7,-1,7,-1,7,-1,7,-1,4,-1,4,-1,4,-1,4,-1,4,-1,4,-1,4,-1,4,-1,4,-1,4,-1,4,-1,4,-1,4,-1,4,-1,4,-1,4,-1,4,-1,4,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,8,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,9,-1,9,-1,9,-1,9,-1,9,-1,9,-1,9,-1,9,-1,9,-1,9,-1,9,-1,9,-1,9,-1,9,-1,9,-1,9,-1,9,-1,9,-1,9,-1,9,-1,2,-1,2,-1,2,-1,2,-1,2,-1,2,-1,2,-1,10,-1,10,-1}'::bigint[];
 
 REVOKE ALL ON FUNCTION "qti"."__constant_l6v6mdqq6b"() FROM PUBLIC;
+
+-- closed payloads: 3 rows of 3 payload codes, content bdd3b926c70611d2becd1ed6bcc1de3814c5a1ac5c3c3047dfbaa42860576289
+CREATE FUNCTION "qti"."__constant_gydd4di5kl"() RETURNS bigint[] LANGUAGE sql IMMUTABLE PARALLEL SAFE RETURN '{-1,0,-1,1,-1,2,-1}'::bigint[];
+
+REVOKE ALL ON FUNCTION "qti"."__constant_gydd4di5kl"() FROM PUBLIC;
 
 CREATE FUNCTION "qti"."__constant_7ilvs6qhbv"() RETURNS bit varying
 LANGUAGE sql IMMUTABLE PARALLEL SAFE
@@ -2223,36 +2244,7 @@ CREATE DOMAIN "qti"."cn_part" AS smallint CONSTRAINT "check" CHECK (VALUE IS NUL
 
 CREATE DOMAIN "qti"."cn_part_form" AS smallint CONSTRAINT "check" CHECK (VALUE IS NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 8 THEN "pg_catalog"."get_bit"("qti"."__cn_part_form_live_hivm5ovjjn"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
 
-CREATE FUNCTION "qti"."__row_3o5jotlsxq"("p1" "pg_catalog"."text", "p2" "qti"."cn_part_form", "p3" "qti"."cn_base") RETURNS boolean
-LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
-AS $$
-BEGIN
-  RETURN $1::"pg_catalog"."text" ~ ("qti"."__constant_xem42aq3by"())[NULLIF(("qti"."__constant_wlajmt22p5"())["pg_catalog"."width_bucket"($2::"qti"."cn_part_form" * 35::bigint + $3::"qti"."cn_base", "qti"."__constant_7n2gpfboh6"())], (-1)::bigint) + 1];
-END
-$$;
-
-REVOKE ALL ON FUNCTION "qti"."__row_3o5jotlsxq"("pg_catalog"."text", "qti"."cn_part_form", "qti"."cn_base") FROM PUBLIC;
-
 CREATE DOMAIN "qti"."cn_type" AS smallint CONSTRAINT "check" CHECK (VALUE IS NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 8 THEN "pg_catalog"."get_bit"("qti"."__cn_type_live_mftnyibli4"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
-
-CREATE FUNCTION "qti"."__row_zcgmhdhctt"("p1" "pg_catalog"."text", "p2" "qti"."cn_base", "p3" "qti"."cn_type", "p4" "pg_catalog"."text") RETURNS boolean
-LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
-AS E'\n'
-'BEGIN\n'
-'  RETURN ($1::"pg_catalog"."text" ~ ("qti"."__constant_taww2a5tgr"())[NULLIF(("qti"."__constant_bxnkl4gomg"())["pg_catalog"."width_bucket"($2::"qti"."cn_base", "qti"."__constant_eh2p6pjltu"())], (-1)::bigint) + 1] OR $2::"qti"."cn_base" = 8::smallint AND $1::"pg_catalog"."text" = ''''::"pg_catalog"."text") AND ($3::"qti"."cn_type" = 7::smallint AND $4::"pg_catalog"."text" = ''''::"pg_catalog"."text" OR ("qti"."__constant_cz5a2jxuz5"())[NULLIF(("qti"."__constant_okfqkrtnqs"())["pg_catalog"."width_bucket"($3::"qti"."cn_type", "qti"."__constant_zld7kjwz77"())], (-1)::bigint) + 1] = "pg_catalog"."btrim"("pg_catalog"."replace"("pg_catalog"."replace"("pg_catalog"."replace"("pg_catalog"."replace"("pg_catalog"."replace"("pg_catalog"."replace"($4::"pg_catalog"."text", ''\t''::"pg_catalog"."text", '' ''::"pg_catalog"."text"), E''\\n''::"pg_catalog"."text", '' ''::"pg_catalog"."text"), ''\r''::"pg_catalog"."text", '' ''::"pg_catalog"."text"), ''  ''::"pg_catalog"."text", '' \t''::"pg_catalog"."text"), ''\t ''::"pg_catalog"."text", ''\t\t''::"pg_catalog"."text"), ''\t''::"pg_catalog"."text", ''''::"pg_catalog"."text")));\n'
-'END\n';
-
-REVOKE ALL ON FUNCTION "qti"."__row_zcgmhdhctt"("pg_catalog"."text", "qti"."cn_base", "qti"."cn_type", "pg_catalog"."text") FROM PUBLIC;
-
-CREATE FUNCTION "qti"."__row_aepe44v42s"("p1" "qti"."cn_part", "p2" "qti"."cn_type", "p3" "qti"."cn_part_form") RETURNS boolean
-LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
-AS $$
-BEGIN
-  RETURN ("qti"."__constant_w6ooxfv4ym"())["pg_catalog"."width_bucket"(CASE WHEN $1::"qti"."cn_part" < NULLIF(("qti"."__constant_dzjfphbnei"())["pg_catalog"."width_bucket"($2::"qti"."cn_type", "qti"."__constant_zld7kjwz77"())], (-1)::bigint) THEN NULLIF(("qti"."__constant_isjwka4zqg"())["pg_catalog"."width_bucket"($2::"qti"."cn_type", "qti"."__constant_zld7kjwz77"())], (-1)::bigint) + $1::"qti"."cn_part" ELSE 12::bigint END, "qti"."__constant_gpsojklyfc"())] = $3::"qti"."cn_part_form";
-END
-$$;
-
-REVOKE ALL ON FUNCTION "qti"."__row_aepe44v42s"("qti"."cn_part", "qti"."cn_type", "qti"."cn_part_form") FROM PUBLIC;
 
 CREATE DOMAIN "qti"."content_model" AS smallint CONSTRAINT "check" CHECK (VALUE IS NULL OR (CASE WHEN VALUE >= 0 AND VALUE < 120 THEN "pg_catalog"."get_bit"("qti"."__content_model_live_36z72epzkf"(), VALUE::integer) = 1 ELSE false END) IS TRUE);
 
@@ -2659,16 +2651,6 @@ END
 $$;
 
 REVOKE ALL ON FUNCTION "qti"."__row_ekyprrlbpv"("qti"."node_kind", bigint, "qti"."__domain_azhscbpabj") FROM PUBLIC;
-
-CREATE FUNCTION "qti"."__row_vcezqeu4ck"("p1" "qti"."cn_type", "p2" "qti"."__domain_azhscbpabj") RETURNS boolean
-LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
-AS $$
-BEGIN
-  RETURN ("qti"."__constant_5vczbwx7y7"())[NULLIF(("qti"."__constant_kxfbda5drm"())["pg_catalog"."width_bucket"($1::"qti"."cn_type", "qti"."__constant_zld7kjwz77"())], (-1)::bigint) + 1] = $2::"qti"."__domain_azhscbpabj";
-END
-$$;
-
-REVOKE ALL ON FUNCTION "qti"."__row_vcezqeu4ck"("qti"."cn_type", "qti"."__domain_azhscbpabj") FROM PUBLIC;
 
 CREATE FUNCTION "qti"."__row_nkwk3gecsk"("p1" "qti"."__value_cardinality_bits_8_mma4mwhphy", "p2" "qti"."node_kind", "p3" "qti"."__domain_azhscbpabj", "p4" "qti"."__value_base_bits_16_7t6pwwxbsh") RETURNS boolean
 LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
@@ -3124,16 +3106,6 @@ AS E'\n'
 
 REVOKE ALL ON FUNCTION "qti"."__row_a35tnn67mt"("qti"."__text_tfkvgtjblt") FROM PUBLIC;
 
-CREATE FUNCTION "qti"."__row_rsjp5w7l3l"("p1" "qti"."node_kind", "p2" "qti"."node_kind", "p3" "qti"."governor", "p4" "qti"."__domain_azhscbpabj", "p5" "qti"."__text_tfkvgtjblt", "p6" "qti"."__text_tfkvgtjblt", "p7" "qti"."__text_c6iptmtj2x") RETURNS boolean
-LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
-AS $$
-BEGIN
-  RETURN CASE WHEN ($1::"qti"."node_kind" IN (369::smallint, 345::smallint, 370::smallint, 394::smallint, 363::smallint, 343::smallint, 344::smallint, 66::smallint, 167::smallint, 150::smallint, 638::smallint) OR $2::"qti"."node_kind" IN (395::smallint, 396::smallint, 365::smallint) AND $1::"qti"."node_kind" = 371::smallint OR "pg_catalog"."width_bucket"($3::"qti"."governor", "qti"."__constant_j3cmb4thc2"()) % 2 = 0) AND $4::"qti"."__domain_azhscbpabj" > 0::bigint THEN "pg_catalog"."octet_length"($5::"qti"."__text_tfkvgtjblt") = "pg_catalog"."octet_length"($6::"qti"."__text_tfkvgtjblt")::bigint + "pg_catalog"."octet_length"($7::"qti"."__text_c6iptmtj2x")::bigint AND $5::"qti"."__text_tfkvgtjblt" = CASE WHEN "pg_catalog"."octet_length"($6::"qti"."__text_tfkvgtjblt")::bigint + "pg_catalog"."octet_length"($7::"qti"."__text_c6iptmtj2x")::bigint > 1073741819::bigint THEN ''::"pg_catalog"."text" ELSE $6::"qti"."__text_tfkvgtjblt" || $7::"qti"."__text_c6iptmtj2x" END ELSE $5::"qti"."__text_tfkvgtjblt" = $6::"qti"."__text_tfkvgtjblt" END;
-END
-$$;
-
-REVOKE ALL ON FUNCTION "qti"."__row_rsjp5w7l3l"("qti"."node_kind", "qti"."node_kind", "qti"."governor", "qti"."__domain_azhscbpabj", "qti"."__text_tfkvgtjblt", "qti"."__text_tfkvgtjblt", "qti"."__text_c6iptmtj2x") FROM PUBLIC;
-
 CREATE FUNCTION "qti"."__row_iwi3ie324u"("p1" "qti"."governor", "p2" "qti"."__text_tfkvgtjblt") RETURNS boolean
 LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
 AS E'\n'
@@ -3162,6 +3134,16 @@ END
 $$;
 
 REVOKE ALL ON FUNCTION "qti"."__row_hdmciptf5s"("qti"."__text_tfkvgtjblt", "qti"."__text_tfkvgtjblt") FROM PUBLIC;
+
+CREATE FUNCTION "qti"."__row_o27pkbsa73"("p1" "qti"."node_kind", "p2" "qti"."node_kind", "p3" "qti"."governor", "p4" "qti"."__domain_azhscbpabj", "p5" "qti"."__text_tfkvgtjblt", "p6" "qti"."__text_tfkvgtjblt", "p7" "qti"."__text_c6iptmtj2x") RETURNS boolean
+LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
+AS $$
+BEGIN
+  RETURN CASE WHEN ($1::"qti"."node_kind" IN (369::smallint, 345::smallint, 370::smallint, 394::smallint, 363::smallint, 343::smallint, 344::smallint, 546::smallint, 66::smallint, 167::smallint, 150::smallint, 638::smallint) OR $2::"qti"."node_kind" IN (395::smallint, 396::smallint, 365::smallint) AND $1::"qti"."node_kind" = 371::smallint OR "pg_catalog"."width_bucket"($3::"qti"."governor", "qti"."__constant_j3cmb4thc2"()) % 2 = 0) AND $4::"qti"."__domain_azhscbpabj" > 0::bigint THEN "pg_catalog"."octet_length"($5::"qti"."__text_tfkvgtjblt") = "pg_catalog"."octet_length"($6::"qti"."__text_tfkvgtjblt")::bigint + "pg_catalog"."octet_length"($7::"qti"."__text_c6iptmtj2x")::bigint AND $5::"qti"."__text_tfkvgtjblt" = CASE WHEN "pg_catalog"."octet_length"($6::"qti"."__text_tfkvgtjblt")::bigint + "pg_catalog"."octet_length"($7::"qti"."__text_c6iptmtj2x")::bigint > 1073741819::bigint THEN ''::"pg_catalog"."text" ELSE $6::"qti"."__text_tfkvgtjblt" || $7::"qti"."__text_c6iptmtj2x" END ELSE $5::"qti"."__text_tfkvgtjblt" = $6::"qti"."__text_tfkvgtjblt" END;
+END
+$$;
+
+REVOKE ALL ON FUNCTION "qti"."__row_o27pkbsa73"("qti"."node_kind", "qti"."node_kind", "qti"."governor", "qti"."__domain_azhscbpabj", "qti"."__text_tfkvgtjblt", "qti"."__text_tfkvgtjblt", "qti"."__text_c6iptmtj2x") FROM PUBLIC;
 
 CREATE FUNCTION "qti"."__row_7b7kgqz54i"("p1" "qti"."__text_tfkvgtjblt") RETURNS boolean
 LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = "pg_catalog", "pg_temp"
@@ -3351,10 +3333,6 @@ REVOKE ALL ON TYPE "qti"."__delta_olds_choice_or_hottext_vggzi7vjuh" FROM PUBLIC
 CREATE TYPE "qti"."__delta_news_cn_count_ikbyp342mx" AS ("package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint, "type" smallint, "parts" bigint, "__count" smallint);
 
 REVOKE ALL ON TYPE "qti"."__delta_news_cn_count_ikbyp342mx" FROM PUBLIC;
-
-CREATE TYPE "qti"."__delta_olds_cn_count_actnpzym4k" AS ("package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint, "type" smallint, "parts" bigint);
-
-REVOKE ALL ON TYPE "qti"."__delta_olds_cn_count_actnpzym4k" FROM PUBLIC;
 
 CREATE TYPE "qti"."__delta_news_comment_7s2nhc6z3c" AS ("package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint, "value" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
 
@@ -3751,10 +3729,6 @@ REVOKE ALL ON TYPE "qti"."__delta_olds_matched_identifier_pmqy45vs35" FROM PUBLI
 CREATE TYPE "qti"."__delta_olds_matched_title_fiqaakxqpz" AS ("package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "record" bigint);
 
 REVOKE ALL ON TYPE "qti"."__delta_olds_matched_title_fiqaakxqpz" FROM PUBLIC;
-
-CREATE TYPE "qti"."__delta_news_math_cn_zj2dipelnw" AS ("base" smallint, "base_lexical" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "base_lexical_digest" "pg_catalog"."bytea", "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "parts" bigint, "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint, "type" smallint, "type_lexical" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "type_lexical_digest" "pg_catalog"."bytea", "__count" smallint);
-
-REVOKE ALL ON TYPE "qti"."__delta_news_math_cn_zj2dipelnw" FROM PUBLIC;
 
 CREATE TYPE "qti"."__delta_news_media_4355e63lrl" AS ("digest" "pg_catalog"."bytea", "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
 
@@ -4616,6 +4590,10 @@ CREATE TYPE "qti"."__delta_olds_canonical_5533_d_0_df_5_ee_6_e_867_ycicea4ck2" A
 
 REVOKE ALL ON TYPE "qti"."__delta_olds_canonical_5533_d_0_df_5_ee_6_e_867_ycicea4ck2" FROM PUBLIC;
 
+CREATE TYPE "qti"."__delta_news_canonical_579_e_1_fa_35_c_4_d_68_de_yb7c45xbas" AS ("base" smallint, "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "seps" bigint, "start" bigint, "string_value" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "type" smallint, "__count" smallint);
+
+REVOKE ALL ON TYPE "qti"."__delta_news_canonical_579_e_1_fa_35_c_4_d_68_de_yb7c45xbas" FROM PUBLIC;
+
 CREATE TYPE "qti"."__delta_news_canonical_5_c_62_b_8_eece_61_a_4_ee_jt4txk3jbz" AS ("name" smallint, "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint, "value" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
 
 REVOKE ALL ON TYPE "qti"."__delta_news_canonical_5_c_62_b_8_eece_61_a_4_ee_jt4txk3jbz" FROM PUBLIC;
@@ -4647,6 +4625,14 @@ REVOKE ALL ON TYPE "qti"."__delta_news_canonical_62_d_386_bae_7_aba_6_a_2_ltqwe6
 CREATE TYPE "qti"."__delta_olds_canonical_62_d_386_bae_7_aba_6_a_2_dzt6zldd54" AS ("kind" smallint, "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint, "value" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "value_digest" "pg_catalog"."bytea");
 
 REVOKE ALL ON TYPE "qti"."__delta_olds_canonical_62_d_386_bae_7_aba_6_a_2_dzt6zldd54" FROM PUBLIC;
+
+CREATE TYPE "qti"."__delta_news_canonical_62_fddbc_97_e_4_e_9_c_92_bgwjqzss4s" AS ("base" smallint, "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint, "__count" smallint);
+
+REVOKE ALL ON TYPE "qti"."__delta_news_canonical_62_fddbc_97_e_4_e_9_c_92_bgwjqzss4s" FROM PUBLIC;
+
+CREATE TYPE "qti"."__delta_olds_canonical_62_fddbc_97_e_4_e_9_c_92_cammj3sb57" AS ("base" smallint, "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint);
+
+REVOKE ALL ON TYPE "qti"."__delta_olds_canonical_62_fddbc_97_e_4_e_9_c_92_cammj3sb57" FROM PUBLIC;
 
 CREATE TYPE "qti"."__delta_news_canonical_6393000_cc_611_df_4_a_srgdtjs4ck" AS ("code" smallint, "kind" smallint, "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint, "__count" smallint);
 
@@ -4695,6 +4681,14 @@ REVOKE ALL ON TYPE "qti"."__delta_news_canonical_717_a_96_b_7_ef_8_d_39_a_1_67u6
 CREATE TYPE "qti"."__delta_olds_canonical_717_a_96_b_7_ef_8_d_39_a_1_bzuqc22lhf" AS ("assembly" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "instance" bigint, "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "part" bigint);
 
 REVOKE ALL ON TYPE "qti"."__delta_olds_canonical_717_a_96_b_7_ef_8_d_39_a_1_bzuqc22lhf" FROM PUBLIC;
+
+CREATE TYPE "qti"."__delta_news_canonical_7210113_cc_23_efebf_4rsdqusjgy" AS ("package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint, "__count" smallint);
+
+REVOKE ALL ON TYPE "qti"."__delta_news_canonical_7210113_cc_23_efebf_4rsdqusjgy" FROM PUBLIC;
+
+CREATE TYPE "qti"."__delta_olds_canonical_7210113_cc_23_efebf_4tfgsfwu7w" AS ("package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint);
+
+REVOKE ALL ON TYPE "qti"."__delta_olds_canonical_7210113_cc_23_efebf_4tfgsfwu7w" FROM PUBLIC;
 
 CREATE TYPE "qti"."__delta_news_canonical_72_d_6_d_9_c_2_eb_0_a_75_c_4_e5xpvd6fen" AS ("at" bigint, "cell" bigint, "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
 

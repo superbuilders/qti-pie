@@ -18,9 +18,6 @@ import {
   mathQualifiers,
 } from "#pantry/grammar/expression.ts";
 import {
-  CnParts,
-  CnType,
-  CnTypeLexical,
   HeadQualifier,
   MathArity,
   MathHeadOperator,
@@ -58,7 +55,6 @@ import {
   Processing,
   silentBases,
 } from "#pantry/qti/expressions.ts";
-import { MathCn } from "#pantry/qti/mathml-cn.ts";
 import { PlacedShareTarget, ShareTarget } from "#pantry/qti/mathml-share.ts";
 import {
   attributeValues,
@@ -1100,75 +1096,6 @@ const PlacedShareDominator = g.derived(
 );
 
 /**
- * The type each `m:cn` is counted under, by its node's place, where its `type` {@link CnType}
- * lists one (MathML 3 §4.2.1): `real` where it writes none ("If the type attribute is omitted, it
- * defaults to real"), and else the type its `type` spells once collapsed (§2.1.7), read by a join
- * to {@link CnTypeLexical} (C17). A `cn` of another `type` is text, and has none.
- */
-const cnTypes = g
-  .query(QtiBase)
-  .rule((r) => {
-    const { package: pkg, path, start } = g.v(Node, "cn");
-
-    return r
-      .match(Node, { kind: "m:cn", package: pkg, path, start })
-      .where(r.not(Attribute, { name: "type", package: pkg, path, start }))
-      .find({ package: pkg, path, start, type: CnType.handle("real") });
-  })
-  .rule((r) => {
-    const { lexical, package: pkg, path, start } = g.v(Attribute, "type");
-    const { code, lexical: name } = g.v(CnTypeLexical, "spelled");
-
-    return r
-      .match(Attribute, { kind: "m:cn", lexical, name: "type", package: pkg, path, start })
-      .match(CnTypeLexical, { code, lexical: name })
-      .where(r.eq(name, g.Text.collapse(lexical)))
-      .find({ package: pkg, path, start, type: code });
-  });
-
-/**
- * Where each part of an `m:cn`'s content opens, by the `cn`'s place and `at`, the start of what
- * opens it: the `cn` itself for its first part, and each of its `m:sep` children for the part after
- * it (MathML 3 §4.2.1, "the parts are separated by sep elements"), so a `cn` of n separators has
- * n + 1 parts, whatever each holds.
- */
-const cnParts = g
-  .query(QtiBase)
-  .rule((r) => {
-    const { package: pkg, path, start } = g.v(Node, "cn");
-
-    return r
-      .match(Node, { kind: "m:cn", package: pkg, path, start })
-      .find({ at: start, cn: start, package: pkg, path });
-  })
-  .rule((r) => {
-    const { package: pkg, parent, path, start } = g.v(Node, "separator");
-
-    return r
-      .match(Node, { kind: "m:sep", package: pkg, parent, path, start })
-      .find({ at: start, cn: parent, package: pkg, path });
-  });
-
-/**
- * Each `m:cn` whose `type` {@link CnType} lists, by its node's place, whatever its `base` and
- * whatever its parts hold: `type`, the one it is counted under ({@link cnTypes}), and `parts`, the
- * count of its parts ({@link cnParts}). No row copies either (C18): the database reads both where
- * the tree states them, and "MathML cn form" holds the count to its type's.
- */
-export const CnCount = g.derived(
-  "CnCount",
-  g.query(QtiBase).rule((r) => {
-    const { package: pkg, path, start, type } = g.v(cnTypes, "cn");
-    const { at } = g.v(cnParts, "part");
-
-    return r
-      .match(cnTypes, { package: pkg, path, start, type })
-      .match(cnParts, { at, cn: start, package: pkg, path })
-      .find({ package: pkg, parts: r.count(), path, start, type });
-  }),
-);
-
-/**
  * The `NodeKind` handles among some names, so a query reads them as handles.
  *
  * @param names - Kind names.
@@ -1585,10 +1512,6 @@ const expressionLawsByName = {
     ),
   ]),
   "E1 derived": declared("E1 derived", [
-    g.contained(
-      g.on(MathCn, "package", "path", "start", "type"),
-      g.on(CnCount, "package", "path", "start", "type"),
-    ),
     g.mirrors(
       g.on(PlacedExpression, "package", "assembly", "instance", "path", "start"),
       g.on(PlacedExpressionSite, "package", "assembly", "instance", "path", "start"),
@@ -1827,9 +1750,6 @@ const expressionLawsByName = {
     g.key(g.on(MostOneArgument, "package", "path", "apply")),
     g.key(g.on(MostTwoArgumentPair, "package", "path", "apply")),
   ]),
-  "MathML cn form": declared("MathML cn form", [
-    g.contained(g.on(CnCount, "type", "parts"), g.on(CnParts, "type", "parts")),
-  ]),
   "MathML head qualifier": declared("MathML head qualifier", [
     g.contained(g.on(HeadQualifierPair, "head", "kind"), g.on(HeadQualifier, "head", "qualifier")),
   ]),
@@ -1885,7 +1805,6 @@ export const expressionOverlayRelations = [
   UnknownTailBase,
   ApplyArgument,
   ApplyArgumentPair,
-  CnCount,
   ExpressionNode,
   ExpressionOperand,
   HeadQualifierPair,
