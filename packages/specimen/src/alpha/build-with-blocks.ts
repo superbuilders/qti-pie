@@ -750,6 +750,17 @@ export interface BlocksFrame {
     from: Place,
   ) => Effect.Effect<void, BlocksFailure | DropNotDelivered | TapNotDelivered>;
   /**
+   * Drag the first piece of a kind in a place to the other place, the mouse's own press and lift,
+   * then its last move and its release dispatched in one task of the frame, so the animation frame
+   * the move asks for is still pending when the release closes the press: HTML's event loop runs
+   * animation-frame callbacks only between tasks, so no machine's load can run it first. Gives how
+   * many animation frames the release cancelled, counted at the frame's own window.
+   */
+  readonly dragReleasedInOneTask: (
+    kind: Kind,
+    from: Place,
+  ) => Effect.Effect<number, BlocksFailure | DropNotDelivered | TapNotDelivered>;
+  /**
    * Drag the first piece of a kind in a place, held at its centre, onto a place's mat, its own or
    * the other, and let go at a point inside the mat's box, which must be the mat's to the
    * document's own hit test.
@@ -1453,6 +1464,58 @@ const openOn = (
           yield* moveTo("moved back over the tray", back, 6);
 
           return midway;
+        }),
+      dragReleasedInOneTask: (kind, from) =>
+        Effect.gen(function* dragReleasedInOneTask() {
+          const to = from === "tray" ? "mat" : "tray";
+          const at = matPointOf(yield* matOf(to));
+
+          yield* press(pieceTarget(kind, from));
+          yield* moveTo("lifted", at, 4);
+          const dispatched = yield* attempt("moved and released in one task", () =>
+            frame.evaluate((point) => {
+              const board = document
+                .querySelector('[data-place="mat"]')
+                ?.closest("svg[role=group]");
+
+              if (!(board instanceof SVGSVGElement)) {
+                return -1;
+              }
+
+              const held = {
+                bubbles: true,
+                buttons: 1,
+                clientX: point.x + 1,
+                clientY: point.y,
+                isPrimary: true,
+                pointerId: 1,
+                pointerType: "mouse",
+              };
+
+              const cancel = window.cancelAnimationFrame.bind(window);
+              let cancelled = 0;
+
+              window.cancelAnimationFrame = (handle) => {
+                cancelled += 1;
+                cancel(handle);
+              };
+              board.dispatchEvent(new PointerEvent("pointermove", held));
+              board.dispatchEvent(new PointerEvent("pointerup", { ...held, buttons: 0 }));
+              window.cancelAnimationFrame = cancel;
+
+              return cancelled;
+            }, at),
+          );
+
+          if (dispatched < 0) {
+            return yield* Effect.fail(
+              new BlocksFailure({ cause: "no board", step: "moved and released in one task" }),
+            );
+          }
+
+          yield* attempt("let the mouse go", () => page.mouse.up());
+
+          return dispatched;
         }),
       flickAt: (kind, from, to, at) =>
         Effect.gen(function* flickAt() {

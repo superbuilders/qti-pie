@@ -1140,6 +1140,26 @@ layer(Layer.effect(Pages, blocksPages), { excludeTestServices: true })(
       );
 
       it.effect(
+        `${item.id}: a drop released while its carry frame is pending puts the piece down as any drop does, and cancels that frame`,
+        () =>
+          Effect.scoped(
+            Effect.gen(function* pendingCarry() {
+              const { hosted } = yield* hostedItem;
+              const row = rowOf(item);
+              const frame = yield* opened(hosted, { list: null });
+
+              assert.strictEqual(
+                yield* frame.dragReleasedInOneTask("cubes", "tray"),
+                1,
+                "the release cancelled the carry frame its last move left pending",
+              );
+              yield* frame.relayed(posted(row.supply, { cubes: 1 }));
+              assert.strictEqual(yield* frame.count("cubes", "mat"), 1);
+            }),
+          ),
+      );
+
+      it.effect(
         `${item.id}: B7, a double tap does what one tap does, on a tray piece, on the mat, on a mat piece and on the tray`,
         () =>
           Effect.scoped(
