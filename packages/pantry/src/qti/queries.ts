@@ -48,7 +48,6 @@ import {
   FragmentPrintedRef,
   Hottext,
   itemBuiltInNames,
-  LeastCount,
   PlacedBinding,
   PlacedChoice,
   PlacedHottext,
@@ -111,6 +110,7 @@ import { choiceNounKinds, otherChoiceKinds } from "#pantry/vocab/terms/interacti
 import { noLanguage, objectKinds, usageValueKind } from "#pantry/vocab/terms/metadata.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
 import { Expression, processingRelations } from "#pantry/qti/overlay-queries/processing.ts";
+import { countRelations, leastCounts } from "#pantry/qti/overlay-queries/counts.ts";
 import {
   mathmlAlignLawsByName,
   mathmlAlignRelations,
@@ -1829,7 +1829,7 @@ const NonContainerStrings = g.derived(
     .rule((r) => {
       const { identifier, package: pkg, path, start } = g.v(boundVariables, "binding");
       const { cardinality } = g.v(DeclarationName, "name");
-      const { leastValue } = g.v(LeastCount, "least");
+      const { leastValue } = g.v(leastCounts, "least");
 
       return r
         .match(boundVariables, {
@@ -1847,14 +1847,14 @@ const NonContainerStrings = g.derived(
           path,
         })
         .match(Node, { kind: "qti-extended-text-interaction", package: pkg, path, start })
-        .match(LeastCount, { leastValue, package: pkg, path, start })
+        .match(leastCounts, { leastValue, package: pkg, path, start })
         .where(r.in(cardinality, ["single", "record"]))
         .find({ leastValue, package: pkg, path, start });
     })
     .rule((r) => {
       const { assembly, identifier, package: pkg, path, start } = g.v(PlacedBinding, "binding");
       const { cardinality } = g.v(DeclarationName, "name");
-      const { leastValue } = g.v(LeastCount, "least");
+      const { leastValue } = g.v(leastCounts, "least");
 
       return r
         .match(PlacedBinding, {
@@ -1873,7 +1873,7 @@ const NonContainerStrings = g.derived(
           path: assembly,
         })
         .match(Node, { kind: "qti-extended-text-interaction", package: pkg, path, start })
-        .match(LeastCount, { leastValue, package: pkg, path, start })
+        .match(leastCounts, { leastValue, package: pkg, path, start })
         .where(r.in(cardinality, ["single", "record"]))
         .find({ leastValue, package: pkg, path, start });
     }),
@@ -2024,6 +2024,7 @@ export const queryRelations = [
   ...bindingRelations,
   ...contentReferenceRelations,
   ...processingRelations,
+  ...countRelations,
   BankMember,
   ChoiceOrHottext,
   ChoiceSpaceName,

@@ -9,7 +9,6 @@
  * assembly's item (spec reading `fragment-placement`).
  */
 import * as g from "@bjornpagen/grizzle";
-import { Option } from "effect";
 import {
   BindingFit,
   ChoiceBound,
@@ -22,23 +21,16 @@ import {
 import { QtiBase } from "#pantry/qti/base.ts";
 import {
   anyTypeKinds,
-  boundKinds,
   cardinalityKinds,
   Choice,
   choiceCountKinds,
-  CountBound,
   defaultArea,
   feedbackKind,
   gapMatchKind,
   graphicGapMatch,
   Hottext,
-  integerReadOf,
   Interaction,
   InteractionAttribute,
-  LeastCount,
-  maxNames,
-  minNames,
-  MostCount,
   PlacedBinding,
 } from "#pantry/qti/interactions.ts";
 import { doublesInOrder } from "#pantry/qti/declarations.ts";
@@ -52,10 +44,15 @@ import {
   TypedDeclarationName,
 } from "#pantry/qti/names.ts";
 import { Node } from "#pantry/qti/node.ts";
+import {
+  CountBound,
+  countBounds,
+  leastCounts,
+  mostCounts,
+} from "#pantry/qti/overlay-queries/counts.ts";
 import { BoundVariable, boundVariables } from "#pantry/qti/overlay-queries/bindings.ts";
 import {
   choiceKinds,
-  countDefault,
   extendedTextKind,
   gapKind,
   hotspotKinds,
@@ -162,11 +159,11 @@ const CountBoundNode = g.derived(
       package: pkg,
       path,
       start,
-    } = g.v(CountBound, "bound");
+    } = g.v(countBounds, "bound");
     const { kind } = g.v(Node, "node");
 
     return r
-      .match(CountBound, { maxName, maxWritten, minName, minWritten, package: pkg, path, start })
+      .match(countBounds, { maxName, maxWritten, minName, minWritten, package: pkg, path, start })
       .match(Node, { kind, package: pkg, path, start })
       .find({ kind, maxName, maxWritten, minName, minWritten, package: pkg, path, start });
   }),
@@ -180,13 +177,13 @@ const CountBoundNode = g.derived(
 const LeastCountNode = g.derived(
   "LeastCountNode",
   g.query(QtiBase).rule((r) => {
-    const { least, leastValue, package: pkg, path, start } = g.v(LeastCount, "least");
-    const { minName, minWritten } = g.v(CountBound, "bound");
+    const { least, leastValue, package: pkg, path, start } = g.v(leastCounts, "least");
+    const { minName, minWritten } = g.v(countBounds, "bound");
     const { kind } = g.v(Node, "node");
 
     return r
-      .match(LeastCount, { least, leastValue, package: pkg, path, start })
-      .match(CountBound, { minName, minWritten, package: pkg, path, start })
+      .match(leastCounts, { least, leastValue, package: pkg, path, start })
+      .match(countBounds, { minName, minWritten, package: pkg, path, start })
       .match(Node, { kind, package: pkg, path, start })
       .find({ kind, least, leastValue, minName, minWritten, package: pkg, path, start });
   }),
@@ -199,13 +196,13 @@ const LeastCountNode = g.derived(
 const MostCountNode = g.derived(
   "MostCountNode",
   g.query(QtiBase).rule((r) => {
-    const { most, mostValue, package: pkg, path, start } = g.v(MostCount, "most");
-    const { maxName, maxWritten, minWritten } = g.v(CountBound, "bound");
+    const { most, mostValue, package: pkg, path, start } = g.v(mostCounts, "most");
+    const { maxName, maxWritten, minWritten } = g.v(countBounds, "bound");
     const { kind } = g.v(Node, "node");
 
     return r
-      .match(MostCount, { most, mostValue, package: pkg, path, start })
-      .match(CountBound, { maxName, maxWritten, minWritten, package: pkg, path, start })
+      .match(mostCounts, { most, mostValue, package: pkg, path, start })
+      .match(countBounds, { maxName, maxWritten, minWritten, package: pkg, path, start })
       .match(Node, { kind, package: pkg, path, start })
       .find({
         kind,
@@ -281,14 +278,14 @@ const choiceCounts = g
 const LeastChoiceBound = g.derived(
   "LeastChoiceBound",
   g.query(QtiViews).rule((r) => {
-    const { leastValue, package: pkg, path, start } = g.v(LeastCount, "least");
-    const { minWritten } = g.v(CountBound, "bound");
+    const { leastValue, package: pkg, path, start } = g.v(leastCounts, "least");
+    const { minWritten } = g.v(countBounds, "bound");
     const { kind } = g.v(Node, "node");
     const { choices } = g.v(choiceCounts, "counted");
 
     return r
-      .match(LeastCount, { leastValue, package: pkg, path, start })
-      .match(CountBound, { minWritten, package: pkg, path, start })
+      .match(leastCounts, { leastValue, package: pkg, path, start })
+      .match(countBounds, { minWritten, package: pkg, path, start })
       .match(Node, { kind, package: pkg, path, start })
       .match(choiceCounts, { choices, package: pkg, path, start })
       .where(r.in(kind, choiceCountKinds))
@@ -303,14 +300,14 @@ const LeastChoiceBound = g.derived(
 const MostChoiceBound = g.derived(
   "MostChoiceBound",
   g.query(QtiViews).rule((r) => {
-    const { mostValue, package: pkg, path, start } = g.v(MostCount, "most");
-    const { minWritten } = g.v(CountBound, "bound");
+    const { mostValue, package: pkg, path, start } = g.v(mostCounts, "most");
+    const { minWritten } = g.v(countBounds, "bound");
     const { kind } = g.v(Node, "node");
     const { choices } = g.v(choiceCounts, "counted");
 
     return r
-      .match(MostCount, { mostValue, package: pkg, path, start })
-      .match(CountBound, { minWritten, package: pkg, path, start })
+      .match(mostCounts, { mostValue, package: pkg, path, start })
+      .match(countBounds, { minWritten, package: pkg, path, start })
       .match(Node, { kind, package: pkg, path, start })
       .match(choiceCounts, { choices, package: pkg, path, start })
       .where(r.in(kind, choiceCountKinds))
@@ -325,15 +322,15 @@ const MostChoiceBound = g.derived(
 const BoundRange = g.derived(
   "BoundRange",
   g.query(QtiBase).rule((r) => {
-    const { leastValue, package: pkg, path, start } = g.v(LeastCount, "least");
-    const { mostValue } = g.v(MostCount, "most");
-    const { minWritten } = g.v(CountBound, "bound");
+    const { leastValue, package: pkg, path, start } = g.v(leastCounts, "least");
+    const { mostValue } = g.v(mostCounts, "most");
+    const { minWritten } = g.v(countBounds, "bound");
     const { kind } = g.v(Node, "node");
 
     return r
-      .match(LeastCount, { leastValue, package: pkg, path, start })
-      .match(MostCount, { mostValue, package: pkg, path, start })
-      .match(CountBound, { minWritten, package: pkg, path, start })
+      .match(leastCounts, { leastValue, package: pkg, path, start })
+      .match(mostCounts, { mostValue, package: pkg, path, start })
+      .match(countBounds, { minWritten, package: pkg, path, start })
       .match(Node, { kind, package: pkg, path, start })
       .find({ kind, leastValue, minWritten, mostValue, package: pkg, path, start });
   }),
@@ -349,7 +346,7 @@ const SingleBindingMost = g.derived(
   g.query(QtiViews).rule((r) => {
     const { attribute, identifier, package: pkg, path, start } = g.v(boundVariables, "binding");
     const { kind } = g.v(Node, "node");
-    const { mostValue } = g.v(MostCount, "most");
+    const { mostValue } = g.v(mostCounts, "most");
 
     return r
       .match(boundVariables, { attribute, identifier, package: pkg, path, start })
@@ -361,7 +358,7 @@ const SingleBindingMost = g.derived(
         path,
       })
       .match(Node, { kind, package: pkg, path, start })
-      .match(MostCount, { mostValue, package: pkg, path, start })
+      .match(mostCounts, { mostValue, package: pkg, path, start })
       .where(r.eq(attribute, "response-identifier"), r.in(kind, cardinalityKinds))
       .find({ attribute, mostValue, package: pkg, path, start });
   }),
@@ -385,7 +382,7 @@ const PlacedSingleBindingMost = g.derived(
       start,
     } = g.v(PlacedBinding, "binding");
     const { kind } = g.v(Node, "node");
-    const { mostValue } = g.v(MostCount, "most");
+    const { mostValue } = g.v(mostCounts, "most");
 
     return r
       .match(PlacedBinding, {
@@ -405,7 +402,7 @@ const PlacedSingleBindingMost = g.derived(
         path: assembly,
       })
       .match(Node, { kind, package: pkg, path, start })
-      .match(MostCount, { mostValue, package: pkg, path, start })
+      .match(mostCounts, { mostValue, package: pkg, path, start })
       .where(r.eq(attribute, "response-identifier"), r.in(kind, cardinalityKinds))
       .find({ assembly, attribute, instance, mostValue, package: pkg, start });
   }),
@@ -676,47 +673,6 @@ export const AriaBounds = g.derived(
       .find({ max, min, package: pkg, path, start });
   }),
 );
-
-/**
- * The XSD defaults of one count of the pair: each default's value, with the kinds whose count it
- * is. A kind whose count has no default is in none, so its count, left unwritten, has no value (the
- * law oracle's `countAttribute`).
- *
- * @param side - Which count of the pair.
- * @returns One entry per value, with the kinds that read it.
- */
-const defaultedValues = (side: "max" | "min") =>
-  [
-    ...Map.groupBy(
-      ChoiceBound.rows.flatMap((row) =>
-        Option.toArray(countDefault(row.kind, row[side])).map((value) => ({
-          kind: row.kind,
-          value,
-        })),
-      ),
-      ({ value }) => value,
-    ),
-  ].map(([value, rows]) => ({ kinds: rows.map(({ kind }) => kind), value }));
-
-/**
- * The least each kind's unwritten least count reads, where the XSD gives one.
- */
-const defaultedLeast = defaultedValues("min");
-
-/**
- * The most each kind's unwritten most count reads, where the XSD gives one.
- */
-const defaultedMost = defaultedValues("max");
-
-/**
- * State that an unwritten count of a bound has an XSD default: its node's kind's.
- *
- * @param b - The bound's row.
- * @param defaulted - The count's defaults ({@link defaultedLeast} or {@link defaultedMost}).
- * @returns The predicate.
- */
-const hasDefault = (b: g.RowScalars<typeof CountBoundNode>, defaulted: typeof defaultedLeast) =>
-  b.or(defaulted.map(({ kinds }) => b.in(b.kind, kinds)));
 
 /**
  * State "Choice bounds" over a least count where the law reads it alone (reading
@@ -1040,88 +996,6 @@ export const interactionOverlayLawsByName = {
       h.or([
         h.and([h.eq(h.nearest, 0n), h.eq(h.nearestKind, "document")]),
         h.and([h.ne(h.nearest, 0n), h.in(h.nearestKind, interactionKinds)]),
-      ]),
-    ),
-    g.contained(
-      g.on(
-        g.select(InteractionNode, (i) => i.in(i.kind, boundKinds)),
-        "package",
-        "path",
-        "start",
-      ),
-      g.on(CountBound, "package", "path", "start"),
-    ),
-    g.contained(
-      g.on(
-        g.select(ChoiceNode, (c) => c.in(c.kind, boundKinds)),
-        "package",
-        "path",
-        "start",
-      ),
-      g.on(CountBound, "package", "path", "start"),
-    ),
-    g.check("E1_derived", CountBoundNode, (b) =>
-      b.and([
-        b.eq(b.minName, ChoiceBound.at("min", b.kind)),
-        b.eq(b.maxName, ChoiceBound.at("max", b.kind)),
-      ]),
-    ),
-    g.contained(
-      g.on(
-        g.select(CountBoundNode, (b) =>
-          b.and([b.not(b.minWritten), hasDefault(b, defaultedLeast)]),
-        ),
-        "package",
-        "path",
-        "start",
-      ),
-      g.on(LeastCount, "package", "path", "start"),
-    ),
-    g.mirrors(
-      g.on(integerReadOf(minNames), "package", "path", "start", "name", "value"),
-      g.on(
-        g.select(LeastCountNode, (l) => l.minWritten),
-        "package",
-        "path",
-        "start",
-        "minName",
-        "least",
-      ),
-    ),
-    g.check("E1_derived", LeastCountNode, (l) =>
-      l.or([
-        l.minWritten,
-        ...defaultedLeast.map(({ kinds, value }) =>
-          l.and([l.in(l.kind, kinds), l.eq(l.least, value)]),
-        ),
-      ]),
-    ),
-    g.contained(
-      g.on(
-        g.select(CountBoundNode, (b) => b.and([b.not(b.maxWritten), hasDefault(b, defaultedMost)])),
-        "package",
-        "path",
-        "start",
-      ),
-      g.on(MostCount, "package", "path", "start"),
-    ),
-    g.mirrors(
-      g.on(integerReadOf(maxNames), "package", "path", "start", "name", "value"),
-      g.on(
-        g.select(MostCountNode, (m) => m.maxWritten),
-        "package",
-        "path",
-        "start",
-        "maxName",
-        "most",
-      ),
-    ),
-    g.check("E1_derived", MostCountNode, (m) =>
-      m.or([
-        m.maxWritten,
-        ...defaultedMost.map(({ kinds, value }) =>
-          m.and([m.in(m.kind, kinds), m.eq(m.most, value)]),
-        ),
       ]),
     ),
   ]),

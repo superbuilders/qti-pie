@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased: the database derives each bound's counts, and the importer writes no count row
+
+- `CountBound`, `LeastCount` and `MostCount` are derived (`qti/overlay-queries/counts.ts`): each element of a kind
+  `ChoiceBound` pairs, with its pair's names and whether it writes each; and each count's value where it has one, the
+  count written, collapsed, where it is an `xs:nonNegativeInteger` within the signed 64-bit range (`countSign`,
+  `bigintForm`), its integer by the guarded cast, else, unwritten, its XSD default from the new closed `CountDefault`
+  (`qti/interactions.ts`). Rules over `QtiBase` and `QtiViews` read the queries `countBounds`, `leastCounts` and
+  `mostCounts`.
+- The import writes none of the three. Removed with them, each held by construction now: "E1 derived"'s containments of
+  each bound in `Node`, of each count in its bound, of every bounded interaction and choice in its bound, the mirrors of
+  the written counts in their bounds' marks and values, the checks of a count's form and integer and of a bound's names
+  and an unwritten count's default, and the key-text list's two copies of a written count into `InteractionAttribute`.
+  `test/count-forms.oracle.test.ts` no longer reads host count rows; `qti/attribute-views.db.test.ts` holds the
+  database's counts of a choice interaction, a written signed most and a defaulted least.
+
 ## Unreleased: the database derives each item's mode, and the importer writes no ItemMode row
 
 - `ItemMode` is derived (`qti/overlay-queries/bindings.ts`): each item document, adaptive where its `adaptive` reads

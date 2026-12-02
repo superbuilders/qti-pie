@@ -13,11 +13,10 @@
  * database proves every one of them (`interactionLaws`), so a row this builder gets wrong is
  * refused, never accepted.
  */
-import { regex } from "arkregex";
 import type * as g from "@bjornpagen/grizzle";
 import { Array as Arr, Option } from "effect";
 import { booleanOf } from "#pantry/grammar/domains.ts";
-import { ChoiceBound, interactionKinds } from "#pantry/grammar/install.ts";
+import { interactionKinds } from "#pantry/grammar/install.ts";
 import { attributeOf, governorOf } from "#pantry/import/fold.ts";
 import type { DocumentContext } from "#pantry/import/context.ts";
 import type { AttributeIndex, DocumentView, Folds } from "#pantry/import/fold.ts";
@@ -30,12 +29,9 @@ import type { FlatRows, NodeRow } from "#pantry/model/xdm.ts";
 import type {
   BindingName,
   Choice,
-  CountBound,
   Hottext,
   Interaction,
   InteractionAttribute,
-  LeastCount,
-  MostCount,
   PciModuleForm,
   PlacedBinding,
   PlacedChoice,
@@ -56,7 +52,6 @@ import {
   ariaNames,
   bindingAttributes,
   choiceKinds,
-  countDefault,
   hottextKind,
   modulesKind,
   pciKind,
@@ -74,12 +69,9 @@ import { itemKind } from "#pantry/vocab/terms/tests.ts";
 export interface InteractionRows {
   readonly BindingName: ReadonlyMap<string, g.Addition<typeof BindingName>>;
   readonly Choice: ReadonlyMap<string, g.Addition<typeof Choice>>;
-  readonly CountBound: ReadonlyMap<string, g.Addition<typeof CountBound>>;
   readonly Hottext: ReadonlyMap<string, g.Addition<typeof Hottext>>;
   readonly Interaction: ReadonlyMap<string, g.Addition<typeof Interaction>>;
   readonly InteractionAttribute: ReadonlyMap<string, g.Addition<typeof InteractionAttribute>>;
-  readonly LeastCount: ReadonlyMap<string, g.Addition<typeof LeastCount>>;
-  readonly MostCount: ReadonlyMap<string, g.Addition<typeof MostCount>>;
   readonly PciModuleForm: ReadonlyMap<string, g.Addition<typeof PciModuleForm>>;
   readonly ReferringDocument: ReadonlyMap<string, g.Addition<typeof ReferringDocument>>;
   readonly FragmentContextName: ReadonlyMap<string, g.Addition<typeof FragmentContextName>>;
@@ -89,45 +81,9 @@ export interface InteractionRows {
 }
 
 /**
- * A count attribute `ChoiceBound` names.
- */
-type CountName = (typeof ChoiceBound.rows)[number]["min"];
-
-/**
  * The interaction kinds, whose children take them as their nearest interaction (N8).
  */
 const interactions: ReadonlySet<string> = new Set(interactionKinds);
-
-/**
- * An `xs:integer` form, split into its sign and its digits (XML Schema 1.1 Part 2 §3.3.13).
- */
-const integerParts = regex("^(?<sign>[+-]?)(?<digits>[0-9]+)$", "u");
-
-/**
- * The largest count a package holds, the signed 64-bit integer's (spec reading `count-range`).
- */
-const countMost = 2n ** 63n - 1n;
-
-/**
- * Read a count's form as its value: the import's own lexical mapping, apart from the law oracle's.
- * An `xs:integer` form is an optional sign and its digits, whose value is the digits' negated after
- * a `-` (XML Schema 1.1 Part 2 §3.3.13), so `0`, `+0`, `-0` and `00` all read 0 (§3.3.20). A count
- * is an `xs:nonNegativeInteger` held to the signed 64-bit range (reading `count-range`), so a form
- * whose value lies outside it, `-1` or past 2^63 − 1, has none, as a form that is no integer's has
- * none: its value domain is its law. The database's own reading of the same forms is
- * `integerReadOf` in `#pantry/qti/interactions.ts`.
- *
- * @param form - The count's collapsed form.
- * @returns Its value, or none.
- */
-const countValueOf = (form: string): Option.Option<bigint> => {
-  const groups = integerParts.exec(form)?.groups;
-
-  return Option.fromNullishOr(groups?.["digits"]).pipe(
-    Option.map((digits) => (groups?.["sign"] === "-" ? -BigInt(digits) : BigInt(digits))),
-    Option.filter((value) => value >= 0n && value <= countMost),
-  );
-};
 
 /**
  * Write the key text of an element's place, `(package, path, start)`, the key every row over one
@@ -445,31 +401,6 @@ const hottextsOf = (context: Context) =>
   );
 
 /**
- * Read one count of a bound: whether it is written, and its value where it has one. A written count
- * has the value its form names where it has one ({@link countValueOf}); an unwritten one has its
- * XSD default where the XSD gives one. Any other count has none, and no row holds it (lane NIL's
- * audit, B8: a missing value is a row of its own relation, never a sentinel).
- *
- * @param context - The document.
- * @param node - The element.
- * @param name - The count's attribute.
- * @returns Whether it is written, and its value's form and integer, where it has one.
- */
-const countOf = (context: Context, node: NodeRow<Composed>, name: CountName) => {
-  const written = valueAt(context, node, name);
-  const form = Option.orElse(written, () => countDefault(node.kind, name));
-
-  return {
-    value: form.pipe(
-      Option.flatMap((lexical) =>
-        countValueOf(lexical).pipe(Option.map((integer) => ({ form: lexical, integer }))),
-      ),
-    ),
-    written: Option.isSome(written),
-  };
-};
-
-/**
  * Build each interaction's binding attributes, every document's. An item's bound variables are the
  * database's (`BoundVariable`, `#pantry/qti/overlay-queries/bindings.ts`).
  *
@@ -541,51 +472,6 @@ const joinOn = <L, R>(
     })
     .toSorted((a, b) => a.at - b.at)
     .map(({ joined }) => joined);
-};
-
-/**
- * Build each bound's rows: its {@link CountBound}, and each of its counts that has a value
- * ({@link countOf}) its {@link LeastCount} or {@link MostCount}.
- *
- * @param context - The document.
- * @returns The rows, each relation's keyed by place.
- */
-const boundsOf = (context: Context) => {
-  const { package: pkg, path } = context.place;
-  const bounded = context.rows.nodes.flatMap((node) =>
-    ChoiceBound.rows
-      .filter(({ kind }) => kind === node.kind)
-      .map(({ max, min }) => ({
-        key: placeKeyOf({ package: pkg, path, start: node.start }),
-        max,
-        min,
-        node,
-      })),
-  );
-  const bounds = new Map<string, g.Addition<typeof CountBound>>();
-  const leasts = new Map<string, g.Addition<typeof LeastCount>>();
-  const mosts = new Map<string, g.Addition<typeof MostCount>>();
-  for (const { key, max, min, node } of bounded) {
-    const least = countOf(context, node, min);
-    const most = countOf(context, node, max);
-    const place = { package: pkg, path, start: node.start };
-    bounds.set(key, {
-      ...place,
-      maxName: max,
-      maxWritten: most.written,
-      minName: min,
-      minWritten: least.written,
-    });
-    for (const { form, integer } of Option.toArray(least.value)) {
-      leasts.set(key, { ...place, least: form, leastValue: integer });
-    }
-
-    for (const { form, integer } of Option.toArray(most.value)) {
-      mosts.set(key, { ...place, most: form, mostValue: integer });
-    }
-  }
-
-  return { bounds, leasts, mosts };
 };
 
 /**
@@ -679,12 +565,10 @@ export const rowsOf = (view: DocumentView, ids: Place): InteractionRows => {
   const interactionRows = interactionsOf(context);
   const names = bindingNamesOf(context);
   const hottexts = hottextsOf(context);
-  const counts = boundsOf(context);
 
   return {
     BindingName: names,
     Choice: choices,
-    CountBound: counts.bounds,
     FragmentContextName: fragmentNamesOf(context, read, fragmentContexts),
     FragmentFeedbackName: fragmentNamesOf(context, read, fragmentFeedbacks),
     FragmentPrintedName: fragmentNamesOf(context, read, fragmentPrints),
@@ -692,8 +576,6 @@ export const rowsOf = (view: DocumentView, ids: Place): InteractionRows => {
     Hottext: hottexts,
     Interaction: interactionRows,
     InteractionAttribute: read,
-    LeastCount: counts.leasts,
-    MostCount: counts.mosts,
     PciModuleForm: pciModuleFormsOf(context),
     ReferringDocument: new Map(
       referringRoots.every((root) => root !== context.rootKind)

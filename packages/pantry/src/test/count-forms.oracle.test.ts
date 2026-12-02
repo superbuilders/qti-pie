@@ -30,8 +30,6 @@ import { previewRowsOf, judge, judgedLaws } from "#pantry/test/host-judge.ts";
 import { rulesOf } from "#pantry/import/refusal.ts";
 import { oracleVerdict } from "#pantry/test/oracle-verdict.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
-import { nodePlacesOf, placeKey } from "#pantry/test/places.ts";
-import type { PlacedNode } from "#pantry/test/places.ts";
 
 /**
  * The forms of the box, each with the value §3.3.20 gives it, none for a form outside
@@ -152,18 +150,6 @@ const hostRules = (drawn: FormCase): ReadonlySet<string> =>
   expected.get(drawn.form) === undefined ? new Set(["attribute-lexical"]) : new Set();
 
 /**
- * Read which count rows are a choice interaction's, the one element of the item the case edits: a
- * count's kind is its node's.
- *
- * @param places - The package's nodes by place (`nodePlacesOf`).
- * @returns Whether a count row, by its element's place, is one.
- */
-const choiceOf =
-  (places: ReadonlyMap<string, PlacedNode>) =>
-  (row: { readonly path: string; readonly start: bigint }): boolean =>
-    places.get(placeKey(row.path, row.start))?.kind === "qti-choice-interaction";
-
-/**
  * Every law the host judges, read once.
  */
 const laws = judgedLaws(Qti);
@@ -240,25 +226,6 @@ layer(NodeServices.layer, { excludeTestServices: true })("a count's value", (it)
                   Option.toArray(rule),
                   [...hostRules(drawn)],
                   `${label}: the import's rows break ${broken.map(({ law }) => Formatter.format(law)).join("; ") || "no law"}`,
-                );
-
-                const value = expected.get(drawn.form);
-                const choice = choiceOf(nodePlacesOf(program.inputs));
-                const counted =
-                  drawn.count === "max-choices"
-                    ? program.inputs.MostCount.values()
-                        .filter(choice)
-                        .map(({ most, mostValue }) => [most, mostValue] as const)
-                        .toArray()
-                    : program.inputs.LeastCount.values()
-                        .filter(choice)
-                        .map(({ least, leastValue }) => [least, leastValue] as const)
-                        .toArray();
-                const collapsed = drawn.form.trim();
-                assert.strictEqual(
-                  counted.some(([form, integer]) => form === collapsed && integer === value),
-                  value !== undefined,
-                  `${label}: the import's row of the count, ${Formatter.format(counted)}`,
                 );
               }),
             ),

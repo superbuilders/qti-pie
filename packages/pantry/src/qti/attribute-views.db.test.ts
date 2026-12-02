@@ -41,6 +41,7 @@ import { CatalogId, CellTable, HeaderToken } from "#pantry/qti/names.ts";
 import { AssembledCatalog } from "#pantry/qti/overlay-queries/catalog.ts";
 import { RoundingModeFigures, ToleranceToken } from "#pantry/qti/overlay-queries/expression.ts";
 import { TableHeader } from "#pantry/qti/overlay-queries/html.ts";
+import { LeastCount, MostCount } from "#pantry/qti/overlay-queries/counts.ts";
 import { CnCount, CnPartText } from "#pantry/qti/overlay-queries/mathml-cn.ts";
 import { UsageValueBaseType } from "#pantry/qti/queries.ts";
 import { Author } from "#pantry/qti/roles.ts";
@@ -50,6 +51,7 @@ import { importDir } from "#pantry/test/import-dir.ts";
 import { asi, manifestOf } from "#pantry/test/probe.ts";
 import { hasLease } from "#pantry/test/settings.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
+import { natural } from "#pantry/grammar/install.ts";
 
 /**
  * The package's name, which every view's row holds.
@@ -96,6 +98,7 @@ const itemText = [
   ),
   "</qti-mapping>",
   "</qti-response-declaration>",
+  '<qti-response-declaration identifier="CHOICE" cardinality="multiple" base-type="identifier"/>',
   '<qti-outcome-declaration identifier="GRADE" cardinality="single" base-type="integer">',
   '<qti-match-table default-value="0"><qti-match-table-entry source-value="1" target-value="5"/></qti-match-table>',
   "</qti-outcome-declaration>",
@@ -110,6 +113,7 @@ const itemText = [
   "</tbody></table>",
   `<p><m:math>${cns.join("")}</m:math></p>`,
   '<xi:include href="fragment.xml"/>',
+  '<qti-choice-interaction response-identifier="CHOICE" max-choices=" +2 "><qti-simple-choice identifier="A">a</qti-simple-choice><qti-simple-choice identifier="B">b</qti-simple-choice></qti-choice-interaction>',
   "</qti-item-body>",
   '<qti-catalog-info><qti-catalog id="C"><qti-card support="spoken"><qti-html-content/></qti-card></qti-catalog>',
   '<qti-catalog id=" D "><qti-card support="spoken"><qti-html-content/></qti-card></qti-catalog></qti-catalog-info>',
@@ -218,6 +222,29 @@ const packageRows = {
           type,
         })
         .find({ base, part, start, text, type });
+    }),
+  ),
+  counts: g.answered(
+    g.query(Qti).rule((r) => {
+      const { least, leastValue } = g.v(LeastCount, "least");
+      const { most, mostValue } = g.v(MostCount, "most");
+
+      return r
+        .match(LeastCount, {
+          least,
+          leastValue,
+          package: r.param("package", PackageName),
+          path: r.param("path", EntryPath),
+          start: r.param("start", natural),
+        })
+        .match(MostCount, {
+          most,
+          mostValue,
+          package: r.param("package", PackageName),
+          path: r.param("path", EntryPath),
+          start: r.param("start", natural),
+        })
+        .find({ least, leastValue, most, mostValue });
     }),
   ),
   headerTokens: g.answered(
@@ -572,6 +599,23 @@ const viewsRead = Effect.gen(function* viewsRead() {
       { parts: 2n, start: nth("m:cn", 7), type: "rational" },
     ],
     "CnCount: each cn of a listed type, real where it writes none, with one part more than its separators, whatever its base, by (path, start, type, parts)",
+  );
+  assert.deepStrictEqual(
+    [
+      ...(yield* db.workload.counts.once({
+        facts: {},
+        params: { package: packageName, path: "item.xml", start: nth("qti-choice-interaction", 0) },
+      })),
+    ].map(({ least, leastValue, most, mostValue }) => ({ least, leastValue, most, mostValue })),
+    [
+      {
+        least: "0",
+        leastValue: 0n,
+        most: "+2",
+        mostValue: 2n,
+      },
+    ],
+    "LeastCount and MostCount: a choice interaction's min-choices unwritten, its XSD default 0 (CountDefault), and its max-choices written with a sign and whitespace, collapsed, its integer read by the guarded cast (reading count-range)",
   );
   assertThat(
     [...(yield* db.workload.cnParts.once(itemRead))].map(({ base, part, start, text, type }) => ({

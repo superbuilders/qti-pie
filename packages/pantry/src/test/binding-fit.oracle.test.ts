@@ -54,9 +54,11 @@ import {
 import { readProgram } from "#pantry/import/program.ts";
 import { readEntries } from "#pantry/package/read.ts";
 import { anyTypeKinds } from "#pantry/qti/interactions.ts";
+import { CountDefault } from "#pantry/qti/interactions.ts";
 import type { PlacedBinding } from "#pantry/qti/interactions.ts";
 import { bindingAttributes } from "#pantry/vocab/terms/interactions.ts";
 import { itemKind } from "#pantry/vocab/terms/tests.ts";
+import { regex } from "arkregex";
 import { isNcName } from "@bjornpagen/grizzle-text/regex/xml";
 import { booleanTrue } from "#pantry/grammar/domains.ts";
 import { collapsed } from "#pantry/test/oracle-view.ts";
@@ -109,6 +111,36 @@ interface ItemBinding {
  * A binding, an item's own or one in place.
  */
 type BindingRow = ItemBinding | g.Addition<typeof PlacedBinding>;
+
+/**
+ * A non-negative count's collapsed form, an optional `+` and its digits.
+ */
+const countForm = regex("^\\+?[0-9]+$", "u");
+
+/**
+ * Restate the database's derivation of a gap match's most count (`MostCount`,
+ * `#pantry/qti/overlay-queries/counts.ts`) over the import's rows: its `max-associations` where it
+ * writes one as a non-negative integer, collapsed, else its XSD default (`CountDefault`).
+ *
+ * @param inputs - The import's rows.
+ * @param path - The interaction's document.
+ * @param start - The interaction's place.
+ * @returns Its most, none where it has none.
+ */
+const mostOf = (inputs: PackageInputs, path: string, start: bigint): bigint | undefined => {
+  const written = [...inputs.InteractionAttribute.values()].find(
+    (row) => row.path === path && row.start === start && row.name === "max-associations",
+  );
+  if (written !== undefined) {
+    const form = collapsed(written.lexical);
+
+    return countForm.test(form) ? BigInt(form) : undefined;
+  }
+
+  return CountDefault.rows.find(
+    ({ kind, name }) => kind === "qti-gap-match-interaction" && name === "max-associations",
+  )?.value;
+};
 
 /**
  * Restate the database's derivation of an item's bound variables over the import's rows: each
@@ -582,11 +614,9 @@ describe("a gap match interaction's gaps", () => {
                     kindAt(choice.path, choice.start) === "qti-gap" &&
                     nearestOf(choice.path, choice.start) === binding.start,
                 );
-                const most = [...program.inputs.MostCount.values()].find(
-                  (count) => count.path === binding.path && count.start === binding.start,
-                );
+                const most = mostOf(program.inputs, binding.path, binding.start);
 
-                return gaps.length > 1 || (most !== undefined && most.mostValue !== 1n);
+                return gaps.length > 1 || (most !== undefined && most !== 1n);
               });
             assert.strictEqual(
               rowsBreak,

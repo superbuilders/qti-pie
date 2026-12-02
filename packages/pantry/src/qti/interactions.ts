@@ -112,6 +112,7 @@
  *
  * @see {@link https://www.imsglobal.org/spec/qti/v3p0/info#Main2p4 | QTI 3.0 information model, §2.4 Interactions}
  */
+import { regex } from "arkregex";
 import * as g from "@bjornpagen/grizzle";
 import { booleanTrue } from "#pantry/grammar/domains.ts";
 import {
@@ -128,7 +129,7 @@ import {
   natural,
 } from "#pantry/grammar/install.ts";
 import { Attribute, attributesOf, namedOn } from "#pantry/qti/attributes.ts";
-import { pipe, Record as Rec } from "effect";
+import { Option, pipe, Record as Rec } from "effect";
 import { Document } from "#pantry/qti/chardata.ts";
 import { namePattern } from "#pantry/qti/declarations.ts";
 import { EntryPath, matchedText, PackageName, QtiIdentifier } from "#pantry/qti/limits.ts";
@@ -137,6 +138,7 @@ import { Instance, itemInstances } from "#pantry/qti/tests.ts";
 
 import {
   adaptiveName,
+  countDefault,
   ariaNames,
   bindingAttributes,
   choiceKinds,
@@ -572,78 +574,31 @@ const placedHottextFamily = g.counted(
 );
 
 /**
- * An element whose least and most counts `ChoiceBound` pairs, keyed by its place: what it writes
- * of its two counts. Its kind is its node's, which the laws read through `Node`
- * (`#pantry/qti/overlay-queries/interaction.ts`).
- *
- * - `minName` and `maxName`, the attributes `ChoiceBound` names for its kind, and `minWritten` and
- *   `maxWritten`, whether it writes each;
- *
- * A count with a value is a row of its own, its {@link LeastCount} or {@link MostCount}, and one
- * with none has no row (a missing value is a row of its own relation, never a sentinel).
+ * A count default's form: its digits alone.
  */
-export const CountBound = g.law(
-  entryOf("E1 derived"),
-  g.relation(
-    "CountBound",
-    {
-      maxName: g.closedId(AttributeName),
-      maxWritten: g.bool,
-      minName: g.closedId(AttributeName),
-      minWritten: g.bool,
-      package: PackageName,
-      path: EntryPath,
-      start: natural,
-    },
-    ["package", "path", "start"],
-  ),
-);
+const countDigits = regex("^[0-9]+$", "u");
 
 /**
- * A bound's least count, where it has a value, keyed by its place: `least`, the count's value
- * collapsed where written, else its XSD default, and `leastValue`, its integer, which `E1_derived`
- * proves by G-parse's cast, written so a selection may read it. What its bound writes is its
- * {@link CountBound}'s, its kind its node's, and its interaction's choices its
- * {@link Interaction}'s, each of which the laws read through a query
- * (`#pantry/qti/overlay-queries/interaction.ts`).
- *
- * A count has a value where it writes an integer or, unwritten, has an XSD default. A count written
- * as no integer (`max-choices="1abc"`) has none, and its attribute's value domain refuses it alone;
- * an unwritten count with no default has none, and no law reads it (the law oracle's
- * `countAttribute`). A count is an `xs:nonNegativeInteger` held to the signed 64-bit range (reading
- * `count-range`), so its value is in `lexicalForm(pg.bigint)`, which `E1_derived` requires.
+ * `CountDefault`: (kind, name) → form, value: the XSD default of a bounded kind's count attribute,
+ * as the inventory leaf declares it (`countDefault`), with its integer, which a count left
+ * unwritten reads (`LeastCount` and `MostCount`, `#pantry/qti/overlay-queries/counts.ts`). A
+ * count with no default has no row.
  */
-export const LeastCount = g.law(
-  entryOf("E1 derived"),
-  g.relation(
-    "LeastCount",
-    {
-      least: anyText,
-      leastValue: g.int8,
-      package: PackageName,
-      path: EntryPath,
-      start: natural,
-    },
-    ["package", "path", "start"],
-  ),
-);
-
-/**
- * A bound's most count, where it has a value, keyed by its place, as {@link LeastCount} is the
- * least's: `most` and `mostValue`.
- */
-export const MostCount = g.law(
-  entryOf("E1 derived"),
-  g.relation(
-    "MostCount",
-    {
-      most: anyText,
-      mostValue: g.int8,
-      package: PackageName,
-      path: EntryPath,
-      start: natural,
-    },
-    ["package", "path", "start"],
+export const CountDefault = g.closed.relation(
+  "CountDefault",
+  {
+    form: anyText,
+    kind: g.closedId(NodeKind),
+    name: g.closedId(AttributeName),
+    value: g.int8,
+  },
+  ["kind", "name"],
+  ChoiceBound.rows.flatMap(({ kind, max, min }) =>
+    [min, max].flatMap((name) =>
+      Option.toArray(countDefault(kind, name))
+        .filter((form) => countDigits.test(form))
+        .map((form) => ({ form, kind, name, value: BigInt(form) })),
+    ),
   ),
 );
 
@@ -924,12 +879,10 @@ const fragmentContextFamily = g.counted(
 export const interactionRelations = [
   BindingName,
   Choice,
-  CountBound,
+  CountDefault,
   Hottext,
   Interaction,
   InteractionAttribute,
-  LeastCount,
-  MostCount,
   PciModuleForm,
   PlacedBinding,
   PlacedChoice,
@@ -1019,7 +972,7 @@ export const itemBindings = g.select(InteractionAttribute, (v) =>
  * {@link InteractionAttribute}'s `matchedText`, whose form's leading zeros bound no length, so the
  * cast is guarded by the form and the form is required beside it.
  */
-const bigintForm = g.lexicalForm(g.int8);
+export const bigintForm = g.lexicalForm(g.int8);
 
 /**
  * The sign a count's form may carry beside {@link bigintForm}: none, a `+`, or a `-` before a zero
@@ -1030,7 +983,7 @@ const bigintForm = g.lexicalForm(g.int8);
  * same forms by its own map (`countValueOf` in `#pantry/import/overlays/interactions.ts`), and the
  * law oracle by its own (`integerOf` in `#pantry/test/oracle-view.ts`).
  */
-const countSign = g.Text.pattern("^(?:[^-]|-0+$)");
+export const countSign = g.Text.pattern("^(?:[^-]|-0+$)");
 
 /**
  * Select the read count attributes of some names, on the kinds whose counts `ChoiceBound` pairs,
@@ -1460,62 +1413,6 @@ export const interactionLawsByName = {
     g.contained(
       g.on(PlacedHottext, "package", "path", "start", "identifier"),
       g.on(Hottext, "package", "path", "start", "identifier"),
-    ),
-    g.contained(
-      g.on(CountBound, "package", "path", "start"),
-      g.on(Node, "package", "path", "start"),
-    ),
-    g.mirrors(
-      g.on(readOf(minNames, boundKinds), "package", "path", "start", "name"),
-      g.on(
-        g.select(CountBound, (b) => b.minWritten),
-        "package",
-        "path",
-        "start",
-        "minName",
-      ),
-    ),
-    g.mirrors(
-      g.on(readOf(maxNames, boundKinds), "package", "path", "start", "name"),
-      g.on(
-        g.select(CountBound, (b) => b.maxWritten),
-        "package",
-        "path",
-        "start",
-        "maxName",
-      ),
-    ),
-    g.contained(
-      g.on(LeastCount, "package", "path", "start"),
-      g.on(CountBound, "package", "path", "start"),
-    ),
-    g.check("E1_derived", LeastCount, (l) =>
-      l.and([
-        g.Text.matches(l.least, countSign),
-        g.Text.matches(l.least, bigintForm),
-        l.eq(
-          l.leastValue,
-          g.Logic.when(
-            g.Text.matches(l.least, bigintForm),
-            (least) => g.Type.cast(least, g.int8),
-            0n,
-          ),
-        ),
-      ]),
-    ),
-    g.contained(
-      g.on(MostCount, "package", "path", "start"),
-      g.on(CountBound, "package", "path", "start"),
-    ),
-    g.check("E1_derived", MostCount, (m) =>
-      m.and([
-        g.Text.matches(m.most, countSign),
-        g.Text.matches(m.most, bigintForm),
-        m.eq(
-          m.mostValue,
-          g.Logic.when(g.Text.matches(m.most, bigintForm), (most) => g.Type.cast(most, g.int8), 0n),
-        ),
-      ]),
     ),
     g.contained(
       g.on(fragmentSources.feedback, "package", "path", "start", "name", "kind", "value"),
