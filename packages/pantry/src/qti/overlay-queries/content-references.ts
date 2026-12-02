@@ -27,7 +27,7 @@ import {
   namesAllowedBuiltIn,
 } from "#pantry/qti/interactions.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
-import { keyedIdentifier } from "#pantry/qti/limits.ts";
+import { identifierBytes, keyedIdentifier } from "#pantry/qti/limits.ts";
 import { references, referringRoots } from "#pantry/vocab/terms/interactions.ts";
 
 /**
@@ -64,6 +64,7 @@ const ownOf = (reference: ReferenceClass) =>
       .find({
         assemblyKind: rootKind,
         attribute: name,
+        bytes: g.Text.octetLength(value),
         identifier: keyedIdentifier(value),
         kind,
         package: pkg,
@@ -192,6 +193,17 @@ const contentReferenceLaws = ({ check: rule, own }: ContentReferenceOf) => [
 ];
 
 /**
+ * "Key text bound" over each own reference's name: its UTF-8 bytes within `identifierBytes`, so
+ * the cast's empty arm never stands.
+ */
+const ownKeyTextBound = declared(
+  "Key text bound",
+  Object.values(contentReferences).map(({ own }) =>
+    g.check("Key_text_bound", own, (o) => o.le(o.bytes, identifierBytes)),
+  ),
+);
+
+/**
  * The own references' derived relations, each carrying its own name.
  */
 export const contentReferenceRelations = [
@@ -204,7 +216,10 @@ export const contentReferenceRelations = [
 /**
  * The content references' laws, by the law each states.
  */
-export const contentReferenceLawsByName = pipe(
-  contentReferences,
-  Rec.map((reference, name) => declared(name, contentReferenceLaws(reference))),
-);
+export const contentReferenceLawsByName = {
+  ...pipe(
+    contentReferences,
+    Rec.map((reference, name) => declared(name, contentReferenceLaws(reference))),
+  ),
+  "Key text bound": ownKeyTextBound,
+} as const;

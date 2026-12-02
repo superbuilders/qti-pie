@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased: every identifier a derived relation keys is held to Key text bound, and the database derives each stimulus ref
+
+- A derived relation that keys an identifier casts it by `keyedIdentifier`, whose other arm, the empty text, must never
+  stand: `Named`, `StimulusRef`, `BoundVariable` and an item's own content references (`FeedbackRef`, `TemplateRef`,
+  `PrintedVariableRef`, `ContextRef`) now carry the identifier's UTF-8 `bytes`, and "Key text bound" checks each within
+  `identifierBytes`. Deriving `Named` and the own references (4541f403, 0695be83) had left an identifier past the bound,
+  which the stored relations' `QtiIdentifier` domain refused, to key as the empty text; it is refused again under
+  "Key text bound". `import/program.oracle.db.test.ts` holds a binding and a feedback outcome past the bound refused.
+- `StimulusRef` is derived (`qti/overlay-queries/structure-names.ts`): each stimulus ref's `identifier`, collapsed.
+  "Stimulus ref key" keys it as before, at the query level. Removed, each held by construction: "Test overlay"'s
+  containments of `StimulusRef` in its node, of each stimulus ref's identifier attribute in it, and of its identifier
+  in `TestIdentifier`, with `TestIdentifier`, which only that containment and `Named`'s read.
+
 ## Unreleased: the database derives each bound's counts, and the importer writes no count row
 
 - `CountBound`, `LeastCount` and `MostCount` are derived (`qti/overlay-queries/counts.ts`): each element of a kind

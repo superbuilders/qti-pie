@@ -66,9 +66,9 @@ import {
   anyText,
   natural,
 } from "#pantry/grammar/install.ts";
-import { Attribute, attributesOf, namedOn } from "#pantry/qti/attributes.ts";
+import { Attribute, namedOn } from "#pantry/qti/attributes.ts";
 import { Document } from "#pantry/qti/chardata.ts";
-import { EntryPath, PackageName, QtiIdentifier } from "#pantry/qti/limits.ts";
+import { EntryPath, PackageName } from "#pantry/qti/limits.ts";
 import { Node } from "#pantry/qti/node.ts";
 import { hrefPaths, Reference } from "#pantry/qti/package.ts";
 import {
@@ -80,7 +80,6 @@ import {
   sectionKind,
   sectionRefKind,
   splicingParents,
-  stimulusRefKind,
   weightKind,
 } from "#pantry/vocab/terms/tests.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
@@ -236,20 +235,6 @@ export const Instance = g.law(
 );
 
 /**
- * An item's stimulus ref that writes an identifier, keyed by its element (information model §7.6):
- * its collapsed `identifier`. One that writes none has no row: AL3 refuses it alone (reading
- * `unidentified-parts`).
- */
-export const StimulusRef = g.law(
-  entryOf("Test overlay"),
-  g.relation(
-    "StimulusRef",
-    { identifier: QtiIdentifier, package: PackageName, path: EntryPath, start: natural },
-    ["package", "path", "start"],
-  ),
-);
-
-/**
  * The href of an item ref that writes one, keyed by the item ref's element: `target`, the entry
  * path its href resolves to in the ref's own package (its `ReferencePath`, `#pantry/qti/package.ts`
  * `hrefPaths`). What it names is the query `ItemRefTarget` (`#pantry/qti/queries.ts`): the type of
@@ -361,7 +346,6 @@ export const testRelations = [
   ItemRefDocument,
   ItemRefHref,
   SiteTarget,
-  StimulusRef,
   AssembledDocument,
 ] as const;
 
@@ -719,9 +703,6 @@ export const testLawsByName = {
       s.or([s.ne(s.kind, sectionRefKind), s.eq(s.targetRoot, sectionKind)]),
     ),
   ]),
-  "Stimulus ref key": declared("Stimulus ref key", [
-    g.key(g.on(StimulusRef, "package", "path", "identifier")),
-  ]),
   "Test overlay": declared("Test overlay", [
     g.contained(
       g.on(
@@ -740,14 +721,6 @@ export const testLawsByName = {
     g.contained(
       g.on(includeTargets, "package", "path", "start"),
       g.on(Inclusion, "package", "path", "start"),
-    ),
-    g.contained(
-      g.on(StimulusRef, "package", "path", "start"),
-      g.on(nodesOf(stimulusRefKind), "package", "path", "start"),
-    ),
-    g.contained(
-      g.on(attributesOf("identifier", [stimulusRefKind]), "package", "path", "start"),
-      g.on(StimulusRef, "package", "path", "start"),
     ),
     g.contained(
       g.on(assembledDocuments, "package", "path"),

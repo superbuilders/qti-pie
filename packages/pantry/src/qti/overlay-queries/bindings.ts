@@ -20,7 +20,7 @@ import {
   responseIdentifiers,
 } from "#pantry/qti/interactions.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
-import { keyedIdentifier } from "#pantry/qti/limits.ts";
+import { identifierBytes, keyedIdentifier } from "#pantry/qti/limits.ts";
 import { adaptiveName, bindingAttributes } from "#pantry/vocab/terms/interactions.ts";
 import { itemKind } from "#pantry/vocab/terms/tests.ts";
 
@@ -95,6 +95,7 @@ export const boundVariables = g.query(QtiBase).rule((r) => {
     .find({
       adaptive,
       attribute: name,
+      bytes: g.Text.octetLength(value),
       identifier: keyedIdentifier(value),
       package: pkg,
       path,
@@ -138,5 +139,8 @@ export const bindingLawsByName = {
       g.on(PlacedBinding, "package", "assembly", "adaptive"),
       g.on(ItemMode, "package", "path", "adaptive"),
     ),
+  ]),
+  "Key text bound": declared("Key text bound", [
+    g.check("Key_text_bound", BoundVariable, (b) => b.le(b.bytes, identifierBytes)),
   ]),
 } as const;

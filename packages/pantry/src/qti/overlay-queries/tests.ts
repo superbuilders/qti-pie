@@ -39,7 +39,7 @@ import { itemSessionVariables } from "#pantry/qti/declarations.ts";
 import { attributeValues, NamedDeclaration, QtiViews } from "#pantry/qti/names.ts";
 import { Node } from "#pantry/qti/node.ts";
 import { parses, sitePaths, sites, xpointers } from "#pantry/qti/overlay-queries/sites.ts";
-import { Named, namedRows } from "#pantry/qti/overlay-queries/structure-names.ts";
+import { Named, namedRows, StimulusRef } from "#pantry/qti/overlay-queries/structure-names.ts";
 import {
   Inclusion,
   Instance,
@@ -47,7 +47,6 @@ import {
   ItemRefHref,
   NavigationModeLexical,
   SiteTarget,
-  StimulusRef,
   SubmissionModeLexical,
   UnplacedCause,
 } from "#pantry/qti/tests.ts";
@@ -66,26 +65,12 @@ import {
   sectionRefKind,
   selectionKind,
   sessionControlKind,
-  stimulusRefKind,
   templateDefaultKind,
   testKind,
   timeLimitsKind,
   weightKind,
 } from "#pantry/vocab/terms/tests.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
-
-/**
- * The `identifier` of each test part, section, item ref and stimulus ref, by its element's place,
- * with its element's kind: the attribute's `value`, its lexical form collapsed (`IdentifierDType`'s
- * class), which no row copies (C18, {@link attributeValues}).
- */
-const testIdentifiers = attributeValues("identifier", [...namedKinds, stimulusRefKind]);
-
-/**
- * {@link testIdentifiers} as a relation of `Qti`, which "Test overlay" holds each {@link Named} and
- * `StimulusRef` identifier to.
- */
-const TestIdentifier = g.derived("TestIdentifier", testIdentifiers);
 
 /**
  * Each name beside its element's kind, its parent and its pre-order interval `[start, end)`, by
@@ -2734,11 +2719,10 @@ const PointerParse = g.derived(
  * - **"E1 derived":** a name is a test part's, a section's or an item ref's;
  * - **"Include parse":** an include that writes an `xpointer` is parsed as XML
  *   ({@link PointerParse});
- * - **"Structure identifier":** a name is one element's in its document ({@link Named}, derived from
- *   each part's, section's and item ref's identifier);
- * - **"Test overlay":** each stimulus ref's identifier is its attribute's value
- *   ({@link TestIdentifier}); the names and the sites are the identifiers and the includes pantry
- *   reads by construction ({@link Named}; `sites`, `#pantry/qti/overlay-queries/sites.ts`);
+ * - **"Stimulus ref key"** and **"Structure identifier":** a stimulus ref's identifier is one ref's
+ *   in its item ({@link StimulusRef}), and a name one element's in its document ({@link Named}),
+ *   each derived from its element's identifier, as the sites are from the includes pantry reads
+ *   (`sites`, `#pantry/qti/overlay-queries/sites.ts`);
  * - **"Selection bound"** (§5.129.1, reading `selection-without-replacement`) and **"Selection
  *   required"** (§4.2.2, §5.6.2);
  * - **"Branch target"** and **"Branch forward"** (§5.23, §5.98, reading `branch-rule-targets`): each
@@ -2782,6 +2766,8 @@ export const testOverlayLawsByName = {
   ]),
   "Key text bound": declared("Key text bound", [
     g.check("Key_text_bound", TestIdentifierBytes, (t) => t.le(t.bytes, identifierBytes)),
+    g.check("Key_text_bound", Named, (n) => n.le(n.bytes, identifierBytes)),
+    g.check("Key_text_bound", StimulusRef, (n) => n.le(n.bytes, identifierBytes)),
   ]),
   "Section identifier target": declared("Section identifier target", [
     g.contained(
@@ -2802,6 +2788,9 @@ export const testOverlayLawsByName = {
       g.on(RequirementMet, "package", "path", "section"),
     ),
   ]),
+  "Stimulus ref key": declared("Stimulus ref key", [
+    g.key(g.on(StimulusRef, "package", "path", "identifier")),
+  ]),
   "Structure identifier": declared("Structure identifier", [
     g.key(g.on(Named, "package", "path", "identifier")),
   ]),
@@ -2818,12 +2807,6 @@ export const testOverlayLawsByName = {
   "Test name key": declared("Test name key", [
     g.key(g.on(AnchoredName, "package", "assembly", "anchor", "identifier")),
     g.key(g.on(AssembledName, "package", "assembly", "identifier")),
-  ]),
-  "Test overlay": declared("Test overlay", [
-    g.contained(
-      g.on(StimulusRef, "package", "path", "start", "identifier"),
-      g.on(TestIdentifier, "package", "path", "start", "value"),
-    ),
   ]),
   "Variable mapping source": declared("Variable mapping source", [
     g.contained(
@@ -2881,7 +2864,6 @@ export const testOverlayRelations = [
   SelectionWithoutReplacement,
   SessionControl,
   StructureNode,
-  TestIdentifier,
   TestMember,
   TestPart,
   TestRoot,
@@ -2889,6 +2871,7 @@ export const testOverlayRelations = [
   VariableMapping,
   WeightValue,
   WeightedBaseType,
+  StimulusRef,
 ] as const;
 
 /**

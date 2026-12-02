@@ -65,6 +65,7 @@ import {
   packageStored,
   rejectedBy,
 } from "#pantry/test/apply-edited.ts";
+import { identifierBytes } from "#pantry/qti/limits.ts";
 
 /**
  * The call error of a write whose COMMIT got no answer, as grizzle's call ends with it: it may
@@ -965,6 +966,41 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
           ),
         laws: [checkNamed("ShareDominator", "MathML_share_cycle")],
         name: "a share naming the HTML element that holds its m:math, a cycle through foreign elements (MathML share cycle, MathML 3 §4.2.7: an element may not dominate itself)",
+      },
+      {
+        apply: () =>
+          Effect.flatMap(
+            editedSimple("binding-past-key-bound", [
+              afterResponse(
+                `<qti-response-declaration identifier="${"R".repeat(identifierBytes + 1)}" cardinality="single" base-type="identifier"/>`,
+              ),
+              inBody(
+                `<qti-choice-interaction response-identifier="${"R".repeat(identifierBytes + 1)}" max-choices="1"><qti-simple-choice identifier="Z">z</qti-simple-choice></qti-choice-interaction>`,
+              ),
+            ]),
+            (dir) => applyEdited(dir, asRead),
+          ),
+        laws: [
+          checkNamed("BoundVariable", "Key_text_bound"),
+          (law: g.Law) => law.kind === "pattern" && law.relation === "BindingName",
+        ],
+        name: "a binding whose name is past identifierBytes (Key text bound: BindingName's identifier and BoundVariable's check over the text its byte-guarded cast keys)",
+      },
+      {
+        apply: () =>
+          Effect.flatMap(
+            editedSimple("feedback-past-key-bound", [
+              afterResponse(
+                `<qti-outcome-declaration identifier="${"F".repeat(identifierBytes + 1)}" cardinality="single" base-type="identifier"/>`,
+              ),
+              inBody(
+                `<p><qti-feedback-inline outcome-identifier="${"F".repeat(identifierBytes + 1)}" identifier="X" show-hide="show">x</qti-feedback-inline></p>`,
+              ),
+            ]),
+            (dir) => applyEdited(dir, asRead),
+          ),
+        laws: [checkNamed("FeedbackRef", "Key_text_bound")],
+        name: "a feedback element whose outcome's name is past identifierBytes (Key text bound over a derived own content reference)",
       },
     ];
 

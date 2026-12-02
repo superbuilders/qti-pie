@@ -601,8 +601,9 @@ const identifiedKinds: ReadonlySet<string> = new Set([
  * which numbers the document node 0 and each element after its parent, as a tree's `start` does:
  * none for one that writes no identifier, nor for a section or an item ref whose collapsed
  * identifier is empty, which is no NCName and so names nothing (spec reading `ncname-names`). Empty
- * is the one such form {@link identifierForms} writes; a stimulus ref keeps its row whatever it
- * spells.
+ * is the one such form {@link identifierForms} writes. A stimulus ref's identifier is the
+ * database's (`StimulusRef`, `#pantry/qti/overlay-queries/structure-names.ts`), so the walk reads
+ * none.
  *
  * @param doc - The document.
  * @returns Each identified element's start, with its identifier collapsed, where it has a row.
@@ -620,7 +621,8 @@ const identifiersByWalk = (doc: XdmDocument<Composed>): ReadonlyMap<bigint, stri
     if (
       collapsed !== undefined &&
       identifiedKinds.has(node.kind) &&
-      (collapsed !== "" || node.kind === "qti-assessment-stimulus-ref")
+      node.kind !== "qti-assessment-stimulus-ref" &&
+      collapsed !== ""
     ) {
       found.set(start, collapsed);
     }
@@ -674,7 +676,7 @@ const itemRefsOf = (identifiers: readonly string[]): readonly (readonly string[]
 
 describe("import/overlays/tests.ts, names", () => {
   it.effect(
-    "reads a name or writes a StimulusRef row exactly where its element writes an identifier that names something, holding it collapsed",
+    "reads a name exactly where its element writes an identifier that names something, holding it collapsed",
     (ctx) =>
       searched(
         ctx,
@@ -701,12 +703,8 @@ describe("import/overlays/tests.ts, names", () => {
               const documents = namesDocuments(forms);
               assert.deepStrictEqual(
                 namesOfPackage(documents).map(
-                  ({ names, rows }) =>
-                    new Map(
-                      [...names, ...rows.StimulusRef.values()].map(
-                        ({ identifier, start }) => [start, identifier] as const,
-                      ),
-                    ),
+                  ({ names }) =>
+                    new Map(names.map(({ identifier, start }) => [start, identifier] as const)),
                 ),
                 documents.map(([, doc]) => identifiersByWalk(doc)),
               );

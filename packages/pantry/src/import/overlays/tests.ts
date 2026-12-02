@@ -31,13 +31,7 @@ import type { FlagHandle, ListedTarget } from "#pantry/import/context.ts";
 import { comparedPathOf, entryPathOf, hrefResolverOf } from "#pantry/import/overlays/package.ts";
 import type { Composed } from "#pantry/model/composed.ts";
 import type { FlatRows, NodeRow } from "#pantry/model/xdm.ts";
-import type {
-  Inclusion,
-  Instance,
-  SiteTarget,
-  StimulusRef,
-  AssembledDocument,
-} from "#pantry/qti/tests.ts";
+import type { Inclusion, Instance, SiteTarget, AssembledDocument } from "#pantry/qti/tests.ts";
 import {
   includeKind,
   itemRefKind,
@@ -45,7 +39,6 @@ import {
   sectionKind,
   sectionRefKind,
   splicingParents,
-  stimulusRefKind,
 } from "#pantry/vocab/terms/tests.ts";
 
 /**
@@ -85,7 +78,6 @@ export interface TestRows {
   readonly AssembledDocument: ReadonlyMap<string, g.Addition<typeof AssembledDocument>>;
   readonly Inclusion: ReadonlyMap<string, g.Addition<typeof Inclusion>>;
   readonly SiteTarget: ReadonlyMap<string, g.Addition<typeof SiteTarget>>;
-  readonly StimulusRef: ReadonlyMap<string, g.Addition<typeof StimulusRef>>;
 }
 
 /**
@@ -280,13 +272,6 @@ const placeOf = (view: View, node: NodeRow<Composed>): ElementPlace => ({
   path: view.ids.path,
   start: node.start,
 });
-
-/**
- * Read a node's identifier, its attribute's `value` as the database reads it ({@link valueAt};
- * `TestIdentifier` of `#pantry/qti/overlay-queries/tests.ts`), the form collapsed, as
- * `IdentifierDType`'s class is.
- */
-type TokenOf = (node: NodeRow<Composed>) => Option.Option<string>;
 
 /**
  * A structure's name as the host's readings pass reads it (`#pantry/import/overlays/readings.ts`):
@@ -534,27 +519,6 @@ const inclusionsOf = (
   );
 
 /**
- * Write a document's stimulus refs, each with its identifier ({@link TokenOf}), whatever the
- * document's root: a stimulus ref sits in an item. One that writes no identifier has no row, and
- * AL3 refuses it alone (spec reading `unidentified-parts`).
- *
- * @param view - The document.
- * @param token - Each node's identifier.
- * @returns The rows, by element.
- */
-const stimulusRefsOf = (
-  view: View,
-  token: TokenOf,
-): ReadonlyMap<string, g.Addition<typeof StimulusRef>> =>
-  byElement(
-    view.rows.nodes
-      .filter(({ kind }) => kind === stimulusRefKind)
-      .flatMap((node) =>
-        Option.toArray(token(node)).map((identifier) => ({ ...placeOf(view, node), identifier })),
-      ),
-  );
-
-/**
  * Keep a relation's rows where the document is in an assembly, and none otherwise.
  *
  * @param assembled - Whether the document is in an assembly ({@link TestIds}' `assembled`).
@@ -578,7 +542,6 @@ const keptIf = <A>(assembled: boolean, rows: ReadonlyMap<string, A>): ReadonlyMa
  */
 export const rowsOf = (document: DocumentView, ids: TestIds): TestRows => {
   const view = testViewOf(document, ids);
-  const token: TokenOf = (node) => valueAt(view, node, "identifier");
   const hrefs = hrefsOf(view);
   const sites = sitesOf(view);
   const paths = sitePathsOf(sites, hrefs);
@@ -591,7 +554,6 @@ export const rowsOf = (document: DocumentView, ids: TestIds): TestRows => {
     ),
     Inclusion: inclusionsOf(targets),
     SiteTarget: targets,
-    StimulusRef: stimulusRefsOf(view, token),
   };
 };
 

@@ -100,7 +100,6 @@ export const writtenRelations = {
   ShareTarget: { name: "ShareTarget" },
   SiteTarget: { name: "SiteTarget" },
   Srcset: { name: "Srcset" },
-  StimulusRef: { name: "StimulusRef" },
   TextReference: { name: "TextReference" },
   TextReferencePath: { name: "TextReferencePath" },
   VariableRef: { name: "VariableRef" },
