@@ -2726,14 +2726,36 @@ const SHORT_OPENERS: ReadonlySet<string> = new Set(["In"]);
  * none where the part is no running text ({@link isRunning}).
  *
  * @param part The part.
+ * @returns The candidates' matches.
+ */
+const candidateMatchesOf = (part: Omit<SaidPart, "spoken">): readonly RegExpMatchArray[] =>
+  isRunning(part)
+    ? [...part.text.matchAll(paragraphCandidate)].filter((match) =>
+        isParagraphWord(match.groups?.["word"] ?? ""),
+      )
+    : [];
+
+/**
+ * Give the numbers of a part's paragraph-number candidates ({@link candidateMatchesOf}).
+ *
+ * @param part The part.
  * @returns The candidates' numbers.
  */
 const candidatesOf = (part: Omit<SaidPart, "spoken">): readonly number[] =>
-  isRunning(part)
-    ? [...part.text.matchAll(paragraphCandidate)].flatMap((match) =>
-        isParagraphWord(match.groups?.["word"] ?? "") ? [Number(match.groups?.["number"])] : [],
-      )
-    : [];
+  candidateMatchesOf(part).map((match) => Number(match.groups?.["number"]));
+
+/**
+ * Give the numbers of a part's paragraph-number candidates ({@link candidateMatchesOf}) spaced from
+ * their words as a poem spaces its line numbers, by white space of two characters or more
+ * ({@link runOnNumber}: "10 \u00a0 Then we").
+ *
+ * @param part The part.
+ * @returns The candidates' numbers.
+ */
+const spacedCandidatesOf = (part: Omit<SaidPart, "spoken">): readonly number[] =>
+  candidateMatchesOf(part).flatMap((match) =>
+    (match.groups?.["gap"] ?? "").length >= 2 ? [Number(match.groups?.["number"])] : [],
+  );
 
 /**
  * The step a poem numbers its lines by, every fifth line ("30 …", "35 …"): where every candidate of
@@ -2756,12 +2778,118 @@ const LINE_STEP = 5;
 const paragraphNumbersOf = (parts: readonly Omit<SaidPart, "spoken">[]): ReadonlySet<number> => {
   const candidates = new Set(parts.flatMap(candidatesOf));
   const step = [...candidates].every((n) => n % LINE_STEP === 0) ? LINE_STEP : 1;
-  const run = (n: number, by: number): boolean =>
-    [n - by, n, n + by].every((each) => candidates.has(each)) ||
-    [n - 2 * by, n - by].every((each) => candidates.has(each)) ||
-    [n + by, n + 2 * by].every((each) => candidates.has(each));
+  const has = (pair: readonly number[]): boolean => pair.every((each) => candidates.has(each));
 
-  return new Set([...candidates].filter((n) => run(n, 1) || run(n, step)));
+  return new Set(
+    [...candidates].filter((n) => runsOf(n, 1).some(has) || runsOf(n, step).some(has)),
+  );
+};
+
+/**
+ * Give the pairs of numbers that make a run of three with a number, each the step apart: the one
+ * before it and the one after, the two before, and the two after.
+ *
+ * @param n The number.
+ * @param by The step.
+ * @returns The pairs.
+ */
+const runsOf = (n: number, by: number): readonly (readonly number[])[] => [
+  [n - by, n + by],
+  [n - 2 * by, n - by],
+  [n + by, n + 2 * by],
+];
+
+/**
+ * A poem's line number before a line that runs on from the line before, at a part's start: the
+ * number, then white space of two characters or more, as a poem spaces its numbers ("15 \u00a0
+ * \u00a0and go home."), and a word in small letters, which no candidate
+ * ({@link paragraphCandidate}) names.
+ */
+const runOnNumber = regex.as<string, { names: { number: string; gap: string } }>(
+  "^(?<number>[0-9]{1,3})(?<gap>\\s{2,})(?=\\p{Ll})",
+  "u",
+);
+
+/**
+ * Give the line numbers a poem numbers its lines that run on with ({@link runOnNumber}, after a
+ * line that does not end its sentence: {@link isRunOnLine}): each such number that stands in a run
+ * of three {@link LINE_STEP} apart ({@link runsOf}) among them and the document's paragraph-number
+ * candidates spaced as a poem spaces its line numbers ({@link spacedCandidatesOf}), where every
+ * number and every candidate ({@link candidatesOf}) is a multiple of the step and the run holds
+ * such a candidate, a numbered line before a capital, the passage's evidence it numbers its lines
+ * ("15 \u00a0 and go home." beside "10 \u00a0 Then we" and "20 \u00a0 So we"). Paragraphs that
+ * each open with a count spaced from its noun ("10 \u00a0apples", "15 \u00a0pears", "20
+ * plums") hold none, nor a list whose capitals stand a space from their counts ("5 Boys
+ * ran", "10 \u00a0girls sat", "15 Men sang"). Elsewhere a number before a word in small letters
+ * stays a count.
+ *
+ * @param parts The document's parts.
+ * @returns The line numbers.
+ */
+const lineNumbersOf = (parts: readonly Omit<SaidPart, "spoken">[]): ReadonlySet<number> => {
+  const runOn = parts.flatMap((part, at) => {
+    const found = isRunOnLine(parts, at) ? runOnNumber.exec(part.text) : null;
+
+    return found === null ? [] : [Number(found.groups.number)];
+  });
+  const spaced = new Set(parts.flatMap(spacedCandidatesOf));
+  if (![...runOn, ...parts.flatMap(candidatesOf)].every((n) => n % LINE_STEP === 0)) {
+    return new Set();
+  }
+
+  const all = new Set([...runOn, ...spaced]);
+  const has = (pair: readonly number[]): boolean =>
+    pair.every((n) => all.has(n)) && pair.some((n) => spaced.has(n));
+
+  return new Set(runOn.filter((n) => runsOf(n, LINE_STEP).some(has)));
+};
+
+/**
+ * A text's end at a sentence's end: a stop, a question mark, an exclamation mark or an ellipsis, a
+ * closing mark after it or not, and white space or not. It is wider than the end an inline
+ * feedback's check tells ({@link sentenceEnded}), which stays as strict as it was: a line that ends
+ * in an ellipsis, a closing mark after its stop or white space ("…", ".”", ". ") ends its sentence
+ * all the same, and the line after it runs on from none.
+ */
+const sentenceEnd = regex("[.!?…][\"”’')\\]]*\\s*$", "u");
+
+/**
+ * Tell whether a part may be a line that runs on from the line before: a part of running text
+ * after a part that does not end a sentence ({@link sentenceEnd}), as a poem's line breaks
+ * mid-sentence ("We climb the hill" before "15 and go home."); a line after one that ends its
+ * sentence is a paragraph or a list's entry of its own ("5 Students ran." before "10 students
+ * walked."), whose number is a count.
+ *
+ * @param parts The document's parts.
+ * @param at The part's place.
+ * @returns Whether it may.
+ */
+const isRunOnLine = (parts: readonly Omit<SaidPart, "spoken">[], at: number): boolean => {
+  const [part, before] = [parts[at], parts[at - 1]];
+
+  return (
+    part !== undefined && before !== undefined && isRunning(part) && !sentenceEnd.test(before.text)
+  );
+};
+
+/**
+ * Give a part's spoken text with a poem's line number before a line that runs on
+ * ({@link runOnNumber}, {@link isRunOnLine}) written as a list's, its number and a stop ("15. and
+ * go home."), where the document numbers its lines so ({@link lineNumbersOf}); `read` says it as
+ * the line's number ending its sentence ("Fifteen. And go home."), as it says a line number before
+ * a capital, never the count of the word after it. Every other text is kept.
+ *
+ * @param runsOn Whether the part may run on from the line before.
+ * @param lines The document's line numbers.
+ * @param text Its spoken text so far.
+ * @returns The text.
+ */
+const linesWritten = (runsOn: boolean, lines: ReadonlySet<number>, text: string): string => {
+  const found = runsOn ? runOnNumber.exec(text) : null;
+
+  return found !== null && lines.has(Number(found.groups.number))
+    ? `${found.groups.number}. ${text.slice(found[0].length)}`
+    : text;
 };
 
 /**
@@ -2791,7 +2919,8 @@ const paragraphsWritten = (part: Omit<SaidPart, "spoken">, numbers: ReadonlySet<
  * item's, a stimulus's and a test's alike: the parts of its body, its modal feedback, its stimulus
  * body, and its own and its parts' rubric blocks for the candidate. Each part's spoken text writes
  * a paragraph's number a part of running text opens with, or a sentence of it opens with, as a
- * list's where the document numbers a neighbouring paragraph too ({@link paragraphsWritten}).
+ * list's where the document numbers a neighbouring paragraph too ({@link paragraphsWritten}), and a
+ * poem's line number before a line that runs on as a list's ({@link linesWritten}).
  *
  * @param document The document's source.
  * @returns Its said parts and findings.
@@ -2811,9 +2940,17 @@ export const saidOf = (document: SourceDocument): Said => {
   }
 
   const numbers = paragraphNumbersOf(gathered.parts);
+  const lines = lineNumbersOf(gathered.parts);
 
   return {
     findings: gathered.findings,
-    parts: gathered.parts.map((part) => ({ ...part, spoken: paragraphsWritten(part, numbers) })),
+    parts: gathered.parts.map((part, at) => ({
+      ...part,
+      spoken: linesWritten(
+        isRunOnLine(gathered.parts, at),
+        lines,
+        paragraphsWritten(part, numbers),
+      ),
+    })),
   };
 };
