@@ -253,7 +253,7 @@ const INCLUDE_HOLDERS = 3;
 
 describe("import/overlays/tests.ts, includes", () => {
   it.effect(
-    `writes an include in an item's body a site, external exactly where its href resolves outside the package, so nothing fetches it, and with its target and Inclusion exactly where its href names a listed document, which Include target refuses otherwise: ${String(INCLUDE_HREFS)} hrefs`,
+    `writes an include in an item's body its target and Inclusion exactly where its href names a listed document, which Include target refuses otherwise, and none where its href resolves outside the package, so nothing fetches it: ${String(INCLUDE_HREFS)} hrefs`,
     (ctx) =>
       Effect.andThen(
         boxHolds(includeHrefs, INCLUDE_HREFS),
@@ -298,15 +298,10 @@ describe("import/overlays/tests.ts, includes", () => {
                 assert.deepStrictEqual(
                   {
                     inclusions: rows?.Inclusion.size,
-                    sites: [...(rows?.Site.values() ?? [])].map(({ external, kind }) => [
-                      kind,
-                      external,
-                    ]),
                     targets: rows?.SiteTarget.size,
                   },
                   {
                     inclusions: expected.targets,
-                    sites: [["xi:include", expected.external]],
                     targets: expected.targets,
                   },
                 );
@@ -377,10 +372,9 @@ describe("import/overlays/tests.ts, includes", () => {
                 assert.deepStrictEqual(
                   {
                     inclusions: rows?.Inclusion.size,
-                    sites: rows?.Site.size,
                     targets: rows?.SiteTarget.size,
                   },
-                  { inclusions: 0, sites: 0, targets: 0 },
+                  { inclusions: 0, targets: 0 },
                 );
               }),
           ),

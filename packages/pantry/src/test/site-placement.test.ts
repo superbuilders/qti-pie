@@ -1,7 +1,8 @@
 /**
- * Every placement of a site, judged three ways: the law oracle's verdict over the package, the
- * import's own rows, and the CHECKs those rows meet in the database, Site's `E1_derived` among
- * them, judged by grizzle's evaluator over the rows the import's write stores.
+ * Every placement of a site, judged two ways: the law oracle's verdict over the package, and every
+ * law the host judges over the import's own rows, each site's target (`SiteTarget`) among them. The
+ * site itself is the database's (`Site`, `#pantry/qti/overlay-queries/sites.ts`): only an include
+ * or a section ref is one, by its derivation.
  *
  * A site is an include under a parent the information model gives an Include: an item's body or
  * processing, or a fragment's content, and its placement's document is a fragment, whose root is
@@ -16,8 +17,7 @@ import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
 import { element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
-import type * as gCompile from "@bjornpagen/grizzle/compile";
-import { Duration, Effect, Formatter, Result } from "effect";
+import { Duration, Effect, Formatter } from "effect";
 import { readProgram } from "#pantry/import/program.ts";
 import { readEntries } from "#pantry/package/read.ts";
 import { Qti } from "#pantry/qti/schema.ts";
@@ -26,7 +26,6 @@ import type { PackageEntries } from "#pantry/test/gen/every-relation.ts";
 import { previewRowsOf, judge, judgedLaws } from "#pantry/test/host-judge.ts";
 import { oracleVerdict } from "#pantry/test/oracle-verdict.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
-import { evaluatorOf, insideDomains } from "#pantry/test/row-evaluation.ts";
 
 /**
  * The places a site stands in, each with the parent kind its site has there: an include in an
@@ -117,29 +116,6 @@ const packageOf = (placement: Placement): PackageEntries => {
 };
 
 /**
- * Grizzle's evaluator of `Qti`'s rows.
- */
-const evaluate = evaluatorOf(Qti);
-
-/**
- * Whether a site's row holds Site's `E1_derived`, as grizzle's evaluator judges it.
- *
- * @param site - The site's whole row, as the import's write stores it.
- * @returns Whether it holds the check; the case fails where its domains refuse the row or the host
- *   leaves the check unevaluated.
- */
-const siteCheck = (site: gCompile.EvaluatedRow<typeof Qti.relations.Site>): boolean => {
-  const verdict = evaluate(
-    Qti.relations.Site,
-    insideDomains(evaluate.admit(Qti.relations.Site, site), "a site"),
-  ).checks.E1_derived;
-
-  return Result.isSuccess(verdict)
-    ? verdict.success === "holds"
-    : assert.fail(`E1_derived: ${verdict.failure.why}`);
-};
-
-/**
  * Every law the host judges, read once.
  */
 const laws = judgedLaws(Qti);
@@ -151,7 +127,7 @@ type Reached = "an item's site" | "a fragment's site";
 
 layer(NodeServices.layer, { excludeTestServices: true })("a site at every placement", (it) => {
   it.effect(
-    "writes each placement's site and instances as the law oracle accepts them and Site's and Instance's E1_derived keep them, and refuses a site that is no include",
+    "writes each placement's site target and instances as the law oracle accepts them, every law the host judges holding over them",
     (ctx) =>
       searched(
         ctx,
@@ -164,7 +140,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("a site at every placem
             literal: Formatter.format,
             oracle: {
               kind: "second-implementation",
-              name: "the law oracle's verdict, and every law the host judges over the import's rows, Site's and Instance's E1_derived among them",
+              name: "the law oracle's verdict, and every law the host judges over the import's rows",
             },
             suite: "test/site-placement",
           },
@@ -175,7 +151,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("a site at every placem
                 const verdict = yield* oracleVerdict(yield* readEntries(dir));
                 const program = yield* readProgram(dir, nameOf(dir));
                 const stored = previewRowsOf(program.inputs);
-                const sites = stored.Site.filter(
+                const sites = stored.SiteTarget.filter(
                   (site) =>
                     site.kind === placement.kind && site.parentKind === placement.parentKind,
                 );
@@ -191,12 +167,6 @@ layer(NodeServices.layer, { excludeTestServices: true })("a site at every placem
                 );
                 for (const site of sites) {
                   c.note(site.parentKind === "div" ? "a fragment's site" : "an item's site");
-                  assert.isTrue(siteCheck(site), placement.name);
-
-                  assert.isFalse(
-                    siteCheck({ ...site, kind: "qti-assessment-item-ref" }),
-                    `${placement.name}: an item ref kept as a site, the planted wrong kind in the include's place, which is no site (a section ref is one, wherever it stands, §7.5)`,
-                  );
                 }
               }),
             ),

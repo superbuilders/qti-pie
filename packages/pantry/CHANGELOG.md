@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased: the database derives each site and its href path, and the importer writes neither
+
+- `Site` and `SitePath` are derived (`qti/overlay-queries/sites.ts`): a site is each section ref and each `xi:include`
+  under a parent whose model holds an explicit include particle that writes no `xpointer` and no `parse` of `text`,
+  with its node's context from `Node` and `external` from its href's `Reference`; its href path is its href's
+  `ReferencePath`, `entry` where an `Entry` holds it. Rules over `QtiBase` read the queries `sites` and `sitePaths`.
+- The import writes no `Site` or `SitePath` row (`import/overlays/tests.ts` reads its sites only to write each
+  `SiteTarget`). Removed with them, each held by construction now: `Site`'s "E1 derived" kind check, "Test overlay"'s
+  containments of `Site` in `Node` and of `SitePath` in `Site` and `ReferencePath`, the external mark's proof in
+  `Reference`, every section ref's `Site`, `ReadInclude` and its two containments, and "File exists"'s containment of
+  an entry path in `Entry`. "File exists", "Include target", "Section ref target" and the containments of `SiteTarget`
+  in `Site` and `SitePath` move, unchanged, to `qti/overlay-queries/sites.ts`.
+- `test/gen/sites.test.ts`, which judged the host's site rows, is `test/gen/sites.db.test.ts`: PostgreSQL judges each
+  of the 25 site packages against the case table and the law oracle.
+
 ## Unreleased: the database cuts each MathML number's parts, and the importer writes no cn row
 
 - "MathML cn form" (MathML 3 §4.2.1) is a rule over queries of `Node` and `Attribute`

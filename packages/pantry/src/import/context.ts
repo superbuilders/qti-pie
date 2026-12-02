@@ -74,7 +74,7 @@ const includeParents: ReadonlySet<string> = new Set(includeParentKinds);
  * include that writes an `xpointer`, or a `parse` of `text`, is valid XInclude (XInclude 1.0 Second
  * Edition, §3.1), which pantry neither evaluates nor holds the bytes for, so it is stored as
  * written, no site, and never included (spec reading `inclusion-cycles`; QTI 3.0 Conformance §3,
- * "ignore or remove the unsupported data"), as the database's `ReadInclude` reads it.
+ * "ignore or remove the unsupported data"), as the database's `sites` reads it.
  *
  * @param document - The node's document, by its attributes' index.
  * @param node - The node.

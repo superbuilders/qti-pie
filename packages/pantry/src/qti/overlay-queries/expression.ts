@@ -66,7 +66,7 @@ import {
 import { documentStart, Node } from "#pantry/qti/node.ts";
 import { EntryPath, integerForm, matchedTextBytes, PackageName } from "#pantry/qti/limits.ts";
 import { doublePattern, positivePattern, toleranceAttributes } from "#pantry/qti/operators.ts";
-import { Instance, Site } from "#pantry/qti/tests.ts";
+import { Instance } from "#pantry/qti/tests.ts";
 import { attributeTypedKinds } from "#pantry/vocab/terms/expressions.ts";
 import { splicingParents } from "#pantry/vocab/terms/tests.ts";
 import { equalRoundedMode, roundingKinds, roundingModes } from "#pantry/vocab/terms/operators.ts";
@@ -941,9 +941,10 @@ const ShareDominator = g.derived(
  * share's instance and place, `(shareInstance, share)`, and the element reached, `(instance, path,
  * at)`: the share itself ({@link PlacedShareTarget}'s, a share the assembly resolves), then each
  * element's parent in its instance's document; from a top-level element of an instance an include
- * splices in place (its `Site` under one of `splicingParents`), the include's parent element in the
- * instance that holds the include; and each placed share that names an element reached, under the
- * instance it is bound in. The walk keeps within its package, as an assembly does.
+ * splices in place (its instance's site under one of `splicingParents`), the include's parent
+ * element in the instance that holds the include; and each placed share that names an element
+ * reached, under the instance it is bound in. The walk keeps within its package, as an assembly
+ * does.
  */
 const placedShareWalk = g.query(QtiBase).recursive("PlacedShareWalk", {
   base: [
@@ -991,7 +992,7 @@ const placedShareWalk = g.query(QtiBase).recursive("PlacedShareWalk", {
         shareInstance,
       } = g.v(self, "walk");
       const { parent: includer, site, siteDocument } = g.v(Instance, "placed");
-      const { parent: holder, parentKind } = g.v(Site, "include");
+      const { parent: holder, parentKind } = g.v(Node, "include");
 
       return r
         .match(self, { assembly, at, instance, package: pkg, path, share, shareInstance })
@@ -1005,7 +1006,7 @@ const placedShareWalk = g.query(QtiBase).recursive("PlacedShareWalk", {
           siteDocument,
           start: instance,
         })
-        .match(Site, { package: pkg, parent: holder, parentKind, path: siteDocument, start: site })
+        .match(Node, { package: pkg, parent: holder, parentKind, path: siteDocument, start: site })
         .where(r.in(parentKind, splicingParents))
         .find({
           assembly,

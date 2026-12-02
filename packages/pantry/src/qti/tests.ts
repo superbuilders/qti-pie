@@ -58,20 +58,18 @@ import * as g from "@bjornpagen/grizzle";
 import type { Kind } from "#pantry/grammar/compose.ts";
 import {
   Flag,
-  Governor,
   IncludeMember,
   IncludeSetOf,
   NodeKind,
   SplitRoot,
   anyText,
-  includeParentKinds,
   natural,
 } from "#pantry/grammar/install.ts";
 import { Attribute, attributesOf, namedOn } from "#pantry/qti/attributes.ts";
 import { Document } from "#pantry/qti/chardata.ts";
 import { EntryPath, PackageName, QtiIdentifier } from "#pantry/qti/limits.ts";
-import { Node, nodeContext } from "#pantry/qti/node.ts";
-import { Entry, hrefPaths, Reference } from "#pantry/qti/package.ts";
+import { Node } from "#pantry/qti/node.ts";
+import { hrefPaths, Reference } from "#pantry/qti/package.ts";
 import {
   assembledRoots,
   includeKind,
@@ -135,74 +133,6 @@ export const Named = g.law(
   g.relation(
     "Named",
     { identifier: QtiIdentifier, package: PackageName, path: EntryPath, start: natural },
-    ["package", "path", "start"],
-  ),
-);
-
-/**
- * An include under a parent the information model gives an Include (spec reading
- * `include-as-information-model`), keyed by its element: the place where the document it names is
- * merged into its own (information model §2.12).
- *
- * - **the host's:** its node's context within its document, the {@link nodeContext} tuple (`package`,
- *   `path`, `start`, `children`, `ancestry`, `governor`, `kind`, `nearest`, `nearestKind`,
- *   `parentKind`); `parent`; and `external`, whether its href resolves outside the package, which
- *   its href's `Reference` row proves (an external include is stored as written and never
- *   fetched).
- *
- * Its href's path is its {@link SitePath}, a row of its own, since an include may write no href;
- * and the document that path names is its {@link SiteTarget}, a row of its own, since a path may
- * name none (spec reading `include-target`).
- */
-export const Site = g.law(
-  entryOf("Test overlay"),
-  g.relation(
-    "Site",
-    {
-      ancestry: g.bit(Flag),
-      children: natural,
-      external: g.bool,
-      governor: g.closedId(Governor),
-      kind: g.closedId(NodeKind),
-      nearest: natural,
-      nearestKind: g.closedId(NodeKind),
-      package: PackageName,
-      parent: natural,
-      parentKind: g.closedId(NodeKind),
-      path: EntryPath,
-      start: natural,
-    },
-    ["package", "path", "start"],
-  ),
-);
-
-/**
- * A site's href, keyed by the site's element: its `target`, the entry path its `ReferencePath`
- * resolves it to (`#pantry/qti/package.ts` `hrefPaths`), in the site's own package, the site's
- * `kind`, and `entry`, whether the package holds an entry at that path. A row only where the site
- * writes an href that resolves to a path of the package.
- *
- * - An include may write none (XInclude 1.0 §3.1, the href "absent when parse="xml""), or one that
- *   names its own document, and names no document of the package then, so it has no row and
- *   "Include target" refuses it alone (spec reading `include-target`); one whose href resolves
- *   outside the package has no row either, and its site is marked `external`, stored as written and
- *   never fetched.
- * - A path no entry holds is `entry` false, which `File_exists` refuses as the row is inserted,
- *   before any deferred key: an href naming an absent file is refused under "File exists" alone,
- *   whatever its site is, and the site's document laws read only paths an entry holds.
- */
-export const SitePath = g.law(
-  entryOf("Test overlay"),
-  g.relation(
-    "SitePath",
-    {
-      entry: g.bool,
-      kind: g.closedId(NodeKind),
-      package: PackageName,
-      path: EntryPath,
-      start: natural,
-      target: EntryPath,
-    },
     ["package", "path", "start"],
   ),
 );
@@ -453,8 +383,6 @@ export const testRelations = [
   ItemRefDocument,
   ItemRefHref,
   Named,
-  Site,
-  SitePath,
   SiteTarget,
   StimulusRef,
   AssembledDocument,
@@ -543,32 +471,6 @@ const assembledDocuments = g.select(Document, (d) => d.assembled);
 export const itemInstances = g.select(Instance, (i) => i.eq(i.assemblyKind, itemKind));
 
 /**
- * The hrefs whose path an entry holds.
- */
-const entryPaths = g.select(SitePath, (s) => s.entry);
-
-/**
- * The includes whose href stays in the package, each with an href that names a path of the package
- * (spec reading `include-target`). An include whose href resolves outside it is stored as written
- * and never fetched, so it names none.
- */
-const includeSites = g.select(Site, (s) => s.and([s.eq(s.kind, includeKind), s.not(s.external)]));
-
-/**
- * The section refs whose href stays in the package, each with an href that names a path of the
- * package: a section ref whose href resolves outside it is stored as written and never fetched
- * (spec reading `include-target`), and no section of the package stands for it.
- */
-const sectionRefSites = g.select(Site, (s) =>
-  s.and([s.eq(s.kind, sectionRefKind), s.not(s.external)]),
-);
-
-/**
- * The section refs' hrefs whose path an entry holds, each naming a document of the package.
- */
-const sectionRefPaths = g.select(SitePath, (s) => s.and([s.eq(s.kind, sectionRefKind), s.entry]));
-
-/**
  * The item refs' `href` references that resolve inside the package, or that the importer resolves
  * nowhere, one per element: each names an entry path its {@link ItemRefHref} holds, or is refused
  * for want of one. An item ref whose href resolves outside the package (a scheme, a leading `/`, a
@@ -585,20 +487,6 @@ const internalItemRefHrefs = g.select(Reference, (r) =>
  * The includes' targets, each its include's {@link Inclusion}.
  */
 const includeTargets = g.select(SiteTarget, (s) => s.eq(s.kind, includeKind));
-
-/**
- * The sites marked external, each proven by its href's {@link externalHrefs} row.
- */
-const externalSites = g.select(Site, (s) => s.external);
-
-/**
- * The `href` references that resolve outside the package, one per element, a constant selection
- * keyed by its element: the side a site's external mark is proven by (readings `absolute-hrefs` and
- * `href-resolution`).
- */
-const externalHrefs = g.select(Reference, (r) =>
-  r.and([r.eq(r.name, "href"), r.eq(r.scope, "external")]),
-);
 
 /**
  * An `Inclusion` row as a row check reads it.
@@ -747,12 +635,6 @@ export const testLawsByName = {
         i.or([i.and([i.places, standsFor(i)]), i.and([i.not(i.places), i.not(standsFor(i))])]),
       ]),
     ),
-    g.check("E1_derived", Site, (s) =>
-      s.or([
-        s.and([s.eq(s.kind, includeKind), s.in(s.parentKind, includeParentKinds)]),
-        s.eq(s.kind, sectionRefKind),
-      ]),
-    ),
     g.check("E1_derived", SiteTarget, (s) =>
       s.or([
         s.ne(s.kind, sectionRefKind),
@@ -793,18 +675,10 @@ export const testLawsByName = {
       ]),
     ),
   ]),
-  "File exists": declared("File exists", [
-    g.check("File_exists", SitePath, (s) => s.entry),
-    g.contained(g.on(entryPaths, "package", "target"), g.on(Entry, "package", "path")),
-  ]),
   "Include root": declared("Include root", [
     g.check("Include_root", Inclusion, (i) => i.or([standsFor(i), standsSplit(i)])),
   ]),
   "Include target": declared("Include target", [
-    g.contained(
-      g.on(includeSites, "package", "path", "start", "kind"),
-      g.on(SitePath, "package", "path", "start", "kind"),
-    ),
     g.contained(
       g.on(
         SiteTarget,
@@ -864,14 +738,6 @@ export const testLawsByName = {
     g.contained(g.on(ItemRefDocument, "package", "target"), g.on(itemDocuments, "package", "path")),
   ]),
   "Section ref target": declared("Section ref target", [
-    g.contained(
-      g.on(sectionRefSites, "package", "path", "start", "kind"),
-      g.on(SitePath, "package", "path", "start", "kind"),
-    ),
-    g.contained(
-      g.on(sectionRefPaths, "package", "path", "start"),
-      g.on(SiteTarget, "package", "path", "start"),
-    ),
     g.check("Section_ref_target", SiteTarget, (s) =>
       s.or([s.ne(s.kind, sectionRefKind), s.eq(s.targetRoot, sectionKind)]),
     ),
@@ -895,56 +761,12 @@ export const testLawsByName = {
     sitesFold,
     g.contained(g.on(Named, "package", "path"), g.on(AssembledDocument, "package", "path")),
     g.contained(
-      g.on(
-        Site,
-        "package",
-        "path",
-        "start",
-        "children",
-        "ancestry",
-        "governor",
-        "kind",
-        "nearest",
-        "nearestKind",
-        "parentKind",
-      ),
-      nodeContext,
-    ),
-    g.contained(
-      g.on(Site, "package", "path", "start", "parent"),
-      g.on(Node, "package", "path", "start", "parent"),
-    ),
-    g.contained(
-      g.on(SitePath, "package", "path", "start", "kind"),
-      g.on(Site, "package", "path", "start", "kind"),
-    ),
-    g.contained(
-      g.on(SitePath, "package", "path", "start", "target"),
-      g.on(hrefPaths, "package", "path", "start", "target"),
-    ),
-    g.contained(
-      g.on(externalSites, "package", "path", "start"),
-      g.on(externalHrefs, "package", "path", "start"),
-    ),
-    g.contained(
-      g.on(SiteTarget, "package", "path", "start", "kind", "nearest", "nearestKind", "parentKind"),
-      g.on(Site, "package", "path", "start", "kind", "nearest", "nearestKind", "parentKind"),
-    ),
-    g.contained(
-      g.on(SiteTarget, "package", "path", "start", "target"),
-      g.on(SitePath, "package", "path", "start", "target"),
-    ),
-    g.contained(
       g.on(Inclusion, "package", "path", "start", "parentKind", "places", "root", "splices"),
       g.on(SiteTarget, "package", "path", "start", "parentKind", "places", "targetRoot", "splices"),
     ),
     g.contained(
       g.on(includeTargets, "package", "path", "start"),
       g.on(Inclusion, "package", "path", "start"),
-    ),
-    g.contained(
-      g.on(nodesOf(sectionRefKind), "package", "path", "start"),
-      g.on(Site, "package", "path", "start"),
     ),
     g.contained(
       g.on(StimulusRef, "package", "path", "start"),

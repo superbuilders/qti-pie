@@ -18,7 +18,8 @@ import {
   TextIdref,
 } from "#pantry/qti/names.ts";
 import { instanceAnchors } from "#pantry/qti/overlay-queries/tests.ts";
-import { Instance, Site } from "#pantry/qti/tests.ts";
+import { Instance } from "#pantry/qti/tests.ts";
+import { sites } from "#pantry/qti/overlay-queries/sites.ts";
 import { includeKind } from "#pantry/vocab/terms/tests.ts";
 import { anyText } from "#pantry/grammar/install.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
@@ -131,7 +132,7 @@ const externalAssemblies = g.query(QtiBase).rule((r) => {
 
   return r
     .match(Instance, { assembly, document, package: pkg })
-    .match(Site, { external: true, kind: includeKind, package: pkg, path: document })
+    .match(sites, { external: true, kind: includeKind, package: pkg, path: document })
     .find({ assembly, package: pkg });
 });
 

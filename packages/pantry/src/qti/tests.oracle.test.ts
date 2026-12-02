@@ -21,6 +21,7 @@ import { grammar } from "#pantry/grammar/install.ts";
 import { readProgram } from "#pantry/import/program.ts";
 import { readEntries } from "#pantry/package/read.ts";
 import { Qti } from "#pantry/qti/schema.ts";
+import { siteLawsByName } from "#pantry/qti/overlay-queries/sites.ts";
 import { testLaws } from "#pantry/qti/tests.ts";
 import { branchTo, testText } from "#pantry/test/gen/base-test.ts";
 import type { TestEdit } from "#pantry/test/gen/base-test.ts";
@@ -182,7 +183,7 @@ const containmentsOf = (
   from: readonly [string, ...string[]],
   to: readonly [string, ...string[]],
 ): readonly (typeof ContainedSchema.Type)[] =>
-  testLaws.flatMap((statement) =>
+  [...testLaws, ...Object.values(siteLawsByName).flat()].flatMap((statement) =>
     Option.toArray(Schema.decodeUnknownOption(ContainedSchema)(statement)).filter(
       ({ left, right }) =>
         relationOf(left) === from[0] &&
@@ -193,7 +194,7 @@ const containmentsOf = (
   );
 
 describe("qti/tests.ts, an external include", () => {
-  it("judges Include target and the href's entry path only of a site whose href stays in the package, and proves the mark by the include's href reference", () => {
+  it("judges Include target only of a site whose href stays in the package", () => {
     /**
      * Oracle: reading `include-target` and the href scopes of readings `absolute-hrefs` and
      * `href-resolution`: an include whose href resolves outside the package is stored as written
@@ -204,9 +205,11 @@ describe("qti/tests.ts, an external include", () => {
     const external = { ...include, external: true };
 
     /**
-     * A site's href is its SitePath (#46's row of its own): "Include target" is an include's
-     * SitePath, then into its ReferencePath; "Section ref target" holds an in-package section ref
-     * to its own, by a containment of its own sites.
+     * A site's href is its SitePath (#46's row of its own), which the database derives from its
+     * href's ReferencePath, and a site's external mark from its href's Reference
+     * (`#pantry/qti/overlay-queries/sites.ts`): "Include target" is an include's SitePath;
+     * "Section ref target" holds an in-package section ref to its own, by a containment of its
+     * own sites.
      */
     const sited = containmentsOf(
       ["Site", "package", "path", "start", "kind"],
@@ -220,27 +223,6 @@ describe("qti/tests.ts, an external include", () => {
       [],
       "an external include is not judged",
     );
-
-    const [reached, ...moreReached] = containmentsOf(
-      ["SitePath", "package", "path", "start", "target"],
-      ["ReferencePath", "package", "path", "start", "target"],
-    );
-    assert.isDefined(reached, "the site's href path");
-    assert.deepStrictEqual(moreReached, []);
-    assert.isTrue(selects(reached.left, { entry: true, kind: include.kind }));
-    assert.isTrue(selects(reached.left, { entry: false, kind: include.kind }));
-
-    const [mark, ...moreMarks] = containmentsOf(
-      ["Site", "package", "path", "start"],
-      ["Reference", "package", "path", "start"],
-    );
-    assert.isDefined(mark, "the external mark's proof");
-    assert.deepStrictEqual(moreMarks, []);
-    assert.isTrue(selects(mark.left, external), "an external site is proven");
-    assert.isFalse(selects(mark.left, include), "an in-package site has its entry path");
-    assert.isTrue(selects(mark.right, { name: "href", scope: "external" }));
-    assert.isFalse(selects(mark.right, { name: "href", scope: "entry" }));
-    assert.isFalse(selects(mark.right, { name: "src", scope: "external" }));
   });
 });
 

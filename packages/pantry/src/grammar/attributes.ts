@@ -1172,8 +1172,8 @@ interface ReadingRefusal {
  * `xi:include`'s `xpointer` and `parse="text"`, which `XInclude.xsd` declares, are admitted: the
  * information model's Include is "the use of the XInclude feature" (§9.4.1), and its §2.12, which
  * would forbid them, is not normative (§2: "This Section is NOT NORMATIVE"). An include that writes
- * either is stored as written and never included (spec reading `inclusion-cycles`, `ReadInclude` of
- * `#pantry/qti/overlay-queries/tests.ts`).
+ * either is stored as written and never included (spec reading `inclusion-cycles`, `sites` of
+ * `#pantry/qti/overlay-queries/sites.ts`).
  *
  * @see {@link https://www.imsglobal.org/spec/qti/v3p0/bind | QTI 3.0 ASI binding, 5.3.1 RULE_SET_ARIA_ROLES_1}
  * @see {@link https://www.imsglobal.org/spec/qti/v3p0/info#Main2p12 | QTI 3.0 information model, 2.12 Items and Test Fragments}

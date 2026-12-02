@@ -88,11 +88,11 @@ CREATE INDEX "__placed_variable_ref_ix_assembly_package_resolution_zqiqriaygp" O
 
 CREATE INDEX "__placed_variable_ref_ix_assembly_package_root_kind_56g44g5h5b" ON "qti"."placed_variable_ref" USING btree ("assembly", "package", "root_kind");
 
+CREATE INDEX "__reference_path_ix_package_name_rgnwyvaxoc" ON "qti"."reference_path" USING btree ("package", "name");
+
 CREATE INDEX "__reference_path_ix_package_target_yoy7ou3ghw" ON "qti"."reference_path" USING btree ("package", "target");
 
 CREATE INDEX "__share_fragment_ix_assembled_package_path_ctg2qnh64x" ON "qti"."share_fragment" USING btree ("assembled", "package", "path");
-
-CREATE INDEX "__site_ix_package_external_kind_cwpxvq4c67" ON "qti"."site" USING btree ("package", "external", "kind");
 
 CREATE INDEX "__text_reference_path_ix_package_target_zlcnodi5ns" ON "qti"."text_reference_path" USING btree ("package", "target");
 
@@ -213,6 +213,14 @@ CREATE INDEX "__placed_variable_ref_declaration_ix_assembly_pjytxhyagh" ON "qti_
 CREATE INDEX "__processing_node_ix_package_path_parent_kind_qznkyjr7k2" ON "qti_queries"."__stored_6uei3rmoor" USING btree ("package", "path", "parent_kind");
 
 CREATE INDEX "__section_selection_ix_package_path_select_nc7a35wnfu" ON "qti_queries"."__stored_bgtk6v7ew4" USING btree ("package", "path", "select");
+
+CREATE INDEX "__site_ix_package_external_kind_cwpxvq4c67" ON "qti_queries"."__stored_d6kzugn4d2" USING btree ("package", "external", "kind");
+
+CREATE INDEX "__site_ix_package_path_start_kind_nearest_nearest_jurlnskviu" ON "qti_queries"."__stored_d6kzugn4d2" USING btree ("package", "path", "start", "kind", "nearest", "nearest_kind", "parent_kind");
+
+CREATE INDEX "__site_path_ix_package_path_start_kind_jvzi5gy2sk" ON "qti_queries"."__stored_pwsgyo6eqg" USING btree ("package", "path", "start", "kind");
+
+CREATE INDEX "__site_path_ix_package_path_start_target_7dzkwxd2iu" ON "qti_queries"."__stored_pwsgyo6eqg" USING btree ("package", "path", "start", "target");
 
 CREATE INDEX "__structure_node_ix_package_kind_c5yztrnnjj" ON "qti_queries"."__stored_ztbk5yt4dj" USING btree ("package", "kind");
 

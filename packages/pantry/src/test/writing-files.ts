@@ -23,7 +23,8 @@ export type WritingFile =
   | "corpus"
   | "views"
   | "drops"
-  | "shares";
+  | "shares"
+  | "sites";
 
 /**
  * A pantry database test file's own database, for every connection its layer and its effects build

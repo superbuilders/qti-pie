@@ -373,59 +373,6 @@ export const fixed: readonly Known[] = [
   {
     files: [
       [
-        "imsmanifest.xml",
-        "xml",
-        `<?xml version="1.0" encoding="UTF-8"?>
-<manifest identifier="MANIFEST" xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><metadata><schemaversion>3.0.1</schemaversion></metadata><resources><resource type="imsqti_item_xmlv3p0" href="rtest01/rtest01-set03.xml"/></resources></manifest>`,
-      ],
-      [
-        "rtest01/rtest01-set03.xml",
-        "xml",
-        `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xi="http://www.w3.org/2001/XInclude"><qti-item-body><xi:include/></qti-item-body></qti-assessment-item>`,
-      ],
-    ],
-    fix: "25d16460 (SitePath) writes a site's href as a row of its own, only where the site writes one that resolves, so an include with no href has no stand-in path and Include target alone refuses it",
-    owner: "NIL",
-    signature: {
-      kind: "import-only-law",
-      law: {
-        from: {
-          relation: "SitePath",
-          selection: { conjuncts: [] },
-          terms: [
-            { field: "package", kind: "field" },
-            { field: "path", kind: "field" },
-            { field: "start", kind: "field" },
-            { field: "target", kind: "field" },
-          ],
-        },
-        kind: "contained",
-        to: {
-          relation: "ReferencePath",
-          selection: {
-            conjuncts: [
-              {
-                kind: "compare",
-                left: { field: "name", kind: "field" },
-                op: "eq",
-                right: { kind: "literal", value: "href" },
-              },
-            ],
-          },
-          terms: [
-            { field: "package", kind: "field" },
-            { field: "path", kind: "field" },
-            { field: "start", kind: "field" },
-            { field: "target", kind: "field" },
-          ],
-        },
-      },
-    },
-  },
-  {
-    files: [
-      [
         "es/choice.xml",
         "xml",
         `<?xml version="1.0" encoding="UTF-8"?>

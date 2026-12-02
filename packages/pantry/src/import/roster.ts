@@ -109,8 +109,6 @@ export const writtenRelations = {
   SdDecl: { name: "SdDecl" },
   ShareFragment: { name: "ShareFragment" },
   ShareTarget: { name: "ShareTarget" },
-  Site: { name: "Site" },
-  SitePath: { name: "SitePath" },
   SiteTarget: { name: "SiteTarget" },
   Srcset: { name: "Srcset" },
   StimulusRef: { name: "StimulusRef" },

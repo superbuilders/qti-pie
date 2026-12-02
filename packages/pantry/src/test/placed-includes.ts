@@ -1,8 +1,7 @@
 /**
- * The include laws the host judge leaves to the database, restated over the import's rows: the
- * queries `PlacedIncludePath`, whose containment into `SiteTarget` is "Include target" for an href
- * naming an entry, and `UnplacedInclude`, whose rows the Delivery verdict reads
- * (`#pantry/qti/overlay-queries/tests.ts`). A rule over a query is PostgreSQL's alone
+ * The include law the host judge leaves to the database, restated over the import's rows: the query
+ * `PlacedIncludePath`, whose containment into `SiteTarget` is "Include target" for an href naming
+ * an entry (`#pantry/qti/overlay-queries/tests.ts`). A rule over a query is PostgreSQL's alone
  * (`#pantry/test/host-judge.ts`), so a test of the import's rows reads these, as
  * `catalog-assembly.test.ts` restates "Catalog reference".
  */
@@ -10,15 +9,10 @@ import type * as g from "@bjornpagen/grizzle";
 import { assert } from "@effect/vitest";
 import { Predicate } from "effect";
 import { fallbackKind, includeKind } from "#pantry/grammar/include.ts";
+import { includeParentKinds } from "#pantry/grammar/install.ts";
 import { keyTextOf } from "#pantry/import/key-text.ts";
 import type { Qti } from "#pantry/qti/schema.ts";
-import type { UnplacedCause } from "#pantry/qti/tests.ts";
 import type { HeldRow } from "#pantry/test/host-judge.ts";
-
-/**
- * A cause of an unplaced include, `UnplacedCause`'s handle.
- */
-export type Cause = (typeof UnplacedCause.handles)[number];
 
 /**
  * Read a row's field that holds a text, a position or a flag.
@@ -71,8 +65,42 @@ const placesOf = (rows: g.PreviewRows<typeof Qti>) => {
 };
 
 /**
- * Each include's `SitePath` naming an entry, with whether it holds an `xi:fallback` and whether a
- * `SiteTarget` stands at its place.
+ * Whether an include is one pantry reads, a site (`sites`, `#pantry/qti/overlay-queries/sites.ts`):
+ * under a parent whose content model holds an explicit include particle, writing no `xpointer` and
+ * no `parse` of `text`.
+ *
+ * @param rows - The import's rows.
+ * @returns Whether the include at a place is read.
+ */
+const readIncludesOf = (rows: g.PreviewRows<typeof Qti>): ((place: string) => boolean) => {
+  const { placeOf, rowsOf } = readerOf(rows);
+  const parents: ReadonlySet<string> = new Set(includeParentKinds);
+  const unread = new Set(
+    rowsOf("Attribute")
+      .filter(
+        (row) =>
+          at(row, "kind") === includeKind &&
+          (at(row, "name") === "xpointer" ||
+            (at(row, "name") === "parse" && String(at(row, "lexical")).trim() === "text")),
+      )
+      .map((row) => placeOf(row, "start")),
+  );
+  const read = new Set(
+    rowsOf("Node")
+      .filter(
+        (row) => at(row, "kind") === includeKind && parents.has(String(at(row, "parentKind"))),
+      )
+      .map((row) => placeOf(row, "start"))
+      .filter((place) => !unread.has(place)),
+  );
+
+  return (place) => read.has(place);
+};
+
+/**
+ * Each site include's href path naming an entry, as the database derives its `SitePath` (its
+ * `href` `ReferencePath` to a path an `Entry` holds), with whether it holds an `xi:fallback` and
+ * whether a `SiteTarget` stands at its place.
  *
  * @param rows - The import's rows.
  * @returns The rows, with their fallbacks and targets.
@@ -80,9 +108,19 @@ const placesOf = (rows: g.PreviewRows<typeof Qti>) => {
 const entryIncludesOf = (rows: g.PreviewRows<typeof Qti>) => {
   const { placeOf, rowsOf } = readerOf(rows);
   const { fallbacks, targets } = placesOf(rows);
+  const read = readIncludesOf(rows);
+  const entries = new Set(
+    rowsOf("Entry").map((row) => keyTextOf(String(at(row, "package")), String(at(row, "path")))),
+  );
 
-  return rowsOf("SitePath")
-    .filter((row) => at(row, "entry") === true && at(row, "kind") === includeKind)
+  return rowsOf("ReferencePath")
+    .filter(
+      (row) =>
+        at(row, "name") === "href" &&
+        at(row, "kind") === includeKind &&
+        read(placeOf(row, "start")) &&
+        entries.has(keyTextOf(String(at(row, "package")), String(at(row, "target")))),
+    )
     .map((row) => ({
       fallback: fallbacks.has(placeOf(row, "start")),
       row,
@@ -92,7 +130,8 @@ const entryIncludesOf = (rows: g.PreviewRows<typeof Qti>) => {
 
 /**
  * Restate "Include target"'s containment of `PlacedIncludePath` into `SiteTarget`: each include
- * naming an entry, holding no `xi:fallback`, that names no document, by its `SitePath` row.
+ * naming an entry, holding no `xi:fallback`, that names no document, by its href's `ReferencePath`
+ * row.
  *
  * @param rows - The import's rows.
  * @returns The rows that break the containment.
@@ -111,40 +150,3 @@ export const includeTargetBreachesOf = (rows: g.PreviewRows<typeof Qti>): readon
  */
 export const breaksIncludeTarget = (rows: g.PreviewRows<typeof Qti>): boolean =>
   includeTargetBreachesOf(rows).length > 0;
-
-/**
- * Restate `UnplacedInclude`'s four rules, each include's cause, sorted: `external`, an external
- * include's `Site`; `fallback`, an include naming an entry, holding an `xi:fallback`, with no
- * `SiteTarget`; `root`, an `Inclusion` that places nothing; `context`, a `SiteTarget` under another
- * nearest interaction than its target's rows.
- *
- * @param rows - The import's rows.
- * @returns The causes.
- */
-export const unplacedCausesOf = (rows: g.PreviewRows<typeof Qti>): readonly Cause[] => {
-  const { rowsOf } = readerOf(rows);
-
-  return [
-    ...rowsOf("Site")
-      .filter((row) => at(row, "external") === true && at(row, "kind") === includeKind)
-      .map((): Cause => "external"),
-    ...entryIncludesOf(rows)
-      .filter(({ fallback, targeted }) => fallback && !targeted)
-      .map((): Cause => "fallback"),
-    ...rowsOf("Inclusion")
-      .filter((row) => at(row, "places") === false)
-      .map((): Cause => "root"),
-    ...rowsOf("SiteTarget")
-      .filter(
-        (row) =>
-          !(
-            (at(row, "nearestKind") === "document" &&
-              at(row, "targetNearestKind") === "document") ||
-            (at(row, "path") === at(row, "targetNearestPath") &&
-              at(row, "nearest") === at(row, "targetNearest") &&
-              at(row, "nearestKind") === at(row, "targetNearestKind"))
-          ),
-      )
-      .map((): Cause => "context"),
-  ].toSorted();
-};

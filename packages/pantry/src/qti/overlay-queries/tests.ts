@@ -31,13 +31,14 @@
 import * as g from "@bjornpagen/grizzle";
 import { booleanFalse, booleanTrue } from "#pantry/grammar/domains.ts";
 import { fallbackKind } from "#pantry/grammar/include.ts";
-import { includeParentKinds, natural } from "#pantry/grammar/install.ts";
+import { natural } from "#pantry/grammar/install.ts";
 import { Attribute } from "#pantry/qti/attributes.ts";
 import { QtiBase } from "#pantry/qti/base.ts";
 import { EntryPath, identifierBytes, keyedIdentifier, PackageName } from "#pantry/qti/limits.ts";
 import { itemSessionVariables } from "#pantry/qti/declarations.ts";
 import { attributeValues, NamedDeclaration, QtiViews } from "#pantry/qti/names.ts";
 import { Node } from "#pantry/qti/node.ts";
+import { parses, sitePaths, sites, xpointers } from "#pantry/qti/overlay-queries/sites.ts";
 import {
   AssembledDocument,
   Inclusion,
@@ -46,8 +47,6 @@ import {
   ItemRefHref,
   Named,
   NavigationModeLexical,
-  Site,
-  SitePath,
   SiteTarget,
   StimulusRef,
   SubmissionModeLexical,
@@ -2617,69 +2616,6 @@ export const DeliverableTest = g.derived(
 );
 
 /**
- * The `xpointer` of each `xi:include` that writes one, by the include's place.
- */
-const xpointers = attributeValues("xpointer", [includeKind]);
-
-/**
- * The `parse` of each `xi:include` that writes one, by the include's place, its value the
- * attribute's `xs:token` collapsed.
- */
-const parses = attributeValues("parse", [includeKind]);
-
-/**
- * The includes pantry does not read, by the include's place: each that writes an `xpointer`, which
- * names a part of its resource by an XPointer pantry does not evaluate, or a `parse` of `text`,
- * which includes its resource "as the character information items" (XInclude 1.0 Second Edition,
- * §3.1), whose bytes pantry does not hold. Both are valid QTI: the information model's Include is
- * "the use of the XInclude feature" (§9.4.1), and XInclude and its XSD admit both (`XInclude.xsd`
- * lines 22 to 24). Valid content a system does not support is ignored, never refused (QTI 3.0
- * Conformance §3: "the applications must be able to ignore or remove the unsupported data"), so
- * such an include is stored as written, no site, and never included (spec reading
- * `inclusion-cycles`).
- */
-const unreadIncludes = g
-  .query(QtiBase)
-  .rule((r) => {
-    const { package: pkg, path, start } = g.v(xpointers, "xpointer");
-
-    return r.match(xpointers, { package: pkg, path, start }).find({ package: pkg, path, start });
-  })
-  .rule((r) => {
-    const { package: pkg, path, start } = g.v(parses, "parse");
-
-    return r
-      .match(parses, { package: pkg, path, start, value: "text" })
-      .find({ package: pkg, path, start });
-  });
-
-/**
- * The includes pantry reads, each a site ({@link Site}), by the include's place: every `xi:include`
- * under a parent whose content model holds an explicit include particle (spec reading
- * `include-as-information-model`) but one pantry does not read ({@link unreadIncludes}). "Test
- * overlay" holds the two to one another, so an include is a site exactly when pantry reads it; a
- * section ref is a site of its own (§7.5).
- */
-const ReadInclude = g.derived(
-  "ReadInclude",
-  g.query(QtiBase).rule((r) => {
-    const { package: pkg, parentKind, path, start } = g.v(Node, "include");
-
-    return r
-      .match(Node, { kind: includeKind, package: pkg, parentKind, path, start })
-      .where(r.in(parentKind, includeParentKinds))
-      .where(r.not(unreadIncludes, { package: pkg, path, start }))
-      .find({ package: pkg, path, start });
-  }),
-);
-
-/**
- * The sites that are includes, by the include's place: "Test overlay" holds each to
- * {@link ReadInclude}.
- */
-const includeSites = g.select(Site, (s) => s.eq(s.kind, includeKind));
-
-/**
  * The includes that hold an `xi:fallback`, by the include's place: an `xi:fallback` node whose
  * parent is the include ("The xi:fallback element can appear only as a child of an xi:include
  * element", XInclude 1.0 Second Edition §3.2).
@@ -2705,10 +2641,10 @@ const fallbackIncludes = g.query(QtiBase).rule((r) => {
 const PlacedIncludePath = g.derived(
   "PlacedIncludePath",
   g.query(QtiBase).rule((r) => {
-    const { package: pkg, path, start } = g.v(SitePath, "href");
+    const { package: pkg, path, start } = g.v(sitePaths, "href");
 
     return r
-      .match(SitePath, { entry: true, kind: includeKind, package: pkg, path, start })
+      .match(sitePaths, { entry: true, kind: includeKind, package: pkg, path, start })
       .where(r.not(fallbackIncludes, { package: pkg, path, start }))
       .find({ package: pkg, path, start });
   }),
@@ -2739,17 +2675,17 @@ export const UnplacedInclude = g.derived(
   g
     .query(QtiBase)
     .rule((r) => {
-      const { package: pkg, path, start } = g.v(Site, "site");
+      const { package: pkg, path, start } = g.v(sites, "site");
 
       return r
-        .match(Site, { external: true, kind: includeKind, package: pkg, path, start })
+        .match(sites, { external: true, kind: includeKind, package: pkg, path, start })
         .find({ cause: UnplacedCause.handle("external"), package: pkg, path, start });
     })
     .rule((r) => {
-      const { package: pkg, path, start } = g.v(SitePath, "href");
+      const { package: pkg, path, start } = g.v(sitePaths, "href");
 
       return r
-        .match(SitePath, { entry: true, kind: includeKind, package: pkg, path, start })
+        .match(sitePaths, { entry: true, kind: includeKind, package: pkg, path, start })
         .match(fallbackIncludes, { package: pkg, path, start })
         .where(r.not(SiteTarget, { package: pkg, path, start }))
         .find({ cause: UnplacedCause.handle("fallback"), package: pkg, path, start });
@@ -2823,8 +2759,8 @@ const PointerParse = g.derived(
  *   ({@link PointerParse});
  * - **"Test overlay":** each identifier of a test's or a bank's part, section or item ref has its
  *   name ({@link StructureNaming}), and each name's and each stimulus ref's identifier is its
- *   attribute's value ({@link TestIdentifier}); and the includes that are sites are exactly the
- *   includes pantry reads ({@link ReadInclude});
+ *   attribute's value ({@link TestIdentifier}); the sites are the includes pantry reads by
+ *   construction (`sites`, `#pantry/qti/overlay-queries/sites.ts`);
  * - **"Selection bound"** (§5.129.1, reading `selection-without-replacement`) and **"Selection
  *   required"** (§4.2.2, §5.6.2);
  * - **"Branch target"** and **"Branch forward"** (§5.23, §5.98, reading `branch-rule-targets`): each
@@ -2904,14 +2840,6 @@ export const testOverlayLawsByName = {
   ]),
   "Test overlay": declared("Test overlay", [
     g.contained(
-      g.on(ReadInclude, "package", "path", "start"),
-      g.on(Site, "package", "path", "start"),
-    ),
-    g.contained(
-      g.on(includeSites, "package", "path", "start"),
-      g.on(ReadInclude, "package", "path", "start"),
-    ),
-    g.contained(
       g.on(StructureNaming, "package", "path", "start"),
       g.on(Named, "package", "path", "start"),
     ),
@@ -2970,7 +2898,6 @@ export const testOverlayRelations = [
   PackagedTemplateDefault,
   PlacedIncludePath,
   PointerParse,
-  ReadInclude,
   RequiredParts,
   RequirementMet,
   ResolvedBranchRule,

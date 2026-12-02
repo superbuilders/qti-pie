@@ -23,7 +23,7 @@ import * as g from "@bjornpagen/grizzle";
 import type { Kind } from "#pantry/grammar/compose.ts";
 import { Flag, grammar } from "#pantry/grammar/install.ts";
 import { isSite as isReadSite } from "#pantry/import/context.ts";
-import { foldAt, governorOf } from "#pantry/import/fold.ts";
+import { foldAt } from "#pantry/import/fold.ts";
 import type { AttributeIndex, DocumentView, Folds } from "#pantry/import/fold.ts";
 import { namedBy, valueAt } from "#pantry/import/names.ts";
 import { keyTextOf } from "#pantry/import/key-text.ts";
@@ -35,8 +35,6 @@ import type {
   Inclusion,
   Instance,
   Named,
-  Site,
-  SitePath,
   SiteTarget,
   StimulusRef,
   AssembledDocument,
@@ -68,8 +66,8 @@ export interface TestIds {
    * Whether the package holds an entry at a path.
    */
   readonly entryAt: (path: string) => boolean;
-  readonly package: g.Addition<typeof Site>["package"];
-  readonly path: g.Addition<typeof Site>["path"];
+  readonly package: g.Addition<typeof SiteTarget>["package"];
+  readonly path: g.Addition<typeof SiteTarget>["path"];
   /**
    * The document a site's href names, with its root's kind and context, none where the path names
    * no listed document.
@@ -88,8 +86,6 @@ export interface TestRows {
   readonly AssembledDocument: ReadonlyMap<string, g.Addition<typeof AssembledDocument>>;
   readonly Inclusion: ReadonlyMap<string, g.Addition<typeof Inclusion>>;
   readonly Named: ReadonlyMap<string, g.Addition<typeof Named>>;
-  readonly Site: ReadonlyMap<string, g.Addition<typeof Site>>;
-  readonly SitePath: ReadonlyMap<string, g.Addition<typeof SitePath>>;
   readonly SiteTarget: ReadonlyMap<string, g.Addition<typeof SiteTarget>>;
   readonly StimulusRef: ReadonlyMap<string, g.Addition<typeof StimulusRef>>;
 }
@@ -98,7 +94,23 @@ export interface TestRows {
  * The fields that name an element of a package, the key every relation of this module keyed by
  * its element holds: its package, its document's path and its start.
  */
-type ElementPlace = Pick<g.Addition<typeof Site>, "package" | "path" | "start">;
+type ElementPlace = Pick<g.Addition<typeof SiteTarget>, "package" | "path" | "start">;
+
+/**
+ * A site as this builder reads it to write its {@link SiteTarget}: its element, its kind and its
+ * parent's, and its nearest interaction within its document with that interaction's kind. The
+ * database derives the site itself (`Site`, `#pantry/qti/overlay-queries/sites.ts`).
+ */
+type HostSite = Pick<
+  g.Addition<typeof SiteTarget>,
+  "kind" | "nearest" | "nearestKind" | "package" | "parentKind" | "path" | "start"
+>;
+
+/**
+ * A site's href path as this builder reads it: the entry path its href resolves to in the
+ * package. The database derives it (`SitePath`, `#pantry/qti/overlay-queries/sites.ts`).
+ */
+type HostSitePath = ElementPlace & { readonly target: string };
 
 /**
  * The text of the key of a row keyed by its element.
@@ -141,10 +153,7 @@ const among = (kinds: readonly string[], kind: string): boolean => kinds.include
  * @param root - The root kind of the document its href names.
  * @returns Whether it places it.
  */
-const placesAt = (
-  site: Pick<g.Addition<typeof Site>, "kind" | "parentKind">,
-  root: string,
-): boolean =>
+const placesAt = (site: Pick<HostSite, "kind" | "parentKind">, root: string): boolean =>
   site.kind === sectionRefKind
     ? root === sectionKind
     : Option.isSome(
@@ -164,10 +173,7 @@ const placesAt = (
  * @param root - The root kind of the document its href names.
  * @returns Whether it splices it.
  */
-const splicesAt = (
-  site: Pick<g.Addition<typeof Site>, "kind" | "parentKind">,
-  root: string,
-): boolean =>
+const splicesAt = (site: Pick<HostSite, "kind" | "parentKind">, root: string): boolean =>
   site.kind === includeKind && among(splicingParents, site.parentKind) && placesAt(site, root);
 
 /**
@@ -263,32 +269,6 @@ const testViewOf = (document: DocumentView, ids: TestIds): View => {
  */
 const parentKindOf = (view: View, node: NodeRow<Composed>): Kind =>
   heldAt(view.byStart, node.parent).kind;
-
-/**
- * Read a node's children, in document order.
- *
- * @param view - The document.
- * @param start - The node's start.
- * @returns Its children, none for a leaf.
- */
-const childrenOf = (view: View, start: bigint): readonly NodeRow<Composed>[] =>
-  heldAt(view.byStart, start).children;
-
-/**
- * A node's tuple as a site copies it, beside its node's context.
- *
- * @param view - The document.
- * @param node - The node.
- * @returns Its tuple.
- */
-const tupleOf = (view: View, node: NodeRow<Composed>) => ({
-  kind: node.kind,
-  nearest: foldAt(view.folds, node.start).nearest,
-  package: view.ids.package,
-  parent: node.parent,
-  path: view.ids.path,
-  start: node.start,
-});
 
 /**
  * The fields that name an element of the document: its package, its document's path and its start.
@@ -411,29 +391,24 @@ export const itemRefPathsOf = (document: DocumentView, ids: TestIds): readonly R
   [...hrefsOf(testViewOf(document, ids)).values()].filter(({ kind }) => kind === itemRefKind);
 
 /**
- * Write a document's sites, whether or not each writes an href, and `external` where its href
- * resolves outside the package.
+ * Read a document's sites, whether or not each writes an href.
  *
  * @param view - The document.
- * @param hrefs - The document's hrefs.
- * @returns The rows, by element.
+ * @returns The sites, by element.
  */
-const sitesOf = (
-  view: View,
-  hrefs: ReadonlyMap<bigint, ResolvedHref>,
-): ReadonlyMap<string, g.Addition<typeof Site>> =>
+const sitesOf = (view: View): ReadonlyMap<string, HostSite> =>
   byElement(
     view.rows.nodes.flatMap((node) =>
       isSite(view, node)
         ? [
             {
-              ...tupleOf(view, node),
-              ancestry: g.Bit.of(Flag, [...foldAt(view.folds, node.start).ancestry]),
-              children: BigInt(childrenOf(view, node.start).length),
-              external: hrefs.get(node.start)?.external ?? false,
-              governor: governorOf(node.kind, node.governs),
+              kind: node.kind,
+              nearest: foldAt(view.folds, node.start).nearest,
               nearestKind: foldAt(view.folds, node.start).nearestKind,
+              package: view.ids.package,
               parentKind: parentKindOf(view, node),
+              path: view.ids.path,
+              start: node.start,
             },
           ]
         : [],
@@ -441,21 +416,18 @@ const sitesOf = (
   );
 
 /**
- * Write each site's {@link SitePath}: its href's path, and whether the package holds an entry
- * there, a row only where the site writes an href that resolves to a path of the package.
- * An href that resolves outside the package has none: its site is marked `external`, stored as
+ * Read each site's href path, where the site writes an href that resolves to a path of the
+ * package. An href that resolves outside the package has none: its site is external, stored as
  * written and never fetched (spec reading `include-target`).
  *
- * @param view - The document.
  * @param sites - The document's sites.
  * @param hrefs - The document's hrefs.
- * @returns The rows, by element.
+ * @returns The paths, by element.
  */
 const sitePathsOf = (
-  view: View,
-  sites: ReadonlyMap<string, g.Addition<typeof Site>>,
+  sites: ReadonlyMap<string, HostSite>,
   hrefs: ReadonlyMap<bigint, ResolvedHref>,
-): ReadonlyMap<string, g.Addition<typeof SitePath>> =>
+): ReadonlyMap<string, HostSitePath> =>
   byElement(
     [...sites.values()].flatMap((site) =>
       Option.match(
@@ -463,14 +435,7 @@ const sitePathsOf = (
         {
           onNone: () => [],
           onSome: (href) => [
-            {
-              entry: view.ids.entryAt(href.target),
-              kind: site.kind,
-              package: site.package,
-              path: site.path,
-              start: site.start,
-              target: href.target,
-            },
+            { package: site.package, path: site.path, start: site.start, target: href.target },
           ],
         },
       ),
@@ -489,8 +454,8 @@ const sitePathsOf = (
  */
 const siteTargetsOf = (
   view: View,
-  sites: ReadonlyMap<string, g.Addition<typeof Site>>,
-  paths: ReadonlyMap<string, g.Addition<typeof SitePath>>,
+  sites: ReadonlyMap<string, HostSite>,
+  paths: ReadonlyMap<string, HostSitePath>,
 ): ReadonlyMap<string, g.Addition<typeof SiteTarget>> =>
   byElement(
     [...sites.values()].flatMap((site) =>
@@ -603,8 +568,8 @@ export const rowsOf = (document: DocumentView, ids: TestIds): TestRows => {
   const view = testViewOf(document, ids);
   const token: TokenOf = (node) => valueAt(view, node, "identifier");
   const hrefs = hrefsOf(view);
-  const sites = sitesOf(view, hrefs);
-  const paths = sitePathsOf(view, sites, hrefs);
+  const sites = sitesOf(view);
+  const paths = sitePathsOf(sites, hrefs);
   const targets = siteTargetsOf(view, sites, paths);
 
   return {
@@ -614,8 +579,6 @@ export const rowsOf = (document: DocumentView, ids: TestIds): TestRows => {
     ),
     Inclusion: inclusionsOf(targets),
     Named: keptIf(ids.assembled, namedOf(view, token)),
-    Site: sites,
-    SitePath: paths,
     SiteTarget: targets,
     StimulusRef: stimulusRefsOf(view, token),
   };
@@ -703,18 +666,12 @@ const place = (
 ): InstanceMember => {
   const self: Walked = { document: fields.document, rows: placed.rows };
 
-  const sites = [...self.rows.Site.values()].toSorted((a, b) => (a.start < b.start ? -1 : 1));
+  const sites = [...self.rows.SiteTarget.values()]
+    .filter(({ places }) => places)
+    .toSorted((a, b) => (a.start < b.start ? -1 : 1));
   const closing = new Set([...chain, self.document]);
   const children = sites.flatMap((site) =>
-    Option.toArray(
-      Option.flatMap(
-        Option.filter(
-          Option.fromNullishOr(self.rows.SiteTarget.get(elementKeyOf(site))),
-          ({ places }) => places,
-        ),
-        ({ target }) => Option.fromNullishOr(walk.byDocument.get(target)),
-      ),
-    )
+    Option.toArray(Option.fromNullishOr(walk.byDocument.get(site.target)))
       .filter(({ document }) => !closing.has(document.path))
       .map((target) =>
         place(walk, [...chain, self.document], target, {
