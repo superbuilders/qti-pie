@@ -1,9 +1,10 @@
 /**
- * Witnesses that the committed served files are laid out as grizzle lays them out, one served file
- * and one served module per configured login (`migrations/<schema>/served/<login>.json` and
- * `<login>.ts`, grizzle b7ad3e46), and none for another, and that the author login's `DbLayer`
- * (`#pantry/db/layer.ts`) imports one of them: so a login added, renamed or removed in source
- * without `grizzle generate` fails here, in the free suite, with no database and no cluster.
+ * Witnesses that the committed served files are laid out as grizzle lays them out, one served file,
+ * one served module and its declaration per configured login
+ * (`migrations/<schema>/served/<login>.json`, `<login>.js` and `<login>.d.ts`, grizzle 5421d243),
+ * and none for another, and that the author login's `DbLayer` (`#pantry/db/layer.ts`) imports one
+ * of them: so a login added, renamed or removed in source without `grizzle generate` fails here, in
+ * the free suite, with no database and no cluster.
  *
  * That each committed file and module is the one `grizzle generate` writes from the schema and the
  * workloads in source is `grizzle check`'s to hold (it refuses an edited, missing or extra served
@@ -27,7 +28,7 @@ import { AuthorApp } from "#pantry/qti/logins.ts";
 
 /**
  * The package's `migrations` folder, which `grizzle.config.ts` names and grizzle lays out as
- * `<schema>/snapshot.json` beside `<schema>/served/<login>.json` and `<schema>/served/<login>.ts`.
+ * `<schema>/snapshot.json` beside `<schema>/served/<login>.json`, `<login>.js` and `<login>.d.ts`.
  */
 const migrationsDirectory = path.resolve(import.meta.dirname, "..", "..", "migrations");
 
@@ -43,11 +44,11 @@ const configured: readonly { readonly login: g.AnyLogin; readonly schema: string
 /**
  * The served module the author login's `DbLayer` imports, as the package's imports map names it.
  */
-const layerServed = "#migrations/qti/served/author_app.ts";
+const layerServed = "#migrations/qti/served/author_app.js";
 
 layer(NodeServices.layer)("the committed served files", (live) => {
   live.effect(
-    "holds a served file and a served module for each configured login, and none for another, as grizzle lays them out (<schema>/served/<login>.json and .ts): every folder named served under migrations/",
+    "holds a served file and a served module for each configured login, and none for another, as grizzle lays them out (<schema>/served/<login>.json, .js and .d.ts): every folder named served under migrations/",
     () =>
       Effect.gen(function* servedFiles() {
         const fs = yield* FileSystem.FileSystem;
@@ -61,10 +62,11 @@ layer(NodeServices.layer)("the committed served files", (live) => {
           multisetOf(
             configured.flatMap(({ login, schema }) => [
               path.join(schema, "served", `${login.name}.json`),
-              path.join(schema, "served", `${login.name}.ts`),
+              path.join(schema, "served", `${login.name}.js`),
+              path.join(schema, "served", `${login.name}.d.ts`),
             ]),
           ),
-          `the served files under ${migrationsDirectory} are not one file and one module per login of grizzle.config.ts: list a new login in \`configured\` here, or run \`pnpm exec grizzle generate\` in packages/pantry, which removes the files of a login the config no longer lists`,
+          `the served files under ${migrationsDirectory} are not one file, one module and one declaration per login of grizzle.config.ts: list a new login in \`configured\` here, or run \`pnpm exec grizzle generate\` in packages/pantry, which removes the files of a login the config no longer lists`,
         );
         assert.include(
           readFileSync(path.join(import.meta.dirname, "..", "db", "layer.ts"), "utf-8"),
@@ -72,7 +74,7 @@ layer(NodeServices.layer)("the committed served files", (live) => {
           "the author login's DbLayer imports the author login's served module",
         );
         assert.include(
-          configured.map(({ login, schema }) => `#migrations/${schema}/served/${login.name}.ts`),
+          configured.map(({ login, schema }) => `#migrations/${schema}/served/${login.name}.js`),
           layerServed,
           "the module the author login's DbLayer imports is one this witness holds to a configured login",
         );

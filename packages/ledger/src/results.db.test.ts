@@ -2586,33 +2586,24 @@ const essayEndingIn = (ending: Gen<readonly ControlMove[]>) =>
  * ending in two valid answers, or in a valid answer and then a save; and the draft's, the member
  * under validate-responses and max-attempts 1, a short save alone.
  */
-const controlsAims: readonly (readonly [ControlsSituation, Gen<ControlsCase>])[] = [
-  [
-    "an unlimited member answered again",
-    essayEndingIn((source) => [
-      { kind: "answer", ref: ESSAY_REF, words: source.draw(validWords) },
-      { kind: "answer", ref: ESSAY_REF, words: source.draw(validWords) },
-    ]),
-  ],
-  [
-    "the end submits an unlimited member saved since its last attempt",
-    essayEndingIn((source) => [
-      { kind: "answer", ref: ESSAY_REF, words: source.draw(validWords) },
-      { kind: "save", ref: ESSAY_REF, words: source.draw(int(1, controlWords.length)) },
-    ]),
-  ],
-  [
-    "the end submits an invalid save of a validated member, unvalidated",
-    controlsCaseOf((ref) =>
-      ref === DRAFT_REF
-        ? (source) => [
-            { kind: "present", ref },
-            { kind: "save", ref, words: source.draw(shortWords) },
-          ]
-        : runOf(ref),
-    ),
-  ],
-];
+const controlsAims = {
+  "an unlimited member answered again": essayEndingIn((source) => [
+    { kind: "answer", ref: ESSAY_REF, words: source.draw(validWords) },
+    { kind: "answer", ref: ESSAY_REF, words: source.draw(validWords) },
+  ]),
+  "the end submits an invalid save of a validated member, unvalidated": controlsCaseOf((ref) =>
+    ref === DRAFT_REF
+      ? (source) => [
+          { kind: "present", ref },
+          { kind: "save", ref, words: source.draw(shortWords) },
+        ]
+      : runOf(ref),
+  ),
+  "the end submits an unlimited member saved since its last attempt": essayEndingIn((source) => [
+    { kind: "answer", ref: ESSAY_REF, words: source.draw(validWords) },
+    { kind: "save", ref: ESSAY_REF, words: source.draw(int(1, controlWords.length)) },
+  ]),
+} as const;
 
 /**
  * What the controls test's item refs write of each member: whether its own control sets
@@ -9058,54 +9049,43 @@ const continuedFrom =
  * never back" alone only where the member on screen has its attempt, else "In turn" refuses it
  * too; so the aim answers the last member, staying, before it steps back.
  */
-const partsAims = [
-  [
-    "a forward jump inside a nonlinear first part",
-    continuedFrom(true, [
-      { at: 0, kind: "start" },
-      { at: 2, kind: "present" },
-    ]),
-  ],
-  [
-    "refused: Linear never back inside the second part",
-    continuedFrom(false, [
-      { at: 0, kind: "start" },
-      { kind: "answer", moveOn: true },
-      { kind: "answer", moveOn: true },
-      { kind: "answer", moveOn: true },
-      { kind: "answer", moveOn: true },
-      { kind: "answer", moveOn: false },
-      { at: 3, kind: "present" },
-    ]),
-  ],
-  [
-    "a part's last member skipped on into the next part: the skip its one attempt with no response",
+const partsAims = {
+  "a forward jump inside a nonlinear first part": continuedFrom(true, [
+    { at: 0, kind: "start" },
+    { at: 2, kind: "present" },
+  ]),
+  "a part's last member skipped on into the next part: the skip its one attempt with no response":
     continuedFrom(false, [
       { at: 0, kind: "start" },
       { kind: "answer", moveOn: true },
       { kind: "answer", moveOn: true },
       { kind: "skip", moveOn: true },
     ]),
-  ],
-  [
-    "into an ended part, refused by its law alone: a skip of its member on screen",
-    continuedFrom(false, [
+  "into an ended part, refused by its law alone: a skip of its member on screen": continuedFrom(
+    false,
+    [
       { at: 0, kind: "start" },
       { kind: "answer", moveOn: true },
       { kind: "finish", last: false },
       { kind: "skip", moveOn: false },
-    ]),
-  ],
-  [
-    "refused: Ended part never saved",
-    continuedFrom(false, [
-      { at: 0, kind: "start" },
-      { kind: "answer", moveOn: true },
-      { kind: "finish", last: false },
-      { at: 1, kind: "save" },
-    ]),
-  ],
-] as const;
+    ],
+  ),
+  "refused: Ended part never saved": continuedFrom(false, [
+    { at: 0, kind: "start" },
+    { kind: "answer", moveOn: true },
+    { kind: "finish", last: false },
+    { at: 1, kind: "save" },
+  ]),
+  "refused: Linear never back inside the second part": continuedFrom(false, [
+    { at: 0, kind: "start" },
+    { kind: "answer", moveOn: true },
+    { kind: "answer", moveOn: true },
+    { kind: "answer", moveOn: true },
+    { kind: "answer", moveOn: true },
+    { kind: "answer", moveOn: false },
+    { at: 3, kind: "present" },
+  ]),
+} as const;
 
 /**
  * A two-part test's member, by its item ref's identifier.

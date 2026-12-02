@@ -3,7 +3,7 @@ import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Effect, Layer } from "effect";
 import { installationConnection, primedConnection } from "#pantry/db/connection.ts";
 import { AuthorLogin } from "#pantry/db/served.ts";
-import login from "#migrations/qti/served/author_app.ts";
+import login from "#migrations/qti/served/author_app.js";
 
 /**
  * The most sessions the author application's pool holds: node-postgres's own default, since

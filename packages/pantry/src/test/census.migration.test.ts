@@ -3,9 +3,9 @@
  * nothing, then each folder a change of the live QTI database has added since, in the order grizzle
  * applies them (its repins and schema changes). Beside them stand the snapshot's two folders,
  * `served/` and `openapi/`: the author login's served workload (`#pantry/db/served.ts`), its file
- * and the typed module grizzle writes beside it, and its OpenAPI document, as `grizzle generate`
- * writes them. Its census, taken by `#pantry/test/census.ts`, meets fin.md §13's zero targets
- * except the validate files and constraint triggers. The test states no count of tables or
+ * the module grizzle writes beside it with its declaration, and its OpenAPI document, as `grizzle
+ * generate` writes them. Its census, taken by `#pantry/test/census.ts`, meets fin.md §13's zero
+ * targets except the validate files and constraint triggers. The test states no count of tables or
  * triggers, which are the schema's, not targets. It lands with the migration it reads, so it is a
  * file of its own: the census's parser and its targets are `census.test.ts`'s, which need no
  * migration.
@@ -56,8 +56,8 @@ describe("the committed migration", () => {
     ]);
     assertThat(
       served,
-      multisetOf(["author_app.json", "author_app.ts"]),
-      "the author login's served file and its typed module, the login of its name an application imports whole",
+      multisetOf(["author_app.json", "author_app.js", "author_app.d.ts"]),
+      "the author login's served file, its module and the module's declaration, the login of its name an application imports whole",
     );
     assertThat(openapi, multisetOf(["author_app.json"]), "the author login's one OpenAPI document");
     assert.deepStrictEqual(

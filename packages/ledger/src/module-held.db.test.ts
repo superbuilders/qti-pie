@@ -1133,13 +1133,10 @@ describe.skipIf(Option.isNone(lease))("Module held, on the lease's result databa
                   cases: drawnCases,
                   sense: notesOnly,
                 }),
-                draw: aimed<DrawnCase, Situation>(drawnCase, [
-                  [
-                    "accepted, its fallback waiting as its primary configuration states",
-                    waitingCase,
-                  ],
-                  ["refused, a PCI naming its module in neither form", namelessCase],
-                ]),
+                draw: aimed(drawnCase, {
+                  "accepted, its fallback waiting as its primary configuration states": waitingCase,
+                  "refused, a PCI naming its module in neither form": namelessCase,
+                }),
                 floor: Math.ceil(drawnCases / 4),
                 kept: [],
                 literal: (c) => JSON.stringify(c),

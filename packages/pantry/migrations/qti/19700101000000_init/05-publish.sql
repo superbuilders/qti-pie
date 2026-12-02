@@ -6932,7 +6932,7 @@ COMMENT ON INDEX "qti"."__node_ix_package_path_kind_parent_kind_element_4i3tlpu4
 
 COMMENT ON INDEX "qti"."__node_ix_package_path_nearest_kind_we2626dvsv" IS 'btree index Node(package, path, nearestKind)';
 
-COMMENT ON INDEX "qti"."__node_ix_package_path_parent_at_3js7ucei5d" IS 'btree index Node(package, path, parent, at)';
+COMMENT ON INDEX "qti"."__node_ix_package_path_parent_at_5h23thixde" IS 'btree index Node(package, path, parent, at), ("at"::numeric + (1::bigint)::numeric), ("at"::numeric) filtered beside it, not indexed: no byte bound fits the entry';
 
 COMMENT ON INDEX "qti"."__node_ix_package_path_parent_kind_elements_kind_ujqd6tsti2" IS 'btree index Node(package, path, parentKind, elements, kind)';
 
@@ -6976,6 +6976,14 @@ COMMENT ON INDEX "qti"."__variable_ref_ix_package_path_root_kind_merm4oeh73" IS 
 
 COMMENT ON INDEX "qti"."__canonical_0075_a_85_e_0_c_216_c_8_a_ix_package_z7esbodp5o" IS 'btree index __canonical_0075a85e0c216c8a(package, path, start)';
 
+COMMENT ON INDEX "qti"."__canonical_11_ff_42_f_3227979_f_3_ix_package_tkkzfrcncy" IS 'btree index __canonical_11ff42f3227979f3(package, assembly, ("pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.QTI_CONTEXT''::"pg_catalog"."text")::bigint)), (CASE WHEN "pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.QTI_CONTEXT''::"pg_catalog"."text")::bigint > 1073741819 THEN ''''::"pg_catalog"."text" ELSE "identifier" || ''.QTI_CONTEXT''::"pg_catalog"."text" END) filtered beside it, not indexed: no byte bound fits the entry';
+
+COMMENT ON INDEX "qti"."__canonical_11_ff_42_f_3227979_f_3_ix_package_tilwhvl36v" IS 'btree index __canonical_11ff42f3227979f3(package, assembly, ("pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.completionStatus''::"pg_catalog"."text")::bigint)), (CASE WHEN "pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.completionStatus''::"pg_catalog"."text")::bigint > 1073741819 THEN ''''::"pg_catalog"."text" ELSE "identifier" || ''.completionStatus''::"pg_catalog"."text" END) filtered beside it, not indexed: no byte bound fits the entry';
+
+COMMENT ON INDEX "qti"."__canonical_11_ff_42_f_3227979_f_3_ix_package_d2hictot3i" IS 'btree index __canonical_11ff42f3227979f3(package, assembly, ("pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.duration''::"pg_catalog"."text")::bigint)), (CASE WHEN "pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.duration''::"pg_catalog"."text")::bigint > 1073741819 THEN ''''::"pg_catalog"."text" ELSE "identifier" || ''.duration''::"pg_catalog"."text" END) filtered beside it, not indexed: no byte bound fits the entry';
+
+COMMENT ON INDEX "qti"."__canonical_11_ff_42_f_3227979_f_3_ix_package_5z26jalpbh" IS 'btree index __canonical_11ff42f3227979f3(package, assembly, ("pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.numAttempts''::"pg_catalog"."text")::bigint)), (CASE WHEN "pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.numAttempts''::"pg_catalog"."text")::bigint > 1073741819 THEN ''''::"pg_catalog"."text" ELSE "identifier" || ''.numAttempts''::"pg_catalog"."text" END) filtered beside it, not indexed: no byte bound fits the entry';
+
 COMMENT ON INDEX "qti"."__canonical_11_ff_42_f_3227979_f_3_ix_package_nn66vd2uqw" IS 'btree index __canonical_11ff42f3227979f3(package, assembly, path, start)';
 
 COMMENT ON INDEX "qti"."__canonical_13_ec_8_ffc_870_a_0376_ix_package_path_u7m62esx5r" IS 'btree index __canonical_13ec8ffc870a0376(package, path, identifier)';
@@ -7006,7 +7014,7 @@ COMMENT ON INDEX "qti"."__canonical_97_c_593_eb_05887200_ix_package_path_btznm3k
 
 COMMENT ON INDEX "qti"."__canonical_a_4_a_87_e_61_e_2_d_63_def_ix_package_ebee2o2o6o" IS 'btree index __canonical_a4a87e61e2d63def(package, assembly, path, start)';
 
-COMMENT ON INDEX "qti"."__canonical_afaafd_2988185590_ix_package_kind_k37bw3cg62" IS 'btree index __canonical_afaafd2988185590(package, kind, assembly)';
+COMMENT ON INDEX "qti"."__canonical_afaafd_2988185590_ix_package_kind_prsoe6y3cv" IS 'btree index __canonical_afaafd2988185590(package, kind, assembly, ("pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.duration''::"pg_catalog"."text")::bigint)), (CASE WHEN "pg_catalog"."octet_length"("identifier")::bigint + "pg_catalog"."octet_length"(''.duration''::"pg_catalog"."text")::bigint > 1073741819 THEN ''''::"pg_catalog"."text" ELSE "identifier" || ''.duration''::"pg_catalog"."text" END) filtered beside it, not indexed: no byte bound fits the entry';
 
 COMMENT ON INDEX "qti"."__canonical_b_4_cca_15_a_139_d_721_d_ix_assembly_c7jnqj5nrm" IS 'btree index __canonical_b4cca15a139d721d(assembly, package, namedKind, sourceKind)';
 
@@ -7135,6 +7143,8 @@ COMMENT ON INDEX "qti_views"."__canonical_5_ec_37_b_318_e_784418_ix_package_2k2z
 COMMENT ON INDEX "qti_views"."__canonical_5_ec_37_b_318_e_784418_ix_package_fumtfssyli" IS 'btree index __canonical_5ec37b318e784418(package, attribute)';
 
 COMMENT ON INDEX "qti_views"."__canonical_671_a_6136603_a_60_d_2_ix_assembly_l5n3tklgtd" IS 'btree index __canonical_671a6136603a60d2(assembly, package, path)';
+
+COMMENT ON INDEX "qti_views"."__canonical_bccf_100_d_8_b_19607_c_ix_package_ajytqjqauf" IS 'btree index __canonical_bccf100d8b19607c(package, assembly, ("pg_catalog"."octet_length"("scope_name")::bigint + "pg_catalog"."octet_length"(''.''::"pg_catalog"."text")::bigint + "pg_catalog"."octet_length"("variable")::bigint)), (CASE WHEN "pg_catalog"."octet_length"("scope_name")::bigint + "pg_catalog"."octet_length"(''.''::"pg_catalog"."text")::bigint + "pg_catalog"."octet_length"("variable")::bigint > 1073741819 THEN ''''::"pg_catalog"."text" ELSE "scope_name" || ''.''::"pg_catalog"."text" || "variable" END) filtered beside it, not indexed: no byte bound fits the entry';
 
 COMMENT ON INDEX "qti_views"."__canonical_bccf_100_d_8_b_19607_c_ix_package_l7fxbsnyab" IS 'btree index __canonical_bccf100d8b19607c(package, assembly, instance, start)';
 
