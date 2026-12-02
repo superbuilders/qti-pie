@@ -68,7 +68,6 @@ export const writtenRelations = {
   InteractionAttribute: { name: "InteractionAttribute" },
   ItemRefDocument: { name: "ItemRefDocument" },
   ItemRefHref: { name: "ItemRefHref" },
-  LabelUse: { name: "LabelUse" },
   Literal: { name: "Literal" },
   LiteralTyped: { name: "LiteralTyped" },
   Media: { name: "Media" },

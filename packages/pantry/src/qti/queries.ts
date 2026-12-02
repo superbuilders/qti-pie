@@ -111,6 +111,7 @@ import { noLanguage, objectKinds, usageValueKind } from "#pantry/vocab/terms/met
 import { declared } from "#pantry/qti/law-entries.ts";
 import { Expression, processingRelations } from "#pantry/qti/overlay-queries/processing.ts";
 import { countRelations, leastCounts } from "#pantry/qti/overlay-queries/counts.ts";
+import { labelLawsByName, labelRelations } from "#pantry/qti/overlay-queries/labels.ts";
 import {
   mathmlAlignLawsByName,
   mathmlAlignRelations,
@@ -2025,6 +2026,7 @@ export const queryRelations = [
   ...contentReferenceRelations,
   ...processingRelations,
   ...countRelations,
+  ...labelRelations,
   BankMember,
   ChoiceOrHottext,
   ChoiceSpaceName,
@@ -2083,6 +2085,7 @@ export const queryLawsByName = [
   siteLawsByName,
   bindingLawsByName,
   contentReferenceLawsByName,
+  labelLawsByName,
   ...overlayQueryLawsByName,
 ] as const;
 
@@ -2112,6 +2115,7 @@ type QueryStatement =
   | StatementOf<typeof siteLawsByName>
   | StatementOf<typeof bindingLawsByName>
   | StatementOf<typeof contentReferenceLawsByName>
+  | StatementOf<typeof labelLawsByName>
   | (typeof overlayQueryLaws)[number];
 
 /**
@@ -2131,5 +2135,6 @@ export const queryLaws: readonly QueryStatement[] = [
   ...Object.values(siteLawsByName).flat(),
   ...Object.values(bindingLawsByName).flat(),
   ...Object.values(contentReferenceLawsByName).flat(),
+  ...Object.values(labelLawsByName).flat(),
   ...overlayQueryLaws,
 ];

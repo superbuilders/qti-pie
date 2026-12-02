@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased: the database derives each label that asks for its tool, and the importer writes no LabelUse row
+
+- `LabelUse` is derived (`qti/overlay-queries/labels.ts`): each `label` of a kind `toolLabelKinds` names, beside its
+  document's root kind. "Label tools"'s containments of an item's labels in its root's `tool-name` and `tool-version`
+  move, unchanged, to the query level; the keys of those two stay in `qti/identity.ts`.
+- The import writes no `LabelUse` row. Removed: "Label tools"'s containments of the labels in `LabelUse`, back, and of
+  `LabelUse`'s root kind in `Document`, each held by construction.
+
 ## Unreleased: every identifier a derived relation keys is held to Key text bound, and the database derives each stimulus ref
 
 - A derived relation that keys an identifier casts it by `keyedIdentifier`, whose other arm, the empty text, must never

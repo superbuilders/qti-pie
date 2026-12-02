@@ -74,10 +74,11 @@
  *   `#pantry/qti/names.ts`), its nearest `speak`, walked up the tree from the elements those
  *   attributes stand on (`ssmlScope`), so no row holds it.
  * - **Label tools** (rule `label-tool`): an item that labels an element of its content names the tool
- *   that labelled it, by both `tool-name` and `tool-version` on its root ({@link LabelUse}), where
- *   the element's `label` characteristic says so, as BasePromptInteraction's, the BaseSequence
- *   family's, ItemBody's and the item root's own do ({@link toolLabelKinds}; QTI 3.0.1's §4.1.3,
- *   spec reading `label-tool`), and an `ItemFileInfo`'s or a printed variable's does not.
+ *   that labelled it, by both `tool-name` and `tool-version` on its root (`LabelUse`,
+ *   `#pantry/qti/overlay-queries/labels.ts`), where the element's `label` characteristic says so,
+ *   as BasePromptInteraction's, the BaseSequence family's, ItemBody's and the item root's own do
+ *   (`toolLabelKinds`; QTI 3.0.1's §4.1.3, spec reading `label-tool`), and an `ItemFileInfo`'s or a
+ *   printed variable's does not.
  *
  * **Language equality.** A language is the one a tag names: `xml:lang` is compared by its value,
  * `Attribute`'s `value`, its lexical form normalized in its domain's class (`LangValue` of
@@ -115,13 +116,7 @@
  * @see {@link https://www.rfc-editor.org/rfc/rfc5646#section-2.1.1 | RFC 5646, §2.1.1 Formatting of Language Tags}
  */
 import * as g from "@bjornpagen/grizzle";
-import {
-  NodeKind,
-  TextDomain,
-  ValueIdentity,
-  natural,
-  toolLabelKinds,
-} from "#pantry/grammar/install.ts";
+import { NodeKind, TextDomain, ValueIdentity, natural } from "#pantry/grammar/install.ts";
 import { Attribute, attributesOf, identityIn, namedOn } from "#pantry/qti/attributes.ts";
 import { Document } from "#pantry/qti/chardata.ts";
 import { EntryPath, matchedText, PackageName } from "#pantry/qti/limits.ts";
@@ -159,25 +154,6 @@ export const DocumentId = g.law(
       owner: natural,
       package: PackageName,
       path: EntryPath,
-      start: natural,
-    },
-    ["package", "path", "start"],
-  ),
-);
-
-/**
- * One `label` on an element of a document that asks for its tool, keyed by the element ({@link
- * labelAttributes}, spec reading `label-tool`), with its document's root kind, which says whether
- * Label tools binds it.
- */
-export const LabelUse = g.law(
-  entryOf("Label tools"),
-  g.relation(
-    "LabelUse",
-    {
-      package: PackageName,
-      path: EntryPath,
-      rootKind: g.closedId(NodeKind),
       start: natural,
     },
     ["package", "path", "start"],
@@ -267,7 +243,7 @@ const placedIdFamily = g.counted(
 /**
  * Every relation this module declares, in one list, as `schema.ts` composes them.
  */
-export const identityRelations = [DocumentId, LabelUse, PlacedId, ShareFragment] as const;
+export const identityRelations = [DocumentId, PlacedId, ShareFragment] as const;
 
 /**
  * An `Attribute` row as a selection reads it.
@@ -352,30 +328,14 @@ const admittedIds = g.select(DocumentId, (d) => d.admitted);
 const unadmittedIds = g.select(DocumentId, (d) => d.not(d.admitted));
 
 /**
- * Every `label` that asks for its tool, the source of {@link LabelUse} (spec reading `label-tool`):
- * one of the kinds whose declared type takes its `label` from a characteristic that states the
- * sentence ({@link toolLabelKinds}), the item root's own among them: QTI 3.0.1's §4.1.3 says of the
- * item's `label` "If an item uses labels then values for the associated toolName and toolVersion
- * attributes must also be provided". An `ItemFileInfo`'s label (`qti-digital-material`,
- * `qti-calculator-info`, §5.80.2) and a printed variable's (§7.30.4) are text for a reader, and ask
- * for no tool.
- */
-const labelAttributes = attributesOf("label", toolLabelKinds);
-
-/**
  * An item root's `tool-name`, one per item document.
  */
-const toolNames = attributesOf("tool-name", [itemKind]);
+export const toolNames = attributesOf("tool-name", [itemKind]);
 
 /**
  * An item root's `tool-version`, one per item document.
  */
-const toolVersions = attributesOf("tool-version", [itemKind]);
-
-/**
- * The labels Label tools binds: those in a document whose root is an item's.
- */
-const itemLabels = g.select(LabelUse, (l) => l.eq(l.rootKind, itemKind));
+export const toolVersions = attributesOf("tool-version", [itemKind]);
 
 /**
  * Every statement over the identity overlays, each `check` named by its oracle law:
@@ -443,22 +403,8 @@ export const identityLawsByName = {
     g.check("E1_derived", ShareFragment, (t) => t.eq(t.idDigest, g.Crypto.sha256(t.id))),
   ]),
   "Label tools": declared("Label tools", [
-    g.contained(
-      g.on(labelAttributes, "package", "path", "start"),
-      g.on(LabelUse, "package", "path", "start"),
-    ),
-    g.contained(
-      g.on(LabelUse, "package", "path", "start"),
-      g.on(labelAttributes, "package", "path", "start"),
-    ),
-    g.contained(
-      g.on(LabelUse, "package", "path", "rootKind"),
-      g.on(Document, "package", "path", "rootKind"),
-    ),
     g.key(g.on(toolNames, "package", "path")),
     g.key(g.on(toolVersions, "package", "path")),
-    g.contained(g.on(itemLabels, "package", "path"), g.on(toolNames, "package", "path")),
-    g.contained(g.on(itemLabels, "package", "path"), g.on(toolVersions, "package", "path")),
   ]),
 } as const;
 

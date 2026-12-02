@@ -18,13 +18,7 @@
 import type * as g from "@bjornpagen/grizzle";
 import { Option } from "effect";
 import { collapse } from "#pantry/grammar/domains.ts";
-import {
-  attributeRows,
-  grammar,
-  TextDomain,
-  toolLabelKinds,
-  ValueIdentity,
-} from "#pantry/grammar/install.ts";
+import { attributeRows, grammar, TextDomain, ValueIdentity } from "#pantry/grammar/install.ts";
 import { keyTextOf, textDigestOf } from "#pantry/import/key-text.ts";
 import { attributeValueOf } from "#pantry/import/names.ts";
 import { stringValuesOf } from "#pantry/import/overlays/string-values.ts";
@@ -34,7 +28,7 @@ import type { DocumentPlace } from "#pantry/import/write.ts";
 import type { Place } from "#pantry/qti/schema.ts";
 import type { Composed } from "#pantry/model/composed.ts";
 import type { AttributeRow, FlatRows, NodeRow } from "#pantry/model/xdm.ts";
-import type { DocumentId, LabelUse, PlacedId, ShareFragment } from "#pantry/qti/identity.ts";
+import type { DocumentId, PlacedId, ShareFragment } from "#pantry/qti/identity.ts";
 import { idSpaceAttributes } from "#pantry/vocab/terms/identity.ts";
 import type { InstanceMember, InstanceRoot } from "#pantry/import/overlays/tests.ts";
 
@@ -53,7 +47,6 @@ export type IdentityIds = Pick<DocumentPlace, "assembled" | "package" | "path">;
  */
 export interface IdentityRows {
   readonly DocumentId: ReadonlyMap<string, g.Addition<typeof DocumentId>>;
-  readonly LabelUse: ReadonlyMap<string, g.Addition<typeof LabelUse>>;
   readonly ShareFragment: ReadonlyMap<string, g.Addition<typeof ShareFragment>>;
 }
 
@@ -110,12 +103,6 @@ const textIdentityAt: ReadonlyMap<string, string> = new Map(
     ),
   ),
 );
-
-/**
- * The kinds whose `label` is a `LabelUse`, as `#pantry/qti/identity.ts` selects them: those whose
- * label characteristic asks for its tool (spec reading `label-tool`).
- */
-const toolLabelled: ReadonlySet<string> = new Set(toolLabelKinds);
 
 /**
  * The kind of a MathML `share`, whose `src` of the form `#id` is a {@link ShareFragment}.
@@ -188,7 +175,6 @@ interface Tree {
    */
   readonly nodeAt: (start: bigint) => NodeRow<Composed>;
   readonly place: Place;
-  readonly rootKind: g.Addition<typeof LabelUse>["rootKind"];
   readonly rows: FlatRows<Composed>;
   readonly stringValueOf: (start: bigint) => string;
 }
@@ -235,33 +221,27 @@ const documentIdOf = (
 });
 
 /**
- * Build the rows a document's attributes give: each attribute ID's `DocumentId`, and the `LabelUse`
- * of each `label` that asks for its tool. An element's ID-typed attributes give it one row; XML
- * Schema gives it no second, which "DocumentId key"'s key over the ID-typed attributes' element
- * refuses.
+ * Build the rows a document's attributes give: each attribute ID's `DocumentId`. An element's
+ * ID-typed attributes give it one row; XML Schema gives it no second, which "DocumentId key"'s key
+ * over the ID-typed attributes' element refuses.
  *
  * @param tree - The document's tree.
  * @returns The rows, each by its key text.
  */
-const attributeRowsOf = (tree: Tree): Pick<IdentityRows, "DocumentId" | "LabelUse"> => {
-  const { place, rootKind } = tree;
+const attributeRowsOf = (tree: Tree): Pick<IdentityRows, "DocumentId"> => {
+  const { place } = tree;
   const documentIds = new Map<string, g.Addition<typeof DocumentId>>();
-  const labels = new Map<string, g.Addition<typeof LabelUse>>();
 
   for (const attribute of tree.rows.attributes) {
     const element = tree.nodeAt(attribute.start);
-    const { name, start } = attribute;
+    const { start } = attribute;
     const at = keyTextOf(place.package, place.path, start);
     if (holdsId(attribute, element)) {
       documentIds.set(at, documentIdOf(tree, element, start));
     }
-
-    if (name === "label" && toolLabelled.has(element.kind)) {
-      labels.set(at, { ...place, rootKind, start });
-    }
   }
 
-  return { DocumentId: documentIds, LabelUse: labels };
+  return { DocumentId: documentIds };
 };
 
 /**
@@ -375,7 +355,6 @@ export const rowsOf = (view: DocumentView, ids: IdentityIds): IdentityRows => {
     attributes: view.attributes,
     nodeAt: nodesOf(rows, ids.path),
     place,
-    rootKind: view.tree.root.kind,
     rows,
     stringValueOf: stringValueAt(rows),
   };
