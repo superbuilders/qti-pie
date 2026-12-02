@@ -22,12 +22,13 @@
  * `(package, assembly, declaration)`, and names its element in the instance's document, `path`, at
  * `start`; the instance names its document, so a placed row's key holds no `path`.
  *
- * - {@link Interaction}: every interaction element, in every document, owning its choices'
- *   {@link ChoiceInteraction} rows as a counted family (C15), its gaps those of them whose node is
- *   a gap, which "Binding cardinality" reads through a query (spec reading
- *   `gap-match-cardinality`). A stimulus body holds interactions too (information model §5.137,
- *   StimulusBody: "The stimulus body contains the text, graphics, media objects and interactions"),
- *   so the item-only laws read {@link BoundVariable}.
+ * - {@link Interaction}: every interaction element, in every document, whose choices are those whose
+ *   nearest interaction it is (`ChoiceInteraction`, a query,
+ *   `#pantry/qti/overlay-queries/interaction.ts`), its gaps those of them whose node is a gap,
+ *   which "Binding cardinality" reads through a query (spec reading `gap-match-cardinality`). A
+ *   stimulus body holds interactions too (information model §5.137, StimulusBody: "The stimulus
+ *   body contains the text, graphics, media objects and interactions"), so the item-only laws read
+ *   {@link BoundVariable}.
  * - An interaction's binding: its read `response-identifier` (`InteractionAttribute`), its optional
  *   part, which only an interaction that writes one has, and AL3 refuses one that writes none.
  * - {@link PciModuleForm}: each form in which a portable custom interaction names its module, its
@@ -46,12 +47,12 @@
  *   whose string identifier is its response identifier, the old `string-identifier-distinct`,
  *   breaks that key.
  * - {@link Choice}: every choice, with its identifier distinct among its document's choices of its
- *   kind, and its {@link ChoiceInteraction}, its nearest interaction (N8) (§5.132.1 and the other
- *   choice classes': "This identifier must not be used by any other choice or item variable"; spec
- *   reading `choice-identifier-scope`: the item is the scope, as §7.16 reads an identifier, "a
- *   logical reference to another object in the item, such as an itemVariable or choice"). Across
- *   the classes, a key over the query `ChoiceOrHottext` (`#pantry/qti/queries.ts`) holds it
- *   distinct among every choice and hottext of its document.
+ *   kind, and its nearest interaction (N8, `ChoiceInteraction`) (§5.132.1 and the other choice
+ *   classes': "This identifier must not be used by any other choice or item variable"; spec reading
+ *   `choice-identifier-scope`: the item is the scope, as §7.16 reads an identifier, "a logical
+ *   reference to another object in the item, such as an itemVariable or choice"). Across the
+ *   classes, a key over the query `ChoiceOrHottext` (`#pantry/qti/queries.ts`) holds it distinct
+ *   among every choice and hottext of its document.
  * - {@link Hottext}: every hottext, its nearest interaction's kind, so a hottext interaction's
  *   hottexts are its choices; elsewhere a hottext is valid and owned by none (reading
  *   `gap-and-hottext-placement`). Its identifier is distinct among its document's hottexts
@@ -299,19 +300,16 @@ export const InteractionAttribute = g.law(
 );
 
 /**
- * An interaction element, in any document, keyed by its place: its count of
- * {@link ChoiceInteraction} rows, the choices whose nearest interaction it is, which the family
- * draws, and its count of {@link PciModuleForm} rows, the forms of a portable custom interaction's
- * module, which the second family draws. Every interaction has one, whether or not it
- * writes a `response-identifier`, so its choices' family always has its owner and a missing
- * response identifier is AL3's alone.
+ * An interaction element, in any document, keyed by its place: its count of {@link PciModuleForm}
+ * rows, the forms of a portable custom interaction's module, which the second family draws. Every
+ * interaction has one, whether or not it writes a `response-identifier`, so its choices' family
+ * always has its owner and a missing response identifier is AL3's alone.
  */
 export const Interaction = g.law(
   entryOf("E1 derived"),
   g.relation(
     "Interaction",
     {
-      choices: g.drawn(natural),
       moduleForms: g.drawn(natural),
       package: PackageName,
       path: EntryPath,
@@ -479,8 +477,8 @@ const placedBindingFamily = g.counted(
 /**
  * A choice, keyed by its place: its identifier collapsed, and its kind, its node's ("E1 derived"
  * holds it there), stated beside the identifier so "Choice identifier key" keys a document's
- * choices of one kind by the table itself. Its nearest interaction is its
- * {@link ChoiceInteraction}'s, the node's nearest, which the laws read through `Node`
+ * choices of one kind by the table itself. Its nearest interaction is the node's under its
+ * document's context, which the laws read through the query `ChoiceInteraction`
  * (`#pantry/qti/overlay-queries/interaction.ts`). It owns no sequence (C15).
  */
 export const Choice = g.law(
@@ -496,42 +494,6 @@ export const Choice = g.law(
     },
     ["package", "path", "start"],
   ),
-);
-
-/**
- * A choice's interaction, keyed by the choice's place: its nearest interaction (N8), the
- * {@link Interaction} that counts it, at `(package, interactionPath, interaction)`. Only a choice an
- * interaction encloses, in its own document or through the include that places its fragment, has a
- * row; every choice must ("N8 nearest"), and a gap that no gap-match encloses breaks N6 first. It
- * owns no sequence (C15).
- *
- * `interaction` is the choice's `nearest`, a position; `interactionPath` is the document it is a
- * position in: the choice's own `path` where an interaction of its document encloses it, else its
- * document's context (`Document.contextPath` and `contextNearest`), the interaction its fragment's
- * include stands in (spec reading `fragment-placement`).
- */
-export const ChoiceInteraction = g.law(
-  entryOf("E1 derived"),
-  g.relation(
-    "ChoiceInteraction",
-    {
-      interaction: natural,
-      interactionPath: EntryPath,
-      package: PackageName,
-      path: EntryPath,
-      start: natural,
-    },
-    ["package", "path", "start"],
-  ),
-);
-
-/**
- * Each interaction's choices, counted by `Interaction.choices` (C15): a flat row whose group,
- * `interaction`, names its owner.
- */
-const choiceFamily = g.counted(
-  g.on(ChoiceInteraction, "package", "interactionPath", "interaction"),
-  g.fin(Interaction, "choices"),
 );
 
 /**
@@ -1049,7 +1011,6 @@ export const interactionRelations = [
   BindingName,
   BoundVariable,
   Choice,
-  ChoiceInteraction,
   ContextRef,
   CountBound,
   FeedbackRef,
@@ -1437,15 +1398,6 @@ const contentReferenceLaws = ({ check: rule, names, own, placed }: ContentRefere
 export const feedbackCardinalities = ["single", "multiple"] as const;
 
 /**
- * A document's context interaction (spec reading `fragment-placement`): the document, then the
- * document and position its context's nearest interaction stands at, `Document.contextPath` and
- * `contextNearest`. A choice's or a hottext's nearest is a position in its own document, or, where
- * no interaction of its document encloses it, its document's context's: so a row that names its
- * nearest in another document names its document's context.
- */
-const onContext = g.on(Document, "package", "path", "contextPath", "contextNearest");
-
-/**
  * Every statement over the O3 overlays, each `check` named by its oracle law. A law that reads an
  * overlay's node's kind, parent or nearest interaction is a rule over a query
  * (`#pantry/qti/overlay-queries/interaction.ts`), named alike:
@@ -1480,18 +1432,16 @@ const onContext = g.on(Document, "package", "path", "contextPath", "contextNeare
  *   an interaction inside feedback is in an adaptive item, reads the flags an interaction stands
  *   under, its document's context's among them, so it is a rule over a query
  *   (`#pantry/qti/overlay-queries/interaction.ts`).
- * - **choices:** each choice's {@link ChoiceInteraction}, which every choice has ("N8 nearest"), its
- *   interaction the choice's nearest, in its own document or its document's context
- *   (`Document.contextPath` and `contextNearest`, spec reading `fragment-placement`), the counted
- *   family under `Interaction`, a gap's among them; its identifier distinct among its document's
- *   choices of its kind; each hottext's identifier distinct among its document's hottexts (reading
- *   `choice-identifier-scope`); and in place (spec reading `fragment-placement`), under each
- *   instance of each assembly, as many {@link PlacedChoice} and {@link PlacedHottext} rows as its
- *   document has choices and hottexts, each its document's, their identifiers distinct over the
- *   assembly. Across the classes, "Choice identifier key" holds a "choice"'s name to no other
- *   choice or hottext, in the document and over its assembly, and "Choice not variable" each to no
- *   variable of its document, both rules over queries (`#pantry/qti/queries.ts`, reading
- *   `choice-identifier-scope`).
+ * - **choices:** each choice's interaction, its nearest in its own document or its document's
+ *   context, which every choice has ("N8 nearest", over the query `ChoiceInteraction`); its
+ *   identifier distinct among its document's choices of its kind; each hottext's identifier
+ *   distinct among its document's hottexts (reading `choice-identifier-scope`); and in place (spec
+ *   reading `fragment-placement`), under each instance of each assembly, as many
+ *   {@link PlacedChoice} and {@link PlacedHottext} rows as its document has choices and hottexts,
+ *   each its document's, their identifiers distinct over the assembly. Across the classes, "Choice
+ *   identifier key" holds a "choice"'s name to no other choice or hottext, in the document and over
+ *   its assembly, and "Choice not variable" each to no variable of its document, both rules over
+ *   queries (`#pantry/qti/queries.ts`, reading `choice-identifier-scope`).
  * - **the default hotspot** (reading `default-hotspot`): each hotspot's read shape, which
  *   `default_hotspot_last_slot` and `Graphic_gap_match_default_hotspot` read beside its node's rank
  *   and its parent's count, rules over a query.
@@ -1870,23 +1820,6 @@ export const interactionLawsByName = {
       g.on(FragmentContextRef, "package", "assembly", "instance", "path", "assemblyKind"),
       g.on(FragmentScope, "package", "assembly", "instance", "document", "assemblyKind"),
     ),
-  ]),
-  "N8 nearest": declared("N8 nearest", [
-    g.contained(
-      g.on(Choice, "package", "path", "start"),
-      g.on(ChoiceInteraction, "package", "path", "start"),
-    ),
-    g.contained(
-      g.on(
-        g.select(ChoiceInteraction, (c) => c.ne(c.interactionPath, c.path)),
-        "package",
-        "path",
-        "interactionPath",
-        "interaction",
-      ),
-      onContext,
-    ),
-    choiceFamily,
   ]),
 } as const;
 

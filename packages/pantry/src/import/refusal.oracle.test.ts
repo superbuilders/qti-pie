@@ -537,7 +537,6 @@ const axisLabels = [
   "Attribute predecessor and last",
   "OpenAttribute owner",
   "Namespace",
-  "Choice",
 ] as const;
 
 /**
@@ -626,11 +625,6 @@ const plannedAxes = nonEmpty("the planned axes", [
     "Namespace",
     "reachability",
     statedNamed("Namespace family", containedFrom("Namespace", "package", "path", "start")),
-  ),
-  plannedAxis(
-    "Choice",
-    "owner-copy",
-    statedNamed("N8 nearest", familyOver("Interaction", "choices")),
   ),
 ]);
 

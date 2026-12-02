@@ -40,7 +40,6 @@ export const writtenRelations = {
   BoundVariable: { name: "BoundVariable" },
   CandidatePath: { name: "CandidatePath" },
   Choice: { name: "Choice" },
-  ChoiceInteraction: { name: "ChoiceInteraction" },
   CnPartText: { name: "CnPartText" },
   Comment: { name: "Comment" },
   ContextRef: { name: "ContextRef" },

@@ -60,8 +60,6 @@ CREATE INDEX "__interaction_attribute_ix_package_path_root_kind_tqpqhhqjmc" ON "
 
 CREATE INDEX "__label_use_ix_package_path_root_kind_gkglyfua6p" ON "qti"."label_use" USING btree ("package", "path", "root_kind");
 
-CREATE INDEX "__node_ix_package_nearest_kind_kind_te7fjbqd36" ON "qti"."node" USING btree ("package", "nearest_kind", "kind");
-
 CREATE INDEX "__node_ix_package_path_nearest_kind_we2626dvsv" ON "qti"."node" USING btree ("package", "path", "nearest_kind");
 
 CREATE INDEX "__node_ix_package_path_parent_kind_elements_kind_ujqd6tsti2" ON "qti"."node" USING btree ("package", "path", "parent_kind", "elements", "kind");
@@ -168,7 +166,7 @@ CREATE INDEX "__branch_resolution_ix_package_assembly_instance_lu6qdzh2z2" ON "q
 
 CREATE INDEX "__branch_resolution_ix_package_assembly_instance_hcemdtzx6n" ON "qti_queries"."__stored_dpc7bjrudi" USING btree ("package", "assembly", "instance", "target");
 
-CREATE INDEX "__choice_node_ix_package_nearest_path_start_fiwliskkqw" ON "qti_queries"."__stored_dpzaey6bmg" USING btree ("package", "nearest", "path", "start");
+CREATE INDEX "__choice_interaction_ix_package_path_start_6s6lbj54x4" ON "qti_queries"."__stored_vkno7sugut" USING btree ("package", "path", "start");
 
 CREATE INDEX "__expression_node_ix_package_path_parent_kind_46zxe65nql" ON "qti_queries"."__stored_zkszpeci7v" USING btree ("package", "path", "parent_kind");
 

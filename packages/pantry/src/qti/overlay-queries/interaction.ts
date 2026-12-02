@@ -16,10 +16,10 @@ import {
   Enters,
   interactionKinds,
   lastWhereRules,
+  natural,
   RecordBindingFit,
 } from "#pantry/grammar/install.ts";
 import { QtiBase } from "#pantry/qti/base.ts";
-import { Document } from "#pantry/qti/chardata.ts";
 import {
   anyTypeKinds,
   boundKinds,
@@ -27,7 +27,6 @@ import {
   cardinalityKinds,
   Choice,
   choiceCountKinds,
-  ChoiceInteraction,
   CountBound,
   defaultArea,
   feedbackKind,
@@ -223,24 +222,75 @@ const MostCountNode = g.derived(
 );
 
 /**
+ * Each choice beside its interaction, by the choice's place (N8): its nearest interaction under its
+ * document's context (`ContextNode`), the interaction itself in its own document or, where none of
+ * its document encloses it, the one its fragment's include stands in (`Document.contextNearest` and
+ * `contextPath`, spec reading `fragment-placement`), at `(package, interactionPath, interaction)`.
+ * A choice no interaction encloses has no row, and "N8 nearest" refuses it.
+ */
+const choiceInteractions = g.query(QtiViews).rule((r) => {
+  const { package: pkg, path, start } = g.v(Choice, "choice");
+  const { nearest, nearestKind, nearestPath } = g.v(ContextNode, "node");
+
+  return r
+    .match(Choice, { package: pkg, path, start })
+    .match(ContextNode, { nearest, nearestKind, nearestPath, package: pkg, path, start })
+    .where(r.in(nearestKind, interactionKinds))
+    .find({ interaction: nearest, interactionPath: nearestPath, package: pkg, path, start });
+});
+
+/**
+ * {@link choiceInteractions} as a relation of `Qti`, which every choice has ("N8 nearest").
+ */
+const ChoiceInteraction = g.derived("ChoiceInteraction", choiceInteractions);
+
+/**
+ * Each interaction's count of the choices it holds, by the interaction's place (C15): the choices
+ * whose interaction it is ({@link choiceInteractions}), 0 for an interaction that holds none.
+ */
+const choiceCounts = g
+  .query(QtiViews)
+  .rule((r) => {
+    const {
+      interaction,
+      interactionPath,
+      package: pkg,
+      path,
+      start,
+    } = g.v(choiceInteractions, "choice");
+
+    return r
+      .match(choiceInteractions, { interaction, interactionPath, package: pkg, path, start })
+      .find({ choices: r.count(), package: pkg, path: interactionPath, start: interaction });
+  })
+  .rule((r) => {
+    const { package: pkg, path, start } = g.v(Interaction, "interaction");
+
+    return r
+      .match(Interaction, { package: pkg, path, start })
+      .where(r.not(choiceInteractions, { interaction: start, interactionPath: path, package: pkg }))
+      .find({ choices: g.Type.literal(natural, 0n), package: pkg, path, start });
+  });
+
+/**
  * Each least count of an interaction whose choices bound its counts (`ChoiceCount`, reading
  * `order-min-choices`) beside the interaction's choices, by its place: its {@link LeastCount} row's
- * integer, whether its bound writes it, its node's kind, and its {@link Interaction}'s count of
- * choices.
+ * integer, whether its bound writes it, its node's kind, and its count of choices
+ * ({@link choiceCounts}).
  */
 const LeastChoiceBound = g.derived(
   "LeastChoiceBound",
-  g.query(QtiBase).rule((r) => {
+  g.query(QtiViews).rule((r) => {
     const { leastValue, package: pkg, path, start } = g.v(LeastCount, "least");
     const { minWritten } = g.v(CountBound, "bound");
     const { kind } = g.v(Node, "node");
-    const { choices } = g.v(Interaction, "interaction");
+    const { choices } = g.v(choiceCounts, "counted");
 
     return r
       .match(LeastCount, { leastValue, package: pkg, path, start })
       .match(CountBound, { minWritten, package: pkg, path, start })
       .match(Node, { kind, package: pkg, path, start })
-      .match(Interaction, { choices, package: pkg, path, start })
+      .match(choiceCounts, { choices, package: pkg, path, start })
       .where(r.in(kind, choiceCountKinds))
       .find({ choices, kind, leastValue, minWritten, package: pkg, path, start });
   }),
@@ -252,17 +302,17 @@ const LeastChoiceBound = g.derived(
  */
 const MostChoiceBound = g.derived(
   "MostChoiceBound",
-  g.query(QtiBase).rule((r) => {
+  g.query(QtiViews).rule((r) => {
     const { mostValue, package: pkg, path, start } = g.v(MostCount, "most");
     const { minWritten } = g.v(CountBound, "bound");
     const { kind } = g.v(Node, "node");
-    const { choices } = g.v(Interaction, "interaction");
+    const { choices } = g.v(choiceCounts, "counted");
 
     return r
       .match(MostCount, { mostValue, package: pkg, path, start })
       .match(CountBound, { minWritten, package: pkg, path, start })
       .match(Node, { kind, package: pkg, path, start })
-      .match(Interaction, { choices, package: pkg, path, start })
+      .match(choiceCounts, { choices, package: pkg, path, start })
       .where(r.in(kind, choiceCountKinds))
       .find({ choices, kind, minWritten, mostValue, package: pkg, path, start });
   }),
@@ -515,7 +565,7 @@ const SingleResponseGap = g.derived(
   "SingleResponseGap",
   g.query(QtiViews).rule((r) => {
     const { identifier, package: pkg, path, start } = g.v(BoundVariable, "binding");
-    const { path: gapPath, start: gap } = g.v(ChoiceInteraction, "gap");
+    const { path: gapPath, start: gap } = g.v(choiceInteractions, "gap");
 
     return r
       .match(BoundVariable, {
@@ -533,7 +583,7 @@ const SingleResponseGap = g.derived(
         path,
       })
       .match(Node, { kind: gapMatchKind, package: pkg, path, start })
-      .match(ChoiceInteraction, {
+      .match(choiceInteractions, {
         interaction: start,
         interactionPath: path,
         package: pkg,
@@ -560,7 +610,7 @@ const PlacedSingleResponseGap = g.derived(
       path,
       start,
     } = g.v(PlacedBinding, "binding");
-    const { path: gapPath, start: gap } = g.v(ChoiceInteraction, "gap");
+    const { path: gapPath, start: gap } = g.v(choiceInteractions, "gap");
 
     return r
       .match(PlacedBinding, {
@@ -580,7 +630,7 @@ const PlacedSingleResponseGap = g.derived(
         path: assembly,
       })
       .match(Node, { kind: gapMatchKind, package: pkg, path, start })
-      .match(ChoiceInteraction, {
+      .match(choiceInteractions, {
         interaction: start,
         interactionPath: path,
         package: pkg,
@@ -1145,8 +1195,8 @@ export const interactionOverlayLawsByName = {
   ]),
   "N8 nearest": declared("N8 nearest", [
     g.contained(
-      g.on(ChoiceInteraction, "package", "path", "start", "interaction"),
-      g.on(ChoiceNode, "package", "path", "start", "nearest"),
+      g.on(Choice, "package", "path", "start"),
+      g.on(ChoiceInteraction, "package", "path", "start"),
     ),
     g.contained(
       g.on(
@@ -1157,16 +1207,6 @@ export const interactionOverlayLawsByName = {
         "nearestKind",
       ),
       g.on(InteractionNode, "package", "path", "start", "kind"),
-    ),
-    g.contained(
-      g.on(
-        g.select(HottextNode, (h) => h.ne(h.nearestPath, h.path)),
-        "package",
-        "path",
-        "nearestPath",
-        "nearest",
-      ),
-      g.on(Document, "package", "path", "contextPath", "contextNearest"),
     ),
   ]),
   "PCI module source": declared("PCI module source", [
@@ -1222,6 +1262,7 @@ export const interactionOverlayRelations = [
   BindingCardinalityNode,
   ChoiceNode,
   BoundRange,
+  ChoiceInteraction,
   CountBoundNode,
   HotspotNode,
   HottextNode,

@@ -45,7 +45,12 @@ import { searched } from "@bjornpagen/testing/vitest";
 import type * as g from "@bjornpagen/grizzle";
 import { Duration, Effect, Option } from "effect";
 import { Qti } from "#pantry/qti/schema.ts";
-import { BindingFit, grammar, RecordBindingFit } from "#pantry/grammar/install.ts";
+import {
+  BindingFit,
+  grammar,
+  interactionKinds,
+  RecordBindingFit,
+} from "#pantry/grammar/install.ts";
 import { readProgram } from "#pantry/import/program.ts";
 import { readEntries } from "#pantry/package/read.ts";
 import { anyTypeKinds } from "#pantry/qti/interactions.ts";
@@ -470,6 +475,24 @@ describe("a gap match interaction's gaps", () => {
              */
             const places = nodePlacesOf(program.inputs);
             const kindAt = (path: string, start: bigint) => places.get(placeKey(path, start))?.kind;
+            /**
+             * A node's nearest interaction in its own document (N8), read up its parents.
+             */
+            const nearestOf = (path: string, start: bigint): bigint | undefined => {
+              let at = places.get(placeKey(path, start));
+              for (
+                let up = at?.parent;
+                at !== undefined && up !== undefined && up !== at.start;
+                up = at?.parent
+              ) {
+                at = places.get(placeKey(path, up));
+                if (at !== undefined && interactionKinds.some((kind) => kind === at?.kind)) {
+                  return at.start;
+                }
+              }
+
+              return undefined;
+            };
             const rowsBreak = [...program.inputs.BoundVariable.values()]
               .filter(
                 (binding) =>
@@ -484,11 +507,11 @@ describe("a gap match interaction's gaps", () => {
                   kindAt(binding.path, binding.start) === "qti-gap-match-interaction",
               )
               .some((binding) => {
-                const gaps = [...program.inputs.ChoiceInteraction.values()].filter(
-                  (owned) =>
-                    owned.interactionPath === binding.path &&
-                    owned.interaction === binding.start &&
-                    kindAt(owned.path, owned.start) === "qti-gap",
+                const gaps = [...program.inputs.Choice.values()].filter(
+                  (choice) =>
+                    choice.path === binding.path &&
+                    kindAt(choice.path, choice.start) === "qti-gap" &&
+                    nearestOf(choice.path, choice.start) === binding.start,
                 );
                 const most = [...program.inputs.MostCount.values()].find(
                   (count) => count.path === binding.path && count.start === binding.start,

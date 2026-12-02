@@ -18,7 +18,7 @@ import type * as g from "@bjornpagen/grizzle";
 import { Array as Arr, Option } from "effect";
 import { booleanOf } from "#pantry/grammar/domains.ts";
 import { ChoiceBound, interactionKinds } from "#pantry/grammar/install.ts";
-import { attributeOf, foldAt, governorOf, nearestUnder } from "#pantry/import/fold.ts";
+import { attributeOf, governorOf } from "#pantry/import/fold.ts";
 import type { DocumentContext } from "#pantry/import/context.ts";
 import type { AttributeIndex, DocumentView, Folds } from "#pantry/import/fold.ts";
 import { attributeValueOf, namedBy, valueAt } from "#pantry/import/names.ts";
@@ -31,7 +31,6 @@ import type {
   BindingName,
   BoundVariable,
   Choice,
-  ChoiceInteraction,
   ContextRef,
   CountBound,
   FeedbackRef,
@@ -82,7 +81,6 @@ export interface InteractionRows {
   readonly BindingName: ReadonlyMap<string, g.Addition<typeof BindingName>>;
   readonly BoundVariable: ReadonlyMap<string, g.Addition<typeof BoundVariable>>;
   readonly Choice: ReadonlyMap<string, g.Addition<typeof Choice>>;
-  readonly ChoiceInteraction: ReadonlyMap<string, g.Addition<typeof ChoiceInteraction>>;
   readonly ContextRef: ReadonlyMap<string, g.Addition<typeof ContextRef>>;
   readonly CountBound: ReadonlyMap<string, g.Addition<typeof CountBound>>;
   readonly FeedbackRef: ReadonlyMap<string, g.Addition<typeof FeedbackRef>>;
@@ -427,40 +425,6 @@ const choicesOf = (context: Context) =>
   );
 
 /**
- * Build each choice's interaction: its nearest, where that is an interaction, in its own document
- * or, where the fold gives a `nearestPath`, the one its fragment is placed in. A choice no
- * interaction encloses has none, and "N8 nearest" refuses it; a gap among those breaks N6 first.
- *
- * @param context - The document.
- * @param choices - Its choices' rows.
- * @returns The rows, keyed by the choice's place.
- */
-const choiceInteractionsOf = (
-  context: Context,
-  choices: ReadonlyMap<string, g.Addition<typeof Choice>>,
-) =>
-  new Map(
-    [...choices].flatMap(([key, { package: pkg, path, start }]) => {
-      const nearest = nearestUnder(foldAt(context.folds, start), context.context, path);
-
-      return interactions.has(nearest.nearestKind)
-        ? [
-            [
-              key,
-              {
-                interaction: nearest.nearest,
-                interactionPath: nearest.nearestPath,
-                package: pkg,
-                path,
-                start,
-              } satisfies g.Addition<typeof ChoiceInteraction>,
-            ] as const,
-          ]
-        : [];
-    }),
-  );
-
-/**
  * Build each hottext's row: its identifier, where it names something.
  *
  * @param context - The document.
@@ -771,7 +735,6 @@ export const rowsOf = (view: DocumentView, ids: Place): InteractionRows => {
   const context = contextOf(view, place);
   const read = interactionAttributesOf(context);
   const choices = choicesOf(context);
-  const owned = choiceInteractionsOf(context, choices);
   const interactionRows = interactionsOf(context);
   const { bound, names } = bindingsOf(context);
   const hottexts = hottextsOf(context);
@@ -788,7 +751,6 @@ export const rowsOf = (view: DocumentView, ids: Place): InteractionRows => {
     BindingName: names,
     BoundVariable: bound,
     Choice: choices,
-    ChoiceInteraction: owned,
     ContextRef: contexts,
     CountBound: counts.bounds,
     FeedbackRef: feedbacks,

@@ -343,48 +343,6 @@ export const fixed: readonly Known[] = [
         "imsmanifest.xml",
         "xml",
         `<?xml version="1.0" encoding="UTF-8"?>
-<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="M"><metadata><schemaversion>3.0.1</schemaversion></metadata><resources><resource identifier="R" type="imsqti_item_xmlv3p0" href="item.xml"><file href="item.xml"/></resource></resources></manifest>`,
-      ],
-      [
-        "item.xml",
-        "xml",
-        `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="t" adaptive="false" time-dependent="false"><qti-item-body><p>a <qti-gap identifier="G1"/> b</p></qti-item-body></qti-assessment-item>`,
-      ],
-    ],
-    fix: "N8: the oracle states the choice law the schema does, every choice that writes its identifier in an interaction, its nearest (the information model's parents of each choice class, §5.55's gap, reading `gap-and-hottext-placement`), so a qti-gap outside every qti-gap-match-interaction breaks N8 beside N6 on both sides",
-    owner: "OL",
-    signature: {
-      kind: "import-only-law",
-      law: {
-        from: {
-          relation: "Choice",
-          selection: { conjuncts: [] },
-          terms: [
-            { field: "package", kind: "field" },
-            { field: "path", kind: "field" },
-            { field: "start", kind: "field" },
-          ],
-        },
-        kind: "contained",
-        to: {
-          relation: "ChoiceInteraction",
-          selection: { conjuncts: [] },
-          terms: [
-            { field: "package", kind: "field" },
-            { field: "path", kind: "field" },
-            { field: "start", kind: "field" },
-          ],
-        },
-      },
-    },
-  },
-  {
-    files: [
-      [
-        "imsmanifest.xml",
-        "xml",
-        `<?xml version="1.0" encoding="UTF-8"?>
 <manifest identifier="MANIFEST" xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1"><metadata><schemaversion>3.0.1</schemaversion></metadata><resources><resource type="imsqti_test_xmlv3p0" href="test.xml"/></resources></manifest>`,
       ],
       [
