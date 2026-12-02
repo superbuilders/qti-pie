@@ -27,11 +27,9 @@ import {
 import {
   builtInReferrers,
   builtInResponses,
-  Expression,
   mappedKinds,
   PlacedExpression,
   PlacedVariableRef,
-  Processing,
   anyKindStandIns,
   silentBases,
   VariableRef,
@@ -64,6 +62,7 @@ import { Instance } from "#pantry/qti/tests.ts";
 import { expressionKinds, ruleKindHandles } from "#pantry/vocab/terms/expression-types.ts";
 import { itemKind } from "#pantry/vocab/terms/tests.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
+import { Expression, Processing } from "#pantry/qti/overlay-queries/processing.ts";
 import { BoundVariable } from "#pantry/qti/overlay-queries/bindings.ts";
 
 /**

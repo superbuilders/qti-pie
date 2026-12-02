@@ -68,7 +68,9 @@ import {
   nonElementKinds,
   openElementClasses,
 } from "#pantry/grammar/install.ts";
+import { Language, RootLanguage } from "#pantry/qti/expression-types.ts";
 import { EntryPath, matchedText, PackageName } from "#pantry/qti/limits.ts";
+import { expressionKinds, ruleKindHandles } from "#pantry/vocab/terms/expression-types.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
 import { entryOf } from "#pantry/vocab/laws.ts";
 
@@ -109,6 +111,15 @@ export const Prefix = g.law(entryOf("XML production"), g.str.regex(prefixPattern
 export const EndCharacter = g.law(entryOf("E1 derived"), g.str.regex("^.?$", "su"));
 
 /**
+ * The kinds that pass their processing language to their children: every rule and every
+ * expression (`Node.language`).
+ */
+const languageCarriers: readonly (typeof NodeKind.handles)[number][] = [
+  ...ruleKindHandles,
+  ...expressionKinds,
+];
+
+/**
  * One node of a document: an element, a run of character data, a comment, an instruction, an entity
  * reference, the doctype or the document node itself.
  *
@@ -131,10 +142,12 @@ export const EndCharacter = g.law(entryOf("E1 derived"), g.str.regex("^.?$", "su
  *   `elements` and `elementChildren`; `countedChildren` and `barredChildren`; `charsWas`,
  *   `charsAfter` and `stringValue`; and `attrs`, the end of the attribute family's fold (AL2);
  * - **generated** by PostgreSQL: `ancestry` (`parentAncestry ∪ Enters(kind)`, the flags the node
- *   stands under within its document, the document node's none); `nearest` and `nearestKind` (N8:
- *   its parent and the parent's kind where the parent is an interaction, else its parent's own,
- *   within its document, the document node's itself, of kind `document`; where no interaction of
- *   its document encloses a node, its nearest is its document's context's, `Document`'s
+ *   stands under within its document, the document node's none); `language` (the processing
+ *   language a root opens, `RootLanguage`, else its parent's, `parentLanguage`, under a rule or an
+ *   expression, else `none`: what `Expression` and `Processing` read); `nearest` and `nearestKind`
+ *   (N8: its parent and the parent's kind where the parent is an interaction, else its parent's
+ *   own, within its document, the document node's itself, of kind `document`; where no interaction
+ *   of its document encloses a node, its nearest is its document's context's, `Document`'s
  *   `contextNearest`, which the query `ContextNode` reads, `#pantry/qti/names.ts`); and
  *   `charsWasDigest`, `charsAfterDigest` and `stringValueDigest`, the SHA-256 digests of the string
  *   value fold's running texts and end, which its axes carry in their places
@@ -175,6 +188,7 @@ export const Node = g.law(
       parentAncestry: g.accumulated(g.bit(Flag), g.Bit.of(Flag, [])),
       parentGovernor: g.accumulated(g.closedId(Governor), "document"),
       parentKind: g.accumulated(g.closedId(NodeKind), "document"),
+      parentLanguage: g.accumulated(g.closedId(Language), "none"),
       parentNearest: g.accumulated(natural, 0n),
       parentNearestKind: g.accumulated(g.closedId(NodeKind), "document"),
       parentParentKind: g.accumulated(g.closedId(NodeKind), "document"),
@@ -197,6 +211,21 @@ export const Node = g.law(
       charsWasDigest: g.law(
         entryOf("E1 derived"),
         g.generated(g.sha256, g.Crypto.sha256(n.charsWas)),
+      ),
+      language: g.law(
+        entryOf("E1 derived"),
+        g.generated(
+          g.closedId(Language),
+          g.Logic.cond(
+            RootLanguage.has(n.kind),
+            RootLanguage.at("language", n.kind),
+            g.Logic.cond(
+              n.in(n.parentKind, languageCarriers),
+              n.parentLanguage,
+              Language.handle("none"),
+            ),
+          ),
+        ),
       ),
       nearest: g.law(
         entryOf("N8 nearest"),
@@ -891,6 +920,7 @@ export const nodeLawsByName = {
         "parentKind",
         "parentGovernor",
         "parentAncestry",
+        "parentLanguage",
         "parentNearest",
         "parentNearestKind",
         "parentParentKind",
@@ -903,6 +933,7 @@ export const nodeLawsByName = {
         "kind",
         "governor",
         "ancestry",
+        "language",
         "nearest",
         "nearestKind",
         "parentKind",

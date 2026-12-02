@@ -23,15 +23,16 @@
  * placement is judged where it stands: two tests placing one section document, two items splicing
  * one rules fragment, an item and the template it locates.
  *
- * - **{@link Expression}**, one row per expression element, with the processing language it is
- *   written in, its document's fact. Its type is its {@link PlacedExpression}'s, one per placement
- *   of its document, typed with the expression-typing codes of `#pantry/qti/expression-types.ts`
- *   and with its type as one-bit sets. Its operands (C16) are the expressions whose node's parent
- *   is its node, each ranked by its node's element rank, 1 to n: the derived `OperandOf`, per
- *   placement, which every operand law reads (`#pantry/qti/overlay-queries/expression.ts`), so no
- *   row stores an operator's count or its operands' types.
- * - **{@link Processing}**, one row per rule and processing element, carries the processing language
- *   from its root down; each expression takes its parent's.
+ * - **`Expression`**, one row per expression element, with the processing language it is written in,
+ *   its node's `language`, derived (`#pantry/qti/overlay-queries/processing.ts`). Its type is its
+ *   {@link PlacedExpression}'s, one per placement of its document, typed with the expression-typing
+ *   codes of `#pantry/qti/expression-types.ts` and with its type as one-bit sets. Its operands
+ *   (C16) are the expressions whose node's parent is its node, each ranked by its node's element
+ *   rank, 1 to n: the derived `OperandOf`, per placement, which every operand law reads
+ *   (`#pantry/qti/overlay-queries/expression.ts`), so no row stores an operator's count or its
+ *   operands' types.
+ * - **`Processing`**, one row per rule and processing element, derived likewise: the language its
+ *   root opens, which every rule and expression below it carries (`Node.language`).
  * - **{@link VariableRef}**, one row per variable reference a processing element makes: the name its
  *   attribute spells and its element's language, its document's facts. Its resolution and its
  *   variable's type are its {@link PlacedVariableRef}'s, one per placement of its document, read in
@@ -84,6 +85,7 @@ import {
   ReferenceDeclaration,
   ReferenceResolution,
   ResultBase,
+  RootLanguage,
   ResultCardinality,
   TailCardinality,
   ValueBase,
@@ -97,10 +99,8 @@ import { EntryPath, LiteralText, PackageName, QtiIdentifier } from "#pantry/qti/
 import { Node } from "#pantry/qti/node.ts";
 import { spacePattern } from "#pantry/qti/token-list.ts";
 import {
-  expressionKinds,
   processingReferences,
   referenceDeclarations,
-  ruleKindHandles,
   valueBaseOf,
   valueCardinalityOf,
 } from "#pantry/vocab/terms/expression-types.ts";
@@ -113,26 +113,6 @@ import { entryOf } from "#pantry/vocab/laws.ts";
  * `src/import/refusal.ts`, which names its pattern law.
  */
 export const Affix = g.law(entryOf("E1 derived"), g.str.regex("^(?:[\\t\\n\\r ]*|\\{|\\})$"));
-
-/**
- * One expression element, keyed by its place: the processing language it is written in, the
- * host's, proved by its parent's row. Its kind, parent and parent's kind are its node's, which the
- * rules over the query `ExpressionNode` read (`#pantry/qti/overlay-queries/expression.ts`), and its
- * type is each placement's ({@link PlacedExpression}).
- */
-export const Expression = g.law(
-  entryOf("E1 derived"),
-  g.relation(
-    "Expression",
-    {
-      language: g.closedId(Language),
-      package: PackageName,
-      path: EntryPath,
-      start: natural,
-    },
-    ["package", "path", "start"],
-  ),
-);
 
 /**
  * One expression of a placed document under one placement (spec reading `fragment-placement`),
@@ -177,31 +157,11 @@ export const PlacedExpression = g.law(
 );
 
 /**
- * One rule or processing element, keyed by its place: the processing language it is written in,
- * which its root opens and every rule below it carries. Its kind, parent and parent's kind are its
- * node's, which the rules over the query `ProcessingNode` read
- * (`#pantry/qti/overlay-queries/expression.ts`).
- */
-export const Processing = g.law(
-  entryOf("E1 derived"),
-  g.relation(
-    "Processing",
-    {
-      language: g.closedId(Language),
-      package: PackageName,
-      path: EntryPath,
-      start: natural,
-    },
-    ["package", "path", "start"],
-  ),
-);
-
-/**
  * One variable reference a processing element makes, keyed by the element's place and the attribute
  * it makes it by (`VariableReference`'s rows over the processing kinds), and what it names, each
  * field the host's: `before`, `identifier` and `after`, the attribute's lexical form split around
  * the name it spells, the whitespace around a bare name or the braces around a braced one;
- * `language`, its element's ({@link Expression} row's for an expression, its {@link Processing}
+ * `language`, its element's (its `Expression` row's for an expression, its `Processing`
  * row's for a rule); and `rootKind`, its document's root's. Its element's kind and the attribute's
  * lexical form are the attribute's (C18), read beside it through the view `VariableRefNode`
  * (`#pantry/qti/names.ts`) by every law that reads them, and the rule over the view holds the form
@@ -584,32 +544,6 @@ export const builtInResponses = builtIns.filter(
 export const expressionLawsByName = {
   "E1 derived": declared("E1 derived", [
     g.contained(
-      g.on(
-        g.select(Node, (n) => n.in(n.kind, expressionKinds)),
-        "package",
-        "path",
-        "start",
-      ),
-      g.on(Expression, "package", "path", "start"),
-    ),
-    g.contained(
-      g.on(Expression, "package", "path", "start"),
-      g.on(Node, "package", "path", "start"),
-    ),
-    g.contained(
-      g.on(
-        g.select(Node, (n) => n.in(n.kind, ruleKindHandles)),
-        "package",
-        "path",
-        "start",
-      ),
-      g.on(Processing, "package", "path", "start"),
-    ),
-    g.contained(
-      g.on(Processing, "package", "path", "start"),
-      g.on(Node, "package", "path", "start"),
-    ),
-    g.contained(
       g.on(references, "package", "path", "start", "name"),
       g.on(VariableRef, "package", "path", "start", "attribute"),
     ),
@@ -680,18 +614,17 @@ export const expressionLaws = Object.values(expressionLawsByName).flat();
 export const expressionRelations = [
   ...placedRelations,
   BaseTypePattern,
-  Expression,
   Language,
   LeadCardinality,
   Literal,
   LiteralTyped,
   OperandBase,
-  Processing,
   ReferenceBase,
   ReferenceDeclaration,
   ReferenceResolution,
   ResultBase,
   ResultCardinality,
+  RootLanguage,
   TailCardinality,
   ValueBase,
   ValueBaseBit,

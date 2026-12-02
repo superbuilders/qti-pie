@@ -278,10 +278,18 @@ interface NodeFacts {
 /**
  * An expression's row beside its type under its document's own placement (`PlacedExpression`).
  */
-type TypedExpression = (ExpressionRows["Expression"] extends ReadonlyMap<string, infer R>
-  ? R
-  : never) &
-  Typed;
+type TypedExpression = ProcessingRow & Typed;
+
+/**
+ * An expression's or a rule's row as the database derives it (`Expression` and `Processing`,
+ * `#pantry/qti/overlay-queries/processing.ts`): its place and its node's processing language.
+ */
+interface ProcessingRow {
+  readonly language: string;
+  readonly package: string;
+  readonly path: string;
+  readonly start: bigint;
+}
 
 /**
  * A reference's row beside what it names under its document's own placement (`PlacedVariableRef`),
@@ -302,9 +310,10 @@ type TypedReference = (ExpressionRows["VariableRef"] extends ReadonlyMap<string,
  * (spec reading `fragment-placement`), and its declarations' attributes, which a reference resolves
  * its name against.
  */
-type Rows = Omit<ExpressionRows, "Expression" | "VariableRef"> & {
+type Rows = Omit<ExpressionRows, "VariableRef"> & {
   readonly attributes: ReadonlyMap<bigint, ReadonlyMap<string, string>>;
   readonly Expression: ReadonlyMap<string, TypedExpression>;
+  readonly Processing: ReadonlyMap<string, ProcessingRow>;
   readonly nodes: ReadonlyMap<bigint, NodeFacts>;
   readonly VariableRef: ReadonlyMap<string, TypedReference>;
 };
@@ -343,10 +352,42 @@ const rowsOfTree = (tree: XdmDocument<Composed>): Rows => {
     };
   };
 
+  /**
+   * Each node's processing language as `Node.language` generates it: a root's its own, a node's
+   * under a rule or an expression its parent's, and every other node's `none`.
+   */
+  const languageAt = new Map<bigint, string>();
+  for (const { kind, parent, start } of view.rows.nodes) {
+    const parentKind = kinds.get(parent) ?? kind;
+    languageAt.set(
+      start,
+      languages.get(kind) ??
+        (start !== 0n && (ruleSet.has(parentKind) || expressionSet.has(parentKind))
+          ? (languageAt.get(parent) ?? "none")
+          : "none"),
+    );
+  }
+
+  const processingRowOf = (start: bigint): readonly [string, ProcessingRow] => [
+    keyTextOf(place.package, place.path, start),
+    { language: languageAt.get(start) ?? "none", package: place.package, path: place.path, start },
+  ];
+
   return {
     ...own,
     Expression: new Map(
-      [...own.Expression].map(([key, row]) => [key, { ...row, ...typeAt(row.start) }] as const),
+      view.rows.nodes
+        .filter(({ kind }) => expressionSet.has(kind))
+        .map(({ start }) => {
+          const [key, row] = processingRowOf(start);
+
+          return [key, { ...row, ...typeAt(start) }] as const;
+        }),
+    ),
+    Processing: new Map(
+      view.rows.nodes
+        .filter(({ kind }) => ruleSet.has(kind))
+        .map(({ start }) => processingRowOf(start)),
     ),
     VariableRef: new Map(
       [...own.VariableRef].map(([key, row]) => {
@@ -479,25 +520,6 @@ const numericOf = (bits: ReadonlySet<string>): string => {
 };
 
 /**
- * The language an expression's parent hands it: a rule's or an expression's own, `none` from any
- * other parent.
- *
- * @param rows - The rows.
- * @param row - The expression's row.
- * @returns The language, if the parent's row holds one.
- */
-const languageFrom = (rows: Rows, row: Folded["row"]): string | undefined => {
-  const { parent, parentKind } = nodeAt(rows, row.start);
-  if (ruleSet.has(parentKind)) {
-    return rows.Processing.get(keyTextOf(row.package, row.path, parent))?.language;
-  }
-
-  return expressionSet.has(parentKind)
-    ? rows.Expression.get(keyTextOf(row.package, row.path, parent))?.language
-    : "none";
-};
-
-/**
  * `E1_derived`'s Delete arm over `OperandOf`: its later operands' one base type, `any` for none,
  * `unknown` for several, and their one cardinality, `unknown` for none or several.
  *
@@ -560,7 +582,7 @@ const expressionLawsOnHost: readonly (readonly [Law, (e: Folded, rows: Rows) => 
       (!oneBase.has(e.node.kind) || [...e.all].filter((base) => base !== "unknown").length <= 1) &&
       (!oneCardinality.has(e.node.kind) || e.allCardinalities.size <= 1),
   ],
-  ["E1_derived", (e, rows) => languageFrom(rows, e.row) === e.row.language && resultHolds(e)],
+  ["E1_derived", (e) => resultHolds(e)],
   [
     "Condition_type",
     (e) =>
@@ -972,7 +994,7 @@ const literalBreaches = (rows: ExpressionRows): readonly Law[] =>
   );
 
 /**
- * The laws the rows of the smaller overlays break: `Processing`'s language, the base type a typing
+ * The laws the rows of the smaller overlays break: the base type a typing
  * attribute or a weight gives, and `LiteralTyped`'s code and text. A test variables that writes no
  * base-type is unknown where it writes no weight, and float where it writes one (§7.39.5 and
  * §7.39.6; decision 434).
@@ -982,18 +1004,6 @@ const literalBreaches = (rows: ExpressionRows): readonly Law[] =>
  */
 const overlayBreaches = (rows: Rows): ReadonlySet<Law> => {
   const broken = new Set<Law>();
-  for (const p of rows.Processing.values()) {
-    const { kind, parent, parentKind } = nodeAt(rows, p.start);
-    const expected =
-      languages.get(kind) ??
-      (ruleSet.has(parentKind)
-        ? rows.Processing.get(keyTextOf(p.package, p.path, parent))?.language
-        : "none");
-    if (expected !== p.language) {
-      broken.add("E1_derived");
-    }
-  }
-
   for (const e of rows.Expression.values()) {
     const written = (attribute: string): boolean =>
       writtenAt(rows, e.start, attribute) !== undefined;

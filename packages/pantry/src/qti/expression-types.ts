@@ -76,6 +76,18 @@ export const ValueCardinality = g.closed.ordered("ValueCardinality", valueCardin
 export const Language = g.closed.ordered("Language", languages);
 
 /**
+ * `RootLanguage`: kind → language, the processing language each processing root opens
+ * (`rootLanguages`), which every rule and expression below it carries (`Node.language`,
+ * `#pantry/qti/node.ts`).
+ */
+export const RootLanguage = g.closed.relation(
+  "RootLanguage",
+  { kind: g.closedId(NodeKind), language: g.closedId(Language) },
+  ["kind"],
+  rootLanguages.map(([kind, language]) => ({ kind, language })),
+);
+
+/**
  * The `ReferenceResolution` roster: how a processing reference names its variable (named apart
  * from RG4's per-reference `Resolution` family).
  */

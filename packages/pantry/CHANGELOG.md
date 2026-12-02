@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased: the database derives each node's processing language, and the importer writes no Expression or Processing row
+
+- `Node.language` is generated (`qti/node.ts`): the language a processing root opens (`RootLanguage`,
+  `qti/expression-types.ts`), else its parent's (`parentLanguage`, which the tree's owner axis copies) under a rule or
+  an expression, else `none`. `Expression` and `Processing` are derived from it (`qti/overlay-queries/processing.ts`):
+  each node of an expression kind, and of a rule kind, with its language. Rules over `QtiBase` read the queries
+  `expressions` and `processings`.
+- The import writes no `Expression` or `Processing` row. Removed with them, each held by construction now: "E1
+  derived"'s containments of every expression and rule node in its row and back, the language checks over
+  `ExpressionNode` and `ProcessingNode` and the containments of a child's language in its parent's, and the view
+  `ProcessingNode`, which only they read. `VariableRef.language`, still the host's until the expressions tier, stays
+  held to its element's.
+
 ## Unreleased: the database derives an item's own content references, and the importer writes none
 
 - `FeedbackRef`, `TemplateRef`, `PrintedVariableRef` and `ContextRef` are derived

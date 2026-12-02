@@ -4,8 +4,9 @@
  * `#pantry/qti/expressions.ts` declares, each relation's rows a keyed set; and, over a whole
  * package, each placement's rows (spec reading `fragment-placement`, {@link placedRowsOf}).
  *
- * The rows restate what the tree says and nothing else: each element's key, each processing
- * element's language as its root opens it, and each reference as its attribute spells it; and,
+ * The rows restate what the tree says and nothing else: each reference as its attribute spells it,
+ * with its element's language as its root opens it (the database derives each element's own,
+ * `Node.language`); and,
  * under each placement, each reference as the placement's assembly resolves it and each
  * expression's type, derived from its operands, its attributes and its variable there by the same
  * rules the laws state. A derived value is written as the rule gives it even where the content
@@ -35,12 +36,10 @@ import type { DocumentPlace } from "#pantry/import/write.ts";
 import type { Place } from "#pantry/qti/schema.ts";
 import type { AttributeRow, FlatRows, NodeRow } from "#pantry/model/xdm.ts";
 import type {
-  Expression,
   Literal,
   LiteralTyped,
   PlacedExpression,
   PlacedVariableRef,
-  Processing,
   VariableRef,
 } from "#pantry/qti/expressions.ts";
 import { publishedTemplates, urisOf } from "#pantry/qti/templates.ts";
@@ -68,10 +67,8 @@ import {
  * holds one ({@link pairKey}); a document's own row by `(package, path)`.
  */
 export interface ExpressionRows {
-  readonly Expression: ReadonlyMap<string, g.Addition<typeof Expression>>;
   readonly Literal: ReadonlyMap<string, g.Addition<typeof Literal>>;
   readonly LiteralTyped: ReadonlyMap<string, g.Addition<typeof LiteralTyped>>;
-  readonly Processing: ReadonlyMap<string, g.Addition<typeof Processing>>;
   readonly VariableRef: ReadonlyMap<string, g.Addition<typeof VariableRef>>;
 }
 
@@ -828,23 +825,7 @@ const placeOf = (doc: Document, node: NodeRow<Composed>) => ({
 });
 
 /**
- * Add a rule's `Processing` row.
- *
- * @param doc - The document.
- * @param node - The rule.
- * @param built - The rows built so far, which this adds to.
- */
-const processingRowsOf = (
-  doc: Document,
-  node: NodeRow<Composed>,
-  built: { readonly Processing: Map<string, g.Addition<typeof Processing>> },
-): void => {
-  const key = keyTextOf(doc.place.package, doc.place.path, node.start);
-  built.Processing.set(key, { ...placeOf(doc, node), language: doc.languageOf(node.start) });
-};
-
-/**
- * Add an expression's rows: its `Expression` row, and a base value's `Literal` row, typed as
+ * Add an expression's rows: a base value's `Literal` row, typed as
  * {@link typesOf} types it, with its `LiteralTyped` where its `base-type` spells a base.
  *
  * @param doc - The document.
@@ -857,15 +838,12 @@ const expressionRowsOf = (
   node: NodeRow<Composed>,
   type: Typed,
   built: {
-    readonly Expression: Map<string, g.Addition<typeof Expression>>;
     readonly Literal: Map<string, g.Addition<typeof Literal>>;
     readonly LiteralTyped: Map<string, g.Addition<typeof LiteralTyped>>;
   },
 ): void => {
   const key = keyTextOf(doc.place.package, doc.place.path, node.start);
   const at = placeOf(doc, node);
-  built.Expression.set(key, { ...at, language: doc.languageOf(node.start) });
-
   if (node.kind !== "qti-base-value") {
     return;
   }
@@ -893,10 +871,8 @@ const expressionRowsOf = (
 export const rowsOf = (view: DocumentView, place: Place): ExpressionRows => {
   const doc = documentOf(view, place);
   const built = {
-    Expression: new Map<string, g.Addition<typeof Expression>>(),
     Literal: new Map<string, g.Addition<typeof Literal>>(),
     LiteralTyped: new Map<string, g.Addition<typeof LiteralTyped>>(),
-    Processing: new Map<string, g.Addition<typeof Processing>>(),
     VariableRef: new Map<string, g.Addition<typeof VariableRef>>(),
   };
   for (const attribute of doc.rows.attributes) {
@@ -912,10 +888,6 @@ export const rowsOf = (view: DocumentView, place: Place): ExpressionRows => {
    */
   const typed = typesOf(doc, () => Option.none());
   for (const node of doc.rows.nodes) {
-    if (rules.has(node.kind)) {
-      processingRowsOf(doc, node, built);
-    }
-
     const type = typed.get(node.start);
     if (type !== undefined) {
       expressionRowsOf(doc, node, type, built);

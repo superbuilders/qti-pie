@@ -61,12 +61,7 @@ import {
   unjudgedBaseTypes,
   ValueBase,
 } from "#pantry/qti/expression-types.ts";
-import {
-  Expression,
-  PlacedExpression,
-  PlacedVariableRef,
-  silentBases,
-} from "#pantry/qti/expressions.ts";
+import { PlacedExpression, PlacedVariableRef, silentBases } from "#pantry/qti/expressions.ts";
 import {
   forbiddenResourceTypes,
   lomVocabularySources,
@@ -115,6 +110,7 @@ import {
 import { choiceNounKinds, otherChoiceKinds } from "#pantry/vocab/terms/interactions.ts";
 import { noLanguage, objectKinds, usageValueKind } from "#pantry/vocab/terms/metadata.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
+import { Expression, processingRelations } from "#pantry/qti/overlay-queries/processing.ts";
 import {
   mathmlAlignLawsByName,
   mathmlAlignRelations,
@@ -2027,6 +2023,7 @@ export const queryRelations = [
   ...siteRelations,
   ...bindingRelations,
   ...contentReferenceRelations,
+  ...processingRelations,
   BankMember,
   ChoiceOrHottext,
   ChoiceSpaceName,

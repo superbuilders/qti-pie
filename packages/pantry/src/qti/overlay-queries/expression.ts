@@ -43,18 +43,10 @@ import {
   outcomeOnlyKinds,
   ResultBase,
   ResultCardinality,
-  rootKinds,
   secondKinds,
   TailCardinality,
 } from "#pantry/qti/expression-types.ts";
-import {
-  Expression,
-  Literal,
-  LiteralTyped,
-  PlacedExpression,
-  Processing,
-  silentBases,
-} from "#pantry/qti/expressions.ts";
+import { Literal, LiteralTyped, PlacedExpression, silentBases } from "#pantry/qti/expressions.ts";
 import { PlacedShareTarget, ShareTarget } from "#pantry/qti/mathml-share.ts";
 import {
   attributeValues,
@@ -64,17 +56,13 @@ import {
   unmatched,
 } from "#pantry/qti/names.ts";
 import { documentStart, Node } from "#pantry/qti/node.ts";
+import { expressions } from "#pantry/qti/overlay-queries/processing.ts";
 import { EntryPath, integerForm, matchedTextBytes, PackageName } from "#pantry/qti/limits.ts";
 import { doublePattern, positivePattern, toleranceAttributes } from "#pantry/qti/operators.ts";
 import { Instance } from "#pantry/qti/tests.ts";
 import { attributeTypedKinds } from "#pantry/vocab/terms/expressions.ts";
 import { splicingParents } from "#pantry/vocab/terms/tests.ts";
 import { equalRoundedMode, roundingKinds, roundingModes } from "#pantry/vocab/terms/operators.ts";
-import {
-  expressionKinds,
-  rootLanguages,
-  ruleKindHandles,
-} from "#pantry/vocab/terms/expression-types.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
 
 /**
@@ -162,11 +150,11 @@ const PlacedExpressionSite = g.derived(
   "PlacedExpressionSite",
   g.query(QtiViews).rule((r) => {
     const { assembly, instance, package: pkg, path } = g.v(placedDocuments, "placement");
-    const { start } = g.v(Expression, "expression");
+    const { start } = g.v(expressions, "expression");
 
     return r
       .match(placedDocuments, { assembly, instance, package: pkg, path })
-      .match(Expression, { package: pkg, path, start })
+      .match(expressions, { package: pkg, path, start })
       .find({ assembly, instance, package: pkg, path, start });
   }),
 );
@@ -178,11 +166,11 @@ const PlacedExpressionSite = g.derived(
 const ExpressionNode = g.derived(
   "ExpressionNode",
   g.query(QtiBase).rule((r) => {
-    const { language, package: pkg, path, start } = g.v(Expression, "expression");
+    const { language, package: pkg, path, start } = g.v(expressions, "expression");
     const { kind, parent, parentKind } = g.v(Node, "node");
 
     return r
-      .match(Expression, { language, package: pkg, path, start })
+      .match(expressions, { language, package: pkg, path, start })
       .match(Node, { kind, package: pkg, parent, parentKind, path, start })
       .find({ kind, language, package: pkg, parent, parentKind, path, start });
   }),
@@ -233,23 +221,6 @@ const PlacedExpressionNode = g.derived(
 );
 
 /**
- * Each rule or processing element beside its node's kind, parent and parent's kind, by its place:
- * its {@link Processing} row matched with `Node` at its key.
- */
-const ProcessingNode = g.derived(
-  "ProcessingNode",
-  g.query(QtiBase).rule((r) => {
-    const { language, package: pkg, path, start } = g.v(Processing, "processing");
-    const { kind, parent, parentKind } = g.v(Node, "node");
-
-    return r
-      .match(Processing, { language, package: pkg, path, start })
-      .match(Node, { kind, package: pkg, parent, parentKind, path, start })
-      .find({ kind, language, package: pkg, parent, parentKind, path, start });
-  }),
-);
-
-/**
  * Each operand, by its place (C16): an expression whose node's parent is an expression, its
  * `operator`, with its `rank`, its node's element rank among its siblings, 1 to n, beside its
  * operator's node's kind. An expression's element children are its operands, so the ranks of an
@@ -257,14 +228,14 @@ const ProcessingNode = g.derived(
  * "Arity" reads it ({@link ExpressionOperand}), and each placement types it ({@link operands}).
  */
 const operandRows = g.query(QtiBase).rule((r) => {
-  const { package: pkg, path, start } = g.v(Expression, "operand");
+  const { package: pkg, path, start } = g.v(expressions, "operand");
   const { elements: rank, parent: operator } = g.v(Node, "operandNode");
   const { kind: operatorKind } = g.v(Node, "operatorNode");
 
   return r
-    .match(Expression, { package: pkg, path, start })
+    .match(expressions, { package: pkg, path, start })
     .match(Node, { elements: rank, package: pkg, parent: operator, path, start })
-    .match(Expression, { package: pkg, path, start: operator })
+    .match(expressions, { package: pkg, path, start: operator })
     .match(Node, { kind: operatorKind, package: pkg, path, start: operator })
     .find({ operator, operatorKind, package: pkg, path, rank, start });
 });
@@ -654,12 +625,12 @@ const OneTailCardinality = g.derived(
 const ArityFloor = g.derived(
   "ArityFloor",
   g.query(QtiBase).rule((r) => {
-    const { package: pkg, path, start } = g.v(Expression, "expression");
+    const { package: pkg, path, start } = g.v(expressions, "expression");
     const { kind } = g.v(Node, "node");
     const { min } = g.v(OperatorArity, "arity");
 
     return r
-      .match(Expression, { package: pkg, path, start })
+      .match(expressions, { package: pkg, path, start })
       .match(Node, { kind, package: pkg, path, start })
       .match(OperatorArity, { kind, min })
       .where(r.ge(min, 1n))
@@ -1430,12 +1401,6 @@ const typedBaseValues = g.select(PlacedExpressionNode, (e) =>
 );
 
 /**
- * The expressions whose parent is an expression: the operands, each of which has its
- * {@link OperandOf} row and takes its operator's language.
- */
-const operandExpressions = g.select(ExpressionNode, (e) => e.in(e.parentKind, expressionKinds));
-
-/**
  * The expression, operator and MathML laws that read an overlay's node's kind, parent or parent's
  * kind (`#pantry/qti/expressions.ts`, `#pantry/qti/operators.ts`, `#pantry/qti/mathml-share.ts`),
  * each named by its oracle law: `Arity` (P2; a math operator's count by its name, spec reading
@@ -1517,31 +1482,10 @@ const expressionLawsByName = {
       g.on(PlacedExpression, "package", "assembly", "instance", "path", "start"),
       g.on(PlacedExpressionSite, "package", "assembly", "instance", "path", "start"),
     ),
-    g.contained(
-      g.on(
-        g.select(ExpressionNode, (e) => e.in(e.parentKind, ruleKindHandles)),
-        "package",
-        "path",
-        "parent",
-        "language",
-      ),
-      g.on(Processing, "package", "path", "start", "language"),
-    ),
-    g.contained(
-      g.on(operandExpressions, "package", "path", "parent", "language"),
-      g.on(Expression, "package", "path", "start", "language"),
-    ),
     g.contained(g.on(resultTyped, "kind", "baseType"), g.on(ResultBase, "kind", "base")),
     g.contained(
       g.on(PlacedExpressionNode, "kind", "cardinality"),
       g.on(ResultCardinality, "kind", "cardinality"),
-    ),
-    g.check("E1_derived", ExpressionNode, (e) =>
-      e.or([
-        e.in(e.parentKind, ruleKindHandles),
-        e.in(e.parentKind, expressionKinds),
-        e.eq(e.language, "none"),
-      ]),
     ),
     g.check("E1_derived", OperandOf, (o) =>
       o.and([
@@ -1712,31 +1656,6 @@ const expressionLawsByName = {
       g.on(typedBaseValues, "package", "path", "start"),
       g.on(LiteralTyped, "package", "path", "start"),
     ),
-    g.contained(
-      g.on(
-        g.select(ProcessingNode, (p) =>
-          p.and([p.not(p.in(p.kind, rootKinds)), p.in(p.parentKind, ruleKindHandles)]),
-        ),
-        "package",
-        "path",
-        "parent",
-        "language",
-      ),
-      g.on(Processing, "package", "path", "start", "language"),
-    ),
-    g.check("E1_derived", ProcessingNode, (p) =>
-      p.or([
-        ...rootLanguages.map(([kind, language]) =>
-          p.and([p.eq(p.kind, kind), p.eq(p.language, language)]),
-        ),
-        p.and([p.not(p.in(p.kind, rootKinds)), p.in(p.parentKind, ruleKindHandles)]),
-        p.and([
-          p.not(p.in(p.kind, rootKinds)),
-          p.not(p.in(p.parentKind, ruleKindHandles)),
-          p.eq(p.language, "none"),
-        ]),
-      ]),
-    ),
   ]),
   "Equal tolerance": declared("Equal tolerance", [toleranceFirst, toleranceValue]),
   "MathML arity": declared("MathML arity", [
@@ -1818,7 +1737,6 @@ export const expressionOverlayRelations = [
   PlacedExpressionNode,
   PlacedExpressionSite,
   PlacedShareDominator,
-  ProcessingNode,
   RoundingModeFigures,
   ShareDominator,
   ToleranceToken,

@@ -1168,6 +1168,7 @@ export const choiceNode: gCompile.EvaluatedRow<typeof Qti.relations.Node> = {
   parentAncestry: g.Bit.of(Flag, ["int"]),
   parentGovernor: "qti-choice-interaction",
   parentKind: "qti-choice-interaction",
+  parentLanguage: "none",
   parentNearest: 0n,
   parentNearestKind: "document",
   parentParentKind: "qti-item-body",
