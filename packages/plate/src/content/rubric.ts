@@ -34,9 +34,9 @@
  *
  * @module
  */
-import { regex } from "arkregex";
 import { Option } from "effect";
 import type { BodyContentModule } from "#plate/content/contract.ts";
+import { namesCandidate, viewsIn } from "#plate/content/view.ts";
 import { qtiNamespace } from "#plate/document/source.ts";
 import type { SourceElement } from "#plate/document/source.ts";
 import { valueOf } from "#plate/model/attributes.ts";
@@ -49,12 +49,6 @@ import type { Level, ModelLevel, Nodes, RedactedLevel } from "#plate/model/item.
 const element = "qti-rubric-block";
 
 /**
- * A run of the white space an XSD list's tokens are separated by, which XML allows as a space, a
- * tab, a carriage return or a line feed.
- */
-const separators = regex("[\t\n\r ]+", "u");
-
-/**
  * Read the views a rubric block's `view` lists, as written and in order: the one reading of the
  * XSD's list, `view` of RubricBlockDType and of TestRubricBlockDType alike, which the XSD requires.
  *
@@ -64,20 +58,21 @@ const separators = regex("[\t\n\r ]+", "u");
 export const viewsOf = (block: SourceElement): readonly string[] =>
   Option.match(valueOf(block, "view"), {
     onNone: () => [],
-    onSome: (written) => written.split(separators).filter((token) => token !== ""),
+    onSome: viewsIn,
   });
 
 /**
  * Report whether a rubric block is shown to the candidate: "The views in which the rubric block's
  * content are to be shown" (information model RubricBlock `view` 5.120.2 and TestRubricBlock `view`
- * 5.160.1) list `candidate`. An item body's block, a test's and a test part's are judged by this
- * one test, which reads the same views the redaction keeps the block by.
+ * 5.160.1) list `candidate` (`namesCandidate`, `#plate/content/view.ts`, the reading Alpha's body
+ * flow shares). An item body's block, a test's and a test part's are judged by this one test,
+ * which reads the same views the redaction keeps the block by.
  *
  * @param block The `qti-rubric-block`.
  * @returns Whether its `view` lists `candidate`.
  */
 export const candidateSees = (block: SourceElement): boolean =>
-  viewsOf(block).includes("candidate");
+  Option.exists(valueOf(block, "view"), namesCandidate);
 
 /**
  * A rubric block, an item body's or a test's or test part's: the content of its `qti-content-body`

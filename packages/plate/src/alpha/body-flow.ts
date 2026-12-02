@@ -41,8 +41,14 @@
  * is never narrowed here: a narrowing Alpha wants beyond QTI is a check of the checks ETL
  * (`alpha/checks.ts`), never this reader.
  *
- * **Why a leaf.** It imports nothing but arkregex, so a host outside qti-pie imports it from its
- * path with none of plate's dependencies installed: AlphaTest's backend and its player both do.
+ * **What the candidate is shown.** The body as the child is shown it holds no feedback (its outcome
+ * shows it after an answer) and no rubric block whose `view` does not name the candidate, read as
+ * plate's model reads it (`namesCandidate`, `#plate/content/view.ts`): an AI grader's rubric,
+ * `view="scorer"`, is never a part of a flow (edu-maintenance#3459).
+ *
+ * **Why a leaf.** It imports nothing but arkregex and plate's reading of a rubric block's `view`,
+ * itself a leaf of arkregex alone, so a host outside qti-pie imports it from its path with none of
+ * plate's dependencies installed: AlphaTest's backend and its player both do.
  *
  * @module
  * @see https://www.w3.org/TR/xml/#NT-AttValue
@@ -51,6 +57,7 @@
  * @see https://www.imsglobal.org/spec/qti/v3p0/impl#h.read-aloud
  */
 import { regex } from "arkregex";
+import { namesCandidate } from "#plate/content/view.ts";
 
 /**
  * The work one read does: one for each iteration of each reader's loop, and one for each character
@@ -817,14 +824,22 @@ const spokenCardsOf = (
 ): Record<string, URL> => spokenOf(work, rawXml, tokensIn(work, rawXml), ids, base);
 
 /**
- * The feedback elements QTI 3 keeps from the candidate until their outcome shows them: the modal,
- * the block and the inline kind.
+ * The elements QTI 3 keeps from the candidate while they answer: the feedback kinds, the modal, the
+ * block and the inline, until their outcome shows them, and a rubric block, unless its `view` names
+ * the candidate ("The views in which the rubric block's content are to be shown", information model
+ * 5.120.2). The rubric block is last.
  */
-const feedbackKinds: ReadonlyArray<string> = [
+const unshownKinds: ReadonlyArray<string> = [
   "qti-modal-feedback",
   "qti-feedback-block",
   "qti-feedback-inline",
+  "qti-rubric-block",
 ];
+
+/**
+ * The index of the rubric block among {@link unshownKinds}.
+ */
+const rubricKind = unshownKinds.length - 1;
 
 /**
  * A stretch of the item's markup, by its offsets.
@@ -835,33 +850,59 @@ interface Span {
 }
 
 /**
- * The feedback spans among tokens `from` to `to`, outermost, disjoint and in order: the tags paired
- * first and only the outermost paired spans kept. A closing tag pairs with the nearest open tag of
- * its kind, and open tags above that one were never closed and pair with nothing, so a feedback
- * element nested in another goes with its parent and an opening tag with no partner stays as
- * written.
+ * Whether the start or empty-element tag `i` of an unshown kind keeps its element from the
+ * candidate: every feedback element does, and a rubric block whose `view` does not name the
+ * candidate, a block that writes none or an ill-formed one among them (the attribute is required,
+ * so such a block is shown to no view).
  */
-function feedbackOf(
+const keptFromCandidate = (
+  work: Work,
+  xml: string,
+  tokens: Tokens,
+  i: number,
+  kind: number,
+): boolean => {
+  if (kind !== rubricKind) {
+    return true;
+  }
+  const view = attributeOf(work, xml, tokens, i, "view");
+  if (view !== undefined) {
+    scanned(work, view.length);
+  }
+  return view === undefined || !namesCandidate(view);
+};
+
+/**
+ * The spans the candidate is not shown among tokens `from` to `to`, outermost, disjoint and in
+ * order: the tags paired first and only the outermost paired spans of unshown elements kept. A
+ * closing tag pairs with the nearest open tag of its kind, and open tags above that one were never
+ * closed and pair with nothing, so an unshown element nested in another goes with its parent and an
+ * opening tag with no partner stays as written. A rubric block the candidate is shown pairs as
+ * every element does and cuts nothing, so the unshown elements inside it still go.
+ */
+function unshownOf(
   work: Work,
   xml: string,
   tokens: Tokens,
   from: number,
   to: number,
 ): ReadonlyArray<Span> {
-  const open: ReadonlyArray<Array<number>> = feedbackKinds.map((): Array<number> => []);
+  const open: ReadonlyArray<Array<number>> = unshownKinds.map((): Array<number> => []);
+  const shownRubrics = new Set<number>();
   const spans: Array<Span> = [];
   for (let i = from; i < to; i += 1) {
     step(work);
-    const kind = tokens.kinds[i];
-    const starts = isTag(kind)
-      ? open[feedbackKinds.findIndex((name) => nameIs(xml, tokens, i, name))]
-      : undefined;
+    const tokenKind = tokens.kinds[i];
+    const kind = isTag(tokenKind)
+      ? unshownKinds.findIndex((name) => nameIs(xml, tokens, i, name))
+      : -1;
+    const starts = open[kind];
     if (starts === undefined) {
       continue;
     }
     const start = tokens.starts[i] ?? 0;
     const end = tokens.ends[i] ?? 0;
-    if (kind === endTag) {
+    if (tokenKind === endTag) {
       const partner = starts.pop();
       if (partner === undefined) {
         continue;
@@ -873,14 +914,22 @@ function feedbackOf(
           above.pop();
         }
       }
+      if (shownRubrics.delete(partner)) {
+        continue;
+      }
       while (spans.length > 0 && (spans.at(-1)?.start ?? -1) > partner) {
         step(work);
         spans.pop();
       }
       spans.push({ end, start: partner });
-    } else if (kind === emptyTag) {
-      spans.push({ end, start });
+    } else if (tokenKind === emptyTag) {
+      if (keptFromCandidate(work, xml, tokens, i, kind)) {
+        spans.push({ end, start });
+      }
     } else {
+      if (!keptFromCandidate(work, xml, tokens, i, kind)) {
+        shownRubrics.add(start);
+      }
       starts.push(start);
     }
   }
@@ -889,19 +938,20 @@ function feedbackOf(
 
 /**
  * An item's body as the child is shown it, read from the item's tokens: where its markup starts
- * and ends, its feedback, and the indices of its tokens but the feedback's.
+ * and ends, the spans the child is not shown (its feedback and the rubric blocks of other views),
+ * and the indices of its tokens but theirs.
  */
 interface Shown {
   readonly start: number;
   readonly end: number;
-  readonly feedback: ReadonlyArray<Span>;
+  readonly unshown: ReadonlyArray<Span>;
   readonly kept: Int32Array;
 }
 
 /**
  * The body among an item's tokens: from the end of its first start tag to the start of the first
- * end tag of a body after it, its feedback and the tokens the feedback does not hold; `undefined`
- * when the item has no body.
+ * end tag of a body after it, the spans the child is not shown and the tokens they do not hold;
+ * `undefined` when the item has no body.
  */
 function shownOf(work: Work, xml: string, tokens: Tokens): Shown | undefined {
   let open = -1;
@@ -919,18 +969,18 @@ function shownOf(work: Work, xml: string, tokens: Tokens): Shown | undefined {
   if (close === -1) {
     return undefined;
   }
-  const feedback = feedbackOf(work, xml, tokens, open + 1, close);
+  const unshown = unshownOf(work, xml, tokens, open + 1, close);
   const kept = new Int32Array(close - open - 1);
   let length = 0;
   let next = 0;
   for (let i = open + 1; i < close; i += 1) {
     step(work);
     const start = tokens.starts[i] ?? 0;
-    while ((feedback[next]?.end ?? Number.POSITIVE_INFINITY) <= start) {
+    while ((unshown[next]?.end ?? Number.POSITIVE_INFINITY) <= start) {
       step(work);
       next += 1;
     }
-    const span = feedback[next];
+    const span = unshown[next];
     if (span === undefined || start < span.start) {
       kept[length] = i;
       length += 1;
@@ -938,20 +988,20 @@ function shownOf(work: Work, xml: string, tokens: Tokens): Shown | undefined {
   }
   return {
     end: tokens.starts[close] ?? 0,
-    feedback,
     kept: kept.subarray(0, length),
     start: tokens.ends[open] ?? 0,
+    unshown,
   };
 }
 
 /**
- * The item's markup from `start` to `end` as the child is shown it: the feedback spans in it cut
+ * The item's markup from `start` to `end` as the child is shown it: the unshown spans in it cut
  * out, the rest byte for byte.
  */
 function shownText(work: Work, rawXml: string, shown: Shown, start: number, end: number): string {
   let text = "";
   let cursor = start;
-  for (const span of shown.feedback) {
+  for (const span of shown.unshown) {
     step(work);
     if (span.end <= cursor || span.start >= end) {
       continue;
@@ -963,7 +1013,8 @@ function shownText(work: Work, rawXml: string, shown: Shown, start: number, end:
 }
 
 /**
- * The inside of an item's `qti-item-body` as the child is shown it, its feedback removed, or
+ * The inside of an item's `qti-item-body` as the child is shown it, its feedback and the rubric
+ * blocks of other views removed, or
  * `undefined` when the item has no body: from the end of the body's first start tag to the start
  * of the first end tag of a body after it.
  */

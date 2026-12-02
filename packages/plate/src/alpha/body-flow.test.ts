@@ -147,14 +147,20 @@ const comments = ["none", "said part", "stale card"] as const;
 const prefixes = ["", "qti:"] as const;
 
 /**
- * The feedback block the child is not shown that follows the parts: none, a plain one, one whose
- * attribute value holds `/>`, or one holding a comment that holds its end tag.
+ * What follows the parts that the child is not shown: none, a feedback block (a plain one, one
+ * whose attribute value holds `/>`, or one holding a comment that holds its end tag), or a rubric
+ * block of views without the candidate's (an AI grader's, `view="scorer"`; one of the scorer and
+ * the tutor written with a tab; or one that writes no `view`, shown to no view;
+ * edu-maintenance#3459).
  */
 const feedbacks = [
   "none",
   "block",
   "block with a closer in a value",
   "block with its end in a comment",
+  "scorer rubric",
+  "rubric of other views",
+  "rubric with no view",
 ] as const;
 
 /**
@@ -304,7 +310,13 @@ const itemOf = (body: Body, placed: string): string => {
         ? `<qti-feedback-block outcome-identifier="FEEDBACK" identifier="shown" show-hide="show" title="x/>y">${answer}</qti-feedback-block>`
         : body.feedback === "block with its end in a comment"
           ? `<qti-feedback-block outcome-identifier="FEEDBACK" identifier="shown" show-hide="show">${answer}<!-- </qti-feedback-block> -->${answer}</qti-feedback-block>`
-          : "";
+          : body.feedback === "scorer rubric"
+            ? `<qti-rubric-block use="ext:criteria" view="scorer" id="AI_RUBRIC"><qti-content-body>${answer}</qti-content-body></qti-rubric-block>`
+            : body.feedback === "rubric of other views"
+              ? `<qti-rubric-block use="scoring" view="scorer\ttutor"><qti-content-body>${answer}</qti-content-body></qti-rubric-block>`
+              : body.feedback === "rubric with no view"
+                ? `<qti-rubric-block use="scoring"><qti-content-body>${answer}</qti-content-body></qti-rubric-block>`
+                : "";
   const stale =
     body.comment === "stale card"
       ? `<!-- ${catalogOf(body.prefix, stemCatalog, "https://example.test/audio/stale.mp3", "plain")} -->`
@@ -790,12 +802,13 @@ const linearPerCharacter = 1.25;
  * The kinds of hostile body, each grown to a size of {@link hostileSizes} after one interaction.
  * Broken markup drives the tokenizer: an unclosed instruction, comment, CDATA section or
  * declaration, an open quote, an attribute with no value, a bare ampersand, an unclosed tag, nested
- * blocks, feedback heads and body heads. A CDATA section or declaration that never ends ends the
- * read at once, so those two kinds' work is the item's around them alone. Well-formed markup drives
- * the later passes: many feedback blocks to pair and cut, many said parts whose distinct cards are
- * looked up among as many catalogs, a holder with many cells each saying its own card, many
- * catalogs no part names, many paragraphs each holding a text entry (the inline path), and the
- * stem's recording written in many pieces of text, comments and CDATA.
+ * blocks, feedback heads, scorer rubric heads (each `view` read once) and body heads. A CDATA
+ * section or declaration that never ends ends the read at once, so those two kinds' work is the
+ * item's around them alone. Well-formed markup drives the later passes: many feedback blocks to
+ * pair and cut, many said parts whose distinct cards are looked up among as many catalogs, a holder
+ * with many cells each saying its own card, many catalogs no part names, many paragraphs each
+ * holding a text entry (the inline path), and the stem's recording written in many pieces of text,
+ * comments and CDATA.
  */
 const hostileKinds = [
   "<?",
@@ -809,6 +822,7 @@ const hostileKinds = [
   "<div>",
   "<qti-feedback-block>",
   "</qti-feedback-block>",
+  '<qti-rubric-block use="scoring" view="scorer">',
   "<qti-item-body>",
   "feedback blocks",
   "said parts",
@@ -900,7 +914,7 @@ describe("Alpha's body flow", () => {
           ctx,
           exhaust(
             {
-              box: "every body of a said stem or none, a picture or none, one block interaction a child of the body, in a table's cell between the said axis titles or in a layout row, or text entries in one paragraph, in two or in the said stem's own, a said caption named as written or by a reference, a feedback block of four kinds or none, a comment holding a said part or a stale card or none, the item's elements with a prefix or none, the stem's card plain, after a refused file, in CDATA or single-quoted, and either quote",
+              box: "every body of a said stem or none, a picture or none, one block interaction a child of the body, in a table's cell between the said axis titles or in a layout row, or text entries in one paragraph, in two or in the said stem's own, a said caption named as written or by a reference, a feedback block of four kinds, a rubric block of views without the candidate's of three or none, a comment holding a said part or a stale card or none, the item's elements with a prefix or none, the stem's card plain, after a refused file, in CDATA or single-quoted, and either quote",
               caseHang: Duration.seconds(30),
               coverage: requiredInSpace<BodySituation>(bodySituations),
               generator: drawnBody,
@@ -1123,7 +1137,7 @@ describe("Alpha's body flow", () => {
         ctx,
         exhaust(
           {
-            box: "a body of 200,000 and of 800,000 characters, after one interaction, of an unclosed instruction, comment, CDATA section or declaration, an open quote, an attribute with no value, a bare ampersand, an unclosed tag, nested blocks, feedback heads or body heads, or of feedback blocks, said parts with as many catalogs, a holder's said cells, catalogs no part names, paragraphs of text entries, or the stem's recording in pieces",
+            box: "a body of 200,000 and of 800,000 characters, after one interaction, of an unclosed instruction, comment, CDATA section or declaration, an open quote, an attribute with no value, a bare ampersand, an unclosed tag, nested blocks, feedback heads, scorer rubric heads or body heads, or of feedback blocks, said parts with as many catalogs, a holder's said cells, catalogs no part names, paragraphs of text entries, or the stem's recording in pieces",
             caseHang: Duration.seconds(60),
             coverage: requiredInSpace<"read">(["read"] as const),
             generator: (source) => source.draw(element(hostileKinds)),
@@ -1151,4 +1165,43 @@ describe("Alpha's body flow", () => {
         ),
       ),
   );
+});
+
+describe("Alpha's body flow is the body the candidate is shown, by each rubric block's view", () => {
+  /**
+   * A rubric block of a write-a-sentence item as Vocabulon writes it (edu-maintenance#3459): the AI
+   * grader's rubric stands first, then the task in a paragraph and the box, with no prompt (an
+   * extended text's prompt is [0..1], information model 5.48).
+   */
+  const rubric = (view: string): string =>
+    `<qti-rubric-block use="ext:criteria" ${view} id="AI_RUBRIC"><qti-content-body><p>MEANING THE COURSE TAUGHT: a made-up meaning.</p></qti-content-body></qti-rubric-block>`;
+  const task = "<p>Write a sentence using the word <strong>example</strong>.</p>";
+  const box = '<qti-extended-text-interaction response-identifier="RESPONSE" expected-lines="3"/>';
+  const item = (body: string): string =>
+    `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="example" title="Example"><qti-item-body>${body}</qti-item-body></qti-assessment-item>`;
+
+  it("leaves a scorer's rubric before the task out of the flow and the shown body", () => {
+    const xml = item(`${rubric('view="scorer"')}${task}${box}`);
+    assert.deepStrictEqual(bodyFlow(xml, base), { before: task });
+    assert.strictEqual(shownItemBody(xml), `${task}${box}`);
+  });
+
+  it("keeps a rubric block whose views name the candidate, less the feedback inside it", () => {
+    const hint =
+      '<qti-feedback-inline outcome-identifier="F" identifier="a">a hint</qti-feedback-inline>';
+    const shown = (inner: string): string =>
+      `<qti-rubric-block use="instructions" view="tutor candidate"><qti-content-body><p>Read it twice.${inner}</p></qti-content-body></qti-rubric-block>`;
+    const xml = item(`${shown(hint)}${task}${box}`);
+    assert.deepStrictEqual(bodyFlow(xml, base), { before: `${shown("")}${task}` });
+  });
+
+  it("leaves out a scorer's rubric inside one the candidate is shown, and one that is self-closing", () => {
+    const inner = '<qti-rubric-block use="scoring" view="scorer"/>';
+    const outer = (held: string): string =>
+      `<qti-rubric-block use="instructions" view="candidate"><qti-content-body><p>Go.</p>${held}</qti-content-body></qti-rubric-block>`;
+    assert.deepStrictEqual(bodyFlow(item(`${outer(inner)}${task}${box}`), base), {
+      before: `${outer("")}${task}`,
+    });
+    assert.deepStrictEqual(bodyFlow(item(`${inner}${task}${box}`), base), { before: task });
+  });
 });
