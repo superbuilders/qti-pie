@@ -23,7 +23,6 @@ import { QtiBase } from "#pantry/qti/base.ts";
 import {
   anyTypeKinds,
   boundKinds,
-  BoundVariable,
   cardinalityKinds,
   Choice,
   choiceCountKinds,
@@ -53,6 +52,7 @@ import {
   TypedDeclarationName,
 } from "#pantry/qti/names.ts";
 import { Node } from "#pantry/qti/node.ts";
+import { BoundVariable, boundVariables } from "#pantry/qti/overlay-queries/bindings.ts";
 import {
   choiceKinds,
   countDefault,
@@ -347,12 +347,12 @@ const BoundRange = g.derived(
 const SingleBindingMost = g.derived(
   "SingleBindingMost",
   g.query(QtiViews).rule((r) => {
-    const { attribute, identifier, package: pkg, path, start } = g.v(BoundVariable, "binding");
+    const { attribute, identifier, package: pkg, path, start } = g.v(boundVariables, "binding");
     const { kind } = g.v(Node, "node");
     const { mostValue } = g.v(MostCount, "most");
 
     return r
-      .match(BoundVariable, { attribute, identifier, package: pkg, path, start })
+      .match(boundVariables, { attribute, identifier, package: pkg, path, start })
       .match(DeclarationName, {
         cardinality: "single",
         declarationKind: "qti-response-declaration",
@@ -421,12 +421,12 @@ const PlacedSingleBindingMost = g.derived(
 const BindingCardinalityNode = g.derived(
   "BindingCardinalityNode",
   g.query(QtiViews).rule((r) => {
-    const { attribute, identifier, package: pkg, path, start } = g.v(BoundVariable, "binding");
+    const { attribute, identifier, package: pkg, path, start } = g.v(boundVariables, "binding");
     const { cardinality } = g.v(DeclarationName, "name");
     const { kind } = g.v(Node, "node");
 
     return r
-      .match(BoundVariable, { attribute, identifier, package: pkg, path, start })
+      .match(boundVariables, { attribute, identifier, package: pkg, path, start })
       .match(DeclarationName, {
         cardinality,
         declarationKind: "qti-response-declaration",
@@ -491,13 +491,13 @@ const PlacedBindingCardinalityNode = g.derived(
 const BindingBaseTypeNode = g.derived(
   "BindingBaseTypeNode",
   g.query(QtiViews).rule((r) => {
-    const { attribute, identifier, package: pkg, path, start } = g.v(BoundVariable, "binding");
+    const { attribute, identifier, package: pkg, path, start } = g.v(boundVariables, "binding");
     const { cardinality } = g.v(DeclarationName, "name");
     const { baseType } = g.v(TypedDeclarationName, "typed");
     const { kind } = g.v(Node, "node");
 
     return r
-      .match(BoundVariable, { attribute, identifier, package: pkg, path, start })
+      .match(boundVariables, { attribute, identifier, package: pkg, path, start })
       .match(DeclarationName, {
         cardinality,
         declarationKind: "qti-response-declaration",
@@ -564,11 +564,11 @@ const PlacedBindingBaseTypeNode = g.derived(
 const SingleResponseGap = g.derived(
   "SingleResponseGap",
   g.query(QtiViews).rule((r) => {
-    const { identifier, package: pkg, path, start } = g.v(BoundVariable, "binding");
+    const { identifier, package: pkg, path, start } = g.v(boundVariables, "binding");
     const { path: gapPath, start: gap } = g.v(choiceInteractions, "gap");
 
     return r
-      .match(BoundVariable, {
+      .match(boundVariables, {
         attribute: "response-identifier",
         identifier,
         package: pkg,

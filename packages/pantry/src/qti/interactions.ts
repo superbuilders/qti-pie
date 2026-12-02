@@ -28,24 +28,25 @@
  *   which "Binding cardinality" reads through a query (spec reading `gap-match-cardinality`). A
  *   stimulus body holds interactions too (information model §5.137, StimulusBody: "The stimulus
  *   body contains the text, graphics, media objects and interactions"), so the item-only laws read
- *   {@link BoundVariable}.
+ *   `BoundVariable` (`#pantry/qti/overlay-queries/bindings.ts`).
  * - An interaction's binding: its read `response-identifier` (`InteractionAttribute`), its optional
  *   part, which only an interaction that writes one has, and AL3 refuses one that writes none.
  * - {@link PciModuleForm}: each form in which a portable custom interaction names its module, its
  *   `module` attribute and its `qti-interaction-modules` child, counted by
  *   `Interaction.moduleForms` so that "PCI module source" asks for at least one (§5.106.2, R10-a).
- * - {@link BoundVariable}: each attribute by which an item's interaction binds a response variable,
- *   its `response-identifier` and its `string-identifier` (§5.48.2, §5.162.3: "binding the
- *   interaction to a second response variable (of base-type string)"), which names a response
- *   declaration of the item, whatever its cardinality spells (spec reading `binding-by-name`):
- *   "Binding declared" joins the binding to the item's `NamedDeclaration` by its name, a rule over
- *   a query (`#pantry/qti/overlay-queries/reference.ts`). The fit laws read the declaration's
- *   cardinality and base type through the same join, which a declaration with no cardinality leaves
- *   the binding none of, so they judge only a variable whose cardinality spells a code.
- *   `key(document, identifier)` is "Binding unique" (reading `binding-and-count-sentences`: "Each
- *   response variable declared may be bound to one and only one interaction"), so an interaction
- *   whose string identifier is its response identifier, the old `string-identifier-distinct`,
- *   breaks that key.
+ * - `BoundVariable` (`#pantry/qti/overlay-queries/bindings.ts`): each attribute by which an item's
+ *   interaction binds a response variable, its `response-identifier` and its `string-identifier`
+ *   (§5.48.2, §5.162.3: "binding the interaction to a second response variable (of base-type
+ *   string)"), which names a response declaration of the item, whatever its cardinality spells
+ *   (spec reading `binding-by-name`): "Binding declared" joins the binding to the item's
+ *   `NamedDeclaration` by its name, a rule over a query
+ *   (`#pantry/qti/overlay-queries/reference.ts`). The fit laws read the declaration's cardinality
+ *   and base type through the same join, which a declaration with no cardinality leaves the binding
+ *   none of, so they judge only a variable whose cardinality spells a code. `key(document,
+ *   identifier)` is "Binding unique" (reading `binding-and-count-sentences`: "Each response
+ *   variable declared may be bound to one and only one interaction"), so an interaction whose
+ *   string identifier is its response identifier, the old `string-identifier-distinct`, breaks that
+ *   key.
  * - {@link Choice}: every choice, with its identifier distinct among its document's choices of its
  *   kind, and its nearest interaction (N8, `ChoiceInteraction`) (§5.132.1 and the other choice
  *   classes': "This identifier must not be used by any other choice or item variable"; spec reading
@@ -316,39 +317,6 @@ export const Interaction = g.law(
       start: natural,
     },
     ["package", "path", "start"],
-  ),
-);
-
-/**
- * One binding of an item's interaction to a response variable, keyed by the interaction's place
- * and the attribute that binds it: `response-identifier`, or `string-identifier`'s second variable,
- * where its value names a variable, an NCName ({@link namePattern}). Any other value binds nothing,
- * and its value domain refuses it alone (spec reading `ncname-names`).
- *
- * Its fields, every one written by the host:
- *
- * - `identifier`, the attribute's value collapsed;
- * - `adaptive`, whether its item is adaptive, copied from {@link ItemMode}.
- *
- * Its interaction's kind is its node's, which the laws read through `Node`
- * (`#pantry/qti/overlay-queries/interaction.ts`).
- *
- * The variable it binds is the item's response declaration of its name, which "Binding declared"
- * reads through a query (`#pantry/qti/overlay-queries/reference.ts`).
- */
-export const BoundVariable = g.law(
-  entryOf("E1 derived"),
-  g.relation(
-    "BoundVariable",
-    {
-      adaptive: g.bool,
-      attribute: g.closedId(AttributeName),
-      identifier: QtiIdentifier,
-      package: PackageName,
-      path: EntryPath,
-      start: natural,
-    },
-    ["package", "path", "start", "attribute"],
   ),
 );
 
@@ -681,7 +649,7 @@ export const MostCount = g.law(
 /**
  * A document's item mode, keyed by the document (`package`, `path`): whether it is an item whose
  * `adaptive` is true. Every adaptive item has its row, and so does every document a
- * {@link BoundVariable} names.
+ * `BoundVariable` (`#pantry/qti/overlay-queries/bindings.ts`) names.
  */
 export const ItemMode = g.law(
   entryOf("E1 derived"),
@@ -1009,7 +977,6 @@ const fragmentContextFamily = g.counted(
  */
 export const interactionRelations = [
   BindingName,
-  BoundVariable,
   Choice,
   ContextRef,
   CountBound,
@@ -1098,9 +1065,10 @@ const namedBinding = (v: AttributeRow) =>
 const namedBindings = g.select(InteractionAttribute, namedBinding);
 
 /**
- * The bindings that name a variable in item documents: {@link BoundVariable}'s source.
+ * The bindings that name a variable in item documents: `BoundVariable`
+ * (`#pantry/qti/overlay-queries/bindings.ts`)'s source.
  */
-const itemBindings = g.select(InteractionAttribute, (v) =>
+export const itemBindings = g.select(InteractionAttribute, (v) =>
   v.and([namedBinding(v), v.eq(v.rootKind, itemKind)]),
 );
 
@@ -1164,7 +1132,7 @@ export const integerReadOf = (names: readonly Name[]) =>
  * attribute's own key, whose name the selection fixes, so that a binding's attributes name it by
  * their place and kind.
  */
-const responseIdentifiers = readOf(["response-identifier"], interactionKinds);
+export const responseIdentifiers = readOf(["response-identifier"], interactionKinds);
 
 /**
  * The read `adaptive` of each item whose value is true, found by its value's SHA-256: one of
@@ -1416,21 +1384,22 @@ export const feedbackCardinalities = ["single", "multiple"] as const;
  *   owner of its choices.
  * - **bindings:** each interaction's read `response-identifier`, where it writes one, the part of its
  *   {@link Interaction}, and the one every binding attribute of the interaction names; each item
- *   binding's {@link BoundVariable}, which names a response declaration of its item whatever its
- *   cardinality spells ("Binding declared", reading `response-identifier-declared`, reading
- *   `binding-by-name`); each declaration of a type `BindingFit` or `RecordBindingFit` admits, the
- *   custom, portable custom and order interactions of any type (spec reading `order-binding`), and
- *   a string binding's of base type string ("BindingFit"), each fit law over the declaration's
- *   cardinality and base type rows alone, read through its name, a rule over a query
- *   (`#pantry/qti/overlay-queries/reference.ts` and `#pantry/qti/overlay-queries/interaction.ts`);
- *   "Binding unique" (`key(package, path, identifier)`); "Binding cardinality" (a single response
- *   takes a most of 1, where its interaction's most has a value, and a gap match of at most one
- *   gap, its cardinality row's `gaps` copied from `Interaction`, spec reading
- *   `gap-match-cardinality`); `max-strings-required`, its containment into `CountBound` over the
- *   place alone, a statement of its own beside "Binding cardinality"'s, which reads `MostCount` (a
- *   refusal names a law by its relations and terms, never its selection, C22). "AdaptiveFeedback",
- *   an interaction inside feedback is in an adaptive item, reads the flags an interaction stands
- *   under, its document's context's among them, so it is a rule over a query
+ *   binding's `BoundVariable` (`#pantry/qti/overlay-queries/bindings.ts`), which names a response
+ *   declaration of its item whatever its cardinality spells ("Binding declared", reading
+ *   `response-identifier-declared`, reading `binding-by-name`); each declaration of a type
+ *   `BindingFit` or `RecordBindingFit` admits, the custom, portable custom and order interactions
+ *   of any type (spec reading `order-binding`), and a string binding's of base type string
+ *   ("BindingFit"), each fit law over the declaration's cardinality and base type rows alone, read
+ *   through its name, a rule over a query (`#pantry/qti/overlay-queries/reference.ts` and
+ *   `#pantry/qti/overlay-queries/interaction.ts`); "Binding unique" (`key(package, path,
+ *   identifier)`); "Binding cardinality" (a single response takes a most of 1, where its
+ *   interaction's most has a value, and a gap match of at most one gap, its cardinality row's
+ *   `gaps` copied from `Interaction`, spec reading `gap-match-cardinality`);
+ *   `max-strings-required`, its containment into `CountBound` over the place alone, a statement of
+ *   its own beside "Binding cardinality"'s, which reads `MostCount` (a refusal names a law by its
+ *   relations and terms, never its selection, C22). "AdaptiveFeedback", an interaction inside
+ *   feedback is in an adaptive item, reads the flags an interaction stands under, its document's
+ *   context's among them, so it is a rule over a query
  *   (`#pantry/qti/overlay-queries/interaction.ts`).
  * - **choices:** each choice's interaction, its nearest in its own document or its document's
  *   context, which every choice has ("N8 nearest", over the query `ChoiceInteraction`); its
@@ -1485,7 +1454,6 @@ export const interactionLawsByName = {
     Rec.map((reference, name) => declared(name, contentReferenceLaws(reference))),
   ),
   "Binding unique": declared("Binding unique", [
-    g.key(g.on(BoundVariable, "package", "path", "identifier")),
     g.key(g.on(PlacedBinding, "package", "assembly", "identifier")),
   ]),
   "Choice identifier key": declared("Choice identifier key", [
@@ -1540,18 +1508,6 @@ export const interactionLawsByName = {
     g.contained(
       g.on(responseIdentifiers, "package", "path", "start"),
       g.on(Interaction, "package", "path", "start"),
-    ),
-    g.contained(
-      g.on(itemBindings, "package", "path", "start", "name", "value"),
-      g.on(BoundVariable, "package", "path", "start", "attribute", "identifier"),
-    ),
-    g.contained(
-      g.on(BoundVariable, "package", "path", "start"),
-      g.on(responseIdentifiers, "package", "path", "start"),
-    ),
-    g.contained(
-      g.on(BoundVariable, "package", "path", "adaptive"),
-      g.on(ItemMode, "package", "path", "adaptive"),
     ),
     g.contained(
       g.on(namedBindings, "package", "path", "start", "name", "value"),

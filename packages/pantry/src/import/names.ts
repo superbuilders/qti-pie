@@ -154,7 +154,8 @@ export const valueAt = (
  *
  * The relations whose rows it decides:
  *
- * - `BindingName` and `BoundVariable` (`#pantry/qti/interactions.ts`), an interaction's bindings;
+ * - `BindingName` (`#pantry/qti/interactions.ts`), an interaction's bindings; the database derives an
+ *   item's `BoundVariable` from the attribute (`#pantry/qti/overlay-queries/bindings.ts`);
  * - The content references and a section's feedback names (`referenceSources` and `fragmentSources`
  *   of `#pantry/qti/interactions.ts`);
  * - `VariableRef` (`#pantry/qti/expressions.ts`), a bare processing reference;

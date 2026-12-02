@@ -54,7 +54,11 @@ import {
 import { readProgram } from "#pantry/import/program.ts";
 import { readEntries } from "#pantry/package/read.ts";
 import { anyTypeKinds } from "#pantry/qti/interactions.ts";
-import type { BoundVariable, PlacedBinding } from "#pantry/qti/interactions.ts";
+import type { PlacedBinding } from "#pantry/qti/interactions.ts";
+import { bindingAttributes } from "#pantry/vocab/terms/interactions.ts";
+import { itemKind } from "#pantry/vocab/terms/tests.ts";
+import { isNcName } from "@bjornpagen/grizzle-text/regex/xml";
+import { collapsed } from "#pantry/test/oracle-view.ts";
 import type { PackageInputs } from "#pantry/import/write.ts";
 import {
   bindingCase,
@@ -87,9 +91,59 @@ const hostLaws = judgedLaws(Qti);
 const base = everyRelationPackage({ choices: 2, hotspots: 1, hottexts: 1 });
 
 /**
- * A binding row the importer writes, an item's own or one in place.
+ * An item's bound variable as the database derives it (`boundVariables`,
+ * `#pantry/qti/overlay-queries/bindings.ts`): the interaction's place, the binding attribute, the
+ * variable it names and its item's mode.
  */
-type BindingRow = g.Addition<typeof BoundVariable> | g.Addition<typeof PlacedBinding>;
+interface ItemBinding {
+  readonly adaptive: boolean;
+  readonly attribute: string;
+  readonly identifier: string;
+  readonly package: string;
+  readonly path: string;
+  readonly start: bigint;
+}
+
+/**
+ * A binding, an item's own or one in place.
+ */
+type BindingRow = ItemBinding | g.Addition<typeof PlacedBinding>;
+
+/**
+ * Restate the database's derivation of an item's bound variables over the import's rows: each
+ * binding attribute of an item's interaction whose value, collapsed, is an NCName, beside its
+ * item's `ItemMode`.
+ *
+ * @param inputs - The import's rows.
+ * @returns The bound variables.
+ */
+const boundVariablesOf = (inputs: PackageInputs): readonly ItemBinding[] => {
+  const modes = new Map([...inputs.ItemMode.values()].map((mode) => [mode.path, mode.adaptive]));
+  const names: ReadonlySet<string> = new Set(bindingAttributes);
+  const kinds: ReadonlySet<string> = new Set(interactionKinds);
+
+  return [...inputs.InteractionAttribute.values()].flatMap((row) => {
+    const adaptive = modes.get(row.path);
+    const identifier = collapsed(row.lexical);
+
+    return row.rootKind === itemKind &&
+      names.has(row.name) &&
+      kinds.has(row.kind) &&
+      isNcName(identifier) &&
+      adaptive !== undefined
+      ? [
+          {
+            adaptive,
+            attribute: row.name,
+            identifier,
+            package: row.package,
+            path: row.path,
+            start: row.start,
+          },
+        ]
+      : [];
+  });
+};
 
 /**
  * A response declaration a binding's name resolves to, as the queries read it: its place in the
@@ -220,7 +274,7 @@ const holds = (site: BindingSite, state: BindingState) =>
           row.identifier === expected.identifier,
       );
     const bindings: readonly BindingRow[] = [
-      ...ofSite(program.inputs.BoundVariable.values()).filter(({ path }) => path === site.declared),
+      ...ofSite(boundVariablesOf(program.inputs)).filter(({ path }) => path === site.declared),
       ...ofSite(program.inputs.PlacedBinding.values()).filter(
         ({ assembly }) => assembly === site.declared,
       ),
@@ -493,7 +547,7 @@ describe("a gap match interaction's gaps", () => {
 
               return undefined;
             };
-            const rowsBreak = [...program.inputs.BoundVariable.values()]
+            const rowsBreak = boundVariablesOf(program.inputs)
               .filter(
                 (binding) =>
                   binding.attribute === "response-identifier" &&

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased: the database derives an item's bound variables, and the importer writes none
+
+- `BoundVariable` is derived (`qti/overlay-queries/bindings.ts`): each `response-identifier` or `string-identifier`
+  of an item's interaction whose value is an NCName, beside its item's `ItemMode`. "Binding unique" keys it as before,
+  and "E1 derived" still holds every binding of an item that names a variable to a `BoundVariable` (so an item
+  written with no `ItemMode` is refused, not silently unbound) and each `BoundVariable` to its interaction's
+  `response-identifier`, now at the query level. Rules over `QtiBase` and `QtiViews` read the query `boundVariables`.
+- The import writes no `BoundVariable` row. Removed with it: "E1 derived"'s containment of its `adaptive` in
+  `ItemMode`, which holds by construction.
+
 ## Unreleased: the database derives a structure's names, and the importer writes none
 
 - `Named` is derived (`qti/overlay-queries/structure-names.ts`): each part's, section's, section ref's and item ref's

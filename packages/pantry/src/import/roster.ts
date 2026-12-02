@@ -37,7 +37,6 @@ export const writtenRelations = {
   Attribute: { name: "Attribute" },
   AttributeEntity: { name: "AttributeEntity" },
   BindingName: { name: "BindingName" },
-  BoundVariable: { name: "BoundVariable" },
   CandidatePath: { name: "CandidatePath" },
   Choice: { name: "Choice" },
   Comment: { name: "Comment" },

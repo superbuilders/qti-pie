@@ -29,7 +29,6 @@ import type { Composed } from "#pantry/model/composed.ts";
 import type { FlatRows, NodeRow } from "#pantry/model/xdm.ts";
 import type {
   BindingName,
-  BoundVariable,
   Choice,
   ContextRef,
   CountBound,
@@ -79,7 +78,6 @@ import { itemKind } from "#pantry/vocab/terms/tests.ts";
  */
 export interface InteractionRows {
   readonly BindingName: ReadonlyMap<string, g.Addition<typeof BindingName>>;
-  readonly BoundVariable: ReadonlyMap<string, g.Addition<typeof BoundVariable>>;
   readonly Choice: ReadonlyMap<string, g.Addition<typeof Choice>>;
   readonly ContextRef: ReadonlyMap<string, g.Addition<typeof ContextRef>>;
   readonly CountBound: ReadonlyMap<string, g.Addition<typeof CountBound>>;
@@ -471,17 +469,14 @@ const countOf = (context: Context, node: NodeRow<Composed>, name: CountName) => 
 };
 
 /**
- * Build each interaction's binding attributes, and in an item, under its mode, each of its bound
- * variables. The response declaration each names is the item's declaration of its name, which the
- * laws read through a query (`#pantry/qti/overlay-queries/reference.ts`), so no row here holds it.
+ * Build each interaction's binding attributes, every document's. An item's bound variables are the
+ * database's (`BoundVariable`, `#pantry/qti/overlay-queries/bindings.ts`).
  *
  * @param context - The document.
- * @returns The `BindingName` rows of every document and the `BoundVariable` rows of an item, each
- *   keyed by (package, path, start, attribute).
+ * @returns The `BindingName` rows, each keyed by (package, path, start, attribute).
  */
-const bindingsOf = (context: Context) => {
+const bindingNamesOf = (context: Context): ReadonlyMap<string, g.Addition<typeof BindingName>> => {
   const names = new Map<string, g.Addition<typeof BindingName>>();
-  const bound = new Map<string, g.Addition<typeof BoundVariable>>();
   const { package: pkg, path } = context.place;
   for (const node of context.rows.nodes.filter(({ kind }) => interactions.has(kind))) {
     const { start } = node;
@@ -491,22 +486,9 @@ const bindingsOf = (context: Context) => {
         names.set(keyTextOf(pkg, path, start, attribute), { ...place, attribute, identifier });
       }
     }
-
-    for (const adaptive of Option.toArray(context.itemMode)) {
-      for (const attribute of bindingAttributes) {
-        for (const identifier of Option.toArray(nameOf(context, node, attribute))) {
-          bound.set(keyTextOf(pkg, path, start, attribute), {
-            ...place,
-            adaptive,
-            attribute,
-            identifier,
-          });
-        }
-      }
-    }
   }
 
-  return { bound, names };
+  return names;
 };
 
 /**
@@ -736,7 +718,7 @@ export const rowsOf = (view: DocumentView, ids: Place): InteractionRows => {
   const read = interactionAttributesOf(context);
   const choices = choicesOf(context);
   const interactionRows = interactionsOf(context);
-  const { bound, names } = bindingsOf(context);
+  const names = bindingNamesOf(context);
   const hottexts = hottextsOf(context);
   const counts = boundsOf(context);
   const contexts = referencesOf(context, read, references.context);
@@ -749,7 +731,6 @@ export const rowsOf = (view: DocumentView, ids: Place): InteractionRows => {
 
   return {
     BindingName: names,
-    BoundVariable: bound,
     Choice: choices,
     ContextRef: contexts,
     CountBound: counts.bounds,

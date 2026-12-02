@@ -44,7 +44,6 @@ import {
   valueBasesOf,
 } from "#pantry/qti/names.ts";
 import {
-  BoundVariable,
   Choice,
   FragmentPrintedRef,
   Hottext,
@@ -123,6 +122,11 @@ import {
 } from "#pantry/qti/overlay-queries/mathml-align.ts";
 import { mathmlCnLawsByName, mathmlCnRelations } from "#pantry/qti/overlay-queries/mathml-cn.ts";
 import { siteLawsByName, siteRelations } from "#pantry/qti/overlay-queries/sites.ts";
+import {
+  bindingLawsByName,
+  bindingRelations,
+  boundVariables,
+} from "#pantry/qti/overlay-queries/bindings.ts";
 import { keyedLangText, keyedTemplateUri, langTextBytes } from "#pantry/qti/limits.ts";
 
 /**
@@ -1823,12 +1827,12 @@ const NonContainerStrings = g.derived(
   g
     .query(QtiViews)
     .rule((r) => {
-      const { identifier, package: pkg, path, start } = g.v(BoundVariable, "binding");
+      const { identifier, package: pkg, path, start } = g.v(boundVariables, "binding");
       const { cardinality } = g.v(DeclarationName, "name");
       const { leastValue } = g.v(LeastCount, "least");
 
       return r
-        .match(BoundVariable, {
+        .match(boundVariables, {
           attribute: "response-identifier",
           identifier,
           package: pkg,
@@ -2017,6 +2021,7 @@ export const queryRelations = [
   ...mathmlAlignRelations,
   ...mathmlCnRelations,
   ...siteRelations,
+  ...bindingRelations,
   BankMember,
   ChoiceOrHottext,
   ChoiceSpaceName,
@@ -2073,6 +2078,7 @@ export const queryLawsByName = [
   mathmlAlignLawsByName,
   mathmlCnLawsByName,
   siteLawsByName,
+  bindingLawsByName,
   ...overlayQueryLawsByName,
 ] as const;
 
@@ -2100,6 +2106,7 @@ type QueryStatement =
   | StatementOf<typeof mathmlAlignLawsByName>
   | StatementOf<typeof mathmlCnLawsByName>
   | StatementOf<typeof siteLawsByName>
+  | StatementOf<typeof bindingLawsByName>
   | (typeof overlayQueryLaws)[number];
 
 /**
@@ -2117,5 +2124,6 @@ export const queryLaws: readonly QueryStatement[] = [
   ...Object.values(mathmlAlignLawsByName).flat(),
   ...Object.values(mathmlCnLawsByName).flat(),
   ...Object.values(siteLawsByName).flat(),
+  ...Object.values(bindingLawsByName).flat(),
   ...overlayQueryLaws,
 ];

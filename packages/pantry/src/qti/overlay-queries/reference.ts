@@ -37,7 +37,6 @@ import {
   VariableRef,
 } from "#pantry/qti/expressions.ts";
 import {
-  BoundVariable,
   contentReferences,
   feedbackCardinalities,
   FeedbackRef,
@@ -63,6 +62,7 @@ import { Instance } from "#pantry/qti/tests.ts";
 import { expressionKinds, ruleKindHandles } from "#pantry/vocab/terms/expression-types.ts";
 import { itemKind } from "#pantry/vocab/terms/tests.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
+import { BoundVariable } from "#pantry/qti/overlay-queries/bindings.ts";
 
 /**
  * The names each content reference may name in a document, by the document, the name, and the

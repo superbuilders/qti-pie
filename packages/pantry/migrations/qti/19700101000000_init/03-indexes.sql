@@ -1,7 +1,3 @@
-CREATE INDEX "__bound_variable_ix_adaptive_package_path_vykdhcnses" ON "qti"."bound_variable" USING btree ("adaptive", "package", "path");
-
-CREATE INDEX "__bound_variable_ix_package_attribute_a7jairb7iq" ON "qti"."bound_variable" USING btree ("package", "attribute");
-
 CREATE INDEX "__candidate_path_ix_package_target_6vqzdz37df" ON "qti"."candidate_path" USING btree ("package", "target");
 
 CREATE INDEX "__data_ssml_property_ix_member_package_path_start_yctyt4mr3r" ON "qti"."data_ssml_property" USING btree ("member", "package", "path", "start", "member_name_digest");
@@ -48,9 +44,7 @@ CREATE INDEX "__interaction_attribute_ix_kind_name_path_start_6ekwrewu4j" ON "qt
 
 CREATE INDEX "__interaction_attribute_ix_name_path_start_package_4kzzuik4c4" ON "qti"."interaction_attribute" USING btree ("name", "path", "start", "__package_py2hqgnzbf");
 
-CREATE INDEX "__interaction_attribute_ix_name_path_start_package_u_h45ljcxfzp" ON "qti"."interaction_attribute" USING btree ("name", "path", "start", "__package_u7v2jd53lp");
-
-CREATE INDEX "__interaction_attribute_ix_package_path_name_xj5j2vuejh" ON "qti"."interaction_attribute" USING btree ("package", "path", "name");
+CREATE INDEX "__interaction_attribute_ix_package_path_name_kind_uyffrln7py" ON "qti"."interaction_attribute" USING btree ("package", "path", "name", "kind", "root_kind");
 
 CREATE INDEX "__interaction_attribute_ix_package_path_root_kind_tqpqhhqjmc" ON "qti"."interaction_attribute" USING btree ("package", "path", "root_kind");
 
@@ -170,7 +164,11 @@ CREATE INDEX "__apply_argument_pair_ix_package_path_apply_4rxx5lh4fp" ON "qti_qu
 
 CREATE INDEX "__assembled_id_ix_assembly_package_id_digest_g7itlruxrs" ON "qti_queries"."__stored_s3zg4bs4zy" USING btree ("assembly", "package", "id_digest");
 
-CREATE INDEX "__binding_cardinality_node_ix_package_path_attribute_jlmwzsxj7f" ON "qti_queries"."__stored_ojetk6xqxz" USING btree ("package", "path", "attribute", "cardinality", "kind");
+CREATE INDEX "__binding_cardinality_node_ix_package_path_attribute_jlmwzsxj7f" ON "qti_queries"."__stored_qunh5oj2jp" USING btree ("package", "path", "attribute", "cardinality", "kind");
+
+CREATE INDEX "__bound_variable_ix_package_attribute_a7jairb7iq" ON "qti_queries"."__stored_tffxhldw3d" USING btree ("package", "attribute");
+
+CREATE INDEX "__bound_variable_ix_package_path_adaptive_attribute_ndxlrtscbx" ON "qti_queries"."__stored_tffxhldw3d" USING btree ("package", "path", "adaptive", "attribute");
 
 CREATE INDEX "__branch_resolution_ix_package_assembly_instance_lu6qdzh2z2" ON "qti_queries"."__stored_dpc7bjrudi" USING btree ("package", "assembly", "instance", "path");
 

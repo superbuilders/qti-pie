@@ -3270,6 +3270,10 @@ CREATE TYPE "qti"."__delta_news_bound_variable_72llyzeahg" AS ("adaptive" boolea
 
 REVOKE ALL ON TYPE "qti"."__delta_news_bound_variable_72llyzeahg" FROM PUBLIC;
 
+CREATE TYPE "qti"."__delta_olds_bound_variable_ckky77oejg" AS ("adaptive" boolean, "attribute" smallint, "identifier" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "start" bigint);
+
+REVOKE ALL ON TYPE "qti"."__delta_olds_bound_variable_ckky77oejg" FROM PUBLIC;
+
 CREATE TYPE "qti"."__delta_olds_bounded_selection_t6fk2iy7el" AS ("package" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "path" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "section" bigint);
 
 REVOKE ALL ON TYPE "qti"."__delta_olds_bounded_selection_t6fk2iy7el" FROM PUBLIC;

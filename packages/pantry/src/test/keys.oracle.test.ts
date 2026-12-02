@@ -321,7 +321,6 @@ describe("the oracle's key-text list", () => {
       ],
       multisetOf([
         "InteractionAttribute.value → BindingName.identifier",
-        "InteractionAttribute.value → BoundVariable.identifier",
         "InteractionAttribute.value → Choice.identifier",
         "InteractionAttribute.value → ContextRef.identifier",
         "InteractionAttribute.value → FeedbackRef.identifier",
