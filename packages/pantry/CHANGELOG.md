@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased: the database derives an item's own content references, and the importer writes none
+
+- `FeedbackRef`, `TemplateRef`, `PrintedVariableRef` and `ContextRef` are derived
+  (`qti/overlay-queries/content-references.ts`): each attribute of a class's names on its kinds, in an item or a test,
+  whose value is an NCName, beside its document's root kind. `contentReferences` moves there with them, each class's
+  query (`rows`) beside its relation (`own`); the type and resolution reads (`referenceCardinalityOf`,
+  `referenceBaseTypeOf`) take the query. Each law's check over an item's own references moves with them; its placed
+  half, a fragment's placed references in its names and their built-in check, stays in `qti/interactions.ts` under
+  the same law names.
+- The import writes none of the four. Removed with them: "E1 derived"'s containment of each class's sources in its
+  relation, which holds by construction, `referenceSources`, and the key-text list's four copies into their
+  `identifier`s. The derivation is exact both ways, where the
+  containment held the rows forward only.
+
 ## Unreleased: the database derives an item's bound variables, and the importer writes none
 
 - `BoundVariable` is derived (`qti/overlay-queries/bindings.ts`): each `response-identifier` or `string-identifier`

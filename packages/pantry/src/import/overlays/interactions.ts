@@ -30,9 +30,7 @@ import type { FlatRows, NodeRow } from "#pantry/model/xdm.ts";
 import type {
   BindingName,
   Choice,
-  ContextRef,
   CountBound,
-  FeedbackRef,
   Hottext,
   Interaction,
   InteractionAttribute,
@@ -43,7 +41,6 @@ import type {
   PlacedBinding,
   PlacedChoice,
   PlacedHottext,
-  PrintedVariableRef,
   ReferringDocument,
   FragmentContextName,
   FragmentContextRef,
@@ -54,7 +51,6 @@ import type {
   FragmentScope,
   FragmentTemplateName,
   FragmentTemplateRef,
-  TemplateRef,
 } from "#pantry/qti/interactions.ts";
 import {
   adaptiveName,
@@ -79,9 +75,7 @@ import { itemKind } from "#pantry/vocab/terms/tests.ts";
 export interface InteractionRows {
   readonly BindingName: ReadonlyMap<string, g.Addition<typeof BindingName>>;
   readonly Choice: ReadonlyMap<string, g.Addition<typeof Choice>>;
-  readonly ContextRef: ReadonlyMap<string, g.Addition<typeof ContextRef>>;
   readonly CountBound: ReadonlyMap<string, g.Addition<typeof CountBound>>;
-  readonly FeedbackRef: ReadonlyMap<string, g.Addition<typeof FeedbackRef>>;
   readonly Hottext: ReadonlyMap<string, g.Addition<typeof Hottext>>;
   readonly Interaction: ReadonlyMap<string, g.Addition<typeof Interaction>>;
   readonly InteractionAttribute: ReadonlyMap<string, g.Addition<typeof InteractionAttribute>>;
@@ -89,13 +83,11 @@ export interface InteractionRows {
   readonly LeastCount: ReadonlyMap<string, g.Addition<typeof LeastCount>>;
   readonly MostCount: ReadonlyMap<string, g.Addition<typeof MostCount>>;
   readonly PciModuleForm: ReadonlyMap<string, g.Addition<typeof PciModuleForm>>;
-  readonly PrintedVariableRef: ReadonlyMap<string, g.Addition<typeof PrintedVariableRef>>;
   readonly ReferringDocument: ReadonlyMap<string, g.Addition<typeof ReferringDocument>>;
   readonly FragmentContextName: ReadonlyMap<string, g.Addition<typeof FragmentContextName>>;
   readonly FragmentFeedbackName: ReadonlyMap<string, g.Addition<typeof FragmentFeedbackName>>;
   readonly FragmentPrintedName: ReadonlyMap<string, g.Addition<typeof FragmentPrintedName>>;
   readonly FragmentTemplateName: ReadonlyMap<string, g.Addition<typeof FragmentTemplateName>>;
-  readonly TemplateRef: ReadonlyMap<string, g.Addition<typeof TemplateRef>>;
 }
 
 /**
@@ -578,64 +570,12 @@ const boundsOf = (context: Context) => {
 };
 
 /**
- * Build one content reference relation's rows: each read attribute of the relation's names and
- * kinds that names a variable ({@link namedBy}), in an item, under its document's root kind, the
- * root of its own assembly. The declaration it names is its document's of its name, which the laws
- * read through a query (`#pantry/qti/overlay-queries/reference.ts`). A value that is no NCName
- * names nothing and has no row, so its value domain refuses it alone (spec reading `ncname-names`).
- *
- * The NCName test decides which value is a reference, as each relation's source does
- * (`referenceSources` of `#pantry/qti/interactions.ts`), and the schema holds the source forward
- * only, so no law refuses a row beyond it. No law refuses what the test leaves out, either: a
- * printed variable's `base` and `index` hold an `xs:integer` literal or a variable's name, so
- * `base="10"` is lawful and names nothing, and a row for it would break "Printed variable
- * reference" on a package the database must accept. So the test stays here for as long as each
- * relation is written rows, not a query over its source.
- *
- * @param context - The document.
- * @param read - The document's read attributes.
- * @param reference - The relation's attributes and kinds.
- * @returns The rows, each keyed by (package, path, start, attribute).
- */
-const referencesOf = (
-  context: Context,
-  read: ReturnType<typeof interactionAttributesOf>,
-  reference: (typeof references)[keyof typeof references],
-): ReadonlyMap<string, g.Addition<typeof FeedbackRef>> =>
-  new Map(
-    referringRoots.some((root) => root === context.rootKind)
-      ? [...read.values()]
-          .filter(
-            (row) =>
-              reference.attributes.some((name) => name === row.name) &&
-              reference.kinds.some((kind) => kind === row.kind),
-          )
-          .flatMap((row) =>
-            Option.toArray(namedBy(readValueOf(context, row))).map(
-              (identifier) =>
-                [
-                  keyTextOf(row.package, row.path, row.start, row.name),
-                  {
-                    assemblyKind: context.rootKind,
-                    attribute: row.name,
-                    identifier,
-                    kind: row.kind,
-                    package: row.package,
-                    path: row.path,
-                    start: row.start,
-                  },
-                ] as const,
-            ),
-          )
-      : [],
-  );
-
-/**
  * Build an included fragment's references of one class: each read attribute of the class's names
  * and kinds that names a variable ({@link namedBy}), unresolved, since a fragment declares nothing;
  * each resolves once per assembly that places the document (spec reading `fragment-placement`). The
- * NCName test stays for the reasons {@link referencesOf} gives, each relation's source being
- * `fragmentSources` of `#pantry/qti/interactions.ts`.
+ * NCName test stays for the reasons `namedBy` gives (`#pantry/import/names.ts`), each relation's
+ * source being `fragmentSources` of `#pantry/qti/interactions.ts`; an item's own references are
+ * the database's (`#pantry/qti/overlay-queries/content-references.ts`).
  *
  * @param context - The document.
  * @param read - The document's read attributes.
@@ -721,20 +661,11 @@ export const rowsOf = (view: DocumentView, ids: Place): InteractionRows => {
   const names = bindingNamesOf(context);
   const hottexts = hottextsOf(context);
   const counts = boundsOf(context);
-  const contexts = referencesOf(context, read, references.context);
-  const feedbacks = referencesOf(context, read, references.feedback);
-  const prints = [
-    referencesOf(context, read, references.printed),
-    referencesOf(context, read, references.variable),
-  ];
-  const templates = referencesOf(context, read, references.template);
 
   return {
     BindingName: names,
     Choice: choices,
-    ContextRef: contexts,
     CountBound: counts.bounds,
-    FeedbackRef: feedbacks,
     FragmentContextName: fragmentNamesOf(context, read, fragmentContexts),
     FragmentFeedbackName: fragmentNamesOf(context, read, fragmentFeedbacks),
     FragmentPrintedName: fragmentNamesOf(context, read, fragmentPrints),
@@ -750,13 +681,11 @@ export const rowsOf = (view: DocumentView, ids: Place): InteractionRows => {
     LeastCount: counts.leasts,
     MostCount: counts.mosts,
     PciModuleForm: pciModuleFormsOf(context),
-    PrintedVariableRef: new Map(prints.flatMap((held) => [...held])),
     ReferringDocument: new Map(
       referringRoots.every((root) => root !== context.rootKind)
         ? [[keyTextOf(place.package, place.path), place]]
         : [],
     ),
-    TemplateRef: templates,
   };
 };
 

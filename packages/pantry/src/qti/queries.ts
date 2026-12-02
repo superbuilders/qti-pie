@@ -52,7 +52,6 @@ import {
   PlacedBinding,
   PlacedChoice,
   PlacedHottext,
-  PrintedVariableRef,
 } from "#pantry/qti/interactions.ts";
 import {
   BaseTypePattern,
@@ -122,6 +121,11 @@ import {
 } from "#pantry/qti/overlay-queries/mathml-align.ts";
 import { mathmlCnLawsByName, mathmlCnRelations } from "#pantry/qti/overlay-queries/mathml-cn.ts";
 import { siteLawsByName, siteRelations } from "#pantry/qti/overlay-queries/sites.ts";
+import {
+  contentReferenceLawsByName,
+  contentReferenceRelations,
+  printedRefs,
+} from "#pantry/qti/overlay-queries/content-references.ts";
 import {
   bindingLawsByName,
   bindingRelations,
@@ -1895,7 +1899,7 @@ const printedIntegers = ["base", "index"] as const;
  */
 const PrintedIntegerCardinality = referenceCardinalityOf(
   "PrintedIntegerCardinality",
-  PrintedVariableRef,
+  printedRefs,
   FragmentPrintedRef,
 );
 
@@ -1908,7 +1912,7 @@ const PrintedIntegerCardinality = referenceCardinalityOf(
  */
 const PrintedIntegerBaseType = referenceBaseTypeOf(
   "PrintedIntegerBaseType",
-  PrintedVariableRef,
+  printedRefs,
   FragmentPrintedRef,
 );
 
@@ -2022,6 +2026,7 @@ export const queryRelations = [
   ...mathmlCnRelations,
   ...siteRelations,
   ...bindingRelations,
+  ...contentReferenceRelations,
   BankMember,
   ChoiceOrHottext,
   ChoiceSpaceName,
@@ -2079,6 +2084,7 @@ export const queryLawsByName = [
   mathmlCnLawsByName,
   siteLawsByName,
   bindingLawsByName,
+  contentReferenceLawsByName,
   ...overlayQueryLawsByName,
 ] as const;
 
@@ -2107,6 +2113,7 @@ type QueryStatement =
   | StatementOf<typeof mathmlCnLawsByName>
   | StatementOf<typeof siteLawsByName>
   | StatementOf<typeof bindingLawsByName>
+  | StatementOf<typeof contentReferenceLawsByName>
   | (typeof overlayQueryLaws)[number];
 
 /**
@@ -2125,5 +2132,6 @@ export const queryLaws: readonly QueryStatement[] = [
   ...Object.values(mathmlCnLawsByName).flat(),
   ...Object.values(siteLawsByName).flat(),
   ...Object.values(bindingLawsByName).flat(),
+  ...Object.values(contentReferenceLawsByName).flat(),
   ...overlayQueryLaws,
 ];

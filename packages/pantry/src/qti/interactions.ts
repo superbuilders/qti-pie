@@ -81,15 +81,16 @@
  *   `adaptive`, which "AdaptiveFeedback" reads (§5.49, §5.52: "A feedback element that forms part
  *   of a Non-adaptive Item must not contain an interaction object, either directly or
  *   indirectly").
- * - The content references: {@link FeedbackRef}, {@link TemplateRef}, {@link PrintedVariableRef} (a
- *   printed variable's name, and its `base` or `index` where that names a variable) and
- *   {@link ContextRef}, each naming a declaration of a kind `ContentReference` allows, its
- *   document's `NamedDeclaration` of its name, whatever its cardinality spells (spec reading
- *   `binding-by-name`), read by a rule over a query (`#pantry/qti/overlay-queries/reference.ts`),
- *   or a built-in variable that stands as one (reading `feedback-and-printed-variable-names`), in
- *   an item's own declarations, each built-in one its root holds (spec reading
- *   `duration-variable-type`), so each reference carries the root kind it resolves under. A
- *   reference that names neither is refused by its law (never a sentinel).
+ * - The content references: `FeedbackRef`, `TemplateRef`, `PrintedVariableRef` (a printed variable's
+ *   name, and its `base` or `index` where that names a variable) and `ContextRef`, an item's own
+ *   derived by the database (`#pantry/qti/overlay-queries/content-references.ts`), each naming a
+ *   declaration of a kind `ContentReference` allows, its document's `NamedDeclaration` of its name,
+ *   whatever its cardinality spells (spec reading `binding-by-name`), read by a rule over a query
+ *   (`#pantry/qti/overlay-queries/reference.ts`), or a built-in variable that stands as one
+ *   (reading `feedback-and-printed-variable-names`), in an item's own declarations, each built-in
+ *   one its root holds (spec reading `duration-variable-type`), so each reference carries the root
+ *   kind it resolves under. A reference that names neither is refused by its law (never a
+ *   sentinel).
  * - An included fragment's feedback, printed, template and context variables
  *   ({@link FragmentFeedbackName}, {@link FragmentPrintedName}, {@link FragmentTemplateName},
  *   {@link FragmentContextName}) resolve once per placement in each item that includes it (spec
@@ -112,7 +113,6 @@
  * @see {@link https://www.imsglobal.org/spec/qti/v3p0/info#Main2p4 | QTI 3.0 information model, §2.4 Interactions}
  */
 import * as g from "@bjornpagen/grizzle";
-import { pipe, Record as Rec } from "effect";
 import { booleanTrue } from "#pantry/grammar/domains.ts";
 import {
   AttributeName,
@@ -128,6 +128,7 @@ import {
   natural,
 } from "#pantry/grammar/install.ts";
 import { Attribute, attributesOf, namedOn } from "#pantry/qti/attributes.ts";
+import { pipe, Record as Rec } from "effect";
 import { Document } from "#pantry/qti/chardata.ts";
 import { namePattern } from "#pantry/qti/declarations.ts";
 import { EntryPath, matchedText, PackageName, QtiIdentifier } from "#pantry/qti/limits.ts";
@@ -680,48 +681,6 @@ const referenceFields = {
 } as const;
 
 /**
- * A feedback element's outcome, keyed by its element's place and `outcome-identifier` (reading
- * `feedback-and-printed-variable-names`).
- */
-export const FeedbackRef = g.law(
-  entryOf("E1 derived"),
-  g.relation("FeedbackRef", referenceFields, ["package", "path", "start", "attribute"]),
-);
-
-/**
- * A template element's or a choice's template variable, keyed by its element's place and
- * `template-identifier` (§2.7.2: "A references must match the identifier in a corresponding
- * template declaration"). Of a template element or a choice the variable is of base type
- * identifier and of single or multiple cardinality (reading R15-l, "Template variable type"); a
- * portable custom interaction's `qti-template-variable` states no type.
- */
-export const TemplateRef = g.law(
-  entryOf("E1 derived"),
-  g.relation("TemplateRef", referenceFields, ["package", "path", "start", "attribute"]),
-);
-
-/**
- * The variable a printed variable prints, keyed by its element's place and `identifier` (§7.30.6:
- * "The outcome variable or template variable must have been defined"), and the variable its `base`
- * or `index` names where that value is a name, not an integer, keyed by its element's place and the
- * attribute.
- */
-export const PrintedVariableRef = g.law(
-  entryOf("E1 derived"),
-  g.relation("PrintedVariableRef", referenceFields, ["package", "path", "start", "attribute"]),
-);
-
-/**
- * The context variable a PCI's `qti-context-variable` binds, keyed by its element's place and
- * `identifier` (reading `binding-and-count-sentences`: "the context variables are the declared ones
- * and the built-in QTI_CONTEXT").
- */
-export const ContextRef = g.law(
-  entryOf("E1 derived"),
-  g.relation("ContextRef", referenceFields, ["package", "path", "start", "attribute"]),
-);
-
-/**
  * The fields of a reference an included fragment makes: its element's place and kind, the attribute
  * it refers by, and its name collapsed. It resolves in no declaration of its own document, since a
  * fragment declares nothing, but once per item that includes it (spec reading
@@ -978,9 +937,7 @@ const fragmentContextFamily = g.counted(
 export const interactionRelations = [
   BindingName,
   Choice,
-  ContextRef,
   CountBound,
-  FeedbackRef,
   Hottext,
   Interaction,
   InteractionAttribute,
@@ -991,7 +948,6 @@ export const interactionRelations = [
   PlacedBinding,
   PlacedChoice,
   PlacedHottext,
-  PrintedVariableRef,
   ReferringDocument,
   FragmentContextName,
   FragmentContextRef,
@@ -1002,7 +958,6 @@ export const interactionRelations = [
   FragmentScope,
   FragmentTemplateName,
   FragmentTemplateRef,
-  TemplateRef,
 ] as const;
 
 /**
@@ -1071,24 +1026,6 @@ const namedBindings = g.select(InteractionAttribute, namedBinding);
 export const itemBindings = g.select(InteractionAttribute, (v) =>
   v.and([namedBinding(v), v.eq(v.rootKind, itemKind)]),
 );
-
-/**
- * Select the read attributes of some names on some kinds that name a variable ({@link namePattern})
- * in the documents whose references resolve in their own declarations, items and tests.
- *
- * @param names - The attributes' names.
- * @param kinds - Their elements' kinds.
- * @returns The selection of `InteractionAttribute`.
- */
-const referenceReadOf = (names: readonly Name[], kinds: readonly Kind[]) =>
-  g.select(InteractionAttribute, (v) =>
-    v.and([
-      v.in(v.name, names),
-      v.in(v.kind, kinds),
-      v.in(v.rootKind, referringRoots),
-      g.Text.matches(v.value, namePattern),
-    ]),
-  );
 
 /**
  * The lexical form of a count that `Type.cast` reads exactly: `xs:integer`'s, within the signed
@@ -1170,19 +1107,6 @@ const printedReference = (v: AttributeRow) =>
   ]);
 
 /**
- * The read attributes each content reference relation holds: those that name a variable, in items
- * and tests, each resolving in its own document's declarations.
- */
-const referenceSources = {
-  context: referenceReadOf(references.context.attributes, references.context.kinds),
-  feedback: referenceReadOf(references.feedback.attributes, references.feedback.kinds),
-  printed: g.select(InteractionAttribute, (v) =>
-    v.and([v.in(v.rootKind, referringRoots), printedReference(v)]),
-  ),
-  template: referenceReadOf(references.template.attributes, references.template.kinds),
-} as const;
-
-/**
  * Select the read attributes a fragment's references of one class are: the class's attributes on
  * its kinds that name a variable ({@link namePattern}), in a document that is no item, so each
  * resolves once per assembly that places it (spec reading `fragment-placement`).
@@ -1226,44 +1150,6 @@ const fragmentSources = {
 const fragmentPlacements = g.select(Instance, (i) =>
   i.and([i.in(i.assemblyKind, referringRoots), i.not(i.in(i.rootKind, referringRoots))]),
 );
-
-/**
- * The content references, each under the law that resolves it: `check`, the law's check; `own`,
- * the relation of an item's references, resolved in its own document's declarations; `names`, the
- * relation of a fragment's names; and `placed`, the relation
- * that resolves those names under each placement, in its assembly's declarations.
- */
-export const contentReferences = {
-  "Context variable reference": {
-    check: "Context_variable_reference",
-    names: FragmentContextName,
-    own: ContextRef,
-    placed: FragmentContextRef,
-  },
-  "Feedback reference": {
-    check: "Feedback_reference",
-    names: FragmentFeedbackName,
-    own: FeedbackRef,
-    placed: FragmentFeedbackRef,
-  },
-  "Printed variable reference": {
-    check: "Printed_variable_reference",
-    names: FragmentPrintedName,
-    own: PrintedVariableRef,
-    placed: FragmentPrintedRef,
-  },
-  "Template reference": {
-    check: "Template_reference",
-    names: FragmentTemplateName,
-    own: TemplateRef,
-    placed: FragmentTemplateRef,
-  },
-} as const;
-
-/**
- * A content reference of {@link contentReferences}.
- */
-export type ContentReferenceOf = (typeof contentReferences)[keyof typeof contentReferences];
 
 /**
  * A content reference's row as a row check reads it: the fields every content reference relation
@@ -1324,7 +1210,7 @@ const builtInReferrers = BuiltInVariable.rows.flatMap(({ declaration, root, vari
  * @param r - The reference's row.
  * @returns The predicate.
  */
-const namesAllowedBuiltIn = (r: ReferenceRow) =>
+export const namesAllowedBuiltIn = (r: ReferenceRow) =>
   r.or([
     namesNoBuiltIn(r),
     ...builtInReferrers.map(({ attribute, kinds, root, variable }) =>
@@ -1338,19 +1224,48 @@ const namesAllowedBuiltIn = (r: ReferenceRow) =>
   ]);
 
 /**
- * State one content reference's law over its relations, the half no query reads (the other,
- * `#pantry/qti/overlay-queries/reference.ts`, resolves each reference that names no built-in of
- * its root in its document's declarations, or a placed one's in its assembly's item's):
- *
- * - An own reference that names a built-in of its root names one it may;
- * - A placed reference is one of its document's names, and one that names a built-in of its
- *   assembly's root names one it may.
+ * The fragments' content references, by the law that resolves each: `check`, the law's check;
+ * `names`, the relation of a fragment's names; and `placed`, the relation that resolves those names
+ * under each placement, in its assembly's declarations. An item's own references are the
+ * database's (`contentReferences` of `#pantry/qti/overlay-queries/content-references.ts`).
+ */
+const placedReferences = {
+  "Context variable reference": {
+    check: "Context_variable_reference",
+    names: FragmentContextName,
+    placed: FragmentContextRef,
+  },
+  "Feedback reference": {
+    check: "Feedback_reference",
+    names: FragmentFeedbackName,
+    placed: FragmentFeedbackRef,
+  },
+  "Printed variable reference": {
+    check: "Printed_variable_reference",
+    names: FragmentPrintedName,
+    placed: FragmentPrintedRef,
+  },
+  "Template reference": {
+    check: "Template_reference",
+    names: FragmentTemplateName,
+    placed: FragmentTemplateRef,
+  },
+} as const;
+
+/**
+ * State one content reference's law over its fragments' references, the half no query reads (an
+ * own reference's built-in check is `#pantry/qti/overlay-queries/content-references.ts`'s, and the
+ * resolution `#pantry/qti/overlay-queries/reference.ts`'s): a placed reference is one of its
+ * document's names, and one that names a built-in of its assembly's root names one it may.
  *
  * @param reference - The content reference.
  * @returns The law's statements.
  */
-const contentReferenceLaws = ({ check: rule, names, own, placed }: ContentReferenceOf) => [
-  g.check(rule, own, namesAllowedBuiltIn),
+const placedReferenceLaws = ({
+  check: rule,
+  names,
+  placed,
+}: (typeof placedReferences)[keyof typeof placedReferences]) => [
   g.contained(
     g.on(placed, "package", "path", "start", "attribute", "kind", "identifier"),
     g.on(names, "package", "path", "start", "attribute", "kind", "identifier"),
@@ -1450,8 +1365,8 @@ export const feedbackCardinalities = ["single", "multiple"] as const;
  */
 export const interactionLawsByName = {
   ...pipe(
-    contentReferences,
-    Rec.map((reference, name) => declared(name, contentReferenceLaws(reference))),
+    placedReferences,
+    Rec.map((reference, name) => declared(name, placedReferenceLaws(reference))),
   ),
   "Binding unique": declared("Binding unique", [
     g.key(g.on(PlacedBinding, "package", "assembly", "identifier")),
@@ -1635,94 +1550,6 @@ export const interactionLawsByName = {
           g.Logic.when(g.Text.matches(m.most, bigintForm), (most) => g.Type.cast(most, g.int8), 0n),
         ),
       ]),
-    ),
-    g.contained(
-      g.on(
-        referenceSources.feedback,
-        "package",
-        "path",
-        "start",
-        "name",
-        "kind",
-        "rootKind",
-        "value",
-      ),
-      g.on(
-        FeedbackRef,
-        "package",
-        "path",
-        "start",
-        "attribute",
-        "kind",
-        "assemblyKind",
-        "identifier",
-      ),
-    ),
-    g.contained(
-      g.on(
-        referenceSources.template,
-        "package",
-        "path",
-        "start",
-        "name",
-        "kind",
-        "rootKind",
-        "value",
-      ),
-      g.on(
-        TemplateRef,
-        "package",
-        "path",
-        "start",
-        "attribute",
-        "kind",
-        "assemblyKind",
-        "identifier",
-      ),
-    ),
-    g.contained(
-      g.on(
-        referenceSources.printed,
-        "package",
-        "path",
-        "start",
-        "name",
-        "kind",
-        "rootKind",
-        "value",
-      ),
-      g.on(
-        PrintedVariableRef,
-        "package",
-        "path",
-        "start",
-        "attribute",
-        "kind",
-        "assemblyKind",
-        "identifier",
-      ),
-    ),
-    g.contained(
-      g.on(
-        referenceSources.context,
-        "package",
-        "path",
-        "start",
-        "name",
-        "kind",
-        "rootKind",
-        "value",
-      ),
-      g.on(
-        ContextRef,
-        "package",
-        "path",
-        "start",
-        "attribute",
-        "kind",
-        "assemblyKind",
-        "identifier",
-      ),
     ),
     g.contained(
       g.on(fragmentSources.feedback, "package", "path", "start", "name", "kind", "value"),

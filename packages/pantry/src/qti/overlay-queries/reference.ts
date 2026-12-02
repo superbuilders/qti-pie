@@ -37,17 +37,19 @@ import {
   VariableRef,
 } from "#pantry/qti/expressions.ts";
 import {
-  contentReferences,
   feedbackCardinalities,
-  FeedbackRef,
   FragmentFeedbackRef,
   FragmentTemplateRef,
   namesNoBuiltIn,
   PlacedBinding,
-  TemplateRef,
   templateVariableKind,
 } from "#pantry/qti/interactions.ts";
-import type { ContentReferenceOf } from "#pantry/qti/interactions.ts";
+import {
+  contentReferences,
+  feedbackRefs,
+  templateRefs,
+} from "#pantry/qti/overlay-queries/content-references.ts";
+import type { ContentReferenceOf } from "#pantry/qti/overlay-queries/content-references.ts";
 import {
   DeclarationName,
   NamedDeclaration,
@@ -108,7 +110,7 @@ const responseNames = g.select(NamedDeclaration, (d) =>
  */
 export const referenceCardinalityOf = <Name extends string>(
   name: g.RelationName<Name>,
-  own: ContentReferenceOf["own"],
+  own: ContentReferenceOf["rows"],
   placed: ContentReferenceOf["placed"],
 ) =>
   g.derived(
@@ -163,7 +165,7 @@ export const referenceCardinalityOf = <Name extends string>(
  */
 export const referenceBaseTypeOf = <Name extends string>(
   name: g.RelationName<Name>,
-  own: ContentReferenceOf["own"],
+  own: ContentReferenceOf["rows"],
   placed: ContentReferenceOf["placed"],
 ) =>
   g.derived(
@@ -218,7 +220,7 @@ export const referenceBaseTypeOf = <Name extends string>(
  */
 const FeedbackRefCardinality = referenceCardinalityOf(
   "FeedbackRefCardinality",
-  FeedbackRef,
+  feedbackRefs,
   FragmentFeedbackRef,
 );
 
@@ -228,7 +230,7 @@ const FeedbackRefCardinality = referenceCardinalityOf(
  */
 const FeedbackRefBaseType = referenceBaseTypeOf(
   "FeedbackRefBaseType",
-  FeedbackRef,
+  feedbackRefs,
   FragmentFeedbackRef,
 );
 
@@ -239,7 +241,7 @@ const FeedbackRefBaseType = referenceBaseTypeOf(
  */
 const TemplateRefCardinality = referenceCardinalityOf(
   "TemplateRefCardinality",
-  TemplateRef,
+  templateRefs,
   FragmentTemplateRef,
 );
 
@@ -249,7 +251,7 @@ const TemplateRefCardinality = referenceCardinalityOf(
  */
 const TemplateRefBaseType = referenceBaseTypeOf(
   "TemplateRefBaseType",
-  TemplateRef,
+  templateRefs,
   FragmentTemplateRef,
 );
 

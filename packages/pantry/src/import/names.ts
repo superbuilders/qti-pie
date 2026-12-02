@@ -156,8 +156,9 @@ export const valueAt = (
  *
  * - `BindingName` (`#pantry/qti/interactions.ts`), an interaction's bindings; the database derives an
  *   item's `BoundVariable` from the attribute (`#pantry/qti/overlay-queries/bindings.ts`);
- * - The content references and a section's feedback names (`referenceSources` and `fragmentSources`
- *   of `#pantry/qti/interactions.ts`);
+ * - A fragment's content references and a section's feedback names (`fragmentSources` of
+ *   `#pantry/qti/interactions.ts`); the database derives an item's own
+ *   (`#pantry/qti/overlay-queries/content-references.ts`);
  * - `VariableRef` (`#pantry/qti/expressions.ts`), a bare processing reference;
  * - A structure's `identifier`, which the host's readings pass reads (`structureNamesOf` of
  *   `#pantry/import/overlays/tests.ts`); the database derives `Named` from the attribute
