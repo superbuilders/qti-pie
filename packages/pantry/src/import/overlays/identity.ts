@@ -28,21 +28,14 @@ import {
 import { keyTextOf, textDigestOf } from "#pantry/import/key-text.ts";
 import { attributeValueOf } from "#pantry/import/names.ts";
 import { stringValuesOf } from "#pantry/import/overlays/string-values.ts";
-import { governorOf, lexicalOf } from "#pantry/import/fold.ts";
+import { governorOf } from "#pantry/import/fold.ts";
 import type { AttributeIndex, DocumentView } from "#pantry/import/fold.ts";
 import type { DocumentPlace } from "#pantry/import/write.ts";
 import type { Place } from "#pantry/qti/schema.ts";
 import type { Composed } from "#pantry/model/composed.ts";
 import type { AttributeRow, FlatRows, NodeRow } from "#pantry/model/xdm.ts";
-import type {
-  CatalogScope,
-  DocumentId,
-  LabelUse,
-  PlacedId,
-  ShareFragment,
-  SsmlScope,
-} from "#pantry/qti/identity.ts";
-import { idSpaceAttributes, ssmlReads } from "#pantry/vocab/terms/identity.ts";
+import type { DocumentId, LabelUse, PlacedId, ShareFragment } from "#pantry/qti/identity.ts";
+import { idSpaceAttributes } from "#pantry/vocab/terms/identity.ts";
 import type { InstanceMember, InstanceRoot } from "#pantry/import/overlays/tests.ts";
 
 /**
@@ -59,11 +52,9 @@ export type IdentityIds = Pick<DocumentPlace, "assembled" | "package" | "path">;
  * `package` and `path` first.
  */
 export interface IdentityRows {
-  readonly CatalogScope: ReadonlyMap<string, g.Addition<typeof CatalogScope>>;
   readonly DocumentId: ReadonlyMap<string, g.Addition<typeof DocumentId>>;
   readonly LabelUse: ReadonlyMap<string, g.Addition<typeof LabelUse>>;
   readonly ShareFragment: ReadonlyMap<string, g.Addition<typeof ShareFragment>>;
-  readonly SsmlScope: ReadonlyMap<string, g.Addition<typeof SsmlScope>>;
 }
 
 /**
@@ -74,12 +65,6 @@ export interface IdentityRows {
 export interface PlacedIdRows {
   readonly PlacedId: ReadonlyMap<string, g.Addition<typeof PlacedId>>;
 }
-
-/**
- * The document node's position in its document: the scope of an element no scope element holds,
- * and the parent a document's root element names.
- */
-const documentNode = 0n;
 
 /**
  * Read each element's string value ({@link stringValuesOf}) by its place: the empty text where it
@@ -343,113 +328,6 @@ const textRowsOf = (tree: Tree): Pick<IdentityRows, "DocumentId"> => {
 };
 
 /**
- * The walk from an element up to its scope root, the element first, and the position of the scope
- * it ends at: the scope root's, or the document node's where none holds the element.
- */
-interface ScopeWalk {
-  readonly scope: bigint;
-  readonly walk: readonly NodeRow<Composed>[];
-}
-
-/**
- * Walk from an element up to its scope: the element, then each parent, ending at the first element
- * of the scope's kind or at the document's root. A fragment is an SSML `speak`'s (spec reading
- * `ssml-document-is-fragment`), a catalog a `qti-catalog-info`'s (reading R9-c).
- *
- * @param tree - The document's tree.
- * @param element - The element.
- * @param scopeKind - The kind of element that is its own scope.
- * @returns The walk, the element first, and its scope: the position of the element of that kind it
- *   ends at, or of the document node where none holds the element.
- */
-const scopeWalkOf = (tree: Tree, element: NodeRow<Composed>, scopeKind: string): ScopeWalk => {
-  const walk: NodeRow<Composed>[] = [];
-  for (let at = element; ; at = tree.nodeAt(at.parent)) {
-    walk.push(at);
-    if (at.kind === scopeKind) {
-      return { scope: at.start, walk };
-    }
-
-    if (at.parent === documentNode) {
-      return { scope: documentNode, walk };
-    }
-  }
-};
-
-/**
- * Whether an element writes an SSML attribute reading `ssml-document-is-fragment`'s laws read
- * ({@link ssmlReads}).
- *
- * @param tree - The document's tree.
- * @param element - The element.
- * @returns Whether it writes one.
- */
-const writesSsmlRead = (tree: Tree, element: NodeRow<Composed>): boolean =>
-  ssmlReads.some(
-    ([name, kinds]: readonly [Composed["name"], readonly string[]]) =>
-      kinds.includes(element.kind) && Option.isSome(lexicalOf(tree, element.start, name)),
-  );
-
-/**
- * Build the rows a document's SSML attributes give (spec reading `ssml-document-is-fragment`): the
- * `SsmlScope` of each element on the walk up from an element that writes an attribute reading
- * `ssml-document-is-fragment` reads to its fragment. The database reads the attributes where they
- * stand, in the fragment their element's scope names.
- *
- * @param tree - The document's tree.
- * @returns The rows, each by its key text.
- */
-const ssmlRowsOf = (tree: Tree): Pick<IdentityRows, "SsmlScope"> => {
-  const { place } = tree;
-  const scopes = new Map<string, g.Addition<typeof SsmlScope>>();
-
-  for (const element of tree.rows.nodes.filter((node) => writesSsmlRead(tree, node))) {
-    const { scope: fragment, walk } = scopeWalkOf(tree, element, "ssml:speak");
-    for (const node of walk) {
-      scopes.set(keyTextOf(place.package, place.path, node.start), {
-        ...place,
-        fragment,
-        start: node.start,
-      });
-    }
-  }
-
-  return { SsmlScope: scopes };
-};
-
-/**
- * Build the rows a document's `xml:lang`s give: each element on the walk up from an `xml:lang`'s
- * element to its scope, the position of its nearest `qti-catalog-info` or of the document node
- * (reading R9-c), its `CatalogScope`, the element's own among them. R26 reads the forms whose
- * element's scope is the document node.
- *
- * @param tree - The document's tree.
- * @returns The rows, each by its key text.
- */
-const langRowsOf = (tree: Tree): Pick<IdentityRows, "CatalogScope"> => {
-  const { place } = tree;
-  const scopes = new Map<string, g.Addition<typeof CatalogScope>>();
-
-  for (const { name, start } of tree.rows.attributes) {
-    if (name !== "xml:lang") {
-      continue;
-    }
-
-    const { scope, walk } = scopeWalkOf(tree, tree.nodeAt(start), "qti-catalog-info");
-
-    for (const node of walk) {
-      scopes.set(keyTextOf(place.package, place.path, node.start), {
-        ...place,
-        scope,
-        start: node.start,
-      });
-    }
-  }
-
-  return { CatalogScope: scopes };
-};
-
-/**
  * Read a document's nodes by position, each an element a row names or its parent, which `flatten`
  * writes before every row that names it.
  *
@@ -508,8 +386,6 @@ export const rowsOf = (view: DocumentView, ids: IdentityIds): IdentityRows => {
 
   return {
     ...attributed,
-    ...langRowsOf(tree),
-    ...ssmlRowsOf(tree),
     DocumentId: documentIds,
     ShareFragment: shares,
   };

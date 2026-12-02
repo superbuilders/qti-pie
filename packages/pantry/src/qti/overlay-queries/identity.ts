@@ -1,14 +1,12 @@
 /**
- * The identity overlays' rules over a query (`#pantry/qti/identity.ts`): an {@link SsmlScope} row's
- * fragment and a {@link CatalogScope} row's scope are each read up the tree, which needs the
- * element's kind and parent, and only `Node` holds them; and the ID/IDREF tables of a document and
- * of an assembly, the ids its IDREFs name ({@link IdrefTarget}), the IDs' values ({@link IdValue})
- * and the values a fragment's SSML attributes hold ({@link SsmlValue}), are
+ * The identity overlays' rules over a query (`#pantry/qti/identity.ts`): the ID/IDREF tables of a
+ * document and of an assembly, the ids its IDREFs name ({@link IdrefTarget}), the IDs' values
+ * ({@link IdValue}) and the values a fragment's SSML attributes hold ({@link SsmlValue}), are
  * projections no table stores, so the laws over them are rules over a query.
  */
 import * as g from "@bjornpagen/grizzle";
 import { QtiBase } from "#pantry/qti/base.ts";
-import { CatalogScope, PlacedId, ShareFragment, SsmlScope } from "#pantry/qti/identity.ts";
+import { PlacedId, ShareFragment } from "#pantry/qti/identity.ts";
 import { Document } from "#pantry/qti/chardata.ts";
 import { PlacedShareTarget, ShareTarget } from "#pantry/qti/mathml-share.ts";
 import {
@@ -19,44 +17,11 @@ import {
   SsmlValue,
   TextIdref,
 } from "#pantry/qti/names.ts";
-import { documentStart, Node } from "#pantry/qti/node.ts";
 import { instanceAnchors } from "#pantry/qti/overlay-queries/tests.ts";
 import { Instance, Site } from "#pantry/qti/tests.ts";
 import { includeKind } from "#pantry/vocab/terms/tests.ts";
 import { anyText } from "#pantry/grammar/install.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
-
-/**
- * Each SSML scope beside its element's kind and parent, by the element's place.
- */
-const SsmlScopeNode = g.derived(
-  "SsmlScopeNode",
-  g.query(QtiBase).rule((r) => {
-    const { fragment, package: pkg, path, start } = g.v(SsmlScope, "scope");
-    const { kind, parent } = g.v(Node, "node");
-
-    return r
-      .match(SsmlScope, { fragment, package: pkg, path, start })
-      .match(Node, { kind, package: pkg, parent, path, start })
-      .find({ fragment, kind, package: pkg, parent, path, start });
-  }),
-);
-
-/**
- * Each catalog scope beside its element's kind and parent, by the element's place.
- */
-const CatalogScopeNode = g.derived(
-  "CatalogScopeNode",
-  g.query(QtiBase).rule((r) => {
-    const { package: pkg, path, scope, start } = g.v(CatalogScope, "scope");
-    const { kind, parent } = g.v(Node, "node");
-
-    return r
-      .match(CatalogScope, { package: pkg, path, scope, start })
-      .match(Node, { kind, package: pkg, parent, path, start })
-      .find({ kind, package: pkg, parent, path, scope, start });
-  }),
-);
 
 /**
  * The ID/IDREF table of each document, a projection of its IDs' values onto (package, path,
@@ -325,22 +290,6 @@ const lexiconIds = g.select(SsmlValue, (d) => d.eq(d.kind, "ssml:lexicon"));
 const speakTrims = g.select(SsmlValue, (t) => t.eq(t.kind, "ssml:speak"));
 
 /**
- * The SSML scopes whose fragment is read from the parent: every element but a `speak` and a
- * document's root.
- */
-const inheritedScopes = g.select(SsmlScopeNode, (s) =>
-  s.and([s.ne(s.kind, "ssml:speak"), s.ne(s.parent, documentStart)]),
-);
-
-/**
- * The catalog scopes read from the parent: every element but a `qti-catalog-info` and a document's
- * root.
- */
-const inheritedCatalogScopes = g.select(CatalogScopeNode, (s) =>
-  s.and([s.ne(s.kind, "qti-catalog-info"), s.ne(s.parent, documentStart)]),
-);
-
-/**
  * The identity overlays' rules over a query, each named by its oracle law:
  *
  * - **"DocumentId key":** one admitted element per (document, id), one binding per (assembly, anchor,
@@ -396,36 +345,6 @@ export const identityOverlayLawsByName = {
       ),
       g.on(AssembledId, "package", "assembly", "idDigest", "path", "owner", "instance"),
     ),
-    g.check("E1_derived", CatalogScopeNode, (s) =>
-      s.or([
-        s.and([s.eq(s.kind, "qti-catalog-info"), s.eq(s.scope, s.start)]),
-        s.and([
-          s.ne(s.kind, "qti-catalog-info"),
-          s.eq(s.parent, documentStart),
-          s.eq(s.scope, documentStart),
-        ]),
-        s.and([s.ne(s.kind, "qti-catalog-info"), s.ne(s.parent, documentStart)]),
-      ]),
-    ),
-    g.contained(
-      g.on(inheritedCatalogScopes, "package", "path", "parent", "scope"),
-      g.on(CatalogScope, "package", "path", "start", "scope"),
-    ),
-    g.check("E1_derived", SsmlScopeNode, (s) =>
-      s.or([
-        s.and([s.eq(s.kind, "ssml:speak"), s.eq(s.fragment, s.start)]),
-        s.and([
-          s.ne(s.kind, "ssml:speak"),
-          s.eq(s.parent, documentStart),
-          s.eq(s.fragment, documentStart),
-        ]),
-        s.and([s.ne(s.kind, "ssml:speak"), s.ne(s.parent, documentStart)]),
-      ]),
-    ),
-    g.contained(
-      g.on(inheritedScopes, "package", "path", "parent", "fragment"),
-      g.on(SsmlScope, "package", "path", "start", "fragment"),
-    ),
   ]),
   "Idref target": declared("Idref target", [
     g.contained(
@@ -459,13 +378,11 @@ export const identityOverlayRelations = [
   AnchoredId,
   AssembledId,
   JudgedPlacedIdref,
-  CatalogScopeNode,
   CopiedId,
   IdBinding,
   IdrefTarget,
   ShareFragmentValue,
   ShareSource,
-  SsmlScopeNode,
   TrimmedMark,
 ] as const;
 

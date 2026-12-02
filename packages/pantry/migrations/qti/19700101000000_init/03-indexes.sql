@@ -112,6 +112,8 @@ CREATE INDEX "__canonical_30_ae_82_f_5_d_07713_d_2_ix_assembly_2y5p7rm4gt" ON "q
 
 CREATE INDEX "__canonical_30_ae_82_f_5_d_07713_d_2_ix_package_chmeu2i4xs" ON "qti"."__stored_r4ngmcnc3i" USING btree ("package", "attribute", "kind");
 
+CREATE INDEX "__canonical_37_b_27_b_61374_e_42_f_1_ix_package_path_f5de6y6q2s" ON "qti"."__stored_glkkd6v4f4" USING btree ("package", "path", "start");
+
 CREATE INDEX "__canonical_426957_ebe_937_a_956_ix_package_path_j73kww6f4b" ON "qti"."__stored_54cn5vw7y7" USING btree ("package", "path", "identifier", "declaration_kind");
 
 CREATE INDEX "__canonical_4_dc_17_a_03_eba_7_a_100_ix_package_path_x7mh5zldkq" ON "qti"."__stored_ehiogovrff" USING btree ("package", "path", "value_digest");
@@ -141,6 +143,8 @@ CREATE INDEX "__canonical_bf_52_c_5_b_50_ba_7_a_66_b_ix_package_hzwz5cgl2w" ON "
 CREATE INDEX "__canonical_bf_52_c_5_b_50_ba_7_a_66_b_ix_package_qfiz2k5gfj" ON "qti"."__stored_2m63kncnfd" USING btree ("package", "site", "site_document");
 
 CREATE INDEX "__canonical_c_4_d_57_c_0508_f_18973_ix_package_drzm6qu2s3" ON "qti"."__stored_vv4uapikg7" USING btree ("package", "assembly", "identifier");
+
+CREATE INDEX "__canonical_cbe_68_bc_96_f_709_a_8_b_ix_package_path_axfk5keceg" ON "qti"."__stored_nkft6vyokx" USING btree ("package", "path", "start");
 
 CREATE INDEX "__canonical_eba_469_d_030468_d_6_b_ix_package_value_gdwvg4ri3l" ON "qti"."__stored_3f65gddbcx" USING btree ("package", "value_digest");
 
@@ -230,7 +234,9 @@ CREATE INDEX "__placed_variable_ref_node_ix_package_attribute_kind_haysnk5iiz" O
 
 CREATE INDEX "__record_node_ix_package_kind_parent_kind_rteol2fygo" ON "qti_views"."__stored_u5riu4ffsm" USING btree ("package", "kind", "parent_kind");
 
-CREATE INDEX "__ssml_value_ix_package_path_kind_fragment_value_ud2yipei5r" ON "qti_views"."__stored_cu7ojxlotv" USING btree ("package", "path", "kind", "fragment", "value_digest");
+CREATE INDEX "__ssml_value_ix_package_path_kind_fragment_value_ud2yipei5r" ON "qti_views"."__stored_h3p5grrdfz" USING btree ("package", "path", "kind", "fragment", "value_digest");
+
+CREATE INDEX "__ssml_value_ix_package_path_start_kind_dihqwydb3d" ON "qti_views"."__stored_h3p5grrdfz" USING btree ("package", "path", "start", "kind");
 
 CREATE INDEX "__typed_declaration_name_ix_package_path_identifier_kvwjcn37f3" ON "qti_views"."__stored_vvonks6ur2" USING btree ("package", "path", "identifier");
 

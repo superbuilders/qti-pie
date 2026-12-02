@@ -38,12 +38,12 @@
  *   here names a kind. A MathML `share`'s `src` of the form `#id` is no token but names an element
  *   of its document all the same (MathML 3 §4.2.7), so each such `src` is a {@link ShareFragment},
  *   and its id is an id of its document under this rule.
- * - **A document's `xml:lang` forms** are its `xml:lang` attributes whose element's
- *   {@link CatalogScope} is its document node, read where they stand (`LangValue`,
- *   `#pantry/qti/names.ts`), so the set is no stored projection and no overlay row copies or counts
- *   them. The languages each LOM `general` category lists are no row of any overlay either:
- *   `ListedLang` of `#pantry/qti/queries.ts` reads each `lom:language`'s folded string value from
- *   `Node`.
+ * - **A document's `xml:lang` forms** are its `xml:lang` attributes whose element's catalog scope
+ *   (`catalogScope`, `#pantry/qti/names.ts`) is its document node, read where they stand
+ *   (`LangValue`, `#pantry/qti/names.ts`), so the set is no stored projection and no overlay row
+ *   copies or counts them. The languages each LOM `general` category lists are no row of any
+ *   overlay either: `ListedLang` of `#pantry/qti/queries.ts` reads each `lom:language`'s folded
+ *   string value from `Node`.
  * - **R26 `document-lang`** (law "Document lang"): the QTI 3.0 metadata binding's LOM profile,
  *   §2.7.1.3, "There must be one value for each of the languages referred to by the language
  *   attributes on the associated assessmentItem, test or object bank and its 'bodyElements'",
@@ -61,8 +61,8 @@
  *   (`DescribedAssembledLang`). The binding counts "the associated assessmentItem ... and its
  *   'bodyElements'", and a catalog is "outside the content body node" (information model §5.28), so
  *   R26 counts no `xml:lang` under a `qti-catalog-info` (reading R9-c): each `xml:lang`'s element
- *   has its {@link CatalogScope}, read up the tree as {@link SsmlScope} reads a fragment, and R26
- *   reads only the forms whose scope is their document.
+ *   has its catalog scope, walked up the tree as an SSML attribute's fragment is, and R26 reads
+ *   only the forms whose scope is their document.
  * - **Reading `ssml-document-is-fragment`** (rule `ssml-fragment`): SSML's "document" is each `speak`
  *   fragment. A `speak`'s `startmark` and `endmark` name a `mark` its fragment defines exactly once
  *   (law "SSML trim mark", SSML 1.1 §3.1.1.1), and a `lookup`'s `ref` a `lexicon` of its fragment
@@ -71,8 +71,8 @@
  *   attributes the two laws read, which they read where they stand, by their `value`, the lexical
  *   form collapsed (each an `xs:token`, an `xs:ID` or an `xs:IDREF`, of whiteSpace `collapse`, SSML
  *   1.1 §3.3.2), so no overlay copies them (C18), each in its element's fragment (`SsmlValue` of
- *   `#pantry/qti/names.ts`). {@link SsmlScope} holds each element's fragment, read up the tree from
- *   the elements those attributes stand on, so `Node` carries no copy of it.
+ *   `#pantry/qti/names.ts`), its nearest `speak`, walked up the tree from the elements those
+ *   attributes stand on (`ssmlScope`), so no row holds it.
  * - **Label tools** (rule `label-tool`): an item that labels an element of its content names the tool
  *   that labelled it, by both `tool-name` and `tool-version` on its root ({@link LabelUse}), where
  *   the element's `label` characteristic says so, as BasePromptInteraction's, the BaseSequence
@@ -127,7 +127,7 @@ import { Document } from "#pantry/qti/chardata.ts";
 import { EntryPath, matchedText, PackageName } from "#pantry/qti/limits.ts";
 import { admitsHere, Node } from "#pantry/qti/node.ts";
 import { Instance } from "#pantry/qti/tests.ts";
-import { idSpaceAttributes, ssmlReads } from "#pantry/vocab/terms/identity.ts";
+import { idSpaceAttributes } from "#pantry/vocab/terms/identity.ts";
 import { itemKind } from "#pantry/vocab/terms/tests.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
 import { entryOf } from "#pantry/vocab/laws.ts";
@@ -180,42 +180,6 @@ export const LabelUse = g.law(
       rootKind: g.closedId(NodeKind),
       start: natural,
     },
-    ["package", "path", "start"],
-  ),
-);
-
-/**
- * One element on the way from an element an SSML law reads up to its SSML fragment, keyed by the
- * element (spec reading `ssml-document-is-fragment`: "the document" is each `speak` fragment):
- * `fragment`, the position of its nearest `ssml:speak`, itself included, or of the document node
- * for an element no `speak` holds. A `speak` is its own fragment, a document's root the document's
- * where it is no `speak`, and every other element its parent's, so a fragment is read up the tree
- * with no copy on `Node`. The element's kind and parent are its node's, which the scope's laws read
- * through `Node` (`#pantry/qti/overlay-queries/identity.ts`).
- */
-export const SsmlScope = g.law(
-  entryOf("E1 derived"),
-  g.relation(
-    "SsmlScope",
-    { fragment: natural, package: PackageName, path: EntryPath, start: natural },
-    ["package", "path", "start"],
-  ),
-);
-
-/**
- * One element on the way from an element that carries an `xml:lang` up to its catalog scope, keyed
- * by the element (spec reading R9-c: a catalog is outside the content body, so the language of its
- * cards, entries and HTML content is not the item's): `scope`, the position of its nearest
- * `qti-catalog-info`, itself included, or of the document node for an element no catalog holds. A
- * `qti-catalog-info` is its own scope, a document's root the document's where it is no catalog
- * info, and every other element its parent's, so a scope is read up the tree with no copy on
- * `Node`, as {@link SsmlScope} reads a fragment, through its node's kind and parent.
- */
-export const CatalogScope = g.law(
-  entryOf("E1 derived"),
-  g.relation(
-    "CatalogScope",
-    { package: PackageName, path: EntryPath, scope: natural, start: natural },
     ["package", "path", "start"],
   ),
 );
@@ -303,14 +267,7 @@ const placedIdFamily = g.counted(
 /**
  * Every relation this module declares, in one list, as `schema.ts` composes them.
  */
-export const identityRelations = [
-  CatalogScope,
-  DocumentId,
-  LabelUse,
-  PlacedId,
-  ShareFragment,
-  SsmlScope,
-] as const;
+export const identityRelations = [DocumentId, LabelUse, PlacedId, ShareFragment] as const;
 
 /**
  * An `Attribute` row as a selection reads it.
@@ -395,11 +352,6 @@ const admittedIds = g.select(DocumentId, (d) => d.admitted);
 const unadmittedIds = g.select(DocumentId, (d) => d.not(d.admitted));
 
 /**
- * Every element's `xml:lang`, each of whose elements has its {@link CatalogScope}.
- */
-const langAttributes = g.select(Attribute, (a) => a.eq(a.name, "xml:lang"));
-
-/**
  * Every `label` that asks for its tool, the source of {@link LabelUse} (spec reading `label-tool`):
  * one of the kinds whose declared type takes its `label` from a characteristic that states the
  * sentence ({@link toolLabelKinds}), the item root's own among them: QTI 3.0.1's §4.1.3 says of the
@@ -421,14 +373,6 @@ const toolNames = attributesOf("tool-name", [itemKind]);
 const toolVersions = attributesOf("tool-version", [itemKind]);
 
 /**
- * The SSML attributes reading `ssml-document-is-fragment`'s laws read (`ssmlReads`), each of whose
- * elements has its {@link SsmlScope}.
- */
-const ssmlAttributes = g.select(Attribute, (a) =>
-  a.or(ssmlReads.map(([name, kinds]) => namedOn(a, name, kinds))),
-);
-
-/**
  * The labels Label tools binds: those in a document whose root is an item's.
  */
 const itemLabels = g.select(LabelUse, (l) => l.eq(l.rootKind, itemKind));
@@ -448,18 +392,11 @@ const itemLabels = g.select(LabelUse, (l) => l.eq(l.rootKind, itemKind));
  *   distinct from its item's, and a fragment placed twice in one item holding its IDs twice) and
  *   "Idref target" over them, so an item's IDREF may name its fragment's ID and a fragment's its
  *   item's, are rules over a query;
- * - **CatalogScope:** each `xml:lang`'s element on its scope's row, each scope at a node; a
- *   `qti-catalog-info` its own scope, a root that is none the document node's and every other
- *   element its parent's (`E1_derived`), which read the node's kind and parent, rules over a query
- *   (`#pantry/qti/overlay-queries/identity.ts`);
  * - **R26:** it reads the documents the records name and, in place, the instances of each item's
  *   assembly, so it is a rule over a query (`identityQueryLawsByName`, `#pantry/qti/queries.ts`);
- * - **Reading `ssml-document-is-fragment`:** each read SSML attribute's element has its
- *   {@link SsmlScope}, which places the attribute in its fragment; each scope at a node; a `speak`
- *   its own fragment, a root that is no `speak` the document node's and every other element its
- *   parent's, rules over a query over its node's kind and parent; and "SSML trim mark" and "SSML
- *   lexicon reference", rules over the fragments' values
- *   (`#pantry/qti/overlay-queries/identity.ts`);
+ * - **Reading `ssml-document-is-fragment`:** "SSML trim mark" and "SSML lexicon reference", rules
+ *   over the fragments' values, each attribute's fragment its nearest `speak`, walked up the tree
+ *   (`ssmlScope`, `#pantry/qti/names.ts`) (`#pantry/qti/overlay-queries/identity.ts`);
  * - **Label tools:** each `label` that asks for its tool copied into its `LabelUse` row and each row
  *   a label's, its root kind its document's, and in an item each label's document one whose root
  *   carries `tool-name` and `tool-version`.
@@ -504,22 +441,6 @@ export const identityLawsByName = {
       g.on(Instance, "package", "assembly", "start", "document", "assemblyKind"),
     ),
     g.check("E1_derived", ShareFragment, (t) => t.eq(t.idDigest, g.Crypto.sha256(t.id))),
-    g.contained(
-      g.on(langAttributes, "package", "path", "start"),
-      g.on(CatalogScope, "package", "path", "start"),
-    ),
-    g.contained(
-      g.on(CatalogScope, "package", "path", "start"),
-      g.on(Node, "package", "path", "start"),
-    ),
-    g.contained(
-      g.on(ssmlAttributes, "package", "path", "start"),
-      g.on(SsmlScope, "package", "path", "start"),
-    ),
-    g.contained(
-      g.on(SsmlScope, "package", "path", "start"),
-      g.on(Node, "package", "path", "start"),
-    ),
   ]),
   "Label tools": declared("Label tools", [
     g.contained(

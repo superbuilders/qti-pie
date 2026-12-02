@@ -64,7 +64,7 @@ import type { SelectedKinds } from "#pantry/qti/attributes.ts";
 import { QtiBase } from "#pantry/qti/base.ts";
 import { Document } from "#pantry/qti/chardata.ts";
 import { EntryPath, keyedIdentifier, matchedTextBytes, PackageName } from "#pantry/qti/limits.ts";
-import { CatalogScope, DocumentId, SsmlScope, textIdentityOf } from "#pantry/qti/identity.ts";
+import { DocumentId, textIdentityOf } from "#pantry/qti/identity.ts";
 import { normalMinimumDefault } from "#pantry/vocab/terms/declarations.ts";
 import { idSpaceAttributes, ssmlReads } from "#pantry/vocab/terms/identity.ts";
 import { declarationKinds } from "#pantry/qti/declarations.ts";
@@ -662,11 +662,129 @@ export const RecordNode = g.derived(
 );
 
 /**
+ * The walk up from each element that carries an SSML attribute the fragment laws read (`ssmlReads`)
+ * to its fragment, each step by the element's place, `start`, and the element reached, `at`: the
+ * element itself, then each parent while the element reached is no `ssml:speak` and has a parent
+ * element, so the walk ends at the nearest `speak`, itself included, or at its document's root.
+ */
+const ssmlWalk = g.query(QtiBase).recursive("SsmlWalk", {
+  base: [
+    (r) => {
+      const attribute = attributeTerms();
+      const { kind, name, package: pkg, path, start } = attribute;
+
+      return r
+        .match(Attribute, { kind, name, package: pkg, path, start })
+        .where(g.Logic.or(ssmlReads.map(([read, kinds]) => namedIn(attribute, read, kinds))))
+        .find({ at: start, package: pkg, path, start });
+    },
+  ],
+  rec: [
+    (r, self) => {
+      const { at, package: pkg, path, start } = g.v(self, "walk");
+      const { kind, parent } = g.v(Node, "reached");
+
+      return r
+        .match(self, { at, package: pkg, path, start })
+        .match(Node, { kind, package: pkg, parent, path, start: at })
+        .where(r.ne(kind, "ssml:speak"))
+        .where(r.ne(parent, documentStart))
+        .find({ at: parent, package: pkg, path, start });
+    },
+  ],
+  row: { at: natural, package: PackageName, path: EntryPath, start: natural },
+});
+
+/**
+ * Each element that carries an SSML attribute the fragment laws read beside its fragment (spec
+ * reading `ssml-document-is-fragment`: "the document" is each `speak` fragment), by its place:
+ * `fragment`, its nearest `ssml:speak`, itself included, where its walk ({@link ssmlWalk}) reaches
+ * one, else its document node, where it reaches its document's root and that is no `speak`.
+ */
+const ssmlScope = g
+  .query(QtiBase)
+  .rule((r) => {
+    const { at, package: pkg, path, start } = g.v(ssmlWalk, "walk");
+
+    return r
+      .match(ssmlWalk, { at, package: pkg, path, start })
+      .match(Node, { kind: "ssml:speak", package: pkg, path, start: at })
+      .find({ fragment: at, package: pkg, path, start });
+  })
+  .rule((r) => {
+    const { at, package: pkg, path, start } = g.v(ssmlWalk, "walk");
+    const { kind } = g.v(Node, "root");
+
+    return r
+      .match(ssmlWalk, { at, package: pkg, path, start })
+      .match(Node, { kind, package: pkg, parent: documentStart, path, start: at })
+      .where(r.ne(kind, "ssml:speak"))
+      .find({ fragment: documentStart, package: pkg, path, start });
+  });
+
+/**
+ * The walk up from each element that carries an `xml:lang` to its catalog scope (spec reading
+ * R9-c: a catalog is outside the content body, so the language of its cards, entries and HTML
+ * content is not the item's), as {@link ssmlWalk} walks to a fragment: up while the element reached
+ * is no `qti-catalog-info` and has a parent element.
+ */
+const catalogWalk = g.query(QtiBase).recursive("CatalogWalk", {
+  base: [
+    (r) => {
+      const { package: pkg, path, start } = g.v(Attribute, "lang");
+
+      return r
+        .match(Attribute, { name: "xml:lang", package: pkg, path, start })
+        .find({ at: start, package: pkg, path, start });
+    },
+  ],
+  rec: [
+    (r, self) => {
+      const { at, package: pkg, path, start } = g.v(self, "walk");
+      const { kind, parent } = g.v(Node, "reached");
+
+      return r
+        .match(self, { at, package: pkg, path, start })
+        .match(Node, { kind, package: pkg, parent, path, start: at })
+        .where(r.ne(kind, "qti-catalog-info"))
+        .where(r.ne(parent, documentStart))
+        .find({ at: parent, package: pkg, path, start });
+    },
+  ],
+  row: { at: natural, package: PackageName, path: EntryPath, start: natural },
+});
+
+/**
+ * Each element that carries an `xml:lang` beside its catalog scope, by its place: `scope`, its
+ * nearest `qti-catalog-info`, itself included, else its document node.
+ */
+const catalogScope = g
+  .query(QtiBase)
+  .rule((r) => {
+    const { at, package: pkg, path, start } = g.v(catalogWalk, "walk");
+
+    return r
+      .match(catalogWalk, { at, package: pkg, path, start })
+      .match(Node, { kind: "qti-catalog-info", package: pkg, path, start: at })
+      .find({ package: pkg, path, scope: at, start });
+  })
+  .rule((r) => {
+    const { at, package: pkg, path, start } = g.v(catalogWalk, "walk");
+    const { kind } = g.v(Node, "root");
+
+    return r
+      .match(catalogWalk, { at, package: pkg, path, start })
+      .match(Node, { kind, package: pkg, parent: documentStart, path, start: at })
+      .where(r.ne(kind, "qti-catalog-info"))
+      .find({ package: pkg, path, scope: documentStart, start });
+  });
+
+/**
  * The SSML attributes reading `ssml-document-is-fragment`'s laws read (`ssmlReads` of
  * `#pantry/vocab/terms/identity.ts`), each by its element's place, with its element's kind, its
  * `valueDigest`, the SHA-256 of its lexical form collapsed (its domain's class, `collapse` for
  * each; `Attribute`'s generated digest), since a name has no bound, and its fragment, its element's
- * `SsmlScope`'s: the names each fragment's `lexicon`s and `mark`s define, and those its `lookup`s
+ * `ssmlScope`'s: the names each fragment's `lexicon`s and `mark`s define, and those its `lookup`s
  * and its `speak`'s trims name, each by its digest. No row copies them (C18). Each kind carries one
  * part in the laws, so a law reads a part by its kind alone. "SSML lexicon reference" and "SSML
  * trim mark" read it, and `TrimmedMark` matches it twice, so it is a view.
@@ -676,11 +794,11 @@ export const SsmlValue = g.derived(
   g.query(QtiBase).rule((r) => {
     const attribute = attributeTerms();
     const { kind, name, package: pkg, path, start, value, valueDigest } = attribute;
-    const { fragment } = g.v(SsmlScope, "scope");
+    const { fragment } = g.v(ssmlScope, "scope");
 
     return r
       .match(Attribute, { kind, name, package: pkg, path, start, value, valueDigest })
-      .match(SsmlScope, { fragment, package: pkg, path, start })
+      .match(ssmlScope, { fragment, package: pkg, path, start })
       .where(g.Logic.or(ssmlReads.map(([read, kinds]) => namedIn(attribute, read, kinds))))
       .find({ fragment, kind, package: pkg, path, start, valueDigest });
   }),
@@ -750,7 +868,7 @@ export const IdValue = g.derived(
 
 /**
  * Each `xml:lang` that states a language, by its element's place, with its element's
- * {@link CatalogScope}'s `scope` and `value`, the language it states as R26 and `lom-title` compare
+ * {@link catalogScope}'s `scope` and `value`, the language it states as R26 and `lom-title` compare
  * it: the attribute's `value` (its lexical form normalized in its domain's class, `Attribute`'s
  * generated field) case-folded (`Text.lowerAscii`, RFC 5646 §2.1.1), an XML text as `Attribute`'s
  * `value` is, read where it stands, which no row copies (C18). A form states a language exactly
@@ -766,11 +884,11 @@ export const LangValue = g.derived(
   "LangValue",
   g.query(QtiBase).rule((r) => {
     const { package: pkg, path, start, value } = g.v(Attribute, "attribute");
-    const { scope } = g.v(CatalogScope, "scope");
+    const { scope } = g.v(catalogScope, "scope");
 
     return r
       .match(Attribute, { name: "xml:lang", package: pkg, path, start, value })
-      .match(CatalogScope, { package: pkg, path, scope, start })
+      .match(catalogScope, { package: pkg, path, scope, start })
       .where(r.ne(value, ""))
       .find({
         package: pkg,
