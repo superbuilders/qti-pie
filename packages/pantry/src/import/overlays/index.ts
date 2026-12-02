@@ -25,7 +25,6 @@ import {
   readingDocumentOf,
   scopedReadingsOf,
 } from "#pantry/import/overlays/readings.ts";
-import type { NumberedReadingRows } from "#pantry/import/overlays/readings.ts";
 import {
   assembledExpressionRowsOf,
   builtInTypeOf,
@@ -92,7 +91,6 @@ type OverlayRows = AssembledExpressionRows &
   PlacedShareRows &
   ReferenceRows &
   FragmentRows &
-  NumberedReadingRows &
   TestRows;
 
 /**
@@ -328,7 +326,6 @@ export const overlayPartsOf = (
     assembled,
     referenced,
     placed,
-    readings,
     placedBindingRowsOf({
       adaptive: built.flatMap(({ rows }) => [...rows.interactions.ItemMode.values()]),
       choices: built.flatMap(({ rows }) => [...rows.interactions.Choice.values()]),

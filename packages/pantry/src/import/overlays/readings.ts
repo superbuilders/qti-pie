@@ -29,7 +29,7 @@ import { keyTextOf } from "#pantry/import/key-text.ts";
 import type { Composed } from "#pantry/model/composed.ts";
 import type { NodeRow } from "#pantry/model/xdm.ts";
 import type { VariableRef } from "#pantry/qti/expressions.ts";
-import type { ItemRefDocument, LinkReading, Named, NumberedReading } from "#pantry/qti/tests.ts";
+import type { ItemRefDocument, Named } from "#pantry/qti/tests.ts";
 import { setterKinds } from "#pantry/vocab/terms/expression-types.ts";
 import {
   itemKind,
@@ -44,11 +44,35 @@ import {
 import { booleanTrue } from "#pantry/grammar/domains.ts";
 
 /**
+ * A numbered reading as the host's reading pass finds it, which types each placed reference
+ * through its scope ({@link scopedReadingsOf}); the database derives the same readings itself
+ * (`NumberedReading`, `#pantry/qti/overlay-queries/readings.ts`) and holds the typing to them.
+ */
+interface NumberedReading {
+  readonly assembly: string;
+  readonly attribute: g.Addition<typeof VariableRef>["attribute"];
+  readonly number: string;
+  readonly package: string;
+  readonly path: string;
+  readonly scope: bigint;
+  readonly scopeInstance: bigint;
+  readonly scopePath: string;
+  readonly start: bigint;
+  readonly variable: string;
+}
+
+/**
+ * A link reading as the host's reading pass finds it ({@link NumberedReading}'s twin, the
+ * database's `LinkReading`).
+ */
+type LinkReading = Omit<NumberedReading, "number">;
+
+/**
  * The numbered readings of a package's tests, one keyed set.
  */
 export interface NumberedReadingRows {
-  readonly LinkReading: ReadonlyMap<string, g.Addition<typeof LinkReading>>;
-  readonly NumberedReading: ReadonlyMap<string, g.Addition<typeof NumberedReading>>;
+  readonly LinkReading: ReadonlyMap<string, LinkReading>;
+  readonly NumberedReading: ReadonlyMap<string, NumberedReading>;
 }
 
 /**
@@ -243,7 +267,7 @@ const linkReadingOf = (
   root: InstanceRoot,
   reference: g.Addition<typeof VariableRef>,
   scope: Scope,
-): Option.Option<g.Addition<typeof LinkReading>> => {
+): Option.Option<LinkReading> => {
   const prefix = `${scope.name.identifier}.`;
   const variable = reference.identifier.slice(prefix.length);
 
@@ -278,7 +302,7 @@ const numberedReadingOf = (
   reference: g.Addition<typeof VariableRef>,
   scope: Scope,
   documents: ReadonlyMap<string, ReadingDocument>,
-): Option.Option<g.Addition<typeof NumberedReading>> => {
+): Option.Option<NumberedReading> => {
   const prefix = `${scope.name.identifier}.`;
   const rest = reference.identifier.slice(prefix.length);
   const dot = rest.indexOf(".");
@@ -336,8 +360,8 @@ export const numberedReadingRowsOf = (input: {
   readonly instances: Iterable<InstanceRoot>;
 }): NumberedReadingRows => {
   const documents = new Map(input.documents.map((document) => [document.path, document] as const));
-  const numbered = new Map<string, g.Addition<typeof NumberedReading>>();
-  const links = new Map<string, g.Addition<typeof LinkReading>>();
+  const numbered = new Map<string, NumberedReading>();
+  const links = new Map<string, LinkReading>();
   for (const root of [...input.instances].filter(({ assemblyKind }) => assemblyKind === testKind)) {
     const placements = placementsOf(root, documents);
     const linkScopes = scopesOf(
@@ -466,7 +490,7 @@ export interface AssembledTypeInput<Type extends ReadingType> {
  */
 interface TypedAssembly<Type extends ReadingType> {
   readonly documents: ReadonlyMap<string, ReadingDocument>;
-  readonly numberedAt: ReadonlyMap<string, readonly g.Addition<typeof NumberedReading>[]>;
+  readonly numberedAt: ReadonlyMap<string, readonly NumberedReading[]>;
   readonly placements: readonly Placement[];
   readonly root: InstanceRoot;
   readonly scopes: readonly Scope[];

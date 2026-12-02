@@ -57,7 +57,6 @@
 import * as g from "@bjornpagen/grizzle";
 import type { Kind } from "#pantry/grammar/compose.ts";
 import {
-  AttributeName,
   Flag,
   Governor,
   IncludeMember,
@@ -70,7 +69,6 @@ import {
 } from "#pantry/grammar/install.ts";
 import { Attribute, attributesOf, namedOn } from "#pantry/qti/attributes.ts";
 import { Document } from "#pantry/qti/chardata.ts";
-import { namePattern } from "#pantry/qti/declarations.ts";
 import { EntryPath, PackageName, QtiIdentifier } from "#pantry/qti/limits.ts";
 import { Node, nodeContext } from "#pantry/qti/node.ts";
 import { Entry, hrefPaths, Reference } from "#pantry/qti/package.ts";
@@ -382,74 +380,6 @@ export const ItemRefDocument = g.law(
 );
 
 /**
- * A numbered reading of a variable reference placed in a test's assembly, as the importer finds it,
- * keyed by the test, the reference (its element's place and attribute) and the reading's scope and
- * number (information model §7.47: "In adaptive tests that contain items that are allowed to be
- * replaced ... a number that denotes the instance's place in the sequence of the item's
- * instantiation is inserted between the item variable identifier and the item variable, separated
- * by a period character"; spec reading `numbered-reference`): `scopeInstance`, `scopePath` and
- * `scope`, the placement and the element of the item ref the reading names, `number`, the instance
- * number as written, a stretch of the reference's own identifier and so a `QtiIdentifier` within
- * its bound, which no number refuses on its own, and `variable`, the item variable it names. The
- * importer states one row for each numbered reading that resolves, and the database proves each
- * one: its spelling, its item ref a selection with replacement can repeat, its number at least 1,
- * and its variable one the item names (`#pantry/qti/overlay-queries/readings.ts`). The database
- * enumerates every other reading itself; a numbered one it cannot, since no text operation it has
- * splits a name at a period (a grizzle ask of 2026-11-20), so a name whose only readings are two
- * numbered ones is the importer's to tell apart, a recorded under-refusal (spec reading
- * `numbered-reference`).
- */
-export const NumberedReading = g.law(
-  entryOf("E1 derived"),
-  g.relation(
-    "NumberedReading",
-    {
-      assembly: EntryPath,
-      attribute: g.closedId(AttributeName),
-      number: QtiIdentifier,
-      package: PackageName,
-      path: EntryPath,
-      scope: natural,
-      scopeInstance: natural,
-      scopePath: EntryPath,
-      start: natural,
-      variable: QtiIdentifier,
-    },
-    ["package", "assembly", "path", "start", "attribute", "scopeInstance", "scope", "number"],
-  ),
-);
-
-/**
- * A split reading of a variable reference placed in a test's assembly through an item ref that
- * names no item document, an LTI link or an href outside the package, as the importer finds it,
- * keyed by the test, the reference and the scope's placement: `variable`, the name after the
- * scope's identifier and its period, which no declaration of the package can check (spec reading
- * `mapping-and-default-names`), but which is an NCName, as every variable's identifier is ("E1
- * derived", `namePattern`), so a numbered name through a repeated link is no link reading. The
- * database proves its spelling and its scope (`#pantry/qti/overlay-queries/readings.ts`); it cannot
- * find one itself, since no text operation it has takes what follows a name's prefix in a query
- * (the grizzle ask of 2026-11-20).
- */
-export const LinkReading = g.law(
-  entryOf("E1 derived"),
-  g.relation(
-    "LinkReading",
-    {
-      assembly: EntryPath,
-      attribute: g.closedId(AttributeName),
-      package: PackageName,
-      path: EntryPath,
-      scope: natural,
-      scopeInstance: natural,
-      scopePath: EntryPath,
-      start: natural,
-      variable: QtiIdentifier,
-    },
-    ["package", "assembly", "path", "start", "attribute", "scopeInstance", "scope"],
-  ),
-);
-
-/**
  * Why an include of a valid package is admitted but places its target nowhere the database judged,
  * so a player cannot deliver the item that holds it (QTI 3.0 Conformance §3: an application "must
  * be able to ignore or remove the unsupported data"): `external`, an href outside the package,
@@ -522,9 +452,7 @@ export const testRelations = [
   Instance,
   ItemRefDocument,
   ItemRefHref,
-  LinkReading,
   Named,
-  NumberedReading,
   Site,
   SitePath,
   SiteTarget,
@@ -849,7 +777,6 @@ export const testLawsByName = {
       g.on(itemInstances, "package", "document", "bindings"),
       g.on(Document, "package", "path", "bindings"),
     ),
-    g.check("E1_derived", LinkReading, (l) => g.Text.matches(l.variable, namePattern)),
     g.check("E1_derived", Instance, (i) =>
       i.and([
         i.or([i.eq(i.assemblyKind, itemKind), i.eq(i.bindings, 0n)]),

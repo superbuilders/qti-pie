@@ -47,7 +47,7 @@
  */
 import * as g from "@bjornpagen/grizzle";
 import { BuiltInVariable } from "#pantry/grammar/install.ts";
-import { Attribute } from "#pantry/qti/attributes.ts";
+import { Attribute, namingPattern } from "#pantry/qti/attributes.ts";
 import { ReferenceDeclaration } from "#pantry/qti/expression-types.ts";
 import { builtIns, PlacedVariableRef, VariableRef } from "#pantry/qti/expressions.ts";
 import { NamedDeclaration, QtiViews } from "#pantry/qti/names.ts";
@@ -59,7 +59,7 @@ import {
   testInstances,
   variableMappingRows,
 } from "#pantry/qti/overlay-queries/tests.ts";
-import { ItemRefDocument, LinkReading, NumberedReading } from "#pantry/qti/tests.ts";
+import { ItemRefDocument } from "#pantry/qti/tests.ts";
 import { setterKinds } from "#pantry/vocab/terms/expression-types.ts";
 import {
   itemKind,
@@ -344,6 +344,277 @@ const linkScopes = g.query(QtiViews).rule((r) => {
 });
 
 /**
+ * The patterns of a numbered reading's instance number: all digits, and at least 1 (reading
+ * `numbered-reference`: "its number is all digits and at least 1, the first instance being 1").
+ */
+const instanceNumber = g.Text.pattern("^0*[1-9][0-9]*$");
+
+/**
+ * The numbered readings of each placed reference (information model §7.47: "a number that denotes
+ * the instance's place in the sequence of the item's instantiation is inserted between the item
+ * variable identifier and the item variable, separated by a period character"; spec reading
+ * `numbered-reference`), by the test, the reference and the reading's scope and number: through
+ * each item ref of the test's assembly a selection with replacement can repeat
+ * (`assembledReplaceableRows`), the reference's name the item ref's identifier, a period, an
+ * instance number at least 1 (all digits), a period and a variable its item names: one it declares
+ * or a mapping of the ref gives ({@link itemVariables}), one of an item's built-ins, or any through
+ * an item ref that names no item document (reading `mapping-and-default-names`). The name is cut
+ * by its prefixes (`r.rest`), never at every period, since an identifier may hold one. The number
+ * is held as a `QtiIdentifier` under its own match, whose other arm the rule's `where` never lets
+ * stand.
+ */
+const numberedReadingRows = g
+  .query(QtiViews)
+  .rule((r) => {
+    const {
+      assembly,
+      attribute,
+      identifier,
+      package: pkg,
+      path,
+      start,
+    } = g.v(prefixingReferences, "reference");
+    const {
+      instance: scopeInstance,
+      path: scopePath,
+      start: scope,
+    } = g.v(assembledReplaceableRows, "scope");
+    const { identifier: scopeName } = g.v(structureNodeRows, "named");
+    const { rest } = g.v(r.rest(identifier, g.Text.concat(scopeName, ".")), "after");
+    const number = g.Text.cutBefore(rest, ".");
+    const { rest: variable } = g.v(r.rest(rest, g.Text.concat(number, ".")), "variable");
+    const { variable: target } = g.v(itemVariables, "target");
+
+    return r
+      .match(prefixingReferences, { assembly, attribute, identifier, package: pkg, path, start })
+      .match(assembledReplaceableRows, {
+        assembly,
+        instance: scopeInstance,
+        package: pkg,
+        path: scopePath,
+        start: scope,
+      })
+      .match(structureNodeRows, {
+        identifier: scopeName,
+        package: pkg,
+        path: scopePath,
+        start: scope,
+      })
+      .match(r.rest(identifier, g.Text.concat(scopeName, ".")), { rest })
+      .where(g.Text.matches(number, instanceNumber))
+      .match(r.rest(rest, g.Text.concat(number, ".")), { rest: variable })
+      .where(r.ne(variable, ""))
+      .match(itemVariables, {
+        assembly,
+        instance: scopeInstance,
+        package: pkg,
+        start: scope,
+        variable: target,
+      })
+      .where(r.eq(g.Type.base(target), variable))
+      .find({
+        assembly,
+        attribute,
+        number: g.Logic.when(
+          g.Text.matches(number, instanceNumber),
+          (digits) => keyedIdentifier(digits),
+          g.Type.literal(QtiIdentifier, "1"),
+        ),
+        package: pkg,
+        path,
+        scope,
+        scopeInstance,
+        scopePath,
+        start,
+        variable: keyedIdentifier(variable),
+      });
+  })
+  .rule((r) => {
+    const {
+      assembly,
+      attribute,
+      identifier,
+      package: pkg,
+      path,
+      start,
+    } = g.v(prefixingReferences, "reference");
+    const {
+      instance: scopeInstance,
+      path: scopePath,
+      start: scope,
+    } = g.v(assembledReplaceableRows, "scope");
+    const { identifier: scopeName } = g.v(structureNodeRows, "named");
+    const { rest } = g.v(r.rest(identifier, g.Text.concat(scopeName, ".")), "after");
+    const number = g.Text.cutBefore(rest, ".");
+    const { rest: variable } = g.v(r.rest(rest, g.Text.concat(number, ".")), "variable");
+
+    return r
+      .match(prefixingReferences, { assembly, attribute, identifier, package: pkg, path, start })
+      .match(assembledReplaceableRows, {
+        assembly,
+        instance: scopeInstance,
+        package: pkg,
+        path: scopePath,
+        start: scope,
+      })
+      .match(structureNodeRows, {
+        identifier: scopeName,
+        package: pkg,
+        path: scopePath,
+        start: scope,
+      })
+      .match(r.rest(identifier, g.Text.concat(scopeName, ".")), { rest })
+      .where(g.Text.matches(number, instanceNumber))
+      .match(r.rest(rest, g.Text.concat(number, ".")), { rest: variable })
+      .where(r.ne(variable, ""))
+      .match(assembledItems, {
+        assembly,
+        instance: scopeInstance,
+        package: pkg,
+        path: scopePath,
+        start: scope,
+      })
+      .where(r.in(variable, itemBuiltIns))
+      .find({
+        assembly,
+        attribute,
+        number: g.Logic.when(
+          g.Text.matches(number, instanceNumber),
+          (digits) => keyedIdentifier(digits),
+          g.Type.literal(QtiIdentifier, "1"),
+        ),
+        package: pkg,
+        path,
+        scope,
+        scopeInstance,
+        scopePath,
+        start,
+        variable: keyedIdentifier(variable),
+      });
+  })
+  .rule((r) => {
+    const {
+      assembly,
+      attribute,
+      identifier,
+      package: pkg,
+      path,
+      start,
+    } = g.v(prefixingReferences, "reference");
+    const {
+      instance: scopeInstance,
+      path: scopePath,
+      start: scope,
+    } = g.v(assembledReplaceableRows, "scope");
+    const { identifier: scopeName } = g.v(structureNodeRows, "named");
+    const { rest } = g.v(r.rest(identifier, g.Text.concat(scopeName, ".")), "after");
+    const number = g.Text.cutBefore(rest, ".");
+    const { rest: variable } = g.v(r.rest(rest, g.Text.concat(number, ".")), "variable");
+
+    return r
+      .match(prefixingReferences, { assembly, attribute, identifier, package: pkg, path, start })
+      .match(assembledReplaceableRows, {
+        assembly,
+        instance: scopeInstance,
+        package: pkg,
+        path: scopePath,
+        start: scope,
+      })
+      .match(structureNodeRows, {
+        identifier: scopeName,
+        package: pkg,
+        path: scopePath,
+        start: scope,
+      })
+      .match(r.rest(identifier, g.Text.concat(scopeName, ".")), { rest })
+      .where(g.Text.matches(number, instanceNumber))
+      .match(r.rest(rest, g.Text.concat(number, ".")), { rest: variable })
+      .where(r.ne(variable, ""))
+      .match(linkScopes, {
+        assembly,
+        instance: scopeInstance,
+        package: pkg,
+        path: scopePath,
+        start: scope,
+      })
+      .find({
+        assembly,
+        attribute,
+        number: g.Logic.when(
+          g.Text.matches(number, instanceNumber),
+          (digits) => keyedIdentifier(digits),
+          g.Type.literal(QtiIdentifier, "1"),
+        ),
+        package: pkg,
+        path,
+        scope,
+        scopeInstance,
+        scopePath,
+        start,
+        variable: keyedIdentifier(variable),
+      });
+  });
+
+/**
+ * Each stated numbered reading, as a relation of `Qti` ({@link numberedReadingRows}).
+ */
+const NumberedReading = g.derived("NumberedReading", numberedReadingRows);
+
+/**
+ * The link readings of each placed reference through an item ref of the test's assembly that names
+ * no item document, an LTI link or an href outside the package (spec reading
+ * `mapping-and-default-names`): the reference's name the item ref's identifier, a period and an
+ * NCName, as every variable's identifier is (`IdentifierDType`, §4.5.1), which no declaration of
+ * the package can check.
+ */
+const linkReadingRows = g.query(QtiViews).rule((r) => {
+  const {
+    assembly,
+    attribute,
+    identifier,
+    package: pkg,
+    path,
+    start,
+  } = g.v(prefixingReferences, "reference");
+  const {
+    identifier: scopeName,
+    instance: scopeInstance,
+    path: scopePath,
+    start: scope,
+  } = g.v(linkScopes, "scope");
+  const { rest: variable } = g.v(r.rest(identifier, g.Text.concat(scopeName, ".")), "after");
+
+  return r
+    .match(prefixingReferences, { assembly, attribute, identifier, package: pkg, path, start })
+    .match(linkScopes, {
+      assembly,
+      identifier: scopeName,
+      instance: scopeInstance,
+      package: pkg,
+      path: scopePath,
+      start: scope,
+    })
+    .match(r.rest(identifier, g.Text.concat(scopeName, ".")), { rest: variable })
+    .where(g.Text.matches(variable, namingPattern))
+    .find({
+      assembly,
+      attribute,
+      package: pkg,
+      path,
+      scope,
+      scopeInstance,
+      scopePath,
+      start,
+      variable: keyedIdentifier(variable),
+    });
+});
+
+/**
+ * Each stated link reading, as a relation of `Qti` ({@link linkReadingRows}).
+ */
+const LinkReading = g.derived("LinkReading", linkReadingRows);
+
+/**
  * Every reading of every placed reference that resolves, by the test, the reference, and the
  * reading's scope (its placement and element, the test document's node 0 for an unsplit reading)
  * and its variable's name: what "Prefixed reference" keys and "Variable declared" holds every
@@ -618,10 +889,10 @@ const testReadingRows = g
       scopeInstance,
       start,
       variable,
-    } = g.v(LinkReading, "link");
+    } = g.v(linkReadingRows, "link");
 
     return r
-      .match(LinkReading, {
+      .match(linkReadingRows, {
         assembly,
         attribute,
         package: pkg,
@@ -696,10 +967,10 @@ const testReadingRows = g
       scopeInstance,
       start,
       variable,
-    } = g.v(NumberedReading, "numbered");
+    } = g.v(numberedReadingRows, "numbered");
 
     return r
-      .match(NumberedReading, {
+      .match(numberedReadingRows, {
         assembly,
         attribute,
         package: pkg,
@@ -866,222 +1137,6 @@ const ItemScopedReading = g.derived(
       .where(r.eq(attribute, "identifier"))
       .find({ assembly, package: pkg, path, start });
   }),
-);
-
-/**
- * Each stated numbered reading beside its reference's name and its scope's, by the reading: what
- * proves its spelling.
- */
-const NumberedSpelling = g.derived(
-  "NumberedSpelling",
-  g.query(QtiViews).rule((r) => {
-    const {
-      assembly,
-      attribute,
-      number,
-      package: pkg,
-      path,
-      scope,
-      scopeInstance,
-      scopePath,
-      start,
-      variable,
-    } = g.v(NumberedReading, "numbered");
-    const { identifier } = g.v(VariableRef, "reference");
-    const { identifier: scopeName } = g.v(structureNodeRows, "scope");
-
-    return r
-      .match(NumberedReading, {
-        assembly,
-        attribute,
-        number,
-        package: pkg,
-        path,
-        scope,
-        scopeInstance,
-        scopePath,
-        start,
-        variable,
-      })
-      .match(VariableRef, { attribute, identifier, package: pkg, path, start })
-      .match(structureNodeRows, {
-        identifier: scopeName,
-        package: pkg,
-        path: scopePath,
-        start: scope,
-      })
-      .find({
-        assembly,
-        attribute,
-        identifier,
-        number,
-        package: pkg,
-        path,
-        scope,
-        scopeInstance,
-        scopeName,
-        scopePath,
-        start,
-        variable,
-      });
-  }),
-);
-
-/**
- * Each stated link reading beside its reference's name and its scope's, by the reading: what
- * proves its spelling.
- */
-const LinkSpelling = g.derived(
-  "LinkSpelling",
-  g.query(QtiViews).rule((r) => {
-    const {
-      assembly,
-      attribute,
-      package: pkg,
-      path,
-      scope,
-      scopeInstance,
-      scopePath,
-      start,
-      variable,
-    } = g.v(LinkReading, "link");
-    const { identifier } = g.v(VariableRef, "reference");
-    const { identifier: scopeName } = g.v(structureNodeRows, "scope");
-
-    return r
-      .match(LinkReading, {
-        assembly,
-        attribute,
-        package: pkg,
-        path,
-        scope,
-        scopeInstance,
-        scopePath,
-        start,
-        variable,
-      })
-      .match(VariableRef, { attribute, identifier, package: pkg, path, start })
-      .match(structureNodeRows, {
-        identifier: scopeName,
-        package: pkg,
-        path: scopePath,
-        start: scope,
-      })
-      .find({
-        assembly,
-        attribute,
-        identifier,
-        package: pkg,
-        path,
-        scope,
-        scopeInstance,
-        scopeName,
-        scopePath,
-        start,
-        variable,
-      });
-  }),
-);
-
-/**
- * {@link linkScopes} as a relation of `Qti`, which a link reading's scope is held to.
- */
-const LinkScope = g.derived("LinkScope", linkScopes);
-
-/**
- * The variables a stated numbered reading may name through its item ref: each its item declares
- * or a mapping names ({@link itemVariables}), each of an item's built-ins, and any through an item
- * ref that names no item document (reading `mapping-and-default-names`).
- */
-const NumberedTarget = g.derived(
-  "NumberedTarget",
-  g
-    .query(QtiViews)
-    .rule((r) => {
-      const {
-        assembly,
-        package: pkg,
-        scope,
-        scopeInstance,
-        scopePath,
-        variable,
-      } = g.v(NumberedReading, "numbered");
-
-      return r
-        .match(NumberedReading, {
-          assembly,
-          package: pkg,
-          scope,
-          scopeInstance,
-          scopePath,
-          variable,
-        })
-        .match(itemVariables, {
-          assembly,
-          instance: scopeInstance,
-          package: pkg,
-          start: scope,
-          variable,
-        })
-        .find({ assembly, package: pkg, scope, scopeInstance, scopePath, variable });
-    })
-    .rule((r) => {
-      const {
-        assembly,
-        package: pkg,
-        scope,
-        scopeInstance,
-        scopePath,
-        variable,
-      } = g.v(NumberedReading, "numbered");
-
-      return r
-        .match(NumberedReading, {
-          assembly,
-          package: pkg,
-          scope,
-          scopeInstance,
-          scopePath,
-          variable,
-        })
-        .match(assembledItems, {
-          assembly,
-          instance: scopeInstance,
-          package: pkg,
-          path: scopePath,
-          start: scope,
-        })
-        .where(r.in(variable, itemBuiltIns))
-        .find({ assembly, package: pkg, scope, scopeInstance, scopePath, variable });
-    })
-    .rule((r) => {
-      const {
-        assembly,
-        package: pkg,
-        scope,
-        scopeInstance,
-        scopePath,
-        variable,
-      } = g.v(NumberedReading, "numbered");
-
-      return r
-        .match(NumberedReading, {
-          assembly,
-          package: pkg,
-          scope,
-          scopeInstance,
-          scopePath,
-          variable,
-        })
-        .match(linkScopes, {
-          assembly,
-          instance: scopeInstance,
-          package: pkg,
-          path: scopePath,
-          start: scope,
-        })
-        .find({ assembly, package: pkg, scope, scopeInstance, scopePath, variable });
-    }),
 );
 
 /**
@@ -1665,18 +1720,6 @@ const PrefixedMapResponsePoint = g.derived(
 );
 
 /**
- * The patterns of a numbered reading's instance number: all digits, and at least 1 (reading
- * `numbered-reference`: "its number is all digits and at least 1, the first instance being 1").
- */
-const instanceNumber = g.Text.pattern("^0*[1-9][0-9]*$");
-
-/**
- * {@link assembledReplaceableRows} as a relation of `Qti`, which a numbered reading's scope is held
- * to.
- */
-const AssembledReplaceable = g.derived("AssembledReplaceable", assembledReplaceableRows);
-
-/**
  * The readings' laws, each named by its law:
  *
  * - **"Prefixed reference"** (reading `dotted-reference`): no placed reference has two readings that
@@ -1732,52 +1775,9 @@ export const readingLawsByName = {
       g.on(NumberedReading, "package", "assembly", "path", "start", "attribute"),
       g.on(PlacedTestReference, "package", "assembly", "path", "start", "attribute"),
     ),
-    g.check("E1_derived", NumberedSpelling, (n) =>
-      n.and([
-        n.eq(
-          n.identifier,
-          g.Text.concat(
-            g.Text.concat(g.Text.concat(g.Text.concat(n.scopeName, "."), n.number), "."),
-            n.variable,
-          ),
-        ),
-        g.Text.matches(n.number, instanceNumber),
-      ]),
-    ),
-    g.contained(
-      g.on(NumberedReading, "package", "assembly", "scopeInstance", "scopePath", "scope"),
-      g.on(AssembledReplaceable, "package", "assembly", "instance", "path", "start"),
-    ),
-    g.contained(
-      g.on(
-        NumberedReading,
-        "package",
-        "assembly",
-        "scope",
-        "scopeInstance",
-        "scopePath",
-        "variable",
-      ),
-      g.on(
-        NumberedTarget,
-        "package",
-        "assembly",
-        "scope",
-        "scopeInstance",
-        "scopePath",
-        "variable",
-      ),
-    ),
     g.contained(
       g.on(LinkReading, "package", "assembly", "path", "start", "attribute"),
       g.on(PlacedTestReference, "package", "assembly", "path", "start", "attribute"),
-    ),
-    g.check("E1_derived", LinkSpelling, (l) =>
-      l.eq(l.identifier, g.Text.concat(g.Text.concat(l.scopeName, "."), l.variable)),
-    ),
-    g.contained(
-      g.on(LinkReading, "package", "assembly", "scopeInstance", "scopePath", "scope"),
-      g.on(LinkScope, "package", "assembly", "instance", "path", "start"),
     ),
   ]),
   "Mapped response": declared("Mapped response", [
@@ -1829,14 +1829,11 @@ export const readingLawsByName = {
  * The queries of this module, each carrying its own name.
  */
 export const readingRelations = [
-  AssembledReplaceable,
   ItemRead,
   ItemRefTable,
   ItemScopedReading,
-  LinkScope,
-  LinkSpelling,
-  NumberedSpelling,
-  NumberedTarget,
+  LinkReading,
+  NumberedReading,
   PlacedTestReference,
   PlacedWeightedVariable,
   PrefixedDeclaration,
