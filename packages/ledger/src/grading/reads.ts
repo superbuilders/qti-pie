@@ -38,6 +38,7 @@ import { sittingProgramsOf } from "#ledger/sitting-programs.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 import { LearnerId, SittingKey } from "#ledger/keys.ts";
 import { closeReadsOf } from "#ledger/sitting-queries.ts";
+import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
 
 /**
  * The reads a grade attaches under a sitting's row, keyed by the sitting, and an application's own
@@ -539,7 +540,7 @@ const endReadsOf = (delivery: DeliveryLevel) => {
  * @returns The query, over the parameters `child`, `stage` and `through`.
  */
 const partsThroughOf = (delivery: DeliveryLevel) => {
-  const { Named, PartEnd, TestPart, TestSession } = delivery.relations;
+  const { PartEnd, TestPart, TestSession } = delivery.relations;
 
   return g.query(delivery).rule((r) => {
     const child = r.param("child", LearnerId);
@@ -552,7 +553,7 @@ const partsThroughOf = (delivery: DeliveryLevel) => {
       .match(TestSession, { child, package: pkg, path: test, stage })
       .match(TestPart, {
         package: pkg,
-        part: r.param("through", Named.fields.identifier),
+        part: r.param("through", QtiIdentifier),
         path: test,
         start: through,
       })
@@ -571,7 +572,7 @@ const partsThroughOf = (delivery: DeliveryLevel) => {
  * @returns The query, over the parameters `child`, `stage` and `next`.
  */
 const partsBeforeOf = (delivery: DeliveryLevel) => {
-  const { Named, PartEnd, TestMember, TestPart, TestSession } = delivery.relations;
+  const { PartEnd, TestMember, TestPart, TestSession } = delivery.relations;
 
   return g.query(delivery).rule((r) => {
     const child = r.param("child", LearnerId);
@@ -583,7 +584,7 @@ const partsBeforeOf = (delivery: DeliveryLevel) => {
     return r
       .match(TestSession, { child, package: pkg, path: test, stage })
       .match(TestMember, {
-        item: r.param("next", Named.fields.identifier),
+        item: r.param("next", QtiIdentifier),
         package: pkg,
         part: to,
         path: test,
@@ -605,13 +606,12 @@ const partsBeforeOf = (delivery: DeliveryLevel) => {
  * @returns The read, over the call's `child`, `stage` and `item`.
  */
 export const moveEndingOf = (delivery: DeliveryLevel) => {
-  const { Named } = delivery.relations;
   const before = partsBeforeOf(delivery);
 
   return g.query(delivery).rule((r) => {
     const ending = before.bind({
       child: r.param("child", LearnerId),
-      next: r.param("item", Named.fields.identifier),
+      next: r.param("item", QtiIdentifier),
       stage: r.param("stage", SittingKey),
     });
     const { child, part, stage } = g.v(ending, "crossing");
@@ -632,13 +632,13 @@ export const moveEndingOf = (delivery: DeliveryLevel) => {
  * @returns The read, over the call's `child`, `stage`, `item` and `next`.
  */
 export const answerEndingOf = (delivery: DeliveryLevel) => {
-  const { Named, SubmissionMode, TestMember, TestPart, TestSession } = delivery.relations;
+  const { SubmissionMode, TestMember, TestPart, TestSession } = delivery.relations;
   const before = partsBeforeOf(delivery);
 
   return g.query(delivery).rule((r) => {
     const child = r.param("child", LearnerId);
     const stage = r.param("stage", SittingKey);
-    const ending = before.bind({ child, next: r.param("next", Named.fields.identifier), stage });
+    const ending = before.bind({ child, next: r.param("next", QtiIdentifier), stage });
     const { part } = g.v(ending, "crossing");
     const { package: pkg, path: test } = g.v(TestSession, "answeredTest");
     const { part: answered } = g.v(TestMember, "answeredMember");
@@ -647,7 +647,7 @@ export const answerEndingOf = (delivery: DeliveryLevel) => {
       .match(ending, { child, part, stage })
       .match(TestSession, { child, package: pkg, path: test, stage })
       .match(TestMember, {
-        item: r.param("item", Named.fields.identifier),
+        item: r.param("item", QtiIdentifier),
         package: pkg,
         part: answered,
         path: test,
@@ -671,7 +671,7 @@ export const answerEndingOf = (delivery: DeliveryLevel) => {
  * @returns The read, over the call's sitting, `child` and `stage`, its `part` and its `readAt`.
  */
 export const endInputsOf = (delivery: DeliveryLevel) => {
-  const { Named, TestSession, TestVisit } = delivery.relations;
+  const { TestSession, TestVisit } = delivery.relations;
   const reads = endReadsOf(delivery);
   const through = partsThroughOf(delivery);
 
@@ -694,7 +694,7 @@ export const endInputsOf = (delivery: DeliveryLevel) => {
           stage,
           started,
           test,
-          through: r.param("part", Named.fields.identifier),
+          through: r.param("part", QtiIdentifier),
         });
     })
     .attach("members", reads.membersOf, "array")
@@ -752,7 +752,7 @@ export const endInputsOf = (delivery: DeliveryLevel) => {
  * @returns The read, over the call's sitting, `child` and `stage`, its `item` and its `readAt`.
  */
 export const moveInputsOf = (delivery: DeliveryLevel) => {
-  const { Named, TestSession, TestVisit } = delivery.relations;
+  const { TestSession, TestVisit } = delivery.relations;
   const reads = endReadsOf(delivery);
   const before = partsBeforeOf(delivery);
 
@@ -769,7 +769,7 @@ export const moveInputsOf = (delivery: DeliveryLevel) => {
         .match(TestVisit, { at: started, child, k: 0n, stage })
         .find({
           child,
-          next: r.param("item", Named.fields.identifier),
+          next: r.param("item", QtiIdentifier),
           package: pkg,
           readAt: r.param("readAt", g.int8),
           seed,
@@ -876,7 +876,7 @@ const sessionReadsOf = (delivery: DeliveryLevel) => {
  * @returns The read, over the call's sitting, `child` and `stage`, its `item` and its `readAt`.
  */
 export const answerInputsOf = (delivery: DeliveryLevel) => {
-  const { Named, TestMember, TestSession } = delivery.relations;
+  const { TestMember, TestSession } = delivery.relations;
   const attempts = attemptRowsOf(delivery);
   const session = sessionReadsOf(delivery);
   const { responseTarget } = sittingProgramsOf(delivery);
@@ -886,7 +886,7 @@ export const answerInputsOf = (delivery: DeliveryLevel) => {
     .query(delivery)
     .rule((r) => {
       const target = responseTarget.bind({
-        item: r.param("item", Named.fields.identifier),
+        item: r.param("item", QtiIdentifier),
         sittings: sittingAt.bind({
           child: r.param("child", LearnerId),
           stage: r.param("stage", SittingKey),
@@ -900,7 +900,7 @@ export const answerInputsOf = (delivery: DeliveryLevel) => {
         .match(target, { child, package: pkg, path, stage })
         .match(TestSession, { child, package: pkg, path: test, seed, stage })
         .match(TestMember, { document: path, item, package: pkg, path: test, start })
-        .where(r.eq(item, r.param("item", Named.fields.identifier)))
+        .where(r.eq(item, r.param("item", QtiIdentifier)))
         .find({
           child,
           item,

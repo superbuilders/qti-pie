@@ -38,6 +38,7 @@ import { SnapshotKind } from "#ledger/ledger.ts";
 import { sittingProgramsOf } from "#ledger/sitting-programs.ts";
 import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 import { closeReadsOf, sittingHeading } from "#ledger/sitting-queries.ts";
+import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
 
 /**
  * The relations the graded writes insert beside the sitting programs'
@@ -594,7 +595,7 @@ const closeOf = (delivery: DeliveryLevel) => {
   const f = delivery.relations;
   const { closing } = closeReadsOf(delivery);
   const { crossedParts } = sittingProgramsOf(delivery);
-  const nextHeading = { item: f.Named.fields.identifier } as const;
+  const nextHeading = { item: QtiIdentifier } as const;
 
   /**
    * Each part of the call's sittings the write ends: ended with no read, or crossed by the move to
@@ -896,7 +897,7 @@ export const answerGradedOf = (delivery: DeliveryLevel) => {
     f.DefaultSubmission,
     g.query(delivery).rule((r) => {
       const response = responseTarget.bind({
-        item: r.param("item", f.Named.fields.identifier),
+        item: r.param("item", QtiIdentifier),
         sittings: r.relation("sittings", sittingHeading),
       });
       const defaulted = r.relation("submittedDefaults", { path: f.ResponseSnapshot.fields.path });

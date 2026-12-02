@@ -128,6 +128,7 @@ import {
   readingKey,
   toMicros,
 } from "#ledger/sittings.ts";
+import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
 
 /**
  * The relations the test runtime's programs write of a sitting beside its item sessions, by name
@@ -199,13 +200,13 @@ export type DeliveryLevel = ReturnType<typeof deliveryOf>;
  */
 export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   const f = delivery.relations;
-  const ItemRef = f.Named.fields.identifier;
+  const ItemRef = QtiIdentifier;
 
   /**
    * A test part as a call names it, by its `qti-test-part` identifier (`TestPart.part`), an
    * element's identifier as `Named` holds it.
    */
-  const PartRef = f.Named.fields.identifier;
+  const PartRef = QtiIdentifier;
 
   /**
    * Each sitting's open candidate session: its visit with no suspension, the sitting not ended.
