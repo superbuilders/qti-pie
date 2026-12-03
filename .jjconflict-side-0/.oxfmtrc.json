@@ -1,0 +1,17 @@
+{
+  "ignorePatterns": [
+    ".agents/**",
+    ".claude/**",
+    "vendor/**",
+    "**/migrations/**",
+    "README.md",
+    "packages/*/README.md",
+    "packages/plate/fixtures/**",
+    "packages/plate/src/alpha/pci-modules/*.js",
+    "packages/processing/src/alpha/timeback-codemod.js"
+  ],
+  "jsdoc": {
+    "commentLineStrategy": "multiline",
+    "lineWrappingStyle": "balance"
+  }
+}

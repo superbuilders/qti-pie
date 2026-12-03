@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="read-aloud-long-description" title="A bar chart" adaptive="false" time-dependent="false" xml:lang="en">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
+    <qti-correct-response><qti-value>APPLES</qti-value></qti-correct-response>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-item-body>
+    <p>The chart shows the fruit a class picked. <img src="images/chart.svg" alt="A bar chart of fruit." aria-details="chart-description" width="200" height="120"/></p>
+    <div id="chart-description" class="qti-visually-hidden long-description">
+      <p>Apples have the tallest bar, at nine.</p>
+      <p>Pears have the shortest bar, at two.</p>
+    </div>
+    <div id="unnamed-note" class="qti-visually-hidden">
+      <p>The bars are drawn in blue.</p>
+    </div>
+    <qti-choice-interaction response-identifier="RESPONSE" max-choices="1">
+      <qti-prompt>Which fruit did the class pick most?</qti-prompt>
+      <qti-simple-choice identifier="APPLES">Apples</qti-simple-choice>
+      <qti-simple-choice identifier="PEARS">Pears</qti-simple-choice>
+    </qti-choice-interaction>
+  </qti-item-body>
+  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct"/>
+</qti-assessment-item>

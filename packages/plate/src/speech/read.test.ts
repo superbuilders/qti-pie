@@ -3224,4 +3224,43 @@ describe("geometry's and relations' signs where their shape is not settled", () 
     refuses("log⁻¹ x", "⁻¹");
     refuses("ln⁻¹(x)", "⁻¹");
   });
+
+  it("says a comma written against a tuple's entries or between two letters alone as one written before a space, a ratio's terms with their thousands set off, and a colon written between capitals in a proportion as “to”, and refuses any other comma or colon written against a letter and a comma that may set off thousands", () => {
+    for (const [text, script] of [
+      ["Plot (5,2).", "Plot, open parenthesis, five, two, close parenthesis."],
+      ["Plot (m,n).", "Plot, open parenthesis, M, N, close parenthesis."],
+      ["Plot (−5,2).", "Plot, open parenthesis, negative five, two, close parenthesis."],
+      ["Plot (p,5).", "Plot, open parenthesis, P, five, close parenthesis."],
+      ["Plot [p,q].", "Plot, open bracket, P, Q, close bracket."],
+      [
+        "Points (5,2) and (m,n) are on it.",
+        "Points, open parenthesis, five, two, close parenthesis, and, open parenthesis, M, N, close parenthesis, are on it.",
+      ],
+      ["Is (5,25) on it?", "Is, open parenthesis, five, twenty-five, close parenthesis, on it?"],
+      ["Let p,q be numbers.", "Let P, Q be numbers."],
+      ["x,y,z", "X, Y, Z."],
+    ] as const) {
+      says(text, script);
+      says(text.replaceAll(",", ", "), script);
+    }
+
+    says("The ratio is 1,250:4.", "The ratio is one thousand two hundred fifty to four.");
+    says("The ratio is 1,250 : 4.", "The ratio is one thousand two hundred fifty to four.");
+    says("A:B=1:2", "A to B equals one to two.");
+    says("X M:M Y=2:3", "X M to M Y equals two to three.");
+    says("A:B:C=1:2:3", "A to B to C equals one to two to three.");
+    says("In △PQR, PQ:QR = 3:1.", "In triangle P Q R, P Q to Q R equals three to one.");
+    refuses("(1234,567)", ",");
+    refuses("Use −5,2 here.", ",");
+    refuses("f(5,2)", ",");
+    refuses("A(5,2)", ",");
+    refuses("(5,2)x", ",");
+    refuses("so,x", ",");
+    refuses("3,x", ",");
+    refuses("9/16,250/7", ",");
+    refuses("NOTE:A", ":");
+    refuses("M:N", ":");
+    refuses("A:B=1:2:3", ":");
+    refuses("In △PQR, PQ:QR is 3:1.", ":");
+  });
 });

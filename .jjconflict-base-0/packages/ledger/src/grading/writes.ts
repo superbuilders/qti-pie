@@ -1,0 +1,1099 @@
+/**
+ * The graded writes (G5 §3, step 3): what a TypeScript grade's result writes, in one statement, its
+ * rows carried as relation parameters, which only the ledger's `…ParamsOf` builds from a `Graded`
+ * result, so no other value reaches them. The database stamps every instant, so a grade's rows join
+ * the attempts an earlier stratum of the same write inserted, by their item session.
+ *
+ * - {@link endPartGradedOf}: an end through a part the call names (`#ledger/sitting-programs.ts`
+ *   endPart, every unended part through it, at one instant), then {@link closeOf}.
+ * - {@link presentGradedOf}: a presentation (`presentItem`), which ends every part it leaves, then
+ *   {@link closeOf}.
+ * - {@link answerGradedOf}: an answer or a skip in an individual part: its attempt, values and move,
+ *   which ends every part a move into a later part leaves, then {@link closeOf}, which grades the
+ *   answer's attempt with every attempt the ends write.
+ * - {@link closeOf}: what each part's end the write stored submits: an attempt for each member its
+ *   end submits (the close rule, `#ledger/sitting-queries.ts` closeReadsOf), naming the save it
+ *   submitted (`SubmittedSave`, X9) or submitting its defaults (`DefaultSubmission`), its values
+ *   never copied, beside the end's read (`EndRead`, one a part's end: no part's end is stored
+ *   ungraded, "Ended on a read") and its pending members (`EndPending`), and, at the sitting's end
+ *   (`SittingEnd`, its last part's), its members' presented times (`EndDuration`); each attempt's
+ *   grade; and, at the sitting's end where nothing is pending, the test's outcome run and the
+ *   sitting turning final.
+ * - {@link evaluationGradedOf}: the evaluator's replies, feedbacks and declines, then the completion
+ *   of every attempt whose grade waited on them, and the sitting's run and finality where it is
+ *   done.
+ *
+ * Every grade writes, of each attempt it graded, the read it was computed from (`GradedRead`), the
+ * processed attempt it followed (`GradedOn`, `GradedFirst`), its processing or its demands, its
+ * credit and marks, and its outcomes' cells. An attempt is written only for a member the close
+ * rule submits and the grade graded, so the grade can neither add nor drop a member ("Submitted
+ * together", "Graded with its attempt"); its save is the one the grade read ("Graded its latest
+ * save").
+ *
+ * @module
+ */
+import * as g from "@bjornpagen/grizzle";
+import { evaluationProgramsOf } from "#ledger/evaluation-programs.ts";
+import { SnapshotKind } from "#ledger/ledger.ts";
+import { sittingProgramsOf } from "#ledger/sitting-programs.ts";
+import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
+import { closeReadsOf, sittingHeading } from "#ledger/sitting-queries.ts";
+import { QtiIdentifier } from "@qti-pie/pantry/qti/limits.ts";
+
+/**
+ * The relations the graded writes insert beside the sitting programs'
+ * (`#ledger/sitting-programs.ts` sittingWrites), by name and by the mode a role writes each by,
+ * each closed, so a role's insert list names it: an attempt and a save (`ResponseSnapshot`), a
+ * default submission, the processed attempt a grade followed or none, an attempt's processing, its
+ * demands, its credit and marks and its outcomes' cells, and a sitting's run, its test outcomes'
+ * cells and its turning final. A sitting's member's and an item stage's attempts alike.
+ */
+export const gradeWrites = {
+  insert: [
+    "ApplicationDemand",
+    "ApplicationMaximum",
+    "AttemptCredit",
+    "AttemptMark",
+    "AttemptUnscored",
+    "DefaultSubmission",
+    "GradedFirst",
+    "GradedOn",
+    "ResponseSnapshot",
+    "EndDuration",
+    "EndPending",
+    "EndRead",
+    "GradedRead",
+    "ProcessedAttempt",
+    "SnapshotMultiple",
+    "SnapshotOrdered",
+    "SnapshotRecord",
+    "SnapshotSingle",
+    "SittingFinal",
+    "TestOutcomeMultiple",
+    "TestOutcomeOrdered",
+    "TestOutcomeRecord",
+    "TestOutcomeRun",
+    "TestOutcomeSingle",
+  ],
+  write: [],
+} as const;
+
+/**
+ * Each of the call's sittings turning final, in the statement that makes it so, one stratum after
+ * every row that may settle it: it is settled (`SettledSitting`: ended, and no item session of its
+ * stage waiting on anything, Results Reporting, Table 2.7.7, `final`), and it holds no
+ * `SittingFinal` yet; the row stamped at the call's instant.
+ *
+ * @param delivery - The Delivery level.
+ * @returns The stratum, over the call's `sittings`.
+ */
+const finalOf = (delivery: DeliveryLevel) => {
+  const { SettledSitting, SittingFinal } = delivery.relations;
+
+  return g.ChangeSet.empty(delivery).insert(
+    SittingFinal,
+    g.query(delivery).rule((r) => {
+      const sittings = r.relation("sittings", sittingHeading);
+      const { child, stage } = g.v(sittings, "finalSitting");
+
+      return r
+        .match(sittings, { child, stage })
+        .match(SettledSitting, { child, stage })
+        .where(r.not(SittingFinal, { child, stage }))
+        .find({ child, stage });
+    }),
+  );
+};
+
+/**
+ * The grade of the attempts a write inserts (G5 §3, step 3), one stratum after them: for each
+ * attempt of the call's sittings no grade has written yet, by its item document, what the grade's
+ * relation parameters give of it: its processing (`processed`, with its completion status) or the
+ * demands it waits on (`demands`), the processed attempt its grade followed (`gradedOn`, its
+ * instant in microseconds, L4) or none (`gradedFirst`), its credit (`credits`) and its marks
+ * (`marks`), and its outcomes' cells (`outcomeSingles`, `outcomeMultiples`, `outcomeOrdereds`,
+ * `outcomeFields`). The one grade stratum every graded write sequences, a sitting's member's and an
+ * item stage's ({@link itemAnswerGradedOf}) alike, so every attempt is held to the same graded
+ * laws by the same rows.
+ *
+ * @param delivery - The Delivery level.
+ * @returns The stratum, over the call's `sittings` and those parameters.
+ */
+export const gradesOf = (delivery: DeliveryLevel) => {
+  const f = delivery.relations;
+  const processedHeading = {
+    completionStatus: f.ProcessedAttempt.fields.completionStatus,
+    path: f.ProcessedAttempt.fields.path,
+  } as const;
+  const demandHeading = {
+    operator: f.ApplicationDemand.fields.operator,
+    path: f.ApplicationDemand.fields.path,
+  } as const;
+  const maximumHeading = {
+    maximum: f.ApplicationMaximum.fields.maximum,
+    operator: f.ApplicationMaximum.fields.operator,
+    path: f.ApplicationMaximum.fields.path,
+  } as const;
+  const { path: pathField } = f.ResponseSnapshot.fields;
+  const { variable } = f.SnapshotSingle.fields;
+  const cell = f.SnapshotSingle.fields.value;
+  const outcomeHeadings = {
+    fields: { field: f.SnapshotRecord.fields.field, path: pathField, value: cell, variable },
+    multiples: { count: f.SnapshotMultiple.fields.count, path: pathField, value: cell, variable },
+    ordereds: { path: pathField, place: f.SnapshotOrdered.fields.place, value: cell, variable },
+    singles: { path: pathField, value: cell, variable },
+  } as const;
+  const unscoredHeading = { path: pathField } as const;
+  const creditHeading = {
+    earned: f.AttemptCredit.fields.earned,
+    kind: f.AttemptCredit.fields.kind,
+    maximum: f.AttemptCredit.fields.maximum,
+    path: pathField,
+  } as const;
+  const markHeading = {
+    copies: f.AttemptMark.fields.copies,
+    mark: f.AttemptMark.fields.mark,
+    path: pathField,
+    place: f.AttemptMark.fields.place,
+    value: cell,
+    variable,
+  } as const;
+  const gradedOnHeading = { path: pathField, prior: g.int8 } as const;
+  const gradedFirstHeading = { path: pathField } as const;
+  const readHeading = {
+    duration: f.GradedRead.fields.duration,
+    inputDigest: f.GradedRead.fields.inputDigest,
+    path: pathField,
+    readAt: f.GradedRead.fields.readAt,
+  } as const;
+  /**
+   * Each attempt of one of the call's sittings no grade has written, of a member the grade's
+   * `reads` names (keyed by its item document, so a write that grades nothing reads no attempt):
+   * neither processed nor waiting on a demand. Every write of an attempt grades it ("Graded with
+   * its attempt"), so these are the attempts an earlier stratum of this write inserted.
+   */
+  const ungradedAttempt = g.query(delivery).rule((r) => {
+    const sittings = r.relation("sittings", sittingHeading);
+    const graded = r.relation("reads", readHeading);
+    const { path } = g.v(graded, "gradedPath");
+    const { child, stage } = g.v(sittings, "gradedSitting");
+    const { at, package: pkg } = g.v(f.ResponseSnapshot, "ungradedAttempt");
+
+    return r
+      .match(graded, { path })
+      .match(sittings, { child, stage })
+      .match(f.ResponseSnapshot, { at, child, kind: "attempt", package: pkg, path, stage })
+      .where(
+        r.not(f.ProcessedAttempt, { at, child, package: pkg, path, stage }),
+        r.not(f.ApplicationDemand, { at, child, package: pkg, path, stage }),
+      )
+      .find({ at, child, package: pkg, path, stage });
+  });
+
+  /**
+   * What a grade's result writes of each attempt the call's `attempt` read names: its processing,
+   * credit, marks and outcomes' cells.
+   *
+   * @param attempt - The attempts, over the call's `sittings`.
+   * @returns The inserts.
+   */
+  const resultsOf = (target: typeof ungradedAttempt) =>
+    g.ChangeSet.empty(delivery)
+      .insert(
+        f.ProcessedAttempt,
+        g.query(delivery).rule((r) => {
+          const attempt = target.bind({
+            reads: r.relation("reads", readHeading),
+            sittings: r.relation("sittings", sittingHeading),
+          });
+          const processed = r.relation("processed", processedHeading);
+          const { at, child, stage, package: pkg, path } = g.v(attempt, "processedAttempt");
+          const { completionStatus } = g.v(processed, "processedStatus");
+
+          return r
+            .match(attempt, { at, child, package: pkg, path, stage })
+            .match(processed, { completionStatus, path })
+            .find({ at, child, completionStatus, package: pkg, path, stage });
+        }),
+      )
+      .insert(
+        f.AttemptUnscored,
+        g.query(delivery).rule((r) => {
+          const attempt = target.bind({
+            reads: r.relation("reads", readHeading),
+            sittings: r.relation("sittings", sittingHeading),
+          });
+          const unscored = r.relation("unscored", unscoredHeading);
+          const { at, child, stage, package: pkg, path: item } = g.v(attempt, "unscoredAttempt");
+
+          return r
+            .match(attempt, { at, child, package: pkg, path: item, stage })
+            .match(unscored, { path: item })
+            .find({ at, child, package: pkg, path: item, stage });
+        }),
+      )
+      .insert(
+        f.AttemptCredit,
+        g.query(delivery).rule((r) => {
+          const attempt = target.bind({
+            reads: r.relation("reads", readHeading),
+            sittings: r.relation("sittings", sittingHeading),
+          });
+          const credits = r.relation("credits", creditHeading);
+          const { at, child, stage, package: pkg, path: item } = g.v(attempt, "creditedAttempt");
+          const { earned, kind, maximum } = g.v(credits, "credit");
+
+          return r
+            .match(attempt, { at, child, package: pkg, path: item, stage })
+            .match(credits, { earned, kind, maximum, path: item })
+            .find({ at, child, earned, kind, maximum, package: pkg, path: item, stage });
+        }),
+      )
+      .insert(
+        f.AttemptMark,
+        g.query(delivery).rule((r) => {
+          const attempt = target.bind({
+            reads: r.relation("reads", readHeading),
+            sittings: r.relation("sittings", sittingHeading),
+          });
+          const marks = r.relation("marks", markHeading);
+          const { at, child, stage, package: pkg, path: item } = g.v(attempt, "markedAttempt");
+          const { copies, mark, place, value, variable: name } = g.v(marks, "mark");
+
+          return r
+            .match(attempt, { at, child, package: pkg, path: item, stage })
+            .match(marks, { copies, mark, path: item, place, value, variable: name })
+            .find({
+              at,
+              child,
+              copies,
+              mark,
+              package: pkg,
+              path: item,
+              place,
+              stage,
+              value,
+              variable: name,
+            });
+        }),
+      )
+      .insert(
+        f.SnapshotSingle,
+        g.query(delivery).rule((r) => {
+          const attempt = target.bind({
+            reads: r.relation("reads", readHeading),
+            sittings: r.relation("sittings", sittingHeading),
+          });
+          const values = r.relation("outcomeSingles", outcomeHeadings.singles);
+          const { at, child, stage, package: pkg, path: item } = g.v(attempt, "singleAttempt");
+          const { value, variable: name } = g.v(values, "single");
+
+          return r
+            .match(attempt, { at, child, package: pkg, path: item, stage })
+            .match(values, { path: item, value, variable: name })
+            .find({ at, child, package: pkg, path: item, stage, value, variable: name });
+        }),
+      )
+      .insert(
+        f.SnapshotMultiple,
+        g.query(delivery).rule((r) => {
+          const attempt = target.bind({
+            reads: r.relation("reads", readHeading),
+            sittings: r.relation("sittings", sittingHeading),
+          });
+          const values = r.relation("outcomeMultiples", outcomeHeadings.multiples);
+          const { at, child, stage, package: pkg, path: item } = g.v(attempt, "multipleAttempt");
+          const { count, value, variable: name } = g.v(values, "multiple");
+
+          return r
+            .match(attempt, { at, child, package: pkg, path: item, stage })
+            .match(values, { count, path: item, value, variable: name })
+            .find({ at, child, count, package: pkg, path: item, stage, value, variable: name });
+        }),
+      )
+      .insert(
+        f.SnapshotOrdered,
+        g.query(delivery).rule((r) => {
+          const attempt = target.bind({
+            reads: r.relation("reads", readHeading),
+            sittings: r.relation("sittings", sittingHeading),
+          });
+          const values = r.relation("outcomeOrdereds", outcomeHeadings.ordereds);
+          const { at, child, stage, package: pkg, path: item } = g.v(attempt, "orderedAttempt");
+          const { place, value, variable: name } = g.v(values, "ordered");
+
+          return r
+            .match(attempt, { at, child, package: pkg, path: item, stage })
+            .match(values, { path: item, place, value, variable: name })
+            .find({ at, child, package: pkg, path: item, place, stage, value, variable: name });
+        }),
+      )
+      .insert(
+        f.SnapshotRecord,
+        g.query(delivery).rule((r) => {
+          const attempt = target.bind({
+            reads: r.relation("reads", readHeading),
+            sittings: r.relation("sittings", sittingHeading),
+          });
+          const values = r.relation("outcomeFields", outcomeHeadings.fields);
+          const { at, child, stage, package: pkg, path: item } = g.v(attempt, "fieldAttempt");
+          const { field, value, variable: name } = g.v(values, "field");
+
+          return r
+            .match(attempt, { at, child, package: pkg, path: item, stage })
+            .match(values, { field, path: item, value, variable: name })
+            .find({ at, child, field, package: pkg, path: item, stage, value, variable: name });
+        }),
+      );
+
+  /**
+   * Each attempt of one of the call's sittings whose grade waits on a demand, of a member the
+   * completion's `reads` names: not processed, with a demand recorded. A completion grades these.
+   */
+  const pendingAttempt: typeof ungradedAttempt = g.query(delivery).rule((r) => {
+    const sittings = r.relation("sittings", sittingHeading);
+    const graded = r.relation("reads", readHeading);
+    const { path } = g.v(graded, "gradedPath");
+    const { child, stage } = g.v(sittings, "gradedSitting");
+    const { at, package: pkg } = g.v(f.ResponseSnapshot, "ungradedAttempt");
+
+    return r
+      .match(graded, { path })
+      .match(sittings, { child, stage })
+      .match(f.ResponseSnapshot, { at, child, kind: "attempt", package: pkg, path, stage })
+      .match(f.ApplicationDemand, { at, child, package: pkg, path, stage })
+      .where(r.not(f.ProcessedAttempt, { at, child, package: pkg, path, stage }))
+      .find({ at, child, package: pkg, path, stage });
+  });
+
+  const grades = resultsOf(ungradedAttempt)
+    .insert(
+      f.ApplicationDemand,
+      g.query(delivery).rule((r) => {
+        const attempt = ungradedAttempt.bind({
+          reads: r.relation("reads", readHeading),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const demands = r.relation("demands", demandHeading);
+        const { at, child, stage, package: pkg, path } = g.v(attempt, "demandedAttempt");
+        const { operator } = g.v(demands, "demand");
+
+        return r
+          .match(attempt, { at, child, package: pkg, path, stage })
+          .match(demands, { operator, path })
+          .find({ at, child, operator, package: pkg, path, stage });
+      }),
+    )
+    .insert(
+      f.ApplicationMaximum,
+      g.query(delivery).rule((r) => {
+        const attempt = ungradedAttempt.bind({
+          reads: r.relation("reads", readHeading),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const maximums = r.relation("maximums", maximumHeading);
+        const { at, child, stage, package: pkg, path } = g.v(attempt, "boundedAttempt");
+        const { maximum, operator } = g.v(maximums, "maximum");
+
+        return r
+          .match(attempt, { at, child, package: pkg, path, stage })
+          .match(maximums, { maximum, operator, path })
+          .find({ at, child, maximum, operator, package: pkg, path, stage });
+      }),
+    )
+    .insert(
+      f.GradedOn,
+      g.query(delivery).rule((r) => {
+        const attempt = ungradedAttempt.bind({
+          reads: r.relation("reads", readHeading),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const graded = r.relation("gradedOn", gradedOnHeading);
+        const { at, child, stage, package: pkg, path: item } = g.v(attempt, "gradedAttempt");
+        const { prior: read } = g.v(graded, "gradedPrior");
+        const { at: prior } = g.v(f.ProcessedAttempt, "priorAttempt");
+
+        return r
+          .match(attempt, { at, child, package: pkg, path: item, stage })
+          .match(graded, { path: item, prior: read })
+          .match(f.ProcessedAttempt, { at: prior, child, package: pkg, path: item, stage })
+          .where(r.eq(g.Type.base(prior), read))
+          .find({ at, child, package: pkg, path: item, prior, stage });
+      }),
+    )
+    .insert(
+      f.GradedFirst,
+      g.query(delivery).rule((r) => {
+        const attempt = ungradedAttempt.bind({
+          reads: r.relation("reads", readHeading),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const graded = r.relation("gradedFirst", gradedFirstHeading);
+        const { at, child, stage, package: pkg, path: item } = g.v(attempt, "firstAttempt");
+
+        return r
+          .match(attempt, { at, child, package: pkg, path: item, stage })
+          .match(graded, { path: item })
+          .find({ at, child, package: pkg, path: item, stage });
+      }),
+    )
+    .insert(
+      f.GradedRead,
+      g.query(delivery).rule((r) => {
+        const attempt = ungradedAttempt.bind({
+          reads: r.relation("reads", readHeading),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const reads = r.relation("reads", readHeading);
+        const { at, child, stage, package: pkg, path: item } = g.v(attempt, "readAttempt");
+        const { duration, inputDigest, readAt } = g.v(reads, "read");
+
+        return r
+          .match(attempt, { at, child, package: pkg, path: item, stage })
+          .match(reads, { duration, inputDigest, path: item, readAt })
+          .find({ at, child, duration, inputDigest, package: pkg, path: item, readAt, stage });
+      }),
+    );
+
+  return { completed: resultsOf(pendingAttempt), grades } as const;
+};
+
+/**
+ * The test's outcome processing a done sitting's grade ran for each of the call's ended sittings,
+ * one stratum
+ * after the grade: the run, one row where the grade's `run` parameter holds the sitting's stage,
+ * and the test's outcomes' cells (`runSingles`, `runMultiples`, `runOrdereds`, `runFields`).
+ *
+ * @param delivery - The Delivery level.
+ * @returns The stratum, over the call's `sittings` and those parameters.
+ */
+const settledOf = (delivery: DeliveryLevel) => {
+  const f = delivery.relations;
+  const runHeading = { stage: f.PartEnd.fields.stage } as const;
+  const { variable } = f.SnapshotSingle.fields;
+  const cell = f.SnapshotSingle.fields.value;
+  const runHeadings = {
+    fields: { field: f.TestOutcomeRecord.fields.field, value: cell, variable },
+    multiples: { count: f.TestOutcomeMultiple.fields.count, value: cell, variable },
+    ordereds: { place: f.TestOutcomeOrdered.fields.place, value: cell, variable },
+    singles: { value: cell, variable },
+  } as const;
+
+  /**
+   * Each of the call's ended sittings (`SittingEnd`, its last part's: the test's outcome processing
+   * runs only after it, "Run after the end") the grade ran the test's outcome processing for.
+   */
+  const runSitting = g.query(delivery).rule((r) => {
+    const sittings = r.relation("sittings", sittingHeading);
+    const run = r.relation("run", runHeading);
+    const { child, stage } = g.v(sittings, "runSitting");
+
+    return r
+      .match(sittings, { child, stage })
+      .match(f.SittingEnd, { child, stage })
+      .match(run, { stage })
+      .find({ child, stage });
+  });
+  const runIn = (r: g.Rule<DeliveryLevel>) =>
+    runSitting.bind({
+      run: r.relation("run", runHeading),
+      sittings: r.relation("sittings", sittingHeading),
+    });
+
+  const settled = g.ChangeSet.empty(delivery)
+    .insert(
+      f.TestOutcomeRun,
+      g.query(delivery).rule((r) => {
+        const sitting = runIn(r);
+        const { child, stage } = g.v(sitting, "run");
+
+        return r.match(sitting, { child, stage }).find({ child, stage });
+      }),
+    )
+    .insert(
+      f.TestOutcomeSingle,
+      g.query(delivery).rule((r) => {
+        const sitting = runIn(r);
+        const values = r.relation("runSingles", runHeadings.singles);
+        const { child, stage } = g.v(sitting, "singleRun");
+        const { value, variable: name } = g.v(values, "runSingle");
+
+        return r
+          .match(sitting, { child, stage })
+          .match(values, { value, variable: name })
+          .find({ child, stage, value, variable: name });
+      }),
+    )
+    .insert(
+      f.TestOutcomeMultiple,
+      g.query(delivery).rule((r) => {
+        const sitting = runIn(r);
+        const values = r.relation("runMultiples", runHeadings.multiples);
+        const { child, stage } = g.v(sitting, "multipleRun");
+        const { count, value, variable: name } = g.v(values, "runMultiple");
+
+        return r
+          .match(sitting, { child, stage })
+          .match(values, { count, value, variable: name })
+          .find({ child, count, stage, value, variable: name });
+      }),
+    )
+    .insert(
+      f.TestOutcomeOrdered,
+      g.query(delivery).rule((r) => {
+        const sitting = runIn(r);
+        const values = r.relation("runOrdereds", runHeadings.ordereds);
+        const { child, stage } = g.v(sitting, "orderedRun");
+        const { place, value, variable: name } = g.v(values, "runOrdered");
+
+        return r
+          .match(sitting, { child, stage })
+          .match(values, { place, value, variable: name })
+          .find({ child, place, stage, value, variable: name });
+      }),
+    )
+    .insert(
+      f.TestOutcomeRecord,
+      g.query(delivery).rule((r) => {
+        const sitting = runIn(r);
+        const values = r.relation("runFields", runHeadings.fields);
+        const { child, stage } = g.v(sitting, "fieldRun");
+        const { field, value, variable: name } = g.v(values, "runField");
+
+        return r
+          .match(sitting, { child, stage })
+          .match(values, { field, value, variable: name })
+          .find({ child, field, stage, value, variable: name });
+      }),
+    );
+
+  return settled;
+};
+
+/**
+ * What each part's end a write makes submits, over a Delivery level: the close stratum of a graded
+ * write that may end parts. The ends it closes are the write's own: the parts of the call's
+ * sittings ended with no read yet (`EndRead`), every one of them this write's, since every part's
+ * end has its read ("Ended on a read"), where a stratum before this one stored them (an end
+ * through a part, a presentation); and the parts the move to the call's `next` crosses
+ * (`#ledger/sitting-programs.ts` crossedParts), where this stratum is the answer's own, which ends
+ * them, since a call stamps a response snapshot's instant in one stratum alone. Each is closed by
+ * the close rule (`#ledger/sitting-queries.ts` closeReadsOf), each member it submits an attempt
+ * the grade graded, beside each end's read and pending members and, at the sitting's end, each
+ * member's presented time. A write that ends no part closes nothing and writes no read.
+ *
+ * @param delivery - The Delivery level.
+ * @returns The stratum, over the call's `sittings` and `next` and the grade's relation parameters:
+ *   `closedSaves` (a member graded on a save, by item document, with the save's instant in
+ *   microseconds, the one the grade read: the write names that save, so a later one is refused,
+ *   "Graded its latest save"), `closedDefaults` (a member graded on its defaults), `endReads` (each
+ *   part's end's read, by the part's place), `endPending` (each attempt an end's grade read as
+ *   pending, by the part's place) and `endDurations` (at the sitting's end, each member's presented
+ *   time).
+ */
+const closeOf = (delivery: DeliveryLevel) => {
+  const f = delivery.relations;
+  const { closing } = closeReadsOf(delivery);
+  const { crossedParts } = sittingProgramsOf(delivery);
+  const nextHeading = { item: QtiIdentifier } as const;
+
+  /**
+   * Each part of the call's sittings the write ends: ended with no read, or crossed by the move to
+   * the call's `next`.
+   */
+  const unreadEnds = g
+    .query(delivery)
+    .rule((r) => {
+      const sittings = r.relation("sittings", sittingHeading);
+      const { child, stage } = g.v(sittings, "endingSitting");
+      const { part } = g.v(f.PartEnd, "unreadEnd");
+
+      return r
+        .match(sittings, { child, stage })
+        .match(f.PartEnd, { child, part, stage })
+        .where(r.not(f.EndRead, { child, part, stage }))
+        .find({ child, part, stage });
+    })
+    .rule((r) => {
+      const next = r.relation("next", nextHeading);
+      const { item } = g.v(next, "closedNext");
+      const crossed = crossedParts.bind({
+        item,
+        sittings: r.relation("sittings", sittingHeading),
+      });
+      const { child, stage, part } = g.v(crossed, "crossedEnd");
+
+      return r
+        .match(next, { item })
+        .match(crossed, { child, part, stage })
+        .find({ child, part, stage });
+    });
+  const closingIn = (r: g.Rule<DeliveryLevel>) => {
+    const sittings = r.relation("sittings", sittingHeading);
+
+    return closing.bind({
+      parts: unreadEnds.bind({ next: r.relation("next", nextHeading), sittings }),
+      sittings,
+    });
+  };
+  const savedHeading = { path: f.ResponseSnapshot.fields.path, saved: g.int8 } as const;
+  const defaultedHeading = { path: f.ResponseSnapshot.fields.path } as const;
+  /**
+   * Each member an end of one of the call's sittings submits that the grade graded on its save,
+   * with that save's instant.
+   */
+  const closedSave = g.query(delivery).rule((r) => {
+    const graded = r.relation("closedSaves", savedHeading);
+    const closingAt = closingIn(r);
+    const { child, stage, package: pkg, path } = g.v(closingAt, "savedMember");
+    const { saved: read } = g.v(graded, "gradedSave");
+    const { at: saved } = g.v(f.ResponseSnapshot, "submittedSave");
+
+    return r
+      .match(closingAt, { child, package: pkg, path, stage })
+      .match(graded, { path, saved: read })
+      .match(f.ResponseSnapshot, { at: saved, child, kind: "save", package: pkg, path, stage })
+      .where(r.eq(g.Type.base(saved), read))
+      .find({ child, package: pkg, path, saved, stage });
+  });
+
+  /**
+   * Each member an end of one of the call's sittings submits that the grade graded on its
+   * defaults.
+   */
+  const closedDefault = g.query(delivery).rule((r) => {
+    const graded = r.relation("closedDefaults", defaultedHeading);
+    const closingAt = closingIn(r);
+    const { child, stage, package: pkg, path } = g.v(closingAt, "defaultedMember");
+
+    return r
+      .match(closingAt, { child, package: pkg, path, stage })
+      .match(graded, { path })
+      .find({ child, package: pkg, path, stage });
+  });
+
+  const closedSaveIn = (r: g.Rule<DeliveryLevel>) =>
+    closedSave.bind({
+      closedSaves: r.relation("closedSaves", savedHeading),
+      next: r.relation("next", nextHeading),
+      sittings: r.relation("sittings", sittingHeading),
+    });
+  const closedDefaultIn = (r: g.Rule<DeliveryLevel>) =>
+    closedDefault.bind({
+      closedDefaults: r.relation("closedDefaults", defaultedHeading),
+      next: r.relation("next", nextHeading),
+      sittings: r.relation("sittings", sittingHeading),
+    });
+
+  /**
+   * Each member the grade graded, on its save or its defaults: the attempts the ends write.
+   */
+  const closed = g
+    .query(delivery)
+    .rule((r) => {
+      const saved = closedSaveIn(r);
+      const { child, stage, package: pkg, path, saved: at } = g.v(saved, "closedOnSave");
+
+      return r
+        .match(saved, { child, package: pkg, path, saved: at, stage })
+        .find({ child, package: pkg, path, stage });
+    })
+    .rule((r) => {
+      const defaulted = closedDefaultIn(r);
+      const { child, stage, package: pkg, path } = g.v(defaulted, "closedOnDefaults");
+
+      return r.match(defaulted, { child, package: pkg, path, stage }).find({
+        child,
+        package: pkg,
+        path,
+        stage,
+      });
+    });
+
+  const endDurationHeading = {
+    micros: f.EndDuration.fields.micros,
+    path: f.EndDuration.fields.path,
+  } as const;
+  const endPendingHeading = {
+    at: g.int8,
+    part: f.EndPending.fields.part,
+    path: f.EndPending.fields.path,
+  } as const;
+  const endReadHeading = {
+    inputDigest: f.EndRead.fields.inputDigest,
+    part: f.EndRead.fields.part,
+    readAt: f.EndRead.fields.readAt,
+  } as const;
+  const unreadIn = (r: g.Rule<DeliveryLevel>) =>
+    unreadEnds.bind({
+      next: r.relation("next", nextHeading),
+      sittings: r.relation("sittings", sittingHeading),
+    });
+
+  return g.ChangeSet.empty(delivery)
+    .insert(
+      f.EndPending,
+      g.query(delivery).rule((r) => {
+        const ends = unreadIn(r);
+        const pending = r.relation("endPending", endPendingHeading);
+        const { child, stage, part } = g.v(ends, "pendingEnd");
+        const { at: read, path: item } = g.v(pending, "endPending");
+        const { at, package: pkg } = g.v(f.ApplicationDemand, "pendingDemand");
+
+        return r
+          .match(ends, { child, part, stage })
+          .match(pending, { at: read, part, path: item })
+          .match(f.ApplicationDemand, { at, child, package: pkg, path: item, stage })
+          .where(r.eq(g.Type.base(at), read))
+          .find({ at, child, package: pkg, part, path: item, stage });
+      }),
+    )
+    .insert(
+      f.EndRead,
+      g.query(delivery).rule((r) => {
+        const ends = unreadIn(r);
+        const read = r.relation("endReads", endReadHeading);
+        const { child, stage, part } = g.v(ends, "readEnd");
+        const { inputDigest, readAt } = g.v(read, "endRead");
+
+        return r
+          .match(ends, { child, part, stage })
+          .match(read, { inputDigest, part, readAt })
+          .find({ child, inputDigest, part, readAt, stage });
+      }),
+    )
+    .insert(
+      f.ResponseSnapshot,
+      g.query(delivery).rule((r) => {
+        const member = closed.bind({
+          closedDefaults: r.relation("closedDefaults", defaultedHeading),
+          closedSaves: r.relation("closedSaves", savedHeading),
+          next: r.relation("next", nextHeading),
+          sittings: r.relation("sittings", sittingHeading),
+        });
+        const { child, stage, package: pkg, path } = g.v(member, "attemptSnapshot");
+
+        return r
+          .match(member, { child, package: pkg, path, stage })
+          .find({ child, kind: SnapshotKind.handle("attempt"), package: pkg, path, stage });
+      }),
+    )
+    .insert(
+      f.SubmittedSave,
+      g.query(delivery).rule((r) => {
+        const saved = closedSaveIn(r);
+        const { child, stage, package: pkg, path, saved: at } = g.v(saved, "submittedSave");
+
+        return r
+          .match(saved, { child, package: pkg, path, saved: at, stage })
+          .find({ child, package: pkg, path, saved: at, stage });
+      }),
+    )
+    .insert(
+      f.DefaultSubmission,
+      g.query(delivery).rule((r) => {
+        const defaulted = closedDefaultIn(r);
+        const { child, stage, package: pkg, path } = g.v(defaulted, "defaultSubmission");
+
+        return r.match(defaulted, { child, package: pkg, path, stage }).find({
+          child,
+          package: pkg,
+          path,
+          stage,
+        });
+      }),
+    )
+    .insert(
+      f.EndDuration,
+      g.query(delivery).rule((r) => {
+        const sittings = r.relation("sittings", sittingHeading);
+        const durations = r.relation("endDurations", endDurationHeading);
+        const { child, stage } = g.v(sittings, "durationSitting");
+        const { package: pkg } = g.v(f.TestSession, "durationTest");
+        const { micros, path: item } = g.v(durations, "endDuration");
+
+        return r
+          .match(sittings, { child, stage })
+          .match(f.SittingEnd, { child, stage })
+          .match(f.TestSession, { child, package: pkg, stage })
+          .match(durations, { micros, path: item })
+          .find({ child, micros, package: pkg, path: item, stage });
+      }),
+    );
+};
+
+/**
+ * An end through the part the call's `part` names (`#ledger/sitting-programs.ts` endPart: every
+ * unended part through it, at one instant), graded ({@link closeOf}), over a Delivery level:
+ * the candidate's submission of a part, or a forced end through the test's last part. An end is no
+ * sign of presence: the candidate's last sign before it is.
+ *
+ * @param delivery - The Delivery level.
+ * @returns The write, over the call's `sittings`, its `part`, an empty `next` (it moves to no
+ *   member, so its close is of the ends it stores, {@link closeOf}) and the grade's parameters.
+ */
+export const endPartGradedOf = (delivery: DeliveryLevel) =>
+  g.ChangeSet.sequence(endPartStrataOf(delivery), finalOf(delivery));
+
+/**
+ * The strata of {@link endPartGradedOf} before its last, the sitting turning final ({@link
+ * finalOf}): the end, its close, its grades and what settles. The graded end sequences them with
+ * the final stratum; a test that ends a sitting without it plants the write "Unfinal ended" refuses
+ * (SettledSitting ⊆ SittingFinal).
+ *
+ * @param delivery - The Delivery level.
+ * @returns The strata, over the call's `sittings`, its `part`, an empty `next` and the grade's
+ *   parameters.
+ */
+export const endPartStrataOf = (delivery: DeliveryLevel) =>
+  g.ChangeSet.sequence(
+    g.ChangeSet.sequence(
+      g.ChangeSet.sequence(sittingProgramsOf(delivery).endPart, closeOf(delivery)),
+      gradesOf(delivery).grades,
+    ),
+    settledOf(delivery),
+  );
+
+/**
+ * A presentation of the member the call's `item` names (`#ledger/sitting-programs.ts`
+ * presentItem), which ends every part the move leaves, graded ({@link closeOf}), over a
+ * Delivery level.
+ *
+ * @param delivery - The Delivery level.
+ * @returns The write, over the call's `sittings`, its `item`, an empty `next` (its move is its
+ *   `item`'s, whose ends it stores before its close, {@link closeOf}) and the grade's parameters.
+ */
+export const presentGradedOf = (delivery: DeliveryLevel) =>
+  g.ChangeSet.sequence(
+    g.ChangeSet.sequence(
+      g.ChangeSet.sequence(
+        g.ChangeSet.sequence(sittingProgramsOf(delivery).presentItem, closeOf(delivery)),
+        gradesOf(delivery).grades,
+      ),
+      settledOf(delivery),
+    ),
+    finalOf(delivery),
+  );
+
+/**
+ * An answer or a skip in an individual part, graded, over a Delivery level: the attempt, its values
+ * and the move (`#ledger/sitting-programs.ts` answerAttempt and snapshotValues, over the call's
+ * `sittings`, `item`, `given`, `next` and the value lists, the responses the grade graded, a
+ * response the values in force hide holding none), which ends every part a move into a later part
+ * leaves, a skip's default submission, and, after it, what each of those ends submits and the
+ * grade of every attempt the write inserted, the answer's among them ({@link closeOf}), and the
+ * answer's sign of presence (`#ledger/sitting-programs.ts` presenceAt, at the call's `now`). The
+ * grade admitted the answer: a refused one is never written.
+ *
+ * @param delivery - The Delivery level.
+ * @returns The write, over those parameters, `submittedDefaults` (the session's item document, one
+ *   row where the grade graded its defaults, a skip) and the grade's.
+ */
+export const answerGradedOf = (delivery: DeliveryLevel) => {
+  const f = delivery.relations;
+  const { answerAttempt, presenceAt, responseTarget, snapshotValues } = sittingProgramsOf(delivery);
+
+  const answer = g.ChangeSet.union(answerAttempt, snapshotValues).insert(
+    f.DefaultSubmission,
+    g.query(delivery).rule((r) => {
+      const response = responseTarget.bind({
+        item: r.param("item", QtiIdentifier),
+        sittings: r.relation("sittings", sittingHeading),
+      });
+      const defaulted = r.relation("submittedDefaults", { path: f.ResponseSnapshot.fields.path });
+      const { child, package: pkg, path, stage } = g.v(response, "defaulted");
+
+      return r
+        .match(response, { child, package: pkg, path, stage })
+        .match(defaulted, { path })
+        .find({ child, package: pkg, path, stage });
+    }),
+  );
+
+  return g.ChangeSet.sequence(
+    g.ChangeSet.sequence(
+      g.ChangeSet.sequence(
+        g.ChangeSet.sequence(g.ChangeSet.union(answer, closeOf(delivery)), presenceAt),
+        gradesOf(delivery).grades,
+      ),
+      settledOf(delivery),
+    ),
+    finalOf(delivery),
+  );
+};
+
+/**
+ * The evaluator's call, graded, over a Delivery level: its replies, feedbacks and declines
+ * (`#ledger/evaluation-programs.ts` record), then, one stratum after them, the completion of each
+ * attempt of the call's `sittings` whose grade waited on a demand ({@link gradesOf}' `completed`:
+ * its processing, credit, marks and outcomes, by the completion's parameters), the test's outcome
+ * processing where the sitting's grade is done ({@link settledOf}) and the sitting turning final
+ * ({@link finalOf}). A call whose replies leave an application unanswered completes nothing.
+ *
+ * @param delivery - The Delivery level.
+ * @returns The write, over the call's rows, its `sittings` and the completion's parameters.
+ */
+export const evaluationGradedOf = (delivery: DeliveryLevel) => {
+  const { record } = evaluationProgramsOf(delivery);
+
+  return g.ChangeSet.sequence(
+    g.ChangeSet.sequence(
+      g.ChangeSet.sequence(record, gradesOf(delivery).completed),
+      settledOf(delivery),
+    ),
+    finalOf(delivery),
+  );
+};
+
+/**
+ * An answer or a skip of an item stage's item, graded, over a Delivery level: the attempt of the
+ * item session of the call's `package` and `path` in one of the call's `sittings` that is an item
+ * stage (`ItemStage`) and takes another attempt (`ItemSessionOpen`, under the stage's
+ * `StageControl`), its values (the call's `singles`, `multiples`, `ordereds` and `fields`, the
+ * responses the grade graded), its default submission where the grade graded its defaults
+ * (`submittedDefaults`), and, one stratum after it, its grade ({@link gradesOf}, the sitting
+ * writes' one). An item stage is no test's sitting: it ends no part and runs no test outcome
+ * processing, so nothing settles it. A session that takes no other attempt writes nothing. The
+ * grade admitted the answer: a refused one is never written.
+ *
+ * @param delivery - The Delivery level.
+ * @returns The write, over those parameters and the grade's.
+ */
+export const itemAnswerGradedOf = (delivery: DeliveryLevel) => {
+  const f = delivery.relations;
+  /**
+   * The item session the answer is given in: the item stage's, open for another attempt.
+   */
+  const target = g.query(delivery).rule((r) => {
+    const sittings = r.relation("sittings", sittingHeading);
+    const { child, stage } = g.v(sittings, "itemSitting");
+    const pkg = r.param("package", f.ItemStage.fields.package);
+    const path = r.param("path", f.ItemStage.fields.path);
+
+    return r
+      .match(sittings, { child, stage })
+      .match(f.ItemStage, { child, package: pkg, path, stage })
+      .match(f.ItemSessionOpen, { child, package: pkg, path, stage })
+      .find({ child, package: pkg, path, stage });
+  });
+  const targetIn = (r: g.Rule<DeliveryLevel>) =>
+    target.bind({
+      package: r.param("package", f.ItemStage.fields.package),
+      path: r.param("path", f.ItemStage.fields.path),
+      sittings: r.relation("sittings", sittingHeading),
+    });
+
+  const answer = g.ChangeSet.empty(delivery)
+    .insert(
+      f.ResponseSnapshot,
+      g.query(delivery).rule((r) => {
+        const session = targetIn(r);
+        const { child, package: pkg, path, stage } = g.v(session, "attempted");
+
+        return r
+          .match(session, { child, package: pkg, path, stage })
+          .find({ child, kind: SnapshotKind.handle("attempt"), package: pkg, path, stage });
+      }),
+    )
+    .insert(
+      f.SnapshotSingle,
+      g.query(delivery).rule((r) => {
+        const session = targetIn(r);
+        const { child, package: pkg, path, stage } = g.v(session, "valued");
+        const given = r.relation("singles", {
+          value: f.SnapshotSingle.fields.value,
+          variable: f.SnapshotSingle.fields.variable,
+        });
+        const { value, variable } = g.v(given, "given");
+
+        return r
+          .match(session, { child, package: pkg, path, stage })
+          .match(given, { value, variable })
+          .find({ child, package: pkg, path, stage, value, variable });
+      }),
+    )
+    .insert(
+      f.SnapshotMultiple,
+      g.query(delivery).rule((r) => {
+        const session = targetIn(r);
+        const { child, package: pkg, path, stage } = g.v(session, "valued");
+        const given = r.relation("multiples", {
+          count: f.SnapshotMultiple.fields.count,
+          value: f.SnapshotMultiple.fields.value,
+          variable: f.SnapshotMultiple.fields.variable,
+        });
+        const { count, value, variable } = g.v(given, "given");
+
+        return r
+          .match(session, { child, package: pkg, path, stage })
+          .match(given, { count, value, variable })
+          .find({ child, count, package: pkg, path, stage, value, variable });
+      }),
+    )
+    .insert(
+      f.SnapshotOrdered,
+      g.query(delivery).rule((r) => {
+        const session = targetIn(r);
+        const { child, package: pkg, path, stage } = g.v(session, "valued");
+        const given = r.relation("ordereds", {
+          place: f.SnapshotOrdered.fields.place,
+          value: f.SnapshotOrdered.fields.value,
+          variable: f.SnapshotOrdered.fields.variable,
+        });
+        const { place, value, variable } = g.v(given, "given");
+
+        return r
+          .match(session, { child, package: pkg, path, stage })
+          .match(given, { place, value, variable })
+          .find({ child, package: pkg, path, place, stage, value, variable });
+      }),
+    )
+    .insert(
+      f.SnapshotRecord,
+      g.query(delivery).rule((r) => {
+        const session = targetIn(r);
+        const { child, package: pkg, path, stage } = g.v(session, "valued");
+        const given = r.relation("fields", {
+          field: f.SnapshotRecord.fields.field,
+          value: f.SnapshotRecord.fields.value,
+          variable: f.SnapshotRecord.fields.variable,
+        });
+        const { field, value, variable } = g.v(given, "given");
+
+        return r
+          .match(session, { child, package: pkg, path, stage })
+          .match(given, { field, value, variable })
+          .find({ child, field, package: pkg, path, stage, value, variable });
+      }),
+    )
+    .insert(
+      f.DefaultSubmission,
+      g.query(delivery).rule((r) => {
+        const session = targetIn(r);
+        const defaulted = r.relation("submittedDefaults", { path: f.ResponseSnapshot.fields.path });
+        const { child, package: pkg, path, stage } = g.v(session, "defaulted");
+
+        return r
+          .match(session, { child, package: pkg, path, stage })
+          .match(defaulted, { path })
+          .find({ child, package: pkg, path, stage });
+      }),
+    )
+    .read("attempt", (delta) =>
+      g.query(delivery).rule((r) => {
+        const {
+          child,
+          package: pkg,
+          path,
+          stage,
+          at,
+        } = g.v(delta.added(f.ResponseSnapshot), "written");
+
+        return r
+          .match(delta.added(f.ResponseSnapshot), { at, child, package: pkg, path, stage })
+          .find({ at, child, package: pkg, path, stage });
+      }),
+    );
+
+  return g.ChangeSet.sequence(answer, gradesOf(delivery).grades);
+};

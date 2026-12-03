@@ -1,0 +1,182 @@
+/**
+ * Chrome for the suites, the one module that reaches it: the machine's Google Chrome, through
+ * Playwright's `chrome` channel, headless, its launch and every context and page opened in it with
+ * Playwright's timeouts at 0, so no verdict rests on how long a start, a load, a navigation or a
+ * wait took under the machine's load. A page that never loads is a hang, which the case's work
+ * guard and the gate's progress watch judge (2026-11-26: eight harnesses each launched Chrome, five
+ * kept Playwright's 30 s default, and `page.goto` timed out at load 300). Every portable custom
+ * interaction a harness hosts loads its modules with no clock either ({@link
+ * unboundedPrimaryWait}). Its sound plays to fake audio streams ({@link fakeAudioStreams}), so no
+ * recording a page plays fails on the machine's sound server. Each PCI's frame a page holds runs
+ * without the built-ins and DOM members past the hosts' browser floor ({@link floorFrames}), so a
+ * frame's code that reaches one fails its suite, and its coverage is taken before it leaves
+ * (`#specimen/ui/frame-watch.ts`), in a renderer of its own ({@link framePerProcess}), so a suite
+ * reads which blocks of a module no frame ran. The lint holds every other module to this one
+ * (oxlint.config.ts, `no-restricted-properties` on `chromium.launch`, `newContext` and `newPage`).
+ */
+import { tmpdir } from "node:os";
+import { Config, Effect } from "effect";
+import type { Scope } from "effect";
+import { chromium } from "playwright-core";
+import type { Browser, BrowserContext, BrowserContextOptions, Page } from "playwright-core";
+import { laterMembers, removeLaterMembers } from "@qti-pie/plate/test/browser-floor";
+import { frameCoverage, frameWatch } from "#specimen/ui/frame-watch.ts";
+import type { FrameWatch } from "#specimen/ui/frame-watch.ts";
+
+/**
+ * The folder Chrome keeps its process singleton's socket in: the session's runtime folder, whose
+ * path is short enough for a socket; the system's temporary folder where the session has none.
+ */
+const runtimeFolder = Config.String("XDG_RUNTIME_DIR").pipe(Config.withDefault(tmpdir()));
+
+/**
+ * Chrome's switch for fake audio streams. A page's recordings play on them in real time, their
+ * media time, events and positions as on a sound card, and reach no sound server, so nothing
+ * outside the harness fails one: a server that drops Chrome's connection while it plays and
+ * refuses the next, as a desktop's past its clients does, fails the element with a `MediaError`
+ * (`PipelineStatus::AUDIO_RENDERER_ERROR`). `--mute-audio` still opens the server's stream.
+ *
+ * @see {@link https://github.com/chromium/chromium/blob/158.0.8127.88/media/base/media_switches.cc#L143-L146 | Chrome 158's media switches: "Forces input and output stream creation to use fake audio streams"}
+ */
+const fakeAudioStreams = "--disable-audio-output";
+
+/**
+ * Chrome's switch that runs each sandboxed document in a renderer process of its own, rather than
+ * one per site. V8's precise coverage is its isolate's, shared by every frame in a process: a
+ * frame's session starting coverage resets every frame's counts there, and one ending stops it for
+ * all, so in one process the watch's take of a frame lost blocks a frame beside it ran (RED's
+ * probe, 2026-11-29: of two live frames, one leaving made a block both ran read unrun, 4 runs of
+ * 4). With a process a frame, each frame's coverage is its own, and `#specimen/ui/frame-watch.ts`
+ * fails on any frame that shares one.
+ *
+ * @see {@link https://github.com/chromium/chromium/blob/158.0.8127.88/content/public/common/content_features.cc | Chrome 158's content features: IsolateSandboxedIframes and its grouping, per-site, per-origin or per-document}
+ */
+const framePerProcess = "--enable-features=IsolateSandboxedIframes:grouping/per-document";
+
+/**
+ * A script that takes each member of the roster of `@qti-pie/plate/test/browser-floor`, every
+ * member the floor's oldest browser lacks, out of the realm it runs in.
+ */
+export const floorRealm = `(${String(removeLaterMembers)})(${JSON.stringify(laterMembers)});`;
+
+/**
+ * The script every context runs in each document before the document's own scripts: in plate's
+ * frame page, a PCI's frame, a document served over HTTP whose origin is opaque, as the page's own
+ * policy, `sandbox allow-scripts`, makes it, framed or not, it takes each member of the roster of
+ * `@qti-pie/plate/test/browser-floor` out of the frame's realm, as the oldest browser of the
+ * hosts' floor has none of them. A PCI's frame runs plate's frame boot
+ * and the PCI's module files as written, with no polyfill, so each suite that hosts one runs that
+ * code as a learner's oldest browser does, and the harness's own code in the frame, its listeners
+ * and its readers, reaches nothing past the floor either. A document of an origin of its own, and
+ * one on no HTTP address (`about:blank`, which a page's `setContent` writes into), keep every
+ * member. It reads the window's `origin` and `location`, never its `parent`, whose reads the
+ * frame-parent suite counts.
+ */
+const floorFrames = `if (window.origin === "null" && location.protocol.startsWith("http")) ${floorRealm}`;
+
+/**
+ * The wait every hosted portable custom interaction's primary is given before its fallback loads:
+ * none, QTI's 0. plate's frame times only a primary with a fallback after it, and any other
+ * location waits for its script's load or error (reading `pci-wait-before-fallback`), so with this
+ * no hosted module is timed at all. That is the cost of no clock: a lone primary whose server
+ * never answers, neither loading nor failing, is a hang that no rule names, and the gate's progress
+ * watch judges it, never a verdict at 7 seconds.
+ */
+export const unboundedPrimaryWait = 0;
+
+/**
+ * What a harness reaches Chrome through, its own failure for each step that fails.
+ */
+export interface Chrome<E> {
+  /**
+   * Chrome, closed with its scope.
+   */
+  readonly browser: Effect.Effect<Browser, E, Scope.Scope>;
+  /**
+   * A browser context in `browser` with `options`, its timeouts at 0, closed with its scope once
+   * every frame's coverage in it is taken.
+   */
+  readonly context: (
+    browser: Browser,
+    options: BrowserContextOptions,
+  ) => Effect.Effect<BrowserContext, E, Scope.Scope>;
+  /**
+   * The watch on every frame of the pages opened through this Chrome: what a suite reads of their
+   * coverage and the CSS they applied.
+   */
+  readonly frames: FrameWatch;
+  /**
+   * A page in `context`, its timeouts the context's, each of its frames' coverage taken
+   * (`#specimen/ui/frame-watch.ts`).
+   */
+  readonly page: (context: BrowserContext) => Effect.Effect<Page, E>;
+  /**
+   * A page in a context of its own in `browser` with `options`, closed with its scope.
+   */
+  readonly pageOf: (
+    browser: Browser,
+    options: BrowserContextOptions,
+  ) => Effect.Effect<Page, E, Scope.Scope>;
+}
+
+/**
+ * Chrome for a harness whose failures `fail` makes, from the step that failed and its cause.
+ *
+ * @param fail The harness's failure for a step of Chrome's.
+ * @returns How the harness reaches Chrome.
+ */
+export const chromeFor = <E>(fail: (step: string, cause: unknown) => E): Chrome<E> => {
+  const frames = frameWatch();
+  const attempt = <A>(step: string, run: () => Promise<A>): Effect.Effect<A, E> =>
+    Effect.tryPromise({ catch: (cause) => fail(step, cause), try: run });
+  const context = (
+    browser: Browser,
+    options: BrowserContextOptions,
+  ): Effect.Effect<BrowserContext, E, Scope.Scope> =>
+    Effect.acquireRelease(
+      attempt("opened a browser context", async () => {
+        const opened = await browser.newContext(options);
+
+        opened.setDefaultTimeout(0);
+        opened.setDefaultNavigationTimeout(0);
+        await opened.addInitScript({ content: floorFrames });
+        await opened.addInitScript({ content: frameCoverage });
+
+        return opened;
+      }),
+      (opened) =>
+        Effect.promise(async () => {
+          await frames.takeFrames(opened);
+          await opened.close();
+        }),
+    );
+  const page = (within: BrowserContext): Effect.Effect<Page, E> =>
+    attempt("opened a page", async () => {
+      const opened = await within.newPage();
+
+      await frames.watchFrames(opened);
+
+      return opened;
+    });
+
+  return {
+    browser: Effect.acquireRelease(
+      Effect.flatMap(Effect.orDie(runtimeFolder), (temporary) =>
+        attempt("started Chrome", () =>
+          chromium.launch({
+            args: [fakeAudioStreams, framePerProcess],
+            channel: "chrome",
+            env: { ...process.env, TMPDIR: temporary },
+            headless: true,
+            timeout: 0,
+          }),
+        ),
+      ),
+      (browser) => Effect.promise(() => browser.close()),
+    ),
+    context,
+    frames,
+    page,
+    pageOf: (browser, options) => Effect.flatMap(context(browser, options), page),
+  };
+};

@@ -1,0 +1,36 @@
+{
+  "name": "@qti-pie/afa-pnp",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "imports": {
+    "#afa-pnp/*": "./src/*"
+  },
+  "exports": {
+    "./model.ts": "./src/model.ts",
+    "./profile.ts": "./src/profile.ts",
+    "./read.ts": "./src/read.ts",
+    "./supports.ts": "./src/supports.ts",
+    "./time.ts": "./src/time.ts",
+    "./write.ts": "./src/write.ts"
+  },
+  "scripts": {
+    "fetch-xsds": "node src/test/fetch-xsds.ts",
+    "typecheck": "toolchain-typecheck",
+    "test": "mkdir -p work/.vp-tmp && TMPDIR=\"$PWD/work/.vp-tmp\" NODE_OPTIONS=\"$NODE_OPTIONS --disable-proto=delete --disable-sigusr1\" vitest run"
+  },
+  "dependencies": {
+    "@bjornpagen/grizzle-text": "workspace:*",
+    "@qti-pie/crust": "workspace:*",
+    "arkregex": "catalog:",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@bjornpagen/devtools": "workspace:*",
+    "@bjornpagen/testing": "workspace:*",
+    "@effect/vitest": "catalog:",
+    "typescript-5.9": "catalog:",
+    "vitest": "catalog:"
+  }
+}
