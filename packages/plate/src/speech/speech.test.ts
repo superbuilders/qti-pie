@@ -28,7 +28,7 @@ import vectors from "#plate/speech/key.vectors.json" with { type: "json" };
 import { manifestRefusals, qcOf } from "#plate/speech/qc.ts";
 import type { Refusal } from "#plate/speech/qc.ts";
 import { read } from "#plate/speech/read.ts";
-import { isPlaceholder, saidOf } from "#plate/speech/said.ts";
+import { isFileNameOf, isPlaceholder, saidOf } from "#plate/speech/said.ts";
 import { saidSentences, speechRefusals, voiced } from "#plate/speech/voiced.ts";
 
 /**
@@ -1363,6 +1363,32 @@ describe("saidOf", () => {
     }),
   );
 
+  it.effect(
+    "says no part for a paragraph that shows no character, and names an image whose alt is its own file's name a placeholder",
+    () =>
+      Effect.gen(function* unshown() {
+        const source = yield* sourceOf(
+          itemOf(
+            "<p>\u200b</p><p>\u00a0\u200b</p><p>Read it.</p>" +
+              '<p>See <img src="https://cdn.example.org/a/kite-12-34.png" alt="kite-12-34"/> and <img src="https://cdn.example.org/shot-2001-02-03-1010-png/x.png" alt="Shot 2001-02-03 1010.png"/> here.</p>' +
+              '<p>See <img src="kite.png" alt="kite"/> and <img src="bar-chart.png" alt="Bar chart"/> here.</p>',
+            english,
+            "",
+          ),
+        );
+        const said = saidOf(source);
+
+        assert.deepStrictEqual(
+          said.parts.map((part) => part.text),
+          ["Read it.", "See and here.", "See kite and Bar chart here."],
+        );
+        assert.deepStrictEqual(
+          said.findings.map((finding) => finding.kind),
+          ["placeholder", "placeholder"],
+        );
+      }),
+  );
+
   it.effect("names same-named siblings by their place, as plate's walk does", () =>
     Effect.gen(function* paths() {
       const source = yield* sourceOf(
@@ -1747,6 +1773,34 @@ describe("isPlaceholder", () => {
           ...purposed,
         ].filter((alt) => !isPlaceholder(alt)),
         [...real, ...numerals].filter((alt) => isPlaceholder(alt)),
+      ],
+      [[], []],
+    );
+  });
+});
+
+describe("isFileNameOf", () => {
+  it("names an alt that is its image's file name, its stem with a store's number or its name with an extension as its store wrote it, and no alt its file was named for", () => {
+    const named: readonly (readonly [string, string])[] = [
+      ["kite-12-34", "https://cdn.example.org/a/kite-12-34.png"],
+      ["shot_3", "shot_3.jpg?v=2"],
+      ["Shot 2001-02-03 1010.png", "https://cdn.example.org/shot-2001-02-03-1010-png/x.png"],
+      ["Kite 12.PNG", "/media/kite-12-png"],
+    ];
+    const unnamed: readonly (readonly [string, string])[] = [
+      ["kite", "kite.png"],
+      ["Bar chart", "bar-chart.png"],
+      ["7", "7.png"],
+      ["Kite-12-34", "kite-12-34.png"],
+      ["kite-12-34", "https://cdn.example.org/kite-12-34/"],
+      ["Shot 1.png", "https://cdn.example.org/a/b.png"],
+      ["", "kite-12.png"],
+    ];
+
+    assert.deepStrictEqual(
+      [
+        named.filter(([alt, src]) => !isFileNameOf(alt, src)),
+        unnamed.filter(([alt, src]) => isFileNameOf(alt, src)),
       ],
       [[], []],
     );

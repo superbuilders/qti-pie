@@ -130,7 +130,8 @@ export interface SaidPart {
  * - `placeholder`: an image's `alt` is no alternative: a placeholder word alone ("image", "picture",
  *   "spacer", "photo", "graphic", "figure", "illustration", "icon", with an article or "for this
  *   question" around it), a programming reference ("picture 1", "0001", "img_3") or a file name
- *   ("chart.jpg", "sales/oct.png"), WCAG 2.2's failure F30;
+ *   ("chart.jpg", "sales/oct.png", or its own file's name read off its `src`), WCAG 2.2's failure
+ *   F30;
  * - `embed`: an `iframe` shows another page, whose words no reading of this document holds;
  * - `object`: an `object` that writes no `type` holds text, which is either a picture's text
  *   alternative or fallback content no page shows, and nothing says which;
@@ -988,6 +989,75 @@ export const isPlaceholder = (alt: string): boolean => {
 };
 
 /**
+ * A URL's scheme and authority, before its path ("https://example.org").
+ */
+const urlAuthority = regex("^[a-z][a-z0-9+.-]*://[^/]*", "iu");
+
+/**
+ * A URL's query or fragment, after its path.
+ */
+const urlTail = regex("[?#].*$", "u");
+
+/**
+ * Each run of what is neither a letter nor a digit, which a slug writes as one hyphen.
+ */
+const slugGaps = regex("[^\\p{L}\\p{N}]+", "gu");
+
+/**
+ * A slug's hyphen at either end, which it drops.
+ */
+const slugEnds = regex("^-|-$", "gu");
+
+/**
+ * A name as a store writes it in a path: lowercase, each run of what is neither a letter nor a
+ * digit one hyphen, none at either end ("Shot 1.png" "shot-1-png").
+ *
+ * @param name The name.
+ * @returns Its slug.
+ */
+const slugOf = (name: string): string =>
+  name.toLowerCase().replaceAll(slugGaps, "-").replaceAll(slugEnds, "");
+
+/**
+ * A number a store joined to a file's name by a hyphen or an underscore, as no word is written
+ * ("kite-12", "shot_3").
+ */
+const storeNumber = regex("[-_][0-9]", "u");
+
+/**
+ * Whether an image's `alt` is the name of its own file, WCAG 2.2's failure F30 ("filenames"), read
+ * off its `src`: the alt is its file's stem as written, a number joined to it as a store names a
+ * file ({@link storeNumber}: "kite-12-34" for ".../kite-12-34.png"); or an alt written with an
+ * image extension, spaces and all, is one segment of the `src` as its store wrote the name ("Shot
+ * 1.png" for ".../shot-1-png/a.png"). An alt its file was named for is neither, a word ("kite" for
+ * "kite.png") or a description ("Bar chart" for "bar-chart.png"), and one with an extension and no
+ * space is {@link isPlaceholder}'s.
+ *
+ * @param alt The `alt` as written.
+ * @param src The `src` as written.
+ * @returns Whether it is.
+ */
+export const isFileNameOf = (alt: string, src: string): boolean => {
+  const text = collapsed(alt);
+  const segments = src
+    .trim()
+    .replace(urlAuthority, "")
+    .replace(urlTail, "")
+    .split("/")
+    .filter((segment) => segment !== "");
+  const last = segments.at(-1) ?? "";
+  const stem = imageExtension.test(last.toLowerCase())
+    ? last.slice(0, last.lastIndexOf("."))
+    : undefined;
+
+  return (
+    (text === stem && storeNumber.test(text)) ||
+    (imageExtension.test(text.toLowerCase()) &&
+      segments.some((segment) => slugOf(segment) === slugOf(text)))
+  );
+};
+
+/**
  * The text a QTI element of a run shows in its own way, none for one whose text is its children's:
  * an image's `alt`, a line break's space, an inline answer box's blank, an Inline Choice
  * Interaction's followed by its options ({@link optionsOf}), an End Attempt's `title`, the words
@@ -1002,7 +1072,7 @@ const leafTextOf = (child: SourceElement, name: string, reached: Reached): strin
   const { gathered, path } = reached;
   if (name === "img") {
     const alt = attributeOf(child, "alt") ?? "";
-    if (isPlaceholder(alt)) {
+    if (isPlaceholder(alt) || isFileNameOf(alt, attributeOf(child, "src") ?? "")) {
       gathered.findings.push({ kind: "placeholder", path });
 
       return "";
@@ -1647,7 +1717,14 @@ const isRule = (text: string, path: string): boolean =>
   path.split("/").some((step) => step.replace(stepIndex, "") === "qti-stimulus-body");
 
 /**
- * Add a part, where its text says anything: no text, and no rule across a passage's page
+ * A text of white space and format characters alone (Unicode's White_Space and category Cf: a
+ * zero-width space, a no-break space, a soft hyphen, a joiner), which shows no character.
+ */
+const blankText = regex("^[\\p{White_Space}\\p{Cf}]*$", "u");
+
+/**
+ * Add a part, where its text says anything: no text, a text that shows no character
+ * ({@link blankText}: a paragraph of a zero-width space alone), and no rule across a passage's page
  * ({@link isRule}), says nothing.
  *
  * @param gathered The walk's state.
@@ -1663,7 +1740,7 @@ const addPart = (
   const text = collapsed(
     feedbackChecked(scriptsResolved(part.text, gathered), part.path, false, gathered),
   );
-  if (text !== "" && !isRule(text, part.path)) {
+  if (!blankText.test(text) && !isRule(text, part.path)) {
     gathered.parts.push({
       ...part,
       host: hostFound(part.path, Option.getOrUndefined(lead), gathered),

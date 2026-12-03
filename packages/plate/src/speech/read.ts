@@ -81,8 +81,9 @@
  *   words and the words a direction shouts in capitals ("TRUE", "NOT", "BOTH", "TWO"), said as
  *   words; a word part a hyphen ends or starts ("pre-", "the suffix -ship") said as the part alone;
  *   a file's name ("sketch.png") by its stem, "dot" and its extension's letters; an ellipsis ("…")
- *   ending a text or a sentence after a word is a pause said as nothing (anywhere else it is
- *   refused), and a format character (a soft hyphen, a joiner) is dropped.
+ *   ending a text or a sentence after a word, or a list's entry after a word before its comma
+ *   ("Pick…, kite, drum"), is a pause said as nothing (anywhere else it is refused), and a
+ *   format character (a soft hyphen, a joiner) is dropped.
  * - **Grouping**: around mathematics "(" is "open parenthesis", ")" "close parenthesis", "[" "open
  *   bracket", "]" "close bracket", each set off by commas; around words a pause ("Shelf widths
  *   (inches)" is "Shelf widths, inches"); a point "(2, 3)" by its parentheses; a root and an
@@ -91,7 +92,8 @@
  *   single and hold a letter, else "the fraction with numerator … and denominator …"; "f(x)" "F of
  *   X", "f⁻¹(x)" "F inverse of X"; a ratio "4:7" "four to seven", "3 : 4 : 5" "three to four to
  *   five"; a group of numbers and signs inside another after an operation's sign is mathematics
- *   ("(3 × (1/8))").
+ *   ("(3 × (1/8))"), as is a group written right before another ("(3)(k)") and a half-open
+ *   interval, its bracket and parenthesis each by its name ("[1, 4π)").
  * - **Letters**: a letter standing alone is said by its name, written as its capital so a voice names
  *   it ("Let k be" is "Let K be"), but "a", "A" and "I", which a voice reads right as written; a
  *   lone "a" is the variable "A" only where its place says so ("a + b"), and a text whose "a" is
@@ -3839,6 +3841,23 @@ const isTrailingEllipsis = (before: Piece | undefined, after: Piece | undefined)
   (before?.kind === "word" && after.kind === "mark" && SENTENCE_ENDS.has(after.mark));
 
 /**
+ * Tell whether an ellipsis ends an entry of a list, right after a word of two or more letters and
+ * before the comma that parts the entry from the next ("Pick…, kite, drum"): the entry trails
+ * off, a pause said as nothing as at a sentence's end, the comma saying the pause. An ellipsis
+ * standing for a list's missing terms stands as an entry of its own ("1, 2, …, 10"), and after a
+ * letter alone ("a, b, c…, z") it may stand for them too.
+ *
+ * @param before The piece before it.
+ * @param after The piece after it.
+ * @returns Whether it does.
+ */
+const isEntryEllipsis = (before: Piece | undefined, after: Piece | undefined): boolean =>
+  before?.kind === "word" &&
+  !isLoneLetter(before) &&
+  after?.kind === "mark" &&
+  after.mark === ",";
+
+/**
  * Tell whether a numeral with "s" written straight against it is a decade: a four-digit year's
  * tens from 1100 to 2090 ("1990s"), or two digits of tens after an apostrophe ("'80s"). Any other
  * ("4s", "10s", "1995s") may be a plural, the variable s or seconds.
@@ -5462,7 +5481,9 @@ const REFUSALS: ByKind<Around, boolean> = {
     ((before?.kind === "number" || isLoneLetter(before)) &&
       FEET_AND_INCHES.has(piece.text) &&
       !quoted) ||
-    (piece.text === "…" && !isTrailingEllipsis(before, after)),
+    (piece.text === "…" &&
+      !isTrailingEllipsis(before, after) &&
+      !isEntryEllipsis(before, after)),
   phone: (piece, { after }) => {
     const groups = groupsOf(piece);
     const [area, exchange] = groups.length === 4 ? groups.slice(1) : groups;
@@ -6281,6 +6302,10 @@ const aroundOf = (
     return "interval";
   }
 
+  if (isHalfOpenAt(pieces, from, at)) {
+    return "mathematics";
+  }
+
   if (isProbability(pieces, opening, before, inner)) {
     return "probability";
   }
@@ -6302,8 +6327,22 @@ const aroundOf = (
     return "argument";
   }
 
+  if (isFactorBefore(pieces[at + 1])) {
+    return "mathematics";
+  }
+
   return isMathematics(opening, before, inner, pieces[at + 1]) ? "mathematics" : "words";
 };
+
+/**
+ * Tell whether a group is multiplied by a group written right after it, no space between
+ * ("(3)(k)"), as one written right after an operand is ({@link isMathematics}).
+ *
+ * @param after The piece after the group's closing symbol, or none.
+ * @returns Whether it is.
+ */
+const isFactorBefore = (after: Piece | undefined): boolean =>
+  after?.kind === "group" && CLOSING.has(after.mark) && after.tight;
 
 /**
  * The pieces a group nested after an operation's sign may hold and be mathematics: numbers in any
@@ -6339,7 +6378,51 @@ const isPartner = (
   united: boolean,
 ): boolean =>
   CLOSING.get(opening) === closing ||
-  (ENDPOINTS.has(opening) && ENDPOINTS.has(closing) && isInterval(inner, united));
+  (ENDPOINTS.has(opening) && ENDPOINTS.has(closing) && isInterval(inner, united)) ||
+  isHalfOpen(opening, closing, inner);
+
+/**
+ * Tell whether a bracket closed by a parenthesis, or a parenthesis by a bracket, is a half-open
+ * interval: it holds an endpoint, a comma and an endpoint, each an operand ({@link isEndpoint}:
+ * "[1, 4π)", "(−2, 5]"), which no point, list or other group mixing the two symbols is. Its marks
+ * are said as written, each by its own name, as a closed pair's are.
+ *
+ * @param opening The open symbol.
+ * @param closing The closing one.
+ * @param inner The pieces between them.
+ * @returns Whether it is.
+ */
+const isHalfOpen = (opening: string, closing: string, inner: readonly Piece[]): boolean => {
+  const comma = lonelyCommaOf(inner);
+
+  return (
+    ENDPOINTS.has(opening) &&
+    ENDPOINTS.has(closing) &&
+    CLOSING.get(opening) !== closing &&
+    comma !== undefined &&
+    isEndpoint(inner.slice(0, comma)) &&
+    isEndpoint(inner.slice(comma + 1))
+  );
+};
+
+/**
+ * Tell whether a text's group is a half-open interval ({@link isHalfOpen}), mathematics whose
+ * marks are said, never words a pause sets apart: its marks are what tell its endpoints in or out.
+ *
+ * @param pieces The text's pieces.
+ * @param from The group's opening symbol's place.
+ * @param at Its closing symbol's place.
+ * @returns Whether it is.
+ */
+const isHalfOpenAt = (pieces: readonly Piece[], from: number, at: number): boolean => {
+  const [opening, closing] = [pieces[from], pieces[at]];
+
+  return (
+    opening?.kind === "group" &&
+    closing?.kind === "group" &&
+    isHalfOpen(opening.mark, closing.mark, pieces.slice(from + 1, at))
+  );
+};
 
 /**
  * Tell whether a group holds infinity's sign itself, not inside a group it holds.

@@ -1531,6 +1531,26 @@ describe("each rule family", () => {
     refuses("{3}/{4}", "{");
   });
 
+  it("says a group written right before another, and a half-open interval no word names, by its marks, each by its name", () => {
+    says(
+      "(3)(k)",
+      "Open parenthesis, three, close parenthesis, open parenthesis, K, close parenthesis.",
+    );
+    says(
+      "p=(4)(0.5)(n)",
+      "P equals, open parenthesis, four, close parenthesis, open parenthesis, zero point five, close parenthesis, open parenthesis, N, close parenthesis.",
+    );
+    says(
+      "y=(k)(n)",
+      "Y equals, open parenthesis, K, close parenthesis, open parenthesis, N, close parenthesis.",
+    );
+    says("on [1, 4π) here", "On, open bracket, one, four pi, close parenthesis, here.");
+    says("x is in (−2, 5].", "X is in, open parenthesis, negative two, five, close bracket.");
+    says("[a, b)", "Open bracket, A, B, close parenthesis.");
+    refuses("(3) (k)", ")");
+    refuses("[1, 2, 3)", ")");
+  });
+
   it("says a small raised number glued before a root as a power only after a letter or a bracket, a five to nine alone there as the root's index, and refuses one after a digit or any other alone, a root's index there", () => {
     const radicands = Array.from({ length: 8 }, (_, k) => k + 2);
 
@@ -1746,6 +1766,14 @@ describe("each rule family", () => {
     refuses("Pages 1…5", "…");
     says("co\u00ADoperate", "Cooperate.");
     says("7\u2060 + 2", "Seven plus two.");
+  });
+
+  it("pauses at an ellipsis ending a list's entry after a word, the comma after it saying the pause, and refuses one after a letter alone", () => {
+    says("Pick…, kite, drum", "Pick, kite, drum.");
+    says("The kite flies __ (Pick…, higher, lower).", "The kite flies blank, Pick, higher, lower.");
+    says("Wait…, then go.", "Wait, then go.");
+    refuses("a, b, c…, z", "…");
+    refuses("Pick… kite, drum", "…");
   });
 
   it("refuses “pt” after a number, points or pints", () => {
