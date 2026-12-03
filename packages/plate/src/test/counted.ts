@@ -151,7 +151,10 @@ const LINE_STEP_OF_POEM = 5;
  */
 export const poem = (
   count: number,
-): { readonly root: SourceElement; readonly parts: readonly SaidPart[] } => {
+): {
+  readonly root: SourceElement;
+  readonly parts: readonly Omit<SaidPart, "document">[];
+} => {
   const body = "qti-assessment-stimulus/qti-stimulus-body";
   const number = (n: number) =>
     el("span", [attr("data-qti-suppress-tts", "computer-read-aloud")], [text(String(n))]);

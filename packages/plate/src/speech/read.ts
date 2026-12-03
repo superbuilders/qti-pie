@@ -1,21 +1,31 @@
 /**
  * The one reading of a said part's text as English words: the same words, with every numeral said
  * as its number's words and every mathematical sign as the words a teacher says for it, so the
- * script a recording is made from holds no digit and no symbol, and a reviewer reads exactly what
- * the candidate hears.
+ * script a recording is made from holds no symbol and no digit but a year prose writes, sent as the
+ * text writes it, and a reviewer reads exactly what the candidate hears.
  *
  * - **Numbers** are said in American English with no "and" and the tens and ones hyphenated ("one
  *   hundred five", "three hundred fifty-eight"), below a trillion; a year after "year" or "years"
- *   by its hundreds ("nineteen eighty-four"), and so a year in a shape the text settles: "the
- *   election in 1960."; four digits after "in" that end a clause, or fronted after "In" or "By"
- *   opening a sentence, whose clause may be about a year or about the number, a count's reading
- *   fits as well, and wherever a year's words and a count's differ they are refused ("rare in
- *   1909.", "are in 1250?", "In 1871, the war ended.", "In 1984, the eight is worth eighty.", never
- *   "in 2005."), and so is a text that reads four digits a year beside four a count ("the election
- *   in 1960 and the election in 1964?"); and so a year a copyright's sign dates ("© 1968"
- *   "copyright nineteen sixty-eight", every year of the line alike, the sign said once beside the
- *   word "Copyright"), a day after a month by its ordinal ("May third"); a trademark's mark after
- *   its name ("®", "™") is unsaid.
+ *   by its hundreds ("nineteen eighty-four"), and so a year in a shape the text settles ("the
+ *   election in 1960.") and a year a copyright's sign dates ("© 1968" "copyright nineteen
+ *   sixty-eight", every year of the line alike, the sign said once beside the word "Copyright");
+ *   four digits after "in" that end a clause, or fronted after "In" or "By" opening a sentence,
+ *   whose clause may be about a year or about the number, a count's reading fits as well, and
+ *   wherever a year's words and a count's differ they are refused ("rare in 1909.", "are in 1250?",
+ *   "In 1871, the war ended.", "In 1984, the eight is worth eighty.", never "in 2005."); four
+ *   digits before 2000 that a closed shape shows a year (after a capitalized month or its day,
+ *   after "Copyright", after an event's noun and "in", before an event's noun, after a season's
+ *   "of": "the summer of 1912", "the 1907 census"), before no noun they may count and with no count
+ *   after them whose noun they may share, in a sentence of prose (no numeral but four digits, a
+ *   month's day and a count before its noun; no formula but a span's dash; no word "number" or
+ *   "digit" or for a digit's place) are sent as the text writes them; anywhere else they are a
+ *   count, after a word of time alone too ("the 1908 Zelbin", "Since 1990, the city grew.", "Pia
+ *   wrote 1499", "They march 1907 to the coast."), as four digits from 2000 are ("since 2012"
+ *   "since two thousand twelve"); a text that reads four digits a year, settled or sent as written,
+ *   beside four a count is refused ("The years 1914 to 1918 saw a war.", "The summer of 1912 was
+ *   dry. Add 1964 + 1."); a day after a month is said by its ordinal ("May third"), and a year
+ *   after a month's day as the text writes it ("June 12, 1907" "June twelfth, 1907"); a trademark's
+ *   mark after its name ("®", "™") is unsaid.
  * - **Signs**: `+` is "plus", `−` and `-` "minus" between operands and "negative" on a number that
  *   follows none, `×` "times", and so a middle dot written closed after a digit and before a
  *   letter, pi, a root or an opening group ("3·x"), refused anywhere else, a decimal point between
@@ -84,11 +94,13 @@
  * - **Units** in full after a number, singular after one ("1 kg" "one kilogram", "5 mL" "five
  *   milliliters", "4 cm²" "four square centimeters", "30 sq yd" "thirty square yards", "8 in.²"
  *   "eight square inches", the unit's stop no sentence's end), and a unit's abbreviation in
- *   parentheses after its words by its letters ("centimeters (cm)" "centimeters, C M"); a whole
- *   number and a letter a unit may be that alone fill parentheses written against pi, a number or a
- *   letter ("π(5 h)²", "4(5 m)") may be a measure or a formula's term, and are refused; "in" is
- *   inches only where it ends its sentence or phrase; a rate by "per" ("5 ft/s" "five feet per
- *   second"); any other slash between words is refused.
+ *   parentheses after a word by its letters ("length (cm)" "length, C M"), but after the unit's own
+ *   words, which it glosses, as nothing ("in yards (yd.)" "in yards", "miles per hour (mph)" "miles
+ *   per hour"), its stop no sentence's end; a whole number and a letter a unit may be that alone
+ *   fill parentheses written against pi, a number or a letter ("π(5 h)²", "4(5 m)") may be a
+ *   measure or a formula's term, and are refused; "in" is inches only where it ends its sentence or
+ *   phrase; a rate by "per" ("5 ft/s" "five feet per second"); any other slash between words is
+ *   refused.
  * - **A decade**: of a four-digit year ("1990s" "nineteen nineties"), or of its last two digits after
  *   an apostrophe ("the '80s" "the eighties"); any other "s" written straight against a number may
  *   be a plural, the variable or seconds ("4s", "10s"), and is refused, as is a power written flat
@@ -129,15 +141,29 @@
  *   product, said letter by letter ("j ≥ qz − 13" "J is greater than or equal to Q Z minus
  *   thirteen"), but "or" there the word ("7 − or + 3" refused), and between two other signs of one
  *   kind that differ only where the text uses each letter alone; any other run of capitals, which
- *   may be a word, an initialism or an acronym ("SHH", "TV", "NASA", "IV"), refused; a dash between
- *   two letters or names ("A–B") is refused; a number written straight before a letter is a
- *   coefficient ("4x" "four X") (a paragraph's number is written as a list's, "4. Later", by
+ *   may be a word, an initialism or an acronym ("SHH", "TV", "NASA"), refused, as is a word of the
+ *   closed list said in lower case (the answer words, a direction's shouts, a device's plain
+ *   labels: "TRUE", "Pick TWO", "Tap MEMORY") where a letter of it stands alone in its text ("Find
+ *   NO if N is 3"), where it stands beside a formula's piece or set apart after a number ("Choose 1
+ *   NOT 2.") or where its letters are points the text shows ("NO" beside "Mark N and O"); a Roman
+ *   numeral from I to XXXIX is a count after a noun that numbers ("Act III" "Act three", "World War
+ *   II" "World War two", "Table IV"), after "Quadrant" only I to IV, a plane's four, one of one
+ *   letter only where it ends its phrase and the document writes a longer numeral after the same
+ *   noun ("Table I." beside "Table II", but "Quadrant I" anywhere, and "Quadrant V" the letter),
+ *   and a rank, two letters or more, after a title and a name or straight after a title ("King Odo
+ *   IV" "King Odo the fourth", "Pope IX"); any other run in the letters of the numerals to C ("XL",
+ *   "IIII", "IC", "Ode IV", "Hal VIII", "Quadrant VI", "Unit X") is refused; a dash between two
+ *   letters or names ("A–B") is refused; a number written straight before a letter is a coefficient
+ *   ("4x" "four X") (a paragraph's number is written as a list's, "4. Later", by
  *   `#plate/speech/said.ts` where its document numbers a neighbour too), but one before a word's
  *   letters ("1Then", "1Mr.", "8I swam") may be a paragraph's number or a count, and is refused;
  *   "I" after a capitalized word is a Roman numeral and refused ("Volume I", "Volume I holds
- *   maps"), but after a word that only opens a clause, first in its sentence ("Once I swam"). A
- *   word may hold Latin letters with diacritics ("Brontë"), said as written; in capitals ("CRÈME")
- *   it is refused.
+ *   maps"), but read as any numeral of one letter ("Volume I." beside "Volume II") and after a word
+ *   that only opens a clause, first in its sentence ("Once I swam"). Every fact a rule takes from
+ *   the text's document beside it (which nouns it numbers by longer numerals) is worked out once
+ *   from read's own pieces of each text (`documentOf`) and only ever refuses or settles a numeral's
+ *   place. A word may hold Latin letters with diacritics ("Brontë"), said as written; in capitals
+ *   ("CRÈME") it is refused.
  * - **A number whose digit or units the text asks about** ("the 4 in 4,512", "How many tens are in
  *   370?") is said digit by digit wherever it stands, so its words never name the answer.
  * - **The blank** (`__`, `□`, `☐`, `▢`) is "blank".
@@ -208,8 +234,8 @@ type Refused = Extract<Read, { readonly ok: false }>;
 /**
  * What a pair of grouping symbols holds: mathematics, whose grouping is said; words, which it only
  * sets apart; a root's radicand, whose marks are the root's reach and unsaid; a function's argument
- * ("f(x)" is "F of X"); or a unit's abbreviation after its words, read by its letters ("centimeters
- * (cm)" is "centimeters, C M"); a named function's argument, whose marks are its reach as a root's
+ * ("f(x)" is "F of X"); or a unit's abbreviation after a word, read by its letters ("length (cm)"
+ * is "length, C M"); a named function's argument, whose marks are its reach as a root's
  * are ("sin(t + 4)" "sine of the quantity T plus four"); a power after a caret ("2^(x+1)" "two to
  * the power of the quantity X plus one"); a vector's components after the word "vector"; an
  * interval's endpoints, one of them infinity ("(−∞, 7)") or its symbols a bracket and a parenthesis
@@ -471,6 +497,7 @@ interface Around {
   readonly alone: ReadonlySet<string>;
   readonly powered: boolean;
   readonly letterPower: boolean;
+  readonly numbered: ReadonlySet<string>;
 }
 
 /**
@@ -705,6 +732,139 @@ const CAPITAL_ALONE = regex("^[A-Z]$", "u");
 const SHOUTED = regex("^\\p{Lu}{2,}$", "u");
 
 /**
+ * A well-formed Roman numeral from 1 to 39 ("IV", "XXXIX"; never "IIII", "VX" or "XL"), its tens
+ * and its ones: the numerals a count or a rank is written with that no initials spell.
+ */
+const ROMAN = regex("^(?<tens>X{0,3})(?<ones>IX|IV|V?I{0,3})$", "u");
+
+/**
+ * The words after which a Roman numeral is a count ("Act III" "Act three", "World War II" "World
+ * War two"), "war" only after "world", "quadrant" only to {@link QUADRANTS}.
+ */
+const NUMERAL_NOUNS: ReadonlySet<string> = new Set([
+  "act",
+  "book",
+  "chapter",
+  "figure",
+  "grade",
+  "level",
+  "method",
+  "option",
+  "part",
+  "phase",
+  "quadrant",
+  "statement",
+  "table",
+  "unit",
+  "volume",
+  "war",
+]);
+
+/**
+ * The quadrants a plane has, numbered I to IV ("Quadrant III" "Quadrant three"): after "Quadrant" a
+ * greater numeral numbers no quadrant, so its one letter is the letter as written ("Quadrant V")
+ * and a run of letters is refused ("Quadrant VI").
+ */
+const QUADRANTS = 4;
+
+/**
+ * The titles a ruler's or a saint's name follows, after which, with the name or straight after the
+ * title, a Roman numeral is a rank ("King Odo IV" "King Odo the fourth", "Pope IV" "Pope the
+ * fourth").
+ */
+const TITLES: ReadonlySet<string> = new Set([
+  "czar",
+  "duchess",
+  "duke",
+  "emperor",
+  "empress",
+  "king",
+  "pharaoh",
+  "pope",
+  "prince",
+  "princess",
+  "queen",
+  "saint",
+  "sultan",
+  "tsar",
+]);
+
+/**
+ * Give a Roman numeral's value ({@link ROMAN}), or none where the text is no such numeral.
+ *
+ * @param text The text.
+ * @returns Its value, or none.
+ */
+const romanValueOf = (text: string): number | undefined => {
+  const groups = ROMAN.exec(text)?.groups;
+  if (text === "" || groups === undefined) {
+    return undefined;
+  }
+
+  const { ones, tens } = groups;
+  const unit = ones.startsWith("IX") ? 9 : ones.startsWith("IV") ? 4 : 0;
+  const rest = unit === 0 ? (ones.startsWith("V") ? 5 : 0) + ones.replace("V", "").length : unit;
+
+  return 10 * tens.length + rest;
+};
+
+/**
+ * Give how a Roman numeral is read where it stands ({@link romanValueOf}): a count after a
+ * capitalized noun of {@link NUMERAL_NOUNS} ("Part II" "Part two", "Quadrant I" "Quadrant one"),
+ * after "Quadrant" only to IV ({@link QUADRANTS}); a rank after a capitalized title of
+ * {@link TITLES}, or after a title and a capitalized name, two letters or more ("King Odo IV" "King
+ * Odo the fourth"), a numeral of one letter there ("I", "V", "X") never a rank. None anywhere else
+ * ("Hal VIII", "Ode IV", "Quadrant VI"), where a run of letters is refused ({@link isWordRefused}).
+ *
+ * @param pieces The text's pieces.
+ * @param at The numeral's place.
+ * @returns Its words, or none.
+ */
+const numeralOf = (pieces: readonly Piece[], at: number): string | undefined => {
+  const [piece, before] = [pieces[at], pieces[at - 1]];
+  const value = piece?.kind === "word" ? romanValueOf(piece.text) : undefined;
+  if (value === undefined || piece?.kind !== "word" || !isCapitalized(before)) {
+    return undefined;
+  }
+
+  const noun = lowerOf(before);
+  if (NUMERAL_NOUNS.has(noun)) {
+    const unnumbered =
+      (noun === "war" && lowerOf(pieces[at - 2]) !== "world") ||
+      (noun === "quadrant" && value > QUADRANTS);
+
+    return unnumbered ? undefined : numberWords(value);
+  }
+
+  const titled =
+    TITLES.has(noun) ||
+    (isAfterName(pieces, at) &&
+      isCapitalized(pieces[at - 2]) &&
+      TITLES.has(lowerOf(pieces[at - 2])));
+
+  return piece.text.length > 1 && titled ? `the ${ordinalWords(value)}` : undefined;
+};
+
+/**
+ * Tell whether a piece follows a name: a capitalized word, no run of capitals, that does not open
+ * its sentence ("King Odo IV", "Jo Ames MD").
+ *
+ * @param pieces The text's pieces.
+ * @param at The piece's place.
+ * @returns Whether it does.
+ */
+const isAfterName = (pieces: readonly Piece[], at: number): boolean => {
+  const before = pieces[at - 1];
+
+  return (
+    before?.kind === "word" &&
+    isCapitalized(before) &&
+    !SHOUTED.test(before.text) &&
+    !opensSentence(pieces, at - 1)
+  );
+};
+
+/**
  * A denominator that is a power of ten from a thousand whose part's words start with no
  * "hundred" ("1000" "thousandths", "10000" "ten-thousandths", "1000000" "millionths"); a part
  * "hundred-thousandths" sounds as a numerator's "hundred" and "thousandths" ("3/100000" as
@@ -787,11 +947,13 @@ const CLOSING_COLON = regex("[:,;]$", "u");
 
 /**
  * What a voice says as written: letters first (Latin's, with diacritics or not), then letters,
- * spaces, apostrophes, hyphens and the marks of a sentence, and a line break between a word or a
- * mark and the next word (a verse line's end, {@link breakBefore}); no digit and no sign.
+ * spaces, apostrophes, hyphens and the marks of a sentence, a line break between a word or a
+ * mark and the next word (a verse line's end, {@link breakBefore}), and a year prose writes
+ * ({@link isWrittenYear}): four digits from 1000 to 1999 standing as a word, first or after a
+ * space, with no digit, letter, apostrophe or hyphen against them; no other digit and no sign.
  */
 const SAYABLE = regex(
-  "^[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ](?:[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ'’ ,.?!:;\\-]|(?<=[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ'’,.?!:;])\n(?=[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]))*$",
+  "^(?:[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]|1[0-9]{3}(?![0-9A-Za-zÀ-ÖØ-öø-ÿĀ-ſ'’\\-]))(?:[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ'’ ,.?!:;\\-]|(?<=[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ'’,.?!:;])\n(?=[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ])|(?<= )1[0-9]{3}(?![0-9A-Za-zÀ-ÖØ-öø-ÿĀ-ſ'’\\-]))*$",
   "u",
 );
 
@@ -2384,61 +2546,25 @@ const isCapitalized = (piece: Piece | undefined): boolean =>
   piece?.kind === "word" && CAPITAL.test(piece.text);
 
 /**
- * Give the letters a text names a figure's points with: those of every run of capitals after "△",
- * "∠" or a figure's noun ({@link FIGURES}: "△MNO" names M, N and O).
+ * Tell whether a piece is a word of two to six capitals, which may name points ({@link NAME}: "AB",
+ * "PQR"), whatever word its letters may spell too ("NO", "AND"): no list tells them apart.
  *
- * @param pieces The pieces.
- * @returns The letters.
- */
-const figuredOf = (pieces: readonly Piece[]): ReadonlySet<string> =>
-  new Set(
-    pieces.flatMap((piece, at): readonly string[] => {
-      const before = pieces[at - 1];
-
-      return piece.kind === "word" &&
-        NAME.test(piece.text) &&
-        (FIGURES.has(lowerOf(before)) ||
-          (before?.kind === "symbol" && (before.text === "△" || before.text === "∠")))
-        ? charactersOf(piece.text)
-        : [];
-    }),
-  );
-
-/**
- * Tell whether a piece is a word of two to six capitals that may name points ({@link NAME}: "AB",
- * "PQR"): no word said in capitals ({@link SHOUTED_WORDS}: "NOT", "AND"), but where it is written
- * against a digit ("2NO") or the text names every letter of it as a figure's point
- * ({@link figuredOf}: "NO" beside "△MNO").
- *
- * @param pieces The text's pieces.
  * @param piece The piece, or none.
  * @returns Whether it is.
  */
-const isNameRun = (pieces: readonly Piece[], piece: Piece | undefined): boolean => {
-  if (piece?.kind !== "word" || !NAME.test(piece.text)) {
-    return false;
-  }
-
-  if (!SHOUTED_WORDS.has(piece.text) || piece.afterDigit) {
-    return true;
-  }
-
-  const figured = figuredOf(pieces);
-
-  return charactersOf(piece.text).every((letter) => figured.has(letter));
-};
+const isNameRun = (piece: Piece | undefined): boolean =>
+  piece?.kind === "word" && NAME.test(piece.text);
 
 /**
  * Tell whether a piece is a run of capitals that may name points ({@link isNameRun}) written
  * against the digit before it, with no space ("2DE", "0.5AB", "2NO"): the number's coefficient's
  * object.
  *
- * @param pieces The text's pieces.
  * @param piece The piece, or none.
  * @returns Whether it is.
  */
-const isGluedNameRun = (pieces: readonly Piece[], piece: Piece | undefined): boolean =>
-  piece?.kind === "word" && piece.afterDigit && isNameRun(pieces, piece);
+const isGluedNameRun = (piece: Piece | undefined): boolean =>
+  piece?.kind === "word" && piece.afterDigit && isNameRun(piece);
 
 /**
  * The signs of a relation, which the givens one to a line set either side of a number and the
@@ -2462,7 +2588,8 @@ const isRelation = (piece: Piece | undefined): boolean =>
  * run together, a relation's sign before the number, or before its minus sign
  * ({@link isGivenValue}), and another after the run ("AB = 6 BC = 8", "AB = −6 BC = 8"), open the
  * next sentence, as at main, and only in a text with no tilde ("△ABC ∼ △DEF. AB = 2 DE = 6" is
- * refused).
+ * refused). So is any other run of capitals set apart after a number ("5 KM", "60 MPH", "Choose 1
+ * NOT 2."): a unit's or a label's, never a sentence of its own, and no rule says which.
  *
  * @param pieces The pieces.
  * @param at The place.
@@ -2477,7 +2604,7 @@ const isSpacedNameRun = (pieces: readonly Piece[], at: number): boolean => {
     ENDS_SENTENCE.has(before.kind) &&
     piece?.kind === "word" &&
     !piece.afterDigit &&
-    isNameRun(pieces, piece) &&
+    SHOUTED.test(piece.text) &&
     !(isGivenValue(pieces, at - 1) && isRelation(pieces[at + 1]) && !hasTilde(pieces))
   );
 };
@@ -3028,9 +3155,9 @@ const spanOfYearsOf = (pieces: readonly Piece[], at: number): number | undefined
  * Tell whether a number is a year: from 1100 to 2099, after "year" or "years" as the last word
  * before it; written in four digits ({@link YEAR_DIGITS}) straight after the article "a" or "an"
  * and before one of {@link YEAR_NOUNS}, straight or after one word with a capital ("a 1907 census",
- * "a 1907 Danish survey"), as a count before any other word, a hyphen or a unit stays a count; a
- * year after "in" in a shape the text settles ({@link isYearAfterWord}); a year a sign dates a
- * work by ({@link isDated}: "© 1968"); or an end of a span of years after a name
+ * "a 1907 Danish survey"), never before any other word, a hyphen or a unit, where a count may
+ * stand; a year after "in" in a shape the text settles ({@link isYearAfterWord}); a year a sign
+ * dates a work by ({@link isDated}: "© 1968"); or an end of a span of years after a name
  * ({@link spanOfYearsOf}).
  *
  * @param pieces The text's pieces.
@@ -3088,8 +3215,9 @@ const isYearNumber = (written: string, value: number): boolean =>
  * Tell whether a number may be a year after "in", where a count may stand as well ("in 1990", "in
  * 1024 ways"): four digits ({@link YEAR_DIGITS}) from 1000 to 2099 straight after the word, no
  * count the text shows ({@link isCountedYear}). A number after any other word keeps its count's
- * reading ("since 1990", "grew by 1250", "until 1024."), but one fronted after "In" or "By" is
- * refused ({@link frontedYearOf}).
+ * reading ("grew by 1250 cm", "since 1990.") but where a closed shape shows a year
+ * ({@link isWrittenYear}: "June 12, 1907"), and one fronted after "In" or "By" is refused
+ * ({@link frontedYearOf}).
  *
  * @param pieces The text's pieces.
  * @param at The number's place.
@@ -3260,10 +3388,11 @@ const numberEndsClause = (pieces: readonly Piece[], at: number): boolean => {
 /**
  * Tell whether a number is a year after "in" in a shape the text settles ({@link isYearShaped}):
  * after a noun of an event ({@link YEAR_NOUNS}: "the election in 1960."), the clause ending
- * ({@link numberEndsClause}). Every other number after "in" keeps its count's reading ("in 1024
- * ways") or is refused, ending its clause ({@link unsettledYearOf}); a number after any other word
- * is a count's ("since 1990", "grew by 1250", "until 1024."), and one fronted after "In" or "By" is
- * refused ({@link frontedYearOf}).
+ * ({@link numberEndsClause}). Every other number after "in" is refused where it ends its clause
+ * ({@link unsettledYearOf}: "rare in 1909."), else sent as written where prose writes it
+ * ({@link isWrittenYear}: "the election in 1960 was") or keeps its count's reading ("born in 1888
+ * and", "in 1024 ways"); a number after any other word is a count's ("grew by 1250 cm") but where
+ * prose writes it, and one fronted after "In" or "By" is refused ({@link frontedYearOf}).
  *
  * @param pieces The text's pieces.
  * @param at The number's place.
@@ -3335,20 +3464,214 @@ const frontedYearOf = (pieces: readonly Piece[]): string | undefined =>
   )?.written;
 
 /**
+ * Tell whether a number is a year prose writes, which the voice says as the text writes it ("the
+ * summer of 1912", "Copyright 1961", "June 12, 1907"), where a count's words would be wrong: four
+ * digits from 1001 to 1999 a year's words and a count's say otherwise ({@link isTwoWayNumber}), a
+ * year's place showing them a year ({@link isYearPlaced}), no year a shape settles ({@link
+ * isYear}), no hyphen, unit or word written against it ("a 1340-step climb", "1250 cm"), no noun
+ * after it they may count ({@link mayCount}: "1340 steps"), in a sentence of prose ({@link
+ * isProseBeside}) with no count after them whose noun they may share ({@link countsNoun}: "had 1200
+ * and then 1500 people", "1800, 1400, or 120 guests"). Fronted after "In" or "By", or ending a
+ * clause after "in", four digits stay refused, prose or not, a year's reading and a count's fitting
+ * alike there ({@link frontedYearOf}: "In 1871, the war ended."; {@link unsettledYearOf}: "rare in
+ * 1909."). Without a year's place four digits are a count's, said in its words ("Pia wrote 1499 on
+ * the slate.", "The sum is 1500.", "the 1908 Zelbin"), and so in a sentence of mathematics ("Since
+ * 1024, 512, and 256 are even.", "Find the digits in 1234."); from 2000 a count's words say a year
+ * as well ("since 2012" "since two thousand twelve").
+ *
+ * @param pieces The text's pieces.
+ * @param at The number's place.
+ * @returns Whether it is.
+ */
+const isWrittenYear = (pieces: readonly Piece[], at: number): boolean => {
+  const piece = pieces[at];
+  const [before, after] = [pieces[at - 1], pieces[at + 1]];
+  if (
+    !isTwoWayNumber(piece) ||
+    piece.value >= 2000 ||
+    !isYearPlaced(pieces, at) ||
+    isYear(pieces, at) ||
+    before?.kind === "hyphen" ||
+    after?.kind === "hyphen" ||
+    (before?.kind === "word" && before.flat) ||
+    (after?.kind === "word" &&
+      (after.afterDigit || isUnitWord(after, piece, pieces[at + 2]) || mayCount(after)))
+  ) {
+    return false;
+  }
+
+  const facts = factsOf(pieces);
+  const sentence = facts.sentenceAt[at];
+  const unprose = sentence === undefined ? 0 : (facts.unprose[sentence] ?? 0);
+
+  return (
+    sentence !== undefined &&
+    facts.worded[sentence] === true &&
+    unprose === (isProseBeside(pieces, at) ? 0 : 1) &&
+    (facts.lastCount[sentence] ?? -1) <= at
+  );
+};
+
+/**
+ * The nouns of a time a year is "of" ("the summer of 1912", "the season of 1888").
+ */
+const SEASONS: ReadonlySet<string> = new Set([
+  "spring",
+  "summer",
+  "autumn",
+  "fall",
+  "winter",
+  "season",
+]);
+
+/**
+ * Tell whether a piece is a month's name ({@link MONTHS}) written with its capital, as a date
+ * writes it ("March 1907"), never a word a small letter writes ("They march 1907 to the coast."):
+ * the month a year's place and a month's day need ({@link isYearPlaced}, {@link isProseBeside}).
+ *
+ * @param piece The piece, or none.
+ * @returns Whether it is.
+ */
+const isMonthName = (piece: Piece | undefined): boolean =>
+  isCapitalized(piece) && MONTHS.has(lowerOf(piece));
+
+/**
+ * Tell whether four digits stand where only a year does, the evidence a year prose writes needs
+ * ({@link isWrittenYear}), each a closed shape: after "in" after a noun of an event
+ * ({@link YEAR_NOUNS}: "the election in 1960 was"); after "Copyright" ("Copyright 1961"); after a
+ * month's name ({@link isMonthName}), its day or its day and a comma ("May 1907", "May 4, 1907");
+ * before a noun of an event ({@link YEAR_NOUNS}: "the 1907 census"); after "of" after a season
+ * ({@link SEASONS}: "the summer of 1912"). A span of years is read by its own rule
+ * ({@link spanOfYearsOf}). A word of time alone ("Since 1999", "during 1500") is no evidence:
+ * whether a verb after it makes the number a clause's subject ("Since 1999 should be odd") would
+ * need an open list of verbs. Anywhere else they are a count ("Pia wrote 1499", "Since 1990, the
+ * city grew.", "the 1908 Zelbin", "They march 1907 to the coast.").
+ *
+ * @param pieces The text's pieces.
+ * @param at The number's place.
+ * @returns Whether they do.
+ */
+const isYearPlaced = (pieces: readonly Piece[], at: number): boolean => {
+  const [before, after] = [pieces[at - 1], pieces[at + 1]];
+  const day = (place: number): boolean => {
+    const piece = pieces[place];
+
+    return piece?.kind === "number" && isMonthName(pieces[place - 1]);
+  };
+  const comma = before?.kind === "mark" && before.mark === ",";
+
+  return (
+    (lowerOf(before) === "in" && YEAR_NOUNS.has(lowerOf(pieces[at - 2]))) ||
+    lowerOf(before) === "copyright" ||
+    isMonthName(before) ||
+    day(at - 1) ||
+    (comma && day(at - 2)) ||
+    YEAR_NOUNS.has(lowerOf(after)) ||
+    (lowerOf(before) === "of" && SEASONS.has(lowerOf(pieces[at - 2])))
+  );
+};
+
+/**
+ * Tell whether a piece is a number before a noun it may count ({@link mayCount}: "300 hats", "40
+ * geese"): before four digits it leaves their sentence prose ("sold 300 hats since 1890";
+ * {@link isProseBeside}), after them it makes them a count whose noun the text leaves out ("had
+ * 1200 and then 1500 people"; {@link isWrittenYear}).
+ *
+ * @param pieces The text's pieces.
+ * @param at The piece's place.
+ * @returns Whether it is.
+ */
+const countsNoun = (pieces: readonly Piece[], at: number): boolean => {
+  const [piece, after] = [pieces[at], pieces[at + 1]];
+
+  return piece?.kind === "number" && after?.kind === "word" && !after.afterDigit && mayCount(after);
+};
+
+/**
+ * The words that speak of a numeral, not of what it counts or dates: "number" and "digit" ("the
+ * number is even", "what digit repeats?") and a place a digit stands in ({@link COUNTED_PLACES},
+ * {@link DIGIT_PLACES}: "round off the tens"); four digits in a sentence holding one are a
+ * numeral's ({@link isProseBeside}).
+ */
+const NUMERAL_WORDS: ReadonlySet<string> = new Set([
+  "number",
+  "numbers",
+  "digit",
+  "digits",
+  ...COUNTED_PLACES,
+  ...DIGIT_PLACES,
+]);
+
+/**
+ * Tell whether a piece keeps a year's sentence prose ({@link isWrittenYear}): no formula's piece
+ * ({@link isFormulaic}) but a dash between two years, a range's "to" ({@link isRange}: "Mira Holt
+ * (1841–1897)"); no numeral but four digits from 1000 to 2099 ({@link YEAR_DIGITS}: "the fairs in
+ * 1897 and 1902"), a month's day ("June 12, 1907") and a count before a noun it may count
+ * ({@link countsNoun}: "sold 300 hats since 1890"); and none of {@link NUMERAL_WORDS}, which make
+ * four digits a numeral's ("Which digit of 1999 repeats?").
+ *
+ * @param pieces The text's pieces.
+ * @param at The piece's place.
+ * @returns Whether it does.
+ */
+const isProseBeside = (pieces: readonly Piece[], at: number): boolean => {
+  const piece = pieces[at];
+  if (piece?.kind === "number") {
+    const day = isMonthName(pieces[at - 1]) && piece.value >= 1 && piece.value <= 31;
+
+    return (
+      day ||
+      (YEAR_DIGITS.test(piece.written) && piece.value >= 1000 && piece.value < 2100) ||
+      countsNoun(pieces, at)
+    );
+  }
+
+  if (piece?.kind === "sign") {
+    return (piece.sign === "–" || MINUS.has(piece.sign)) && isRange(pieces, at);
+  }
+
+  return !isOf(piece, NUMERALS) && !isFormulaic(piece) && !NUMERAL_WORDS.has(lowerOf(piece));
+};
+
+/**
+ * Tell whether a word after a number may be a noun it counts ("1340 steps", "a 1250 song list"),
+ * which makes four digits a count's ({@link isWrittenYear}): a word in small letters, none a
+ * quantity is said before ({@link isSaidBefore}: "In 1906 the", "in 1883 and", "1902 had") or that
+ * starts a clause ({@link CLAUSE_STARTS}), and no event's noun ({@link YEAR_NOUNS}: "the 1907
+ * census").
+ *
+ * @param piece The word.
+ * @returns Whether it may.
+ */
+const mayCount = (piece: PieceOf<"word">): boolean => {
+  const word = lowerOf(piece);
+
+  return (
+    !isCapitalized(piece) &&
+    !isSaidBefore(word) &&
+    !CLAUSE_STARTS.has(word) &&
+    !YEAR_NOUNS.has(word)
+  );
+};
+
+/**
  * Give the first number of a text read two ways ({@link isTwoWayNumber}) the text says as a count
- * where another such number is read a year ({@link isYear}: "the election in 1960 and the election
- * in 1964?", "1964" a year, "1960" a count): a voice would read alike numbers two ways, and a
- * listener could not tell whether the text meant them alike, so the text is refused, never
- * guessed. A count set off by commas ("1,960") is no year's and reads no other way, and a number a
- * year's words say as a count's do ("2000", "two thousand") reads alike either way. None where
- * every such number reads alike.
+ * where another such number is read a year, one a shape settles ({@link isYear}: "the election in
+ * 1960, then since 1990.", "1960" a year, "1990" a count; "The years 1914 to 1918 saw a war.") or
+ * one prose writes ({@link isWrittenYear}: "The summer of 1912 was dry. Add 1964 + 1."): a voice
+ * would read alike numbers two ways, and a listener could not tell whether the text meant them
+ * alike, so the text is refused, never guessed. A count set off by commas ("1,960") is no year's
+ * and reads no other way, and a number a year's words say as a count's do ("2000", "two
+ * thousand") reads alike either way. None where every such number reads alike.
  *
  * @param pieces The text's pieces.
  * @returns The number read as a count, as written, or none.
  */
 const mixedYearOf = (pieces: readonly Piece[]): string | undefined => {
   const yearLike = pieces.flatMap((piece, at) =>
-    isTwoWayNumber(piece) ? [{ written: piece.written, year: isYear(pieces, at) }] : [],
+    isTwoWayNumber(piece)
+      ? [{ written: piece.written, year: isYear(pieces, at) || isWrittenYear(pieces, at) }]
+      : [],
   );
 
   return yearLike.some((each) => each.year)
@@ -4107,6 +4430,20 @@ const measureStartOf = (pieces: readonly Piece[], at: number): number | undefine
 };
 
 /**
+ * Tell whether a word is one a quantity is said before, none of them a noun it could describe: an
+ * amount's, a measure's or a degree's ({@link AFTER_AMOUNT}, {@link AFTER_MEASURE},
+ * {@link AMOUNT_GOES_ON}, {@link DEGREES_BEFORE}: "$30 in", "20 cm long", "30° has"), "and" or
+ * "or".
+ *
+ * @param word The word, in lower case.
+ * @returns Whether it is.
+ */
+const isSaidBefore = (word: string): boolean =>
+  [AFTER_AMOUNT, AFTER_MEASURE, AMOUNT_GOES_ON, DEGREES_BEFORE, JOINING].some((words) =>
+    words.has(word),
+  );
+
+/**
  * Tell whether a word after a measure is a noun the measure describes, given the article before the
  * measure: a word in lower case but a verb's "-ing" and a word an amount, a measure or a degree is
  * said before ({@link AFTER_AMOUNT}, {@link AFTER_MEASURE}, {@link AMOUNT_GOES_ON},
@@ -4120,9 +4457,7 @@ const measureStartOf = (pieces: readonly Piece[], at: number): number | undefine
  */
 const isDescribed = (piece: Piece | undefined, article: string): boolean => {
   const word = lowerOf(piece);
-  const said = [AFTER_AMOUNT, AFTER_MEASURE, AMOUNT_GOES_ON, DEGREES_BEFORE, JOINING].some(
-    (words) => words.has(word),
-  );
+  const said = isSaidBefore(word);
   const clause =
     word.endsWith("s") ||
     word.endsWith("ed") ||
@@ -4277,6 +4612,154 @@ const isInAngleRun = (pieces: readonly Piece[], at: number): boolean => {
  */
 const isShoutedWord = (piece: PieceOf<"word">): boolean =>
   SHOUTED_WORDS.has(piece.text) && !piece.flat && !piece.afterDigit;
+
+/**
+ * The pieces only a formula holds, beside which a run of capitals is the formula's, never prose: a
+ * structure of mathematics ({@link MATHEMATICAL}: a sign, a blank, a power, a ratio), a segment's
+ * bar, a point primed, the italic letter and a slash.
+ */
+const FORMULAIC: ReadonlySet<Kind> = new Set([
+  ...MATHEMATICAL,
+  "segment",
+  "primed",
+  "variable",
+  "slash",
+]);
+
+/**
+ * The symbols prose writes ("R&D", "Zentro®"); every other symbol is mathematics' ("∠", "π", "%").
+ */
+const PROSE_SYMBOLS: ReadonlySet<string> = new Set(["&", "©", "®", "™"]);
+
+/**
+ * Tell whether a piece holds a formula ({@link FORMULAIC}) or is a symbol of mathematics (any but
+ * {@link PROSE_SYMBOLS}), or a colon set apart by spaces, a ratio's ("KM : MN").
+ *
+ * @param piece The piece, or none.
+ * @returns Whether it is.
+ */
+const isFormulaic = (piece: Piece | undefined): boolean =>
+  isOf(piece, FORMULAIC) ||
+  (piece?.kind === "symbol" && !PROSE_SYMBOLS.has(piece.text)) ||
+  (piece?.kind === "mark" && piece.mark === ":" && piece.spaced && !piece.glued);
+
+/**
+ * Tell whether a piece beside a run of capitals puts it in a formula: a formula's piece
+ * ({@link isFormulaic}), or a bracket with one beyond it ("(ABC)²", "f(AB)"), or a number or a
+ * letter alone written against it ("2(AB)", "AB(x)"); a bracket only pauses words ("the
+ * weekly growth (XYZ) scores").
+ *
+ * @param side The piece beside the run.
+ * @param beyond The piece beyond it.
+ * @returns Whether it does.
+ */
+const isFormulaSide = (side: Piece | undefined, beyond: Piece | undefined): boolean => {
+  if (side?.kind !== "group") {
+    return isFormulaic(side);
+  }
+
+  return (
+    isFormulaic(beyond) ||
+    (isOpening(side) && side.tight && (isOf(beyond, NUMERALS) || isLoneLetter(beyond)))
+  );
+};
+
+/**
+ * Give the capitals a text shows are points' names: those it names points with ({@link namedOf})
+ * and those it writes alone ("Mark K and M", "If A = …"), but "A" and "I", which are the article
+ * and the pronoun too, only where it writes another capital alone.
+ *
+ * @param around The pieces around a run of capitals.
+ * @returns The capitals.
+ */
+const pointedOf = (around: Around): ReadonlySet<string> => {
+  const capitals = [...around.alone].filter((letter) => LONE_CAPITAL.test(letter));
+  const lettered = capitals.some((letter) => !READ_AS_WRITTEN.has(letter));
+
+  return new Set([
+    ...around.named,
+    ...capitals.filter((letter) => lettered || !READ_AS_WRITTEN.has(letter)),
+  ]);
+};
+
+/**
+ * The facts of the document a text is read in, which every read of its texts shares
+ * ({@link documentOf}).
+ */
+export interface ReadDocument {
+  /**
+   * The nouns that number ({@link NUMERAL_NOUNS}) a Roman numeral of two letters or more follows
+   * somewhere in the document ({@link numberedOf}: "table" where it writes "Table II"): only after
+   * one of them is a numeral of one letter ending its phrase a count ("Table I." beside "Table
+   * II"); anywhere else it may be a label or a variable ("Unit X", "Level V", "Book I think"), and
+   * is refused ({@link isUnnumberedLetter}).
+   */
+  readonly numbered: ReadonlySet<string>;
+}
+
+/**
+ * Give the nouns of a document's pieces that number ({@link NUMERAL_NOUNS}), capitalized, that a
+ * well-formed Roman numeral of two letters or more follows ({@link romanValueOf}: "Table II",
+ * "Grade VI"), in small letters ({@link ReadDocument}).
+ *
+ * @param cuts The pieces of each text of the document ({@link cutOf}).
+ * @returns The nouns.
+ */
+const numberedOf = (cuts: readonly (readonly Piece[])[]): ReadonlySet<string> =>
+  new Set(
+    cuts.flatMap((pieces) =>
+      pieces.flatMap((piece, at): readonly string[] => {
+        const next = pieces[at + 1];
+        const noun = lowerOf(piece);
+
+        return isCapitalized(piece) &&
+          NUMERAL_NOUNS.has(noun) &&
+          next?.kind === "word" &&
+          next.text.length > 1 &&
+          romanValueOf(next.text) !== undefined
+          ? [noun]
+          : [];
+      }),
+    ),
+  );
+
+/**
+ * The facts of a document its texts are read in ({@link ReadDocument}), worked out once for all of
+ * them from read's own pieces of each ({@link cutOf}).
+ *
+ * @param texts The texts of the document, as each is read.
+ * @returns Its facts.
+ */
+export const documentOf = (texts: readonly string[]): ReadDocument => {
+  const cuts = texts.map((text) => cutOf(plainOf(text)));
+  const pieces = cuts.filter((cut): cut is Piece[] => Array.isArray(cut));
+
+  return { numbered: numberedOf(pieces) };
+};
+
+/**
+ * Tell whether a word of {@link SHOUTED_WORDS} stands as a prose word, said in lower case
+ * ({@link isShoutedWord}: "Pick TWO" "Pick two"): it is in no formula, no digit written against it
+ * ("NO2", "3YES"), no formula's piece beside it on either side ({@link isFormulaSide}: "NO = 5",
+ * "NO : MN", "∠NOT"), and some letter of it is none the text shows is a point's name
+ * ({@link pointedOf}: "NO" beside "Mark N and O" is the points'). A run in the letters of the
+ * numerals to C is read only where its place says it ({@link numeralOf}: "Act III").
+ *
+ * @param piece The run.
+ * @param around The pieces around it.
+ * @returns Whether it is.
+ */
+const isProseRun = (piece: PieceOf<"word">, around: Around): boolean => {
+  const pointed = pointedOf(around);
+
+  return (
+    !piece.flat &&
+    !piece.afterDigit &&
+    !isFormulaSide(around.before, around.beforeBefore) &&
+    !isFormulaSide(around.after, around.afterAfter) &&
+    !charactersOf(piece.text).every((letter) => pointed.has(letter))
+  );
+};
 
 /**
  * The abbreviations of a unit's power written before it, and their words ("30 sq yd" "thirty
@@ -5629,22 +6112,53 @@ const isUnmarkedSeries = (piece: PieceOf<"word">, around: Around): boolean => {
 };
 
 /**
+ * Tell whether a word is a Roman numeral of one letter after a noun that numbers ({@link
+ * numeralOf}: "Unit X", "Level V", "Volume I") in a document that writes no numeral of two letters
+ * or more after that noun ({@link ReadDocument}'s `numbered`): a lone capital there is as often a
+ * label or a variable as a count, and a voice saying "ten" for "Unit X" would be wrong, so it is
+ * refused; beside "Table II" the document numbers its tables, and "Table I" is "Table one". After
+ * "Quadrant", "I" is a count anywhere: a plane's quadrants are only numbered ("Quadrant I"), and
+ * no greater letter numbers one ({@link QUADRANTS}: "Quadrant V" is the letter).
+ *
+ * @param piece The word.
+ * @param around The pieces around it.
+ * @returns Whether it is.
+ */
+const isUnnumberedLetter = (piece: PieceOf<"word">, around: Around): boolean => {
+  const noun = lowerOf(around.before);
+
+  return (
+    piece.text.length === 1 &&
+    noun !== "quadrant" &&
+    NUMERAL_NOUNS.has(noun) &&
+    (!around.numbered.has(noun) || !isMarkOrEnd(around.after)) &&
+    numeralOf(around.pieces, around.at) !== undefined
+  );
+};
+
+/**
  * Tell whether a word has no one reading where it stands. A run of capitals has one where it names
- * points ({@link namedOf}: "triangle PQR"), read letter by letter, where it is a word said in lower
- * case ({@link isShoutedWord}); any other run may be a word, an initialism or an acronym ("SHH",
- * "TV", "NASA"), and is refused. Letters or names joined by a hyphen ("A-B") have none: a segment,
- * a range or a minus; nor has a unit written straight before a digit ("cm2"), a power written flat.
- * A unit's abbreviation opening a group has one only after the unit's words ("centimeters (cm)") or
- * a power's caret ("e^(m)"), or as a letter alone before a sign, a variable ("(m+1)"); a unit read
- * where it stands has one but before a word it may describe ("3 kg box"), unless the measure
- * describes it after an article ({@link isAttributive}: "a 3 kg box") or ends its line's sentence
- * ({@link isMeasureEnd}: "Tank A: 9 L Tank B: 5 L"). Else none
- * has: "I" after a capitalized word, being maybe a Roman numeral ("Volume I"), but after "Quadrant"
- * and where it is the pronoun or a point's name ({@link isPronounI}); a unit's abbreviation after a
- * fraction; an abbreviation no unit reads where it stands ({@link isUnreadAbbreviation}); "am" or
- * "pm" where
- * neither is read ({@link isMeridiemWord}); and "in" where it may be inches or the word ({@link
- * isInchesOrWord}).
+ * points ({@link namedOf}: "triangle PQR") or is a triangle's criterion ({@link isCriterion}: "by
+ * SSS."), read letter by letter, where it is a word of {@link SHOUTED_WORDS} standing as prose
+ * ({@link isProseRun}: "Pick TWO"), said in lower case, and where its place reads it a Roman
+ * numeral ({@link numeralOf}: "Act III", "King Odo IV"); any other run may be a word, an
+ * initialism, an acronym, a figure's points, an outcome or a criterion ("SHH", "TV", "NASA",
+ * "ABCD", "HH", "SSA"), and is refused, as are a word of the list a letter of which stands alone in
+ * its text ("Find NO if N is 3"), a run of Roman letters no place reads ("XL", "IIII", "IC", "Ode
+ * IV") and a numeral of one letter after a noun that numbers where its document numbers that noun
+ * by no longer numeral or the numeral ends no phrase ({@link isUnnumberedLetter}: "Unit X", "Book I
+ * think"). Letters or names joined by a hyphen ("A-B") have none: a segment, a range or a minus;
+ * nor has a unit written straight before a digit ("cm2"), a power written flat. A unit's
+ * abbreviation opening a group has one only after a word ("length (cm)") or a power's caret
+ * ("e^(m)"), or as a letter alone before a sign, a variable ("(m+1)"); a unit read where it stands
+ * has one but before a word it may describe ("3 kg box"), unless the measure describes it after an
+ * article ({@link isAttributive}: "a 3 kg box") or ends its line's sentence ({@link isMeasureEnd}:
+ * "Tank A: 9 L Tank B: 5 L"). Else none has: "I" after a capitalized word, being maybe a Roman
+ * numeral ("Volume I"), but where it is a numeral read ({@link numeralOf}: "Quadrant I", "Part I"
+ * beside "Part II") and where it is the pronoun or a point's name ({@link isPronounI}); a unit's
+ * abbreviation after a fraction; an abbreviation no unit reads where it stands
+ * ({@link isUnreadAbbreviation}); "am" or "pm" where neither is read ({@link isMeridiemWord}); and
+ * "in" where it may be inches or the word ({@link isInchesOrWord}).
  *
  * @param piece The word.
  * @param around The pieces around it.
@@ -5654,7 +6168,7 @@ const isWordRefused = (piece: PieceOf<"word">, around: Around): boolean => {
   const { text } = piece;
   const { after, before, beforeBefore } = around;
   const abbreviation = isAbbreviationThere(text, after);
-  if (isFlatPower(piece, before, after)) {
+  if (isFlatPower(piece, before, after) || isUnnumberedLetter(piece, around)) {
     return true;
   }
 
@@ -5681,8 +6195,13 @@ const isWordRefused = (piece: PieceOf<"word">, around: Around): boolean => {
   if (SHOUTED.test(text)) {
     return (
       !(NAME.test(text) && isNamed(around.named, text)) &&
-      !isShoutedWord(piece) &&
-      !isCriterion(piece, before, after)
+      !isCriterion(piece, before, after) &&
+      ((numeralOf(around.pieces, around.at) === undefined &&
+        (!SHOUTED_WORDS.has(text) ||
+          charactersOf(text).some(
+            (letter) => around.alone.has(letter) && !READ_AS_WRITTEN.has(letter),
+          ))) ||
+        !isProseRun(piece, around))
     );
   }
 
@@ -5710,7 +6229,7 @@ const isWordRefused = (piece: PieceOf<"word">, around: Around): boolean => {
   return (
     (text === "I" &&
       isCapitalized(before) &&
-      lowerOf(before) !== "quadrant" &&
+      numeralOf(around.pieces, around.at) === undefined &&
       !isPronounI(around)) ||
     (before?.kind === "fraction" && abbreviation) ||
     isUnreadAbbreviation(text, before) ||
@@ -6739,7 +7258,9 @@ const pieceOf = (groups: PieceNames, span: Span): Piece | undefined => {
  * stray mark, which ends no sentence (no sentence ends on "in") and is dropped, so "in" is never
  * inches there; but a number a stop follows, a list's or a paragraph's ("in. 17. Then"), follows a
  * true one. A unit's abbreviating stop written between it and its power ("31.5 in.²", "4 ft.³")
- * is one too: no sentence ends inside a written unit, so the power squares or cubes it.
+ * is one too: no sentence ends inside a written unit, so the power squares or cubes it; and so is
+ * the stop of a unit's abbreviation alone in parentheses ("A unit (in.) is shown."), which ends
+ * no sentence either: the group reads as "(in)" does ({@link isAbbreviation}).
  *
  * @param pieces The text's pieces.
  * @param at The piece's place.
@@ -6757,6 +7278,11 @@ const isStrayStop = (pieces: readonly Piece[], at: number): boolean => {
     return piece.glued && !piece.spaced && isMeasured(pieces[at - 1], pieces[at - 2]);
   }
 
+  const unit = pieces[at - 1];
+  if (isClosing(next) && unit?.kind === "word" && isOpening(pieces[at - 2])) {
+    return READ_UNITS.has(unit.text);
+  }
+
   return (
     lowerOf(pieces[at - 1]) === "in" &&
     (next?.kind === "number" || next?.kind === "decimal") &&
@@ -6765,23 +7291,115 @@ const isStrayStop = (pieces: readonly Piece[], at: number): boolean => {
 };
 
 /**
- * Cut a text's pieces into sentences, at each mark that ends one.
+ * Give the places of the pieces of each gloss a text writes: parentheses right after a unit's
+ * words, one or many ({@link WORD_UNITS}), holding only that unit's abbreviation, with its stop or
+ * none ("yards (yd.)", "miles per hour (mph)"). A gloss writes again what its words said, so it is
+ * said as nothing, its parentheses with it ("mark yards (yd.), then feet" "mark yards, then feet"),
+ * and its stop ends no sentence. An abbreviation no unit's list holds glosses nothing ("Doctor
+ * (Dr.)", "total (TT)"): its letters may abbreviate the words or say something else, and no closed
+ * list tells which.
+ *
+ * @param pieces The text's pieces.
+ * @returns The places.
+ */
+const glossedOf = (pieces: readonly Piece[]): ReadonlySet<number> => {
+  const glossed = new Set<number>();
+  for (const [from, opening] of pieces.entries()) {
+    const unit = pieces[from + 1];
+    if (opening.kind !== "group" || opening.mark !== "(" || unit?.kind !== "word") {
+      continue;
+    }
+
+    const stop = pieces[from + 2];
+    const to = stop?.kind === "mark" && stop.mark === "." ? from + 3 : from + 2;
+    const close = pieces[to];
+    const glosses = (WORD_UNITS.get(unit.text) ?? []).some((name) => {
+      const names = name.split(" ");
+      const words = pieces.slice(Math.max(0, from - names.length), from);
+
+      return (
+        words.length === names.length &&
+        words.every((word, place) => word.kind === "word" && lowerOf(word) === names[place])
+      );
+    });
+    if (close?.kind === "group" && close.mark === ")" && glosses) {
+      for (let place = from; place <= to; place += 1) {
+        glossed.add(place);
+      }
+    }
+  }
+
+  return glossed;
+};
+
+/**
+ * The facts of a text's sentences, worked out in one pass over its pieces ({@link factsOf}) and
+ * shared by every rule that asks them, so no number and no "a" scans its text again: each
+ * sentence's pieces' places, the sentence each place is in, and for each sentence whether it holds
+ * a word, how many of its pieces leave it no prose ({@link isProseBeside}) and the last place in it
+ * of a count before a noun ({@link countsNoun}).
+ */
+interface TextFacts {
+  readonly sentences: readonly (readonly number[])[];
+  readonly sentenceAt: readonly (number | undefined)[];
+  readonly worded: readonly boolean[];
+  readonly unprose: readonly number[];
+  readonly lastCount: readonly number[];
+}
+
+/**
+ * The facts of each text's pieces already worked out, so each is worked out once.
+ */
+const FACTS = new WeakMap<readonly Piece[], TextFacts>();
+
+/**
+ * Give the facts of a text's sentences ({@link TextFacts}), worked out once for its pieces: the
+ * sentences cut at each mark that ends one.
+ *
+ * @param pieces The text's pieces.
+ * @returns Its facts.
+ */
+const factsOf = (pieces: readonly Piece[]): TextFacts => {
+  const known = FACTS.get(pieces);
+  if (known !== undefined) {
+    return known;
+  }
+
+  const sentences: number[][] = [[]];
+  const sentenceAt: (number | undefined)[] = [];
+  const worded = [false];
+  const unprose = [0];
+  const lastCount = [-1];
+  for (const [at, piece] of pieces.entries()) {
+    if (piece.kind === "mark" && SENTENCE_ENDS.has(piece.mark)) {
+      sentenceAt.push(undefined);
+      sentences.push([]);
+      worded.push(false);
+      unprose.push(0);
+      lastCount.push(-1);
+    } else {
+      const index = sentences.length - 1;
+      sentenceAt.push(index);
+      sentences[index]?.push(at);
+      worded[index] = worded[index] === true || piece.kind === "word";
+      unprose[index] = (unprose[index] ?? 0) + (isProseBeside(pieces, at) ? 0 : 1);
+      lastCount[index] = countsNoun(pieces, at) ? at : (lastCount[index] ?? -1);
+    }
+  }
+  const facts = { lastCount, sentenceAt, sentences, unprose, worded };
+  FACTS.set(pieces, facts);
+
+  return facts;
+};
+
+/**
+ * Cut a text's pieces into sentences, at each mark that ends one ({@link factsOf}).
  *
  * @param pieces The text's pieces.
  * @returns Each sentence's pieces' places.
  */
-const sentencesOf = (pieces: readonly Piece[]): readonly (readonly number[])[] => {
-  const cut: number[][] = [[]];
-  for (const [at, piece] of pieces.entries()) {
-    if (piece.kind === "mark" && SENTENCE_ENDS.has(piece.mark)) {
-      cut.push([]);
-    } else {
-      cut.at(-1)?.push(at);
-    }
-  }
-
-  return cut;
-};
+const sentencesOf = (pieces: readonly Piece[]): readonly (readonly number[])[] =>
+  factsOf(pieces).sentences;
 
 /**
  * Tell whether a sentence asks a count of a place's units: a blank before "tens" (or ones,
@@ -6987,7 +7605,7 @@ const askedOf = (pieces: readonly Piece[]): readonly Piece[] => {
 };
 
 /**
- * Tell whether a group is a unit's abbreviation after its words or its square ("centimeters (cm)",
+ * Tell whether a group is a unit's abbreviation after a word or its square ("length (cm)",
  * "area (cm²)"), never a letter alone written against a letter alone and set equal to something,
  * a function's name and its variable ("p(m) = 2m").
  *
@@ -7929,6 +8547,33 @@ const isDangling = (pieces: readonly Piece[], at: number): boolean => {
 };
 
 /**
+ * The signs of an operation that take an operand before them, never a sign of the number after
+ * them: times and divided by ({@link isUnopened}).
+ */
+const BINARY_SIGNS: ReadonlySet<string> = new Set(["×", "÷"]);
+
+/**
+ * Tell whether a sign of {@link BINARY_SIGNS} opens its text or its sentence before a capitalized
+ * word, nothing to operate on before it ("× Then she ran", a list's bullet a formula wrote as
+ * "\cdot"): it is no operation, and "times" there would be wrong, so it is refused; before a word
+ * in small letters it is the sign named ("× equals").
+ *
+ * @param pieces The text's pieces.
+ * @param at The sign's place.
+ * @returns Whether it does.
+ */
+const isUnopened = (pieces: readonly Piece[], at: number): boolean => {
+  const [piece, before] = [pieces[at], pieces[at - 1]];
+
+  return (
+    piece?.kind === "sign" &&
+    BINARY_SIGNS.has(piece.sign) &&
+    (before === undefined || (before.kind === "mark" && SENTENCE_ENDS.has(before.mark))) &&
+    isCapitalized(pieces[at + 1])
+  );
+};
+
+/**
  * Tell whether a piece may be a unit or another word: a coefficient's letter that may be a unit's
  * ("2g") before a word but "of", "per", "each" or one a measure is said before, unless the letter
  * is a variable of the text; and "in." after a number before a new sentence where no word makes the
@@ -8432,13 +9077,13 @@ const isHyphenMinus = (pieces: readonly Piece[], at: number): boolean => {
  * ({@link isThousandsLike}); a minus sign apart from the number before it and on the number after
  * it outside a list ({@link isSpacedSign}); an "a" both variable and unsettled ({@link
  * isAmbiguousA}) or before a plural's shape in a text showing a letter ({@link
- * isUnsettledPluralA}), ending a text after a word ({@link isBrokenOffA}), ending a run-on line
- * in a phrase a determiner opens ({@link isLineEndingA}), that may name the letter ({@link
+ * isUnsettledPluralA}), ending a text after a word ({@link isBrokenOffA}), ending a run-on line in
+ * a phrase a determiner opens ({@link isLineEndingA}), that may name the letter ({@link
  * isNamedLetterA}) or right after a set's close ({@link isAAfterSet}); a number opening its
  * sentence before a capitalized word ({@link isUnplacedNumber}) or written against a word's letters
  * ({@link isNumberedWord}), which may be a paragraph's number or a count; a sign of an operation
- * with nothing to operate on ({@link isDangling}); a piece that may be a unit or another word
- * ({@link isUnsure}); "and/or" beside a sign ({@link isAndOrBesideSign}).
+ * with nothing to operate on ({@link isDangling}, {@link isUnopened}); a piece that may be a unit or
+ * another word ({@link isUnsure}); "and/or" beside a sign ({@link isAndOrBesideSign}).
  *
  * @param shown The text.
  * @param pieces Its pieces.
@@ -8501,7 +9146,7 @@ const ambiguityOf = (shown: string, pieces: readonly Piece[]): Refused | undefin
 
   const letters = variablesOf(pieces);
   const unsaid =
-    places.find((at) => isDangling(pieces, at)) ??
+    places.find((at) => isDangling(pieces, at) || isUnopened(pieces, at)) ??
     places.find((at) => isUnsure(pieces, at, letters));
   const piece = unsaid === undefined ? undefined : pieces[unsaid];
 
@@ -8916,7 +9561,7 @@ const settledOf = (pieces: readonly Piece[]): Settled => {
  * @returns Its words, or none.
  */
 const formulaSaid = (text: string): readonly string[] | undefined => {
-  const told = piecesOf(text);
+  const told = piecesOf(text, FORMULA_DOCUMENT);
   if (!told.ok || told.pieces.some((piece) => piece.kind === "word" && !isLoneLetter(piece))) {
     return undefined;
   }
@@ -8939,7 +9584,7 @@ const formulaSaid = (text: string): readonly string[] | undefined => {
  */
 const formulaGroupSaid = (text: string): readonly string[] | undefined => {
   const words = formulaSaid(text);
-  const told = piecesOf(text);
+  const told = piecesOf(text, FORMULA_DOCUMENT);
 
   return words === undefined || !told.ok || listMarkOf(told.pieces) !== undefined
     ? undefined
@@ -8947,6 +9592,12 @@ const formulaGroupSaid = (text: string): readonly string[] | undefined => {
       ? ["the quantity", ...words]
       : words;
 };
+
+/**
+ * The document a formula's inner text is read in, whatever its text's document: no noun numbers a
+ * Roman numeral there ({@link ReadDocument}).
+ */
+const FORMULA_DOCUMENT: ReadDocument = { numbered: new Set() };
 
 /**
  * What a formula's grammar reads its inner texts by ({@link formulasOf}).
@@ -8960,23 +9611,15 @@ const FORMULA_READER: Reader = {
 };
 
 /**
- * Cut a text into its pieces, each told what it is where it stands, its formulas read by their own
- * grammars ({@link formulasOf}), a coordinate's compound written apart joined ({@link
- * axisJoinedOf}), or refuse it at the first character no rule says, a comma written against a
- * letter no rule reads ({@link settledOf}), a formula's
- * notation no formula's grammar reads ({@link unreadFormulaAt}: rows no matrix's shape says, an
- * isotope's mass number no chemical formula reads, a letter after a power of ten, and in a text
- * holding a chemical formula a word of element symbols with no mark or an arrow between no two
- * formulas), the first piece with no one reading ({@link REFUSALS}), a letter's power minus one of
- * no role the text shows ({@link unreadInverseOf}), a number after "in" ending its clause or
- * fronted after "In" or "By" a year's and a count's readings both fit ({@link unsettledYearOf},
- * {@link frontedYearOf}), four digits read a count beside four read a year ({@link mixedYearOf}) or
- * a shape the rules read two ways ({@link ambiguityOf}). The text is plain ({@link plainOf}).
+ * Cut a text into its pieces as it shows them, each formula read by its own grammar
+ * ({@link formulasOf}), before any rule tells what a piece is where it stands ({@link piecesOf});
+ * or refuse it at the first character no piece holds or a formula's notation no grammar reads
+ * ({@link unreadFormulaAt}). The text is plain ({@link plainOf}).
  *
  * @param text The text, plain.
  * @returns Its pieces, or its refusal.
  */
-const piecesOf = (text: string): Told => {
+const cutOf = (text: string): Piece[] | Refused => {
   const cut: Piece[] = [];
   const found = formulasOf(text, FORMULA_READER);
   PIECE.lastIndex = 0;
@@ -9007,12 +9650,42 @@ const piecesOf = (text: string): Told => {
     }
   }
 
+  return cut;
+};
+
+/**
+ * Cut a text into its pieces, each told what it is where it stands, its formulas read by their own
+ * grammars ({@link formulasOf}), a coordinate's compound written apart joined ({@link
+ * axisJoinedOf}), or refuse it at the first character no rule says, a comma written against a
+ * letter no rule reads ({@link settledOf}), a formula's
+ * notation no formula's grammar reads ({@link unreadFormulaAt}: rows no matrix's shape says, an
+ * isotope's mass number no chemical formula reads, a letter after a power of ten, and in a text
+ * holding a chemical formula a word of element symbols with no mark or an arrow between no two
+ * formulas), the first piece with no one reading ({@link REFUSALS}), a letter's power minus one of
+ * no role the text shows ({@link unreadInverseOf}), a number after "in" ending its clause or
+ * fronted after "In" or "By" a year's and a count's readings both fit ({@link unsettledYearOf},
+ * {@link frontedYearOf}), four digits read a count beside four read a year ({@link mixedYearOf}) or
+ * a shape the rules read two ways ({@link ambiguityOf}). The text is plain ({@link plainOf}); its
+ * glosses ({@link glossedOf}), which write again what their words said, and its stray stops
+ * ({@link isStrayStop}), which end no sentence, are dropped.
+ *
+ * @param text The text, plain.
+ * @param document The facts of the document it is read in ({@link documentOf}).
+ * @returns Its pieces, or its refusal.
+ */
+const piecesOf = (text: string, document: ReadDocument): Told => {
+  const cut = cutOf(text);
+  if (!Array.isArray(cut)) {
+    return cut;
+  }
+
   const { pieces, unsettled } = settledOf(axisJoinedOf(cut));
   if (unsettled !== undefined) {
     return refused(text, unsettled);
   }
 
-  const kept = functionsOf(pieces.filter((_, at) => !isStrayStop(pieces, at)));
+  const glossed = glossedOf(pieces);
+  const kept = functionsOf(pieces.filter((_, at) => !glossed.has(at) && !isStrayStop(pieces, at)));
   const words = kept.filter((piece) => piece.kind === "word").length;
   const named = namedOf(kept, false);
   const powered = poweredOf(kept);
@@ -9032,6 +9705,7 @@ const piecesOf = (text: string): Told => {
       beforeBefore: kept[at - 2],
       letterPower: letterPowers.has(at),
       named,
+      numbered: document.numbered,
       pieces: kept,
       powered: powered.has(at),
       quoted: isQuotedClose(kept, at),
@@ -9352,16 +10026,17 @@ const rateSaid = (piece: PieceOf<"rate">, place: Place): readonly string[] => {
 
 /**
  * Give the words said for a word where it stands: "P" before a probability's events "the
- * probability" ({@link isProbability}); a unit's abbreviation in parentheses by its letters; "I"
- * after "Quadrant" "one"; "Copyright" a credit already says nothing ({@link isCreditRepeat}: "©
+ * probability" ({@link isProbability}); a unit's abbreviation in parentheses by its letters; a
+ * Roman numeral where its place reads it ({@link numeralOf}: "Part II" "Part two", "King Odo IV"
+ * "King Odo the fourth"); "Copyright" a credit already says nothing ({@link isCreditRepeat}: "©
  * 1968 Copyright"); a temperature scale after a degree's sign nothing (the sign says it); a unit
  * squared or cubed ({@link squareOf}); a unit after a number, one or many, one too where the
  * measure describes the noun after it ({@link isAttributive}: "a 3 kg box" "a three kilogram box"),
  * and ending its sentence where its place says so ({@link isMeasureEnd}); "sq" before a unit
  * "square" and the unit ({@link modifiedOf}), which then says nothing; a run of capitals that names
  * points letter by letter; a lone "a" that is the variable "A"; "m" written against an angle's sign
- * "the measure of" ("m∠W" "the measure of angle W"), "measure of" after "the"; a word in capitals
- * said as a word in lower case; else as {@link wordOf} says it.
+ * "the measure of" ("m∠W" "the measure of angle W"), "measure of" after "the"; else as
+ * {@link wordOf} says it, a word in capitals said as a word in lower case ({@link isShoutedWord}).
  *
  * @param piece The word.
  * @param place Its place.
@@ -9393,8 +10068,9 @@ const wordSaid = (piece: PieceOf<"word">, place: Place): readonly string[] => {
     return [lettersOf(text)];
   }
 
-  if (text === "I" && lowerOf(before) === "quadrant") {
-    return ["one"];
+  const numeral = numeralOf(pieces, at);
+  if (numeral !== undefined) {
+    return [numeral];
   }
 
   if (isCreditRepeat(pieces, at)) {
@@ -9440,12 +10116,12 @@ const wordSaid = (piece: PieceOf<"word">, place: Place): readonly string[] => {
 };
 
 /**
- * Give the words said for a whole number: a year by its hundreds ({@link isYear}), a day after a
- * month by its ordinal ("Sept. 3" "September third"), else its words; a comma after it where a
- * number follows, a list, but never after a date's day or year ({@link isDateDay}, {@link
- * isDateYear}): a date is said with the marks its text holds and no other ("July 9 2031" "July
- * ninth two thousand thirty-one"), so an item that asks where a date's comma goes is not answered
- * by its reading.
+ * Give the words said for a whole number: a year by its hundreds ({@link isYear}), a year prose
+ * writes as written ({@link isWrittenYear}), a day after a month by its ordinal ("Sept. 3"
+ * "September third"), else its words; a comma after it where a number follows, a list, but never
+ * after a date's day or year ({@link isDateDay}, {@link isDateYear}): a date is said with the marks
+ * its text holds and no other ("July 9 2031" "July ninth two thousand thirty-one"), so an item that
+ * asks where a date's comma goes is not answered by its reading.
  *
  * @param piece The number.
  * @param place Its place.
@@ -9467,6 +10143,10 @@ const numberSaid = (piece: PieceOf<"number">, place: Place): readonly string[] =
     (place.next?.kind === "number" || place.next?.kind === "digits")
       ? [pause("list", ",")]
       : [];
+  if (isWrittenYear(place.pieces, place.at)) {
+    return [...ended(piece.written, place), ...listed];
+  }
+
   const words = day ? ordinalWords(piece.value) : numberWords(piece.value);
   const year = isYear(place.pieces, place.at);
 
@@ -10176,13 +10856,7 @@ const markSaid = (piece: PieceOf<"mark">, place: Place): readonly string[] => {
     return group.mark === "[" ? ["inclusive", "to"] : ["to"];
   }
 
-  if (
-    piece.mark === ":" &&
-    piece.spaced &&
-    !piece.glued &&
-    isNameRun(pieces, before) &&
-    isNameRun(pieces, next)
-  ) {
+  if (piece.mark === ":" && piece.spaced && !piece.glued && isNameRun(before) && isNameRun(next)) {
     return ["to"];
   }
 
@@ -10617,11 +11291,12 @@ const SAYERS: ByKind<Place, readonly string[]> = {
  * it with nothing between ("AB = 6 BC = 8", givens one to a line run together): never before its
  * unit or a run of capitals that may name points written against it ({@link isGluedNameRun}: "AB =
  * 2DE", "2AB = CD", where the number is the run's coefficient), nor a year a copyright dates, a
- * year after "in" ({@link isYearAfterWord}), a number after an article ("the 12 Dutch towns"), one
- * right after an opening quotation mark, which opens the quotation's phrase ({@link isQuotedLead}:
- * "“12 Ships and $5,000” by Ann Lee"), a date's day before its month ({@link
- * isDayBeforeMonth}), or a date's day or year ({@link isDateDay}, {@link isDateYear}: "On June 3
- * 2031 Sam left." and "On Monday July 9 Sam left." say no stop the text does not hold).
+ * year after "in" ({@link isYearAfterWord}), a year prose writes ({@link isWrittenYear}), a number
+ * after an article ("the 12 Dutch towns"), one right after an opening quotation mark, which opens
+ * the quotation's phrase ({@link isQuotedLead}: "“12 Ships and $5,000” by Ann Lee"), a date's day
+ * before its month ({@link isDayBeforeMonth}), or a date's day or year ({@link isDateDay},
+ * {@link isDateYear}: "On June 3 2031 Sam left." and "On Monday July 9 Sam left." say no stop the
+ * text does not hold).
  *
  * @param pieces The text's pieces, told.
  * @param at The piece's place.
@@ -10634,10 +11309,11 @@ const endsBefore = (pieces: readonly Piece[], at: number): boolean => {
     piece !== undefined &&
     ENDS_SENTENCE.has(piece.kind) &&
     isCapitalized(next) &&
-    !isGluedNameRun(pieces, next) &&
+    !isGluedNameRun(next) &&
     !(next?.kind === "word" && isUnitWord(next, piece, pieces[at + 2])) &&
     !isDated(pieces, at) &&
     !isYearAfterWord(pieces, at) &&
+    !isWrittenYear(pieces, at) &&
     !ARTICLES.has(lowerOf(pieces[at - 1])) &&
     !isQuotedLead(pieces, at) &&
     !isDayBeforeMonth(pieces, at) &&
@@ -11029,9 +11705,10 @@ const ROW_END = pause("end", ".");
  * ends with {@link ROW_END} where its text ends with no mark of a sentence's end.
  *
  * @param text The row.
+ * @param document The facts of the document it is read in ({@link documentOf}).
  * @returns Its reading: its script, or the character or piece no rule says and the row.
  */
-const rowRead = (text: string): Reading => {
+const rowRead = (text: string, document: ReadDocument): Reading => {
   const fused = FUSED_ROWS.exec(text)?.groups;
   if (fused !== undefined) {
     return refusedReading(refused(text, fused.row));
@@ -11048,7 +11725,7 @@ const rowRead = (text: string): Reading => {
     return { bare: `${alone}${bareOfPart(ROW_END)}`, read: { ok: true, script: aloneScript } };
   }
 
-  const told = piecesOf(text);
+  const told = piecesOf(text, document);
   if (!told.ok) {
     return refusedReading(told);
   }
@@ -11112,9 +11789,11 @@ const plainOf = (text: string): string =>
  * ({@link plainOf}); a refusal names the text as the candidate sees it.
  *
  * @param text The part's text as the candidate sees it.
+ * @param document The facts of the document it is read in, the same for every text of it
+ *   ({@link documentOf}).
  * @returns Its script, or the character or piece no rule says and the text.
  */
-export const read = (text: string): Read => readingOf(text).read;
+export const read = (text: string, document: ReadDocument): Read => readingOf(text, document).read;
 
 /**
  * Read a text ({@link read}), held to the law of its marks ({@link unheldMarksOf}): a script
@@ -11122,10 +11801,11 @@ export const read = (text: string): Read => readingOf(text).read;
  * hold is a defect of a rule, and the text is refused (at "", no character), never read.
  *
  * @param text The part's text as the candidate sees it.
+ * @param document The facts of the document it is read in ({@link documentOf}).
  * @returns Its reading.
  */
-const readingOf = (text: string): Reading => {
-  const reading = rowsReadOf(text);
+const readingOf = (text: string, document: ReadDocument): Reading => {
+  const reading = rowsReadOf(text, document);
 
   return reading.read.ok && unheldMarksOf(plainOf(text), reading.bare).length > 0
     ? refusedReading(refused(text, ""))
@@ -11136,9 +11816,10 @@ const readingOf = (text: string): Reading => {
  * Read a text's rows ({@link read}), its script beside the same script with no named mark.
  *
  * @param text The part's text as the candidate sees it.
+ * @param document The facts of the document it is read in ({@link documentOf}).
  * @returns Its reading.
  */
-const rowsReadOf = (text: string): Reading => {
+const rowsReadOf = (text: string, document: ReadDocument): Reading => {
   const plain = plainOf(text);
   const lines = plain.split(ROW_BREAK).filter((line) => line.trim() !== "");
   const rows: string[] = [];
@@ -11160,7 +11841,7 @@ const rowsReadOf = (text: string): Reading => {
   }
 
   if (rows.length < 2) {
-    const only = rowRead(plain);
+    const only = rowRead(plain, document);
 
     return only.read.ok ? only : refusedReading(refused(text, only.read.character));
   }
@@ -11168,7 +11849,7 @@ const rowsReadOf = (text: string): Reading => {
   const scripts: string[] = [];
   const bares: string[] = [];
   for (const row of rows) {
-    const each = rowRead(row);
+    const each = rowRead(row, document);
     if (!each.read.ok) {
       return refusedReading(refused(text, each.read.character));
     }

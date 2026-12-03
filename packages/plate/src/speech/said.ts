@@ -79,10 +79,12 @@ import {
   LETTER_KINDS,
   SUPERSCRIPT_LETTERS,
   UNSEEN,
+  documentOf,
   isLetterPowerPlace,
   namesUnit,
   read,
 } from "#plate/speech/read.ts";
+import type { ReadDocument } from "#plate/speech/read.ts";
 import { writtenTag } from "#plate/ui/item/html.ts";
 import { positionOf, standingBelow } from "#plate/ui/item/reach.ts";
 import type { Standing } from "#plate/ui/item/reach.ts";
@@ -101,6 +103,11 @@ import type { Standing } from "#plate/ui/item/reach.ts";
  * stands the part's control.
  */
 export interface SaidPart {
+  /**
+   * The facts of the part's document `read` reads its text in (`documentOf`), worked out once from
+   * all its parts' spoken texts, the same for every part of it.
+   */
+  readonly document: ReadDocument;
   readonly end: number;
   /**
    * The key of the part's host (`referenceKey` in `#plate/read-aloud/placement.ts`): the nearest
@@ -542,7 +549,7 @@ interface Gathered {
   /**
    * The parts found so far, their spoken text written once all are found ({@link saidOf}).
    */
-  readonly parts: Omit<SaidPart, "spoken">[];
+  readonly parts: Omit<SaidPart, "document" | "spoken">[];
   readonly scripts: {
     readonly name: "sub" | "sup";
     readonly path: string;
@@ -1086,15 +1093,16 @@ const wordsOf = (text: string): string => {
  * Whether a stated reading's alias is already the words said: `read` gives it back unchanged but
  * for its case, its whitespace (a tab or a line break said as the space it stands for) and its
  * sentence's end, so a digit or a sign `read` would turn into words, a character it refuses, and a
- * no-break space make no alias. The one test of an alias: the Stated law
- * (`#plate/speech/qc.ts`) refuses exactly the aliases this rejects, and the walk says exactly the
- * ones it accepts.
+ * no-break space make no alias. The alias is read as a document of its own (`documentOf` of it
+ * alone), never in its part's document: it is words a voice says alone, so every document judges
+ * it alike. The one test of an alias: the Stated law (`#plate/speech/qc.ts`) refuses exactly the
+ * aliases this rejects, and the walk says exactly the ones it accepts, both calling it.
  *
  * @param alias The alias as written.
  * @returns Whether it is words.
  */
 export const isWords = (alias: string): boolean => {
-  const said = read(alias);
+  const said = read(alias, documentOf([alias]));
 
   return said.ok && sameReading(said.script, alias) && !alias.includes("\u00A0");
 };
@@ -1680,7 +1688,7 @@ const isRule = (text: string, path: string): boolean =>
  */
 const addPart = (
   gathered: Gathered,
-  part: Omit<SaidPart, "host" | "spoken">,
+  part: Omit<SaidPart, "document" | "host" | "spoken">,
   lead: Option.Option<string>,
 ): void => {
   const text = collapsed(
@@ -2679,8 +2687,8 @@ const notLetters = regex("[^a-z]+", "gu");
  * @returns How many blanks it says, none where `read` refuses it.
  */
 const blanksSaid = (alt: string): number => {
-  const blank = read(blankShown);
-  const said = read(alt);
+  const blank = read(blankShown, documentOf([blankShown]));
+  const said = read(alt, documentOf([alt]));
   const word = blank.ok ? blank.script.toLowerCase().replaceAll(notLetters, "") : "";
 
   return said.ok && word !== ""
@@ -2777,7 +2785,7 @@ const stepIndex = regex("\\[[0-9]+\\]$", "u");
  * @param part The part.
  * @returns Whether it is.
  */
-const isRunning = (part: Omit<SaidPart, "spoken">): boolean =>
+const isRunning = (part: Omit<SaidPart, "document" | "spoken">): boolean =>
   part.path.split("/").every((step) => runningSteps.has(step.replace(stepIndex, "")));
 
 /**
@@ -2855,8 +2863,9 @@ const SHORT_OPENERS: ReadonlySet<string> = new Set(["In"]);
  * @param part The part.
  * @returns The candidates' matches.
  */
-const candidateMatchesOf = (part: Omit<SaidPart, "spoken">): readonly RegExpMatchArray[] =>
-  matchesOf(part, paragraphCandidate);
+const candidateMatchesOf = (
+  part: Omit<SaidPart, "document" | "spoken">,
+): readonly RegExpMatchArray[] => matchesOf(part, paragraphCandidate);
 
 /**
  * Give the numbers of a part's paragraph-number candidates ({@link candidateMatchesOf}).
@@ -2864,7 +2873,7 @@ const candidateMatchesOf = (part: Omit<SaidPart, "spoken">): readonly RegExpMatc
  * @param part The part.
  * @returns The candidates' numbers.
  */
-const candidatesOf = (part: Omit<SaidPart, "spoken">): readonly number[] =>
+const candidatesOf = (part: Omit<SaidPart, "document" | "spoken">): readonly number[] =>
   candidateMatchesOf(part).map((match) => Number(match.groups?.["number"]));
 
 /**
@@ -2874,7 +2883,7 @@ const candidatesOf = (part: Omit<SaidPart, "spoken">): readonly number[] =>
  * @param part The part.
  * @returns The candidates' numbers.
  */
-const looseOf = (part: Omit<SaidPart, "spoken">): readonly number[] =>
+const looseOf = (part: Omit<SaidPart, "document" | "spoken">): readonly number[] =>
   matchesOf(part, looseCandidate).map((match) => Number(match.groups?.["number"]));
 
 /**
@@ -2886,7 +2895,7 @@ const looseOf = (part: Omit<SaidPart, "spoken">): readonly number[] =>
  * @returns The matches.
  */
 const matchesOf = (
-  part: Omit<SaidPart, "spoken">,
+  part: Omit<SaidPart, "document" | "spoken">,
   pattern: typeof paragraphCandidate,
 ): readonly RegExpMatchArray[] =>
   isRunning(part)
@@ -2903,7 +2912,7 @@ const matchesOf = (
  * @param part The part.
  * @returns The candidates' numbers.
  */
-const spacedCandidatesOf = (part: Omit<SaidPart, "spoken">): readonly number[] =>
+const spacedCandidatesOf = (part: Omit<SaidPart, "document" | "spoken">): readonly number[] =>
   candidateMatchesOf(part).flatMap((match) =>
     (match.groups?.["gap"] ?? "").length >= 2 ? [Number(match.groups?.["number"])] : [],
   );
@@ -2929,7 +2938,9 @@ const LINE_STEP = 5;
  * @param parts The document's parts.
  * @returns The numbers.
  */
-const paragraphNumbersOf = (parts: readonly Omit<SaidPart, "spoken">[]): ReadonlySet<number> => {
+const paragraphNumbersOf = (
+  parts: readonly Omit<SaidPart, "document" | "spoken">[],
+): ReadonlySet<number> => {
   const candidates = new Set(parts.flatMap(candidatesOf));
   const step = [...candidates].every((n) => n % LINE_STEP === 0) ? LINE_STEP : 1;
   const has = (pair: readonly number[]): boolean => pair.every((each) => candidates.has(each));
@@ -3009,7 +3020,9 @@ const runOnNumber = regex.as<string, { names: { number: string; gap: string } }>
  * @param parts The document's parts.
  * @returns The line numbers.
  */
-const lineNumbersOf = (parts: readonly Omit<SaidPart, "spoken">[]): ReadonlySet<number> => {
+const lineNumbersOf = (
+  parts: readonly Omit<SaidPart, "document" | "spoken">[],
+): ReadonlySet<number> => {
   const runOn = parts.flatMap((part, at) => {
     const found = isRunOnLine(parts, at) ? runOnNumber.exec(part.text) : null;
 
@@ -3047,7 +3060,10 @@ const sentenceEnd = regex("[.!?…][\"”’')\\]]*\\s*$", "u");
  * @param at The part's place.
  * @returns Whether it may.
  */
-const isRunOnLine = (parts: readonly Omit<SaidPart, "spoken">[], at: number): boolean => {
+const isRunOnLine = (
+  parts: readonly Omit<SaidPart, "document" | "spoken">[],
+  at: number,
+): boolean => {
   const [part, before] = [parts[at], parts[at - 1]];
 
   return (
@@ -3067,7 +3083,7 @@ const isRunOnLine = (parts: readonly Omit<SaidPart, "spoken">[], at: number): bo
  * @returns The line numbers.
  */
 const poemNumbersOf = (
-  parts: readonly Omit<SaidPart, "spoken">[],
+  parts: readonly Omit<SaidPart, "document" | "spoken">[],
   lines: ReadonlySet<number>,
 ): ReadonlySet<number> => {
   const candidates = lines.size === 0 ? [] : parts.flatMap(candidatesOf);
@@ -3090,7 +3106,10 @@ const poemNumbersOf = (
  * @param numbers The document's paragraph numbers.
  * @returns The text.
  */
-const paragraphsWritten = (part: Omit<SaidPart, "spoken">, numbers: ReadonlySet<number>): string =>
+const paragraphsWritten = (
+  part: Omit<SaidPart, "document" | "spoken">,
+  numbers: ReadonlySet<number>,
+): string =>
   isRunning(part)
     ? [paragraphCandidate, looseCandidate].reduce(
         (text, pattern) =>
@@ -3133,7 +3152,7 @@ const numberedLine = regex.as<string, { names: { number: string } }>(
  * @returns The line numbers.
  */
 const verseNumbersOf = (
-  parts: readonly Omit<SaidPart, "spoken">[],
+  parts: readonly Omit<SaidPart, "document" | "spoken">[],
   numbers: ReadonlySet<number>,
   lines: ReadonlySet<number>,
 ): ReadonlySet<number> => {
@@ -3183,7 +3202,7 @@ const isStepped = (numbers: ReadonlySet<number>): boolean =>
  * @returns The text.
  */
 const unnumbered = (
-  part: Omit<SaidPart, "spoken">,
+  part: Omit<SaidPart, "document" | "spoken">,
   verse: ReadonlySet<number>,
   text: string,
 ): string => {
@@ -3229,7 +3248,7 @@ interface Line {
  * @param part The part.
  * @returns The line.
  */
-const lineOf = (part: SaidPart): Line | undefined => {
+const lineOf = (part: Omit<SaidPart, "document">): Line | undefined => {
   const step = part.run === 0 && passagePath.test(part.path) ? paragraphStep.exec(part.path) : null;
 
   return step === null || headingPath.test(step.groups.parent)
@@ -3512,8 +3531,8 @@ type Join = "run-on" | "stanza";
  */
 const joinOf = (
   breaksBetween: Breaks,
-  part: SaidPart,
-  next: SaidPart | undefined,
+  part: Omit<SaidPart, "document">,
+  next: Omit<SaidPart, "document"> | undefined,
 ): Join | undefined => {
   const [line, after] = [lineOf(part), next === undefined ? undefined : lineOf(next)];
   if (
@@ -3703,7 +3722,7 @@ const opensSpeech = regex('^\\s*[“"‘]', "u");
  * @param part The line's part.
  * @returns Whether it does.
  */
-const standsApart = (part: SaidPart): boolean =>
+const standsApart = (part: Omit<SaidPart, "document">): boolean =>
   labelLine.test(part.spoken) || listedLine.test(part.spoken) || isTitleLine(part.spoken);
 
 /**
@@ -3739,8 +3758,11 @@ const colonEnd = regex(":\\s*$", "u");
  */
 export const verseJoined = (
   root: SourceElement,
-  parts: readonly { readonly part: SaidPart; readonly number: number | undefined }[],
-): readonly SaidPart[] => {
+  parts: readonly {
+    readonly part: Omit<SaidPart, "document">;
+    readonly number: number | undefined;
+  }[],
+): readonly Omit<SaidPart, "document">[] => {
   const paragraphs = paragraphsOf(root);
   const breaksBetween = breaksOf(paragraphs);
   const joins = parts.map(({ part }, at) => joinOf(breaksBetween, part, parts[at + 1]?.part));
@@ -3755,7 +3777,7 @@ export const verseJoined = (
     }
   }
   const poems = new Map<string, { readonly from: number; readonly to: number } | undefined>();
-  const inPoem = (part: SaidPart): boolean => {
+  const inPoem = (part: Omit<SaidPart, "document">): boolean => {
     const line = lineOf(part);
     const parent = line === undefined ? undefined : paragraphs(line.parent);
     if (line === undefined || parent === undefined) {
@@ -3771,7 +3793,7 @@ export const verseJoined = (
     return poem !== undefined && at >= poem.from && at <= poem.to;
   };
   const lettered = parts.some(({ part }) => letterA.test(part.spoken) || isKindedA(part.spoken));
-  const groups: SaidPart[][] = [];
+  const groups: Omit<SaidPart, "document">[][] = [];
   for (const [at, { part }] of parts.entries()) {
     const previous = parts[at - 1]?.part;
     const group = groups.at(-1);
@@ -3830,10 +3852,11 @@ const unheard = regex("[^\\p{L}\\p{N}]+", "gu");
  * letters, its letters and digits alone ({@link unheard}); none where `read` refuses it.
  *
  * @param text The spoken text.
+ * @param document The facts of the document it is read in.
  * @returns What is heard.
  */
-const heardOf = (text: string): string | undefined => {
-  const said = read(text);
+const heardOf = (text: string, document: ReadDocument): string | undefined => {
+  const said = read(text, document);
 
   return said.ok ? said.script.toLowerCase().replaceAll(unheard, "") : undefined;
 };
@@ -3875,7 +3898,7 @@ const alikeChoices = (root: SourceElement, parts: readonly SaidPart[]): readonly
   }
 
   return [...byInteraction].flatMap(([interaction, written]) =>
-    isHeardAlike(written) ? [interaction] : [],
+    isHeardAlike(written, parts[0]?.document ?? documentOf([])) ? [interaction] : [],
   );
 };
 
@@ -3997,12 +4020,14 @@ const unspokenOf = (element: SourceElement): string =>
  * silences the set whole.
  *
  * @param choices The choices.
+ * @param document The facts of the document their texts are read in, the document of the
+ *   interaction's parts ({@link alikeChoices}).
  * @returns Whether two are.
  */
-const isHeardAlike = (choices: readonly Compared[]): boolean => {
+const isHeardAlike = (choices: readonly Compared[], document: ReadDocument): boolean => {
   const writings = new Map<string, Set<string>>();
   for (const { source, spoken } of choices) {
-    const heard = spoken.map(heardOf);
+    const heard = spoken.map((text) => heardOf(text, document));
     if (heard.every((each) => each !== undefined)) {
       const sound = `${heard.join("\n")}\u0000${source}`;
       writings.set(sound, (writings.get(sound) ?? new Set()).add(spoken.join("\n")));
@@ -4046,7 +4071,7 @@ const clockShaped = regex.as<string, { names: { left: string; right: string } }>
  * @param parts The document's parts.
  * @returns Whether they may.
  */
-const isRatioDocument = (parts: readonly Omit<SaidPart, "spoken">[]): boolean =>
+const isRatioDocument = (parts: readonly Omit<SaidPart, "document" | "spoken">[]): boolean =>
   parts.some((part) => ratioAsked.test(part.text)) &&
   !parts.some((part) => clockWord.test(part.text));
 
@@ -4166,8 +4191,10 @@ const ratiosWritten = (ratios: boolean, text: string): string => {
  * list's where the document numbers a neighbouring paragraph too ({@link paragraphsWritten}),
  * drops a poem's line number a line opens with ({@link unnumbered}), and writes a pair written as a
  * clock's as a ratio's where its place makes it one ({@link ratiosWritten}); a numbered poem's
- * sentence is one part, its lines joined by line breaks ({@link verseJoined}); and an interaction
- * whose choices a voice would say alike is a finding ({@link alikeChoices}).
+ * sentence is one part, its lines joined by line breaks ({@link verseJoined}); an interaction
+ * whose choices a voice would say alike is a finding ({@link alikeChoices}); and every part
+ * carries the facts of the document its text is read in, worked out once from all the spoken
+ * texts (`documentOf`).
  *
  * @param document The document's source.
  * @returns Its said parts and findings.
@@ -4195,7 +4222,7 @@ export const saidOf = (document: SourceDocument): Said => {
   const spokens = gathered.parts.map((part, at) =>
     unnumbered(part, verse, written[at] ?? part.text),
   );
-  const parts = verseJoined(
+  const joined = verseJoined(
     root,
     gathered.parts.map((part, at) => {
       const taken = spokens[at] === written[at] ? null : numberedLine.exec(written[at] ?? "");
@@ -4206,6 +4233,8 @@ export const saidOf = (document: SourceDocument): Said => {
       };
     }),
   );
+  const facts = documentOf(joined.map((part) => part.spoken));
+  const parts = joined.map((part) => ({ ...part, document: facts }));
 
   return {
     findings: [

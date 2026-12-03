@@ -61,15 +61,15 @@ import { regex } from "arkregex";
 import type { Config } from "effect";
 import { Effect, Option, Schema } from "effect";
 import { keyedDigest, sha256Hex } from "#plate/digest.ts";
-import { read } from "#plate/speech/read.ts";
-import type { Read } from "#plate/speech/read.ts";
+import { documentOf, read } from "#plate/speech/read.ts";
+import type { Read, ReadDocument } from "#plate/speech/read.ts";
 import { qtiPieCache } from "#plate/test/qti-pie.ts";
 
 /**
  * The SHA-256 of the cases' `SHA256SUMS`, as the freeze printed it for the cases the reading is
  * held to.
  */
-export const readGoldenDigest = "01dd64584749f876bed6a3744a0fbcd3179b797ba01135314a26eb475c8f49ea";
+export const readGoldenDigest = "d45e226b0a76ad1bbeba433c74895020672a521223fe6b3d20b4817777ab5993";
 
 /**
  * The SHA-256 of the pinned cases' keys alone ({@link keysDigestOf}): any change to a case's
@@ -402,17 +402,19 @@ export const formMissesOf = (script: string): readonly string[] => [
  *
  * @param c The case.
  * @param secret The lock's key: the freeze's secret, which only the cache holds.
- * @param say The reading: read, wherever a case is frozen or held to its floor.
+ * @param say The reading: read, wherever a case is frozen or held to its floor, each text in the
+ *   document the case's texts make ({@link documentOf}).
  * @returns The reading.
  */
 export const readingOf = (
   c: Pick<Case, "absent" | "critical" | "id" | "texts">,
   secret: string,
-  say: (text: string) => Read,
+  say: (text: string, document: ReadDocument) => Read,
 ): { readonly lock: string; readonly misses: readonly string[]; readonly script: string } => {
   const scripts: string[] = [];
+  const document = documentOf(c.texts);
   for (const text of c.texts) {
-    const said = say(text);
+    const said = say(text, document);
     if (!said.ok) {
       const point = said.character.codePointAt(0) ?? 0;
       const refused = `refused U+${point.toString(16).toUpperCase().padStart(4, "0")}`;

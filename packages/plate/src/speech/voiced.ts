@@ -62,7 +62,7 @@ export const saidSentences = (document: SourceDocument): Sentences => {
   const sentences: SaidSentence[] = [];
   const unread: Refusal[] = [];
   for (const part of saidOf(document).parts) {
-    const said = read(part.spoken);
+    const said = read(part.spoken, part.document);
     if (said.ok) {
       sentences.push({ ...part, key: speechKey(said.script), script: said.script });
     } else {

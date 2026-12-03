@@ -17,9 +17,24 @@ import { regex } from "arkregex";
 import { Array as Arr, Duration, Effect } from "effect";
 import { growthFactor, growthLimit, growthRatio } from "@qti-pie/crust/test/growth.ts";
 import { PAUSE_RULES, unheldMarksOf } from "#plate/speech/pause.ts";
-import { PAUSES, SUPERSCRIPT_LETTERS, chainsOf, isSayable, read } from "#plate/speech/read.ts";
+import {
+  PAUSES,
+  SUPERSCRIPT_LETTERS,
+  chainsOf,
+  documentOf,
+  isSayable,
+  read,
+} from "#plate/speech/read.ts";
 import type { Read } from "#plate/speech/read.ts";
 import { boxHolds } from "#plate/test/box.ts";
+
+/**
+ * Read a text as a document of its own, its facts its own ({@link documentOf}).
+ *
+ * @param text The text.
+ * @returns Its reading.
+ */
+const readAlone = (text: string): Read => read(text, documentOf([text]));
 
 /**
  * How long one case of a search here may run before it is stopped and reported.
@@ -109,7 +124,7 @@ const wordsOf = (script: string): string => script.toLowerCase().replace(regex("
  * @returns Its script's words, lower case, or "" where it is refused.
  */
 const saidWords = (text: string): string => {
-  const said = read(text);
+  const said = readAlone(text);
 
   return said.ok ? wordsOf(said.script) : "";
 };
@@ -473,7 +488,7 @@ const TEXT_CASES = 1 + TEXT_PIECES.length + TEXT_PIECES.length ** 2 + TEXT_PIECE
  * @param script The script it must be said as.
  */
 const says = (text: string, script: string): void => {
-  const said = read(text);
+  const said = readAlone(text);
   assert.deepStrictEqual<unknown>(said.ok ? said.script : said, script, text);
   assert.isTrue(isSayable(script), `“${script}” is sayable`);
 };
@@ -485,7 +500,20 @@ const says = (text: string, script: string): void => {
  * @param character What of it the refusal names.
  */
 const refuses = (text: string, character: string): void => {
-  assert.deepStrictEqual(read(text), { character, ok: false, shown: text }, text);
+  assert.deepStrictEqual(readAlone(text), { character, ok: false, shown: text }, text);
+};
+
+/**
+ * Give what a voice hears for a text read in a document with other texts ({@link documentOf}).
+ *
+ * @param text The text.
+ * @param others The document's other texts.
+ * @returns The script, or "refused" and what the refusal names.
+ */
+const heardBeside = (text: string, ...others: readonly string[]): string => {
+  const said = read(text, documentOf([text, ...others]));
+
+  return said.ok ? said.script : `refused ${said.character}`;
 };
 
 /**
@@ -495,7 +523,7 @@ const refuses = (text: string, character: string): void => {
  * @returns The script, or the refusal.
  */
 const heard = (text: string): string => {
-  const said = read(text);
+  const said = readAlone(text);
 
   return said.ok ? said.script : `refused ${said.character}`;
 };
@@ -529,7 +557,7 @@ describe("a number's words", () => {
                   const n = thousands * 1000 + rest;
                   seen.add(numberSituationOf(n));
 
-                  const said = read(`${n}`);
+                  const said = readAlone(`${n}`);
                   assert.isTrue(said.ok, `${n} is said`);
 
                   const { script } = said;
@@ -545,7 +573,7 @@ describe("a number's words", () => {
                   );
                   if (n >= 1000) {
                     assert.deepStrictEqual(
-                      read(`${thousands},${`${rest}`.padStart(3, "0")}`),
+                      readAlone(`${thousands},${`${rest}`.padStart(3, "0")}`),
                       said,
                       `${n} with its comma`,
                     );
@@ -700,7 +728,7 @@ describe("a character", () => {
             },
             (character, c) =>
               Effect.sync(() => {
-                const said = read(`7 ${character} 2`);
+                const said = readAlone(`7 ${character} 2`);
                 const inAlphabet: boolean = ALPHABET.test(character);
                 if (inAlphabet) {
                   c.note("in the alphabet");
@@ -766,13 +794,13 @@ describe("a script", () => {
               literal: (text) => JSON.stringify(text),
               oracle: {
                 kind: "universal",
-                name: "every script holds letters, spaces, apostrophes, hyphens and a sentence's marks alone, starts with a letter and ends with a sentence's end, and joins no more words with a hyphen than the text does (a number's tens and ones aside); a refusal names its text",
+                name: "every script holds letters, spaces, apostrophes, hyphens, a sentence's marks and years prose writes alone, starts with a letter or such a year and ends with a sentence's end, and joins no more words with a hyphen than the text does (a number's tens and ones aside); a refusal names its text",
               },
               suite: "plate/speech/read/sayable",
             },
             (text, c) =>
               Effect.sync(() => {
-                const said = read(text);
+                const said = readAlone(text);
                 if (said.ok) {
                   c.note("said");
                   assert.isTrue(isSayable(said.script), `${JSON.stringify(text)}: ${said.script}`);
@@ -1058,11 +1086,15 @@ describe("a large number, a unit and a decade", () => {
             (n, c) =>
               Effect.sync(() => {
                 c.note(n >= 1_000_000_000 ? "billions" : "millions");
-                const said = read(`${n}`);
+                const said = readAlone(`${n}`);
                 assert.isTrue(said.ok, `${n} is said`);
                 const { script } = said;
                 assert.strictEqual(valueOf(wordsOf(script)), n, `${script} reads back as ${n}`);
-                assert.deepStrictEqual(read(grouped(n)), said, `${grouped(n)} with its commas`);
+                assert.deepStrictEqual(
+                  readAlone(grouped(n)),
+                  said,
+                  `${grouped(n)} with its commas`,
+                );
               }),
           ),
         ),
@@ -1136,7 +1168,7 @@ describe("a large number, a unit and a decade", () => {
             (year, c) =>
               Effect.sync(() => {
                 c.note("decade");
-                const yearSaid = read(`In the year ${year}`);
+                const yearSaid = readAlone(`In the year ${year}`);
                 assert.isTrue(yearSaid.ok, `${year} is said as a year`);
                 const words = yearSaid.script.slice("In the year ".length, -1);
                 const plural = words.endsWith("y") ? `${words.slice(0, -1)}ies` : `${words}s`;
@@ -1274,8 +1306,8 @@ describe("a unit alone and a full-width form", () => {
           },
           (code, c) =>
             Effect.sync(() => {
-              const wide = read(`7 ${String.fromCodePoint(code)} 2`);
-              const narrow = read(`7 ${String.fromCodePoint(code - 0xfe_e0)} 2`);
+              const wide = readAlone(`7 ${String.fromCodePoint(code)} 2`);
+              const narrow = readAlone(`7 ${String.fromCodePoint(code - 0xfe_e0)} 2`);
               c.note(narrow.ok ? "said" : "refused");
               assert.deepStrictEqual<unknown>(
                 wide.ok ? wide.script : wide.character,
@@ -1675,13 +1707,31 @@ describe("each rule family", () => {
     says("20g of salt", "Twenty grams of salt.");
     says("It is 4 in.", "It is four inches.");
     says("Put 4 in the box.", "Put four in the box.");
-    says("centimeters (cm)", "Centimeters, C M.");
+    says("length (cm)", "Length, C M.");
     says("50%", "Fifty percent.");
     says("30° F", "Thirty degrees Fahrenheit.");
     says("5 s", "Five seconds.");
     refuses("3 kg box", "kg");
     refuses("4 in. Then add 2.", "in");
     refuses("Draw cm here.", "cm");
+  });
+
+  it("says nothing for a unit's abbreviation that glosses the unit's own words before it, its stop no sentence's end, and glosses nothing by any other abbreviation", () => {
+    says("Mark yards (yd.), then feet.", "Mark yards, then feet.");
+    says("Lengths are in centimeters (cm).", "Lengths are in centimeters.");
+    says("Widths are in feet (ft.) and yards (yd.).", "Widths are in feet and yards.");
+    says("The tank holds 9 gallons (gal.) of water.", "The tank holds nine gallons of water.");
+    says("Volume is in liters (L).", "Volume is in liters.");
+    says("Rates use miles per hour (mph).", "Rates use miles per hour.");
+    says("Ask Doctor (Dr.) Vane.", "Ask Doctor, Dr. Vane.");
+    says("Mark furlongs (fur.), then rods.", "Mark furlongs, fur. then rods.");
+    refuses("Ask Doctor (DR) Vane.", "DR");
+    refuses("The total (TT) is 5.", "TT");
+    refuses("Add one tablespoon (Tbsp.) of salt.", "Tbsp");
+    refuses("Area is in square feet (sq. ft.).", "sq");
+    says("A unit (in.) is shown.", "A unit, I N, is shown.");
+    says("Let the radius (r) be 4.", "Let the radius, R, be four.");
+    says("He ran (Run.) Then sat.", "He ran, Run. Then sat.");
   });
 
   it("says grouping by what it holds", () => {
@@ -1853,6 +1903,47 @@ describe("each rule family", () => {
     refuses("QUIET:", "QUIET");
     says("Mark A on the line.", "Mark A on the line.");
     says("Draw segment PQ.", "Draw segment P Q.");
+  });
+
+  it("says a word of the closed list in capitals in lower case, and refuses any other run of capitals, a Roman numeral's shape, one in a formula, against a digit or set apart after a number", () => {
+    refuses("The TV is on.", "TV");
+    refuses("Press HOLD to start.", "HOLD");
+    refuses("Tap QUEUE to start.", "QUEUE");
+    refuses("By SSA, they match.", "SSA");
+    refuses("Is AAA a rule?", "AAA");
+    refuses("Flip twice: HH or TT?", "HH");
+    refuses("ABCDEFG is a heptagon.", "ABCDEFG");
+    refuses("Buy a AAA battery.", "AAA");
+    says("Tick ALL that fit.", "Tick all that fit.");
+    says("x AND y", "X and Y.");
+    refuses("the sum of squared errors (SSE) column", "SSE");
+    refuses("Wear PPE in the lab.", "PPE");
+    refuses("The CDC gave advice.", "CDC");
+    refuses("We saw the NCAA game.", "NCAA");
+    refuses("They banned DDT long ago.", "DDT");
+    refuses("Open the WWW site.", "WWW");
+    says("R&D costs", "R and D costs.");
+    says("In triangle PQR, tick ALL that fit.", "In triangle P Q R, tick all that fit.");
+    refuses("I AM here.", "AM");
+    refuses("Choose 1 NOT 2.", "NOT");
+    refuses("The car went 5 KM.", "KM");
+    refuses("Drive at 60 MPH for 2 hours.", "MPH");
+    refuses("The box weighs 10 KG.", "KG");
+    refuses("Use 3 CM of tape.", "CM");
+    refuses("Wait 5 MINUTES here.", "MINUTES");
+    refuses("KM : MN = 2 : 3", "KM");
+    refuses("(XY)² = 9", "XY");
+    refuses("f(AB) = 2", "AB");
+    refuses("2(AB) = 6", "AB");
+    refuses("AB(x) = 2", "AB");
+    refuses("CO2 is a gas.", "CO");
+    refuses("x = 2 AB.", "AB");
+    refuses("Triangle PQR is drawn beside STU. Is ST longer?", "STU");
+    refuses("Mark K, M and N on the page. Draw KM and KN.", "KM");
+    refuses("Doors open at 7 AM daily.", "AM");
+    refuses("The PM spoke.", "PM");
+    refuses("The XIV rows fit.", "XIV");
+    refuses("Ode IV is short.", "IV");
   });
 
   it("refuses a dash between two letters or names", () => {
@@ -2217,7 +2308,7 @@ describe("each rule family", () => {
         `Copyright ${year(y)}, Acme.`,
         `Copyright ${year(y)}, Acme.`,
         `Copyright ${year(y)} to ${year(y + 1)}.`,
-        `Copyright ${saidWords(`${y}`)}.`,
+        `Copyright ${String(y)}.`,
         `Copyright ${year(y)}, ${year(y + 1)}, and ${year(y + 2)}.`,
         `Copyright ${year(y)}.`,
         `Copyright ${year(y)}.`,
@@ -2366,7 +2457,7 @@ describe("each rule family", () => {
           "refused QR",
           "refused QR",
           `In triangle P Q R, P Q equals ${said}. Q R equals ${next}.`,
-          `Choose ${said}. Not ${next}.`,
+          "refused NOT",
         ];
       }),
     );
@@ -2398,7 +2489,7 @@ describe("each rule family", () => {
       ],
       [
         ...cases.map(({ word }) => `refused ${word}`),
-        ...numbers.map((n) => `Choose ${saidWords(`${n}`)}. Not ${saidWords(`${n + 1}`)}.`),
+        ...numbers.map(() => "refused NOT"),
         ...numbers.map((n) => `We ran ${saidWords(`${n}`)}. Find laps.`),
         ...numbers.map(
           (n) => `X is approximately ${saidWords(`${n}`)} ${n === 1 ? "newton" : "newtons"}.`,
@@ -2585,7 +2676,150 @@ describe("each rule family", () => {
     );
   });
 
-  it("says “I” after a word that only opens a clause as the pronoun, and refuses it after a noun, a Roman numeral's place", () => {
+  it("says a Roman numeral from I to XXXIX as a count after a noun that numbers (one letter only where its document writes a longer numeral after the same noun) and as a rank after a name, and refuses it anywhere else, ill-formed, past XXXIX or as Roman letters after a name, a run holding D or M refused as any run off the closed list", () => {
+    const digits = [
+      ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"],
+      ["", "X", "XX", "XXX"],
+    ];
+    const numbers = Array.from({ length: 39 }, (_, k) => k + 1);
+    const roman = (n: number): string =>
+      `${digits[1]?.[Math.floor(n / 10)] ?? ""}${digits[0]?.[n % 10] ?? ""}`;
+    const suffix = (n: number): string =>
+      n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
+
+    assert.deepStrictEqual(
+      numbers.flatMap((n) => [
+        heardBeside(`We saw Act ${roman(n)}.`, "Then read Act II."),
+        heardBeside(`We read Chapter ${roman(n)}.`, "Then read Chapter II."),
+        ...(roman(n).length > 1 ? [heard(`Then King Odo ${roman(n)} ruled.`)] : []),
+      ]),
+      numbers.flatMap((n) => [
+        heard(`We saw Act ${String(n)}.`),
+        heard(`We read Chapter ${String(n)}.`),
+        ...(roman(n).length > 1
+          ? [heard(`Then King Odo the ${String(n)}${suffix(n)} ruled.`)]
+          : []),
+      ]),
+    );
+    says("After World War II, towns grew.", "After World War two, towns grew.");
+    says("Plot it in Quadrant III.", "Plot it in Quadrant three.");
+    refuses("Ode IV is short.", "IV");
+    refuses("Read War II now.", "II");
+    refuses("Read Act IIII now.", "IIII");
+    refuses("Read Act VX now.", "VX");
+    refuses("Read Act XL now.", "XL");
+    refuses("Ask Jo Ames MD now.", "MD");
+    refuses("Read the IC list.", "IC");
+    refuses("Read the LIV list.", "LIV");
+    refuses("Read the MIX list.", "MIX");
+    refuses("Read the DC list.", "DC");
+    refuses("Show your ID card.", "ID");
+    refuses("Burn a CD now.", "CD");
+    refuses("Then NASA II flew.", "NASA");
+    says("Then Odo V ruled.", "Then Odo V ruled.");
+    says("Choose Option II.", "Choose Option two.");
+    says("See Table IV.", "See Table four.");
+    says("Use Method II to solve.", "Use Method two to solve.");
+    says("Only Statement II is true.", "Only Statement two is true.");
+    says("In Figure II, the line is shown.", "In Figure two, the line is shown.");
+    says("King Odo IV ruled.", "King Odo the fourth ruled.");
+    says("Then Pope IX spoke.", "Then Pope the ninth spoke.");
+    refuses("Then Odo IV ruled.", "IV");
+    refuses("Then Brother Odo IV ruled.", "IV");
+    refuses("See Table I.", "I");
+    refuses("Unit X covers fractions.", "X");
+    refuses("Level V is hard.", "V");
+    says("Plot it in Quadrant I.", "Plot it in Quadrant one.");
+    says("Plot it in Quadrant IV.", "Plot it in Quadrant four.");
+    says("Plot it in Quadrant V.", "Plot it in Quadrant V.");
+    says("Quadrant X", "Quadrant X.");
+    refuses("Plot it in Quadrant VI.", "VI");
+    assert.deepStrictEqual(
+      [
+        heardBeside("See Table I.", "See Table II."),
+        heardBeside("Sing in Grade V.", "Grade VI pupils sat."),
+        heardBeside("Grade V pupils sang.", "Grade VI pupils sat."),
+        heardBeside("Book I think is best.", "Book II"),
+        heardBeside("Unit X covers fractions.", "Level XI is next."),
+        heardBeside("Level V is hard.", "Grade VI is easy."),
+      ],
+      ["See Table one.", "Sing in Grade five.", "refused V", "refused I", "refused X", "refused V"],
+    );
+    says("See Table II below.", "See Table two below.");
+    says("Look at Figure III.", "Look at Figure three.");
+    refuses("Make a Type II error.", "II");
+    refuses("Answer Question II below.", "II");
+    refuses("In Example II, find x.", "II");
+    refuses("Try Problem IV next.", "IV");
+    refuses("Read Section IV now.", "IV");
+    refuses("Read Lesson IV today.", "IV");
+    refuses("The Apollo XI crew flew.", "XI");
+    refuses("The Class III cells grew.", "III");
+    refuses("Then Hal VIII ran the mill.", "VIII");
+    refuses("Sam II won.", "II");
+  });
+
+  it("refuses a run of capitals that may name points in every document but a word in capitals of a closed list and says its letters where the text names them", () => {
+    const inDocument = (text: string, texts: readonly string[]): string => {
+      const said = read(text, documentOf([text, ...texts]));
+
+      return said.ok ? said.script : `refused ${said.character}`;
+    };
+
+    assert.deepStrictEqual(
+      [
+        inDocument("Our TV is old.", ["Pia sat down."]),
+        inDocument("Write TRUE beside it.", ["Is 4 > 3?"]),
+        inDocument("Pick TWO answers.", ["Pia had 3 pens."]),
+        inDocument("Tick ALL that fit.", ["Pia had 3 pens."]),
+        inDocument("Square ABCD is drawn.", ["Pia had 3 pens."]),
+        inDocument("Draw ABCD.", ["Pia sat down."]),
+        inDocument("Is ABCD a kite?", ["Look at the shape."]),
+        inDocument("Connect PQ and RS.", []),
+        inDocument("Fold the paper along XY.", []),
+        inDocument("NP.", ["MP.", "N"]),
+      ],
+      [
+        "refused TV",
+        "Write true beside it.",
+        "Pick two answers.",
+        "Tick all that fit.",
+        "Square A B C D is drawn.",
+        "refused ABCD",
+        "refused ABCD",
+        "refused PQ",
+        "refused XY",
+        "refused NP",
+      ],
+    );
+    says(
+      "Segment JW is shaded. Pick ONE dot that is NOT on it.",
+      "Segment J W is shaded. Pick one dot that is not on it.",
+    );
+    refuses("Find NO if N is 3.", "NO");
+    refuses("Pia sat. × Then she ran.", "×");
+    refuses("÷ Then rest.", "÷");
+    says("Find 3 × 4.", "Find three times four.");
+    says("× equals", "Times equals.");
+    says("A dog sat. Pick EACH one.", "A dog sat. Pick each one.");
+    refuses("Name the shape WXYZ.", "WXYZ");
+    refuses("Which is bigger, AB or CD?", "AB");
+    says(
+      "Since 1999 should be odd, check it.",
+      "Since one thousand nine hundred ninety-nine should be odd, check it.",
+    );
+    says(
+      "Since 1999 then is odd, check it.",
+      "Since one thousand nine hundred ninety-nine then is odd, check it.",
+    );
+    refuses("Find AB.", "AB");
+    refuses("ABCD is a square.", "ABCD");
+    refuses("Is AB longer than CD?", "AB");
+    refuses("The product AB is defined.", "AB");
+    refuses("Matrix A has 2 rows. Find AB.", "AB");
+  });
+
+  it("says “I” after a word that only opens a clause as the pronoun, after a noun that numbers as one where its document writes “II” or more after that noun, and refuses it after any other capitalized word, a Roman numeral's place", () => {
     const openers = ["Once", "Because", "While", "If", "Before", "Can", "Today", "Well", "Maybe"];
     const nouns = ["Volume", "Chapter", "Table", "Part", "Act", "Henry", "Phase", "Book"];
 
@@ -2595,11 +2829,19 @@ describe("each rule family", () => {
           heard(`${lead} I swam.`),
           heard(`We sat. “${lead} I swam.”`),
         ]),
-        ...nouns.flatMap((noun) => [heard(`${noun} I holds maps.`), heard(`${noun} I`)]),
+        ...nouns.flatMap((noun) => [
+          heard(`${noun} I holds maps.`),
+          heardBeside(`${noun} I holds maps.`, `${noun} II holds trees.`),
+          heardBeside(`${noun} I`, `${noun} II`),
+        ]),
       ],
       [
         ...openers.flatMap((lead) => [`${lead} I swam.`, `We sat. ${lead} I swam.`]),
-        ...nouns.flatMap(() => ["refused I", "refused I"]),
+        ...nouns.flatMap((noun) =>
+          noun === "Henry"
+            ? ["refused I", "refused I", "refused I"]
+            : ["refused I", "refused I", `${noun} one.`],
+        ),
       ],
     );
   });
@@ -3682,6 +3924,9 @@ describe("geometry's and relations' signs where their shape is not settled", () 
     refuses("Mix paint in a 1:2 ratio; a cups are red.", "a");
     says("Use a hundreds chart.", "Use a hundreds chart.");
     says("Find a series of numbers.", "Find a series of numbers.");
+    refuses("Let k = 6. a pears drop off the tree.", "a");
+    refuses("If q = 3, a pupils sit by the door.", "a");
+    refuses("When w = 4, a mugs go in the bin.", "a");
     says("She went to a girls’ school.", "She went to a girls school.");
     refuses("Mix paint in a 2:3 ratio. If a cups are red, how many are blue?", "a");
     refuses("Sand and clay are mixed in a 1:4 ratio. If a buckets are sand, what is a?", "a");
@@ -3773,7 +4018,7 @@ describe("geometry's and relations' signs where their shape is not settled", () 
     says("(x + 1) A = 5", "Open parenthesis, X plus one, close parenthesis, A equals five.");
   });
 
-  it("says a year after “in” and a word for an event where its clause ends, a count's reading after “since”, “by” or “until”, and refuses four digits a year's words and a count's say otherwise fronted after “In” or “By” or ending a clause after “in”, or read a count beside four read a year", () => {
+  it("says a year a shape settles in a year's words, refuses four digits a year's words and a count's say otherwise fronted after “In” or “By” or ending a clause after “in”, sends other four digits before 2000 as the text writes them only where a closed shape shows them a year, says four digits anywhere else (after a word of time alone too), in a sentence of mathematics, before a noun they count or from 2000 in a count's words, and refuses a count beside a year prose writes, never beside one its own words settle", () => {
     says("The election in 1960.", "The election in nineteen sixty.");
     says("Since 1990, the city grew.", "Since one thousand nine hundred ninety, the city grew.");
     says("The town grew since 1990.", "The town grew since one thousand nine hundred ninety.");
@@ -3790,6 +4035,26 @@ describe("geometry's and relations' signs where their shape is not settled", () 
     says("Keep doubling until 1024.", "Keep doubling until one thousand twenty-four.");
     says("Divide by 1000.", "Divide by one thousand.");
     says("It grew by 1500.", "It grew by one thousand five hundred.");
+    says(
+      "Pia wrote 1499 on the slate.",
+      "Pia wrote one thousand four hundred ninety-nine on the slate.",
+    );
+    says(
+      "Which is greater, 1499 or 1500?",
+      "Which is greater, one thousand four hundred ninety-nine or one thousand five hundred?",
+    );
+    says("The dial is at 1999.", "The dial is at one thousand nine hundred ninety-nine.");
+    says("The sum is 1500.", "The sum is one thousand five hundred.");
+    says("The total is 1875.", "The total is one thousand eight hundred seventy-five.");
+    says("The election in 1960 was close.", "The election in 1960 was close.");
+    says(
+      "The bridge built in 1883 is old.",
+      "The bridge built in one thousand eight hundred eighty-three is old.",
+    );
+    says(
+      "The shop opened in 1890 and grew by 1500.",
+      "The shop opened in one thousand eight hundred ninety and grew by one thousand five hundred.",
+    );
     says(
       "What is the sum of the digits in 1024?",
       "What is the sum of the digits in one thousand twenty-four?",
@@ -3825,13 +4090,95 @@ describe("geometry's and relations' signs where their shape is not settled", () 
     refuses("In 1871, the war ended. Then 1871 men went home.", "1871");
     refuses("In 1871, the war ended. Name the tens digit.", "1871");
     refuses("In 1234, find the hundreds digit.", "1234");
-    refuses("The election in 1960 and the election in 1964?", "1960");
+    says(
+      "The election in 1960 and the election in 1964?",
+      "The election in 1960 and the election in nineteen sixty-four?",
+    );
     refuses("The election in 1960, then since 1990.", "1990");
     refuses("The year 1990 saw 1500 floods.", "1500");
+    refuses("The election in 1960. Add 1964 + 1.", "1964");
+    refuses("In the year 2031, the club had 1300 members.", "1300");
+    refuses("The years 1914 to 1918 saw a war.", "1918");
+    refuses("A 1907 census showed the town had grown since 1890.", "1890");
+    refuses("The summer of 1912 was dry. Add 1964 + 1.", "1964");
+    says(
+      "The shop sold hats since 1890. Add 1964 + 1.",
+      "The shop sold hats since one thousand eight hundred ninety. Add one thousand nine hundred sixty-four plus one.",
+    );
     says(
       "The year 2005 saw 1500 floods.",
       "The year two thousand five saw one thousand five hundred floods.",
     );
+  });
+
+  it("sends a year prose writes as the text writes it only where a closed shape shows a year (after a month or its day, “Copyright” or an event's noun and “in”, before an event's noun, after a season's “of”), in a sentence with no numeral, formula or word for a digit but other years, a month's day and counts before their nouns, and says four digits before a noun they may count, or a count's noun left out, as a count", () => {
+    says("The 1908 Zelbin rusted.", "The one thousand nine hundred eight Zelbin rusted.");
+    says("Take the half of 8 Then rest.", "Take the half of eight. Then rest.");
+    says("June 12, 1907.", "June twelfth, 1907.");
+    says("On May 4, 1907, the bridge opened.", "On May fourth, 1907, the bridge opened.");
+    says(
+      "The fairs in 1897 and 1902 were wet.",
+      "The fairs in one thousand eight hundred ninety-seven and one thousand nine hundred two were wet.",
+    );
+    says(
+      "The mill was founded in 1852 by farmers.",
+      "The mill was founded in one thousand eight hundred fifty-two by farmers.",
+    );
+    says("The summer of 1912 was dry.", "The summer of 1912 was dry.");
+    says(
+      "She was born in 1888 and died young.",
+      "She was born in one thousand eight hundred eighty-eight and died young.",
+    );
+    says(
+      "From 1914 to 1918, the mill was shut.",
+      "From one thousand nine hundred fourteen to one thousand nine hundred eighteen, the mill was shut.",
+    );
+    says("1911 was a busy year.", "One thousand nine hundred eleven was a busy year.");
+    says(
+      "The mill closed in 1906 for good.",
+      "The mill closed in one thousand nine hundred six for good.",
+    );
+    says(
+      "The town grew after 1841 (the year of the flood).",
+      "The town grew after one thousand eight hundred forty-one, the year of the flood.",
+    );
+    says(
+      "Mira Holt (1841–1897) wrote plays.",
+      "Mira Holt, eighteen forty-one to eighteen ninety-seven, wrote plays.",
+    );
+    says(
+      "The shop has sold 300 hats since 1890.",
+      "The shop has sold three hundred hats since one thousand eight hundred ninety.",
+    );
+    says("The hall seats 1250 people.", "The hall seats one thousand two hundred fifty people.");
+    says("The climb has 1340 steps.", "The climb has one thousand three hundred forty steps.");
+    says("A 1340-step climb is long.", "A one thousand three hundred forty-step climb is long.");
+    says(
+      "The rope is 1250 cm long.",
+      "The rope is one thousand two hundred fifty centimeters long.",
+    );
+    says(
+      "The town had 1200 and then 1500 people.",
+      "The town had one thousand two hundred and then one thousand five hundred people.",
+    );
+    says(
+      "The fair drew 1800, 1400, or 120 guests.",
+      "The fair drew one thousand eight hundred, one thousand four hundred, or one hundred twenty guests.",
+    );
+    says("In March 1907 the town grew.", "In March 1907 the town grew.");
+    says(
+      "They march 1907 to the coast.",
+      "They march one thousand nine hundred seven to the coast.",
+    );
+    refuses("In 1871, 300 men marched.", "1871");
+    assert.isTrue(isSayable("1911 was a busy year."));
+    assert.isTrue(isSayable("From 1914 to 1918, the mill was shut."));
+    assert.isFalse(isSayable("It was a1911."));
+    assert.isFalse(isSayable("It was 19110."));
+    assert.isFalse(isSayable("It was 2012."));
+    assert.isFalse(isSayable("It was 1911's."));
+    assert.isFalse(isSayable("It was 1911-12."));
+    assert.isFalse(isSayable("It was 191."));
   });
 
   it("says a function's letter raised to the power minus one as its inverse where its argument follows or the text names it a function, a trigonometric name so raised as its arc, any other letter's power only where the text shows a quantity, and refuses the rest", () => {
@@ -4098,10 +4445,10 @@ describe("a formula read by its own notation", () => {
         const growth = (text: (count: number) => string): Effect.Effect<number> =>
           growthRatio(
             () => {
-              read(text(fewer));
+              readAlone(text(fewer));
             },
             () => {
-              read(text(fewer * growthFactor));
+              readAlone(text(fewer * growthFactor));
             },
           );
         const growths = [
@@ -4269,7 +4616,7 @@ describe("a date's marks", () => {
               Effect.sync(() => {
                 const text = `The kite show opens ${dateOf(drawn)} ${drawn.after}`;
                 c.note(drawn.form.includes(",") ? "a comma" : "no comma");
-                const said = read(text);
+                const said = readAlone(text);
                 const script = said.ok ? said.script : `refused ${said.character}`;
                 const [written, name] = drawn.month;
                 if (drawn.form === "month day" && written !== name) {

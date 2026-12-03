@@ -205,7 +205,7 @@ export const locator = (sentence: Pick<SaidSentence, "path" | "run">): string =>
  */
 export const sentencesOf = (source: SourceDocument): readonly SaidSentence[] =>
   saidOf(source).parts.flatMap((part): readonly SaidSentence[] => {
-    const said = read(part.spoken);
+    const said = read(part.spoken, part.document);
 
     return said.ok ? [{ ...part, key: speechKey(said.script), script: said.script }] : [];
   });

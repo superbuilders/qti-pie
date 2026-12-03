@@ -998,7 +998,7 @@ describe("saidOf", () => {
             ),
             (passage) =>
               saidOf(passage).parts.map((part) => {
-                const reading = read(part.spoken);
+                const reading = read(part.spoken, part.document);
 
                 return reading.ok ? reading.script : `refused ${reading.character}`;
               }),
@@ -1095,7 +1095,7 @@ describe("saidOf", () => {
             ),
             (passage) =>
               saidOf(passage).parts.map((part) => {
-                const reading = read(part.spoken);
+                const reading = read(part.spoken, part.document);
 
                 return reading.ok ? reading.script : `refused ${reading.character}`;
               }),
@@ -1189,7 +1189,7 @@ describe("saidOf", () => {
             ),
             (passage) =>
               saidOf(passage).parts.map((part) => {
-                const reading = read(part.spoken);
+                const reading = read(part.spoken, part.document);
 
                 return reading.ok ? reading.script : `refused ${reading.character}`;
               }),
@@ -1461,7 +1461,7 @@ describe("saidOf", () => {
             ),
             (passage) =>
               saidOf(passage).parts.map((part) => {
-                const reading = read(part.spoken);
+                const reading = read(part.spoken, part.document);
 
                 return reading.ok ? reading.script : `refused ${reading.character}`;
               }),
@@ -1699,7 +1699,7 @@ describe("saidOf", () => {
               ),
               (source) =>
                 saidOf(source)
-                  .parts.map((part) => read(part.spoken))
+                  .parts.map((part) => read(part.spoken, part.document))
                   .map((reading) => (reading.ok ? reading.script : "refused"))
                   .join(" | "),
             ),
@@ -2461,7 +2461,7 @@ describe("voiced", () => {
 
         const keys = said.sentences.map((sentence) => sentence.key);
         for (const sentence of said.sentences) {
-          const reading = read(sentence.spoken);
+          const reading = read(sentence.spoken, sentence.document);
           assert.isTrue(reading.ok && speechKey(reading.script) === sentence.key);
         }
         const [first, , last] = keys;
