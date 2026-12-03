@@ -1,0 +1,38 @@
+{
+  "name": "@qti-pie/specimen",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "imports": {
+    "#specimen/*": "./src/*"
+  },
+  "exports": {
+    "./floor": "./src/floor.ts",
+    "./open": "./src/open.ts",
+    "./specimen": "./src/specimen.ts"
+  },
+  "scripts": {
+    "typecheck": "toolchain-typecheck -p src/ui/tsconfig.json -p src/alpha/tsconfig.json -p tsconfig.json",
+    "test": "mkdir -p work/.vp-tmp && TMPDIR=\"$PWD/work/.vp-tmp\" node --disable-proto=delete --disable-sigusr1 --throw-deprecation --pending-deprecation --force-context-aware --no-global-search-paths --unhandled-rejections=strict \"$(node -p \"path.join(path.dirname(require.resolve('vitest/package.json')), 'vitest.mjs')\")\" run"
+  },
+  "dependencies": {
+    "@bjornpagen/testing": "workspace:*",
+    "@qti-pie/crust": "workspace:*",
+    "@qti-pie/plate": "workspace:*",
+    "@qti-pie/processing": "workspace:*",
+    "arkregex": "catalog:",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@bjornpagen/devtools": "workspace:*",
+    "@effect/vitest": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "linkedom": "catalog:",
+    "mathlive": "catalog:",
+    "playwright-core": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -1,0 +1,1818 @@
+/**
+ * The read-aloud QC level and the publish law (`#plate/speech/qc.ts`, `#plate/speech/voiced.ts`),
+ * held over synthetic items written apart from the code: a clean item, and one construct placed
+ * into it at a time and two at a time, every pair of a table of constructs, each with the laws QTI
+ * 3.0.1 and this profile say it breaks, transcribed here as the oracle:
+ *
+ * - Implementation guide 5.2.1: every text and alternative text is said by default;
+ * - 5.2.1.9: `data-qti-suppress-tts` `computer-read-aloud` and `all` silence, `screen-reader` does
+ *   not; any other value is outside the shared vocabulary; `aria-hidden` agrees with it;
+ * - 5.2.1.8: the stated reading is `data-ssml` `{"sub":{"alias":…}}`, its alias words;
+ * - XML 1.0 2.12: `xml:lang` reaches all content of its element;
+ * - The profile's dialect list (CONTRACT 24): catalog cards for speech, SSML elements, other
+ *   `data-ssml` operations, `data-tts-*`, `data-audio-*`, `delivery-mode`, `tts-audio` ids.
+ *
+ * Every item here is invented; none is any program's content.
+ *
+ * @module
+ */
+import { assertThat, setOf } from "@bjornpagen/testing/matcher";
+import { assert, describe, it } from "@effect/vitest";
+import { regex } from "arkregex";
+import { Effect } from "effect";
+import { readSource } from "#plate/document/read.ts";
+import type { SourceDocument } from "#plate/document/source.ts";
+import { speechKey } from "#plate/speech/key.ts";
+import type { SpeechKey } from "#plate/speech/key.ts";
+import vectors from "#plate/speech/key.vectors.json" with { type: "json" };
+import { manifestRefusals, qcOf } from "#plate/speech/qc.ts";
+import type { Refusal } from "#plate/speech/qc.ts";
+import { read } from "#plate/speech/read.ts";
+import { isPlaceholder, saidOf } from "#plate/speech/said.ts";
+import { saidSentences, speechRefusals, voiced } from "#plate/speech/voiced.ts";
+
+/**
+ * The root's `xml:lang` of an item in American English.
+ */
+const english = ' xml:lang="en-US"';
+
+/**
+ * The UTF-8 encoder of the items' text.
+ */
+const utf8 = new TextEncoder();
+
+/**
+ * An item of QTI 3.0.1 around a body, its root's `xml:lang` as given.
+ *
+ * @param body The item body's content.
+ * @param lang The root's `xml:lang` attribute, written whole, or "" for none.
+ * @param catalog A `qti-catalog-info` after the body, or "" for none.
+ * @returns The item's XML.
+ */
+const itemOf = (body: string, lang: string, catalog: string): string =>
+  `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="a" title="A" adaptive="false" time-dependent="false"${lang}>` +
+  '<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>' +
+  `<qti-item-body>${body}</qti-item-body>${catalog}</qti-assessment-item>`;
+
+/**
+ * Read an item's XML into plate's source view.
+ *
+ * @param xml The item's XML.
+ * @returns Its source.
+ */
+const sourceOf = (xml: string): Effect.Effect<SourceDocument> =>
+  Effect.orDie(readSource("item.xml", utf8.encode(xml)));
+
+/**
+ * The laws a document's refusals name, each once, in no order.
+ *
+ * @param refusals The refusals.
+ * @returns The laws.
+ */
+const lawsOf = (refusals: readonly Refusal[]): readonly string[] => [
+  ...new Set(refusals.map((refusal) => refusal.law)),
+];
+
+/**
+ * A construct a body may hold, and the laws it breaks by the specification and the profile.
+ */
+interface Construct {
+  readonly laws: readonly Refusal["law"][];
+  readonly markup: string;
+  readonly name: string;
+}
+
+/**
+ * The constructs, each placed alone as a block of a clean body.
+ */
+const constructs: readonly Construct[] = [
+  { laws: [], markup: "<p>Read the question.</p>", name: "a paragraph" },
+  {
+    laws: [],
+    markup: '<p data-qti-suppress-tts="computer-read-aloud">12 + 7</p>',
+    name: "a paragraph silenced for the computer, whose digits no reading needs",
+  },
+  {
+    laws: [],
+    markup: '<p data-qti-suppress-tts="all">Pay ¤ now</p>',
+    name: "a paragraph silenced for all",
+  },
+  {
+    laws: ["sayable"],
+    markup: '<p data-qti-suppress-tts="screen-reader">Pay ¤ now</p>',
+    name: "a paragraph silenced for a screen reader alone, which the computer still reads",
+  },
+  {
+    laws: ["silence"],
+    markup: '<p data-qti-suppress-tts="true">Look.</p>',
+    name: "a suppress value outside the shared vocabulary",
+  },
+  {
+    laws: ["silence"],
+    markup: '<p aria-hidden="true">Hidden words.</p>',
+    name: "aria-hidden on said text",
+  },
+  {
+    laws: [],
+    markup: '<p aria-hidden="true" data-qti-suppress-tts="all">Hidden words.</p>',
+    name: "aria-hidden where the content is suppressed",
+  },
+  {
+    laws: ["english"],
+    markup: '<p xml:lang="es">Lee la pregunta.</p>',
+    name: "a said paragraph in Spanish",
+  },
+  {
+    laws: ["english"],
+    markup: '<p>Say <span xml:lang="fr">bonjour</span> now.</p>',
+    name: "said text inside a part in French",
+  },
+  {
+    laws: [],
+    markup: '<p xml:lang="es" data-qti-suppress-tts="computer-read-aloud">Lee la pregunta.</p>',
+    name: "a silenced paragraph in Spanish",
+  },
+  {
+    laws: [],
+    markup: '<p>Find <span data-ssml=\'{"sub":{"alias":"the missing word"}}\'>12 + __</span>.</p>',
+    name: "a stated reading in words",
+  },
+  {
+    laws: ["stated"],
+    markup: '<p>Find <span data-ssml=\'{"sub":{"alias":"12 plus"}}\'>12 +</span>.</p>',
+    name: "a stated reading whose alias is not words",
+  },
+  {
+    laws: ["dialect"],
+    markup: '<p>Wait <span data-ssml=\'{"break":{"time":"2s"}}\'></span> now.</p>',
+    name: "an SSML break",
+  },
+  {
+    laws: ["dialect"],
+    markup: '<p data-tts-text-hash="00">Read the question.</p>',
+    name: "a data-tts attribute",
+  },
+  {
+    laws: ["dialect"],
+    markup: '<p data-audio-url="https://example.com/a.mp3">Read the question.</p>',
+    name: "a data-audio attribute",
+  },
+  {
+    laws: ["dialect"],
+    markup: '<p id="tts-audio-title-0">Read the question.</p>',
+    name: "a tts-audio id",
+  },
+  {
+    laws: ["silence"],
+    markup: '<p>Look <span aria-hidden="true">over here</span> now.</p>',
+    name: "aria-hidden on said text inside a run",
+  },
+  {
+    laws: [],
+    markup: '<p>Add <span data-qti-suppress-tts="computer-read-aloud">12 ¤ 7</span> now.</p>',
+    name: "a silenced span inside a run, whose characters no reading needs",
+  },
+  {
+    laws: ["silence"],
+    markup: '<div aria-hidden="true"><p>Hidden words.</p></div>',
+    name: "aria-hidden on a block that holds said parts",
+  },
+  {
+    laws: [],
+    markup: '<p data-ssml=\'{"sub":{"alias":"the letter x squared"}}\'>x2</p>',
+    name: "a stated reading on a paragraph, whose digits no reading needs",
+  },
+  {
+    laws: [],
+    markup:
+      '<p>See <img src="a.png" alt="x2" data-ssml=\'{"sub":{"alias":"a red ball"}}\'/> here.</p>',
+    name: "a stated reading on an image",
+  },
+  {
+    laws: ["sayable"],
+    markup: '<p aria-label="Other words">Read the question.</p>',
+    name: "an aria-label beside said content",
+  },
+  {
+    laws: ["sayable"],
+    markup: '<p>Read <span title="a tip">this</span> now.</p>',
+    name: "a title inside a said part",
+  },
+  {
+    laws: [],
+    markup: '<p>A picture: <img src="a.png" alt="a red ball"/></p>',
+    name: "an image with alternative text, said",
+  },
+  {
+    laws: [],
+    markup: '<p>Look. <img src="a.png" alt=""/></p>',
+    name: "a decorative image",
+  },
+  {
+    laws: ["sayable"],
+    markup: '<p>Solve <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi></math> now.</p>',
+    name: "MathML with no alttext in a said part",
+  },
+  {
+    laws: [],
+    markup:
+      '<p>Solve <math xmlns="http://www.w3.org/1998/Math/MathML" alttext="the letter x"><mi>x</mi></math> now.</p>',
+    name: "MathML with alttext",
+  },
+  {
+    laws: [],
+    markup: '<p>Type the word: <qti-text-entry-interaction response-identifier="RESPONSE"/></p>',
+    name: "an inline answer box, said as the blank",
+  },
+  {
+    laws: [],
+    markup:
+      '<qti-feedback-block outcome-identifier="FEEDBACK" identifier="right" show-hide="show"><p>Well done.</p></qti-feedback-block>',
+    name: "feedback, said as every part is",
+  },
+  {
+    laws: ["silence"],
+    markup:
+      '<qti-feedback-block outcome-identifier="FEEDBACK" identifier="right" show-hide="show"><p data-qti-suppress-tts="computer-read-aloud">Well done.</p></qti-feedback-block>',
+    name: "a silence inside feedback, a silence by kind",
+  },
+  {
+    laws: ["sayable"],
+    markup:
+      '<qti-hotspot-interaction response-identifier="RESPONSE" max-choices="1"><img src="m.png" alt="a map of the town"/>' +
+      '<qti-hotspot-choice identifier="H" shape="circle" coords="1,1,1" hotspot-label="the port" aria-label="the harbour"/>' +
+      "</qti-hotspot-interaction>",
+    name: "a hotspot with both a hotspot-label and an aria-label",
+  },
+  {
+    laws: ["silence"],
+    markup:
+      '<p>Pick <qti-text-entry-interaction response-identifier="RESPONSE" aria-hidden="true"/> now.</p>',
+    name: "aria-hidden on an answer box",
+  },
+  {
+    laws: ["sayable"],
+    markup: "<p>The cat<sup>1</sup> sat.</p>",
+    name: "a footnote's number raised after a word",
+  },
+  {
+    laws: [],
+    markup: "<p>The 1<sup>st</sup> one.</p>",
+    name: "an ordinal's suffix raised",
+  },
+  {
+    laws: [],
+    markup: "<p>Find x<sup>2</sup> now.</p>",
+    name: "a power of a letter standing alone",
+  },
+  {
+    laws: ["stated"],
+    markup:
+      '<qti-choice-interaction response-identifier="RESPONSE" max-choices="1" data-ssml=\'{"sub":{"alias":"pick one"}}\'><qti-simple-choice identifier="A">A cat</qti-simple-choice></qti-choice-interaction>',
+    name: "a stated reading over an interaction, which would hide its choices",
+  },
+  {
+    laws: ["sayable"],
+    markup:
+      '<p>Solve <math xmlns="http://www.w3.org/1998/Math/MathML" alttext="the letter x" aria-label="ex"><mi>x</mi></math> now.</p>',
+    name: "an aria-label on MathML",
+  },
+  {
+    laws: ["sayable"],
+    markup:
+      '<p>Find <span aria-label="this" data-ssml=\'{"sub":{"alias":"the word"}}\'>word</span>.</p>',
+    name: "an aria-label on a stated reading",
+  },
+  {
+    laws: ["dialect"],
+    markup: '<p data-speech="00">Read the question.</p>',
+    name: "a delivery's speech mark written into content",
+  },
+  {
+    laws: ["sayable"],
+    markup:
+      '<p>You <qti-feedback-inline outcome-identifier="F" identifier="x" show-hide="show">did well</qti-feedback-inline> today.</p>',
+    name: "an inline feedback inside a sentence",
+  },
+  {
+    laws: ["sayable"],
+    markup:
+      '<p>Your answer is <qti-feedback-inline outcome-identifier="F" identifier="x" show-hide="show">correct</qti-feedback-inline>.</p>',
+    name: "an inline feedback before its sentence's end",
+  },
+  {
+    laws: ["sayable", "stated"],
+    markup:
+      '<p><span data-ssml=\'{"sub":{"alias":"good"}}\'>You got it <qti-feedback-inline outcome-identifier="F" identifier="x" show-hide="show">right</qti-feedback-inline></span>.</p>',
+    name: "a stated reading over feedback",
+  },
+  {
+    laws: [],
+    markup:
+      '<p><span data-ssml=\'{"sub":{"alias":"type it here"}}\'><span>Type <qti-text-entry-interaction response-identifier="RESPONSE"/></span></span> now.</p>',
+    name: "a stated reading over a nested answer box, which says its blank",
+  },
+  {
+    laws: [],
+    markup: "<p>Find (x + 1)<sup>2</sup> now.</p>",
+    name: "a power of a group",
+  },
+  {
+    laws: [],
+    markup: "<p>It is 3 × 10<sup>−3</sup> meters.</p>",
+    name: "a negative power of ten",
+  },
+  {
+    laws: ["stated"],
+    markup:
+      '<p>Type <qti-text-entry-interaction response-identifier="RESPONSE" data-ssml=\'{"sub":{"alias":"your answer"}}\'/> now.</p>',
+    name: "a stated reading on an answer box itself",
+  },
+  {
+    laws: [],
+    markup:
+      '<p>Well done. <qti-feedback-inline outcome-identifier="F" identifier="x" show-hide="show">You got it.</qti-feedback-inline></p>',
+    name: "an inline feedback after a finished sentence",
+  },
+  {
+    laws: [],
+    markup:
+      '<p><qti-feedback-inline outcome-identifier="F" identifier="x" show-hide="show">You got it.</qti-feedback-inline></p>',
+    name: "an inline feedback that is its paragraph",
+  },
+  {
+    laws: ["sayable"],
+    markup:
+      '<qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-simple-choice identifier="A">Red <qti-feedback-inline outcome-identifier="F" identifier="x" show-hide="show">yes</qti-feedback-inline> apple</qti-simple-choice></qti-choice-interaction>',
+    name: "words after an inline feedback in a choice",
+  },
+  {
+    laws: ["sayable"],
+    markup:
+      '<p>It is <qti-template-inline template-identifier="T" identifier="no" show-hide="hide">not</qti-template-inline> seven.</p>',
+    name: "a hidden-or-shown template inline inside a sentence",
+  },
+  {
+    laws: [],
+    markup: "<p>Find x<sup>2</sup>y<sup>3</sup> now.</p>",
+    name: "two powers in a row",
+  },
+  {
+    laws: ["sayable"],
+    markup: "<p>See (note)<sup>1</sup> below.</p>",
+    name: "a footnote's number after a group of words",
+  },
+  {
+    laws: ["sayable"],
+    markup:
+      '<p>Your answer is <qti-feedback-inline outcome-identifier="F" identifier="x" show-hide="show">correct.</qti-feedback-inline></p>',
+    name: "an inline feedback that ends a sentence begun before it",
+  },
+  {
+    laws: ["stated"],
+    markup:
+      '<p><span data-ssml=\'{"sub":{"alias":"pick one"}}\'><span><span>Pick <qti-inline-choice-interaction response-identifier="RESPONSE"><qti-inline-choice identifier="a">red</qti-inline-choice></qti-inline-choice-interaction></span></span></span> now.</p>',
+    name: "a stated reading over a nested Inline Choice, whose options are words",
+  },
+  {
+    laws: ["english"],
+    markup:
+      '<p>Solve <math xmlns="http://www.w3.org/1998/Math/MathML" alttext="pick blank"><mspace xref="pick"/></math></p>' +
+      '<p><qti-inline-choice-interaction response-identifier="RESPONSE" id="pick"><qti-inline-choice identifier="a" xml:lang="fr">bleu</qti-inline-choice></qti-inline-choice-interaction></p>',
+    name: "an Inline Choice a formula draws, whose options are still said and judged",
+  },
+  {
+    laws: [],
+    markup: "<p>Find (x<sup>2</sup>)<sup>3</sup>, (2x)<sup>2</sup> and (3a)<sup>2</sup>.</p>",
+    name: "powers of groups holding a variable",
+  },
+  {
+    laws: ["sayable"],
+    markup: "<p>It was (1999)<sup>1</sup> then.</p>",
+    name: "a footnote after a group of a number alone",
+  },
+  {
+    laws: ["sayable"],
+    markup: "<p>It was (well-known)<sup>1</sup> then.</p>",
+    name: "a footnote after a group of a word",
+  },
+  {
+    laws: [],
+    markup:
+      '<qti-portable-custom-interaction response-identifier="RESPONSE" custom-interaction-type-identifier="urn:example:entry" module="entry" aria-label="five sixths minus two sixths equals blank">' +
+      '<qti-interaction-modules><qti-interaction-module id="entry" primary-path="entry.js"/></qti-interaction-modules>' +
+      "<qti-interaction-markup><div>Pay ¤ now</div></qti-interaction-markup></qti-portable-custom-interaction>",
+    name: "a Portable Custom Interaction said by its aria-label, its markup not said apart",
+  },
+  {
+    laws: ["sayable"],
+    markup:
+      '<qti-portable-custom-interaction response-identifier="RESPONSE" custom-interaction-type-identifier="urn:example:entry" module="entry" aria-label="Place seven on the line.">' +
+      "<qti-prompt>Pay ¤ now</qti-prompt>" +
+      '<qti-interaction-modules><qti-interaction-module id="entry" primary-path="entry.js"/></qti-interaction-modules>' +
+      "<qti-interaction-markup><div>Draw</div></qti-interaction-markup></qti-portable-custom-interaction>",
+    name: "a labelled Portable Custom Interaction's prompt, said and judged as every prompt",
+  },
+  {
+    laws: ["stated"],
+    markup:
+      '<qti-portable-custom-interaction response-identifier="RESPONSE" custom-interaction-type-identifier="urn:example:entry" module="entry" data-ssml=\'{"sub":{"alias":"five sixths"}}\'>' +
+      '<qti-interaction-modules><qti-interaction-module id="entry" primary-path="entry.js"/></qti-interaction-modules>' +
+      "<qti-interaction-markup><div>Pay ¤ now</div></qti-interaction-markup></qti-portable-custom-interaction>",
+    name: "a data-ssml on a Portable Custom Interaction, no characteristic of it",
+  },
+  {
+    laws: [],
+    markup: "<p>Find (0.5)<sup>2</sup> now.</p>",
+    name: "a power of a decimal in a group",
+  },
+  {
+    laws: [],
+    markup:
+      '<p>Listen. <audio src="a.webm">Pay ¤ now</audio></p><video src="v.webm"><p>Pay ¤ now</p></video><p>See <object data="d.html" type="text/html">Pay ¤ now</object> here.</p>' +
+      '<qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-simple-choice identifier="A">A song <audio src="s.webm">Pay ¤ now</audio></qti-simple-choice></qti-choice-interaction>',
+    name: "fallback content of media and objects, never shown where they play",
+  },
+  {
+    laws: ["sayable"],
+    markup:
+      '<video src="v.webm" aria-label="a clip"></video><p>Read <audio src="a.webm" title="song"></audio> it.</p>',
+    name: "a second text on media",
+  },
+  {
+    laws: ["sayable"],
+    markup: '<p>See <object data="chart.svg">A bar chart.</object></p>',
+    name: "an object of no type holding text",
+  },
+  {
+    laws: [],
+    markup:
+      '<p>See <object data="chart.svg" type="image/svg+xml">A bar chart of rainfall.</object></p>',
+    name: "an image object, said by its text",
+  },
+  {
+    laws: [],
+    markup: '<p>See <object data="a.png" type="Image/PNG">a red ball</object>.</p>',
+    name: "an image object whose type is written in capitals",
+  },
+  {
+    laws: ["sayable"],
+    markup: '<p>See <img src="a.png" alt="Image"/> here.</p>',
+    name: "a placeholder alt (WCAG F30)",
+  },
+  {
+    laws: ["sayable"],
+    markup: '<p>See <img src="c.png" alt="chart.jpg"/> here.</p>',
+    name: "a file name for an alt (WCAG F30)",
+  },
+  {
+    laws: ["sayable"],
+    markup: '<p>See <img src="d.png" alt="[image]"/> here.</p>',
+    name: "a bracketed placeholder alt (WCAG F30)",
+  },
+  {
+    laws: ["sayable"],
+    markup: '<p>See <object data="f.png" type="image/png">image</object> here.</p>',
+    name: "an image object whose text is a placeholder (WCAG F30)",
+  },
+  {
+    laws: ["sayable"],
+    markup: '<p>See <iframe src="page.html"></iframe> here.</p>',
+    name: "an iframe, whose page no reading holds",
+  },
+  {
+    laws: [],
+    markup:
+      '<p>See <img src="a.png" alt="a figure skater on ice"/>, <img src="7.png" alt="7"/>, <img src="y.png" alt="2001"/> and <img src="q.png" alt="3/4"/> here.</p>',
+    name: "real text alternatives: one holding a placeholder word, numerals",
+  },
+  {
+    laws: ["english"],
+    markup: '<p xml:lang="eng">Read the question.</p>',
+    name: "a three-letter language tag that is not en",
+  },
+  {
+    laws: [],
+    markup: '<p>Say <span xml:lang="en-GB">colour</span> now.</p>',
+    name: "said text inside a part in British English",
+  },
+  {
+    laws: ["silence"],
+    markup: '<p data-qti-suppress-tts="none">Look.</p>',
+    name: "a suppress value none",
+  },
+  {
+    laws: [],
+    markup: '<p data-qti-suppress-tts=" all ">Pay ¤ now</p>',
+    name: "a suppress value written with spaces around it",
+  },
+  {
+    laws: ["dialect"],
+    markup: '<p data-ssml=\'{"sub":{"alias":"the word"},"say":"x"}\'>word</p>',
+    name: "a data-ssml with a member beside sub",
+  },
+  {
+    laws: [],
+    markup:
+      '<p>Find <span data-ssml=\'{"sub":{"alias":"the\\tmissing word"}}\'>12 + __</span>.</p>',
+    name: "an alias holding a tab, said with a space as every whitespace is",
+  },
+  {
+    laws: ["dialect"],
+    markup: '<p delivery-mode="audio">Read the question.</p>',
+    name: "a delivery-mode attribute",
+  },
+  {
+    laws: ["dialect"],
+    markup: '<p data-reading-type="Computer-Read-Aloud">Read the question.</p>',
+    name: "a reading type entry for the computer's read-aloud, any case",
+  },
+  {
+    laws: ["dialect"],
+    markup: '<p id="TTS-AUDIO-1">Read the question.</p>',
+    name: "a tts-audio id in capitals",
+  },
+  {
+    laws: ["dialect"],
+    markup: '<p>Read the question. <img src="media/tts-audio-title-0.png" alt=""/></p>',
+    name: "a tts-audio file named by an image",
+  },
+  {
+    laws: ["sayable"],
+    markup: '<p>Your score is <qti-printed-variable identifier="SCORE"/>.</p>',
+    name: "a printed variable in a said part",
+  },
+  {
+    laws: [],
+    markup: "<p>The area is 5<sup>2</sup> square feet.</p>",
+    name: "a superscript of digits, said as a power",
+  },
+  {
+    laws: ["sayable"],
+    markup: "<p>Find x<sup>n</sup>.</p>",
+    name: "a superscript of a letter",
+  },
+  {
+    laws: ["sayable"],
+    markup: "<p>Water is H<sub>2</sub>O.</p>",
+    name: "a subscript",
+  },
+  {
+    laws: [],
+    markup: '<qti-rubric-block view="proctor"><p>Pay ¤ now</p></qti-rubric-block>',
+    name: "a rubric block for the proctor, never shown to the candidate",
+  },
+  {
+    laws: ["sayable"],
+    markup: '<qti-rubric-block view="candidate"><p>Pay ¤ now</p></qti-rubric-block>',
+    name: "a rubric block the candidate sees",
+  },
+  {
+    laws: ["english"],
+    markup:
+      '<qti-hotspot-interaction response-identifier="RESPONSE" max-choices="1"><img src="m.png" alt="a map of the town"/>' +
+      '<qti-hotspot-choice identifier="H" shape="circle" coords="1,1,1" xml:lang="es" hotspot-label="el puerto"/>' +
+      "</qti-hotspot-interaction>",
+    name: "a hotspot labelled in Spanish",
+  },
+];
+
+describe("qcOf", () => {
+  it.effect("passes a clean item and says its paragraph", () =>
+    Effect.gen(function* clean() {
+      const source = yield* sourceOf(itemOf("<p>Read the question.</p>", english, ""));
+
+      assert.deepStrictEqual(qcOf(source), []);
+      assert.deepStrictEqual(
+        saidOf(source).parts.map((part) => part.text),
+        ["Read the question."],
+      );
+    }),
+  );
+
+  it.effect(
+    `refuses exactly the laws each construct breaks, beside a said stem, alone and in every pair of ${String(constructs.length)} constructs`,
+    () =>
+      Effect.gen(function* pairs() {
+        for (const [i, first] of constructs.entries()) {
+          for (const second of constructs.slice(i)) {
+            const source = yield* sourceOf(
+              itemOf(`<p>Read the question.</p>${first.markup}${second.markup}`, english, ""),
+            );
+            const expected = [...new Set([...first.laws, ...second.laws])];
+
+            assertThat(
+              lawsOf(qcOf(source)),
+              setOf<string>(expected),
+              `${first.name} + ${second.name}`,
+            );
+          }
+        }
+      }),
+  );
+
+  it.effect("refuses an item no xml:lang reaches, and one whose root is not English", () =>
+    Effect.gen(function* language() {
+      assertThat(
+        lawsOf(qcOf(yield* sourceOf(itemOf("<p>Read the question.</p>", "", "")))),
+        setOf<string>(["english"]),
+      );
+      assertThat(
+        lawsOf(qcOf(yield* sourceOf(itemOf("<p>Read the question.</p>", ' xml:lang="de"', "")))),
+        setOf<string>(["english"]),
+      );
+      assert.deepStrictEqual(
+        qcOf(yield* sourceOf(itemOf("<p>Read the question.</p>", ' xml:lang="EN-gb"', ""))),
+        [],
+      );
+    }),
+  );
+
+  it.effect("refuses a catalog card for speech and an SSML element", () =>
+    Effect.gen(function* dialect() {
+      const card =
+        '<qti-catalog-info><qti-catalog id="c"><qti-card support="spoken"><qti-html-content>Read.</qti-html-content></qti-card></qti-catalog></qti-catalog-info>';
+      assertThat(
+        lawsOf(qcOf(yield* sourceOf(itemOf("<p>Read the question.</p>", english, card)))),
+        setOf<string>(["dialect"]),
+      );
+
+      const ssml =
+        '<p xmlns:ssml="http://www.w3.org/2001/10/synthesis">Read the <ssml:sub alias="word">word</ssml:sub> aloud.</p>';
+      assertThat(
+        lawsOf(qcOf(yield* sourceOf(itemOf(ssml, english, "")))),
+        setOf<string>(["dialect"]),
+      );
+    }),
+  );
+
+  it.effect("names a PLS lexicon and a tts-audio resource in a manifest", () =>
+    Effect.gen(function* manifest() {
+      const xml =
+        '<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="m"><resources>' +
+        '<resource identifier="item" type="imsqti_item_xmlv3p0" href="item.xml"/>' +
+        '<resource identifier="lexicon" type="PLS" href="words.pls"/>' +
+        '<resource identifier="sound" type="webcontent" href="a.mp3"><file href="TTS-AUDIO/a.mp3"/></resource>' +
+        "</resources></manifest>";
+      const source = yield* Effect.orDie(readSource("imsmanifest.xml", utf8.encode(xml)));
+
+      assert.strictEqual(manifestRefusals(source).length, 2);
+    }),
+  );
+});
+
+/**
+ * A formula of slots naming the box `box`, said "three plus blank" or by its `alttext` as given.
+ *
+ * @param count How many slots name the box.
+ * @param around What stands around the slots inside the formula, the slots at its `$`.
+ * @returns The formula's markup.
+ */
+const slotFormula = (count: number, around: string): string =>
+  `<math xmlns="http://www.w3.org/1998/Math/MathML" alttext="three plus blank"><mn>3</mn><mo>+</mo>${around.replace("$", '<mspace xref="box"/>'.repeat(count))}</math>`;
+
+/**
+ * Where a formula that draws the box stands, apart from the box's paragraph: what the body or the
+ * modal feedback holds there, how many such formulas, what the document says of them, and whether
+ * the page's slot rule reads them in the body's run (`body`), only while an attempt's values show
+ * them (`conditional`), or never (`outside`, a modal feedback's run plans no slot).
+ */
+interface ProbeStand {
+  readonly body: (count: number) => string;
+  readonly copies: number;
+  readonly modal: (count: number) => string;
+  readonly name: string;
+  readonly said: readonly string[];
+  readonly where: "body" | "conditional" | "outside";
+}
+
+/**
+ * The places a formula naming the box stands in, RED's probes among them: a paragraph, two
+ * paragraphs, a silenced paragraph, a silenced `mrow` inside the formula, a stated reading, a
+ * choice, an inline feedback, a template block, and a modal feedback.
+ */
+const probeStands: readonly ProbeStand[] = [
+  ...[
+    { around: "$", name: "a paragraph", said: ["Find three plus blank"], silence: "" },
+    {
+      around: "$",
+      name: "a silenced paragraph",
+      said: [],
+      silence: ' data-qti-suppress-tts="all"',
+    },
+    {
+      around: '<mrow data-qti-suppress-tts="all">$</mrow>',
+      name: "a silenced mrow",
+      said: ["Find three plus blank"],
+      silence: "",
+    },
+  ].map(({ around, name, said, silence }): ProbeStand => ({
+    body: (count) => `<p${silence}>Find ${slotFormula(count, around)}</p>`,
+    copies: 1,
+    modal: () => "",
+    name,
+    said,
+    where: "body",
+  })),
+  {
+    body: (count) => `<p>Find ${slotFormula(count, "$")}</p><p>Then ${slotFormula(count, "$")}</p>`,
+    copies: 2,
+    modal: () => "",
+    name: "two paragraphs",
+    said: ["Find three plus blank", "Then three plus blank"],
+    where: "body",
+  },
+  {
+    body: (count) =>
+      `<p>Read <span data-ssml='{"sub":{"alias":"the sum"}}'>${slotFormula(count, "$")}</span> now.</p>`,
+    copies: 1,
+    modal: () => "",
+    name: "a stated reading",
+    said: ["Read the sum now."],
+    where: "body",
+  },
+  {
+    body: (count) =>
+      `<qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-simple-choice identifier="a">${slotFormula(count, "$")}</qti-simple-choice></qti-choice-interaction>`,
+    copies: 1,
+    modal: () => "",
+    name: "a choice",
+    said: ["three plus blank"],
+    where: "body",
+  },
+  {
+    body: (count) =>
+      `<p>Done. <qti-feedback-inline outcome-identifier="F" identifier="x" show-hide="show">See ${slotFormula(count, "$")}</qti-feedback-inline></p>`,
+    copies: 1,
+    modal: () => "",
+    name: "an inline feedback",
+    said: ["Done.", "See three plus blank"],
+    where: "conditional",
+  },
+  {
+    body: (count) =>
+      `<qti-template-block template-identifier="T" identifier="x" show-hide="show"><p>See ${slotFormula(count, "$")}</p></qti-template-block>`,
+    copies: 1,
+    modal: () => "",
+    name: "a template block",
+    said: ["See three plus blank"],
+    where: "conditional",
+  },
+  {
+    body: () => "",
+    copies: 1,
+    modal: (count) =>
+      `<qti-modal-feedback outcome-identifier="F" identifier="x" show-hide="show"><p>See ${slotFormula(count, "$")}</p></qti-modal-feedback>`,
+    name: "a modal feedback",
+    said: ["See three plus blank"],
+    where: "outside",
+  },
+];
+
+/**
+ * A drawn box's own marks, and the laws each breaks: none, and `aria-hidden="true"`, which hides
+ * from assistive technology the box its formula says (the Silence law).
+ */
+const drawnBoxMarks: readonly { readonly attributes: string; readonly laws: readonly string[] }[] =
+  [
+    { attributes: "", laws: [] },
+    { attributes: ' aria-hidden="true"', laws: ["silence"] },
+  ];
+
+/**
+ * A formula's `alttext`, and how many blanks it says: a formula that draws more boxes than that
+ * says a box nowhere (`sayable`).
+ */
+const drawnAlts: readonly { readonly alt: string; readonly blanks: number }[] = [
+  { alt: "three plus blank plus blank", blanks: 2 },
+  { alt: "three plus blank", blanks: 1 },
+  { alt: "three plus", blanks: 0 },
+];
+
+/**
+ * The elements a sentence with a formula stands in, each holding a control of its own: a
+ * paragraph, a list item, a division.
+ */
+const sentenceHolders: readonly { readonly markup: (sentence: string) => string }[] = [
+  { markup: (sentence) => `<p>${sentence}</p>` },
+  { markup: (sentence) => `<ul><li>${sentence}</li></ul>` },
+  { markup: (sentence) => `<div>${sentence}</div>` },
+];
+
+/**
+ * How many slots each probe's formula holds for the box: one, which draws it, and two, which keep
+ * it where it stands.
+ */
+const probeSlotCounts: readonly number[] = [1, 2];
+
+describe("saidOf", () => {
+  it.effect(
+    "speaks a passage's paragraph numbers as a list's, written against their first words or set apart, and shows its text as written",
+    () =>
+      Effect.gen(function* passages() {
+        const numbers = Array.from({ length: 30 }, (_, k) => k + 1);
+        const shapes: readonly ((n: number) => string)[] = [
+          (n) => `${String(n)}Later we hiked far.`,
+          (n) => `${String(n)} A kite flew.`,
+          (n) => `${String(n)}I swam far.`,
+          (n) => `${String(n)}I’ll go on.`,
+          (n) => `${String(n)}“Look,” we said.`,
+          (n) => `${String(n)}It fizzed.`,
+          (n) => `${String(n)}That’s the end.`,
+          (n) => `We paid. ${String(n)}Later we hiked far.`,
+        ];
+        const listed = (shown: string): string =>
+          shown.replace(regex("(?<=^|\\.\\s)([0-9]+) ?", "u"), "$1. ");
+        const said = yield* Effect.forEach(shapes, (shape) =>
+          Effect.map(
+            sourceOf(itemOf(numbers.map((n) => `<p>${shape(n)}</p>`).join(""), english, "")),
+            (source) => saidOf(source).parts.map((part) => [part.text, part.spoken]),
+          ),
+        );
+
+        assert.deepStrictEqual(
+          said,
+          shapes.map((shape) => numbers.map((n) => [shape(n), listed(shape(n))])),
+        );
+      }),
+  );
+
+  it.effect("speaks a poem's line numbers, every fifth, as a list's", () =>
+    Effect.gen(function* poem() {
+      const lines = Array.from({ length: 30 }, (_, k) => 5 * (k + 1));
+      const source = yield* sourceOf(
+        itemOf(lines.map((n) => `<p>${String(n)} I sang on.</p>`).join(""), english, ""),
+      );
+
+      assert.deepStrictEqual(
+        saidOf(source).parts.map((part) => part.spoken),
+        lines.map((n) => `${String(n)}. I sang on.`),
+      );
+    }),
+  );
+
+  it.effect(
+    "speaks a run-on verse line's number as a list's, a number after a line that ends its sentence or in a list whose capitals stand a space from their counts as a count, and keeps a verse line that ends in the article \"a\" refused, as main does",
+    () =>
+      Effect.gen(function* verse() {
+        const line = (text: string): string =>
+          `<p style="margin-top: 0; margin-bottom: 0">${text}</p>`;
+        const spoken = (body: string) =>
+          Effect.map(
+            Effect.orDie(
+              readSource(
+                "stimulus.xml",
+                utf8.encode(
+                  '<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="s" title="S" xml:lang="en-US">' +
+                    `<qti-stimulus-body>${body}</qti-stimulus-body></qti-assessment-stimulus>`,
+                ),
+              ),
+            ),
+            (passage) =>
+              saidOf(passage).parts.map((part) => {
+                const reading = read(part.spoken);
+
+                return reading.ok ? reading.script : `refused ${reading.character}`;
+              }),
+          );
+        const stanza = [
+          line("5 &#160; &#160; The path bends,"),
+          line("&#160; &#160; We climb a"),
+          line("&#160; &#160; tall"),
+          line("10 &#160; &#160;hill and rest,"),
+          line("&#160; &#160; Then we sing a"),
+          line("&#160; &#160; song we know"),
+          line("15 &#160; &#160;and go home."),
+          line("&#160; &#160; We draw a"),
+          "<p><br/></p>",
+          line("bird in flight."),
+          '<p><span class="line-number" data-qti-suppress-tts="computer-read-aloud">20</span>We see a</p>',
+          "<p>cool pond.</p>",
+        ].join("");
+
+        assert.deepStrictEqual(yield* spoken(stanza), [
+          "Five. The path bends.",
+          "refused a",
+          "Tall.",
+          "Ten. Hill and rest.",
+          "refused a",
+          "Song we know.",
+          "Fifteen. And go home.",
+          "refused a",
+          "Bird in flight.",
+          "refused a",
+          "Cool pond.",
+        ]);
+        assert.deepStrictEqual(
+          yield* spoken(
+            [
+              line("5 Students ran."),
+              line("10 &#160;students walked."),
+              line("15 Students biked."),
+            ].join(""),
+          ),
+          ["Five. Students ran.", "Ten students walked.", "Fifteen. Students biked."],
+        );
+        const bare = ["5 Students ran", "10 &#160;students walked", "15 Students biked"];
+        const lists = [
+          bare.map(line),
+          ["5 Students ran,", "10 &#160;students walked,", "15 Students biked."].map(line),
+          ["5 Students ran:", "10 &#160;students walked;", "15 Students biked."].map(line),
+          ["<ul>", ...bare.map((count) => `<li>${count}</li>`), "</ul>"],
+        ];
+        assert.deepStrictEqual(
+          yield* Effect.forEach(lists, (list) => spoken(list.join(""))),
+          lists.map(() => [
+            "Five. Students ran.",
+            "Ten students walked.",
+            "Fifteen. Students biked.",
+          ]),
+        );
+      }),
+  );
+
+  it.effect(
+    "speaks no part for a passage's line drawn in underscores alone, and keeps an item's blank",
+    () =>
+      Effect.gen(function* rules() {
+        const passage = yield* Effect.orDie(
+          readSource(
+            "stimulus.xml",
+            utf8.encode(
+              '<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="s" title="S" xml:lang="en-US">' +
+                "<qti-stimulus-body><p>The fox ran.</p><p>________</p><p>The hen sat.</p></qti-stimulus-body>" +
+                "</qti-assessment-stimulus>",
+            ),
+          ),
+        );
+        const item = yield* sourceOf(itemOf("<p>The fox ran.</p><p>__</p>", english, ""));
+
+        assert.deepStrictEqual(
+          [passage, item].map((source) => saidOf(source).parts.map((part) => part.text)),
+          [
+            ["The fox ran.", "The hen sat."],
+            ["The fox ran.", "__"],
+          ],
+        );
+      }),
+  );
+
+  it.effect(
+    "speaks every other number as shown: decimals, units in choices and cells, equations, units' names, and two glued counts",
+    () =>
+      Effect.gen(function* nearMisses() {
+        const numbers = Array.from({ length: 12 }, (_, k) => k + 1);
+        const paragraphs = (shape: (n: number) => string): string =>
+          numbers.map((n) => `<p>${shape(n)}</p>`).join("");
+        const choices = (unit: string): string => {
+          const listed = numbers
+            .map(
+              (n) =>
+                `<qti-simple-choice identifier="C${String(n)}">${String(n)} ${unit}</qti-simple-choice>`,
+            )
+            .join("");
+
+          return `<qti-choice-interaction response-identifier="RESPONSE" max-choices="1">${listed}</qti-choice-interaction>`;
+        };
+        const bodies = [
+          paragraphs((n) => `It holds ${String(n)}.5 L now.`),
+          paragraphs((n) => `It weighs 9.${String(n)} N.`),
+          paragraphs((n) => `${String(n)}Kx + 3 = 5`),
+          paragraphs((n) => `${String(n)}Feet is the length.`),
+          paragraphs((n) => `${String(n)} Hours went by.`),
+          paragraphs((n) => `It is 4.${String(n)} Then we add.`),
+          ...["N", "A", "L", "J", "Hours", "Inches"].map(choices),
+          `<table><tr>${numbers.map((n) => `<td>${String(n)} A</td>`).join("")}</tr></table>`,
+          `<p>4Boys ran.</p><p>5Girls sat.</p>`,
+          `<p>5 A current flows.</p><p>6 A current flows.</p>`,
+        ];
+        const said = yield* Effect.forEach(bodies, (body) =>
+          Effect.map(sourceOf(itemOf(body, english, "")), (source) =>
+            saidOf(source).parts.filter((part) => part.spoken !== part.text),
+          ),
+        );
+
+        assert.deepStrictEqual(
+          said,
+          bodies.map(() => []),
+        );
+      }),
+  );
+
+  it.effect(
+    "says a prompt and each choice on its own, an image by its alt, and nothing silenced",
+    () =>
+      Effect.gen(function* parts() {
+        const source = yield* sourceOf(
+          itemOf(
+            '<qti-choice-interaction response-identifier="RESPONSE" max-choices="1">' +
+              "<qti-prompt>Pick the animal.</qti-prompt>" +
+              '<qti-simple-choice identifier="A"><p>A cat</p></qti-simple-choice>' +
+              '<qti-simple-choice identifier="B"><img src="b.png" alt="a dog"/></qti-simple-choice>' +
+              '<qti-simple-choice identifier="C" data-qti-suppress-tts="computer-read-aloud">7</qti-simple-choice>' +
+              "</qti-choice-interaction>",
+            english,
+            "",
+          ),
+        );
+        const said = saidOf(source).parts;
+
+        assert.deepStrictEqual(
+          said.map((part) => [part.text, part.identifier ?? "", part.lang ?? ""]),
+          [
+            ["Pick the animal.", "", "en-US"],
+            ["A cat", "A", "en-US"],
+            ["a dog", "B", "en-US"],
+          ],
+        );
+        assert.deepStrictEqual(
+          said.map((part) => part.path),
+          [
+            "qti-assessment-item/qti-item-body/qti-choice-interaction/qti-prompt",
+            "qti-assessment-item/qti-item-body/qti-choice-interaction/qti-simple-choice[1]",
+            "qti-assessment-item/qti-item-body/qti-choice-interaction/qti-simple-choice[2]",
+          ],
+        );
+      }),
+  );
+
+  it.effect(
+    "reads a choice's nested blocks apart, a stated reading in place, a hotspot by its aria-label",
+    () =>
+      Effect.gen(function* blocks() {
+        const source = yield* sourceOf(
+          itemOf(
+            '<qti-choice-interaction response-identifier="RESPONSE" max-choices="1">' +
+              '<qti-simple-choice identifier="A"><div><p>Cats</p><p>Dogs</p></div></qti-simple-choice>' +
+              '<qti-simple-choice identifier="B" data-ssml=\'{"sub":{"alias":"one half"}}\'>1/2</qti-simple-choice>' +
+              "</qti-choice-interaction>" +
+              '<qti-hotspot-interaction response-identifier="RESPONSE" max-choices="1"><img src="m.png" alt="a map of the town"/>' +
+              '<qti-hotspot-choice identifier="H" shape="circle" coords="1,1,1" aria-label="the airport"/>' +
+              "</qti-hotspot-interaction>",
+            english,
+            "",
+          ),
+        );
+
+        assert.deepStrictEqual(
+          saidOf(source).parts.map((part) => [part.text, part.identifier ?? ""]),
+          [
+            ["Cats Dogs", "A"],
+            ["one half", "B"],
+            ["a map of the town", ""],
+            ["the airport", "H"],
+          ],
+        );
+        assert.deepStrictEqual(qcOf(source), []);
+      }),
+  );
+
+  it.effect(
+    "keeps givens written one to a line apart, a line break, a new line or a blank line between them, each its own sentence",
+    () =>
+      Effect.gen(function* inRuns() {
+        const words = [
+          "one",
+          "two",
+          "three",
+          "four",
+          "five",
+          "six",
+          "seven",
+          "eight",
+          "nine",
+          "ten",
+        ];
+        const breaks = ["<br/>", "\n", "<br/><br/>"];
+        const numbers = Array.from({ length: 9 }, (_, k) => k + 1);
+        const scripts = yield* Effect.forEach(
+          numbers.flatMap((n) => breaks.map((gap) => ({ gap, n }))),
+          ({ gap, n }) =>
+            Effect.map(
+              sourceOf(
+                itemOf(`<p>In △PQR, PQ = ${String(n)}${gap}QR = ${String(n + 1)}</p>`, english, ""),
+              ),
+              (source) =>
+                saidOf(source)
+                  .parts.map((part) => read(part.spoken))
+                  .map((reading) => (reading.ok ? reading.script : "refused"))
+                  .join(" | "),
+            ),
+        );
+
+        assert.deepStrictEqual(
+          scripts,
+          numbers.flatMap((n) =>
+            breaks.map(
+              () =>
+                `In triangle P Q R, P Q equals ${words[n - 1] ?? ""}. Q R equals ${words[n] ?? ""}.`,
+            ),
+          ),
+        );
+      }),
+  );
+
+  it.effect(
+    "reads a line break, a blank, an Inline Choice's options, an End Attempt, a Hottext, a gap and an associable hotspot",
+    () =>
+      Effect.gen(function* inRuns() {
+        const source = yield* sourceOf(
+          itemOf(
+            "<p>One<br/>two.</p>" +
+              "<p>The area is 5<sup>2</sup> square feet.</p>" +
+              '<p>Pick <qti-inline-choice-interaction response-identifier="RESPONSE"><qti-inline-choice identifier="a">red</qti-inline-choice><qti-inline-choice identifier="b">blue</qti-inline-choice></qti-inline-choice-interaction> now.</p>' +
+              '<p>Then press <qti-end-attempt-interaction response-identifier="RESPONSE" title="Finish"/> here.</p>' +
+              '<qti-hottext-interaction response-identifier="RESPONSE" max-choices="1"><p>The <qti-hottext identifier="h">cat</qti-hottext> sat.</p></qti-hottext-interaction>' +
+              '<qti-gap-match-interaction response-identifier="RESPONSE" max-associations="1"><qti-gap-text identifier="g" match-max="1">cats</qti-gap-text><p>I like <qti-gap identifier="G"/> best.</p></qti-gap-match-interaction>' +
+              '<qti-graphic-associate-interaction response-identifier="RESPONSE" max-associations="1"><img src="m.png" alt="a map of the town"/><qti-associable-hotspot identifier="P" shape="circle" coords="1,1,1" match-max="1" hotspot-label="the park"/></qti-graphic-associate-interaction>',
+            english,
+            "",
+          ),
+        );
+
+        assert.deepStrictEqual(
+          saidOf(source).parts.map((part) => part.text),
+          [
+            "One two.",
+            "The area is 5² square feet.",
+            "Pick __, red, blue now.",
+            "Then press Finish here.",
+            "The cat sat.",
+            "cat",
+            "cats",
+            "I like __ best.",
+            "a map of the town",
+            "the park",
+          ],
+        );
+        assert.deepStrictEqual(qcOf(source), []);
+      }),
+  );
+
+  it.effect(
+    "says feedback as its own part, never in the words of the choice or the run around it",
+    () =>
+      Effect.gen(function* feedback() {
+        const source = yield* sourceOf(
+          itemOf(
+            '<qti-choice-interaction response-identifier="RESPONSE" max-choices="1">' +
+              '<qti-simple-choice identifier="A">Apple <qti-feedback-inline outcome-identifier="FEEDBACK" identifier="A" show-hide="show">Right, it is red.</qti-feedback-inline></qti-simple-choice>' +
+              "</qti-choice-interaction>" +
+              '<p>Done. <qti-feedback-inline outcome-identifier="FEEDBACK" identifier="B" show-hide="show">Good.</qti-feedback-inline></p>',
+            english,
+            "",
+          ),
+        );
+
+        assert.deepStrictEqual(
+          saidOf(source).parts.map((part) => [part.text, part.path]),
+          [
+            ["Apple", "qti-assessment-item/qti-item-body/qti-choice-interaction/qti-simple-choice"],
+            [
+              "Right, it is red.",
+              "qti-assessment-item/qti-item-body/qti-choice-interaction/qti-simple-choice/qti-feedback-inline",
+            ],
+            ["Done.", "qti-assessment-item/qti-item-body/p"],
+            ["Good.", "qti-assessment-item/qti-item-body/p/qti-feedback-inline"],
+          ],
+        );
+        assert.deepStrictEqual(qcOf(source), []);
+      }),
+  );
+
+  it.effect(
+    "says an answer box nothing where a formula draws it, by the page's one slot rule, and refuses one conditional content draws",
+    () =>
+      Effect.gen(function* slots() {
+        const box =
+          '<p>Type <qti-text-entry-interaction response-identifier="RESPONSE" id="box"/> here.</p>';
+        const outcomes = probeStands.flatMap((stand) =>
+          probeSlotCounts.map((count) => ({ count, stand })),
+        );
+        const said = yield* Effect.forEach(outcomes, ({ count, stand }) =>
+          Effect.map(
+            sourceOf(itemOf(box + stand.body(count), english, stand.modal(count))),
+            (source) => ({
+              name: `${String(count)} slot(s) in ${stand.name}`,
+              slot: saidOf(source).findings.some((finding) => finding.kind === "slot"),
+              texts: saidOf(source).parts.map((part) => part.text),
+            }),
+          ),
+        );
+
+        assert.deepStrictEqual(
+          said,
+          outcomes.map(({ count, stand }) => ({
+            name: `${String(count)} slot(s) in ${stand.name}`,
+            slot: stand.where === "conditional",
+            texts: [
+              stand.where === "body" && count * stand.copies === 1 ? "Type here." : "Type __ here.",
+              ...stand.said,
+            ],
+          })),
+        );
+      }),
+  );
+
+  it.effect(
+    "refuses a drawn box hidden from assistive technology where its formula says it, and a formula that draws more boxes than it says blanks",
+    () =>
+      Effect.gen(function* drawnBoxes() {
+        const cases = drawnBoxMarks.flatMap((mark) =>
+          drawnAlts.flatMap((alt) => [1, 2].map((boxes) => ({ alt, boxes, mark }))),
+        );
+        const laws = yield* Effect.forEach(cases, ({ alt, boxes, mark }) => {
+          const ids = Array.from({ length: boxes }, (_, index) => `box${String(index + 1)}`);
+
+          return Effect.map(
+            sourceOf(
+              itemOf(
+                `<p>Find <math xmlns="http://www.w3.org/1998/Math/MathML" alttext="${alt.alt}"><mn>3</mn>${ids.map((id) => `<mo>+</mo><mspace xref="${id}"/>`).join("")}</math></p>` +
+                  `<p>Type ${ids.map((id) => `<qti-text-entry-interaction response-identifier="RESPONSE" id="${id}"${mark.attributes}/>`).join(" and ")} here.</p>`,
+                english,
+                "",
+              ),
+            ),
+            (source) => lawsOf(qcOf(source)),
+          );
+        });
+
+        assert.deepStrictEqual(
+          laws,
+          cases.map(({ alt, boxes, mark }) =>
+            [...new Set([...(alt.blanks < boxes ? ["sayable"] : []), ...mark.laws])].toSorted(),
+          ),
+        );
+      }),
+  );
+
+  it.effect(
+    "keeps a formula, display block or not, in its sentence's part, and makes each formula a body's own children hold a part of its own",
+    () =>
+      Effect.gen(function* formulaParts() {
+        const formula = (display: string, alt: string): string =>
+          `<math xmlns="http://www.w3.org/1998/Math/MathML"${display} alttext="${alt}"><mi>x</mi><mo>+</mo><mspace xref="box"/></math>`;
+        const cases = sentenceHolders.flatMap((holder) =>
+          ["", ' display="block"'].flatMap((display) =>
+            [".", "?"].flatMap((mark) =>
+              [false, true].map((boxed) => ({ boxed, display, holder, mark })),
+            ),
+          ),
+        );
+        const said = yield* Effect.forEach(cases, ({ boxed, display, holder, mark }) =>
+          Effect.map(
+            sourceOf(
+              itemOf(
+                holder.markup(
+                  `Solve ${formula(display, boxed ? "x plus blank" : "x plus one")}${mark}`,
+                ) +
+                  (boxed
+                    ? '<p>Type <qti-text-entry-interaction response-identifier="RESPONSE" id="box"/> here.</p>'
+                    : ""),
+                english,
+                "",
+              ),
+            ),
+            (source) => saidOf(source).parts.map((part) => part.text),
+          ),
+        );
+        const body = yield* Effect.forEach(["", ' display="block"'], (display) =>
+          Effect.map(
+            sourceOf(
+              itemOf(
+                `${formula(display, "x plus one")}${formula(display, "y plus two")}`,
+                english,
+                "",
+              ),
+            ),
+            (source) => saidOf(source).parts.map((part) => [part.path, part.text]),
+          ),
+        );
+
+        assert.deepStrictEqual(
+          { body, said },
+          {
+            body: ["", ' display="block"'].map(() => [
+              [
+                "qti-assessment-item/qti-item-body/{http://www.w3.org/1998/Math/MathML}math[1]",
+                "x plus one",
+              ],
+              [
+                "qti-assessment-item/qti-item-body/{http://www.w3.org/1998/Math/MathML}math[2]",
+                "y plus two",
+              ],
+            ]),
+            said: cases.map(({ boxed, mark }) => [
+              `Solve ${boxed ? "x plus blank" : "x plus one"} ${mark}`,
+              ...(boxed ? ["Type here."] : []),
+            ]),
+          },
+        );
+      }),
+  );
+
+  it.effect(
+    "says the implementation guide's long description (5.1.2), its picture and its Text Entry among the body's own children, each held by a seat",
+    () =>
+      Effect.gen(function* guideExample() {
+        const source = yield* sourceOf(
+          itemOf(
+            '<p>The water cycle is shown.</p><img src="graphics/water_cycle.svg" alt="Picture of the water cycle." aria-describedby="water_cycle_long"/>' +
+              '<div id="water_cycle_long" class="qti-visually-hidden long-description"><p>Water evaporates from the sea.</p><p>It falls again as rain.</p></div>' +
+              '<qti-text-entry-interaction response-identifier="RESPONSE"/>',
+            english,
+            "",
+          ),
+        );
+
+        assert.deepStrictEqual(
+          {
+            hosts: saidOf(source).parts.map((part) => part.host !== ""),
+            refusals: qcOf(source),
+            texts: saidOf(source).parts.map((part) => part.text),
+          },
+          {
+            hosts: [true, true, true, true, true],
+            refusals: [],
+            texts: [
+              "The water cycle is shown.",
+              "Picture of the water cycle.",
+              "Water evaporates from the sea.",
+              "It falls again as rain.",
+              "__",
+            ],
+          },
+        );
+      }),
+  );
+
+  it.effect("says an image object's text whatever the case of its type", () =>
+    Effect.gen(function* objects() {
+      const source = yield* sourceOf(
+        itemOf(
+          '<p>See <object data="a.png" type="Image/PNG">a red ball</object> here.</p>',
+          english,
+          "",
+        ),
+      );
+
+      assert.deepStrictEqual(
+        saidOf(source).parts.map((part) => part.text),
+        ["See a red ball here."],
+      );
+    }),
+  );
+
+  it.effect("names same-named siblings by their place, as plate's walk does", () =>
+    Effect.gen(function* paths() {
+      const source = yield* sourceOf(
+        itemOf("<p>First words.</p><p>Second words.</p>", english, ""),
+      );
+
+      assert.deepStrictEqual(
+        saidOf(source).parts.map((part) => part.path),
+        ["qti-assessment-item/qti-item-body/p[1]", "qti-assessment-item/qti-item-body/p[2]"],
+      );
+    }),
+  );
+
+  it.effect(
+    "says nothing of a silenced body or root, refuses that silence by kind, and reads a body's own xml:lang",
+    () =>
+      Effect.gen(function* roots() {
+        const silencedBody = yield* sourceOf(
+          itemOf("<p>Pay ¤ now</p>", english, "").replace(
+            "<qti-item-body>",
+            '<qti-item-body data-qti-suppress-tts="all">',
+          ),
+        );
+        assert.deepStrictEqual(saidOf(silencedBody).parts, []);
+        assertThat(lawsOf(qcOf(silencedBody)), setOf<string>(["silence"]));
+
+        const silencedRoot = yield* sourceOf(
+          itemOf("<p>Pay ¤ now</p>", ` data-qti-suppress-tts="computer-read-aloud"${english}`, ""),
+        );
+        assert.deepStrictEqual(saidOf(silencedRoot).parts, []);
+        assertThat(lawsOf(qcOf(silencedRoot)), setOf<string>(["silence"]));
+
+        const passage = yield* Effect.orDie(
+          readSource(
+            "stimulus.xml",
+            utf8.encode(
+              '<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="s" title="S" xml:lang="en-US">' +
+                '<qti-stimulus-body><div data-qti-suppress-tts="computer-read-aloud"><p>Pay ¤ now</p></div></qti-stimulus-body>' +
+                "</qti-assessment-stimulus>",
+            ),
+          ),
+        );
+        assert.deepStrictEqual(qcOf(passage), []);
+        assert.deepStrictEqual(saidOf(passage).parts, []);
+
+        const media = yield* sourceOf(
+          itemOf(
+            '<qti-media-interaction response-identifier="RESPONSE" max-plays="1"><audio src="a.webm">Pay ¤ now</audio></qti-media-interaction>',
+            english,
+            "",
+          ),
+        );
+        assert.deepStrictEqual(qcOf(media), []);
+
+        const wrapped = yield* sourceOf(
+          itemOf('<div data-qti-suppress-tts="all"><p>Pay ¤</p></div>', english, ""),
+        );
+        assertThat(lawsOf(qcOf(wrapped)), setOf<string>(["silence"]));
+
+        const spanishBody = yield* sourceOf(
+          itemOf("<p>Lee la pregunta.</p>", english, "").replace(
+            "<qti-item-body>",
+            '<qti-item-body xml:lang="es">',
+          ),
+        );
+        assertThat(lawsOf(qcOf(spanishBody)), setOf<string>(["english"]));
+
+        const modal = yield* sourceOf(
+          itemOf(
+            "<p>Read the question.</p>",
+            english,
+            '<qti-modal-feedback outcome-identifier="FEEDBACK" identifier="x" show-hide="show"><p>Good work.</p></qti-modal-feedback>',
+          ),
+        );
+        assert.deepStrictEqual(
+          saidOf(modal).parts.map((part) => part.text),
+          ["Read the question.", "Good work."],
+        );
+        const titled = yield* sourceOf(
+          itemOf(
+            "<p>Read the question.</p>",
+            english,
+            '<qti-modal-feedback outcome-identifier="FEEDBACK" identifier="x" show-hide="show" title="Well done"><p>Good work.</p></qti-modal-feedback>',
+          ),
+        );
+        assertThat(lawsOf(qcOf(titled)), setOf<string>(["sayable"]));
+      }),
+  );
+
+  it.effect("splits a division's text around a block into two runs", () =>
+    Effect.gen(function* runs() {
+      const source = yield* sourceOf(
+        itemOf("<div>First words.<p>Middle.</p>Last words.</div>", english, ""),
+      );
+
+      assert.deepStrictEqual(
+        saidOf(source).parts.map((part) => [part.text, part.run, part.end]),
+        [
+          ["First words.", 0, 1],
+          ["Middle.", 0, 1],
+          ["Last words.", 2, 3],
+        ],
+      );
+    }),
+  );
+
+  it.effect(
+    "says an Inline Choice's options and an End Attempt's title in their run, where no control of their own can stand",
+    () =>
+      Effect.gen(function* inRun() {
+        const source = yield* sourceOf(
+          itemOf(
+            "<p>The river is the " +
+              '<qti-inline-choice-interaction response-identifier="RESPONSE">' +
+              '<qti-inline-choice identifier="S">Seine</qti-inline-choice>' +
+              '<qti-inline-choice identifier="L">Loire</qti-inline-choice>' +
+              "</qti-inline-choice-interaction> today.</p>" +
+              '<p>Ask for a <qti-end-attempt-interaction response-identifier="HINT" title="Hint"/> now.</p>',
+            english,
+            "",
+          ),
+        );
+
+        assert.deepStrictEqual(
+          saidOf(source).parts.map((part) => [part.path, part.text]),
+          [
+            ["qti-assessment-item/qti-item-body/p[1]", "The river is the __, Seine, Loire today."],
+            ["qti-assessment-item/qti-item-body/p[2]", "Ask for a Hint now."],
+          ],
+        );
+      }),
+  );
+
+  it.effect(
+    "says an interaction's picture in its run, and a disclosure's and a PCI's markup's whole content as one part",
+    () =>
+      Effect.gen(function* wholes() {
+        const source = yield* sourceOf(
+          itemOf(
+            '<qti-hotspot-interaction response-identifier="RESPONSE" max-choices="1">' +
+              "<qti-prompt>Pick a plot.</qti-prompt>" +
+              '<object data="garden.png" type="image/png">A garden</object>' +
+              '<qti-hotspot-choice identifier="A" shape="circle" coords="1,1,1" hotspot-label="The pond"/>' +
+              "</qti-hotspot-interaction>" +
+              "<details><summary>More</summary><p>A note.</p></details>",
+            english,
+            "",
+          ),
+        );
+
+        assert.deepStrictEqual(
+          saidOf(source).parts.map((part) => [part.path, part.run, part.text]),
+          [
+            [
+              "qti-assessment-item/qti-item-body/qti-hotspot-interaction/qti-prompt",
+              0,
+              "Pick a plot.",
+            ],
+            ["qti-assessment-item/qti-item-body/qti-hotspot-interaction", 1, "A garden"],
+            [
+              "qti-assessment-item/qti-item-body/qti-hotspot-interaction/qti-hotspot-choice",
+              0,
+              "The pond",
+            ],
+            ["qti-assessment-item/qti-item-body/details", 0, "More A note."],
+          ],
+        );
+      }),
+  );
+});
+
+describe("isPlaceholder", () => {
+  it("names every WCAG F30 placeholder and picture word followed by nothing but labels, stubs and (a generic one) places, “for” and anything among them, whatever its labels' forms and its separators, and no real alternative: a qualified type alone or with its place, a kind word with its place, a picture word with “of” and what it shows", () => {
+    const words = [
+      "image",
+      "picture",
+      "photo",
+      "graphic",
+      "figure",
+      "illustration",
+      "icon",
+      "spacer",
+      "graph",
+      "chart",
+      "table",
+      "diagram",
+      "map",
+    ];
+    const framed = ["", "a ", "the "].flatMap((article) =>
+      words.flatMap((word) =>
+        ["", " 1", "."].flatMap((after) => [
+          `${article}${word}${after}`,
+          `${article}${word}${after}`.charAt(0).toUpperCase() +
+            `${article}${word}${after}`.slice(1),
+        ]),
+      ),
+    );
+    const leaks = [
+      "Icon for this question",
+      "Placeholder for this question",
+      "Alt text for this question",
+      "Description for the question",
+      "image1",
+      "Figure2b for choice A",
+      "Picture of option B",
+      "Image of an item",
+      "Picture of answer choices",
+      "Image for step 2",
+      "alt text",
+      "untitled",
+      "undefined",
+      "chart.jpg",
+      "Oct.PNG",
+      "sales\\oct\\top3",
+      "0001",
+      "img_3",
+    ];
+    const kinds = ["coordinate", "fraction", "place value", "tape", "scatter", "box"].flatMap(
+      (first) => ["grid", "model", "diagram", "plot", "strips"].map((last) => `${first} ${last}`),
+    );
+    const shapes = ["triangle", "rectangle", "isosceles trapezoid", "analog clock", "protractor"];
+    const specific = [
+      ...kinds,
+      ...shapes,
+      "line graph",
+      "table",
+      "map",
+      "bar chart",
+      "number line",
+    ];
+    const generic = [
+      "image",
+      "picture",
+      "figure",
+      "graphic",
+      "photo",
+      "drawing",
+      "graph",
+      "diagram",
+      "chart",
+    ].flatMap((word) => [word, `${word}s`, `an ${word}`, `the ${word}s`]);
+    const abbreviated = ["fig", "Fig.", "pic", "img", "Imgs"];
+    const labels = ["1", "2", "10", "1a", "10b", "A1", "A", "C", "ii", "XIV", "one", "twenty"];
+    const nouns = [
+      "choice",
+      "answer choice",
+      "question",
+      "item",
+      "Part",
+      "page",
+      "exercise",
+      "problem",
+      "figure",
+      "example",
+    ];
+    const places = [
+      "for this question",
+      "for this item",
+      "for the passage",
+      "in the passage",
+      "of the passage",
+      ...nouns.flatMap((noun) =>
+        ["", "for ", "of ", "in ", "on ", "for the ", "in this "].flatMap((lead) => [
+          `${lead}${noun}`,
+          ...labels.map((label) => `${lead}${noun} ${label}`),
+        ]),
+      ),
+    ];
+    const stubs = [
+      "placeholder",
+      "here",
+      "TBD",
+      "to be added",
+      "goes here",
+      "missing",
+      "insert description here",
+    ];
+    const placed = (word: string): readonly string[] =>
+      places.flatMap((place) => [
+        `${word} ${place}`,
+        `${word.charAt(0).toUpperCase()}${word.slice(1)} ${place}.`,
+      ]);
+    const labelled = (word: string): readonly string[] =>
+      labels.flatMap((label) => [
+        `${word} ${label}`,
+        `${word} ${label} for this question`,
+        `${word} ${label} for choice A`,
+        `${word} ${label} of 3`,
+        `${word} ${label} and ${label}`,
+        `${word} ${label} placeholder`,
+      ]);
+    const glued = (word: string): readonly string[] =>
+      ["1", "2", "10", "1a", "10b"].flatMap((label) => [
+        `${word}${label}`,
+        `${word}${label} for this question`,
+      ]);
+    const stubbed = (word: string): readonly string[] => [
+      ...stubs.flatMap((stub) => [`${word} ${stub}`, `${word} 1a ${stub}`, `${word}: ${stub}`]),
+      `Insert ${word} here`,
+      `insert ${word.toLowerCase()} here`,
+    ];
+    const separators = [",", ";", " –", " -", " /", ":", " (", " ["];
+    const punctuated = (word: string): readonly string[] => [
+      ...separators.map((separator) => `${word}${separator} for this question`),
+      `[${word}] for choice 2`,
+      `${word} (choice B)`,
+      `${word} #1`,
+      `${word}, choice B`,
+      `${word} 1-A for this question`,
+      `${word} of choice B`,
+    ];
+    const purposed = [
+      "graph for y = 2x + 1",
+      "image for choice B, a cat",
+      "Figure for Exercise 3",
+      "Illustration for the story",
+      "Drawing for the poem",
+      "Image 2 for the poem",
+      "Figure ii for this question",
+      "Image one for this question",
+    ];
+    const contents = [
+      "a dog",
+      "y = x",
+      "y = x + 1",
+      "y = -x",
+      "x = 3",
+      "y = 3",
+      "y = 2x + 1",
+      "f(x)",
+      "y = x²",
+      "x and y",
+      "π",
+      "½",
+      "3",
+      "3 apples",
+      "the story's hero",
+    ];
+    const described = [
+      ...[...generic, ...abbreviated].flatMap((word) =>
+        contents.map((content) => `${word} of ${content}`),
+      ),
+      "image showing 3 apples",
+      "figure skater on ice",
+      "Picture B shows a cat",
+      "Picture one shows a cat",
+      "Image here shows a dog",
+      "Table 2: Data",
+      "Graph: y = x",
+      "Figure 1: A right triangle",
+      "Image of café",
+      "Photo of Zoë",
+    ];
+    const real = [
+      ...words.flatMap((word) => [`${word} of a dog`, `a red ${word} frame`]),
+      ...specific.flatMap(placed),
+      ...kinds,
+      ...shapes,
+      "line graph",
+      "bar chart",
+      "number line",
+      ...described,
+    ];
+    const numerals = ["", "7", "1/2", "2001", "10-5", "3.5"];
+
+    assert.deepStrictEqual(
+      [
+        [
+          ...framed,
+          ...leaks,
+          ...[...generic, ...abbreviated].flatMap((word) => [
+            ...placed(word),
+            ...punctuated(word),
+            ...labelled(word),
+            ...glued(word),
+            ...stubbed(word),
+          ]),
+          ...["table", "Tables", "map"].flatMap((word) => [
+            ...labels.map((label) => `${word} ${label}`),
+            ...stubbed(word),
+          ]),
+          ...purposed,
+        ].filter((alt) => !isPlaceholder(alt)),
+        [...real, ...numerals].filter((alt) => isPlaceholder(alt)),
+      ],
+      [[], []],
+    );
+  });
+});
+
+describe("speechKey", () => {
+  it("gives each vector's key, computed apart by sha256sum", () => {
+    for (const vector of vectors) {
+      assert.strictEqual(speechKey(vector.script), vector.key, vector.why);
+    }
+  });
+});
+
+describe("voiced", () => {
+  it.effect(
+    "refuses while any said sentence is unrecorded, naming it once, and passes once all are",
+    () =>
+      Effect.gen(function* law() {
+        const source = yield* sourceOf(
+          itemOf(
+            "<p>Read the question.</p><p>Read the question.</p><p>Choose one.</p>",
+            english,
+            "",
+          ),
+        );
+        const said = saidSentences(source);
+        assert.isTrue(said.ok);
+
+        const keys = said.sentences.map((sentence) => sentence.key);
+        for (const sentence of said.sentences) {
+          const reading = read(sentence.spoken);
+          assert.isTrue(reading.ok && speechKey(reading.script) === sentence.key);
+        }
+        const [first, , last] = keys;
+        assert.isDefined(first);
+        assert.isDefined(last);
+
+        const none = voiced(source, () => false);
+        assert.deepStrictEqual(none.ok ? [] : none.missing, [first, last]);
+
+        const held = new Set<SpeechKey>([first]);
+        const partly = voiced(source, (key) => held.has(key));
+        assert.deepStrictEqual(partly.ok ? [] : partly.missing, [last]);
+        assert.deepStrictEqual(
+          speechRefusals(source, (key) => held.has(key)).map((refusal) => [
+            refusal.law,
+            refusal.path,
+          ]),
+          [["speech", "qti-assessment-item/qti-item-body/p[3]"]],
+        );
+
+        const all = new Set(keys);
+        const whole = voiced(source, (key) => all.has(key));
+        assert.isTrue(whole.ok);
+        assert.deepStrictEqual(whole.voiced.location, "item.xml");
+        assert.strictEqual(whole.voiced.sentences.length, 3);
+      }),
+  );
+
+  it.effect("refuses an item the QC level refuses, whatever is recorded", () =>
+    Effect.gen(function* refused() {
+      const source = yield* sourceOf(itemOf('<p data-tts-text-hash="00">Read.</p>', english, ""));
+      const verdict = voiced(source, () => true);
+
+      assertThat(verdict.ok ? [] : lawsOf(verdict.refusals), setOf<string>(["dialect"]));
+    }),
+  );
+});
