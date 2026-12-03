@@ -26,8 +26,10 @@
  *   ("lim h→1 (h³ − 1)/(h − 1)" "the limit as H approaches one of H cubed minus one, over H minus
  *   one"). A sum's or a limit's body runs to the line's end, a relation's sign or a mark before a
  *   space; a body with a sum or a difference outside any group is refused (where the operator ends
- *   is read two ways), but one group alone or a quotient of two groups; so is a body another
- *   operator comes in, where each scan stops.
+ *   is read two ways), but one group alone, said "the quantity" where it holds an operation and
+ *   paused before a relation after it ("∑ (k + 1) = 14" "the sum of the quantity K plus one, equals
+ *   fourteen"), or a quotient of two groups; so is a body another operator comes in, where each
+ *   scan stops.
  * - **Matrices**: rows set apart by ";" and cells by "," inside square brackets closed by their own
  *   kind ("[8, 3; 5, 2]" "the matrix with rows eight, three and five, two", "[6; 9]" "the column
  *   vector six, nine"), or drawn on lines in the bracket pieces "⎡ ⎢ ⎣" and "⎤ ⎥ ⎦", cells set
@@ -81,12 +83,15 @@ export interface Formulas {
 
 /**
  * What a formula's grammar reads its inner texts by: `read`'s words for a text of mathematics
- * (none where it refuses it or the text holds words), a whole number's words, whether a run of
- * small letters is a unit's abbreviation, and whether a number as written may say a year as well
- * as a count (`read`'s own test, so a matrix holds no such cell).
+ * (none where it refuses it or the text holds words), and for the inner text of a group whose reach
+ * must be heard, "the quantity" before them where it holds an operation (`read`'s one rule for a
+ * power's group and a function's argument, `isOperated`); a whole number's words, whether a run of
+ * small letters is a unit's abbreviation, and whether a number as written may say a year as well as
+ * a count (`read`'s own test, so a matrix holds no such cell).
  */
 export interface Reader {
   readonly said: (text: string) => readonly string[] | undefined;
+  readonly grouped: (text: string) => readonly string[] | undefined;
   readonly number: (value: number) => string;
   readonly unit: (run: string) => boolean;
   readonly year: (written: string) => boolean;
@@ -295,6 +300,12 @@ const DIFFERENTIAL = regex("d[a-zθ](?![A-Za-z])", "uy");
  * The sign of a relation, where a body ends.
  */
 const RELATION = regex("[=<>≤≥≠≈]", "u");
+
+/**
+ * A relation's sign, white space before it or none, at a text's start: where a body before it ends
+ * ({@link pausedOf}).
+ */
+const RELATION_AT = regex("^\\s*[=<>≤≥≠≈]", "u");
 
 /**
  * A mark of a clause's end, where a body ends before white space or the text's end.
@@ -945,8 +956,10 @@ const isAdditive = (text: string): boolean => {
 
 /**
  * Give the words of an operator's body: a quotient of two groups said "over" between them ("(x² −
- * 9)/(x − 3)"), one group alone said as what it holds, or a body with no sum or difference outside
- * any group ({@link isAdditive}) as `read` says it; none for any other body, or one `read` refuses.
+ * 9)/(x − 3)"), one group alone said as what it holds, "the quantity" before it where it holds an
+ * operation (`Reader.grouped`: "∑ (2k + 1)" "the sum of the quantity two K plus one"), or a body
+ * with no sum or difference outside any group ({@link isAdditive}) as `read` says it; none for any
+ * other body, or one `read` refuses.
  *
  * @param body The body.
  * @param reader What the body is read by.
@@ -960,7 +973,7 @@ const bodyWordsOf = (body: string, reader: Reader): readonly string[] | undefine
   const groups = groupsOf(body);
   const close = body.startsWith("(") ? groups.get(0)?.close : undefined;
   if (close !== undefined && close === body.length - 1) {
-    return reader.said(body.slice(1, -1));
+    return reader.grouped(body.slice(1, -1));
   }
 
   if (close !== undefined && body.charAt(close + 1) === "/" && body.charAt(close + 2) === "(") {
@@ -977,6 +990,25 @@ const bodyWordsOf = (body: string, reader: Reader): readonly string[] | undefine
 
   return isAdditive(body) ? undefined : reader.said(body);
 };
+
+/**
+ * Give a body's words with a pause after them where they open with "the quantity" and a relation's
+ * sign follows the body ("∑ (k + 1) = 14" "… of the quantity K plus one, equals fourteen"), so the
+ * quantity's end is heard, as a power's group's and a function's argument's is.
+ *
+ * @param text The text.
+ * @param end Where the body ends.
+ * @param words The body's words, or none.
+ * @returns They, paused where they must be, or none.
+ */
+const pausedOf = (
+  text: string,
+  end: number,
+  words: readonly string[] | undefined,
+): readonly string[] | undefined =>
+  words?.[0] === "the quantity" && RELATION_AT.test(text.slice(end))
+    ? [...words, pause("group", ",")]
+    : words;
 
 /**
  * An operator's bounds, as written, and where they end.
@@ -1081,7 +1113,10 @@ const sumOf = (text: string, start: number, reader: Reader): Formula | undefined
   const bounds = boundsAt(text, start + 1);
   const from = pastSpace(text, bounds.end);
   const end = bodyEnd(text, from);
-  const body = end === undefined ? undefined : bodyWordsOf(text.slice(from, end).trimEnd(), reader);
+  const body =
+    end === undefined
+      ? undefined
+      : pausedOf(text, end, bodyWordsOf(text.slice(from, end).trimEnd(), reader));
   if (end === undefined || body === undefined) {
     return undefined;
   }
@@ -1234,7 +1269,7 @@ const limitOf = (text: string, start: number, reader: Reader): Formula | undefin
   const [letter, value, body] = [
     reader.said(approach.letter),
     reader.said(approach.value),
-    bodyWordsOf(source, reader),
+    pausedOf(text, end, bodyWordsOf(source, reader)),
   ];
 
   return letter === undefined || value === undefined || body === undefined
