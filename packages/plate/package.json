@@ -63,6 +63,7 @@
     "generate:alpha-pci-modules": "node src/alpha/generate-pci-modules.ts && oxfmt src/alpha/pci-module-pins.generated.ts",
     "generate": "node src/test/emit-modules.ts",
     "generate:check": "node src/test/emit-modules.ts --check",
+    "read-golden": "node src/test/read-golden.ts",
     "typecheck": "toolchain-typecheck -p src/tsconfig.json -p tsconfig.json",
     "test": "mkdir -p work/.vp-tmp && TMPDIR=\"$PWD/work/.vp-tmp\" NODE_OPTIONS=\"$NODE_OPTIONS --disable-proto=delete --disable-sigusr1\" vitest run"
   },

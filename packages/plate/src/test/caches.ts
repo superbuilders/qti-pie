@@ -23,6 +23,7 @@ import { Effect, Option, Schema } from "effect";
 import { corpusRoot } from "#plate/test/corpus.ts";
 import { goldenDirectory } from "#plate/test/golden.ts";
 import { qtiPieCache } from "#plate/test/qti-pie.ts";
+import { readGoldenDirectory } from "#plate/test/read-golden.ts";
 
 /**
  * Where QTI 3's response-processing templates are cached, `.cache/qti-pie/qti3/rptemplates` under
@@ -101,6 +102,15 @@ export const caches: readonly Cache[] = [
     tag: "rptemplates",
     variable: "HOME",
     what: "QTI 3's response-processing templates",
+  },
+  {
+    fetch:
+      "copy there, from a machine that holds them, the three files (SHA256SUMS, cases.jsonl, secret) of the freeze src/test/read-golden.ts pins: they hold the bank's secure content and a random secret, so the repository cannot rebuild them",
+    files: ["SHA256SUMS", "cases.jsonl", "secret"],
+    path: readGoldenDirectory,
+    tag: "read-aloud-golden",
+    variable: "HOME",
+    what: "the read-aloud golden cases",
   },
 ];
 
