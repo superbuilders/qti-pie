@@ -52,10 +52,12 @@
  * - **Ordinals, fractions, times and money**: "1st" is "first"; a fraction is its numerator's words
  *   and its denominator's ordinal, plural unless the numerator is one, a denominator of 2 a half
  *   ("3/8" "three eighths", "3/2" "three halves"), a power of ten's ordinal hyphenated ("3/10000"
- *   "three ten-thousandths"), a denominator of 1 "over one" ("2/1" "two over one"); "4:25" is "four
- *   twenty-five", "4:05" "four oh five", "4:00" "four o'clock", "4:00 p.m." "four p.m." (and so
- *   "9:00 P.M ." with its stop set apart); "10¢" is "ten cents", "$2" "two dollars", "$3.40" "three
- *   dollars and forty cents", "$0.40" "forty cents".
+ *   "three ten-thousandths"), a denominator of 1 "over one" ("2/1" "two over one"), a denominator
+ *   whose part has no name a voice hears as one "over" its number ("13/160" "thirteen over one
+ *   hundred sixty"); the conjunction "and/or" is "and or"; "4:25" is "four twenty-five",
+ *   "4:05" "four oh five", "4:00" "four o'clock", "4:00 p.m." "four p.m." (and so "9:00 P.M ." with
+ *   its stop set apart); "10¢" is "ten cents", "$2" "two dollars", "$3.40" "three dollars and forty
+ *   cents", "$0.40" "forty cents".
  * - **Decimals, mixed numbers and powers**: "2.07" is "two point zero seven", its digits after the
  *   point one by one; "2 3/4" "two and three fourths"; an exponent "squared", "cubed" or "to the
  *   fourth power", a power of ten after `×` by its ordinal ("ten to the third power"), elsewhere as
@@ -2128,6 +2130,17 @@ const rateUnitsOf = (
 
   return top === undefined || bottom === undefined ? undefined : [top, bottom];
 };
+
+/**
+ * Tell whether a rate's two words are "and" and "or" ("and/or", in any case): the conjunction that
+ * joins two things, either or both, said "and or" wherever it stands; it names no unit, so no
+ * number before it is needed.
+ *
+ * @param piece The rate.
+ * @returns Whether it is.
+ */
+const isAndOr = (piece: Readonly<{ text: string }>): boolean =>
+  piece.text.toLowerCase() === "and/or";
 
 /**
  * Give a piece's word in lower case.
@@ -5256,12 +5269,27 @@ const isDegreeBeforeNoun = (piece: PieceOf<"symbol">, around: Around): boolean =
 };
 
 /**
+ * Tell whether a fraction's part has no name a voice hears as one: its denominator is above a
+ * hundred and no power of ten {@link POWER_OF_TEN} names, so the part's words would run into its
+ * numerator's ("3/120" "three hundred twentieths" heard as "300/20", "3/100000" "three
+ * hundred-thousandths" as "300/1000"). Such a fraction is said as its numerator "over" its
+ * denominator, each a number's words ("13/160" "thirteen over one hundred sixty"), as a
+ * denominator of 1 is ("2/1" "two over one").
+ *
+ * @param piece The fraction.
+ * @returns Whether it does.
+ */
+const isPartUnnamed = (piece: PieceOf<"fraction">): boolean =>
+  piece.denominator > 100 && !POWER_OF_TEN.test(`${piece.denominator}`);
+
+/**
  * Tell whether a fraction has no one reading: a part of a trillion or more; a denominator of 0; a
- * denominator above a hundred but a power of ten {@link POWER_OF_TEN} names ("3/120" may be heard
- * as "300/20"); a part "ten-…" after a numerator of whole hundreds ({@link TEN_POWER}); or a
- * denominator of 1, said "over one", after a whole number ("2 3/1"), no mixed number's part, or
- * before a unit or a letter ("5/1 h"), no rate's; and
- * either of the two last, 1 or above a thousand, with letters written against it ("3/10000th").
+ * part "ten-…" after a numerator of whole hundreds ({@link TEN_POWER}); or a fraction said "over"
+ * (a denominator of 1, or a part with no name, {@link isPartUnnamed}) after a whole number ("2
+ * 3/1", "2 13/160"), no mixed number's part, or before a unit or a letter ("5/1 h", "13/160 x"),
+ * no rate's; a part with no name before an exponent too ("13/160²", where "over" leaves unsaid
+ * whether the power raises the fraction or its denominator); and either a fraction said "over" or
+ * one whose denominator is above a thousand with letters written against it ("3/10000th").
  *
  * @param piece The fraction.
  * @param around The pieces around it.
@@ -5271,14 +5299,14 @@ const isFractionRefused = (piece: PieceOf<"fraction">, around: Around): boolean 
   piece.numerator >= TRILLION ||
   piece.denominator === 0 ||
   piece.denominator >= TRILLION ||
-  (piece.denominator > 100 && !POWER_OF_TEN.test(`${piece.denominator}`)) ||
   (TEN_POWER.test(`${piece.denominator}`) && piece.numerator > 0 && piece.numerator % 100 === 0) ||
-  (piece.denominator === 1 &&
+  ((piece.denominator === 1 || isPartUnnamed(piece)) &&
     (around.before?.kind === "number" ||
       isLoneLetter(around.after) ||
       (around.after?.kind === "word" &&
         (WORD_UNITS.has(around.after.text) || isUnitName(around.after.text))))) ||
-  ((piece.denominator === 1 || piece.denominator > 1000) &&
+  (isPartUnnamed(piece) && around.after?.kind === "exponent") ||
+  ((piece.denominator === 1 || isPartUnnamed(piece) || piece.denominator > 1000) &&
     around.after?.kind === "word" &&
     around.after.afterDigit);
 
@@ -5480,9 +5508,10 @@ const REFUSALS: ByKind<Around, boolean> = {
   prefix: () => false,
   primed: () => false,
   rate: (piece, { after, before }) =>
-    !(before?.kind === "number" || before?.kind === "decimal") ||
-    rateUnitsOf(piece) === undefined ||
-    isOf(after, NUMERALS),
+    !isAndOr(piece) &&
+    (!(before?.kind === "number" || before?.kind === "decimal") ||
+      rateUnitsOf(piece) === undefined ||
+      isOf(after, NUMERALS)),
   ratio: (piece) => piece.terms.some((term) => term >= TRILLION),
   repeating: (piece) => Number(piece.whole) >= TRILLION,
   root: () => false,
@@ -7699,6 +7728,10 @@ const squareOf = (piece: PieceOf<"word">, place: Place): string | undefined => {
  * @returns The words.
  */
 const rateSaid = (piece: PieceOf<"rate">, place: Place): readonly string[] => {
+  if (isAndOr(piece)) {
+    return ["and or"];
+  }
+
   const units = rateUnitsOf(piece);
   if (units === undefined) {
     return [piece.text];
@@ -8712,8 +8745,8 @@ const SAYERS: ByKind<Place, readonly string[]> = {
   file: (piece) => [`${piece.stem} dot ${lettersOf(piece.extension.toUpperCase())}`],
   fraction: (piece, place) => {
     const numerator = numberWords(piece.numerator);
-    if (piece.denominator === 1) {
-      return ended(`${numerator} over one`, place);
+    if (piece.denominator === 1 || isPartUnnamed(piece)) {
+      return ended(`${numerator} over ${numberWords(piece.denominator)}`, place);
     }
 
     const part = `${numerator} ${piece.numerator === 1 ? piece.one : piece.many}`;

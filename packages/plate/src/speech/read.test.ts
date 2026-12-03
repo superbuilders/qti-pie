@@ -257,15 +257,16 @@ const englishOrdinal = (n: number): string => {
 };
 
 /**
- * The situations of the fraction box: one part, several, halves, a whole said "over one", and a
- * denominator with no part the reading names.
+ * The situations of the fraction box: one part, several, halves, a whole said "over one", a
+ * denominator with no part's name said "over" its number, and a fraction refused.
  */
 const fractionSituations = [
   "one part",
   "several parts",
   "halves",
   "over one",
-  "no part named",
+  "over its number",
+  "refused",
 ] as const;
 
 /**
@@ -339,26 +340,35 @@ const powerOf = (denominator: number): number | undefined => {
 };
 
 /**
- * Tell whether a fraction names no part the reading says, the rule written apart: a denominator of
- * 0; above a hundred, any but a power of ten from a thousand whose part's words start with no
- * "hundred" (10⁵, 10⁸, 10¹¹ sound as a numerator's hundred); a part "ten-…" (10⁴, 10⁷, 10¹⁰)
- * after a numerator of whole hundreds, which sounds as a numerator's ten.
+ * Tell whether a fraction's denominator has no part's name the reading says, the rule written
+ * apart: above a hundred, any but a power of ten from a thousand whose part's words start with no
+ * "hundred" (10⁵, 10⁸, 10¹¹ sound as a numerator's hundred). Such a fraction is said "over" its
+ * denominator's number.
  *
- * @param numerator The numerator.
  * @param denominator The denominator.
  * @returns Whether it does.
  */
-const namesNoPart = (numerator: number, denominator: number): boolean => {
+const namesNoPart = (denominator: number): boolean => {
   const power = powerOf(denominator);
-  if (denominator === 0) {
-    return true;
-  }
 
-  if (denominator <= 100) {
-    return false;
-  }
+  return denominator > 100 && (power === undefined || power % 3 === 2);
+};
 
-  return power === undefined || power % 3 === 2 || (power % 3 === 1 && numerator % 100 === 0);
+/**
+ * Tell whether a fraction is refused, the rule written apart: a denominator of 0; a part "ten-…"
+ * (10⁴, 10⁷, 10¹⁰) after a numerator of whole hundreds, which sounds as a numerator's ten.
+ *
+ * @param numerator The numerator.
+ * @param denominator The denominator.
+ * @returns Whether it is.
+ */
+const isRefusedFraction = (numerator: number, denominator: number): boolean => {
+  const power = powerOf(denominator);
+
+  return (
+    denominator === 0 ||
+    (power !== undefined && power % 3 === 1 && power > 1 && numerator % 100 === 0)
+  );
 };
 
 /**
@@ -600,7 +610,7 @@ describe("an ordinal", () => {
 
 describe("a fraction", () => {
   it.effect(
-    `is said as its numerator's words and its denominator's ordinal, plural unless the numerator is one, a denominator of 2 a half, of 1 "over one", a power of ten's part hyphenated, and refused where its denominator names no part (0, or above a hundred but a power of ten that sounds as no other number): ${String(FRACTION_CASES)} cases`,
+    `is said as its numerator's words and its denominator's ordinal, plural unless the numerator is one, a denominator of 2 a half, of 1 "over one", a power of ten's part hyphenated, "over" its denominator's number where that names no part a voice hears as one (above a hundred but a power of ten that sounds as no other number), and refused where its denominator is 0 or its part sounds as its numerator's: ${String(FRACTION_CASES)} cases`,
     (ctx) =>
       Effect.andThen(
         boxHolds(fractionCase, FRACTION_CASES),
@@ -616,24 +626,32 @@ describe("a fraction", () => {
               literal: (drawn) => JSON.stringify(drawn),
               oracle: {
                 kind: "specification",
-                name: "English fractions: “three eighths”, “one half”, “three halves”, “three hundredths”, “three ten-thousandths”, “two over one”, a round denominator's leading “one” unsaid; a denominator a voice may hear two ways (“3/120” as “300/20”, “3/100000” as “300/1000”) refused",
+                name: "English fractions: “three eighths”, “one half”, “three halves”, “three hundredths”, “three ten-thousandths”, “two over one”, a round denominator's leading “one” unsaid; a denominator whose part a voice may hear two ways (“3/120” as “300/20”, “3/100000” as “300/1000”) said over its number (“three over one hundred twenty”)",
               },
               suite: "plate/speech/read/fractions",
             },
             ({ denominator, numerator }, c) =>
               Effect.sync(() => {
                 const shown = `${numerator}/${denominator}`;
-                if (namesNoPart(numerator, denominator)) {
-                  c.note("no part named");
+                if (isRefusedFraction(numerator, denominator)) {
+                  c.note("refused");
                   refuses(shown, shown);
 
                   return;
                 }
 
                 const whole = saidWords(`${numerator}`);
+                const capital = `${whole.charAt(0).toUpperCase()}${whole.slice(1)}`;
                 if (denominator === 1) {
                   c.note("over one");
-                  says(shown, `${whole.charAt(0).toUpperCase()}${whole.slice(1)} over one.`);
+                  says(shown, `${capital} over one.`);
+
+                  return;
+                }
+
+                if (namesNoPart(denominator)) {
+                  c.note("over its number");
+                  says(shown, `${capital} over ${saidWords(`${denominator}`)}.`);
 
                   return;
                 }
@@ -1756,7 +1774,6 @@ describe("each rule family", () => {
     refuses("a gal", "gal");
     refuses("Find the mph.", "mph");
     refuses("Speed ft/s", "ft/s");
-    refuses("and/or", "and/or");
   });
 
   it("reads “in” after a grouped number as the word before any word but a dimension", () => {
@@ -2276,6 +2293,50 @@ describe("each rule family", () => {
         `refused ${String(n)}/1`,
         `refused ${String(n)}/1`,
       ]),
+    );
+  });
+
+  it("says a fraction whose part has no name over its number, but refuses one in a mixed number, before a unit, a letter or an exponent, or with letters against it", () => {
+    const denominators = [101, 137, 250, 999, 4321];
+
+    assert.deepStrictEqual(
+      denominators.flatMap((d) => [
+        heard(`Take 7/${String(d)} of it.`),
+        heard(`3 7/${String(d)}`),
+        heard(`7/${String(d)} kg`),
+        heard(`7/${String(d)} y`),
+        heard(`7/${String(d)}²`),
+        heard(`7/${String(d)}th`),
+      ]),
+      denominators.flatMap((d) => [
+        `Take seven over ${saidWords(String(d))} of it.`,
+        `refused 7/${String(d)}`,
+        `refused 7/${String(d)}`,
+        `refused 7/${String(d)}`,
+        `refused 7/${String(d)}`,
+        `refused 7/${String(d)}`,
+      ]),
+    );
+  });
+
+  it('says the conjunction and/or as "and or" wherever it stands, and refuses any other pair of words a slash joins', () => {
+    assert.deepStrictEqual(
+      [
+        "and/or",
+        "Bring pens and/or pencils.",
+        "And/or is fine.",
+        "Pick 2 and/or 5.",
+        "Say yes/no.",
+        "Ask him/her.",
+      ].map(heard),
+      [
+        "And or.",
+        "Bring pens and or pencils.",
+        "And or is fine.",
+        "Pick two and or five.",
+        "refused yes/no",
+        "refused him/her",
+      ],
     );
   });
 
