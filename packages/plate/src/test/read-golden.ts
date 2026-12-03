@@ -59,9 +59,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { regex } from "arkregex";
 import type { Config } from "effect";
-import { Effect, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 import { keyedDigest, sha256Hex } from "#plate/digest.ts";
 import { read } from "#plate/speech/read.ts";
+import type { Read } from "#plate/speech/read.ts";
 import { qtiPieCache } from "#plate/test/qti-pie.ts";
 
 /**
@@ -401,15 +402,17 @@ export const formMissesOf = (script: string): readonly string[] => [
  *
  * @param c The case.
  * @param secret The lock's key: the freeze's secret, which only the cache holds.
+ * @param say The reading: read, wherever a case is frozen or held to its floor.
  * @returns The reading.
  */
 export const readingOf = (
   c: Pick<Case, "absent" | "critical" | "id" | "texts">,
   secret: string,
+  say: (text: string) => Read,
 ): { readonly lock: string; readonly misses: readonly string[]; readonly script: string } => {
   const scripts: string[] = [];
   for (const text of c.texts) {
-    const said = read(text);
+    const said = say(text);
     if (!said.ok) {
       const point = said.character.codePointAt(0) ?? 0;
       const refused = `refused U+${point.toString(16).toUpperCase().padStart(4, "0")}`;
@@ -619,26 +622,45 @@ const written = (
   });
 
 /**
- * The cases a file holds, each given as the bench gives it, one a line with no blank line, so a
- * case's place in the file is its physical line.
+ * A cases file's cases, each line one, or the physical number of each line that is no case: a
+ * blank line, a line of only invisible characters, or one that does not decode as a case.
+ *
+ * @param text The file's text.
+ * @returns The cases, or the lines that are none.
+ */
+export const casesOf = (
+  text: string,
+):
+  | { readonly ok: true; readonly cases: readonly (typeof Given.Type)[] }
+  | { readonly ok: false; readonly lines: readonly number[] } => {
+  const lines = text.split("\n");
+  const body = lines.at(-1) === "" ? lines.slice(0, -1) : lines;
+  const decoded = body.map((line) =>
+    Schema.decodeUnknownOption(Schema.fromJsonString(Given))(line),
+  );
+  const bad = decoded.flatMap((one, at) => (Option.isSome(one) ? [] : [at + 1]));
+  return bad.length > 0
+    ? { lines: bad, ok: false }
+    : { cases: decoded.flatMap((one) => (Option.isSome(one) ? [one.value] : [])), ok: true };
+};
+
+/**
+ * The cases a file holds ({@link casesOf}), so a case's place in the file is its physical line.
  *
  * @param input The file, one JSON line each.
- * @returns The cases; it fails on a blank line.
+ * @returns The cases; it fails naming each line that is no case.
  */
 const givenIn = (input: string) =>
   Effect.gen(function* () {
-    const lines = new TextDecoder().decode(yield* bytesOf(input)).split("\n");
-    const body = lines.at(-1) === "" ? lines.slice(0, -1) : lines;
-    const blank = body.flatMap((line, at) =>
-      line.trim() === "" ? [`line ${at + 1} is blank`] : [],
-    );
-    if (blank.length > 0) {
+    const found = casesOf(new TextDecoder().decode(yield* bytesOf(input)));
+    if (!found.ok) {
       return yield* Effect.fail(
-        new Error(`refused: ${blank.join("; ")}: a case is one line, and no line is blank`),
+        new Error(
+          `refused: ${found.lines.map((line) => `line ${String(line)} is no case`).join("; ")}: a case is one line, and every line is one`,
+        ),
       );
     }
-    const decode = Schema.decodeUnknownSync(Schema.fromJsonString(Given));
-    return body.map((line) => decode(line));
+    return found.cases;
   });
 
 /**
@@ -716,7 +738,7 @@ const freeze = (input: string | undefined, rekeyed: ReadonlySet<string>) =>
       }),
     ];
     const cases: Case[] = given.map((c) => {
-      const { lock, misses } = readingOf(c, pinned.secret);
+      const { lock, misses } = readingOf(c, pinned.secret, read);
       return { ...c, floor: { lock, misses } };
     });
     for (const c of cases) {
@@ -726,8 +748,11 @@ const freeze = (input: string | undefined, rekeyed: ReadonlySet<string>) =>
       }
       const added = worseOf(c.floor.misses, was.floor.misses);
       const underPinned = [
-        ...worseOf(readingOf(was, pinned.secret).misses, was.floor.misses),
-        ...worseOf(readingOf({ ...was, texts: c.texts }, pinned.secret).misses, was.floor.misses),
+        ...worseOf(readingOf(was, pinned.secret, read).misses, was.floor.misses),
+        ...worseOf(
+          readingOf({ ...was, texts: c.texts }, pinned.secret, read).misses,
+          was.floor.misses,
+        ),
       ].filter((miss, at, all) => all.indexOf(miss) === at);
       if (added.length > 0) {
         refusals.push(`reads worse than its floor: ${c.id} ${JSON.stringify(added)}`);
@@ -821,6 +846,9 @@ const start = (input: string) =>
       );
     }
     const given = yield* givenIn(input);
+    if (given.length === 0) {
+      return yield* Effect.fail(new Error("refused: the cases file holds no case"));
+    }
     yield* namedOnce(given);
     const unsound = unsoundOf(given);
     if (unsound.length > 0) {
@@ -830,7 +858,7 @@ const start = (input: string) =>
     }
     const secret = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("hex");
     const cases: Case[] = given.map((c) => {
-      const { lock, misses } = readingOf(c, secret);
+      const { lock, misses } = readingOf(c, secret, read);
       return { ...c, floor: { lock, misses } };
     });
     yield* written(cases, secret, [`started with ${cases.length} cases`], []);

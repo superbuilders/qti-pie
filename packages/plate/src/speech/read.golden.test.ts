@@ -23,9 +23,11 @@ import { requiredInSpace } from "@bjornpagen/testing/features";
 import { element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect } from "effect";
+import { read } from "#plate/speech/read.ts";
 import { boxHolds } from "#plate/test/box.ts";
 import {
   formMissesOf,
+  casesOf,
   isSourced,
   keyMissesOf,
   keysDigestOf,
@@ -195,20 +197,34 @@ const dashesApart = (text: string): string =>
  */
 const signsApart = (text: string): string =>
   Array.from(new Intl.Segmenter("en", { granularity: "grapheme" }).segment(text), ({ segment }) =>
-    DASH_SIGNS.has(segment) ? "-" : segment.normalize("NFKC"),
+    Array.from(segment.normalize("NFKC"), (sign) => (DASH_SIGNS.has(sign) ? "-" : sign)).join(""),
   ).join("");
 
 /**
- * The characters a refusal of the sourcing box names: none, the hyphen, the minus sign, an en
- * dash, the letters "fi" and their ligature, a letter, a subscript two and a circled one.
+ * The characters a refusal of the sourcing box names: none, each of the eight dash signs (the
+ * hyphen-minus, U+2010 to U+2015, the minus sign), a fullwidth hyphen-minus (no dash sign of the
+ * fold), the letters "fi" and their ligature, a letter, a subscript two and a circled one.
  */
-const named = ["", "-", "−", "–", "fi", "ﬁ", "x", "₂", "①"] as const;
+const named = ["", "-", "‐", "‑", "‒", "–", "—", "―", "−", "－", "fi", "ﬁ", "x", "₂", "①"] as const;
 
 /**
  * The texts of the sourcing box: with a hyphen, a minus sign, an en dash; with the ligature and
- * the letters; with none of them; empty; with a subscript two; with the digits one and two.
+ * the letters; with none of them; empty; with a subscript two; with the digits one and two; with a
+ * superscript minus, whose compatibility form is the minus sign.
  */
-const held = ["a-b", "a−b", "a–b", "ﬁne", "fine", "xyz", "abc", "", "H₂O", "1 or 2"] as const;
+const held = [
+  "a-b",
+  "a−b",
+  "a–b",
+  "ﬁne",
+  "fine",
+  "xyz",
+  "abc",
+  "",
+  "H₂O",
+  "1 or 2",
+  "x⁻¹",
+] as const;
 
 /**
  * How a text holds a refused character, each a situation the sourcing box must reach.
@@ -243,14 +259,14 @@ describe("a principled refusal", () => {
           ctx,
           exhaust(
             {
-              box: "each of no character, a hyphen, a minus sign, an en dash, the letters fi, their ligature, a letter, a subscript two and a circled one, in each of ten texts holding them as written, by compatibility, by a dash sign, or not at all",
+              box: "each of no character, the eight dash signs, a fullwidth hyphen-minus, the letters fi, their ligature, a letter, a subscript two and a circled one, in each of eleven texts holding them as written, by compatibility, by a dash sign, or not at all",
               caseHang: Duration.seconds(30),
               coverage: requiredInSpace<Holding>(holdings),
               generator: sourcings,
               literal: (drawn) => JSON.stringify(drawn),
               oracle: {
                 kind: "second-implementation",
-                name: "the named character as named, each grapheme a dash sign (U+002D, U+2010 to U+2015, U+2212) as the hyphen, found in the text as written or in each grapheme's NFKC form",
+                name: "the named character as named, a dash sign (U+002D, U+2010 to U+2015, U+2212) as the hyphen, found in the text as written or in each grapheme's NFKC form, its dash signs folded after",
               },
               suite: "plate/speech/read-golden/sourced",
             },
@@ -273,6 +289,170 @@ describe("a principled refusal", () => {
                   holds,
                   `${JSON.stringify(character)} in ${JSON.stringify(text)}`,
                 );
+              }),
+          ),
+        ),
+      ),
+  );
+});
+
+/**
+ * The kinds of line a cases file's box is made of, each by what it holds.
+ */
+const lineKinds = ["case", "empty", "spaces", "invisible", "no case"] as const;
+
+/**
+ * A {@link lineKinds} member.
+ */
+type LineKind = (typeof lineKinds)[number];
+
+/**
+ * A line of each kind: one case of the bench's shape, an empty line, spaces, a zero-width space,
+ * and a line that is no JSON case.
+ */
+const lineOf: Readonly<Record<LineKind, string>> = {
+  case: JSON.stringify({
+    absent: [],
+    cls: "fraction",
+    critical: ["one half"],
+    group: "corner",
+    id: "c999",
+    needed: "One half.",
+    texts: ["1/2"],
+  }),
+  empty: "",
+  invisible: "\u200B",
+  "no case": "{}",
+  spaces: "  ",
+};
+
+/**
+ * Every file of one to three lines of {@link lineKinds}, each line ended by a newline.
+ */
+const files = element(
+  ((all) => {
+    const [first, ...rest] = all;
+    if (first === undefined) {
+      throw new Error("the files' box is empty");
+    }
+    return [first, ...rest] as const;
+  })(
+    [1, 2, 3].flatMap((length) =>
+      Array.from({ length: lineKinds.length ** length }, (_, n) =>
+        Array.from(
+          { length },
+          (__, at) =>
+            lineKinds[Math.floor(n / lineKinds.length ** at) % lineKinds.length] ?? "case",
+        ),
+      ),
+    ),
+  ),
+);
+
+/**
+ * What a file of the box holds, each a situation the box must reach.
+ */
+const fileSituations = [
+  "only cases",
+  "an empty line",
+  "a line of spaces",
+  "an invisible line",
+  "a line that is no case",
+] as const;
+
+/**
+ * A {@link fileSituations} member.
+ */
+type FileSituation = (typeof fileSituations)[number];
+
+describe("a case's reading", () => {
+  it.effect(
+    `ranks a refusal wrong when no text holds what it names, through readingOf: ${String(named.length * held.length)} cases`,
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "each named character of the sourcing box refused by a reader, in each of its texts",
+            caseHang: Duration.seconds(30),
+            coverage: requiredInSpace<"sourced" | "unsourced">(["sourced", "unsourced"]),
+            generator: sourcings,
+            literal: (drawn) => JSON.stringify(drawn),
+            oracle: {
+              kind: "second-implementation",
+              name: "the sourcing box's own rule: a refusal is principled exactly when its text holds what it names",
+            },
+            suite: "plate/speech/read-golden/reading-refusal",
+          },
+          ({ character, text }, c) =>
+            Effect.sync(() => {
+              const holds =
+                dashesApart(text).includes(dashesApart(character)) ||
+                signsApart(text).includes(dashesApart(character));
+              c.note(holds ? "sourced" : "unsourced");
+              const { misses } = readingOf(
+                { absent: [], critical: [], id: "c999", texts: [text] },
+                "secret",
+                () => ({ character, ok: false, shown: text }),
+              );
+              assert.strictEqual(
+                worseOf(misses, ["c0"]).length > 0,
+                !holds,
+                "an unsourced refusal ranks wrong, a sourced one does not",
+              );
+            }),
+        ),
+      ),
+  );
+});
+
+describe("a cases file", () => {
+  it.effect(
+    "is a case on every line, or is refused naming exactly each physical line that is none",
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(files, 5 + 25 + 125),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "every file of one to three lines, each a case, empty, spaces, a zero-width space, or a line that is no case",
+              caseHang: Duration.seconds(30),
+              coverage: requiredInSpace<FileSituation>(fileSituations),
+              generator: files,
+              literal: (drawn) => JSON.stringify(drawn),
+              oracle: {
+                kind: "specification",
+                name: "a cases file holds one case on each of its lines, and a refusal names each line that holds none, by its number counted from one",
+              },
+              suite: "plate/speech/read-golden/cases-file",
+            },
+            (kinds, c) =>
+              Effect.sync(() => {
+                const situation: Record<LineKind, FileSituation> = {
+                  case: "only cases",
+                  empty: "an empty line",
+                  invisible: "an invisible line",
+                  "no case": "a line that is no case",
+                  spaces: "a line of spaces",
+                };
+                for (const kind of kinds) {
+                  c.note(situation[kind]);
+                }
+                const found = casesOf(kinds.map((kind) => `${lineOf[kind]}\n`).join(""));
+                const none = kinds.flatMap((kind, at) => (kind === "case" ? [] : [at + 1]));
+                if (none.length === 0) {
+                  assert.isTrue(
+                    found.ok && found.cases.length === kinds.length,
+                    "every line is read as its case",
+                  );
+                } else {
+                  assert.deepStrictEqual(
+                    found.ok ? [] : found.lines,
+                    none,
+                    "the refusal names exactly the lines that are no case",
+                  );
+                }
               }),
           ),
         ),
@@ -316,7 +496,7 @@ describe("the read-aloud golden", { tags: ["read-aloud-golden"] }, () => {
       const worse: string[] = [];
       const changed: string[] = [];
       for (const c of cases) {
-        const { lock, misses, script } = readingOf(c, secret);
+        const { lock, misses, script } = readingOf(c, secret, read);
         const added = worseOf(misses, c.floor.misses);
         const same =
           lock === c.floor.lock &&
