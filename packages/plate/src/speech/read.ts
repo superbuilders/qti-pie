@@ -2053,8 +2053,10 @@ const DIGIT_LEADS: ReadonlySet<string> = new Set(["the", "underlined"]);
 
 /**
  * The English words written in capitals that are said as words, in lower case: the answer words
- * ("TRUE or FALSE", "YES") and the words a direction shouts ("Circle NOT", "Pick TWO", "BOTH
- * lists", "x AND y"). The list is closed: no dictionary tells any other run of capitals a word
+ * ("TRUE or FALSE", "YES"), the words a direction shouts ("Circle NOT", "Pick TWO", "BOTH
+ * lists", "x AND y"), the plain words a device's label writes in capitals ("Tap MEMORY",
+ * "SELECT", "ANNUAL") and one device name a passage writes in capitals ("TALKALOT", READ-ALOUD's
+ * ruling). The list is closed: no dictionary tells any other run of capitals a word
  * ("LANTERN") from an acronym ("NASA"), or an initialism ("TV") from a word ("SHH"), so every
  * other run is refused, never guessed.
  */
@@ -2088,6 +2090,10 @@ const SHOUTED_WORDS: ReadonlySet<string> = new Set([
   "CORRECT",
   "INCORRECT",
   "AND",
+  "MEMORY",
+  "SELECT",
+  "ANNUAL",
+  "TALKALOT",
 ]);
 
 /**

@@ -1997,6 +1997,11 @@ describe("each rule family", () => {
   it("says the answer words in capitals and refuses every other run", () => {
     says("TRUE or FALSE?", "True or false?");
     says("Answer YES or NO.", "Answer yes or no.");
+    says("TALKALOT is on the shelf.", "Talkalot is on the shelf.");
+    says("Tap MEMORY again.", "Tap memory again.");
+    says("Tap SELECT, then go.", "Tap select, then go.");
+    says("Find the ANNUAL rate.", "Find the annual rate.");
+    refuses("Tap MEMORY2 now.", "MEMORY");
     refuses("Mark NO2.", "NO");
     refuses("Mark 3YES.", "YES");
     refuses("Is it OK?", "OK");
