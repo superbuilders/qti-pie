@@ -32,19 +32,24 @@
  * id, group, cls, texts, needed, critical, absent), keeping the pinned freeze's secret, and prints
  * the digests to pin and every change, for the commit's message: by id and by place in a key
  * (`c2 changed`, `a0 removed`) only, never a key's words: those it writes to a file in the cache,
- * whose path it prints first, for review on the machine and never for a commit. It refuses:
+ * whose path it prints first, for review on the machine and never for a commit. It refuses, naming
+ * each refused case by its line when its id is one the bench does not name:
  *
+ * - A case whose id, group or class is none the bench names, so no text reaches a change's line;
+ * - A case given twice;
  * - A pinned case the cases leave out, so no case is dropped or renamed away;
  * - A case whose texts, needed reading or key changed, unless `--rekey` names it;
- * - A case that reads worse than its pinned floor (a miss it did not have), under its new key and,
- *   when rekeyed, under its pinned key too;
+ * - A case that reads worse than its pinned floor ({@link worseOf}: right, then a principled refusal,
+ *   then wrong), under its new key and, when rekeyed, as pinned too;
  * - A case whose needed reading fails its own key or read's form.
  *
  * So a freeze accepts only readings that are no worse, and every key it changes shows in the
  * commit, as a new {@link readGoldenKeysDigest}. `node src/test/read-golden.ts start <cases.jsonl>`
- * begins a golden from nothing, with a new secret; it is the only way to one, and the pinned cases
- * cannot be rebuilt from the repository: a machine without them copies the three files of the
- * pinned freeze from one that holds them.
+ * begins a golden from nothing, with a new secret, under the same refusals of names, repeats and
+ * needed readings; it refuses while a golden is pinned, and its new secret changes
+ * {@link readGoldenSecretDigest}, so a restart is a deliberate commit. The pinned cases cannot be
+ * rebuilt from the repository: a machine without them copies the three files of the pinned freeze
+ * from one that holds them.
  *
  * @module
  */
@@ -255,6 +260,11 @@ export type Case = typeof Case.Type;
 const DASH = regex("[‐-―-]", "gu");
 
 /**
+ * A hyphen, a dash or the minus sign.
+ */
+const MINUS_OR_DASH = regex("[‐-―−-]", "gu");
+
+/**
  * A run of anything but a word's letters, digits and apostrophe.
  */
 const NOT_WORD = regex("[^a-z0-9' ]+", "gu");
@@ -313,6 +323,16 @@ const charactersOf = (text: string): string =>
     .replaceAll(SPACES, " ");
 
 /**
+ * A text's signs for finding a refused character in it: compatibility-normalized, every hyphen,
+ * dash and minus sign one hyphen, so a refusal that names the minus read hears in a hyphen is
+ * found in the text that holds the hyphen.
+ *
+ * @param text The text.
+ * @returns Its signs.
+ */
+const signsOf = (text: string): string => text.normalize("NFKC").replaceAll(MINUS_OR_DASH, "-");
+
+/**
  * Tell whether a script holds a span: by words, or by characters for a `raw:` span.
  *
  * @param script The script.
@@ -356,8 +376,10 @@ export const formMissesOf = (script: string): readonly string[] => [
 
 /**
  * A case's reading by today's read: its lock, an HMAC of the case's id and its joined script (or
- * its refusal) keyed by the secret, and what it gets wrong, `refused U+…` when read refuses one of
- * its texts, none when it is right; with the script or the refusal, for a failure's message.
+ * its refusal) keyed by the secret, and what it gets wrong: `refused U+…` when read refuses one of
+ * its texts by a character the text holds (a principled refusal), with `unsourced` too when the
+ * text holds no such character (so it ranks as wrong), none when it is right; with the script or
+ * the refusal, for a failure's message.
  *
  * @param c The case.
  * @param secret The lock's key: the freeze's secret, which only the cache holds.
@@ -373,9 +395,12 @@ export const readingOf = (
     if (!said.ok) {
       const point = said.character.codePointAt(0) ?? 0;
       const refused = `refused U+${point.toString(16).toUpperCase().padStart(4, "0")}`;
+      const sourced =
+        said.character === "" ||
+        c.texts.some((one) => signsOf(one).includes(signsOf(said.character)));
       return {
         lock: keyedDigest(secret, [c.id, refused]).toString("hex").slice(0, 16),
-        misses: [refused],
+        misses: sourced ? [refused] : [refused, "unsourced"],
         script: `(${refused}: ${JSON.stringify(said.character)})`,
       };
     }
@@ -500,7 +525,7 @@ export const keysDigestOf = (
   sha256Hex(
     new TextEncoder().encode(
       cases
-        .toSorted((a, b) => (a.id < b.id ? -1 : 1))
+        .toSorted((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
         .map((c) => `${JSON.stringify([c.id, c.texts, c.needed, c.critical, c.absent])}\n`)
         .join(""),
     ),
@@ -517,7 +542,7 @@ const sameKey = (a: typeof Given.Type, b: typeof Given.Type): boolean =>
   keysDigestOf([{ ...a, id: "" }]) === keysDigestOf([{ ...b, id: "" }]);
 
 /**
- * Write a freeze into the cache and print its two digests and its changes.
+ * Write a freeze into the cache and print its three digests and its changes.
  *
  * @param cases The frozen cases.
  * @param secret The secret.
@@ -602,10 +627,31 @@ const unnamedOf = (given: readonly (typeof Given.Type)[]): readonly string[] =>
   );
 
 /**
- * Each case whose needed reading fails its own key or read's form.
+ * Refuse cases unless each has a name the bench gives and none is given twice: an unnamed case by
+ * its line alone, before any other refusal names a case.
  *
  * @param given The cases.
- * @returns One line each.
+ * @returns Nothing; it fails on an unnamed or repeated case.
+ */
+const namedOnce = (given: readonly (typeof Given.Type)[]) =>
+  Effect.gen(function* () {
+    const unnamed = unnamedOf(given);
+    if (unnamed.length > 0) {
+      return yield* Effect.fail(new Error(`refused: ${unnamed.join("; ")}`));
+    }
+    const repeated = [...new Set(given.map((c) => c.id))].filter(
+      (id) => given.filter((c) => c.id === id).length > 1,
+    );
+    if (repeated.length > 0) {
+      return yield* Effect.fail(new Error(`refused: given more than once: ${repeated.join(", ")}`));
+    }
+  });
+
+/**
+ * Each case whose needed reading fails its own key or read's form.
+ *
+ * @param given The cases, each with a name the bench gives.
+ * @returns One line each, by id.
  */
 const unsoundOf = (given: readonly (typeof Given.Type)[]): readonly string[] =>
   given.flatMap((c) => {
@@ -628,13 +674,10 @@ const freeze = (input: string | undefined, rekeyed: ReadonlySet<string>) =>
       input === undefined
         ? pinned.cases.map((c) => decodeGiven(JSON.stringify(c)))
         : yield* givenIn(input);
+    yield* namedOnce(given);
     const ids = new Set(given.map((c) => c.id));
     const before = new Map(pinned.cases.map((c) => [c.id, c] as const));
     const refusals = [
-      ...unnamedOf(given),
-      ...[...ids].flatMap((id) =>
-        given.filter((c) => c.id === id).length > 1 ? [`given more than once: ${id}`] : [],
-      ),
       ...unsoundOf(given).map((line) => `needed reading fails its key or form: ${line}`),
       ...pinned.cases.flatMap((c) => (ids.has(c.id) ? [] : [`left out: ${c.id}`])),
       ...given.flatMap((c) => {
@@ -737,7 +780,8 @@ const isPinned = (digest: string): boolean => digest !== "";
  * Begin a golden from nothing: a file's cases under today's read, with a new secret.
  *
  * @param input The cases' file.
- * @returns Nothing; it fails on a needed reading that fails its key or read's form.
+ * @returns Nothing; it fails while a golden is pinned, on an unnamed or repeated case, and on a
+ *   needed reading that fails its key or read's form.
  */
 const start = (input: string) =>
   Effect.gen(function* () {
@@ -749,7 +793,8 @@ const start = (input: string) =>
       );
     }
     const given = yield* givenIn(input);
-    const unsound = [...unnamedOf(given), ...unsoundOf(given)];
+    yield* namedOnce(given);
+    const unsound = unsoundOf(given);
     if (unsound.length > 0) {
       return yield* Effect.fail(
         new Error(`needed readings that fail their key or form: ${unsound.join("; ")}`),
