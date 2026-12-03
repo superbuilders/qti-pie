@@ -575,6 +575,66 @@ const constructs: readonly Construct[] = [
     name: "a superscript of a letter",
   },
   {
+    laws: [],
+    markup: "<p>If f(n) = 4(1/3)<sup>n</sup> and g(n) = 5(2)<sup>n</sup>, find f(2).</p>",
+    name: "a group raised to a letter the text defines as a variable",
+  },
+  {
+    laws: ["sayable"],
+    markup: "<p>Find 4(1/3)<sup>n</sup> now.</p>",
+    name: "a group raised to a letter no text defines",
+  },
+  {
+    laws: ["sayable"],
+    markup: "<p>If h(y) = 7y, then m∠A = (2x + 10)<sup>o</sup>.</p>",
+    name: "a raised letter after a group, a degree's sign",
+  },
+  {
+    laws: ["sayable"],
+    markup: "<p>If h(y) = 7y, shade (A ∪ B)<sup>c</sup> now.</p>",
+    name: "a raised letter after a group, a complement",
+  },
+  {
+    laws: ["sayable"],
+    markup: "<p>If P(C) = 0.4, shade (A ∪ B)<sup>c</sup> now.</p>",
+    name: "a raised letter after a group, its capital an event's name",
+  },
+  {
+    laws: ["sayable"],
+    markup: "<p>Count (n = 12)<sup>a</sup> and (n)<sup>a</sup> twice.</p>",
+    name: "a raised letter after a group, a note's mark",
+  },
+  {
+    laws: ["sayable"],
+    markup: "<p>If f(a) = 2, see (my note)<sup>a</sup> here.</p>",
+    name: "a defined letter raised after a group of words, a note's mark",
+  },
+  {
+    laws: ["sayable"],
+    markup: "<p>Find f(n) for 4(1/3)<sup>n</sup>.</p>",
+    name: "a group raised to a letter a function names with no equation",
+  },
+  {
+    laws: ["sayable"],
+    markup: "<p>See step (a)<sup>b</sup> again.</p>",
+    name: "a raised letter after a step's label",
+  },
+  {
+    laws: ["sayable"],
+    markup: "<p>Rule 5(1)<sup>2</sup> holds.</p>",
+    name: "digits raised after a number's group after a digit",
+  },
+  {
+    laws: ["sayable"],
+    markup: "<p>See row 4<sup>b</sup> below.</p>",
+    name: "a letter raised after a number, a footnote's",
+  },
+  {
+    laws: ["sayable"],
+    markup: "<p>Find (n)<sup>xy</sup>.</p>",
+    name: "a group raised to two letters",
+  },
+  {
     laws: ["sayable"],
     markup: "<p>Water is H<sub>2</sub>O.</p>",
     name: "a subscript",
@@ -1666,6 +1726,7 @@ describe("saidOf", () => {
             "<p>One<br/>two.</p>" +
               "<p>&#8203; &#xFEFF;&#x2060;&#x200C;</p>" +
               "<p>The area is 5<sup>2</sup> square feet.</p>" +
+              "<p>If f(n) = 4(1/3)<sup>n</sup> and g(n) = 5(2)<sup>n</sup>, find f(2).</p>" +
               '<p>Pick <qti-inline-choice-interaction response-identifier="RESPONSE"><qti-inline-choice identifier="a">red</qti-inline-choice><qti-inline-choice identifier="b">blue</qti-inline-choice></qti-inline-choice-interaction> now.</p>' +
               '<p>Then press <qti-end-attempt-interaction response-identifier="RESPONSE" title="Finish"/> here.</p>' +
               '<qti-hottext-interaction response-identifier="RESPONSE" max-choices="1"><p>The <qti-hottext identifier="h">cat</qti-hottext> sat.</p></qti-hottext-interaction>' +
@@ -1681,6 +1742,7 @@ describe("saidOf", () => {
           [
             "One two.",
             "The area is 5² square feet.",
+            "If f(n) = 4(1/3)ⁿ and g(n) = 5(2)ⁿ, find f(2).",
             "Pick __ now.",
             "red",
             "blue",

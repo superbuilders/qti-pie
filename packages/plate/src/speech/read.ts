@@ -257,7 +257,7 @@ interface Pieces {
   readonly exponent: {
     readonly kind: "exponent";
     readonly text: string;
-    readonly power: number;
+    readonly power: number | string;
     readonly negative: boolean;
   };
   readonly fraction: {
@@ -440,6 +440,7 @@ interface Around {
   readonly quoted: boolean;
   readonly alone: ReadonlySet<string>;
   readonly powered: boolean;
+  readonly letterPower: boolean;
 }
 
 /**
@@ -456,6 +457,64 @@ interface Place {
 }
 
 /**
+ * The code point of Unicode's superscript form of each small Latin letter, a to z: MODIFIER LETTER
+ * SMALL A to Z (Spacing Modifier Letters, Phonetic Extensions and their Supplement, and U+107A5
+ * MODIFIER LETTER SMALL Q, Latin Extended-F, added in Unicode 14.0), but for i and n SUPERSCRIPT
+ * LATIN SMALL LETTER I and N (U+2071, U+207F), which stand for them in Superscripts and
+ * Subscripts (the Unicode code charts; each decomposes `<super>` to its letter).
+ *
+ * @formatConstant
+ */
+const SUPERSCRIPT_LETTER_POINTS: readonly number[] = [
+  0x1d_43, 0x1d_47, 0x1d_9c, 0x1d_48, 0x1d_49, 0x1d_a0, 0x1d_4d, 0x2_b0, 0x20_71, 0x2_b2, 0x1d_4f,
+  0x2_e1, 0x1d_50, 0x20_7f, 0x1d_52, 0x1d_56, 0x1_07_a5, 0x2_b3, 0x2_e2, 0x1d_57, 0x1d_58, 0x1d_5b,
+  0x2_b7, 0x2_e3, 0x2_b8, 0x1d_bb,
+];
+
+/**
+ * The superscript letters ({@link SUPERSCRIPT_LETTER_POINTS}), each by the small letter its
+ * compatibility decomposition writes (NFKC). A power written in one, alone right after a closing
+ * bracket, raises the group to a letter's power ("(1/3)ⁿ" "to the N power") where the sentence
+ * defines the letter as a variable ({@link letterPowersOf}); `#plate/speech/said.ts` writes a
+ * `sup` of one small letter in it after a closing bracket and leaves that to `read`.
+ */
+export const SUPERSCRIPT_LETTERS: ReadonlyMap<string, string> = new Map(
+  SUPERSCRIPT_LETTER_POINTS.map((point) => {
+    const raised = String.fromCodePoint(point);
+
+    return [raised, raised.normalize("NFKC")];
+  }),
+);
+
+/**
+ * The superscript letters as a pattern's class's members ({@link PIECE}).
+ */
+const RAISED_LETTERS = [...SUPERSCRIPT_LETTERS.keys()].join("");
+
+/**
+ * What a letter's power stands right after: a closing bracket.
+ */
+const LETTER_POWER_BASES: ReadonlySet<string> = new Set([")", "]"]);
+
+/**
+ * The closing brackets a letter's power stands after ({@link LETTER_POWER_BASES}) as a pattern's
+ * class's members ({@link PIECE}).
+ */
+const LETTER_POWER_BASE = [...LETTER_POWER_BASES].map((bracket) => `\\${bracket}`).join("");
+
+/**
+ * Tell whether a superscript letter written at a text's end would stand where `read` takes it for a
+ * power, right after a closing bracket ({@link LETTER_POWER_BASES}); whether it is one, `read`
+ * tells by its sentence ({@link letterPowersOf}). `#plate/speech/said.ts` raises a `sup` of one
+ * small letter there.
+ *
+ * @param text The text before it.
+ * @returns Whether it would.
+ */
+export const isLetterPowerPlace = (text: string): boolean =>
+  LETTER_POWER_BASES.has(text.at(-1) ?? "");
+
+/**
  * One piece at a time, from where the last ended: a telephone number in North America's shapes, its
  * area code and exchange from 2 ("1-555-310-4477", "555-310-4477", "(555) 310-4477"), no letter,
  * digit, sign or operator before it and no letter, digit, "%" or hyphen after it; a time ("4:25");
@@ -464,8 +523,10 @@ interface Place {
  * before a number set apart: "Add 3. 5 more."); a fraction ("3/4"); a ratio of two terms or more,
  * one separator throughout, each term's thousands set off by commas or not ("4:7", "4 : 7",
  * "3 : 4 : 5", "1,760:1"); a run of digits, its thousands set off by commas ("1,000"); an
- * exponent in superscripts ("²", "⁻³"), but before a root's sign only a single "²", "³" or "⁴"
- * right after a letter or a closing bracket ("7ab²√(2b)", a power times a square
+ * exponent in superscripts ("²", "⁻³"), or one superscript letter alone right after a closing
+ * bracket, where its letter is a variable the text defines ("(1/3)ⁿ" after "f(n) =",
+ * {@link SUPERSCRIPT_LETTERS}, {@link letterPowersOf}), but before a root's sign only a single
+ * "²", "³" or "⁴" right after a letter or a closing bracket ("7ab²√(2b)", a power times a square
  * root, as main reads it): any other run there ("⁵√(n²)", "¹²√x"), one after a digit ("2³√x", where
  * it writes the root's index "2∛x" more often than a power) or one with nothing to raise writes a
  * root's index no rule says yet, and its first superscript is refused; a blank; Latin's
@@ -478,13 +539,13 @@ interface Place {
  * alone, with the apostrophes and hyphens between them, or the cent's sign); a suffix's hyphen
  * after "suffix" or "ending" ("the suffix -ship"); the marks a voice only pauses at (quotation
  * marks, dashes, a bullet, a zero-width space); a sentence's mark (`.` `,` `?` `!` `;` before no
- * letter, or `:` before a space or the end); a comma before a letter alone ("(m,n)"), which {@link
- * settledOf} reads or refuses; or white space. The first character none of these starts is the one
- * no rule says. The pattern is `regex.as`, its groups named by hand: arkregex's inference of so
- * many groups is too deep to instantiate.
+ * letter, or `:` before a space or the end); a comma before a letter alone ("(m,n)"), which
+ * {@link settledOf} reads or refuses; or white space. The first character none of these starts is
+ * the one no rule says. The pattern is `regex.as`, its groups named by hand: arkregex's inference
+ * of so many groups is too deep to instantiate.
  */
 const PIECE = regex.as<string, { names: PieceNames }>(
-  "(?<phone>(?<![0-9A-Za-z\\-−+×÷=*/<>.,])(?:(?:1-)?[2-9][0-9]{2}-|\\([2-9][0-9]{2}\\) )[2-9][0-9]{2}-[0-9]{4}(?![0-9A-Za-z%\\-]))|(?<time>[0-9]{1,2}:[0-9]{2})(?![0-9])|(?<ordinal>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:[sS][tT]|[nN][dD]|[rR][dD]|[tT][hH]))(?![A-Za-z])|(?<decade>[0-9]+s)(?![A-Za-z'’])|(?<coefficient>[0-9]+(?![ap]m(?![A-Za-z]))[A-RT-Za-rt-z][a-z]*)(?![A-Za-z0-9'’]|-[A-Za-z])|(?<dollars>\\$ ?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\\.[0-9]+)?)|(?<repeating>(?:[0-9]+\\.[0-9]+|0\\.) ?‾[0-9]+)(?![0-9])|(?<decimal>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+|(?<![0-9A-Za-z.]))\\.[0-9]+)(?![0-9])|(?<fraction>[0-9]+\\/[0-9]+)|(?<ratio>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?::(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+))+|(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?: : (?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+))+)(?![0-9])|(?<number>[0-9]{1,3}(?:,[0-9]{3})+(?![0-9])|[0-9]+)|(?<exponent>⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+(?![⁰¹²³⁴⁵⁶⁷⁸⁹√])|(?<=[A-Za-z)\\]])[²³⁴](?=√))|(?<subscript>(?<=[A-Za-zθ]|𝑎)[₀₁₂₃₄₅₆₇₈₉ₙₓᵢⱼₖₘ₋₊]+)|(?<caret>\\^(?=\\())|(?<blank>_+|[□☐▢])|(?<phrase>e\\.g\\.|i\\.e\\.|etc\\.|vs\\.|(?:[A-Z]\\.){2,}['’]s(?![A-Za-z])|[A-Z][a-z]{0,3}\\.['’]s(?![A-Za-z])|(?:[A-Z]\\.){2,})|(?<optional>(?<=\\ba)\\(n\\)|(?<=[A-Za-z]{2})\\((?:s|es)\\))|(?<suffix>(?<=\\b(?:[Ss]uffix(?:es)?|[Ee]nding(?:s)?) (?:[“‘'\"]?[\\-–][A-Za-z]+[”’'\"]?,? (?:(?:and|or) )?)*[“‘'\"]?)[\\-–](?=[A-Za-z]))|(?<prefix>(?<=[A-Za-z]{2})[\\-–](?=\\s+[A-Za-z]|\\s*[(\\[‘“'\"]|[,.’”]|$))|(?<hyphen>(?<=[0-9A-Za-z] ?)[\\-‑](?=[A-Za-z]{2})|(?<=[A-Za-z]{2})[\\-‑](?= ?[0-9A-Za-z]))|(?<sign>[+−×÷=<>≤≥≠–→∼±∪∉≅∥\\-]|(?<= )~(?= ))|(?<slash>\\/)|(?<group>[()\\[\\]⟨⟩])|(?<root>[√∛∜]|(?<![0-9A-Za-z)\\]⁰¹²³⁴⁵⁶⁷⁸⁹])[⁵⁶⁷⁸⁹]√)|(?<bar>[|∣])|(?<brace>\\}\\/\\{|[{}])|(?<segment>‾[A-Z]+)|(?<symbol>[∠△π%°&©®™∞θΔ$])|(?<primed>(?:[A-Z](?:′′| ?′|[′'’])?)*[A-Z](?:′′| ?′|[′'’])(?:[A-Z](?:′′| ?′|[′'’])?)*)(?![A-Za-z])|(?<meridiem>[ap]\\.m\\.|(?<=[0-9] ?)[AP]\\.M ?\\.|(?<=[0-9] ?)[ap]m(?![A-Za-z]))|(?<variable>𝑎)|(?<file>(?<![A-Za-z0-9_\\-'’.\\u200b])(?:[a-z]{3,}|[A-Z][a-z]{2,})\\.(?:png|jpe?g|gif|svg|webp|pdf|txt|csv|wav|docx?))(?![A-Za-z0-9_'’\\-])|(?<rate>[A-Za-z]+\\/[A-Za-z]+)(?![A-Za-z])|(?<word>(?=[À-ÖØ-öø-ÿĀ-ſ]*[A-Za-z])[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]+(?:['’‘‑\\-][A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]+)*|¢)|(?<pause>[“”\"‘’'—•…\\u200b])|(?<mark>[.,?!;](?![A-Za-z])|:(?=\\s|$)|,(?=[A-Za-z](?![A-Za-z0-9])))|(?<space>\\s+)",
+  `(?<phone>(?<![0-9A-Za-z\\-−+×÷=*/<>.,])(?:(?:1-)?[2-9][0-9]{2}-|\\([2-9][0-9]{2}\\) )[2-9][0-9]{2}-[0-9]{4}(?![0-9A-Za-z%\\-]))|(?<time>[0-9]{1,2}:[0-9]{2})(?![0-9])|(?<ordinal>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:[sS][tT]|[nN][dD]|[rR][dD]|[tT][hH]))(?![A-Za-z])|(?<decade>[0-9]+s)(?![A-Za-z'’])|(?<coefficient>[0-9]+(?![ap]m(?![A-Za-z]))[A-RT-Za-rt-z][a-z]*)(?![A-Za-z0-9'’]|-[A-Za-z])|(?<dollars>\\$ ?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\\.[0-9]+)?)|(?<repeating>(?:[0-9]+\\.[0-9]+|0\\.) ?‾[0-9]+)(?![0-9])|(?<decimal>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+|(?<![0-9A-Za-z.]))\\.[0-9]+)(?![0-9])|(?<fraction>[0-9]+\\/[0-9]+)|(?<ratio>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?::(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+))+|(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?: : (?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+))+)(?![0-9])|(?<number>[0-9]{1,3}(?:,[0-9]{3})+(?![0-9])|[0-9]+)|(?<exponent>⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+(?![⁰¹²³⁴⁵⁶⁷⁸⁹√${RAISED_LETTERS}])|(?<=[A-Za-z)\\]])[²³⁴](?=√)|(?<=[${LETTER_POWER_BASE}])[${RAISED_LETTERS}](?![⁰¹²³⁴⁵⁶⁷⁸⁹⁻√${RAISED_LETTERS}]))|(?<subscript>(?<=[A-Za-zθ]|𝑎)[₀₁₂₃₄₅₆₇₈₉ₙₓᵢⱼₖₘ₋₊]+)|(?<caret>\\^(?=\\())|(?<blank>_+|[□☐▢])|(?<phrase>e\\.g\\.|i\\.e\\.|etc\\.|vs\\.|(?:[A-Z]\\.){2,}['’]s(?![A-Za-z])|[A-Z][a-z]{0,3}\\.['’]s(?![A-Za-z])|(?:[A-Z]\\.){2,})|(?<optional>(?<=\\ba)\\(n\\)|(?<=[A-Za-z]{2})\\((?:s|es)\\))|(?<suffix>(?<=\\b(?:[Ss]uffix(?:es)?|[Ee]nding(?:s)?) (?:[“‘'"]?[\\-–][A-Za-z]+[”’'"]?,? (?:(?:and|or) )?)*[“‘'"]?)[\\-–](?=[A-Za-z]))|(?<prefix>(?<=[A-Za-z]{2})[\\-–](?=\\s+[A-Za-z]|\\s*[(\\[‘“'"]|[,.’”]|$))|(?<hyphen>(?<=[0-9A-Za-z] ?)[\\-‑](?=[A-Za-z]{2})|(?<=[A-Za-z]{2})[\\-‑](?= ?[0-9A-Za-z]))|(?<sign>[+−×÷=<>≤≥≠–→∼±∪∉≅∥\\-]|(?<= )~(?= ))|(?<slash>\\/)|(?<group>[()\\[\\]⟨⟩])|(?<root>[√∛∜]|(?<![0-9A-Za-z)\\]⁰¹²³⁴⁵⁶⁷⁸⁹])[⁵⁶⁷⁸⁹]√)|(?<bar>[|∣])|(?<brace>\\}\\/\\{|[{}])|(?<segment>‾[A-Z]+)|(?<symbol>[∠△π%°&©®™∞θΔ$])|(?<primed>(?:[A-Z](?:′′| ?′|[′'’])?)*[A-Z](?:′′| ?′|[′'’])(?:[A-Z](?:′′| ?′|[′'’])?)*)(?![A-Za-z])|(?<meridiem>[ap]\\.m\\.|(?<=[0-9] ?)[AP]\\.M ?\\.|(?<=[0-9] ?)[ap]m(?![A-Za-z]))|(?<variable>𝑎)|(?<file>(?<![A-Za-z0-9_\\-'’.\\u200b])(?:[a-z]{3,}|[A-Z][a-z]{2,})\\.(?:png|jpe?g|gif|svg|webp|pdf|txt|csv|wav|docx?))(?![A-Za-z0-9_'’\\-])|(?<rate>[A-Za-z]+\\/[A-Za-z]+)(?![A-Za-z])|(?<word>(?=[À-ÖØ-öø-ÿĀ-ſ]*[A-Za-z])[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]+(?:['’‘‑\\-][A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]+)*|¢)|(?<pause>[“”"‘’'—•…\\u200b])|(?<mark>[.,?!;](?![A-Za-z])|:(?=\\s|$)|,(?=[A-Za-z](?![A-Za-z0-9])))|(?<space>\\s+)`,
   "uy",
 );
 
@@ -5596,9 +5657,65 @@ const isExponentRefused = (piece: PieceOf<"exponent">, around: Around): boolean 
   const { before } = around;
 
   return (
+    (typeof piece.power === "string" && !around.letterPower) ||
     (isMeasured(before, around.beforeBefore) && !squareOrCube) ||
     (piece.negative && before?.kind === "word" && FUNCTION_NAMES.has(before.text))
   );
+};
+
+/**
+ * Give the places of the letters' powers in a text's pieces, in one pass: a superscript letter
+ * right after a closing group is its power only where the group holds no word (a group of words is
+ * a note's: "(note)ᵃ") and its sentence, before it, defines the letter as a variable, the argument
+ * of a function a letter names in an equation ("f(n) =", "P(k) ="), the same small letter, case and
+ * all. Elsewhere a raised small letter may be a degree's sign ("(2x + 10)ᵒ"), a set's complement
+ * ("(A ∪ B)ᶜ", "P(C) =" naming an event) or a note's mark ("(n = 25)ᵃ"), and no rule tells which.
+ * Each piece is looked at once, the letters defined so far carried as a set and each open group's
+ * words as a count, so the pass is linear in the pieces; a sentence's end ({@link SENTENCE_ENDS})
+ * ends the definitions.
+ *
+ * @param pieces The text's pieces.
+ * @returns The places.
+ */
+const letterPowersOf = (pieces: readonly Piece[]): ReadonlySet<number> => {
+  const powers = new Set<number>();
+  const defined = new Set<string>();
+  const opened: number[] = [];
+  let words = 0;
+  let plainClose: number | undefined;
+  for (const [at, piece] of pieces.entries()) {
+    if (piece.kind === "mark" && SENTENCE_ENDS.has(piece.mark)) {
+      defined.clear();
+      opened.length = 0;
+    } else if (isOpening(piece)) {
+      opened.push(words);
+    } else if (isClosing(piece)) {
+      const wordsBefore = opened.pop();
+      plainClose = wordsBefore === words ? at : undefined;
+    } else if ((piece.kind === "word" && !isLoneLetter(piece)) || piece.kind === "phrase") {
+      words += 1;
+    } else if (piece.kind === "sign" && piece.sign === "=") {
+      const [name, opening, argument, closing] = pieces.slice(Math.max(0, at - 4), at);
+      if (
+        isLoneLetter(name) &&
+        isOpening(opening) &&
+        argument?.kind === "word" &&
+        isLoneLetter(argument) &&
+        isClosing(closing)
+      ) {
+        defined.add(argument.text);
+      }
+    } else if (
+      piece.kind === "exponent" &&
+      typeof piece.power === "string" &&
+      plainClose === at - 1 &&
+      defined.has(piece.power)
+    ) {
+      powers.add(at);
+    }
+  }
+
+  return powers;
 };
 
 /**
@@ -6261,7 +6378,8 @@ const fractionOf = (text: string): PieceOf<"fraction"> => {
 };
 
 /**
- * Build an exponent's piece, its power read from its superscript digits.
+ * Build an exponent's piece, its power read from its superscript digits, or the letter a
+ * superscript letter writes ({@link SUPERSCRIPT_LETTERS}).
  *
  * @param text The exponent as written.
  * @returns Its piece.
@@ -6269,11 +6387,13 @@ const fractionOf = (text: string): PieceOf<"fraction"> => {
 const exponentOf = (text: string): PieceOf<"exponent"> => ({
   kind: "exponent",
   negative: text.startsWith("⁻"),
-  power: Number(
-    charactersOf(text.replace("⁻", ""))
-      .map((digit) => SUPERSCRIPT_DIGITS.get(digit) ?? "")
-      .join(""),
-  ),
+  power:
+    SUPERSCRIPT_LETTERS.get(text) ??
+    Number(
+      charactersOf(text.replace("⁻", ""))
+        .map((digit) => SUPERSCRIPT_DIGITS.get(digit) ?? "")
+        .join(""),
+    ),
   text,
 });
 
@@ -8677,6 +8797,7 @@ const piecesOf = (text: string): Told => {
   const words = kept.filter((piece) => piece.kind === "word").length;
   const named = namedOf(kept, false);
   const powered = poweredOf(kept);
+  const letterPowers = letterPowersOf(kept);
   const alone = new Set(
     kept.flatMap((piece): readonly string[] =>
       piece.kind === "word" && isLoneLetter(piece) && !piece.afterDigit ? [piece.text] : [],
@@ -8690,6 +8811,7 @@ const piecesOf = (text: string): Told => {
       at,
       before: kept[at - 1],
       beforeBefore: kept[at - 2],
+      letterPower: letterPowers.has(at),
       named,
       pieces: kept,
       powered: powered.has(at),
@@ -9266,8 +9388,8 @@ const rootSaid = (piece: PieceOf<"root">, place: Place): readonly string[] => {
  * Give the words said for an exponent: nothing after a unit it squares or cubes (the unit says
  * "square" or "cubic") or after a named function (which says it); "inverse" for the power minus one
  * on a function's letter ({@link isInverseNamed}: "f⁻¹(x)" "F inverse of X"); any other negative
- * power and a power of ten in scientific notation ({@link isScientific}) by its ordinal; "squared",
- * "cubed", else by its ordinal.
+ * power and a power of ten in scientific notation ({@link isScientific}) by its ordinal; a letter's
+ * power by its letter ("to the N power"); "squared", "cubed", else by its ordinal.
  *
  * @param piece The exponent.
  * @param place Its place.
@@ -9286,6 +9408,10 @@ const exponentSaid = (piece: PieceOf<"exponent">, place: Place): readonly string
 
   if (isInverse(piece) && isInverseNamed(pieces, at, functionLettersOf(pieces))) {
     return ["inverse"];
+  }
+
+  if (typeof piece.power === "string") {
+    return [`to the ${piece.power.toUpperCase()} power`];
   }
 
   if (piece.negative) {

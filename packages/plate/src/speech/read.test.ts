@@ -16,7 +16,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { regex } from "arkregex";
 import { Duration, Effect } from "effect";
 import { growthFactor, growthLimit, growthRatio } from "@qti-pie/crust/test/growth.ts";
-import { chainsOf, isSayable, read } from "#plate/speech/read.ts";
+import { SUPERSCRIPT_LETTERS, chainsOf, isSayable, read } from "#plate/speech/read.ts";
 import type { Read } from "#plate/speech/read.ts";
 import { boxHolds } from "#plate/test/box.ts";
 
@@ -1595,6 +1595,74 @@ describe("each rule family", () => {
     says("2 × 10³", "Two times ten to the third power.");
     says("2⁵", "Two to the fifth power.");
     says("5 m²", "Five square meters.");
+  });
+
+  it("holds the superscript letters to Unicode's: each small letter a to z, its modifier letter", () => {
+    const charted: readonly (readonly [string, number])[] = [
+      ["MODIFIER LETTER SMALL A", 0x1d_43],
+      ["MODIFIER LETTER SMALL B", 0x1d_47],
+      ["MODIFIER LETTER SMALL C", 0x1d_9c],
+      ["MODIFIER LETTER SMALL D", 0x1d_48],
+      ["MODIFIER LETTER SMALL E", 0x1d_49],
+      ["MODIFIER LETTER SMALL F", 0x1d_a0],
+      ["MODIFIER LETTER SMALL G", 0x1d_4d],
+      ["MODIFIER LETTER SMALL H", 0x2_b0],
+      ["SUPERSCRIPT LATIN SMALL LETTER I", 0x20_71],
+      ["MODIFIER LETTER SMALL J", 0x2_b2],
+      ["MODIFIER LETTER SMALL K", 0x1d_4f],
+      ["MODIFIER LETTER SMALL L", 0x2_e1],
+      ["MODIFIER LETTER SMALL M", 0x1d_50],
+      ["SUPERSCRIPT LATIN SMALL LETTER N", 0x20_7f],
+      ["MODIFIER LETTER SMALL O", 0x1d_52],
+      ["MODIFIER LETTER SMALL P", 0x1d_56],
+      ["MODIFIER LETTER SMALL Q", 0x1_07_a5],
+      ["MODIFIER LETTER SMALL R", 0x2_b3],
+      ["MODIFIER LETTER SMALL S", 0x2_e2],
+      ["MODIFIER LETTER SMALL T", 0x1d_57],
+      ["MODIFIER LETTER SMALL U", 0x1d_58],
+      ["MODIFIER LETTER SMALL V", 0x1d_5b],
+      ["MODIFIER LETTER SMALL W", 0x2_b7],
+      ["MODIFIER LETTER SMALL X", 0x2_e3],
+      ["MODIFIER LETTER SMALL Y", 0x2_b8],
+      ["MODIFIER LETTER SMALL Z", 0x1d_bb],
+    ];
+
+    assert.deepStrictEqual(
+      [...SUPERSCRIPT_LETTERS],
+      charted.map(([name, point]) => [String.fromCodePoint(point), name.at(-1)?.toLowerCase()]),
+    );
+    for (const [raised, letter] of SUPERSCRIPT_LETTERS) {
+      assert.strictEqual(raised.normalize("NFKC"), letter);
+    }
+  });
+
+  it("says a group raised to each superscript letter its sentence defines as a variable, and refuses it elsewhere", () => {
+    for (const [raised, letter] of SUPERSCRIPT_LETTERS) {
+      const named = letter.toUpperCase();
+      says(
+        `f(${letter}) = (1/3)${raised}`,
+        `F of ${named} equals, open parenthesis, one third, close parenthesis, to the ${named} power.`,
+      );
+      refuses(`y = (1/3)${raised}`, raised);
+      refuses(`Find f(${letter}) for (1/3)${raised}.`, raised);
+      refuses(`f(${letter}) = 2. Find (1/3)${raised}.`, raised);
+      refuses(`If f(${letter}) = 2, see (my note)${raised} here.`, raised);
+      refuses(`f(${named}) = (1/3)${raised}`, raised);
+    }
+    says(
+      "f(n) = 4(1/3)ⁿ",
+      "F of N equals four, open parenthesis, one third, close parenthesis, to the N power.",
+    );
+    refuses("(a + b)ᵏ", "ᵏ");
+    refuses("2ˣ", "ˣ");
+    refuses("(2)ˣʸ", "ˣ");
+    refuses("Shade (A ∪ B)ᶜ now.", "ᶜ");
+    refuses("m∠A = (2x + 10)ᵒ", "ᵒ");
+    refuses("h(y) = 7, and (n)ᵃ", "ᵃ");
+    refuses("P(C) = 0.4. Find (A ∪ B)ᶜ.", "ᶜ");
+    refuses("P(A) = 0.3, so (n = 25)ᵃ", "ᵃ");
+    refuses("f(c) = 1. Shade (A ∪ B)ᶜ.", "ᶜ");
+    refuses("f(a) = 2. See (note)ᵃ here.", "ᵃ");
   });
 
   it("says units in full after a number", () => {
@@ -3869,6 +3937,8 @@ describe("a formula read by its own notation", () => {
           yield* growth((count) => "lim x→1 x ".repeat(count)),
           yield* growth((count) => "[6; 9] 7 ".repeat(count)),
           yield* growth((count) => "KBr N₂O ".repeat(count)),
+          yield* growth((count) => `${"f(n) = 1, ".repeat(count)}(1/3)ᵃ`),
+          yield* growth((count) => `f(n) = ${"(n) ".repeat(count)}(1/3)ᵃ`),
         ];
         assert.deepStrictEqual(
           growths.filter((each) => each >= growthLimit),

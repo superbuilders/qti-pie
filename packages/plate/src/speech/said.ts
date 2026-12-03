@@ -75,7 +75,14 @@ import {
   promptKey,
 } from "#plate/read-aloud/placement.ts";
 import type { Seat } from "#plate/read-aloud/placement.ts";
-import { LETTER_KINDS, UNSEEN, namesUnit, read } from "#plate/speech/read.ts";
+import {
+  LETTER_KINDS,
+  SUPERSCRIPT_LETTERS,
+  UNSEEN,
+  isLetterPowerPlace,
+  namesUnit,
+  read,
+} from "#plate/speech/read.ts";
 import { writtenTag } from "#plate/ui/item/html.ts";
 import { positionOf, standingBelow } from "#plate/ui/item/reach.ts";
 import type { Standing } from "#plate/ui/item/reach.ts";
@@ -125,8 +132,10 @@ export interface SaidPart {
  *   by `data-qti-suppress-tts` (section 5.2.1.9 names `aria-hidden` the web's practice), so the two
  *   marks never disagree;
  * - `math`: a MathML `math` with no `alttext` stands in a said part, whose words nothing states;
- * - `script`: a `sup` other than digits alone, or a `sub` with text, stands in a said part: its
- *   markup carries what a voice must say (an exponent, an index), which flattening would lose;
+ * - `script`: a `sup` other than digits raised as a power, one small letter after a closing bracket
+ *   (which `read` says as a power or refuses) or an ordinal's suffix, or a `sub` with text, stands
+ *   in a said part: its markup carries what a voice must say (an exponent, an index), which
+ *   flattening would lose;
  * - `printed`: a `qti-printed-variable` stands in a said part, whose words are an attempt's value,
  *   known only when it is shown;
  * - `cover`: a stated reading stands over an element that is or holds an interaction, a choice, a
@@ -1249,6 +1258,13 @@ const raised: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
+ * Each small letter by the superscript letter that writes it raised ({@link SUPERSCRIPT_LETTERS}).
+ */
+const raisedLetters: ReadonlyMap<string, string> = new Map(
+  [...SUPERSCRIPT_LETTERS].map(([raisedLetter, letter]) => [letter, raisedLetter]),
+);
+
+/**
  * A digit.
  */
 const digit = regex("[0-9]", "gu");
@@ -1326,9 +1342,14 @@ const ordinalSuffix = regex("^(?:st|nd|rd|th)$", "u");
  * group are an exponent, written as the same digits raised (`5<sup>2</sup>` is `5²`,
  * `x<sup>2</sup>` is `x²`, `(x + 1)<sup>2</sup>` is `(x + 1)²`, `10<sup>−3</sup>` is `10⁻³`, which
  * `read` says as powers);
+ * one small letter raised right after a closing bracket is the same letter raised
+ * (`4(1/3)<sup>n</sup>` is `4(1/3)ⁿ`), where `read` alone tells whether it is a power, by its
+ * sentence (`letterPowersOf` in `#plate/speech/read.ts`: "f(n) = 4(1/3)ⁿ" is "to the N power",
+ * "(A ∪ B)ᶜ" a refusal), so the two never disagree;
  * an ordinal's suffix raised after a digit is the suffix (`1<sup>st</sup>` is `1st`); any other
- * (a footnote's number after a word, a letter raised, every subscript) is a finding, whose words
- * only a stated reading can give, and stands as nothing.
+ * (a footnote's number after a word, a letter raised elsewhere, a power of more than one letter or
+ * digits, every subscript) is a finding, whose words only a stated reading can give, and stands as
+ * nothing.
  *
  * @param text The part's text with its places.
  * @param gathered The walk's state.
@@ -1372,6 +1393,11 @@ const scriptSaid = (
     return script.shown
       .replace(exponentSign, "⁻")
       .replaceAll(digit, (written) => raised.get(written) ?? "");
+  }
+
+  const raisedLetter = raisedLetters.get(script.shown);
+  if (script.name === "sup" && raisedLetter !== undefined && isLetterPowerPlace(before)) {
+    return raisedLetter;
   }
 
   if (script.name === "sup" && ordinalSuffix.test(script.shown) && endsWithDigit.test(before)) {
