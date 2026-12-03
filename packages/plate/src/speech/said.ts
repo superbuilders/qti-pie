@@ -2915,12 +2915,159 @@ const paragraphsWritten = (part: Omit<SaidPart, "spoken">, numbers: ReadonlySet<
     : part.text;
 
 /**
+ * The word that makes a document about ratios ("Which ratio compares …", "the ratios").
+ */
+const ratioWord = regex("\\bratios?\\b", "iu");
+
+/**
+ * The words that make a document about the clock, where a pair of digits after a colon is a time's
+ * minutes ("11:30 a.m.", "at noon", "What time …"), in any case: a meridiem, "o'clock", "clock",
+ * "noon", "midnight", "time", "times" (which may be a product's word, and keeps the time reading,
+ * as main reads it), "timetable", "schedule", "hour" and "minute".
+ */
+const clockWord = regex.as(
+  "(?:\\b(?:o['’]clock|clock|clocks|noon|midnight|times?|timetable|schedule|hours?|minutes?)\\b|[0-9]\\s*[AaPp]\\.?\\s*[Mm]\\b\\.?)",
+  "iu",
+);
+
+/**
+ * A pair of numbers a colon joins written as a clock's ("11:14"): one or two digits, then exactly
+ * two, no digit, colon or point beside them; never a whole hour's ("12:00", no ratio's).
+ */
+const clockShaped = regex.as<string, { names: { left: string; right: string } }>(
+  "(?<![0-9:.,])(?<left>[0-9]{1,2}):(?<right>(?!00)[0-9]{2})(?![0-9:])",
+  "gu",
+);
+
+/**
+ * Tell whether a document's choices may be ratios: a part asks which or what ratio ("Which ratio
+ * compares …", "What is the ratio …"; {@link ratioAsked}; "When does the ratio reach …" asks a time)
+ * and none holds a clock's word or a meridiem ({@link clockWord}), so a pair standing alone as a
+ * part ("11:14", a choice under "Which ratio …") is a ratio, and never a time's answer.
+ *
+ * @param parts The document's parts.
+ * @returns Whether they may.
+ */
+const isRatioDocument = (parts: readonly Omit<SaidPart, "spoken">[]): boolean =>
+  parts.some((part) => ratioAsked.test(part.text)) &&
+  !parts.some((part) => clockWord.test(part.text));
+
+/**
+ * A part that is a pair alone, a choice's or a cell's ("11:14", "3:05."); the end of a sentence;
+ * a name's capitalized word right before a pair ("John 3:16"); the words a ratio's value follows
+ * ("is", "was", "equals", "approximately", "=", the word "ratio", "form of"); and a question that
+ * asks for a ratio ("Which ratio", "What is the ratio").
+ */
+const pairAlone = regex("^\\s*[0-9]{1,2}:(?!00)[0-9]{2}[.]?\\s*$", "u");
+const sentenceStart = regex("[.?!]\\s", "gu");
+const nameBefore = regex("[A-Z][a-z]+\\s+$", "u");
+const ratioWords = regex.as("\\bratios?\\b", "giu");
+const ratioLink = regex.as("(?:\\b(?:is|was|are|were|equals|approximately|form\\s+of)\\b|=)", "iu");
+const linkModifier = regex.as(
+  "^\\s*(?:(?:approximately|about|nearly|exactly)\\s*|(?:the\\s+)?(?:simplest|lowest)\\s+form\\s+of\\s*|(?:equivalent|equal)\\s+to\\s*)?$",
+  "iu",
+);
+const manyLink = regex.as("^(?:are|were)$", "iu");
+const ratioHead = regex.as(
+  "^\\s*(?:$|[,=]|(?:of|for|between|in|from|is|was|are|were|equals|approximately|about)\\b)",
+  "iu",
+);
+const clockAfter = regex.as(
+  "^[^,;.?!]*?(?:^\\s*[AaPp]\\.?\\s*[Mm]\\b|\\b(?:o['’]clock|noon|midnight)\\b)",
+  "iu",
+);
+const listJoin = regex.as("^(?:\\s*,\\s*(?:(?:and|or)\\s+)?|\\s+(?:and|or)\\s+)$", "iu");
+const ratioAsked = regex.as("\\b(?:which|what)\\s+(?:[a-z]+\\s+){0,3}?ratios?\\b", "iu");
+
+/**
+ * Tell whether a pair written as a clock's is a ratio where it stands, in any document, and whether
+ * a list may follow it (plural, "ratios" or "are" or "were": "many"; else "one"). The naming must
+ * head its subject ({@link ratioHead}: "ratio" before "of", "for", "between", "in", "from", a link,
+ * a comma or the pair; "The ratio quiz is 10:45 tomorrow." names a quiz, and keeps its time); then
+ * the pair stands right after the ratio's own link, the first ({@link ratioLink}: "is", "was",
+ * "are", "were", "equals", "approximately", "=", "form of"; a modifier may follow it, "is
+ * approximately 2:60", "is the simplest form of 12:15", "is equivalent to 3:14") after the last
+ * naming of a ratio before it in its sentence, or right after that naming itself ("The ratio of
+ * boys to girls is 12:15.", "Ratio 11:14", "the simplest form of 12:15"), with no clock named
+ * before it in its sentence ({@link clockWord}: "The ratio was set at noon, at 12:30", "The best
+ * time to check the ratio is 8:15" keep their times) nor a meridiem, "o'clock", "noon" or
+ * "midnight" after it in its clause ({@link clockAfter}: "The ratio test is 10:45 p.m.") and no
+ * name's word but the ratio's own right before it ("John 3:16" is a verse). A link of a later
+ * clause is no ratio's ("… ratio was 4:5, and her finish was 7:42" keeps its time), nor is any
+ * other place ("… was measured at 9:15", "School starts at 8:15.").
+ *
+ * @param text The part's text.
+ * @param at The pair's place.
+ * @returns "one" or "many" where it is a ratio, or none.
+ */
+const ratioPlaceOf = (text: string, at: number): "one" | "many" | undefined => {
+  const before = text.slice(0, at);
+  const starts = [...before.matchAll(sentenceStart)].map((found) => found.index + found[0].length);
+  const lead = before.slice(starts.at(-1) ?? 0);
+  const naming = [...lead.matchAll(ratioWords)].at(-1);
+  if (naming === undefined) {
+    return undefined;
+  }
+
+  const rest = lead.slice(naming.index + naming[0].length);
+  const link = ratioLink.exec(rest);
+  const linked =
+    ratioHead.test(rest) &&
+    (rest.trim() === "" ||
+      (link !== null && linkModifier.test(rest.slice(link.index + link[0].length))));
+  const named = nameBefore.exec(lead)?.[0];
+
+  const placed =
+    linked &&
+    (named === undefined || ratioWord.test(named)) &&
+    !clockWord.test(lead) &&
+    !clockAfter.test(text.slice(at).replace(clockShaped, ""));
+  if (!placed) {
+    return undefined;
+  }
+
+  const many = naming[0].toLowerCase().endsWith("s") || (link !== null && manyLink.test(link[0]));
+
+  return many ? "many" : "one";
+};
+
+/**
+ * Give a part's spoken text with each pair written as a clock's ({@link clockShaped}) that is a
+ * ratio set apart around its colon ("11:14" "11 : 14"), the form `read` says as a ratio ("eleven to
+ * fourteen"): one at a ratio's place ({@link ratioPlaceOf}) and each listed after it by a comma,
+ * "and" or "or" after a plural one ({@link listJoin}: "The ratios are 3:14 and 12:15."; "The ratio
+ * was 12:15, and 9:45 was …" keeps its time), or a part that is the pair
+ * alone ({@link pairAlone}) where the document's choices may be ratios ({@link isRatioDocument}).
+ * Every other text is kept.
+ *
+ * @param ratios Whether the document's choices may be ratios.
+ * @param text Its spoken text so far.
+ * @returns The text.
+ */
+const ratiosWritten = (ratios: boolean, text: string): string => {
+  if (ratios && pairAlone.test(text)) {
+    return text.replace(":", " : ");
+  }
+
+  let listed: number | undefined;
+
+  return text.replaceAll(clockShaped, (whole: string, left: string, right: string, at: number) => {
+    const inList = listed !== undefined && listJoin.test(text.slice(listed, at));
+    const place = inList ? "many" : ratioPlaceOf(text, at);
+    listed = place === "many" ? at + whole.length : undefined;
+
+    return place === undefined ? whole : `${left} : ${right}`;
+  });
+};
+
+/**
  * The parts a document says, in document order, and the findings that keep any from being said. An
  * item's, a stimulus's and a test's alike: the parts of its body, its modal feedback, its stimulus
  * body, and its own and its parts' rubric blocks for the candidate. Each part's spoken text writes
  * a paragraph's number a part of running text opens with, or a sentence of it opens with, as a
- * list's where the document numbers a neighbouring paragraph too ({@link paragraphsWritten}), and a
- * poem's line number before a line that runs on as a list's ({@link linesWritten}).
+ * list's where the document numbers a neighbouring paragraph too ({@link paragraphsWritten}), a
+ * poem's line number before a line that runs on as a list's ({@link linesWritten}), and a pair
+ * written as a clock's as a ratio's where its place makes it one ({@link ratiosWritten}).
  *
  * @param document The document's source.
  * @returns Its said parts and findings.
@@ -2941,15 +3088,15 @@ export const saidOf = (document: SourceDocument): Said => {
 
   const numbers = paragraphNumbersOf(gathered.parts);
   const lines = lineNumbersOf(gathered.parts);
+  const ratios = isRatioDocument(gathered.parts);
 
   return {
     findings: gathered.findings,
     parts: gathered.parts.map((part, at) => ({
       ...part,
-      spoken: linesWritten(
-        isRunOnLine(gathered.parts, at),
-        lines,
-        paragraphsWritten(part, numbers),
+      spoken: ratiosWritten(
+        ratios,
+        linesWritten(isRunOnLine(gathered.parts, at), lines, paragraphsWritten(part, numbers)),
       ),
     })),
   };

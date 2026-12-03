@@ -932,6 +932,98 @@ describe("saidOf", () => {
   );
 
   it.effect(
+    "speaks a pair written as a clock's as a ratio in a sentence that names a ratio, or alone as a part in a document about ratios and never the clock, and as a time anywhere else",
+    () =>
+      Effect.gen(function* ratios() {
+        const spoken = (paragraphs: readonly string[]) =>
+          Effect.map(
+            Effect.orDie(
+              readSource(
+                "stimulus.xml",
+                utf8.encode(
+                  '<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="s" title="S" xml:lang="en-US">' +
+                    `<qti-stimulus-body>${paragraphs.map((each) => `<p>${each}</p>`).join("")}</qti-stimulus-body></qti-assessment-stimulus>`,
+                ),
+              ),
+            ),
+            (passage) =>
+              saidOf(passage).parts.map((part) => {
+                const reading = read(part.spoken);
+
+                return reading.ok ? reading.script : `refused ${reading.character}`;
+              }),
+          );
+
+        assert.deepStrictEqual(
+          yield* spoken([
+            "Which ratio compares the red beads to the blue beads?",
+            "13:20",
+            "20:13",
+          ]),
+          [
+            "Which ratio compares the red beads to the blue beads?",
+            "Thirteen to twenty.",
+            "Twenty to thirteen.",
+          ],
+        );
+        assert.deepStrictEqual(
+          yield* spoken([
+            "Class opens at 8:15.",
+            "The ratio of cats to dogs is 12:15.",
+            "How many times as many dogs are there?",
+            "Read Mark 3:16 aloud for the ratio.",
+            "What time is it when the ratio quiz ends at 3:45?",
+            "Ratio 11:14",
+            "The ratio was checked at 9:15 and again after 10:05.",
+            "Kim's ratio of laps was 4:5, and her finish was 7:42.",
+            "The ratios are 3:14, 12:15 and 13:16.",
+            "The ratio of hits to swings is 12:15 for each hour of play.",
+            "The ratio of pens to pads is about 4:15.",
+            "Which ratio is the simplest form of 12:16?",
+            "The ratio quiz is 10:45 p.m.",
+            "The best time to check the ratio is 8:15.",
+            "The ratio was 12:15, and 9:45 was when it rang.",
+            "The ratio lesson is 10:45 on Monday.",
+          ]),
+          [
+            "Class opens at eight fifteen.",
+            "The ratio of cats to dogs is twelve to fifteen.",
+            "How many times as many dogs are there?",
+            "Read Mark three sixteen aloud for the ratio.",
+            "What time is it when the ratio quiz ends at three forty-five?",
+            "Ratio eleven to fourteen.",
+            "The ratio was checked at nine fifteen and again after ten oh five.",
+            "Kim's ratio of laps was four to five, and her finish was seven forty-two.",
+            "The ratios are three to fourteen, twelve to fifteen and thirteen to sixteen.",
+            "The ratio of hits to swings is twelve to fifteen for each hour of play.",
+            "The ratio of pens to pads is about four to fifteen.",
+            "Which ratio is the simplest form of twelve to sixteen?",
+            "The ratio quiz is ten forty-five p.m.",
+            "The best time to check the ratio is eight fifteen.",
+            "The ratio was twelve to fifteen, and nine forty-five was when it rang.",
+            "The ratio lesson is ten forty-five on Monday.",
+          ],
+        );
+        assert.deepStrictEqual(
+          yield* spoken(["The boat left at 10:45.", "It came back at 11:20."]),
+          ["The boat left at ten forty-five.", "It came back at eleven twenty."],
+        );
+        assert.deepStrictEqual(
+          yield* spoken(["When does the ratio of vans to cars reach 3 to 1?", "7:45", "8:15"]),
+          [
+            "When does the ratio of vans to cars reach three to one?",
+            "Seven forty-five.",
+            "Eight fifteen.",
+          ],
+        );
+        assert.deepStrictEqual(
+          yield* spoken(["Which ratio of laps is right?", "Noon came.", "12:15"]),
+          ["Which ratio of laps is right?", "Noon came.", "Twelve fifteen."],
+        );
+      }),
+  );
+
+  it.effect(
     "speaks no part for a passage's line drawn in underscores alone, and keeps an item's blank",
     () =>
       Effect.gen(function* rules() {
