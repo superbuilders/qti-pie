@@ -526,6 +526,16 @@ const restrictions: ReadonlyArray<Restriction> = [
       },
     ],
   }),
+  importsOn(["packages/plate/src/alpha/route.ts"], {
+    paths: [],
+    patterns: [
+      {
+        group: ["*", "**", "!arkregex", "!#plate/alpha/read-aloud-recorded.ts"],
+        message:
+          "Alpha's question routing is a leaf AlphaTest's player and backend import from its path: it imports arkregex and the read-aloud check's part kinds alone.",
+      },
+    ],
+  }),
   importsOn(
     [
       "packages/plate/src/alpha/read-aloud-recorded.ts",

@@ -13,10 +13,11 @@ import * as entry1 from "@qti-pie/plate/alpha/body-flow";
 import * as entry2 from "@qti-pie/plate/alpha/read-aloud-recorded";
 import * as entry3 from "@qti-pie/plate/alpha/math-entry";
 import * as entry4 from "@qti-pie/plate/alpha/pci-modules";
-import * as entry5 from "@qti-pie/plate/alpha/checks";
-import * as entry6 from "@qti-pie/plate/alpha/mastery-gate";
-import * as entry7 from "@qti-pie/plate/alpha/record-keys";
-import * as entry8 from "@qti-pie/plate/alpha/test-part-modes";
+import * as entry5 from "@qti-pie/plate/alpha/route";
+import * as entry6 from "@qti-pie/plate/alpha/checks";
+import * as entry7 from "@qti-pie/plate/alpha/mastery-gate";
+import * as entry8 from "@qti-pie/plate/alpha/record-keys";
+import * as entry9 from "@qti-pie/plate/alpha/test-part-modes";
 import * as client0 from "#plate/alpha/math-entry/math-entry.tsx";
 
 /**
@@ -28,10 +29,11 @@ export const entries = Object.freeze([
   ["./alpha/read-aloud-recorded", Object.entries(entry2)],
   ["./alpha/math-entry", Object.entries(entry3)],
   ["./alpha/pci-modules", Object.entries(entry4)],
-  ["./alpha/checks", Object.entries(entry5)],
-  ["./alpha/mastery-gate", Object.entries(entry6)],
-  ["./alpha/record-keys", Object.entries(entry7)],
-  ["./alpha/test-part-modes", Object.entries(entry8)],
+  ["./alpha/route", Object.entries(entry5)],
+  ["./alpha/checks", Object.entries(entry6)],
+  ["./alpha/mastery-gate", Object.entries(entry7)],
+  ["./alpha/record-keys", Object.entries(entry8)],
+  ["./alpha/test-part-modes", Object.entries(entry9)],
 ]);
 
 /**

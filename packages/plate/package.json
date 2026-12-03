@@ -24,6 +24,7 @@
     "./alpha/read-aloud-recorded": "./src/alpha/read-aloud-recorded.ts",
     "./alpha/math-entry": "./src/alpha/math-entry/field.ts",
     "./alpha/pci-modules": "./src/alpha/pci-modules.ts",
+    "./alpha/route": "./src/alpha/route.ts",
     "./alpha/styles/base.css": "./src/alpha/styles/base.css",
     "./alpha/styles/theme.css": "./src/alpha/styles/theme.css",
     "./alpha/checks": "./src/alpha/checks.ts",

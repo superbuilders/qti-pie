@@ -1,0 +1,674 @@
+/**
+ * Which renderer AlphaTest's player draws a served question with, and which read-aloud controls
+ * that renderer shows: the one routing both the player and AlphaTest's backend import, so the
+ * backend's read-aloud check ({@link PartKind}, `played` of `#plate/alpha/read-aloud-recorded.ts`)
+ * asks the player's own decision and never a copy of it.
+ *
+ * **What it reads.** A question as AlphaTest's serve delivers it to the player
+ * ({@link ServedQuestion}): its item type, its item body, its passages and its metadata, as JSON
+ * data. The route is decided by the interaction the serve parsed ({@link deliveredType}), never by
+ * the item's title, by whether the test is a fluency test, and, for an Order, by its class
+ * ({@link namesChoicesPosition}). What is played is the route's controls applied to the served
+ * passages ({@link shownPassages}), and nothing where the item turns read-aloud off
+ * ({@link narrationOff}).
+ *
+ * **What it answers.** {@link questionRoute} names the renderer; {@link routeControls} holds, for
+ * every route, the part kinds that renderer plays a recording for and how it draws the passage
+ * controls; {@link playedKinds} is the two composed with the served passages and the item's own
+ * read-aloud flag, which is this module's to read. An item that writes no flag inherits its
+ * attempt's read-aloud setting (its assignment's or test's), which a served question does not
+ * carry: that gate is the host's. The table is a record over every route, so a route added to
+ * {@link questionRoutes} does not compile until its controls are written.
+ *
+ * **Why a leaf.** It imports arkregex and a type alone, so AlphaTest's backend imports it from its
+ * path with none of plate's dependencies installed (held by the lint's import rule for this file).
+ *
+ * @module
+ */
+import { regex } from "arkregex";
+import type { PartKind } from "#plate/alpha/read-aloud-recorded.ts";
+
+/**
+ * Every renderer AlphaTest's player draws a question with: the name its question view switches on
+ * for each, and `order-slots`, the board its `order` case draws an Order with whose class names a
+ * choices-container position.
+ */
+export const questionRoutes = [
+  "slider",
+  "number-line-plot",
+  "box-plot",
+  "hotspot",
+  "number-line-select-point",
+  "graphic-gap-match-lines",
+  "graphic-gap-match-quadrants",
+  "number-line-labelled-points",
+  "graphic-gap-match",
+  "histogram",
+  "pci-frame",
+  "portable-custom",
+  "upload",
+  "fluency",
+  "composite",
+  "numeric-entry",
+  "hottext",
+  "extended-text",
+  "inline-choice",
+  "gap-match",
+  "match",
+  "order",
+  "order-slots",
+  "multiple-choice",
+] as const;
+
+/**
+ * One of {@link questionRoutes}.
+ */
+export type QuestionRoute = (typeof questionRoutes)[number];
+
+/**
+ * A question as AlphaTest's serve delivers it to the player: JSON data, of which routing reads the
+ * item's type and its item body (the body's `type`, `attributes`, `qti-prompt` and the
+ * interactions the serve writes under their element names), and what is played reads its passages
+ * and its metadata too. The composite test reads every field, the question written as JSON as the
+ * player writes it, so a caller passes the question whole, as delivered.
+ */
+export interface ServedQuestion {
+  /**
+   * The item's type as the serve parsed it, such as `extended-text`.
+   */
+  readonly "qti-assessment-item-type"?: unknown;
+  /**
+   * The item body as the serve delivers it.
+   */
+  readonly "qti-item-body"?: unknown;
+  /**
+   * The passages the serve attaches: a list of them, or one, each with its `title` and
+   * `qti-stimulus-body`.
+   */
+  readonly "qti-assessment-stimulus-ref"?: unknown;
+  /**
+   * The item's metadata, whose `tts` turns read-aloud on or off for the item.
+   */
+  readonly metadata?: unknown;
+}
+
+/**
+ * How a renderer draws the passage controls for the passages a question shows
+ * ({@link shownPassages}), as AlphaTest's player's renderers draw them:
+ *
+ * - `none`: no passage controls. The renderer is handed no passage, or draws a passage's text with
+ *   none.
+ * - `tabs`: each shown passage's controls in its own panel (`PassagePlays`,
+ *   `src/components/questions/PassagePlays.tsx`, drawn with `title`): its content's, and its
+ *   title's where its served title has text past white space (`passage.title?.trim()`).
+ * - `header`: a lone shown passage's title control in the passage panel's header, drawn whatever its
+ *   title's text (`passage.length === 1 && passage[0].tts?.title`), and its content's below; two or
+ *   more shown passages as `tabs` draws them.
+ */
+export type PassageDrawing = "none" | "tabs" | "header";
+
+/**
+ * The part kinds a renderer plays a recording for, a passage's apart, and how it draws the passage
+ * controls.
+ */
+export interface Controls {
+  /**
+   * The stem and the card kinds it plays a recording for.
+   */
+  readonly kinds: ReadonlyArray<Exclude<PartKind, "passage-title" | "passage-content">>;
+  /**
+   * How it draws the passage controls for the passages the serve attaches: what they play is
+   * {@link playedKinds}'s, by the passages.
+   */
+  readonly passage: PassageDrawing;
+}
+
+/**
+ * The controls every renderer shows, by route: what AlphaTest's player renders for each case of its
+ * question view (`src/components/QuestionContent.tsx`, `renderQuestion`), each entry naming the
+ * component that draws it. A stem is played wherever the renderer is handed the question's stem
+ * recording; a card kind wherever it plays a choice's own recording; `passage` is how it draws the
+ * passage controls with the stimulus ({@link PassageDrawing}), the same on every page but for
+ * OrderInteraction's. Where the serve delivers a body flow, the view draws every renderer inside
+ * ItemBodyFlow (`src/components/questions/ItemBodyFlow.tsx`), which plays the stem's parts around
+ * the interaction and no card or passage: it adds the stem alone, which every renderer but the
+ * fluency drill plays already.
+ */
+export const routeControls: Readonly<Record<QuestionRoute, Controls>> = {
+  /**
+   * Components/questions/BoxPlotInteraction.tsx: the stem, and the passage beside it in tabs.
+   */
+  "box-plot": { kinds: ["stem"], passage: "tabs" },
+  /**
+   * Components/questions/CompositeItem.tsx: the stem, each interaction's cards beside the flow
+   * (simple choices, gap texts, a match's second set, a drop-down's options as InlineChoice speaks
+   * them), and the passage: a lone one's title in the panel's header, two or more in tabs.
+   */
+  composite: {
+    kinds: ["stem", "simple-choice", "gap-text", "associable-choice", "inline-choice"],
+    passage: "header",
+  },
+  /**
+   * Components/questions/ExtendedTextInteraction.tsx: the stem above the essay box, and the
+   * passage: a lone one's title in the panel's header, two or more in tabs.
+   */
+  "extended-text": { kinds: ["stem"], passage: "header" },
+  /**
+   * Components/questions/FluencyInteraction.tsx: handed no recording, so it plays no part. Where
+   * the serve delivers a body flow that says the stem, ItemBodyFlow plays the stem around the
+   * drill; this table does not read the flow, so a fluency question's said stem is refused even
+   * then: a refusal the player may not need, never a pass it does not earn.
+   */
+  fluency: { kinds: [], passage: "none" },
+  /**
+   * Components/questions/drag-and-drop-route.tsx (GapMatchRoute: GapMatchInteraction, or
+   * AuthoredGapMatchInteraction in a body flow): the stem, each gap text's card, and the passage in
+   * tabs. Its header's title control is drawn for a passage that is not a list, which the player
+   * never hands it (`src/utils/test/test-helpers.ts`, `transformQTIQuestions`, hands a renderer a
+   * list of passages or a passage's text).
+   */
+  "gap-match": { kinds: ["stem", "gap-text"], passage: "tabs" },
+  /**
+   * Components/questions/GraphicGapMatchInteraction.tsx: the stem and the passage in tabs; its
+   * labels are drawn, not played.
+   */
+  "graphic-gap-match": { kinds: ["stem"], passage: "tabs" },
+  /**
+   * Components/questions/GraphicGapMatchLines.tsx: the stem and the passage in tabs.
+   */
+  "graphic-gap-match-lines": { kinds: ["stem"], passage: "tabs" },
+  /**
+   * Components/questions/GraphicGapMatchQuadrants.tsx: the stem and the passage in tabs.
+   */
+  "graphic-gap-match-quadrants": { kinds: ["stem"], passage: "tabs" },
+  /**
+   * Components/questions/Histogram.tsx (the Edulastic histogram): the stem and the passage in tabs.
+   */
+  histogram: { kinds: ["stem"], passage: "tabs" },
+  /**
+   * Components/questions/StandardHotspotInteraction.tsx: the stem; it is handed no passage.
+   */
+  hotspot: { kinds: ["stem"], passage: "none" },
+  /**
+   * Components/questions/HottextInteraction.tsx: the stem, its hottexts said within it, and the
+   * passage: a lone one's title in the panel's header, two or more in tabs.
+   */
+  hottext: { kinds: ["stem"], passage: "header" },
+  /**
+   * Components/questions/InlineChoiceInteraction.tsx: the stem, each option's card as it speaks
+   * them, and the passage: a lone one's title in the panel's header, two or more in tabs.
+   */
+  "inline-choice": { kinds: ["stem", "inline-choice"], passage: "header" },
+  /**
+   * Components/questions/drag-and-drop-route.tsx (MatchRoute: MatchInteraction, or
+   * AuthoredMatchInteraction in a body flow): the stem, the second set's cards, and the passage in
+   * tabs. Its header's title control is drawn for a passage that is not a list, which the player
+   * never hands it.
+   */
+  match: { kinds: ["stem", "associable-choice"], passage: "tabs" },
+  /**
+   * Components/questions/MultipleChoiceStandard.tsx: the stem, each option's card, and the
+   * passage: a lone one's title in the panel's header, two or more in tabs.
+   */
+  "multiple-choice": { kinds: ["stem", "simple-choice"], passage: "header" },
+  /**
+   * Components/questions/NumberLineLabelledPoints.tsx: the stem; it draws the passage's text with
+   * no passage controls.
+   */
+  "number-line-labelled-points": { kinds: ["stem"], passage: "none" },
+  /**
+   * Components/questions/GraphicHotspotInteraction.tsx: the stem and the passage in tabs.
+   */
+  "number-line-plot": { kinds: ["stem"], passage: "tabs" },
+  /**
+   * Components/questions/NumberLineSelectPoint.tsx: the stem; it draws the passage's text with no
+   * passage controls.
+   */
+  "number-line-select-point": { kinds: ["stem"], passage: "none" },
+  /**
+   * Components/questions/NumericEntry.tsx: the stem (its spoken controls are the stem's parts in
+   * the body flow), and the passage: a lone one's title in the panel's header, two or more in
+   * tabs.
+   */
+  "numeric-entry": { kinds: ["stem"], passage: "header" },
+  /**
+   * Components/questions/OrderInteraction.tsx (OrderList, the reorderable list): the stem, each
+   * choice's card, and the passage. On a narrow page (`useMobileView`'s `isMobile`) it draws each
+   * passage under its heading with PassagePlays, as `tabs` draws; on a wide one a lone passage's
+   * title in the panel's header, as `header` draws. A served question names no page, so it is
+   * `tabs`, which plays less: on a wide page a lone passage's title without text is refused, a
+   * refusal the player may not need, never a pass it does not earn.
+   */
+  order: { kinds: ["stem", "simple-choice"], passage: "tabs" },
+  /**
+   * Components/questions/OrderSlots.tsx (choices and targets): the stem and each choice's card; it
+   * is handed the passage and draws none.
+   */
+  "order-slots": { kinds: ["stem", "simple-choice"], passage: "none" },
+  /**
+   * Components/questions/PciFrameInteraction.tsx: the stem; it is handed no passage.
+   */
+  "pci-frame": { kinds: ["stem"], passage: "none" },
+  /**
+   * Components/questions/PortableCustomInteraction.tsx (the Edulastic fraction editor): the stem
+   * and the passage in tabs.
+   */
+  "portable-custom": { kinds: ["stem"], passage: "tabs" },
+  /**
+   * Components/questions/SliderInteraction.tsx: the stem and the passage in tabs.
+   */
+  slider: { kinds: ["stem"], passage: "tabs" },
+  /**
+   * Components/questions/UploadInteraction.tsx: the stem; the passage it shows is the reading's
+   * prompt text, with no passage controls.
+   */
+  upload: { kinds: ["stem"], passage: "none" },
+};
+
+/**
+ * The player's title for each delivered type: its own name for the interaction, never the item's
+ * title. A Map, so a type named like an object's own property has no title.
+ */
+const titlesOfTypes: ReadonlyMap<string, string> = new Map([
+  ["numeric-entry", "Numeric Entry"],
+  ["text-entry", "Numeric Entry"],
+  ["hottext", "Token highlight"],
+  ["extended-text", "Essay"],
+  ["inline-choice", "Cloze with Drop Down"],
+  ["gap-match", "Gap Match"],
+  ["match", "Match Interaction"],
+  ["order", "Order Interaction"],
+  ["composite", "Composite"],
+  ["graphic-gap-match", "Number Line"],
+  ["hotspot", "Line Plot"],
+  ["slider", "Slider"],
+  ["upload", "Upload Interaction"],
+  ["portable-custom", "Portable Custom Interaction"],
+]);
+
+/**
+ * The player's title for a question of a type without a title of its own, shown as multiple
+ * choice: its prompt, with whatever choices the serve sent.
+ */
+export const MULTIPLE_CHOICE_TITLE = "Multiple Choice - Standard";
+
+/**
+ * The element a standard Hotspot's item body carries it under.
+ */
+export const HOTSPOT_ELEMENT = "qti-hotspot-interaction";
+
+/**
+ * The type identifier of the Edulastic histogram PCI, which the player draws itself.
+ */
+export const EDULASTIC_HISTOGRAM = "urn:fdc:edulastic.com:2024:pci:histogram";
+
+/**
+ * The type identifier of the Edulastic fraction editor PCI, which the player draws itself.
+ */
+export const EDULASTIC_FRACTION_EDITOR = "urn:fdc:edulastic.com:2024:pci:fractionEditor";
+
+/**
+ * The namespace of Alpha's PCI type identifiers, every one of which the serve delivers to the frame
+ * host.
+ */
+const alphaNamespace = "urn:fdc:alpha.school:";
+
+/**
+ * The classes of QTI 3.0.1's shared vocabulary that place an Order's choices container beside its
+ * targets (1.2.9.3).
+ */
+const choicesPositions: ReadonlySet<string> = new Set([
+  "qti-choices-top",
+  "qti-choices-bottom",
+  "qti-choices-left",
+  "qti-choices-right",
+]);
+
+/**
+ * The white space the player splits an Order's class at: JavaScript's `\s`, as it writes it.
+ */
+const classSeparator = regex("\\s+");
+
+/**
+ * An interaction element the serve writes into a question, its kind captured: the kinds whose
+ * mixture makes a composite. It is `regex.as`, as arkregex's type of its alternation is one
+ * TypeScript instantiates without end.
+ */
+const interactionKinds = regex.as(
+  "qti-(choice|inline-choice|text-entry|gap-match|order|match|hottext)-interaction",
+  "g",
+);
+
+/**
+ * A field of a JSON value, or `undefined` where the value is not an object or has no such field.
+ *
+ * @param value - The value.
+ * @param key - The field's name.
+ * @returns The field.
+ */
+const fieldOf = (value: unknown, key: string): unknown =>
+  typeof value === "object" && value !== null
+    ? Object.getOwnPropertyDescriptor(value, key)?.value
+    : undefined;
+
+/**
+ * Whether a JSON field is truthy as the player reads it: present and none of JSON's falsy values
+ * (`null`, `false`, `0`, `""`).
+ *
+ * @param value - The field.
+ * @returns Whether it is.
+ */
+const truthy = (value: unknown): boolean =>
+  !(value === undefined || value === null || value === false || value === 0 || value === "");
+
+/**
+ * A JSON field as the player reads it with `||`: the fallback where the field is not
+ * {@link truthy}, the field otherwise.
+ *
+ * @param value - The field.
+ * @param fallback - What the player reads in its place.
+ * @returns The field as read.
+ */
+const writtenOr = (value: unknown, fallback: string): unknown => (truthy(value) ? value : fallback);
+
+/**
+ * Read the interaction the serve parsed a question as: its item body's `type`, else the item's own
+ * type (an essay's body is typed `unknown`, its item `extended-text`), else `unknown`. Never its
+ * title.
+ *
+ * @param question - The served question.
+ * @returns The delivered type.
+ */
+export const deliveredType = (question: ServedQuestion): string => {
+  const body = fieldOf(question["qti-item-body"], "type");
+  if (typeof body === "string" && body !== "" && body !== "unknown") {
+    return body;
+  }
+  const item = question["qti-assessment-item-type"];
+  return typeof item === "string" && item !== "" ? item : "unknown";
+};
+
+/**
+ * Name the player's title for a delivered type; a type without one is shown as multiple choice.
+ *
+ * @param type - The delivered type.
+ * @returns The title.
+ */
+export const titleOfType = (type: string): string =>
+  titlesOfTypes.get(type) ?? MULTIPLE_CHOICE_TITLE;
+
+/**
+ * Whether a text names two or more distinct kinds of interaction ({@link interactionKinds}): the
+ * player draws such a question as a composite.
+ *
+ * @param text - The question as JSON, or a multiple choice's prompt.
+ * @returns Whether it does.
+ */
+export const hasCompositeInteractions = (text: string): boolean =>
+  new Set([...text.matchAll(interactionKinds)].map((match) => match[1])).size >= 2;
+
+/**
+ * Whether a PCI is drawn in the player's frame host: its identifier stands under Alpha's namespace,
+ * as every module of Alpha's PCI index does (`#plate/alpha/pci-modules.ts`, each typed
+ * `urn:fdc:alpha.school:2026:<id>`), and one the index lacks is refused there, the host showing
+ * that the question cannot be shown.
+ *
+ * @param typeIdentifier - The interaction's `custom-interaction-type-identifier`, as written.
+ * @returns Whether the frame host draws it.
+ */
+export const isFramedPci = (typeIdentifier: string): boolean =>
+  typeIdentifier.startsWith(alphaNamespace);
+
+/**
+ * Whether an Order's class names a choices-container position, so the player draws it as choices
+ * and targets (`src/components/questions/OrderInteraction.tsx`, `OrderInteraction`): a token of it,
+ * split at white space as the player splits it (`src/utils/order-slots.ts`, `choicesPosition`), is
+ * one of {@link choicesPositions}. A class that is not a string names none; the serve writes it as
+ * the string on the Order's root.
+ *
+ * @param classes - The item body's `class` attribute, as delivered.
+ * @returns Whether it does.
+ */
+export const namesChoicesPosition = (classes: unknown): boolean =>
+  typeof classes === "string" &&
+  classes.split(classSeparator).some((token) => choicesPositions.has(token));
+
+/**
+ * Whether a question's item body carries a standard Hotspot: an `HOTSPOT_ELEMENT` field whose
+ * `xml` is a string, which the serve sends for no other item.
+ *
+ * @param question - The served question.
+ * @returns Whether it does.
+ */
+export const carriesHotspot = (question: ServedQuestion): boolean =>
+  typeof fieldOf(fieldOf(question["qti-item-body"], HOTSPOT_ELEMENT), "xml") === "string";
+
+/**
+ * Name the renderer of a PCI by its type identifier: the frame host for Alpha's modules, the
+ * player's own editor for the two Edulastic ones, and the frame host, which refuses it, for any
+ * other. An identifier that is not a string names no module, so it goes to the frame host too.
+ *
+ * @param attributes - The item body's attributes.
+ * @returns The route.
+ */
+const pciRoute = (attributes: unknown): QuestionRoute => {
+  const identifier = fieldOf(attributes, "custom-interaction-type-identifier");
+  const named = typeof identifier === "string" ? identifier : "";
+  return isFramedPci(named)
+    ? "pci-frame"
+    : named === EDULASTIC_HISTOGRAM
+      ? "histogram"
+      : named === EDULASTIC_FRACTION_EDITOR
+        ? "portable-custom"
+        : "pci-frame";
+};
+
+/**
+ * Name the renderer of a question shown under its type's title, the whole question its content.
+ *
+ * @param question - The served question.
+ * @param delivered - Its delivered type.
+ * @param fluency - Whether its test is a fluency test.
+ * @returns The route.
+ */
+const titledRoute = (
+  question: ServedQuestion,
+  delivered: string,
+  fluency: boolean,
+): QuestionRoute => {
+  const body = question["qti-item-body"];
+  const attributes = fieldOf(body, "attributes");
+  const composite = hasCompositeInteractions(JSON.stringify(question));
+  if (delivered === "slider") {
+    return "slider";
+  }
+  if (delivered === "hotspot") {
+    const graph = fieldOf(attributes, "data-graph-type");
+    if (graph === "numberLinePlot") {
+      return "number-line-plot";
+    }
+    if (graph === "boxPlot") {
+      return "box-plot";
+    }
+  }
+  if (carriesHotspot(question)) {
+    return "hotspot";
+  }
+  if (delivered === "graphic-gap-match") {
+    const graph = writtenOr(fieldOf(attributes, "data-graph-type"), "axisLabels");
+    return graph === "selectPoint"
+      ? "number-line-select-point"
+      : fieldOf(attributes, "data-plot-type") === "line"
+        ? "graphic-gap-match-lines"
+        : graph === "quadrants"
+          ? "graphic-gap-match-quadrants"
+          : graph === "axisLabels" && fieldOf(attributes, "data-point-labels") === "true"
+            ? "number-line-labelled-points"
+            : "graphic-gap-match";
+  }
+  if (delivered === "portable-custom") {
+    return pciRoute(attributes);
+  }
+  if (delivered === "upload" || fieldOf(body, "qti-upload-interaction") !== undefined) {
+    return "upload";
+  }
+  if (delivered === "extended-text" && !composite) {
+    return "extended-text";
+  }
+  if (fluency) {
+    return "fluency";
+  }
+  if (composite || delivered === "composite") {
+    return "composite";
+  }
+  if (delivered === "numeric-entry" || delivered === "text-entry") {
+    return "numeric-entry";
+  }
+  if (delivered === "order") {
+    return namesChoicesPosition(fieldOf(attributes, "class")) ? "order-slots" : "order";
+  }
+  return delivered === "hottext" ||
+    delivered === "inline-choice" ||
+    delivered === "gap-match" ||
+    delivered === "match"
+    ? delivered
+    : "multiple-choice";
+};
+
+/**
+ * Name the renderer AlphaTest's player draws a served question with, as its question view decides
+ * (`src/utils/test/question-route.ts`, `routeQuestion`, over `questionTitleAndContent`'s title and
+ * content). A question of a type without a title is shown as multiple choice and routed by its
+ * prompt alone: a fluency drill in a fluency test, a composite where its prompt names two kinds of
+ * interaction, else multiple choice. Every other question is routed by its delivered type and its
+ * item body, the whole question as JSON its content; an Order whose class names a choices-container
+ * position ({@link namesChoicesPosition}) is drawn as choices and targets, `order-slots`.
+ *
+ * The player reads a multiple choice's prompt as a question again where it parses as JSON; this
+ * reads the served question as data, and routes a prompt holding a JSON object of a question's
+ * fields as the multiple choice it was served as. A prompt that is not a string names no
+ * interaction.
+ *
+ * @param question - The served question.
+ * @param options - How it is served.
+ * @param options.fluency - Whether its test is a fluency test.
+ * @returns The route.
+ */
+export const questionRoute = (
+  question: ServedQuestion,
+  options: { readonly fluency: boolean },
+): QuestionRoute => {
+  const delivered = deliveredType(question);
+  if (titleOfType(delivered) !== MULTIPLE_CHOICE_TITLE) {
+    return titledRoute(question, delivered, options.fluency);
+  }
+  const prompt = fieldOf(question["qti-item-body"], "qti-prompt");
+  return options.fluency
+    ? "fluency"
+    : typeof prompt === "string" && hasCompositeInteractions(prompt)
+      ? "composite"
+      : "multiple-choice";
+};
+
+/**
+ * The passages the player shows a served question with, as it reads them from the question's
+ * `qti-assessment-stimulus-ref` (`src/utils/test/test-helpers.ts`, `transformQTIQuestions`): each
+ * of a list, or the one passage an object with an `identifier` and a `qti-stimulus-body` is.
+ * Anything else the player shows as text with no passage controls, or not at all, so it shows
+ * none.
+ *
+ * @param question - The served question.
+ * @returns The passages, each as served.
+ */
+export const shownPassages = (question: ServedQuestion): ReadonlyArray<unknown> => {
+  const served = question["qti-assessment-stimulus-ref"];
+  if (Array.isArray(served)) {
+    return served;
+  }
+  return truthy(fieldOf(served, "identifier")) && fieldOf(served, "qti-stimulus-body") !== undefined
+    ? [served]
+    : [];
+};
+
+/**
+ * Whether a shown passage's served `title` has text past white space, as PassagePlays asks before
+ * it draws the passage's title control (`src/components/questions/PassagePlays.tsx`,
+ * `passage.title?.trim()`).
+ *
+ * @param passage - The passage, as served.
+ * @returns Whether it does.
+ */
+const titledPassage = (passage: unknown): boolean => {
+  const title = fieldOf(passage, "title");
+  return typeof title === "string" && title.trim() !== "";
+};
+
+/**
+ * Whether a renderer drawing the passage controls so plays a passage's title for the passages a
+ * question shows (at least one), named for the question and not each passage: as
+ * {@link PassageDrawing} draws them, `tabs` where every shown passage is titled
+ * ({@link titledPassage}), `header` for a lone one whatever its title and as `tabs` for more, and
+ * `none` never. Beside an untitled passage a titled one's title is refused too: a refusal the
+ * player may not need, never a pass it does not earn.
+ *
+ * @param drawing - How the renderer draws the passage controls.
+ * @param passages - The shown passages.
+ * @returns Whether it does.
+ */
+const playsTitle = (drawing: PassageDrawing, passages: ReadonlyArray<unknown>): boolean => {
+  switch (drawing) {
+    case "none": {
+      return false;
+    }
+    case "tabs": {
+      return passages.every(titledPassage);
+    }
+    case "header": {
+      return passages.length === 1 || passages.every(titledPassage);
+    }
+  }
+};
+
+/**
+ * Whether a served question turns read-aloud off: its `metadata.tts` is written and not
+ * {@link truthy}, as the player reads `metadata.tts ?? enabled` (`src/utils/tts-helpers.ts`,
+ * `questionNarration` and `resolveItemTts`), so its renderer is handed no stem recording and shows
+ * no card or passage control. An absent or `null` flag leaves the setting the attempt inherits
+ * (its assignment's or test's), which the question does not carry, so the host gates it.
+ *
+ * @param question - The served question.
+ * @returns Whether it does.
+ */
+export const narrationOff = (question: ServedQuestion): boolean => {
+  const flag = fieldOf(question.metadata, "tts");
+  return flag !== undefined && flag !== null && !truthy(flag);
+};
+
+/**
+ * Name the part kinds AlphaTest's player plays a recording for in a served question: none where
+ * the item turns read-aloud off ({@link narrationOff}); else its route's controls
+ * ({@link routeControls}), with, where the route draws passage controls and the question shows a
+ * passage ({@link shownPassages}), a passage's content, and its title where the route's drawing
+ * plays it for the shown passages ({@link PassageDrawing}). It is the read-aloud check's `played`
+ * for an attempt with read-aloud on; where the item writes no flag and its attempt inherits
+ * read-aloud off, the player plays nothing, a gate the host owns.
+ *
+ * @param question - The served question.
+ * @param options - How it is served.
+ * @param options.fluency - Whether its test is a fluency test.
+ * @returns The part kinds.
+ */
+export const playedKinds = (
+  question: ServedQuestion,
+  options: { readonly fluency: boolean },
+): ReadonlySet<PartKind> => {
+  if (narrationOff(question)) {
+    return new Set<PartKind>();
+  }
+  const controls = routeControls[questionRoute(question, options)];
+  const passages = controls.passage === "none" ? [] : shownPassages(question);
+  const content: ReadonlyArray<PartKind> = passages.length > 0 ? ["passage-content"] : [];
+  const title: ReadonlyArray<PartKind> =
+    passages.length > 0 && playsTitle(controls.passage, passages) ? ["passage-title"] : [];
+  return new Set<PartKind>([...controls.kinds, ...content, ...title]);
+};
