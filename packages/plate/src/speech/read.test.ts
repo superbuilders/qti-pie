@@ -3674,6 +3674,21 @@ describe("geometry's and relations' signs where their shape is not settled", () 
     refuses("3,x", ",");
     refuses("9/16,250/7", ",");
   });
+
+  it("says a ratio whose terms set off their thousands, and refuses a hyphen between a number and an ordinal's ending", () => {
+    says("Mix it 1,250:3 by weight.", "Mix it one thousand two hundred fifty to three by weight.");
+    says(
+      "Use 4,000 : 1 : 2,500 here.",
+      "Use four thousand to one to two thousand five hundred here.",
+    );
+    says("At 9:45 we left.", "At nine forty-five we left.");
+
+    refuses("Find the 4-th row.", "-");
+    refuses("Is the 30-ths digit odd?", "-");
+    refuses("The 6 -nd seat.", "-");
+    says("The 4th row.", "The fourth row.");
+    says("A 4-week plan.", "A four-week plan.");
+  });
 });
 
 describe("a formula read by its own notation", () => {
