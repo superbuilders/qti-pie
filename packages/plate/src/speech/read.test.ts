@@ -1672,15 +1672,76 @@ describe("each rule family", () => {
     refuses("Buy 3apples.", "3apples");
   });
 
-  it("refuses a run of lower-case letters beside a sign of an operation or a relation", () => {
+  it("refuses a run of lower-case letters beside a sign of an operation or a relation, but a product of variables said letter by letter", () => {
     refuses("Let ab = 3.", "ab");
     refuses("Find x + yz.", "yz");
     refuses("sum = 7", "sum");
+    refuses("2 + ab + 3", "ab");
+    refuses("x = an integer", "an");
     says("5 apples + 3 apples", "Five apples plus three apples.");
     says("boys + girls = 10", "Boys plus girls equals ten.");
     says("area = length × width", "Area equals length times width.");
     says("rate = distance ÷ time", "Rate equals distance divided by time.");
     says("5 cm + 2 cm = 7 cm", "Five centimeters plus two centimeters equals seven centimeters.");
+    says("Write it as y = kx + c.", "Write it as Y equals K X plus C.");
+    says("x² + cx + 12 = 0", "X squared plus C X plus twelve equals zero.");
+    says(
+      "If p = 2 and q = 3, find pq + 1.",
+      "If P equals two and Q equals three, find P Q plus one.",
+    );
+  });
+
+  it("says a letter after a decimal or a grouped number as the variable one relation fixes, as in a term said in words or a power after a caret, and refuses it where it may be a unit or a sign of times", () => {
+    says("y = 2.5k", "Y equals two point five K.");
+    says("c = 20 + 0.75n", "C equals twenty plus zero point seven five N.");
+    says("w = 4,250d + 0.5", "W equals four thousand two hundred fifty D plus zero point five.");
+    says(
+      "4(1.5r) = 18",
+      "Four, open parenthesis, one point five R, close parenthesis, equals eighteen.",
+    );
+    says(
+      "6w + 120 = 3.75 w + 300",
+      "Six W plus one hundred twenty equals three point seven five W plus three hundred.",
+    );
+    says(
+      "The angles measure 4 x plus 6 degrees and 2 x minus 3 degrees.",
+      "The angles measure four X plus six degrees and two X minus three degrees.",
+    );
+    says(
+      "Its length is open bracket 3 x close bracket units.",
+      "Its length is open bracket three X close bracket units.",
+    );
+    says("q = 3^(m)", "Q equals three to the power of M.");
+    says(
+      "r(m) = 250(0.8)^(m)",
+      "R, open parenthesis, M, close parenthesis, equals two hundred fifty, open parenthesis, zero point eight, close parenthesis, to the power of M.",
+    );
+    refuses("0.45q", "q");
+    refuses("1.5t = 1500 kg", "t");
+    refuses("mass = 2.5t", "t");
+    refuses("2.5x + 3", "x");
+    refuses("1 < 2.5x < 10", "x");
+    refuses("q = 2n q − 5 = 1.5n", "n");
+    refuses("2.5 x 4 = 10x", "x");
+    refuses("The base is 7 x and 9.", "x");
+    refuses("4 p plus 2 p", "p");
+  });
+
+  it("says a Roman numeral as its number after “Quadrant”, in a list of numerals and as statements' labels in order, and refuses it elsewhere", () => {
+    says("θ is in Quadrant II.", "Theta is in Quadrant two.");
+    says("Quadrant IV", "Quadrant four.");
+    says("I and III only", "One and three only.");
+    says("I, II, and IV", "One, two, and four.");
+    says(
+      "I. The sum is even. II. The product is odd.",
+      "One. The sum is even. Two. The product is odd.",
+    );
+    refuses("Quadrant VI", "VI");
+    refuses("Volume II", "II");
+    refuses("Chapter III begins.", "III");
+    refuses("II", "II");
+    refuses("She has an IV drip.", "IV");
+    refuses("I. Go. III. Stop.", "III");
   });
 
   it("says a number's own sign after a word as negative", () => {

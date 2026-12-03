@@ -1,0 +1,577 @@
+/**
+ * The identity overlays' rows (plan §1.7 O1, §C's `rowsOf`): from one document's view
+ * (`DocumentView` of `#pantry/import/fold.ts`), the rows of every relation
+ * `#pantry/qti/identity.ts` declares, each relation's rows a keyed set; and, from every document's
+ * rows, those placed under each assembly ({@link placedIdRowsOf}).
+ *
+ * The rows restate what the tree says and nothing else: each element that carries an ID, with the
+ * element its binding names; each
+ * `label`'s element, each `xml:lang`'s element's catalog scope and each element on the way up to it
+ * (reading R9-c), each element on the way up from an SSML attribute reading
+ * `ssml-document-is-fragment` reads to its fragment, and the projections those rows carry, each
+ * value once (sets ruling 2). A LOM record is no row's: the database reads its languages from the
+ * tree (R26's rule over a query, `#pantry/qti/queries.ts`). The database proves every one of them
+ * (`identityLaws`), so a row this builder gets wrong is refused, never accepted. An ID's value is
+ * no row's either: the host reads it as the database's `IdValue` does ({@link idValuesOf}), where
+ * the placements copy it.
+ */
+import type * as g from "@bjornpagen/grizzle";
+import { Option } from "effect";
+import { collapse } from "#pantry/grammar/domains.ts";
+import { attributeRows, grammar, TextDomain, ValueIdentity } from "#pantry/grammar/install.ts";
+import { keyTextOf, textDigestOf } from "#pantry/import/key-text.ts";
+import { attributeValueOf } from "#pantry/import/names.ts";
+import { stringValuesOf } from "#pantry/import/overlays/string-values.ts";
+import { governorOf } from "#pantry/import/fold.ts";
+import type { AttributeIndex, DocumentView } from "#pantry/import/fold.ts";
+import type { DocumentPlace } from "#pantry/import/write.ts";
+import type { Place } from "#pantry/qti/schema.ts";
+import type { Composed } from "#pantry/model/composed.ts";
+import type { AttributeRow, FlatRows, NodeRow } from "#pantry/model/xdm.ts";
+import type { DocumentId, PlacedId, ShareFragment } from "#pantry/qti/identity.ts";
+import { idSpaceAttributes } from "#pantry/vocab/terms/identity.ts";
+import type { InstanceMember, InstanceRoot } from "#pantry/import/overlays/tests.ts";
+
+/**
+ * Where a document stands in its package, as this builder reads it: the part of the importer's
+ * `DocumentPlace` it needs beside the document's view. `assembled` says whether its IDREFs resolve
+ * per instance (spec reading `fragment-placement`); `package` and `path`, its {@link Place}, are
+ * every row's.
+ */
+export type IdentityIds = Pick<DocumentPlace, "assembled" | "package" | "path">;
+
+/**
+ * A document's identity rows, one keyed set per relation: each map from the text of a row's key to
+ * the row as its writer writes it, the key's values in key order as a JSON array, the document's
+ * `package` and `path` first.
+ */
+export interface IdentityRows {
+  readonly DocumentId: ReadonlyMap<string, g.Addition<typeof DocumentId>>;
+  readonly ShareFragment: ReadonlyMap<string, g.Addition<typeof ShareFragment>>;
+}
+
+/**
+ * A package's IDs placed under each instance of each assembly (spec reading `fragment-placement`),
+ * one keyed set per relation. The ids its IDREFs name are no row's: the database reads them per
+ * instance (`JudgedPlacedIdref`, `#pantry/qti/overlay-queries/identity.ts`).
+ */
+export interface PlacedIdRows {
+  readonly PlacedId: ReadonlyMap<string, g.Addition<typeof PlacedId>>;
+}
+
+/**
+ * Read each element's string value ({@link stringValuesOf}) by its place: the empty text where it
+ * holds no character child, the concatenation of no characters (XDM 3.1, dm:string-value).
+ *
+ * @param rows - The document's flat rows.
+ * @returns Each node's string value, by its `start`.
+ */
+const stringValueAt = (rows: FlatRows<Composed>): ((start: bigint) => string) => {
+  const values = stringValuesOf(rows);
+
+  return (start) => values.get(start) ?? "";
+};
+
+/**
+ * The installed `ValueIdentity`, keyed by domain: the identity type of each value domain that has
+ * one. A domain of no identity has no row.
+ */
+const identityAt: ReadonlyMap<string, string> = new Map(
+  ValueIdentity.rows.map(({ domain, identity }) => [domain, identity]),
+);
+
+/**
+ * The identity type of each attribute's value domain under the attribute grammar
+ * `AttributeGrammar` installs, keyed `governor name`, for each attribute whose domain has one.
+ */
+const attributeIdentityAt: ReadonlyMap<string, string> = new Map(
+  attributeRows.flatMap(({ domain, governor, name }) =>
+    Option.toArray(Option.fromUndefinedOr(identityAt.get(domain))).map(
+      (identity) => [`${governor} ${name}`, identity] as const,
+    ),
+  ),
+);
+
+/**
+ * The identity type of the domain each governor reads its text in, under the installed
+ * `TextDomain`, keyed by governor, for each governor whose text domain has one.
+ */
+const textIdentityAt: ReadonlyMap<string, string> = new Map(
+  TextDomain.rows.flatMap(({ domain, governor }) =>
+    Option.toArray(Option.fromUndefinedOr(identityAt.get(domain))).map(
+      (identity) => [governor, identity] as const,
+    ),
+  ),
+);
+
+/**
+ * The kind of a MathML `share`, whose `src` of the form `#id` is a {@link ShareFragment}.
+ */
+const shareKind = "m:share";
+
+/**
+ * Read an element's governor, `Node.governor` (`#pantry/import/fold.ts` `governorOf`).
+ *
+ * @param element - The element's node row.
+ * @returns The governor.
+ */
+const governorOfElement = (element: NodeRow<Composed>): string =>
+  governorOf(element.kind, element.governs);
+
+/**
+ * Read the identity type of an attribute's value domain under its element's governor.
+ *
+ * @param attribute - The attribute row.
+ * @param element - Its element's node row.
+ * @returns `ID`, `IDREF` or `IDREFS`; none where the governor reads the attribute under no domain,
+ *   or its domain has no identity.
+ */
+const attributeIdentityOf = (
+  attribute: AttributeRow<Composed>,
+  element: NodeRow<Composed>,
+): Option.Option<string> =>
+  Option.fromUndefinedOr(
+    attributeIdentityAt.get(`${governorOfElement(element)} ${attribute.name}`),
+  );
+
+/**
+ * Decide whether an attribute's value is one of its document's IDs, as `identity.ts`'s
+ * `idAttributes` selects it: its domain's identity under its element's governor is `xs:ID`, or it
+ * is one of {@link idSpaceAttributes}, a context declaration's `identifier` (spec reading
+ * `identifier-names-one-variable`).
+ *
+ * @param attribute - The attribute row.
+ * @param element - Its element's node row.
+ * @returns Whether it is ID-typed.
+ */
+const holdsId = (attribute: AttributeRow<Composed>, element: NodeRow<Composed>): boolean =>
+  Option.exists(attributeIdentityOf(attribute, element), (identity) => identity === "ID") ||
+  idSpaceAttributes.some(
+    ([name, kinds]: readonly [string, readonly string[]]) =>
+      name === attribute.name && kinds.includes(element.kind),
+  );
+
+/**
+ * Read the identity type of an element's text, as `identity.ts`'s `textIdentityOf` reads it: its
+ * governor's text domain's.
+ *
+ * @param element - The element's node row.
+ * @returns `ID`, `IDREF` or `IDREFS`; none where its text is of no identity type, or its governor
+ *   reads its text in no domain.
+ */
+const textIdentityOf = (element: NodeRow<Composed>): Option.Option<string> =>
+  Option.fromUndefinedOr(textIdentityAt.get(governorOfElement(element)));
+
+/**
+ * A document's tree as the builders below read it: its place in its package, its flat rows and root
+ * kind, each node by its position, each node's string value, and each element's attributes by
+ * name.
+ */
+interface Tree {
+  readonly attributes: AttributeIndex;
+  /**
+   * Read the node at a position of the document, an element a row names or its parent, which
+   * `flatten` writes before every row that names it.
+   */
+  readonly nodeAt: (start: bigint) => NodeRow<Composed>;
+  readonly place: Place;
+  readonly rows: FlatRows<Composed>;
+  readonly stringValueOf: (start: bigint) => string;
+}
+
+/**
+ * Decide whether the grammar admits an element where it stands, as `identity.ts`'s
+ * `admittedNodes` selects it: its parent's admission map holds its kind (`AdmissionIn`). Only
+ * such an element's ID binds (R2); "N5 admitted" alone refuses any other.
+ *
+ * @param tree - The document's tree.
+ * @param element - The element's node row.
+ * @returns Whether it is admitted.
+ */
+const admitted = (tree: Tree, element: NodeRow<Composed>): boolean =>
+  Option.isSome(
+    grammar.admission.lookup({
+      child: element.kind,
+      parent: tree.nodeAt(element.parent).kind,
+    }),
+  );
+
+/**
+ * Write an ID's `DocumentId` row, bound to an owner, and whether its element is {@link admitted}.
+ * Every ID-typed attribute and every ID text has its row, whatever its form: its value domain or
+ * TextDomain refuses a form that is no NCName once collapsed where it is written (spec readings
+ * `ncname-names` and `id-is-ncname`), and the row holds no copy of the value, which `IdValue` reads
+ * where it stands ({@link idValuesOf}).
+ *
+ * @param tree - The document's tree.
+ * @param element - The element that carries the ID.
+ * @param owner - The position of the element its binding names: the attribute's element, or the
+ *   text's parent.
+ * @returns The row.
+ */
+const documentIdOf = (
+  tree: Tree,
+  element: NodeRow<Composed>,
+  owner: bigint,
+): g.Addition<typeof DocumentId> => ({
+  ...tree.place,
+  admitted: admitted(tree, element),
+  owner,
+  start: element.start,
+});
+
+/**
+ * Build the rows a document's attributes give: each attribute ID's `DocumentId`. An element's
+ * ID-typed attributes give it one row; XML Schema gives it no second, which "DocumentId key"'s key
+ * over the ID-typed attributes' element refuses.
+ *
+ * @param tree - The document's tree.
+ * @returns The rows, each by its key text.
+ */
+const attributeRowsOf = (tree: Tree): Pick<IdentityRows, "DocumentId"> => {
+  const { place } = tree;
+  const documentIds = new Map<string, g.Addition<typeof DocumentId>>();
+
+  for (const attribute of tree.rows.attributes) {
+    const element = tree.nodeAt(attribute.start);
+    const { start } = attribute;
+    const at = keyTextOf(place.package, place.path, start);
+    if (holdsId(attribute, element)) {
+      documentIds.set(at, documentIdOf(tree, element, start));
+    }
+  }
+
+  return { DocumentId: documentIds };
+};
+
+/**
+ * Build the {@link ShareFragment} of each `m:share` whose `src`'s value is `#` and one or more
+ * characters (MathML 3 §4.2.7), as `ShareSource` (`#pantry/qti/overlay-queries/identity.ts`)
+ * selects them: its value, the lexical form normalized in its domain's class
+ * ({@link attributeValueOf}), an `xs:anyURI`'s `collapse`; `id`, the text after the `#`; and
+ * whether its document is in an assembly. Its `placements` are drawn.
+ *
+ * @param tree - The document's tree.
+ * @param assembled - Whether the document is in an assembly, as {@link IdrefTarget}'s is.
+ * @returns The rows, each by its key text.
+ */
+const shareFragmentsOf = (
+  tree: Tree,
+  assembled: boolean,
+): Map<string, g.Addition<typeof ShareFragment>> => {
+  const { place } = tree;
+  const fragments = new Map<string, g.Addition<typeof ShareFragment>>();
+
+  for (const { lexical, name, start } of tree.rows.attributes.filter((row) => row.name === "src")) {
+    const element = tree.nodeAt(start);
+    if (element.kind !== shareKind) {
+      continue;
+    }
+
+    const value = attributeValueOf(governorOfElement(element), name, lexical);
+    if (value.startsWith("#") && value !== "#") {
+      fragments.set(keyTextOf(place.package, place.path, start), {
+        ...place,
+        assembled,
+        id: value.slice(1),
+        idDigest: textDigestOf(value.slice(1)),
+        start,
+      });
+    }
+  }
+
+  return fragments;
+};
+
+/**
+ * Build the `DocumentId` of each element whose text is an ID (C50), bound to the element's parent.
+ * An IDREF text's tokens are no row's: the database reads them from its string value
+ * (`TextIdref`, `#pantry/qti/names.ts`).
+ *
+ * @param tree - The document's tree.
+ * @returns The rows, each by its key text.
+ */
+const textRowsOf = (tree: Tree): Pick<IdentityRows, "DocumentId"> => {
+  const { place } = tree;
+  const documentIds = new Map<string, g.Addition<typeof DocumentId>>();
+
+  for (const node of tree.rows.nodes) {
+    if (Option.exists(textIdentityOf(node), (identity) => identity === "ID")) {
+      documentIds.set(
+        keyTextOf(place.package, place.path, node.start),
+        documentIdOf(tree, node, node.parent),
+      );
+    }
+  }
+
+  return { DocumentId: documentIds };
+};
+
+/**
+ * Read a document's nodes by position, each an element a row names or its parent, which `flatten`
+ * writes before every row that names it.
+ *
+ * @param rows - The document's rows.
+ * @param path - The document's path, which a defect names.
+ * @returns The node at a position; it throws, a defect of the caller, never of the document, where
+ *   the document holds no node there.
+ */
+const nodesOf = (
+  rows: FlatRows<Composed>,
+  path: string,
+): ((start: bigint) => NodeRow<Composed>) => {
+  const byStart = new Map(rows.nodes.map((node) => [node.start, node] as const));
+
+  return (start) => {
+    const node = byStart.get(start);
+    if (node === undefined) {
+      throw new Error(
+        `A row of ${path} names the node at ${String(start)}, which the document holds no row of, but flatten writes every node before a row that names it. Read the rows flatten writes as it writes them.`,
+      );
+    }
+
+    return node;
+  };
+};
+
+/**
+ * Build a document's identity rows.
+ *
+ * Each overlay holds one row per element it describes, keyed by the element, `(package, path,
+ * start)`, and each projection one row per value, so a value an element repeats is one row. A
+ * copied text is written whatever its length, and its key text type's bound
+ * (`#pantry/qti/limits.ts`) is the database's to hold it to.
+ *
+ * @param view - The document's view, whose tree and rows it reads.
+ * @param ids - Where it stands in its package.
+ * @returns Every identity relation's rows.
+ * @throws {Error} When a row of the document names a position its document holds no node at, which
+ *   `flatten` rules out: a defect of the caller, never of the document.
+ */
+export const rowsOf = (view: DocumentView, ids: IdentityIds): IdentityRows => {
+  const { rows } = view;
+  const place: Place = { package: ids.package, path: ids.path };
+  const tree: Tree = {
+    attributes: view.attributes,
+    nodeAt: nodesOf(rows, ids.path),
+    place,
+    rows,
+    stringValueOf: stringValueAt(rows),
+  };
+  const attributed = attributeRowsOf(tree);
+  const texts = textRowsOf(tree);
+  const documentIds = new Map([...texts.DocumentId, ...attributed.DocumentId]);
+  const shares = shareFragmentsOf(tree, ids.assembled);
+
+  return {
+    ...attributed,
+    DocumentId: documentIds,
+    ShareFragment: shares,
+  };
+};
+
+/**
+ * One ID of a document beside its value, as the database's `IdValue` holds it
+ * (`#pantry/qti/names.ts`): its {@link DocumentId} row, and `id`, the ID's value.
+ */
+export type IdValueRow = g.Addition<typeof DocumentId> & { readonly id: string };
+
+/**
+ * Read a document's text IDs with their values, `IdValue`'s rule for a text: each beside its
+ * element's string value collapsed (`Text.collapse`, an `xs:ID`'s whiteSpace).
+ *
+ * @param rows - The document's rows.
+ * @param texts - Its `DocumentId` rows bound to another element than their own, its texts' IDs.
+ * @returns Each beside its value; none, reading no text, for a document with no text ID.
+ */
+const textIdValuesOf = (
+  rows: FlatRows<Composed>,
+  texts: readonly g.Addition<typeof DocumentId>[],
+): readonly IdValueRow[] => {
+  if (texts.length === 0) {
+    return [];
+  }
+
+  const stringValueOf = stringValueAt(rows);
+
+  return texts.map((row) => ({ ...row, id: collapse(stringValueOf(row.start)) }));
+};
+
+/**
+ * Read a document's IDs with their values, the host's twin of the database's `IdValue`
+ * (`#pantry/qti/names.ts`), over the rows it reads, its two rules each restated:
+ *
+ * - **an attribute's:** each ID-typed attribute ({@link holdsId}) of an element whose
+ *   {@link DocumentId}'s `owner` is its `start`, beside its value, the lexical form normalized in
+ *   its domain's class under its element's governor ({@link attributeValueOf}), `Attribute`'s
+ *   `value`;
+ * - **a text's:** each other `DocumentId`, beside its element's string value collapsed.
+ *
+ * @param view - The document's view, whose rows the IDs are of.
+ * @param ids - The document's `DocumentId` rows ({@link rowsOf}'s).
+ * @returns Each ID beside its value.
+ * @throws {Error} When an attribute of the document names a position its document holds no node at,
+ *   which `flatten` rules out: a defect of the caller, never of the document.
+ */
+export const idValuesOf = (
+  view: DocumentView,
+  ids: Iterable<g.Addition<typeof DocumentId>>,
+): readonly IdValueRow[] => {
+  const held = [...ids];
+  const [first] = held;
+  if (first === undefined) {
+    return [];
+  }
+
+  const { rows } = view;
+  const nodeAt = nodesOf(rows, first.path);
+  const owners = new Map(
+    held.flatMap((row) => (row.owner === row.start ? [[row.start, row] as const] : [])),
+  );
+
+  return [
+    ...rows.attributes.flatMap((attribute) =>
+      Option.toArray(Option.fromUndefinedOr(owners.get(attribute.start))).flatMap((row) => {
+        const element = nodeAt(attribute.start);
+
+        return holdsId(attribute, element)
+          ? [
+              {
+                ...row,
+                id: attributeValueOf(governorOfElement(element), attribute.name, attribute.lexical),
+              },
+            ]
+          : [];
+      }),
+    ),
+    ...textIdValuesOf(
+      rows,
+      held.filter(({ owner, start }) => owner !== start),
+    ),
+  ];
+};
+
+/**
+ * Pair each row of one set with each row of another that shares its key, as an inner join does:
+ * the left rows in their order, each with its partners in theirs. A left row no right row shares a
+ * key with pairs with none, and a right row no left row shares one with is in no pair.
+ *
+ * @param left - The left rows.
+ * @param right - The right rows.
+ * @param leftKey - A left row's key.
+ * @param rightKey - A right row's key.
+ * @returns The pairs.
+ */
+const joined = <Left, Right, Key>(
+  left: Iterable<Left>,
+  right: Iterable<Right>,
+  leftKey: (row: Left) => Key,
+  rightKey: (row: Right) => Key,
+): readonly (readonly [Left, Right])[] => {
+  const partners = Map.groupBy(right, rightKey);
+
+  return [...left].flatMap((row) =>
+    Option.match(Option.fromUndefinedOr(partners.get(leftKey(row))), {
+      onNone: () => [],
+      onSome: (group) => group.map((partner) => [row, partner] as const),
+    }),
+  );
+};
+
+/**
+ * One instance of an assembly as the placements read it: its assembly, `(package, assembly)` and
+ * its kind, its own position `instance` in the assembly's instance tree, and the path of the
+ * document it places.
+ */
+interface Placement {
+  readonly assembly: InstanceRoot["assembly"];
+  readonly assemblyKind: InstanceRoot["assemblyKind"];
+  readonly document: InstanceRoot["document"];
+  readonly instance: bigint;
+  readonly package: InstanceRoot["package"];
+}
+
+/**
+ * Number every instance of an assembly's tree by its pre-order position, `Instance.start`, as the
+ * instance tree draws it: the root 0, then each child's subtree in slot order.
+ *
+ * @param root - The assembly's root instance.
+ * @returns Each instance's placement, in pre-order.
+ */
+const placementsOf = (root: InstanceRoot): readonly Placement[] => {
+  const found: Placement[] = [];
+  const pending: (InstanceMember | InstanceRoot)[] = [root];
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    found.push({
+      assembly: root.assembly,
+      assemblyKind: root.assemblyKind,
+      document: next.document,
+      instance: BigInt(found.length),
+      package: root.package,
+    });
+    for (const child of next.children.toReversed()) {
+      pending.push(child);
+    }
+  }
+
+  return found;
+};
+
+/**
+ * The key a placement and a document's row meet at: the document, `(package, path)`.
+ *
+ * @param document - The document's identity.
+ * @param document.package - Its package.
+ * @param document.path - Its path.
+ * @returns The key text.
+ */
+const documentKey = (document: Place): string => keyTextOf(document.package, document.path);
+
+/**
+ * The key a placement meets its document's rows at ({@link documentKey}): its package and the path
+ * of the document it places.
+ *
+ * @param placement - The placement.
+ * @returns The key text.
+ */
+const placementKey = (placement: Placement): string =>
+  documentKey({ package: placement.package, path: placement.document });
+
+/**
+ * Build a package's placed IDs (spec reading `fragment-placement`): under each instance of each
+ * assembly, every ID of the instance's document, a placed ID's `id` its document ID's value, as
+ * `IdValue` holds it.
+ *
+ * @param input - The package's rows the placements read.
+ * @param input.ids - Every document's IDs beside their values ({@link idValuesOf}).
+ * @param input.instances - Every assembly's root instance, its tree nested (Q5.13's
+ *   `assembledRowsOf`).
+ * @returns The rows.
+ */
+export const placedIdRowsOf = (input: {
+  readonly ids: Iterable<IdValueRow>;
+  readonly instances: Iterable<InstanceRoot>;
+}): PlacedIdRows => {
+  const placements = [...input.instances].flatMap(placementsOf);
+  const placed = new Map<string, g.Addition<typeof PlacedId>>();
+  for (const [placement, { id, owner, path, start }] of joined(
+    placements,
+    input.ids,
+    placementKey,
+    documentKey,
+  )) {
+    const { assembly, assemblyKind, instance } = placement;
+    placed.set(keyTextOf(placement.package, assembly, instance, start), {
+      assembly,
+      assemblyKind,
+      id,
+      instance,
+      owner,
+      package: placement.package,
+      path,
+      start,
+    });
+  }
+
+  return { PlacedId: placed };
+};

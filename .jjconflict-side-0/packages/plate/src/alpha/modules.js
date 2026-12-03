@@ -1,0 +1,44 @@
+/**
+ * Plate's table of Alpha's modules, every one inside an `alpha/` folder: each script entry of the
+ * exports map, by its subpath, and each `"use client"` module under `src/`, by its path there, with
+ * its exports as name and value pairs, imported statically: the entries through the package's own
+ * name, as a host loads them, and the client modules through `#plate/*`, as the server shell does,
+ * but a client module an entry names, imported once, through its entry. `src/test/emit-modules.ts`
+ * writes it, and its check holds it to the sources.
+ *
+ * @module
+ */
+import * as entry0 from "@qti-pie/plate/alpha";
+import * as entry1 from "@qti-pie/plate/alpha/body-flow";
+import * as entry2 from "@qti-pie/plate/alpha/read-aloud-recorded";
+import * as entry3 from "@qti-pie/plate/alpha/math-entry";
+import * as entry4 from "@qti-pie/plate/alpha/pci-modules";
+import * as entry5 from "@qti-pie/plate/alpha/route";
+import * as entry6 from "@qti-pie/plate/alpha/checks";
+import * as entry7 from "@qti-pie/plate/alpha/mastery-gate";
+import * as entry8 from "@qti-pie/plate/alpha/record-keys";
+import * as entry9 from "@qti-pie/plate/alpha/test-part-modes";
+import * as client0 from "#plate/alpha/math-entry/math-entry.tsx";
+
+/**
+ * The table's script entries, each subpath with its module's exports, in the map's order.
+ */
+export const entries = Object.freeze([
+  ["./alpha", Object.entries(entry0)],
+  ["./alpha/body-flow", Object.entries(entry1)],
+  ["./alpha/read-aloud-recorded", Object.entries(entry2)],
+  ["./alpha/math-entry", Object.entries(entry3)],
+  ["./alpha/pci-modules", Object.entries(entry4)],
+  ["./alpha/route", Object.entries(entry5)],
+  ["./alpha/checks", Object.entries(entry6)],
+  ["./alpha/mastery-gate", Object.entries(entry7)],
+  ["./alpha/record-keys", Object.entries(entry8)],
+  ["./alpha/test-part-modes", Object.entries(entry9)],
+]);
+
+/**
+ * The table's `"use client"` modules, each path under `src/` with its exports, sorted.
+ */
+export const clients = Object.freeze([
+  ["alpha/math-entry/math-entry.tsx", Object.entries(client0)],
+]);

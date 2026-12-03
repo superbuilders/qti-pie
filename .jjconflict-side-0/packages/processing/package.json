@@ -1,0 +1,39 @@
+{
+  "name": "@qti-pie/processing",
+  "private": true,
+  "description": "QTI 3.0.1 processing as one pure, effect-free TypeScript evaluator: the value model, the typed program compiled from a stored document, every operator, and response, outcome and template processing, whose only grade is a Graded result the evaluator mints.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "imports": {
+    "#processing/*": "./src/*"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./alpha/operators.ts": "./src/alpha/operators-entry.ts",
+    "./alpha/timeback.ts": "./src/alpha/timeback.ts",
+    "./alpha/vocabulary.ts": "./src/alpha/vocabulary-entry.ts",
+    "./lexical.ts": "./src/lexical-entry.ts",
+    "./testing.ts": "./src/testing.ts",
+    "./value.ts": "./src/value-entry.ts"
+  },
+  "scripts": {
+    "generate:templates": "node tools/generate-templates.ts && oxfmt src/templates.generated.ts",
+    "typecheck": "toolchain-typecheck -p src/tsconfig.json -p tsconfig.json",
+    "test": "mkdir -p work/.vp-tmp && TMPDIR=\"$PWD/work/.vp-tmp\" NODE_OPTIONS=\"$NODE_OPTIONS --disable-proto=delete --disable-sigusr1\" vitest run"
+  },
+  "dependencies": {
+    "@bjornpagen/grizzle-text": "workspace:*",
+    "arkregex": "catalog:"
+  },
+  "devDependencies": {
+    "@bjornpagen/devtools": "workspace:*",
+    "@bjornpagen/testing": "workspace:*",
+    "@effect/platform-node": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@qti-pie/crust": "workspace:*",
+    "@types/node": "catalog:",
+    "effect": "catalog:",
+    "vitest": "catalog:"
+  }
+}
