@@ -333,6 +333,8 @@ type Builder = (text: string, span: Span) => Piece | undefined;
  * The pieces around one piece, as a refusal reads them.
  */
 interface Around {
+  readonly pieces: readonly Piece[];
+  readonly at: number;
   readonly before: Piece | undefined;
   readonly after: Piece | undefined;
   readonly afterAfter: Piece | undefined;
@@ -361,28 +363,28 @@ interface Place {
  * One piece at a time, from where the last ended: a telephone number in North America's shapes, its
  * area code and exchange from 2 ("1-555-310-4477", "555-310-4477", "(555) 310-4477"), no letter,
  * digit, sign or operator before it and no letter, digit, "%" or hyphen after it; a time ("4:25");
- * an ordinal ("3rd"); a coefficient ("4x"); dollars ("$3.40"); a decimal ("2.07"); a fraction
- * ("3/4"); a ratio ("4:7", "4 : 7"); a run of digits, its thousands set off by commas ("1,000"); an
- * exponent in superscripts ("²", "⁻³"), but before a root's sign only a single "²", "³" or "⁴"
- * right after a letter or a closing bracket ("7ab²√(2b)", a power times a square root, as main
- * reads it): any other run there ("⁵√(n²)", "¹²√x"), one after a digit ("2³√x", where it writes the
- * root's index "2∛x" more often than a power) or one with nothing to raise writes a root's index no
- * rule says yet, and its first superscript is refused; a blank; Latin's
+ * an ordinal ("3rd"); a coefficient ("4x"); dollars ("$3.40", "$ 32"); a decimal ("2.07"); a
+ * fraction ("3/4"); a ratio ("4:7", "4 : 7"); a run of digits, its thousands set off by commas
+ * ("1,000"); an exponent in superscripts ("²", "⁻³"), but before a root's sign only a single "²",
+ * "³" or "⁴" right after a letter or a closing bracket ("7ab²√(2b)", a power times a square root,
+ * as main reads it): any other run there ("⁵√(n²)", "¹²√x"), one after a digit ("2³√x", where it
+ * writes the root's index "2∛x" more often than a power) or one with nothing to raise writes a
+ * root's index no rule says yet, and its first superscript is refused; a blank; Latin's
  * abbreviations and initials ("e.g.", "U.S."); a word's optional ending ("a(n)", "box(es)"); a
  * hyphen joining a number or a word to a word ("3-inch"); a sign; a grouping symbol; a root `√`; an
  * absolute value's bar; a stacked fraction's braces; a segment's bar (`‾PQ`); the symbols `∠ △ π %
- * ° &`; a point's name primed ("P′Q′"); "a.m." and "p.m." (or "am" and "pm" after a number); the
- * mathematical italic "𝑎"; a file's name, a word and a file's extension ("sketch.png"); a word
- * (letters, Latin's with diacritics among them but never alone, with the apostrophes and hyphens
- * between them, or the cent's sign); a suffix's hyphen after "suffix" or "ending" ("the suffix
- * -ship"); the marks a voice only pauses at (quotation marks, dashes, a bullet, a zero-width
- * space); a sentence's mark (`.` `,` `?` `!` `;` before no letter, or `:` before a space or the
- * end); or white space. The first character none of these starts is the one no rule says. The
- * pattern is `regex.as`, its groups named by hand: arkregex's inference of so many groups is too
- * deep to instantiate.
+ * ° &` and a dollar's sign no amount follows (`$`); a point's name primed ("P′Q′"); "a.m." and
+ * "p.m." (or "am" and "pm" after a number); the mathematical italic "𝑎"; a file's name, a word and
+ * a file's extension ("sketch.png"); a word (letters, Latin's with diacritics among them but never
+ * alone, with the apostrophes and hyphens between them, or the cent's sign); a suffix's hyphen
+ * after "suffix" or "ending" ("the suffix -ship"); the marks a voice only pauses at (quotation
+ * marks, dashes, a bullet, a zero-width space); a sentence's mark (`.` `,` `?` `!` `;` before no
+ * letter, or `:` before a space or the end); or white space. The first character none of these
+ * starts is the one no rule says. The pattern is `regex.as`, its groups named by hand: arkregex's
+ * inference of so many groups is too deep to instantiate.
  */
 const PIECE = regex.as<string, { names: PieceNames }>(
-  "(?<phone>(?<![0-9A-Za-z\\-−+×÷=*/<>.,])(?:(?:1-)?[2-9][0-9]{2}-|\\([2-9][0-9]{2}\\) )[2-9][0-9]{2}-[0-9]{4}(?![0-9A-Za-z%\\-]))|(?<time>[0-9]{1,2}:[0-9]{2})(?![0-9])|(?<ordinal>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:[sS][tT]|[nN][dD]|[rR][dD]|[tT][hH]))(?![A-Za-z])|(?<decade>[0-9]+s)(?![A-Za-z'’])|(?<coefficient>[0-9]+(?![ap]m(?![A-Za-z]))[A-RT-Za-rt-z][a-z]*)(?![A-Za-z0-9'’]|-[A-Za-z])|(?<dollars>\\$(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\\.[0-9]+)?)|(?<decimal>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\\.[0-9]+)(?![0-9])|(?<fraction>[0-9]+\\/[0-9]+)|(?<ratio>[0-9]+(?::| : )[0-9]+)(?![0-9])|(?<number>[0-9]{1,3}(?:,[0-9]{3})+(?![0-9])|[0-9]+)|(?<exponent>⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+(?![⁰¹²³⁴⁵⁶⁷⁸⁹√])|(?<=[A-Za-z)\\]])[²³⁴](?=√))|(?<subscript>(?<=[A-Za-zθ]|𝑎)[₀₁₂₃₄₅₆₇₈₉ₙₓ₋₊]+)|(?<caret>\\^(?=\\())|(?<blank>_+|[□☐▢])|(?<phrase>e\\.g\\.|i\\.e\\.|etc\\.|vs\\.|(?:[A-Z]\\.){2,}['’]s(?![A-Za-z])|[A-Z][a-z]{0,3}\\.['’]s(?![A-Za-z])|(?:[A-Z]\\.){2,})|(?<optional>(?<=\\ba)\\(n\\)|(?<=[A-Za-z]{2})\\((?:s|es)\\))|(?<suffix>(?<=\\b(?:[Ss]uffix(?:es)?|[Ee]nding(?:s)?) (?:[“‘'\"]?[\\-–][A-Za-z]+[”’'\"]?,? (?:(?:and|or) )?)*[“‘'\"]?)[\\-–](?=[A-Za-z]))|(?<prefix>(?<=[A-Za-z]{2})[\\-–](?=\\s+[A-Za-z]|\\s*[(\\[‘“'\"]|[,.’”]|$))|(?<hyphen>(?<=[0-9A-Za-z] ?)[\\-‑](?=[A-Za-z]{2})|(?<=[A-Za-z]{2})[\\-‑](?= ?[0-9A-Za-z]))|(?<sign>[+−×÷=<>≤≥≠–→∼±∪∉≅\\-]|(?<= )~(?= ))|(?<slash>\\/)|(?<group>[()\\[\\]⟨⟩])|(?<root>[√∛∜]|(?<![0-9A-Za-z)\\]⁰¹²³⁴⁵⁶⁷⁸⁹])[⁵⁶⁷⁸⁹]√)|(?<bar>[|∣])|(?<brace>\\}\\/\\{|[{}])|(?<segment>‾[A-Z]+)|(?<symbol>[∠△π%°&©®™∞θΔ])|(?<primed>(?:[A-Z][′'’]?)*[A-Z][′'’](?:[A-Z][′'’]?)*)(?![A-Za-z])|(?<meridiem>[ap]\\.m\\.|(?<=[0-9] ?)[AP]\\.M ?\\.|(?<=[0-9] ?)[ap]m(?![A-Za-z]))|(?<variable>𝑎)|(?<file>(?<![A-Za-z0-9_\\-'’.\\u200b])(?:[a-z]{3,}|[A-Z][a-z]{2,})\\.(?:png|jpe?g|gif|svg|webp|pdf|txt|csv|wav|docx?))(?![A-Za-z0-9_'’\\-])|(?<rate>[A-Za-z]+\\/[A-Za-z]+)(?![A-Za-z])|(?<word>(?=[À-ÖØ-öø-ÿĀ-ſ]*[A-Za-z])[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]+(?:['’‘‑\\-][A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]+)*|¢)|(?<pause>[“”\"‘’'—•…\\u200b])|(?<mark>[.,?!;](?![A-Za-z])|:(?=\\s|$))|(?<space>\\s+)",
+  "(?<phone>(?<![0-9A-Za-z\\-−+×÷=*/<>.,])(?:(?:1-)?[2-9][0-9]{2}-|\\([2-9][0-9]{2}\\) )[2-9][0-9]{2}-[0-9]{4}(?![0-9A-Za-z%\\-]))|(?<time>[0-9]{1,2}:[0-9]{2})(?![0-9])|(?<ordinal>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:[sS][tT]|[nN][dD]|[rR][dD]|[tT][hH]))(?![A-Za-z])|(?<decade>[0-9]+s)(?![A-Za-z'’])|(?<coefficient>[0-9]+(?![ap]m(?![A-Za-z]))[A-RT-Za-rt-z][a-z]*)(?![A-Za-z0-9'’]|-[A-Za-z])|(?<dollars>\\$ ?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\\.[0-9]+)?)|(?<decimal>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\\.[0-9]+)(?![0-9])|(?<fraction>[0-9]+\\/[0-9]+)|(?<ratio>[0-9]+(?::| : )[0-9]+)(?![0-9])|(?<number>[0-9]{1,3}(?:,[0-9]{3})+(?![0-9])|[0-9]+)|(?<exponent>⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+(?![⁰¹²³⁴⁵⁶⁷⁸⁹√])|(?<=[A-Za-z)\\]])[²³⁴](?=√))|(?<subscript>(?<=[A-Za-zθ]|𝑎)[₀₁₂₃₄₅₆₇₈₉ₙₓ₋₊]+)|(?<caret>\\^(?=\\())|(?<blank>_+|[□☐▢])|(?<phrase>e\\.g\\.|i\\.e\\.|etc\\.|vs\\.|(?:[A-Z]\\.){2,}['’]s(?![A-Za-z])|[A-Z][a-z]{0,3}\\.['’]s(?![A-Za-z])|(?:[A-Z]\\.){2,})|(?<optional>(?<=\\ba)\\(n\\)|(?<=[A-Za-z]{2})\\((?:s|es)\\))|(?<suffix>(?<=\\b(?:[Ss]uffix(?:es)?|[Ee]nding(?:s)?) (?:[“‘'\"]?[\\-–][A-Za-z]+[”’'\"]?,? (?:(?:and|or) )?)*[“‘'\"]?)[\\-–](?=[A-Za-z]))|(?<prefix>(?<=[A-Za-z]{2})[\\-–](?=\\s+[A-Za-z]|\\s*[(\\[‘“'\"]|[,.’”]|$))|(?<hyphen>(?<=[0-9A-Za-z] ?)[\\-‑](?=[A-Za-z]{2})|(?<=[A-Za-z]{2})[\\-‑](?= ?[0-9A-Za-z]))|(?<sign>[+−×÷=<>≤≥≠–→∼±∪∉≅\\-]|(?<= )~(?= ))|(?<slash>\\/)|(?<group>[()\\[\\]⟨⟩])|(?<root>[√∛∜]|(?<![0-9A-Za-z)\\]⁰¹²³⁴⁵⁶⁷⁸⁹])[⁵⁶⁷⁸⁹]√)|(?<bar>[|∣])|(?<brace>\\}\\/\\{|[{}])|(?<segment>‾[A-Z]+)|(?<symbol>[∠△π%°&©®™∞θΔ$])|(?<primed>(?:[A-Z][′'’]?)*[A-Z][′'’](?:[A-Z][′'’]?)*)(?![A-Za-z])|(?<meridiem>[ap]\\.m\\.|(?<=[0-9] ?)[AP]\\.M ?\\.|(?<=[0-9] ?)[ap]m(?![A-Za-z]))|(?<variable>𝑎)|(?<file>(?<![A-Za-z0-9_\\-'’.\\u200b])(?:[a-z]{3,}|[A-Z][a-z]{2,})\\.(?:png|jpe?g|gif|svg|webp|pdf|txt|csv|wav|docx?))(?![A-Za-z0-9_'’\\-])|(?<rate>[A-Za-z]+\\/[A-Za-z]+)(?![A-Za-z])|(?<word>(?=[À-ÖØ-öø-ÿĀ-ſ]*[A-Za-z])[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]+(?:['’‘‑\\-][A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]+)*|¢)|(?<pause>[“”\"‘’'—•…\\u200b])|(?<mark>[.,?!;](?![A-Za-z])|:(?=\\s|$))|(?<space>\\s+)",
   "uy",
 );
 
@@ -1575,6 +1577,196 @@ const IN_LEADS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The words "in" after a number is the word before besides {@link IN_LEADS}'s, each the start of a
+ * phrase "in" opens that no inches precede ("from 0 to 20 in steps of 2", "4 in order", "0.75 in
+ * simplest form", "6.2 in expanded notation").
+ */
+const IN_PHRASES: ReadonlySet<string> = new Set([
+  "steps",
+  "order",
+  "expanded",
+  "simplest",
+  "standard",
+  "lowest",
+  "scientific",
+  "total",
+]);
+
+/**
+ * The units of two letters or more said after "in" as the unit a quantity is given in ("Give the
+ * radius in cm." "in centimeters", "in cm³" "in cubic centimeters"), and after pi as its measure
+ * ("8π cm²" "eight pi square centimeters"); never "in" itself, nor "min" and "sec", which may be a
+ * minimum or a secant there.
+ */
+const NAMED_UNITS: ReadonlySet<string> = new Set([
+  "cm",
+  "mm",
+  "km",
+  "ft",
+  "yd",
+  "mi",
+  "kg",
+  "mg",
+  "mL",
+  "ml",
+  "lb",
+  "lbs",
+  "oz",
+  "gal",
+  "hr",
+  "hrs",
+]);
+
+/**
+ * The words a whole dollar amount is said before as an amount, besides {@link AFTER_AMOUNT}'s,
+ * none of them a noun it could describe ("$12 plus $3", "$40 total", "$5 off", "$20 that she
+ * saved").
+ */
+const AMOUNT_GOES_ON: ReadonlySet<string> = new Set(["plus", "minus", "total", "off", "that"]);
+
+/**
+ * The words a degree's sign is said before as "degrees", none of them a noun it could describe: a
+ * turn's direction or centre ("90° clockwise", "90° about the origin") and a verb's helper ("45°
+ * can be", "30° has").
+ */
+const DEGREES_BEFORE: ReadonlySet<string> = new Set([
+  "about",
+  "around",
+  "clockwise",
+  "counterclockwise",
+  "anticlockwise",
+  "can",
+  "could",
+  "will",
+  "would",
+  "has",
+  "have",
+  "had",
+]);
+
+/**
+ * The nouns a degree's sign before them describes, said "degree" as an angle's are ("a 90°
+ * rotation", "180° rotational symmetry", "a 90° turn").
+ */
+const TURNS: ReadonlySet<string> = new Set([
+  "rotation",
+  "rotations",
+  "rotational",
+  "turn",
+  "turns",
+]);
+
+/**
+ * The directions of a turn, said between a degree's sign and the turn it measures ("90° clockwise
+ * rotation" "ninety degree clockwise rotation").
+ */
+const DIRECTIONS: ReadonlySet<string> = new Set(["clockwise", "counterclockwise", "anticlockwise"]);
+
+/**
+ * The words a run of angles' measures joined by dashes names ("a 45°-45°-90° triangle").
+ */
+const TRIANGLES: ReadonlySet<string> = new Set(["triangle", "triangles"]);
+
+/**
+ * The dashes between the measures of a triangle's angles ({@link TRIANGLES}).
+ */
+const MEASURE_DASHES: ReadonlySet<string> = new Set(["-", "–", "−"]);
+
+/**
+ * The words the dollar's sign standing alone is said before as "dollar" ("the $ sign").
+ */
+const SIGN_NAMES: ReadonlySet<string> = new Set(["sign", "symbol"]);
+
+/**
+ * The verbs' forms a measure is said before in the plural, each telling what was done with it, no
+ * noun it describes ("a circle of radius 4 cm cut from one corner", "2 kg added to the bag").
+ */
+const PARTICIPLES: ReadonlySet<string> = new Set([
+  "cut",
+  "removed",
+  "added",
+  "taken",
+  "shown",
+  "drawn",
+]);
+
+/**
+ * The words after "the" and a measure that start a clause rather than name what the measure
+ * describes ("the $20 we saved", "the 5 cm you cut", "the $20 not spent"): pronouns, relatives,
+ * helpers, verbs' irregular past forms and adverbs.
+ */
+const CLAUSE_STARTS: ReadonlySet<string> = new Set([
+  "we",
+  "you",
+  "which",
+  "who",
+  "whom",
+  "whose",
+  "should",
+  "shall",
+  "may",
+  "might",
+  "must",
+  "did",
+  "do",
+  "not",
+  "never",
+  "spent",
+  "paid",
+  "made",
+  "won",
+  "lost",
+  "gave",
+  "given",
+  "shown",
+  "drawn",
+  "sold",
+  "bought",
+  "took",
+  "taken",
+  "kept",
+  "held",
+  "grew",
+  "grown",
+  "put",
+  "set",
+  "ran",
+  "sent",
+  "found",
+  "got",
+  "brought",
+  "built",
+  "lent",
+  "went",
+  "also",
+  "already",
+  "still",
+  "just",
+  "now",
+  "then",
+  "there",
+  "here",
+  "too",
+  "yet",
+  "alone",
+  "instead",
+  "back",
+  "again",
+]);
+
+/**
+ * A word whose first two letters are in lower case, a noun a measure may describe ("a 10 cm
+ * base"), never a name, a capital alone or a run of capitals.
+ */
+const LOWER_START = regex("^[a-z]{2}", "u");
+
+/**
+ * A word capitalized, its other letters in lower case ("Width"), which after a measure with no
+ * mark between starts the next line's sentence.
+ */
+const TITLE_WORD = regex("^[A-Z][a-z]+$", "u");
+
+/**
  * The words a coefficient's unit letter is said before as the unit ("20g of salt").
  */
 const UNIT_LEADS: ReadonlySet<string> = new Set(["of", "per", "each"]);
@@ -2431,7 +2623,8 @@ const isUnitName = (word: string): boolean => {
 /**
  * Give the unit a word is read as where it stands: an abbreviation of {@link READ_UNITS} right
  * after a number, a decimal, a fraction or a blank ("in" only before a mark or the end), or of
- * {@link NUMBER_UNITS} right after a number or a decimal.
+ * {@link NUMBER_UNITS} right after a number or a decimal; or one of {@link NAMED_UNITS} right after
+ * pi, a measure's ("8π cm"), or after "in", the unit a quantity is given in ("in cm").
  *
  * @param piece The word.
  * @param before The piece before it.
@@ -2443,6 +2636,13 @@ const unitOf = (
   before: Piece | undefined,
   after: Piece | undefined,
 ): readonly [string, string] | undefined => {
+  if (
+    NAMED_UNITS.has(piece.text) &&
+    ((before?.kind === "symbol" && before.text === "π") || lowerOf(before) === "in")
+  ) {
+    return READ_UNITS.get(piece.text);
+  }
+
   if (!isOf(before, MEASURED) || (piece.text === "in" && !isMarkOrEnd(after))) {
     return undefined;
   }
@@ -2760,11 +2960,12 @@ const isUnreadAbbreviation = (text: string, before: Piece | undefined): boolean 
 /**
  * Tell whether "in" may be inches or the word. After a number, a decimal or a fraction it is inches
  * only where it ends its sentence or phrase ({@link unitOf}) or is squared or cubed ("4 in²"), and
- * the word only before a determiner or "all" ({@link IN_LEADS}: "Put 2 in the box.", "3 in all") or
- * a number, which no inches precede ("the 4 in 4,512"), or, after a number grouped by commas, any
- * word but a dimension ({@link DIMENSIONS}: "47,615 in expanded form"); anywhere else there ("2 in
- * tall", "4 in by 6 in") it may be either, and so it is before a mark the unit does not read.
- * Elsewhere it may be either only as a text's one word.
+ * the word only before a determiner or "all" ({@link IN_LEADS}: "Put 2 in the box.", "3 in all"), a
+ * phrase no inches precede ({@link IN_PHRASES}: "0.75 in simplest form", "4 in order") or a number
+ * ("the 4 in 4,512"), or, after a number grouped by commas, any word but a dimension
+ * ({@link DIMENSIONS}: "47,615 in expanded form"); anywhere else there ("2 in tall", "4 in by 6
+ * in") it may be either, and so it is before a mark the unit does not read. Elsewhere it may be
+ * either only as a text's one word.
  *
  * @param text The word.
  * @param around The pieces around it.
@@ -2790,7 +2991,8 @@ const isInchesOrWord = (text: string, around: Around): boolean => {
     (around.after?.kind !== "exponent" &&
       !grouped &&
       !isOf(around.after, NUMERALS) &&
-      !IN_LEADS.has(lowerOf(around.after)))
+      !IN_LEADS.has(lowerOf(around.after)) &&
+      !IN_PHRASES.has(lowerOf(around.after)))
   );
 };
 
@@ -2833,13 +3035,209 @@ const isLettersHyphenated = (text: string): boolean => {
 
 /**
  * Tell whether a measure stands before a word it may describe ("a 3 kg box"): any word but one an
- * amount or a measure is said before.
+ * amount or a measure is said before, or a verb's form telling what was done with it
+ * ({@link PARTICIPLES}: "4 cm cut from").
  *
  * @param after The piece after the measure.
  * @returns Whether it does.
  */
 const isNounAfterMeasure = (after: Piece | undefined): boolean =>
-  after?.kind === "word" && !AFTER_AMOUNT.has(lowerOf(after)) && !AFTER_MEASURE.has(lowerOf(after));
+  after?.kind === "word" &&
+  !AFTER_AMOUNT.has(lowerOf(after)) &&
+  !AFTER_MEASURE.has(lowerOf(after)) &&
+  !PARTICIPLES.has(lowerOf(after));
+
+/**
+ * Tell whether a piece is a number or a decimal, which a measure's unit or a degree's sign follows.
+ *
+ * @param piece The piece, or none.
+ * @returns Whether it is.
+ */
+const isAmount = (piece: Piece | undefined): boolean =>
+  piece?.kind === "number" || piece?.kind === "decimal";
+
+/**
+ * Give the place a measure ending at a piece starts: whole dollars at their own ("$50"); a unit
+ * read where it stands ({@link unitOf}) or a degree's sign at the number or decimal before it ("12
+ * cm", "90°").
+ *
+ * @param pieces The text's pieces.
+ * @param at The piece's place.
+ * @returns The measure's first place, or none where no measure ends there.
+ */
+const measureStartOf = (pieces: readonly Piece[], at: number): number | undefined => {
+  const [piece, before] = [pieces[at], pieces[at - 1]];
+  if (piece?.kind === "dollars") {
+    return piece.cents === undefined ? at : undefined;
+  }
+
+  const unit = piece?.kind === "word" && unitOf(piece, before, pieces[at + 1]) !== undefined;
+  const degree = piece?.kind === "symbol" && piece.text === "°";
+
+  return (unit || degree) && isAmount(before) ? at - 1 : undefined;
+};
+
+/**
+ * Tell whether a word after a measure is a noun the measure describes, given the article before the
+ * measure: a word in lower case but a verb's "-ing" and a word an amount, a measure or a degree is
+ * said before ({@link AFTER_AMOUNT}, {@link AFTER_MEASURE}, {@link AMOUNT_GOES_ON},
+ * {@link DEGREES_BEFORE}, "and" and "or"); after "the" ("the $20 we saved", "the $20 spent", "the 5
+ * cm sides") neither a plural's or a verb's "-s", "-ed" or "-ly" nor a word that starts a clause
+ * ({@link CLAUSE_STARTS}).
+ *
+ * @param piece The piece after the measure, or none.
+ * @param article The article before the measure.
+ * @returns Whether it is.
+ */
+const isDescribed = (piece: Piece | undefined, article: string): boolean => {
+  const word = lowerOf(piece);
+  const said = [AFTER_AMOUNT, AFTER_MEASURE, AMOUNT_GOES_ON, DEGREES_BEFORE, JOINING].some(
+    (words) => words.has(word),
+  );
+  const clause =
+    word.endsWith("s") ||
+    word.endsWith("ed") ||
+    word.endsWith("ly") ||
+    CLAUSE_STARTS.has(word) ||
+    PARTICIPLES.has(word);
+
+  return (
+    piece?.kind === "word" &&
+    LOWER_START.test(piece.text) &&
+    !word.endsWith("ing") &&
+    !said &&
+    (article !== "the" || !clause)
+  );
+};
+
+/**
+ * Tell whether a measure describes the noun after it, said in the singular ("a $50 gift card" "a
+ * fifty dollar gift card", "the 10 cm base" "the ten centimeter base", "a 90° turn"): whole
+ * dollars, a unit read where it stands or a degree's sign ({@link measureStartOf}), measures of
+ * units joined by "by" one ("a 12 cm by 9 cm rectangle"), after "a", "an" or "the" and before a
+ * noun ({@link isDescribed}).
+ *
+ * @param pieces The text's pieces.
+ * @param at The measure's last place.
+ * @returns Whether it does.
+ */
+const isAttributive = (pieces: readonly Piece[], at: number): boolean => {
+  let start = measureStartOf(pieces, at);
+  if (start === undefined) {
+    return false;
+  }
+
+  const unit = pieces[at]?.kind === "word";
+  const joined = (place: number): boolean =>
+    unit && pieces[place]?.kind === "word" && measureStartOf(pieces, place) === place - 1;
+  while (lowerOf(pieces[start - 1]) === "by" && joined(start - 2)) {
+    start -= 3;
+  }
+
+  let end = at;
+  while (lowerOf(pieces[end + 1]) === "by" && joined(end + 3)) {
+    end += 3;
+  }
+
+  const article = lowerOf(pieces[start - 1]);
+
+  return ARTICLES.has(article) && isDescribed(pieces[end + 1], article);
+};
+
+/**
+ * Tell whether a unit after a number or a decimal ends its line's sentence, no mark written after
+ * it: before a capitalized word no unit names that it may otherwise describe ("Length: 14 ft
+ * Width: 8 ft", one given to a line run together), no article before the number, which would make
+ * the measure the word's ("the 5 ft Wall").
+ *
+ * @param pieces The text's pieces.
+ * @param at The unit's place.
+ * @returns Whether it does.
+ */
+const isMeasureEnd = (pieces: readonly Piece[], at: number): boolean => {
+  const [piece, before, next] = [pieces[at], pieces[at - 1], pieces[at + 1]];
+
+  return (
+    piece?.kind === "word" &&
+    isAmount(before) &&
+    unitOf(piece, before, next) !== undefined &&
+    next?.kind === "word" &&
+    TITLE_WORD.test(next.text) &&
+    !isUnitName(next.text) &&
+    isNounAfterMeasure(next) &&
+    !ARTICLES.has(lowerOf(pieces[at - 2]))
+  );
+};
+
+/**
+ * Tell whether a degree's sign measures a turn, said "degree" before it: before a turn's noun
+ * ({@link TURNS}: "180° rotational symmetry"), or a turn's direction and then its noun
+ * ({@link DIRECTIONS}: "90° clockwise rotation").
+ *
+ * @param pieces The text's pieces.
+ * @param at The sign's place.
+ * @returns Whether it does.
+ */
+const isTurn = (pieces: readonly Piece[], at: number): boolean =>
+  TURNS.has(lowerOf(pieces[at + 1])) ||
+  (DIRECTIONS.has(lowerOf(pieces[at + 1])) && TURNS.has(lowerOf(pieces[at + 2])));
+
+/**
+ * Tell whether a piece may stand in a run of angles' measures: a number, a decimal, a degree's sign
+ * or a dash ({@link MEASURE_DASHES}).
+ *
+ * @param piece The piece, or none.
+ * @returns Whether it may.
+ */
+const isAngleRunPiece = (piece: Piece | undefined): boolean =>
+  isAmount(piece) ||
+  (piece?.kind === "symbol" && piece.text === "°") ||
+  (piece?.kind === "sign" && MEASURE_DASHES.has(piece.sign));
+
+/**
+ * Tell whether a piece stands in a run of angles' measures joined by dashes before a triangle's
+ * word ({@link TRIANGLES}: "a 45°-45°-90° triangle", "a 30 ° - 60 ° - 90 ° triangle"), two
+ * measures or more, each a number or a decimal and a degree's sign: each sign there is said
+ * "degree", one angle's measure, and each dash a pause.
+ *
+ * @param pieces The text's pieces.
+ * @param at The piece's place.
+ * @returns Whether it does.
+ */
+const isInAngleRun = (pieces: readonly Piece[], at: number): boolean => {
+  if (!isAngleRunPiece(pieces[at])) {
+    return false;
+  }
+
+  let start = at;
+  while (isAngleRunPiece(pieces[start - 1])) {
+    start -= 1;
+  }
+
+  let end = at;
+  while (isAngleRunPiece(pieces[end + 1])) {
+    end += 1;
+  }
+
+  const run = pieces.slice(start, end + 1);
+  const shaped = run.every((piece, place) => {
+    switch (place % 3) {
+      case 0: {
+        return isAmount(piece);
+      }
+      case 1: {
+        return piece.kind === "symbol";
+      }
+      default: {
+        return piece.kind === "sign";
+      }
+    }
+  });
+
+  return (
+    shaped && run.length >= 5 && run.length % 3 === 2 && TRIANGLES.has(lowerOf(pieces[end + 1]))
+  );
+};
 
 /**
  * Tell whether a word is a word in capitals said as a word standing alone ({@link SHOUTED_WORDS}),
@@ -3605,8 +4003,11 @@ const isFlatPower = (
  * case ({@link isShoutedWord}); any other run may be a word, an initialism or an acronym ("SHH",
  * "TV", "NASA"), and is refused. Letters or names joined by a hyphen ("A-B") have none: a segment,
  * a range or a minus; nor has a unit written straight before a digit ("cm2"), a power written flat.
- * A unit's abbreviation opening a group has one only after the unit's words ("centimeters (cm)"); a
- * unit read where it stands has one but before a word it may describe ("a 3 kg box"). Else none
+ * A unit's abbreviation opening a group has one only after the unit's words ("centimeters (cm)") or
+ * a power's caret ("e^(m)"), or as a letter alone before a sign, a variable ("(m+1)"); a unit read
+ * where it stands has one but before a word it may describe ("3 kg box"), unless the measure
+ * describes it after an article ({@link isAttributive}: "a 3 kg box") or ends its line's sentence
+ * ({@link isMeasureEnd}: "Length: 14 ft Width: 8 ft"). Else none
  * has: "I" after a capitalized word, being maybe a Roman numeral ("Volume I"), but after "Quadrant"
  * and where it is the pronoun or a point's name ({@link isPronounI}); a unit's abbreviation after a
  * fraction; an abbreviation no unit reads where it stands ({@link isUnreadAbbreviation}); "am" or
@@ -3647,11 +4048,20 @@ const isWordRefused = (piece: PieceOf<"word">, around: Around): boolean => {
   }
 
   if (isOpening(before) && abbreviation) {
-    return !(beforeBefore?.kind === "word" || beforeBefore?.kind === "exponent");
+    return !(
+      beforeBefore?.kind === "word" ||
+      beforeBefore?.kind === "exponent" ||
+      beforeBefore?.kind === "caret" ||
+      (LONE_LETTER.test(text) && after?.kind === "sign")
+    );
   }
 
   if (unitOf(piece, before, after) !== undefined) {
-    return isNounAfterMeasure(after);
+    return (
+      isNounAfterMeasure(after) &&
+      !isAttributive(around.pieces, around.at) &&
+      !isMeasureEnd(around.pieces, around.at)
+    );
   }
 
   return (
@@ -3667,15 +4077,20 @@ const isWordRefused = (piece: PieceOf<"word">, around: Around): boolean => {
 };
 
 /**
- * Tell whether a whole dollar amount stands before a word it may describe ("a $20 ticket"): any
- * word but a denomination's, a verb's "-ing", one an amount is said before, "and" and "or".
+ * Tell whether a whole dollar amount stands before a word it may describe ("$20 ticket"): any word
+ * but a denomination's, a verb's "-ing", one an amount is said before, "and" and "or", and one it
+ * goes on before where no article precedes it ({@link AMOUNT_GOES_ON}: "$12 plus $3", "$40
+ * total"); never where it describes the noun after an article ({@link isAttributive}: "a $20
+ * ticket").
  *
  * @param piece The amount.
- * @param after The piece after it.
+ * @param around The pieces around it.
  * @returns Whether it does.
  */
-const isAmountBeforeNoun = (piece: PieceOf<"dollars">, after: Piece | undefined): boolean => {
+const isAmountBeforeNoun = (piece: PieceOf<"dollars">, around: Around): boolean => {
+  const { after, at, pieces } = around;
   const next = lowerOf(after);
+  const goesOn = AMOUNT_GOES_ON.has(next) && !ARTICLES.has(lowerOf(pieces[at - 1]));
 
   return (
     piece.cents === undefined &&
@@ -3683,7 +4098,9 @@ const isAmountBeforeNoun = (piece: PieceOf<"dollars">, after: Piece | undefined)
     !DENOMINATED.has(next) &&
     !next.endsWith("ing") &&
     !AFTER_AMOUNT.has(next) &&
-    !JOINING.has(next)
+    !JOINING.has(next) &&
+    !goesOn &&
+    !isAttributive(pieces, at)
   );
 };
 
@@ -3761,14 +4178,20 @@ const isExponentRefused = (piece: PieceOf<"exponent">, around: Around): boolean 
 
 /**
  * Tell whether a degree's sign stands before a word that is no scale, no word an amount is said
- * before, no "and" or "or" and no angle's ("a 90° turn").
+ * before, no "and" or "or" and no angle's ("90° prism"), where it is none of: a turn's direction,
+ * centre or a verb's helper after a number no article precedes ({@link DEGREES_BEFORE}: "rotate 90°
+ * clockwise"); a turn's measure ({@link isTurn}: "180° rotational symmetry"); a measure in a run
+ * of a triangle's angles ({@link isInAngleRun}: "a 30°-60°-90° triangle"); a measure describing the
+ * noun after it ({@link isAttributive}: "a 90° bend").
  *
  * @param piece The symbol.
- * @param after The piece after it.
+ * @param around The pieces around it.
  * @returns Whether it does.
  */
-const isDegreeBeforeNoun = (piece: PieceOf<"symbol">, after: Piece | undefined): boolean => {
+const isDegreeBeforeNoun = (piece: PieceOf<"symbol">, around: Around): boolean => {
+  const { after, at, pieces } = around;
   const next = lowerOf(after);
+  const goesOn = DEGREES_BEFORE.has(next) && !ARTICLES.has(lowerOf(pieces[at - 2]));
 
   return (
     piece.text === "°" &&
@@ -3776,7 +4199,11 @@ const isDegreeBeforeNoun = (piece: PieceOf<"symbol">, after: Piece | undefined):
     !SCALES.has(after.text) &&
     !AFTER_AMOUNT.has(next) &&
     !JOINING.has(next) &&
-    !ANGLES.has(next)
+    !ANGLES.has(next) &&
+    !goesOn &&
+    !isTurn(pieces, at) &&
+    !isInAngleRun(pieces, at) &&
+    !isAttributive(pieces, at)
   );
 };
 
@@ -3895,18 +4322,19 @@ const isSetSignRefused = (piece: PieceOf<"sign">, { after, before }: Around): bo
  * Whether each piece has no one reading where it stands, and is refused rather than guessed: a
  * number of a trillion or more; a fraction as {@link isFractionRefused} says; an ordinal whose
  * suffix is not its number's in lower case ("1th", "3ST"); a time whose hour is not 1 to 12 or
- * whose minutes pass 59; dollars whose cents are not two digits ("$2.5") or before a noun
+ * whose minutes pass 59; dollars whose cents are one digit ("$2.5") or before a noun
  * ({@link
  * isAmountBeforeNoun}); "a.m." or "p.m." after no time and no hour from 1 to 12; a
- * quotation mark after a number or a lone letter, which may be feet or a prime, but one closing
- * the quotation it opened ({@link isQuotedClose}: "Pick '7'"); a rate after no number; an arrow
- * not between two values ({@link isArrowBetween}); a hyphen after a
- * lone letter; an exponent as {@link isExponentRefused} says; a degree's sign before a noun
- * ({@link
- * isDegreeBeforeNoun}); a comma written against numbers on both sides, which is no grouping
- * of the number's thousands (the number takes a true one into itself: "1,000") and may be one or a
- * list ("3/41,000", "2,5"); a whole number with a leading zero ({@link LEADING_ZERO}: "007"); and a
- * word as {@link isWordRefused} says.
+ * quotation mark after a number or a lone letter, which may be feet or a prime, but one closing the
+ * quotation it opened ({@link isQuotedClose}: "Pick '7'"); a rate after no number; an arrow not
+ * between two values ({@link isArrowBetween}); a hyphen after a lone letter; an exponent as
+ * {@link isExponentRefused} says; a degree's sign before a noun ({@link
+ * isDegreeBeforeNoun}); a
+ * dollar's sign no amount follows but before a blank or its name ("$ __", "the $ sign"); a comma
+ * written against numbers on both sides, which is no grouping of the number's thousands (the number
+ * takes a true one into itself: "1,000") and may be one or a list ("3/41,000", "2,5"); a whole
+ * number with a leading zero ({@link LEADING_ZERO}: "007"); and a word as {@link isWordRefused}
+ * says.
  */
 const REFUSALS: ByKind<Around, boolean> = {
   bar: () => false,
@@ -3918,9 +4346,9 @@ const REFUSALS: ByKind<Around, boolean> = {
   decimal: (piece) => piece.whole >= TRILLION,
   digits: () => false,
   dollars: (piece, around) =>
-    (piece.cents !== undefined && piece.cents.length !== 2) ||
+    (piece.cents !== undefined && piece.cents.length < 2) ||
     piece.value >= TRILLION ||
-    isAmountBeforeNoun(piece, around.after),
+    isAmountBeforeNoun(piece, around),
   exponent: isExponentRefused,
   file: (piece, { before }) => SHOUTED.test(piece.stem) || before?.kind === "sign",
   fraction: isFractionRefused,
@@ -3982,7 +4410,10 @@ const REFUSALS: ByKind<Around, boolean> = {
   subscript: isSubscriptRefused,
   suffix: () => false,
   symbol: (piece, around) =>
-    isDegreeBeforeNoun(piece, around.after) ||
+    isDegreeBeforeNoun(piece, around) ||
+    (piece.text === "$" &&
+      around.after?.kind !== "blank" &&
+      !SIGN_NAMES.has(lowerOf(around.after))) ||
     (YEAR_SIGNS.has(piece.text) &&
       [around.before, around.after].some(
         (each) => each?.kind === "symbol" && each.text === piece.text,
@@ -4059,7 +4490,7 @@ const BUILDERS: readonly (readonly [PieceName, Builder])[] = [
   [
     "dollars",
     (text) => {
-      const [whole, cents] = text.slice(1).split(".");
+      const [whole, cents] = text.slice(1).trimStart().split(".");
 
       return { cents, kind: "dollars", text, value: valueOf(whole) };
     },
@@ -4444,20 +4875,35 @@ const askedOf = (pieces: readonly Piece[]): readonly Piece[] => {
 
 /**
  * Tell whether a group is a unit's abbreviation after its words or its square ("centimeters (cm)",
- * "area (cm²)").
+ * "area (cm²)"), never a letter alone written against a letter alone and set equal to something,
+ * a function's name and its variable ("p(m) = 2m").
  *
+ * @param opening The group's opening symbol.
  * @param before The piece before the group.
  * @param inner The pieces it holds.
+ * @param after The piece after its closing symbol.
  * @returns Whether it is.
  */
-const isAbbreviation = (before: Piece | undefined, inner: readonly Piece[]): boolean => {
+const isAbbreviation = (
+  opening: PieceOf<"group">,
+  before: Piece | undefined,
+  inner: readonly Piece[],
+  after: Piece | undefined,
+): boolean => {
   const [unit, power] = inner;
+  const named =
+    opening.tight &&
+    isLoneLetter(unit) &&
+    isLoneLetter(before) &&
+    after?.kind === "sign" &&
+    after.sign === "=";
 
   return (
     unit?.kind === "word" &&
     READ_UNITS.has(unit.text) &&
     (inner.length === 1 || (inner.length === 2 && power?.kind === "exponent")) &&
-    (before?.kind === "word" || before?.kind === "exponent")
+    (before?.kind === "word" || before?.kind === "exponent") &&
+    !named
   );
 };
 
@@ -4710,7 +5156,7 @@ const aroundOf = (
     return "probability";
   }
 
-  if (isAbbreviation(before, inner)) {
+  if (isAbbreviation(opening, before, inner, pieces[at + 1])) {
     return "abbreviation";
   }
 
@@ -5580,9 +6026,11 @@ const piecesOf = (shown: string): Told => {
       after: kept[at + 1],
       afterAfter: kept[at + 2],
       alone,
+      at,
       before: kept[at - 1],
       beforeBefore: kept[at - 2],
       named,
+      pieces: kept,
       powered: powered.has(at),
       quoted: isQuotedClose(kept, at),
       words,
@@ -5826,7 +6274,9 @@ const rateSaid = (piece: PieceOf<"rate">, place: Place): readonly string[] => {
  * probability" ({@link isProbability}); a unit's abbreviation in parentheses by its letters; "I"
  * after "Quadrant" "one"; "Copyright" a credit already says nothing ({@link isCreditRepeat}: "©
  * 1968 Copyright"); a temperature scale after a degree's sign nothing (the sign says it); a unit
- * squared or cubed ({@link squareOf}); a unit after a number, one or many; "sq" before a unit
+ * squared or cubed ({@link squareOf}); a unit after a number, one or many, one too where the
+ * measure describes the noun after it ({@link isAttributive}: "a 3 kg box" "a three kilogram box"),
+ * and ending its sentence where its place says so ({@link isMeasureEnd}); "sq" before a unit
  * "square" and the unit ({@link modifiedOf}), which then says nothing; a run of capitals that names
  * points letter by letter; a lone "a" that is the variable "A"; "m" written against an angle's sign
  * "the measure of" ("m∠W" "the measure of angle W"), "measure of" after "the"; a word in capitals
@@ -5866,7 +6316,8 @@ const wordSaid = (piece: PieceOf<"word">, place: Place): readonly string[] => {
   }
 
   if (unit !== undefined) {
-    return [before?.kind === "number" && before.value === 1 ? unit[0] : unit[1]];
+    const one = (before?.kind === "number" && before.value === 1) || isAttributive(pieces, at);
+    return ended(one ? unit[0] : unit[1], place);
   }
 
   const modified = modifiedOf(piece, before, next);
@@ -5920,16 +6371,27 @@ const numberSaid = (piece: PieceOf<"number">, place: Place): readonly string[] =
 };
 
 /**
- * Give the words said for dollars: whole dollars, "dollar" for one or a denomination; cents alone
- * where there are no dollars; both joined by "and".
+ * Give the words said for dollars: whole dollars, "dollar" for one, a denomination or a measure
+ * describing the noun after it ({@link isAttributive}: "a $20 ticket" "a twenty dollar ticket");
+ * cents alone where there are no dollars; both joined by "and"; an amount past cents, three digits
+ * or more after its point, as a decimal of dollars ("$31.875" "thirty-one point eight seven five
+ * dollars").
  *
  * @param piece The amount.
  * @param place Its place.
  * @returns The words.
  */
 const dollarsSaid = (piece: PieceOf<"dollars">, place: Place): readonly string[] => {
-  const one = piece.value === 1 || isDenomination(place.pieces, place.at);
+  const one =
+    piece.value === 1 ||
+    isDenomination(place.pieces, place.at) ||
+    isAttributive(place.pieces, place.at);
   const dollars = `${numberWords(piece.value)} ${one ? "dollar" : "dollars"}`;
+  if (piece.cents !== undefined && piece.cents.length > 2) {
+    const digits = charactersOf(piece.cents).map(digitWord).join(" ");
+    return ended(`${numberWords(piece.value)} point ${digits} dollars`, place);
+  }
+
   const cents = Number(piece.cents ?? "0");
   const centsWords = `${numberWords(cents)} ${cents === 1 ? "cent" : "cents"}`;
   if (cents === 0) {
@@ -6315,9 +6777,10 @@ const COMPARISONS: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
- * Give the words said for a sign: an en dash "to" between two numbers, "minus" after an operand,
- * else a pause; "=" "equal" in a question asked with "do" or "does"; a comparison without its
- * "is" where its sentence says it ({@link comparisonIs}); a minus sign as
+ * Give the words said for a sign: a dash in a run of a triangle's angles' measures a pause
+ * ({@link isInAngleRun}: "a 30°-60°-90° triangle"); an en dash "to" between two numbers, "minus"
+ * after an operand, else a pause; "=" "equal" in a question asked with "do" or "does"; a comparison
+ * without its "is" where its sentence says it ({@link comparisonIs}); a minus sign as
  * {@link minusSaid} says; any other its words ({@link SIGNS}).
  *
  * @param piece The sign.
@@ -6326,6 +6789,10 @@ const COMPARISONS: ReadonlyMap<string, string> = new Map([
  */
 const signSaid = (piece: PieceOf<"sign">, place: Place): readonly string[] => {
   const { before, next } = place;
+  if (isInAngleRun(place.pieces, place.at)) {
+    return [","];
+  }
+
   if (piece.sign === "–") {
     if (before?.kind === "number" && next?.kind === "number") {
       return ["to"];
@@ -6419,22 +6886,29 @@ const markSaid = (piece: PieceOf<"mark">, place: Place): readonly string[] => {
 
 /**
  * Give the words said for a symbol: "%" nothing before "percent", a trademark's mark nothing, "©"
- * nothing beside "Copyright" (the word says it); a degree's sign "degree" after
- * one and before an angle's word, else "degrees", and the scale after it; any other its word
- * ({@link SYMBOLS}).
+ * nothing beside "Copyright" (the word says it), a dollar's sign nothing before a blank (the blank
+ * says it: "$ __" "blank dollars") and else "dollar" ("the $ sign"); a degree's sign "degree"
+ * after one, before an angle's word, where it measures a turn ({@link isTurn}), an angle of a
+ * triangle's ({@link isInAngleRun}) or describes the noun after it ({@link isAttributive}), else
+ * "degrees", and the scale after it; any other its word ({@link SYMBOLS}).
  *
  * @param piece The symbol.
  * @param place Its place.
  * @returns The words.
  */
 const symbolSaid = (piece: PieceOf<"symbol">, place: Place): readonly string[] => {
-  const { before, next } = place;
+  const { at, before, next, pieces } = place;
   if (
     (piece.text === "%" && lowerOf(next) === "percent") ||
     TRADEMARKS.has(piece.text) ||
-    isCreditRepeat(place.pieces, place.at)
+    isCreditRepeat(pieces, at) ||
+    (piece.text === "$" && next?.kind === "blank")
   ) {
     return [];
+  }
+
+  if (piece.text === "$") {
+    return ["dollar"];
   }
 
   if (piece.text !== "°") {
@@ -6442,7 +6916,12 @@ const symbolSaid = (piece: PieceOf<"symbol">, place: Place): readonly string[] =
   }
 
   const scale = next?.kind === "word" ? SCALES.get(next.text) : undefined;
-  const one = (before?.kind === "number" && before.value === 1) || ANGLES.has(lowerOf(next));
+  const one =
+    (before?.kind === "number" && before.value === 1) ||
+    ANGLES.has(lowerOf(next)) ||
+    isTurn(pieces, at) ||
+    isInAngleRun(pieces, at) ||
+    isAttributive(pieces, at);
 
   return [one ? "degree" : "degrees", ...(scale === undefined ? [] : [scale])];
 };
@@ -6562,11 +7041,16 @@ const optionalSaid = (piece: PieceOf<"optional">, place: Place): readonly string
 };
 
 /**
- * The words each piece says where it stands.
+ * The words each piece says where it stands; a blank after a dollar's sign "blank dollars" ("$
+ * __").
  */
 const SAYERS: ByKind<Place, readonly string[]> = {
   bar: barSaid,
-  blank: (_, place) => ended("blank", place),
+  blank: (_, place) =>
+    ended(
+      place.before?.kind === "symbol" && place.before.text === "$" ? "blank dollars" : "blank",
+      place,
+    ),
   brace: braceSaid,
   caret: () => ["to the power of"],
   coefficient: coefficientSaid,
@@ -6649,7 +7133,8 @@ const SAYERS: ByKind<Place, readonly string[]> = {
  * joining the words beside it). A number in any form or a blank followed by a capitalized word with
  * nothing between, but its unit or a run of capitals that may name points written against it
  * ({@link isGluedNameRun}: "AB = 2DE", "2AB = CD", where the number is the run's coefficient),
- * ends its sentence ("AB = 6 BC = 8", givens one to a line run together).
+ * ends its sentence ("AB = 6 BC = 8", givens one to a line run together); so does a measure's unit
+ * before one ({@link isMeasureEnd}: "Length: 14 ft Width: 8 ft").
  *
  * @param pieces The text's pieces, told.
  * @param at The piece's place.
@@ -6670,12 +7155,13 @@ const saidOf = (
 
   const next = pieces[at + 1];
   const ends =
-    ENDS_SENTENCE.has(piece.kind) &&
-    isCapitalized(next) &&
-    !isGluedNameRun(pieces, next) &&
-    !(next?.kind === "word" && isUnitWord(next, piece, pieces[at + 2])) &&
-    !isDated(pieces, at) &&
-    !ARTICLES.has(lowerOf(pieces[at - 1]));
+    (ENDS_SENTENCE.has(piece.kind) &&
+      isCapitalized(next) &&
+      !isGluedNameRun(pieces, next) &&
+      !(next?.kind === "word" && isUnitWord(next, piece, pieces[at + 2])) &&
+      !isDated(pieces, at) &&
+      !ARTICLES.has(lowerOf(pieces[at - 1]))) ||
+    isMeasureEnd(pieces, at);
 
   return byKind(SAYERS, piece.kind, piece, {
     at,

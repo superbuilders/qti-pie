@@ -1467,8 +1467,9 @@ describe("each rule family", () => {
     says("10¢", "Ten cents.");
     says("1¢", "One cent.");
     says("$1 and $20 bills", "One dollar and twenty dollar bills.");
+    says("a $20 ticket", "A twenty dollar ticket.");
     refuses("$2.5", "$2.5");
-    refuses("a $20 ticket", "$20");
+    refuses("$20 ticket", "$20");
     refuses("¢", "¢");
   });
 
@@ -2662,5 +2663,83 @@ describe("each rule family", () => {
     );
     says("(9p, 9q)", "Open parenthesis, nine P, nine Q, close parenthesis.");
     refuses("(1.5p, 4q)", "p");
+  });
+
+  it("says “in” after a number as the word before a phrase no inches precede, and a unit after “in” or pi by its words", () => {
+    says("Count from 0 to 10 in steps of 5.", "Count from zero to ten in steps of five.");
+    says("Write 0.25 in simplest form.", "Write zero point two five in simplest form.");
+    says("Write 6.4 in expanded notation.", "Write six point four in expanded notation.");
+    says("Sort the 6 in order.", "Sort the six in order.");
+    says("Give the width, in mm.", "Give the width, in millimeters.");
+    says("What is the area, in cm²?", "What is the area, in square centimeters?");
+    says("5π cm²", "Five pi square centimeters.");
+    says("__ π mm", "Blank pi millimeters.");
+    refuses("6π in", "in");
+    refuses("Find it in min.", "min");
+  });
+
+  it("says a measure describing the noun after an article as one, a measure before a capitalized word on a line run together as its sentence's end, and refuses a measure before a noun elsewhere", () => {
+    says("a 3 kg box", "A three kilogram box.");
+    says("the 6 cm side", "The six centimeter side.");
+    says("an 8 ft pole", "An eight foot pole.");
+    says("a 4 cm by 2 cm card", "A four centimeter by two centimeter card.");
+    says("a 2.5 kg bag", "A two point five kilogram bag.");
+    says("a rod of length 7 cm cut in half", "A rod of length seven centimeters cut in half.");
+    says("Width: 3 ft Height: 2 ft", "Width: three feet. Height: two feet.");
+    says("It is 4 cm Then add 2.", "It is four centimeters. Then add two.");
+    refuses("the 4 cm sides", "cm");
+    refuses("the 5 ft Wall", "ft");
+    refuses("a 3 kg Box", "kg");
+  });
+
+  it("says a degree's sign before a turn, its direction or its centre, a verb's helper or in a triangle's angles, and refuses one before any other noun with no article", () => {
+    says("a 90° clockwise turn", "A ninety degree clockwise turn.");
+    says(
+      "It has 120° rotational symmetry.",
+      "It has one hundred twenty degree rotational symmetry.",
+    );
+    says("Turn it 60° about point C.", "Turn it sixty degrees about point C.");
+    says("Turn it 120° clockwise.", "Turn it one hundred twenty degrees clockwise.");
+    says("An angle of 40° can be drawn.", "An angle of forty degrees can be drawn.");
+    says("a 40° bend", "A forty degree bend.");
+    says(
+      "a 25°-65°-90° triangle",
+      "A twenty-five degree, sixty-five degree, ninety degree triangle.",
+    );
+    says(
+      "Draw a 20 ° - 70 ° - 90 ° triangle.",
+      "Draw a twenty degree, seventy degree, ninety degree triangle.",
+    );
+    refuses("30° prism", "°");
+    refuses("a 90° clockwise", "°");
+    refuses("a 25°-65°-90° shape", "°");
+  });
+
+  it("says dollars before a word the amount goes on before, set apart from the sign, and past cents as a decimal, the sign alone before a blank or its name, and refuses it elsewhere", () => {
+    says("He paid $4 plus $2 per mile.", "He paid four dollars plus two dollars per mile.");
+    says("$40 total", "Forty dollars total.");
+    says("Save $20 that you earn.", "Save twenty dollars that you earn.");
+    says("a $20 gift card", "A twenty dollar gift card.");
+    says("It costs $ 12 per week.", "It costs twelve dollars per week.");
+    says("$4.125", "Four point one two five dollars.");
+    says("$1,000.125", "One thousand point one two five dollars.");
+    says("Pay $ __ now.", "Pay blank dollars now.");
+    says("Type the $ sign.", "Type the dollar sign.");
+    refuses("the $20 we saved", "$20");
+    refuses("the $20 spent", "$20");
+    refuses("a $20 that", "$20");
+    refuses("an $80 total", "$80");
+    refuses("Pay $  12.", "$");
+    refuses("$x", "$");
+  });
+
+  it("says a letter alone in parentheses after a letter alone and before an equals sign as a function's variable, and a letter alone opening a group before a sign or after a caret as a variable, never a unit", () => {
+    says("k(m) = 9", "K, open parenthesis, M, close parenthesis, equals nine.");
+    says(
+      "q(m)=3^(m)",
+      "Q, open parenthesis, M, close parenthesis, equals three to the power of M.",
+    );
+    says("(m+1)", "Open parenthesis, M plus one, close parenthesis.");
+    says("length (m) = 5", "Length, M, equals five.");
   });
 });
