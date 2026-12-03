@@ -114,10 +114,11 @@
  *   acronym ("SHH", "TV", "NASA", "IV"), refused; a dash between two letters or names ("A–B") is
  *   refused; a number written straight before a letter is a coefficient ("4x" "four X") (a
  *   paragraph's number is written as a list's, "4. Later", by `#plate/speech/said.ts` where its
- *   document numbers a neighbour too); "I" after a capitalized word is a Roman numeral and refused
- *   ("Volume I", "Volume I holds maps"), but after a word that only opens a clause, first in its
- *   sentence ("Once I swam"). A word may hold Latin letters with diacritics ("Brontë"), said as
- *   written; in capitals ("CRÈME") it is refused.
+ *   document numbers a neighbour too), but one before a word's letters ("1Then", "1Mr.", "8I swam")
+ *   may be a paragraph's number or a count, and is refused; "I" after a capitalized word is a Roman
+ *   numeral and refused ("Volume I", "Volume I holds maps"), but after a word that only opens a
+ *   clause, first in its sentence ("Once I swam"). A word may hold Latin letters with diacritics
+ *   ("Brontë"), said as written; in capitals ("CRÈME") it is refused.
  * - **A number whose digit or units the text asks about** ("the 4 in 4,512", "How many tens are in
  *   370?") is said digit by digit wherever it stands, so its words never name the answer.
  * - **The blank** (`__`, `□`, `☐`, `▢`) is "blank".
@@ -125,9 +126,16 @@
  *   opened too ("Pick '7'"); after a number or a letter alone it may be feet or a prime.
  * - **Sentences**: a numeral or a blank followed by a capitalized word with nothing between ends its
  *   sentence there ("9 = 4 + __ Find the missing number." is "Nine equals four plus blank. Find the
- *   missing number."), but a year a copyright dates; each sentence starts with a capital, marks
+ *   missing number."), but a year a copyright dates and a number an opening quotation mark opens
+ *   its phrase with ("“12 Ships and $5,000” by Ann Lee" "Twelve Ships and five thousand dollars by
+ *   Ann Lee"); a number opening its sentence before a capitalized word ("4 Later we ran.") may be a
+ *   paragraph's number or a count before its noun, and is refused (a paragraph's is written as a
+ *   list's where its document numbers its paragraphs); each sentence starts with a capital, marks
  *   before the first word are dropped, and a text that ends with no mark of a sentence's end ends
  *   with "." (a closing colon, comma or semicolon taking its place), so a voice falls at its end.
+ * - **Lines**: a line break before a word stays the script's line break ("Hum a\nlong\ntune." "Hum
+ *   a\nlong\ntune."), a verse line's end, which a voice pauses at and never ends its sentence at:
+ *   no stop and no capital is set there ({@link breakBefore}).
  *
  * Anything else, a character no rule says or a shape the rules read two ways, is refused rather
  * than guessed: a script never holds a sign a voice would read its own way. Every table is a `Map`
@@ -309,6 +317,11 @@ interface Pieces {
     readonly text: string;
     readonly flat: boolean;
     readonly afterDigit: boolean;
+    /**
+     * Whether the word opens a line of its text, a line break in the white space before it
+     * ({@link opensLine}): a verse line's first word, said after the break, never after a space.
+     */
+    readonly line: boolean;
   };
 }
 
@@ -663,9 +676,13 @@ const CLOSING_COLON = regex("[:,;]$", "u");
 
 /**
  * What a voice says as written: letters first (Latin's, with diacritics or not), then letters,
- * spaces, apostrophes, hyphens and the marks of a sentence; no digit and no sign.
+ * spaces, apostrophes, hyphens and the marks of a sentence, and a line break between a word or a
+ * mark and the next word (a verse line's end, {@link breakBefore}); no digit and no sign.
  */
-const SAYABLE = regex("^[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ][A-Za-zÀ-ÖØ-öø-ÿĀ-ſ'’ ,.?!:;\\-]*$", "u");
+const SAYABLE = regex(
+  "^[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ](?:[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ'’ ,.?!:;\\-]|(?<=[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ'’,.?!:;])\n(?=[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]))*$",
+  "u",
+);
 
 /**
  * The words of the numbers below twenty.
@@ -2913,6 +2930,98 @@ const opensSentence = (pieces: readonly Piece[], at: number): boolean => {
 };
 
 /**
+ * Tell whether a piece stands right after an opening quotation mark ({@link OPENING_QUOTES}): a
+ * quoted title's or a quoted speech's first word ("“12 Ships and $5,000” by Ann Lee"), which keeps
+ * its phrase; a page sets a paragraph's number before the paragraph's opening quotation mark, never
+ * after it.
+ *
+ * @param pieces The text's pieces.
+ * @param at The piece's place.
+ * @returns Whether it does.
+ */
+const isQuotedLead = (pieces: readonly Piece[], at: number): boolean => {
+  const before = pieces[at - 1];
+
+  return before?.kind === "pause" && OPENING_QUOTES.has(before.text);
+};
+
+/**
+ * A word's opening that is a word's: a capital and a small letter ("Later", "Mr") or the pronoun
+ * "I" ("I", "I’d"); never a run of capitals ("IV") or another letter alone ("A"), which may name
+ * points or a letter and which their own rules read.
+ */
+const WORDED = regex("^(?:[A-Z][a-z]|I(?![\\p{L}\\p{N}]))", "u");
+
+/**
+ * A paragraph's number's digits: one to three, written plain, as `#plate/speech/said.ts` numbers a
+ * paragraph; never a year's four ({@link YEAR_DIGITS}) or a count's thousands set off
+ * ("4,200,316").
+ */
+const PARAGRAPH_DIGITS = regex("^[0-9]{1,3}$", "u");
+
+/**
+ * Tell whether a number opens its sentence before a word ({@link WORDED}), opening quotation marks
+ * between or not, where nothing tells its reading: a paragraph's or a heading's number set before
+ * its first word ("4 Later we ran.", "6 I’d go.", "4 “We ran,” Kit said.", "12 Ships and $5,000")
+ * or a count before its noun ("12 Apples"), read apart ("Four. Later") or in its phrase ("Twelve
+ * Apples"). Only a document's run of paragraph numbers tells, and `#plate/speech/said.ts` writes
+ * the numbers of such a run as a list's ("4. Later"), so a number left so is refused. Never one
+ * before its unit ("12 Feet of rope", {@link isUnitWord}), one right after an opening quotation
+ * mark ({@link isQuotedLead}), or one no paragraph is numbered with ({@link PARAGRAPH_DIGITS}: "In
+ * 1990", "4,200,316 Trees").
+ *
+ * @param pieces The text's pieces.
+ * @param at The piece's place.
+ * @returns Whether it does.
+ */
+const isUnplacedNumber = (pieces: readonly Piece[], at: number): boolean => {
+  const piece = pieces[at];
+  if (piece?.kind !== "number") {
+    return false;
+  }
+
+  let first = at + 1;
+  while (first < pieces.length && isQuotedLead(pieces, first + 1)) {
+    first += 1;
+  }
+  const word = pieces[first];
+
+  return (
+    PARAGRAPH_DIGITS.test(piece.written) &&
+    opensSentence(pieces, at) &&
+    !isQuotedLead(pieces, at) &&
+    word?.kind === "word" &&
+    WORDED.test(word.text) &&
+    !isUnitWord(word, piece, pieces[first + 1])
+  );
+};
+
+/**
+ * A coefficient's letters that are a word's, a capital and small letters ("Then", "Mr"), never a
+ * run of variables, each a letter of one case.
+ */
+const WORD_LETTERS = regex("^[A-Z][a-z]+$", "u");
+
+/**
+ * Tell whether a piece is a number written against a word ("1Then we", "1Mr. Pell", "8I swam"): a
+ * coefficient whose letters are a word's ({@link WORD_LETTERS}), or "I" before a word, a
+ * paragraph's number written against its first word or a count against its noun, which only a
+ * document's run of paragraph numbers tells apart ({@link isUnplacedNumber}); refused.
+ *
+ * @param pieces The text's pieces.
+ * @param at The piece's place.
+ * @returns Whether it is.
+ */
+const isNumberedWord = (pieces: readonly Piece[], at: number): boolean => {
+  const piece = pieces[at];
+
+  return (
+    piece?.kind === "coefficient" &&
+    (WORD_LETTERS.test(piece.letters) || (piece.letters === "I" && pieces[at + 1]?.kind === "word"))
+  );
+};
+
+/**
  * Tell whether a number after "in" ends its clause: the text's end, or a mark of
  * {@link YEAR_ENDS} after it.
  *
@@ -4063,7 +4172,8 @@ const NOT_AFTER_I: ReadonlySet<string> = new Set(["is", "has", "does", "equals",
 /**
  * Tell whether an "I" after a capitalized word is the pronoun, no Roman numeral: the word is one
  * that only opens a clause ({@link CLAUSE_OPENERS}: "Once I swam"), standing first in its sentence
- * (after the text's start, a sentence's end, a colon, a quotation mark or a paragraph's number),
+ * (after the text's start, a sentence's end, a colon, a quotation mark or a paragraph's number) or
+ * first in its line, as a verse line opens ("late,\nAnd I hid"),
  * and a word in lower case follows that the pronoun can be the subject of ({@link NOT_AFTER_I});
  * or the "I" is a point's name after another named alone
  * ("Triangle G I K"). After any other capitalized word ("Volume I", "Chapter I tells", "Table I
@@ -4079,7 +4189,8 @@ const isPronounI = (around: Around): boolean => {
     beforeBefore.kind === "number" ||
     beforeBefore.kind === "pause" ||
     (beforeBefore.kind === "mark" &&
-      (SENTENCE_ENDS.has(beforeBefore.mark) || beforeBefore.mark === ":"));
+      (SENTENCE_ENDS.has(beforeBefore.mark) || beforeBefore.mark === ":")) ||
+    (before?.kind === "word" && before.line);
   const clause =
     opens &&
     before?.kind === "word" &&
@@ -6045,6 +6156,7 @@ const BUILDERS: readonly (readonly [PieceName, Builder])[] = [
       afterDigit: at > 0 && DIGIT.test(shown.slice(at - 1, at)),
       flat: DIGIT.test(shown.slice(end, end + 1)),
       kind: "word",
+      line: opensLine(shown, at),
       text,
     }),
   ],
@@ -7078,6 +7190,127 @@ const isBrokenOffA = (pieces: readonly Piece[], at: number): boolean => {
 };
 
 /**
+ * Tell whether a lone "a" ends a line of verse the next line runs on from in a phrase a determiner
+ * already opens ("the long a\nsound", "the letter a\nin", "my a\nis"): the article never follows
+ * its phrase's determiner, so the "a" may name the letter, or open a second phrase ("the dog a\n
+ * bone"), read two ways and refused. After a word no determiner opens ("Hum a\nlong tune") it
+ * is the article of the line's run-on phrase, but where the next line opens with a word the
+ * article never stands before ({@link NOT_AFTER_ARTICLE}: "Cake has a\nthat says its name", "Say
+ * a\nlike in ape"), where the "a" is the letter, and is refused.
+ *
+ * @param pieces The text's pieces.
+ * @param at The piece's place.
+ * @returns Whether it does.
+ */
+const isLineEndingA = (pieces: readonly Piece[], at: number): boolean => {
+  const [piece, before, after] = [pieces[at], pieces[at - 1], pieces[at + 1]];
+  const opener = (each: Piece | undefined): boolean =>
+    each?.kind === "word" &&
+    (ARTICLES.has(lowerOf(each)) || DETERMINERS.has(lowerOf(each)) || POSSESSIVE.test(each.text));
+
+  return (
+    piece?.kind === "word" &&
+    piece.text === "a" &&
+    after?.kind === "word" &&
+    after.line &&
+    !isVariableA(pieces, at) &&
+    (opener(before) ||
+      (before?.kind === "word" && opener(pieces[at - 2])) ||
+      NOT_AFTER_ARTICLE.has(lowerOf(after)))
+  );
+};
+
+/**
+ * The words the article "a" never stands before, closed classes all: the articles and determiners
+ * ({@link ARTICLES}, {@link DETERMINERS}, "that"), the words a variable's "a" is followed by
+ * ({@link AFTER_VARIABLE}: prepositions, conjunctions, a statement's verbs), the personal and
+ * relative pronouns, and the prepositions and conjunctions of a comparison or a clause ("like",
+ * "than", "if"). An open word ("long", "deep", "tall") may follow the article, and is said after
+ * it.
+ */
+const NOT_AFTER_ARTICLE: ReadonlySet<string> = new Set([
+  ...ARTICLES,
+  ...DETERMINERS,
+  THAT,
+  ...AFTER_VARIABLE,
+  "i",
+  "you",
+  "he",
+  "she",
+  "it",
+  "we",
+  "they",
+  "me",
+  "him",
+  "us",
+  "them",
+  "who",
+  "whom",
+  "which",
+  "what",
+  "like",
+  "than",
+  "of",
+  "on",
+  "at",
+  "for",
+  "with",
+  "from",
+  "into",
+  "onto",
+  "if",
+  "but",
+  "so",
+  "because",
+  "though",
+]);
+
+/**
+ * The words before a lone "a" that name a letter's kind or sound ("the long a", "short a sound",
+ * "the letter a", "capital a"), after which the "a" may name the letter.
+ */
+export const LETTER_KINDS: ReadonlySet<string> = new Set([
+  "capital",
+  "letter",
+  "long",
+  "lowercase",
+  "short",
+  "uppercase",
+  "vowel",
+]);
+
+/**
+ * Each quotation mark that opens a quotation and the one that closes it, double or single.
+ */
+const QUOTATIONS: ReadonlyMap<string, string> = new Map([["“", "”"], ['"', '"'], ...QUOTES]);
+
+/**
+ * Tell whether a lone "a" may name the letter, never settled as the variable: after a word naming
+ * a letter's kind or sound ({@link LETTER_KINDS}: "the long a sound", "Short a is in cat", "the
+ * letter a"), after an article it never follows ("the a sound"), or alone in a quotation ("the
+ * sound of 'a'"); the letter and the article are read two ways and refused, wherever the text
+ * breaks its lines.
+ *
+ * @param pieces The text's pieces.
+ * @param at The piece's place.
+ * @returns Whether it may.
+ */
+const isNamedLetterA = (pieces: readonly Piece[], at: number): boolean => {
+  const [piece, before, after] = [pieces[at], pieces[at - 1], pieces[at + 1]];
+  if (piece?.kind !== "word" || piece.text !== "a" || isVariableA(pieces, at)) {
+    return false;
+  }
+
+  const close = before?.kind === "pause" ? QUOTATIONS.get(before.text) : undefined;
+
+  return (
+    (before?.kind === "word" &&
+      (LETTER_KINDS.has(lowerOf(before)) || ARTICLES.has(lowerOf(before)))) ||
+    (close !== undefined && after?.kind === "pause" && after.text === close)
+  );
+};
+
+/**
  * Tell whether a lone "a" stands right after the close of a pair of braces that holds a set
  * ({@link bracedOf}: "Is {2, 4} a subset of {2, 4, 6}?"), where the close's pause would set it
  * apart as a variable and the article would run into the set, read two ways and refused.
@@ -7591,10 +7824,13 @@ const isHyphenMinus = (pieces: readonly Piece[], at: number): boolean => {
  * ({@link isThousandsLike}); a minus sign apart from the number before it and on the number after
  * it outside a list ({@link isSpacedSign}); an "a" both variable and unsettled ({@link
  * isAmbiguousA}) or before a plural's shape in a text showing a letter ({@link
- * isUnsettledPluralA}), ending a text after a word ({@link isBrokenOffA}) or right after a set's
- * close ({@link isAAfterSet}); a sign of an operation with nothing to operate on ({@link
- * isDangling}); a piece that may be a unit or another word ({@link isUnsure}); "and/or" beside a
- * sign ({@link isAndOrBesideSign}).
+ * isUnsettledPluralA}), ending a text after a word ({@link isBrokenOffA}), ending a run-on line
+ * in a phrase a determiner opens ({@link isLineEndingA}), that may name the letter ({@link
+ * isNamedLetterA}) or right after a set's close ({@link isAAfterSet}); a number opening its
+ * sentence before a capitalized word ({@link isUnplacedNumber}) or written against a word's letters
+ * ({@link isNumberedWord}), which may be a paragraph's number or a count; a sign of an operation
+ * with nothing to operate on ({@link isDangling}); a piece that may be a unit or another word
+ * ({@link isUnsure}); "and/or" beside a sign ({@link isAndOrBesideSign}).
  *
  * @param shown The text.
  * @param pieces Its pieces.
@@ -7618,7 +7854,9 @@ const ambiguityOf = (shown: string, pieces: readonly Piece[]): Refused | undefin
       isCreditDashCut(pieces, at) ||
       isSpacedNameRun(pieces, at) ||
       isSpacedCapitalNearTilde(pieces, at) ||
-      isApproachFromGroup(pieces, at),
+      isApproachFromGroup(pieces, at) ||
+      isUnplacedNumber(pieces, at) ||
+      isNumberedWord(pieces, at),
   );
   const dash = dashed === undefined ? undefined : pieces[dashed];
   if (dash !== undefined) {
@@ -7642,7 +7880,13 @@ const ambiguityOf = (shown: string, pieces: readonly Piece[]): Refused | undefin
   if (
     isAmbiguousA(pieces) ||
     isUnsettledPluralA(pieces) ||
-    places.some((at) => isBrokenOffA(pieces, at) || isAAfterSet(pieces, at))
+    places.some(
+      (at) =>
+        isBrokenOffA(pieces, at) ||
+        isLineEndingA(pieces, at) ||
+        isNamedLetterA(pieces, at) ||
+        isAAfterSet(pieces, at),
+    )
   ) {
     return refused(shown, "a");
   }
@@ -7851,7 +8095,7 @@ const unitSplit = (piece: Piece): readonly Piece[] =>
   piece.kind === "coefficient" && isUnitLetters(piece.letters)
     ? [
         { kind: "number", value: piece.value, written: `${piece.value}` },
-        { afterDigit: true, flat: false, kind: "word", text: piece.letters },
+        { afterDigit: true, flat: false, kind: "word", line: false, text: piece.letters },
       ]
     : [piece];
 
@@ -9684,12 +9928,39 @@ const SAYERS: ByKind<Place, readonly string[]> = {
 };
 
 /**
+ * Tell whether a number in any form or a blank ends its sentence before the capitalized word after
+ * it with nothing between ("AB = 6 BC = 8", givens one to a line run together): never before its
+ * unit or a run of capitals that may name points written against it ({@link isGluedNameRun}: "AB =
+ * 2DE", "2AB = CD", where the number is the run's coefficient), nor a year a copyright dates, a
+ * year after "in" ({@link isYearAfterWord}), a number after an article ("the 12 Dutch towns"), or
+ * one right after an opening quotation mark, which opens the quotation's phrase ({@link
+ * isQuotedLead}: "“12 Ships and $5,000” by Ann Lee").
+ *
+ * @param pieces The text's pieces, told.
+ * @param at The piece's place.
+ * @returns Whether it does.
+ */
+const endsBefore = (pieces: readonly Piece[], at: number): boolean => {
+  const [piece, next] = [pieces[at], pieces[at + 1]];
+
+  return (
+    piece !== undefined &&
+    ENDS_SENTENCE.has(piece.kind) &&
+    isCapitalized(next) &&
+    !isGluedNameRun(pieces, next) &&
+    !(next?.kind === "word" && isUnitWord(next, piece, pieces[at + 2])) &&
+    !isDated(pieces, at) &&
+    !isYearAfterWord(pieces, at) &&
+    !ARTICLES.has(lowerOf(pieces[at - 1])) &&
+    !isQuotedLead(pieces, at)
+  );
+};
+
+/**
  * Give the words said for one told piece where it stands, each a word or a mark ({@link HYPHEN}
- * joining the words beside it). A number in any form or a blank followed by a capitalized word with
- * nothing between, but its unit or a run of capitals that may name points written against it
- * ({@link isGluedNameRun}: "AB = 2DE", "2AB = CD", where the number is the run's coefficient),
- * ends its sentence ("AB = 6 BC = 8", givens one to a line run together); so does a measure's unit
- * before one ({@link isMeasureEnd}: "Tank A: 9 L Tank B: 5 L").
+ * joining the words beside it). A number in any form or a blank before a capitalized word ends its
+ * sentence there ({@link endsBefore}: "AB = 6 BC = 8", givens one to a line run together); so does
+ * a measure's unit before one ({@link isMeasureEnd}: "Tank A: 9 L Tank B: 5 L").
  *
  * @param pieces The text's pieces, told.
  * @param at The piece's place.
@@ -9709,20 +9980,11 @@ const saidOf = (
   }
 
   const next = pieces[at + 1];
-  const ends =
-    (ENDS_SENTENCE.has(piece.kind) &&
-      isCapitalized(next) &&
-      !isGluedNameRun(pieces, next) &&
-      !(next?.kind === "word" && isUnitWord(next, piece, pieces[at + 2])) &&
-      !isDated(pieces, at) &&
-      !isYearAfterWord(pieces, at) &&
-      !ARTICLES.has(lowerOf(pieces[at - 1]))) ||
-    isMeasureEnd(pieces, at);
 
   return byKind(SAYERS, piece.kind, piece, {
     at,
     before: pieces[at - 1],
-    ends,
+    ends: endsBefore(pieces, at) || isMeasureEnd(pieces, at),
     named,
     next,
     pieces,
@@ -9731,7 +9993,47 @@ const saidOf = (
 };
 
 /**
- * Give the words said for a text's told pieces: each piece's words joined by spaces, a mark after
+ * An opening mark a line's first word may stand after: a quotation mark or a bracket.
+ */
+const LINE_OPENER = regex("^[“‘\"'(\\[]$", "u");
+
+/**
+ * Tell whether a piece at a place of a text opens a line: the white space right before it, or
+ * before the opening marks right before it ({@link LINE_OPENER}: "\n“Pip’s"), holds a line
+ * break.
+ *
+ * @param shown The text.
+ * @param at The piece's place.
+ * @returns Whether it does.
+ */
+const opensLine = (shown: string, at: number): boolean => {
+  let opened = at;
+  while (opened > 0 && LINE_OPENER.test(shown.slice(opened - 1, opened))) {
+    opened -= 1;
+  }
+
+  let before = opened;
+  while (before > 0 && SPACE.test(shown.slice(before - 1, before))) {
+    before -= 1;
+  }
+
+  return shown.slice(before, opened).includes("\n");
+};
+
+/**
+ * Give what stands before the first word said for a piece: a line break where the piece is a word
+ * that opens a line of its text ({@link opensLine}: "Hum a\nlong"), a verse line's end, else a
+ * space. Only a word's line is kept: any other piece's words follow a space, as before.
+ *
+ * @param piece The piece.
+ * @returns The line break or the space.
+ */
+const breakBefore = (piece: Piece | undefined): string =>
+  piece?.kind === "word" && piece.line ? "\n" : " ";
+
+/**
+ * Give the words said for a text's told pieces: each piece's words joined by spaces, a word that
+ * opens a line after its line break ({@link breakBefore}), a mark after
  * the word before it, a hyphen joining the words beside it, and each sentence starting with a
  * capital; then marks said twice over where pauses meet made one, and marks before the first word
  * dropped.
@@ -9745,7 +10047,11 @@ const spokenOf = (pieces: readonly Piece[]): string => {
   let text = "";
   let starts = true;
   let glued = false;
-  for (const part of placesOf(pieces).flatMap((at) => saidOf(pieces, at, named, variables))) {
+  for (const [part, gap] of placesOf(pieces).flatMap((at) =>
+    saidOf(pieces, at, named, variables).map(
+      (each, nth) => [each, nth === 0 ? breakBefore(pieces[at]) : " "] as const,
+    ),
+  )) {
     if (part === HYPHEN) {
       text = `${text}-`;
       glued = true;
@@ -9755,7 +10061,7 @@ const spokenOf = (pieces: readonly Piece[]): string => {
       glued = false;
     } else {
       const word = starts ? capitalize(part) : part;
-      text = text === "" || glued ? `${text}${word}` : `${text} ${word}`;
+      text = text === "" || glued ? `${text}${word}` : `${text}${gap}${word}`;
       starts = false;
       glued = false;
     }
@@ -9900,10 +10206,11 @@ const plainOf = (text: string): string =>
  * second not going on the first's sentence ({@link isRowGoingOn}), are each read as its own
  * sentence ("p = 5\n3p − q = 2" "P equals five. Three P minus Q equals two."), and so are matrices
  * drawn one under another, a drawn matrix's lower rows and a brace's lower cases going on the line
- * before ({@link drawnBreakOf}); any row refused the text refused; any other line break is read as
- * the space between words ("The dog\nran home."); rows run together on one line
- * ({@link FUSED_ROWS}) are refused. Every rule judges the text plain ({@link plainOf}); a refusal
- * names the text as the candidate sees it.
+ * before ({@link drawnBreakOf}); any row refused the text refused; any other line break before a
+ * word stays a line break between its words ("The dog\nran home." "The dog\nran home.",
+ * {@link breakBefore}), a line break before anything else the space between words; rows run
+ * together on one line ({@link FUSED_ROWS}) are refused. Every rule judges the text plain
+ * ({@link plainOf}); a refusal names the text as the candidate sees it.
  *
  * @param text The part's text as the candidate sees it.
  * @returns Its script, or the character or piece no rule says and the text.

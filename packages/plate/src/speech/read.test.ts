@@ -1458,6 +1458,24 @@ describe("each rule family", () => {
     says("Steps:", "Steps.");
   });
 
+  it("refuses a number opening its sentence before a capitalized word or written against a word, which may number a paragraph or count a noun, but says one a quotation opens in its phrase", () => {
+    refuses("4 Later we ran.", "4");
+    refuses("We hid. 4 Later we ran.", "4");
+    refuses("2 Which is greater?", "2");
+    refuses("12 Apples", "12");
+    refuses("4 “We will go,” Kit said.", "4");
+    refuses("1Mr. Pell ran.", "1Mr");
+    refuses("3Then the road bent.", "3Then");
+    refuses("8I swam far.", "8I");
+    refuses("6 I’d go.", "6");
+    refuses("6I’d go.", "6");
+    says("“12 Ships and $5,000” by Ann Lee.", "Twelve Ships and five thousand dollars by Ann Lee.");
+    says("He said “12 Ships” twice.", "He said twelve Ships twice.");
+    says("1. Mr. Pell ran.", "One. Mr. Pell ran.");
+    says("12 Feet of rope.", "Twelve Feet of rope.");
+    says("4x is even.", "Four X is even.");
+  });
+
   it("says signs on numbers and dashes by where they stand", () => {
     says("−6 −2 3 8", "Negative six, negative two, three, eight.");
     says("numbered 2−9", "Numbered two to nine.");
@@ -2798,9 +2816,9 @@ describe("each rule family", () => {
     refuses("Solve for a", "a");
   });
 
-  it("refuses a poem's line number set apart before a small letter, says a year after “a” or “an” as a year only before a word for an event, and ends no sentence at a number after an article", () => {
+  it("refuses a poem's line number set apart before a word, says a year after “a” or “an” as a year only before a word for an event, and ends no sentence at a number after an article", () => {
     refuses("12   under the stars.", "12");
-    says("7   Rivers run deep", "Seven. Rivers run deep.");
+    refuses("7   Rivers run deep", "7");
     says("a 1962 survey", "A nineteen sixty-two survey.");
     says("a 1340 seat hall", "A one thousand three hundred forty seat hall.");
     says("an 1880 election", "An eighteen eighty election.");
@@ -2821,11 +2839,11 @@ describe("each rule family", () => {
     says("Find the m∠V.", "Find the measure of angle V.");
   });
 
-  it("reads each row of a system on its own line as its own sentence, and refuses rows a line break no longer parts", () => {
+  it("reads each row of a system on its own line as its own sentence, keeps a line break a sentence runs on across, and refuses rows a line break no longer parts", () => {
     says("p = 5\n3p − q = 2", "P equals five. Three P minus Q equals two.");
     says("q = 4p + 2\nq = p − 6", "Q equals four P plus two. Q equals P minus six.");
     says("If p = 5, 3p = 15.", "If P equals five, three P equals fifteen.");
-    says("Let q = 3\nand p = 4.", "Let Q equals three and P equals four.");
+    says("Let q = 3\nand p = 4.", "Let Q equals three\nand P equals four.");
     says("q = 2\nx − q = 1", "Q equals two. X minus Q equals one.");
     refuses("p = 7 4p − q = 12", "4");
   });
@@ -2907,16 +2925,29 @@ describe("each rule family", () => {
     says("Show that △JKL ≅ △MNO.", "Show that triangle J K L is congruent to triangle M N O.");
   });
 
-  it("says a function's name as the function only before its argument, and a line break inside prose as a space", () => {
+  it("says a function's name as the function only before its argument, and keeps a line break inside a sentence, a pause", () => {
     says("sin p is small", "Sine of P is small.");
     says("2 sin p", "Two sine of P.");
     says("a sine wave", "A sine wave.");
-    says("She paused\nand left.", "She paused and left.");
+    says("She paused\nand left.", "She paused\nand left.");
     says(
       "The domain is (−∞, 4), so p < 4.",
       "The domain is the open interval from negative infinity to four, so P is less than four.",
     );
     refuses("Ca₂ forms.", "₂");
+  });
+
+  it("keeps a verse sentence's line breaks, its pronoun “I” after one, and refuses a lone “a” that may name the letter, wherever the lines break", () => {
+    says("Hum a\nlooong\ntune.", "Hum a\nlooong\ntune.");
+    says("The rain came\nand I ran.", "The rain came\nand I ran.");
+    says("Sing it\n\nagain.", "Sing it\nagain.");
+    says("Short a is in cat.", "Short A is in cat.");
+    refuses("I see the long a\nsound.", "a");
+    refuses("The dog a\nbone.", "a");
+    refuses("Short a sound is in cat.", "a");
+    refuses("The vowel a sounds long.", "a");
+    refuses("The a sound is short.", "a");
+    refuses("Say 'a' as in cat.", "a");
   });
 
   it("says a point's coordinates with a coefficient each in parentheses, and refuses a decimal one written against its letter", () => {

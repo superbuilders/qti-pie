@@ -399,6 +399,14 @@ export const qcOf = (document: SourceDocument): readonly Refusal[] => {
         });
         break;
       }
+      case "alike": {
+        refusals.push({
+          law: "silence",
+          path: finding.path,
+          why: "choices written apart are heard alike: mark them data-qti-suppress-tts",
+        });
+        break;
+      }
       case "alias": {
         break;
       }

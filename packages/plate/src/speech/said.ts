@@ -30,7 +30,9 @@
  *   body (an item's `qti-item-body`, a stimulus's `qti-stimulus-body`, a modal feedback, a test's
  *   or a test part's `qti-rubric-block` for the candidate), from its first text or phrasing child
  *   to the next block child: a paragraph's content, a heading's, a list item's, a table cell's, a
- *   division's own text, an interaction's picture's words.
+ *   division's own text, an interaction's picture's words;
+ * - A numbered poem's sentence: the paragraphs a passage's sentence runs across, in a parent whose
+ *   lines are numbered ({@link verseJoined}), joined into one part, that of its first line.
  *
  * A part's text is its content as the page shows it, whitespace collapsed: an image's `alt`, a
  * MathML `math`'s `alttext` (MathML 3 section 2.2.1, the text alternative a voice reads), an
@@ -71,7 +73,7 @@ import {
   promptKey,
 } from "#plate/read-aloud/placement.ts";
 import type { Seat } from "#plate/read-aloud/placement.ts";
-import { namesUnit, read } from "#plate/speech/read.ts";
+import { LETTER_KINDS, namesUnit, read } from "#plate/speech/read.ts";
 import { writtenTag } from "#plate/ui/item/html.ts";
 import { positionOf, standingBelow } from "#plate/ui/item/reach.ts";
 import type { Standing } from "#plate/ui/item/reach.ts";
@@ -79,14 +81,15 @@ import type { Standing } from "#plate/ui/item/reach.ts";
 /**
  * A part the page says: its element's path (the path `walk` gives, `#plate/document/source.ts`),
  * the run's place among its element's children where the part is a run (0 for a part that is its
- * element's whole content), its text as shown, the text a voice reads (`spoken`: the text as shown
- * with its paragraph numbers written as a list's, {@link paragraphsWritten}), and its language as
- * written, none where no `xml:lang` reaches it, and its element's `identifier` where the part is
- * its element's whole
- * content and the element writes one (a choice's, a hotspot's), none for a run. `end` is the place
- * after the part's last child among its element's children, so a part is exactly the children
- * from `run` to before `end` (all of them for a part that is its element's whole content). `host`
- * names the one place the page stands the part's control.
+ * element's whole content), its text as shown, the text a voice reads (`spoken`), and its language
+ * as written, none where no `xml:lang` reaches it, and its element's `identifier` where the part
+ * is its element's whole content and the element writes one (a choice's, a hotspot's), none for a
+ * run. `end` is the place after the part's last child among its element's children, so a part is
+ * exactly the children from `run` to before `end` (all of them for a part that is its element's
+ * whole content); a numbered poem's sentence ({@link verseJoined}) is the exception, the
+ * paragraphs its lines are, from its first line's to its last's, under the first line's path,
+ * `run`, `end` and `host`, its text theirs joined by spaces. `host` names the one place the page
+ * stands the part's control.
  */
 export interface SaidPart {
   readonly end: number;
@@ -103,8 +106,10 @@ export interface SaidPart {
   readonly run: number;
   /**
    * The text `read` is given for the part: its text as shown, each paragraph number of its
-   * document written as a list's ("4Later we" "4. Later we", {@link paragraphsWritten}); the one
-   * text every reader of the part's words reads, so the QC level and the voicing job hear alike.
+   * document written as a list's ("4Later we" "4. Later we", {@link paragraphsWritten}), a poem's
+   * line number it opens with taken off ({@link unnumbered}), and a numbered poem's lines joined by
+   * line breaks ({@link verseJoined}); the one text every reader of the part's words reads, so the
+   * QC level and the voicing job hear alike.
    */
   readonly spoken: string;
   readonly text: string;
@@ -152,6 +157,11 @@ export interface SaidPart {
  * - `host`: a part stands where no seat of the page holds a control: none at or above it, and, for a
  *   run a body's own children hold, none it begins with (text that stands first among a body's own
  *   children);
+ * - `alike`: two said choices of one interaction are written apart and heard alike, the maths and
+ *   pictures they show the same, so a voice would say a wrong one as the key
+ *   ({@link alikeChoices}); the interaction is refused whole, any two alike enough, and silence is
+ *   written, so its choices wait for their `data-qti-suppress-tts`, a choice already so marked no
+ *   part and compared with none;
  * - `alias`: a `data-ssml` substitution whose alias is not written as `{"sub":{"alias":"…"}}` with a
  *   nonempty alias.
  */
@@ -161,6 +171,7 @@ export interface Finding {
    */
   readonly attribute?: string;
   readonly kind:
+    | "alike"
     | "embed"
     | "object"
     | "placeholder"
@@ -571,33 +582,35 @@ interface Reached {
 }
 
 /**
- * The options of an Inline Choice Interaction, each its `qti-inline-choice`'s text as shown, in
- * document order, none silenced or empty: what a child hears of the `select` its blank is, said in
- * the run the blank stands in, since an `option` admits only text and so no control of its own.
+ * The options of an Inline Choice Interaction, each its `qti-inline-choice`'s text as shown and
+ * what it shows beyond its words ({@link unspokenOf}), in document order, none silenced or empty:
+ * what a child hears of the `select` its blank is, said in the run the blank stands in, since an
+ * `option` admits only text and so no control of its own.
  *
  * @param interaction The Inline Choice Interaction.
  * @param reached Where it is reached.
- * @returns The options' texts.
+ * @returns The options.
  * @see https://html.spec.whatwg.org/multipage/form-elements.html#the-option-element
  */
-const optionsOf = (interaction: SourceElement, reached: Reached): readonly string[] => {
+const optionsOf = (interaction: SourceElement, reached: Reached): readonly Compared[] => {
   const steps = stepsOf(interaction);
 
-  return interaction.children.flatMap((option) =>
-    option.kind === "element" && qtiName(option) === "qti-inline-choice"
-      ? [
-          collapsed(
-            runTextOf(
-              option,
-              `${reached.path}/${steps.get(option) ?? ""}`,
-              reached.lang,
-              reached.gathered,
-              reached.hidden,
-            ),
-          ),
-        ].filter((text) => text !== "")
-      : [],
-  );
+  return interaction.children.flatMap((option) => {
+    if (option.kind !== "element" || qtiName(option) !== "qti-inline-choice") {
+      return [];
+    }
+    const shown = collapsed(
+      runTextOf(
+        option,
+        `${reached.path}/${steps.get(option) ?? ""}`,
+        reached.lang,
+        reached.gathered,
+        reached.hidden,
+      ),
+    );
+
+    return shown === "" ? [] : [{ source: unspokenOf(option), spoken: [shown] }];
+  });
 };
 
 /**
@@ -1034,8 +1047,13 @@ const leafTextOf = (child: SourceElement, name: string, reached: Reached): strin
 
   if (blanks.has(name)) {
     const options = name === "qti-inline-choice-interaction" ? optionsOf(child, reached) : [];
+    if (isHeardAlike(options)) {
+      reached.gathered.findings.push({ kind: "alike", path });
+    }
 
-    return options.length === 0 ? ` ${blankShown} ` : ` ${blankShown}, ${options.join(", ")} `;
+    return options.length === 0
+      ? ` ${blankShown} `
+      : ` ${blankShown}, ${options.map((option) => option.spoken.join(" ")).join(", ")} `;
   }
 
   if (name === "qti-end-attempt-interaction") {
@@ -2698,19 +2716,40 @@ const paragraphCandidate = regex.as<
 );
 
 /**
+ * A number that may number a paragraph though no candidate ({@link paragraphCandidate}) names it:
+ * where a candidate stands, its word any a capital opens, a lower-case letter or more after it, an
+ * abbreviation's stop or a contraction's ending after them or not ("1Mr. Pell", "1 Jo ran"), then
+ * a mark or not and white space and a word. It numbers a paragraph only beside the document's
+ * paragraph numbers ({@link besideNumbers}).
+ */
+const looseCandidate = regex.as<
+  string,
+  { names: { lead: string; number: string; gap: string; word: string } }
+>(
+  "(?<lead>^|(?<=[A-Za-z)\\]”’\"'])[.?!][”’\"']?\\s+)(?<number>[0-9]{1,3})(?<gap>\\s*)(?<word>[“‘\"']?[A-Z][a-z]+(?:\\.|['’][a-z]+)?)(?=[,!?;:]?[”’\"']?\\s+[“‘\"']?[A-Za-z])",
+  "gu",
+);
+
+/**
  * An opening quotation mark before a paragraph's first word.
  */
 const openingQuote = regex("^[“‘\"']", "u");
 
 /**
+ * An abbreviation's stop after a paragraph's first word ("Mr.").
+ */
+const abbreviationStop = regex("\\.$", "u");
+
+/**
  * Tell whether a candidate's word is a paragraph's first word: no unit's in any case ("12 Feet",
  * "4Hours", {@link namesUnit}), but a short word a sentence opens with ({@link SHORT_OPENERS}).
  *
- * @param word The word, an opening quotation mark before it or not.
+ * @param word The word, an opening quotation mark before it or not, an abbreviation's stop after
+ *   it or not ({@link abbreviationStop}).
  * @returns Whether it is.
  */
 const isParagraphWord = (word: string): boolean => {
-  const bare = word.replace(openingQuote, "");
+  const bare = word.replace(openingQuote, "").replace(abbreviationStop, "");
 
   return SHORT_OPENERS.has(bare) || !namesUnit(bare);
 };
@@ -2729,11 +2768,7 @@ const SHORT_OPENERS: ReadonlySet<string> = new Set(["In"]);
  * @returns The candidates' matches.
  */
 const candidateMatchesOf = (part: Omit<SaidPart, "spoken">): readonly RegExpMatchArray[] =>
-  isRunning(part)
-    ? [...part.text.matchAll(paragraphCandidate)].filter((match) =>
-        isParagraphWord(match.groups?.["word"] ?? ""),
-      )
-    : [];
+  matchesOf(part, paragraphCandidate);
 
 /**
  * Give the numbers of a part's paragraph-number candidates ({@link candidateMatchesOf}).
@@ -2743,6 +2778,34 @@ const candidateMatchesOf = (part: Omit<SaidPart, "spoken">): readonly RegExpMatc
  */
 const candidatesOf = (part: Omit<SaidPart, "spoken">): readonly number[] =>
   candidateMatchesOf(part).map((match) => Number(match.groups?.["number"]));
+
+/**
+ * Give the numbers of a part's loose paragraph-number candidates ({@link looseCandidate},
+ * {@link isParagraphWord}), none where the part is no running text ({@link isRunning}).
+ *
+ * @param part The part.
+ * @returns The candidates' numbers.
+ */
+const looseOf = (part: Omit<SaidPart, "spoken">): readonly number[] =>
+  matchesOf(part, looseCandidate).map((match) => Number(match.groups?.["number"]));
+
+/**
+ * Give a part's matches of a candidate's pattern whose word is a paragraph's
+ * ({@link isParagraphWord}), none where the part is no running text ({@link isRunning}).
+ *
+ * @param part The part.
+ * @param pattern The pattern: {@link paragraphCandidate} or {@link looseCandidate}.
+ * @returns The matches.
+ */
+const matchesOf = (
+  part: Omit<SaidPart, "spoken">,
+  pattern: typeof paragraphCandidate,
+): readonly RegExpMatchArray[] =>
+  isRunning(part)
+    ? [...part.text.matchAll(pattern)].filter((match) =>
+        isParagraphWord(match.groups?.["word"] ?? ""),
+      )
+    : [];
 
 /**
  * Give the numbers of a part's paragraph-number candidates ({@link candidateMatchesOf}) spaced from
@@ -2767,10 +2830,13 @@ const LINE_STEP = 5;
  * Give the numbers a document numbers its paragraphs with: each candidate of its parts
  * ({@link candidatesOf}) that stands in a run of three consecutive candidates of the same document
  * ("3Later …", "4Then …", "5Once …"), or of three five apart where every candidate is a multiple of
- * five, a poem's line numbers ({@link LINE_STEP}: "30 …", "35 I sang", "40 …"). A lone candidate,
- * or two ("4Boys ran." beside "5Girls sat.", two currents "5 A" and "6 A"), is no evidence a
- * document numbers its paragraphs. The risk left: three or more paragraphs of running text that
- * each open with a count glued to its capitalized noun ("1Cup …", "2Cups …", "3Eggs …").
+ * five, a poem's line numbers ({@link LINE_STEP}: "60 …", "65 We rowed", "70 …"); and, where the
+ * document numbers its paragraphs one by one, each loose candidate ({@link looseOf}) beside them
+ * ({@link besideNumbers}: "1Mr. Pell" before "2Then", "3Kit" and "4We"). A lone candidate, or two
+ * ("4Boys ran." beside "5Girls sat.", two currents "5 A" and "6 A"), is no evidence a document
+ * numbers its paragraphs, nor is any run of loose candidates. The risk left: three or more
+ * paragraphs of running text that each open with a count glued to its capitalized noun ("1Cup …",
+ * "2Cups …", "3Eggs …").
  *
  * @param parts The document's parts.
  * @returns The numbers.
@@ -2779,10 +2845,39 @@ const paragraphNumbersOf = (parts: readonly Omit<SaidPart, "spoken">[]): Readonl
   const candidates = new Set(parts.flatMap(candidatesOf));
   const step = [...candidates].every((n) => n % LINE_STEP === 0) ? LINE_STEP : 1;
   const has = (pair: readonly number[]): boolean => pair.every((each) => candidates.has(each));
-
-  return new Set(
+  const numbers = new Set(
     [...candidates].filter((n) => runsOf(n, 1).some(has) || runsOf(n, step).some(has)),
   );
+
+  return step === LINE_STEP ? numbers : besideNumbers(numbers, parts.flatMap(looseOf));
+};
+
+/**
+ * Give a document's paragraph numbers and each loose candidate's number next to one of them, one
+ * apart, or next to one so added, and so on ("1" before "2", then "3"): the run the document
+ * numbers its paragraphs with, which a first word no candidate names ("Mr.") does not break.
+ *
+ * @param numbers The document's paragraph numbers.
+ * @param loose Its loose candidates' numbers ({@link looseOf}).
+ * @returns The numbers.
+ */
+const besideNumbers = (
+  numbers: ReadonlySet<number>,
+  loose: readonly number[],
+): ReadonlySet<number> => {
+  const candidates = new Set(loose);
+  const found = new Set(numbers);
+  const next = [...numbers];
+  for (let n = next.pop(); n !== undefined; n = next.pop()) {
+    for (const each of [n - 1, n + 1]) {
+      if (candidates.has(each) && !found.has(each)) {
+        found.add(each);
+        next.push(each);
+      }
+    }
+  }
+
+  return found;
 };
 
 /**
@@ -2873,31 +2968,35 @@ const isRunOnLine = (parts: readonly Omit<SaidPart, "spoken">[], at: number): bo
 };
 
 /**
- * Give a part's spoken text with a poem's line number before a line that runs on
- * ({@link runOnNumber}, {@link isRunOnLine}) written as a list's, its number and a stop ("15. and
- * go home."), where the document numbers its lines so ({@link lineNumbersOf}); `read` says it as
- * the line's number ending its sentence ("Fifteen. And go home."), as it says a line number before
- * a capital, never the count of the word after it. Every other text is kept.
+ * Give every number a poem numbers its lines with: each number of a line that runs on
+ * ({@link lineNumbersOf}), and, where there is one, each paragraph-number candidate
+ * ({@link candidatesOf}) that stands in a run of three {@link LINE_STEP} apart ({@link runsOf})
+ * among those and the candidates, a line number before a capital ("5 Fog rolls in," beside "10
+ * hill" and "15 and go home."), however few such the poem has.
  *
- * @param runsOn Whether the part may run on from the line before.
- * @param lines The document's line numbers.
- * @param text Its spoken text so far.
- * @returns The text.
+ * @param parts The document's parts.
+ * @param lines The document's numbers of lines that run on.
+ * @returns The line numbers.
  */
-const linesWritten = (runsOn: boolean, lines: ReadonlySet<number>, text: string): string => {
-  const found = runsOn ? runOnNumber.exec(text) : null;
+const poemNumbersOf = (
+  parts: readonly Omit<SaidPart, "spoken">[],
+  lines: ReadonlySet<number>,
+): ReadonlySet<number> => {
+  const candidates = lines.size === 0 ? [] : parts.flatMap(candidatesOf);
+  const all = new Set([...lines, ...candidates]);
+  const has = (pair: readonly number[]): boolean => pair.every((n) => all.has(n));
 
-  return found !== null && lines.has(Number(found.groups.number))
-    ? `${found.groups.number}. ${text.slice(found[0].length)}`
-    : text;
+  return new Set([...lines, ...candidates.filter((n) => runsOf(n, LINE_STEP).some(has))]);
 };
 
 /**
  * Give a part's spoken text: its text as shown, each paragraph number of its document
- * ({@link paragraphNumbersOf}) written as a list's, its number and a stop before its first word
- * ("3Later" "3. Later", "1 A kite" "1. A kite"), the form `read` says as a number ending its
- * sentence ("Three. Later"); every other number as written, and every number of a part that is no
- * running text ({@link isRunning}).
+ * ({@link paragraphNumbersOf}) a candidate or a loose candidate names ({@link paragraphCandidate},
+ * {@link looseCandidate}) written as a list's, its number and a stop before its first word
+ * ("3Later" "3. Later", "1 A kite" "1. A kite", "1Mr. Pell" "1. Mr. Pell"), the form `read` says
+ * as a number ending its sentence ("Three. Later"); every other number as written, which `read`
+ * refuses where it opens a sentence before a capital ("4Later", "4 Later"), and every number of a
+ * part that is no running text ({@link isRunning}).
  *
  * @param part The part.
  * @param numbers The document's paragraph numbers.
@@ -2905,14 +3004,927 @@ const linesWritten = (runsOn: boolean, lines: ReadonlySet<number>, text: string)
  */
 const paragraphsWritten = (part: Omit<SaidPart, "spoken">, numbers: ReadonlySet<number>): string =>
   isRunning(part)
-    ? part.text.replaceAll(
-        paragraphCandidate,
-        (whole: string, lead: string, number: string, _gap: string, word: string) =>
-          numbers.has(Number(number)) && isParagraphWord(word)
-            ? `${lead}${number}. ${word}`
-            : whole,
+    ? [paragraphCandidate, looseCandidate].reduce(
+        (text, pattern) =>
+          text.replaceAll(
+            pattern,
+            (whole: string, lead: string, number: string, _gap: string, word: string) =>
+              numbers.has(Number(number)) && isParagraphWord(word)
+                ? `${lead}${number}. ${word}`
+                : whole,
+          ),
+        part.text,
       )
     : part.text;
+
+/**
+ * A number a part opens with, as its document may number its lines or paragraphs with
+ * ({@link poemNumbersOf}, {@link paragraphNumbersOf}): written as a list's ("15. and go home.") or
+ * spaced from the line ("5 Fog rolls in,").
+ */
+const numberedLine = regex.as<string, { names: { number: string } }>(
+  "^\\s*(?<number>[0-9]{1,3})\\.?\\s",
+  "u",
+);
+
+/**
+ * Give the numbers a poem numbers its lines with: its paragraph numbers
+ * ({@link paragraphNumbersOf}) where every candidate of the document ({@link candidatesOf}) is a
+ * multiple of {@link LINE_STEP}, a poem's every fifth line ("5 Fog rolls in," "10 Then"), and its
+ * numbers of lines that run on and the candidates in a run with them ({@link poemNumbersOf}: "15
+ * and go home."); then each number a part opens with ({@link numberedLine}) that stands in a run of
+ * three {@link LINE_STEP} apart ({@link runsOf}) among those, whatever word follows it ("65 Past
+ * the mill" between a poem's "60" and "70"). A document that numbers its paragraphs one by one
+ * ("3Later", "4Then") numbers no lines, nor one none of whose numbered lines runs on from a line
+ * that ends no sentence ({@link isRunOnLine}): counts every fifth paragraph opens with ("5 Boys
+ * ran.", "10 Girls sat.", "15 Dogs hid.") are no poem's line numbers, and `read` refuses them.
+ *
+ * @param parts The document's parts.
+ * @param numbers The document's paragraph numbers.
+ * @param lines The document's numbers of lines that run on ({@link lineNumbersOf}).
+ * @returns The line numbers.
+ */
+const verseNumbersOf = (
+  parts: readonly Omit<SaidPart, "spoken">[],
+  numbers: ReadonlySet<number>,
+  lines: ReadonlySet<number>,
+): ReadonlySet<number> => {
+  const candidates = parts.flatMap(candidatesOf);
+  const stepped = candidates.length > 0 && candidates.every((n) => n % LINE_STEP === 0);
+  const verse = new Set([...(stepped ? numbers : []), ...poemNumbersOf(parts, lines)]);
+  const opening = parts.flatMap((part) => {
+    const line = isRunning(part) ? numberedLine.exec(part.text) : null;
+
+    return line === null ? [] : [Number(line.groups.number)];
+  });
+  const has = (pair: readonly number[]): boolean => pair.every((n) => verse.has(n));
+  const all = new Set([
+    ...verse,
+    ...opening.filter((n) => n % LINE_STEP === 0 && runsOf(n, LINE_STEP).some(has)),
+  ]);
+  const runsOn = parts.some((part, at) => {
+    const line = isRunOnLine(parts, at) ? numberedLine.exec(part.text) : null;
+
+    return line !== null && all.has(Number(line.groups.number));
+  });
+
+  return runsOn ? all : new Set();
+};
+
+/**
+ * Tell whether a document's paragraph numbers are a poem's every fifth ({@link LINE_STEP}): read as
+ * a poem's line numbers where the poem shows it is one ({@link verseNumbersOf}), and else no list's
+ * numbers, two readings `read` refuses ("5 Boys ran.").
+ *
+ * @param numbers The document's paragraph numbers.
+ * @returns Whether they are.
+ */
+const isStepped = (numbers: ReadonlySet<number>): boolean =>
+  numbers.size > 0 && [...numbers].every((n) => n % LINE_STEP === 0);
+
+/**
+ * Give a part's spoken text without the line number of its poem it opens with
+ * ({@link numberedLine}, {@link verseNumbersOf}: "15. drifting." "drifting.", "5 Fog rolls" "Fog
+ * rolls"): a line's number is the page's, set beside the line for finding it, never a word of the
+ * poem, and a voice that says it ("Fifteen.") breaks the line's sentence. Every other text, and
+ * every part that is no running text ({@link isRunning}), is kept.
+ *
+ * @param part The part.
+ * @param verse The document's line numbers.
+ * @param text Its spoken text so far.
+ * @returns The text.
+ */
+const unnumbered = (
+  part: Omit<SaidPart, "spoken">,
+  verse: ReadonlySet<number>,
+  text: string,
+): string => {
+  const line = isRunning(part) ? numberedLine.exec(text) : null;
+
+  return line !== null && verse.has(Number(line.groups.number))
+    ? text.slice(line[0].length).trimStart()
+    : text;
+};
+
+/**
+ * A paragraph's step at its path's end ("p", "p[3]"): its parent's path, and its place among the
+ * parent's paragraphs.
+ */
+const paragraphStep = regex.as<string, { names: { parent: string; place: string | undefined } }>(
+  "^(?<parent>.*)/p(?:\\[(?<place>[0-9]+)\\])?$",
+  "u",
+);
+
+/**
+ * A passage's part's path: inside a stimulus's body.
+ */
+const passagePath = regex("^qti-assessment-stimulus/qti-stimulus-body/", "u");
+
+/**
+ * A heading's path: a heading holds a title and its byline, never a passage's lines.
+ */
+const headingPath = regex("/h[1-6](?:\\[[0-9]+\\])?$", "u");
+
+/**
+ * A line of a passage: a part that is a paragraph's whole content inside a stimulus's body
+ * ({@link passagePath}, {@link paragraphStep}) and no heading ({@link headingPath}), its parent's
+ * path and its place among the parent's paragraphs.
+ */
+interface Line {
+  readonly parent: string;
+  readonly place: number;
+}
+
+/**
+ * Give the line a part is, none for a part that is no passage's paragraph's whole content.
+ *
+ * @param part The part.
+ * @returns The line.
+ */
+const lineOf = (part: SaidPart): Line | undefined => {
+  const step = part.run === 0 && passagePath.test(part.path) ? paragraphStep.exec(part.path) : null;
+
+  return step === null || headingPath.test(step.groups.parent)
+    ? undefined
+    : { parent: step.groups.parent, place: Number(step.groups.place ?? "1") };
+};
+
+/**
+ * Tell whether an element shows no text: its children white space alone, line breaks and spans
+ * that show none (a stanza break, "<p><span><br/></span></p>").
+ *
+ * @param element The element.
+ * @returns Whether it does.
+ */
+const isTextless = (element: SourceElement): boolean =>
+  element.children.every((child) =>
+    child.kind === "text"
+      ? child.text.trim() === ""
+      : child.kind === "element" &&
+        (qtiName(child) === "br" || (qtiName(child) === "span" && isTextless(child))),
+  );
+
+/**
+ * How many blank paragraphs ({@link isTextless}: a stanza's break) stand between two lines of one
+ * parent, none where anything else stands between them (a rule, a heading, a paragraph that shows
+ * text no part says), so the two are no lines of one poem's run.
+ */
+type Breaks = (line: Line, next: Line) => number | undefined;
+
+/**
+ * A parent's children as a poem's lines read them: where each paragraph stands among them, how
+ * many lines each child shows (a paragraph its first and one more for each line break inside it,
+ * a blank paragraph or any other child none), the silenced line numbers each paragraph holds
+ * ({@link silencedNumbersIn}), and how many blank paragraphs and other children with text stand
+ * before each child.
+ */
+interface Paragraphs {
+  readonly children: readonly SourceChild[];
+  readonly places: ReadonlyMap<number, number>;
+  readonly lines: readonly number[];
+  readonly silenced: ReadonlyMap<number, readonly Numbered[]>;
+  readonly stanzas: readonly number[];
+  readonly others: readonly number[];
+}
+
+/**
+ * A line number a paragraph holds: the number, and the line of the paragraph it numbers (0 its
+ * first, 1 the line after its first line break).
+ */
+interface Numbered {
+  readonly number: number;
+  readonly line: number;
+}
+
+/**
+ * Give a paragraph's line count and the silenced line numbers it holds, in one walk: each line
+ * break opens a line (a last one, with nothing after, none), and each element it silences
+ * ({@link silences}) that shows a number alone ({@link silencedNumber}) numbers the line it stands
+ * in.
+ *
+ * @param paragraph The paragraph.
+ * @returns Its lines and numbers.
+ */
+const silencedNumbersIn = (
+  paragraph: SourceElement,
+): { readonly lines: number; readonly numbers: readonly Numbered[] } => {
+  const numbers: Numbered[] = [];
+  const state = { after: false, breaks: 0 };
+  const walkIn = (element: SourceElement): void => {
+    for (const child of element.children) {
+      if (child.kind === "element" && qtiName(child) === "br") {
+        state.breaks += 1;
+        state.after = false;
+      } else if (child.kind === "element" && silences(child)) {
+        const shown = shownOf(child);
+        if (silencedNumber.test(shown)) {
+          numbers.push({ line: state.breaks, number: Number(shown.trim()) });
+        }
+      } else if (child.kind === "element") {
+        walkIn(child);
+      } else if (child.kind === "text" && child.text.trim() !== "") {
+        state.after = true;
+      }
+    }
+  };
+  walkIn(paragraph);
+
+  return { lines: state.breaks + (state.after ? 1 : 0), numbers };
+};
+
+/**
+ * Give a document's {@link Paragraphs} by parent's path, each parent's children read once, in one
+ * pass, the first time a line of it asks.
+ *
+ * @param root The document's root.
+ * @returns The paragraphs of a parent, none where no element stands at its path.
+ */
+const paragraphsOf = (root: SourceElement): ((path: string) => Paragraphs | undefined) => {
+  const indexed = new Map<string, Paragraphs | undefined>();
+
+  return (path) => {
+    if (!indexed.has(path)) {
+      const parent = chainTo(root, path)?.at(-1)?.[0];
+      if (parent === undefined) {
+        indexed.set(path, undefined);
+      } else {
+        const steps = stepsOf(parent);
+        const places = new Map<number, number>();
+        const silenced = new Map<number, readonly Numbered[]>();
+        const lines: number[] = [];
+        const stanzas = [0];
+        const others = [0];
+        for (const [at, child] of parent.children.entries()) {
+          const place = placeOf(child.kind === "element" ? steps.get(child) : undefined);
+          const blank = child.kind === "element" && qtiName(child) === "p" && isTextless(child);
+          if (place !== undefined && child.kind === "element") {
+            places.set(place, at);
+            const counted = blank ? { lines: 0, numbers: [] } : silencedNumbersIn(child);
+            lines.push(Math.max(counted.lines, blank ? 0 : 1));
+            silenced.set(place, counted.numbers);
+          } else {
+            lines.push(0);
+          }
+          const other = !blank && !(child.kind === "text" && child.text.trim() === "");
+          stanzas.push((stanzas.at(-1) ?? 0) + (blank ? 1 : 0));
+          others.push((others.at(-1) ?? 0) + (other ? 1 : 0));
+        }
+        indexed.set(path, { children: parent.children, lines, others, places, silenced, stanzas });
+      }
+    }
+
+    return indexed.get(path);
+  };
+};
+
+/**
+ * Give a document's {@link Breaks} from its {@link Paragraphs}, each question answered in constant
+ * time.
+ *
+ * @param paragraphs The document's paragraphs.
+ * @returns The breaks.
+ */
+const breaksOf =
+  (paragraphs: (path: string) => Paragraphs | undefined): Breaks =>
+  (line, next) => {
+    const parent = paragraphs(line.parent);
+    const [from, to] = [parent?.places.get(line.place) ?? -1, parent?.places.get(next.place) ?? -1];
+    const count = (sums: readonly number[]): number => (sums[to] ?? 0) - (sums[from + 1] ?? 0);
+
+    return parent === undefined || from === -1 || to <= from || count(parent.others) > 0
+      ? undefined
+      : count(parent.stanzas);
+  };
+
+/**
+ * Give a parent's numbered poem, the children its lines join among: none where its lines are not
+ * numbered as a poem's, every fifth one ({@link LINE_STEP}). Its numbered lines, the typed numbers
+ * taken off its paragraphs ({@link unnumbered}) and the numbers it silences, are two or more, each
+ * a multiple of five and more than the one before by a multiple of five, with a line no number
+ * opens between each two: paragraph numbers that step by one ("1", "2", "3") are no poem's. Its
+ * region runs from the paragraph holding its first line, the line its numbers count from (the
+ * first number's line, back as many lines less one as its number), or, where too few lines stand
+ * before, the first numbered line's stanza, to the paragraph holding its last numbered line. A
+ * paragraph after that line is a credit, a copyright or an instruction as often as a line ("from
+ * Poems for Kids", "Read the poem."), and a break after it, a spacer's or a stanza's, says nothing
+ * of which, so nothing past that paragraph joins: a title, a credit or a form before the region,
+ * and anything after it, joins nothing.
+ *
+ * @param parent The parent's paragraphs.
+ * @param typed The typed line numbers taken off its paragraphs, by place.
+ * @returns The first and last child the region holds, or none.
+ */
+const poemOf = (
+  parent: Paragraphs,
+  typed: ReadonlyMap<number, number>,
+): { readonly from: number; readonly to: number } | undefined => {
+  const starts: number[] = [];
+  let lines = 0;
+  for (const count of parent.lines) {
+    starts.push(lines);
+    lines += count;
+  }
+  const numbered = [...parent.places].flatMap(([place, at]) => [
+    ...(typed.has(place) ? [{ at, number: typed.get(place) ?? 0, position: starts[at] ?? 0 }] : []),
+    ...(parent.silenced.get(place) ?? []).map(({ line, number }) => ({
+      at,
+      number,
+      position: (starts[at] ?? 0) + line,
+    })),
+  ]);
+  numbered.sort((one, other) => one.position - other.position);
+  const stepped = numbered.every(
+    ({ number, position }, index) =>
+      number % LINE_STEP === 0 &&
+      (index === 0 ||
+        (number > (numbered[index - 1]?.number ?? 0) &&
+          (number - (numbered[index - 1]?.number ?? 0)) % LINE_STEP === 0 &&
+          position - (numbered[index - 1]?.position ?? 0) >= 2)),
+  );
+  const [first, last] = [numbered[0], numbered.at(-1)];
+  if (numbered.length < 2 || !stepped || first === undefined || last === undefined) {
+    return undefined;
+  }
+
+  const opening = first.position - (first.number - 1);
+  const inStanza = (at: number): boolean => {
+    const child = parent.children[at];
+
+    return (
+      child !== undefined &&
+      (child.kind === "text"
+        ? child.text.trim() === ""
+        : child.kind === "element" && qtiName(child) === "p" && (parent.lines[at] ?? 0) > 0)
+    );
+  };
+  let from = first.at;
+  if (opening >= 0) {
+    while (from > 0 && (starts[from] ?? 0) > opening) {
+      from -= 1;
+    }
+  } else {
+    while (from > 0 && inStanza(from - 1)) {
+      from -= 1;
+    }
+  }
+
+  return { from, to: last.at };
+};
+
+/**
+ * A paragraph's step with its place ("p[3]").
+ */
+const paragraphPlace = regex.as<string, { names: { place: string } }>(
+  "^p\\[(?<place>[0-9]+)\\]$",
+  "u",
+);
+
+/**
+ * Give a paragraph's place among its parent's paragraphs from its step ("p" 1, "p[3]" 3), none for
+ * a step that is no paragraph's.
+ *
+ * @param step The step, or none.
+ * @returns The place, or none.
+ */
+const placeOf = (step: string | undefined): number | undefined => {
+  if (step === "p") {
+    return 1;
+  }
+
+  const place = step === undefined ? null : paragraphPlace.exec(step);
+
+  return place === null ? undefined : Number(place.groups.place);
+};
+
+/**
+ * A line's text that runs on from the line before: a word in small letters first ("tall"), an
+ * opening quotation mark or bracket before it or not.
+ */
+const runningOn = regex("^\\s*[“‘\"'(]?\\p{Ll}", "u");
+
+/**
+ * How a line goes on into the next ({@link joinOf}): `run-on`, the next opening in a small letter,
+ * its sentence going on across the line's end, a stanza's break between them or not; `stanza`, the
+ * next in the same stanza, no blank paragraph between. Either joins only in a numbered poem
+ * ({@link verseJoined}).
+ */
+type Join = "run-on" | "stanza";
+
+/**
+ * Give how a part, a passage's line ({@link lineOf}), goes on into the part after it, none where it
+ * does not: both lines of one parent, the next after it, with nothing but white space and blank
+ * paragraphs between ({@link Breaks}), one language, and the line ends no
+ * sentence ({@link sentenceEnd}); the next line opens in a small letter ({@link runningOn}:
+ * `run-on`) or stands in the same stanza (`stanza`).
+ *
+ * @param breaksBetween The document's breaks.
+ * @param part The part.
+ * @param next The part after it, or none.
+ * @returns How it goes on.
+ */
+const joinOf = (
+  breaksBetween: Breaks,
+  part: SaidPart,
+  next: SaidPart | undefined,
+): Join | undefined => {
+  const [line, after] = [lineOf(part), next === undefined ? undefined : lineOf(next)];
+  if (
+    line === undefined ||
+    after === undefined ||
+    next === undefined ||
+    line.parent !== after.parent ||
+    part.lang !== next.lang ||
+    sentenceEnd.test(part.spoken)
+  ) {
+    return undefined;
+  }
+
+  const breaks = breaksBetween(line, after);
+
+  return breaks === undefined
+    ? undefined
+    : runningOn.test(next.spoken)
+      ? "run-on"
+      : breaks === 0
+        ? "stanza"
+        : undefined;
+};
+
+/**
+ * A lone "a" a text names the letter with: before a mark ("the long a, as in cake"), the article
+ * never standing there, or in quotation marks ("'a' as in cat").
+ */
+const letterA = regex("(?<![\\p{L}\\p{N}'’])a(?=[’”\"']?[,.;:!?)])|[‘“\"']a[’”\"']", "u");
+
+/**
+ * A lone "a" after a word, the word named ({@link isKindedA}).
+ */
+const wordBeforeA = regex("(?<![\\p{L}\\p{N}'’])(?<word>\\p{L}+)\\s+a(?![\\p{L}\\p{N}'’])", "gu");
+
+/**
+ * Tell whether a text holds a lone "a" after a word naming a letter's kind or sound
+ * ({@link
+ * LETTER_KINDS}) or an article ("short a sound", "the letter a", "the a"), the letter
+ * `read` refuses to guess from the article.
+ *
+ * @param text The spoken text.
+ * @returns Whether it does.
+ */
+const isKindedA = (text: string): boolean =>
+  [...text.matchAll(wordBeforeA)].some(({ groups }) => {
+    const word = (groups?.["word"] ?? "").toLowerCase();
+
+    return LETTER_KINDS.has(word) || ["a", "an", "the"].includes(word);
+  });
+
+/**
+ * A line's last word, a lone "a" ("Hum a", "the sound of 'a'").
+ */
+const endingA = regex("(?:^|[^\\p{L}\\p{N}'’])[‘“\"']?a[’”\"']?\\s*$", "u");
+
+/**
+ * A number alone, as a poem's line number is shown.
+ */
+const silencedNumber = regex("^\\s*[0-9]+\\s*$", "u");
+
+/**
+ * Give the text an element shows, its descendants' texts in order.
+ *
+ * @param element The element.
+ * @returns The text.
+ */
+const shownOf = (element: SourceElement): string =>
+  element.children
+    .map((child) =>
+      child.kind === "text" ? child.text : child.kind === "element" ? shownOf(child) : "",
+    )
+    .join("");
+
+/**
+ * A line no poem's sentence runs across: a byline or a source's line, "by" or "from" and names in
+ * capitals alone ("by Ann Lee", "from The Long Road"), or an excerpt's, an adaptation's or a
+ * chapter's label ("Excerpt from …", "Adapted from …", "Chapter 1"); a line of verse that runs on
+ * with "by" or "from" goes on in small letters ("by the river").
+ */
+const labelLine = regex(
+  "^\\s*(?:(?:[Bb]y|[Ff]rom)(?:\\s+(?:\\p{Lu}[\\p{L}.'’\\-]*|of|the|and|a|an|in))+\\s*$|(?:Excerpt|Chapter|Adapted)\\b)",
+  "u",
+);
+
+/**
+ * A line that opens with a digit or a list's mark ("2 cups", "• one", "a) two"): a list's entry or
+ * a number a join would carry into its sentence.
+ */
+const listedLine = regex("^\\s*(?:[0-9]|[•▪◦·*\\-–—]\\s|[A-Za-z][.)]\\s)", "u");
+
+/**
+ * A line's end at a mark ("," ";" ":" and a sentence's ends), a closing quotation mark or bracket
+ * after it or not.
+ */
+const markedEnd = regex("[,;:.!?…][\"”’')\\]]*\\s*$", "u");
+
+/**
+ * The small words a title writes in small letters between its capitalized ones, a closed class:
+ * articles, short prepositions and conjunctions ("A Day at the Beach", "The Fox and the Grapes").
+ */
+const TITLE_SMALL_WORDS: ReadonlySet<string> = new Set([
+  "a",
+  "an",
+  "the",
+  "and",
+  "or",
+  "but",
+  "of",
+  "at",
+  "in",
+  "on",
+  "to",
+  "for",
+  "by",
+  "with",
+  "from",
+]);
+
+/**
+ * A word's first letter, a capital.
+ */
+const capitalStart = regex("^\\p{Lu}", "u");
+
+/**
+ * A word, its letters and its apostrophes.
+ */
+const titleWord = regex("\\p{L}[\\p{L}'’]*", "gu");
+
+/**
+ * Tell whether a line is a title or a label: its first word opens with a capital, each other word
+ * too or is one of a title's small words ({@link TITLE_SMALL_WORDS}), one other word at least a
+ * capital's where it has more than one ("Rain on the" is a line), and it ends at no mark ("The
+ * Storm", "A Day at the Beach", "Name", "Tools"), never a poem's line.
+ *
+ * @param text The line's spoken text.
+ * @returns Whether it is.
+ */
+const isTitleLine = (text: string): boolean => {
+  const words = [...text.matchAll(titleWord)].map((match) => match[0]);
+  const capital = (word: string): boolean => capitalStart.test(word);
+
+  return (
+    words.length > 0 &&
+    capital(words[0] ?? "") &&
+    words.every((word) => capital(word) || TITLE_SMALL_WORDS.has(word)) &&
+    (words.length === 1 || words.slice(1).some(capital)) &&
+    !markedEnd.test(text)
+  );
+};
+
+/**
+ * What a line may hold after its speech's closing quotation mark where the speech ends with it: the
+ * end alone, or an attribution, a speaker and a verb of saying in either order ("asked Tom", "Tom
+ * said", "she said"), a mark after it or not; never narration that goes on across the line's end
+ * ("” and on we ran").
+ */
+const attribution = regex(
+  "^[,.!?;:]?\\s*(?:(?:\\p{Ll}+\\s+\\p{Lu}\\p{L}*|\\p{Lu}\\p{L}*\\s+\\p{Ll}+|(?:he|she|they|we|I)\\s+\\p{Ll}+)[,.!?;:]?\\s*)?$",
+  "u",
+);
+
+/**
+ * Tell whether a line's speech ends in it: its last closing quotation mark after its last opening
+ * one, and after it the line's end or an attribution ({@link attribution}: "“Where are you going,”
+ * asked Tom"), so the next line is another speaker's or the narrator's anew.
+ *
+ * @param text The line's spoken text.
+ * @returns Whether it does.
+ */
+const closesSpeech = (text: string): boolean => {
+  const close = text.lastIndexOf("”");
+
+  return close > text.lastIndexOf("“") && attribution.test(text.slice(close + 1));
+};
+
+/**
+ * An opening quotation mark a line opens with: another speaker's words, or the same speaker's anew.
+ */
+const opensSpeech = regex('^\\s*[“"‘]', "u");
+
+/**
+ * Tell whether a line stands apart from any poem's sentence ({@link verseJoined}): a label
+ * ({@link labelLine}), a list's entry or a line a number opens that no rule took off
+ * ({@link listedLine}), or a title ({@link isTitleLine}).
+ *
+ * @param part The line's part.
+ * @returns Whether it does.
+ */
+const standsApart = (part: SaidPart): boolean =>
+  labelLine.test(part.spoken) || listedLine.test(part.spoken) || isTitleLine(part.spoken);
+
+/**
+ * A line's end at a colon: a label or a field ("Name:", "Steps:"), or a list's lead, never a line
+ * a poem's sentence runs on from.
+ */
+const colonEnd = regex(":\\s*$", "u");
+
+/**
+ * Give a document's parts with each verse sentence one part: the lines a sentence runs across, a
+ * line that ends no sentence and the line after it ({@link joinOf}), joined into the first line's
+ * part, its path, place and host, so the sentence's one control stands at its first line, their
+ * texts by a space and their spoken texts by a line break ("Hum a\nlong\ntune."), which `read`
+ * keeps, a voice pausing there and never ending its sentence. Lines join only inside a numbered
+ * poem's region ({@link poemOf}): its lines numbered every fifth, typed and taken off
+ * ({@link unnumbered}) or silenced, from the line its numbers count from to the paragraph
+ * holding its last numbered line; anywhere else a paragraph is its own part, as
+ * a passage's prose, its numbered paragraphs, a title, a credit and a form are ("The Storm" / "by
+ * Ann Lee"), and a paragraph's lines a line break sets apart are already one. In a numbered poem a
+ * line runs on into the next that opens in a small letter, across a stanza's break too, and into
+ * the next of its stanza that opens with a capital; never a line that stands apart
+ * ({@link standsApart}: a title, a byline, a list's entry, a line a number still opens), nor a line
+ * that ends at a colon into the next ({@link colonEnd}), nor across a speaker's change, the speech
+ * closed in the line ({@link closesSpeech}) or the next line opening one ({@link
+ * opensSpeech}). A
+ * line that ends in a lone "a" ({@link endingA}) runs on only in a document that nowhere names the
+ * letter "a" ({@link letterA}, {@link isKindedA}): in one that does, a phonics poem's "short a" may
+ * end its line, the letter, and the line stays its own part, its "a" refused as broken off.
+ *
+ * @param root The document's root.
+ * @param parts The parts, their spoken texts written, and the typed line number each opened with.
+ * @returns The parts.
+ */
+export const verseJoined = (
+  root: SourceElement,
+  parts: readonly { readonly part: SaidPart; readonly number: number | undefined }[],
+): readonly SaidPart[] => {
+  const paragraphs = paragraphsOf(root);
+  const breaksBetween = breaksOf(paragraphs);
+  const joins = parts.map(({ part }, at) => joinOf(breaksBetween, part, parts[at + 1]?.part));
+  const typed = new Map<string, Map<number, number>>();
+  for (const { part, number } of parts) {
+    const line = lineOf(part);
+    if (line !== undefined && number !== undefined) {
+      typed.set(
+        line.parent,
+        (typed.get(line.parent) ?? new Map<number, number>()).set(line.place, number),
+      );
+    }
+  }
+  const poems = new Map<string, { readonly from: number; readonly to: number } | undefined>();
+  const inPoem = (part: SaidPart): boolean => {
+    const line = lineOf(part);
+    const parent = line === undefined ? undefined : paragraphs(line.parent);
+    if (line === undefined || parent === undefined) {
+      return false;
+    }
+
+    if (!poems.has(line.parent)) {
+      poems.set(line.parent, poemOf(parent, typed.get(line.parent) ?? new Map()));
+    }
+    const poem = poems.get(line.parent);
+    const at = parent.places.get(line.place) ?? -1;
+
+    return poem !== undefined && at >= poem.from && at <= poem.to;
+  };
+  const lettered = parts.some(({ part }) => letterA.test(part.spoken) || isKindedA(part.spoken));
+  const groups: SaidPart[][] = [];
+  for (const [at, { part }] of parts.entries()) {
+    const previous = parts[at - 1]?.part;
+    const group = groups.at(-1);
+    if (
+      group !== undefined &&
+      previous !== undefined &&
+      joins[at - 1] !== undefined &&
+      inPoem(previous) &&
+      inPoem(part) &&
+      !standsApart(previous) &&
+      !colonEnd.test(previous.spoken) &&
+      !standsApart(part) &&
+      !closesSpeech(previous.spoken) &&
+      !opensSpeech.test(part.spoken) &&
+      !(lettered && endingA.test(previous.spoken))
+    ) {
+      group.push(part);
+    } else {
+      groups.push([part]);
+    }
+  }
+
+  return groups.flatMap(([first, ...rest]) =>
+    first === undefined
+      ? []
+      : [
+          rest.length === 0
+            ? first
+            : {
+                ...first,
+                spoken: [first, ...rest].map((each) => each.spoken).join("\n"),
+                text: [first, ...rest].map((each) => each.text).join(" "),
+              },
+        ],
+  );
+};
+
+/**
+ * A path in a choice: the choice (a Simple Choice, a Simple Associable Choice, a Gap Text or a
+ * Hottext), and the nearest interaction it is a choice of. An Inline Choice is no part of its own:
+ * its interaction's options are compared where its run is gathered ({@link optionsOf}).
+ */
+const choicePath = regex.as<string, { names: { choice: string; interaction: string } }>(
+  "^(?<choice>(?<interaction>.*/qti-[a-z-]+-interaction(?:\\[[0-9]+\\])?)/(?:.*/)?qti-(?:simple-choice|simple-associable-choice|gap-text|hottext)(?:\\[[0-9]+\\])?)(?:/.*)?$",
+  "u",
+);
+
+/**
+ * Anything in a script but a letter or a digit: the marks and the spaces a voice makes no sound
+ * for, so a mark ("well-known", "Pip's") and a space ("every day") never set apart two choices a
+ * voice says alike ("well known", "everyday").
+ */
+const unheard = regex("[^\\p{L}\\p{N}]+", "gu");
+
+/**
+ * Give what a voice makes heard of a part's spoken text: its script ({@link read}) in small
+ * letters, its letters and digits alone ({@link unheard}); none where `read` refuses it.
+ *
+ * @param text The spoken text.
+ * @returns What is heard.
+ */
+const heardOf = (text: string): string | undefined => {
+  const said = read(text);
+
+  return said.ok ? said.script.toLowerCase().replaceAll(unheard, "") : undefined;
+};
+
+/**
+ * Give the interactions two of whose said choices are written apart and heard alike ({@link
+ * heardOf}: "Pip's hat" and "Pips' hat", "Pip ran; Kit hid." and "Pip ran, Kit hid.", "well-known"
+ * and "well known"), differing only by a mark, a space or a capital, what the interaction tests.
+ * Said, such choices sound alike, a wrong one heard as the key; and a silence is only ever written
+ * ({@link silences}: QTI 3.0.1 reads all text by default), so such an interaction is refused, not
+ * silenced, until its choices are marked `data-qti-suppress-tts` (READ-ALOUD ruling (a)): choices
+ * so marked are no parts, and their interaction says its prompt alone. An Inline Choice
+ * Interaction's options, no parts of their own, are found alike so where its run is gathered,
+ * its marked options left out ({@link optionsOf}). Choices written alike
+ * ("Pip's hat", "Pip's hat") are one recording, and said.
+ *
+ * @param parts The document's parts, their spoken texts written.
+ * @returns The interactions' paths.
+ */
+const alikeChoices = (root: SourceElement, parts: readonly SaidPart[]): readonly string[] => {
+  const choices = new Map<string, { interaction: string; written: string[] }>();
+  for (const part of parts) {
+    const choice = choicePath.exec(part.path);
+    if (choice === null) {
+      continue;
+    }
+    const each = choices.get(choice.groups.choice) ?? {
+      interaction: choice.groups.interaction,
+      written: [],
+    };
+    each.written.push(part.spoken);
+    choices.set(choice.groups.choice, each);
+  }
+  const byInteraction = new Map<string, Compared[]>();
+  for (const [path, { interaction, written }] of choices) {
+    const element = chainTo(root, path)?.at(-1)?.[0];
+    const each = byInteraction.get(interaction) ?? [];
+    each.push({ source: element === undefined ? path : unspokenOf(element), spoken: written });
+    byInteraction.set(interaction, each);
+  }
+
+  return [...byInteraction].flatMap(([interaction, written]) =>
+    isHeardAlike(written) ? [interaction] : [],
+  );
+};
+
+/**
+ * A choice as two choices are compared: its parts' spoken texts, and what it shows beyond its words
+ * ({@link unspokenOf}).
+ */
+interface Compared {
+  readonly source: string;
+  readonly spoken: readonly string[];
+}
+
+/**
+ * The attributes a page's renderer draws what an element shows from, no word of the document
+ * writing it, each with what it draws: `src`, an image's picture (plate's own `img`), and
+ * `data-latex`, a formula's words (Alpha's renderer, the one attribute
+ * `#plate/alpha/speech-drawn.ts` refuses as words no reading holds). The one list of them: the
+ * choices' compare ({@link unspokenOf}) and the refusal of drawn words read it, and no other
+ * attribute (an `id`, a `class`, a `data-id`, a `data-testid`, a `data-mark`) draws anything.
+ */
+export const drawnFrom: ReadonlyMap<string, "picture" | "words"> = new Map([
+  ["src", "picture"],
+  ["data-latex", "words"],
+]);
+
+/**
+ * The attributes of a MathML element that change nothing a formula draws: an `id`, a `class` and a
+ * `style` a page's stylesheet keys on, its `display` (a block's or a line's place), and the
+ * `alttext` its words are said from, compared as words.
+ */
+const undrawnMath: ReadonlySet<string> = new Set(["id", "class", "style", "display", "alttext"]);
+
+/**
+ * Write a MathML element as a renderer draws it: its name, the attributes that draw
+ * ({@link undrawnMath} left out, and every namespace's declaration), and its children, an `mrow`'s
+ * children in its place (a row groups, and draws nothing of its own), white space between elements
+ * left out and each text trimmed.
+ *
+ * @param element The element.
+ * @returns It, written.
+ */
+const mathWritten = (element: SourceElement): string => {
+  const children = element.children
+    .map((child) =>
+      child.kind === "element"
+        ? mathWritten(child)
+        : child.kind === "text"
+          ? child.text.trim()
+          : "",
+    )
+    .join("");
+  if (element.local === "mrow") {
+    return children;
+  }
+
+  const attributes = element.attributes
+    .filter((attribute) => attribute.namespace === "" && !undrawnMath.has(attribute.local))
+    .map((attribute) => ` ${attribute.local}=${JSON.stringify(attribute.value)}`)
+    .join("");
+
+  return `<${element.local}${attributes}>${children}</${element.local}>`;
+};
+
+/**
+ * Whether an element shows words: text of its own, or in an element it holds.
+ *
+ * @param element The element.
+ * @returns Whether it does.
+ */
+const showsWords = (element: SourceElement): boolean =>
+  element.children.some((child) =>
+    child.kind === "text"
+      ? child.text.trim() !== ""
+      : child.kind === "element" && (isFormula(child) || showsWords(child)),
+  );
+
+/**
+ * Give what a choice shows beyond the words its parts say, what a renderer draws and no word
+ * writes, as it draws it: a MathML formula ({@link mathWritten}), and, of an element that shows no
+ * words, the attributes it is drawn from ({@link drawnFrom}: an image's `src`, a `data-latex`),
+ * exactly. Nothing else: an element that shows words adds nothing of its own, its words said by its
+ * parts, and any other attribute draws nothing ("Pip's hat" and "<em>Pips'</em> hat", or
+ * `<span id="w1">` and `<span id="w2">` around them, or one picture with a `data-testid` and one
+ * without, are heard alike). Two choices that show different maths ("5/8" and "3/8" drawn from a
+ * `data-latex`, a formula with no `alttext`) or different pictures are never heard alike by their
+ * words around it ("of the loaf"), blank where the maths stands; one formula a block and one in its
+ * line, or one grouped by a row and one not, are the same maths.
+ *
+ * @param element The choice, or an element in it.
+ * @returns What it shows beyond its words.
+ */
+const unspokenOf = (element: SourceElement): string =>
+  element.children
+    .map((child) => {
+      if (child.kind !== "element") {
+        return "";
+      }
+      if (child.namespace === mathmlNamespace) {
+        return mathWritten(child);
+      }
+      const drawn = showsWords(child)
+        ? ""
+        : child.attributes
+            .filter((attribute) => attribute.namespace === "" && drawnFrom.has(attribute.local))
+            .map((attribute) => `<${attribute.local}=${JSON.stringify(attribute.value)}>`)
+            .join("");
+
+      return `${drawn}${unspokenOf(child)}`;
+    })
+    .join("");
+
+/**
+ * Tell whether two of an interaction's choices are written apart and heard alike: their parts'
+ * spoken texts heard alike ({@link heardOf}) and what they show beyond their words the same ({@link
+ * unspokenOf}), the words in small letters, their letters and digits alone, and what they show
+ * exactly; a choice `read` refuses
+ * compares with none. Any two so alike refuse the interaction whole, every choice of it, as
+ * READ-ALOUD rules: a voice that cannot tell two choices apart cannot say the set, and content
+ * silences the set whole.
+ *
+ * @param choices The choices.
+ * @returns Whether two are.
+ */
+const isHeardAlike = (choices: readonly Compared[]): boolean => {
+  const writings = new Map<string, Set<string>>();
+  for (const { source, spoken } of choices) {
+    const heard = spoken.map(heardOf);
+    if (heard.every((each) => each !== undefined)) {
+      const sound = `${heard.join("\n")}\u0000${source}`;
+      writings.set(sound, (writings.get(sound) ?? new Set()).add(spoken.join("\n")));
+    }
+  }
+
+  return [...writings.values()].some((written) => written.size > 1);
+};
 
 /**
  * The word that makes a document about ratios ("Which ratio compares …", "the ratios").
@@ -3065,9 +4077,11 @@ const ratiosWritten = (ratios: boolean, text: string): string => {
  * item's, a stimulus's and a test's alike: the parts of its body, its modal feedback, its stimulus
  * body, and its own and its parts' rubric blocks for the candidate. Each part's spoken text writes
  * a paragraph's number a part of running text opens with, or a sentence of it opens with, as a
- * list's where the document numbers a neighbouring paragraph too ({@link paragraphsWritten}), a
- * poem's line number before a line that runs on as a list's ({@link linesWritten}), and a pair
- * written as a clock's as a ratio's where its place makes it one ({@link ratiosWritten}).
+ * list's where the document numbers a neighbouring paragraph too ({@link paragraphsWritten}),
+ * drops a poem's line number a line opens with ({@link unnumbered}), and writes a pair written as a
+ * clock's as a ratio's where its place makes it one ({@link ratiosWritten}); a numbered poem's
+ * sentence is one part, its lines joined by line breaks ({@link verseJoined}); and an interaction
+ * whose choices a voice would say alike is a finding ({@link alikeChoices}).
  *
  * @param document The document's source.
  * @returns Its said parts and findings.
@@ -3086,18 +4100,31 @@ export const saidOf = (document: SourceDocument): Said => {
     gatherRoots(root, stepName(root), langOf(root), gathered);
   }
 
-  const numbers = paragraphNumbersOf(gathered.parts);
-  const lines = lineNumbersOf(gathered.parts);
+  const counted = paragraphNumbersOf(gathered.parts);
+  const verse = verseNumbersOf(gathered.parts, counted, lineNumbersOf(gathered.parts));
+  const numbers = verse.size === 0 && isStepped(counted) ? new Set<number>() : counted;
   const ratios = isRatioDocument(gathered.parts);
+  const written = gathered.parts.map((part) => paragraphsWritten(part, numbers));
+  const spokens = gathered.parts.map((part, at) =>
+    unnumbered(part, verse, written[at] ?? part.text),
+  );
+  const parts = verseJoined(
+    root,
+    gathered.parts.map((part, at) => {
+      const taken = spokens[at] === written[at] ? null : numberedLine.exec(written[at] ?? "");
+
+      return {
+        number: taken === null ? undefined : Number(taken.groups.number),
+        part: { ...part, spoken: ratiosWritten(ratios, spokens[at] ?? part.text) },
+      };
+    }),
+  );
 
   return {
-    findings: gathered.findings,
-    parts: gathered.parts.map((part, at) => ({
-      ...part,
-      spoken: ratiosWritten(
-        ratios,
-        linesWritten(isRunOnLine(gathered.parts, at), lines, paragraphsWritten(part, numbers)),
-      ),
-    })),
+    findings: [
+      ...gathered.findings,
+      ...alikeChoices(root, parts).map((path) => ({ kind: "alike" as const, path })),
+    ],
+    parts,
   };
 };

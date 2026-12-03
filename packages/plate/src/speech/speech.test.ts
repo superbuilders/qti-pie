@@ -28,7 +28,9 @@ import vectors from "#plate/speech/key.vectors.json" with { type: "json" };
 import { manifestRefusals, qcOf } from "#plate/speech/qc.ts";
 import type { Refusal } from "#plate/speech/qc.ts";
 import { read } from "#plate/speech/read.ts";
-import { isPlaceholder, saidOf } from "#plate/speech/said.ts";
+import { isPlaceholder, saidOf, verseJoined } from "#plate/speech/said.ts";
+import { poem as poemOf } from "#plate/test/counted.ts";
+import { blockGrowth, blockGrowthLimit } from "#plate/test/growth.ts";
 import { saidSentences, speechRefusals, voiced } from "#plate/speech/voiced.ts";
 
 /**
@@ -837,22 +839,68 @@ describe("saidOf", () => {
       }),
   );
 
-  it.effect("speaks a poem's line numbers, every fifth, as a list's", () =>
-    Effect.gen(function* poem() {
-      const lines = Array.from({ length: 30 }, (_, k) => 5 * (k + 1));
-      const source = yield* sourceOf(
-        itemOf(lines.map((n) => `<p>${String(n)} I sang on.</p>`).join(""), english, ""),
-      );
+  it.effect(
+    "speaks a paragraph's number written against a word no candidate names, an abbreviation or a short word, as a list's only beside its document's paragraph numbers",
+    () =>
+      Effect.gen(function* loose() {
+        const spoken = (texts: readonly string[]) =>
+          Effect.map(
+            sourceOf(itemOf(texts.map((text) => `<p>${text}</p>`).join(""), english, "")),
+            (source) => saidOf(source).parts.map((part) => part.spoken),
+          );
 
-      assert.deepStrictEqual(
-        saidOf(source).parts.map((part) => part.spoken),
-        lines.map((n) => `${String(n)}. I sang on.`),
-      );
-    }),
+        assert.deepStrictEqual(
+          [
+            yield* spoken([
+              "1Mr. Pell drove west.",
+              "2Then the road ran on.",
+              "3Kit slept.",
+              "4We stopped at noon.",
+              "5Jo woke.",
+            ]),
+            yield* spoken(["1Mr. Pell ran.", "2Mr. Fox sat.", "3Mrs. Lu hid."]),
+            yield* spoken(["1Mr. Pell ran."]),
+          ],
+          [
+            [
+              "1. Mr. Pell drove west.",
+              "2. Then the road ran on.",
+              "3. Kit slept.",
+              "4. We stopped at noon.",
+              "5. Jo woke.",
+            ],
+            ["1Mr. Pell ran.", "2Mr. Fox sat.", "3Mrs. Lu hid."],
+            ["1Mr. Pell ran."],
+          ],
+        );
+      }),
   );
 
   it.effect(
-    "speaks a run-on verse line's number as a list's, a number after a line that ends its sentence or in a list whose capitals stand a space from their counts as a count, and keeps a verse line that ends in the article \"a\" refused, as main does",
+    "keeps a poem's line numbers, every fifth, unsaid where a numbered line runs on, and leaves counts every fifth paragraph opens with to read, which refuses them",
+    () =>
+      Effect.gen(function* poem() {
+        const lines = Array.from({ length: 12 }, (_, k) => 5 * (k + 1));
+        const spoken = (body: string) =>
+          Effect.map(sourceOf(itemOf(body, english, "")), (source) =>
+            saidOf(source).parts.map((part) => part.spoken),
+          );
+
+        assert.deepStrictEqual(
+          [
+            yield* spoken(lines.map((n) => `<p>and on</p><p>${String(n)} I sang on,</p>`).join("")),
+            yield* spoken(lines.map((n) => `<p>${String(n)} Boys ran.</p>`).join("")),
+          ],
+          [
+            lines.flatMap(() => ["and on", "I sang on,"]),
+            lines.map((n) => `${String(n)} Boys ran.`),
+          ],
+        );
+      }),
+  );
+
+  it.effect(
+    'joins a verse sentence\'s lines into one part, its line breaks kept and its line numbers unsaid, a line that ends in the article "a" running on, and refuses a count before a capital after a line that ends its sentence or in a list whose capitals stand a space from their counts',
     () =>
       Effect.gen(function* verse() {
         const line = (text: string): string =>
@@ -888,20 +936,20 @@ describe("saidOf", () => {
           line("bird in flight."),
           '<p><span class="line-number" data-qti-suppress-tts="computer-read-aloud">20</span>We see a</p>',
           "<p>cool pond.</p>",
+          line("We hum."),
+          line("We nap."),
+          line("We wake."),
+          '<p><span class="line-number" data-qti-suppress-tts="computer-read-aloud">25</span>We go.</p>',
         ].join("");
 
         assert.deepStrictEqual(yield* spoken(stanza), [
-          "Five. The path bends.",
-          "refused a",
-          "Tall.",
-          "Ten. Hill and rest.",
-          "refused a",
-          "Song we know.",
-          "Fifteen. And go home.",
-          "refused a",
-          "Bird in flight.",
-          "refused a",
-          "Cool pond.",
+          "The path bends,\nWe climb a\ntall\nhill and rest,\nThen we sing a\nsong we know\nand go home.",
+          "We draw a\nbird in flight.",
+          "We see a\ncool pond.",
+          "We hum.",
+          "We nap.",
+          "We wake.",
+          "We go.",
         ]);
         assert.deepStrictEqual(
           yield* spoken(
@@ -911,7 +959,7 @@ describe("saidOf", () => {
               line("15 Students biked."),
             ].join(""),
           ),
-          ["Five. Students ran.", "Ten students walked.", "Fifteen. Students biked."],
+          ["refused 5", "Ten students walked.", "refused 15"],
         );
         const bare = ["5 Students ran", "10 &#160;students walked", "15 Students biked"];
         const lists = [
@@ -922,11 +970,396 @@ describe("saidOf", () => {
         ];
         assert.deepStrictEqual(
           yield* Effect.forEach(lists, (list) => spoken(list.join(""))),
-          lists.map(() => [
-            "Five. Students ran.",
-            "Ten students walked.",
-            "Fifteen. Students biked.",
-          ]),
+          lists.map(() => ["refused 5", "Ten students walked.", "refused 15"]),
+        );
+      }),
+  );
+
+  it.effect(
+    "joins a numbered poem of 8,000 lines into one part, its blocks growing linearly with its lines",
+    () =>
+      Effect.gen(function* joinsLinearly() {
+        const fewer = 1000;
+        const { parts, root } = poemOf(fewer);
+        assert.deepStrictEqual(
+          verseJoined(
+            root,
+            parts.map((part) => ({ number: undefined, part })),
+          ).length,
+          1,
+        );
+
+        const growth = yield* blockGrowth("verse", fewer);
+        assert.isBelow(
+          growth,
+          blockGrowthLimit,
+          `8 times the lines ran ${growth.toFixed(1)} times the blocks`,
+        );
+      }),
+  );
+
+  it.effect(
+    "joins lines only inside a numbered poem's region: never prose, numbered paragraphs, a title, a credit, a form, a list, a line a number opens, a line ending at a colon, a speaker's change, or a lone \"a\" before a word the article never precedes",
+    () =>
+      Effect.gen(function* verse() {
+        const heard = (body: string) =>
+          Effect.map(
+            Effect.orDie(
+              readSource(
+                "stimulus.xml",
+                utf8.encode(
+                  '<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="s" title="S" xml:lang="en-US">' +
+                    `<qti-stimulus-body>${body}</qti-stimulus-body></qti-assessment-stimulus>`,
+                ),
+              ),
+            ),
+            (passage) =>
+              saidOf(passage).parts.map((part) => {
+                const reading = read(part.spoken);
+
+                return reading.ok ? reading.script : `refused ${reading.character}`;
+              }),
+          );
+        const silent = (n: number): string =>
+          `<span data-qti-suppress-tts="computer-read-aloud">${String(n)}</span>`;
+        const paragraphs = (lines: readonly string[]): string =>
+          lines.map((line) => `<p>${line}</p>`).join("");
+        const numbered = (before: readonly string[], lines: readonly string[]): string =>
+          paragraphs([
+            ...before,
+            `${silent(5)}Rain on the`,
+            ...lines,
+            "",
+            `${silent(10)}The end.`,
+          ]).replaceAll("<p></p>", "<p><br/></p>");
+        const prose = [
+          ["The Kite", "by Pat Moe", "It was a windy day."],
+          ["Jo ran down the hill", "and waited."],
+          ["Name", "Date", "read the lines below."],
+          ["Tools", "3 nails", "1 board", "Steps", "nail the board."],
+          ["Bun has a", "that says its name."],
+          ["“Where is the bus,” asked Jo", "“by the gate,” said Lu."],
+          [1, 2, 3, 4].map(
+            (n) =>
+              `${silent(n)}${["A Day at the Lake", "We went to the lake.", "Dad said we could swim", "Then a storm came."][n - 1] ?? ""}`,
+          ),
+        ];
+
+        assert.deepStrictEqual(
+          [
+            ...(yield* Effect.forEach(prose, (lines) => heard(paragraphs(lines)))),
+            yield* heard(numbered([], ["roof we hear a", "low, low drum."])),
+            yield* heard(
+              numbered(["Adapted from a tale by Pat Moe", "Name:"], ["roof we hear", "it drum."]),
+            ),
+            yield* heard(numbered([], ["roof", "by Pat Moe", "we sing."])),
+            yield* heard(numbered([], ["roof", "3 drops", "fall down."])),
+            yield* heard(numbered([], ["roof, we sing:", "a song."])),
+            yield* heard(numbered([], ["roof,” said Jo", "and we sang."])),
+            yield* heard(numbered([], ["roof, said Jo,", "“and we sang.”"])),
+            yield* heard(numbered([], ["roof, the long a", "sounds in rain."])),
+            yield* heard(numbered([], ["tin drum has a", "that says its name."])),
+          ],
+          [
+            ["The Kite.", "By Pat Moe.", "It was a windy day."],
+            ["Jo ran down the hill.", "And waited."],
+            ["Name.", "Date.", "Read the lines below."],
+            ["Tools.", "Three nails.", "One board.", "Steps.", "Nail the board."],
+            ["refused a", "That says its name."],
+            ["Where is the bus, asked Jo.", "By the gate, said Lu."],
+            [
+              "A Day at the Lake.",
+              "We went to the lake.",
+              "Dad said we could swim.",
+              "Then a storm came.",
+            ],
+            ["Rain on the\nroof we hear a\nlow, low drum.", "The end."],
+            [
+              "Adapted from a tale by Pat Moe.",
+              "Name.",
+              "Rain on the\nroof we hear\nit drum.",
+              "The end.",
+            ],
+            ["Rain on the\nroof.", "By Pat Moe.", "We sing.", "The end."],
+            ["Rain on the\nroof.", "Three drops.", "Fall down.", "The end."],
+            ["Rain on the\nroof, we sing.", "A song.", "The end."],
+            ["Rain on the\nroof, said Jo.", "And we sang.", "The end."],
+            ["Rain on the\nroof, said Jo.", "And we sang.", "The end."],
+            ["refused a", "Sounds in rain.", "The end."],
+            ["refused a", "The end."],
+          ],
+        );
+      }),
+  );
+
+  it.effect(
+    "ends a numbered poem's joins at the paragraph holding its last numbered line, whatever follows an unstopped last line, a spacer or a stanza's break after it too",
+    () =>
+      Effect.gen(function* region() {
+        const heard = (body: string) =>
+          Effect.map(
+            Effect.orDie(
+              readSource(
+                "stimulus.xml",
+                utf8.encode(
+                  '<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="s" title="S" xml:lang="en-US">' +
+                    `<qti-stimulus-body>${body}</qti-stimulus-body></qti-assessment-stimulus>`,
+                ),
+              ),
+            ),
+            (passage) =>
+              saidOf(passage).parts.map((part) => {
+                const reading = read(part.spoken);
+
+                return reading.ok ? reading.script : `refused ${reading.character}`;
+              }),
+          );
+        const silent = (n: number): string =>
+          `<span data-qti-suppress-tts="computer-read-aloud">${String(n)}</span>`;
+        const lines = [
+          "the moon climbs high",
+          "the frogs all hum",
+          "the reeds bend low",
+          "the owls look down",
+          "the pond lies still",
+          "the mice creep out",
+          "the barn sleeps dark",
+          "the stars blink slow",
+          "the night runs on",
+          "and off we drift",
+        ];
+        const poem = lines
+          .map((line, at) => `<p>${(at + 1) % 5 === 0 ? silent(at + 1) : ""}${line}</p>`)
+          .join("");
+        const stanzas = `<p>${lines
+          .slice(0, 5)
+          .map((line, at) => `${at === 4 ? silent(5) : ""}${line}`)
+          .join("<br/>")}</p><p><br/></p><p>${lines
+          .slice(5)
+          .map((line, at) => `${at === 4 ? silent(10) : ""}${line}`)
+          .join("<br/>")}</p>`;
+        const after = [
+          "from Songs for Us by Lu Ray",
+          "Copyright © 1987 by Lu Ray. Used by permission.",
+          "Reprinted with permission of the author.",
+          "Look at the lines. Then answer each question.",
+        ];
+        const opened = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+        const joined = opened(`${lines.join("\n")}.`);
+        const stanzaJoined = opened(`${lines.slice(0, 5).join(" ")}\n${lines.slice(5).join(" ")}.`);
+
+        assert.deepStrictEqual(
+          [
+            ...(yield* Effect.forEach(after, (follower) => heard(`${poem}<p>${follower}</p>`))),
+            yield* heard(`${stanzas}<p>${after[0] ?? ""}</p>`),
+            yield* heard(`${poem}<p>till dawn</p><p><br/></p><p>${after[0] ?? ""}</p>`),
+            yield* heard(`${poem}<p>till dawn</p><p>${after[0] ?? ""}</p>`),
+            yield* heard(`${poem}<p>${after[0] ?? ""}</p><p>&#160;</p><p>Look at the lines.</p>`),
+            yield* heard(`${poem}<p>${after[0] ?? ""}</p><p><br/></p>`),
+            yield* heard(
+              `${poem}<p>Look at the lines and answer</p><p>each question below</p><p>&#160;</p>`,
+            ),
+          ],
+          [
+            [joined, "From Songs for Us by Lu Ray."],
+            [joined, "Copyright nineteen eighty-seven by Lu Ray. Used by permission."],
+            [joined, "Reprinted with permission of the author."],
+            [joined, "Look at the lines. Then answer each question."],
+            [stanzaJoined, "From Songs for Us by Lu Ray."],
+            [joined, "Till dawn.", "From Songs for Us by Lu Ray."],
+            [joined, "Till dawn.", "From Songs for Us by Lu Ray."],
+            [joined, "From Songs for Us by Lu Ray.", "Look at the lines."],
+            [joined, "From Songs for Us by Lu Ray."],
+            [joined, "Look at the lines and answer.", "Each question below."],
+          ],
+        );
+
+        const hums = Array.from({ length: 22 }, (_, at) => (at === 0 ? "we hum" : "and hum"));
+        assert.deepStrictEqual(
+          yield* heard(
+            hums
+              .map((line, at) => `<p>${(at + 1) % 10 === 0 ? silent(at + 1) : ""}${line}</p>`)
+              .join(""),
+          ),
+          [opened(`${hums.slice(0, 20).join("\n")}.`), "And hum.", "And hum."],
+        );
+      }),
+  );
+
+  it.effect(
+    "refuses an interaction two of whose choices are written apart but heard alike, a mark or a space apart, until they are marked silent, and keeps every said choice",
+    () =>
+      Effect.gen(function* choices() {
+        const interaction = (
+          written: readonly (readonly [string, string])[],
+          silence: string,
+        ): string =>
+          `<qti-choice-interaction response-identifier="RESPONSE" max-choices="1">${written
+            .map(
+              ([id, text]) =>
+                `<qti-simple-choice identifier="${id}"${silence}>${text}</qti-simple-choice>`,
+            )
+            .join("")}</qti-choice-interaction>`;
+        const mathml = (content: string, display: string): string =>
+          `<math xmlns="http://www.w3.org/1998/Math/MathML"${display}>${content}</math>`;
+        const said = (body: string) =>
+          Effect.map(sourceOf(itemOf(body, english, "")), (source) => {
+            const { findings, parts } = saidOf(source);
+
+            return [
+              findings.filter((finding) => finding.kind === "alike").length,
+              parts.map((part) => part.text),
+            ] as const;
+          });
+
+        assert.deepStrictEqual(
+          [
+            yield* said(
+              `<p>Pick one.</p>${interaction(
+                [
+                  ["A", "Pip's hat"],
+                  ["B", "Pips' hat"],
+                ],
+                "",
+              )}${interaction(
+                [
+                  ["C", "The cat"],
+                  ["D", "The dog"],
+                  ["E", "The dog"],
+                ],
+                "",
+              )}`,
+            ),
+            yield* said(
+              interaction(
+                [
+                  ["A", "A well-known man"],
+                  ["B", "A well known man"],
+                ],
+                "",
+              ),
+            ),
+            yield* said(
+              interaction(
+                [
+                  ["A", "We read every day."],
+                  ["B", "We read everyday."],
+                ],
+                "",
+              ),
+            ),
+            yield* said(
+              `<p>Pip lost <qti-inline-choice-interaction response-identifier="RESPONSE"><qti-inline-choice identifier="A">its</qti-inline-choice><qti-inline-choice identifier="B">it's</qti-inline-choice></qti-inline-choice-interaction> hat.</p>`,
+            ),
+            yield* said(
+              `<p>Pip lost <qti-inline-choice-interaction response-identifier="RESPONSE"><qti-inline-choice identifier="A" data-qti-suppress-tts="computer-read-aloud">its</qti-inline-choice><qti-inline-choice identifier="B" data-qti-suppress-tts="computer-read-aloud">it's</qti-inline-choice></qti-inline-choice-interaction> hat.</p>`,
+            ),
+            yield* said(
+              interaction(
+                [
+                  ["A", "Pip ran; Kit hid."],
+                  ["B", "Pip ran, Kit hid."],
+                ],
+                ' data-qti-suppress-tts="computer-read-aloud"',
+              ),
+            ),
+            yield* said(
+              `<qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-simple-choice identifier="A">Pip ran; Kit hid.</qti-simple-choice><qti-simple-choice identifier="B" data-qti-suppress-tts="computer-read-aloud">Pip ran, Kit hid.</qti-simple-choice></qti-choice-interaction>`,
+            ),
+            ...(yield* Effect.forEach(
+              [
+                [String.raw`\frac{5}{8}`, String.raw`\frac{3}{8}`, "of the loaf", "of the loaf."],
+                [String.raw`\frac{5}{8}`, String.raw`\frac{5}{8}`, "of the loaf", "of the loaf."],
+              ],
+              ([one, other, before, after]) =>
+                said(
+                  interaction(
+                    [
+                      ["A", `<span data-latex="${one ?? ""}"></span> ${before ?? ""}`],
+                      ["B", `<span data-latex="${other ?? ""}"></span> ${after ?? ""}`],
+                    ],
+                    "",
+                  ),
+                ),
+            )),
+            ...(yield* Effect.forEach(
+              [
+                ["Pip's hat", "<em>Pips'</em> hat"],
+                ["It's mine.", "<strong>Its</strong> mine."],
+                ['<span class="u">Pip\'s</span> hat', '<span class="u">Pips\'</span> hat'],
+                ["Let's eat<span>,</span> Kit.", "Lets eat Kit."],
+                ['<span id="w1">Pip\'s</span> hat', '<span id="w2">Pips\'</span> hat'],
+                ['<span class="a">Pip\'s</span> hat', '<span class="b">Pips\'</span> hat'],
+                ['<span data-mark="1">Pip\'s</span> hat', '<span data-mark="2">Pips\'</span> hat'],
+                ['<span data-mark="1"></span>Pip\'s hat', '<span data-mark="2"></span>Pips\' hat'],
+                [
+                  '<img src="kite.png" alt="a blue kite" data-testid="k1" data-id="1"/>',
+                  '<img src="kite.png" alt="a blue kite." data-testid="k2"/>',
+                ],
+                [
+                  `${mathml('<mfrac id="f1"><mn>5</mn><mn>8</mn></mfrac>', "")} of the loaf`,
+                  `${mathml('<mrow class="m"> <mfrac style="color: red"> <mn>5</mn> <mn>8</mn> </mfrac> </mrow>', ' display="block"')} of the loaf.`,
+                ],
+                [
+                  '<img src="kite.png" alt="a blue kite"/>',
+                  '<img src="kite.png" alt="a blue kite."/>',
+                ],
+                [
+                  '<img src="kite.png" alt="a blue kite"/>',
+                  '<img src="kites.png" alt="a blue kite."/>',
+                ],
+              ],
+              ([one, other]) =>
+                said(
+                  interaction(
+                    [
+                      ["A", one ?? ""],
+                      ["B", other ?? ""],
+                    ],
+                    "",
+                  ),
+                ),
+            )),
+            yield* said(
+              interaction(
+                [
+                  [
+                    "A",
+                    '<math xmlns="http://www.w3.org/1998/Math/MathML"><mfrac><mn>5</mn><mn>8</mn></mfrac></math> of the loaf',
+                  ],
+                  [
+                    "B",
+                    '<math xmlns="http://www.w3.org/1998/Math/MathML"><mfrac><mn>3</mn><mn>8</mn></mfrac></math> of the loaf.',
+                  ],
+                ],
+                "",
+              ),
+            ),
+          ],
+          [
+            [1, ["Pick one.", "Pip's hat", "Pips' hat", "The cat", "The dog", "The dog"]],
+            [1, ["A well-known man", "A well known man"]],
+            [1, ["We read every day.", "We read everyday."]],
+            [1, ["Pip lost __, its, it's hat."]],
+            [0, ["Pip lost __ hat."]],
+            [0, []],
+            [0, ["Pip ran; Kit hid."]],
+            [0, ["of the loaf", "of the loaf."]],
+            [1, ["of the loaf", "of the loaf."]],
+            [1, ["Pip's hat", "Pips' hat"]],
+            [1, ["It's mine.", "Its mine."]],
+            [1, ["Pip's hat", "Pips' hat"]],
+            [1, ["Let's eat, Kit.", "Lets eat Kit."]],
+            [1, ["Pip's hat", "Pips' hat"]],
+            [1, ["Pip's hat", "Pips' hat"]],
+            [1, ["Pip's hat", "Pips' hat"]],
+            [1, ["Pip's hat", "Pips' hat"]],
+            [1, ["a blue kite", "a blue kite."]],
+            [1, ["of the loaf", "of the loaf."]],
+            [1, ["a blue kite", "a blue kite."]],
+            [0, ["a blue kite", "a blue kite."]],
+            [0, ["of the loaf", "of the loaf."]],
+          ],
         );
       }),
   );

@@ -2,22 +2,19 @@
  * Alpha's drawn words: the read-aloud QC refusal of content whose visible words a renderer draws
  * from an attribute, so no text of the document holds them and the said sentence would have a hole
  * where they stand ("A bus travels miles in minutes." where the page shows "25 miles in 30
- * minutes"). Alpha's form is `data-latex`: an element whose LaTeX AlphaTest's renderer draws,
- * which no QTI 3.0.1 reader shows. Core knows no renderer's attributes (the `alpha/` boundary), so
- * this check lives here and a host runs it beside core's `qcOf` (`#plate/speech/qc.ts`): content
- * says such words in canonical QTI, MathML with its `alttext` (MathML 3 section 2.2.1) or text.
+ * minutes"). Alpha's form is `data-latex`: an element whose LaTeX AlphaTest's renderer draws, which
+ * no QTI 3.0.1 reader shows. The attributes a renderer draws from are one list, core's (`drawnFrom`
+ * in `#plate/speech/said.ts`, which compares choices by what they draw); the refusal of such words
+ * is Alpha's (the `alpha/` boundary), so this check lives here and a host runs it beside core's
+ * `qcOf` (`#plate/speech/qc.ts`): content says such words in canonical QTI, MathML with its
+ * `alttext` (MathML 3 section 2.2.1) or text.
  *
  * @module
  */
 import type { SourceDocument, SourceElement } from "#plate/document/source.ts";
 import { walk } from "#plate/document/source.ts";
 import type { Refusal } from "#plate/speech/qc.ts";
-import { silences } from "#plate/speech/said.ts";
-
-/**
- * The attributes a renderer of Alpha's draws an element's words from.
- */
-const drawnFrom: readonly string[] = ["data-latex"];
+import { drawnFrom, silences } from "#plate/speech/said.ts";
 
 /**
  * The roots of what a document shows, whose content is said.
@@ -36,7 +33,7 @@ const shownRoots: ReadonlySet<string> = new Set([
  */
 const drawnAttribute = (element: SourceElement): string | undefined =>
   element.attributes.find(
-    (attribute) => attribute.namespace === "" && drawnFrom.includes(attribute.local),
+    (attribute) => attribute.namespace === "" && drawnFrom.get(attribute.local) === "words",
   )?.local;
 
 /**

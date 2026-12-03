@@ -12,7 +12,9 @@
 import { Schema } from "effect";
 import type { SourceDocument, SourceElement } from "#plate/document/source.ts";
 import type { UnsupportedFeature } from "#plate/model/item.ts";
-import { attr, declaration, el, item, paragraph } from "#plate/test/source.ts";
+import { verseJoined } from "#plate/speech/said.ts";
+import type { SaidPart } from "#plate/speech/said.ts";
+import { attr, declaration, el, item, paragraph, text } from "#plate/test/source.ts";
 import { tables } from "#plate/validate/tables.ts";
 import { checkAdmitted, unsupportedFeatures } from "#plate/validate/verdict.ts";
 
@@ -135,9 +137,53 @@ const building =
   };
 
 /**
+ * The step a poem numbers its lines by, every fifth.
+ */
+const LINE_STEP_OF_POEM = 5;
+
+/**
+ * A numbered poem of `count` lines in one stimulus body, every fifth line's number written silent,
+ * every line running on into the next, and its parts as `saidOf` gives them: one sentence the verse
+ * join (`verseJoined`, `#plate/speech/said.ts`) makes one part.
+ *
+ * @param count How many lines the poem holds.
+ * @returns The poem's root and its lines' parts.
+ */
+export const poem = (
+  count: number,
+): { readonly root: SourceElement; readonly parts: readonly SaidPart[] } => {
+  const body = "qti-assessment-stimulus/qti-stimulus-body";
+  const number = (n: number) =>
+    el("span", [attr("data-qti-suppress-tts", "computer-read-aloud")], [text(String(n))]);
+  const lines = Array.from({ length: count }, (_, index) =>
+    el(
+      "p",
+      [],
+      index % LINE_STEP_OF_POEM === LINE_STEP_OF_POEM - 1
+        ? [number(index + 1), text(index === 0 ? "we walk on" : "and on")]
+        : [text(index === 0 ? "we walk on" : "and on")],
+    ),
+  );
+
+  return {
+    parts: lines.map((_, index) => ({
+      end: 1,
+      host: `${body}/p[${String(index + 1)}]`,
+      identifier: undefined,
+      lang: "en",
+      path: `${body}/p[${String(index + 1)}]`,
+      run: 0,
+      spoken: index === 0 ? "we walk on" : "and on",
+      text: index === 0 ? "we walk on" : "and on",
+    })),
+    root: el("qti-assessment-stimulus", [], [el("qti-stimulus-body", [], lines)]),
+  };
+};
+
+/**
  * The subjects' names, the literals {@link CountingSchema} reads.
  */
-const subjectNames = ["binds", "quadraticBinding", "quadraticDedupe", "records"] as const;
+const subjectNames = ["binds", "quadraticBinding", "quadraticDedupe", "records", "verse"] as const;
 
 /**
  * The name of a subject.
@@ -165,6 +211,16 @@ export const subjects = {
     };
   },
   records: (count: number) => building(templated(count)),
+  verse: (count: number) => {
+    const { parts, root } = poem(count);
+
+    return () => {
+      verseJoined(
+        root,
+        parts.map((part) => ({ number: undefined, part })),
+      );
+    };
+  },
 } as const satisfies { readonly [Name in SubjectName]: (count: number) => () => void };
 
 /**
