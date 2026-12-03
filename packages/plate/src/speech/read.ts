@@ -27,13 +27,13 @@
  *   approaches three"; "If p → q" stays "to"), and so after a letter or an argument anywhere in a
  *   sentence holding one ("As t → 3, g(t) → ∞"); after "maps" or "sends" in its clause an arrow is
  *   that map's "to" ("The rule maps w → 2w"); an arrow after any other group before infinity, and
- *   "lim" itself, are refused, as is an arrow anywhere else ("Next →", "5 → ∞"); a comparison after
- *   an expression holding a letter says its clause's "is" once where the comparison ends the clause
- *   ("The domain is w ≥ 7." "The domain is W greater than or equal to seven"), its own after
- *   "inequality" and after "of" only in "solution set of" or "solutions of" ("the inequality 2k + 6
- *   ≤ 9"); `≅` "is congruent to" between figures, a numbered angle among them ("∠4 ≅ ∠9"),
- *   congruences joined by "and" each with its verb; `∥` "is parallel to" between two lines' names
- *   ("r ∥ s", "JK ∥ LM"), refused beside anything else.
+ *   "lim" outside a limit's grammar (`#plate/speech/formula.ts`), are refused, as is an arrow
+ *   anywhere else ("Next →", "5 → ∞"); a comparison after an expression holding a letter says its
+ *   clause's "is" once where the comparison ends the clause ("The domain is w ≥ 7." "The domain is
+ *   W greater than or equal to seven"), its own after "inequality" and after "of" only in "solution
+ *   set of" or "solutions of" ("the inequality 2k + 6 ≤ 9"); `≅` "is congruent to" between figures,
+ *   a numbered angle among them ("∠4 ≅ ∠9"), congruences joined by "and" each with its verb; `∥`
+ *   "is parallel to" between two lines' names ("r ∥ s", "JK ∥ LM"), refused beside anything else.
  * - **Geometry's names**: an angle's sign unsaid after the noun "angle" ("the angle ∠F G H" "the
  *   angle F G H"); a capital delta before a capital alone, no sign or number after it, a triangle
  *   where its sentence carries one such name to another ("Which rotation takes ΔS to ΔT?" "…
@@ -124,6 +124,14 @@
  */
 import { regex } from "arkregex";
 
+import {
+  drawnBreakOf,
+  type Formula,
+  formulasOf,
+  type Reader,
+  unreadFormulaAt,
+} from "#plate/speech/formula.ts";
+
 /**
  * The brand only {@link read} gives a script.
  */
@@ -213,6 +221,7 @@ interface Pieces {
     readonly cents: string | undefined;
   };
   readonly file: { readonly kind: "file"; readonly stem: string; readonly extension: string };
+  readonly formula: { readonly kind: "formula"; readonly formula: Formula };
   readonly exponent: {
     readonly kind: "exponent";
     readonly text: string;
@@ -434,7 +443,7 @@ interface Place {
  * many groups is too deep to instantiate.
  */
 const PIECE = regex.as<string, { names: PieceNames }>(
-  "(?<phone>(?<![0-9A-Za-z\\-−+×÷=*/<>.,])(?:(?:1-)?[2-9][0-9]{2}-|\\([2-9][0-9]{2}\\) )[2-9][0-9]{2}-[0-9]{4}(?![0-9A-Za-z%\\-]))|(?<time>[0-9]{1,2}:[0-9]{2})(?![0-9])|(?<ordinal>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:[sS][tT]|[nN][dD]|[rR][dD]|[tT][hH]))(?![A-Za-z])|(?<decade>[0-9]+s)(?![A-Za-z'’])|(?<coefficient>[0-9]+(?![ap]m(?![A-Za-z]))[A-RT-Za-rt-z][a-z]*)(?![A-Za-z0-9'’]|-[A-Za-z])|(?<dollars>\\$ ?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\\.[0-9]+)?)|(?<repeating>(?:[0-9]+\\.[0-9]+|0\\.) ?‾[0-9]+)(?![0-9])|(?<decimal>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\\.[0-9]+)(?![0-9])|(?<fraction>[0-9]+\\/[0-9]+)|(?<ratio>[0-9]+(?::[0-9]+)+|[0-9]+(?: : [0-9]+)+)(?![0-9])|(?<number>[0-9]{1,3}(?:,[0-9]{3})+(?![0-9])|[0-9]+)|(?<exponent>⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+(?![⁰¹²³⁴⁵⁶⁷⁸⁹√])|(?<=[A-Za-z)\\]])[²³⁴](?=√))|(?<subscript>(?<=[A-Za-zθ]|𝑎)[₀₁₂₃₄₅₆₇₈₉ₙₓ₋₊]+)|(?<caret>\\^(?=\\())|(?<blank>_+|[□☐▢])|(?<phrase>e\\.g\\.|i\\.e\\.|etc\\.|vs\\.|(?:[A-Z]\\.){2,}['’]s(?![A-Za-z])|[A-Z][a-z]{0,3}\\.['’]s(?![A-Za-z])|(?:[A-Z]\\.){2,})|(?<optional>(?<=\\ba)\\(n\\)|(?<=[A-Za-z]{2})\\((?:s|es)\\))|(?<suffix>(?<=\\b(?:[Ss]uffix(?:es)?|[Ee]nding(?:s)?) (?:[“‘'\"]?[\\-–][A-Za-z]+[”’'\"]?,? (?:(?:and|or) )?)*[“‘'\"]?)[\\-–](?=[A-Za-z]))|(?<prefix>(?<=[A-Za-z]{2})[\\-–](?=\\s+[A-Za-z]|\\s*[(\\[‘“'\"]|[,.’”]|$))|(?<hyphen>(?<=[0-9A-Za-z] ?)[\\-‑](?=[A-Za-z]{2})|(?<=[A-Za-z]{2})[\\-‑](?= ?[0-9A-Za-z]))|(?<sign>[+−×÷=<>≤≥≠–→∼±∪∉≅∥\\-]|(?<= )~(?= ))|(?<slash>\\/)|(?<group>[()\\[\\]⟨⟩])|(?<root>[√∛∜]|(?<![0-9A-Za-z)\\]⁰¹²³⁴⁵⁶⁷⁸⁹])[⁵⁶⁷⁸⁹]√)|(?<bar>[|∣])|(?<brace>\\}\\/\\{|[{}])|(?<segment>‾[A-Z]+)|(?<symbol>[∠△π%°&©®™∞θΔ$])|(?<primed>(?:[A-Z](?:′′| ?′|[′'’])?)*[A-Z](?:′′| ?′|[′'’])(?:[A-Z](?:′′| ?′|[′'’])?)*)(?![A-Za-z])|(?<meridiem>[ap]\\.m\\.|(?<=[0-9] ?)[AP]\\.M ?\\.|(?<=[0-9] ?)[ap]m(?![A-Za-z]))|(?<variable>𝑎)|(?<file>(?<![A-Za-z0-9_\\-'’.\\u200b])(?:[a-z]{3,}|[A-Z][a-z]{2,})\\.(?:png|jpe?g|gif|svg|webp|pdf|txt|csv|wav|docx?))(?![A-Za-z0-9_'’\\-])|(?<rate>[A-Za-z]+\\/[A-Za-z]+)(?![A-Za-z])|(?<word>(?=[À-ÖØ-öø-ÿĀ-ſ]*[A-Za-z])[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]+(?:['’‘‑\\-][A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]+)*|¢)|(?<pause>[“”\"‘’'—•…\\u200b])|(?<mark>[.,?!;](?![A-Za-z])|:(?=\\s|$))|(?<space>\\s+)",
+  "(?<phone>(?<![0-9A-Za-z\\-−+×÷=*/<>.,])(?:(?:1-)?[2-9][0-9]{2}-|\\([2-9][0-9]{2}\\) )[2-9][0-9]{2}-[0-9]{4}(?![0-9A-Za-z%\\-]))|(?<time>[0-9]{1,2}:[0-9]{2})(?![0-9])|(?<ordinal>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:[sS][tT]|[nN][dD]|[rR][dD]|[tT][hH]))(?![A-Za-z])|(?<decade>[0-9]+s)(?![A-Za-z'’])|(?<coefficient>[0-9]+(?![ap]m(?![A-Za-z]))[A-RT-Za-rt-z][a-z]*)(?![A-Za-z0-9'’]|-[A-Za-z])|(?<dollars>\\$ ?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\\.[0-9]+)?)|(?<repeating>(?:[0-9]+\\.[0-9]+|0\\.) ?‾[0-9]+)(?![0-9])|(?<decimal>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\\.[0-9]+)(?![0-9])|(?<fraction>[0-9]+\\/[0-9]+)|(?<ratio>[0-9]+(?::[0-9]+)+|[0-9]+(?: : [0-9]+)+)(?![0-9])|(?<number>[0-9]{1,3}(?:,[0-9]{3})+(?![0-9])|[0-9]+)|(?<exponent>⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+(?![⁰¹²³⁴⁵⁶⁷⁸⁹√])|(?<=[A-Za-z)\\]])[²³⁴](?=√))|(?<subscript>(?<=[A-Za-zθ]|𝑎)[₀₁₂₃₄₅₆₇₈₉ₙₓᵢⱼₖₘ₋₊]+)|(?<caret>\\^(?=\\())|(?<blank>_+|[□☐▢])|(?<phrase>e\\.g\\.|i\\.e\\.|etc\\.|vs\\.|(?:[A-Z]\\.){2,}['’]s(?![A-Za-z])|[A-Z][a-z]{0,3}\\.['’]s(?![A-Za-z])|(?:[A-Z]\\.){2,})|(?<optional>(?<=\\ba)\\(n\\)|(?<=[A-Za-z]{2})\\((?:s|es)\\))|(?<suffix>(?<=\\b(?:[Ss]uffix(?:es)?|[Ee]nding(?:s)?) (?:[“‘'\"]?[\\-–][A-Za-z]+[”’'\"]?,? (?:(?:and|or) )?)*[“‘'\"]?)[\\-–](?=[A-Za-z]))|(?<prefix>(?<=[A-Za-z]{2})[\\-–](?=\\s+[A-Za-z]|\\s*[(\\[‘“'\"]|[,.’”]|$))|(?<hyphen>(?<=[0-9A-Za-z] ?)[\\-‑](?=[A-Za-z]{2})|(?<=[A-Za-z]{2})[\\-‑](?= ?[0-9A-Za-z]))|(?<sign>[+−×÷=<>≤≥≠–→∼±∪∉≅∥\\-]|(?<= )~(?= ))|(?<slash>\\/)|(?<group>[()\\[\\]⟨⟩])|(?<root>[√∛∜]|(?<![0-9A-Za-z)\\]⁰¹²³⁴⁵⁶⁷⁸⁹])[⁵⁶⁷⁸⁹]√)|(?<bar>[|∣])|(?<brace>\\}\\/\\{|[{}])|(?<segment>‾[A-Z]+)|(?<symbol>[∠△π%°&©®™∞θΔ$])|(?<primed>(?:[A-Z](?:′′| ?′|[′'’])?)*[A-Z](?:′′| ?′|[′'’])(?:[A-Z](?:′′| ?′|[′'’])?)*)(?![A-Za-z])|(?<meridiem>[ap]\\.m\\.|(?<=[0-9] ?)[AP]\\.M ?\\.|(?<=[0-9] ?)[ap]m(?![A-Za-z]))|(?<variable>𝑎)|(?<file>(?<![A-Za-z0-9_\\-'’.\\u200b])(?:[a-z]{3,}|[A-Z][a-z]{2,})\\.(?:png|jpe?g|gif|svg|webp|pdf|txt|csv|wav|docx?))(?![A-Za-z0-9_'’\\-])|(?<rate>[A-Za-z]+\\/[A-Za-z]+)(?![A-Za-z])|(?<word>(?=[À-ÖØ-öø-ÿĀ-ſ]*[A-Za-z])[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]+(?:['’‘‑\\-][A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]+)*|¢)|(?<pause>[“”\"‘’'—•…\\u200b])|(?<mark>[.,?!;](?![A-Za-z])|:(?=\\s|$))|(?<space>\\s+)",
   "uy",
 );
 
@@ -497,11 +506,10 @@ const ROW_BREAK = regex("\n");
 const ROW_RELATION = regex("[=<>≤≥≠]", "u");
 
 /**
- * A row that goes on its sentence: it opens with a word in small letters of two or more ("and b =
- * 2", "so y = 6"), never a capital, a number, a sign or a letter alone ("x − y = 1"), and is no
- * system's row of its own ({@link read}).
+ * The word in small letters of two or more a row opens with, if it opens with one
+ * ({@link isRowGoingOn}).
  */
-const ROW_GOES_ON = regex("^\\s*\\p{Ll}{2}", "u");
+const ROW_WORD = regex.as<string, { names: { word: string } }>("^\\s*(?<word>\\p{Ll}{2,})", "u");
 
 /**
  * Two equations run together on one line, a number ending the first and a letter's coefficient
@@ -1125,6 +1133,10 @@ const SUBSCRIPTS: ReadonlyMap<string, string> = new Map([
   ["₉", "9"],
   ["ₙ", "N"],
   ["ₓ", "X"],
+  ["ᵢ", "I"],
+  ["ⱼ", "J"],
+  ["ₖ", "K"],
+  ["ₘ", "M"],
   ["₋", "−"],
   ["₊", "+"],
 ]);
@@ -1133,13 +1145,16 @@ const SUBSCRIPTS: ReadonlyMap<string, string> = new Map([
  * One part of a subscript's text once each character is written as it says ({@link SUBSCRIPTS}):
  * a number, a letter or a sign.
  */
-const SUBSCRIPT_PART = regex("[0-9]+|[NX−+]", "gu");
+const SUBSCRIPT_PART = regex("[0-9]+|[NXIJKM−+]", "gu");
 
 /**
  * A subscript said: an optional "₋" and a number or "ₙ" or "ₓ", then at most one sign and another
  * ("₁", "₋₁", "ₙ₋₁"); any other run is refused.
  */
-const SAID_SUBSCRIPT = regex("^₋?(?:[₀₁₂₃₄₅₆₇₈₉]+|[ₙₓ])(?:[₋₊](?:[₀₁₂₃₄₅₆₇₈₉]+|[ₙₓ]))?$", "u");
+const SAID_SUBSCRIPT = regex(
+  "^₋?(?:[₀₁₂₃₄₅₆₇₈₉]+|[ₙₓᵢⱼₖₘ])(?:[₋₊](?:[₀₁₂₃₄₅₆₇₈₉]+|[ₙₓᵢⱼₖₘ]))?$",
+  "u",
+);
 
 /**
  * The index each root's sign writes but the square root's, as an ordinal's number: "∛" a cube
@@ -2384,6 +2399,7 @@ const lettersOf = (run: string): string => charactersOf(run).join(" ");
  */
 const isTerm = (piece: Piece | undefined): boolean =>
   isOf(piece, TERMS) ||
+  (piece?.kind === "formula" && piece.formula.operand) ||
   isLoneLetter(piece) ||
   (piece?.kind === "symbol" && TERM_SYMBOLS.has(piece.text));
 
@@ -2410,6 +2426,20 @@ const isAtom = (pieces: readonly Piece[]): boolean => {
   }
 
   return pieces.length === 2 && first?.kind === "sign" && MINUS.has(first.sign) && isTerm(second);
+};
+
+/**
+ * Tell whether pieces are one angle: one term, a sign on it or not ({@link isAtom}), and the
+ * degree's sign after it ("23°", "−x°"), what a named function's argument holds with no "the
+ * quantity" ("sin(55°)" "sine of fifty-five degrees").
+ *
+ * @param pieces The pieces.
+ * @returns Whether they are.
+ */
+const isAngleAtom = (pieces: readonly Piece[]): boolean => {
+  const last = pieces.at(-1);
+
+  return last?.kind === "symbol" && last.text === "°" && isAtom(pieces.slice(0, -1));
 };
 
 /**
@@ -2596,6 +2626,18 @@ const YEAR_ENDS: ReadonlySet<string> = new Set([",", ".", "?", "!", ";"]);
 const OPENING_QUOTES: ReadonlySet<string> = new Set(["“", "‘", '"', "'"]);
 
 /**
+ * Tell whether a number as written may say a year as well as a count: four digits
+ * ({@link YEAR_DIGITS}) from 1000 to 2099, the shape {@link isYearShaped} reads after "in" and a
+ * matrix's cell is refused for (`#plate/speech/formula.ts`).
+ *
+ * @param written The number as written.
+ * @param value Its value.
+ * @returns Whether it may.
+ */
+const isYearNumber = (written: string, value: number): boolean =>
+  YEAR_DIGITS.test(written) && value >= 1000 && value < 2100;
+
+/**
  * Tell whether a number may be a year after "in", where a count may stand as well ("in 1990", "in
  * 1024 ways"): four digits ({@link YEAR_DIGITS}) from 1000 to 2099 straight after the word, no
  * count the text shows ({@link isCountedYear}). A number after any other word keeps its count's
@@ -2611,9 +2653,7 @@ const isYearShaped = (pieces: readonly Piece[], at: number): boolean => {
 
   return (
     piece?.kind === "number" &&
-    YEAR_DIGITS.test(piece.written) &&
-    piece.value >= 1000 &&
-    piece.value < 2100 &&
+    isYearNumber(piece.written, piece.value) &&
     lowerOf(pieces[at - 1]) === "in" &&
     !isCountedYear(pieces, at)
   );
@@ -2907,8 +2947,19 @@ const isUnitName = (word: string): boolean => {
 };
 
 /**
+ * Tell whether a piece closes a vector's angle brackets ("⟨7, −2⟩ N"), whose components a unit
+ * after it measures.
+ *
+ * @param piece The piece, or none.
+ * @returns Whether it does.
+ */
+const isVectorClose = (piece: Piece | undefined): boolean =>
+  piece?.kind === "group" && piece.mark === "⟩";
+
+/**
  * Give the unit a word is read as where it stands: an abbreviation of {@link READ_UNITS} right
- * after a number, a decimal, a fraction or a blank ("in" only before a mark or the end), or of
+ * after a number, a decimal, a fraction, a blank or a vector ({@link isVectorClose}: "⟨7, −2⟩ N"
+ * "the vector seven, negative two, newtons"; "in" only before a mark or the end), or of
  * {@link NUMBER_UNITS} right after a number or a decimal; or one of {@link NAMED_UNITS} right after
  * pi, a measure's ("8π cm"), or after "in", the unit a quantity is given in ("in cm").
  *
@@ -2929,7 +2980,10 @@ const unitOf = (
     return READ_UNITS.get(piece.text);
   }
 
-  if (!isOf(before, MEASURED) || (piece.text === "in" && !isMarkOrEnd(after))) {
+  if (
+    !(isOf(before, MEASURED) || isVectorClose(before)) ||
+    (piece.text === "in" && !isMarkOrEnd(after))
+  ) {
     return undefined;
   }
 
@@ -3293,6 +3347,7 @@ const TEXTS: Shown = {
   dollars: (piece) => piece.text,
   exponent: (piece) => piece.text,
   file: (piece) => `${piece.stem}.${piece.extension}`,
+  formula: (piece) => piece.formula.text,
   fraction: (piece) => `${piece.numerator}/${piece.denominator}`,
   function: (piece) => piece.text,
   group: (piece) => piece.mark,
@@ -4749,8 +4804,9 @@ const isFlatPower = (
 };
 
 /**
- * A limit's written name ("lim x→∞ f(x)"), whose notation no rule reads: refused, so its arrow is
- * never said as a sentence's "approaches".
+ * A limit's written name where no limit's grammar reads it (`#plate/speech/formula.ts`: "lim x→∞
+ * f(x)" "the limit as X approaches infinity of F of X"): refused, so its arrow is never said as a
+ * sentence's "approaches".
  */
 const LIMIT = "lim";
 
@@ -5285,8 +5341,8 @@ const isFractionRefused = (piece: PieceOf<"fraction">, around: Around): boolean 
 /**
  * Tell whether a subscript is refused: one no rule says ({@link SAID_SUBSCRIPT}), or one after
  * anything but a small letter alone, the italic "a", theta or a logarithm ("x₁", "aₙ", "log₂");
- * after a capital ("H₂O", "O₂") or a word ("CO₂") it may write a chemical formula, which no rule
- * says.
+ * after a capital ("O₂") or a word it may write a chemical formula, which only chemistry's
+ * grammar says (`#plate/speech/formula.ts`: "NO₂" "N O two"), so one left to a piece is refused.
  *
  * @param piece The subscript.
  * @param around The pieces around it.
@@ -5406,6 +5462,26 @@ const isSetSignRefused = (
 };
 
 /**
+ * What may open a formula that no number before it joins: a vulgar fraction ("½", "½kx²"), which
+ * after a number may be a mixed number's part or a list's ("7 ½"), and a sum's, an integral's or a
+ * limit's sign, which after one is a product no sign writes ("7 ∑ 2"); either is refused there
+ * ({@link REFUSALS}).
+ */
+const UNJOINED_OPENING = regex("^(?:[¼-¾⅐-⅞]|[∑Σ∫]|lim(?![A-Za-z]))", "u");
+
+/**
+ * Give what a refused piece's refusal names: its text, a formula's being the opening no number
+ * before it joins ({@link UNJOINED_OPENING}: "∑" of "7 ∑ 2").
+ *
+ * @param piece The piece refused.
+ * @returns What the refusal names.
+ */
+const refusedTextOf = (piece: Piece): string =>
+  piece.kind === "formula"
+    ? (UNJOINED_OPENING.exec(piece.formula.text)?.[0] ?? piece.formula.text)
+    : textOf(piece);
+
+/**
  * Whether each piece has no one reading where it stands, and is refused rather than guessed: a
  * number of a trillion or more; a fraction as {@link isFractionRefused} says; an ordinal whose
  * suffix is not its number's in lower case ("1th", "3ST"); a time whose hour is not 1 to 12 or
@@ -5421,7 +5497,7 @@ const isSetSignRefused = (
  * written against numbers on both sides, which is no grouping of the number's thousands (the number
  * takes a true one into itself: "1,000") and may be one or a list ("3/41,000", "2,5"); a whole
  * number with a leading zero ({@link LEADING_ZERO}: "007"); and a word as {@link isWordRefused}
- * says.
+ * says, as is a formula after a number that it does not join ({@link UNJOINED_OPENING}).
  */
 const REFUSALS: ByKind<Around, boolean> = {
   bar: () => false,
@@ -5438,6 +5514,8 @@ const REFUSALS: ByKind<Around, boolean> = {
     isAmountBeforeNoun(piece, around),
   exponent: isExponentRefused,
   file: (piece, { before }) => SHOUTED.test(piece.stem) || before?.kind === "sign",
+  formula: (piece, { before }) =>
+    UNJOINED_OPENING.test(piece.formula.text) && isOf(before, NUMERALS),
   fraction: isFractionRefused,
   function: () => false,
   group: () => false,
@@ -6182,9 +6260,32 @@ const isUnited = (pieces: readonly Piece[], from: number, at: number): boolean =
   pieces.some((each) => INTERVALS.has(lowerOf(each)));
 
 /**
+ * The words that join a probability's events ("P(R and S)", "P(R or S)").
+ */
+const JOINED_EVENTS: ReadonlySet<string> = new Set(["and", "or"]);
+
+/**
+ * Tell whether a group holds events joined: capitals alone, two or more, each next two joined by
+ * "and" or "or" ({@link JOINED_EVENTS}: "R and S"), what no point's coordinates and no function's
+ * argument are.
+ *
+ * @param inner The pieces the group holds.
+ * @returns Whether it does.
+ */
+const isJoinedEvents = (inner: readonly Piece[]): boolean =>
+  inner.length > 1 &&
+  inner.length % 2 === 1 &&
+  inner.every(
+    (each, at) =>
+      each.kind === "word" &&
+      (at % 2 === 0 ? LONE_CAPITAL.test(each.text) : JOINED_EVENTS.has(each.text)),
+  );
+
+/**
  * Tell whether a group is a probability's events: right after a capital "P", tight, holding a bar
- * between two events, each a word, a term or a run of them ("P(C | D)", "P(rain | clouds)"); or one
- * event in a text where another such group gives "P" its meaning ("P(C | D) = P(C)").
+ * between two events, each a word, a term or a run of them ("P(C | D)", "P(rain | clouds)"), or
+ * events joined ({@link isJoinedEvents}: "P(R and S)"); or one event in a text where another such
+ * group gives "P" its meaning ("P(C | D) = P(C)").
  *
  * @param pieces The text's pieces.
  * @param opening The group's opening symbol.
@@ -6218,7 +6319,7 @@ const isProbability = (
     opening.mark === "(" &&
     before?.kind === "word" &&
     before.text === PROBABILITY &&
-    (bar > 0 || given) &&
+    (bar > 0 || given || isJoinedEvents(inner)) &&
     events.every(
       (event) => event.length > 0 && event.every((each) => each.kind === "word" || isTerm(each)),
     )
@@ -6481,7 +6582,11 @@ const unsaidOf = (
   }
 
   return around === "vector" &&
-    !pieces.slice(0, from).some((each) => VECTORS.has(lowerOf(each))) &&
+    !pieces
+      .slice(0, from)
+      .some(
+        (each) => VECTORS.has(lowerOf(each)) || (each.kind === "formula" && each.formula.vector),
+      ) &&
     !isNumbersOnly(pieces.slice(from + 1, at))
     ? "⟨"
     : undefined;
@@ -6558,7 +6663,10 @@ const groupedOf = (shown: string, pieces: readonly Piece[]): Told => {
       return refused(shown, piece.mark);
     }
 
-    const quantity = (around === "radicand" || around === "function") && !isAtom(inner);
+    const quantity =
+      (around === "radicand" || around === "function") &&
+      !isAtom(inner) &&
+      !(around === "function" && isAngleAtom(inner));
     grouped[from] = { ...opening, around, quantity };
     grouped[at] = { ...piece, around, quantity };
   }
@@ -7344,31 +7452,71 @@ const unitSplit = (piece: Piece): readonly Piece[] =>
     : [piece];
 
 /**
- * Cut a text into its pieces, each told what it is where it stands, or refuse it at the first
- * character no rule says, the first piece with no one reading ({@link REFUSALS}), a letter's power
- * minus one of no role the text shows ({@link unreadInverseOf}), a number after "in" ending its
- * clause or fronted after "In" or "By" a year's and a count's readings both fit
- * ({@link unsettledYearOf}, {@link frontedYearOf}), four digits read a count beside four read a
- * year ({@link mixedYearOf}) or a shape the rules read two ways ({@link ambiguityOf}). Its
- * full-width forms ({@link FULL_WIDTH}) are first read as the ASCII they are compatible with, and
- * its format characters ({@link FORMAT}) dropped: they show nothing.
+ * Give the words `read` says for a formula's inner text ({@link formulasOf}): a bound, a body or a
+ * cell, read by every rule, of mathematics alone (no word but a letter alone or a function's name);
+ * none where it is refused or holds any other word.
  *
- * @param shown The text.
+ * @param text The inner text.
+ * @returns Its words, or none.
+ */
+const formulaSaid = (text: string): readonly string[] | undefined => {
+  const told = piecesOf(text);
+  if (!told.ok || told.pieces.some((piece) => piece.kind === "word" && !isLoneLetter(piece))) {
+    return undefined;
+  }
+
+  const named = namedOf(told.pieces, false);
+  const variables = variablesOf(told.pieces);
+
+  return placesOf(told.pieces).flatMap((at) => saidOf(told.pieces, at, named, variables));
+};
+
+/**
+ * What a formula's grammar reads its inner texts by ({@link formulasOf}).
+ */
+const FORMULA_READER: Reader = {
+  number: (value: number) => numberWords(value),
+  said: formulaSaid,
+  unit: (run: string) => isUnitLetters(run),
+  year: (written: string) => isYearNumber(written, Number(written)),
+};
+
+/**
+ * Cut a text into its pieces, each told what it is where it stands, its formulas read by their own
+ * grammars ({@link formulasOf}), or refuse it at the first character no rule says, a formula's
+ * notation no formula's grammar reads ({@link unreadFormulaAt}: rows no matrix's shape says, an
+ * isotope's mass number no chemical formula reads, a letter after a power of ten, and in a text
+ * holding a chemical formula a word of element symbols with no mark or an arrow between no two
+ * formulas), the first piece with no one reading ({@link REFUSALS}), a letter's power minus one of
+ * no role the text shows ({@link unreadInverseOf}), a number after "in" ending its clause or
+ * fronted after "In" or "By" a year's and a count's readings both fit ({@link unsettledYearOf},
+ * {@link frontedYearOf}), four digits read a count beside four read a year ({@link mixedYearOf}) or
+ * a shape the rules read two ways ({@link ambiguityOf}). The text is plain ({@link plainOf}).
+ *
+ * @param text The text, plain.
  * @returns Its pieces, or its refusal.
  */
-const piecesOf = (shown: string): Told => {
+const piecesOf = (text: string): Told => {
   const pieces: Piece[] = [];
-  const text = shown
-    .replaceAll(FULL_WIDTH, (character) =>
-      String.fromCodePoint((character.codePointAt(0) ?? 0) - FULL_WIDTH_OFFSET),
-    )
-    .replaceAll(FORMAT, "");
+  const found = formulasOf(text, FORMULA_READER);
   PIECE.lastIndex = 0;
   while (PIECE.lastIndex < text.length) {
     const at = PIECE.lastIndex;
+    const formula = found.formulas.get(at);
+    if (formula !== undefined) {
+      pieces.push({ formula, kind: "formula" });
+      PIECE.lastIndex = formula.end;
+      continue;
+    }
+
+    const unread = unreadFormulaAt(text, at, found);
+    if (unread !== undefined) {
+      return refused(text, unread);
+    }
+
     const groups = PIECE.exec(text)?.groups;
     if (groups === undefined) {
-      return refused(shown, String.fromCodePoint(text.codePointAt(at) ?? 0));
+      return refused(text, String.fromCodePoint(text.codePointAt(at) ?? 0));
     }
 
     const piece = pieceOf(groups, { at, end: PIECE.lastIndex, shown: text });
@@ -7403,16 +7551,16 @@ const piecesOf = (shown: string): Told => {
     }),
   );
   if (first !== undefined) {
-    return refused(shown, textOf(first));
+    return refused(text, refusedTextOf(first));
   }
 
   const point = pointUnitOf(kept);
   if (point !== undefined) {
-    return refused(shown, point);
+    return refused(text, point);
   }
 
   const asked = askedOf(kept);
-  const grouped = groupedOf(shown, asked);
+  const grouped = groupedOf(text, asked);
   if (!grouped.ok) {
     return grouped;
   }
@@ -7420,13 +7568,13 @@ const piecesOf = (shown: string): Told => {
   const unread =
     unreadInverseOf(grouped.pieces) ?? unsettledYearOf(grouped.pieces) ?? frontedYearOf(kept);
   if (unread !== undefined) {
-    return refused(shown, unread);
+    return refused(text, unread);
   }
 
-  const told = ambiguityOf(shown, grouped.pieces) ?? scopedOf(shown, grouped.pieces);
+  const told = ambiguityOf(text, grouped.pieces) ?? scopedOf(text, grouped.pieces);
   const mixed = told.ok ? mixedYearOf(grouped.pieces) : undefined;
 
-  return mixed === undefined ? told : refused(shown, mixed);
+  return mixed === undefined ? told : refused(text, mixed);
 };
 
 /**
@@ -8117,7 +8265,7 @@ const isNamedBefore = (
  * probability's "of"; a function's argument's opening "of", its close nothing but before a word
  * that opens a sentence; mathematics's its words ({@link GROUPS}), set off by commas; words' a
  * pause. A close's pause is {@link pauseBefore}'s, none after a mark that ends what it holds ("(a
- * fox ran!) Then"); an opening's a comma alone ("P(A and B)" "P, open parenthesis, A and B").
+ * fox ran!) Then"); an opening's a comma alone ("Q(R and S)" "Q, open parenthesis, R and S").
  *
  * @param piece The symbol.
  * @param place Its place.
@@ -8680,6 +8828,22 @@ const optionalSaid = (piece: PieceOf<"optional">, place: Place): readonly string
 };
 
 /**
+ * Tell whether a formula is one of a list: an operand ({@link Formula}) another operand formula set
+ * apart from it or a number ({@link LISTED}) follows with no sign between ("N₂O SO₂", two sums one
+ * to a line), as a number a number follows is ({@link numberSaid}), so a pause parts them ("N two
+ * O, S O two"); unless its words end with one. A formula written against it multiplies it ("½kx²").
+ *
+ * @param formula The formula.
+ * @param next The piece after it, or none.
+ * @returns Whether it is.
+ */
+const isListedFormula = (formula: Formula, next: Piece | undefined): boolean =>
+  formula.operand &&
+  ((next?.kind === "formula" && next.formula.operand && next.formula.start > formula.end) ||
+    isOf(next, LISTED)) &&
+  formula.parts.at(-1) !== ",";
+
+/**
  * The words each piece says where it stands; a blank after a dollar's sign "blank dollars" ("$
  * __").
  */
@@ -8710,6 +8874,10 @@ const SAYERS: ByKind<Place, readonly string[]> = {
   dollars: dollarsSaid,
   exponent: exponentSaid,
   file: (piece) => [`${piece.stem} dot ${lettersOf(piece.extension.toUpperCase())}`],
+  formula: (piece, place) => [
+    ...piece.formula.parts,
+    ...(isListedFormula(piece.formula, place.next) ? [","] : []),
+  ],
   fraction: (piece, place) => {
     const numerator = numberWords(piece.numerator);
     if (piece.denominator === 1) {
@@ -8954,6 +9122,36 @@ const rowRead = (text: string): Read => {
 };
 
 /**
+ * Tell whether a row goes on its sentence: it opens with a word in small letters of two or more
+ * ({@link ROW_WORD}: "and b = 2", "so y = 6"), never a named function's ({@link FUNCTION_NAMES}:
+ * "tan u = 2" is a row of its own), a capital, a number, a sign or a letter alone ("u − v = 4").
+ *
+ * @param line The row's line.
+ * @returns Whether it does.
+ */
+const isRowGoingOn = (line: string): boolean => {
+  const word = ROW_WORD.exec(line)?.groups.word;
+
+  return word !== undefined && !FUNCTION_NAMES.has(word);
+};
+
+/**
+ * Give a text as every rule of {@link read} judges it, once at its entry: its full-width forms
+ * ({@link FULL_WIDTH}) read as the ASCII they are compatible with, and its format characters
+ * ({@link FORMAT}) dropped, as they show nothing; so "r＝4 2r−s＝1" is judged as "r=4 2r−s=1" is
+ * ({@link FUSED_ROWS}), never let past a rule by its forms.
+ *
+ * @param text The text as the candidate sees it.
+ * @returns The text, plain.
+ */
+const plainOf = (text: string): string =>
+  text
+    .replaceAll(FULL_WIDTH, (character) =>
+      String.fromCodePoint((character.codePointAt(0) ?? 0) - FULL_WIDTH_OFFSET),
+    )
+    .replaceAll(FORMAT, "");
+
+/**
  * Read a said part's text as English words: the one reading every script of a part is made from.
  * Its words are said as the module's rules say them, each sentence starting with a capital, and the
  * script ends with a mark of a sentence's end, a text that ends with none (an equation, "5 × 6 =
@@ -8961,22 +9159,31 @@ const rowRead = (text: string): Read => {
  * character no rule says, a shape the rules read two ways, or nothing to say at all, a script that
  * is no {@link Script} (refused at "", no character), is refused, never guessed. A system's rows, a
  * line break between two rows that each hold a sign of a relation ({@link ROW_RELATION}), the
- * second opening no word in small letters ({@link ROW_GOES_ON}), are each
- * read as its own sentence ("p = 5\n3p − q = 2" "P equals five. Three P minus Q equals two."), any
- * row refused the text refused; any other line break is read as the space between words ("The
- * dog\nran home."); rows run together on one line ({@link FUSED_ROWS}) are refused.
+ * second not going on the first's sentence ({@link isRowGoingOn}), are each read as its own
+ * sentence ("p = 5\n3p − q = 2" "P equals five. Three P minus Q equals two."), and so are matrices
+ * drawn one under another, a drawn matrix's lower rows and a brace's lower cases going on the line
+ * before ({@link drawnBreakOf}); any row refused the text refused; any other line break is read as
+ * the space between words ("The dog\nran home."); rows run together on one line
+ * ({@link FUSED_ROWS}) are refused. Every rule judges the text plain ({@link plainOf}); a refusal
+ * names the text as the candidate sees it.
  *
  * @param text The part's text as the candidate sees it.
  * @returns Its script, or the character or piece no rule says and the text.
  */
 export const read = (text: string): Read => {
-  const lines = text.split(ROW_BREAK).filter((line) => line.trim() !== "");
+  const plain = plainOf(text);
+  const lines = plain.split(ROW_BREAK).filter((line) => line.trim() !== "");
   const rows: string[] = [];
   for (const [at, line] of lines.entries()) {
     const previous = lines[at - 1];
+    const drawn = previous === undefined ? undefined : drawnBreakOf(previous, line);
     if (
       previous === undefined ||
-      (ROW_RELATION.test(previous) && ROW_RELATION.test(line) && !ROW_GOES_ON.test(line))
+      drawn === "parts" ||
+      (drawn === undefined &&
+        ROW_RELATION.test(previous) &&
+        ROW_RELATION.test(line) &&
+        !isRowGoingOn(line))
     ) {
       rows.push(line);
     } else {
@@ -8985,7 +9192,9 @@ export const read = (text: string): Read => {
   }
 
   if (rows.length < 2) {
-    return rowRead(text);
+    const only = rowRead(plain);
+
+    return only.ok ? only : refused(text, only.character);
   }
 
   const scripts: string[] = [];

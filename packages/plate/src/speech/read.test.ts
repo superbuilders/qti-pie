@@ -15,6 +15,7 @@ import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { regex } from "arkregex";
 import { Duration, Effect } from "effect";
+import { growthFactor, growthLimit, growthRatio } from "@qti-pie/crust/test/growth.ts";
 import { isSayable, read } from "#plate/speech/read.ts";
 import type { Read } from "#plate/speech/read.ts";
 import { boxHolds } from "#plate/test/box.ts";
@@ -388,7 +389,7 @@ const characterCase: Gen<string> = map(int(0x20, 0x24_ff), (code) => String.from
  * non-breaking hyphen, and the format characters (Unicode's Cf) that show nothing.
  */
 const ALPHABET = regex.as(
-  "^(?:[A-Za-z0-9_□☐▢+−×÷=<>≤≥≠±–\\-()\\[\\]{}√∛∜|∣‾∠△π%°&©®™θ∞→∼~′'’‘“”\"—•…\\u200b.,?!;:¢$\\/⁰¹²³⁴⁵⁶⁷⁸⁹⁻‑]|\\s|\\p{Cf})$",
+  "^(?:[A-Za-z0-9_□☐▢+−×÷=<>≤≥≠±–\\-()\\[\\]{}√∛∜|∣‾∠△π%°&©®™θ∞→∼~′'’‘“”Ω\"—•…\\u200b.,?!;:¢$\\/⁰¹²³⁴⁵⁶⁷⁸⁹⁻‑]|\\s|\\p{Cf})$",
   "u",
 );
 
@@ -2501,11 +2502,11 @@ describe("each rule family", () => {
     refuses("3⁵√y", "⁵");
   });
 
-  it("says a subscript after a letter as its “sub”, and refuses one after a chemical formula", () => {
+  it("says a subscript after a letter as its “sub”, and one in a chemical formula as its count", () => {
     says("y₁ + y₂", "Y sub one plus Y sub two.");
     says("bₙ = bₙ₋₁ + 3", "B sub N equals B sub N minus one plus three.");
     says("y₋₁", "Y sub negative one.");
-    refuses("CO₂", "CO");
+    says("CO₂", "C O two.");
   });
 
   it("says plus or minus, congruence, union, non-membership, theta, delta before a variable, a vector's brackets after “vector” and brackets holding numbers alone, and refuses delta before a figure's points and brackets holding names alone", () => {
@@ -3003,7 +3004,7 @@ describe("geometry's and relations' signs where their shape is not settled", () 
     );
   });
 
-  it("says every arrow of a limit's text as “approaches”, and refuses a limit's written name, an arrow after a group of anything but a function's argument and one after a label", () => {
+  it("says every arrow of a limit's text as “approaches”, a limit's written name by its grammar, and refuses an arrow after a group of anything but a function's argument and one after a label", () => {
     assert.deepStrictEqual(
       [
         heard("As w → ∞, g(w) → 0."),
@@ -3017,7 +3018,7 @@ describe("geometry's and relations' signs where their shape is not settled", () 
         "As W approaches infinity, G of W approaches zero.",
         "G of W approaches three as W approaches infinity.",
         "As T approaches two, H of T approaches negative infinity.",
-        "refused lim",
+        "The limit as T approaches infinity of G of T.",
         "refused →",
         "refused →",
       ],
@@ -3224,4 +3225,192 @@ describe("geometry's and relations' signs where their shape is not settled", () 
     refuses("log⁻¹ x", "⁻¹");
     refuses("ln⁻¹(x)", "⁻¹");
   });
+});
+
+describe("a formula read by its own notation", () => {
+  it("says a chemical formula by its elements, counts, groups, charges, states and isotopes, and its arrows as a reaction's, and refuses a mass number opening a sentence or before more than one element, a word of element symbols with no mark, a shape holding a capital no element's symbol is, a variable's subscript and an arrow between no two formulas", () => {
+    says("Rust holds Fe₂O₃.", "Rust holds F E two O three.");
+    says("Mg(OH)₂", "M G, O H, two.");
+    says("CH₄ + 2O₂ → CO₂ + 2H₂O", "C H four plus two O two yields C O two plus two H two O.");
+    says("2NO₂ ⇌ N₂O₄", "Two N O two is in equilibrium with N two O four.");
+    says(
+      "Mg(s) + 2HBr(aq) → MgBr₂(aq) + H₂(g)",
+      "M G solid plus two H B R aqueous yields M G B R two aqueous plus H two gas.",
+    );
+    says(
+      "Cu²⁺ + 2OH⁻ → Cu(OH)₂(s)",
+      "C U, two plus, plus two O H minus yields C U, O H, two solid.",
+    );
+    says("Count the ¹²C atoms.", "Count the C twelve atoms.");
+    says("N₂O SO₂", "N two O, S O two.");
+    refuses("O₂", "₂");
+    refuses("¹³C fades.", "¹");
+    refuses("Weigh the ¹³C₂ pair.", "¹");
+    refuses("Pour KBr into H₂O.", "K");
+    refuses("2KClO₃ → 2KCl + 3O₂", "→");
+    refuses("Na₂CO₃ → heat", "→");
+    says("(NH₄)₃PO₄", "N H four, three, P O four.");
+    refuses("Mix H₂O and Q₂R₃.", "Q");
+    refuses("x₂ + H₂O", "x");
+  });
+
+  it("says a sum, an integral and a limit by their bounds and bodies, and refuses a body whose end is read two ways", () => {
+    says("∑ᵢ₌₁⁴ i²", "The sum from I equals one to four of I squared.");
+    says("Σ_(k=2)^(7) (k−1)", "The sum from K equals two to seven of K minus one.");
+    says("∫₁³ 2x dx", "The integral from one to three of two X, D X.");
+    says("∫₀¹ u dv du", "The integral from zero to one of U, D V, D U.");
+    says(
+      "lim x→2 (x² − 4)/(x − 2)",
+      "The limit as X approaches two of X squared minus four, over X minus two.",
+    );
+    says(
+      "Σ_(k=1)^(3) (k+9)\nΣ_(k=0)^(2) (k+8)",
+      "The sum from K equals one to three of K plus nine. The sum from K equals zero to two of K plus eight.",
+    );
+    refuses("∑ₖ₌₁³ k + 1", "∑");
+  });
+
+  it("says a matrix of atoms, a column vector, their product and matrices drawn one under another, and refuses any other bracketed rows and a matrix anything binds to", () => {
+    says("[9, 7; 1, 2]", "The matrix with rows nine, seven and one, two.");
+    says("[6; 8]", "The column vector six, eight.");
+    says(
+      "Find [9, 7; 1, 2][6; 8].",
+      "Find the matrix with rows nine, seven and one, two, times the column vector six, eight.",
+    );
+    says("⎡9 7⎤\n⎣1 2⎦", "The matrix with rows nine, seven and one, two.");
+    refuses("[9; 4, 1]", "[");
+    refuses("[1, ; 2, 3]", "[");
+    refuses("[(1; 2), 3; 4, 5]", "[");
+    refuses("[a; b", "[");
+    refuses("[We sat; we ate]", "[");
+    says("[a, c; d, e]", "The matrix with rows A, C and D, E.");
+    says("[6; 9] is a column.", "The column vector six, nine, is a column.");
+    says(
+      "The product [7, 3; 6, 4] [6; 9] is new.",
+      "The product of the matrix with rows seven, three and six, four, times the column vector six, nine, is new.",
+    );
+    says(
+      "⎡7 3⎤\n⎣6 4⎦\n⎡6⎤\n⎣9⎦",
+      "The matrix with rows seven, three and six, four. The column vector six, nine.",
+    );
+    says("(We ran; we hid.)", "We ran; we hid.");
+    refuses("[7 3; 6 4]", "[");
+    refuses("[u = 1; v = 2]", "[");
+    refuses("[3:5; 6:8]", "[");
+    refuses("[[7, 3]; [6, 4]]", "[");
+    refuses("[7%; 9%]", "[");
+    refuses("[7, 3; 6, 4)", "[");
+    refuses("(7, 3; 6, 4)", "(");
+    refuses("{7, 3; 6, 4}", "{");
+    refuses("[7, 3; 6, 4]⁻¹", "[");
+    refuses("[6; 9] + [2; 5]", "[");
+    refuses("[6; 9] 7", "[");
+    refuses("4 [6; 9]", "[");
+    refuses("Solve [u; v] = [6; 9].", "[");
+    refuses("⎡7 3⎤\n⎣6 4⎦ 7", "⎡");
+    refuses("[3u, 1; 6, 4]", "[");
+    refuses("[u+1, 8; 5, 2]", "[");
+    refuses("[1875; 2003]", "[");
+    says(
+      "The matrix [8, 3; 5, 2] is invertible.",
+      "The matrix with rows eight, three and five, two, is invertible.",
+    );
+    says("The column vector [6; 9] is short.", "The column vector six, nine, is short.");
+    says("Find the vector [6; 9].", "Find the vector six, nine.");
+    says(
+      "The matrices [8, 3; 5, 2] and [6; 9] commute.",
+      "The matrices with rows eight, three and five, two, and the column vector six, nine, commute.",
+    );
+    says(
+      "The vectors [6; 9] and [2; 7] meet.",
+      "The vectors six, nine, and the column vector two, seven, meet.",
+    );
+    says(
+      "The matrices [8, 3; 5, 2] and [7, 3; 6, 4]. And [6; 9] is new.",
+      "The matrices with rows eight, three and five, two, and the matrix with rows seven, three and six, four. And the column vector six, nine, is new.",
+    );
+    says("The matrix [6; 9] is tall.", "The matrix the column vector six, nine, is tall.");
+    says("The row vector [6; 9]", "The row vector the column vector six, nine.");
+    says("The column [6; 9] is short.", "The column six, nine, is short.");
+    says(
+      "The matrices [8, 3; 5, 2] and then [7, 3; 6, 4]",
+      "The matrices with rows eight, three and five, two, and then the matrix with rows seven, three and six, four.",
+    );
+    says(
+      "The vector [8, 3; 5, 2] is odd.",
+      "The vector the matrix with rows eight, three and five, two, is odd.",
+    );
+  });
+
+  it("judges a text's full-width forms as the ASCII they are compatible with, before every rule", () => {
+    refuses("r＝4 2r−s＝1", "2");
+    refuses("r=4 2r−s=1", "2");
+    says("ｒ＝４\n２ｒ−ｓ＝１", "R equals four. Two R minus S equals one.");
+    says("[８, ３; ５, ２]", "The matrix with rows eight, three and five, two.");
+  });
+
+  it("says a function's cases drawn in a brace, each value when its condition, and refuses a case with no relation", () => {
+    says(
+      "g(u) = ⎧u³, u ≤ 2\n⎩4u − 1, u > 2",
+      "G of U equals U cubed when U is less than or equal to two, and four U minus one when U is greater than two.",
+    );
+    says(
+      "h(y) = ⎧2, y > 3\n⎪7, y = 3\n⎩0, y < 3.",
+      "H of Y equals two when Y is greater than three, seven when Y equals three, and zero when Y is less than three.",
+    );
+    refuses("g(z) = ⎧z, z < 4\n⎩6, else", "⎧");
+  });
+
+  it("says physics's products after a half, halves, ohms by the number's value, changes and vectors, and refuses a letter alone after a power of ten and letters after a relation alone", () => {
+    refuses("F = kx", "kx");
+    refuses("Set B = all.", "all");
+    says("PE = ½kx²", "P E equals one half K X squared.");
+    says("½ cup", "One half cup.");
+    refuses("Add 7 ½ cups.", "½");
+    says("Use 9 Ω.", "Use nine ohms.");
+    says("1 Ω", "One ohm.");
+    says("21 Ω", "Twenty-one ohms.");
+    says("Δx/Δt", "Delta X over delta T.");
+    says("a⃗ = ⟨2, 5⟩ m", "Vector A equals the vector two, five, meters.");
+    says("9 × 10⁵ kilograms", "Nine times ten to the fifth power kilograms.");
+    refuses("A rod 4 × 10⁻² m long", "m");
+    refuses("Its charge is 4.8 × 10⁻¹⁹ C.", "C");
+  });
+
+  it("says a probability of joined events, a named function's rows apart and an angle's argument whole", () => {
+    says("P(C or D) = 0.2", "The probability of C or D, equals zero point two.");
+    says("sin x = 0\ncos x = 1", "Sine of X equals zero. Cosine of X equals one.");
+    says("tan(40°)", "Tangent of forty degrees.");
+  });
+
+  it.effect(
+    "finds a text's formulas in one pass: 8 times the brackets, operators or formulas take about 8 times as long",
+    () =>
+      Effect.gen(function* formulaGrowth() {
+        const fewer = 500;
+        const growth = (text: (count: number) => string): Effect.Effect<number> =>
+          growthRatio(
+            () => {
+              read(text(fewer));
+            },
+            () => {
+              read(text(fewer * growthFactor));
+            },
+          );
+        const growths = [
+          yield* growth((count) => "[a ".repeat(count)),
+          yield* growth((count) => `${"[".repeat(count)}1${"]".repeat(count)}`),
+          yield* growth((count) => "∑x ".repeat(count)),
+          yield* growth((count) => "∫x ".repeat(count)),
+          yield* growth((count) => "lim x→1 x ".repeat(count)),
+          yield* growth((count) => "[6; 9] 7 ".repeat(count)),
+          yield* growth((count) => "KBr N₂O ".repeat(count)),
+        ];
+        assert.deepStrictEqual(
+          growths.filter((each) => each >= growthLimit),
+          [],
+          `8 times the text took ${growths.map((each) => each.toFixed(1)).join(", ")} times as long`,
+        );
+      }),
+  );
 });
