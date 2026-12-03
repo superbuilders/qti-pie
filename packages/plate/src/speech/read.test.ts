@@ -1645,6 +1645,15 @@ describe("each rule family", () => {
     says("pages 4-9", "Pages four to nine.");
   });
 
+  it("says a hyphen-minus written against two numbers as minus in a chain another sign of operation goes on, and as “to” in a label opening a text", () => {
+    says("71+16-9=n", "Seventy-one plus sixteen minus nine equals N.");
+    says("9-4×2", "Nine minus four times two.");
+    refuses("5-3=2", "-");
+    says("P3-6: Sort the Cards", "P three to six: Sort the Cards.");
+    refuses("P6-3: Sort the Cards", "-");
+    refuses("Sort P3-6: the Cards", "-");
+  });
+
   it("says a comparison without a second “is” where its sentence says it", () => {
     says("Is 3 > 2?", "Is three greater than two?");
     says("Is 6 < 9?", "Is six less than nine?");
@@ -1694,10 +1703,24 @@ describe("each rule family", () => {
     says("6 meters − 1 meter", "Six meters minus one meter.");
   });
 
-  it("refuses a hyphen set apart from a word, never gluing it on", () => {
+  it("joins a compound's hyphen set apart after a letter or a number on, and refuses any other hyphen set apart from a word", () => {
     refuses("It is -ab.", "-");
-    refuses("Cut a 3 -inch strip.", "-");
+    says("Cut a 3 -inch strip.", "Cut a three-inch strip.");
     says("Cut a 3-inch strip.", "Cut a three-inch strip.");
+    says("Mark the q -axis.", "Mark the q-axis.");
+    says("Each p -value is odd.", "Each p-value is odd.");
+    says("The 4 -week plan", "The four-week plan.");
+    says("We hiked a 2 -day loop.", "We hiked a two-day loop.");
+    says("She took a 6− week course.", "She took a six-week course.");
+    says("List the p - and q -values.", "List the P and q-values.");
+    says("Plot the r - or s -axis.", "Plot the R or s-axis.");
+    refuses("Find x -ab.", "-");
+    refuses("Add 5 -ab.", "-");
+    refuses("Step 3 -ab", "-");
+    refuses("It is 9− feet.", "−");
+    refuses("y = 3 -cosx", "-");
+    refuses("We need a 3 -sin x.", "-");
+    refuses("Draw a 2 -sqrt line.", "-");
   });
 
   it("refuses a comma written against numbers that groups no thousands", () => {
