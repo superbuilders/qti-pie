@@ -23,11 +23,11 @@
  *   superscripts or as `_(…)^(…)` ("∑ₖ₌₂⁶(2k+3)" "the sum from K equals two to six of two K plus
  *   three"), "∫" with its bounds and its differentials ("∫₁³ 4x³ dx" "the integral from one to
  *   three of four X cubed, D X", "∫₀¹ x dy dx" "… of X, D Y, D X"), and "lim" with its approach
- *   ("lim h→1 (h³ − 1)/(h − 1)" "the limit as H approaches one of H cubed minus one, over H minus
- *   one"). A sum's or a limit's body runs to the line's end, a relation's sign or a mark before a
- *   space; a body with a sum or a difference outside any group is refused (where the operator ends
- *   is read two ways), but one group alone or a quotient of two groups; so is a body another
- *   operator comes in, where each scan stops.
+ *   ("lim h→1 (h³ − 1)/(h − 1)" "the limit as H approaches one of the quantity H cubed minus one,
+ *   over the quantity H minus one"). A sum's or a limit's body runs to the line's end, a relation's
+ *   sign or a mark before a space; a body with a sum or a difference outside any group is refused
+ *   (where the operator ends is read two ways), but one group alone or a quotient of two groups; so
+ *   is a body another operator comes in, where each scan stops.
  * - **Matrices**: rows set apart by ";" and cells by "," inside square brackets closed by their own
  *   kind ("[8, 3; 5, 2]" "the matrix with rows eight, three and five, two", "[6; 9]" "the column
  *   vector six, nine"), or drawn on lines in the bracket pieces "⎡ ⎢ ⎣" and "⎤ ⎥ ⎦", cells set
@@ -47,6 +47,11 @@
  *   over delta T"), a letter with a vector's arrow ("B⃗" "vector B") and the ohm after a number
  *   ("47 Ω" "forty-seven ohms", "1 Ω" "one ohm"). A letter alone a space after a power of ten ("5 ×
  *   10² m") is a unit's symbol or a variable, and is refused.
+ * - **Derivatives and statistics**: a derivative in Leibniz's notation ("dv/dt" "D V over D T",
+ *   "∂g/∂s" "partial G over partial S"), an operator with its body ("d/dt (t³)" "the derivative
+ *   with respect to T of T cubed"), a small letter's prime ("h′(t)" "H prime of T"), its argument
+ *   one atom or refused; a small letter with a combining bar ("q̄" "Q bar") where the two have no
+ *   precomposed form, never a vowel with its macron ("ū").
  *
  * Every inner text (a bound, a body, a cell) is read by `read`'s own rules through the
  * {@link Reader} it is given; one it refuses refuses the formula, so the text is refused at the
@@ -311,12 +316,6 @@ const SPACE = regex("\\s", "u");
 const ADDITIVE = regex("[+−\\-±]", "u");
 
 /**
- * The words that name an operator just before it ("Find the sum ∑…"), which then says only its
- * bounds.
- */
-const NAMES: ReadonlySet<string> = new Set(["sum", "integral", "limit"]);
-
-/**
  * The opening brackets, each with its closing one.
  */
 const OPENING: ReadonlyMap<string, string> = new Map([
@@ -325,6 +324,12 @@ const OPENING: ReadonlyMap<string, string> = new Map([
   ["{", "}"],
   ["⟨", "⟩"],
 ]);
+
+/**
+ * The brackets whose rows are refused whatever they hold ({@link rowListsOf}): a square bracket's,
+ * a brace's.
+ */
+const SQUARE_OR_BRACE: ReadonlySet<string> = new Set(["[", "{"]);
 
 /**
  * The closing brackets.
@@ -436,6 +441,57 @@ const CHANGES = regex.as<string, { names: { top: string; bottom: string } }>(
 );
 
 /**
+ * A derivative in Leibniz's notation, a change "d" or a partial "∂" of a letter over one of a
+ * letter, of the first order or the second or third, the order's power on the top's "d" and the
+ * bottom's letter alike ("dv/dt", "d²u/dt²", "∂g/∂s"); neither a letter nor a digit before or
+ * after.
+ */
+const LEIBNIZ = regex.as<
+  string,
+  { names: { sign: string; order: string; top: string; bottom: string } }
+>(
+  "(?<![\\p{L}\\p{N}])(?<sign>[d∂])(?<order>[²³]?)(?<top>[a-z])\\/\\k<sign>(?<bottom>[a-z])\\k<order>(?![\\p{L}\\p{N}⁰¹²³⁴-⁹])",
+  "gu",
+);
+
+/**
+ * A derivative's operator: "d/dx" or "∂/∂x", a letter below, and white space or a group after it,
+ * where its body starts ("d/dt (t³)", "∂/∂s s²").
+ */
+const DERIVATIVE = regex.as<string, { names: { sign: string; letter: string } }>(
+  "(?<![\\p{L}\\p{N}])(?<sign>[d∂])\\/\\k<sign>(?<letter>[a-z])(?=\\s|\\()",
+  "gu",
+);
+
+/**
+ * The words a derivative's operator may not follow, which would name it twice ("the derivative
+ * d/dt", "the partial ∂/∂s"): it is refused there ({@link calculusOf}).
+ */
+const NAMING_BEFORE: ReadonlySet<string> = new Set(["derivative", "partial"]);
+
+/**
+ * A small letter's prime, one or two ("f′", "g″", "y′′"), a function's derivative or a variable's
+ * name, its argument after it in parentheses or none ("h′(t)").
+ */
+const PRIMED = regex.as<
+  string,
+  { names: { letter: string; marks: string; argument: string | undefined } }
+>(
+  "(?<![\\p{L}\\p{N}])(?<letter>[a-z])(?<marks>′′|″|′)(?:\\((?<argument>[^()]*)\\))?(?![\\p{L}\\p{N}′″(])(?!\\s+\\()",
+  "gu",
+);
+
+/**
+ * A small letter alone with a bar over it, the combining macron, a sample's mean ("q̄"); read only
+ * where the two have no precomposed form ({@link statisticsOf}), and a bar on anything else is
+ * refused.
+ */
+const BARRED = regex.as<string, { names: { letter: string } }>(
+  "(?<![\\p{L}\\p{N}\\p{M}])(?<letter>[a-z])\\u0304(?![\\p{L}\\p{N}\\p{M}])",
+  "gu",
+);
+
+/**
  * A letter with a vector's arrow over it ("B⃗").
  */
 const ARROWED = regex.as<string, { names: { letter: string } }>(
@@ -470,6 +526,8 @@ export const formulasOf = (text: string, reader: Reader): Formulas => {
     ...matricesOf(text, groups, reader),
     ...casesOf(text, reader),
     ...physicsOf(text, reader),
+    ...calculusOf(text, reader),
+    ...statisticsOf(text),
   ].toSorted((one, other) => one.start - other.start);
   const formulas = new Map<number, Formula>();
   let reached = 0;
@@ -548,9 +606,11 @@ const groupsOf = (text: string): ReadonlyMap<number, Group> => {
 
 /**
  * Give where a text's groups that hold rows open, which no grammar but a proven matrix's reads
- * ({@link matrixFormulasOf}): every square bracket's, and every other bracket's that holds no
- * word ("(8, 3; 5, 2)", "{8, 3; 5, 2}"); a parenthesis of words keeps its sentences' ";" ("(We
- * sat; we ate.)"). Each is refused at its bracket, unless a matrix reads it.
+ * ({@link matrixFormulasOf}): every square bracket's; every brace's, as a set's members are set
+ * apart by "," alone, so one holding ";" is cases or rows, never a set ("{8, 3; 5, 2}", "{ u², if
+ * u < 0; 1, if u ≥ 0 }"); and every other bracket's that holds no word ("(8, 3; 5, 2)"); a
+ * parenthesis of words keeps its sentences' ";" ("(We sat; we ate.)"). Each is refused at its
+ * bracket, unless a matrix reads it.
  *
  * @param text The text.
  * @param groups Its groups.
@@ -558,7 +618,7 @@ const groupsOf = (text: string): ReadonlyMap<number, Group> => {
  */
 const rowListsOf = (text: string, groups: ReadonlyMap<number, Group>): readonly number[] =>
   [...groups].flatMap(([at, group]) =>
-    group.rows && (text.charAt(at) === "[" || !group.words) ? [at] : [],
+    group.rows && (SQUARE_OR_BRACE.has(text.charAt(at)) || !group.words) ? [at] : [],
   );
 
 /**
@@ -878,6 +938,8 @@ const bodyEnd = (text: string, from: number): number | undefined => {
  */
 const isOperatorAt = (text: string, at: number): boolean =>
   SIGNS.has(text.charAt(at)) ||
+  ((text.startsWith("d/d", at) || text.startsWith("∂/∂", at)) &&
+    !LATIN.test(text.charAt(at - 1))) ||
   (text.startsWith("lim", at) &&
     !LATIN.test(text.charAt(at - 1)) &&
     !LATIN.test(text.charAt(at + 3)));
@@ -943,9 +1005,11 @@ const isAdditive = (text: string): boolean => {
 };
 
 /**
- * Give the words of an operator's body: a quotient of two groups said "over" between them ("(x² −
- * 9)/(x − 3)"), one group alone said as what it holds, or a body with no sum or difference outside
- * any group ({@link isAdditive}) as `read` says it; none for any other body, or one `read` refuses.
+ * Give the words of an operator's body: a quotient of two groups said "over" between them, a group
+ * holding a sum or a difference said as "the quantity" ({@link quantityOf}: "(h³ − 1)/(h − 1)" "the
+ * quantity H cubed minus one, over the quantity H minus one"), one group alone said as what it
+ * holds, or a body with no sum or difference outside any group ({@link isAdditive}) as `read` says
+ * it; none for any other body, or one `read` refuses.
  *
  * @param body The body.
  * @param reader What the body is read by.
@@ -965,8 +1029,8 @@ const bodyWordsOf = (body: string, reader: Reader): readonly string[] | undefine
   if (close !== undefined && body.charAt(close + 1) === "/" && body.charAt(close + 2) === "(") {
     const last = groups.get(close + 2)?.close;
     const [top, bottom] = [
-      reader.said(body.slice(1, close)),
-      reader.said(body.slice(close + 3, -1)),
+      quantityOf(body.slice(1, close), reader),
+      quantityOf(body.slice(close + 3, -1), reader),
     ];
 
     return last === body.length - 1 && top !== undefined && bottom !== undefined
@@ -975,6 +1039,21 @@ const bodyWordsOf = (body: string, reader: Reader): readonly string[] | undefine
   }
 
   return isAdditive(body) ? undefined : reader.said(body);
+};
+
+/**
+ * Give the words of a quotient's term in an operator's body: "the quantity" and its words where it
+ * holds a sum or a difference outside any group ({@link isAdditive}), so where its reach ends is
+ * heard; else its words.
+ *
+ * @param term The term, its parentheses left out.
+ * @param reader What it is read by.
+ * @returns The words, or none where it is refused.
+ */
+const quantityOf = (term: string, reader: Reader): readonly string[] | undefined => {
+  const said = reader.said(term);
+
+  return said === undefined || !isAdditive(term) ? said : ["the quantity", ...said];
 };
 
 /**
@@ -1045,7 +1124,7 @@ const pastSpace = (text: string, from: number): number => {
  * @returns The words.
  */
 const headOf = (text: string, start: number, name: string): readonly string[] =>
-  NAMES.has(wordBefore(text, start)) ? [] : [`the ${name}`];
+  wordBefore(text, start) === name ? [] : [`the ${name}`];
 
 /**
  * Give a text's sums, integrals and limits ({@link BIG}), each read by its own grammar
@@ -1701,3 +1780,103 @@ const isOneBefore = (text: string, at: number): boolean => {
 
   return text.slice(start, end) === "1";
 };
+
+/**
+ * Give a text's derivatives: in Leibniz's notation ({@link LEIBNIZ}: "dv/dt" "D V over D T",
+ * "d²u/dt²" "D squared U over D T squared", "∂g/∂s" "partial G over partial S"); an operator and
+ * its body ({@link DERIVATIVE}: "d/dt (t³)" "the derivative with respect to T of T cubed", "∂/∂s
+ * s²" "the partial derivative with respect to S of S squared"), its body read as a sum's is
+ * ({@link
+ * bodyEnd}, {@link bodyWordsOf}) and refused where a sum's is, or right after a word that
+ * would name it twice ({@link NAMING_BEFORE}: "the derivative ∂/∂s"); and a small letter's prime
+ * ({@link PRIMED}: "h′(t)" "H prime of T", "w″" "W double prime"), its argument one atom
+ * ({@link CELL}) or the formula refused, where `read` reads no prime on a small letter.
+ *
+ * @param text The text.
+ * @param reader What inner texts are read by.
+ * @returns The formulas.
+ */
+const calculusOf = (text: string, reader: Reader): readonly Formula[] => [
+  ...[...text.matchAll(LEIBNIZ)].map(({ groups, index, 0: whole }) => {
+    const change = (groups?.["sign"] ?? "") === "d" ? "D" : "partial";
+    const order = powerWords(groups?.["order"] ?? "");
+
+    return formulaOf(text, index, index + whole.length, [
+      change,
+      ...order,
+      (groups?.["top"] ?? "").toUpperCase(),
+      "over",
+      change,
+      (groups?.["bottom"] ?? "").toUpperCase(),
+      ...order,
+    ]);
+  }),
+  ...[...text.matchAll(DERIVATIVE)].flatMap(({ groups, index, 0: whole }): readonly Formula[] => {
+    const from = pastSpace(text, index + whole.length);
+    const end = bodyEnd(text, from);
+    const source = end === undefined ? "" : text.slice(from, end).trimEnd();
+    const body = bodyWordsOf(source, reader);
+    const name = (groups?.["sign"] ?? "") === "d" ? "the derivative" : "the partial derivative";
+
+    return body === undefined || NAMING_BEFORE.has(wordBefore(text, index))
+      ? []
+      : [
+          formulaOf(text, index, from + source.length, [
+            name,
+            "with respect to",
+            (groups?.["letter"] ?? "").toUpperCase(),
+            "of",
+            ...body,
+          ]),
+        ];
+  }),
+  ...[...text.matchAll(PRIMED)].flatMap(({ groups, index, 0: whole }): readonly Formula[] => {
+    const marks = (groups?.["marks"] ?? "") === "′" ? ["prime"] : ["double", "prime"];
+    const argument = groups?.["argument"];
+    if (argument === undefined) {
+      return [
+        formulaOf(text, index, index + whole.length, [
+          (groups?.["letter"] ?? "").toUpperCase(),
+          ...marks,
+        ]),
+      ];
+    }
+
+    const value = argument.trim();
+    const said = CELL_LETTER.test(value)
+      ? [value.toUpperCase()]
+      : CELL.test(value)
+        ? reader.said(value)
+        : undefined;
+
+    return said === undefined
+      ? []
+      : [
+          formulaOf(text, index, index + whole.length, [
+            (groups?.["letter"] ?? "").toUpperCase(),
+            ...marks,
+            "of",
+            ...said,
+          ]),
+        ];
+  }),
+];
+
+/**
+ * Give a text's notation of statistics: a letter with a bar ({@link BARRED}: "q̄" "Q bar", a
+ * sample's mean), where the letter and the bar compose to no one character, so it is no vowel with
+ * its macron ("ū", refused written either way, precomposed or as "u" and the bar). A count of
+ * combinations written with subscripts ("₇C₄") is refused, as a subscript before a capital is an
+ * element's atomic number as well.
+ *
+ * @param text The text.
+ * @returns The formulas.
+ */
+const statisticsOf = (text: string): readonly Formula[] =>
+  [...text.matchAll(BARRED)].flatMap(({ groups, index, 0: whole }): readonly Formula[] => {
+    const letter = groups?.["letter"] ?? "";
+
+    return `${letter}\u0304`.normalize("NFC").length === 2
+      ? [formulaOf(text, index, index + whole.length, [letter.toUpperCase(), "bar"])]
+      : [];
+  });

@@ -2686,7 +2686,7 @@ describe("each rule family", () => {
     says("cos²x", "Cosine squared of X.");
     says("3 sec(x)", "Three secant of X.");
     says("Rest 4 sec.", "Rest four seconds.");
-    says("Run 5 sec (q) twice.", "Run five seconds, Q, twice.");
+    refuses("Run 5 sec (q) twice.", "sec");
     says("log₃ 9", "Log base three of nine.");
     says("log(x)", "Log of X.");
     says("Note log (B) weekly.", "Note log, B, weekly.");
@@ -3616,8 +3616,8 @@ describe("a formula read by its own notation", () => {
     says("∫₁³ 2x dx", "The integral from one to three of two X, D X.");
     says("∫₀¹ u dv du", "The integral from zero to one of U, D V, D U.");
     says(
-      "lim x→2 (x² − 4)/(x − 2)",
-      "The limit as X approaches two of X squared minus four, over X minus two.",
+      "lim v→4 (v² − 16)/(v − 4)",
+      "The limit as V approaches four of the quantity V squared minus sixteen, over the quantity V minus four.",
     );
     says(
       "Σ_(k=1)^(3) (k+9)\nΣ_(k=0)^(2) (k+8)",
@@ -3739,6 +3739,89 @@ describe("a formula read by its own notation", () => {
     says("tan(40°)", "Tangent of forty degrees.");
   });
 
+  it("says a derivative in Leibniz's notation, an operator's with its body and a prime's, and refuses one whose body or argument is no atom's or no sum's", () => {
+    says("dv/dt = 4", "D V over D T equals four.");
+    says("d²u/dt²", "D squared U over D T squared.");
+    says("∂g/∂s", "Partial G over partial S.");
+    says("d/dt (t³)", "The derivative with respect to T of T cubed.");
+    refuses("Take the derivative d/dt t².", "d/dt");
+    refuses("the derivative ∂/∂s s²", "∂");
+    says("∂/∂s s²", "The partial derivative with respect to S of S squared.");
+    says("h′(t) = 6", "H prime of T equals six.");
+    says("w″", "W double prime.");
+    refuses("h′(t + 2)", "′");
+    refuses("h′ (t)", "′");
+    refuses("the partial ∂/∂s s²", "∂");
+    refuses("d/dt d/dt t", "d/dt");
+  });
+
+  it("says a small letter with a combining bar, and refuses a bar on anything else and a count written with subscripts", () => {
+    says("q\u0304 = 7", "Q bar equals seven.");
+    refuses("u\u0304 = 7", "\u0304");
+    refuses("U\u0304V", "\u0304");
+    refuses("₈C₂", "₈");
+  });
+
+  it("keeps a function's application sign as the space or parenthesis it stands for, and refuses sec between a number and an operand", () => {
+    says("cos⁡t", "Cosine of T.");
+    says("4⁢cos⁡t", "Four cosine of T.");
+    says("4⁢sec⁡θ", "Four secant of theta.");
+    says("3⁢uv", "Three U V.");
+    refuses("3⁢4 = 12", "\u2062");
+    refuses("tan⁡cos⁡t", "\u2061");
+    says("4⁢sec⁡(−t)", "Four secant of negative T.");
+    refuses("4 sec − t", "sec");
+    refuses("4 sec + 1", "sec");
+    says("Wait 4 sec.", "Wait four seconds.");
+    says("It took 4 sec to load.", "It took four seconds to load.");
+    says("4 sec − 2 sec", "Four seconds minus two seconds.");
+    says("After 4 sec a bell rings.", "After four seconds a bell rings.");
+    says("3⁢sec⁡t", "Three secant of T.");
+    says("v⁢w", "V W.");
+    refuses("exp⁡t", "\u2061");
+    refuses("u⁡v", "\u2061");
+    says("g⁡t", "G of T.");
+    refuses("tan ⁡t", "\u2061");
+    refuses("a⁢cos⁡w", "\u2061");
+    refuses("the sin⁡w", "\u2061");
+    says("w⁢cos⁡t", "W cosine of T.");
+    refuses("cos⁡", "\u2061");
+    refuses("cos⁡ w", "\u2061");
+  });
+
+  it("drops invisible times in a number's term and after what is no letter, spaces it between letters alone, and refuses a product no term or letters read", () => {
+    says("5⁢w", "Five W.");
+    says("3⁢m⁢q", "Three M Q.");
+    says("p⁢q⁢r", "P Q R.");
+    refuses("3⁢m⁢Q", "\u2062");
+    refuses("5⁢R⁢T", "\u2062");
+    refuses("4⁢pm", "\u2062");
+    refuses("6⁢ft", "\u2062");
+    refuses("w⁢pq", "\u2062");
+    refuses("g⁢(w)", "\u2062");
+  });
+
+  it("refuses sec after a number before a power, an operand or a group that holds mathematics, and keeps it seconds before what no argument is", () => {
+    refuses("4 sec t", "sec");
+    refuses("4 sec 30°", "sec");
+    refuses("4 sec² t", "sec");
+    refuses("4 sec²", "sec");
+    refuses("4 sec (t)", "sec");
+    says("Rest 30 sec (half a minute).", "Rest thirty seconds, half a minute.");
+    says("(4 sec)", "Four seconds.");
+    says("Wait 4 sec, then 6 sec.", "Wait four seconds, then six seconds.");
+  });
+
+  it("refuses rows in square brackets no matrix's shape says, with a point after them", () => {
+    refuses("[8, 3; 5, 2].7", "[");
+  });
+
+  it("refuses a brace that holds rows, as a set's members are set apart by commas alone", () => {
+    refuses("g(u) = { u², if u < 0; 1, if u ≥ 0 }", "{");
+    refuses("{tan; cot}", "{");
+    says("{4, 6, 8}", "The set four, six, eight.");
+  });
+
   it.effect(
     "finds a text's formulas in one pass: 8 times the brackets, operators or formulas take about 8 times as long",
     () =>
@@ -3758,9 +3841,12 @@ describe("a formula read by its own notation", () => {
           yield* growth((count) => `${"[".repeat(count)}1${"]".repeat(count)}`),
           yield* growth((count) => "∑x ".repeat(count)),
           yield* growth((count) => "∫x ".repeat(count)),
+          yield* growth((count) => `3${"⁢m".repeat(count)}`),
+          yield* growth((count) => `${"x⁢sin⁡t ".repeat(count)}2⁢k⁢T`),
           yield* growth((count) => "lim x→1 x ".repeat(count)),
           yield* growth((count) => "[6; 9] 7 ".repeat(count)),
           yield* growth((count) => "KBr N₂O ".repeat(count)),
+          yield* growth((count) => "d/dx u d/dx ".repeat(count)),
         ];
         assert.deepStrictEqual(
           growths.filter((each) => each >= growthLimit),

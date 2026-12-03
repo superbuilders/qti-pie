@@ -498,9 +498,10 @@ const LOWER_RUN = regex("^[a-z]{2,3}$", "u");
 /**
  * A format character (Unicode's category Cf: a soft hyphen, a joiner, a direction mark), which
  * shows nothing and is dropped; the zero-width space and the zero-width no-break space aside, which
- * part the words they stand between as a pause and as white space do.
+ * part the words they stand between as a pause and as white space do, and the invisible times sign,
+ * which {@link plainOf} reads.
  */
-const FORMAT = regex("(?![\u200b\uFEFF])\\p{Cf}", "gu");
+const FORMAT = regex("(?![\u200b\uFEFF\u2062])\\p{Cf}", "gu");
 
 /**
  * A full-width form of an ASCII character (U+FF01 to U+FF5E: "＄", "＜"), whose compatibility
@@ -1038,6 +1039,17 @@ const THAT = "that";
  * it a noun.
  */
 const POSSESSIVE = regex("^\\p{L}+['’]s$", "u");
+
+/**
+ * Tell whether a word, in lower case, may keep a named function's name after it a noun: one of
+ * {@link DETERMINERS}, "that", a possessive ({@link POSSESSIVE}) or "a" ("the tan coat", "a sin");
+ * {@link isApplied} says where it does.
+ *
+ * @param word The word.
+ * @returns Whether it may.
+ */
+const isNamingWord = (word: string): boolean =>
+  DETERMINERS.has(word) || word === THAT || POSSESSIVE.test(word) || word === "a";
 
 /**
  * The words that ask for a value, before which a named function's name before a bare number is a
@@ -5177,6 +5189,63 @@ const isCriterion = (
       (after === undefined || (after.kind === "mark" && SENTENCE_ENDS.has(after.mark)))));
 
 /**
+ * Tell whether "sec" after a number reads two ways: seconds only before what no secant's argument
+ * is ({@link isSecondsAfter}); before anything else, a sign, an operand, a power or a group that
+ * holds mathematics ("4 sec − t", "4 sec t", "4 sec 30°", "4 sec² t", "4 sec (t)"), it is a
+ * secant's name with its argument as well as seconds and what follows, so it is refused; before a
+ * parenthesis written against it that holds mathematics it is the secant ({@link isApplied}).
+ *
+ * @param text The word.
+ * @param before The piece before it, or none.
+ * @param pieces The text's pieces.
+ * @param at The word's place.
+ * @returns Whether it does.
+ */
+const isSecantOrSeconds = (
+  text: string,
+  before: Piece | undefined,
+  pieces: readonly Piece[],
+  at: number,
+): boolean => text === "sec" && before?.kind === "number" && !isSecondsAfter(pieces, at + 1);
+
+/**
+ * Tell whether what follows "sec" after a number is what no secant's argument is: the end, a mark,
+ * a closing symbol, a word of two letters or more or "a", an article ("4 sec.", "(4 sec)", "4 sec
+ * to load", "After 4 sec a bell rings."), a group that holds no mathematics ({@link
+ * isMathematicsHeld}: "30 sec (0.5 min)"), or a sign before a measure ({@link isMeasureAfter}: "4
+ * sec − 2 sec").
+ *
+ * @param pieces The text's pieces.
+ * @param from The place after "sec".
+ * @returns Whether it is.
+ */
+const isSecondsAfter = (pieces: readonly Piece[], from: number): boolean => {
+  const after = pieces[from];
+
+  return (
+    isMarkOrEnd(after) ||
+    isClosing(after) ||
+    (isOpening(after) && !isMathematicsHeld(pieces, from)) ||
+    (after?.kind === "word" && (after.text.length > 1 || lowerOf(after) === "a")) ||
+    (after?.kind === "sign" && isMeasureAfter([pieces[from + 1], pieces[from + 2]]))
+  );
+};
+
+/**
+ * Tell whether the pieces after a sign are a measure, a number and a word of two letters or more
+ * ("4 sec − 2 sec", "4 sec = 4000 ms"), what an operation on seconds holds and a secant's argument
+ * never does.
+ *
+ * @param further The two pieces after the sign.
+ * @returns Whether they are.
+ */
+const isMeasureAfter = (further: readonly (Piece | undefined)[]): boolean => {
+  const [number, word] = further;
+
+  return isOf(number, NUMERALS) && word?.kind === "word" && word.text.length > 1;
+};
+
+/**
  * Tell whether a word has no one reading where it stands. A run of capitals has one where it names
  * points ({@link namedOf}: "triangle PQR"), read letter by letter, where it is a word said in lower
  * case ({@link isShoutedWord}); any other run may be a word, an initialism or an acronym ("SHH",
@@ -5219,6 +5288,10 @@ const isWordRefused = (piece: PieceOf<"word">, around: Around): boolean => {
   }
 
   if (text === LIMIT) {
+    return true;
+  }
+
+  if (isSecantOrSeconds(text, before, around.pieces, around.at)) {
     return true;
   }
 
@@ -8529,14 +8602,14 @@ const isTightGroup = (piece: Piece | undefined): boolean => piece?.kind === "gro
  * word), a term but the words "a" and "I", the italic "a" or a coefficient. A name is a noun after
  * one of {@link DETERMINERS} or a possessive ("the tan coat"), after "a" in a text that is no
  * formula ({@link isFormula}: "A sec x is enough.", never "a sin x + b cos x"), and "sec" after a
- * number is seconds ("30 sec (0.5 min)", "5 sec (s)") but before a parenthesis written against it
- * that holds mathematics ({@link isTightGroup}: "3 sec(x)"). Before a bare number it is a
- * function's only in a formula, after a logarithm's base, before an angle's unit, right after one
- * of {@link INSTRUCTIONS}, only numbers or signs between ({@link BETWEEN_ASKED}: "Find log 100.",
- * "Find 2 log 100."; "Read log 3." and "Find the entry in log 3." are a noun's number), or paired
- * with a function before it ("Find sin A and cos B."), never before a hyphen ("tan 4-door"); so
- * is it before a capital alone ("Find sin A."; "Look at log B." is a noun's letter); with no
- * argument at all it stays a word too ("2 sec." is seconds).
+ * number is seconds ("30 sec (0.5 min)"; {@link isSecantOrSeconds}) but before a parenthesis
+ * written against it that holds mathematics ({@link isTightGroup}: "3 sec(x)"). Before a bare
+ * number it is a function's only in a formula, after a logarithm's base, before an angle's unit,
+ * right after one of {@link INSTRUCTIONS}, only numbers or signs between ({@link BETWEEN_ASKED}:
+ * "Find log 100.", "Find 2 log 100."; "Read log 3." and "Find the entry in log 3." are a noun's
+ * number), or paired with a function before it ("Find sin A and cos B."), never before a hyphen
+ * ("tan 4-door"); so is it before a capital alone ("Find sin A."; "Look at log B." is a noun's
+ * letter); with no argument at all it stays a word too ("2 sec." is seconds).
  *
  * @param pieces The text's pieces.
  * @param at The name's place.
@@ -8552,11 +8625,11 @@ const isApplied = (
   paired: boolean,
 ): boolean => {
   const previous = pieces[at - 1];
+  const word = lowerOf(previous);
   if (
-    DETERMINERS.has(lowerOf(previous)) ||
-    (lowerOf(previous) === THAT && isMarkOrEnd(pieces[at - 2])) ||
-    POSSESSIVE.test(lowerOf(previous)) ||
-    (lowerOf(previous) === "a" && !isFormula(pieces)) ||
+    (isNamingWord(word) &&
+      (word !== THAT || isMarkOrEnd(pieces[at - 2])) &&
+      (word !== "a" || !isFormula(pieces))) ||
     (name === "sec" &&
       previous?.kind === "number" &&
       !(isTightGroup(pieces[at + 1]) && isMathematicsHeld(pieces, at + 1)))
@@ -10183,7 +10256,18 @@ const isRowGoingOn = (line: string): boolean => {
  * Give a text as every rule of {@link read} judges it, once at its entry: its full-width forms
  * ({@link FULL_WIDTH}) read as the ASCII they are compatible with, and its format characters
  * ({@link FORMAT}) dropped, as they show nothing; so "r＝4 2r−s＝1" is judged as "r=4 2r−s=1" is
- * ({@link FUSED_ROWS}), never let past a rule by its forms.
+ * ({@link FUSED_ROWS}), never let past a rule by its forms. MathML's function application sign
+ * (U+2061) is kept as the parenthesis it stands for, around its argument ({@link APPLIED_ATOM}:
+ * "sec⁡θ" is "sec(θ)", so the name is read as the function it marks; {@link APPLIED_TIGHT}), and
+ * its invisible times sign (U+2062) as a space before a name the application sign marks
+ * ({@link
+ * TIMES_APPLIED}: "4⁢cos⁡t" is "4 cos(t)") and between letters no number leads
+ * ({@link
+ * TIMES_LETTERS}: "x⁢y" is "x y"), dropped in a number's term ({@link TIMES_TERM},
+ * {@link
+ * TIMES_DROPPED}: "3⁢m⁢q" is "3mq") and after anything but a letter ("8⁢(q)" is "8(q)"), and
+ * kept anywhere else, where it writes a product no text shows ("2⁢3", "a⁢xy"), so `read` refuses
+ * it.
  *
  * @param text The text as the candidate sees it.
  * @returns The text, plain.
@@ -10193,7 +10277,195 @@ const plainOf = (text: string): string =>
     .replaceAll(FULL_WIDTH, (character) =>
       String.fromCodePoint((character.codePointAt(0) ?? 0) - FULL_WIDTH_OFFSET),
     )
+    .replaceAll(TIMES_APPLIED, " ")
+    .replaceAll(TIMES_TERM, (term) => term.replaceAll("\u2062", ""))
+    .replaceAll(TIMES_LETTERS, " ")
+    .replaceAll(TIMES_DROPPED, "")
+    .replaceAll(APPLIED_TIGHT, "")
+    .replaceAll(APPLIED_ATOM, "($<argument>)")
     .replaceAll(FORMAT, "");
+
+/**
+ * The function application sign (U+2061), which MathML writes between a function's name and its
+ * argument, before a parenthesis: the argument's group written against the name ("sin⁡(t)" is
+ * "sin(t)"); before an atom {@link APPLIED_ATOM} writes the parenthesis, and before anything else
+ * `read` refuses it ({@link isEveryApplicationNamed}).
+ *
+ * @see https://www.w3.org/TR/MathML3/chapter3.html#presm.invisibleops
+ */
+const APPLIED_TIGHT = regex("\u2061(?=\\()", "gu");
+
+/**
+ * The function application sign before an atom, a run of letters, digits and primes with its
+ * power or its degree's sign: the argument, written in its own parentheses against the name
+ * ("cos⁡t" is "cos(t)", "sin⁡30°" "sin(30°)").
+ */
+const APPLIED_ATOM = regex.as<string, { names: { argument: string } }>(
+  "\u2061(?<argument>[\\p{L}\\p{N}′]+[⁰¹²³⁴-⁹]*°?)",
+  "gu",
+);
+
+/**
+ * A name the function application sign marks with another so marked name as its argument
+ * ("sin⁡cos⁡x"): a function of a function, which `read` reads as no one function of its own,
+ * refused ({@link read}).
+ */
+const APPLIED_TO_APPLIED = regex("\u2061\\p{L}+\u2061", "u");
+
+/**
+ * Tell whether every function application sign in a text marks a function: right after a named
+ * function's name ({@link FUNCTION_NAMES}) or a function's letter ({@link isFunctionLetter}), which
+ * `read` reads as one ("sec⁡θ", "f⁡x"); never a word no function is ("exp⁡x", "det⁡A"), another
+ * letter ("x⁡y") nor white space ("sin ⁡x"), nor after a word that may keep the name a noun
+ * ({@link isNamingWord}: "a⁢sin⁡t"), and only before its argument, a parenthesis or an atom's
+ * letter or digit ({@link ARGUMENT}; never "sin⁡", "sin⁡ t"); else the application `read` would say
+ * as no function's, so the text is refused.
+ *
+ * @param text The text.
+ * @returns Whether it does.
+ */
+const isEveryApplicationNamed = (text: string): boolean => {
+  for (let at = text.indexOf("\u2061"); at !== -1; at = text.indexOf("\u2061", at + 1)) {
+    let start = at;
+    while (start > 0 && NAME_LETTER.test(text.charAt(start - 1))) {
+      start -= 1;
+    }
+
+    const name = text.slice(start, at);
+    ARGUMENT.lastIndex = at + 1;
+    if (
+      !ARGUMENT.test(text) ||
+      !(FUNCTION_NAMES.has(name) || isFunctionLetter(name)) ||
+      isNamingWord(wordBefore(text, start).toLowerCase())
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+};
+
+/**
+ * Give the word before a place in a text, past the invisible times sign and white space between
+ * ("a" in "a⁢sin⁡t"), or nothing where none stands there.
+ *
+ * @param text The text.
+ * @param at The place.
+ * @returns The word.
+ */
+const wordBefore = (text: string, at: number): string => {
+  let end = at;
+  while (end > 0 && GAP.test(text.charAt(end - 1))) {
+    end -= 1;
+  }
+
+  let start = end;
+  while (start > 0 && WORD_LETTER.test(text.charAt(start - 1))) {
+    start -= 1;
+  }
+
+  return text.slice(start, end);
+};
+
+/**
+ * What stands between a factor and the next ({@link wordBefore}): the invisible times sign or white
+ * space.
+ */
+const GAP = regex("[\u2062\\s]", "u");
+
+/**
+ * A letter of a word or its possessive's mark ({@link wordBefore}).
+ */
+const WORD_LETTER = regex("[\\p{L}'’]", "u");
+
+/**
+ * What opens a function's argument right after the function application sign: a parenthesis, or an
+ * atom's letter or digit ({@link APPLIED_TIGHT}, {@link APPLIED_ATOM}).
+ */
+const ARGUMENT = regex("[(\\p{L}\\p{N}]", "uy");
+
+/**
+ * A letter of a name the function application sign marks ({@link isEveryApplicationNamed}).
+ */
+const NAME_LETTER = regex("[A-Za-z]", "u");
+
+/**
+ * The invisible times sign (U+2062) before a name the function application sign marks: the space
+ * between a factor and the function ("4⁢cos⁡t").
+ *
+ * @see https://www.w3.org/TR/MathML3/chapter3.html#presm.invisibleops
+ */
+const TIMES_APPLIED = regex("\u2062(?=\\p{L}+\u2061)", "gu");
+
+/**
+ * A number and the letters the invisible times sign joins to it ("3⁢m⁢q", "2⁢ab"), as
+ * {@link
+ * TIMES_TERM} and {@link TIMES_DROPPED} write it against the number
+ * ({@link isEveryTermRead}); a name the function application sign marks stands apart
+ * ({@link TIMES_APPLIED}).
+ */
+const TIMES_NUMBER_TERM = regex("[0-9]+\u2062?[A-Za-z]+(?:\u2062[A-Za-z]+)*", "gu");
+
+/**
+ * Tell whether every product the invisible times sign writes of a number with letters reads as the
+ * number's term, its letters said one by one ("3⁢m⁢q" "Three M Q"): written against the number it
+ * must be a coefficient by `read`'s own pieces ({@link PIECE}), its letters no unit's
+ * ({@link
+ * isUnitLetters}); never an ordinal, a time of day, a unit's measure ("2⁢nd", "3⁢pm",
+ * "2⁢in"), nor letters a capital ends where no coefficient reaches ("2⁢k⁢T", whose space would end
+ * a sentence before the capital, {@link ENDS_SENTENCE}). The product the sign states would be lost,
+ * so the text is refused.
+ *
+ * @param text The text.
+ * @returns Whether it does.
+ */
+const isEveryTermRead = (text: string): boolean => {
+  for (const [shown] of text.replaceAll(TIMES_APPLIED, " ").matchAll(TIMES_NUMBER_TERM)) {
+    const term = shown.replaceAll("\u2062", "");
+    if (term === shown) {
+      continue;
+    }
+
+    PIECE.lastIndex = 0;
+    const coefficient = PIECE.exec(term)?.groups.coefficient;
+    const letters = term.replace(DIGITS_LEADING, "");
+    if (coefficient !== term || isUnitLetters(letters)) {
+      return false;
+    }
+  }
+
+  return true;
+};
+
+/**
+ * A term's number ({@link isEveryTermRead}).
+ */
+const DIGITS_LEADING = regex("^[0-9]+", "u");
+
+/**
+ * A number's term whose letters the invisible times sign joins ("3⁢m⁢q"): its letters written
+ * against the number with the signs dropped ("3mq"), a term `read` says letter by letter ("Three
+ * M Q"), where a space ({@link TIMES_LETTERS}) would leave a number's term before a word.
+ */
+const TIMES_TERM = regex("(?<=[0-9])\u2062?\\p{L}+(?:\u2062\\p{L}+)+", "gu");
+
+/**
+ * The invisible times sign between two letters alone, in a product no number leads
+ * ({@link
+ * TIMES_TERM}): the space between two factors ("x⁢y" is "x y"), never dropped so they run
+ * together as one word ("xy"); beside a run of letters it is kept ({@link TIMES_DROPPED}), as a
+ * space would leave the run read as a word ("a⁢xy").
+ */
+const TIMES_LETTERS = regex("(?<=(?<!\\p{L})\\p{L})\u2062(?=\\p{L}(?!\\p{L}))", "gu");
+
+/**
+ * The invisible times sign after anything but a letter, before a letter or an opening bracket:
+ * dropped, the product the text shows written against it ("2⁢w" is "2w", "8⁢(q)" "8(q)"); after a
+ * letter but between two letters ({@link TIMES_LETTERS}), and before anything else (a digit, a
+ * sign: "2⁢3", "2⁢−3"), it is kept, as {@link FORMAT} keeps it, and `read` refuses it, a product no
+ * text shows ("a⁢xy", whose run `read` says as a word; "f⁢(x)", said as a function's).
+ */
+const TIMES_DROPPED = regex("(?<!\\p{L})\u2062(?=[\\p{L}(\\[{⟨])", "gu");
 
 /**
  * Read a said part's text as English words: the one reading every script of a part is made from.
@@ -10216,6 +10488,14 @@ const plainOf = (text: string): string =>
  * @returns Its script, or the character or piece no rule says and the text.
  */
 export const read = (text: string): Read => {
+  if (APPLIED_TO_APPLIED.test(text) || !isEveryApplicationNamed(text)) {
+    return refused(text, "\u2061");
+  }
+
+  if (!isEveryTermRead(text)) {
+    return refused(text, "\u2062");
+  }
+
   const plain = plainOf(text);
   const lines = plain.split(ROW_BREAK).filter((line) => line.trim() !== "");
   const rows: string[] = [];
