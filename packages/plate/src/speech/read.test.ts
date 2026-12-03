@@ -258,15 +258,16 @@ const englishOrdinal = (n: number): string => {
 };
 
 /**
- * The situations of the fraction box: one part, several, halves, a whole said "over one", and a
- * denominator with no part the reading names.
+ * The situations of the fraction box: one part, several, halves, a whole said "over one", a
+ * denominator with no part's name said "over" its number, and a fraction refused.
  */
 const fractionSituations = [
   "one part",
   "several parts",
   "halves",
   "over one",
-  "no part named",
+  "over its number",
+  "refused",
 ] as const;
 
 /**
@@ -340,26 +341,35 @@ const powerOf = (denominator: number): number | undefined => {
 };
 
 /**
- * Tell whether a fraction names no part the reading says, the rule written apart: a denominator of
- * 0; above a hundred, any but a power of ten from a thousand whose part's words start with no
- * "hundred" (10⁵, 10⁸, 10¹¹ sound as a numerator's hundred); a part "ten-…" (10⁴, 10⁷, 10¹⁰)
- * after a numerator of whole hundreds, which sounds as a numerator's ten.
+ * Tell whether a fraction's denominator has no part's name the reading says, the rule written
+ * apart: above a hundred, any but a power of ten from a thousand whose part's words start with no
+ * "hundred" (10⁵, 10⁸, 10¹¹ sound as a numerator's hundred). Such a fraction is said "over" its
+ * denominator's number.
  *
- * @param numerator The numerator.
  * @param denominator The denominator.
  * @returns Whether it does.
  */
-const namesNoPart = (numerator: number, denominator: number): boolean => {
+const namesNoPart = (denominator: number): boolean => {
   const power = powerOf(denominator);
-  if (denominator === 0) {
-    return true;
-  }
 
-  if (denominator <= 100) {
-    return false;
-  }
+  return denominator > 100 && (power === undefined || power % 3 === 2);
+};
 
-  return power === undefined || power % 3 === 2 || (power % 3 === 1 && numerator % 100 === 0);
+/**
+ * Tell whether a fraction is refused, the rule written apart: a denominator of 0; a part "ten-…"
+ * (10⁴, 10⁷, 10¹⁰) after a numerator of whole hundreds, which sounds as a numerator's ten.
+ *
+ * @param numerator The numerator.
+ * @param denominator The denominator.
+ * @returns Whether it is.
+ */
+const isRefusedFraction = (numerator: number, denominator: number): boolean => {
+  const power = powerOf(denominator);
+
+  return (
+    denominator === 0 ||
+    (power !== undefined && power % 3 === 1 && power > 1 && numerator % 100 === 0)
+  );
 };
 
 /**
@@ -601,7 +611,7 @@ describe("an ordinal", () => {
 
 describe("a fraction", () => {
   it.effect(
-    `is said as its numerator's words and its denominator's ordinal, plural unless the numerator is one, a denominator of 2 a half, of 1 "over one", a power of ten's part hyphenated, and refused where its denominator names no part (0, or above a hundred but a power of ten that sounds as no other number): ${String(FRACTION_CASES)} cases`,
+    `is said as its numerator's words and its denominator's ordinal, plural unless the numerator is one, a denominator of 2 a half, of 1 "over one", a power of ten's part hyphenated, "over" its denominator's number where that names no part a voice hears as one (above a hundred but a power of ten that sounds as no other number), and refused where its denominator is 0 or its part sounds as its numerator's: ${String(FRACTION_CASES)} cases`,
     (ctx) =>
       Effect.andThen(
         boxHolds(fractionCase, FRACTION_CASES),
@@ -617,24 +627,32 @@ describe("a fraction", () => {
               literal: (drawn) => JSON.stringify(drawn),
               oracle: {
                 kind: "specification",
-                name: "English fractions: “three eighths”, “one half”, “three halves”, “three hundredths”, “three ten-thousandths”, “two over one”, a round denominator's leading “one” unsaid; a denominator a voice may hear two ways (“3/120” as “300/20”, “3/100000” as “300/1000”) refused",
+                name: "English fractions: “three eighths”, “one half”, “three halves”, “three hundredths”, “three ten-thousandths”, “two over one”, a round denominator's leading “one” unsaid; a denominator whose part a voice may hear two ways (“3/120” as “300/20”, “3/100000” as “300/1000”) said over its number (“three over one hundred twenty”)",
               },
               suite: "plate/speech/read/fractions",
             },
             ({ denominator, numerator }, c) =>
               Effect.sync(() => {
                 const shown = `${numerator}/${denominator}`;
-                if (namesNoPart(numerator, denominator)) {
-                  c.note("no part named");
+                if (isRefusedFraction(numerator, denominator)) {
+                  c.note("refused");
                   refuses(shown, shown);
 
                   return;
                 }
 
                 const whole = saidWords(`${numerator}`);
+                const capital = `${whole.charAt(0).toUpperCase()}${whole.slice(1)}`;
                 if (denominator === 1) {
                   c.note("over one");
-                  says(shown, `${whole.charAt(0).toUpperCase()}${whole.slice(1)} over one.`);
+                  says(shown, `${capital} over one.`);
+
+                  return;
+                }
+
+                if (namesNoPart(denominator)) {
+                  c.note("over its number");
+                  says(shown, `${capital} over ${saidWords(`${denominator}`)}.`);
 
                   return;
                 }
@@ -1448,6 +1466,14 @@ describe("each rule family", () => {
     refuses("12 500", " ");
   });
 
+  it("refuses a spaced sign beside a fraction, and a list a root or a group stands against, which may multiply its number", () => {
+    says("−6 −2 3 8", "Negative six, negative two, three, eight.");
+    refuses("9/7 −0.5", "−");
+    refuses("1/2 −1/4 3/4", "−");
+    refuses("−6 −2 3 √(5)", "−");
+    refuses("− 7/5 −0.61 8 √(2)", "−");
+  });
+
   it("says times, with a.m. and p.m.", () => {
     says("4:25", "Four twenty-five.");
     says("4:05", "Four oh five.");
@@ -1472,6 +1498,67 @@ describe("each rule family", () => {
     refuses("$2.5", "$2.5");
     refuses("$20 ticket", "$20");
     refuses("¢", "¢");
+  });
+
+  it("says a decimal written with no whole part as its point and digits, as the same decimal after a zero says them, and keeps a stop before a number set apart a stop", () => {
+    const parts = Array.from({ length: 40 }, (_, k) =>
+      String(k * 37 + 1).padStart((k % 3) + 1, "0"),
+    );
+
+    assert.deepStrictEqual(
+      parts.flatMap((digits) => [heard(`.${digits}`), heard(`Take .${digits} of it.`)]),
+      parts.flatMap((digits) => [
+        heard(`0.${digits}`).replace("Zero point", "Point"),
+        heard(`Take 0.${digits} of it.`).replace("zero point", "point"),
+      ]),
+    );
+    says(".25", "Point two five.");
+    says("−.5", "Negative point five.");
+    says("x = .5", "X equals point five.");
+    says("[.4, 3]", "Open bracket, point four, three, close bracket.");
+    says("Is .5 < 1?", "Is point five less than one?");
+    says("Add 3. 5 more.", "Add three. Five more.");
+    says("Add 3.5 more.", "Add three point five more.");
+  });
+
+  it("refuses a decimal with no whole part beside another operand on either side with only a space between, which may be one number's digits written apart or a list's next member, and reads one a comma, a sign or a group sets apart", () => {
+    refuses("−6 .5 3 8", ".5");
+    refuses("6 .5 3 8", ".5");
+    refuses("Order 4 .5 6 from least.", ".5");
+    refuses("Order 0.4 .5 .45 from least.", ".5");
+    refuses("Order .4 .5 .45", ".4");
+    refuses("Find 2.5 .5", ".5");
+    refuses("The numbers 2 .5 and 7", ".5");
+    refuses("Use 1 .25 here.", ".25");
+    refuses("Values: 2 .5 7", ".5");
+    refuses("The data are 4 .25 and 9.", ".25");
+    refuses("Is 4 .5 or 45?", ".5");
+    says("1, .5, 2", "One, point five, two.");
+    refuses("−2 −.5 3 8", ".5");
+    refuses("Order −.5 2 3", ".5");
+    refuses("Order 0 −.5 1", ".5");
+    refuses("Order −1 −.5 0", ".5");
+    refuses("−.5 −.25 0 1", ".25");
+    refuses("Find 2² .5", ".5");
+    refuses("x .5", ".5");
+    refuses("50% .5", ".5");
+    refuses("3x .5", ".5");
+    refuses("𝑎 .5", ".5");
+    refuses(".5 π", ".5");
+    says("Take a .5 cup.", "Take a point five cup.");
+    refuses("Take .5 a day.", "a");
+    refuses(".5y = 2", "y");
+    says("Add .5 % more.", "Add point five percent more.");
+    says("x = .5", "X equals point five.");
+    says("(.5, 2)", "Open parenthesis, point five, two, close parenthesis.");
+    says("It is .5.", "It is point five.");
+    says("Order −2 −.25 −1", "Order negative two, negative point two five, negative one.");
+    says(
+      "Order .4, .5, .45 from least.",
+      "Order point four, point five, point four five from least.",
+    );
+    says("−6, .5, 3, 8", "Negative six, point five, three, eight.");
+    says("Find 3 − .5.", "Find three minus point five.");
   });
 
   it("says decimals, mixed numbers and powers", () => {
@@ -1606,6 +1693,61 @@ describe("each rule family", () => {
     says("“Hello,” she said — twice.", "Hello, she said, twice.");
   });
 
+  it("says a span of years in parentheses after a given name and a surname as years, its parentheses as pauses, and any other range there as a count's", () => {
+    says(
+      "Mira Holt (1815–1852) wrote notes.",
+      "Mira Holt, eighteen fifteen to eighteen fifty-two, wrote notes.",
+    );
+    says(
+      "The poet Mira Holt (1815–1852) wrote notes.",
+      "The poet Mira Holt, eighteen fifteen to eighteen fifty-two, wrote notes.",
+    );
+    says(
+      "Mira Holt (1815–1990) wrote notes.",
+      "Mira Holt, open parenthesis, one thousand eight hundred fifteen to one thousand nine hundred ninety, close parenthesis, wrote notes.",
+    );
+    says(
+      "Mira Holt (1852–1815) wrote notes.",
+      "Mira Holt, open parenthesis, one thousand eight hundred fifty-two to one thousand eight hundred fifteen, close parenthesis, wrote notes.",
+    );
+    says(
+      "In Vell (1500–1600), art grew.",
+      "In Vell, open parenthesis, one thousand five hundred to one thousand six hundred, close parenthesis, art grew.",
+    );
+    says(
+      "The Oru (1368–1644) ruled the coast.",
+      "The Oru, open parenthesis, one thousand three hundred sixty-eight to one thousand six hundred forty-four, close parenthesis, ruled the coast.",
+    );
+    says(
+      "Shift B (1500–1600) is short.",
+      "Shift B, open parenthesis, one thousand five hundred to one thousand six hundred, close parenthesis, is short.",
+    );
+    says(
+      "The lab is open Monday (1100–1200) only.",
+      "The lab is open Monday, open parenthesis, one thousand one hundred to one thousand two hundred, close parenthesis, only.",
+    );
+    says(
+      "Team Red (1200–1500) won.",
+      "Team Red, open parenthesis, one thousand two hundred to one thousand five hundred, close parenthesis, won.",
+    );
+    says(
+      "Pages (1250–1300) are torn.",
+      "Pages, open parenthesis, one thousand two hundred fifty to one thousand three hundred, close parenthesis, are torn.",
+    );
+    says(
+      "Exit Q (1200–1300)",
+      "Exit Q, open parenthesis, one thousand two hundred to one thousand three hundred, close parenthesis.",
+    );
+    says(
+      "Group B (1500–1800)",
+      "Group B, open parenthesis, one thousand five hundred to one thousand eight hundred, close parenthesis.",
+    );
+    says(
+      "Room Nine (1200–1250) is shut.",
+      "Room Nine, open parenthesis, one thousand two hundred to one thousand two hundred fifty, close parenthesis, is shut.",
+    );
+  });
+
   it("reads a word no table holds as a word, never as a property every object has", () => {
     says("5 constructor", "Five constructor.");
     says("4 toString", "Four toString.");
@@ -1644,6 +1786,15 @@ describe("each rule family", () => {
     says("x - 3", "X minus three.");
     says("8 − 3 = __", "Eight minus three equals blank.");
     says("pages 4-9", "Pages four to nine.");
+  });
+
+  it("says a hyphen-minus written against two numbers as minus in a chain another sign of operation goes on, and as “to” in a label opening a text", () => {
+    says("71+16-9=n", "Seventy-one plus sixteen minus nine equals N.");
+    says("9-4×2", "Nine minus four times two.");
+    refuses("5-3=2", "-");
+    says("P3-6: Sort the Cards", "P three to six: Sort the Cards.");
+    refuses("P6-3: Sort the Cards", "-");
+    refuses("Sort P3-6: the Cards", "-");
   });
 
   it("says a comparison without a second “is” where its sentence says it", () => {
@@ -1695,10 +1846,36 @@ describe("each rule family", () => {
     says("6 meters − 1 meter", "Six meters minus one meter.");
   });
 
-  it("refuses a hyphen set apart from a word, never gluing it on", () => {
+  it("refuses a hyphen set apart from a word, never gluing it on: a minus, a compound's hyphen and a word part's are one shape there", () => {
     refuses("It is -ab.", "-");
     refuses("Cut a 3 -inch strip.", "-");
     says("Cut a 3-inch strip.", "Cut a three-inch strip.");
+    refuses("Mark the q -axis.", "-");
+    refuses("List the p - and q -values.", "-");
+    refuses("She took a 6− week course.", "−");
+    refuses("Subtract: 30 -eight", "-");
+    refuses("Find 9 -twelve.", "-");
+    refuses("The answer is 10 -three.", "-");
+    refuses("Total = 40 -items", "-");
+    refuses("P = 100 -price", "-");
+    refuses("Area = 64 -side", "-");
+    refuses("Let n = 7 -rows.", "-");
+    refuses("Total = 50 -discount.", "-");
+    refuses("Use 20 -price here.", "-");
+    refuses("y = 1 -beta x", "-");
+    refuses("Add -ful to hope.", "-");
+    says("Add the suffix -ship to friend.", "Add the suffix ship to friend.");
+  });
+
+  it("joins a coordinate's letter to its axis noun across a hyphen set apart from the letter, after a word or a mark alone", () => {
+    says("Where does the plane meet the z -axis?", "Where does the plane meet the z-axis?");
+    says("Each z -value is odd.", "Each z-value is odd.");
+    says("Rise = 4, z -intercept = 6", "Rise equals four, z-intercept equals six.");
+    refuses("Let k = z -intercept.", "-");
+    refuses("Let z -ful be odd.", "-");
+    refuses("Mark the x -range.", "-");
+    refuses("Name the y -label.", "-");
+    refuses("Each x −value is odd.", "−");
   });
 
   it("refuses a comma written against numbers that groups no thousands", () => {
@@ -1757,7 +1934,6 @@ describe("each rule family", () => {
     refuses("a gal", "gal");
     refuses("Find the mph.", "mph");
     refuses("Speed ft/s", "ft/s");
-    refuses("and/or", "and/or");
   });
 
   it("reads “in” after a grouped number as the word before any word but a dimension", () => {
@@ -2280,6 +2456,70 @@ describe("each rule family", () => {
     );
   });
 
+  it("says a fraction whose part has no name over its number, but refuses one in a mixed number, before a unit, a letter or an exponent, or with letters against it", () => {
+    const denominators = [101, 137, 250, 999, 4321];
+
+    assert.deepStrictEqual(
+      denominators.flatMap((d) => [
+        heard(`Take 7/${String(d)} of it.`),
+        heard(`3 7/${String(d)}`),
+        heard(`7/${String(d)} kg`),
+        heard(`7/${String(d)} y`),
+        heard(`7/${String(d)}²`),
+        heard(`7/${String(d)}th`),
+      ]),
+      denominators.flatMap((d) => [
+        `Take seven over ${saidWords(String(d))} of it.`,
+        `refused 7/${String(d)}`,
+        `refused 7/${String(d)}`,
+        `refused 7/${String(d)}`,
+        `refused 7/${String(d)}`,
+        `refused 7/${String(d)}`,
+      ]),
+    );
+  });
+
+  it("refuses a fraction said over beside an operation's sign, where over leaves its reach unsaid, but not a negative one", () => {
+    refuses("7/250 + 1", "7/250");
+    refuses("1 + 7/250", "7/250");
+    refuses("7/250 − 3/250", "7/250");
+    refuses("2 × 9/130", "9/130");
+    refuses("9/130 ÷ 2", "9/130");
+    refuses("2/1 + 1", "2/1");
+    refuses("4/1 × 3", "4/1");
+    says("−7/250", "Negative seven over two hundred fifty.");
+    says("x = 7/250", "X equals seven over two hundred fifty.");
+  });
+
+  it('says the conjunction and/or as "and or" wherever it stands, and refuses any other pair of words a slash joins', () => {
+    assert.deepStrictEqual(
+      [
+        "and/or",
+        "Bring pens and/or pencils.",
+        "And/or is fine.",
+        "Pick 2 and/or 5.",
+        "Say yes/no.",
+        "Ask him/her.",
+      ].map(heard),
+      [
+        "And or.",
+        "Bring pens and or pencils.",
+        "And or is fine.",
+        "Pick two and or five.",
+        "refused yes/no",
+        "refused him/her",
+      ],
+    );
+  });
+
+  it('says a minus written against the number after "and/or" as "negative", the conjunction ending no operand, and refuses a sign set apart beside it', () => {
+    says("x and/or −y", "X and or negative Y.");
+    says("5 and/or −3", "Five and or negative three.");
+    says("x and/or √2", "X and or the square root of two.");
+    refuses("x and/or − y", "and/or");
+    refuses("x and/or + y", "and/or");
+  });
+
   it("says a telephone number of North America's shapes digit by digit in its groups, and every other hyphenated run as main", () => {
     const numbers = Array.from({ length: 40 }, (_, k) => ({
       exchange: String(202 + k * 17),
@@ -2446,8 +2686,11 @@ describe("each rule family", () => {
     says("tan θ = 1", "Tangent of theta equals one.");
   });
 
-  it("says an interval reaching infinity in a sentence by its ends, each any operand, and one standing alone, and refuses one with a word for an end and infinity in any other group, and says an arrow to infinity after a letter as its limit", () => {
-    says("The domain is (−∞, 7).", "The domain is the interval from negative infinity to seven.");
+  it("says an interval reaching infinity in a sentence by its ends, each any operand, one in parentheses as open, and one standing alone, and refuses one with a word for an end and infinity in any other group, and says an arrow to infinity after a letter as its limit", () => {
+    says(
+      "The domain is (−∞, 7).",
+      "The domain is the open interval from negative infinity to seven.",
+    );
     says("The range is [4, ∞).", "The range is the interval from four inclusive to infinity.");
     const ends: readonly (readonly [string, string])[] = [
       ["6", "six"],
@@ -2464,14 +2707,16 @@ describe("each rule family", () => {
         heard(`The range is [${end}, ∞).`),
         heard(`The domain is (−∞, ${end}).`),
         heard(`The domain is (−∞, ${end}].`),
+        heard(`[${end}, ∞)`),
         heard(`(${end}, ∞)`),
       ]),
       ends.flatMap(([, said]) => [
-        `The range is the interval from ${said} to infinity.`,
+        `The range is the open interval from ${said} to infinity.`,
         `The range is the interval from ${said} inclusive to infinity.`,
-        `The domain is the interval from negative infinity to ${said}.`,
+        `The domain is the open interval from negative infinity to ${said}.`,
         `The domain is the interval from negative infinity to ${said} inclusive.`,
-        `The interval from ${said} to infinity.`,
+        `The interval from ${said} inclusive to infinity.`,
+        `The open interval from ${said} to infinity.`,
       ]),
     );
     const words = ["see below", "the top"];
@@ -2488,11 +2733,18 @@ describe("each rule family", () => {
     refuses("5 → ∞", "→");
   });
 
-  it("says a caret before a group as the power of the group", () => {
+  it("says a caret before a group as the power of the group, the quantity where it holds an operation outside a group of its own", () => {
     says("c^(d)", "C to the power of D.");
+    says("6^((y+5))", "Six to the power of open parenthesis, Y plus five, close parenthesis.");
     says("x^(3/4)", "X to the power of three fourths.");
     says("e^(0.07t)", "E to the power of zero point zero seven T.");
-    says("3^(x+2)", "Three to the power of X plus two.");
+    says("e^(−2t)", "E to the power of negative two T.");
+    says("3^(x+2)", "Three to the power of the quantity X plus two.");
+    says("w = 7 × 4^(k−1)", "W equals seven times four to the power of the quantity K minus one.");
+    says(
+      "9^(2y+1)=2^(y)",
+      "Nine to the power of the quantity two Y plus one, equals two to the power of Y.",
+    );
   });
 
   it("says a root's sign with its index as that root, and refuses an index written against a number", () => {
@@ -2662,7 +2914,7 @@ describe("each rule family", () => {
     says("She paused\nand left.", "She paused and left.");
     says(
       "The domain is (−∞, 4), so p < 4.",
-      "The domain is the interval from negative infinity to four, so P is less than four.",
+      "The domain is the open interval from negative infinity to four, so P is less than four.",
     );
     refuses("Ca₂ forms.", "₂");
   });
@@ -2770,9 +3022,9 @@ describe("geometry's and relations' signs in their closed shapes", () => {
         const said = saidWords(`${n}`);
 
         return [
-          `The interval from negative infinity to ${said}.`,
-          `The interval from ${said} to infinity, union the interval from negative infinity to negative ${said} inclusive.`,
-          `Over the interval from ${said} to infinity, the graph rises.`,
+          `The open interval from negative infinity to ${said}.`,
+          `The open interval from ${said} to infinity, union the interval from negative infinity to negative ${said} inclusive.`,
+          `Over the open interval from ${said} to infinity, the graph rises.`,
           "refused ∞",
         ];
       }),
@@ -3043,7 +3295,7 @@ describe("geometry's and relations' signs where their shape is not settled", () 
         heard("a ∥ b"),
       ],
       [
-        "On the interval from negative infinity to negative five, the curve falls.",
+        "On the open interval from negative infinity to negative five, the curve falls.",
         "J K is parallel to L M.",
         "W: one, two; Z: three, four; V: five, six.",
         "The S A S postulate.",
@@ -3114,20 +3366,67 @@ describe("geometry's and relations' signs where their shape is not settled", () 
     refuses("AB = − 6 BC = 8", "BC");
   });
 
-  it("says each interval of a union an interval's word names, and no pause before a small word after one but a stretch a preposition takes over", () => {
+  it("says each interval of a union an interval's word names or infinity ends, and no pause before a small word after one but a stretch a preposition takes over", () => {
     says(
       "The domain is (a, b) ∪ (c, ∞).",
-      "The domain is the interval from A to B, union the interval from C to infinity.",
+      "The domain is the open interval from A to B, union the open interval from C to infinity.",
+    );
+    says(
+      "(−∞, 1) ∪ (6, ∞)",
+      "The open interval from negative infinity to one, union the open interval from six to infinity.",
+    );
+    says(
+      "(3, 4) ∪ (8, ∞)",
+      "The open interval from three to four, union the open interval from eight to infinity.",
+    );
+    says(
+      "(−∞, 1] ∪ [6, ∞)",
+      "The interval from negative infinity to one inclusive, union the interval from six inclusive to infinity.",
     );
     says(
       "The range is [1, 2) ∪ (3, 4].",
-      "The range is the interval from one inclusive to two, union the interval from three to four inclusive.",
+      "The range is the interval from one inclusive to two, not including two, union the interval from three to four inclusive, not including three.",
     );
-    says("The interval (2, ∞) is open.", "The interval from two to infinity is open.");
+    says(
+      "The interval [2, ∞) is closed.",
+      "The interval from two inclusive to infinity is closed.",
+    );
+    says(
+      "(a, b) ∪ (c, d)",
+      "Open parenthesis, A, B, close parenthesis, union, open parenthesis, C, D, close parenthesis.",
+    );
     says(
       "The curve falls over (2, ∞) and rises.",
-      "The curve falls over the interval from two to infinity, and rises.",
+      "The curve falls over the open interval from two to infinity, and rises.",
     );
+  });
+
+  it("says an endpoint a parenthesis leaves out as not included where no open interval says so, and a half-open interval's ends without a word for it", () => {
+    says(
+      "The curve sinks on the interval (−∞, 7).",
+      "The curve sinks on the interval from negative infinity to seven, not including seven.",
+    );
+    says(
+      "The interval (2, ∞) is open.",
+      "The interval from two to infinity, not including two, is open.",
+    );
+    says(
+      "Sketch it on [0, 4π).",
+      "Sketch it on the interval from zero inclusive to four pi, not including four pi.",
+    );
+    says(
+      "The range is (−2, 7].",
+      "The range is the interval from negative two to seven inclusive, not including negative two.",
+    );
+    says(
+      "Graph the intervals (3, 4) ∪ (6, ∞).",
+      "Graph the intervals from three to four, not including three or four, union the open interval from six to infinity.",
+    );
+    says(
+      "The domain is (−∞, ∞).",
+      "The domain is the interval from negative infinity to infinity.",
+    );
+    says("(−∞, ∞)", "The interval from negative infinity to infinity.");
   });
 
   it("says a capital after a parenthesis's close mid-sentence as the sentence going on", () => {
@@ -3224,6 +3523,32 @@ describe("geometry's and relations' signs where their shape is not settled", () 
     refuses("cos⁻² x", "⁻²");
     refuses("log⁻¹ x", "⁻¹");
     refuses("ln⁻¹(x)", "⁻¹");
+  });
+
+  it("says a comma written against a tuple's entries or between two letters alone as one written before a space, and refuses any other comma written against a letter and a comma that may set off thousands", () => {
+    says("Plot (5,2).", "Plot, open parenthesis, five, two, close parenthesis.");
+    says("Plot (5, 2).", "Plot, open parenthesis, five, two, close parenthesis.");
+    says("Plot (m,n).", "Plot, open parenthesis, M, N, close parenthesis.");
+    says("Plot (−5,2).", "Plot, open parenthesis, negative five, two, close parenthesis.");
+    says("Plot (p,5).", "Plot, open parenthesis, P, five, close parenthesis.");
+    says("Plot [p,q].", "Plot, open bracket, P, Q, close bracket.");
+    says(
+      "Points (5,2) and (m,n) are on it.",
+      "Points, open parenthesis, five, two, close parenthesis, and, open parenthesis, M, N, close parenthesis, are on it.",
+    );
+    says("Is (5,25) on it?", "Is, open parenthesis, five, twenty-five, close parenthesis, on it?");
+    says("Let p,q be numbers.", "Let P, Q be numbers.");
+    says("Let p, q be numbers.", "Let P, Q be numbers.");
+    says("p,q,r", "P, Q, R.");
+
+    refuses("(1234,567)", ",");
+    refuses("Use −5,2 here.", ",");
+    refuses("f(5,2)", ",");
+    refuses("A(5,2)", ",");
+    refuses("(5,2)x", ",");
+    refuses("so,x", ",");
+    refuses("3,x", ",");
+    refuses("9/16,250/7", ",");
   });
 });
 

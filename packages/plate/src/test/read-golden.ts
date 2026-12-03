@@ -69,7 +69,7 @@ import { qtiPieCache } from "#plate/test/qti-pie.ts";
  * The SHA-256 of the cases' `SHA256SUMS`, as the freeze printed it for the cases the reading is
  * held to.
  */
-export const readGoldenDigest = "2ea7c7e3b4deb48f738c19cb68ee1125a2881222b4baa389e2a7de1d16748580";
+export const readGoldenDigest = "334993f380a2aa6b2c181a43285c5d871bb9f2e57b933efcfad81de59045dbe2";
 
 /**
  * The SHA-256 of the pinned cases' keys alone ({@link keysDigestOf}): any change to a case's
