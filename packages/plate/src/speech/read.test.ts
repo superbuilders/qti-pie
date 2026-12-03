@@ -14,7 +14,7 @@ import { array, element, int, map } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { regex } from "arkregex";
-import { Duration, Effect } from "effect";
+import { Array as Arr, Duration, Effect } from "effect";
 import { growthFactor, growthLimit, growthRatio } from "@qti-pie/crust/test/growth.ts";
 import { unheldMarksOf } from "#plate/speech/pause.ts";
 import { SUPERSCRIPT_LETTERS, chainsOf, isSayable, read } from "#plate/speech/read.ts";
@@ -3972,12 +3972,20 @@ const MONTH_NAMES: readonly (readonly [string, readonly string[]])[] = [
  * The months of the date box as a text writes them, each with its name: the name, and each
  * abbreviation with its point and without.
  */
-const DATE_MONTHS: readonly (readonly [string, string])[] = MONTH_NAMES.flatMap(
+const WRITTEN_MONTHS: readonly (readonly [string, string])[] = MONTH_NAMES.flatMap(
   ([name, abbreviations]) => [
     [name, name] as const,
     ...abbreviations.flatMap((each) => [[each, name] as const, [`${each}.`, name] as const]),
   ],
 );
+
+/**
+ * {@link WRITTEN_MONTHS}, as the non-empty list the date box draws from.
+ */
+const DATE_MONTHS: Arr.NonEmptyReadonlyArray<readonly [string, string]> =
+  Arr.isReadonlyArrayNonEmpty(WRITTEN_MONTHS)
+    ? WRITTEN_MONTHS
+    : assert.fail("the date box writes a month");
 
 /**
  * What the date box writes after a date: words in small letters, or a capitalized word that does
