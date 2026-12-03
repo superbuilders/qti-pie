@@ -407,6 +407,14 @@ export const qcOf = (document: SourceDocument): readonly Refusal[] => {
         });
         break;
       }
+      case "option": {
+        refusals.push({
+          law: "sayable",
+          path: finding.path,
+          why: "a drop-down's option no reading says: dashes alone, or a lone x beside an option with no letter or digit, which may be times or the letter",
+        });
+        break;
+      }
       case "alias": {
         break;
       }

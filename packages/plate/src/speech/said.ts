@@ -35,18 +35,20 @@
  *   lines are numbered ({@link verseJoined}), joined into one part, that of its first line.
  *
  * A part's text is its content as the page shows it, whitespace collapsed: an image's `alt`, a
- * MathML `math`'s `alttext` (MathML 3 section 2.2.1, the text alternative a voice reads), an
- * inline answer box (a Text Entry, an Inline Choice Interaction) as the blank `__` the child sees,
- * a Text Entry or a gap a formula draws in its slot (`slotRun` in `#plate/content/math-slots.ts`,
- * the page's one rule) as nothing where it is written, the formula's `alttext` saying it where the
- * formula stands,
- * an Inline Choice Interaction's blank followed by its options, an End Attempt as the `title` its
- * button shows, and a `data-ssml` substitution's alias in place of its span's text (section
- * 5.2.1.8; the alias is said verbatim, see `#plate/speech/qc.ts`). A choice inside a part's run (a
- * Hottext) is said in the run and on its own control. An Inline Choice's option and an End
- * Attempt's title are said in their run alone: no control can stand beside either, an option of a
- * `select` admitting only text and an End Attempt standing in its line among its words, so each is
- * a word of the sentence it stands in, said with it.
+ * MathML `math`'s `alttext` (MathML 3 section 2.2.1, the text alternative a voice reads), an inline
+ * answer box (a Text Entry, an Inline Choice Interaction) as the blank `__` the child sees, a Text
+ * Entry or a gap a formula draws in its slot (`slotRun` in `#plate/content/math-slots.ts`, the
+ * page's one rule) as nothing where it is written, the formula's `alttext` saying it where the
+ * formula stands, an End Attempt as the `title` its button shows, and a `data-ssml` substitution's
+ * alias in place of its span's text (section 5.2.1.8; the alias is said verbatim, see
+ * `#plate/speech/qc.ts`). A choice inside a part's run (a Hottext) is said in the run and on its
+ * own control. An Inline Choice's options are no words of the sentence a drop-down stands in: the
+ * sentence says "blank", which names the drop-down's place, as a Text Entry's and a gap's are
+ * said ("The river is the __ today." "The river is the blank today.", never "the blank, Seine,
+ * Loire today"); its `data-prompt` is not spoken; and each option, which
+ * the `select` lists once it is opened, is a part of its own, as any choice is. An End Attempt's
+ * title is said in its run alone: it stands in its line among its words, so it is a word of the
+ * sentence it stands in, said with it.
  *
  * **Language.** Each part's language is its nearest `xml:lang`, the element's own or an
  * ancestor's (XML 1.0 section 2.12: "The intent declared with xml:lang is considered to apply to
@@ -73,7 +75,7 @@ import {
   promptKey,
 } from "#plate/read-aloud/placement.ts";
 import type { Seat } from "#plate/read-aloud/placement.ts";
-import { LETTER_KINDS, namesUnit, read } from "#plate/speech/read.ts";
+import { LETTER_KINDS, UNSEEN, namesUnit, read } from "#plate/speech/read.ts";
 import { writtenTag } from "#plate/ui/item/html.ts";
 import { positionOf, standingBelow } from "#plate/ui/item/reach.ts";
 import type { Standing } from "#plate/ui/item/reach.ts";
@@ -162,6 +164,9 @@ export interface SaidPart {
  *   ({@link alikeChoices}); the interaction is refused whole, any two alike enough, and silence is
  *   written, so its choices wait for their `data-qti-suppress-tts`, a choice already so marked no
  *   part and compared with none;
+ * - `option`: an Inline Choice's option no reading says ({@link isUnsaidOption}): a lone "x" or "X"
+ *   beside an option that is a symbol, no letter or digit in it ("+", "÷", "*"), which may be the
+ *   times sign or the letter; or one of dashes alone ("--", "—"), which stands for no answer;
  * - `alias`: a `data-ssml` substitution whose alias is not written as `{"sub":{"alias":"…"}}` with a
  *   nonempty alias.
  */
@@ -172,6 +177,7 @@ export interface Finding {
   readonly attribute?: string;
   readonly kind:
     | "alike"
+    | "option"
     | "embed"
     | "object"
     | "placeholder"
@@ -210,8 +216,8 @@ export interface Said {
  * `details` (its content shows only while it is open, and a press on its `summary` opens it) and
  * a Portable Custom Interaction's `qti-interaction-markup` (information model 5.106.4: its module
  * renders it in its own frame). A part of their content apart from the whole would stand where no
- * control can, so none is. An Inline Choice is no part: its options are words of their run
- * ({@link optionsOf}).
+ * control can, so none is. An Inline Choice's option (information model 5.70 InlineChoice) is a
+ * part of its own too, its card's, and its run says the drop-down's blank alone.
  *
  * @see https://html.spec.whatwg.org/multipage/interactive-elements.html#the-details-element
  */
@@ -222,6 +228,7 @@ const wholeParts: ReadonlySet<string> = new Set([
   "qti-gap-img",
   "qti-hottext",
   "qti-simple-associable-choice",
+  "qti-inline-choice",
   "details",
   "qti-interaction-markup",
 ]);
@@ -515,6 +522,11 @@ interface Gathered {
   readonly drawn: Set<string>;
   readonly findings: Finding[];
   /**
+   * The Inline Choice Interactions whose options are gathered already, each once however many
+   * runs' walks reach it ({@link gatherOptions}).
+   */
+  readonly optioned: Set<SourceElement>;
+  /**
    * The document's root, from which a part's host is found by its path ({@link hostOf}).
    */
   readonly root: SourceElement;
@@ -580,38 +592,6 @@ interface Reached {
   readonly path: string;
   readonly said: (text: string) => string;
 }
-
-/**
- * The options of an Inline Choice Interaction, each its `qti-inline-choice`'s text as shown and
- * what it shows beyond its words ({@link unspokenOf}), in document order, none silenced or empty:
- * what a child hears of the `select` its blank is, said in the run the blank stands in, since an
- * `option` admits only text and so no control of its own.
- *
- * @param interaction The Inline Choice Interaction.
- * @param reached Where it is reached.
- * @returns The options.
- * @see https://html.spec.whatwg.org/multipage/form-elements.html#the-option-element
- */
-const optionsOf = (interaction: SourceElement, reached: Reached): readonly Compared[] => {
-  const steps = stepsOf(interaction);
-
-  return interaction.children.flatMap((option) => {
-    if (option.kind !== "element" || qtiName(option) !== "qti-inline-choice") {
-      return [];
-    }
-    const shown = collapsed(
-      runTextOf(
-        option,
-        `${reached.path}/${steps.get(option) ?? ""}`,
-        reached.lang,
-        reached.gathered,
-        reached.hidden,
-      ),
-    );
-
-    return shown === "" ? [] : [{ source: unspokenOf(option), spoken: [shown] }];
-  });
-};
 
 /**
  * The words that, alone, are a placeholder for an image's text alternative, not one (WCAG 2.2
@@ -1002,9 +982,10 @@ export const isPlaceholder = (alt: string): boolean => {
 
 /**
  * The text a QTI element of a run shows in its own way, none for one whose text is its children's:
- * an image's `alt`, a line break's space, an inline answer box's blank, an Inline Choice
- * Interaction's followed by its options ({@link optionsOf}), an End Attempt's `title`, the words
- * its button shows; a printed variable is a finding.
+ * an image's `alt`, a line break's space, an inline answer box's blank (an Inline Choice
+ * Interaction's too, which names the drop-down's place: its `data-prompt` is not spoken, and its
+ * options are parts of their own, {@link gatherOptions}), an End Attempt's `title`, the words its
+ * button shows; a printed variable is a finding.
  *
  * @param child The element.
  * @param name Its local name in QTI's namespace.
@@ -1046,14 +1027,7 @@ const leafTextOf = (child: SourceElement, name: string, reached: Reached): strin
   }
 
   if (blanks.has(name)) {
-    const options = name === "qti-inline-choice-interaction" ? optionsOf(child, reached) : [];
-    if (isHeardAlike(options)) {
-      reached.gathered.findings.push({ kind: "alike", path });
-    }
-
-    return options.length === 0
-      ? ` ${blankShown} `
-      : ` ${blankShown}, ${options.map((option) => option.spoken.join(" ")).join(", ")} `;
+    return ` ${blankShown} `;
   }
 
   if (name === "qti-end-attempt-interaction") {
@@ -1170,13 +1144,13 @@ const coversItself = (element: SourceElement): boolean => {
 /**
  * The answer boxes that show no words of their own, only the blank a stated reading says ("equals
  * blank"): a Text Entry and a gap. A stated reading may stand over one; an Inline Choice shows its
- * options, which it may not hide.
+ * options' drop-down, a control it may not hide.
  */
 const wordlessBlanks: ReadonlySet<string> = new Set(["qti-text-entry-interaction", "qti-gap"]);
 
 /**
  * Whether an element is a part of its own or the place of one the walk says apart from the words
- * around it: an interaction, an Inline Choice's options, a choice, a prompt, a hotspot, a feedback;
+ * around it: an interaction, an Inline Choice, a choice, a prompt, a hotspot, a feedback;
  * a wordless answer box is none, its blank said by the stated reading over it.
  *
  * @param element The element.
@@ -1618,6 +1592,10 @@ const runTextOf = (
     return scriptTextOf(child, name, { gathered, hidden, lang: own, path, said });
   }
 
+  if (name === "qti-inline-choice-interaction") {
+    gatherOptions(child, path, own, gathered);
+  }
+
   const leaf = leafTextOf(child, name, { gathered, hidden, lang: own, path, said });
   if (leaf !== undefined) {
     return said(leaf);
@@ -1665,8 +1643,9 @@ const isRule = (text: string, path: string): boolean =>
   path.split("/").some((step) => step.replace(stepIndex, "") === "qti-stimulus-body");
 
 /**
- * Add a part, where its text says anything: no text, and no rule across a passage's page
- * ({@link isRule}), says nothing.
+ * Add a part, where its text says anything: no text, no text of format characters alone, which
+ * the page draws nothing for (`UNSEEN` in `#plate/speech/read.ts`: a zero-width space an editor
+ * left), and no rule across a passage's page ({@link isRule}), says nothing.
  *
  * @param gathered The walk's state.
  * @param part The part.
@@ -1681,7 +1660,7 @@ const addPart = (
   const text = collapsed(
     feedbackChecked(scriptsResolved(part.text, gathered), part.path, false, gathered),
   );
-  if (text !== "" && !isRule(text, part.path)) {
+  if (text !== "" && !UNSEEN.test(text) && !isRule(text, part.path)) {
     gathered.parts.push({
       ...part,
       host: hostFound(part.path, Option.getOrUndefined(lead), gathered),
@@ -1831,6 +1810,89 @@ const gatherWithin = (
     }
   }
   close();
+};
+
+/**
+ * A drop-down option's text of dashes alone (Unicode's category Pd: "--", "—"), which stands for no
+ * answer.
+ */
+const dashesOnly = regex("^\\p{Pd}+$", "u");
+
+/**
+ * A text with no letter or digit: a symbol alone or a run of them ("+", "*", "✕").
+ */
+const symbolOnly = regex("^[^\\p{L}\\p{N}]+$", "u");
+
+/**
+ * The letters a drop-down's option may show for the times sign ("x", "X").
+ */
+const timesLetter = regex("^[xX]$", "u");
+
+/**
+ * Give the text an element's text nodes write, at any depth, as written.
+ *
+ * @param element The element.
+ * @returns Its text.
+ */
+const writtenTextOf = (element: SourceElement): string =>
+  element.children
+    .map((child) =>
+      child.kind === "text" ? child.text : child.kind === "element" ? writtenTextOf(child) : "",
+    )
+    .join("");
+
+/**
+ * Tell whether a drop-down's option is one no reading says: dashes alone ({@link dashesOnly}), or a
+ * lone "x" among options one of which is a symbol ({@link symbolOnly}: "+", "*", "·"), which shows
+ * the times sign or the letter alike.
+ *
+ * @param text The option's text, collapsed.
+ * @param siblings Every option's text, collapsed.
+ * @returns Whether it is.
+ */
+const isUnsaidOption = (text: string, siblings: readonly string[]): boolean =>
+  dashesOnly.test(text) ||
+  (timesLetter.test(text) && siblings.some((sibling) => symbolOnly.test(sibling)));
+
+/**
+ * Gather an Inline Choice Interaction's options, each `qti-inline-choice` a part of its own (a
+ * whole part, {@link wholeParts}), where its run stands: the run says the drop-down's blank alone
+ * ({@link leafTextOf}), and an option silenced or never shown is no part, as any choice. Each
+ * interaction's options are gathered once, keyed by the interaction element itself ({@link
+ * Gathered}'s `optioned`), however many walks of runs reach it (a paragraph's and a Hottext's
+ * inside it), so each option is one part; an option no reading says ({@link isUnsaidOption})
+ * is an `option` finding.
+ *
+ * @param interaction The Inline Choice Interaction.
+ * @param path Its path.
+ * @param lang The language that reaches it.
+ * @param gathered The walk's state.
+ */
+const gatherOptions = (
+  interaction: SourceElement,
+  path: string,
+  lang: string | undefined,
+  gathered: Gathered,
+): void => {
+  if (gathered.optioned.has(interaction)) {
+    return;
+  }
+
+  gathered.optioned.add(interaction);
+  const steps = stepsOf(interaction);
+  const options = interaction.children.filter(
+    (option): option is SourceElement =>
+      option.kind === "element" && qtiName(option) === "qti-inline-choice",
+  );
+  const shown = options.map((option) => collapsed(writtenTextOf(option)));
+  for (const [at, option] of options.entries()) {
+    const optionPath = `${path}/${steps.get(option) ?? ""}`;
+    const before = gathered.parts.length;
+    gatherElement(option, optionPath, lang, gathered);
+    if (gathered.parts.length > before && isUnsaidOption(shown[at] ?? "", shown)) {
+      gathered.findings.push({ kind: "option", path: optionPath });
+    }
+  }
 };
 
 /**
@@ -3723,11 +3785,10 @@ export const verseJoined = (
 
 /**
  * A path in a choice: the choice (a Simple Choice, a Simple Associable Choice, a Gap Text or a
- * Hottext), and the nearest interaction it is a choice of. An Inline Choice is no part of its own:
- * its interaction's options are compared where its run is gathered ({@link optionsOf}).
+ * Hottext or an Inline Choice), and the nearest interaction it is a choice of.
  */
 const choicePath = regex.as<string, { names: { choice: string; interaction: string } }>(
-  "^(?<choice>(?<interaction>.*/qti-[a-z-]+-interaction(?:\\[[0-9]+\\])?)/(?:.*/)?qti-(?:simple-choice|simple-associable-choice|gap-text|hottext)(?:\\[[0-9]+\\])?)(?:/.*)?$",
+  "^(?<choice>(?<interaction>.*/qti-[a-z-]+-interaction(?:\\[[0-9]+\\])?)/(?:.*/)?qti-(?:simple-choice|simple-associable-choice|gap-text|hottext|inline-choice)(?:\\[[0-9]+\\])?)(?:/.*)?$",
   "u",
 );
 
@@ -3758,9 +3819,8 @@ const heardOf = (text: string): string | undefined => {
  * Said, such choices sound alike, a wrong one heard as the key; and a silence is only ever written
  * ({@link silences}: QTI 3.0.1 reads all text by default), so such an interaction is refused, not
  * silenced, until its choices are marked `data-qti-suppress-tts` (READ-ALOUD ruling (a)): choices
- * so marked are no parts, and their interaction says its prompt alone. An Inline Choice
- * Interaction's options, no parts of their own, are found alike so where its run is gathered,
- * its marked options left out ({@link optionsOf}). Choices written alike
+ * so marked are no parts, and their interaction says its prompt alone; an Inline Choice
+ * Interaction's options, each a part of its own, are compared so too. Choices written alike
  * ("Pip's hat", "Pip's hat") are one recording, and said.
  *
  * @param parts The document's parts, their spoken texts written.
@@ -4091,6 +4151,7 @@ export const saidOf = (document: SourceDocument): Said => {
   const gathered: Gathered = {
     drawn: new Set(),
     findings: [],
+    optioned: new Set(),
     parts: [],
     root,
     scripts: [],

@@ -99,13 +99,14 @@
  *   reach more than one term; a stacked fraction (`{y + 1}/{4}`) "X over Y" where its terms are
  *   single and hold a letter, else "the fraction with numerator … and denominator …"; "f(x)" "F of
  *   X", "f⁻¹(x)" "F inverse of X"; a ratio "4:7" "four to seven", "3 : 4 : 5" "three to four to
- *   five"; a group of numbers and signs inside another after an operation's sign is mathematics
- *   ("(3 × (1/8))"); a caret's group "to the power of", "the quantity" where it holds an operation
- *   ("2^(x+1)" "two to the power of the quantity X plus one"); an interval by its ends, a bracket's
- *   "inclusive" ("[2, ∞)" "the interval from two inclusive to infinity"), one in parentheses "the
- *   open interval" ("The domain is (−∞, 7)." "… the open interval from negative infinity to
- *   seven"), and where the text's word names it, an endpoint a parenthesis leaves out "not
- *   including" ("on the interval (−∞, 6)" "… to six, not including six").
+ *   five", "1,250:3" "one thousand two hundred fifty to three"; a group of numbers and signs inside
+ *   another after an operation's sign is mathematics ("(3 × (1/8))"); a caret's group "to the power
+ *   of", "the quantity" where it holds an operation ("2^(x+1)" "two to the power of the quantity X
+ *   plus one"); an interval by its ends, a bracket's "inclusive" ("[2, ∞)" "the interval from two
+ *   inclusive to infinity"), one in parentheses "the open interval" ("The domain is (−∞, 7)." "…
+ *   the open interval from negative infinity to seven"), and where the text's word names it, an
+ *   endpoint a parenthesis leaves out "not including" ("on the interval (−∞, 6)" "… to six, not
+ *   including six").
  * - **Letters**: a letter standing alone is said by its name, written as its capital so a voice names
  *   it ("Let k be" is "Let K be"), but "a", "A" and "I", which a voice reads right as written; a
  *   lone "a" is the variable "A" only where its place says so ("a + b"), and a text whose "a" is
@@ -453,9 +454,10 @@ interface Place {
  * an ordinal ("3rd"); a coefficient ("4x"); dollars ("$3.40", "$ 32"); a decimal ("2.07"), or with
  * no whole part where its point follows no letter, digit or point (".5", "[.4, 3]"; never a stop
  * before a number set apart: "Add 3. 5 more."); a fraction ("3/4"); a ratio of two terms or more,
- * one separator throughout ("4:7", "4 : 7", "3 : 4 : 5"); a run of digits, its thousands set off by
- * commas ("1,000"); an exponent in superscripts ("²", "⁻³"), but before a root's sign only a single
- * "²", "³" or "⁴" right after a letter or a closing bracket ("7ab²√(2b)", a power times a square
+ * one separator throughout, each term's thousands set off by commas or not ("4:7", "4 : 7",
+ * "3 : 4 : 5", "1,760:1"); a run of digits, its thousands set off by commas ("1,000"); an
+ * exponent in superscripts ("²", "⁻³"), but before a root's sign only a single "²", "³" or "⁴"
+ * right after a letter or a closing bracket ("7ab²√(2b)", a power times a square
  * root, as main reads it): any other run there ("⁵√(n²)", "¹²√x"), one after a digit ("2³√x", where
  * it writes the root's index "2∛x" more often than a power) or one with nothing to raise writes a
  * root's index no rule says yet, and its first superscript is refused; a blank; Latin's
@@ -474,7 +476,7 @@ interface Place {
  * many groups is too deep to instantiate.
  */
 const PIECE = regex.as<string, { names: PieceNames }>(
-  "(?<phone>(?<![0-9A-Za-z\\-−+×÷=*/<>.,])(?:(?:1-)?[2-9][0-9]{2}-|\\([2-9][0-9]{2}\\) )[2-9][0-9]{2}-[0-9]{4}(?![0-9A-Za-z%\\-]))|(?<time>[0-9]{1,2}:[0-9]{2})(?![0-9])|(?<ordinal>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:[sS][tT]|[nN][dD]|[rR][dD]|[tT][hH]))(?![A-Za-z])|(?<decade>[0-9]+s)(?![A-Za-z'’])|(?<coefficient>[0-9]+(?![ap]m(?![A-Za-z]))[A-RT-Za-rt-z][a-z]*)(?![A-Za-z0-9'’]|-[A-Za-z])|(?<dollars>\\$ ?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\\.[0-9]+)?)|(?<repeating>(?:[0-9]+\\.[0-9]+|0\\.) ?‾[0-9]+)(?![0-9])|(?<decimal>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+|(?<![0-9A-Za-z.]))\\.[0-9]+)(?![0-9])|(?<fraction>[0-9]+\\/[0-9]+)|(?<ratio>[0-9]+(?::[0-9]+)+|[0-9]+(?: : [0-9]+)+)(?![0-9])|(?<number>[0-9]{1,3}(?:,[0-9]{3})+(?![0-9])|[0-9]+)|(?<exponent>⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+(?![⁰¹²³⁴⁵⁶⁷⁸⁹√])|(?<=[A-Za-z)\\]])[²³⁴](?=√))|(?<subscript>(?<=[A-Za-zθ]|𝑎)[₀₁₂₃₄₅₆₇₈₉ₙₓᵢⱼₖₘ₋₊]+)|(?<caret>\\^(?=\\())|(?<blank>_+|[□☐▢])|(?<phrase>e\\.g\\.|i\\.e\\.|etc\\.|vs\\.|(?:[A-Z]\\.){2,}['’]s(?![A-Za-z])|[A-Z][a-z]{0,3}\\.['’]s(?![A-Za-z])|(?:[A-Z]\\.){2,})|(?<optional>(?<=\\ba)\\(n\\)|(?<=[A-Za-z]{2})\\((?:s|es)\\))|(?<suffix>(?<=\\b(?:[Ss]uffix(?:es)?|[Ee]nding(?:s)?) (?:[“‘'\"]?[\\-–][A-Za-z]+[”’'\"]?,? (?:(?:and|or) )?)*[“‘'\"]?)[\\-–](?=[A-Za-z]))|(?<prefix>(?<=[A-Za-z]{2})[\\-–](?=\\s+[A-Za-z]|\\s*[(\\[‘“'\"]|[,.’”]|$))|(?<hyphen>(?<=[0-9A-Za-z] ?)[\\-‑](?=[A-Za-z]{2})|(?<=[A-Za-z]{2})[\\-‑](?= ?[0-9A-Za-z]))|(?<sign>[+−×÷=<>≤≥≠–→∼±∪∉≅∥\\-]|(?<= )~(?= ))|(?<slash>\\/)|(?<group>[()\\[\\]⟨⟩])|(?<root>[√∛∜]|(?<![0-9A-Za-z)\\]⁰¹²³⁴⁵⁶⁷⁸⁹])[⁵⁶⁷⁸⁹]√)|(?<bar>[|∣])|(?<brace>\\}\\/\\{|[{}])|(?<segment>‾[A-Z]+)|(?<symbol>[∠△π%°&©®™∞θΔ$])|(?<primed>(?:[A-Z](?:′′| ?′|[′'’])?)*[A-Z](?:′′| ?′|[′'’])(?:[A-Z](?:′′| ?′|[′'’])?)*)(?![A-Za-z])|(?<meridiem>[ap]\\.m\\.|(?<=[0-9] ?)[AP]\\.M ?\\.|(?<=[0-9] ?)[ap]m(?![A-Za-z]))|(?<variable>𝑎)|(?<file>(?<![A-Za-z0-9_\\-'’.\\u200b])(?:[a-z]{3,}|[A-Z][a-z]{2,})\\.(?:png|jpe?g|gif|svg|webp|pdf|txt|csv|wav|docx?))(?![A-Za-z0-9_'’\\-])|(?<rate>[A-Za-z]+\\/[A-Za-z]+)(?![A-Za-z])|(?<word>(?=[À-ÖØ-öø-ÿĀ-ſ]*[A-Za-z])[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]+(?:['’‘‑\\-][A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]+)*|¢)|(?<pause>[“”\"‘’'—•…\\u200b])|(?<mark>[.,?!;](?![A-Za-z])|:(?=\\s|$)|,(?=[A-Za-z](?![A-Za-z0-9])))|(?<space>\\s+)",
+  "(?<phone>(?<![0-9A-Za-z\\-−+×÷=*/<>.,])(?:(?:1-)?[2-9][0-9]{2}-|\\([2-9][0-9]{2}\\) )[2-9][0-9]{2}-[0-9]{4}(?![0-9A-Za-z%\\-]))|(?<time>[0-9]{1,2}:[0-9]{2})(?![0-9])|(?<ordinal>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:[sS][tT]|[nN][dD]|[rR][dD]|[tT][hH]))(?![A-Za-z])|(?<decade>[0-9]+s)(?![A-Za-z'’])|(?<coefficient>[0-9]+(?![ap]m(?![A-Za-z]))[A-RT-Za-rt-z][a-z]*)(?![A-Za-z0-9'’]|-[A-Za-z])|(?<dollars>\\$ ?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\\.[0-9]+)?)|(?<repeating>(?:[0-9]+\\.[0-9]+|0\\.) ?‾[0-9]+)(?![0-9])|(?<decimal>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+|(?<![0-9A-Za-z.]))\\.[0-9]+)(?![0-9])|(?<fraction>[0-9]+\\/[0-9]+)|(?<ratio>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?::(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+))+|(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?: : (?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+))+)(?![0-9])|(?<number>[0-9]{1,3}(?:,[0-9]{3})+(?![0-9])|[0-9]+)|(?<exponent>⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+(?![⁰¹²³⁴⁵⁶⁷⁸⁹√])|(?<=[A-Za-z)\\]])[²³⁴](?=√))|(?<subscript>(?<=[A-Za-zθ]|𝑎)[₀₁₂₃₄₅₆₇₈₉ₙₓᵢⱼₖₘ₋₊]+)|(?<caret>\\^(?=\\())|(?<blank>_+|[□☐▢])|(?<phrase>e\\.g\\.|i\\.e\\.|etc\\.|vs\\.|(?:[A-Z]\\.){2,}['’]s(?![A-Za-z])|[A-Z][a-z]{0,3}\\.['’]s(?![A-Za-z])|(?:[A-Z]\\.){2,})|(?<optional>(?<=\\ba)\\(n\\)|(?<=[A-Za-z]{2})\\((?:s|es)\\))|(?<suffix>(?<=\\b(?:[Ss]uffix(?:es)?|[Ee]nding(?:s)?) (?:[“‘'\"]?[\\-–][A-Za-z]+[”’'\"]?,? (?:(?:and|or) )?)*[“‘'\"]?)[\\-–](?=[A-Za-z]))|(?<prefix>(?<=[A-Za-z]{2})[\\-–](?=\\s+[A-Za-z]|\\s*[(\\[‘“'\"]|[,.’”]|$))|(?<hyphen>(?<=[0-9A-Za-z] ?)[\\-‑](?=[A-Za-z]{2})|(?<=[A-Za-z]{2})[\\-‑](?= ?[0-9A-Za-z]))|(?<sign>[+−×÷=<>≤≥≠–→∼±∪∉≅∥\\-]|(?<= )~(?= ))|(?<slash>\\/)|(?<group>[()\\[\\]⟨⟩])|(?<root>[√∛∜]|(?<![0-9A-Za-z)\\]⁰¹²³⁴⁵⁶⁷⁸⁹])[⁵⁶⁷⁸⁹]√)|(?<bar>[|∣])|(?<brace>\\}\\/\\{|[{}])|(?<segment>‾[A-Z]+)|(?<symbol>[∠△π%°&©®™∞θΔ$])|(?<primed>(?:[A-Z](?:′′| ?′|[′'’])?)*[A-Z](?:′′| ?′|[′'’])(?:[A-Z](?:′′| ?′|[′'’])?)*)(?![A-Za-z])|(?<meridiem>[ap]\\.m\\.|(?<=[0-9] ?)[AP]\\.M ?\\.|(?<=[0-9] ?)[ap]m(?![A-Za-z]))|(?<variable>𝑎)|(?<file>(?<![A-Za-z0-9_\\-'’.\\u200b])(?:[a-z]{3,}|[A-Z][a-z]{2,})\\.(?:png|jpe?g|gif|svg|webp|pdf|txt|csv|wav|docx?))(?![A-Za-z0-9_'’\\-])|(?<rate>[A-Za-z]+\\/[A-Za-z]+)(?![A-Za-z])|(?<word>(?=[À-ÖØ-öø-ÿĀ-ſ]*[A-Za-z])[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]+(?:['’‘‑\\-][A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]+)*|¢)|(?<pause>[“”\"‘’'—•…\\u200b])|(?<mark>[.,?!;](?![A-Za-z])|:(?=\\s|$)|,(?=[A-Za-z](?![A-Za-z0-9])))|(?<space>\\s+)",
   "uy",
 );
 
@@ -501,6 +503,13 @@ const LOWER_RUN = regex("^[a-z]{2,3}$", "u");
  * part the words they stand between as a pause and as white space do.
  */
 const FORMAT = regex("(?![\u200b\uFEFF])\\p{Cf}", "gu");
+
+/**
+ * A text of format characters alone (Unicode's category Cf, {@link FORMAT}'s, the zero-width space
+ * and the zero-width no-break space among them), spaces between: the page draws nothing for it, so
+ * `#plate/speech/said.ts` makes no part of it.
+ */
+export const UNSEEN = regex("^[\\p{Cf} ]+$", "u");
 
 /**
  * A full-width form of an ASCII character (U+FF01 to U+FF5E: "＄", "＜"), whose compatibility
@@ -5860,6 +5869,35 @@ const refusedTextOf = (piece: Piece): string =>
     : textOf(piece);
 
 /**
+ * A plural's ending on an ordinal's ("tenths" written "10ths").
+ */
+const PLURAL_ENDING = regex("s$", "u");
+
+/**
+ * Tell whether a hyphen stands between a number and an ordinal's ending, singular or plural
+ * ("5-th", "2-nd", "10-ths"): an ending {@link PIECE} reads as an ordinal's written against a
+ * number ("1th" matches {@link PIECE}'s ordinal, the tokenizer's endings the one list), its
+ * plural's "s" aside. The
+ * ending is no word a compound may end in, so "five-th" would be said, and the hyphen is refused.
+ *
+ * @param around The pieces around the hyphen.
+ * @returns Whether it does.
+ */
+const isSuffixAfterNumber = ({ after, before }: Around): boolean => {
+  if (before?.kind !== "number" || after?.kind !== "word") {
+    return false;
+  }
+
+  const written = `1${after.text.replace(PLURAL_ENDING, "")}`;
+  const from = PIECE.lastIndex;
+  PIECE.lastIndex = 0;
+  const ordinal = PIECE.exec(written)?.groups["ordinal"];
+  PIECE.lastIndex = from;
+
+  return ordinal === written;
+};
+
+/**
  * Whether each piece has no one reading where it stands, and is refused rather than guessed: a
  * number of a trillion or more; a fraction as {@link isFractionRefused} says; an ordinal whose
  * suffix is not its number's in lower case ("1th", "3ST"); a time whose hour is not 1 to 12 or
@@ -5871,7 +5909,8 @@ const refusedTextOf = (piece: Piece): string =>
  * no hour from 1 to 12; a quotation mark after a number or a lone letter, which may be feet or a
  * prime, but one closing the quotation it opened ({@link isQuotedClose}: "Pick '7'"); a rate after
  * no number; an arrow not between two values ({@link isArrowBetween}); a hyphen after a lone
- * letter; an exponent as {@link isExponentRefused} says; a degree's sign before a noun
+ * letter or between a number and an ordinal's ending ({@link isSuffixAfterNumber}: "5-th"); an
+ * exponent as {@link isExponentRefused} says; a degree's sign before a noun
  * ({@link
  * isDegreeBeforeNoun}); a dollar's sign no amount follows but before a blank or its name
  * ("$ __", "the $ sign"); a comma written against numbers on both sides, which is no grouping of
@@ -5904,7 +5943,8 @@ const REFUSALS: ByKind<Around, boolean> = {
   fraction: isFractionRefused,
   function: () => false,
   group: () => false,
-  hyphen: (piece, around) => piece.spaced || isLoneLetter(around.before),
+  hyphen: (piece, around) =>
+    piece.spaced || isLoneLetter(around.before) || isSuffixAfterNumber(around),
   mark: (piece, { after, before }) =>
     piece.mark === "," && piece.glued && isOf(before, NUMERALS) && isOf(after, NUMERALS),
   meridiem: (_, { before }) =>

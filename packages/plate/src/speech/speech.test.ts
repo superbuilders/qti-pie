@@ -28,7 +28,7 @@ import vectors from "#plate/speech/key.vectors.json" with { type: "json" };
 import { manifestRefusals, qcOf } from "#plate/speech/qc.ts";
 import type { Refusal } from "#plate/speech/qc.ts";
 import { read } from "#plate/speech/read.ts";
-import { isPlaceholder, saidOf, verseJoined } from "#plate/speech/said.ts";
+import { isPlaceholder, saidOf as saidOfAny, verseJoined } from "#plate/speech/said.ts";
 import { poem as poemOf } from "#plate/test/counted.ts";
 import { blockGrowth, blockGrowthLimit } from "#plate/test/growth.ts";
 import { saidSentences, speechRefusals, voiced } from "#plate/speech/voiced.ts";
@@ -64,6 +64,26 @@ const itemOf = (body: string, lang: string, catalog: string): string =>
  */
 const sourceOf = (xml: string): Effect.Effect<SourceDocument> =>
   Effect.orDie(readSource("item.xml", utf8.encode(xml)));
+
+/**
+ * Give what a document says ({@link saidOfAny}), held to the walk's invariant first: no two parts
+ * share a path and a run, so no two recordings share one key (a run gathered twice, a paragraph's
+ * and a Hottext's inside it, gathers a drop-down's options once).
+ *
+ * @param source The document.
+ * @returns What it says.
+ */
+const saidOf = (source: SourceDocument): ReturnType<typeof saidOfAny> => {
+  const said = saidOfAny(source);
+  const keys = said.parts.map((part) => `${part.path} ${String(part.run)}`);
+  assert.deepStrictEqual(
+    keys.filter((key, at) => keys.indexOf(key) !== at),
+    [],
+    "two parts share a path and a run",
+  );
+
+  return said;
+};
 
 /**
  * The laws a document's refusals name, each once, in no order.
@@ -374,14 +394,14 @@ const constructs: readonly Construct[] = [
     laws: ["stated"],
     markup:
       '<p><span data-ssml=\'{"sub":{"alias":"pick one"}}\'><span><span>Pick <qti-inline-choice-interaction response-identifier="RESPONSE"><qti-inline-choice identifier="a">red</qti-inline-choice></qti-inline-choice-interaction></span></span></span> now.</p>',
-    name: "a stated reading over a nested Inline Choice, whose options are words",
+    name: "a stated reading over a nested Inline Choice, refused: its alias would hide the drop-down its options are chosen in",
   },
   {
     laws: ["english"],
     markup:
       '<p>Solve <math xmlns="http://www.w3.org/1998/Math/MathML" alttext="pick blank"><mspace xref="pick"/></math></p>' +
       '<p><qti-inline-choice-interaction response-identifier="RESPONSE" id="pick"><qti-inline-choice identifier="a" xml:lang="fr">bleu</qti-inline-choice></qti-inline-choice-interaction></p>',
-    name: "an Inline Choice a formula draws, whose options are still said and judged",
+    name: "an Inline Choice a formula draws, whose options are still said, each a part, and judged",
   },
   {
     laws: [],
@@ -1340,7 +1360,7 @@ describe("saidOf", () => {
             [1, ["Pick one.", "Pip's hat", "Pips' hat", "The cat", "The dog", "The dog"]],
             [1, ["A well-known man", "A well known man"]],
             [1, ["We read every day.", "We read everyday."]],
-            [1, ["Pip lost __, its, it's hat."]],
+            [1, ["Pip lost __ hat.", "its", "it's"]],
             [0, ["Pip lost __ hat."]],
             [0, []],
             [0, ["Pip ran; Kit hid."]],
@@ -1638,12 +1658,13 @@ describe("saidOf", () => {
   );
 
   it.effect(
-    "reads a line break, a blank, an Inline Choice's options, an End Attempt, a Hottext, a gap and an associable hotspot",
+    "reads a line break, a blank, an Inline Choice's blank in its run and each option apart, an End Attempt, a Hottext, a gap and an associable hotspot, and no run of zero-width spaces",
     () =>
       Effect.gen(function* inRuns() {
         const source = yield* sourceOf(
           itemOf(
             "<p>One<br/>two.</p>" +
+              "<p>&#8203; &#xFEFF;&#x2060;&#x200C;</p>" +
               "<p>The area is 5<sup>2</sup> square feet.</p>" +
               '<p>Pick <qti-inline-choice-interaction response-identifier="RESPONSE"><qti-inline-choice identifier="a">red</qti-inline-choice><qti-inline-choice identifier="b">blue</qti-inline-choice></qti-inline-choice-interaction> now.</p>' +
               '<p>Then press <qti-end-attempt-interaction response-identifier="RESPONSE" title="Finish"/> here.</p>' +
@@ -1660,7 +1681,9 @@ describe("saidOf", () => {
           [
             "One two.",
             "The area is 5² square feet.",
-            "Pick __, red, blue now.",
+            "Pick __ now.",
+            "red",
+            "blue",
             "Then press Finish here.",
             "The cat sat.",
             "cat",
@@ -1995,7 +2018,7 @@ describe("saidOf", () => {
   );
 
   it.effect(
-    "says an Inline Choice's options and an End Attempt's title in their run, where no control of their own can stand",
+    "says an Inline Choice's blank in its run, never its data-prompt, and each option not silenced as a part of its own at its qti-inline-choice, and an End Attempt's title in its run",
     () =>
       Effect.gen(function* inRun() {
         const source = yield* sourceOf(
@@ -2005,7 +2028,11 @@ describe("saidOf", () => {
               '<qti-inline-choice identifier="S">Seine</qti-inline-choice>' +
               '<qti-inline-choice identifier="L">Loire</qti-inline-choice>' +
               "</qti-inline-choice-interaction> today.</p>" +
-              '<p>Ask for a <qti-end-attempt-interaction response-identifier="HINT" title="Hint"/> now.</p>',
+              '<p>Ask for a <qti-end-attempt-interaction response-identifier="HINT" title="Hint"/> now.</p>' +
+              '<p>We sail <qti-inline-choice-interaction response-identifier="WAY" data-prompt="pick a way">' +
+              '<qti-inline-choice identifier="U">upstream</qti-inline-choice>' +
+              '<qti-inline-choice identifier="D" data-qti-suppress-tts="computer-read-aloud">downstream</qti-inline-choice>' +
+              "</qti-inline-choice-interaction> at noon.</p>",
             english,
             "",
           ),
@@ -2014,8 +2041,77 @@ describe("saidOf", () => {
         assert.deepStrictEqual(
           saidOf(source).parts.map((part) => [part.path, part.text]),
           [
-            ["qti-assessment-item/qti-item-body/p[1]", "The river is the __, Seine, Loire today."],
+            ["qti-assessment-item/qti-item-body/p[1]", "The river is the __ today."],
+            [
+              "qti-assessment-item/qti-item-body/p[1]/qti-inline-choice-interaction/qti-inline-choice[1]",
+              "Seine",
+            ],
+            [
+              "qti-assessment-item/qti-item-body/p[1]/qti-inline-choice-interaction/qti-inline-choice[2]",
+              "Loire",
+            ],
             ["qti-assessment-item/qti-item-body/p[2]", "Ask for a Hint now."],
+            ["qti-assessment-item/qti-item-body/p[3]", "We sail __ at noon."],
+            [
+              "qti-assessment-item/qti-item-body/p[3]/qti-inline-choice-interaction/qti-inline-choice[1]",
+              "upstream",
+            ],
+          ],
+        );
+      }),
+  );
+
+  it.effect(
+    "finds a drop-down's option of dashes alone and a lone x beside a symbol, a letter among letters said, and gathers the options of a drop-down in a Hottext once",
+    () =>
+      Effect.gen(function* options() {
+        const choice = (id: string, text: string): string =>
+          `<qti-inline-choice identifier="${id}">${text}</qti-inline-choice>`;
+        const dropDown = (...texts: readonly string[]): string =>
+          `<qti-inline-choice-interaction response-identifier="RESPONSE">${texts
+            .map((text, at) => choice(`c${String(at)}`, text))
+            .join("")}</qti-inline-choice-interaction>`;
+        const found = (body: string) =>
+          Effect.map(sourceOf(itemOf(body, english, "")), (source) => {
+            const said = saidOf(source);
+
+            return [
+              said.parts.map((part) => part.text),
+              said.findings
+                .filter((finding) => finding.kind === "option")
+                .map((finding) => finding.path.replace("qti-assessment-item/qti-item-body/", "")),
+            ] as const;
+          });
+
+        assert.deepStrictEqual(
+          [
+            yield* found(`<p>7 ${dropDown("+", "X")} 2</p>`),
+            yield* found(`<table><tr><td>7 ${dropDown("×", "x")} 2</td></tr></table>`),
+            yield* found(`<p>Let ${dropDown("x", "y", "n")} be 2.</p>`),
+            yield* found(`<p>7 ${dropDown("x", "≈")} 2</p>`),
+            yield* found(`<p>7 ${dropDown("%", "X")} 2</p>`),
+            yield* found(`<p>Sam ${dropDown("--", "—", "ran")} home.</p>`),
+            yield* found(
+              `<qti-hottext-interaction response-identifier="H" max-choices="1"><p>We <qti-hottext identifier="h">sat ${dropDown("in", "out")}</qti-hottext> today.</p></qti-hottext-interaction>`,
+            ),
+          ],
+          [
+            [["7 __ 2", "+", "X"], ["p/qti-inline-choice-interaction/qti-inline-choice[2]"]],
+            [
+              ["7 __ 2", "×", "x"],
+              ["table/tr/td/qti-inline-choice-interaction/qti-inline-choice[2]"],
+            ],
+            [["Let __ be 2.", "x", "y", "n"], []],
+            [["7 __ 2", "x", "≈"], ["p/qti-inline-choice-interaction/qti-inline-choice[1]"]],
+            [["7 __ 2", "%", "X"], ["p/qti-inline-choice-interaction/qti-inline-choice[2]"]],
+            [
+              ["Sam __ home.", "--", "—", "ran"],
+              [
+                "p/qti-inline-choice-interaction/qti-inline-choice[1]",
+                "p/qti-inline-choice-interaction/qti-inline-choice[2]",
+              ],
+            ],
+            [["We sat __ today.", "sat __", "in", "out"], []],
           ],
         );
       }),
