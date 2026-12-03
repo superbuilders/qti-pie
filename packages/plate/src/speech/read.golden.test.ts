@@ -23,12 +23,15 @@ import { requiredInSpace } from "@bjornpagen/testing/features";
 import { element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect } from "effect";
+import { keyedDigest } from "#plate/digest.ts";
 import { read } from "#plate/speech/read.ts";
+import type { Read } from "#plate/speech/read.ts";
 import { boxHolds } from "#plate/test/box.ts";
 import {
   formMissesOf,
   casesOf,
   isSourced,
+  type NoCase,
   keyMissesOf,
   keysDigestOf,
   pinnedCases,
@@ -202,10 +205,29 @@ const signsApart = (text: string): string =>
 
 /**
  * The characters a refusal of the sourcing box names: none, each of the eight dash signs (the
- * hyphen-minus, U+2010 to U+2015, the minus sign), a fullwidth hyphen-minus (no dash sign of the
- * fold), the letters "fi" and their ligature, a letter, a subscript two and a circled one.
+ * hyphen-minus, U+2010 to U+2015, the minus sign), three signs outside the fold (a fullwidth
+ * hyphen-minus, a two-em dash, a superscript minus), the letters "fi" and their ligature, a letter,
+ * a subscript two and a circled one.
  */
-const named = ["", "-", "‐", "‑", "‒", "–", "—", "―", "−", "－", "fi", "ﬁ", "x", "₂", "①"] as const;
+const named = [
+  "",
+  "-",
+  "‐",
+  "‑",
+  "‒",
+  "–",
+  "—",
+  "―",
+  "−",
+  "－",
+  "⸺",
+  "⁻",
+  "fi",
+  "ﬁ",
+  "x",
+  "₂",
+  "①",
+] as const;
 
 /**
  * The texts of the sourcing box: with a hyphen, a minus sign, an en dash; with the ligature and
@@ -259,7 +281,7 @@ describe("a principled refusal", () => {
           ctx,
           exhaust(
             {
-              box: "each of no character, the eight dash signs, a fullwidth hyphen-minus, the letters fi, their ligature, a letter, a subscript two and a circled one, in each of eleven texts holding them as written, by compatibility, by a dash sign, or not at all",
+              box: "each of no character, the eight dash signs, a fullwidth hyphen-minus, a two-em dash, a superscript minus, the letters fi, their ligature, a letter, a subscript two and a circled one, in each of eleven texts holding them as written, by compatibility, by a dash sign, or not at all",
               caseHang: Duration.seconds(30),
               coverage: requiredInSpace<Holding>(holdings),
               generator: sourcings,
@@ -327,7 +349,7 @@ const lineOf: Readonly<Record<LineKind, string>> = {
 };
 
 /**
- * Every file of one to three lines of {@link lineKinds}, each line ended by a newline.
+ * Every file of one to three lines of {@link lineKinds}, its last line ended by a newline or not.
  */
 const files = element(
   ((all) => {
@@ -344,7 +366,7 @@ const files = element(
           (__, at) =>
             lineKinds[Math.floor(n / lineKinds.length ** at) % lineKinds.length] ?? "case",
         ),
-      ),
+      ).flatMap((kinds) => [true, false].map((ended) => ({ ended, kinds }))),
     ),
   ),
 );
@@ -406,28 +428,135 @@ describe("a case's reading", () => {
   );
 });
 
+/**
+ * What a reader does with one text of a two-text case: says a word, or refuses at a character the
+ * case's texts hold, or at one they do not.
+ */
+const outcomes = ["says", "refuses sourced", "refuses unsourced"] as const;
+
+/**
+ * A {@link outcomes} member.
+ */
+type Outcome = (typeof outcomes)[number];
+
+/**
+ * The two-text box: each outcome for the first text with each for the second.
+ */
+const twoTexts = element(
+  ((all) => {
+    const [first, ...rest] = all;
+    if (first === undefined) {
+      throw new Error("the two-text box is empty");
+    }
+    return [first, ...rest] as const;
+  })(outcomes.flatMap((first) => outcomes.map((second) => ({ first, second })))),
+);
+
+/**
+ * Which text of a two-text case decides its reading, each a situation the box must reach.
+ */
+const deciders = [
+  "both said",
+  "the first refuses",
+  "the second refuses after the first is said",
+] as const;
+
+/**
+ * A {@link deciders} member.
+ */
+type Decider = (typeof deciders)[number];
+
+describe("a two-text case's reading", () => {
+  it.effect(
+    `joins its scripts in order, or is the first refusal, sourced or not: ${String(outcomes.length ** 2)} cases`,
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "each of saying, a sourced refusal and an unsourced refusal for each of a case's two texts",
+            caseHang: Duration.seconds(30),
+            coverage: requiredInSpace<Decider>(deciders),
+            generator: twoTexts,
+            literal: (drawn) => JSON.stringify(drawn),
+            oracle: {
+              kind: "specification",
+              name: "a case is read text by text: its script is their scripts joined by a space, and the first text refused is its reading, a refusal that names a character no text holds ranking wrong",
+            },
+            suite: "plate/speech/read-golden/two-texts",
+          },
+          ({ first, second }, c) =>
+            Effect.sync(() => {
+              const texts = ["xA", "Bee"];
+              const reader = (outcome: Outcome, text: string): Read =>
+                outcome === "says"
+                  ? read(text.endsWith("A") ? "A" : text)
+                  : {
+                      character: outcome === "refuses sourced" ? "x" : "①",
+                      ok: false,
+                      shown: text,
+                    };
+              const { lock, misses } = readingOf(
+                { absent: [], critical: [], id: "c999", texts },
+                "secret",
+                (text) => reader(text === "xA" ? first : second, text),
+              );
+              const decider = first !== "says" ? first : second !== "says" ? second : undefined;
+              c.note(
+                (first !== "says"
+                  ? "the first refuses"
+                  : second !== "says"
+                    ? "the second refuses after the first is said"
+                    : "both said") satisfies Decider,
+              );
+              if (decider === undefined) {
+                assert.deepStrictEqual(misses, [], "both said, nothing missed");
+                assert.strictEqual(
+                  lock,
+                  keyedDigest("secret", ["c999", "A. Bee."]).toString("hex").slice(0, 16),
+                  "the lock is the joined script's",
+                );
+              } else {
+                const refused = decider === "refuses sourced" ? "refused U+0078" : "refused U+2460";
+                assert.deepStrictEqual(
+                  misses,
+                  decider === "refuses sourced" ? [refused] : [refused, "unsourced"],
+                  "the first refusal is the reading",
+                );
+                assert.strictEqual(
+                  lock,
+                  keyedDigest("secret", ["c999", refused]).toString("hex").slice(0, 16),
+                  "the lock is the refusal's",
+                );
+              }
+            }),
+        ),
+      ),
+  );
+});
+
 describe("a cases file", () => {
   it.effect(
     "is a case on every line, or is refused naming exactly each physical line that is none",
     (ctx) =>
       Effect.andThen(
-        boxHolds(files, 5 + 25 + 125),
+        boxHolds(files, 2 * (5 + 25 + 125)),
         searched(
           ctx,
           exhaust(
             {
-              box: "every file of one to three lines, each a case, empty, spaces, a zero-width space, or a line that is no case",
+              box: "every file of one to three lines, each a case, empty, spaces, a zero-width space, or a line that is no case, its last line ended by a newline or not",
               caseHang: Duration.seconds(30),
               coverage: requiredInSpace<FileSituation>(fileSituations),
               generator: files,
               literal: (drawn) => JSON.stringify(drawn),
               oracle: {
                 kind: "specification",
-                name: "a cases file holds one case on each of its lines, and a refusal names each line that holds none, by its number counted from one",
+                name: "a cases file holds one case on each of its lines, and a refusal names each line that holds none, by its number counted from one, as empty, blank, invisible or not a case",
               },
               suite: "plate/speech/read-golden/cases-file",
             },
-            (kinds, c) =>
+            ({ ended, kinds }, c) =>
               Effect.sync(() => {
                 const situation: Record<LineKind, FileSituation> = {
                   case: "only cases",
@@ -439,18 +568,28 @@ describe("a cases file", () => {
                 for (const kind of kinds) {
                   c.note(situation[kind]);
                 }
-                const found = casesOf(kinds.map((kind) => `${lineOf[kind]}\n`).join(""));
-                const none = kinds.flatMap((kind, at) => (kind === "case" ? [] : [at + 1]));
+                const why: Record<Exclude<LineKind, "case">, NoCase> = {
+                  empty: "empty",
+                  invisible: "invisible",
+                  "no case": "not a case",
+                  spaces: "blank",
+                };
+                const body = kinds.map((kind) => lineOf[kind]).join("\n");
+                const found = casesOf(ended ? `${body}\n` : body);
+                const lines = !ended && kinds.at(-1) === "empty" ? kinds.slice(0, -1) : kinds;
+                const none = lines.flatMap((kind, at) =>
+                  kind === "case" ? [] : [{ line: at + 1, why: why[kind] }],
+                );
                 if (none.length === 0) {
                   assert.isTrue(
-                    found.ok && found.cases.length === kinds.length,
+                    found.ok && found.cases.length === lines.length,
                     "every line is read as its case",
                   );
                 } else {
                   assert.deepStrictEqual(
                     found.ok ? [] : found.lines,
                     none,
-                    "the refusal names exactly the lines that are no case",
+                    "the refusal names exactly the lines that are no case, and why",
                   );
                 }
               }),

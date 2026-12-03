@@ -35,6 +35,8 @@
  * whose path it prints first, for review on the machine and never for a commit. It refuses, naming
  * each refused case by its line when its id is one the bench does not name:
  *
+ * - A line of the cases file that is no case ({@link casesOf}: empty, blank, invisible or not a
+ *   case), by its physical line;
  * - A case whose id, group or class is none the bench names, so no text reaches a change's line;
  * - A case given twice;
  * - A pinned case the cases leave out, so no case is dropped or renamed away;
@@ -45,11 +47,11 @@
  *
  * So a freeze accepts only readings that are no worse, and every key it changes shows in the
  * commit, as a new {@link readGoldenKeysDigest}. `node src/test/read-golden.ts start <cases.jsonl>`
- * begins a golden from nothing, with a new secret, under the same refusals of names, repeats and
- * needed readings; it refuses while a golden is pinned, and its new secret changes
- * {@link readGoldenSecretDigest}, so a restart is a deliberate commit. The pinned cases cannot be
- * rebuilt from the repository: a machine without them copies the three files of the pinned freeze
- * from one that holds them.
+ * begins a golden from nothing, with a new secret, under the same refusals of lines, names, repeats
+ * and needed readings, and refuses a file that holds no case; it refuses while a golden is pinned,
+ * and its new secret changes {@link readGoldenSecretDigest}, so a restart is a deliberate commit.
+ * The pinned cases cannot be rebuilt from the repository: a machine without them copies the three
+ * files of the pinned freeze from one that holds them.
  *
  * @module
  */
@@ -622,8 +624,24 @@ const written = (
   });
 
 /**
- * A cases file's cases, each line one, or the physical number of each line that is no case: a
- * blank line, a line of only invisible characters, or one that does not decode as a case.
+ * A line that holds only spaces.
+ */
+const BLANK = regex("^\\s+$", "u");
+
+/**
+ * A line that holds only spaces and invisible format characters, one at least.
+ */
+const INVISIBLE = regex("^[\\s\\p{Cf}]+$", "u");
+
+/**
+ * Why a line of a cases file is no case: empty, blank (spaces only), invisible (format characters,
+ * with or without spaces), or not a case (anything else that does not decode as one).
+ */
+export type NoCase = "blank" | "empty" | "invisible" | "not a case";
+
+/**
+ * A cases file's cases, each line one, its last line ended by a newline or not; or each physical
+ * line that is no case, by its number counted from one, and why.
  *
  * @param text The file's text.
  * @returns The cases, or the lines that are none.
@@ -632,20 +650,34 @@ export const casesOf = (
   text: string,
 ):
   | { readonly ok: true; readonly cases: readonly (typeof Given.Type)[] }
-  | { readonly ok: false; readonly lines: readonly number[] } => {
+  | {
+      readonly ok: false;
+      readonly lines: readonly { readonly line: number; readonly why: NoCase }[];
+    } => {
   const lines = text.split("\n");
   const body = lines.at(-1) === "" ? lines.slice(0, -1) : lines;
   const decoded = body.map((line) =>
     Schema.decodeUnknownOption(Schema.fromJsonString(Given))(line),
   );
-  const bad = decoded.flatMap((one, at) => (Option.isSome(one) ? [] : [at + 1]));
+  const whyOf = (line: string): NoCase =>
+    line === ""
+      ? "empty"
+      : BLANK.test(line)
+        ? "blank"
+        : INVISIBLE.test(line)
+          ? "invisible"
+          : "not a case";
+  const bad = decoded.flatMap((one, at) =>
+    Option.isSome(one) ? [] : [{ line: at + 1, why: whyOf(body[at] ?? "") }],
+  );
   return bad.length > 0
     ? { lines: bad, ok: false }
     : { cases: decoded.flatMap((one) => (Option.isSome(one) ? [one.value] : [])), ok: true };
 };
 
 /**
- * The cases a file holds ({@link casesOf}), so a case's place in the file is its physical line.
+ * The cases a file holds: its bytes read by {@link casesOf}, which the suite proves, so a case's
+ * place in the file is its physical line.
  *
  * @param input The file, one JSON line each.
  * @returns The cases; it fails naming each line that is no case.
@@ -656,7 +688,7 @@ const givenIn = (input: string) =>
     if (!found.ok) {
       return yield* Effect.fail(
         new Error(
-          `refused: ${found.lines.map((line) => `line ${String(line)} is no case`).join("; ")}: a case is one line, and every line is one`,
+          `refused: ${found.lines.map(({ line, why }) => `line ${String(line)} is ${why}`).join("; ")}: a case is one line, and every line is one`,
         ),
       );
     }
