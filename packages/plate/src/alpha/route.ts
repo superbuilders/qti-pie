@@ -27,7 +27,7 @@
  * @module
  */
 import { regex } from "arkregex";
-import type { PartKind } from "#plate/alpha/read-aloud-recorded.ts";
+import type { PartKind, ServedFragment } from "#plate/alpha/read-aloud-recorded.ts";
 
 /**
  * Every renderer AlphaTest's player draws a question with: the name its question view switches on
@@ -714,4 +714,208 @@ export const playedKinds = (
   const title: ReadonlyArray<PartKind> =
     passages.length > 0 && playsTitle(controls.passage, passages) ? ["passage-title"] : [];
   return new Set<PartKind>([...controls.kinds, ...labels, ...content, ...title]);
+};
+
+/**
+ * The served lists of cards whose `content` the player draws, each with the interaction its cards
+ * stand in: a choice's options, a gap match's gap texts, and a match's two sets.
+ */
+const cardLists = [
+  ["qti-simple-choice", "qti-choice-interaction"],
+  ["qti-gap-text", "qti-gap-match-interaction"],
+  ["qti-simple-match-set-1", "qti-match-interaction"],
+  ["qti-simple-match-set-2", "qti-match-interaction"],
+] as const;
+
+/**
+ * The parts of a body flow the player draws, in order.
+ */
+const flowParts = ["before", "inline", "holder", "after"] as const;
+
+/**
+ * The delivered interaction elements whose `xml` the player draws.
+ */
+const deliveredElements = ["qti-hotspot-interaction", "qti-portable-custom-interaction"] as const;
+
+/**
+ * Where a served fragment comes from: the served question's own property path to the string it is,
+ * a closed union. Under its `qti-item-body`: its `qti-prompt`, its `gap-content`, a card's
+ * `content` (the served list's own name, the card's index within that list, never one counted
+ * across lists, then `content`), a body flow's part (`body-flow`, the part), a delivered element's
+ * `xml` (the element's name, `xml`) or its `prompt-upload-interaction`; or, on the question itself,
+ * a served passage's `qti-stimulus-body` (under `qti-assessment-stimulus-ref`, by its index where
+ * the serve writes a list of passages) or its `rawXml`. Reading the path on the served question
+ * gives the fragment's markup exactly.
+ */
+export type FragmentSource =
+  | readonly ["qti-item-body", "qti-prompt"]
+  | readonly ["qti-item-body", "gap-content"]
+  | readonly ["qti-item-body", (typeof cardLists)[number][0], number, "content"]
+  | readonly ["qti-item-body", "body-flow", (typeof flowParts)[number]]
+  | readonly ["qti-item-body", (typeof deliveredElements)[number], "xml"]
+  | readonly ["qti-item-body", "prompt-upload-interaction"]
+  | readonly ["qti-assessment-stimulus-ref", number, "qti-stimulus-body"]
+  | readonly ["qti-assessment-stimulus-ref", "qti-stimulus-body"]
+  | readonly ["rawXml"];
+
+/**
+ * A served fragment and the field it comes from.
+ */
+export interface SourcedFragment extends ServedFragment {
+  /**
+   * The served field it comes from.
+   */
+  readonly source: FragmentSource;
+}
+
+/**
+ * An interaction's start tag, in a served prompt: a prompt holding one is the body the serve
+ * delivers as its prompt (a text entry's, a drop-down's, a composite's), standing in the body.
+ */
+const interactionTag = regex("<qti-[a-z-]+-interaction[\\t\\n\\r />]");
+
+/**
+ * The fragments of a served question's item body the player draws markup from, each with where it
+ * stands in the body, in one order: the one list a host gives `saidPartsIn` of
+ * `#plate/alpha/read-aloud-recorded.ts`, so the player and the serve read the same fragments
+ * alike. They are its `qti-prompt` (in a `qti-prompt`, or in the body where it holds an
+ * interaction), its `gap-content` (a gap match's content entire), each card's `content` of its
+ * options (an order's under its order interaction), gap texts and match sets (inside a card), its
+ * `body-flow`'s `before`, `holder` and `after` (in the body) and `inline` (in the body, the flow's
+ * `inline`, read entire), the `xml` of the delivered hotspot and PCI elements (each the element
+ * whole, in the body), the upload's prompt (`prompt-upload-interaction`, in its prompt), and, where
+ * the question's route is `composite`, its `rawXml`, the item whole, in place of its prompt
+ * (CompositeItem draws the body it rebuilds from the item's markup, never the prompt beside it);
+ * every served passage's `qti-stimulus-body` (a passage's, no element of it a label), drawn on the
+ * same page; and, on the `gap-match` route where the served prompt, gap texts or choices, or gap
+ * content is empty, the `rawXml` the player falls back to for them (QuestionContent.tsx,
+ * `extractGapMatchFromRawXml`), the item whole. The choices are picked as the player picks them,
+ * `qti-gap-text || qti-simple-choice` in JavaScript's truthiness: an empty list of gap texts is
+ * picked, and falls back.
+ * A field that is not a string is no fragment. Two fragments may hold the same markup (a numeric
+ * entry's prompt and its flow's `inline`): `saidPartsIn` then gives each copy's elements their own
+ * entries, by its fragment's index, and reads each fragment alone but for the page-wide rule, so a
+ * copy only adds entries and never changes another fragment's. Each fragment names its source
+ * ({@link FragmentSource}), so a host maps a `saidPartsIn` entry (its fragment's index and its
+ * offset) to the served field it stands in by construction; no two fragments name one source.
+ *
+ * @param question - The served question.
+ * @param options - How it is served.
+ * @param options.fluency - Whether its test is a fluency test.
+ * @returns Its fragments, in that order, each with its source.
+ */
+export const servedFragmentsOf = (
+  question: ServedQuestion,
+  options: { readonly fluency: boolean },
+): ReadonlyArray<SourcedFragment> => {
+  const body = question["qti-item-body"];
+  const text = (value: unknown): value is string => typeof value === "string";
+  const prompt = fieldOf(body, "qti-prompt");
+  const gap = fieldOf(body, "gap-content");
+  const flow = fieldOf(body, "body-flow");
+  const upload = fieldOf(body, "prompt-upload-interaction");
+  const rawXml = fieldOf(question, "rawXml");
+  const order = deliveredType(question) === "order";
+  const route = questionRoute(question, options);
+  const composite = route === "composite";
+  const gapTexts = fieldOf(body, "qti-gap-text");
+  const choices = truthy(gapTexts) ? gapTexts : fieldOf(body, "qti-simple-choice");
+  const fallback =
+    route === "gap-match" &&
+    (!truthy(prompt) ||
+      !truthy(typeof choices === "string" ? choices.length : fieldOf(choices, "length")) ||
+      !truthy(gap));
+  const stimuli = question["qti-assessment-stimulus-ref"];
+  const passages = (
+    Array.isArray(stimuli)
+      ? stimuli.map((passage: unknown, index: number) => [passage, index] as const)
+      : [[stimuli, undefined] as const]
+  ).flatMap(([passage, index]): ReadonlyArray<SourcedFragment> => {
+    const shown = fieldOf(passage, "qti-stimulus-body");
+    return text(shown)
+      ? [
+          {
+            markup: shown,
+            source:
+              index === undefined
+                ? ["qti-assessment-stimulus-ref", "qti-stimulus-body"]
+                : ["qti-assessment-stimulus-ref", index, "qti-stimulus-body"],
+            within: { passage: true },
+          },
+        ]
+      : [];
+  });
+  const cards = cardLists.flatMap(([list, listed]): ReadonlyArray<SourcedFragment> => {
+    const served = fieldOf(body, list);
+    const interaction = order && list === "qti-simple-choice" ? "qti-order-interaction" : listed;
+    return Array.isArray(served)
+      ? served.flatMap((card: unknown, index: number): ReadonlyArray<SourcedFragment> => {
+          const content = fieldOf(card, "content");
+          return text(content)
+            ? [
+                {
+                  markup: content,
+                  source: ["qti-item-body", list, index, "content"],
+                  within: { card: true, interaction },
+                },
+              ]
+            : [];
+        })
+      : [];
+  });
+  const parts = flowParts.flatMap((key): ReadonlyArray<SourcedFragment> => {
+    const part = Array.isArray(flow) ? undefined : fieldOf(flow, key);
+    return text(part)
+      ? [
+          {
+            markup: part,
+            source: ["qti-item-body", "body-flow", key],
+            within: key === "inline" ? { inline: true } : {},
+          },
+        ]
+      : [];
+  });
+  const elements = deliveredElements.flatMap((key): ReadonlyArray<SourcedFragment> => {
+    const xml = fieldOf(fieldOf(body, key), "xml");
+    return text(xml) ? [{ markup: xml, source: ["qti-item-body", key, "xml"], within: {} }] : [];
+  });
+  return [
+    ...(text(prompt) && !composite
+      ? [
+          {
+            markup: prompt,
+            source: ["qti-item-body", "qti-prompt"] as const,
+            within: interactionTag.test(prompt) ? {} : { region: "qti-prompt" },
+          },
+        ]
+      : []),
+    ...(text(gap)
+      ? [
+          {
+            markup: gap,
+            source: ["qti-item-body", "gap-content"] as const,
+            within: {
+              interaction: "qti-gap-match-interaction",
+              region: "qti-gap-match-interaction",
+            },
+          },
+        ]
+      : []),
+    ...cards,
+    ...parts,
+    ...elements,
+    ...(text(upload)
+      ? [
+          {
+            markup: upload,
+            source: ["qti-item-body", "prompt-upload-interaction"] as const,
+            within: { interaction: "qti-upload-interaction", region: "qti-prompt" },
+          },
+        ]
+      : []),
+    ...passages,
+    ...((composite || fallback) && text(rawXml)
+      ? [{ markup: rawXml, source: ["rawXml"] as const, within: {} }]
+      : []),
+  ];
 };

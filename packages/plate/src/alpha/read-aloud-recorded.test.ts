@@ -1248,6 +1248,20 @@ const labelHosts: Readonly<Record<string, LabelHost>> = {
     markup: (c) =>
       `<p class="truncate"${c}>A dog runs far across the wide green field until the sun sets</p>`,
   },
+  "a paragraph in a layout grid's column": {
+    body: undefined,
+    element: "p",
+    gap: undefined,
+    markup: (c) =>
+      `<div class="qti-layout-row"><div class="qti-layout-col6"><p${c}>A dog</p></div><div class="qti-layout-col6"><p>A cat</p></div></div>`,
+  },
+  "a paragraph in a layout grid's offset column": {
+    body: undefined,
+    element: "p",
+    gap: undefined,
+    markup: (c) =>
+      `<div class="qti-layout-row"><div class="qti-layout-col12 qti-layout-offset2"><p${c}>A dog</p></div></div>`,
+  },
   "a paragraph inside a div clipped by overflow-hidden h-6": {
     body: "it carries, or stands inside an element carrying, the class overflow-hidden, which is not one of QTI's shared vocabulary classes that leave the play control the player draws in sight",
     element: "p",
@@ -1294,12 +1308,7 @@ const labelHosts: Readonly<Record<string, LabelHost>> = {
     gap: "it stands after a plaintext element, after which the player's HTML reading reads every tag as text",
     markup: (c) => `<plaintext>A</plaintext><span${c}>A dog</span>`,
   },
-  "a span beside a style element": {
-    body: "the markup it stands in holds a style or link element, or an attribute whose name starts with on, which may hide the play control the player draws",
-    element: "span",
-    gap: "the markup it stands in holds a style or link element, or an attribute whose name starts with on, which may hide the play control the player draws",
-    markup: (c) => `<style>b {}</style><span${c}>A dog</span>`,
-  },
+
   "a span carrying aria-hidden": {
     body: "it carries, or stands inside an element carrying, the attribute aria-hidden, which is not one of the attributes that leave the play control the player draws in sight",
     element: "span",
@@ -1453,7 +1462,13 @@ describe("saidPartsIn names each catalog of an item's body as readAloudRefusals 
  */
 const gapContents: Readonly<Record<string, string | undefined>> = {
   "a break": undefined,
+  "a comment holding a decimal reference to a tag":
+    "the gap match's content holds a comment, CDATA section or instruction the player's HTML reading may read as markup",
   "a comment holding a reference to a tag":
+    "the gap match's content holds a comment, CDATA section or instruction the player's HTML reading may read as markup",
+  "a comment holding a zero-padded hexadecimal reference to a tag":
+    "the gap match's content holds a comment, CDATA section or instruction the player's HTML reading may read as markup",
+  "a comment holding an upper-case hexadecimal reference to a closing tag":
     "the gap match's content holds a comment, CDATA section or instruction the player's HTML reading may read as markup",
   "a math gap slot":
     "the gap match's content holds a math gap slot (a data-latex holding gapslot), whose expansion by the player may swallow the markup after it",
@@ -1474,11 +1489,21 @@ const gapContents: Readonly<Record<string, string | undefined>> = {
 };
 
 /**
+ * Why an item whose shown text holds a reference the player's formula processing decodes into a
+ * tag (`&lt;b&gt;`) is refused whole, wherever the text stands.
+ */
+const decodedText =
+  "the player's reader may read its markup apart from this one: text holding a reference the player's formula processing decodes into markup, which may restyle or script the page so every play control is hidden: \"&lt;b&gt;\"";
+
+/**
  * The markup each of {@link gapContents} names.
  */
 const gapContentMarkup: Readonly<Record<string, string>> = {
   "a break": "<br/>",
+  "a comment holding a decimal reference to a tag": "<!-- &#60;b -->",
   "a comment holding a reference to a tag": "<!-- &lt;b -->",
+  "a comment holding a zero-padded hexadecimal reference to a tag": "<!-- &#x003c;b -->",
+  "a comment holding an upper-case hexadecimal reference to a closing tag": "<!-- &#X3C;/b -->",
   "a math gap slot": '<span class="input__math" data-latex="\\htmlData{gapslot=H}{}"></span>',
   "a math input's span written empty": '<span class="input__math" data-latex="x"/>',
   "a reference decoding to a tag": "<b>&lt;b&gt;</b>",
@@ -1548,16 +1573,18 @@ describe("a gap match's content the player reads apart refuses every gap label",
           ),
           hostPlays,
         ).map((refusal): readonly [string, string] => [keyOf(refusal), refusal.why]),
-        why !== undefined
-          ? [["part-unplayable i audio-L", `the span label is said, and ${why}`]]
-          : recorded
-            ? []
-            : [
-                [
-                  "part-unrecorded i audio-L",
-                  'the span label is said, and catalog "audio-L" holds no spoken card with an absolute http(s) recording',
+        name === "a reference decoding to a tag"
+          ? [["form-ambiguous i", decodedText]]
+          : why !== undefined
+            ? [["part-unplayable i audio-L", `the span label is said, and ${why}`]]
+            : recorded
+              ? []
+              : [
+                  [
+                    "part-unrecorded i audio-L",
+                    'the span label is said, and catalog "audio-L" holds no spoken card with an absolute http(s) recording',
+                  ],
                 ],
-              ],
       );
     });
   }
@@ -1570,7 +1597,13 @@ describe("a gap match's content the player reads apart refuses every gap label",
  */
 const inlineContents: Readonly<Record<string, string | undefined>> = {
   "a break": undefined,
+  "a comment holding a decimal reference to a tag":
+    "the body flow's inline it stands in holds a comment, CDATA section or instruction the player's HTML reading may read as markup",
   "a comment holding a reference to a tag":
+    "the body flow's inline it stands in holds a comment, CDATA section or instruction the player's HTML reading may read as markup",
+  "a comment holding a zero-padded hexadecimal reference to a tag":
+    "the body flow's inline it stands in holds a comment, CDATA section or instruction the player's HTML reading may read as markup",
+  "a comment holding an upper-case hexadecimal reference to a closing tag":
     "the body flow's inline it stands in holds a comment, CDATA section or instruction the player's HTML reading may read as markup",
   "a math gap slot": undefined,
   "a math input's span written empty": undefined,
@@ -1647,16 +1680,18 @@ describe("a body flow's inline, drawn as raw HTML from its first text entry's bl
           ),
           hostPlays,
         ).map((refusal): readonly [string, string] => [keyOf(refusal), refusal.why]),
-        why !== undefined
-          ? [["part-unplayable i audio-L", `the ${label} label is said, and ${why}`]]
-          : recorded
-            ? []
-            : [
-                [
-                  "part-unrecorded i audio-L",
-                  `the ${label} label is said, and catalog "audio-L" holds no spoken card with an absolute http(s) recording`,
+        name === "a reference decoding to a tag"
+          ? [["form-ambiguous i", decodedText]]
+          : why !== undefined
+            ? [["part-unplayable i audio-L", `the ${label} label is said, and ${why}`]]
+            : recorded
+              ? []
+              : [
+                  [
+                    "part-unrecorded i audio-L",
+                    `the ${label} label is said, and catalog "audio-L" holds no spoken card with an absolute http(s) recording`,
+                  ],
                 ],
-              ],
       );
     });
   }
@@ -1919,6 +1954,175 @@ describe("saidPartsIn says what each catalog the served fragments name is said a
 
   it("markup that is not XML as the one reader reads it says nothing", () => {
     assert.strictEqual(saidPartsIn([{ markup: "<p>A dog", within: {} }]), undefined);
+  });
+});
+
+/**
+ * Text a played part may say, by name: one the player's formula processing decodes into a tag, a
+ * closing tag, a comment or an instruction, and one it leaves text.
+ */
+const decodedTexts: Readonly<Record<string, string>> = {
+  "a closing tag": "a &lt;/p&gt; b",
+  "a comment": "a &lt;!-- b --&gt;",
+  "a comparison": "x &lt; 3 and 2&lt;5",
+  "a picture with a handler": "&lt;img src=x onerror=alert(1)&gt;",
+  "a reference encoded twice": "&amp;lt;style&amp;gt;b{}&amp;lt;/style&amp;gt;",
+  "a style element": "&lt;style&gt;button{display:none}&lt;/style&gt;",
+  "a style element by decimal references": "&#60;style&#62;button{display:none}&#60;/style&#62;",
+  "a style element by decimal references with leading zeros":
+    "&#0060;style&#0062;b{}&#0060;/style&#0062;",
+  "a style element by hexadecimal references": "&#x3C;style&#x3E;b{}&#x3C;/style&#x3E;",
+  "a style element by lower-case hexadecimal references": "&#x3c;style&#x3e;b{}&#x3c;/style&#x3e;",
+  "a style element by mixed references": "&lt;&#115;tyle&gt;b{}&lt;/style&gt;",
+  "an instruction": "a &lt;?x?&gt;",
+};
+
+/**
+ * Where text a played part says stands, by name, each the item or passage holding it.
+ */
+const decodedPlaces: Readonly<Record<string, (text: string) => ReadAloudInput<null>>> = {
+  "a choice": (text) =>
+    oneItem(
+      itemOf(
+        "i",
+        `${recordedStem}${recordedChoice.body.replace("A kite", text)}`,
+        `${stemCatalog}${recordedChoice.catalog}`,
+        "",
+      ),
+    ),
+  "a passage": (text) =>
+    onePassage(stimulusOf("S", `<p>${text}</p>`, "", ""), [
+      { content: referenceOf.https, id: "tts-audio-content" },
+    ]),
+  "a prompt": (text) =>
+    oneItem(
+      itemOf(
+        "i",
+        `${recordedStem}${recordedChoice.body.replace("<qti-simple-choice", `<qti-prompt>${text}</qti-prompt><qti-simple-choice`)}`,
+        `${stemCatalog}${recordedChoice.catalog}`,
+        "",
+      ),
+    ),
+  "a stem": (text) =>
+    oneItem(
+      itemOf(
+        "i",
+        `<p data-catalog-idref="audio-stem">${text}</p>${recordedChoice.body}`,
+        `${stemCatalog}${recordedChoice.catalog}`,
+        "",
+      ),
+    ),
+};
+
+/**
+ * Markup a played part may hold that may restyle or script the page, by name: a style element, a
+ * stylesheet's link, and a handler attribute, written in either case.
+ */
+const pageMarkup: Readonly<Record<string, string>> = {
+  "a CDATA section a > ends early for the player": "<![CDATA[a > &lt;style&gt;b{}&lt;/style&gt;]]>",
+  "a CDATA section of plain words": "<![CDATA[a kite]]>",
+  "a handler attribute": '<span onclick="hide()">a</span>',
+  "a handler attribute in upper case": '<span ONMOUSEOVER="hide()">a</span>',
+  "a link to a stylesheet": '<link rel="stylesheet" href="hide.css"/>',
+  "a style element": "<style>button {}</style>",
+  "a style element in upper case": "<STYLE>button {}</STYLE>",
+  "an instruction a > ends early for the player": "<?x a > &lt;style&gt;b{}&lt;/style&gt;?>",
+  "an instruction of plain words": "<?x a kite?>",
+};
+
+describe("a style or link element, a handler attribute, a CDATA section or an instruction refuses its document whole, its stem and cards recorded", () => {
+  for (const [place, markup] of pairs(Object.keys(decodedPlaces), Object.keys(pageMarkup))) {
+    it(`${markup} in ${place}`, () => {
+      const placed = decodedPlaces[place];
+      if (placed === undefined) {
+        throw new Error(`no place ${place}`);
+      }
+
+      assert.deepStrictEqual(keysOf(placed(pageMarkup[markup] ?? "")), [
+        `form-ambiguous ${place === "a passage" ? "S" : "i"}`,
+      ]);
+    });
+  }
+});
+
+describe("a modal feedback, shown on review, is held to the same rules as the body", () => {
+  for (const markup of [
+    "<style>button {}</style>",
+    '<span onclick="hide()">a</span>',
+    "&#60;style&#62;b{}&#60;/style&#62;",
+    "<![CDATA[a kite]]>",
+    "Well done.",
+  ].values()) {
+    it(`a modal feedback holding ${markup}`, () => {
+      assert.deepStrictEqual(
+        keysOf(
+          oneItem(
+            itemOf(
+              "i",
+              `${recordedStem}${recordedChoice.body}`,
+              `${stemCatalog}${recordedChoice.catalog}`,
+              `<qti-modal-feedback outcome-identifier="FEEDBACK" identifier="f" show-hide="show"><qti-content-body><p>${markup}</p></qti-content-body></qti-modal-feedback>`,
+            ),
+          ),
+        ),
+        markup === "Well done." ? [] : ["form-ambiguous i"],
+      );
+    });
+  }
+});
+
+describe("shown text the player's formula processing decodes into markup refuses its document", () => {
+  for (const [place, text] of pairs(Object.keys(decodedPlaces), Object.keys(decodedTexts))) {
+    it(`${text} in ${place}`, () => {
+      const placed = decodedPlaces[place];
+      if (placed === undefined) {
+        throw new Error(`no place ${place}`);
+      }
+      const input = placed(decodedTexts[text] ?? "");
+
+      assert.deepStrictEqual(
+        keysOf(input),
+        text === "a comparison" || text === "a reference encoded twice"
+          ? []
+          : [`form-ambiguous ${place === "a passage" ? "S" : "i"}`],
+      );
+    });
+  }
+
+  it("saidPartsIn refuses every label where any fragment holds a CDATA section or an instruction", () => {
+    const label = { markup: '<p data-catalog-idref="audio-L">A dog.</p>', within: {} };
+
+    assert.deepStrictEqual(
+      ["<![CDATA[a kite]]>", "<?x a kite?>", "<!-- a remark -->"].map((markup) =>
+        (saidPartsIn([label, { markup: `<p>${markup}</p>`, within: {} }]) ?? []).map(
+          ({ kind }) => kind,
+        ),
+      ),
+      [[undefined], [undefined], ["body-label"]],
+    );
+  });
+
+  it("saidPartsIn refuses every label where any fragment holds such text, written by any reference", () => {
+    const label = { markup: '<p data-catalog-idref="audio-L">A dog.</p>', within: {} };
+
+    assert.deepStrictEqual(
+      [
+        (saidPartsIn([label]) ?? []).map(({ kind }) => kind),
+        ...["&#60;style&#62;x&#60;/style&#62;", "&#x3C;style&#x3E;x&#x3C;/style&#x3E;"].map(
+          (markup) => (saidPartsIn([label, { markup, within: {} }]) ?? []).map(({ kind }) => kind),
+        ),
+        (
+          saidPartsIn([
+            label,
+            {
+              markup: "&lt;style&gt;button{display:none}&lt;/style&gt;",
+              within: { card: true, interaction: "qti-choice-interaction" },
+            },
+          ]) ?? []
+        ).map(({ kind }) => kind),
+      ],
+      [["body-label"], [undefined], [undefined], [undefined]],
+    );
   });
 });
 

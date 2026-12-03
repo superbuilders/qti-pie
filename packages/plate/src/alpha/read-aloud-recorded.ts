@@ -68,13 +68,15 @@
  *   outside its place in a table; an element it stands in is neither such an element nor a table,
  *   row group, row, list, prompt or interaction; it or an element it stands in carries `inert`,
  *   `contenteditable`, `style`, `hidden`, `popover`, a body flow's slot, a `class` token outside
- *   QTI's shared vocabulary for alignment, borders, underline, italics and a well (any other may
- *   name a rule of the player's stylesheets that clips the control while the words show), an
- *   attribute outside QTI 3.0.1's XHTML attributes of text, lists, tables and media (any other
- *   `data-` one, `data-slot` above all, `aria-` and `role` among them; a QTI element's own
- *   attributes but its `data-` ones stand), or a `data-qti-suppress-tts` mark of any tokens; it
- *   stands after a `plaintext` element; the markup holds a `style` or `link` element or an
- *   attribute whose name starts with `on`; or, a gap label, it or an element it stands in carries a
+ *   QTI's shared vocabulary for alignment, borders, underline, italics, a well and the layout
+ *   grid's rows, columns and offsets (any other may name a rule of the player's stylesheets that
+ *   clips the control while the words show), an attribute outside QTI 3.0.1's XHTML attributes of
+ *   text, lists, tables and media (any other `data-` one, `data-slot` above all, `aria-` and `role`
+ *   among them; a QTI element's own attributes but its `data-` ones stand), or a
+ *   `data-qti-suppress-tts` mark of any tokens; it stands after a `plaintext` element; the
+ *   fragments {@link saidPartsIn} reads hold a `style` or `link` element or an attribute whose name
+ *   starts with `on` (in an item or a passage these refuse the document whole, as they may hide the
+ *   stem's and the cards' controls too); or, a gap label, it or an element it stands in carries a
  *   gap placeholder's class or a gap wrapper's id, or the gap match's content holds a math gap slot
  *   (a `data-latex` holding `gapslot`), a `div` with a `data-gap-id` (an image board), an
  *   empty-element tag of an element HTML holds not void (a `qti-gap` and a math input's `span`
@@ -155,35 +157,41 @@
  *   `-`, and every attribute name an ASCII letter or `_` followed by those and `:`, as the player's
  *   HTML reading reads them; and no attribute is a `data-catalog-idref` written in another case,
  *   which that reading takes for it. Beside the tags: no comment, CDATA section or instruction
- *   holding a `<`, every card element and match set inside its own interaction and nowhere else (an
- *   associable choice inside a match set or an associate interaction, never a match outside its
- *   sets), no `qti-prompt` inside feedback, a rubric block or a template, no card inside a card and
- *   no match set inside a match set, one interaction of each kind that holds cards or match sets (a
- *   choice, order, gap match, match or associate interaction), each stimulus referred to once, and
- *   no card identifier or catalog id repeated or written with a `&`; and, on a tag the matchers
- *   read attribute by attribute, no value holding an `=` (the matchers would take the text after it
- *   as an attribute). An item holding a rubric block whose `view` does not name the candidate is
- *   refused the same way, as the deployed serve may deliver the block to the candidate, and so is a
- *   passage holding any feedback element or rubric block, or text outside its `qti-stimulus-body`
- *   and catalog info, all of which the player shows with it. No element is named like one the
- *   deployed readers find by its name's start (a body, feedback, rubric or template element, a card
- *   element, the match set, the prompt, a catalog, an interaction); no attribute value holds a `<`,
- *   `>` or `"`, written so or as a reference, on any tag of a passage or a test, whose values the
- *   deployed serve writes back as HTML decoded, or on an item's `qti-item-body` tag, whose end it
- *   finds at the first `>`; no tag inside an item's body (the body's own tag held by the rule
- *   before) holds a `"` in a value, written so or as a reference, which the player, decoding what
- *   it is delivered, would read as the value's end, nor, there or in a passage or the test, a value
- *   still holding, once XML has decoded it, a reference the player decodes again (`&lt;`, `&gt;`,
- *   `&amp;` or `&quot;`, case aside, a `data-latex` formula's too); no feedback block or inline
- *   feedback stands inside a card element or a prompt, which the serve delivers as written; no
- *   feedback, rubric or template tag holds a `/` or `>` in a value (a `/` written as a reference
- *   too, on purpose, as the serve reads the decoded value); no HTML form control (`input`,
- *   `textarea`, `select`, `button`, `option`) stands in an item's body or a passage's; and in an
- *   item, every prompt, interaction, card element and match set stands inside its `qti-item-body`.
- *   An item carrying on any element, with a non-empty value, an attribute that is not QTI's whose
- *   text the player shows and no recording form carries ({@link shownAttributes}: a drop-down's
- *   placeholder, a match's column header, a histogram's axis labels, a graph's line and point
- *   names) is refused the same way, silenced or not. A document not in plain form is refused whole
+ *   holding a `<`; no `style` or `link` element and no attribute named `on…`, case aside, in an
+ *   item's body, its modal feedback or a passage's (QTI's content model holds none, and any may
+ *   hide every play control); no text of an item's body, its modal feedback or a passage's holding,
+ *   its character references decoded once (`&lt;`, `&#60;`, `&#x3C;` alike), a `<` before a tag
+ *   name's letter, `/`, `!` or `?`, which the player's formula processing decodes into live markup
+ *   (a `&lt;style&gt;` written as text becomes a stylesheet hiding every play control); every card
+ *   element and match set inside its own interaction and nowhere else (an associable choice inside
+ *   a match set or an associate interaction, never a match outside its sets), no `qti-prompt`
+ *   inside feedback, a rubric block or a template, no card inside a card and no match set inside a
+ *   match set, one interaction of each kind that holds cards or match sets (a choice, order, gap
+ *   match, match or associate interaction), each stimulus referred to once, and no card identifier
+ *   or catalog id repeated or written with a `&`; and, on a tag the matchers read attribute by
+ *   attribute, no value holding an `=` (the matchers would take the text after it as an attribute).
+ *   An item holding a rubric block whose `view` does not name the candidate is refused the same
+ *   way, as the deployed serve may deliver the block to the candidate, and so is a passage holding
+ *   any feedback element or rubric block, or text outside its `qti-stimulus-body` and catalog info,
+ *   all of which the player shows with it. No element is named like one the deployed readers find
+ *   by its name's start (a body, feedback, rubric or template element, a card element, the match
+ *   set, the prompt, a catalog, an interaction); no attribute value holds a `<`, `>` or `"`,
+ *   written so or as a reference, on any tag of a passage or a test, whose values the deployed
+ *   serve writes back as HTML decoded, or on an item's `qti-item-body` tag, whose end it finds at
+ *   the first `>`; no tag inside an item's body (the body's own tag held by the rule before) holds
+ *   a `"` in a value, written so or as a reference, which the player, decoding what it is
+ *   delivered, would read as the value's end, nor, there or in a passage or the test, a value still
+ *   holding, once XML has decoded it, a reference the player decodes again (`&lt;`, `&gt;`, `&amp;`
+ *   or `&quot;`, case aside, a `data-latex` formula's too); no feedback block or inline feedback
+ *   stands inside a card element or a prompt, which the serve delivers as written; no feedback,
+ *   rubric or template tag holds a `/` or `>` in a value (a `/` written as a reference too, on
+ *   purpose, as the serve reads the decoded value); no HTML form control (`input`, `textarea`,
+ *   `select`, `button`, `option`) stands in an item's body or a passage's; and in an item, every
+ *   prompt, interaction, card element and match set stands inside its `qti-item-body`. An item
+ *   carrying on any element, with a non-empty value, an attribute that is not QTI's whose text the
+ *   player shows and no recording form carries ({@link shownAttributes}: a drop-down's placeholder,
+ *   a match's column header, a histogram's axis labels, a graph's line and point names) is refused
+ *   the same way, silenced or not. A document not in plain form is refused whole
  *   (`form-ambiguous`), the first place it leaves it named.
  * - A card's recording counts only where the markup it is read from (its tag, the tag naming the
  *   stem's catalog, and the catalog from its `qti-catalog` start tag to its file's end) is plain:
@@ -991,7 +999,19 @@ function tagOffence(tag: TagPiece): string | undefined {
  *
  * - Every tag in the form the deployed reader's text matchers read ({@link tagOffence}); any other
  *   tag only XML, any white space inside it;
- * - No comment, CDATA section or instruction holding a `<`;
+ * - No comment, CDATA section or instruction holding a `<`, and no CDATA section, instruction or
+ *   declaration at all in an item's body, its modal feedback or a passage's ({@link withinBodies}):
+ *   they are legal XML, and XML reads each whole, but the player's reader ends one at its first `>`
+ *   and reads what follows as markup, so the two readers disagree on its extent;
+ * - No `style` or `link` element and no attribute whose name starts with `on`, case aside, in an
+ *   item's body, its modal feedback or a passage's: QTI 3.0.1's content model holds none, and any
+ *   may restyle or script the page so every play control, the stem's and the cards' too, is
+ *   hidden;
+ * - No text of a body, an item's or a passage's, or of a modal feedback, whose one decode holds
+ *   {@link decodedMarkup}, which the player's formula processing (its process-latex.ts, run over
+ *   the stem, the cards, the prompts, a numeric entry's inline and the passages it draws) decodes
+ *   into live markup: a `&lt;style&gt;` written as text becomes a stylesheet that may hide every
+ *   play control;
  * - No element named as a card element followed by `-`, but QTI's own inline choice interaction;
  * - Every card element and every `qti-simple-match-set` inside its own interaction (an associable
  *   choice inside a match set or an associate interaction) and outside feedback, rubric blocks and
@@ -1038,8 +1058,32 @@ function plainForm(
   const identifiers = new Map<string, number>();
   const ids = new Map<string, number>();
   const keys: Array<readonly ["identifier" | "id", string, string, number]> = [];
+  const bodies: Array<readonly [number, number]> = [];
+  let bodyFrom = 0;
   for (const piece of pieces) {
     count(work, 1);
+    if (
+      piece.kind !== "text" &&
+      (piece.local === "qti-item-body" ||
+        piece.local === "qti-stimulus-body" ||
+        piece.local === "qti-modal-feedback")
+    ) {
+      if (piece.kind === "start") {
+        bodyFrom = piece.at + piece.written.length;
+      } else if (piece.kind === "end") {
+        bodies.push([bodyFrom, piece.at]);
+      }
+    }
+    const cause =
+      inside("qti-item-body") || inside("qti-stimulus-body") || inside("qti-modal-feedback")
+        ? pageWideCause(work, piece)
+        : undefined;
+    if (cause !== undefined) {
+      return {
+        at: piece.at,
+        why: `${cause}, which may restyle or script the page so every play control is hidden: ${quoted(piece.written)}`,
+      };
+    }
     if (piece.kind === "text") {
       continue;
     }
@@ -1172,6 +1216,13 @@ function plainForm(
       cards += cardElements.has(piece.local) ? 1 : 0;
     }
   }
+  const passage = withinBodies(work, bodies, unread);
+  if (passage !== undefined) {
+    return {
+      at: passage.at,
+      why: `a CDATA section, instruction or declaration in a body or a modal feedback, which the player's reader ends at its first > and reads the rest of as markup: ${quoted(passage.written)}`,
+    };
+  }
   for (const [attribute, value, written, at] of keys) {
     count(work, written.length);
     if (written.includes("&")) {
@@ -1179,6 +1230,49 @@ function plainForm(
     }
     if (((attribute === "id" ? ids : identifiers).get(value) ?? 0) > 1) {
       return { at, why: `the ${attribute} "${value}" stands on more than one element` };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Whether a passage no tag reader reads as tags is a CDATA section, a processing instruction or a
+ * declaration: anything but a comment.
+ *
+ * @param passage - The passage.
+ * @returns Whether it is.
+ */
+const unreadMarkup = (passage: UnreadPassage): boolean =>
+  passage.written.startsWith("<?") ||
+  (passage.written.startsWith("<!") && !passage.written.startsWith("<!--"));
+
+/**
+ * The first CDATA section, instruction or declaration ({@link unreadMarkup}) standing in one of the
+ * spans given, or `undefined`.
+ *
+ * @param work - The check's work.
+ * @param spans - The spans, from and to, in order and disjoint.
+ * @param unread - The passages, in order.
+ * @returns The passage, or `undefined`.
+ */
+function withinBodies(
+  work: Work,
+  spans: ReadonlyArray<readonly [number, number]>,
+  unread: ReadonlyArray<UnreadPassage>,
+): UnreadPassage | undefined {
+  let span = 0;
+  for (const passage of unread) {
+    count(work, 1);
+    while ((spans[span]?.[1] ?? Number.POSITIVE_INFINITY) <= passage.at) {
+      count(work, 1);
+      span += 1;
+    }
+    const current = spans[span];
+    if (current === undefined) {
+      return undefined;
+    }
+    if (passage.at >= current[0] && unreadMarkup(passage)) {
+      return passage;
     }
   }
   return undefined;
@@ -1615,10 +1709,17 @@ const hidingAttributes: ReadonlySet<string> = new Set([
 /**
  * The class tokens a label, or an element it stands in, may carry and keep its play control
  * drawn: QTI 3.0.1's shared vocabulary for text alignment, vertical alignment, borders, underline,
- * italics and a well, none of which clips or hides content. Any other token may name a rule of the
+ * italics and a well, and its layout grid's row, columns and offsets (`qti-layout-row`,
+ * `qti-layout-col1`-`qti-layout-col12`, `qti-layout-offset1`-`qti-layout-offset12`), none of
+ * which clips or hides content. Every rule on the grid's classes, in the player's stylesheets
+ * (item-body-flow.css, order-slots.css) and plate's (theme.css), sets only `display: flex` and its
+ * wrap and gap on a row, a column's flex basis, width or `max-inline-size`, and an offset's
+ * `margin-left` or `margin-inline-start`: none sets an `overflow`, a height, a `clip`, a position
+ * or a `display` that hides, so a column's content, its last child the play control, wraps inside
+ * it and moves only with the words. Any other token may name a rule of the
  * player's own stylesheets (its utility classes, `truncate`, `overflow-hidden`, `h-6` among them)
  * that clips the play control the player appends as the label's last child while the words still
- * show, so it refuses the label; QTI's `qti-visually-hidden` and `qti-layout-*` are left out.
+ * show, so it refuses the label; QTI's `qti-visually-hidden` is left out.
  *
  * @see https://www.imsglobal.org/spec/qti/v3p0/impl#h.shared-vocabulary
  */
@@ -1635,6 +1736,9 @@ const drawnClasses: ReadonlySet<string> = new Set([
   "qti-underline",
   "qti-italic",
   "qti-well",
+  "qti-layout-row",
+  ...Array.from({ length: 12 }, (_, n) => `qti-layout-col${String(n + 1)}`),
+  ...Array.from({ length: 12 }, (_, n) => `qti-layout-offset${String(n + 1)}`),
 ]);
 
 /**
@@ -1744,11 +1848,21 @@ const labelKindOf = (local: string, region: string): PartKind =>
       : "gap-label";
 
 /**
- * A reference the deployed serve decodes, in a gap match's content, into the start of a tag or of a
- * markup declaration: `&lt;` before an ASCII letter, `/`, `!` or `?` (qti.service.ts, its gap
- * match reader).
+ * The start of a tag or of a markup declaration in text as one decode of its character references
+ * reads it: a `<` before an ASCII letter, `/`, `!` or `?`. A text piece's text is its written text
+ * decoded once by the one reader (XML's five named references and every numeric one, decimal or
+ * hexadecimal, with leading zeros or none), which is how the player's formula processing (its
+ * process-latex.ts) and the deployed serve's gap match reader decode it before reading what it
+ * yields as markup: `&lt;style&gt;`, `&#60;style&#62;`, `&#x3C;style&#x3E;` and `&#0060;` alike.
  */
-const decodedMarkup = regex("&lt;[A-Za-z/!?]");
+const decodedMarkup = regex("<[A-Za-z/!?]");
+
+/**
+ * A written reference that one decode makes the start of a tag or of a markup declaration, for a
+ * passage no reader decodes (a comment's): `&lt;`, or `<` written as a decimal or hexadecimal
+ * reference with leading zeros or none, case aside, before an ASCII letter, `/`, `!` or `?`.
+ */
+const writtenMarkup = regex("&(?:lt|#0*60|#x0*3c);[A-Za-z/!?]", "i");
 
 /**
  * What a tag's attributes, each by its name in lower case as the player's HTML reading names it,
@@ -1886,11 +2000,13 @@ const plaintextWhy =
   "it stands after a plaintext element, after which the player's HTML reading reads every tag as text";
 
 /**
- * Why a label of markup holding a `style` or `link` element, or an attribute whose name starts with
- * `on`, is unplayable.
+ * Why a label of fragments holding a `style` or `link` element, an attribute whose name starts
+ * with `on`, or text whose one decode holds markup is unplayable, as {@link saidPartsIn} reads
+ * them. In an item or a passage, {@link plainForm} refuses all of these whole, before any label is
+ * read, as they may hide the stem's and the cards' play controls too.
  */
 const styledWhy =
-  "the markup it stands in holds a style or link element, or an attribute whose name starts with on, which may hide the play control the player draws";
+  "the markup it stands in holds a style or link element, an attribute whose name starts with on, text the player's formula processing decodes into markup, or a CDATA section, instruction or declaration, which may hide the play control the player draws";
 
 /**
  * Why a said label under a `data-qti-suppress-tts` mark is unplayable.
@@ -1985,30 +2101,64 @@ const hostingWhy = (local: string, placed: boolean): string | undefined =>
       : undefined;
 
 /**
- * Why the play control of every label of a walk may be hidden, or `undefined`: the walk holds a
- * `style` or `link` element, or an attribute whose name starts with `on`, case aside, any of which
- * may restyle or move every play control the player draws.
+ * Why the play control of every label of a walk may be hidden, or `undefined`: a piece of the walk
+ * holds a page-wide cause ({@link pageWideCause}), or a passage of it is a CDATA section,
+ * instruction or declaration ({@link unreadMarkup}). It decides the labels of {@link saidPartsIn}'s
+ * fragments; an item or a passage holding any of these is refused whole by {@link plainForm}
+ * first, by the same predicates.
  *
  * @param work - The check's work.
  * @param walked - The walk's pieces.
+ * @param unread - The passages among them no tag reader reads as tags.
  * @returns Why, or `undefined`.
  */
-function restyled(work: Work, walked: ReadonlyArray<Piece>): string | undefined {
+function restyled(
+  work: Work,
+  walked: ReadonlyArray<Piece>,
+  unread: ReadonlyArray<UnreadPassage>,
+): string | undefined {
   for (const piece of walked) {
     count(work, 1);
-    if (!opens(piece)) {
-      continue;
-    }
-    count(work, piece.local.length);
-    const local = piece.local.toLowerCase();
-    if (local === "style" || local === "link") {
+    if (pageWideCause(work, piece) !== undefined) {
       return styledWhy;
     }
-    for (const name of piece.attributes.keys()) {
-      count(work, name.length);
-      if (name.toLowerCase().startsWith("on")) {
-        return styledWhy;
-      }
+  }
+  return unread.some(unreadMarkup) ? styledWhy : undefined;
+}
+
+/**
+ * What in a piece may restyle or script the whole page the player draws, so every play control on
+ * it is hidden, the stem's and the cards' with the labels', in words, or `undefined`: a `style` or
+ * `link` element, an attribute whose name starts with `on` (case aside: QTI 3.0.1's content model
+ * holds none of these), or text whose one decode holds {@link decodedMarkup}, which the player's
+ * formula processing reads as markup. It is the one predicate {@link plainForm} refuses a document
+ * by and {@link restyled} refuses the labels of {@link saidPartsIn}'s fragments by; a CDATA
+ * section, instruction or declaration ({@link unreadMarkup}) is the other page-wide cause, held by
+ * both alike.
+ *
+ * @param work - The check's work.
+ * @param piece - The piece.
+ * @returns What, or `undefined`.
+ */
+function pageWideCause(work: Work, piece: Piece): string | undefined {
+  if (piece.kind === "text") {
+    count(work, piece.text.length);
+    return decodedMarkup.test(piece.text)
+      ? "text holding a reference the player's formula processing decodes into markup"
+      : undefined;
+  }
+  if (piece.kind === "end") {
+    return undefined;
+  }
+  count(work, piece.local.length);
+  const local = piece.local.toLowerCase();
+  if (local === "style" || local === "link") {
+    return `a ${local} element, which QTI's content model does not hold`;
+  }
+  for (const name of piece.attributes.keys()) {
+    count(work, name.length);
+    if (name.toLowerCase().startsWith("on")) {
+      return `a ${name} attribute, which QTI's content model does not hold`;
     }
   }
   return undefined;
@@ -2035,8 +2185,9 @@ const replacedWhole = (tag: TagPiece): boolean =>
  * Why a piece of raw HTML keeps the player from drawing the play control of every label in it as
  * this check reads them, or `undefined`: an empty-element tag of an element HTML holds not void
  * that the player does not replace whole ({@link replacedWhole}), and, where the deployed serve or
- * the player still decodes its references, text holding a {@link decodedMarkup} reference or a tag
- * holding a `&#39;` or `&quot;`. Names are read in lower case.
+ * the player still decodes its references, a tag holding a `&#39;` or `&quot;`. Text whose one
+ * decode holds {@link decodedMarkup} is refused before it, whole, by {@link plainForm} in an item
+ * and by {@link restyled} in {@link saidPartsIn}'s fragments. Names are read in lower case.
  *
  * @param work - The check's work.
  * @param piece - The piece.
@@ -2052,7 +2203,7 @@ function rawPieceWhy(
 ): string | undefined {
   count(work, piece.written.length);
   if (piece.kind === "text") {
-    return decodes && decodedMarkup.test(piece.written) ? decodedWhy(place) : undefined;
+    return undefined;
   }
   return piece.kind === "empty" && !htmlVoid.has(piece.local.toLowerCase()) && !replacedWhole(piece)
     ? unclosedWhy(place)
@@ -2094,7 +2245,7 @@ function gapPieceWhy(work: Work, piece: Piece, decodes: boolean): string | undef
 /**
  * The spans of raw HTML given in which a passage no tag reader reads as tags keeps the player from
  * drawing every label's play control: one holding a `<` after its own, or, where references are
- * still decoded, a {@link decodedMarkup} reference.
+ * still decoded, a {@link writtenMarkup} reference.
  *
  * @param work - The check's work.
  * @param spans - The spans, from and to, in order and disjoint.
@@ -2126,7 +2277,7 @@ function unreadIn(
     count(work, passage.written.length);
     if (
       passage.written.slice(1).includes("<") ||
-      (decodes && decodedMarkup.test(passage.written))
+      (decodes && writtenMarkup.test(passage.written))
     ) {
       hit.add(span);
     }
@@ -2640,7 +2791,7 @@ function itemRead<H>(
     work,
     shown,
     gapContentWhy(work, read.pieces, read.unread, false, true),
-    restyled(work, shown),
+    restyled(work, shown, []),
     inlineOf(work, shown, read.unread, flow.inline),
     outside,
   );
@@ -3173,9 +3324,15 @@ export interface Standing {
   readonly marked?: boolean;
   /**
    * Whether the fragment is a body flow's `inline`, which the player's NumericEntry.tsx draws as
-   * raw HTML, read entire by the raw HTML rules; `false` where left out.
+   * raw HTML, read entire by the raw HTML rules; `false` where left out. A host must set it on that
+   * fragment; route.ts's `servedFragmentsOf` does.
    */
   readonly inline?: boolean;
+  /**
+   * Whether the fragment is a passage's body, whose words its passage's own recordings say: no
+   * element of it is a label, as no element inside a card is; `false` where left out.
+   */
+  readonly passage?: boolean;
 }
 
 /**
@@ -3221,7 +3378,7 @@ export interface SaidElement {
  * stem's plays nothing of its own.
  */
 const partlessWhy =
-  "it stands inside a card element or is a labelled element, and is no part of its own: its words are its card's or its label attribute's";
+  "it stands inside a card element or a passage, or is a labelled element, and is no part of its own: its words are its card's, its passage's or its label attribute's";
 
 /**
  * What a catalog the served fragments name is said as: the kinds of part whose play control plays
@@ -3273,7 +3430,8 @@ export interface ServedFragment {
  * serve delivers it, decoded. A fragment's own elements are its outermost; one standing outside the
  * place in a table its element keeps its tag in ({@link tableParents}) is read so. One catalog
  * named by several elements is one entry for each, so a host draws exactly the controls this check
- * counts; {@link saidCatalogsOf} folds them by catalog.
+ * counts; {@link saidCatalogsOf} folds them by catalog. A served question's fragments, each where it
+ * stands, are route.ts's `servedFragmentsOf`, the one list the player and the serve both give it.
  *
  * @param fragments - Every fragment the player shows of the item.
  * @returns Each element naming a catalog, or `undefined` where a fragment is not XML as
@@ -3320,6 +3478,7 @@ function saidOf(
   const styled = restyled(
     work,
     reads.flatMap(([read]) => read.pieces),
+    reads.flatMap(([read]) => read.unread),
   );
   const said: Array<SaidElement> = [];
   for (const [fragment, [read, within]] of reads.entries()) {
@@ -3337,7 +3496,7 @@ function saidOf(
       ),
       {
         ...outside,
-        card: within.card ?? false,
+        card: (within.card ?? false) || (within.passage ?? false),
         interaction: within.interaction ?? "",
         marked: within.marked ?? false,
         region,

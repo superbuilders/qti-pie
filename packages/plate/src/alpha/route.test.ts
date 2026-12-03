@@ -34,7 +34,7 @@ import { Duration, Effect, Formatter } from "effect";
 import type { Array as Arr } from "effect";
 import { alphaPciModules } from "#plate/alpha/pci-modules.ts";
 import type { CatalogInfoEntry, ReadAloudRefusal } from "#plate/alpha/read-aloud-recorded.ts";
-import { readAloudRefusals } from "#plate/alpha/read-aloud-recorded.ts";
+import { readAloudRefusals, saidPartsIn } from "#plate/alpha/read-aloud-recorded.ts";
 import type { QuestionRoute, ServedQuestion } from "#plate/alpha/route.ts";
 import {
   EDULASTIC_FRACTION_EDITOR,
@@ -43,6 +43,7 @@ import {
   playsBodyLabels,
   questionRoute,
   questionRoutes,
+  servedFragmentsOf,
 } from "#plate/alpha/route.ts";
 
 /**
@@ -1573,4 +1574,424 @@ describe("a served question's body labels are played exactly where the player dr
       ),
     ),
   );
+});
+
+describe("a served question's fragments are one list, each where it stands", () => {
+  it("lists the prompt, the gap content, each card's content and the body flow's parts, in that order", () => {
+    assert.deepStrictEqual(
+      servedFragmentsOf(
+        {
+          "qti-item-body": {
+            "body-flow": {
+              after: "<p>D</p>",
+              before: "<p>A</p>",
+              holder: "<p>H</p>",
+              inline: "<p>I</p>",
+            },
+            "gap-content": "<p>G</p>",
+            "qti-gap-text": [{ content: "T", identifier: "T" }],
+            "qti-prompt": "<p>P</p>",
+            "qti-simple-choice": [{ content: "C", identifier: "C" }, { identifier: "N" }],
+            "qti-simple-match-set-1": [{ content: "M1", identifier: "M1" }],
+            "qti-simple-match-set-2": [{ content: "M2", identifier: "M2" }],
+          },
+        },
+        { fluency: false },
+      ),
+      [
+        {
+          markup: "<p>P</p>",
+          source: ["qti-item-body", "qti-prompt"],
+          within: { region: "qti-prompt" },
+        },
+        {
+          markup: "<p>G</p>",
+          source: ["qti-item-body", "gap-content"],
+          within: { interaction: "qti-gap-match-interaction", region: "qti-gap-match-interaction" },
+        },
+        {
+          markup: "C",
+          source: ["qti-item-body", "qti-simple-choice", 0, "content"],
+          within: { card: true, interaction: "qti-choice-interaction" },
+        },
+        {
+          markup: "T",
+          source: ["qti-item-body", "qti-gap-text", 0, "content"],
+          within: { card: true, interaction: "qti-gap-match-interaction" },
+        },
+        {
+          markup: "M1",
+          source: ["qti-item-body", "qti-simple-match-set-1", 0, "content"],
+          within: { card: true, interaction: "qti-match-interaction" },
+        },
+        {
+          markup: "M2",
+          source: ["qti-item-body", "qti-simple-match-set-2", 0, "content"],
+          within: { card: true, interaction: "qti-match-interaction" },
+        },
+        { markup: "<p>A</p>", source: ["qti-item-body", "body-flow", "before"], within: {} },
+        {
+          markup: "<p>I</p>",
+          source: ["qti-item-body", "body-flow", "inline"],
+          within: { inline: true },
+        },
+        { markup: "<p>H</p>", source: ["qti-item-body", "body-flow", "holder"], within: {} },
+        { markup: "<p>D</p>", source: ["qti-item-body", "body-flow", "after"], within: {} },
+      ],
+    );
+  });
+
+  it("stands a prompt holding an interaction in the body, and lists no field that is not a string", () => {
+    assert.deepStrictEqual(
+      [
+        servedFragmentsOf(
+          {
+            "qti-item-body": {
+              "qti-prompt": '<p>Dogs: <qti-text-entry-interaction response-identifier="R"/></p>',
+            },
+          },
+          { fluency: false },
+        ),
+        servedFragmentsOf(
+          {
+            "qti-item-body": {
+              "body-flow": ["<p>A</p>"],
+              "gap-content": null,
+              "qti-prompt": 7,
+              "qti-simple-choice": "C",
+            },
+          },
+          { fluency: false },
+        ),
+        servedFragmentsOf({}, { fluency: false }),
+      ],
+      [
+        [
+          {
+            markup: '<p>Dogs: <qti-text-entry-interaction response-identifier="R"/></p>',
+            source: ["qti-item-body", "qti-prompt"],
+            within: {},
+          },
+        ],
+        [],
+        [],
+      ],
+    );
+  });
+
+  it("is what saidPartsIn reads: a gap label in the gap content plays, one in the prompt is an interaction's", () => {
+    assert.deepStrictEqual(
+      (
+        saidPartsIn(
+          servedFragmentsOf(
+            {
+              "qti-item-body": {
+                "gap-content":
+                  '<p><span data-catalog-idref="audio-G">A dog</span> <qti-gap identifier="G"/></p>',
+                "qti-prompt": '<span data-catalog-idref="audio-P">Fill the gap.</span>',
+              },
+            },
+            { fluency: false },
+          ),
+        ) ?? []
+      ).map(({ catalog, kind }) => [catalog, kind]),
+      [
+        ["audio-P", "interaction-label"],
+        ["audio-G", "gap-label"],
+      ],
+    );
+  });
+});
+
+describe("a served question's fragments hold every markup field the player draws, on every route", () => {
+  for (const [route, served] of questionRoutes.flatMap((each) =>
+    servedFor[each].map((one) => [each, one] as const),
+  )) {
+    it(`${route}: ${served.name}, every drawn field served`, () => {
+      const body = served.question["qti-item-body"];
+      const question: ServedQuestion & { readonly rawXml: string } = {
+        ...served.question,
+        "qti-assessment-stimulus-ref": [
+          { identifier: "S", "qti-stimulus-body": "PASSAGE", title: "A" },
+          { identifier: "T", "qti-stimulus-body": "SECOND PASSAGE", title: "B" },
+        ],
+        "qti-item-body": {
+          ...(typeof body === "object" && body !== null ? body : {}),
+          "body-flow": { after: "AFTER", before: "BEFORE", holder: "HOLDER", inline: "INLINE" },
+          "gap-content": "GAP",
+          "prompt-upload-interaction": "UPLOAD",
+          "qti-gap-text": [{ content: "GAPTEXT", identifier: "T" }],
+          "qti-hotspot-interaction": { xml: "HOTSPOT" },
+          "qti-portable-custom-interaction": { xml: "PCI" },
+          "qti-prompt": "PROMPT",
+          "qti-simple-choice": [{ content: "CHOICE", identifier: "C" }],
+          "qti-simple-match-set-1": [{ content: "FIRST", identifier: "F" }],
+          "qti-simple-match-set-2": [{ content: "SECOND", identifier: "S" }],
+        },
+        rawXml: "ITEM",
+      };
+      const composite = questionRoute(question, { fluency: served.fluency }) === "composite";
+      const fragments = servedFragmentsOf(question, { fluency: served.fluency });
+      const at = (path: ReadonlyArray<string | number>, from: unknown): unknown =>
+        path.reduce<unknown>(
+          (value, key) =>
+            typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined,
+          from,
+        );
+
+      assert.deepStrictEqual(
+        [
+          new Set(fragments.map(({ source }) => JSON.stringify(source))).size,
+          fragments.every(({ markup, source }) => at(source, question) === markup),
+        ],
+        [fragments.length, true],
+      );
+
+      assert.deepStrictEqual(
+        servedFragmentsOf(question, { fluency: served.fluency }).map(({ markup }) => markup),
+        [
+          ...(composite ? [] : ["PROMPT"]),
+          "GAP",
+          "CHOICE",
+          "GAPTEXT",
+          "FIRST",
+          "SECOND",
+          "BEFORE",
+          "INLINE",
+          "HOLDER",
+          "AFTER",
+          "HOTSPOT",
+          "PCI",
+          "UPLOAD",
+          "PASSAGE",
+          "SECOND PASSAGE",
+          ...(composite ? ["ITEM"] : []),
+        ],
+      );
+    });
+  }
+
+  it("gives a composite its item's markup in place of its prompt", () => {
+    const question: ServedQuestion & { readonly rawXml: string } = {
+      "qti-assessment-item-type": "composite",
+      "qti-item-body": { "qti-prompt": "<p>P</p>", type: "composite" },
+      rawXml: "<qti-assessment-item/>",
+    };
+
+    assert.deepStrictEqual(
+      [
+        questionRoute(question, { fluency: false }),
+        servedFragmentsOf(question, { fluency: false }),
+      ],
+      ["composite", [{ markup: "<qti-assessment-item/>", source: ["rawXml"], within: {} }]],
+    );
+  });
+
+  it("lists a numeric entry's label twice, in its prompt and its flow's inline, each copy only adding entries", () => {
+    const block =
+      '<p data-catalog-idref="audio-L">Dogs: <qti-text-entry-interaction response-identifier="R"/></p>';
+    const fragments = servedFragmentsOf(
+      {
+        "qti-assessment-item-type": "text-entry",
+        "qti-item-body": {
+          "body-flow": { inline: block },
+          "qti-prompt": block,
+          type: "text-entry",
+        },
+      },
+      { fluency: false },
+    );
+    const alone = fragments.flatMap((fragment, index) =>
+      (saidPartsIn([fragment]) ?? []).map((entry) => ({ ...entry, fragment: index })),
+    );
+
+    assert.deepStrictEqual(
+      [fragments.map(({ within }) => within), saidPartsIn(fragments)],
+      [[{}, { inline: true }], alone],
+    );
+  });
+
+  it("names each card by its own list and its index within that list, which read on the question give its markup", () => {
+    const question: ServedQuestion = {
+      "qti-item-body": {
+        "qti-simple-choice": [{ identifier: "N" }, { content: "C1", identifier: "C1" }],
+        "qti-simple-match-set-1": [{ content: "F0", identifier: "F0" }],
+        "qti-simple-match-set-2": [
+          { content: "S0", identifier: "S0" },
+          { content: "S1", identifier: "S1" },
+        ],
+      },
+    };
+    const fragments = servedFragmentsOf(question, { fluency: false });
+
+    assert.deepStrictEqual(
+      [
+        fragments.map(({ source }) => source),
+        fragments.map(({ source }) =>
+          source.reduce<unknown>(
+            (value, key) =>
+              typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined,
+            question,
+          ),
+        ),
+      ],
+      [
+        [
+          ["qti-item-body", "qti-simple-choice", 1, "content"],
+          ["qti-item-body", "qti-simple-match-set-1", 0, "content"],
+          ["qti-item-body", "qti-simple-match-set-2", 0, "content"],
+          ["qti-item-body", "qti-simple-match-set-2", 1, "content"],
+        ],
+        fragments.map(({ markup }) => markup),
+      ],
+    );
+  });
+
+  it("lists a lone served passage and each of a list, by its own source, no element of one a label", () => {
+    const passage = '<h2>The Fox</h2><p data-catalog-idref="audio-L">A fox ran.</p>';
+
+    assert.deepStrictEqual(
+      [
+        servedFragmentsOf(
+          { "qti-assessment-stimulus-ref": { identifier: "S", "qti-stimulus-body": passage } },
+          { fluency: false },
+        ),
+        servedFragmentsOf(
+          {
+            "qti-assessment-stimulus-ref": [
+              { identifier: "S" },
+              { identifier: "T", "qti-stimulus-body": passage },
+            ],
+          },
+          { fluency: false },
+        ).map(({ source }) => source),
+        (
+          saidPartsIn(
+            servedFragmentsOf(
+              { "qti-assessment-stimulus-ref": { identifier: "S", "qti-stimulus-body": passage } },
+              { fluency: false },
+            ),
+          ) ?? []
+        ).map(({ kind }) => kind),
+      ],
+      [
+        [
+          {
+            markup: passage,
+            source: ["qti-assessment-stimulus-ref", "qti-stimulus-body"],
+            within: { passage: true },
+          },
+        ],
+        [["qti-assessment-stimulus-ref", 1, "qti-stimulus-body"]],
+        [undefined],
+      ],
+    );
+  });
+
+  /**
+   * A served gap match, its body's fields given, and its item's markup.
+   *
+   * @param fields - Its body's fields beside its type.
+   * @returns The question.
+   */
+  const gapMatchOf = (
+    fields: Readonly<Record<string, unknown>>,
+  ): ServedQuestion & { readonly rawXml: string } => ({
+    "qti-assessment-item-type": "gap-match",
+    "qti-item-body": { type: "gap-match", ...fields },
+    rawXml: "<qti-assessment-item/>",
+  });
+
+  /**
+   * A served gap match's fields, each written so the player reads it, by name.
+   */
+  const gapFields = {
+    content: { "gap-content": '<p><qti-gap identifier="G"/></p>' },
+    prompt: { "qti-prompt": "<p>Fill the gap.</p>" },
+    texts: { "qti-gap-text": [{ content: "kite", identifier: "T" }] },
+  } as const;
+
+  it("gives a gap match its item's markup where the player falls back to it, and only there", () => {
+    const triggers: ReadonlyArray<readonly [string, Readonly<Record<string, unknown>>, boolean]> = [
+      [
+        "every field written",
+        { ...gapFields.prompt, ...gapFields.texts, ...gapFields.content },
+        false,
+      ],
+      [
+        "choices as simple choices",
+        {
+          ...gapFields.prompt,
+          "qti-simple-choice": [{ content: "kite", identifier: "T" }],
+          ...gapFields.content,
+        },
+        false,
+      ],
+      ["no prompt", { ...gapFields.texts, ...gapFields.content }, true],
+      ["an empty prompt", { "qti-prompt": "", ...gapFields.texts, ...gapFields.content }, true],
+      ["no choice list", { ...gapFields.prompt, ...gapFields.content }, true],
+      [
+        "an empty list of gap texts",
+        { ...gapFields.prompt, "qti-gap-text": [], ...gapFields.content },
+        true,
+      ],
+      [
+        "an empty list of gap texts beside simple choices, which the player does not read",
+        {
+          ...gapFields.prompt,
+          "qti-gap-text": [],
+          "qti-simple-choice": [{ content: "kite", identifier: "T" }],
+          ...gapFields.content,
+        },
+        true,
+      ],
+      [
+        "an empty list of simple choices",
+        { ...gapFields.prompt, "qti-simple-choice": [], ...gapFields.content },
+        true,
+      ],
+      ["no gap content", { ...gapFields.prompt, ...gapFields.texts }, true],
+      [
+        "an empty gap content",
+        { ...gapFields.prompt, ...gapFields.texts, "gap-content": "" },
+        true,
+      ],
+    ];
+
+    assert.deepStrictEqual(
+      triggers.map(([name, fields]) => {
+        const question = gapMatchOf(fields);
+        return [
+          name,
+          questionRoute(question, { fluency: false }),
+          servedFragmentsOf(question, { fluency: false }).some(
+            ({ source }) => source[0] === "rawXml",
+          ),
+        ];
+      }),
+      triggers.map(([name, , falls]) => [name, "gap-match", falls]),
+    );
+  });
+
+  it("stands an order's choices under its order interaction", () => {
+    assert.deepStrictEqual(
+      servedFragmentsOf(
+        {
+          "qti-assessment-item-type": "order",
+          "qti-item-body": {
+            "qti-simple-choice": [{ content: "C", identifier: "C" }],
+            type: "order",
+          },
+        },
+        { fluency: false },
+      ),
+      [
+        {
+          markup: "C",
+          source: ["qti-item-body", "qti-simple-choice", 0, "content"],
+          within: { card: true, interaction: "qti-order-interaction" },
+        },
+      ],
+    );
+  });
 });
