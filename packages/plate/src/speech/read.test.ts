@@ -16,6 +16,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { regex } from "arkregex";
 import { Duration, Effect } from "effect";
 import { growthFactor, growthLimit, growthRatio } from "@qti-pie/crust/test/growth.ts";
+import { unheldMarksOf } from "#plate/speech/pause.ts";
 import { SUPERSCRIPT_LETTERS, chainsOf, isSayable, read } from "#plate/speech/read.ts";
 import type { Read } from "#plate/speech/read.ts";
 import { boxHolds } from "#plate/test/box.ts";
@@ -3946,5 +3947,286 @@ describe("a formula read by its own notation", () => {
           `8 times the text took ${growths.map((each) => each.toFixed(1)).join(", ")} times as long`,
         );
       }),
+  );
+});
+
+/**
+ * The months of the date box, each its name and its standard abbreviations.
+ */
+const MONTH_NAMES: readonly (readonly [string, readonly string[]])[] = [
+  ["January", ["Jan"]],
+  ["February", ["Feb"]],
+  ["March", ["Mar"]],
+  ["April", ["Apr"]],
+  ["May", []],
+  ["June", ["Jun"]],
+  ["July", ["Jul"]],
+  ["August", ["Aug"]],
+  ["September", ["Sep", "Sept"]],
+  ["October", ["Oct"]],
+  ["November", ["Nov"]],
+  ["December", ["Dec"]],
+];
+
+/**
+ * The months of the date box as a text writes them, each with its name: the name, and each
+ * abbreviation with its point and without.
+ */
+const DATE_MONTHS: readonly (readonly [string, string])[] = MONTH_NAMES.flatMap(
+  ([name, abbreviations]) => [
+    [name, name] as const,
+    ...abbreviations.flatMap((each) => [[each, name] as const, [`${each}.`, name] as const]),
+  ],
+);
+
+/**
+ * What the date box writes after a date: words in small letters, or a capitalized word that does
+ * not start a sentence, where an item may ask for the comma after a date's year.
+ */
+const DATE_AFTERS = ["at dawn.", "Sam waved."] as const;
+
+/**
+ * The days of the date box: the last a month may have, the first, a day said "-second", one past
+ * ten, and a day said "-third".
+ */
+const DATE_DAYS = [31, 1, 22, 9, 3] as const;
+
+/**
+ * The years of the date box: one of the last century, one of this.
+ */
+const DATE_YEARS = [1999, 2031] as const;
+
+/**
+ * The ways the date box writes a date: a month and its day alone (its year unwritten; an
+ * abbreviation there is no proven month, and is said as written); month,
+ * day and year with no comma or with the comma after the day; the day before the month with none or
+ * with one after the month; and a weekday and its comma before a month, day and year with none.
+ */
+const DATE_FORMS = [
+  "month day",
+  "month day year",
+  "month day, year",
+  "day month year",
+  "day month, year",
+  "weekday, month day year",
+] as const;
+
+/**
+ * A case of the date box.
+ */
+type DateCase = Readonly<{
+  after: (typeof DATE_AFTERS)[number];
+  day: (typeof DATE_DAYS)[number];
+  form: (typeof DATE_FORMS)[number];
+  month: readonly [string, string];
+  year: (typeof DATE_YEARS)[number];
+}>;
+
+/**
+ * Draw a case of the date box: every month, day, year, way of writing them and what follows.
+ */
+const dateCase: Gen<DateCase> = (source) => ({
+  after: source.draw(element(DATE_AFTERS)),
+  day: source.draw(element(DATE_DAYS)),
+  form: source.draw(element(DATE_FORMS)),
+  month: source.draw(element(DATE_MONTHS)),
+  year: source.draw(element(DATE_YEARS)),
+});
+
+/**
+ * How many cases {@link dateCase} draws.
+ */
+const DATE_CASES =
+  DATE_MONTHS.length *
+  DATE_DAYS.length *
+  DATE_YEARS.length *
+  DATE_FORMS.length *
+  DATE_AFTERS.length;
+
+/**
+ * Write a date of the date box as its form says.
+ *
+ * @param drawn The case.
+ * @returns The date as a text writes it.
+ */
+const dateOf = ({ day, form, month: [month], year }: DateCase): string =>
+  form === "month day"
+    ? `${month} ${day}`
+    : form === "month day year"
+      ? `${month} ${day} ${year}`
+      : form === "month day, year"
+        ? `${month} ${day}, ${year}`
+        : form === "day month year"
+          ? `${day} ${month} ${year}`
+          : form === "day month, year"
+            ? `${day} ${month}, ${year}`
+            : `Monday, ${month} ${day} ${year}`;
+
+describe("a date's marks", () => {
+  it.effect(
+    `are its text's alone: a comma between a date's day, month and year or after its year is said exactly where its text writes one, so an item that asks where a date's comma goes is not answered by its reading, and a month's abbreviation is said as its name with its day's ordinal: ${String(DATE_CASES)} cases`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(dateCase, DATE_CASES),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "every month by its name and by each abbreviation with and without its point, the days 31, 1, 22, 9 and 3 and the years 1999 and 2031, written month day, month day year, month day, year, day month year, day month, year and weekday, month day year, in a sentence, before words in small letters or a capitalized one",
+              caseHang,
+              coverage: requiredInSpace<"no comma" | "a comma">(["no comma", "a comma"]),
+              generator: dateCase,
+              literal: (drawn) => JSON.stringify(drawn),
+              oracle: {
+                kind: "universal",
+                name: "a reading says a comma, a semicolon, a colon or a full stop only where its text holds one, but by a named pause, which no date meets: the script's commas are the text's",
+              },
+              suite: "plate/speech/read/date-marks",
+            },
+            (drawn, c) =>
+              Effect.sync(() => {
+                const text = `The kite show opens ${dateOf(drawn)} ${drawn.after}`;
+                c.note(drawn.form.includes(",") ? "a comma" : "no comma");
+                const said = read(text);
+                const script = said.ok ? said.script : `refused ${said.character}`;
+                const [written, name] = drawn.month;
+                if (drawn.form === "month day" && written !== name) {
+                  assert.isTrue(
+                    script.includes(` ${written} `) || !said.ok,
+                    `“${script}”: an abbreviation with no year after its day is no proven month: said as written, or refused as main refuses it`,
+                  );
+
+                  return;
+                }
+
+                assert.deepStrictEqual(
+                  [script.split(",").length, script.split(".").length],
+                  [text.split(",").length, 2],
+                  `“${script}” for “${text}”`,
+                );
+                assert.isTrue(
+                  drawn.form.startsWith("day")
+                    ? regex(`[a-z] ${name}[ ,]`, "u").test(script)
+                    : regex(`${name} [a-z-]+(?:st|nd|rd|th)[ ,]`, "u").test(script),
+                  `“${script}” says ${name} and, after it, its day's ordinal`,
+                );
+              }),
+          ),
+        ),
+      ),
+  );
+
+  it("says a date as its words with the marks its text holds", () => {
+    says(
+      "The kite show opens July 9 2031.",
+      "The kite show opens July ninth two thousand thirty-one.",
+    );
+    says(
+      "The kite show opens July 9, 2031.",
+      "The kite show opens July ninth, two thousand thirty-one.",
+    );
+    says("On 9 July 2031 the kites flew.", "On nine July two thousand thirty-one the kites flew.");
+    says("Sept. 3 2031 was hot.", "September third two thousand thirty-one was hot.");
+    says("On June 3 2031 Sam left.", "On June third two thousand thirty-one Sam left.");
+    says("It ended in Dec. Then we left.", "It ended in Dec. Then we left.");
+    says("Add 3 4 5.", "Add three, four, five.");
+  });
+
+  it("refuses a number right after a date's year, and a series of numbers joined with no comma, which it could say only with a mark its text does not hold", () => {
+    refuses("On July 9 2031 12 kids won.", "12");
+    refuses("Read pages 6 8 and 11.", "and");
+    refuses("The ages were 12 15 or 18.", "or");
+    says("The rows hold 3 and 8 6 and 16.", "The rows hold three and eight, six and sixteen.");
+  });
+
+  it("says a bare month abbreviation as its month only where the date is otherwise proven, and keeps a text's own end", () => {
+    says("Give Jan 3 apples.", "Give Jan three apples.");
+    says("Jun 4 apples were sold.", "Jun four apples were sold.");
+    says("Then Jan 2 more.", "Then Jan two more.");
+    says("I met Jan. 3 kids came.", "I met Jan. Three kids came.");
+    says("Give Jan 3, 4 or 5 apples.", "Give Jan three, four or five apples.");
+    says("Jan. 3, 2031 was cold.", "January third, two thousand thirty-one was cold.");
+    says("On Jan 3 we met.", "On January third we met.");
+    says("Jun 4 2031 was hot.", "June fourth two thousand thirty-one was hot.");
+    says("June 3 2031", "June third two thousand thirty-one.");
+    says("Jun. 3 2031", "June third two thousand thirty-one.");
+    says("Sept 3 2031", "September third two thousand thirty-one.");
+  });
+});
+
+/**
+ * The marks the law of a reading's marks holds it to.
+ */
+const LAW_MARKS = [",", ";", ":", "."] as const;
+
+/**
+ * A case of the law box: a mark, and whether a script says it as its text does, leaves it out, or
+ * says it once more than its text, before, between or after the text's words.
+ */
+type LawCase = Readonly<{
+  mark: (typeof LAW_MARKS)[number];
+  said: "as written" | "left out" | "added first" | "added between" | "added last";
+}>;
+
+/**
+ * The ways a script of the law box says its text's mark.
+ */
+const LAW_SAYINGS = [
+  "as written",
+  "left out",
+  "added first",
+  "added between",
+  "added last",
+] as const;
+
+/**
+ * Draw a case of the law box: every mark, said every way.
+ */
+const lawCase: Gen<LawCase> = (source) => ({
+  mark: source.draw(element(LAW_MARKS)),
+  said: source.draw(element(LAW_SAYINGS)),
+});
+
+describe("the law of a reading's marks", () => {
+  it.effect(
+    `names each comma, semicolon, colon and full stop a script says that its text does not hold, and no other: ${String(LAW_MARKS.length * LAW_SAYINGS.length)} cases`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(lawCase, LAW_MARKS.length * LAW_SAYINGS.length),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "each of the four marks in a text of three words, said as written, left out, or added once before, between or after the words",
+              caseHang,
+              coverage: requiredInSpace<"held" | "unheld">(["held", "unheld"]),
+              generator: lawCase,
+              literal: (drawn) => JSON.stringify(drawn),
+              oracle: {
+                kind: "universal",
+                name: "a mark the script says that the text holds, in order, is held; a mark added beyond the text's is named once",
+              },
+              suite: "plate/speech/read/marks-law",
+            },
+            ({ mark, said }, c) =>
+              Effect.sync(() => {
+                const text = `Red${mark} blue green`;
+                const script =
+                  said === "as written"
+                    ? text
+                    : said === "left out"
+                      ? "Red blue green"
+                      : said === "added first"
+                        ? `${mark} ${text}`
+                        : said === "added between"
+                          ? `Red${mark} blue${mark} green`
+                          : `${text}${mark}`;
+                const added = said.startsWith("added");
+                c.note(added ? "unheld" : "held");
+                assert.deepStrictEqual(unheldMarksOf(text, script), added ? [mark] : [], script);
+              }),
+          ),
+        ),
+      ),
   );
 });

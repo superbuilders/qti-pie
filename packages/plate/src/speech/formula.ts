@@ -55,6 +55,7 @@
  * @module
  */
 import { regex } from "arkregex";
+import { pause } from "#plate/speech/pause.ts";
 
 /**
  * A formula a text holds: where it starts and ends, its text, the words it says, whether it is an
@@ -622,11 +623,11 @@ const bodyWords = (body: string, reader: Reader): readonly string[] =>
   [...body.matchAll(CHEMISTRY_TOKEN)].flatMap(({ groups, index, 0: whole }): readonly string[] => {
     if (groups?.["group"] !== undefined) {
       return [
-        ",",
+        pause("group", ","),
         ...bodyWords(groups["group"], reader),
-        ",",
+        pause("group", ","),
         reader.number(scriptNumber(groups["times"] ?? "")),
-        ...(index + whole.length < body.length ? [","] : []),
+        ...(index + whole.length < body.length ? [pause("group", ",")] : []),
       ];
     }
 
@@ -714,7 +715,7 @@ const chemistryOf = (text: string, reader: Reader): Found => {
         ...(charge !== "" &&
         groups?.["state"] === undefined &&
         ADDITIVE.test(text.charAt(pastSpace(text, index + whole.length)))
-          ? [","]
+          ? [pause("group", ",")]
           : []),
       ];
 
@@ -797,7 +798,7 @@ const chargeWords = (charge: string, body: string, reader: Reader): readonly str
   const counted = SCRIPT.test(body.at(-1) ?? "");
   const words = digits === "" ? [sign] : [reader.number(scriptNumber(digits)), sign];
 
-  return digits === "" && !counted ? words : [",", ...words];
+  return digits === "" && !counted ? words : [pause("group", ","), ...words];
 };
 
 /**
@@ -970,7 +971,7 @@ const bodyWordsOf = (body: string, reader: Reader): readonly string[] | undefine
     ];
 
     return last === body.length - 1 && top !== undefined && bottom !== undefined
-      ? [...top, ",", "over", ...bottom]
+      ? [...top, pause("group", ","), "over", ...bottom]
       : undefined;
   }
 
@@ -1166,7 +1167,7 @@ const integralOf = (text: string, start: number, reader: Reader): Formula | unde
   }
 
   const more = differentialsAfter(text, at + 2);
-  const rest = [...body, ",", "D", ...variable, ...more.words];
+  const rest = [...body, pause("group", ","), "D", ...variable, ...more.words];
   const { end } = more;
   const head = headOf(text, start, "integral");
   if (bounds.below === undefined && bounds.above === undefined) {
@@ -1203,7 +1204,7 @@ const differentialsAfter = (
       break;
     }
 
-    words.push(",", "D", text.charAt(next + 1).toUpperCase());
+    words.push(pause("group", ","), "D", text.charAt(next + 1).toUpperCase());
     end = next + 2;
     at = end;
   }
@@ -1283,7 +1284,7 @@ const matrixWords = (
   }
 
   const listed = (cells: readonly (readonly string[] | undefined)[]): readonly string[] =>
-    cells.flatMap((cell, at) => [...(at === 0 ? [] : [","]), ...(cell ?? [])]);
+    cells.flatMap((cell, at) => [...(at === 0 ? [] : [pause("matrix", ",")]), ...(cell ?? [])]);
   if (width === 1) {
     return [VECTOR_HEAD, ...listed(said.map((row) => row[0]))];
   }
@@ -1291,7 +1292,7 @@ const matrixWords = (
   return [
     MATRIX_HEAD,
     ...said.flatMap((row, at) => [
-      ...(at === 0 ? [] : at === said.length - 1 ? ["and"] : [","]),
+      ...(at === 0 ? [] : at === said.length - 1 ? ["and"] : [pause("matrix", ",")]),
       ...listed(row),
     ]),
   ];
@@ -1372,16 +1373,16 @@ const matricesOf = (
     const before = wordBefore(text, first.start);
     const named = isNamedBefore(text, first);
     const head = product.length > 1 && before === "product";
-    const pause = end === "word";
+    const paused = end === "word";
 
     return [
       formulaOf(text, first.start, last.end, [
         ...(head ? ["of"] : []),
         ...product.flatMap((matrix, at) => [
-          ...(at === 0 ? [] : [",", "times"]),
+          ...(at === 0 ? [] : [pause("matrix", ","), "times"]),
           ...(at === 0 && named ? unnamedOf(matrix.parts) : matrix.parts),
         ]),
-        ...(pause ? [","] : []),
+        ...(paused ? [pause("matrix", ",")] : []),
       ]),
     ];
   });
@@ -1557,7 +1558,11 @@ const casesOf = (text: string, reader: Reader): readonly Formula[] =>
       }
 
       said.push([
-        ...(at === 0 ? [] : at === cases.length - 1 ? [",", "and"] : [","]),
+        ...(at === 0
+          ? []
+          : at === cases.length - 1
+            ? [pause("cases", ","), "and"]
+            : [pause("cases", ",")]),
         ...each.value,
         "when",
         ...each.condition,

@@ -162,6 +162,7 @@ import {
   type Reader,
   unreadFormulaAt,
 } from "#plate/speech/formula.ts";
+import { bareOfPart, marked, pause, saidOfPart, unheldMarksOf } from "#plate/speech/pause.ts";
 
 /**
  * The brand only {@link read} gives a script.
@@ -281,6 +282,7 @@ interface Pieces {
     readonly glued: boolean;
     readonly lettered: boolean;
     readonly spaced: boolean;
+    readonly rowBar?: true;
   };
   readonly meridiem: { readonly kind: "meridiem"; readonly text: string };
   readonly number: { readonly kind: "number"; readonly value: number; readonly written: string };
@@ -1616,6 +1618,25 @@ const MONTHS: ReadonlySet<string> = new Set([
   "october",
   "november",
   "december",
+]);
+
+/**
+ * The standard abbreviations of the months, each and its month's name: a date's month, written with
+ * a capital and with or without its point ("Jun 3", "Sept. 3"), is said as its month's name.
+ */
+const MONTH_ABBREVIATIONS: ReadonlyMap<string, string> = new Map([
+  ["Jan", "January"],
+  ["Feb", "February"],
+  ["Mar", "March"],
+  ["Apr", "April"],
+  ["Jun", "June"],
+  ["Jul", "July"],
+  ["Aug", "August"],
+  ["Sep", "September"],
+  ["Sept", "September"],
+  ["Oct", "October"],
+  ["Nov", "November"],
+  ["Dec", "December"],
 ]);
 
 /**
@@ -2990,7 +3011,8 @@ const isCountedYear = (pieces: readonly Piece[], at: number): boolean => {
 
 /**
  * Tell whether a piece opens its sentence: the text's first, or after a mark of a sentence's end,
- * opening quotation marks ({@link OPENING_QUOTES}) between or not.
+ * opening quotation marks ({@link OPENING_QUOTES}) between or not, but a date's day after its
+ * month abbreviation's point ({@link isMonthPoint}: "Jan. 31").
  *
  * @param pieces The text's pieces.
  * @param at The piece's place.
@@ -3006,7 +3028,11 @@ const opensSentence = (pieces: readonly Piece[], at: number): boolean => {
     return opensSentence(pieces, at - 1);
   }
 
-  return before.kind === "mark" && SENTENCE_ENDS.has(before.mark);
+  return (
+    before.kind === "mark" &&
+    SENTENCE_ENDS.has(before.mark) &&
+    !(isMonthPoint(pieces, at - 1) && isDateDay(pieces, at))
+  );
 };
 
 /**
@@ -5465,6 +5491,28 @@ const isCriterion = (
       (after === undefined || (after.kind === "mark" && SENTENCE_ENDS.has(after.mark)))));
 
 /**
+ * Tell whether "and" or "or" joins a series of numbers written with no comma ("12 15 and 18"),
+ * which a reading cannot say without a mark its text does not hold: an item may ask where the
+ * series' commas go, so it is refused rather than given a pause. Pairs a table writes one after
+ * another ("3 and 8 6 and 16") are no series: the first number of the run follows "and" or "or".
+ *
+ * @param piece The word.
+ * @param around The pieces around it.
+ * @returns Whether it does.
+ */
+const isUnmarkedSeries = (piece: PieceOf<"word">, around: Around): boolean => {
+  const { after, at, before, beforeBefore, pieces } = around;
+
+  return (
+    JOINING.has(lowerOf(piece)) &&
+    isOf(before, LISTED) &&
+    isOf(beforeBefore, LISTED) &&
+    isOf(after, LISTED) &&
+    !JOINING.has(lowerOf(pieces[at - 3]))
+  );
+};
+
+/**
  * Tell whether a word has no one reading where it stands. A run of capitals has one where it names
  * points ({@link namedOf}: "triangle PQR"), read letter by letter, where it is a word said in lower
  * case ({@link isShoutedWord}); any other run may be a word, an initialism or an acronym ("SHH",
@@ -6290,7 +6338,8 @@ const REFUSALS: ByKind<Around, boolean> = {
   number: (piece, around) =>
     piece.value >= TRILLION ||
     LEADING_ZERO.test(piece.written) ||
-    (isCreditStart(around) && piece.written.length < 4),
+    (isCreditStart(around) && piece.written.length < 4) ||
+    isDateYear(around.pieces, around.at - 1),
   optional: () => false,
   ordinal: (piece) =>
     piece.value === 0 || piece.value >= TRILLION || piece.suffix !== suffixOf(piece.value),
@@ -6350,7 +6399,7 @@ const REFUSALS: ByKind<Around, boolean> = {
     (piece.text === DELTA && !isLoneLetter(around.after)),
   time: (piece) => piece.hour < 1 || piece.hour > 12 || piece.minute >= 60,
   variable: () => false,
-  word: isWordRefused,
+  word: (piece, around) => isUnmarkedSeries(piece, around) || isWordRefused(piece, around),
 };
 
 /**
@@ -8450,7 +8499,14 @@ const scopedOf = (shown: string, pieces: readonly Piece[]): Told => {
   for (const [at, piece] of pieces.entries()) {
     const from = bars.at(-1);
     if (piece.kind === "bar" && isRowBar(pieces, at)) {
-      scoped[at] = { glued: false, kind: "mark", lettered: false, mark: ";", spaced: true };
+      scoped[at] = {
+        glued: false,
+        kind: "mark",
+        lettered: false,
+        mark: ";",
+        rowBar: true,
+        spaced: true,
+      };
     } else if (piece.kind === "bar" && from !== undefined && isOperand(scoped[at - 1])) {
       bars.pop();
 
@@ -9081,7 +9137,7 @@ const functionsOf = (pieces: readonly Piece[]): readonly Piece[] => {
  * @returns The words, and a full stop where the sentence ends.
  */
 const ended = (words: string, place: Place): readonly string[] =>
-  place.ends ? [words, "."] : [words];
+  place.ends ? [words, pause("end", ".")] : [words];
 
 /**
  * Give the words said for a unit squared or cubed ("cm²" "square centimeters"), or none where the
@@ -9151,6 +9207,11 @@ const rateSaid = (piece: PieceOf<"rate">, place: Place): readonly string[] => {
 const wordSaid = (piece: PieceOf<"word">, place: Place): readonly string[] => {
   const { at, before, next, pieces } = place;
   const { text } = piece;
+  const month = MONTH_ABBREVIATIONS.get(text);
+  if (month !== undefined && isDateMonth(pieces, at)) {
+    return [month];
+  }
+
   const square = squareOf(piece, place);
   const unit = unitOf(piece, before, next);
   if (isOpening(next) && next?.kind === "group" && next.around === "probability") {
@@ -9174,7 +9235,7 @@ const wordSaid = (piece: PieceOf<"word">, place: Place): readonly string[] => {
   }
 
   if (isCreditRepeat(pieces, at)) {
-    return isDated(pieces, at - 1) && isDated(pieces, at + 1) ? [","] : [];
+    return isDated(pieces, at - 1) && isDated(pieces, at + 1) ? [pause("credit", ",")] : [];
   }
 
   if (before?.kind === "symbol" && before.text === "°" && SCALES.has(text)) {
@@ -9217,7 +9278,11 @@ const wordSaid = (piece: PieceOf<"word">, place: Place): readonly string[] => {
 
 /**
  * Give the words said for a whole number: a year by its hundreds ({@link isYear}), a day after a
- * month by its ordinal, else its words; a comma after it where a number follows, a list.
+ * month by its ordinal ("Sept. 3" "September third"), else its words; a comma after it where a
+ * number follows, a list, but never after a date's day or year ({@link isDateDay}, {@link
+ * isDateYear}): a date is said with the marks its text holds and no other ("July 9 2031" "July
+ * ninth two thousand thirty-one"), so an item that asks where a date's comma goes is not answered
+ * by its reading.
  *
  * @param piece The number.
  * @param place Its place.
@@ -9229,11 +9294,16 @@ const numberSaid = (piece: PieceOf<"number">, place: Place): readonly string[] =
     isCapitalized(place.next) &&
     !isCreditRepeat(place.pieces, place.at + 1)
   ) {
-    return [yearWords(piece.value), ","];
+    return [yearWords(piece.value), pause("credit", ",")];
   }
 
-  const listed = place.next?.kind === "number" || place.next?.kind === "digits" ? [","] : [];
-  const day = MONTHS.has(lowerOf(place.before)) && piece.value >= 1 && piece.value <= 31;
+  const day = isDayNumber(piece) && isMonthAt(place.pieces, placeBefore(place.pieces, place.at));
+  const listed =
+    !isDateDay(place.pieces, place.at) &&
+    !isDateYear(place.pieces, place.at) &&
+    (place.next?.kind === "number" || place.next?.kind === "digits")
+      ? [pause("list", ",")]
+      : [];
   const words = day ? ordinalWords(piece.value) : numberWords(piece.value);
   const year = isYear(place.pieces, place.at);
 
@@ -9508,7 +9578,7 @@ const pauseBefore = (
     SENTENCE_OPENERS.has(next.text) &&
     (!MIDWAY_OPENERS.has(next.text) || (after?.kind === "word" && SMALL_WORD.test(after.text)));
 
-  return formula && opens ? ["."] : [","];
+  return formula && opens ? [pause("end", ".")] : [pause("group", ",")];
 };
 
 /**
@@ -9682,7 +9752,9 @@ const groupSaid = (piece: PieceOf<"group">, place: Place): readonly string[] => 
   const { before, next } = place;
   const opens = CLOSING.has(piece.mark);
   const opening =
-    before === undefined || before.kind === "group" || before.kind === "mark" ? [] : [","];
+    before === undefined || before.kind === "group" || before.kind === "mark"
+      ? []
+      : [pause("group", ",")];
   const closing =
     isSetClose(next) || (!opens && before?.kind === "mark")
       ? []
@@ -9727,7 +9799,7 @@ const groupSaid = (piece: PieceOf<"group">, place: Place): readonly string[] => 
       return [
         ...(piece.mark === "]" ? ["inclusive"] : []),
         ...excluding,
-        ...(running ? (excluding.length > 0 ? [","] : []) : closing),
+        ...(running ? (excluding.length > 0 ? [pause("group", ",")] : []) : closing),
       ];
     }
     case "probability": {
@@ -9738,7 +9810,7 @@ const groupSaid = (piece: PieceOf<"group">, place: Place): readonly string[] => 
         return ["of"];
       }
 
-      return closing.includes(".") ? closing : [];
+      return closing.some((part) => saidOfPart(part) === ".") ? closing : [];
     }
     case "mathematics": {
       return [...opening, GROUPS.get(piece.mark) ?? piece.mark, ...closing];
@@ -9809,7 +9881,7 @@ const minusSaid = (place: Place): readonly string[] => {
   }
 
   if (isListed(place.pieces, place.at)) {
-    return [",", "negative"];
+    return [pause("list", ","), "negative"];
   }
 
   return [isAfterOperand(place.before, place.pieces[place.at]) ? "minus" : "negative"];
@@ -9842,7 +9914,7 @@ const COMPARISONS: ReadonlyMap<string, string> = new Map([
 const signSaid = (piece: PieceOf<"sign">, place: Place): readonly string[] => {
   const { before, next } = place;
   if (isInAngleRun(place.pieces, place.at)) {
-    return [","];
+    return [pause("dash", ",")];
   }
 
   if (piece.sign === "–") {
@@ -9850,7 +9922,7 @@ const signSaid = (piece: PieceOf<"sign">, place: Place): readonly string[] => {
       return ["to"];
     }
 
-    return isOperand(before) ? ["minus"] : [","];
+    return isOperand(before) ? ["minus"] : [pause("dash", ",")];
   }
 
   if (TILDES.has(piece.sign)) {
@@ -9918,7 +9990,9 @@ const enclosingOf = (pieces: readonly Piece[], at: number): Piece | undefined =>
  * or inside a group an endpoint holds ("(f(0), ∞)") is a pause; a colon
  * set apart by spaces between two runs of capitals that may name points ({@link isNameRun}) is a
  * ratio's, "to" ("AB : DE" "A B to D E"); a full stop after a unit before a word in lower case is
- * the unit's abbreviation's own ("4 in. long"), unsaid; any other mark as written.
+ * the unit's abbreviation's own ("4 in. long"), unsaid, and so is a date's month abbreviation's
+ * ({@link isMonthPoint}: "Sept. 3" "September third"); the semicolon a bar between a table's rows
+ * is said as ({@link isRowBar}), a pause; any other mark as written.
  *
  * @param piece The mark.
  * @param place Its place.
@@ -9926,6 +10000,14 @@ const enclosingOf = (pieces: readonly Piece[], at: number): Piece | undefined =>
  */
 const markSaid = (piece: PieceOf<"mark">, place: Place): readonly string[] => {
   const { at, before, next, pieces } = place;
+  if (isMonthPoint(pieces, at) && isDateMonth(pieces, at - 1)) {
+    return [];
+  }
+
+  if (piece.rowBar === true) {
+    return [pause("table", ";")];
+  }
+
   const group = enclosingOf(pieces, at);
   if (piece.mark === "," && group?.kind === "group" && group.around === "interval") {
     return group.mark === "[" ? ["inclusive", "to"] : ["to"];
@@ -10256,7 +10338,7 @@ const isListedFormula = (formula: Formula, next: Piece | undefined): boolean =>
   formula.operand &&
   ((next?.kind === "formula" && next.formula.operand && next.formula.start > formula.end) ||
     isOf(next, LISTED)) &&
-  formula.parts.at(-1) !== ",";
+  saidOfPart(formula.parts.at(-1) ?? "") !== ",";
 
 /**
  * The words each piece says where it stands; a blank after a dollar's sign "blank dollars" ("$
@@ -10291,7 +10373,7 @@ const SAYERS: ByKind<Place, readonly string[]> = {
   file: (piece) => [`${piece.stem} dot ${lettersOf(piece.extension.toUpperCase())}`],
   formula: (piece, place) => [
     ...piece.formula.parts,
-    ...(isListedFormula(piece.formula, place.next) ? [","] : []),
+    ...(isListedFormula(piece.formula, place.next) ? [pause("list", ",")] : []),
   ],
   fraction: (piece, place) => {
     const numerator = numberWords(piece.numerator);
@@ -10307,7 +10389,9 @@ const SAYERS: ByKind<Place, readonly string[]> = {
   group: groupSaid,
   hyphen: () => [HYPHEN],
   mark: markSaid,
-  meridiem: (piece) => [`${piece.text.slice(0, 1).toLowerCase()}.m.`],
+  meridiem: (piece) => [
+    marked("meridiem", `${piece.text.slice(0, 1).toLowerCase()}.m.`, piece.text),
+  ],
   number: numberSaid,
   optional: optionalSaid,
   ordinal: (piece, place) => ended(ordinalWords(piece.value), place),
@@ -10316,15 +10400,13 @@ const SAYERS: ByKind<Place, readonly string[]> = {
       return ["to"];
     }
 
-    return PAUSES.has(piece.text) ? [","] : [];
+    return PAUSES.has(piece.text) ? [pause("dash", ",")] : [];
   },
-  phone: (piece) => [
-    groupsOf(piece)
-      .map((group) =>
-        group === TOLL_FREE ? "eight hundred" : charactersOf(group).map(digitWord).join(" "),
-      )
-      .join(", "),
-  ],
+  phone: (piece) =>
+    groupsOf(piece).flatMap((group, at) => [
+      ...(at === 0 ? [] : [pause("phone", ",")]),
+      group === TOLL_FREE ? "eight hundred" : charactersOf(group).map(digitWord).join(" "),
+    ]),
   phrase: (piece) => [PHRASES.get(piece.text) ?? piece.text],
   prefix: () => [],
   primed: (piece) => [
@@ -10340,8 +10422,10 @@ const SAYERS: ByKind<Place, readonly string[]> = {
     const after = digits(`${piece.fixed}${piece.repeated}`);
 
     return [
-      `${numberWords(Number(piece.whole))} point ${after}, with ${digits(piece.repeated)} repeating`,
-      ...(next === undefined || next.kind === "mark" ? [] : [","]),
+      `${numberWords(Number(piece.whole))} point ${after}`,
+      pause("repeating", ","),
+      `with ${digits(piece.repeated)} repeating`,
+      ...(next === undefined || next.kind === "mark" ? [] : [pause("repeating", ",")]),
     ];
   },
   root: rootSaid,
@@ -10351,7 +10435,10 @@ const SAYERS: ByKind<Place, readonly string[]> = {
     return [FIGURES.has(lowerOf(before)) ? letters : `segment ${letters}`];
   },
   sign: signSaid,
-  slash: (_, place) => (isAfterOptions(place.pieces, place.at) ? [",", "over", ","] : ["over"]),
+  slash: (_, place) =>
+    isAfterOptions(place.pieces, place.at)
+      ? [pause("options", ","), "over", pause("options", ",")]
+      : ["over"],
   subscript: subscriptSaid,
   suffix: () => [],
   symbol: symbolSaid,
@@ -10365,9 +10452,11 @@ const SAYERS: ByKind<Place, readonly string[]> = {
  * it with nothing between ("AB = 6 BC = 8", givens one to a line run together): never before its
  * unit or a run of capitals that may name points written against it ({@link isGluedNameRun}: "AB =
  * 2DE", "2AB = CD", where the number is the run's coefficient), nor a year a copyright dates, a
- * year after "in" ({@link isYearAfterWord}), a number after an article ("the 12 Dutch towns"), or
- * one right after an opening quotation mark, which opens the quotation's phrase ({@link
- * isQuotedLead}: "“12 Ships and $5,000” by Ann Lee").
+ * year after "in" ({@link isYearAfterWord}), a number after an article ("the 12 Dutch towns"), one
+ * right after an opening quotation mark, which opens the quotation's phrase ({@link isQuotedLead}:
+ * "“12 Ships and $5,000” by Ann Lee"), a date's day before its month ({@link
+ * isDayBeforeMonth}), or a date's day or year ({@link isDateDay}, {@link isDateYear}: "On June 3
+ * 2031 Sam left." and "On Monday July 9 Sam left." say no stop the text does not hold).
  *
  * @param pieces The text's pieces, told.
  * @param at The piece's place.
@@ -10385,7 +10474,176 @@ const endsBefore = (pieces: readonly Piece[], at: number): boolean => {
     !isDated(pieces, at) &&
     !isYearAfterWord(pieces, at) &&
     !ARTICLES.has(lowerOf(pieces[at - 1])) &&
-    !isQuotedLead(pieces, at)
+    !isQuotedLead(pieces, at) &&
+    !isDayBeforeMonth(pieces, at) &&
+    !isDateDay(pieces, at) &&
+    !isDateYear(pieces, at)
+  );
+};
+
+/**
+ * Tell whether a number is a date's day written before its month ("9 July 2031"), which ends no
+ * sentence: the date is said with the marks its text holds ("On 9 July 2031" "On nine July two
+ * thousand thirty-one").
+ *
+ * @param pieces The text's pieces.
+ * @param at The number's place.
+ * @returns Whether it is.
+ */
+const isDayBeforeMonth = (pieces: readonly Piece[], at: number): boolean =>
+  isDayNumber(pieces[at]) && isMonthAt(pieces, at + 1);
+
+/**
+ * Tell whether a piece is a number a month's day may be: from 1 to 31.
+ *
+ * @param piece The piece.
+ * @returns Whether it is.
+ */
+const isDayNumber = (piece: Piece | undefined): boolean =>
+  piece?.kind === "number" && piece.value >= 1 && piece.value <= 31;
+
+/**
+ * The words before a month that make its bare abbreviation a date's ("on Jan 3", "by Dec 9").
+ */
+const DATE_LEADS: ReadonlySet<string> = new Set(["on", "by"]);
+
+/**
+ * Tell whether a piece is a four-digit number, a date's year where a month or a day comes before
+ * it.
+ *
+ * @param piece The piece.
+ * @returns Whether it is.
+ */
+const isYearDigits = (piece: Piece | undefined): boolean =>
+  piece?.kind === "number" && YEAR_DIGITS.test(piece.written);
+
+/**
+ * Tell whether a piece is a month's word: its name in any case ({@link MONTHS}), or its standard
+ * abbreviation ({@link MONTH_ABBREVIATIONS}), with its point or not, where the date is otherwise
+ * proven, as "Jan" or "Jan." may be a name ("Give Jan 3 apples.", "I met Jan. 3 kids came."): "on"
+ * or "by" right before it, a year right after it, a written comma between or not ("3 Jan 2031", "3
+ * Jan, 2031"), or a day after it that such a year follows ("Jan 3 2031", "Jan. 3, 2031"); a comma
+ * after the day with no year after it is a list's ("Jan 3, 4 or 5 apples").
+ *
+ * @param pieces The text's pieces.
+ * @param at The piece's place.
+ * @returns Whether it is.
+ */
+const isMonthAt = (pieces: readonly Piece[], at: number): boolean => {
+  const piece = pieces[at];
+  if (piece?.kind !== "word") {
+    return false;
+  }
+
+  if (MONTHS.has(lowerOf(piece))) {
+    return true;
+  }
+
+  if (!MONTH_ABBREVIATIONS.has(piece.text)) {
+    return false;
+  }
+
+  const from = isMonthPoint(pieces, at + 1) ? at + 2 : at + 1;
+  const yearAt = (place: number): boolean =>
+    isYearDigits(pieces[place]) || (isCommaPiece(pieces[place]) && isYearDigits(pieces[place + 1]));
+
+  return (
+    DATE_LEADS.has(lowerOf(pieces[at - 1])) ||
+    yearAt(from) ||
+    (isDayNumber(pieces[from]) && yearAt(from + 1))
+  );
+};
+
+/**
+ * Tell whether a piece is a written comma.
+ *
+ * @param piece The piece.
+ * @returns Whether it is.
+ */
+const isCommaPiece = (piece: Piece | undefined): boolean =>
+  piece?.kind === "mark" && piece.mark === ",";
+
+/**
+ * Tell whether a piece is a month abbreviation's point, written straight after it ("Sept.").
+ *
+ * @param pieces The text's pieces.
+ * @param at The piece's place.
+ * @returns Whether it is.
+ */
+const isMonthPoint = (pieces: readonly Piece[], at: number): boolean => {
+  const [piece, before] = [pieces[at], pieces[at - 1]];
+
+  return (
+    piece?.kind === "mark" &&
+    piece.mark === "." &&
+    !piece.spaced &&
+    before?.kind === "word" &&
+    MONTH_ABBREVIATIONS.has(before.text)
+  );
+};
+
+/**
+ * Give the place of the piece before one, past a month abbreviation's point ({@link
+ * isMonthPoint}): the abbreviation's own.
+ *
+ * @param pieces The text's pieces.
+ * @param at The piece's place.
+ * @returns The place before it.
+ */
+const placeBefore = (pieces: readonly Piece[], at: number): number =>
+  isMonthPoint(pieces, at - 1) ? at - 2 : at - 1;
+
+/**
+ * Tell whether a number is a date's day: a day's number after a month's word ("July 9", "Sept. 9")
+ * or before one ("9 July").
+ *
+ * @param pieces The text's pieces.
+ * @param at The number's place.
+ * @returns Whether it is.
+ */
+const isDateDay = (pieces: readonly Piece[], at: number): boolean =>
+  isDayNumber(pieces[at]) &&
+  (isMonthAt(pieces, placeBefore(pieces, at)) || isMonthAt(pieces, at + 1));
+
+/**
+ * Tell whether a month's word is a date's: a day after it or before it ({@link isDateDay}), or a
+ * year of four digits after it ("July 2031").
+ *
+ * @param pieces The text's pieces.
+ * @param at The word's place.
+ * @returns Whether it is.
+ */
+const isDateMonth = (pieces: readonly Piece[], at: number): boolean => {
+  const after = isMonthPoint(pieces, at + 1) ? at + 2 : at + 1;
+  const next = pieces[after];
+
+  return (
+    isMonthAt(pieces, at) &&
+    (isDateDay(pieces, after) || isDayNumber(pieces[at - 1]) || isYearDigits(next))
+  );
+};
+
+/**
+ * Tell whether a number is a date's year: four digits after a date's day ("July 9 2031", "July 9,
+ * 2031") or after a date's month ("9 July 2031", "9 July, 2031", "July 2031").
+ *
+ * @param pieces The text's pieces.
+ * @param at The number's place.
+ * @returns Whether it is.
+ */
+const isDateYear = (pieces: readonly Piece[], at: number): boolean => {
+  if (!isYearDigits(pieces[at])) {
+    return false;
+  }
+
+  const before = pieces[at - 1];
+  const lead = before?.kind === "mark" && before.mark === "," ? at - 1 : at;
+  const day = lead - 1;
+  const month = placeBefore(pieces, lead);
+
+  return (
+    (isDateDay(pieces, day) && !isMonthAt(pieces, day + 1)) ||
+    (pieces[month]?.kind === "word" && isDateMonth(pieces, month))
   );
 };
 
@@ -10465,19 +10723,33 @@ const breakBefore = (piece: Piece | undefined): string =>
   piece?.kind === "word" && piece.line ? "\n" : " ";
 
 /**
+ * Give a text's words joined: marks said twice over where pauses meet made one, marks before the
+ * first word dropped, and its first word a capital.
+ *
+ * @param text The words.
+ * @returns The words joined.
+ */
+const joinedOf = (text: string): string =>
+  capitalize(
+    text.replaceAll(DOUBLED_MARKS, "$1").replaceAll(DOUBLED_STOPS, ".").replace(LEADING_MARKS, ""),
+  );
+
+/**
  * Give the words said for a text's told pieces: each piece's words joined by spaces, a word that
- * opens a line after its line break ({@link breakBefore}), a mark after
- * the word before it, a hyphen joining the words beside it, and each sentence starting with a
- * capital; then marks said twice over where pauses meet made one, and marks before the first word
- * dropped.
+ * opens a line after its line break ({@link breakBefore}), a mark after the word before it, a
+ * hyphen joining the words beside it, and each sentence starting with a capital; then marks said
+ * twice over where pauses meet made one, and marks before the first word dropped ({@link
+ * joinedOf}). The same words with no pause ({@link pause}) are given beside them, the marks a
+ * script says only where its text holds them.
  *
  * @param pieces The text's pieces, told.
- * @returns The words.
+ * @returns The words, and the words with no pause.
  */
-const spokenOf = (pieces: readonly Piece[]): string => {
+const spokenOf = (pieces: readonly Piece[]): { readonly said: string; readonly bare: string } => {
   const named = namedOf(pieces, false);
   const variables = variablesOf(pieces);
   let text = "";
+  let bare = "";
   let starts = true;
   let glued = false;
   for (const [part, gap] of placesOf(pieces).flatMap((at) =>
@@ -10485,30 +10757,33 @@ const spokenOf = (pieces: readonly Piece[]): string => {
       (each, nth) => [each, nth === 0 ? breakBefore(pieces[at]) : " "] as const,
     ),
   )) {
-    if (part === HYPHEN) {
+    const [said, unmarked] = [saidOfPart(part), bareOfPart(part)];
+    if (said === HYPHEN) {
       text = `${text}-`;
+      bare = `${bare}-`;
       glued = true;
-    } else if (MARK.test(part)) {
-      text = `${text}${part}`;
-      starts = SENTENCE_ENDS.has(part);
+    } else if (MARK.test(said)) {
+      text = `${text}${said}`;
+      bare = `${bare}${unmarked}`;
+      starts = SENTENCE_ENDS.has(said);
       glued = false;
     } else {
-      const word = starts ? capitalize(part) : part;
+      const [word, plain] = starts ? [capitalize(said), capitalize(unmarked)] : [said, unmarked];
       text = text === "" || glued ? `${text}${word}` : `${text}${gap}${word}`;
+      bare = bare === "" || glued ? `${bare}${plain}` : `${bare}${gap}${plain}`;
       starts = false;
       glued = false;
     }
   }
 
-  return capitalize(
-    text.replaceAll(DOUBLED_MARKS, "$1").replaceAll(DOUBLED_STOPS, ".").replace(LEADING_MARKS, ""),
-  );
+  return { bare: joinedOf(bare), said: joinedOf(text) };
 };
 
 /**
- * Give the words of a text that is a unit's abbreviation alone, a choice naming a unit: the unit's
- * plural name ("cm" "Centimeters.", "kg" "Kilograms."), "square" or "cubic" before it where it is
- * squared or cubed ("ft²" "Square feet."), a rate by "per" ("km/h" "Kilometers per hour."). A
+ * Give the words of a text that is a unit's abbreviation alone, a choice naming a unit, before the
+ * full stop its row ends with: the unit's plural name ("cm" "Centimeters", "kg" "Kilograms"),
+ * "square" or "cubic" before it where it is squared or cubed ("ft²" "Square feet"), a rate by "per"
+ * ("km/h" "Kilometers per hour"). A
  * letter alone ("m", "g") is no such text: alone, it is a letter named. With anything around it the
  * text is read by every other rule.
  *
@@ -10519,20 +10794,20 @@ const unitAloneOf = (text: string): string | undefined => {
   const groups = UNIT_ALONE.exec(text.trim())?.groups;
   const units = groups?.rate === undefined ? undefined : rateUnitsOf({ text: groups.rate });
   if (units !== undefined) {
-    return capitalize(`${units[0][1]} per ${units[1][0]}.`);
+    return capitalize(`${units[0][1]} per ${units[1][0]}`);
   }
 
   const unit = groups?.unit ?? "";
   const power = groups?.power ?? "";
   if (power === "") {
     const words = WORD_UNITS.get(unit);
-    return words === undefined || unit === "in" ? undefined : capitalize(`${words[1]}.`);
+    return words === undefined || unit === "in" ? undefined : capitalize(words[1]);
   }
 
   const measure = MEASURES.get(unit);
   return measure === undefined
     ? undefined
-    : capitalize(`${power === "³" ? "cubic" : "square"} ${measure}.`);
+    : capitalize(`${power === "³" ? "cubic" : "square"} ${measure}`);
 };
 
 /**
@@ -10566,36 +10841,60 @@ export const namesUnit = (word: string): boolean => {
 const isScript = (text: string): text is Script => SAYABLE.test(text);
 
 /**
- * Read one row of a text ({@link read}): a text with no line break, or one row of a system.
+ * A text's reading ({@link read}) and its script with no pause ({@link spokenOf}): none where it is
+ * refused.
+ */
+type Reading = { readonly read: Read; readonly bare: string };
+
+/**
+ * Give a refusal's reading: no script, so nothing with no pause.
+ *
+ * @param refusal The refusal.
+ * @returns The reading.
+ */
+const refusedReading = (refusal: Read): Reading => ({ bare: "", read: refusal });
+
+/**
+ * The full stop a row's script ends with where its text ends with no mark of a sentence's end.
+ */
+const ROW_END = pause("end", ".");
+
+/**
+ * Read one row of a text ({@link read}): a text with no line break, or one row of a system; it
+ * ends with {@link ROW_END} where its text ends with no mark of a sentence's end.
  *
  * @param text The row.
- * @returns Its script, or the character or piece no rule says and the row.
+ * @returns Its reading: its script, or the character or piece no rule says and the row.
  */
-const rowRead = (text: string): Read => {
+const rowRead = (text: string): Reading => {
   const fused = FUSED_ROWS.exec(text)?.groups;
   if (fused !== undefined) {
-    return refused(text, fused.row);
+    return refusedReading(refused(text, fused.row));
   }
 
   const margin = MARGIN_NUMBER.exec(text)?.groups;
   if (margin !== undefined) {
-    return refused(text, margin.number);
+    return refusedReading(refused(text, margin.number));
   }
 
   const alone = unitAloneOf(text);
-  if (alone !== undefined && isScript(alone)) {
-    return { ok: true, script: alone };
+  const aloneScript = `${alone ?? ""}${saidOfPart(ROW_END)}`;
+  if (alone !== undefined && isScript(aloneScript)) {
+    return { bare: `${alone}${bareOfPart(ROW_END)}`, read: { ok: true, script: aloneScript } };
   }
 
   const told = piecesOf(text);
   if (!told.ok) {
-    return told;
+    return refusedReading(told);
   }
 
-  const said = spokenOf(told.pieces);
-  const script = ENDED.test(said) ? said : `${said.replace(CLOSING_COLON, "")}.`;
+  const { bare, said } = spokenOf(told.pieces);
+  const closed = ENDED.test(said);
+  const script = closed ? said : `${said.replace(CLOSING_COLON, "")}${saidOfPart(ROW_END)}`;
 
-  return isScript(script) ? { ok: true, script } : refused(text, "");
+  return isScript(script)
+    ? { bare: closed ? bare : `${bare}${bareOfPart(ROW_END)}`, read: { ok: true, script } }
+    : refusedReading(refused(text, ""));
 };
 
 /**
@@ -10634,7 +10933,9 @@ const plainOf = (text: string): string =>
  * script ends with a mark of a sentence's end, a text that ends with none (an equation, "5 × 6 =
  * __") ending with "." in place of any closing colon, so a voice falls at its end. A text holding a
  * character no rule says, a shape the rules read two ways, or nothing to say at all, a script that
- * is no {@link Script} (refused at "", no character), is refused, never guessed. A system's rows, a
+ * is no {@link Script} or that says a comma, a semicolon, a colon or a full stop its text does not
+ * hold but by a named rule ({@link pause}, {@link readingOf}; refused at "", no character), is
+ * refused, never guessed. A system's rows, a
  * line break between two rows that each hold a sign of a relation ({@link ROW_RELATION}), the
  * second not going on the first's sentence ({@link isRowGoingOn}), are each read as its own
  * sentence ("p = 5\n3p − q = 2" "P equals five. Three P minus Q equals two."), and so are matrices
@@ -10648,7 +10949,31 @@ const plainOf = (text: string): string =>
  * @param text The part's text as the candidate sees it.
  * @returns Its script, or the character or piece no rule says and the text.
  */
-export const read = (text: string): Read => {
+export const read = (text: string): Read => readingOf(text).read;
+
+/**
+ * Read a text ({@link read}), held to the law of its marks ({@link unheldMarksOf}): a script
+ * whose words with no named mark say a comma, a semicolon, a colon or a full stop the text does not
+ * hold is a defect of a rule, and the text is refused (at "", no character), never read.
+ *
+ * @param text The part's text as the candidate sees it.
+ * @returns Its reading.
+ */
+const readingOf = (text: string): Reading => {
+  const reading = rowsReadOf(text);
+
+  return reading.read.ok && unheldMarksOf(plainOf(text), reading.bare).length > 0
+    ? refusedReading(refused(text, ""))
+    : reading;
+};
+
+/**
+ * Read a text's rows ({@link read}), its script beside the same script with no named mark.
+ *
+ * @param text The part's text as the candidate sees it.
+ * @returns Its reading.
+ */
+const rowsReadOf = (text: string): Reading => {
   const plain = plainOf(text);
   const lines = plain.split(ROW_BREAK).filter((line) => line.trim() !== "");
   const rows: string[] = [];
@@ -10672,22 +10997,26 @@ export const read = (text: string): Read => {
   if (rows.length < 2) {
     const only = rowRead(plain);
 
-    return only.ok ? only : refused(text, only.character);
+    return only.read.ok ? only : refusedReading(refused(text, only.read.character));
   }
 
   const scripts: string[] = [];
+  const bares: string[] = [];
   for (const row of rows) {
     const each = rowRead(row);
-    if (!each.ok) {
-      return refused(text, each.character);
+    if (!each.read.ok) {
+      return refusedReading(refused(text, each.read.character));
     }
 
-    scripts.push(each.script);
+    scripts.push(each.read.script);
+    bares.push(each.bare);
   }
 
   const script = scripts.join(" ");
 
-  return isScript(script) ? { ok: true, script } : refused(text, "");
+  return isScript(script)
+    ? { bare: bares.join(" "), read: { ok: true, script } }
+    : refusedReading(refused(text, ""));
 };
 
 /**
