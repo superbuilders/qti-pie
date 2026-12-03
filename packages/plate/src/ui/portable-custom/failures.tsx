@@ -129,9 +129,6 @@ export const pciFailureText = (failure: PciFailureCause): string => {
     case "no-instance": {
       return `The factory of the type identifier "${failure.typeIdentifier}" gave no interaction.`;
     }
-    case "pins": {
-      return "The frame page's content-security policy refused the boot's own stylesheet, the pins of the root's geometry, so no height the frame posts could be trusted: its style-src must allow 'unsafe-inline', with no nonce or hash in style-src (which would make it ignored), as PCIs' own inline styles need.";
-    }
     case "rejected": {
       return failure.message === undefined
         ? "A promise in the frame was rejected."
@@ -147,9 +144,6 @@ export const pciFailureText = (failure: PciFailureCause): string => {
     }
     case "undefined-entry": {
       return `The entry module "${failure.module}" was not defined by any route.`;
-    }
-    case "unpinned": {
-      return `The frame page's ${failure.element} element does not take the boot's pin of ${failure.property}: a declaration outranks it, so no height the frame posts could be trusted. No declaration may outrank a pinned property.`;
     }
   }
 };

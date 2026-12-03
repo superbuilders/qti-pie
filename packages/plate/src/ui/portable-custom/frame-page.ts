@@ -143,10 +143,10 @@ const policyOf = (hash: string): string =>
  * finds the body it writes the PCI's `dom` into. Its colour schemes are a `meta`, which the page
  * reads before any stylesheet a PCI loads, "to aid user agents in rendering the page background
  * with the desired color scheme immediately (rather than waiting for all CSS in the page to load)".
- * It holds no stylesheet of its own: the boot puts its pins of the root's and the body's geometry
- * first in the head before any PCI code runs (`pinSheet` in
- * `#plate/ui/portable-custom/frame-boot.ts`), which the page's policy allows: its `style-src`
- * carries `'unsafe-inline'`.
+ * It holds no stylesheet of its own: the boot sets each declaration the frame needs, on the
+ * wrapper it makes, the body and the root, before any PCI code runs (`wrapper` in
+ * `#plate/ui/portable-custom/frame-boot.ts`), so a host's own page needs none either; its
+ * `style-src` carries `'unsafe-inline'`, as PCIs' own inline styles need.
  *
  * @param script The boot's text.
  * @returns The page's HTML.

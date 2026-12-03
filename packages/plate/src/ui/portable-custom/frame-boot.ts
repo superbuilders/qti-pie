@@ -40,14 +40,54 @@
  * window alone. No event that the frame's own layout fires, a `scroll` as it settles its height
  * above all, is on that roster, so the frame never marks an idle child present.
  *
- * Its height follows its content: a `ResizeObserver` on the document's root element posts the whole
- * pixels of its border box's block size, which the island writes as the frame's `height` attribute.
- * The boot's own stylesheet, put first in the head before any PCI code, pins the root's geometry
- * whatever page the boot runs in, so that box is the extent the document
- * paints, at the frame's width, and a post changes no box it observes. A height media query reaches
- * its fixed point one post on, content that contracts with the viewport (`50vh` over fixed content)
- * reaches its own by a line through two echoes, and content sized from the viewport's own height,
- * which no height fits, stops within two posts and scrolls the rest.
+ * Its height follows its content: before any PCI code runs, the boot takes the body out of the
+ * root's flow, positioned absolutely at the top of the initial containing block, and puts in it a
+ * wrapper `div` of its own, a flow root, which the PCI's `dom` goes inside. A `ResizeObserver` on
+ * the body's border box and the wrapper's posts the whole pixels from the document's top to the
+ * body's bottom and its bottom margin, or to the wrapper's bottom where a PCI's script holds the
+ * body shorter (the content's extent), which the island writes as the frame's `height` attribute.
+ * The boot's declarations on the wrapper, the body and the root, each listed at `wrapper` with the
+ * page that fails without it, hold the body to its content's height and its content shown, so no
+ * layout of the root's places what the frame measures and a post resizes no box it observes; no
+ * write of the boot's starts a transition. Where a PCI's script writes the `style` attribute of an
+ * element the boot declares on, or puts a body of its own in the page's place, the boot sets its
+ * declarations again in the microtask after, once an animation frame (`reasserted`), and observes
+ * the new body as it did the page's. The boot declares no `pointer-events`, so each element of the
+ * content takes its own; a press beside what the PCI drew but within the wrapper targets the
+ * wrapper, where with no wrapper it targeted the body or the root, and bubbles to them as before
+ * (`wrapper`). At the animation frame after each observation the boot holds the root's box at the
+ * content's extent (`holdRoot`), so a host's page that reads the frame's document from its root
+ * reads it as tall as its frame; content that keeps changing while the viewport stands is held at
+ * the most it reached until it rests (`banded`); and a mutation that moves the body and resizes no
+ * box the frame observes, a late rule of the body's top margin, or an animation's end that so moves
+ * it, is read in a task after its rendering (`moveChecked`). The specimen frame suite
+ * (`#specimen/ui/frame-parent.test.ts`, and the catalogue's shards,
+ * `#specimen/ui/frame-catalogue-shard.ts`) holds it to this, and no more: on each of its seed
+ * pages, and on every page of the catalogue its Chrome derives (`#specimen/ui/frame-catalogue.ts`),
+ * each value of each longhand it lays out declared on the root, the body and the body's `div`, and
+ * on pages drawn from it, the frame presents the PCI and posts no failure, its posts stop, the
+ * frame and its last post are at least as tall as the content's bottom, the root's box ends within
+ * a pixel of the frame's bottom, the frame's own hit test reaches the content's top, middle,
+ * bottom, left and right, at none of them a transparent box, and where the content then grows or
+ * shrinks once, the frame follows it with at most a pixel more room below it than before. What the
+ * boot does not hold is not refused, and the catalogue names it, each group with its reason: the
+ * longhands it does not lay out (`unmeasured`), the declarations on which, each laid out alone, the
+ * frame clips, hides or moves the content (`unheld`), and those on which it does so beside a
+ * partner the catalogue names with them, none of which a drawn page declares (`heldAlone`). Beyond
+ * the catalogue: content sized from the viewport's own height, which no height fits, stops at its
+ * second post, once a probe below it has gone back to it, and scrolls the rest, as does a root
+ * whose top margin reaches the viewport's height and whose box ends below it
+ * (`html{margin-top:100vh;padding-bottom:20px}`: at 472 in a frame of 452);
+ * what a transform or an out-of-flow position inside the body moves below its box, or a negative
+ * margin lets out of it, is not measured, nor is what a PCI's script puts in the root outside the
+ * body (a 1200 px block appended to the root under 200 px of content: 252 for 1200); a change that
+ * resizes no box the observer watches and comes with no mutation and no animation's end, a rule
+ * changed through the CSSOM that moves the body alone, or one a media query applies at the height
+ * the frame's own post brings (`@media (min-height:600px){body{margin-top:200px}}` over 700 px of
+ * content: 752 for 936), is posted only with the next change that does; a PCI's script that writes
+ * the boot's declarations away again at each setting holds its own for the rest of that animation
+ * frame; and a shadow root's important `:host` rule on the body outranks the body's own
+ * (`wrapper`).
  *
  * Failure travels as a `failed` message by a closed cause (`FrameFailure` in
  * `#plate/pci/frame-protocol.ts`), never a sentence. The island's `load` is answered once, by
@@ -89,7 +129,6 @@ import type {
   RouteFailure,
   ScriptUrl,
   ThrewFailure,
-  UnpinnedFailure,
 } from "#plate/pci/frame-protocol.ts";
 import type { BoundConfiguration, PageMessage } from "#plate/ui/portable-custom/protocol.ts";
 import type { presenceBeaconPeriodMillis } from "#plate/ui/presence/beacon.ts";
@@ -249,7 +288,7 @@ interface ScriptLoad {
 /**
  * An echo the frame posted for: the viewport's height it was observed at, the height posted
  * before it, and that height as measured there, which a zoom puts within half a host pixel of the
- * post (`measured`); and the root's block size it observed there, unrounded.
+ * post (`measured`); and the content's extent it observed there, unrounded (`content`).
  */
 interface Echoed {
   readonly at: number;
@@ -258,15 +297,20 @@ interface Echoed {
 }
 
 /**
- * What the frame's looks since a post's settle found: the viewport and the root's block size the
- * last look found; the side of the post the first look found the viewport on, -1 below, 1 above,
- * 0 at it, and how far from it; and how far past the post, from that side, the first passage past
- * it took the viewport, 0 before it, and the distance the first look found once that passage has
- * stopped rising, so no look rises again.
+ * What the frame's looks since a post's settle found: the viewport and the content's extent the
+ * last look found; how many looks in a row before it found the viewport standing there and the
+ * extent changed, and the least and the most extent the looks found since the viewport last
+ * moved; the side of the post the first look found the viewport on, -1 below, 1 above, 0 at it,
+ * and how far from it; and how far past the post, from that side, the first passage past it took
+ * the viewport, 0 before it, and the distance the first look found once that passage has stopped
+ * rising, so no look rises again.
  */
 interface Looked {
   readonly at: number;
   readonly block: number;
+  readonly changes: number;
+  readonly least: number;
+  readonly most: number;
   readonly peak: number;
   readonly reach: number;
   readonly side: number;
@@ -283,11 +327,14 @@ interface Looked {
  * the chain stands (`chain`), and samples the change or the stop; it has gone back from that
  * probe to its stop, and samples the stop again; it has posted the fixed point of a line through
  * two whose content shrinks as the viewport grows, and keeps that line's slope and the higher of
- * the two posts to go back to; or it has stopped, at a height that fits or at its content's own
- * (`postHeight`).
+ * the two posts to go back to; it has posted the most that content which kept changing reached,
+ * which samples no line but keeps that echo, whose most and the next one's tell content that grows
+ * at least as fast as the viewport (`heldAt`); or it has stopped, at a height that fits or at its
+ * content's own (`postHeight`).
  */
 type Fit =
   | { readonly sample: Echoed; readonly stage: "estimated" }
+  | { readonly sample: Echoed; readonly stage: "held" }
   | {
       readonly back: number;
       readonly sample: Echoed;
@@ -308,51 +355,77 @@ type Fit =
   | { readonly stage: "stopped" };
 
 /**
+ * Where the frame holds content that kept changing at a standing viewport (`banded`): the viewport,
+ * as measured, its echo was judged at; the most of its extent the looks before that judgment found;
+ * how many observations had come when the frame last began to wait for a rendering with none
+ * (`rested`); and whether that wait is on.
+ */
+interface Band {
+  readonly at: number;
+  checking: boolean;
+  readonly content: number;
+  observations: number;
+}
+
+/**
  * What the frame keeps of the heights it posts: the viewport's height, as measured, the frame last
- * read the content at, at an observation or its own `resize`, and the root's block size there; the
- * last, none before its first; whether the viewport stood at it when the frame last looked; the
- * root's block size, unrounded, and inline size at the last observation; the stage
- * of the line it fits to its echoes since the last post that was no echo's (`Fit`), none before the
- * first; the height of an echo it dropped, for the next content signal to post, none where there is
- * none to post; whether a content signal has come since the last post; the slope of its content in
- * the viewport's height that its last line measured, kept until the frame's width changes or its
- * content is found off it, none before; whether the chain started because a post's echo was off
- * that slope; whether a signal has posted a dropped echo since the last post that was no echo's;
- * the viewport's height, as measured (`measured`), where the frame last judged it; the frame
- * element's height before the last post as the island's acknowledgment gave it, none before it
- * comes, whether the island has said the last post settled (`PageSettled`), and whether the
- * element's height it settled at is another, the viewport and the root's block size the last look
- * since it settled found, and the side of the post the first look found the viewport on, and the
- * island's device pixel ratio, as its last acknowledgment gave it; the frame's resolution and the
- * island's ratio at the last observation, which a line holds for; whether a change was seen while a
- * post was on its way, and whether one was seen with the viewport still where it stood, since the
- * last post; and, where the last post's echo was judged with the viewport a step or more off that
- * post and posted nothing, what that judgment was made from (`Judged`), none otherwise; and each
- * viewport, as measured, an observation stood at since the last post, with the root's block size
- * there (`fixedAt`); and each viewport the frame's own `resize` read the root's height at since the
- * last post, with that height, each pair read together (`resized`), and the last such viewport it
- * read again to find the root a step or more off, with what it read there first, none before.
+ * read the content at, at an observation or its own `resize`, and the content's extent there; the
+ * last, none before its first; whether the viewport stood at it when the frame last looked; where
+ * it holds content that keeps changing (`Band`), none where it holds none; the content's extent,
+ * unrounded, and the body's inline size at the last observation; the stage of the line it fits to
+ * its echoes since the last post that was no echo's (`Fit`), none before the first; the height of
+ * an echo it dropped, for the next content signal to post, none where there is none to post;
+ * whether a content signal has come since the last post; the slope of its content in the viewport's
+ * height that its last line measured, kept until the frame's width changes or its content is found
+ * off it, none before; whether the chain started because a post's echo was off that slope; whether
+ * a signal has posted a dropped echo since the last post that was no echo's; the viewport's height,
+ * as measured (`measured`), where the frame last judged it; the frame element's height before the
+ * last post as the island's acknowledgment gave it, none before it comes, whether the island has
+ * said the last post settled (`PageSettled`), and whether the element's height it settled at is
+ * another, the viewport and the content's extent the last look since it settled found, and the side
+ * of the post the first look found the viewport on, and the island's device pixel ratio, as its
+ * last acknowledgment gave it; the frame's resolution and the island's ratio at the last
+ * observation, which a line holds for; whether a change was seen while a post was on its way, and
+ * whether one was seen with the viewport still where it stood, since the last post; and, where the
+ * last post's echo was judged with the viewport a step or more off that post and posted nothing,
+ * what that judgment was made from (`Judged`), none otherwise; and each viewport, as measured, an
+ * observation stood at since the last post, with the content's extent there (`fixedAt`); and each
+ * viewport the frame's own `resize` read the content's extent at since the last post, with that
+ * extent, each pair read together (`resized`), and the last such viewport it read again to find the
+ * extent a step or more off, with what it read there first, none before. And how many posts the
+ * frame has made; how many of them the episode under way holds (`episodePosts`); where the frame
+ * refused a post, whether it waits for the content's rest, holds the episode that rest granted, or
+ * refused one in that episode too, none before a refusal or since a change from outside
+ * (`stilled`); whether an echo's judgment is under way (`judgment`); and the stop a probe last
+ * went back to, with the content's extent there, the line a stop's later echoes are checked
+ * against (`probedAt`, `pursued`), none before or once a fresh chain or a fresh line begins.
  */
 interface Followed {
   anchor: { readonly at: number; readonly content: number };
   atPosted: boolean;
+  band: Band | undefined;
   block: number;
   crossed: boolean;
   deferred: Box | undefined;
   dropped: Echoed | undefined;
   early: boolean;
   endured: boolean;
+  episode: number;
   fit: Fit | undefined;
   from: number | undefined;
   inline: number | undefined;
+  judging: boolean;
+  line: { readonly at: number; readonly content: number } | undefined;
   looked: Looked | undefined;
   looking: boolean;
   moved: boolean;
   mutated: boolean;
   posted: number | undefined;
+  posts: number;
   ratio: number;
   read: Map<number, number>;
   rechained: boolean;
+  refusal: "final" | "granted" | "waiting" | undefined;
   reread: readonly [number, number] | undefined;
   scale: string | undefined;
   seen: Map<number, number>;
@@ -384,24 +457,20 @@ interface Judged {
 }
 
 /**
- * A pin of the frame page's root or body: a property the boot's pins hold on it, the value they
- * hold it at, as its computed value reads, and another value of the property, whose computed
- * value differs from the pin's in every engine, which the boot sets for a moment to see whether
- * the pin holds (`unmoved`).
- */
-interface Pin {
-  readonly other: string;
-  readonly property: string;
-  readonly value: string;
-}
-
-/**
- * A box the root's observation reported: its block size and its inline size, in CSS pixels.
+ * What an observation of the body or the wrapper gives, in CSS pixels: as its block size, the
+ * extent the PCI's content takes in the document (`extent`), and the body's inline size, or the
+ * wrapper's where the wrapper alone resized.
  */
 interface Box {
   readonly blockSize: number;
   readonly inlineSize: number;
 }
+
+/**
+ * The declarations the boot sets on one of its elements, each by its property's name and its
+ * value, in the order it sets them (`wrapper`).
+ */
+type Pins = readonly (readonly [name: string, value: string])[];
 
 /**
  * An object whose keys are read one by one at this boundary: what a message or a PCI's event
@@ -586,490 +655,336 @@ export const bootFrame = (own: string): void => {
     "text-shadow",
   ]);
   /**
-   * The pins: the boot's own stylesheet, which it puts first in the head before any PCI code runs,
-   * whatever page the boot runs in, and keeps first (`keepPinsFirst`). It is an inline `style`, so
-   * a host's `style-src` must allow `'unsafe-inline'`, with no nonce or hash in `style-src` (which
-   * would make it ignored), as PCIs' own inline styles need; a constructed sheet, which no
-   * `style-src` governs, is adopted after every document sheet, so its layer comes last and a PCI's
-   * layered `!important` beats it (Chrome 158, `car-i8/probe-csp/` in the lane's directory). They
-   * pin the root element's geometry, so that the root's border box, which the boot posts as the
-   * frame's height, is the extent the document paints and no function of the frame's own height:
-   * each property by which a PCI's stylesheet could set that box apart from its content, or tie it
-   * to the viewport, at its initial value.
+   * Set the boot's declarations on one of its elements (`wrapper`), each the element's own and
+   * important, in order.
    *
-   * - `margin`, which lies outside the box;
-   * - `height`, `min-height` and `max-height`, a percentage of which is one of the viewport's: a root
-   *   at `height: 50%` halves the frame at each post, and one at `100%` with padding grows it at
-   *   each post without end;
-   * - `position`, whose insets stretch the root to the viewport;
-   * - `display`, here the root's own block one: a root that lays the body out as a flex or grid item
-   *   sizes it from the root, not from its content, so a column-flex shell whose body takes `flex:
-   *   1 1 0` with `min-height: 0` lays the root out at the body's margins, and a grid shell of one
-   *   `100vh` row at the viewport's height, the body scrolling what it holds (RED i7‴: the
-   *   column-flex shell's frame posted no height at all, its content out of reach, on main too);
-   * - `contain` and `content-visibility`, whose size containment lays the root out as if it had no
-   *   content;
-   * - `transform`, `translate`, `rotate`, `scale`, `offset-path` and `zoom`, which move or scale what
-   *   the root paints and leave its box as it was;
-   * - `writing-mode`, here and on the body: the root's used writing mode is the body's, or its own
-   *   where either has containment (CSS Writing Modes 4, §8). In a vertical one the box's block
-   *   size is the frame's width, so each post rewraps the text at a new height and the next post
-   *   swaps the two (716, 302, 716, … in Chrome 158). So a PCI whose stylesheet makes its body
-   *   vertical renders horizontally; one that wants vertical text sets it on its own element, an
-   *   orthogonal flow, which cannot oscillate: its height is the viewport's, which the boot stops
-   *   within two posts;
-   * - `overflow-y: auto`, so the viewport scrolls what overflows the frame: the root's `overflow` is
-   *   the viewport's, and while it is `visible` the body's is, so a PCI's `overflow: hidden` on
-   *   either would leave unreachable the content the frame cannot fit, which content sized from the
-   *   viewport's own height always is (the boot's `postHeight`). The viewport takes `visible` as
-   *   `auto` (CSS Overflow 3, §3.3), so this is the value a page that sets neither already has;
-   * - `overscroll-behavior-x: none`, so a sideways swipe in the frame never chains out of it: the
-   *   root's `overscroll-behavior` is the viewport's (CSS Overscroll Behavior 1, §3), and at `none`
-   *   a horizontal scroll that reaches the frame's edge, or a frame that cannot scroll sideways at
-   *   all, moves neither the host's page nor its history (Chrome's swipe back). A PCI whose own
-   *   parts take a touch as `touch-action: manipulation`, or any value but `none`, leaves the pan
-   *   to the browser, which would chain it out of the frame: this holds it per page, for every PCI.
-   *   This is the one pin that is not the property's initial value, `auto`, and it sets no
-   *   geometry.
+   * @param element The element.
+   * @param pins Its declarations.
+   */
+  const pinned = (element: HTMLElement, pins: Pins): void => {
+    for (const [name, value] of pins) {
+      element.style.setProperty(name, value, "important");
+    }
+  };
+  /**
+   * The wrapper the PCI's `dom` goes in, the body's last child as the boot runs, before any PCI
+   * code, and the body around it, which the frame measures (`extent`) and observes (`postHeight`):
+   * the body is taken out of the root's flow, positioned absolutely, and is as tall as what is in
+   * it, the wrapper and whatever a PCI appends to it; the root, which then holds nothing that lays
+   * out, the boot holds at the content's extent (`holdRoot`), and holds it no containing block for
+   * the body, so the body stands at the top of the initial containing block and no declaration of
+   * the root's places it. The boot sets each declaration below on the element itself, so it holds
+   * on every page that runs it, a host's own page with no stylesheet among them, and no other: with
+   * any one taken out, a seed page of the specimen frame suite named beside it fails
+   * (`#specimen/ui/frame-parent.test.ts`, `seeds`, or the swipe for the root's overscroll), and
+   * the suite's catalogue (`#specimen/ui/frame-catalogue.ts`) names, each group with its reason,
+   * the longhands it does not lay out, the declarations, each laid out alone, the boot does not
+   * hold the content against, and those it holds it against alone but not beside a partner.
    *
-   * The pins are the boot's own `style` element, the first stylesheet of the head, each declaration
-   * `!important` and in an anonymous cascade layer, `@layer { … }`, the page's first. Among
-   * `!important` declarations the first layer wins over every later one and over every unlayered
-   * one (CSS Cascade 5, §6.1 and §6.4: layers sort in reverse for important declarations), so a
-   * PCI's stylesheet cannot move them, `!important` or layered; and an anonymous layer has no name,
-   * so no later stylesheet can add its rules to that layer, nest a sublayer in it, or import a
-   * sheet into it, each of which outranked a named layer's own rules: a rule added later to the
-   * same layer by its order of appearance, a sublayer by its earlier place among important
-   * declarations (CSS Cascade 5, §6.4.2.1: "A layer declared without a <layer-name> does not
-   * provide any external hook for re-arranging or adding styles"). An `!important` declaration wins
-   * over every normal one, so neither can a PCI's script that writes the root's or the body's
-   * `style` as plainly as CSSOM writes it (`style.height = …`, `style.cssText`,
-   * `removeAttribute("style")`). The pins stay first: a stylesheet a script puts before them, in
-   * the head or in the root ahead of it, whose layer would then come first and outrank them as they
-   * outrank every later layer, or a removal of their `style` element, the boot undoes in the
-   * mutation's own microtask, before the next rendering, by putting the pins back before the
-   * document's first `style` or stylesheet link, loaded or not, or first in the head where none is
-   * left (`keepPinsFirst`; RED i5: a prepended layer's `overflow: hidden` had left 557 px no
-   * pointer could reach). The pins pass each node once, and move at most once in a task, looking
-   * once more when that task ends, so a node that comes back before them keeps its place. What
-   * still can: a script that puts a stylesheet back before the pins once they have passed it, or
-   * puts a new one before them in answer to that last look, a fight that costs the boot two moves
-   * for each change while the page renders on; that puts a sheet first after the last look's move
-   * and before the timer that ends it, answering nothing, as a 0 ms timer set after an `await` in
-   * the moved task is queued, after that look and before its timer (COLD i5: a sheet, a second
-   * after an `await`, a third in such a timer, the pins left second, the root's `overflow-y`
-   * hidden; a look that looked again would trade moves with a fight, and no bound on that but a
-   * tuned count is known); or that edits the pins' own sheet through the CSSOM (`insertRule`, a
-   * rule's `style.setProperty`). A pinned property a script writes `!important` on the element
-   * (`setProperty(…, "important")`, its `style` attribute, a body of its own in place of the
-   * page's), whose element-attached declaration sorts before every layer, or from a shadow root
-   * attached to the body with an `!important` `:host` rule, whose inner context sorts before
-   * element-attached styles, outranks the pins as well, and the frame fails by name at the next
-   * observation (`unpinned`). The root cannot host a shadow root.
-   *
-   * The values are the properties' initial ones, `overflow-y` the viewport's own and
-   * `overscroll-behavior-x` the frame's hold on a sideways swipe, so the page lays out as it would
-   * without them unless a PCI would have moved one, and they carry no look: no colour, type or
-   * spacing of anything a host's theme styles.
-   *
-   * The body's geometry is pinned as the root's is: its writing mode, the one the root takes as its
-   * used writing mode; its `height`, `min-height` and `max-height`, so a reset's `body {
-   * min-height: 100vh }`, which sizes the body from the viewport, does not; what a descendant sizes
-   * from the viewport the boot's echo rule stops; its `position`, since a body positioned `fixed`
-   * or `absolute` leaves the root's flow, and with insets 0 and its own `overflow: auto` it is the
-   * viewport's height and scrolls what it holds, so the root holds nothing and the frame posted 0
-   * px, or nothing at all, its content out of reach (RED i7‴, on main too); and its `contain` and
-   * `content-visibility`, whose size containment lays the body out as if it held nothing, its
-   * margins alone, and the frame posted nothing for its content.
-   *
-   * @constraint What the pin leaves: content the root holds that overflows its box (a descendant's transform, absolute position or negative margin), which the viewport scrolls; and content sized from the viewport's height (`vh`
-   *   units, an orthogonal flow, whose available inline size is the viewport's height), which has no
-   *   height to post; the boot stops it within two posts, and the viewport scrolls the rest.
-   * @source CSS Writing Modes 4, §8 (the principal writing mode); CSS Cascade 5, §6.1 (cascade
-   *   sorting order) and §6.4 (cascade layers); CSS Containment 2 (size containment); Chrome 158,
-   *   probed through this page's markup with each property set by a PCI's stylesheet, layered or not,
-   *   and by its script.
-   * @see https://drafts.csswg.org/css-writing-modes-4/#principal-flow
+   * @constraint Each of the wrapper's by name, never `all`: `all` sets every property the browser
+   *   knows, many past the hosts' browser floor (`#plate/browser-floor.ts`), so a page's rule may
+   *   set any of the wrapper's properties but these, none of which moves or hides what it holds.
+   * @constraint `transition-property: none` first on the wrapper, the body and the root, so no
+   *   write of the boot's starts a transition: a change of a property's computed value starts one
+   *   only where the element's after-change style transitions that property, and every write of the
+   *   boot's, its first setting of an element's declarations, each setting again (`repinned`) and
+   *   the root's `min-height` it holds (`holdRoot`), is made on an element whose own important
+   *   `transition-property` is `none`; the wrapper's first is made before it is in the document,
+   *   where no transition starts at all. So a page's transition on the wrapper, the body or the
+   *   root runs no more, of a property the boot does not declare too. Without it on the body,
+   *   `body{position:relative;top:-100px;transition:top 1000s}` styled before the boot, as a
+   *   stylesheet the body still waits for leaves it, ran the boot's `inset` as a transition of
+   *   1000 s and posted no height (none for 350 px); on the wrapper, its style attribute taken away
+   *   under `body>div{opacity:0}` and its opacity then put in a transition that steps at its end,
+   *   the boot's setting again left the content transparent at its top, middle, bottom, left and
+   *   right; on the root, `html{transition:min-height 3s}` and `*{transition:all 1s}` each ran the
+   *   boot's hold as a transition, which the frame waits out (`transitions`), and the frame stood
+   *   at 66 px for 448 of content, no height posted after the PCI's `ready`.
+   * @constraint `display: flow-root` on the wrapper: `body>div{display:none}` hid the content's
+   *   top, middle, bottom, left and right (`wrapperDisplayNone`); a block lets the PCI's last float
+   *   out of it under a body a PCI's shadow root holds at 200 px by its `:host` rule (216 px for
+   *   462, "a shadow root's :host rule under a trailing float"), a flow root holds it.
+   * @constraint `position: static` on the wrapper: a positioned wrapper left the body's flow
+   *   (`body>div{position:fixed;bottom:0;left:0;right:0}` hid the content's top, middle, left and
+   *   right, `body>div{position:absolute;top:-100px}` its top).
+   * @constraint `height: auto` on the wrapper: `body>div{height:100px}` clipped 644 px of content
+   *   at 116 (`wrapperH100`).
+   * @constraint `min-height: auto` on the wrapper: `body>div{min-height:100vh}` held the frame at
+   *   785 px as the content shrank to 144, the root ending at 801.
+   * @constraint `max-height: none` on the wrapper: `body>div{max-height:150px}` clipped 644 px of
+   *   content at 166 (`wrapperMax`).
+   * @constraint `aspect-ratio: auto` on the wrapper: a ratio, its overflow hidden, held it to a
+   *   quarter of its width (`body>div{aspect-ratio:4/1;overflow:hidden}` posted no height).
+   * @constraint `contain: none` on the wrapper: size containment folded it to nothing
+   *   (`body>div{contain:size}` and `body>div{contain:strict}`: 16 px for 644).
+   * @constraint `content-visibility: visible` on the wrapper: `body>div{content-visibility:hidden}`
+   *   folded it to nothing (16 px for 644).
+   * @constraint `container-type: normal` on the wrapper: a size container is size contained too
+   *   (`body>div{container-type:size}` posted no height).
+   * @constraint `writing-mode: horizontal-tb` on the wrapper: a vertical wrapper that scrolls what
+   *   it holds, under the body's zoom of a half, clipped 144 px of content at 132
+   *   (`body{zoom:0.5}body>div{writing-mode:vertical-rl;overflow:scroll}`).
+   * @constraint `columns: auto` on the wrapper and on the body: a multi-column box sets its columns
+   *   side by side across its width, so a gap as wide as the box sets the second past the frame's
+   *   right edge (`body>div{column-count:2;column-gap:100%}` and
+   *   `body{column-count:2;column-gap:100%}` each hid the content's middle, bottom and right).
+   * @constraint `transform`, `translate`, `rotate` and `scale`, each `none`, on the wrapper: each
+   *   moved or scaled the content off the frame or past its measure (`body>div{transform:scale(0)}`
+   *   hid its top, middle, bottom, left and right, `translate: 0 -100px` its top, `scale: 0` all
+   *   five, and `rotate: 90deg` clipped 560 px of it at 520).
+   * @constraint `offset-path: none` on the wrapper and on the root: a motion path moves a box along
+   *   it as a transform of its own (`body>div{offset-path:ray(0deg);offset-distance:200px}` hid the
+   *   content's top, middle and left, and its right met the body;
+   *   `html{offset-path:ray(0deg);offset-distance:200px}` clipped 207 px of it at 175), and on the
+   *   root makes it a containing block for the body (`html{offset-path:path("M 0 0 L 1 0");
+   *   margin-top:-100px}` hid all five points).
+   * @constraint `clip-path: none` on the wrapper: `body>div{clip-path:inset(0 0 50% 0)}` hid the
+   *   content's middle, bottom, left and right (`wrapperClipPath`).
+   * @constraint `opacity: 1` on the wrapper: `body>div{opacity:0}` left the content's top, middle,
+   *   bottom, left and right transparent (`wrapperOpacity0`). No `filter`: one that hides,
+   *   `body>div{filter:opacity(0)}`, hides the content as it did with no wrapper, where the body's
+   *   `div` was the PCI's `dom`; the catalogue's filter, a blur, hides nothing.
+   * @constraint `visibility: visible` on the wrapper: `body>div{visibility:hidden}` hid the
+   *   content's top, middle, bottom, left and right (`wrapperVisHidden`); a hidden visibility on
+   *   the body or the root, which the wrapper would inherit, stops at it too.
+   * @constraint `content: normal` on the wrapper: an image as an element's `content` replaces what
+   *   it holds, the PCI's `dom` with it (`body>div{content:url(#x)}` posted no height).
+   * @constraint No `pointer-events` on the wrapper: its `none` would leave each element of the
+   *   content that declares none of its own taking no pointer input, and its `auto` would keep from
+   *   the content a `none` a rule gives the body, so each element takes its own, as with no
+   *   wrapper. A press beside what the PCI drew but within the wrapper, which holds the content's
+   *   collapsed margins and its floats, targets the wrapper, where with no wrapper it targeted the
+   *   body or the root, and bubbles to them as before.
+   * @constraint `interactivity: auto` on the wrapper: `body>div{interactivity:inert}` made the
+   *   content inert, which the hit test passes over, and its top, middle, bottom, left and right
+   *   met the body.
+   * @constraint `display: block` on the body: a grid body sized the wrapper to its one row
+   *   (`body{display:grid;grid-template-rows:200px}`: 216 px for 644), and `none` posted no height.
+   * @constraint `position: absolute` on the body: in the root's flow the root's padding, border and
+   *   margins moved it (`html{height:100%;padding:20px 0;border:4px solid;margin:16px 0 30px}`: the
+   *   root ended at 550 px in a frame of 496; `html{filter:blur(0);margin-top:-100px}` hid the
+   *   content's top), and under a body a PCI's script put in the page's place the frame stopped
+   *   short of what grew in it ("a body of its own that takes the PCI's dom alone, then grown":
+   *   892 px for 1074).
+   * @constraint `inset: 0 0 auto` on the body: a page's insets moved it up or down the frame
+   *   (`body{position:relative;top:-100px}` hid the content's top, `bottom:0` its top, middle, left
+   *   and right).
+   * @constraint `height: auto` on the body: the viewport's height held the frame as the content
+   *   shrank (`body{display:grid;height:100vh;margin:0}`: 736 px for 136).
+   * @constraint `min-height: auto` on the body: `min-height: 100vh` held the frame as the content
+   *   shrank (a Vite starter's body, `viteDefaultShrink`: 736 px for 136).
+   * @constraint `max-height: none` on the body: `max-height: 150px`, its overflow hidden, hid the
+   *   content's middle, bottom, left and right
+   *   (`html{overflow:auto}body{max-height:150px;overflow:hidden}`).
+   * @constraint `aspect-ratio: auto` on the body: a ratio, its overflow hidden, held it to a
+   *   quarter of its width (`html{overflow:auto}body{aspect-ratio:4/1;overflow:hidden}` hid the
+   *   content's middle and bottom).
+   * @constraint `contain: none` on the body: strict containment folded it to nothing and clipped
+   *   the content there (`body{contain:strict}`: top, middle, bottom, left and right hidden).
+   * @constraint `container-type: normal` on the body: a size container is size contained too
+   *   (`body{container-type:size;overflow:auto}` hid the content's top, middle, bottom, left and
+   *   right).
+   * @constraint `content-visibility: visible` on the body: `body{content-visibility:hidden}` posted
+   *   no height.
+   * @constraint `clip: auto` on the body: a clip applies to an absolutely positioned box
+   *   (`clip:rect(0 9999px 100px 0)` hid the content's middle, bottom, left and right).
+   * @constraint `position-visibility: always` on the body: a page's `no-overflow` hides an
+   *   absolutely positioned box that overflows its containing block, as the body did under a zoom
+   *   above 1, the root's or its own (`html{zoom:2}body{position-visibility:no-overflow}` hid the
+   *   content's top, middle, bottom, left and right).
+   * @constraint `position-area: none` on the body: a page's area sets an absolutely positioned box
+   *   in a cell of the grid its anchor's box draws, so the insets the boot holds place it in that
+   *   cell, and the body stood below a root it took as its anchor
+   *   (`html{anchor-name:--r}body{position-anchor:--r;position-area:bottom}`: clipped at 654 for
+   *   1558). The root's `anchor-name` is held too, so no length of the body's reads the root.
+   * @constraint `writing-mode: horizontal-tb` on the body: a vertical body, its own or a vertical
+   *   root's, hid the content from the frame's own hit test (`html{writing-mode:vertical-rl}` and
+   *   `body{writing-mode:vertical-rl;direction:rtl;height:100px}`: top, middle, bottom, left and
+   *   right hidden).
+   * @constraint `display: block` on the root: `html{display:none}` posted no height.
+   * @constraint `position: static` on the root: a positioned root contains the body, and moves it
+   *   (`html{position:relative;top:-100px}` hid the content's top).
+   * @constraint `box-sizing: border-box` on the root: the `min-height` the boot holds it at sizes
+   *   its border box, its padding and border inside it; in a content box they add to it, and the
+   *   root ended below the frame (`html{contain:paint;border-bottom:40px solid}`: at 496 px in a
+   *   frame of 456).
+   * @constraint `height: auto` on the root: a height of its own outgrew the `min-height` the boot
+   *   holds it at (`html{height:100%;padding:20px 0;border:4px solid;margin:16px 0 30px}`: the
+   *   root ended at 502 px in a frame of 456).
+   * @constraint `aspect-ratio: auto` on the root: a ratio sized it from its width past the content
+   *   (`html{aspect-ratio:1/4}`: the root ended at 2400 px in a frame of 456).
+   * @constraint `transform`, `translate`, `rotate` and `scale`, each `none`, on the root: each
+   *   moved or scaled the content off the frame or past its measure (`html{transform:scale(0)}` hid
+   *   its top, middle, bottom, left and right, `translate: 0 -100px` its top, `rotate: 90deg`
+   *   clipped 595 px of it at 525, and `scale: 0` 47 at 14).
+   * @constraint `perspective: none`, `transform-style: flat`, `will-change: auto` and
+   *   `offset-position: normal` on the root, beside its `position`, its transforms, its motion path
+   *   and its `contain`: any other value of the first three, and a position as the last, makes the
+   *   root a containing block for the body, which the root's negative top margin then moves up
+   *   (`html{perspective:100px;margin-top:-100px}`,
+   *   `html{transform-style:preserve-3d;margin-top:-100px}` and
+   *   `html{will-change:transform;margin-top:-100px}` each hid the content's top, 356 px for 348)
+   *   and the root's width then sizes (`html{width:fit-content;offset-position:100%}`, a root as
+   *   wide as nothing in its flow, hid the content's middle, 456 px for 448).
+   *   A filter and a backdrop filter make the root none, as their specification exempts it, so the
+   *   boot declares neither (`html{filter:blur(0);margin-top:-100px}` and
+   *   `html{backdrop-filter:blur(0);margin-top:-100px}` fit).
+   * @constraint `contain: none` on the root: paint containment clipped the content at the root's
+   *   box (`html{contain:paint;border-bottom:40px solid}` hid its bottom).
+   * @constraint `content-visibility: visible` on the root: `html{content-visibility:hidden}` posted
+   *   no height.
+   * @constraint `overscroll-behavior-x: none` on the root: Chrome chained a sideways swipe on a
+   *   PCI's `touch-action: manipulation` part out of the frame, scrolling the host's page (the
+   *   swipe moved it from 1000 px to 1485).
+   * @constraint `anchor-name: none` on the root: a body that takes the root as its anchor reads the
+   *   root's box, which the boot holds at the content, so a margin of the body's set from the
+   *   anchor's height moved the body by the root's height: a quarter of it posted 682 for content
+   *   ending at 715, the root past the frame
+   *   (`html{anchor-name:--r}body{position-anchor:--r;margin-top:calc(anchor-size(height)*0.25)}`),
+   *   and all of it, which grows with the content it moves, 561 for 1642
+   *   (`margin-top:anchor-size(--r height)`; two of the adversarial review's pages, Chrome 158).
+   *   With no anchor of that name, `anchor-size()` takes its fallback, or makes its declaration
+   *   invalid, and the body's margin is its own.
+   * @constraint Each is the element's own declaration, `!important`, written through the CSSOM: an
+   *   element's own important declaration outranks every stylesheet's, whatever its layer, and a
+   *   CSSOM write is no inline style a page's `style-src` refuses. A PCI's script can still write
+   *   the element's `style` attribute, one property of it or the whole of it, and so take any of
+   *   them away; the boot observes each element's `style` attribute, the body's that a PCI's script
+   *   puts in the page's place among them, and sets its declarations again in the microtask after
+   *   the write, before it lays out (`reasserted`), once an animation frame: a script that answers
+   *   each setting by writing the attribute again holds it for the rest of that frame. A shadow
+   *   root's important `:host` rule outranks them on the body, its context the shadow tree's
+   *   (`postHeight`).
    * @see https://drafts.csswg.org/css-cascade-5/#cascade-sort
-   * @see https://drafts.csswg.org/css-cascade-5/#layering
-   * @see https://drafts.csswg.org/css-cascade-5/#unnamed-layers
-   * @see https://drafts.csswg.org/css-contain-2/#containment-size
-   * @see https://drafts.csswg.org/css-overflow-3/#overflow-propagation
+   * @see https://drafts.csswg.org/css-transitions-1/#starting
+   * @see https://drafts.csswg.org/css-position-3/#position-property
+   * @see https://drafts.csswg.org/css-position-3/#abspos-insets
+   * @see https://drafts.csswg.org/css-display-3/#the-display-properties
+   * @see https://drafts.csswg.org/css-display-3/#visibility
+   * @see https://drafts.csswg.org/css-sizing-3/#box-sizing
+   * @see https://drafts.csswg.org/css-sizing-4/#aspect-ratio
+   * @see https://drafts.csswg.org/css-contain-2/#contain-property
+   * @see https://drafts.csswg.org/css-contain-2/#content-visibility
+   * @see https://drafts.csswg.org/css-conditional-5/#container-type
+   * @see https://drafts.csswg.org/css-writing-modes-4/#block-flow
+   * @see https://drafts.csswg.org/css-multicol-1/#columns
+   * @see https://drafts.csswg.org/css-masking-1/#clip-property
+   * @see https://drafts.csswg.org/css-anchor-position-1/#position-visibility
+   * @see https://drafts.csswg.org/css-anchor-position-1/#position-area
+   * @see https://drafts.csswg.org/css-anchor-position-1/#name
+   * @see https://drafts.csswg.org/css-anchor-position-1/#anchor-size-fn
+   * @see https://drafts.csswg.org/css-masking-1/#the-clip-path
+   * @see https://drafts.csswg.org/css-color-4/#transparency
+   * @see https://drafts.csswg.org/css-transforms-2/#individual-transforms
+   * @see https://drafts.csswg.org/css-transforms-2/#perspective-property
+   * @see https://drafts.csswg.org/css-transforms-2/#transform-style-property
+   * @see https://drafts.csswg.org/css-will-change-1/#will-change
+   * @see https://drafts.fxtf.org/motion-1/#offset-path-property
+   * @see https://drafts.fxtf.org/motion-1/#offset-position-property
+   * @see https://drafts.fxtf.org/filter-effects-1/#FilterProperty
+   * @see https://drafts.fxtf.org/filter-effects-2/#BackdropFilterProperty
+   * @see https://drafts.csswg.org/css-content-3/#content-property
+   * @see https://drafts.csswg.org/css-ui-4/#inertness
+   * @see https://dom.spec.whatwg.org/#mutation-observers
    * @see https://drafts.csswg.org/css-overscroll-1/#overscroll-behavior-properties
+   * @see https://w3c.github.io/webappsec-csp/#directive-style-src-attr
    */
-  const pinSheet = `@layer{html{
-    contain:none!important;
-    content-visibility:visible!important;
-    display:block!important;
-    height:auto!important;
-    margin:0!important;
-    max-height:none!important;
-    min-height:auto!important;
-    offset-path:none!important;
-    overflow-y:auto!important;
-    overscroll-behavior-x:none!important;
-    position:static!important;
-    rotate:none!important;
-    scale:none!important;
-    transform:none!important;
-    translate:none!important;
-    writing-mode:horizontal-tb!important;
-    zoom:1!important;
-  }body{
-    contain:none!important;
-    content-visibility:visible!important;
-    height:auto!important;
-    max-height:none!important;
-    min-height:auto!important;
-    position:static!important;
-    writing-mode:horizontal-tb!important;
-  }}`;
-  /**
-   * The pins' own `style` element, put first in the head as the boot runs, before any PCI code
-   * (`pinSheet`): a host's frame page needs none of its own. A page whose policy refuses an inline
-   * style leaves the element with no sheet, and the frame fails by name before it boots: a host's
-   * `style-src` must allow `'unsafe-inline'`, with no nonce or hash in `style-src` (which would
-   * make it ignored), as PCIs' own inline styles need.
-   *
-   * @constraint HTML's "update a `style` block" returns before it creates the element's sheet where
-   *   the content-security policy blocks the element's inline behaviour, so `sheet` stays `null`.
-   * @see https://html.spec.whatwg.org/multipage/semantics.html#update-a-style-block
-   */
-  const pins = document.createElement("style");
-
-  pins.textContent = pinSheet;
-  document.head.prepend(pins);
-
-  /**
-   * For each pinned property, another value the boot sets for a moment to see whether the pin
-   * holds (`unmoved`): one every engine of the floor supports, and whose computed value is no
-   * spelling of the pin's, so where the pin holds the property's computed value moves, however an
-   * engine serializes either. The height's is the element's height now and 100 px more
-   * (`sizedByPin`).
-   */
-  const others = new Map([
-    ["contain", "paint"],
-    ["content-visibility", "hidden"],
+  const wrapper = document.createElement("div");
+  const wrapperPins: Pins = [
+    ["transition-property", "none"],
     ["display", "flow-root"],
-    ["margin-bottom", "1px"],
-    ["margin-left", "1px"],
-    ["margin-right", "1px"],
-    ["margin-top", "1px"],
-    ["max-height", "1px"],
-    ["min-height", "1px"],
-    ["offset-path", 'path("M 0 0 H 1")'],
-    ["overflow-y", "scroll"],
-    ["overscroll-behavior-x", "contain"],
-    ["position", "relative"],
-    ["rotate", "1deg"],
-    ["scale", "2"],
-    ["transform", "scale(2)"],
-    ["translate", "1px"],
-    ["writing-mode", "vertical-lr"],
-    ["zoom", "2"],
-  ]);
-
-  /**
-   * The pins on one element, read from their own text (`pinSheet`), so this list and the sheet
-   * are one: each declaration's property and value, `margin` as its four sides, each `0px` as the
-   * computed value reads it, and the other value the boot sets to see whether it holds (`others`).
-   *
-   * @param declarations The element's declarations in the pins.
-   * @returns The pins.
-   */
-  const pinsIn = (declarations: string): readonly Pin[] =>
-    declarations.split(";").flatMap((declaration) => {
-      const colon = declaration.indexOf(":");
-      const property = declaration.slice(0, colon).trim();
-      const value = declaration
-        .slice(colon + 1)
-        .replace("!important", "")
-        .trim();
-
-      if (colon === -1) {
-        return [];
-      }
-
-      return property === "margin"
-        ? ["top", "right", "bottom", "left"].map((side) => ({
-            other: "1px",
-            property: `margin-${side}`,
-            value: "0px",
-          }))
-        : [{ other: others.get(property) ?? "", property, value }];
-    });
-  const [rootPins = "", bodyPins = ""] = pinSheet
-    .slice("@layer{html{".length, -"}}".length)
-    .split("}body{");
-  /**
-   * Each element the pins hold, as the document has it now, by the name a failure gives it, its
-   * pins, and its selector in them: the body read anew each time, since a script may replace it.
-   *
-   * @returns The elements.
-   */
-  const pinned = (): readonly {
-    readonly element: Element;
-    readonly name: "body" | "root";
-    readonly pins: readonly Pin[];
-    readonly selector: string;
-  }[] => [
-    { element: document.documentElement, name: "root", pins: pinsIn(rootPins), selector: "html" },
-    { element: document.body, name: "body", pins: pinsIn(bodyPins), selector: "body" },
+    ["position", "static"],
+    ["height", "auto"],
+    ["min-height", "auto"],
+    ["max-height", "none"],
+    ["aspect-ratio", "auto"],
+    ["contain", "none"],
+    ["content-visibility", "visible"],
+    ["container-type", "normal"],
+    ["writing-mode", "horizontal-tb"],
+    ["columns", "auto"],
+    ["transform", "none"],
+    ["translate", "none"],
+    ["rotate", "none"],
+    ["scale", "none"],
+    ["offset-path", "none"],
+    ["clip-path", "none"],
+    ["opacity", "1"],
+    ["visibility", "visible"],
+    ["content", "normal"],
+    ["interactivity", "auto"],
+  ];
+  const bodyPins: Pins = [
+    ["transition-property", "none"],
+    ["display", "block"],
+    ["position", "absolute"],
+    ["inset", "0 0 auto"],
+    ["height", "auto"],
+    ["min-height", "auto"],
+    ["max-height", "none"],
+    ["aspect-ratio", "auto"],
+    ["contain", "none"],
+    ["container-type", "normal"],
+    ["content-visibility", "visible"],
+    ["clip", "auto"],
+    ["position-visibility", "always"],
+    ["position-area", "none"],
+    ["writing-mode", "horizontal-tb"],
+    ["columns", "auto"],
+  ];
+  const rootPins: Pins = [
+    ["transition-property", "none"],
+    ["display", "block"],
+    ["position", "static"],
+    ["box-sizing", "border-box"],
+    ["height", "auto"],
+    ["aspect-ratio", "auto"],
+    ["transform", "none"],
+    ["translate", "none"],
+    ["rotate", "none"],
+    ["scale", "none"],
+    ["offset-path", "none"],
+    ["offset-position", "normal"],
+    ["perspective", "none"],
+    ["transform-style", "flat"],
+    ["will-change", "auto"],
+    ["contain", "none"],
+    ["content-visibility", "visible"],
+    ["overscroll-behavior-x", "none"],
+    ["anchor-name", "none"],
   ];
 
-  /**
-   * Cancel the transitions an element runs, a style read first so a change just made has started
-   * any it starts, and tell whether there were any. Called only where the element ran none before
-   * the boot's own change (`outranked`), so each is one that change started, which only a
-   * transition an `!important` declaration of the page's own sets can, outranking the boot's
-   * `transition: none`; cancelled, it leaves the property where the cascade puts it, at once.
-   *
-   * @param element The element.
-   * @returns Whether it ran any.
-   * @constraint The root's own style attribute's `transition: all 1s !important`, under
-   *   `interpolate-size: allow-keywords`, outranked the probe's `transition: none`: the probe's
-   *   height ran as a tween, read unmoved, and the frame failed "a declaration outranks it" with
-   *   300 px added to its content and nothing outranking any pin (RED i10r's Q15).
-   * @see https://drafts.csswg.org/css-transitions-2/#csstransition
-   */
-  const tweenedOut = (element: Element): boolean => {
-    getComputedStyle(element).getPropertyValue("height");
-
-    const started = element
-      .getAnimations()
-      .filter((animation) => animation instanceof CSSTransition);
-
-    for (const animation of started) {
-      animation.cancel();
-    }
-
-    return started.length > 0;
-  };
+  pinned(wrapper, wrapperPins);
+  pinned(document.body, bodyPins);
+  pinned(document.documentElement, rootPins);
+  document.body.append(wrapper);
 
   /**
-   * Read an element with declarations of the boot's own put in a layer before the pins', in their
-   * sheet, for the read alone, all in one task, so no rendering sees them. Where the declarations
-   * start a transition, the page's own `transition` set on the element, the transition is
-   * cancelled (`tweenedOut`) and the read not made, so no verdict comes from a tween: a move that
-   * starts one is a move the cascade let through, so the read's answer is the pin's holding, which
-   * `unjudged` gives. As the declarations come out, a layer sets the element's `transition` to
-   * `none` while its style is read once more, so their going starts no transition, and any that
-   * an `!important` transition of the page's starts anyway is cancelled. Called only on an element
-   * that runs no transition (`outranked`), so neither cancels one of the page's own.
+   * Measure the extent the PCI's content takes in the document, in CSS pixels, unrounded: from the
+   * document's top to the body's bottom and its bottom margin below it, read after a leading 0, so
+   * a negative one reads as none (read as itself, the body's `margin-bottom: -60px` cut a block a
+   * PCI's script appended to the body 60 px short, 284 px for 344), or to the wrapper's bottom
+   * where that is lower, as it is only where a PCI's script holds the body's height (`postHeight`);
+   * the viewport's scroll offset added back (the root's in a standards-mode document, the body's in
+   * a quirks-mode one, where the body, held to its content's height, scrolls nothing of its own;
+   * without it, content scrolled to its last input posted 74 px for 765).
    *
-   * @param element The element.
-   * @param selector The element's selector in the pins.
-   * @param declarations The declarations, each `!important`.
-   * @param read The read.
-   * @param unjudged What to give where a transition ran and no read was made.
-   * @returns What the read gave, or that.
-   * @constraint A transition outranks every declaration, and with `interpolate-size:
-   *   allow-keywords` a height transition on the root or the body runs from `auto`: the boot's own
-   *   100 px move started one, the height read unmoved, and the frame failed "a declaration
-   *   outranks it" with nothing outranking anything (CLEAN i10r).
-   * @see https://drafts.csswg.org/css-cascade-5/#cascade-origin
-   * @see https://drafts.csswg.org/css-values-5/#interpolate-size
+   * @returns The extent.
+   * @constraint The body's rectangle holds the wrapper and whatever a PCI appends to the body, and
+   *   the wrapper's, a block formatting context of its own, the PCI's floats and its last child's
+   *   bottom margin, but neither holds what a transform or an out-of-flow position inside it moves
+   *   below it, nor what a negative margin inside it lets out of it.
+   * @see https://drafts.csswg.org/cssom-view/#dom-element-getboundingclientrect
+   * @see https://drafts.csswg.org/cssom-view/#dom-element-scrolltop
    */
-  const probed = <Read>(
-    element: Element,
-    selector: string,
-    values: readonly { readonly property: string; readonly value: string }[],
-    read: () => Read,
-    unjudged: Read,
-  ): Read => {
-    const still = "transition:none!important";
-    const declarations = values.map(({ property, value }) => `${property}:${value}!important`);
-
-    pins.sheet?.insertRule(`@layer{${selector}{${declarations.join(";")}}}`, 0);
-
-    const result = tweenedOut(element) ? unjudged : read();
-
-    pins.sheet?.deleteRule(0);
-    pins.sheet?.insertRule(`@layer{${selector}{${still}}}`, 0);
-    tweenedOut(element);
-    pins.sheet?.deleteRule(0);
-
-    return result;
-  };
-
-  /**
-   * Tell whether an element's content box stands taller than what it holds: its element children's
-   * margin boxes, from its content box's top to the lowest bottom among them; none, where it holds
-   * none laid out. Only where it does, or where what it holds overflows it, can a height that
-   * outranks its pin be at work, a height an `auto` would not give; either is tried by its effect
-   * (`sizedByPin`), so this tells only where to look, and costs a read of boxes laid out already.
-   *
-   * @param element The element.
-   * @returns Whether it does.
-   * @constraint Looked at only where the content overflowed the element, a height that outranks
-   *   the pin above the content's never was: a body's style attribute or a shadow root's `:host`
-   *   at `height: 5000px !important` beside 300 px of content posted 5016 with no failure (RED
-   *   i10r's K10 and K11).
-   */
-  const taller = (element: Element): boolean => {
-    const box = element.getBoundingClientRect();
-    const style = getComputedStyle(element);
-    const edges = ["border-top-width", "padding-top", "padding-bottom", "border-bottom-width"].map(
-      (name) => Number(style.getPropertyValue(name).slice(0, -"px".length)),
-    );
-    const [borderTop = 0, paddingTop = 0, paddingBottom = 0, borderBottom = 0] = edges;
-    const top = box.top + borderTop + paddingTop;
-    const inner = box.height - borderTop - paddingTop - paddingBottom - borderBottom;
-    let lowest: number | undefined;
-
-    for (const child of element.children) {
-      const rect = child.getBoundingClientRect();
-      const margin = getComputedStyle(child).getPropertyValue("margin-bottom");
-
-      if (rect.height > 0 || rect.width > 0) {
-        lowest = Math.max(lowest ?? top, rect.bottom + Number(margin.slice(0, -"px".length)));
-      }
-    }
-
-    return lowest !== undefined && inner > lowest - top + 1;
-  };
-
-  /**
-   * Tell whether the pins' `height` for an element wins its cascade, by its effect: put a layer
-   * before the pins' own, in their sheet, that sets the element's height to a whole number of
-   * pixels 100 px or so above its height now, `!important`, read the element's height, and take the
-   * layer out again, all in one task, so no rendering sees it. An earlier layer's `!important`
-   * declaration outranks the pins' and is outranked by what outranks them, so where the pin wins,
-   * the element reads the moved height, and where any declaration outranks it, whatever its source
-   * or its text, the element reads as it did.
-   *
-   * @param element The element.
-   * @param selector The element's selector in the pins.
-   * @returns Whether the pin wins.
-   * @constraint No source text tells it: an attribute's `!important` reads past a trailing comment
-   *   or a CSS escape of the keyword (`height:200px !important/**\/`, `!\\69mportant`), and a shadow
-   *   root's `:host` rule or a replaced body has no attribute of the pins' element at all; read so,
-   *   each held 1216 px of content at 216 with no failure (RED i10's K4, K7, K3 and Q11).
-   * @constraint Chrome serializes a computed length to three decimals, so a height of 411.078125
-   *   reads `411.078px`: moved to that reading plus 100, the element read 511.0625 and was judged
-   *   outranked, 0.016 px off, past a layout unit, and every PCI whose content grows by a fraction
-   *   of a pixel failed by name (TR1, TA2, TC1 and TS1 in Chrome 158). A whole number of pixels is
-   *   a length every engine lays out and serializes exactly.
-   * @see https://drafts.csswg.org/cssom/#resolved-values
-   * @see https://drafts.csswg.org/css-cascade-5/#cascade-sort
-   */
-  const sizedByPin = (element: Element, selector: string): boolean => {
-    const heightOf = (): number => {
-      const length = getComputedStyle(element).getPropertyValue("height");
-
-      return Number(length.slice(0, -"px".length));
-    };
-    const before = heightOf();
-
-    const target = Math.round(before) + 100;
-
-    return probed(
-      element,
-      selector,
-      [{ property: "height", value: `${String(target)}px` }],
-      () => Math.abs(heightOf() - target) <= layoutUnit,
-      true,
-    );
-  };
-
-  /**
-   * Find, among pins whose computed value reads otherwise than the pin's text, those that do not
-   * hold, by their effect, as `sizedByPin` finds the height's: a layer before the pins' own sets
-   * each such property to another value (`others`), the element's computed values are read, and
-   * the layer is taken out again in the same task. Where the pin holds, the property's value
-   * moves; where a declaration outranks it, it reads as it did. Each verdict compares an engine's
-   * reading of a property with its own reading of the same property a moment before, so no
-   * spelling of a value, an engine's or the pin's, decides it.
-   *
-   * @param element The element.
-   * @param selector The element's selector in the pins.
-   * @param suspects The pins to try.
-   * @returns The pins a declaration outranks.
-   * @constraint Read against the pins' text, a pin whose value an engine spells otherwise would fail
-   *   every PCI in that engine: Chrome 158 already reads `min-height: auto` on the root and the
-   *   body as `0px`, and Safari 18.1 and Firefox 126 serialize computed values themselves (COLD
-   *   i10).
-   */
-  const unmoved = (
-    element: Element,
-    selector: string,
-    suspects: readonly Pin[],
-  ): readonly Pin[] => {
-    if (suspects.length === 0) {
-      return [];
-    }
-
-    const computed = getComputedStyle(element);
-    const before = suspects.map(({ property }) => computed.getPropertyValue(property));
-
-    return probed(
-      element,
-      selector,
-      suspects.map(({ other, property }) => ({ property, value: other })),
-      () =>
-        suspects.filter(({ property }, at) => computed.getPropertyValue(property) === before[at]),
-      [],
-    );
-  };
-
-  /**
-   * Find a pinned property that the root or the body does not take at its pin: an `!important`
-   * declaration in its own `style` attribute, which a host's frame page writes or a PCI's script
-   * sets (`setProperty(…, "important")`), sorts before every layer (CSS Cascade 5, §6.1), and a
-   * shadow root's `:host` rule before that, so either outranks the pins, and the root's border box
-   * is no longer the extent the document paints. Each pin's computed value is read, a shorthand's,
-   * a logical property's or an alias's declaration among the rest resolved by the engine itself,
-   * and where it reads otherwise than the pin's text, the pin is tried by its effect (`unmoved`):
-   * the reading against the text only chooses what to try, and where an outranking value reads as
-   * the pin's text, or as `0px` for its `auto`, it is the pin's value, which moves no box; the
-   * height last, by its effect (`sizedByPin`), where the element's content overflows it, the only
-   * place an outranked height hides any: an element as tall as its content or taller cuts nothing,
-   * whatever sizes it. The body is the document's body now.
-   *
-   * @returns Why no height the frame posts could be trusted, by its closed cause, naming the
-   *   element and the property, none where the pins hold.
-   * @constraint `height`'s resolved value is its used one, in pixels, so the pin's `auto` never
-   *   reads back, and only moving the pin tells whether it holds. A host's frame page with `height:
-   *   100% !important` in its root's style attribute held the frame at 150 px, its content clipped
-   *   (COLD's 3441 review, on main too). `min-height: auto` computes to `auto`, or reads as `0px` in
-   *   an engine that resolves it, as Chrome 158 does on the root and the body, either the pin's, so
-   *   a minimum that reads `0px` at the boot, as `100vh` does in a frame not yet laid out, changes
-   *   no layout there, and is found at the first observation that it does, before any height is
-   *   posted; an empty value is a property the engine does not compute, none of the floor's
-   *   engines.
-   * @see https://drafts.csswg.org/cssom/#resolved-values
-   * @see https://drafts.csswg.org/css-cascade-5/#cascade-sort
-   * @see https://drafts.csswg.org/css-scoping-1/#shadow-cascading
-   */
-  const unpinned = (laidOut: boolean): UnpinnedFailure | undefined => {
-    for (const { element, name, pins: held, selector } of pinned()) {
-      const computed = getComputedStyle(element);
-      const suspects = held.filter(({ property, value }) => {
-        const now = computed.getPropertyValue(property);
-
-        return (
-          property !== "height" &&
-          now !== "" &&
-          now !== value &&
-          !(value === "auto" && now === "0px")
-        );
-      });
-      const won =
-        unmoved(element, selector, suspects)[0] ??
-        held.find(
-          ({ property }) =>
-            property === "height" &&
-            (element.scrollHeight > element.clientHeight || (laidOut && taller(element))) &&
-            !sizedByPin(element, selector),
-        );
-
-      if (won !== undefined) {
-        return { cause: "unpinned", element: name, property: won.property };
-      }
-    }
-
-    return undefined;
-  };
+  const extent = (): number =>
+    Math.max(
+      document.body.getBoundingClientRect().bottom +
+        Number.parseFloat(`0${getComputedStyle(document.body).getPropertyValue("margin-bottom")}`),
+      wrapper.getBoundingClientRect().bottom,
+    ) +
+    document.documentElement.scrollTop +
+    document.body.scrollTop;
 
   const definitions = new Map<string, AmdDefinition>();
   const exported = new Map<string, unknown>();
@@ -1088,11 +1003,6 @@ export const bootFrame = (own: string): void => {
   let responseIdentifier = "";
   let relayed: string | undefined;
   let completed = false;
-  /**
-   * Why the frame stopped posting heights, a pinned property an `!important` style attribute holds
-   * (`unpinned`), none while the pins hold.
-   */
-  let unpinnedBy: UnpinnedFailure | undefined;
 
   /**
    * Report whether a value is an object, so its keys can be read.
@@ -1834,7 +1744,7 @@ export const bootFrame = (own: string): void => {
     document.documentElement.lang = message.lang;
     document.documentElement.dir = message.dir;
     document.title = message.title;
-    document.body.append(made);
+    wrapper.append(made);
     made.addEventListener("qti-interaction-changed", onChanged);
     void answer(message.routes, message.entry);
   };
@@ -1961,19 +1871,61 @@ export const bootFrame = (own: string): void => {
     }
   };
 
-  window.addEventListener("error", onError, { capture: true });
-  window.addEventListener("unhandledrejection", (event: PromiseRejectionEvent) => {
+  /**
+   * Fail the PCI for a promise rejected with no handler.
+   *
+   * @param event The `unhandledrejection` event.
+   */
+  const onRejection = (event: PromiseRejectionEvent): void => {
     strayed(rejectedOf(event.reason));
-  });
-  window.addEventListener("pagehide", (event: PageTransitionEvent) => {
+  };
+
+  /**
+   * Complete the PCI as the frame's page goes for good, none where it goes into the back/forward
+   * cache.
+   *
+   * @param event The `pagehide` event.
+   */
+  const onPageHide = (event: PageTransitionEvent): void => {
     if (!event.persisted) {
       complete();
     }
-  });
+  };
 
-  for (const name of inputEvents) {
-    document.addEventListener(name, onInput, { capture: true });
-  }
+  /**
+   * The calls that add the boot's listeners to the window and the document (`listen`).
+   */
+  const listenings: (() => void)[] = [];
+
+  /**
+   * Add listeners to the window or the document, and keep the call, to make again where a PCI's
+   * script replaces the root (`mutations`).
+   *
+   * @param add The call, which adds each listener as a function of the boot's own, never one it
+   *   makes: a listener added again with its type, callback and capture is the one already there,
+   *   so the call made again where the document still has them adds none.
+   * @constraint Made again where the root is replaced: `document.open()` erases every listener of
+   *   the document's, of each node's in it and of its window's, and a PCI's script that wrote its
+   *   document anew so left the frame deaf to the island, the echo of a post made before it never
+   *   heard, so no post after it (the adversarial review's `docWriteNow` and `docWriteLater`: the
+   *   frame stood at 16 or 35 px for 644 of content in 15 of 32 runs).
+   * @see https://html.spec.whatwg.org/multipage/dynamic-markup-insertion.html#document-open-steps
+   * @see https://dom.spec.whatwg.org/#add-an-event-listener
+   */
+  const listen = (add: () => void): void => {
+    add();
+    listenings.push(add);
+  };
+
+  listen(() => {
+    window.addEventListener("error", onError, { capture: true });
+    window.addEventListener("unhandledrejection", onRejection);
+    window.addEventListener("pagehide", onPageHide);
+
+    for (const name of inputEvents) {
+      document.addEventListener(name, onInput, { capture: true });
+    }
+  });
 
   /**
    * Measure the frame's resolution, its zoom times its device's pixel ratio, by halving the range
@@ -2042,29 +1994,35 @@ export const bootFrame = (own: string): void => {
   /**
    * The height the frame last posted, none before its first; whether the viewport stood at that
    * height when the frame last looked, at its last observation or in a timer after its last
-   * `resize`; the root's inline size at the last observation; and the echoes since the last post
+   * `resize`; the body's inline size at the last observation; and the echoes since the last post
    * that was no echo's (`Followed`).
    */
   const height: Followed = {
     anchor: { at: measured(), content: 0 },
     atPosted: false,
+    band: undefined,
     block: 0,
     crossed: false,
     deferred: undefined,
     dropped: undefined,
     early: false,
     endured: false,
+    episode: 0,
     fit: undefined,
     from: undefined,
     inline: undefined,
+    judging: false,
+    line: undefined,
     looked: undefined,
     looking: false,
     moved: false,
     mutated: false,
     posted: undefined,
+    posts: 0,
     ratio: 1,
     read: new Map(),
     rechained: false,
+    refusal: undefined,
     reread: undefined,
     scale: undefined,
     seen: new Map(),
@@ -2100,12 +2058,104 @@ export const bootFrame = (own: string): void => {
   };
 
   /**
-   * Post a height, and note it as the last posted, its settling to come and no signal or change
-   * since: a height less than the step from the last post (`step`) is no post the island's pixels
-   * can be sure to show, so a rise is posted as the step, which the content fits, and a fall as
-   * the last post again, whose frame the content still fits; and no post is above the content last
-   * observed plus the viewport as measured now. Every post of the frame's is made here, so no
-   * branch posts above that bound.
+   * How many posts an episode holds at most (`Followed`'s `episode`): the posts the frame makes
+   * from one post it makes at rest, its last post's echo judged and no judgment under way, to the
+   * next. Such a post answers something no post of the frame's made: a change of the content at a
+   * standing viewport (`fixedAt`), a host's own move (`answered`), a content event (`signal`), the
+   * content's rest after a band (`rested`), a move no observation reported (`moveChecked`), or the
+   * boot's first observation. A change of the frame's width, its resolution or the island's ratio
+   * begins an episode too, even while a post is on its way, since the line and the step it brings
+   * are new (`rescaled`). Every other post is made in the judgment of an echo (`judged`,
+   * `rejudged`), or while a post is on its way, and belongs to the episode under way. A chain fits
+   * at most two lines through its echoes, the second only once the first's follow found the
+   * content off it (`matched`, `rechained`); each line takes at most three posts, an estimate, a
+   * probe or a venture, then a refit or a return, then the content's own height; its first post
+   * and that post's echo come before them; and where the judgment of its last echo finds the post
+   * off the content, two posts follow it (`pursued`): 2 + 3 + 3 + 2. A post past the bound is
+   * refused, and the frame waits for the content's rest, which grants one episode more, judged from
+   * the content at rest (`stilled`); a refusal in that episode is final.
+   *
+   * Ten is that sum, no count a page was fitted to. Content on one line ends within three posts,
+   * its first, its echo's and the line's fixed point, as a contracting PCI does in every seed page
+   * (held by a test in Chrome); only content that changes within its chain takes more. The tests
+   * hold ten from both sides. Content that answers every height the frame takes is refused an
+   * eleventh post and, once the content rests, a twenty-first, twenty heights in all. A block grown
+   * a pixel a frame beside a heading over `100vh` takes each of its 116 posts within a pixel of its
+   * stop, where a bound of nine lets them fall 13 px below it and one of seven 16 px; content grown
+   * by mutations at an estimate's echo and at its refit's takes all ten, the tenth its own height,
+   * 1632, which a bound of nine posts only in the episode the content's rest grants. That grant
+   * makes up an episode cut short wherever the content comes to rest with the viewport at the post:
+   * under a bound of four each of the 972 cases of content grown twice in its chain fits (held by a
+   * test), but `50vh` over 300 px with steps from viewports of 500, 900 and 1000, under a host that
+   * sets the frame a pixel past each post, stands at 652 for 702.
+   *
+   * The rule the frame's posts keep, and why it holds:
+   *
+   * - Termination: between two changes from outside, the frame posts at most twice this many times.
+   *   Every post is made in `postPixels`, which counts the episode's posts and refuses one past the
+   *   bound. An episode begins only at a post made at rest, or at a change of width or scale, each
+   *   of which answers a change from outside wherever every answer the content gives to the frame's
+   *   own move lands before that move's echo is judged: a page's `resize` listener, its
+   *   `ResizeObserver`, a timer it sets at the move and an animation frame's write all land in the
+   *   renderings the island waits through before it settles a post, and the two the frame looks
+   *   through after (`look`), so each is part of the echo it answers, never a change after it. The
+   *   content's rest after a refusal grants one episode more (`stilled`), and a refusal in that
+   *   episode is final until a post made at rest, a change of width or scale, or a change seen
+   *   while a post was on its way with the viewport still where it stood, which answers no move of
+   *   the frame's (`waited`). Content that answers every height the frame takes, a feedback no line
+   *   ends, stands where that final refusal leaves it, short of the content by the last answer.
+   * - Liveness: where a judgment posts nothing and the viewport stands within a step of the post, the
+   *   frame posts again while the content stands a step or more past the post, or a step or more
+   *   below it, unless the content's own extents show that no height fits it (`pursued`); and where
+   *   the bound refuses a post, the content's rest judges the post again, so content that has come
+   *   to rest is followed in the episode that rest grants (`stilled`). A change of the content's
+   *   own that lands after a post has moved the viewport and before that post's echo is judged is
+   *   taken as the move's answer; content that changes so through both episodes stands where the
+   *   final refusal leaves it.
+   * - Feedback is read from observed extents alone: two echoes at two viewports give the content's
+   *   slope in the viewport's height (`slopeOf`); a slope of 1 or more is content no height fits
+   *   only once a probe a quantum below the stop has gone back to the stop, noting the stop and its
+   *   content as the line, and a later echo lies on that line (`probedAt`, `pursued`), since a
+   *   slope read through a change of its own is no line; a slope of −1 or less is a query that
+   *   flips at the post, unless a change the frame marked came between its echoes (`fitted`); and
+   *   content below the frame whose slope is below 0, or that grows at least as fast as the
+   *   viewport, is cut off or followed down by any lower post.
+   *
+   * @constraint What is left: an answer that lands after the echo is judged, a `resize`
+   *   listener's write debounced past the island's settle and the frame's looks, or an animation
+   *   on a viewport length that ends later, is a change from outside to this rule, so content that
+   *   answers so begins an episode at each of its answers; and a scroll bar that comes and goes
+   *   with the frame's own height changes the body's width, which this rule takes as a change from
+   *   outside too. In 16 runs each, at zooms of 0.5, 1, 1.35 and 2 on device ratios of 1 and 1.25,
+   *   in the island's page and a host's own (the adversarial review's pages, Chrome 158): a block a
+   *   `resize` listener sets to the viewport plus 50 px, at most 1500 px, 600 ms after the last
+   *   move fits in 1 of 32 runs of two such pages, since its answers read a slope of 1 and the frame
+   *   stops at content no height fits, unable to tell a cap the viewport has not reached from none;
+   *   80 px added in an animation frame at each of the first 12 moves fits in 13 of 16, its answers
+   *   landing in the echoes they answer; 60 px added 30 ms after each of the first 20 fits in 1 of
+   *   16, since a probe of a pixel or two reads a slope of 60 and its return spends a post too, and
+   *   12 of the other 15 end near 413 for 884 to 1545; and a block at 0.97 times the viewport, in
+   *   media queries 30 px apart, fits in 10 of 16.
+   * @constraint Ended by a count of follows that each change a mutation marked renewed, a chain
+   *   beside a `resize` listener that sets a block to 1.5 times the viewport, or to the viewport
+   *   plus 50 px in an animation frame, took the listener's write at each post for such a change
+   *   and followed the content again, 5 to 46 posts in 32 runs, up to 3039 px for 4604 (the
+   *   adversarial review's `owedVhTimes15` and `owedVhPlus50Raf`, Chrome 158). Under this bound,
+   *   in 256 runs at zooms of 0.5, 1, 1.35 and 2 on device ratios of 1 and 1.25, its first post,
+   *   its echo's, a probe and the return end 244, and the other 12, each at a zoom of 1 on a ratio
+   *   of 1.25, take 5 to 14 posts, the block at the viewport plus 50 px up to 446 px for 541 and
+   *   the block at 1.5 times the viewport up to 9736 px for 14649.
+   */
+  const episodePosts = 10;
+
+  /**
+   * Post a height, and note it as the last posted, its settling to come and no signal, change or
+   * band since (`Band`): a height less than the step from the last post (`step`) is no post the
+   * island's pixels can be sure to show, so a rise is posted as the step, which the content fits,
+   * and a fall as the last post again, whose frame the content still fits; and no post is above the
+   * content last observed plus the viewport as measured now. Every post of the frame's is made
+   * here, so no branch posts above that bound, and none past an episode's (`episodePosts`): a post
+   * made at rest begins an episode, and a post past its bound is refused, which stops the fit.
    *
    * @param pixels The height, in CSS pixels.
    * @constraint A bound taken only where an estimate was posted let other posts past it: a host
@@ -2114,6 +2164,27 @@ export const bootFrame = (own: string): void => {
    */
   const postPixels = (pixels: number): void => {
     const { block, posted } = height;
+
+    if (!height.judging && (posted === undefined || height.atPosted)) {
+      height.episode = 0;
+      height.refusal = undefined;
+    }
+
+    if (height.episode >= episodePosts) {
+      height.fit = { stage: "stopped" };
+
+      if (height.refusal === undefined) {
+        height.refusal = "waiting";
+        stilled();
+      } else if (height.refusal === "granted") {
+        height.refusal = "final";
+      }
+
+      return;
+    }
+
+    height.episode += 1;
+
     const least = step();
     const sure =
       posted === undefined || Math.abs(pixels - posted) >= least
@@ -2122,6 +2193,8 @@ export const bootFrame = (own: string): void => {
     const clamped = Math.min(sure, Math.ceil(block + measured()));
 
     height.posted = clamped;
+    height.posts += 1;
+    height.band = undefined;
     height.signalled = false;
     height.crossed = false;
     height.atPosted = false;
@@ -2141,7 +2214,7 @@ export const bootFrame = (own: string): void => {
 
   /**
    * The CSS transitions running in the document that can move a box, their property not one that
-   * only paints (`paintOnly`): their frames change the root's box each frame, and one on a
+   * only paints (`paintOnly`): their frames change the body's box each frame, and one on a
    * viewport length restarts at each post, since a post moves the viewport. An animation that is
    * no transition is not among them: an infinite one would never end to be judged at.
    *
@@ -2158,16 +2231,19 @@ export const bootFrame = (own: string): void => {
       );
 
   /**
-   * Note whether a mutation of the document moved the content at the viewport the frame last read
-   * it at (`anchor`): the root's height as the last observation found it, or as the frame's own
-   * `resize` listener read it, which runs before any listener of the page's, so the content each
-   * viewport the host moves the frame to brings is read before any script answers the move. The
-   * root a step or more off that height there is a change the mutation made, which a host's move
-   * landing with it cannot hide (`fixedAt`). A mutation at any other viewport marks nothing: the
-   * frame has not read the content there. A mutation that moves no layout, a digit that ticks,
-   * marks nothing; nor does one made while a transition runs, which moves the content itself
-   * from what the frame read, and whose end is observed.
+   * Note whether a mutation of the document, or a content event (`eventMoved`), moved the content
+   * at the viewport the frame last read it at (`anchor`): the content's extent as the last
+   * observation found it, or as the frame's own `resize` listener read it, which runs before any
+   * listener of the page's, so the content each viewport the host moves the frame to brings is read
+   * before any script answers the move. The extent a step or more off there is a change the
+   * mutation made, which a host's move landing with it cannot hide (`fixedAt`). A mutation at any
+   * other viewport marks nothing: the frame has not read the content there. A mutation that moves
+   * no layout, a digit that ticks, marks nothing; nor does one made while a transition runs, which
+   * moves the content itself from what the frame read, and whose end is observed. A change it
+   * marks begins a move's check (`moveChecked`), and tells a host's move that lands with it from
+   * the host's alone (`fixedAt`); it decides no echo.
    *
+   * @returns Whether this mutation or event moved the content so.
    * @constraint Marked at every mutation, a resize listener writing an attribute beside RED's
    *   staircase under a host tweening in steps took each pause's move for a change, and the
    *   staircase settled at 616 for 814 in 3 runs of 3, a ticking digit at 634 for 832 in 2 of 3,
@@ -2183,13 +2259,16 @@ export const bootFrame = (own: string): void => {
    *   frame, in 11 runs of 11, and in about half under the 250 ms ticker (RED i10r8's B14, X1 and
    *   X2; I6 fits them).
    */
-  const markedChange = (): void => {
+  const markedChange = (): boolean => {
     const { anchor } = height;
-
-    height.mutated ||=
+    const moved =
       transitions().length === 0 &&
       measured() === anchor.at &&
-      Math.abs(document.documentElement.getBoundingClientRect().height - anchor.content) >= step();
+      Math.abs(extent() - anchor.content) >= step();
+
+    height.mutated ||= moved;
+
+    return moved;
   };
 
   /**
@@ -2232,6 +2311,20 @@ export const bootFrame = (own: string): void => {
   };
 
   /**
+   * Take a content event that can bring content of its own, a picture's or a medium's load or
+   * failure, an animation's end or a font face loaded, as a signal (`signal`); and check, in a task
+   * after its rendering, for a move of the content that no observation reports (`eventMoved`); and
+   * count it, so the rest a refused post waits for comes a rendering after it at the soonest
+   * (`stilled`). A transition's end brings none: the frame waits for the transitions running before
+   * it judges a box (`transitions`), so its end is a motion's rest, no change between two echoes.
+   */
+  const brought = (): void => {
+    moves.events += 1;
+    signal();
+    eventMoved();
+  };
+
+  /**
    * The document's font faces the frame has taken a signal from, each once.
    */
   const watchedFaces = new WeakSet<FontFace>();
@@ -2243,18 +2336,18 @@ export const bootFrame = (own: string): void => {
    */
   const loadOf = async (face: FontFace): Promise<void> => {
     await Promise.allSettled([face.loaded]);
-    signal();
+    brought();
   };
 
   /**
    * Take each font face of the document's as a content event at its load, once: its `loaded`
    * promise settling, loaded or failed, signals (`signal`); a face loaded before the frame saw it
    * signals at once, which costs at most the post of a drop the frame holds. Looked for at each
-   * observation of the root's box, the first at the boot: a face that joins and loads between two
-   * observations joined with a mutation of the document, which marks the next drop held (`held`)
-   * unless a post comes between.
+   * observation of the body's box, the first at the boot: a face that joins and loads between
+   * two observations joined with a mutation of the document, which marks the next drop held
+   * (`held`) unless a post comes between.
    *
-   * @constraint A face's swap is a reflow the root's `ResizeObserver` observes, but it can land in
+   * @constraint A face's swap is a reflow the body's `ResizeObserver` observes, but it can land in
    *   the very rendering the frame takes as a post's echo, which is dropped like a picture's, and
    *   only a content signal posts a dropped echo (`signal`). Safari fires no `FontFaceSet` event,
    *   neither `loading` nor `loadingdone`, before 26.2 (WebKit bug 304091; compat data marks them
@@ -2324,7 +2417,8 @@ export const bootFrame = (own: string): void => {
   };
 
   /**
-   * Post a height that starts a chain of echoes: no fit yet, no drop, no signal spent.
+   * Post a height that starts a chain of echoes: no fit yet, no drop, no signal spent, no line a
+   * probe found (`probedAt`).
    *
    * @param pixels The height, in CSS pixels.
    * @param off Whether the chain starts because a post's echo was off the kept slope; such a
@@ -2334,6 +2428,7 @@ export const bootFrame = (own: string): void => {
   const chained = (pixels: number, off: boolean): void => {
     height.dropped = undefined;
     height.fit = undefined;
+    height.line = undefined;
     height.rechained = off;
     height.spent = false;
     postPixels(pixels);
@@ -2346,7 +2441,13 @@ export const bootFrame = (own: string): void => {
    * and 0, whose line meets the viewport's once, unless a change came while the post was on its
    * way; where the slope is 1 or more and the content still overflows, probe one step below the
    * stop (`probedAt`), since two echoes far apart are no line where a step of the content lies
-   * between them; or drop the echo, kept for a signal.
+   * between them; or drop the echo, kept for a signal, unless its content stands at its post. A
+   * slope read through a change of the document's between the two echoes is fitted all the same:
+   * where it is 1 or more the probe's echo and the stop's give the content's own line; where it is
+   * −1 or less and the change moved the content while the post was on its way (`markedChange`), no
+   * flip's, the frame keeps no such slope, which no later echo would check, and starts a chain from
+   * the content there, as a probe's echo off its line does (`probedAt`); and otherwise the
+   * estimate's echo checks it (`checked`).
    *
    * @param first The first echo.
    * @param sample This echo.
@@ -2362,6 +2463,22 @@ export const bootFrame = (own: string): void => {
    *   632 for good, content no height fits as it read it (RED's F19 under rafjitter, Chrome 158: 5
    *   runs of 28 on I10L, 2 of 25 on I10R; I6 fits it). A probe one step below the stop reads the
    *   content's growth there, half the viewport's, and the chain goes on to 952.
+   * @constraint Dropped, an echo at its post was posted again at the next signal, which content
+   *   toggling there through more looks than the frame waits (`look`) gave, and the toggle's rest
+   *   landed in that post's echo, judged at the same viewport, a stop: the frame stood at 752 for
+   *   144 (`heldAt`).
+   * @constraint Two echoes with a change of the document's between them that moved the content
+   *   (`markedChange`) are no line: a block grown from 300 to 470 px at the frame's first `resize`
+   *   and to 800 a few renderings on, the second growth landing while the frame looked at the
+   *   chain's second post, read a slope of 1.94 (the adversarial review's `bandK3Dr`, Chrome 158).
+   *   Its probe's echo reads the content off that line, so the frame keeps no such slope and
+   *   starts a chain from the content there (`probedAt`).
+   * @constraint Dropped as a flip's, a slope of −1 or less read through a block appended while a
+   *   post down was on its way left the content's echo to a check that ends at such a slope
+   *   (`pursued`): six blocks of 37 to 89 px appended 90 ms apart beside a `50vh` block read
+   *   (809, 800.5) and (801, 836.5) as a slope of −4.5 and stood at 837 for 847 for good, or at
+   *   840 for 848, in 3 runs of 204 (Chrome 158). Chained from the content, they fit in 160 runs of
+   *   160 (held by a test).
    */
   const fitted = (first: Echoed, sample: Echoed): void => {
     if (Math.abs(sample.at - first.at) <= 2 * layoutUnit * resolved()) {
@@ -2402,6 +2519,17 @@ export const bootFrame = (own: string): void => {
     if (slope >= 1 && sample.content > sample.at + layoutUnit) {
       height.fit = { chain: true, reach: step(), sample, slope, stage: "probed" };
       postPixels(sample.viewport - step());
+
+      return;
+    }
+
+    if (Math.ceil(sample.content) === sample.viewport) {
+      return;
+    }
+
+    if (slope <= -1 && height.mutated) {
+      height.slope = undefined;
+      chained(Math.ceil(sample.content), false);
 
       return;
     }
@@ -2624,7 +2752,10 @@ export const bootFrame = (own: string): void => {
    *
    * A chain's probe (`fitted`) that a signal spoiled, its content off the chain's line by a step
    * or more, goes back to its stop and judges the line through the probe and the stop afresh
-   * (`fitted`), where one that stays on the line goes back to the stop and stops there.
+   * (`fitted`), where one that stays on the line goes back to the stop and stops there. A probe
+   * that goes back to its stop notes the stop and its content as the line its later echoes are
+   * checked against (`Followed`'s `line`), whether its echo read that line or a change spoiled it:
+   * an echo that lies on it confirms that no height fits the content (`pursued`).
    *
    * @param fit The probe.
    * @param sample This echo.
@@ -2693,6 +2824,7 @@ export const bootFrame = (own: string): void => {
       const kept = line ? Math.max(grown / moved, 1) : fit.slope;
 
       height.slope = kept;
+      height.line = { at: fit.sample.at, content: fit.sample.content };
       height.fit = { sample: fit.sample, slope: kept, stage: "returned" };
       postPixels(fit.sample.viewport);
 
@@ -2705,9 +2837,9 @@ export const bootFrame = (own: string): void => {
 
   /**
    * At the echo of the stop a probe went back to, check the content against the line kept through
-   * the stop: where it lies on it, stop; where it does not, the content changed while the probe was
-   * on its way or since, and that change, seen only now, is followed as a change at a fixed
-   * viewport is (`changed`).
+   * the stop: where it lies on it, stop, the line the probe noted (`probedAt`) confirmed
+   * (`pursued`); where it does not, the content changed while the probe was on its way or since,
+   * and that change, seen only now, is followed as a change at a fixed viewport is (`changed`).
    *
    * @param fit The stop gone back to, its sample and the kept slope.
    * @param sample This echo.
@@ -2731,18 +2863,94 @@ export const bootFrame = (own: string): void => {
   };
 
   /**
+   * Take an echo the looks that took it found still changing where the chain has no line yet, its
+   * first echo or its second (`echoOf`), or the echo of the most they found, posted for it: stop
+   * where the content, at rest or still changing, stands within a step below the post (`step`),
+   * the frame holding content still changing there (`banded`); otherwise post the most again where
+   * it still changes, or the content's own height where it rests, an echo sampled as a chain's
+   * first is (`echoOf`). The most is no sample of a line: content that never rested there gives a
+   * line through it no slope it keeps. Two mosts in a row, the content changing at both, tell one
+   * thing all the same: where the second grew at least as fast as the viewport from the first and
+   * still overflows, no height fits it, as a chain's second echo of slope 1 or more tells
+   * (`fitted`), so the frame posts nothing, keeps that slope and holds the content at the most
+   * (`banded`); its rest, below that or at it, is a change at a fixed viewport (`rested`), followed
+   * by the slope (`changed`), and the looks at that change's echo take it only once the content
+   * rests (`look`).
+   *
+   * @param sample This echo.
+   * @param pixels This echo's content, rounded up: where the looks that took it found the content
+   *   still changing, the most they found.
+   * @param last The echo whose most the frame last posted, none where its last post was no most.
+   * @param restless Whether the looks did (`look`).
+   * @constraint Taken as a chain's first echo, the most of content toggling between 144 and 752 px
+   *   was the first sample of a line, and the toggle's rest at 144 was lost: judged after the
+   *   toggle came to rest, the line through the two read the step as a slope near −1 and dropped
+   *   the echo for a signal that did not come, or, with no observation after the post, took
+   *   nothing; judged while it still toggled, a slope of 0 dropped an echo at its post, whose post
+   *   again at a later signal let the rest land in an echo judged at the same viewport, a stop. The
+   *   frame stood at 752 for 144 for good (the adversarial review's `rafToggleEndSmall`, 8 runs of
+   *   8, and `cssAnimHeight`, 5 of 8, Chrome 158).
+   * @constraint Taken as a chain's second echo, the most of content toggling between 144 and 744 px
+   *   every frame, whose toggle began before the chain's second post settled, read with the first a
+   *   slope of 4.35, and the frame probed and went back to its stop, 154 for 745 (the adversarial
+   *   review's `rafToggleEndBig` at a zoom of 1.35, 8 runs of 10, Chrome 158).
+   * @constraint Posted again at each echo, the most of two full-height panels beside 600 px shown
+   *   and hidden every frame from their first rendering for 2 s doubled at each post, to 23,296 px,
+   *   where a frame that follows every settled height stood at 1851 at most (Chrome 158).
+   */
+  const heldAt = (
+    sample: Echoed,
+    pixels: number,
+    last: Echoed | undefined,
+    restless: boolean,
+  ): void => {
+    const { viewport } = sample;
+
+    if (pixels <= viewport && viewport - pixels < step()) {
+      height.fit = { stage: "stopped" };
+
+      return;
+    }
+
+    const slope =
+      restless && last !== undefined && Math.abs(sample.at - last.at) > 2 * layoutUnit * resolved()
+        ? slopeOf(last, sample)
+        : 0;
+
+    if (slope >= 1 && sample.content > sample.at + layoutUnit) {
+      height.slope = slope;
+      height.fit = { stage: "stopped" };
+
+      return;
+    }
+
+    height.fit = restless ? { sample, stage: "held" } : { sample, stage: "sampled" };
+    postPixels(pixels);
+  };
+
+  /**
    * Take an echo that checks a post: an estimate's or a refit's (`checked`), a followed change's
-   * (`matched`), a probe's (`probedAt`), or the stop's a probe went back to (`returnedAt`).
+   * (`matched`), a probe's (`probedAt`), the stop's a probe went back to (`returnedAt`), or the
+   * most of content that kept changing (`heldAt`).
    *
    * @param fit The fit, a post to check.
    * @param sample This echo.
    * @param pixels This echo's content, rounded up.
+   * @param restless Whether the looks that took this echo found the content still changing, its
+   *   content the most they found (`look`).
    */
   const verified = (
     fit: Exclude<Fit, { readonly stage: "sampled" | "stopped" }>,
     sample: Echoed,
     pixels: number,
+    restless: boolean,
   ): void => {
+    if (fit.stage === "held") {
+      heldAt(sample, pixels, fit.sample, restless);
+
+      return;
+    }
+
     if (fit.stage === "followed") {
       matched(fit, sample);
 
@@ -2798,33 +3006,49 @@ export const bootFrame = (own: string): void => {
   /**
    * Note an observation made while a post is on its way, to be judged at that post's echo; and,
    * where the viewport still stands where it stood, that a change came before the post landed,
-   * which leaves a probe's two samples no line (`probedAt`). The post's own echo may be observed
-   * before its acknowledgment comes, its viewport moved.
+   * which leaves a probe's two samples no line (`probedAt`), and which, once a rest has granted an
+   * episode (`stilled`), is a change from outside: the post had moved nothing yet, so the change
+   * answers no move of the frame's, and a later refusal waits for the content's rest again. The
+   * post's own echo may be observed before its acknowledgment comes, its viewport moved.
    */
   const waited = (): void => {
+    const crossed = stands(height.stood);
+
     height.unseen = true;
-    height.crossed ||= stands(height.stood);
+    height.crossed ||= crossed;
+
+    if (crossed && height.refusal !== "waiting") {
+      height.refusal = undefined;
+    }
   };
 
   /**
    * Take the observation that is the last post's echo: the first echo of a chain is posted once
-   * more; one a signal's post spent is dropped; the second echo fits the chain's line
-   * (`fitted`); a post to check is checked (`verified`); and once stopped, an echo past its post
-   * whose content still overflows the viewport it stands in is a change, followed along the kept
-   * slope (`changed`), since no height at or below it fits; any other
-   * drop, an echo that may still fit, is kept for the next signal, or posted at once where one came
-   * (`held`).
+   * more, and the second fits the chain's line (`fitted`), unless the looks that took it found its
+   * content still changing (`heldAt`); one a signal's post spent is dropped; a post to check is
+   * checked (`verified`); and once stopped, an echo past its post whose content still overflows
+   * the viewport it stands in is a change, followed along the kept slope (`changed`), since no
+   * height at or below it fits; any other drop, an echo that may still fit, is kept for the next
+   * signal, or posted at once where one came (`held`).
    *
    * @param sample This echo.
    * @param pixels The content, rounded up.
+   * @param restless Whether the looks that took this echo found the content still changing, its
+   *   content the most they found (`look`).
    * @constraint Held for a signal as an echo that may still fit, the staircase's third step landing
    *   in an echo observed 9 px past its post was posted at the content's own height, 1044, and that
    *   post's echo, past it again with 1070.5 of content, waited on a signal its post had spent: the
    *   frame stood 17 to 25 px short for good under a host 5 and 9 px past each post, 3 runs of 29,
    *   where current main fits (RED i10r8's M2 under `twovp`, Chrome 158).
    */
-  const echoOf = (sample: Echoed, pixels: number): void => {
+  const echoOf = (sample: Echoed, pixels: number, restless: boolean): void => {
     const { fit } = height;
+
+    if (fit === undefined && restless) {
+      heldAt(sample, pixels, undefined, restless);
+
+      return;
+    }
 
     if (fit === undefined) {
       height.fit = { sample, stage: "sampled" };
@@ -2835,6 +3059,12 @@ export const bootFrame = (own: string): void => {
 
     height.dropped = undefined;
 
+    if (fit.stage === "sampled" && restless) {
+      heldAt(sample, pixels, undefined, restless);
+
+      return;
+    }
+
     if (fit.stage === "sampled") {
       fitted(fit.sample, sample);
 
@@ -2842,7 +3072,7 @@ export const bootFrame = (own: string): void => {
     }
 
     if (fit.stage !== "stopped") {
-      verified(fit, sample, pixels);
+      verified(fit, sample, pixels, restless);
 
       return;
     }
@@ -2866,22 +3096,145 @@ export const bootFrame = (own: string): void => {
   };
 
   /**
+   * Tell whether the content at a viewport lies on the line a probe noted through the stop it went
+   * back to (`probedAt`), along the kept slope, to within a step: that line confirms that no height
+   * fits content of a slope of 1 or more that overflows (`pursued`, `rested`).
+   *
+   * @param at The viewport's height, as measured.
+   * @param content The content's extent there.
+   * @returns Whether it does; not where no line or no slope is kept.
+   */
+  const onLine = (at: number, content: number): boolean => {
+    const { line, slope } = height;
+
+    return (
+      line !== undefined &&
+      slope !== undefined &&
+      Math.abs(content - line.content - slope * (at - line.at)) < step()
+    );
+  };
+
+  /**
+   * End a chain only where its last post fits the content, or where no height does: once the
+   * judgment of an echo at the post, the viewport within a step of it, posts nothing (`judged`,
+   * `rejudged`), content a step or more past the post that overflows the viewport, or a step or
+   * more below both, is followed as a change at a fixed viewport is (`changed`), or starts a chain
+   * where no slope is kept. No height fits content of a slope of 1 or more that overflows
+   * (`fitted`) once a probe below the stop has gone back to the stop, noting the line through it,
+   * and this echo lies on that line (`probedAt`); a slope of 1 or more read otherwise, through two
+   * echoes a change may have come between, is no line yet, so the post is followed as a change at
+   * a fixed viewport of that slope is, by a probe below the stop whose return notes the content's
+   * line. Nor does one fit content of a slope of −1 or less, a query that flips at the posted
+   * height; and content below the frame whose slope is below 0, or 1 or more, is cut off or
+   * followed down by any lower post: those end where they are. An echo judged with the viewport a
+   * step or more off the post is judged again at its rest there (`rejudged`), and content the looks
+   * found still changing is held where its judgment left it (`banded`).
+   *
+   * This keeps the frame live: while its post is off the content, a judgment that posts nothing
+   * posts here, unless the content's own extents show that no height fits it. Each such post
+   * belongs to the episode under way, whose bound ends it (`episodePosts`); once the content rests
+   * after a refusal, one episode more judges the post again (`stilled`).
+   *
+   * @param sample The echo judged.
+   * @param restless Whether the looks that took it found the content still changing (`look`).
+   * @constraint Ended wherever a judgment posted nothing, a chain whose last echo took a change
+   *   stood short of the content for good: `95vh` over 300 px with a late step at 25,169 for
+   *   25,188, a picture laid out in a refit's echo at 852 for 902, and content grown while its
+   *   first echo's post was on its way, the element unmoved, at 300 for 340. The rule does not ask
+   *   why the judgment stopped: every echo a chain ends at is checked against its post.
+   * @constraint Taken for content no height fits, a slope of 2.44 read through an estimate's echo
+   *   that 330 px of growth came in left `50vh` over 316 px at 1302 for 1467, in 27 of 972 cases of
+   *   content grown twice in its chain, by a mutation or a picture's layout, at each round and
+   *   moment of its echoes; the probe's echo reads a slope of 0.5, and the chain reaches 1632.
+   * @constraint Probed again wherever no probe's echo had read the line, two full-height panels
+   *   and a heading over `100vh` whose probes a host's tween, a jittering host or a transition
+   *   spoiled posted four times more: a spoiled probe goes back to its stop and notes the line
+   *   there too, and an echo that lies on it confirms it.
+   * @constraint Confirmed only where the viewport came back to within a step of the stop, the
+   *   line beside a host that sets the frame to each post plus 13 px, or a tenth more, which keeps
+   *   the viewport off every stop, was probed again at each change: a heading over `100vh` and two
+   *   full-height panels took four posts a change where a probe and the stop end it (held by a
+   *   test).
+   */
+  const pursued = (sample: Echoed, restless: boolean): void => {
+    const { posted, slope } = height;
+    const least = step();
+
+    if (posted === undefined || restless || Math.abs(sample.at - posted) >= least) {
+      return;
+    }
+
+    const short = sample.content - sample.at >= least && sample.content - posted >= least;
+    const tall = sample.at - sample.content >= least && posted - sample.content >= least;
+
+    if (!short && !tall) {
+      return;
+    }
+
+    if (slope === undefined) {
+      chained(Math.ceil(sample.content), false);
+
+      return;
+    }
+
+    const confirmed = onLine(sample.at, sample.content);
+
+    if (slope <= -1 || (tall && slope < 0) || (slope >= 1 && (tall || confirmed))) {
+      return;
+    }
+
+    changed(slope, sample, posted, Math.ceil(sample.content));
+  };
+
+  /**
+   * Run an echo's judgment as one: every post the judgment makes belongs to the episode under way
+   * (`episodePosts`), and where it posts nothing, the post is checked against the content
+   * (`pursued`).
+   *
+   * @param sample The echo.
+   * @param judge The judgment, which returns whether the looks that took the echo found the
+   *   content still changing (`look`).
+   */
+  const judgment = (sample: Echoed, judge: () => boolean): void => {
+    const { judging: under, posts } = height;
+
+    height.judging = true;
+
+    try {
+      const restless = judge();
+
+      if (height.posts === posts) {
+        pursued(sample, restless);
+      }
+    } finally {
+      height.judging = under;
+    }
+  };
+
+  /**
    * Judge a post's echo, sampled where the viewport stands, and keep what the judgment starts
    * from, unless it posts, so the viewport's later rest at the post, where this one was a step or
    * more off it (`step`), a host's tween resting between its steps, a host holding the frame, or a
    * host's own resize that came before the island settled, can be judged as the echo
    * (`rejudged`). An echo within a step of the post keeps it too: the rest at the post is then the
    * same judgment over again, made once, and no rule tells the two apart (CLEAN i10r4's
-   * `r2-short-always`, which no case of either suite told from the rule it cut).
+   * `r2-short-always`, which no case of either suite told from the rule it cut). A judgment that
+   * posts nothing ends the chain only where the post fits the content, or where no height does
+   * (`pursued`). Each post the judgment makes belongs to the episode under way (`episodePosts`).
    *
    * @param sample The echo.
+   * @param restless Whether the looks that took it found the content still changing (`look`).
    * @param judge The judgment.
    */
-  const judged = (sample: Echoed, judge: () => void): void => {
+  const judged = (sample: Echoed, restless: boolean, judge: () => void): void => {
     const { dropped, fit, rechained, slope, spent } = height;
 
     height.short = { at: sample.at, deferred: false, dropped, fit, rechained, slope, spent };
-    judge();
+    judgment(sample, () => {
+      judge();
+
+      return restless;
+    });
   };
 
   /**
@@ -2936,7 +3289,11 @@ export const bootFrame = (own: string): void => {
     height.rechained = short.rechained;
     height.slope = short.slope;
     height.spent = short.spent;
-    echoOf(sample, pixels);
+    judgment(sample, () => {
+      echoOf(sample, pixels, false);
+
+      return false;
+    });
   };
 
   /**
@@ -3161,7 +3518,10 @@ export const bootFrame = (own: string): void => {
    * viewport, and starts a chain from the content there where it does not; otherwise a chain starts
    * from the content. The slope kept before the change is held until the probe's echo replaces it,
    * so a second change before that echo, as a zoom's own layout can bring, probes too, from the
-   * same stop, and posts nothing where that is the post already on its way.
+   * same stop, and posts nothing where that is the post already on its way. The line a probe found
+   * before the change (`probedAt`) is the old width's and the old scale's, and is forgotten; and
+   * the change begins an episode (`episodePosts`), even while a post is on its way, since the posts
+   * it brings answer the change, not that post, and ends any refusal (`stilled`).
    *
    * @param sample The content now, at the viewport it stands in.
    * @param slope The slope kept before the change, none where none was.
@@ -3178,6 +3538,9 @@ export const bootFrame = (own: string): void => {
     before: number,
     pixels: number,
   ): void => {
+    height.episode = 0;
+    height.refusal = undefined;
+
     const fixed =
       slope === undefined || Math.ceil(before) !== sample.viewport
         ? undefined
@@ -3195,6 +3558,7 @@ export const bootFrame = (own: string): void => {
     const target = fixed === undefined ? stop - step() : Math.ceil(fixed);
 
     height.dropped = undefined;
+    height.line = undefined;
     height.rechained = false;
     height.slope = slope;
     height.spent = false;
@@ -3215,19 +3579,24 @@ export const bootFrame = (own: string): void => {
   };
 
   /**
-   * Take an observation of the root's box (`postHeight`): a change while a post is on its way, its
-   * acknowledgment or its viewport still to come, waits for that post's echo (`waited`); a chain
-   * starts where no post was made yet; a fresh line where the width, the frame's resolution or the
-   * island's device pixel ratio changed, whose line and step belong to the old ones (`rescaled`);
-   * an observation once the post was echoed is a change at a fixed viewport or from outside
-   * (`fixedAt`); and an echo goes on with its chain (`echoOf`).
+   * Take an observation of the body's box (`postHeight`): a change while a post is on its way,
+   * its acknowledgment or its viewport still to come, waits for that post's echo (`waited`); one at
+   * or below the most that content which kept changing reached, the viewport where its echo was
+   * judged and the width as it was, is no change while the frame holds it there (`banded`); a
+   * chain starts where no post was made yet; a fresh line where the width, the frame's resolution
+   * or the island's device pixel ratio changed, whose line and step belong to the old ones
+   * (`rescaled`); an observation once the post was echoed is a change at a fixed viewport or from
+   * outside (`fixedAt`); and an echo goes on with its chain (`echoOf`).
    *
-   * @param box The root's border box.
+   * @param box The content's extent and the body's inline size (`Box`).
+   * @param echo Whether a look takes it as the last post's echo (`look`).
+   * @param restless Whether the looks that took it found the content still changing, its extent
+   *   the most they found (`echoOf`).
    * @constraint A line kept across a change of the zoom on the frame's element took the content at
    *   the new resolution for the old line: `99vh` over 300 px, its element zoomed to 1.25 at 2 s,
    *   climbed to 20,244 px where it stopped at 4300 at one zoom (RED i7″'s zoom shift).
    */
-  const observed = (box: Box, echo: boolean): void => {
+  const observed = (box: Box, echo: boolean, restless: boolean): void => {
     const { atPosted, block, posted, slope, stood } = height;
     const now = posted !== undefined && (atPosted || echo);
     const scale = `${String(resolution())} ${String(posted === undefined ? placed : height.ratio)}`;
@@ -3248,6 +3617,15 @@ export const bootFrame = (own: string): void => {
       return;
     }
 
+    const { band } = height;
+
+    if (band !== undefined && wide && !apart(at, band.at) && box.blockSize <= band.content) {
+      rested(band);
+
+      return;
+    }
+
+    height.band = undefined;
     height.atPosted = now;
     height.early = false;
     height.ratio = posted === undefined ? placed : height.ratio;
@@ -3274,8 +3652,8 @@ export const bootFrame = (own: string): void => {
       return;
     }
 
-    judged(sample, () => {
-      echoOf(sample, pixels);
+    judged(sample, restless, () => {
+      echoOf(sample, pixels, restless);
     });
   };
 
@@ -3384,17 +3762,181 @@ export const bootFrame = (own: string): void => {
   };
 
   /**
+   * How many looks in a row may find the viewport standing and the box changed before the frame
+   * takes the echo all the same, at the highest box those looks found, where its content is not
+   * known to grow as fast as the viewport (`look`); or at once, where a look finds the box back
+   * within the least and the most the looks before it found, a box that recurs: content that goes
+   * back and forth has no rest to wait for, below a frame too tall for it as over one too short.
+   */
+  const restlessLooks = 30;
+
+  /**
+   * Wait for a rendering with no observation in it, from the moment the frame holds the content
+   * (`banded`), then let go of the band (`Band`): the content has rested, and where it rests a step
+   * or more below the most the frame held it at, that is a change at a fixed viewport from that
+   * most, taken as one (`observed`); so is a rest within a step of the most, the content still
+   * overflowing the viewport, beside a slope of 1 or more that no probe's line confirms (`onLine`):
+   * two mosts read that slope through content that was still changing (`heldAt`), and the probe one
+   * step below the stop that follows it tells whether it holds (`changed`). The root's hold goes
+   * back to the content (`holdRoot`). Each observation the band takes meanwhile waits a rendering
+   * more. The wait is in a task after the next rendering, whose observations come before it.
+   *
+   * @param band The band.
+   * @constraint Waited for only from an observation the band took, the rest of a block grown by the
+   *   clock from 300 to 900 px over 3 s, a few pixels a frame, at the most of the second of two
+   *   judgments, whose looks took its last frames and read a slope of 3.5 through the two mosts,
+   *   was never seen: the frame stood at 579 for 953 for good (one of the adversarial review's
+   *   pages, under a host's own page, Chrome 158). Let go at that rest with nothing more, it stands
+   *   there still (held by a test).
+   */
+  const rested = (band: Band): void => {
+    if (band.checking) {
+      return;
+    }
+
+    band.checking = true;
+    band.observations = moves.observations;
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        band.checking = false;
+
+        if (height.band !== band) {
+          return;
+        }
+
+        if (moves.observations !== band.observations) {
+          rested(band);
+
+          return;
+        }
+
+        const { block, inline, slope } = height;
+        const below = band.content - block >= step();
+        const unlined =
+          slope !== undefined &&
+          slope >= 1 &&
+          block > band.at + layoutUnit &&
+          !onLine(band.at, block);
+
+        height.band = undefined;
+        requestAnimationFrame(holdRoot);
+
+        if (inline === undefined || (!below && !unlined)) {
+          return;
+        }
+
+        height.block = band.content;
+        observed({ blockSize: block, inlineSize: inline }, false, false);
+      }, 0);
+    });
+  };
+
+  /**
+   * Wait, from a refused post (`episodePosts`), for the content's rest: a rendering with no
+   * observation in it and no content event that can bring content of its own (`brought`); then
+   * grant one episode more, judged where the viewport stands from the content last observed, as an
+   * echo is, so a post off the content is followed from content that has stood still (`pursued`).
+   * Each observation or such event meanwhile waits a rendering more; a post made at rest, or a
+   * change of width or scale, ends the wait, since each begins an episode of its own
+   * (`postPixels`, `rescaled`). A mutation holds no rest back, nor does a transition's end: a
+   * spinner that writes the document every frame would hold it for good, and a mutation that
+   * moves the content is observed. The wait is in a task after the next rendering, whose
+   * observations come before it.
+   *
+   * @constraint Ended at a refusal, six blocks of 37 to 89 px appended 90 ms apart beside a `50vh`
+   *   block, each landing while a post was on its way, so each waited for that post's echo and none
+   *   began an episode, spent the episode before the last of them landed, and stood at 739 for 798
+   *   in 4 runs of 8; eight pictures served 60 ms apart beside such a block, each laid out while a
+   *   post was on its way, stood at 99 for 560 or 567 for 794 in each of 8 (Chrome 158). Their
+   *   rest grants an episode on content that no longer changes, and they fit (held by a test).
+   */
+  const stilled = (): void => {
+    const { events, observations } = moves;
+
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        if (height.refusal !== "waiting") {
+          return;
+        }
+
+        if (moves.observations !== observations || moves.events !== events) {
+          stilled();
+
+          return;
+        }
+
+        const { block, posted } = height;
+
+        height.refusal = "granted";
+        height.episode = 0;
+
+        if (posted !== undefined) {
+          judgment({ at: measured(), content: block, viewport: posted }, () => false);
+        }
+      }, 0);
+    });
+  };
+
+  /**
+   * Hold content that kept changing at a standing viewport, its echo judged at the most its looks
+   * found (`look`), once the judgment posted nothing: at that most, or at the post where the frame
+   * stands short of it, unless the slope kept is 1 or more, content no height fits (`heldAt`): so
+   * long as the viewport stands there and the width is as it was, an observation at or below it is
+   * no change (`observed`), the root is held there (`holdRoot`), and the frame posts nothing until
+   * the content rests, grows past it or the viewport moves (`rested`); a change past it is followed
+   * as any is.
+   *
+   * @param at The viewport's height, as measured, at the judgment.
+   * @param most The most the looks found.
+   * @constraint Followed at each change, a PCI whose own `ResizeObserver` on its `dom` sets a
+   *   child's height to 300 px or 340 in turn at each callback, as chart libraries that size to
+   *   their container can, posted a height every half second for as long as it ran, and stood 40 px
+   *   short of its content whenever the last post was the shorter's; a frame that follows every
+   *   settled height fit it in 18 runs of 24 (the adversarial review's `roLoopBig`, Chrome 158).
+   *   Held at the most, the frame stops posting within two judgments and fits it in every phase.
+   */
+  const banded = (at: number, most: number): void => {
+    const { atPosted, posted, slope } = height;
+
+    if (!atPosted || posted === undefined) {
+      return;
+    }
+
+    const band = {
+      at,
+      checking: false,
+      content: slope !== undefined && slope >= 1 ? most : Math.min(most, posted),
+      observations: moves.observations,
+    };
+
+    height.band = band;
+    rested(band);
+  };
+
+  /**
    * Take the last post's echo once the island has said it settled (`settledAt`): in a task after
-   * each of the frame's renderings, measure the viewport, and once a look finds it and the root's
+   * each of the frame's renderings, measure the viewport, and once a look finds it and the body's
    * box last observed where the look before did, the frame is at rest too, or finds the viewport
    * moved since that look but no nearer the post, and not past it from the side the first look
    * found it on, the host's own motion, and the box last observed is the echo, judged at that
-   * viewport (`observed`, or, where none came after the post, `verified`). Each observation
-   * meanwhile, and each transition that can move a box, holds the echo a rendering more. Where the
-   * post moved the element and the viewport still stands where it stood, its move has not reached
-   * the frame, or the pipeline swallowed it: the echo is taken, so nothing waits, but judged at the
-   * first observation with the viewport moved, and a change before that is one at a fixed viewport;
-   * a probe is judged at once, and probes again if its move was swallowed (`probedAt`).
+   * viewport (`observed`, or, where none came after the post, `verified`). Once more looks in a row
+   * than the frame waits find the viewport standing and the box changed, content not known to grow
+   * as fast as the viewport (`restlessLooks`), the echo is the most of the boxes those looks found
+   * (`heldAt`), at which the frame holds the content where its judgment posts nothing (`banded`);
+   * and so at once where a look there finds the box back within the least and the most the looks
+   * before it found, as content that goes back and forth at each rendering does at its third look,
+   * over a frame too short for it or below one too tall. Content that grows or shrinks
+   * to a rest never comes back within what it was, and content that springs past its rest is taken
+   * at the most it reached, then followed to the rest it stops at.
+   * Each observation meanwhile, and each transition that can move a box, holds the echo a rendering
+   * more. Where the post moved the element and the viewport still stands where it stood, a step or
+   * more off the post (`step`), its move has not reached the frame, or the pipeline swallowed it:
+   * the echo is taken, so nothing waits, but judged at the first observation with the viewport
+   * moved, and a change before that is one at a fixed viewport; a probe is judged at once, and
+   * probes again if its move was swallowed (`probedAt`). A viewport that already stands within a
+   * step of the post, as at the stop a swallowed probe goes back to, which it never left, has no
+   * move to wait for: the echo is judged at once, and the content checked against the post
+   * (`pursued`).
    *
    * @constraint Two looks at rest are the least that tell the frame's own layout at rest from one
    *   still catching up: the island settles once its element is at rest, and the frame's viewport
@@ -3427,9 +3969,23 @@ export const bootFrame = (own: string): void => {
    *   there, two full-height panels whose 20 px toggled every frame for 2 s had their echo judged
    *   mid-toggle, and each such judgment chained once more, to 2700 px where they stop at 668
    *   (COLD's RT3, Chrome 158).
+   * @constraint Content that goes back and forth over a frame too short for it is taken at the most
+   *   once it comes back, not after the looks the frame waits: waited for 30, a PCI whose own
+   *   `ResizeObserver` on its `dom` set a child to 300 px or 301 at each callback stood at its first
+   *   post, 16 px for 335, for as long as 30 of the frame's renderings took, 4 s or more where they
+   *   came slowly, and in 2 runs of 4 had posted nothing more 8 s after its posts first stopped (the
+   *   adversarial review's `roLoopOwn`, Chrome 158); with 50 ms of work at each callback it stood at
+   *   66 for 344 once the host page had rendered 60 times with no post, and one setting 40 px more or
+   *   less at 352 for 384 under a full run of the repository's tests (`frame-parent.test.ts`). Taken
+   *   at the third look, `roLoopOwn` fits at the first read in 12 runs of 12.
+   * @constraint Taken for a move to come wherever the post moved the element, the stop a swallowed
+   *   probe went back to was never judged, its viewport never having left it: content stepped
+   *   through fractional heights, each step landing in a probe's flight, its probe a step below the
+   *   stop leaving the viewport where it stood, at a wrapper's zoom of 0.7 on a device scale factor
+   *   of 0.8, stood at the stop at each later step, and after the last at 529 for 1243 (Chrome 158).
    */
   const look = (): void => {
-    const { atPosted, block, fit, inline, posted, settled, unseen } = height;
+    const { atPosted, block, fit, inline, posted, settled, slope, unseen } = height;
 
     if (posted === undefined || atPosted || !settled || inline === undefined) {
       return;
@@ -3443,7 +3999,12 @@ export const bootFrame = (own: string): void => {
       return;
     }
 
-    if (height.moved && stands(height.stood) && fit?.stage !== "probed") {
+    if (
+      height.moved &&
+      stands(height.stood) &&
+      fit?.stage !== "probed" &&
+      Math.abs(height.stood - posted) >= step()
+    ) {
       height.atPosted = true;
       height.early = true;
 
@@ -3457,6 +4018,9 @@ export const bootFrame = (own: string): void => {
       height.looked = {
         at,
         block,
+        changes: 0,
+        least: block,
+        most: block,
         peak: 0,
         reach: Math.abs(at - posted),
         side: Math.sign(at - posted),
@@ -3467,12 +4031,24 @@ export const bootFrame = (own: string): void => {
     }
 
     const farther = fartherPast(looked, at, posted);
+    const standing = looked.at === at;
+    const least = standing ? Math.min(looked.least, block) : block;
+    const most = standing ? Math.max(looked.most, block) : block;
+    const recurs = block >= looked.least && block <= looked.most;
+    const restless =
+      standing &&
+      looked.block !== block &&
+      (looked.changes + 1 >= restlessLooks || recurs) &&
+      (slope === undefined || slope < 1);
 
-    if (looked.at === at ? looked.block !== block : nearer(looked, at, posted) || farther) {
+    if (!restless && (standing ? looked.block !== block : nearer(looked, at, posted) || farther)) {
       height.looked = {
         ...looked,
         at,
         block,
+        changes: standing ? looked.changes + 1 : 0,
+        least,
+        most,
         peak: risen(looked, farther, Math.abs(at - posted)),
       };
       soon(look);
@@ -3480,19 +4056,25 @@ export const bootFrame = (own: string): void => {
       return;
     }
 
+    const content = restless ? most : block;
+
     if (unseen) {
-      observed({ blockSize: block, inlineSize: inline }, true);
+      observed({ blockSize: content, inlineSize: inline }, true, restless);
+
+      if (restless) {
+        banded(at, most);
+      }
 
       return;
     }
 
-    const sample = { at, content: block, viewport: posted };
+    const sample = { at, content, viewport: posted };
 
     height.atPosted = true;
     height.stood = at;
-    judged(sample, () => {
+    judged(sample, restless, () => {
       if (fit !== undefined && fit.stage !== "sampled" && fit.stage !== "stopped") {
-        verified(fit, sample, Math.ceil(block));
+        verified(fit, sample, Math.ceil(content), restless);
       }
     });
   };
@@ -3568,7 +4150,7 @@ export const bootFrame = (own: string): void => {
     }
 
     height.deferred = undefined;
-    observed(deferred, false);
+    observed(deferred, false, false);
   };
 
   /**
@@ -3595,132 +4177,337 @@ export const bootFrame = (own: string): void => {
   };
 
   /**
-   * The transitions the root and the body run now, running or paused: the probe's own `transition:
-   * none` cancels any of them, whatever its property, and a transition outranks every declaration,
-   * the probe's `!important` layer among them. No animation does either: an animation's values sit
-   * in the animation origin, below every `!important` author declaration, so the probe's layer
-   * outranks a keyframe of a pinned property as it does the page's own, and its `transition: none`
-   * touches no animation; the pins are checked while one runs, an infinite one too.
-   *
-   * @returns Them.
-   * @constraint Waiting for every animation of the root's or the body's to end, the check never
-   *   ran beside an infinite one: a body pulsing its background for ever, its style attribute's
-   *   `height: 200px !important` held 1200 px of content inside 216, named by nothing (RED
-   *   i10r4's B8, Q16 and Q19; CLEAN i10r4's X7 and X8, K4's commented `!important` under an
-   *   infinite and a 3 s animation).
-   * @constraint A residue: a transition of the root's or the body's that a page restarts without
-   *   end, as RED's TS1 restarts one on content every 200 ms, defers the check for as long as it
-   *   runs, and an outranked pin goes unnamed meanwhile; the heights the frame posts then are the
-   *   outranked element's.
-   * @see https://drafts.csswg.org/css-cascade-5/#cascade-origin
-   * @see https://drafts.csswg.org/css-transitions-1/#starting
+   * The body the boot last set its declarations on and observes, the page's own until a PCI's
+   * script puts another in its place; the root it last set them on, the page's own until a PCI's
+   * script replaces it, as `document.open()` does (`listen`); and the root's `min-height` as the
+   * boot last held it (`holdRoot`), none before its first hold.
    */
-  const animating = (): readonly Animation[] =>
-    [document.documentElement, document.body].flatMap((element) =>
-      element
-        .getAnimations()
-        .filter(
-          (animation) =>
-            animation instanceof CSSTransition &&
-            (animation.playState === "running" || animation.playState === "paused"),
-        ),
-    );
-
-  /**
-   * Check the pins (`unpinned`), and where a declaration outranks one, post the failure, once: no
-   * height is posted after it. Called only while the root and the body run no transition
-   * (`animating`, `postHeight`, `judgedAfter`): where they run one, the check waits for its end, an
-   * event, and runs then (`checkedSoon`), so the boot's own reads never cut a tween of the page's
-   * short, nor read one.
-   *
-   * @returns Whether a declaration outranks a pin.
-   * @constraint The probe's `transition: none` cancelled the root's and the body's own running
-   *   transitions, a 2 s background fade jumping to its end at each probe (CLEAN i10r).
-   */
-  const outranked = (): boolean => {
-    unpinnedBy = unpinned(true);
-
-    if (unpinnedBy !== undefined) {
-      post({ failure: unpinnedBy, kind: "failed", nonce });
-    }
-
-    return unpinnedBy !== undefined;
+  const kept: { body: HTMLElement; held: string | undefined; root: HTMLElement } = {
+    body: document.body,
+    held: undefined,
+    root: document.documentElement,
   };
 
   /**
-   * Whether a check of the pins after a mutation is due (`checkedSoon`).
+   * The elements whose declarations the boot set again since the last animation frame, those whose
+   * next setting waits for that frame, and whether the frame is asked for (`reasserted`).
    */
-  let checking = false;
+  const reassertion = {
+    asserted: new Set<HTMLElement>(),
+    framed: false,
+    waiting: new Set<HTMLElement>(),
+  };
 
   /**
-   * Check the pins (`outranked`), unless they have failed already, once the root and the body run
-   * no transition (`animating`): where they run some, wait for each to end, finished or cancelled,
-   * and look again, so ones begun meanwhile are waited for too.
+   * Set the boot's declarations on one of its elements again: the wrapper's, the root's with its
+   * `min-height` as last held, or the body's, each its own and important (`pinned`). An element
+   * that is none of these now, a body or a root a PCI's script has put another in the place of,
+   * takes nothing.
    *
-   * @returns Once the pins are checked.
+   * @param element The element.
    */
-  const judgedAfter = async (): Promise<void> => {
-    const running = animating();
+  const repinned = (element: HTMLElement): void => {
+    if (element === wrapper) {
+      pinned(wrapper, wrapperPins);
+    } else if (element === document.documentElement) {
+      pinned(element, rootPins);
 
-    if (running.length > 0) {
-      await Promise.allSettled(running.map(({ finished }) => finished));
-      void judgedAfter();
-
-      return;
-    }
-
-    if (unpinnedBy === undefined) {
-      outranked();
+      if (kept.held !== undefined) {
+        element.style.setProperty("min-height", kept.held, "important");
+      }
+    } else if (element === kept.body) {
+      pinned(element, bodyPins);
     }
   };
 
   /**
-   * Check the pins in a task after the rendering a mutation of the document comes before, once the
-   * PCI's markup is in and while they hold, once for all the mutations before it (`outranked`): a
-   * root whose height a declaration outranks no longer follows its content, so its box, the only
-   * one the frame observes, may not change at all as the content does.
+   * Set the boot's declarations again on each element whose `style` attribute a PCI's script
+   * wrote (`repinned`), each once an animation frame: an element set once already since the last
+   * frame waits for the next, so a script that answers each setting by writing the attribute again
+   * meets the boot once a frame, never in a chase of microtasks. The boot's own writes are taken
+   * back from the mutation observer before it reports them, no change of the content's.
    *
-   * @constraint A host's frame page with `height: 100% !important` in its root's style attribute
-   *   held the root at the frame's 150 px, and the PCI's drawing changed no box the frame observed,
-   *   so the root's overflow, which tells the height outranked, was never looked at and the frame
-   *   stood at 150 px with no failure, its content clipped (COLD's 3441 page, Chrome 158).
+   * @param elements The elements.
    */
-  const checkedSoon = (): void => {
-    if (checking || dom === undefined) {
+  const reasserted = (elements: ReadonlySet<HTMLElement>): void => {
+    const { asserted, waiting } = reassertion;
+    const fresh = [...elements].filter((element) => !asserted.has(element));
+
+    for (const element of elements) {
+      (fresh.includes(element) ? asserted : waiting).add(element);
+    }
+
+    for (const element of fresh) {
+      repinned(element);
+    }
+
+    if (fresh.length > 0) {
+      mutations.takeRecords();
+    }
+
+    if (reassertion.framed) {
       return;
     }
 
-    checking = true;
+    reassertion.framed = true;
     requestAnimationFrame(() => {
+      const later = new Set(waiting);
+
+      reassertion.framed = false;
+      asserted.clear();
+      waiting.clear();
+
+      if (later.size > 0) {
+        reasserted(later);
+      }
+    });
+  };
+
+  /**
+   * The observations the frame has taken (`postHeight`) and the mutations and content events it has
+   * noted, each counted; the observations counted at the last of those, and the mutations and
+   * events at the animation frame a move's check began in; the viewport the last mutation that
+   * moved the content, or the last content event, came at; whether a move's check is due
+   * (`moveChecked`); and every content event that can bring content of its own, counted, the rest a
+   * refused post waits for held back by each (`stilled`).
+   */
+  const moves = {
+    at: 0,
+    checking: false,
+    events: 0,
+    framed: 0,
+    mutations: 0,
+    observations: 0,
+    seen: 0,
+  };
+
+  /**
+   * Check, in a task after the rendering a mutation that moved the content lands in
+   * (`markedChange`), or a content event (`eventMoved`), whether an observation came of it: where
+   * none came since the last mutation or event, and none after that rendering began, the viewport
+   * still where that came and no transition running, the content's extent a step or more off the
+   * last observed is taken as an observation (`observed`), and the root held at it (`holdRoot`). A
+   * mutation that moves the body and resizes no box, a late rule of its top margin, raises no
+   * observation of the body's box or the wrapper's, nor does an animation's end that leaves that
+   * margin where it ran to. Where a mutation or an event came after the rendering began, the check
+   * waits for the next, whose observation may be that one's own. A mutation made while a
+   * transition runs, or at a viewport the frame has not read the content at, marks no change and
+   * starts no check.
+   *
+   * @constraint Checked at each mutation whatever it marked, a colour toggled as a transition of
+   *   the root's height ran, in a host's move, posted the transition's end as the mutation's
+   *   change, where the move is the host's own (`frame-boot.test.ts`, a mutation off the line as a
+   *   transition runs).
+   */
+  const moveChecked = (): void => {
+    requestAnimationFrame(() => {
+      moves.framed = moves.mutations;
       setTimeout(() => {
-        checking = false;
-        void judgedAfter();
+        if (moves.framed !== moves.mutations) {
+          moveChecked();
+
+          return;
+        }
+
+        moves.checking = false;
+
+        const { block, inline } = height;
+
+        if (
+          dom === undefined ||
+          inline === undefined ||
+          moves.seen !== moves.observations ||
+          transitions().length > 0 ||
+          measured() !== moves.at
+        ) {
+          return;
+        }
+
+        const content = extent();
+
+        if (Math.abs(content - block) < step()) {
+          return;
+        }
+
+        requestAnimationFrame(holdRoot);
+        observed({ blockSize: content, inlineSize: inline }, false, false);
       }, 0);
     });
   };
 
   /**
-   * Post the frame's height: its document element's border box's block size, in CSS pixels rounded
-   * up, as the `ResizeObserver` observing that very box reports it, once the island's `load` has
-   * written the PCI's markup; except that the echo of a post the frame made for an echo posts a
-   * contracting content's fixed point, or nothing. Before the markup the document holds nothing,
-   * and its height, its body's margins, would shrink the frame for nothing. Where an `!important`
-   * style attribute on the root or the body holds a pinned property (`unpinned`), the frame posts
-   * `failed` by name, once, and no height after: the PCI may already run, so this is no refusal
-   * before it, and the island fails the frame.
+   * Begin a move's check (`moveChecked`) at a content event that can bring content of its own
+   * (`brought`), where it moved the content at the viewport the frame last read it at, as a
+   * mutation's mark is judged (`markedChange`), and none is due: an animation's end can move the
+   * body with no mutation of the document and no box resized, as one that leaves the body's top
+   * margin where it ran to does.
    *
-   * @param entries The observation's entries: the document element's alone.
-   * @constraint The height posted is the box observed, so every change of it has its observation.
-   *   A content-box observation reports no change of the root's own padding or border, and a
-   *   height read from `getBoundingClientRect()` moves with a transform, which no box observation
-   *   reports. Either left the host's frame at a height the document no longer had, its content
-   *   clipped, with nothing posted.
-   * @constraint The block size is the frame's height, and the extent the document paints, because
-   *   the boot's pins pin the root's geometry and its and the body's writing mode
-   *   (`pinSheet`): the root is horizontal, so its
-   *   block size is its height, and that height is its content's, at the frame's width. So a post
-   *   sets the frame's height and changes no box the observation watches, and the frame posts once
-   *   for each change of its content.
+   * @constraint Checked at mutations alone, an animation of the body's top margin that a late sheet
+   *   started stood the frame short of the content for good (352 for 456).
+   */
+  const eventMoved = (): void => {
+    if (!markedChange()) {
+      return;
+    }
+
+    moves.mutations += 1;
+    moves.seen = moves.observations;
+    moves.at = measured();
+
+    if (!moves.checking) {
+      moves.checking = true;
+      moveChecked();
+    }
+  };
+
+  const mutations = new MutationObserver((records) => {
+    const body: HTMLElement = document.body;
+    const restyled = new Set(
+      [wrapper, document.documentElement, kept.body].filter((element) =>
+        records.some(
+          ({ attributeName, target }) => attributeName === "style" && target === element,
+        ),
+      ),
+    );
+
+    if (document.documentElement !== kept.root) {
+      kept.root = document.documentElement;
+      restyled.add(kept.root);
+
+      for (const add of listenings) {
+        add();
+      }
+    }
+
+    if (body !== kept.body) {
+      observer.unobserve(kept.body);
+      restyled.delete(kept.body);
+      kept.body = body;
+      restyled.add(body);
+      observer.observe(body, { box: "border-box" });
+    }
+
+    if (restyled.size > 0) {
+      reasserted(restyled);
+    }
+
+    noted();
+
+    const moved = markedChange();
+
+    moves.mutations += 1;
+    moves.seen = moves.observations;
+
+    if (moved) {
+      moves.at = measured();
+    }
+
+    if (moved && !moves.checking) {
+      moves.checking = true;
+      moveChecked();
+    }
+  });
+
+  mutations.observe(document, {
+    attributes: true,
+    characterData: true,
+    childList: true,
+    subtree: true,
+  });
+
+  /**
+   * Hold the root's box at the content's: write its `min-height`, its own important declaration,
+   * as the extent the PCI's content takes in the document (`extent`), or the most the frame holds
+   * content that keeps changing at where that is more (`Band`), in the root's own pixels (the
+   * extent over the root's zoom, which scales every length of the root's), less its top margin and
+   * its bottom margin, read after a leading 0 as the body's is, so its margin box ends where the
+   * content does, or its border box where its bottom margin is negative, and never less than 0,
+   * where its margins take the content's whole extent; the root's border box is
+   * what its `min-height` sizes (`wrapper`). The body is out of the root's flow, so the root holds
+   * nothing that lays out and would stand 0 px tall, its box none of the content's, which a host's
+   * page reads as the frame's document (a frame whose root is as tall as its frame). The root's
+   * box places nothing the frame measures, the body positioned in the initial containing block, so
+   * a write resizes no box the frame observes, but where it lets the root's box overflow the
+   * viewport it may bring a scroll bar, which narrows the body: so it is written at the animation
+   * frame after an observation, never in it, where that narrowing is an observation of its own,
+   * and at the animation frame after each `resize` (`resized`), since a margin of the viewport's
+   * height moves with the frame where the content does not.
+   * The boot's own write is no change of the content's, so the mutation it makes is taken back from
+   * the mutation observer before it reports it: reported, it would mark a content signal
+   * (`noted`), which posts the next dropped echo at once (`held`) and spoils a chain's probe
+   * (`probedAt`).
+   *
+   * @constraint Written in the observation itself, the root's growth past the viewport brought a
+   *   scroll bar in that rendering, the body narrowed from 784 px to 769, and Chrome reported an
+   *   error at the window, "ResizeObserver loop completed with undelivered notifications", which
+   *   the frame takes as an uncaught error (`onError`): 380 px of content grown to 390 in a
+   *   viewport of 400, the body's margins 8, in Chrome 158 with its scroll bars shown
+   *   (`pci-probe/root-hold-scrollbar.mjs` in the lane's directory). Written at the animation frame
+   *   after, no error. Headless Chrome hides its scroll bars, so the specimen suites never see it.
+   * @constraint Held only at observations, the root under a top or a bottom margin of the
+   *   viewport's height (`html{margin-top:100vh}`, `html{margin-bottom:100vh}`) kept the hold made
+   *   at the viewport before the host's resize, where the content had grown and no observation came
+   *   after: the root ended at 1623 px in a frame of 1090, in 12 of 32 such pages. Held again at
+   *   the animation frame after each `resize`, none of 64.
+   * @constraint Left below 0 where the root's margins take the content's whole extent, the
+   *   `min-height` is no value, which leaves the last hold standing: the same root ended at 1623 px
+   *   in a frame of 1090, the content's extent a fraction of a pixel short of the viewport, in 10
+   *   of 32 such pages; and under the top margin alone, over content whose height ends 0.3 px past
+   *   a whole pixel, at 847 in a frame of 457, in each of three runs.
+   * @see https://drafts.csswg.org/css-sizing-3/#min-size-properties
+   * @see https://drafts.csswg.org/css-viewport/#zoom-property
+   * @see https://drafts.csswg.org/resize-observer/#html-event-loop
+   * @see https://dom.spec.whatwg.org/#dom-mutationobserver-takerecords
+   */
+  const holdRoot = (): void => {
+    const style = getComputedStyle(document.documentElement);
+
+    kept.held = `${String(
+      Math.max(
+        0,
+        Math.max(extent(), height.band?.content ?? 0) /
+          Number.parseFloat(style.getPropertyValue("zoom")) -
+          Number.parseFloat(style.getPropertyValue("margin-top")) -
+          Number.parseFloat(`0${style.getPropertyValue("margin-bottom")}`),
+      ),
+    )}px`;
+    document.documentElement.style.setProperty("min-height", kept.held, "important");
+    mutations.takeRecords();
+  };
+
+  /**
+   * Post the frame's height: the extent the PCI's content takes in the document (`extent`), in CSS
+   * pixels rounded up, read at each observation of the body's border box or the wrapper's, but one
+   * of the wrapper's alone that finds the extent as it was, once the island's `load` has written
+   * the PCI's markup; except that the echo of a post the frame made for an echo posts a
+   * contracting content's fixed point, or nothing. Before the markup the document holds nothing,
+   * and its height, its body's margins, would shrink the frame for nothing.
+   *
+   * @param entries The observation's entries: the body's, the wrapper's, or both, the box's inline
+   *   size the body's where its entry is among them (`Box`).
+   * @constraint The extent is read from the body's rectangle, which the boot holds out of the
+   *   root's flow and as tall as what is in it, so a post sets the frame's height and changes no
+   *   box the observation watches: the frame posts once for each change of its content. What moves
+   *   the rectangle and resizes no box (a transform on the body, its top margin) is read in a task
+   *   after the rendering of the mutation that made it (`moveChecked`), or, where no mutation made
+   *   it (a rule changed through the CSSOM), at the next observation; a transform or an out-of-flow
+   *   position inside the body moves neither, so what it moves below the body is not read.
+   * @constraint A PCI's script can still hold the body's height, from a shadow root of its own on
+   *   the body, whose `:host` rule outranks the body's own important declarations: the body then
+   *   resizes for nothing in it, so the wrapper is observed too, and its bottom read beside the
+   *   body's (`extent`): under a `:host` height of 200 px, the frame stayed at 341 px for 479 of
+   *   content with the wrapper unobserved, and at 216 for 416 with its bottom unread. A body of the
+   *   PCI's own put in the page's place takes the boot's declarations in the microtask after and is
+   *   observed in the page's body's place (`reasserted`).
+   * @constraint The wrapper is observed for the extent it can add, so an observation of it alone
+   *   that finds the extent as it was is none: the wrapper, the body's `div` to a page's rules, can
+   *   be sized from the viewport's height (`max-width: 100vh`), and so resize alone at a post's
+   *   viewport. Taken for a change while the post was on its way, that resize had the echo posted
+   *   once more at the same height, and the PCI's drawing that came while that post was on its way
+   *   was judged its echo at the same viewport, a stop: the frame stood at 650 for 1132 in 27 runs
+   *   of 100 laid out sixteen at once, and in 43 of 200 on the page drawn from the catalogue it was
+   *   found on, where a frame that observes the root alone fits both in every run
+   *   (`frame-catalogue-shard.ts`).
    * @constraint Content sized from the viewport's own height (`vh` units, an orthogonal flow, whose
    *   available inline size is the viewport's height) may have no height to post: at a viewport of
    *   `V` it is `V + c` (or `2V + c`, two stacked full-height panels), so each post would grow the
@@ -3737,13 +4524,13 @@ export const bootFrame = (own: string): void => {
    *   query has reached its height and raises no observation. In Chrome the observation of a
    *   rendering update comes before that update's `resize`, so the viewport is looked at again in a
    *   timer after each `resize`, never in its listener.
-   * @constraint At the echo of that post, the two echoes' viewports and the root's unrounded block
-   *   sizes there give the content as a line, `a·V + c`, which content sized from the viewport is,
-   *   since a viewport length is a fixed fraction of the viewport's height. Where `0 < a < 1` the
-   *   content contracts and has a fixed point, `c / (1 − a)`, which is posted: `50vh` over 300 px
-   *   of content, with the body's margins, is 632 once the frame is 632, a height no number of
-   *   echoes reaches. Where `a ≥ 1`, `V + c` and `2V + c`, there is none, and the echo is dropped:
-   *   the frame stops after two posts, its root, which the pin scrolls, scrolling its overflow.
+   * @constraint At the echo of that post, the two echoes' viewports and the content's unrounded
+   *   extents there give the content as a line, `a·V + c`, which content sized from the viewport
+   *   is, since a viewport length is a fixed fraction of the viewport's height. Where `0 < a < 1`
+   *   the content contracts and has a fixed point, `c / (1 − a)`, which is posted: `50vh` over
+   *   300 px of content, with the body's margins, is 632 once the frame is 632, a height no number
+   *   of echoes reaches. Where `a ≥ 1`, `V + c` and `2V + c`, there is none: the frame probes below
+   *   its second post, goes back to it and stops there, the viewport scrolling its overflow.
    * @constraint A change between the two echoes, a step query whose threshold lies between them, a
    *   script's write or a picture laid out in that rendering, makes the line no description of the
    *   content, and its error grows as `1 / (1 − a)`: `50vh` over 300 px with 60 px more at
@@ -3752,14 +4539,17 @@ export const bootFrame = (own: string): void => {
    *   posted height, the line through the second echo and this one, both past the step, is fitted
    *   once more and its fixed point posted, or, where its slope is not between 0 and 1, the
    *   content's own height; and where that post does not fit either, the content's own height.
-   *   Where the root's box does not change at the estimate, no observation comes, so the timer
+   *   Where the body's box does not change at the estimate, no observation comes, so the timer
    *   after its `resize` checks it against the content last observed. The frame ends at a height
    *   that fits, or at its content's own, never at an estimate that does not fit: exact within
-   *   four posts for content that is a line on each side of one step, and at most nine a chain:
-   *   its first post, its first echo's, an estimate, a refit and the content's own height, then,
-   *   for a change those find off the kept slope, an estimate, a refit and the content's own height
-   *   once more, and one at a signal (RED i6's `95vh` over 300 px with a late step posts seven and
-   *   one at a signal, held by a test). No post is above the content observed
+   *   four posts for content that is a line on each side of one step. A chain posts its first
+   *   post, its first echo's, an estimate, a refit and the content's own height, then, for a
+   *   change those find off the kept slope, an estimate, a refit and the content's own height once
+   *   more; where the judgment of its last echo posts nothing with the content a step or more off
+   *   the post, the post is followed along the kept slope (`pursued`), all within the posts an
+   *   episode holds (`episodePosts`); and once more at a signal (RED i6's `95vh` over 300 px with a
+   *   late step posts seven, then its fixed point, 25,540, at that follow, its eighth, which fits,
+   *   and nothing at its loads, held by a test). No post is above the content observed
    *   plus the viewport it was observed in: an estimate beyond that posts that, which its echo
    *   checks (RED i6's uneven staircase, 416 px with 200 more at one height and 198 at another,
    *   reads `a = 0.99` and would post 20,416 for 814).
@@ -3801,7 +4591,7 @@ export const bootFrame = (own: string): void => {
    *   viewport now fits within it, the slope is forgotten and a chain starts from the content's
    *   own height.
    * @constraint A change observed while a post is on its way, the viewport not yet at it, is the
-   *   content that post's echo will show, so it waits for that echo, or, where the root's box does
+   *   content that post's echo will show, so it waits for that echo, or, where the body's box does
    *   not change when the post lands, for the look after the island's settled word; a chain started for it from
    *   nothing added the overflow of content sized from the viewport again. Where only a change
    *   beside a kept slope waited, an echo that never came, at a zoom whose viewport no exact height
@@ -3816,7 +4606,7 @@ export const bootFrame = (own: string): void => {
    *   font face loaded, an animation's or a transition's end) comes after the observation of the
    *   layout it reports, and posts a dropped echo that may hold it. Each of COLD i6's toggles had
    *   posted the panels' held drop by its mutation, its own observation then landing in flight.
-   * @constraint While a CSS transition runs, its frames change the root's box each frame, and one
+   * @constraint While a CSS transition runs, its frames change the body's box each frame, and one
    *   on a viewport length restarts at each post, since a post moves the viewport: COLD i6's TR2, a
    *   heading over a full-height block whose height transitions in 300 ms, posted about 5 px a
    *   frame, 500 posts in 9 s, still growing, and two such panels reached Chrome's limit. So an
@@ -3887,7 +4677,14 @@ export const bootFrame = (own: string): void => {
    *     give the fixed point (`fitted`);
    *   - content that contracts with a slope near 1 (`99vh` over 300 px) has a fixed point far above
    *     its content (31,550 px from a viewport of 777), which the bound holds each post below, so
-   *     the frame stops at its content's own height after five posts, 4300, scrolling 273 px.
+   *     the frame stops at its content's own height after five posts, 4300, scrolling 273 px;
+   *   - content that grows at least as fast as the viewport and changes every frame from its first
+   *     rendering, held at the most its looks find while it changes (`heldAt`), posts that most
+   *     once more where it comes to rest at the chain's second echo, a doubling past a frame that
+   *     follows every settled height: two full-height panels beside 600 px shown and hidden every
+   *     frame for 2 s end at 4919 px, that frame at 1848, and beside 20 px at 1432, that frame at
+   *     691; `50vh` over 300 px toggled so takes six posts where that frame takes three, and fits
+   *     as it does (Chrome 158).
    * @source Resize Observer: `ResizeObserverOptions.box` and its `border-box`, and
    *   `ResizeObserverEntry.borderBoxSize`; Chrome 158, probed through this frame page
    *   (`car-i2/probe/order-probe.mjs` and `echo-probe.mts` in the lane's directory): the
@@ -3902,152 +4699,48 @@ export const bootFrame = (own: string): void => {
    * @see https://html.spec.whatwg.org/multipage/webappapis.html#update-the-rendering
    */
   const postHeight = (entries: readonly ResizeObserverEntry[]): void => {
-    const [box] = entries[0]?.borderBoxSize ?? [];
+    const body = entries.find(({ target }) => target !== wrapper);
+    const [box] = (body ?? entries[0])?.borderBoxSize ?? [];
 
+    moves.observations += 1;
     watchFaces();
+    requestAnimationFrame(holdRoot);
 
-    const busy = animating().length > 0;
-
-    if (busy) {
-      checkedSoon();
+    if (box === undefined || dom === undefined) {
+      return;
     }
 
-    if (
-      box === undefined ||
-      dom === undefined ||
-      unpinnedBy !== undefined ||
-      (!busy && outranked())
-    ) {
+    const at = { blockSize: extent(), inlineSize: box.inlineSize };
+
+    if (body === undefined && height.deferred === undefined && at.blockSize === height.block) {
       return;
     }
 
     const running = transitions();
 
     if (running.length > 0) {
-      height.deferred = { blockSize: box.blockSize, inlineSize: box.inlineSize };
+      height.deferred = at;
       void endOf(running, measured());
 
       return;
     }
 
     height.deferred = undefined;
-    observed(box, false);
+    observed(at, false, false);
   };
 
-  /**
-   * The nodes the pins have been put ahead of, each a stylesheet's node or, for a document a PCI
-   * left with no stylesheet, its head (`keepPinsFirst`).
-   */
-  const overtaken = new WeakSet<Node>();
-
-  /**
-   * Whether the pins have moved in this task: set at a move, and cleared by a timer of 0 ms, which
-   * runs in a later task (`keepPinsFirst`).
-   */
-  let moved = false;
-
-  /**
-   * Put the pins ahead of the document's first stylesheet, a `style` or a stylesheet link found in
-   * the document's order, loaded or not, or first in the head where none is left, unless they are
-   * first or have passed that node before (`keepPinsFirst`).
-   *
-   * @returns Whether the pins moved.
-   */
-  const pinnedFirst = (): boolean => {
-    const first = document.querySelector('link[rel~="stylesheet" i], style');
-    const ahead = first ?? document.head;
-
-    if (first === pins || overtaken.has(ahead)) {
-      return false;
+  listen(() => {
+    for (const name of contentEvents) {
+      document.addEventListener(name, name === "transitionend" ? signal : brought, {
+        capture: true,
+      });
     }
-
-    overtaken.add(ahead);
-
-    if (first === null) {
-      document.head.prepend(pins);
-
-      return true;
-    }
-
-    first.before(pins);
-
-    return true;
-  };
-
-  /**
-   * End a task's move: let the pins move again.
-   */
-  const released = (): void => {
-    moved = false;
-  };
-
-  /**
-   * End the task the pins moved in, and look once more: a sheet a PCI put first later in that
-   * task, in a later microtask, after an `await` or in a 0 ms timer of its own, came while the
-   * pins could not move. Where the pins move now, this task's bound ends in a timer that looks no
-   * more (`keepPinsFirst`).
-   */
-  const rechecked = (): void => {
-    moved = pinnedFirst();
-
-    if (moved) {
-      setTimeout(released, 0);
-    }
-  };
-
-  /**
-   * Keep the boot's pins first among the document's stylesheets (`pinSheet`): where a stylesheet
-   * comes before them, a `style` or a stylesheet link a PCI put ahead of them, or where a PCI
-   * removed them, put them back before the first, or first in the head where none is left; ahead of
-   * each node at most once, and at most once in a task. Cascade layers are ordered by the sheets'
-   * own order, so a layer declared first beats every later one among important declarations; with
-   * the pins first, none can. The move runs in the mutation's own microtask, before the next
-   * rendering lays the document out. The first is found in the document's order, a `style` or a
-   * stylesheet link, not among `document.styleSheets`, which holds a link only once its sheet has
-   * loaded, after the mutation: the boot would have seen the pins first, and the link's layer, once
-   * loaded, would have come before them unseen (`overflow: hidden` from a link put first in the
-   * head, in Chrome 158, `car-i5/probe/` in the lane's directory).
-   *
-   * @constraint A PCI whose own `MutationObserver` puts its stylesheet back first answers each move
-   *   with another, in the next microtask, and the two would trade places without end, the frame
-   *   frozen in its microtask checkpoint (RED i5: 100,000 moves at the cap of RED's probe). So the
-   *   pins pass a node once, and move at most once in a task (RED i5's pins-fight-new: 20,000
-   *   moves in 45 s with no animation frame, the main thread never yielding). The timer that ends
-   *   the task's bound looks once more, so a sheet a PCI puts first later in that task, in a later
-   *   microtask, after an `await` or in a 0 ms timer set in that task, is passed too (COLD i5: each
-   *   kept the pins second, the root's `overflow-y` hidden, in every trial); a move that look
-   *   makes is not looked at again. A fight with new nodes costs two moves for each change the
-   *   PCI does not answer, and the page renders on; a node that comes back before the pins, or one
-   *   a PCI puts first in answer to that last look, keeps its place, and its layer beats the pins
-   *   as the residue `pinSheet` names.
-   * @see https://drafts.csswg.org/css-cascade-5/#layer-ordering
-   */
-  const keepPinsFirst = (): void => {
-    if (moved || !pinnedFirst()) {
-      return;
-    }
-
-    moved = true;
-    setTimeout(rechecked, 0);
-  };
-
-  new MutationObserver(() => {
-    keepPinsFirst();
-    noted();
-    markedChange();
-    checkedSoon();
-  }).observe(document, {
-    attributes: true,
-    characterData: true,
-    childList: true,
-    subtree: true,
   });
 
-  for (const name of contentEvents) {
-    document.addEventListener(name, signal, { capture: true });
-  }
+  const observer = new ResizeObserver(postHeight);
 
-  new ResizeObserver(postHeight).observe(document.documentElement, { box: "border-box" });
+  observer.observe(document.body, { box: "border-box" });
+  observer.observe(wrapper, { box: "border-box" });
 
   /**
    * The element of the frame holding each pointer's capture, as the browser says it took and lost
@@ -4055,24 +4748,32 @@ export const bootFrame = (own: string): void => {
    */
   const captured = new Map<number, Element>();
 
-  document.addEventListener(
-    "gotpointercapture",
-    (event: PointerEvent) => {
-      if (event.target instanceof elementInterface) {
-        captured.set(event.pointerId, event.target);
-      }
-    },
-    { capture: true },
-  );
-  document.addEventListener(
-    "lostpointercapture",
-    (event: PointerEvent) => {
-      if (captured.get(event.pointerId) === event.target) {
-        captured.delete(event.pointerId);
-      }
-    },
-    { capture: true },
-  );
+  /**
+   * Note the element that took a pointer's capture.
+   *
+   * @param event The `gotpointercapture` event.
+   */
+  const tookCapture = (event: PointerEvent): void => {
+    if (event.target instanceof elementInterface) {
+      captured.set(event.pointerId, event.target);
+    }
+  };
+
+  /**
+   * Forget the element that held a pointer's capture as it loses it.
+   *
+   * @param event The `lostpointercapture` event.
+   */
+  const lostCapture = (event: PointerEvent): void => {
+    if (captured.get(event.pointerId) === event.target) {
+      captured.delete(event.pointerId);
+    }
+  };
+
+  listen(() => {
+    document.addEventListener("gotpointercapture", tookCapture, { capture: true });
+    document.addEventListener("lostpointercapture", lostCapture, { capture: true });
+  });
 
   /**
    * Hand a release the island heard outside the frame to the element holding that pointer's
@@ -4115,16 +4816,21 @@ export const bootFrame = (own: string): void => {
    * answers the move (`markedChange`); where the frame read the content at this viewport since the
    * post (`read`) and it stands a step or more off that now, with no transition running, the
    * content changed, taken as an observation in a task after this rendering where no observation or
-   * later `resize` has come since, since the root's box may be as tall as at the viewport it left
-   * and raise none, and where one has come, that observation is the change's own; and take the move
-   * once the last post's echo has been judged, in a task after its `resize`: the viewport stands
-   * where it now is, so the next change of the content is one at a fixed viewport (`fixedAt`).
-   * Where that is within a step of a post whose echo was judged short of it, the host's tween has
-   * reached the post, and the echo is judged there once more (`rejudged`). A host's own move beside
-   * content that does not depend on the viewport's height raises no observation of the root's box,
-   * and only this tells the frame of it. Not while a transition that can move a box runs: the box's
-   * own observation takes the move once the transition ends. A box deferred for a transition that
-   * has ended is judged where this move stands, as a change at a fixed viewport.
+   * later `resize` has come since, since the body's box may be as tall as at the viewport it
+   * left and raise none, and where one has come, that observation is the change's own; and take the
+   * move once the last post's echo has been judged, in a task after its `resize`: the viewport
+   * stands where it now is, so the next change of the content is one at a fixed viewport
+   * (`fixedAt`). Where that is within a step of a post whose echo was judged short of it, the
+   * host's tween has reached the post, and the echo is judged there once more (`rejudged`). A
+   * host's own move beside content that does not depend on the viewport's height raises no
+   * observation of the body's box, and only this tells the frame of it. Not while a transition
+   * that can move a box runs: the box's own observation takes the move once the transition ends. A
+   * box deferred for a transition that has ended is judged where this move stands, as a change at a
+   * fixed viewport. Where the boot holds the root, it holds it again at the animation frame after
+   * (`holdRoot`), whose margins of the viewport's height move with it. Where the last post's echo
+   * was taken before its move reached the frame (`look`'s `early`), this move is the one it waited
+   * for: the echo is judged here, at the viewport the move left, where no observation of the body's
+   * box need come, the content not depending on the viewport's height.
    *
    * @constraint Taken only at the next observation, a host's move that raised none came with the
    *   content's next change, which read as the host's move and posted nothing: under a host adding
@@ -4136,18 +4842,29 @@ export const bootFrame = (own: string): void => {
    *   316, was never posted, the frame cut (RED i10's N18).
    * @constraint Read only at observations, a change made as a host moved the frame to a viewport it
    *   had not read stood as the host's move, and a host that then moved it back and forth between
-   *   that viewport and one it had read raised no observation, the root as tall at both: the
+   *   that viewport and one it had read raised no observation, the content as tall at both: the
    *   staircase beside a digit written in every rendering, with 300 px added at 2 s, stood at 834
    *   for 1132 in 5 runs of 10 under `pastjitter` (RED i10r8's X6).
    * @constraint Taken as an observation at the `resize` itself, ahead of that rendering's own
-   *   observation of the root, a change was judged twice: a 100vh splash replaced by 1500 px under a
-   *   host moving the frame between its post and a pixel past it in every rendering probed a step
-   *   below its stop, the second observation spoiled the probe, and the frame stood at 182 for 1516
-   *   in 7 runs of 18, the strand at 326 in 9 (COLD i10's SC2 and STR under fin8j's jitter).
+   *   observation of the content, a change was judged twice: a 100vh splash replaced by 1500 px
+   *   under a host moving the frame between its post and a pixel past it in every rendering probed
+   *   a step below its stop, the second observation spoiled the probe, and the frame stood at 182
+   *   for 1516 in 7 runs of 18, the strand at 326 in 9 (COLD i10's SC2 and STR under fin8j's
+   *   jitter).
+   * @constraint Judged only at an observation once its move came, an echo taken before the move
+   *   beside content that no longer depends on the viewport's height waited for an observation
+   *   that never came, and the frame stood a step or more short of content it had read: a block
+   *   grown twice just after the frame's first post, to 470 px and then to 800, under 30 ms of
+   *   work at each rendering, stood at 521 to 523 for 844 in 8 runs of 40 (the adversarial
+   *   review's `bandK3Dr`, Chrome 158).
    */
   const resized = (): void => {
+    if (kept.held !== undefined) {
+      requestAnimationFrame(holdRoot);
+    }
+
     const at = measured();
-    const content = document.documentElement.getBoundingClientRect().height;
+    const content = extent();
     const { inline, read } = height;
     const [, was] = [...read].find(([stood]) => !apart(stood, at)) ?? [];
 
@@ -4169,12 +4886,22 @@ export const bootFrame = (own: string): void => {
       const { atPosted, block, early, posted } = height;
 
       if (differs && height.anchor === anchor) {
-        observed({ blockSize: content, inlineSize: inline }, false);
+        observed({ blockSize: content, inlineSize: inline }, false, false);
 
         return;
       }
 
-      if (!atPosted || early || posted === undefined || transitions().length > 0) {
+      if (!atPosted || posted === undefined || transitions().length > 0) {
+        return;
+      }
+
+      if (early && inline !== undefined && !stands(height.stood)) {
+        observed({ blockSize: block, inlineSize: inline }, true, false);
+
+        return;
+      }
+
+      if (early) {
         return;
       }
 
@@ -4185,7 +4912,9 @@ export const bootFrame = (own: string): void => {
     }, 0);
   };
 
-  window.addEventListener("resize", resized);
+  listen(() => {
+    window.addEventListener("resize", resized);
+  });
 
   /**
    * Act on a message from the island: only one from the parent window the frame booted under
@@ -4246,12 +4975,6 @@ export const bootFrame = (own: string): void => {
     }
   };
 
-  if (pins.sheet === null) {
-    post({ failure: { cause: "pins" }, kind: "failed", nonce });
-
-    return;
-  }
-
   let touchedAt = Number.NEGATIVE_INFINITY;
 
   /**
@@ -4288,19 +5011,13 @@ export const bootFrame = (own: string): void => {
     }
   };
 
-  for (const name of relayedEvents) {
-    window.addEventListener(name, touched, { capture: true, passive: true });
-  }
+  listen(() => {
+    for (const name of relayedEvents) {
+      window.addEventListener(name, touched, { capture: true, passive: true });
+    }
 
-  const refused = unpinned(false);
-
-  if (refused !== undefined) {
-    post({ failure: refused, kind: "failed", nonce });
-
-    return;
-  }
-
-  window.addEventListener("message", onMessage);
+    window.addEventListener("message", onMessage);
+  });
   post({ kind: "booted", nonce });
 };
 

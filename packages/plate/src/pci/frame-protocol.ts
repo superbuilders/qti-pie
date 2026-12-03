@@ -162,8 +162,9 @@ export interface FrameCompleted {
 }
 
 /**
- * The frame's content changed height: the whole pixels its document's root element now takes,
- * which the page writes as the frame's `height` attribute.
+ * The frame's content changed height: the whole pixels its content now takes from the document's
+ * top, the boot's wrapper and the page's spacing below it, which the page writes as the frame's
+ * `height` attribute.
  */
 export interface FrameHeight {
   readonly kind: "height";
@@ -234,9 +235,6 @@ export type RouteFailure = LocationFailure & { readonly primary?: LocationFailur
  *   which carries no message, file or line;
  * - `rejected`: an unhandled promise rejection before the PCI ran, its error's message where it is an
  *   error with one;
- * - `pins`: the frame page's content-security policy refused the boot's own stylesheet;
- * - `unpinned`: a declaration outranks one of the boot's pins of the root's or the body's geometry, a
- *   pinned property of either element, so no height the frame posts could be trusted;
  * - `stale`: the island's `load` named another frame page than this one by its digest, or none, a tab
  *   opened before the host served a new frame page; the digest it carried, where it carried one as
  *   a string.
@@ -248,21 +246,9 @@ export type FrameFailure =
   | { readonly cause: "dependency"; readonly from: string; readonly module: string }
   | { readonly cause: "masked" }
   | { readonly cause: "no-instance"; readonly typeIdentifier: string }
-  | { readonly cause: "pins" }
   | { readonly cause: "rejected"; readonly message?: string }
   | { readonly cause: "stale"; readonly digest?: string }
-  | { readonly cause: "undefined-entry"; readonly module: string }
-  | UnpinnedFailure;
-
-/**
- * A pin of the boot's the frame page's root or body does not take, a declaration outranking it:
- * the element, and the pinned property.
- */
-export interface UnpinnedFailure {
-  readonly cause: "unpinned";
-  readonly element: "body" | "root";
-  readonly property: string;
-}
+  | { readonly cause: "undefined-entry"; readonly module: string };
 
 /**
  * The frame cannot serve the PCI, and says why by its closed cause ({@link FrameFailure}); the

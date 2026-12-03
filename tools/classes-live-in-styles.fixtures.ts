@@ -31,23 +31,41 @@ const passthrough = "/qti-pie/packages/plate/src/ui/item/item.tsx";
 const passthroughSite = "packages/plate/src/ui/item/item.tsx";
 
 /**
- * The one site whose markup the cases' options let hold the one `style` element that pins its
- * root's and body's style, by its path from qti-pie's root.
+ * The one site the cases' options let set a declaration by an element's `.style.setProperty`, by
+ * its path from qti-pie's root.
  */
-const pinSite = "packages/plate/src/ui/portable-custom/frame-page.ts";
+const writeSite = "packages/plate/src/ui/portable-custom/frame-boot.ts";
 
 /**
- * The frame page, the file of the one `markupPins` site.
+ * The one site the cases' options let take a declaration on a stand-in element's `style`, by its
+ * path from qti-pie's root.
+ */
+const standInSite = "packages/plate/src/ui/portable-custom/frame-boot.test.ts";
+
+/**
+ * The frame's boot, the file of the one `cssomWrites` site.
+ */
+const frameBoot = "/qti-pie/packages/plate/src/ui/portable-custom/frame-boot.ts";
+
+/**
+ * The boot's test, the file of the one `styleStandIns` site.
+ */
+const frameBootTest = "/qti-pie/packages/plate/src/ui/portable-custom/frame-boot.test.ts";
+
+/**
+ * The frame page, which no option lists.
  */
 const framePage = "/qti-pie/packages/plate/src/ui/portable-custom/frame-page.ts";
 
 /**
- * The options a case runs under, made for each case: the one passthrough site and the one
- * `markupPins` site.
+ * The options a case runs under, made for each case: the one passthrough site, the one
+ * `cssomWrites` site and the one `styleStandIns` site.
  *
  * @returns The options.
  */
-const optionsOf = () => [{ markupPins: [pinSite], passthrough: [passthroughSite] }];
+const optionsOf = () => [
+  { cssomWrites: [writeSite], passthrough: [passthroughSite], styleStandIns: [standInSite] },
+];
 
 /**
  * What a refused class says.
@@ -103,11 +121,13 @@ const invalid = (filename: string, message: RegExp, code: string) => ({
 
 /**
  * The rule's cases: a part named by `data-slot` and its state by `data-*`, a class only read, typed
- * or passed through at a listed site, markup with no style, and the frame page's one `style`
- * element at its `markupPins` site, all admitted; a class written anywhere else, any other style,
- * in JSX, an object, a member or markup, a `style` attribute at the frame page too, a second
- * `style` element there, in the same string or another of the file, and one anywhere else, and any
- * stylesheet import, refused, at a passthrough site too.
+ * or passed through at a listed site, markup with no style, an element's `.style.setProperty` call
+ * at its `cssomWrites` site and a stand-in element's `style` at its `styleStandIns` site, all
+ * admitted; a class written anywhere else, any other style, in JSX, an object, a member or markup,
+ * a `.style` written or read otherwise at the `cssomWrites` site too, an object literal's `style`
+ * there too, a `.setProperty` call at the `styleStandIns` site or anywhere else, a `style` element
+ * or attribute in markup at the frame page too, and any stylesheet import, refused, at a
+ * passthrough site too.
  */
 const cases: Cases = {
   invalid: [
@@ -148,14 +168,26 @@ const cases: Cases = {
     invalid(
       framePage,
       noMarkupStyle,
-      `export const html = \`<head><style>${substitution("pins")}</style><style>p{}</style></head>\`;`,
+      `export const html = \`<!DOCTYPE html><html><head><style>${substitution("pins")}</style></head><body></body></html>\`;`,
     ),
     invalid(
-      framePage,
-      noMarkupStyle,
-      `export const pins = \`<style>${substitution("pins")}</style>\`;\nexport const more = '<style>p{}</style>';`,
+      frameBoot,
+      noStyle,
+      `export const set = (part: HTMLElement) => { part.style.inset = "0"; };`,
+    ),
+    invalid(frameBoot, noStyle, `export const read = (part: HTMLElement) => part.style.display;`),
+    invalid(
+      island,
+      noStyle,
+      `export const pin = (part: HTMLElement) => part.style.setProperty("display", "flow-root");`,
     ),
     invalid(island, noMarkupStyle, `export const html = '<head><style>p{}</style></head>';`),
+    invalid(frameBoot, noStyle, `export const element = { style: { setProperty: () => {} } };`),
+    invalid(
+      frameBootTest,
+      noStyle,
+      `export const pin = (part: HTMLElement) => part.style.setProperty("display", "flow-root");`,
+    ),
     {
       code: `export const A = () => <div data-slot="plate-choice" />;`,
       errors: [{ message: regex("takes one object option", "u") }],
@@ -173,9 +205,10 @@ const cases: Cases = {
     valid(island, `import { Option } from "effect";`),
     valid(island, `export const html = '<html lang="en"><body data-pinned=""></body></html>';`),
     valid(
-      framePage,
-      `export const html = \`<!DOCTYPE html><html><head><style>${substitution("pins")}</style></head><body></body></html>\`;`,
+      frameBoot,
+      `export const pin = (part: HTMLElement) => part.style.setProperty("display", "flow-root", "important");`,
     ),
+    valid(frameBootTest, `export const element = { style: { setProperty: () => {} } };`),
     valid(passthrough, `export const root = (author: string) => ({ className: author });`),
     valid(
       passthrough,

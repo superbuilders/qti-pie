@@ -134,22 +134,50 @@ interface ThrownEvent {
 const thrower = "https://frame.example/modules/thrower.js";
 
 /**
+ * An element's own style as the frame writes it, each declaration it sets on the element, which
+ * the test's document takes and lays out nothing by.
+ */
+interface OwnStyle {
+  readonly setProperty: (property: string, value: string, priority: string) => void;
+}
+
+/**
+ * Give an element's own style, which takes every declaration and lays out nothing by it.
+ *
+ * @returns The style.
+ */
+const ownStyle = (): OwnStyle => ({ setProperty: () => {} });
+
+/**
+ * Give an element's own style that notes each declaration set on it, as `<element> <property>:
+ * <value> !<priority>`, in the order set.
+ *
+ * @param element The element's name in the notes.
+ * @param declared Where the notes go.
+ * @returns The style.
+ */
+const notedStyle = (element: string, declared: string[]): OwnStyle => ({
+  setProperty: (property, value, priority) => {
+    declared.push(`${element} ${property}: ${value} !${priority}`);
+  },
+});
+
+/**
  * An element of the test's document: the listeners the frame adds to it, by type, and the
- * elements appended to it; every other member the frame writes or calls does nothing.
+ * elements appended to it; its box's bottom, at the document's top, and its scroll offset, none;
+ * every other member the frame writes or calls does nothing.
  */
 interface LoaderElement {
   readonly addEventListener: (type: string, listener: () => void) => void;
   readonly append: (child: LoaderElement) => void;
   readonly appended: LoaderElement[];
-  readonly children: readonly LoaderElement[];
-  readonly getAnimations: () => readonly object[];
-  readonly getBoundingClientRect: () => { readonly height: number; readonly top: number };
-  readonly prepend: () => void;
   readonly dataset: Record<string, string>;
-  readonly getAttribute: (name: string) => string | null;
+  readonly getBoundingClientRect: () => { readonly bottom: number };
   readonly innerHTML: string;
   readonly listeners: Map<string, () => void>;
+  readonly scrollTop: number;
   readonly src: string;
+  readonly style: OwnStyle;
 }
 
 /**
@@ -279,15 +307,13 @@ const elementOf = (): LoaderElement => {
       appended.push(child);
     },
     appended,
-    children: [],
     dataset: {},
-    getAnimations: () => [],
-    getAttribute: () => null,
-    getBoundingClientRect: () => ({ height: 0, top: 0 }),
+    getBoundingClientRect: () => ({ bottom: 0 }),
     innerHTML: "",
     listeners,
-    prepend: () => {},
+    scrollTop: 0,
     src: "",
+    style: ownStyle(),
   };
 };
 
@@ -335,19 +361,10 @@ const routedFrame = (routes: readonly PciFrameRoute[], entry: string | null): Lo
       addEventListener: () => {},
       body: elementOf(),
       createElement: elementOf,
-      documentElement: {
-        children: [],
-        dir: "",
-        getAnimations: () => [],
-        getAttribute: () => null,
-        getBoundingClientRect: () => ({ height: 0 }),
-        lang: "",
-      },
+      documentElement: { dir: "", lang: "", scrollTop: 0, style: ownStyle() },
       fonts: [],
       getAnimations: () => [],
       head,
-      querySelector: () => null,
-      styleSheets: [],
       title: "",
     }),
   );
@@ -1198,18 +1215,26 @@ const postedBy = async (island: Island, kind: FrameToPage["kind"]): Promise<void
  * refuses; and the frame's other inputs: its `resize`, its timers run, three rounds of them or one,
  * a mutation of its document, a content event at its document, the document's running animations,
  * the island's acknowledgment of a height the frame posted, with the frame element's height the
- * island measured and its device pixel ratio, and its word that the post settled there, and a
- * script's run as an element the frame made.
+ * island measured and its device pixel ratio, and its word that the post settled there, a script's
+ * run as an element the frame made, and a script's `document.open()`, which erases every listener
+ * of the window's and the document's and puts a root of its own in the old one's place, whose
+ * declarations are noted as the `opened root`'s. And what the frame declared, in order: each
+ * declaration it set on the wrapper, the body or the root (`notedStyle`), and each time it took
+ * back its mutation observer's records, as `mutations taken`; and the listeners the window and the
+ * document have, by type, the document's with how many of each.
  */
 interface Booted {
   readonly animations: RunAnimation[];
+  readonly declared: readonly string[];
   readonly fontJoined: () => void;
   readonly fontLoaded: () => Promise<void>;
   readonly island: Island;
   readonly landed: (pixels: number, from: number, rect: number, ratio: number) => void;
   readonly later: () => void;
+  readonly listening: () => readonly string[];
   readonly made: readonly Made[];
   readonly mutated: () => void;
+  readonly opened: () => void;
   readonly ran: (at: number, text: () => void) => void;
   readonly receive: (message: PageMessage, source: Elsewhere | Island) => void;
   readonly refused: (data: Omit<PageLanded, "from"> | Omit<PageLoad, "ratio">) => void;
@@ -1245,6 +1270,7 @@ const keptElement = (made: Made[]) => {
     dataset: {},
     innerHTML: "",
     listeners,
+    style: ownStyle(),
   };
 
   made.push(element);
@@ -1253,17 +1279,15 @@ const keptElement = (made: Made[]) => {
 };
 
 /**
- * The test document's element, as the frame reads and sets it: its direction and language, its
- * data states, its attributes, none of which the tests' pages set, and its box's height.
+ * The test document's element, as the frame reads and sets it: its direction and language; its
+ * data states, none of which the tests' pages set, though a PCI's may; and its scroll offset, none.
  */
 interface Root {
-  readonly children: readonly object[];
-  readonly dataset: { padded?: string };
-  readonly getAnimations: () => readonly object[];
+  readonly dataset: { grown?: string; lowered?: string };
   dir: string;
-  readonly getAttribute: (name: string) => string | null;
-  readonly getBoundingClientRect: () => { readonly height: number };
   lang: string;
+  readonly scrollTop: number;
+  readonly style: OwnStyle;
 }
 
 /**
@@ -1274,40 +1298,47 @@ type ObserverClass = new (callback: (entries: readonly ResizeObserverEntry[]) =>
 };
 
 /**
- * Give the test document's element when no layout matters: no padding, and a box of no height.
+ * Give the test document's element when no layout matters.
  *
  * @returns The element.
  */
-const plainRoot = (): Root => ({
-  children: [],
-  dataset: {},
-  dir: "",
-  getAnimations: () => [],
-  getAttribute: () => null,
-  getBoundingClientRect: () => ({ height: 0 }),
-  lang: "",
-});
+const plainRoot = (): Root => ({ dataset: {}, dir: "", lang: "", scrollTop: 0, style: ownStyle() });
 
 /**
- * What `getComputedStyle` answers for an element of the test's document: its writing mode, and
- * any property's value by name, empty in these tests, which lay out no pinned property's value
- * but the writing mode, as an engine answers for a property it does not compute.
+ * What `getComputedStyle` answers for the root or the body of the test's document: any property's
+ * value by name, empty for one the test lays out none of, as an engine answers for a property it
+ * does not compute.
  */
-type ComputedOf = (element: Root) => {
+type ComputedOf = (element: object) => {
   readonly getPropertyValue: (property: string) => string;
-  readonly writingMode: string;
 };
 
 /**
- * What `getComputedStyle` answers where no case sets a writing mode: `horizontal-tb`, for every
- * element.
+ * What `getComputedStyle` answers where no case lays out a property: nothing, for every element,
+ * so the frame reads no margin below the body.
  *
  * @returns The answer.
  */
-const horizontalOnly: ComputedOf = () => ({
-  getPropertyValue: () => "",
-  writingMode: "horizontal-tb",
-});
+const unstyled: ComputedOf = () => ({ getPropertyValue: () => "" });
+
+/**
+ * The test's document as the frame measures it: its element; the bottom of the body's box, in CSS
+ * pixels from the document's top; and what `getComputedStyle` answers for the element and the
+ * body.
+ */
+interface Page {
+  readonly bottom: () => number;
+  readonly computed: ComputedOf;
+  readonly root: Root;
+}
+
+/**
+ * Give the test's document when no layout matters: a plain element, a body of no height at its
+ * top, and nothing laid out.
+ *
+ * @returns The document.
+ */
+const plainPage = (): Page => ({ bottom: () => 0, computed: unstyled, root: plainRoot() });
 
 /**
  * A media query of the kinds the boot asks: a range of `height` in pixels or of `resolution` in
@@ -1362,20 +1393,18 @@ const mediaMatches = (query: string, viewport: number, resolution: number): bool
   });
 
 /**
- * Boot a frame in the test's document under an island.
+ * Boot a frame in the test's document under an island. The body's box's bottom is the page's.
  *
- * @param root The document's element.
+ * @param page The document, as the frame measures it.
  * @param observer The `ResizeObserver` the frame constructs.
- * @param computedOf What `getComputedStyle` answers, element by element.
  * @param viewportHeight The frame's viewport's height now, which `matchMedia` answers by.
  * @param resolution The frame's resolution now, its zoom times its device's pixel ratio, which
  *   `matchMedia` answers by.
  * @returns The frame, booted.
  */
 const booted = (
-  root: Root,
+  page: Page,
   observer: ObserverClass,
-  computedOf: ComputedOf,
   viewportHeight: () => number,
   resolution: () => number,
 ): Booted => {
@@ -1403,6 +1432,14 @@ const booted = (
   };
 
   const frameDocument: ScriptedDocument<Made> = { currentScript: null };
+  const declared: string[] = [];
+  const wrapper = {
+    append: () => {},
+    dataset: {},
+    getBoundingClientRect: () => ({ bottom: 0 }),
+    style: notedStyle("wrapper", declared),
+  };
+  let wrapperMade = false;
 
   vi.stubGlobal("location", { hash: `#${nonce}` });
   vi.stubGlobal("window", frameWindow);
@@ -1412,32 +1449,51 @@ const booted = (
       addEventListener: (type: string, listener: () => void) => {
         onDocument.set(type, [...(onDocument.get(type) ?? []), listener]);
       },
-      body: elementOf(),
-      createElement: (tag: string) => (tag === "style" ? elementOf() : keptElement(made)),
-      documentElement: root,
+      body: {
+        ...elementOf(),
+        getBoundingClientRect: () => ({ bottom: page.bottom() }),
+        scrollTop: 0,
+        style: notedStyle("body", declared),
+      },
+      createElement: (tag: string) => {
+        if (tag === "div" && !wrapperMade) {
+          wrapperMade = true;
+
+          return wrapper;
+        }
+
+        return keptElement(made);
+      },
+      documentElement: Object.assign(page.root, { style: notedStyle("root", declared) }),
       fonts: faces,
       getAnimations: () => animations,
       head: elementOf(),
-      querySelector: () => null,
-      styleSheets: [],
       title: "",
     }),
   );
   vi.stubGlobal("ResizeObserver", observer);
   vi.stubGlobal("Element", RunCapturing);
   vi.stubGlobal("PointerEvent", RunPointerEvent);
-  vi.stubGlobal("getComputedStyle", computedOf);
+  vi.stubGlobal("getComputedStyle", page.computed);
   vi.stubGlobal(
     "MutationObserver",
     class {
       readonly observed: Document[] = [];
 
-      constructor(report: () => void) {
-        mutations.push(report);
+      constructor(report: (records: readonly MutationRecord[]) => void) {
+        mutations.push(() => {
+          report([]);
+        });
       }
 
       observe(target: Document): void {
         this.observed.push(target);
+      }
+
+      takeRecords(): readonly MutationRecord[] {
+        declared.push("mutations taken");
+
+        return [];
       }
     },
   );
@@ -1452,6 +1508,7 @@ const booted = (
 
   return {
     animations,
+    declared,
     fontJoined: () => {
       faces.push(lateFace);
     },
@@ -1478,8 +1535,23 @@ const booted = (
         }
       }
     },
+    listening: () => [
+      ...[...listeners.keys()].map((type) => `window ${type}`),
+      ...[...onDocument].map(([type, added]) => `document ${type} ${added.length}`),
+    ],
     made,
     mutated: () => {
+      for (const report of mutations) {
+        report();
+      }
+    },
+    opened: () => {
+      listeners.clear();
+      onDocument.clear();
+      Object.assign(frameDocument, {
+        documentElement: Object.assign(plainRoot(), { style: notedStyle("opened root", declared) }),
+      });
+
       for (const report of mutations) {
         report();
       }
@@ -1596,9 +1668,8 @@ describe("a PCI that puts its own window in place of the frame's `parent`", () =
 
   it("still has every response relayed to the island, and the island's messages taken", async () => {
     const frame = booted(
-      plainRoot(),
+      plainPage(),
       NotedObserver,
-      horizontalOnly,
       () => 0,
       () => 1,
     );
@@ -1642,6 +1713,41 @@ describe("a PCI that puts its own window in place of the frame's `parent`", () =
       elsewhere.posted,
       [],
       "the PCI's own window hears nothing of the frame's",
+    );
+  });
+});
+
+describe("a PCI's script that opens the frame's document anew", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("finds every listener of the boot's added again, once, the new root holding the boot's declarations, and the island heard", () => {
+    const frame = booted(
+      plainPage(),
+      NotedObserver,
+      () => 0,
+      () => 1,
+    );
+    const listening = frame.listening();
+    const rootDeclared = frame.declared.filter((declared) => declared.startsWith("root "));
+
+    frame.opened();
+    assert.deepStrictEqual(
+      frame.listening(),
+      listening,
+      "`document.open()` erased every listener of the window's and the document's, and the boot adds each again, once, as the root it put in place shows",
+    );
+    assert.deepStrictEqual(
+      frame.declared.filter((declared) => declared.startsWith("opened root ")),
+      rootDeclared.map((declared) => `opened ${declared}`),
+      "the root `document.open()` put in the old one's place takes each declaration the old one took",
+    );
+    frame.receive({ kind: "complete", nonce }, frame.island);
+    assert.deepStrictEqual(
+      frame.island.posted.map(({ kind }) => kind),
+      ["booted", "completed"],
+      "the island's `complete`, sent after the document was opened anew, is heard, and completes the PCI",
     );
   });
 });
@@ -2139,6 +2245,166 @@ const replaceableReads = (source: string): readonly string[] => {
 };
 
 describe("the frame's boot", () => {
+  it("sets on its own elements exactly the declarations its doc lists, each the element's own and important, before any PCI code", () => {
+    const frame = booted(
+      plainPage(),
+      NotedObserver,
+      () => 0,
+      () => 1,
+    );
+
+    assert.deepStrictEqual(
+      frame.declared,
+      [
+        "wrapper transition-property: none !important",
+        "wrapper display: flow-root !important",
+        "wrapper position: static !important",
+        "wrapper height: auto !important",
+        "wrapper min-height: auto !important",
+        "wrapper max-height: none !important",
+        "wrapper aspect-ratio: auto !important",
+        "wrapper contain: none !important",
+        "wrapper content-visibility: visible !important",
+        "wrapper container-type: normal !important",
+        "wrapper writing-mode: horizontal-tb !important",
+        "wrapper columns: auto !important",
+        "wrapper transform: none !important",
+        "wrapper translate: none !important",
+        "wrapper rotate: none !important",
+        "wrapper scale: none !important",
+        "wrapper offset-path: none !important",
+        "wrapper clip-path: none !important",
+        "wrapper opacity: 1 !important",
+        "wrapper visibility: visible !important",
+        "wrapper content: normal !important",
+        "wrapper interactivity: auto !important",
+        "body transition-property: none !important",
+        "body display: block !important",
+        "body position: absolute !important",
+        "body inset: 0 0 auto !important",
+        "body height: auto !important",
+        "body min-height: auto !important",
+        "body max-height: none !important",
+        "body aspect-ratio: auto !important",
+        "body contain: none !important",
+        "body container-type: normal !important",
+        "body content-visibility: visible !important",
+        "body clip: auto !important",
+        "body position-visibility: always !important",
+        "body position-area: none !important",
+        "body writing-mode: horizontal-tb !important",
+        "body columns: auto !important",
+        "root transition-property: none !important",
+        "root display: block !important",
+        "root position: static !important",
+        "root box-sizing: border-box !important",
+        "root height: auto !important",
+        "root aspect-ratio: auto !important",
+        "root transform: none !important",
+        "root translate: none !important",
+        "root rotate: none !important",
+        "root scale: none !important",
+        "root offset-path: none !important",
+        "root offset-position: normal !important",
+        "root perspective: none !important",
+        "root transform-style: flat !important",
+        "root will-change: auto !important",
+        "root contain: none !important",
+        "root content-visibility: visible !important",
+        "root overscroll-behavior-x: none !important",
+        "root anchor-name: none !important",
+      ],
+      "the boot sets on each of its elements, first, no transition, then what of the wrapper lays out, places, sizes, contains, skips, orients, sets in columns, transforms, moves along a path, clips, hides or replaces, or makes inert, what of the body places, sizes, contains, skips, clips or orients it or sets it in columns, what of the root lays out, places, sizes, transforms, makes the body's containing block, contains or skips the body, the root's sideways overscroll, and the root's anchor name, and nothing else: `wrapper` in frame-boot.ts lists each with the page that needs it",
+    );
+  });
+
+  it("holds the root's box at the content's at the animation frame after each observation, never in it: the extent over the root's zoom, less its top margin and its bottom margin, a negative one as none, and takes back the mutation its write made", () => {
+    const root = plainRoot();
+    const laid = { rootBottomMargin: "-40px" };
+    const reports: ((entries: readonly ResizeObserverEntry[]) => void)[] = [];
+    const frame = booted(
+      {
+        bottom: () => 492,
+        computed: (element) => ({
+          getPropertyValue: (property) =>
+            element === root
+              ? (new Map([
+                  ["margin-bottom", laid.rootBottomMargin],
+                  ["margin-top", "16px"],
+                  ["zoom", "2"],
+                ]).get(property) ?? "")
+              : property === "margin-bottom"
+                ? "8px"
+                : "",
+        }),
+        root,
+      },
+      class {
+        constructor(report: (entries: readonly ResizeObserverEntry[]) => void) {
+          reports.push(report);
+        }
+
+        observe(): void {}
+      },
+      () => 0,
+      () => 1,
+    );
+    const frames: (() => void)[] = [];
+
+    vi.stubGlobal("requestAnimationFrame", (rendered: () => void) => {
+      frames.push(rendered);
+    });
+
+    const held = (): readonly string[] =>
+      frame.declared.filter(
+        (declaration) =>
+          declaration.startsWith("root min-height") || declaration === "mutations taken",
+      );
+    const observed = (): readonly string[] => {
+      for (const report of reports) {
+        report([entryOf(document.body, 984, 492)]);
+      }
+
+      return held();
+    };
+    const rendered = (): readonly string[] => {
+      for (const later of frames.splice(0)) {
+        later();
+      }
+
+      return held();
+    };
+
+    assert.deepStrictEqual(
+      observed(),
+      [],
+      "nothing is written in the observation itself, where the root's growth past the viewport would bring a scroll bar into that rendering",
+    );
+    assert.deepStrictEqual(
+      rendered(),
+      ["root min-height: 234px !important", "mutations taken"],
+      "500 px of content, the body's bottom 492 and its bottom margin 8, over a zoom of 2 is 250 of the root's pixels; less its top margin, 16, and its bottom margin, -40, read as none, 234, written at the animation frame after; and the write is taken back from the mutation observer, no change of the content's",
+    );
+
+    laid.rootBottomMargin = "10px";
+
+    assert.deepStrictEqual(
+      observed(),
+      ["root min-height: 234px !important", "mutations taken"],
+      "nor in the next observation",
+    );
+    assert.deepStrictEqual(
+      rendered(),
+      [
+        "root min-height: 234px !important",
+        "mutations taken",
+        "root min-height: 224px !important",
+        "mutations taken",
+      ],
+      "a bottom margin of 10 takes 10 off it, 224, at the animation frame after, taken back as well",
+    );
+  });
+
   it("reads no attribute of its window a script can replace, but `parent`, once, as `host`", () => {
     assert.deepStrictEqual(
       replaceableReads(
@@ -2264,70 +2530,67 @@ describe("the frame's boot", () => {
 });
 
 /**
- * The frame's document laid out at one height of the frame: the root's border box in its used
- * writing mode, its inline and block sizes, and its content box's block size, each in the root's
- * own pixels, as a `ResizeObserver` reports them; its bounding rectangle's height, transforms and
- * zoom applied; and the height the document takes in the frame, what it paints and the margins
- * around it, in the frame's pixels.
+ * The frame's document laid out at one height of the frame: the extent the PCI's content takes in
+ * it, from the document's top to the body's bottom with its bottom margin below, the height the
+ * frame fits its content at; and the body's inline and block sizes, as a `ResizeObserver` reports
+ * its border box; each in the frame's pixels.
  */
 interface Laid {
-  readonly block: number;
-  readonly content: number;
+  readonly extent: number;
   readonly inline: number;
-  readonly rect: number;
-  readonly taken: number;
+  readonly wrapped: number;
 }
 
 /**
- * A box a `ResizeObserver` of the test's layout watches: the box it was asked for, the frame's
- * callback, that box's sizes when it last reported them, and the element.
+ * A box a `ResizeObserver` of the test's layout watches: the frame's callback, that box's sizes
+ * when it last reported them, and the element.
  */
 interface Watched {
-  readonly box: ResizeObserverBoxOptions;
   last: string;
   readonly report: (entries: readonly ResizeObserverEntry[]) => void;
   readonly target: Element;
 }
 
 /**
- * A layout for the test's document: its element; a `ResizeObserver` that, as a browser's, reports
- * a change of the box it was asked to observe and of no other; the layout's step, which lays the
- * document out at the frame's height and delivers each observation due; the viewport's move to a
- * height alone, before the rendering that lays the document out there; how the frame is shown, the
- * host's zoom of it and the device's pixel ratio; and the viewport's height it was last laid out
- * at.
+ * A layout for the test's document, as the frame measures it (`Page`): a `ResizeObserver` that, as
+ * a browser's, reports a change of the boxes it observes, the body's and the wrapper's, both at the
+ * body's sizes, in one callback, and of no other box; the layout's step, which lays
+ * the document out at the frame's height and delivers each observation due; the viewport's move to
+ * a height alone, before the rendering that lays the document out there; how the frame is shown,
+ * the host's zoom of it and the device's pixel ratio; and the viewport's height it was last laid
+ * out at.
  */
-interface Layout {
+interface Layout extends Page {
   readonly layOut: (height: number) => Laid;
   readonly moveTo: (height: number) => void;
   readonly observer: ObserverClass;
-  readonly root: Root;
   readonly shown: { readonly ratio: number; readonly zoom: number };
   readonly viewport: () => number;
 }
 
 /**
- * Give the observation of a document element laid out as given.
+ * Give the observation of the body's border box, its content box the same.
  *
- * @param target The element.
- * @param laid Its layout.
+ * @param target The body.
+ * @param inline Its inline size.
+ * @param block Its block size.
  * @returns The observation's entry.
  */
-const entryOf = (target: Element, laid: Laid): ResizeObserverEntry => ({
-  borderBoxSize: [{ blockSize: laid.block, inlineSize: laid.inline }],
-  contentBoxSize: [{ blockSize: laid.content, inlineSize: laid.inline }],
+const entryOf = (target: Element, inline: number, block: number): ResizeObserverEntry => ({
+  borderBoxSize: [{ blockSize: block, inlineSize: inline }],
+  contentBoxSize: [{ blockSize: block, inlineSize: inline }],
   contentRect: {
-    bottom: laid.content,
-    height: laid.content,
+    bottom: block,
+    height: block,
     left: 0,
-    right: laid.inline,
-    toJSON: () => ({ height: laid.content, width: laid.inline }),
+    right: inline,
+    toJSON: () => ({ height: block, width: inline }),
     top: 0,
-    width: laid.inline,
+    width: inline,
     x: 0,
     y: 0,
   },
-  devicePixelContentBoxSize: [{ blockSize: laid.content, inlineSize: laid.inline }],
+  devicePixelContentBoxSize: [{ blockSize: block, inlineSize: inline }],
   target,
 });
 
@@ -2363,8 +2626,15 @@ const snappedAt = (
 const unzoomed = { ratio: 1, zoom: 1 } as const;
 
 /**
+ * The body's margin, on each side, as a browser's own stylesheet gives it.
+ */
+const bodyMargin = 8;
+
+/**
  * Lay the test's document out as a browser would, observed by the frame's `ResizeObserver`, the
- * frame's viewport snapped as Chrome snaps it (`snappedAt`).
+ * frame's viewport snapped as Chrome snaps it (`snappedAt`): the body's box observed, its bottom
+ * the extent less its bottom margin, and `getComputedStyle` answering that margin, which the frame
+ * adds.
  *
  * @param laidAt The document's layout at a height of the frame.
  * @param dataset The document element's data states, which the layout may read.
@@ -2379,20 +2649,34 @@ const observedLayout = (
   const watched: Watched[] = [];
   let laid = laidAt(iframe.firstHeight);
   let viewport: number = iframe.firstHeight;
+  const root: Root = { ...plainRoot(), dataset };
 
   return {
+    bottom: () => laid.extent - bodyMargin,
+    computed: () => ({
+      getPropertyValue: (property) =>
+        property === "margin-bottom" ? `${String(bodyMargin)}px` : "",
+    }),
     layOut: (height) => {
       viewport = snappedAt(height, shown);
       laid = laidAt(viewport);
 
+      const due = new Map<Watched["report"], ResizeObserverEntry[]>();
+
       for (const each of watched) {
-        const block = each.box === "border-box" ? laid.block : laid.content;
-        const size = `${String(laid.inline)} ${String(block)}`;
+        const size = `${String(laid.inline)} ${String(laid.wrapped)}`;
 
         if (size !== each.last) {
           each.last = size;
-          each.report([entryOf(each.target, laid)]);
+          due.set(each.report, [
+            ...(due.get(each.report) ?? []),
+            entryOf(each.target, laid.inline, laid.wrapped),
+          ]);
         }
+      }
+
+      for (const [report, entries] of due) {
+        report(entries);
       }
 
       return laid;
@@ -2407,44 +2691,32 @@ const observedLayout = (
         this.#report = report;
       }
 
-      observe(target: Element, ...options: readonly ResizeObserverOptions[]): void {
-        watched.push({
-          box: options[0]?.box ?? "content-box",
-          last: "",
-          report: this.#report,
-          target,
-        });
+      observe(target: Element): void {
+        watched.push({ last: "", report: this.#report, target });
       }
     },
-    root: {
-      children: [],
-      dataset,
-      dir: "",
-      getAnimations: () => [],
-      getAttribute: () => null,
-      getBoundingClientRect: () => ({ height: laid.rect }),
-      lang: "",
-    },
+    root,
     shown,
     viewport: () => viewport,
   };
 };
 
 /**
- * Lay the test's document out: its element 410 px of content, its bottom padding 40 px where its
- * `data-padded` state is on, as a stylesheet rule keyed on that state would lay it out.
+ * Lay the test's document out: 394 px of content in the body, 20 more where the root's
+ * `data-grown` state is on, and the body's top margin 40 px more where its `data-lowered` state is
+ * on, as stylesheet rules keyed on those states would lay it out.
  *
  * @returns The layout.
  */
-const paddedLayout = (): Layout => {
-  const content = 410;
+const loweredLayout = (): Layout => {
   const dataset: Root["dataset"] = {};
 
   return observedLayout(
     () => {
-      const border = content + (dataset.padded === undefined ? 0 : 40);
+      const wrapped = 394 + (dataset.grown === undefined ? 0 : 20);
+      const lowered = dataset.lowered === undefined ? 0 : 40;
 
-      return { block: border, content, inline: 1000, rect: border, taken: border };
+      return { extent: 2 * bodyMargin + wrapped + lowered, inline: 984, wrapped };
     },
     dataset,
     unzoomed,
@@ -2453,18 +2725,18 @@ const paddedLayout = (): Layout => {
 
 /**
  * The fixture PCI's module, as its script runs it: a PCI whose `getInstance` turns on its
- * document's element's `data-padded` state, which grows that element's own bottom padding by 40 px,
- * a change of its border box and not of its content box, then tells the bridge it is ready.
+ * document's element's `data-lowered` state, which grows the body's top margin by 40 px, a move of
+ * the box the frame observes and no change of its size, then tells the bridge it is ready.
  *
  * @param typeIdentifier Its type identifier.
  * @returns The module's factory, which registers the PCI with the bridge.
  */
-const paddingGrowing =
+const marginGrowing =
   (typeIdentifier: string) =>
   (context: FixtureContext): void => {
     context.register({
       getInstance: (_dom, configuration) => {
-        document.documentElement.dataset["padded"] = "";
+        document.documentElement.dataset["lowered"] = "";
 
         const instance: FixtureInstance = {
           getResponse: () => ({ base: { integer: 0 } }),
@@ -2488,15 +2760,15 @@ const paddingGrowing =
 const heightsOf = (island: Island): readonly number[] =>
   island.posted.flatMap((message) => (message.kind === "height" ? [message.pixels] : []));
 
-describe("a PCI that grows its frame's root element's own padding", () => {
+describe("a PCI that grows its frame's body's top margin", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it("has the frame post the root's new height, its border box's", async () => {
-    const layout = paddedLayout();
-    const booting = booted(layout.root, layout.observer, horizontalOnly, layout.viewport, () => 1);
-    const typeIdentifier = "urn:qti-pie:test:padding";
+  it("has the frame post the margin in the task after the rendering it lands in, though the margin alone resizes no box the frame observes, and the content's next change after that post's echo", async () => {
+    const layout = loweredLayout();
+    const booting = booted(layout, layout.observer, layout.viewport, () => 1);
+    const typeIdentifier = "urn:qti-pie:test:margin";
 
     booting.receive(loadOfA, booting.island);
     layout.layOut(iframe.firstHeight);
@@ -2505,184 +2777,57 @@ describe("a PCI that grows its frame's root element's own padding", () => {
     booting.resized();
     booting.later();
     booting.ran(1, () => {
-      booting.window.define?.(["qtiCustomInteractionContext"], paddingGrowing(typeIdentifier));
+      booting.window.define?.(["qtiCustomInteractionContext"], marginGrowing(typeIdentifier));
     });
     booting.made[1]?.listeners.get("load")?.(new Event("load"));
     await postedBy(booting.island, "registered");
     booting.receive(instantiateOf(typeIdentifier), booting.island);
     layout.layOut(410);
+    booting.mutated();
+    booting.later();
+
+    const lowered = heightsOf(booting.island);
+
+    layout.layOut(450);
+    booting.landed(450, 410, 450, 1);
+    booting.resized();
+    booting.later();
+    layout.root.dataset.grown = "";
+    booting.mutated();
+    layout.layOut(450);
 
     assert.deepStrictEqual(
-      heightsOf(booting.island),
-      [410, 450],
-      "the frame posts its height once laid out with its markup, and, the island having written that, again once the PCI's padding grows it by 40 px",
+      { grown: heightsOf(booting.island), lowered },
+      { grown: [410, 450, 470], lowered: [410, 450] },
+      "the frame posts its content's extent once laid out with its markup; the PCI's 40 px more of the body's top margin move the box the frame observes and resize it not, so no observation comes, and the frame, checking in a task after the rendering the mutation lands in, takes the content's extent there, 450, as one and posts it; the content's next change, 20 px, posts the extent with the margin above it, 470",
+    );
+  });
+
+  it("has the frame post the margin an animation's end leaves, in the task after the rendering it lands in, though no mutation comes and no box resizes", () => {
+    const layout = loweredLayout();
+    const booting = booted(layout, layout.observer, layout.viewport, () => 1);
+
+    booting.receive(loadOfA, booting.island);
+    layout.layOut(iframe.firstHeight);
+    layout.layOut(410);
+    booting.landed(410, iframe.firstHeight, 410, 1);
+    booting.resized();
+    booting.later();
+
+    const rested = heightsOf(booting.island);
+
+    layout.root.dataset.lowered = "";
+    layout.layOut(410);
+    booting.signalled("animationend");
+    booting.later();
+
+    assert.deepStrictEqual(
+      { ended: heightsOf(booting.island), rested },
+      { ended: [410, 450], rested: [410] },
+      "the frame posts its content's extent, 410; an animation that ends with the body's top margin 40 px more, where it ran to, moves the box the frame observes and resizes it not, and no mutation of the document comes, so no observation comes either, and the frame, checking in a task after the rendering the animation's end lands in, takes the content's extent there, 450, as one and posts it",
     );
   });
 });
-
-/**
- * A declaration a stylesheet or a `style` attribute makes on an element: its value, and whether it
- * is `!important`.
- */
-interface Declared {
-  readonly important: boolean;
-  readonly value: string;
-}
-
-/**
- * The declarations a stylesheet or a `style` attribute makes on one element, by property.
- */
-type Declarations = ReadonlyMap<string, Declared>;
-
-/**
- * The longhands a one-value `margin` sets, the ones the test's layout reads.
- */
-const marginSides = ["margin-bottom", "margin-left", "margin-right", "margin-top"] as const;
-
-/**
- * Read declarations as a `style` attribute or a rule's block writes them: `property: value`, each
- * ended by `;`, and `!important` where it is. A `margin` of one value sets each of its sides.
- *
- * @param text The declarations' text.
- * @returns The declarations.
- */
-const declarationsOf = (text: string): Declarations =>
-  new Map(
-    text.split(";").flatMap((written): (readonly [string, Declared])[] => {
-      const [named = "", ...rest] = written.split(":");
-      const property = named.trim();
-      const stated = rest.join(":").trim();
-      const important = stated.endsWith("!important");
-      const declared = {
-        important,
-        value: important ? stated.slice(0, -"!important".length).trim() : stated,
-      };
-
-      if (property === "") {
-        return [];
-      }
-
-      return property === "margin"
-        ? marginSides.map((side) => [side, declared] as const)
-        : [[property, declared] as const];
-    }),
-  );
-
-/**
- * The initial value of each property the test's layout reads, where neither the frame page nor a
- * PCI's stylesheet sets it.
- */
-const initialValues: ReadonlyMap<string, string> = new Map([
-  ["contain", "none"],
-  ["content-visibility", "visible"],
-  ["display", "block"],
-  ["flex-basis", "auto"],
-  ["grid-template-rows", "none"],
-  ["height", "auto"],
-  ["margin-bottom", "0"],
-  ["margin-left", "0"],
-  ["margin-right", "0"],
-  ["margin-top", "0"],
-  ["max-height", "none"],
-  ["min-height", "auto"],
-  ["offset-path", "none"],
-  ["overflow-y", "visible"],
-  ["padding-bottom", "0"],
-  ["position", "static"],
-  ["rotate", "none"],
-  ["scale", "none"],
-  ["transform", "none"],
-  ["translate", "none"],
-  ["writing-mode", "horizontal-tb"],
-  ["zoom", "1"],
-]);
-
-/**
- * The declarations the frame's root and body carry from one source: the frame page's pins, a
- * PCI's stylesheet, or its script's writes to their `style`.
- */
-interface Sourced {
-  readonly body: Declarations;
-  readonly root: Declarations;
-}
-
-/**
- * The frame page's own stylesheet, in its HTML.
- */
-const pageStyle = regex("@layer\\{(?<sheet>html\\{[^}]*\\}body\\{[^}]*\\})\\}", "u");
-
-/**
- * A rule of the frame page's own stylesheet for its `html` or its `body` element, by the element.
- */
-const pinnedRule = regex("(?<element>html|body)\\{(?<declared>[^}]*)\\}", "gu");
-
-/**
- * No declarations on either element.
- */
-const declaredNone: Sourced = { body: new Map(), root: new Map() };
-
-/**
- * Read the frame page's own stylesheet's rules for its `html` and `body` elements from its HTML,
- * none where it writes none. Each of them is `!important` in the stylesheet's first layer, so,
- * among a PCI's declarations, only an element-attached `!important` one sorts before them.
- *
- * @param html The page's HTML.
- * @returns Their declarations.
- */
-const pinnedOf = (html: string): Sourced => {
-  const sheet = pageStyle.exec(html)?.groups.sheet ?? "";
-  const declared = new Map(
-    [...sheet.matchAll(pinnedRule)].map((match) => [
-      match.groups?.["element"] ?? "",
-      match.groups?.["declared"] ?? "",
-    ]),
-  );
-
-  return {
-    body: declarationsOf(declared.get("body") ?? ""),
-    root: declarationsOf(declared.get("html") ?? ""),
-  };
-};
-
-/**
- * An element of the frame's document whose properties the test's layout reads.
- */
-type Styled = keyof Sourced;
-
-/**
- * The value an element's property takes.
- */
-type Style = (element: Styled, property: string) => string;
-
-/**
- * Give the value each property of the root and the body takes, as CSS Cascade 5 sorts its
- * declarations: importance first; among `!important` ones, an element-attached one, which a PCI's
- * script writes with `setProperty(…, "important")`, then the frame page's pins, in the page's first
- * layer, then a PCI's stylesheet's; among the rest, an element-attached one, which a PCI's script
- * writes as CSSOM writes it plainly, then a PCI's stylesheet's. Else, for the body's writing mode,
- * the root's, which it inherits; else the property's initial value.
- *
- * @param pinned The frame page's pins.
- * @param sheet A PCI's stylesheet's declarations on the root and the body.
- * @param script What a PCI's script writes in the root's and the body's `style`.
- * @returns The value of a property of either element.
- */
-const styleOf =
-  (pinned: Sourced, sheet: Sourced, script: Sourced): Style =>
-  (element, property) => {
-    const sources = [script, pinned, sheet].map((each) => each[element].get(property));
-    const declared =
-      sources.find((each) => each?.important === true) ??
-      sources.find((each) => each !== undefined);
-
-    if (declared !== undefined) {
-      return declared.value;
-    }
-
-    return element === "body" && property === "writing-mode"
-      ? styleOf(pinned, sheet, script)("root", property)
-      : (initialValues.get(property) ?? "");
-  };
 
 /**
  * A height media query of a case's content: the height its block takes once the viewport is at
@@ -2710,55 +2855,6 @@ type Content =
   | { readonly block: number; readonly screens: number }
   | { readonly block: number; readonly screens: number; readonly text: number; readonly vh: number }
   | { readonly text: number };
-
-/**
- * The body's margin, on each side, as a browser's own stylesheet gives it.
- */
-const bodyMargin = 8;
-
-/**
- * The unit of a length in pixels.
- */
-const pixelUnit = regex("px$", "u");
-
-/**
- * The two transforms the cases write: a scale, and a translation down.
- */
-const transforms = {
-  down: regex("^translateY\\((?<down>[\\d.]+)px\\)$", "u"),
-  scale: regex("^scale\\((?<factor>[\\d.]+)\\)$", "u"),
-} as const;
-
-/**
- * Read a length in pixels, or a number, as written: `10px`, `0`, `2`.
- *
- * @param value The value.
- * @returns The number.
- */
-const pixelsIn = (value: string): number => Number(value.replace(pixelUnit, ""));
-
-/**
- * Read a length: pixels, or a percentage of the size given; `undefined` for `auto` or `none`.
- *
- * @param value The value, as written.
- * @param of The size a percentage is of.
- * @returns The length.
- */
-const lengthOf = (value: string, of: number): number | undefined => {
-  if (value.endsWith("%")) {
-    return (Number(value.slice(0, -1)) / 100) * of;
-  }
-
-  return value === "auto" || value === "none" ? undefined : pixelsIn(value);
-};
-
-/**
- * The body's extent in the root, and how far its content reaches, each with the body's margins.
- */
-interface Flow {
-  readonly box: number;
-  readonly reach: number;
-}
 
 /**
  * Give the height the content takes: a block's own, or the height its last matching query gives
@@ -2795,242 +2891,18 @@ const contentHeightOf = (content: Content, inline: number, viewport: number): nu
 };
 
 /**
- * Read one of the body's lengths: pixels, or the viewport's height in `vh`; `undefined` for
- * `auto` or `none`.
+ * Lay the frame's document out at a height of the frame: its content in the boot's wrapper, the
+ * body's bottom padding below it, and the body's margins around them.
  *
- * @param value The value, as written.
- * @param viewport The viewport's height.
- * @returns The length.
- */
-const bodyLengthOf = (value: string, viewport: number): number | undefined => {
-  if (value.endsWith("vh")) {
-    return (Number(value.slice(0, -"vh".length)) / 100) * viewport;
-  }
-
-  return value === "auto" || value === "none" ? undefined : pixelsIn(value);
-};
-
-/**
- * Tell whether the root or the body is laid out as if it held nothing: size containment, by
- * `contain` or by `content-visibility: hidden`.
- *
- * @param style The root's and the body's styles.
- * @param element The root or the body.
- * @returns Whether it is.
- */
-const sizeContained = (style: Style, element: Styled): boolean =>
-  ["size", "strict"].includes(style(element, "contain")) ||
-  style(element, "content-visibility") === "hidden";
-
-/**
- * Give the extent the body takes in the root, margins included: its content's, a block's own
- * height, with each screen the viewport's height, or the text's lines at the body's inline size,
- * in the block direction of the root's writing mode; held to the body's own `height`,
- * `min-height` and `max-height`; and how far its content reaches, which may overflow it.
- *
- * @param style The root's and the body's styles.
- * @param content The content.
- * @param inline The root's inline size.
- * @param viewport The viewport's height.
- * @returns The body's extent, and its content's reach, each with the body's margins.
- */
-const flowOf = (style: Style, content: Content, inline: number, viewport: number): Flow => {
-  const own = contentHeightOf(content, inline, viewport);
-  const stated =
-    bodyLengthOf(style("body", "height"), viewport) ?? (sizeContained(style, "body") ? 0 : own);
-  const held = Math.min(
-    Math.max(stated, bodyLengthOf(style("body", "min-height"), viewport) ?? 0),
-    bodyLengthOf(style("body", "max-height"), viewport) ?? Number.POSITIVE_INFINITY,
-  );
-
-  return { box: held + 2 * bodyMargin, reach: Math.max(held, own) + 2 * bodyMargin };
-};
-
-/**
- * The root's box before its transforms, in its own pixels: its border box's inline and block
- * sizes and its content box's block size, in its used writing mode; its physical width and height;
- * and the physical height its content reaches, which may overflow the box.
- */
-interface Box {
-  readonly block: number;
-  readonly content: number;
-  readonly height: number;
-  readonly inline: number;
-  readonly reach: number;
-  readonly width: number;
-}
-
-/**
- * The viewport the root is laid out in, in its own pixels: the frame's, divided by its zoom.
- */
-interface Viewport {
-  readonly height: number;
-  readonly width: number;
-}
-
-/**
- * Give one of the root's lengths, by property, in pixels: 0 where it sets none.
- *
- * @param style The root's and the body's styles.
- * @param property The property.
- * @param of The size a percentage is of.
- * @returns The length.
- */
-const pixelsOf = (style: Style, property: string, of: number): number =>
-  lengthOf(style("root", property), of) ?? 0;
-
-/**
- * Give the height the root's content takes in it: the body's extent, laid out in the root's flow;
- * none where the body is positioned `absolute` or `fixed`, out of that flow; or, where the root is
- * a flex container, the body's flex basis and its margins, and, where it is a grid, its rows' own
- * height.
- *
- * @param style The root's and the body's styles.
- * @param flow The body's extent, margins included, and its content's reach.
- * @param viewport The viewport's height.
- * @returns The height.
- */
-const shellOf = (style: Style, flow: Flow, viewport: number): number => {
-  const display = style("root", "display");
-
-  if (["absolute", "fixed"].includes(style("body", "position"))) {
-    return 0;
-  }
-
-  if (display === "flex") {
-    return (bodyLengthOf(style("body", "flex-basis"), viewport) ?? flow.box) + 2 * bodyMargin;
-  }
-
-  return display === "grid"
-    ? (bodyLengthOf(style("root", "grid-template-rows"), viewport) ?? flow.box)
-    : flow.box;
-};
-
-/**
- * Lay the root out in a horizontal writing mode: its width the viewport's less its margins, its
- * height its content's, or the viewport's where it is positioned with insets 0, or its own
- * `height`, held to its `min-height` and `max-height`, then its bottom padding.
- *
- * @param style The root's and the body's styles.
- * @param content What the document holds.
- * @param viewport The viewport.
- * @returns The box.
- */
-const horizontalBox = (style: Style, content: Content, viewport: Viewport): Box => {
-  const inline =
-    viewport.width - pixelsOf(style, "margin-left", 0) - pixelsOf(style, "margin-right", 0);
-  const flow = flowOf(style, content, inline, viewport.height);
-  const margins = pixelsOf(style, "margin-top", 0) + pixelsOf(style, "margin-bottom", 0);
-  const auto = sizeContained(style, "root") ? 0 : shellOf(style, flow, viewport.height);
-  const stated =
-    style("root", "position") === "static"
-      ? (lengthOf(style("root", "height"), viewport.height) ?? auto)
-      : viewport.height - margins;
-  const held = Math.min(
-    Math.max(stated, pixelsOf(style, "min-height", viewport.height)),
-    lengthOf(style("root", "max-height"), viewport.height) ?? Number.POSITIVE_INFINITY,
-  );
-  const block = held + pixelsOf(style, "padding-bottom", 0);
-
-  return {
-    block,
-    content: held,
-    height: block,
-    inline,
-    reach: Math.max(block, flow.reach),
-    width: inline,
-  };
-};
-
-/**
- * Lay the root out in a vertical writing mode: its inline size, its physical height, the
- * viewport's height less its margins, or its own `height`; its block size, its physical width, the
- * text's columns at that height.
- *
- * @param style The root's and the body's styles.
- * @param content What the document holds.
- * @param viewport The viewport.
- * @returns The box.
- */
-const verticalBox = (style: Style, content: Content, viewport: Viewport): Box => {
-  const margins = pixelsOf(style, "margin-top", 0) + pixelsOf(style, "margin-bottom", 0);
-  const inline = lengthOf(style("root", "height"), viewport.height) ?? viewport.height - margins;
-  const block = sizeContained(style, "root")
-    ? 0
-    : flowOf(style, content, inline, viewport.height).box;
-
-  return { block, content: block, height: inline, inline, reach: inline, width: block };
-};
-
-/**
- * Give how far below the root's box its painting reaches under a `transform` of `scale(…)` or
- * `translateY(…)`, the two the cases write.
- *
- * @param value The transform.
- * @param box The box.
- * @returns The depth.
- */
-const transformOf = (value: string, box: Box): number => {
-  const scale = transforms.scale.exec(value)?.groups.factor;
-
-  return scale === undefined
-    ? box.reach + Number(transforms.down.exec(value)?.groups.down ?? "0")
-    : (box.reach * (1 + Number(scale))) / 2;
-};
-
-/**
- * Give how far below the root's box its painting reaches under one of its transforms, from the
- * top of its border box, in its own pixels, as each transform moves the box: a scale about its
- * centre, a translation down, a quarter turn about its centre, or a motion path from the origin
- * downwards, which centres the box on the path's start and turns it along the path.
- */
-const transformed: readonly (readonly [string, (value: string, box: Box) => number])[] = [
-  ["transform", (value, box) => transformOf(value, box)],
-  ["scale", (value, box) => (box.reach * (1 + Number(value))) / 2],
-  ["translate", (value, box) => box.reach + pixelsIn(value.split(" ").at(-1) ?? "0")],
-  ["rotate", (_value, box) => (box.reach + box.width) / 2],
-  ["offset-path", (_value, box) => box.width / 2],
-];
-
-/**
- * Lay the frame's document out at a height of the frame: the root in its used writing mode, the
- * body's, or its own where either has containment (CSS Writing Modes 4, §8); at its zoom; its
- * painting moved by its transforms.
- *
- * @param style The root's and the body's styles.
  * @param content What the document holds.
  * @param height The frame's height.
+ * @param padding The body's bottom padding.
  * @returns The layout.
  */
-const laidOut = (style: Style, content: Content, height: number): Laid => {
-  const zoom = Number(style("root", "zoom"));
-  const contained = style("root", "contain") !== "none" || style("body", "contain") !== "none";
-  const mode = style(contained ? "root" : "body", "writing-mode");
-  const viewport = { height: height / zoom, width: iframe.width / zoom };
-  const box =
-    mode === "horizontal-tb"
-      ? horizontalBox(style, content, viewport)
-      : verticalBox(style, content, viewport);
-  let { reach } = box;
+const laidOut = (content: Content, height: number, padding: number): Laid => {
+  const wrapped = contentHeightOf(content, iframe.width, height) + padding;
 
-  for (const [property, depth] of transformed) {
-    const value = style("root", property);
-
-    if (value !== "none") {
-      reach = Math.max(reach, depth(value, box));
-    }
-  }
-
-  const scale = transforms.scale.exec(style("root", "transform"))?.groups.factor;
-  const margins = pixelsOf(style, "margin-top", 0) + pixelsOf(style, "margin-bottom", 0);
-
-  return {
-    block: box.block,
-    content: box.content,
-    inline: box.inline,
-    rect: zoom * box.height * Number(scale ?? "1"),
-    taken: zoom * (margins + reach),
-  };
+  return { extent: 2 * bodyMargin + wrapped, inline: iframe.width - 2 * bodyMargin, wrapped };
 };
 
 /**
@@ -3158,279 +3030,33 @@ const hostFollowed = (
 };
 
 /**
- * A case of the frame's layout: what a PCI's stylesheet declares on the root and the body, what
- * its script writes in the root's `style`, none where it writes nothing, and what the document
- * holds.
- */
-interface HeightCase {
-  readonly body: string;
-  readonly content: Content;
-  readonly name: string;
-  readonly root: string;
-  readonly script?: string;
-}
-
-/**
- * The text of COLD's vertical cases: 600 glyphs 16 px wide.
- */
-const glyphs: Content = { text: 9600 };
-
-/**
- * COLD i2's cases (C2–C15), RED i2's (its root at `height: 100%` with padding, and its margins),
- * and one more for each property the frame page pins that they leave out. Each, without its pin,
- * posts a height the document does not take, or posts without end; C14 and the padding are right
- * either way.
- */
-const heightCases: readonly HeightCase[] = [
-  {
-    body: "",
-    content: { block: 200 },
-    name: "C2, the root's bottom padding",
-    root: "padding-bottom: 40px",
-  },
-  { body: "", content: { block: 200 }, name: "C3, the root's margins", root: "margin: 10px" },
-  {
-    body: "",
-    content: { block: 1000 },
-    name: "C4, the root at the viewport's height",
-    root: "height: 100%",
-  },
-  {
-    body: "",
-    content: { block: 20 },
-    name: "C5, the root at half the viewport's height",
-    root: "height: 50%",
-  },
-  { body: "", content: glyphs, name: "C6, the root vertical", root: "writing-mode: vertical-rl" },
-  {
-    body: "",
-    content: glyphs,
-    name: "C7, the root vertical, with margins",
-    root: "writing-mode: vertical-rl; margin: 10px",
-  },
-  {
-    body: "writing-mode: vertical-rl",
-    content: glyphs,
-    name: "C8, the body vertical and the root not",
-    root: "",
-  },
-  { body: "", content: { block: 200 }, name: "C9, the root scaled", root: "transform: scale(2)" },
-  { body: "", content: glyphs, name: "C10, the root sideways", root: "writing-mode: sideways-rl" },
-  {
-    body: "",
-    content: glyphs,
-    name: "C11, the root in the legacy tb-rl",
-    root: "writing-mode: tb-rl",
-  },
-  { body: "", content: { block: 200 }, name: "C12, the root zoomed", root: "zoom: 2" },
-  {
-    body: "",
-    content: { block: 200 },
-    name: "C13, the root translated",
-    root: "transform: translateY(100px)",
-  },
-  {
-    body: "writing-mode: horizontal-tb",
-    content: glyphs,
-    name: "C14, the root vertical and the body not",
-    root: "writing-mode: vertical-rl",
-  },
-  {
-    body: "",
-    content: { block: 200 },
-    name: "C15, a scale, a zoom, margins and half the viewport's height, each !important",
-    root: "transform: scale(2) !important; zoom: 2 !important; margin: 10px !important; height: 50% !important",
-  },
-  {
-    body: "",
-    content: { block: 200 },
-    name: "RED's root at the viewport's height with bottom padding",
-    root: "height: 100%; padding-bottom: 10px",
-  },
-  {
-    body: "",
-    content: { block: 200 },
-    name: "RED's root bottom margin",
-    root: "margin-bottom: 30px",
-  },
-  {
-    body: "min-height: 100vh",
-    content: { block: 20 },
-    name: "RED's body at least the viewport's height, with the root's bottom padding",
-    root: "padding-bottom: 10px",
-  },
-  {
-    body: "height: 100vh",
-    content: { block: 20 },
-    name: "the body at the viewport's height, with the root's bottom padding",
-    root: "padding-bottom: 10px",
-  },
-  {
-    body: "max-height: 50vh",
-    content: { block: 400 },
-    name: "the body at most half the viewport's height",
-    root: "",
-  },
-  {
-    body: "",
-    content: { block: 200 },
-    name: "RED's R1 by script, the root's `style.height` 100% and its bottom padding",
-    root: "",
-    script: "height: 100%; padding-bottom: 10px",
-  },
-  {
-    body: "",
-    content: { block: 200 },
-    name: "the root's margin, transform and zoom by script",
-    root: "",
-    script: "margin-bottom: 30px; transform: scale(2); zoom: 2",
-  },
-  {
-    body: "",
-    content: { block: 200 },
-    name: "the root at least the viewport's height, with bottom padding",
-    root: "min-height: 100%; padding-bottom: 10px",
-  },
-  {
-    body: "",
-    content: { block: 200 },
-    name: "the root at most half the viewport's height",
-    root: "max-height: 50%",
-  },
-  {
-    body: "",
-    content: { block: 1000 },
-    name: "the root positioned with insets 0",
-    root: "position: absolute",
-  },
-  { body: "", content: { block: 200 }, name: "the root's size contained", root: "contain: size" },
-  {
-    body: "",
-    content: { block: 200 },
-    name: "the root's content hidden",
-    root: "content-visibility: hidden",
-  },
-  { body: "", content: { block: 200 }, name: "the root scaled by `scale`", root: "scale: 2" },
-  {
-    body: "",
-    content: { block: 200 },
-    name: "the root translated by `translate`",
-    root: "translate: 0 100px",
-  },
-  { body: "", content: { block: 200 }, name: "the root turned a quarter", root: "rotate: 90deg" },
-  {
-    body: "",
-    content: { block: 200 },
-    name: "the root on a motion path",
-    root: "offset-path: path('M0,0 L0,100')",
-  },
-  {
-    body: "contain: layout",
-    content: glyphs,
-    name: "the root vertical, and the body contained",
-    root: "writing-mode: vertical-rl",
-  },
-  {
-    body: "position: fixed; inset: 0; overflow: auto",
-    content: { block: 200 },
-    name: "RED's body fixed with insets 0, scrolling what it holds",
-    root: "",
-  },
-  {
-    body: "position: absolute; inset: 0; overflow: auto",
-    content: { block: 200 },
-    name: "RED's body absolute with insets 0, scrolling what it holds",
-    root: "",
-  },
-  {
-    body: "flex-basis: 0px; min-height: 0px; overflow: auto",
-    content: { block: 200 },
-    name: "RED's app shell, the root a column flexbox and the body's flex basis 0",
-    root: "display: flex; flex-direction: column",
-  },
-  {
-    body: "overflow: auto",
-    content: { block: 200 },
-    name: "RED's app shell, the root a grid of one 100vh row",
-    root: "display: grid; grid-template-rows: 100vh",
-  },
-  {
-    body: "contain: size; overflow: auto",
-    content: { block: 200 },
-    name: "RED's body size contained",
-    root: "",
-  },
-  {
-    body: "content-visibility: hidden",
-    content: { block: 200 },
-    name: "the body's content hidden",
-    root: "",
-  },
-];
-
-/**
- * A frame booted on the test's layout of a case: the frame, the layout, and the case's style.
+ * A frame booted on the test's layout of a content: the frame, and the layout.
  */
 interface BootedOn {
   readonly booting: Booted;
   readonly layout: Layout;
-  readonly styled: Style;
 }
 
 /**
- * Tell whether the frame's viewport scrolls what overflows it: by the root's `overflow-y`, or,
- * where the root's is `visible`, the body's, which propagates to the viewport in its place (CSS
- * Overflow 3); `hidden` or `clip` there leaves what overflows unreachable.
- *
- * @param style The root's and the body's styles.
- * @returns Whether it scrolls.
- */
-const scrollsOf = (style: Style): boolean => {
-  const root = style("root", "overflow-y");
-  const viewport = root === "visible" ? style("body", "overflow-y") : root;
-
-  return viewport !== "hidden" && viewport !== "clip";
-};
-
-/**
- * A frame booted on the test's layout of a case, as `bootedOn` boots it, in a frame a host zooms
+ * A frame booted on the test's layout of a content, as `bootedOn` boots it, in a frame a host zooms
  * on a device of a pixel ratio: its viewport whole host pixels, its resolution the two's product,
  * as Chrome gives a zoomed frame (`car-i7/probe/zoom-measure.log` in the lane's directory).
  *
- * @param html The served page's HTML.
- * @param sheet The case's stylesheet, on the root and the body.
- * @param sheet.body On the body.
- * @param sheet.root On the root.
- * @param sheet.script What the PCI's script writes in the root's `style`.
  * @param content What the document holds, by the frame's height.
  * @param shown How the frame is shown.
  * @param shown.ratio The device's pixel ratio.
  * @param shown.zoom The host's zoom of the frame.
- * @returns The frame, its layout, which the island acknowledges each post at, the first time it
- *   lays the document out at it, and its style.
+ * @param padding The body's bottom padding.
+ * @returns The frame, and its layout, which the island acknowledges each post at, the first time it
+ *   lays the document out at it.
  */
 const zoomedOn = (
-  html: string,
-  sheet: { readonly body: string; readonly root: string; readonly script?: string | undefined },
   content: () => Content,
   shown: { readonly ratio: number; readonly zoom: number },
+  padding: number,
 ): BootedOn => {
-  const style = styleOf(
-    pinnedOf(html),
-    { body: declarationsOf(sheet.body), root: declarationsOf(sheet.root) },
-    { body: declarationsOf(""), root: declarationsOf(sheet.script ?? "") },
-  );
-  const layout = observedLayout((height) => laidOut(style, content(), height), {}, shown);
-  const booting = booted(
-    layout.root,
-    layout.observer,
-    (element) => ({
-      getPropertyValue: () => "",
-      writingMode: style(element === layout.root ? "root" : "body", "writing-mode"),
-    }),
-    layout.viewport,
-    () => shown.zoom * shown.ratio,
-  );
+  const layout = observedLayout((height) => laidOut(content(), height, padding), {}, shown);
+  const booting = booted(layout, layout.observer, layout.viewport, () => shown.zoom * shown.ratio);
 
   booting.receive({ ...loadOfA, ratio: shown.ratio }, booting.island);
 
@@ -3456,120 +3082,47 @@ const zoomedOn = (
         return laid;
       },
     },
-    styled: style,
   };
 };
 
 /**
- * A frame booted on the test's layout of a case, the island's `load` given it: the case's
- * stylesheet over the served page's `style` attributes, its writing modes answered element by
- * element.
+ * A frame booted on the test's layout of a content, unzoomed, the island's `load` given it.
  *
- * @param html The served page's HTML.
- * @param sheet The case's stylesheet, on the root and the body.
- * @param sheet.body On the body.
- * @param sheet.root On the root.
- * @param sheet.script What the PCI's script writes in the root's `style`.
  * @param content What the document holds, by the frame's height.
- * @returns The frame, its layout, which the island acknowledges each post at, the first time it
- *   lays the document out at it, and its style.
+ * @param padding The body's bottom padding.
+ * @returns The frame, and its layout, which the island acknowledges each post at, the first time it
+ *   lays the document out at it.
  */
-const bootedOn = (
-  html: string,
-  sheet: { readonly body: string; readonly root: string; readonly script?: string | undefined },
-  content: () => Content,
-): BootedOn => zoomedOn(html, sheet, content, unzoomed);
-
-describe("the frame's height, followed post by post as the island writes it", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  it("posts once for each of COLD's and RED's cases and each pin's, the height the document takes", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-    const posted = heightCases.map(({ body, content, name, root, script }) => {
-      const { booting, layout } = bootedOn(page.html, { body, root, script }, () => content);
-      const laid = followed(booting, layout, iframe.firstHeight, iframe.firstHeight);
-
-      return { expected: [Math.ceil(laid.taken)], heights: heightsOf(booting.island), name };
-    });
-
-    assert.deepStrictEqual(
-      posted.map(({ heights, name }) => `${name}: ${heights.join(", ")}`),
-      posted.map(({ expected, name }) => `${name}: ${expected.join(", ")}`),
-      "each case posts once, the height the document takes in the frame: that post changes no box the frame observes, so nothing is clipped and no post follows",
-    );
-  });
-
-  it("pins the root's sideways overscroll to none, which no PCI sheet moves, so a horizontal swipe never chains out of the frame", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-    const pci: Sourced = {
-      body: new Map(),
-      root: declarationsOf("overscroll-behavior-x: auto !important"),
-    };
-
-    assert.deepStrictEqual(
-      pinnedOf(page.html).root.get("overscroll-behavior-x"),
-      { important: true, value: "none" },
-      "the boot's pins hold the root's overscroll-behavior-x at none, important, in their first layer",
-    );
-    assert.strictEqual(
-      styleOf(pinnedOf(page.html), pci, declaredNone)("root", "overscroll-behavior-x"),
-      "none",
-      "a PCI's stylesheet that sets the root's overscroll-behavior-x back to auto, even !important, leaves it none",
-    );
-  });
-});
+const bootedOn = (content: () => Content, padding: number): BootedOn =>
+  zoomedOn(content, unzoomed, padding);
 
 /**
  * The cases with no height to post: content sized from the viewport's own height, `V + c` at a
- * viewport of `V`, with `c` above zero. RED i2's two loops, RED's two stacked panels, a heading
- * over a full-height block, and COLD i2's C17, an orthogonal flow, whose available inline size is
- * the viewport's height, laid out as tall as the viewport plus the body's margins.
+ * viewport of `V`, with `c` above zero, each with the body's bottom padding. RED i2's loop, RED's
+ * two stacked panels, a heading over a full-height block, and COLD i2's C17, an orthogonal flow,
+ * whose available inline size is the viewport's height, laid out as tall as the viewport plus the
+ * body's margins.
  */
-const unfittedCases: readonly HeightCase[] = [
+const unfittedCases: readonly {
+  readonly content: Content;
+  readonly name: string;
+  readonly padding: number;
+}[] = [
   {
-    body: "",
     content: { block: 0, screens: 1 },
-    name: "a block as tall as the viewport, with the root's bottom padding",
-    root: "padding-bottom: 10px",
+    name: "a block as tall as the viewport, with the body's bottom padding",
+    padding: 10,
   },
   {
-    body: "",
-    content: { block: 0, screens: 1 },
-    name: "the same, the root's overflow hidden",
-    root: "padding-bottom: 10px; overflow-y: hidden",
-  },
-  {
-    body: "overflow-y: hidden",
-    content: { block: 0, screens: 1 },
-    name: "the same, the body's overflow hidden",
-    root: "padding-bottom: 10px",
-  },
-  {
-    body: "",
     content: { block: 72, screens: 1 },
     name: "a heading over a block as tall as the viewport",
-    root: "",
+    padding: 0,
   },
+  { content: { block: 0, screens: 2 }, name: "RED's two stacked full-height panels", padding: 0 },
   {
-    body: "",
-    content: { block: 0, screens: 2 },
-    name: "RED's two stacked full-height panels",
-    root: "",
-  },
-  {
-    body: "",
     content: { block: 0, screens: 1 },
     name: "C17, an orthogonal flow as tall as the viewport",
-    root: "",
-  },
-  {
-    body: "",
-    content: { block: 200 },
-    name: 'R1 by a script\'s `setProperty(…, "important")`, which sorts before the pins',
-    root: "",
-    script: "height: 100% !important; padding-bottom: 10px",
+    padding: 0,
   },
 ];
 
@@ -3673,18 +3226,13 @@ const toggled = (
  * frame's fixed viewport, by a script's mutation, or by a picture's layout, observed before its
  * `load`, and follow the frame's posts again.
  *
- * @param html The served page's HTML.
  * @param content The content, before the change and after it.
  * @param by How the change comes: a mutation, or a picture's `load`.
  * @returns The posts, and the frame's height and the content's at the end.
  */
-const changedOnce = (
-  html: string,
-  content: (changed: boolean) => Content,
-  by: "load" | "mutation",
-): string => {
+const changedOnce = (content: (changed: boolean) => Content, by: "load" | "mutation"): string => {
   let changed = false;
-  const { booting, layout } = bootedOn(html, { body: "", root: "" }, () => content(changed));
+  const { booting, layout } = bootedOn(() => content(changed), 0);
 
   followed(booting, layout, iframe.firstHeight, iframe.firstHeight);
 
@@ -3702,7 +3250,7 @@ const changedOnce = (
   const laid = followed(booting, layout, heightsOf(booting.island).at(-1) ?? stop, stop);
   const frame = heightsOf(booting.island).at(-1) ?? stop;
 
-  return `${heightsOf(booting.island).join(", ")}; frame ${String(frame)} for ${String(Math.ceil(laid.block))}`;
+  return `${heightsOf(booting.island).join(", ")}; frame ${String(frame)} for ${String(Math.ceil(laid.extent))}`;
 };
 
 /**
@@ -4186,39 +3734,41 @@ const scriptedCases: readonly {
 ];
 
 /**
- * A frame booted under an island whose root the test reports by hand: the frame, and a way to
- * report the root at an inline and a block size through each `ResizeObserver` the frame
- * constructs.
+ * A frame booted under an island whose body the test reports by hand: the frame, and a way to
+ * report the body at an inline and a block size through each `ResizeObserver` the frame
+ * constructs, in one callback with an entry for each box it observes, the wrapper's at the body's
+ * sizes too; and one to report the wrapper alone at an inline size, the body's box as it was.
  */
 interface Reported {
   readonly booting: Booted;
   readonly observed: (inline: number, block: number) => void;
+  readonly wrapped: (inline: number) => void;
 }
 
 /**
- * Boot a frame under an island whose root the test reports by hand.
+ * Boot a frame under an island whose body's box the test reports by hand, its bottom the block
+ * size reported, so the extent the frame measures is that size.
  *
  * @param viewport The frame's viewport's height now.
  * @param resolution The frame's resolution, its zoom times its device's pixel ratio.
  * @returns The frame and its report.
  */
 const reportedFrame = (viewport: () => number, resolution: () => number): Reported => {
-  const reports: ((entries: readonly ResizeObserverEntry[]) => void)[] = [];
+  const watched: Omit<Watched, "last">[] = [];
   const laid = { block: 0 };
   const booting = booted(
-    { ...plainRoot(), getBoundingClientRect: () => ({ height: laid.block }) },
+    { ...plainPage(), bottom: () => laid.block },
     class {
-      readonly observed: Element[] = [];
+      readonly #report: (entries: readonly ResizeObserverEntry[]) => void;
 
       constructor(report: (entries: readonly ResizeObserverEntry[]) => void) {
-        reports.push(report);
+        this.#report = report;
       }
 
       observe(target: Element): void {
-        this.observed.push(target);
+        watched.push({ report: this.#report, target });
       }
     },
-    horizontalOnly,
     viewport,
     resolution,
   );
@@ -4226,18 +3776,23 @@ const reportedFrame = (viewport: () => number, resolution: () => number): Report
   return {
     booting,
     observed: (inline, block) => {
+      const due = new Map<Watched["report"], ResizeObserverEntry[]>();
+
       laid.block = block;
 
-      for (const report of reports) {
-        report([
-          entryOf(document.documentElement, {
-            block,
-            content: block,
-            inline,
-            rect: block,
-            taken: block,
-          }),
-        ]);
+      for (const { report, target } of watched) {
+        due.set(report, [...(due.get(report) ?? []), entryOf(target, inline, block)]);
+      }
+
+      for (const [report, entries] of due) {
+        report(entries);
+      }
+    },
+    wrapped: (inline) => {
+      for (const { report, target } of watched) {
+        if (target !== document.body) {
+          report([entryOf(target, inline, laid.block)]);
+        }
       }
     },
   };
@@ -4351,23 +3906,18 @@ describe("content sized from its own viewport, which no height fits", () => {
     vi.unstubAllGlobals();
   });
 
-  it("stops at the second post, its first echo's, and scrolls the rest", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-    const posted = unfittedCases.map(({ body, content, name, root, script }) => {
-      const {
-        booting,
-        layout,
-        styled: style,
-      } = bootedOn(page.html, { body, root, script }, () => content);
+  it("stops at the second post, its first echo's, and scrolls the rest", () => {
+    const posted = unfittedCases.map(({ content, name, padding }) => {
+      const { booting, layout } = bootedOn(() => content, padding);
       const laid = followed(booting, layout, iframe.firstHeight, iframe.firstHeight);
       const heights = heightsOf(booting.island);
       const shown = heights.at(-1) ?? iframe.firstHeight;
-      const first = Math.ceil(laidOut(style, content, iframe.firstHeight).block);
-      const second = Math.ceil(laidOut(style, content, first).block);
-      const over = Math.ceil(laidOut(style, content, second).taken) - second;
+      const first = Math.ceil(laidOut(content, iframe.firstHeight, padding).extent);
+      const second = Math.ceil(laidOut(content, first, padding).extent);
+      const over = Math.ceil(laidOut(content, second, padding).extent) - second;
 
       return {
-        actual: `${name}: posts ${heights.join(", ")}; then ${scrollsOf(style) ? `scrolls ${String(Math.ceil(laid.taken) - shown)} px` : "cannot scroll"}`,
+        actual: `${name}: posts ${heights.join(", ")}; then scrolls ${String(Math.ceil(laid.extent) - shown)} px`,
         expected: `${name}: posts ${String(first)}, ${String(second)}, ${String(second - 1)}, ${String(second)}; then scrolls ${String(over)} px`,
       };
     });
@@ -4375,20 +3925,26 @@ describe("content sized from its own viewport, which no height fits", () => {
     assert.deepStrictEqual(
       posted.map(({ actual }) => actual),
       posted.map(({ expected }) => expected),
-      "each posts the height its content takes at the frame's first height, then, for the first echo of the frame's own resize, once more; the echo of that post is dropped; and the root, which the page pins to scroll, scrolls the overflow, so nothing is lost",
+      "each posts the extent its content takes at the frame's first height, then, for the first echo of the frame's own resize, once more; the echo of that post is dropped; and the viewport scrolls the overflow, so nothing is lost",
     );
   });
 
-  it("posts no height before the island's load has written the PCI's markup", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-    let written = 0;
-    const style = styleOf(pinnedOf(page.html), declaredNone, declaredNone);
-    const layout = observedLayout(
-      (height) => laidOut(style, { block: written }, height),
-      {},
-      unzoomed,
+  it("ends at its first post below content that any lower post would bring down with it: a block of `calc(100vh - 50px)`", () => {
+    const { booting, layout } = bootedOn(() => ({ block: -50, screens: 1 }), 0);
+    const laid = followed(booting, layout, iframe.firstHeight, iframe.firstHeight);
+    const posts = heightsOf(booting.island);
+
+    assert.deepStrictEqual(
+      { content: Math.ceil(laid.extent), posts },
+      { content: 198, posts: [266, 232] },
+      "the first post is the content's own height, 266; its echo, posted once more as a chain's first echo is, 232, reads the content 34 px below the post again, a slope of 1, so any lower post brings the content down as far and no height fits it better: the post, off the content, is not followed (`pursued`). Followed as a change at a fixed viewport, each post started a chain that left the content 34 px below it again, down to a frame 0 px tall",
     );
-    const booting = booted(layout.root, layout.observer, horizontalOnly, layout.viewport, () => 1);
+  });
+
+  it("posts no height before the island's load has written the PCI's markup", () => {
+    let written = 0;
+    const layout = observedLayout((height) => laidOut({ block: written }, height, 0), {}, unzoomed);
+    const booting = booted(layout, layout.observer, layout.viewport, () => 1);
 
     layout.layOut(iframe.firstHeight);
 
@@ -4406,38 +3962,11 @@ describe("content sized from its own viewport, which no height fits", () => {
   });
 
   it("posts a change of the frame's width that comes with its own resize, which is no echo", () => {
-    const reports: ((entries: readonly ResizeObserverEntry[]) => void)[] = [];
     let viewport: number = iframe.firstHeight;
-    const booting = booted(
-      plainRoot(),
-      class {
-        readonly observed: Element[] = [];
-
-        constructor(report: (entries: readonly ResizeObserverEntry[]) => void) {
-          reports.push(report);
-        }
-
-        observe(target: Element): void {
-          this.observed.push(target);
-        }
-      },
-      horizontalOnly,
+    const { booting, observed } = reportedFrame(
       () => viewport,
       () => 1,
     );
-    const observed = (inline: number, block: number): void => {
-      for (const report of reports) {
-        report([
-          entryOf(document.documentElement, {
-            block,
-            content: block,
-            inline,
-            rect: block,
-            taken: block,
-          }),
-        ]);
-      }
-    };
 
     booting.receive(loadOfA, booting.island);
     observed(600, 216);
@@ -4579,6 +4108,33 @@ describe("content sized from its own viewport, which no height fits", () => {
       heightsOf(seen.booting.island),
       [500, 500, 520],
       "500 px of fixed content in a frame a host holds at 400: the chain's two echoes stand at one viewport, no line, so it stops with no slope, and 20 px added start a chain from the content, 520; a slope read from no run, 1, took the content for one growing with the viewport, and probed",
+    );
+  });
+
+  it("takes an observation of the wrapper alone that leaves the extent as it was for none, so the PCI's drawing after the first post's echo is a change at a fixed viewport, posted", () => {
+    let viewport: number = iframe.firstHeight;
+    const seen = reportedFrame(
+      () => viewport,
+      () => 1,
+    );
+
+    seen.booting.receive(loadOfA, seen.booting.island);
+    seen.observed(584, 650);
+    viewport = 650;
+    seen.wrapped(584);
+    seen.booting.landed(650, iframe.firstHeight, 650, 1);
+    seen.booting.later();
+    seen.observed(584, 1140);
+    seen.booting.landed(650, 650, 650, 1);
+    seen.booting.later();
+    viewport = 1140;
+    seen.booting.landed(1140, 650, 1140, 1);
+    seen.booting.later();
+
+    assert.deepStrictEqual(
+      heightsOf(seen.booting.island),
+      [650, 1140],
+      "a page whose body's `div` is `max-width: 100vh`, the boot's wrapper, resizes the wrapper alone at the first post's viewport, its width following the viewport's height, the extent as it was, 650: no change, so that post's echo stands at it, and the PCI's drawing after it, 1140, is a change at a fixed viewport, posted. Taken for a change while the post was on its way, the wrapper's resize had the echo posted once more, 650, and the drawing that came while that post was on its way was judged its echo at the same viewport, a stop at 650 for 1140 (a page drawn from the catalogue, `frame-catalogue-shard.ts`)",
     );
   });
 
@@ -4886,12 +4442,11 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
-  it("posts a picture that loads after the echo, and one that loads in the very rendering the echo comes in", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-    const sheet = { body: "", root: "padding-bottom: 10px" };
+  it("posts a picture that loads after the echo, and one that loads in the very rendering the echo comes in", () => {
+    const padding = 10;
     let after = 0;
     let within = 0;
-    const later = bootedOn(page.html, sheet, () => ({ block: after, screens: 1 }));
+    const later = bootedOn(() => ({ block: after, screens: 1 }), padding);
     const stopped = followed(later.booting, later.layout, iframe.firstHeight, iframe.firstHeight);
     const shown = heightsOf(later.booting.island).at(-1) ?? iframe.firstHeight;
 
@@ -4899,7 +4454,7 @@ describe("content sized from its own viewport, which no height fits", () => {
     later.booting.signalled("load");
     followed(later.booting, later.layout, shown, shown);
 
-    const same = bootedOn(page.html, sheet, () => ({ block: within, screens: 1 }));
+    const same = bootedOn(() => ({ block: within, screens: 1 }), padding);
 
     same.layout.layOut(iframe.firstHeight);
     same.booting.later();
@@ -4913,7 +4468,7 @@ describe("content sized from its own viewport, which no height fits", () => {
     assert.deepStrictEqual(
       {
         after: heightsOf(later.booting.island),
-        stopped: Math.ceil(stopped.block),
+        stopped: Math.ceil(stopped.extent),
         within: heightsOf(same.booting.island),
       },
       { after: [326, 352, 351, 352, 351, 352], stopped: 378, within: [326, 452, 451, 452] },
@@ -4922,11 +4477,10 @@ describe("content sized from its own viewport, which no height fits", () => {
   });
 
   it("posts a web font served late under Safari, whose font set fires no event, whose swap lands in the echo it drops, its face loaded after that observation or before it", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-    const sheet = { body: "", root: "padding-bottom: 10px" };
+    const padding = 10;
     let afterSwap = 0;
     let beforeSwap = 0;
-    const after = bootedOn(page.html, sheet, () => ({ block: afterSwap, screens: 1 }));
+    const after = bootedOn(() => ({ block: afterSwap, screens: 1 }), padding);
 
     after.booting.fontJoined();
     after.booting.mutated();
@@ -4945,7 +4499,7 @@ describe("content sized from its own viewport, which no height fits", () => {
     await after.booting.fontLoaded();
     followed(after.booting, after.layout, 478, 352);
 
-    const before = bootedOn(page.html, sheet, () => ({ block: beforeSwap, screens: 1 }));
+    const before = bootedOn(() => ({ block: beforeSwap, screens: 1 }), padding);
 
     before.booting.fontJoined();
     before.layout.layOut(iframe.firstHeight);
@@ -4968,10 +4522,9 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
-  it("stops RED's loops, a script that writes the document every frame or at each resize beside content sized from the viewport or a flipping query, as it stops the same content alone", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+  it("stops RED's loops, a script that writes the document every frame or at each resize beside content sized from the viewport or a flipping query, as it stops the same content alone", () => {
     const runs = scriptedCases.map(({ content, name, posts, writes }) => {
-      const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => content);
+      const { booting, layout } = bootedOn(() => content, 0);
 
       framed(booting, layout, writes, 40, iframe.firstHeight);
 
@@ -4988,13 +4541,15 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
-  it("reaches a two-step query's fixed point where each step lands after the frame has looked at its viewport", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+  it("reaches a two-step query's fixed point where each step lands after the frame has looked at its viewport", () => {
     const queried: Content = { block: 400, queries: twoSteps };
     let seen: number = iframe.firstHeight;
-    const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => ({
-      block: contentHeightOf(queried, iframe.width, seen),
-    }));
+    const { booting, layout } = bootedOn(
+      () => ({
+        block: contentHeightOf(queried, iframe.width, seen),
+      }),
+      0,
+    );
     const lookedAt = (frameHeight: number): void => {
       layout.layOut(frameHeight);
       booting.resized();
@@ -5018,13 +4573,15 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
-  it("posts a picture whose layout lands in the echo it drops once the picture's load comes after it", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+  it("posts a picture whose layout lands in the echo it drops once the picture's load comes after it", () => {
     let picture = 0;
-    const late = bootedOn(page.html, { body: "", root: "padding-bottom: 10px" }, () => ({
-      block: picture,
-      screens: 1,
-    }));
+    const late = bootedOn(
+      () => ({
+        block: picture,
+        screens: 1,
+      }),
+      10,
+    );
 
     late.layout.layOut(iframe.firstHeight);
     late.booting.later();
@@ -5048,13 +4605,15 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
-  it("posts what a mutation draws in the echo it drops, whose signal comes before that observation and no later one", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+  it("posts what a mutation draws in the echo it drops, whose signal comes before that observation and no later one", () => {
     let drawn = 0;
-    const late = bootedOn(page.html, { body: "", root: "padding-bottom: 10px" }, () => ({
-      block: drawn,
-      screens: 1,
-    }));
+    const late = bootedOn(
+      () => ({
+        block: drawn,
+        screens: 1,
+      }),
+      10,
+    );
 
     late.layout.layOut(iframe.firstHeight);
     late.booting.later();
@@ -5072,10 +4631,9 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
-  it("checks an estimate at its own echo and refits once, so a step between the two echoes ends where the content fits, never at the estimate, and no post is above the content plus its viewport", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+  it("checks an estimate at its own echo and refits once, so a step between the two echoes ends where the content fits, never at the estimate, and no post is above the content plus its viewport", () => {
     const runs = misfitCases.map(({ content, name, posts }) => {
-      const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => content);
+      const { booting, layout } = bootedOn(() => content, 0);
 
       followed(booting, layout, unsizedFrameHeight, unsizedFrameHeight);
 
@@ -5100,13 +4658,15 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
-  it("posts a picture laid out between the two echoes of content that contracts, its load a signal, at the fixed point its drop and that post's echo give", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+  it("posts a picture laid out between the two echoes of content that contracts, its load a signal, at the fixed point its drop and that post's echo give", () => {
     let picture = 0;
-    const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => ({
-      block: 20 + picture,
-      screens: 0.5,
-    }));
+    const { booting, layout } = bootedOn(
+      () => ({
+        block: 20 + picture,
+        screens: 0.5,
+      }),
+      0,
+    );
 
     layout.layOut(iframe.firstHeight);
     booting.later();
@@ -5130,11 +4690,10 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
-  it("follows a change at a fixed viewport by the slope its content measured: COLD's T1 toggle beside V + c stays within 20 px of its first stop, and a contraction's toggle moves to its new fixed point", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+  it("follows a change at a fixed viewport by the slope its content measured: COLD's T1 toggle beside V + c stays within 20 px of its first stop, and a contraction's toggle moves to its new fixed point", () => {
     const toggling = (content: (shown: number) => Content) => {
       let shown = 0;
-      const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => content(shown));
+      const { booting, layout } = bootedOn(() => content(shown), 0);
 
       followed(booting, layout, iframe.firstHeight, iframe.firstHeight);
 
@@ -5173,51 +4732,40 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
-  it("probes one quantum below its stop after a change beside content that grows as fast as the viewport and overflows, and ends where the content fits, or, where no height does, at its stop: COLD i7's SC1 to SC5 and PIC1 to PIC3, and P10", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+  it("probes one quantum below its stop after a change beside content that grows as fast as the viewport and overflows, and ends where the content fits, or, where no height does, at its stop: COLD i7's SC1 to SC5 and PIC1 to PIC3, and P10", () => {
     const runs = {
-      pic1: changedOnce(
-        page.html,
-        (changed) => ({ block: changed ? 500 : 300, screens: 0.5 }),
-        "load",
-      ),
-      pic2: changedOnce(
-        page.html,
-        (changed) => ({ block: changed ? 272 : 72, screens: 1 }),
-        "load",
-      ),
-      pic3: changedOnce(page.html, (changed) => ({ block: changed ? 500 : 300 }), "load"),
+      pic1: changedOnce((changed) => ({ block: changed ? 500 : 300, screens: 0.5 }), "load"),
+      pic2: changedOnce((changed) => ({ block: changed ? 272 : 72, screens: 1 }), "load"),
+      pic3: changedOnce((changed) => ({ block: changed ? 500 : 300 }), "load"),
       sc1: changedOnce(
-        page.html,
         (changed) => (changed ? { block: 2072 } : { block: 72, screens: 1 }),
         "mutation",
       ),
       sc2: changedOnce(
-        page.html,
         (changed) => (changed ? { block: 1500 } : { block: 0, screens: 1 }),
         "mutation",
       ),
       sc3: changedOnce(
-        page.html,
         (changed) => (changed ? { block: 72 } : { block: 72, screens: 1 }),
         "mutation",
       ),
       sc4: changedOnce(
-        page.html,
         (changed) => (changed ? { block: 2000, screens: 1 } : { block: 0, screens: 2 }),
         "mutation",
       ),
       sc5: changedOnce(
-        page.html,
         (changed) => (changed ? { block: 672, screens: 0.5 } : { block: 72, screens: 1 }),
         "mutation",
       ),
     };
     let shown = 0;
-    const stepped = bootedOn(page.html, { body: "", root: "" }, () => ({
-      block: 400 + shown,
-      queries: twoSteps.map(({ height, minHeight }) => ({ height: height + shown, minHeight })),
-    }));
+    const stepped = bootedOn(
+      () => ({
+        block: 400 + shown,
+        queries: twoSteps.map(({ height, minHeight }) => ({ height: height + shown, minHeight })),
+      }),
+      0,
+    );
 
     followed(stepped.booting, stepped.layout, iframe.firstHeight, iframe.firstHeight);
 
@@ -5248,11 +4796,9 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
-  it("follows a change after a flip only from a frame that fit its content, so RED i7's SH7, SH8 and SH11 end where their fixed content fits", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+  it("follows a change after a flip only from a frame that fit its content, so RED i7's SH7, SH8 and SH11 end where their fixed content fits", () => {
     const flipped = (after: Content) =>
       changedOnce(
-        page.html,
         (changed) => (changed ? after : { block: 861, queries: [{ height: 461, minHeight: 600 }] }),
         "mutation",
       );
@@ -5272,11 +4818,10 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
-  it("follows a change only from a post that was its content's own height: not from a viewport a host holds above it, nor from a post above content that shrinks as the frame grows", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+  it("follows a change only from a post that was its content's own height: not from a viewport a host holds above it, nor from a post above content that shrinks as the frame grows", () => {
     const changedUnder = (host: Host, content: (shown: number) => Content) => {
       let shown = 0;
-      const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => content(shown));
+      const { booting, layout } = bootedOn(() => content(shown), 0);
       const frame = { height: iframe.firstHeight };
 
       layout.layOut(iframe.firstHeight);
@@ -5290,7 +4835,7 @@ describe("content sized from its own viewport, which no height fits", () => {
         booting.later();
         hostFollowed(booting, layout, host, frame);
 
-        return `${String(heightsOf(booting.island).at(-1))} for ${String(Math.ceil(layout.layOut(frame.height).block))}`;
+        return `${String(heightsOf(booting.island).at(-1))} for ${String(Math.ceil(layout.layOut(frame.height).extent))}`;
       });
 
       return { ends, posts: heightsOf(booting.island) };
@@ -5321,11 +4866,10 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
-  it("is echoed at the island's acknowledgment where a host holds the frame, and meets a host's own resize with no post: COLD i7′'s strand (b), a fixed height, and RED i7′'s hosts adding 13 px or a tenth after each post", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+  it("is echoed at the island's acknowledgment where a host holds the frame, and meets a host's own resize with no post: COLD i7′'s strand (b), a fixed height, and RED i7′'s hosts adding 13 px or a tenth after each post", () => {
     const hosted = (host: Host, content: (shown: number) => Content, toggles: number) => {
       let shown = 0;
-      const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => content(shown));
+      const { booting, layout } = bootedOn(() => content(shown), 0);
       const frame = { height: iframe.firstHeight };
 
       layout.layOut(iframe.firstHeight);
@@ -5347,7 +4891,7 @@ describe("content sized from its own viewport, which no height fits", () => {
       const laid = layout.layOut(frame.height);
 
       return {
-        end: `frame ${String(frame.height)} for ${String(Math.ceil(laid.block))}`,
+        end: `frame ${String(frame.height)} for ${String(Math.ceil(laid.extent))}`,
         posts: `${heightsOf(booting.island).slice(0, first).join(", ")}; then ${[...new Set(each)].join("/")} a change`,
       };
     };
@@ -5384,8 +4928,8 @@ describe("content sized from its own viewport, which no height fits", () => {
           { end: "frame 1261 for 2538", posts: "616, 1248, 1247, 1248; then 2 a change" },
           { end: "frame 645 for 639", posts: "466, 549, 632; then 1 a change" },
           {
-            end: "frame 31614 for 31614",
-            posts: "613, 923, 2153, 4601, 4871, 10036, 20288, 20402, 31600; then 1 a change",
+            end: "frame 31613 for 31613",
+            posts: "613, 923, 2153, 4601, 4871, 10010, 20236, 20350, 31600; then 1 a change",
           },
         ],
         tenth: [
@@ -5393,17 +4937,16 @@ describe("content sized from its own viewport, which no height fits", () => {
           { end: "frame 1373 for 2762", posts: "616, 1248, 1247, 1248; then 2 a change" },
           { end: "frame 695 for 664", posts: "466, 549, 632; then 1 a change" },
           {
-            end: "frame 34761 for 34730",
-            posts: "613, 923, 2153, 4601, 4871, 10979, 22165, 22260, 31600; then 1 a change",
+            end: "frame 34760 for 34729",
+            posts: "613, 923, 2153, 4601, 4871, 10010, 20236, 20350, 31600; then 1 a change",
           },
         ],
       },
-      "plate's island acknowledges each post with the frame element's height it measured, before and after. A host's `min-height: 400px` holds the first post, 316, at 400, which the acknowledgment shows, so its echo is taken there, and 500 px added later is posted, 816, which fits (COLD i7′'s strand (b): 400 for 816 before). A host that holds the frame at 400 px echoes each post at its acknowledgment, the element unmoved, so the frame posts once a change and never waits. A host that sets the frame to each post plus 13 px, or a tenth more, once it has applied it, moves the frame on its own: that move is no echo, and where the content moved along its kept line it is met with no post, so a heading over 100vh, two full-height panels and 50vh over 300 px take at most two posts a change, a probe and the stop, and end where the host holds them, with no post back and forth; 99vh over 300 px reaches its own fixed point, 31,614 under +13 px and 34,730 under a tenth, each host's move that leaves the content above the viewport answered with that fixed point, held to the content and the viewport, and then one post a change. Before, the host's +13 px drew a post at each resize: an @property transition beside a heading over 100vh reached 333,033 px in 9 s, and a script's animation posted 180 times in 9 s (RED i7′)",
+      "plate's island acknowledges each post with the frame element's height it measured, before and after. A host's `min-height: 400px` holds the first post, 316, at 400, which the acknowledgment shows, so its echo is taken there, and 500 px added later is posted, 816, which fits (COLD i7′'s strand (b): 400 for 816 before). A host that holds the frame at 400 px echoes each post at its acknowledgment, the element unmoved, so the frame posts once a change and never waits. A host that sets the frame to each post plus 13 px, or a tenth more, once it has applied it, moves the frame on its own: that move is no echo, and where the content moved along its kept line it is met with no post, so a heading over 100vh, two full-height panels and 50vh over 300 px take at most two posts a change, a probe and the stop, and end where the host holds them, with no post back and forth; 99vh over 300 px reaches its own fixed point, 31,600, in the same nine posts under either host, before either host's move: the judgment of the echo at 4871 posts nothing with the content at 5138, past the post, so the post is followed along the kept slope (`pursued`), and then one post a change, the host's move past the fixed point leaving the frame at 31,613 for 31,613 under +13 px and at 34,760 for 34,729 under a tenth. Before, the chain stood at 4871 for 5138 until the host's move, which it answered from the viewport the host set: 10,036 and 10,979. Before, the host's +13 px drew a post at each resize: an @property transition beside a heading over 100vh reached 333,033 px in 9 s, and a script's animation posted 180 times in 9 s (RED i7′)",
     );
   });
 
-  it("takes each post's echo once the island says it settled, whichever way that word and the frame's viewport come: before the viewport moves, between its move and the rendering, after the rendering, and after the frame has looked", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+  it("takes each post's echo once the island says it settled, whichever way that word and the frame's viewport come: before the viewport moves, between its move and the rendering, after the rendering, and after the frame has looked", () => {
     const orders = [
       "before the move",
       "between the move and the rendering",
@@ -5415,20 +4958,8 @@ describe("content sized from its own viewport, which no height fits", () => {
       content: (shown: number) => Content,
     ): string => {
       let shown = 0;
-      const blank = { body: declarationsOf(""), root: declarationsOf("") };
-      const style = styleOf(pinnedOf(page.html), blank, blank);
-      const layout = observedLayout(
-        (height) => laidOut(style, content(shown), height),
-        {},
-        unzoomed,
-      );
-      const booting = booted(
-        layout.root,
-        layout.observer,
-        horizontalOnly,
-        layout.viewport,
-        () => 1,
-      );
+      const layout = observedLayout((height) => laidOut(content(shown), height, 0), {}, unzoomed);
+      const booting = booted(layout, layout.observer, layout.viewport, () => 1);
       const follow = (from: number, rounds: number): void => {
         const posted = heightsOf(booting.island).at(-1);
 
@@ -5487,19 +5018,10 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
-  it("takes each post's echo under a host that moves the frame to the post and 1 px more in alternate frames for ever, once a look finds the viewport moved and no nearer the post: RED i10's rafjitter", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-    const blank = { body: declarationsOf(""), root: declarationsOf("") };
-    const style = styleOf(pinnedOf(page.html), blank, blank);
+  it("takes each post's echo under a host that moves the frame to the post and 1 px more in alternate frames for ever, once a look finds the viewport moved and no nearer the post: RED i10's rafjitter", () => {
     const jittered = (content: Content, moved: (look: number) => number): string => {
-      const layout = observedLayout((height) => laidOut(style, content, height), {}, unzoomed);
-      const booting = booted(
-        layout.root,
-        layout.observer,
-        horizontalOnly,
-        layout.viewport,
-        () => 1,
-      );
+      const layout = observedLayout((height) => laidOut(content, height, 0), {}, unzoomed);
+      const booting = booted(layout, layout.observer, layout.viewport, () => 1);
       let from: number = iframe.firstHeight;
 
       booting.receive(loadOfA, booting.island);
@@ -5523,7 +5045,7 @@ describe("content sized from its own viewport, which no height fits", () => {
         from = posted;
       }
 
-      return `${heightsOf(booting.island).join(", ")}; frame ${String(layout.viewport())} for ${String(Math.ceil(layout.layOut(layout.viewport()).block))}`;
+      return `${heightsOf(booting.island).join(", ")}; frame ${String(layout.viewport())} for ${String(Math.ceil(layout.layOut(layout.viewport()).extent))}`;
     };
 
     assert.deepStrictEqual(
@@ -5553,13 +5075,15 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
-  it("starts each post's looks afresh, so a box the last post's echo was taken at is no echo of the next before two looks find it: a post the host holds, its content changed back and on again between the looks", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+  it("starts each post's looks afresh, so a box the last post's echo was taken at is no echo of the next before two looks find it: a post the host holds, its content changed back and on again between the looks", () => {
     let grown = 0;
-    const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => ({
-      block: 300 + grown,
-      screens: 0.5,
-    }));
+    const { booting, layout } = bootedOn(
+      () => ({
+        block: 300 + grown,
+        screens: 0.5,
+      }),
+      0,
+    );
 
     followed(booting, layout, iframe.firstHeight, iframe.firstHeight);
 
@@ -5590,12 +5114,14 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
-  it("stands a host's move where its layout ends, read in a task after the move's resize, so a change there is one at a fixed viewport: RED i10's N21", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+  it("stands a host's move where its layout ends, read in a task after the move's resize, so a change there is one at a fixed viewport: RED i10's N21", () => {
     let grown = 0;
-    const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => ({
-      block: 400 + grown,
-    }));
+    const { booting, layout } = bootedOn(
+      () => ({
+        block: 400 + grown,
+      }),
+      0,
+    );
 
     followed(booting, layout, iframe.firstHeight, iframe.firstHeight);
 
@@ -5617,14 +5143,12 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
-  it("takes a host's move of a tenth of a pixel, shown at ten times its size, as the host's: RED i10's N20", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+  it("takes a host's move of a tenth of a pixel, shown at ten times its size, as the host's: RED i10's N20", () => {
     const moved = (by: number): string => {
       const { booting, layout } = zoomedOn(
-        page.html,
-        { body: "", root: "" },
         () => ({ block: 300, screens: 0.5 }),
         { ratio: 1, zoom: 10 },
+        0,
       );
 
       followed(booting, layout, iframe.firstHeight, iframe.firstHeight);
@@ -5647,18 +5171,17 @@ describe("content sized from its own viewport, which no height fits", () => {
   });
 
   it("judges a host's tween at its rest at the post, never at a pause one step short of it: RED i10's N09", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
     const short: Mover = { held: true, moves: (posted) => [posted - 1, posted] };
     const tweened = async (content: Content): Promise<string> => {
       const motion: Moving = { at: 1, from: 0, runs: false, target: () => 0, to: 0 };
-      const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => content);
+      const { booting, layout } = bootedOn(() => content, 0);
       const run = { change: () => {}, changes: 0, height: unsizedFrameHeight };
 
       layout.layOut(unsizedFrameHeight);
       booting.later();
       await movedBy(booting, layout, short, motion, run, 30);
 
-      return `${heightsOf(booting.island).join(", ")}; frame ${String(run.height)} for ${String(Math.ceil(layout.layOut(run.height).block))}`;
+      return `${heightsOf(booting.island).join(", ")}; frame ${String(run.height)} for ${String(Math.ceil(layout.layOut(run.height).extent))}`;
     };
 
     assert.deepStrictEqual(
@@ -5677,11 +5200,13 @@ describe("content sized from its own viewport, which no height fits", () => {
   });
 
   it("leaves a host's move made while a box waits for a transition's end to that box's own judgment: RED i10's N18", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
     let grown = 0;
-    const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => ({
-      block: 400 + grown,
-    }));
+    const { booting, layout } = bootedOn(
+      () => ({
+        block: 400 + grown,
+      }),
+      0,
+    );
 
     followed(booting, layout, iframe.firstHeight, iframe.firstHeight);
 
@@ -5704,14 +5229,16 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
-  it("answers a host's own move that leaves content of a slope below 1 above the viewport with its fixed point, once: COLD i10's RT0n and SH9", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+  it("answers a host's own move that leaves content of a slope below 1 above the viewport with its fixed point, once: COLD i10's RT0n and SH9", () => {
     const moved = (shrinking: number, added: number): string => {
       let block = 0;
-      const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => ({
-        block: 920 + block,
-        screens: -0.5,
-      }));
+      const { booting, layout } = bootedOn(
+        () => ({
+          block: 920 + block,
+          screens: -0.5,
+        }),
+        0,
+      );
 
       followed(booting, layout, iframe.firstHeight, iframe.firstHeight);
 
@@ -5726,7 +5253,7 @@ describe("content sized from its own viewport, which no height fits", () => {
 
       const end = layout.viewport();
 
-      return `${heightsOf(booting.island).slice(0, first).join(", ")} | ${heightsOf(booting.island).slice(first).join(", ")}; frame ${String(end)} for ${String(Math.ceil(layout.layOut(end).block))}`;
+      return `${heightsOf(booting.island).slice(0, first).join(", ")} | ${heightsOf(booting.island).slice(first).join(", ")}; frame ${String(end)} for ${String(Math.ceil(layout.layOut(end).extent))}`;
     };
 
     assert.deepStrictEqual(
@@ -5736,14 +5263,16 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
-  it("posts the fixed point of content that shrinks as the frame grows only where the content is a step off the frame and no change came with the echo, and goes back to where the content stood shown where the echo leaves the line: CLEAN i10r's venture", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+  it("posts the fixed point of content that shrinks as the frame grows only where the content is a step off the frame and no change came with the echo, and goes back to where the content stood shown where the echo leaves the line: CLEAN i10r's venture", () => {
     const ventured = (start: number, signalAt: number): string => {
       let block = start;
-      const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => ({
-        block,
-        screens: -0.1,
-      }));
+      const { booting, layout } = bootedOn(
+        () => ({
+          block,
+          screens: -0.1,
+        }),
+        0,
+      );
 
       followed(booting, layout, iframe.firstHeight, iframe.firstHeight);
 
@@ -5782,15 +5311,18 @@ describe("content sized from its own viewport, which no height fits", () => {
 
       const end = layout.viewport();
 
-      return `${heightsOf(booting.island).join(", ")}; frame ${String(end)} for ${String(Math.ceil(layout.layOut(end).block))}`;
+      return `${heightsOf(booting.island).join(", ")}; frame ${String(end)} for ${String(Math.ceil(layout.layOut(end).extent))}`;
     };
     const flipped = (): string[] => {
       let shown = 0;
-      const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => ({
-        block: 323 + shown,
-        queries: [{ height: 23 + shown, minHeight: 400 }],
-        screens: 0.4,
-      }));
+      const { booting, layout } = bootedOn(
+        () => ({
+          block: 323 + shown,
+          queries: [{ height: 23 + shown, minHeight: 400 }],
+          screens: 0.4,
+        }),
+        0,
+      );
       const host: Host = { applied: (posted) => posted };
       const frame = { height: iframe.firstHeight };
 
@@ -5805,7 +5337,7 @@ describe("content sized from its own viewport, which no height fits", () => {
         booting.later();
         hostFollowed(booting, layout, host, frame);
 
-        return `${String(frame.height)} for ${String(Math.ceil(layout.layOut(frame.height).block))}`;
+        return `${String(frame.height)} for ${String(Math.ceil(layout.layOut(frame.height).extent))}`;
       });
     };
 
@@ -5820,25 +5352,27 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
-  it("probes below its stop where a chain's two echoes read a slope of 1 or more and the content still overflows, so a step between them is never read as content no height fits: RED i10's F19", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+  it("probes below its stop where a chain's two echoes read a slope of 1 or more and the content still overflows, so a step between them is never read as content no height fits: RED i10's F19", () => {
     const stepped = (host: Host): string => {
-      const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => ({
-        block: 300,
-        queries: [
-          { height: 360, minHeight: 500 },
-          { height: 460, minHeight: 900 },
-          { height: 510, minHeight: 1000 },
-        ],
-        screens: 0.5,
-      }));
+      const { booting, layout } = bootedOn(
+        () => ({
+          block: 300,
+          queries: [
+            { height: 360, minHeight: 500 },
+            { height: 460, minHeight: 900 },
+            { height: 510, minHeight: 1000 },
+          ],
+          screens: 0.5,
+        }),
+        0,
+      );
       const frame = { height: iframe.firstHeight };
 
       layout.layOut(iframe.firstHeight);
       booting.later();
       hostFollowed(booting, layout, host, frame);
 
-      return `${heightsOf(booting.island).join(", ")}; frame ${String(frame.height)} for ${String(Math.ceil(layout.layOut(frame.height).block))}`;
+      return `${heightsOf(booting.island).join(", ")}; frame ${String(frame.height)} for ${String(Math.ceil(layout.layOut(frame.height).extent))}`;
     };
 
     assert.deepStrictEqual(
@@ -5851,14 +5385,16 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
-  it("stops waiting for the viewport's rest at a post once a host moves it farther from the post, so a change that waited for that rest is taken: I10R's SH9 under RED's drift", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+  it("stops waiting for the viewport's rest at a post once a host moves it farther from the post, so a change that waited for that rest is taken: I10R's SH9 under RED's drift", () => {
     const drifted = (host: Host): string => {
       let block = 0;
-      const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => ({
-        block: 920 + block,
-        screens: -0.5,
-      }));
+      const { booting, layout } = bootedOn(
+        () => ({
+          block: 920 + block,
+          screens: -0.5,
+        }),
+        0,
+      );
       const frame = { height: iframe.firstHeight };
 
       layout.layOut(iframe.firstHeight);
@@ -5873,7 +5409,7 @@ describe("content sized from its own viewport, which no height fits", () => {
       booting.later();
       hostFollowed(booting, layout, host, frame);
 
-      return `${heightsOf(booting.island).slice(0, first).join(", ")} | ${heightsOf(booting.island).slice(first).join(", ")}; frame ${String(frame.height)} for ${String(Math.ceil(layout.layOut(frame.height).block))}`;
+      return `${heightsOf(booting.island).slice(0, first).join(", ")} | ${heightsOf(booting.island).slice(first).join(", ")}; frame ${String(frame.height)} for ${String(Math.ceil(layout.layOut(frame.height).extent))}`;
     };
 
     assert.deepStrictEqual(
@@ -5883,13 +5419,10 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
-  it("takes no change seen where the frame stood, its post acknowledged but its viewport not yet moved, as that post's echo", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+  it("takes no change seen where the frame stood, its post acknowledged but its viewport not yet moved, as that post's echo", () => {
     let content: Content = { block: 72, screens: 1 };
-    const blank = { body: declarationsOf(""), root: declarationsOf("") };
-    const style = styleOf(pinnedOf(page.html), blank, blank);
-    const layout = observedLayout((height) => laidOut(style, content, height), {}, unzoomed);
-    const booting = booted(layout.root, layout.observer, horizontalOnly, layout.viewport, () => 1);
+    const layout = observedLayout((height) => laidOut(content, height, 0), {}, unzoomed);
+    const booting = booted(layout, layout.observer, layout.viewport, () => 1);
 
     booting.receive(loadOfA, booting.island);
     followed(booting, layout, iframe.firstHeight, iframe.firstHeight);
@@ -5915,11 +5448,10 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
-  it("holds a change every frame beside content that grows as fast as the viewport within a step of its stop: COLD i7′'s RT1 and RT3, through 120 frames", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+  it("holds a change every frame beside content that grows as fast as the viewport within a step of its stop: COLD i7′'s RT1 and RT3, through 120 frames", () => {
     const perFrame = (content: (frame: number) => Content): string => {
       let frame = 0;
-      const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => content(frame));
+      const { booting, layout } = bootedOn(() => content(frame), 0);
 
       followed(booting, layout, iframe.firstHeight, iframe.firstHeight);
 
@@ -5950,21 +5482,24 @@ describe("content sized from its own viewport, which no height fits", () => {
         rt3: perFrame((frame) => ({ block: frame % 2 === 0 ? 0 : 20, screens: 2 })),
       },
       {
-        rt1: "stop 476; 122 posts within -1..0 of it",
+        rt1: "stop 476; 116 posts within -1..0 of it",
         rt3: "stop 1248; 80 posts within -1..0 of it",
       },
       "a change every frame, its mutation before each observation: a block growing a pixel a frame beside a heading over 100vh (RT1), and 20 px shown and hidden every frame beside two full-height panels (RT3). Each probe's echo carries the next frame's change, so its two samples are no line, and the frame goes back to its stop: every post within a pixel of the stop through 120 frames. Chained from the overflowing content's own height instead, RT3 reached 172,344 px in 2 s and RT1 7928 for 8136 (COLD i7′)",
     );
   });
 
-  it("moves the viewport at every probe where a host zooms the frame below 1 on a device ratio above 1, so a later change is posted: COLD i7′'s strand (a)", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+  it("moves the viewport at every probe where a host zooms the frame below 1 on a device ratio above 1, so a later change is posted: COLD i7′'s strand (a)", () => {
     const stranded = (zoom: number, ratio: number): string => {
       let content: Content = { block: 72, screens: 1 };
-      const { booting, layout } = zoomedOn(page.html, { body: "", root: "" }, () => content, {
-        ratio,
-        zoom,
-      });
+      const { booting, layout } = zoomedOn(
+        () => content,
+        {
+          ratio,
+          zoom,
+        },
+        0,
+      );
 
       followed(booting, layout, iframe.firstHeight, iframe.firstHeight);
 
@@ -5981,7 +5516,7 @@ describe("content sized from its own viewport, which no height fits", () => {
 
       const laid = layout.layOut(heightsOf(booting.island).at(-1) ?? iframe.firstHeight);
 
-      return `${String(zoom)} x ${String(ratio)}: ${heightsOf(booting.island).join(", ")}; content ${String(Math.ceil(laid.block))}`;
+      return `${String(zoom)} x ${String(ratio)}: ${heightsOf(booting.island).join(", ")}; content ${String(Math.ceil(laid.extent))}`;
     };
 
     assert.deepStrictEqual(
@@ -6003,13 +5538,15 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
-  it("holds a chain to nine posts, the ninth at a signal: RED's 95vh over 300 px with a late step", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-    const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => ({
-      block: 761,
-      queries: [{ height: 1261, minHeight: 2000 }],
-      screens: 0.95,
-    }));
+  it("takes a chain to its fixed point in eight posts, and its loads to none: RED's 95vh over 300 px with a late step", () => {
+    const { booting, layout } = bootedOn(
+      () => ({
+        block: 761,
+        queries: [{ height: 1261, minHeight: 2000 }],
+        screens: 0.95,
+      }),
+      0,
+    );
 
     followed(booting, layout, 477, 477);
 
@@ -6022,16 +5559,18 @@ describe("content sized from its own viewport, which no height fits", () => {
 
     assert.deepStrictEqual(
       { chain, signalled: heightsOf(booting.island).slice(chain.length) },
-      { chain: [1231, 1947, 4574, 5623, 12_242, 25_149, 25_169], signalled: [25_188] },
-      "RED i6's 95vh over 300 px with 500 px more at a min-height of 2000, from 477: the first echo posted once more, the estimate, its refit's own height, which the step puts off the kept slope, the line through that and its echo fitted once more, that refit, and its own height, seven posts; the load posts the drop that last echo held, the eighth, and the next load nothing. Nine is the bound: a chain posts its first post, its first echo's, an estimate, a refit and the content's own height, then once more for a change those find off the line, an estimate, a refit and the content's own height, and one at a signal",
+      {
+        chain: [1231, 1947, 4574, 5623, 12_242, 25_149, 25_169, 25_540],
+        signalled: [],
+      },
+      "RED i6's 95vh over 300 px with 500 px more at a min-height of 2000, from 477: the first echo posted once more, the estimate, its refit's own height, which the step puts off the kept slope, the line through that and its echo fitted once more, that refit, and its own height, seven posts; the judgment of that last echo posts nothing with the content at 25,187.55, a step past the post, so the post is followed along the kept slope (`pursued`), its fixed point, 25,540, the eighth, which fits, and the loads post nothing. Before, the chain stood at 25,169 for 25,188, and the load posted the drop that last echo held, 25,188, for 25,206",
     );
   });
 
-  it("holds COLD's runaways to a budget: a periodic change at a fixed viewport beside content that grows with the viewport, and one whose observation lands while a post is on its way", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+  it("holds COLD's runaways to a budget: a periodic change at a fixed viewport beside content that grows with the viewport, and one whose observation lands while a post is on its way", () => {
     const runs = runawayCases.map(({ content, name, twice }) => {
       let shown = 0;
-      const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => content(shown));
+      const { booting, layout } = bootedOn(() => content(shown), 0);
 
       followed(booting, layout, iframe.firstHeight, iframe.firstHeight);
 
@@ -6059,13 +5598,15 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
-  it("judges a change seen while a post is on its way at that post's echo, so a contraction toggled twice, the second while the first's post is on its way, moves between its fixed points", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+  it("judges a change seen while a post is on its way at that post's echo, so a contraction toggled twice, the second while the first's post is on its way, moves between its fixed points", () => {
     let shown = 0;
-    const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => ({
-      block: 300 + shown,
-      screens: 0.5,
-    }));
+    const { booting, layout } = bootedOn(
+      () => ({
+        block: 300 + shown,
+        screens: 0.5,
+      }),
+      0,
+    );
 
     followed(booting, layout, iframe.firstHeight, iframe.firstHeight);
 
@@ -6091,7 +5632,6 @@ describe("content sized from its own viewport, which no height fits", () => {
   });
 
   it("meets a host's own moves of the frame with no post, waits again for transitions they restart, and judges a step tween's rest at the post as its echo: RED i7‴'s TC2 and TR4 under hosts adding 13 px or a tenth, and TR4, P1 and P13 under a host tweening each post in steps", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
     const plus13: Mover = { held: false, moves: (posted) => [posted + 13] };
     const tenth: Mover = { held: false, moves: (posted) => [Math.round(posted * 1.1)] };
     const steps: Mover = {
@@ -6120,8 +5660,9 @@ describe("content sized from its own viewport, which no height fits", () => {
         target: (viewport) => target(viewport, shown),
         to: target(unsizedFrameHeight, 0),
       };
-      const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () =>
-        filling.content(motion.from + (motion.to - motion.from) * motion.at, shown),
+      const { booting, layout } = bootedOn(
+        () => filling.content(motion.from + (motion.to - motion.from) * motion.at, shown),
+        0,
       );
       const run = {
         change: () => {
@@ -6165,7 +5706,7 @@ describe("content sized from its own viewport, which no height fits", () => {
       const laid = layout.layOut(run.height);
       const heights = heightsOf(booting.island);
 
-      return `${heights.slice(0, Math.min(first, 6)).join(", ")}${first > 6 ? " …" : ""}; ${String(heights.length)} posts${each.length > 0 ? `, ${[...new Set(each)].join("/")} a change` : ""}; highest ${String(highestOf(heights))}; frame ${String(run.height)} for ${String(Math.ceil(laid.block))}`;
+      return `${heights.slice(0, Math.min(first, 6)).join(", ")}${first > 6 ? " …" : ""}; ${String(heights.length)} posts${each.length > 0 ? `, ${[...new Set(each)].join("/")} a change` : ""}; highest ${String(highestOf(heights))}; frame ${String(run.height)} for ${String(Math.ceil(laid.extent))}`;
     };
     const panels = {
       content: (moved: number) => ({ block: moved }),
@@ -6243,7 +5784,6 @@ describe("content sized from its own viewport, which no height fits", () => {
   });
 
   it("judges a box a transition moves at the transition's end, so a transition on a viewport length stops as the same content does without it", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
     const runs = await Effect.runPromise(
       Effect.forEach(transitionCases, ({ content, name, target }) =>
         Effect.promise(async () => {
@@ -6253,8 +5793,9 @@ describe("content sized from its own viewport, which no height fits", () => {
             target,
             to: target(unsizedFrameHeight),
           };
-          const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () =>
-            content(motion.from + (motion.to - motion.from) * motion.at),
+          const { booting, layout } = bootedOn(
+            () => content(motion.from + (motion.to - motion.from) * motion.at),
+            0,
           );
 
           layout.layOut(unsizedFrameHeight);
@@ -6274,13 +5815,12 @@ describe("content sized from its own viewport, which no height fits", () => {
   });
 
   it("defers a box only for a transition that can move one, and judges it once the transitions running at its observation have ended: COLD i7's TRX1, TRX2 and AN1, each property's, and a stream of height transitions", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
     const beside = async (
       running: RunAnimation,
       content: (added: number) => Content,
     ): Promise<string> => {
       let added = 0;
-      const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => content(added));
+      const { booting, layout } = bootedOn(() => content(added), 0);
 
       booting.animations.push(running);
       followed(booting, layout, iframe.firstHeight, iframe.firstHeight);
@@ -6334,7 +5874,7 @@ describe("content sized from its own viewport, which no height fits", () => {
     }));
     const trx2 = await beside(runningOn("opacity"), (moved) => ({ block: 300 + moved }));
     let added = 0;
-    const streamed = bootedOn(page.html, { body: "", root: "" }, () => ({ block: 300 + added }));
+    const streamed = bootedOn(() => ({ block: 300 + added }), 0);
     const stream = [runningOn("height"), runningOn("height"), runningOn("height")] as const;
 
     followed(streamed.booting, streamed.layout, iframe.firstHeight, iframe.firstHeight);
@@ -6395,15 +5935,13 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
-  it("finds its echoes at a zoom, its viewport whole host pixels, and probes by a quantum the zoom tells apart: r4 with 200 px added at zooms 1.25, 1.1, 0.8, 1.5 on a device ratio of 1.25, and 0.5, and on device ratios of 1.25 and 1.1 alone, 2 at a zoom of 1.25, 2.75 at 1.1, and 1.25 at 0.9", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+  it("finds its echoes at a zoom, its viewport whole host pixels, and probes by a quantum the zoom tells apart: r4 with 200 px added at zooms 1.25, 1.1, 0.8, 1.5 on a device ratio of 1.25, and 0.5, and on device ratios of 1.25 and 1.1 alone, 2 at a zoom of 1.25, 2.75 at 1.1, and 1.25 at 0.9", () => {
     const zoomed = (zoom: number, ratio: number): string => {
       let added = 0;
       const { booting, layout } = zoomedOn(
-        page.html,
-        { body: "", root: "" },
         () => ({ block: 72 + added, screens: 1 }),
         { ratio, zoom },
+        0,
       );
 
       followed(booting, layout, iframe.firstHeight, iframe.firstHeight);
@@ -6418,10 +5956,9 @@ describe("content sized from its own viewport, which no height fits", () => {
     };
     let shown = 0;
     const unsized = zoomedOn(
-      page.html,
-      { body: "", root: "" },
       () => ({ block: 65 + 1 / 64 + shown, screens: 1 }),
       { ratio: 1, zoom: 1.25 },
+      0,
     );
 
     followed(unsized.booting, unsized.layout, 120, 120);
@@ -6469,10 +6006,9 @@ describe("content sized from its own viewport, which no height fits", () => {
     );
   });
 
-  it("reaches a height media query's fixed point, stops one that flips at the posted height, and stays stopped through later signals", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+  it("reaches a height media query's fixed point, stops one that flips at the posted height, and stays stopped through later signals", () => {
     const runs = queryCases.map(({ content, name }) => {
-      const { booting, layout } = bootedOn(page.html, { body: "", root: "" }, () => content);
+      const { booting, layout } = bootedOn(() => content, 0);
       const shown = (): number => heightsOf(booting.island).at(-1) ?? iframe.firstHeight;
       const postsAfter = (type: string): string => {
         const before = shown();
@@ -6539,14 +6075,13 @@ interface RunElement {
   crossOrigin?: string;
   readonly addEventListener: (type: string, listener: (event: RunEvent) => void) => void;
   readonly append: (...children: readonly unknown[]) => void;
-  readonly before: (moved: SheetOwner) => void;
   readonly dataset: { pciDom?: string };
   readonly fire: (type: string, event: RunEvent) => void;
   innerHTML: string;
   readonly listeners: Map<string, (event: RunEvent) => void>;
   readonly ownerDocument: object;
-  sheet: object | null;
   src: string;
+  readonly style: OwnStyle;
   readonly tag: string;
 }
 
@@ -6577,44 +6112,24 @@ const listenersOf = (): Listeners =>
 /**
  * A run of the frame page's script in a `node:vm` context of its own, a realm with no member of the
  * roster of `#plate/test/browser-floor.ts`, as a browser of the hosts' floor has none: the names
- * read and the moment
- * `define` was installed, in order; the context's window; the island; the listeners added to the
- * window and to the document; the elements the frame made, in order; the island's posts; the timers
- * the frame set, by their ids; its `ResizeObserver` and `MutationObserver` callbacks; the
- * viewport's height and resolution, which `matchMedia` answers by; the document's style sheets, in
- * order, the page's pins among them where the run has them, the pins' node and a way to make
- * another, as a PCI's `style` is, and the nodes whose sheet has not loaded, a link's, which the
- * document's order holds and `styleSheets` does not; two ways to run a script of the PCI's in the
- * same context: as code of the PCI's own outside any module script, and as a module file the frame
- * loaded runs, the document's `currentScript` that script element while it runs; a way to put the
- * island's message into the context's realm, as HTML's structured clone does; a way to read
- * which of some members the realm has; and what `getComputedStyle` answers for the root's and the
- * body's properties, by `root:` or `body:` and the property's name, empty for any it is not given,
- * as for a property an engine does not compute, a height a declaration that outranks the pins
- * gives, by the same key, before any, the elements whose content overflows them, by name, how
- * many times the boot has moved its own height to see whether its pin holds, the root's and the
- * body's boxes, by name, the boxes the body holds, and the properties, by the same key, whose
- * change a transition the boot's `transition: none` does not outrank runs, the animations the
- * body runs, and, by the same key, how a probed value reads where a layout makes it read otherwise.
+ * read and the moment `define` was installed, in order; the context's window; the island; the
+ * listeners added to the window and to the document; the elements the frame made, in order, but its
+ * wrapper; the island's posts; the timers the frame set, by their ids; its `ResizeObserver` and
+ * `MutationObserver` callbacks, each handed the records it is given, none where none are; the
+ * elements its `ResizeObserver`s observe, and how many times it took back its `MutationObserver`'s
+ * records; the declarations set on each element the frame made, its wrapper among them; the
+ * document's body, its root and the wrapper, a way to put a new body in the body's place, and one
+ * to open the document anew, as `document.open()` does: every listener of the window's and the
+ * document's erased, and a new root and body in the old ones' place;
+ * the viewport's height and resolution, which `matchMedia` answers
+ * by; the body's bottom, which each observation's block size sets, the content's extent; two
+ * ways to run a script of the PCI's in the same context: as code of the PCI's own outside any
+ * module script, and as a module file the frame loaded runs, the document's `currentScript` that
+ * script element while it runs; a way to put the island's message into the context's realm, as
+ * HTML's structured clone does; and a way to read which of some members the realm has.
  */
 interface Run {
   readonly clone: (data: IslandData) => object | number | undefined;
-  readonly computed: Map<string, string>;
-  readonly boxes: Map<string, { height: number; top: number }>;
-  readonly held: { bottom: number; height: number; width: number }[];
-  readonly tweens: Set<string>;
-  readonly reads: Map<string, (probed: number) => number>;
-  readonly running: object[];
-  readonly tweening: Set<string>;
-  readonly transitionOf: (property: string, finished: Promise<null>, playState: string) => object;
-  readonly animationOf: (
-    properties: readonly string[],
-    finished: Promise<null>,
-    playState: string,
-  ) => object;
-  readonly outranked: Map<string, string>;
-  readonly overflows: Set<string>;
-  readonly probes: { count: number };
   readonly framing: { frames: (() => void)[]; held: boolean };
   readonly elements: RunElement[];
   readonly evaluate: (source: string) => void;
@@ -6622,39 +6137,28 @@ interface Run {
   readonly global: object;
   readonly island: object;
   readonly log: string[];
-  readonly mutations: (() => void)[];
+  readonly declared: (element: object | undefined) => Map<string, string> | undefined;
+  readonly mutations: ((records: readonly object[]) => void)[];
   readonly observers: ((entries: readonly object[]) => void)[];
   readonly on: Listeners;
   readonly onDocument: Listeners;
-  readonly owner: () => SheetOwner;
-  readonly pending: Set<SheetOwner>;
   readonly animations: RunAnimation[];
-  readonly pins: SheetOwner | undefined;
+  readonly page: {
+    readonly body: () => object;
+    readonly root: object;
+    readonly wrapper: () => RunElement | undefined;
+  };
   readonly posted: FrameToPage[];
   readonly reached: (paths: readonly string[]) => string;
-  readonly sheets: RunSheet[];
+  readonly opened: () => void;
+  readonly replaceBody: () => void;
   readonly timers: Map<number, () => void>;
   readonly viewport: { height: number; resolution: number };
+  readonly wrapped: { bottom: number };
   readonly acked: { count: number };
   readonly sent: { readonly kind: string; readonly posts: number }[];
-}
-
-/**
- * A node that owns a style sheet in a run, a `style` element, which another can be put before, as
- * the DOM's `before` puts it.
- */
-interface SheetOwner {
-  readonly before: (moved: SheetOwner) => void;
-}
-
-/**
- * A style sheet of a run's document, by its node and where the node stands: in the head, or in
- * the root before the head, where a PCI can put a `style` with `documentElement.prepend`, ahead of
- * everything the head holds.
- */
-interface RunSheet {
-  readonly ownerNode: SheetOwner;
-  place: "before the head" | "in the head";
+  readonly taken: { count: number };
+  readonly watched: readonly object[];
 }
 
 /**
@@ -6718,21 +6222,27 @@ const dispatch = (listeners: Listeners, type: string, event: RunEvent): void => 
  * A script that makes each value the context's stubs give the boot a value of the context's own
  * realm, as the messages the island posts are (`Run.clone`), so the boot's calls on them meet the
  * realm's built-ins, floored, and never the test's: each observation's entries and each media
- * query's answer, copied as JSON is; and the document's style sheets, font faces and animations,
- * each list a realm's array of the stubs' own objects, whose identity the boot compares.
+ * query's answer, copied as JSON is, but each entry's target, whose identity the boot compares;
+ * and the document's font faces and animations, each list a realm's array of the stubs' own
+ * objects, whose identity the boot compares too.
  */
 const inRealm = `(() => {
   const Observer = ResizeObserver;
   globalThis.ResizeObserver = class {
-    constructor(report) { this.observer = new Observer((entries) => report(JSON.parse(JSON.stringify(entries)))); }
+    constructor(report) { this.observer = new Observer((entries) => report(Array.from(entries, ({ target, ...entry }) => ({ ...JSON.parse(JSON.stringify(entry)), target })))); }
     observe(target) { this.observer.observe(target); }
+    unobserve(target) { this.observer.unobserve(target); }
+  };
+  const Mutations = MutationObserver;
+  globalThis.MutationObserver = class {
+    constructor(report) { this.observer = new Mutations((records) => report(Array.from(records, ({ attributeName, target }) => ({ attributeName, target })))); }
+    observe(target, options) { this.observer.observe(target, options); }
+    takeRecords() { return Array.from(this.observer.takeRecords()); }
   };
   const answer = matchMedia;
   globalThis.matchMedia = (query) => JSON.parse(JSON.stringify(answer(query)));
-  const sheets = Object.getOwnPropertyDescriptor(document, "styleSheets").get;
   const faces = document.fonts;
   const animations = document.getAnimations;
-  Object.defineProperty(document, "styleSheets", { get: () => Array.from(sheets.call(document)) });
   Object.defineProperty(document, "fonts", { get: () => Array.from(faces) });
   Object.defineProperty(document, "getAnimations", { value: () => Array.from(animations()) });
 })();`;
@@ -6746,93 +6256,12 @@ const inRealm = `(() => {
  *
  * @param script The script's text.
  * @param hash The frame's URL's fragment, its nonce after the `#`.
- * @param styled Whether the page's policy lets an inline style apply, as the frame page's does: a
- *   `style` element put in the head gets its sheet, or, refused, none.
- * @param outranked The root's height a declaration that outranks the pins gives, as a host's frame
- *   page's own `style` attribute can, its content overflowing it; empty for none.
  * @returns The run, its script evaluated.
  */
-const ran = (script: string, hash: string, styled: boolean, outranked: string): Run => {
-  const computed = new Map<string, string>();
-  const outranking = new Map<string, string>(outranked === "" ? [] : [["root:height", outranked]]);
-  const overflows = new Set<string>(outranked === "" ? [] : ["root"]);
-  const probed = new Map<string, string>();
-  const tweens = new Set<string>();
-  const reads = new Map<string, (probed: number) => number>();
-  const tweening = new Set<string>();
-  /**
-   * A transition of the run's, as the platform's `CSSTransition`: the property it runs, and the
-   * way to bring it to its end.
-   */
-  class RunTransition {
-    readonly #key: string;
-
-    readonly transitionProperty: string;
-
-    readonly finished: Promise<null>;
-
-    readonly playState: string;
-
-    constructor(key: string, finished: Promise<null>, playState: string) {
-      this.#key = key;
-      this.transitionProperty = key.slice(key.indexOf(":") + 1);
-      this.finished = finished;
-      this.playState = playState;
-    }
-
-    cancel(): void {
-      tweening.delete(this.#key);
-    }
-  }
-  class RunEffect {
-    readonly #properties: readonly string[];
-
-    constructor(properties: readonly string[]) {
-      this.#properties = properties;
-    }
-
-    getKeyframes(): readonly Record<string, number | string>[] {
-      return [0, 1].map((offset) => {
-        const entries: [string, number | string][] = [
-          ["computedOffset", offset],
-          ["easing", "linear"],
-          ["offset", offset],
-          ...this.#properties.map((property): [string, string] => [
-            property,
-            `${String(offset)}px`,
-          ]),
-        ];
-
-        return Object.fromEntries(entries);
-      });
-    }
-  }
-  const running: object[] = [];
-  const animationsOf = (name: string) => (): readonly object[] => [
-    ...[...tweening]
-      .filter((key) => key.startsWith(`${name}:`))
-      .map((key) => new RunTransition(key, Promise.resolve(null), "running")),
-    ...(name === "body" ? running : []),
-  ];
-  const probes = { count: 0 };
+const ran = (script: string, hash: string): Run => {
   const frames: (() => void)[] = [];
   const framing = { frames, held: false };
-  const scrolled = <Element extends object>(name: string, element: Element): Element =>
-    Object.defineProperties(element, {
-      clientHeight: { value: 1 },
-      scrollHeight: { get: () => (overflows.has(name) ? 2 : 1) },
-    });
-  const boxes = new Map<string, { height: number; top: number }>();
-  const held: { bottom: number; height: number; width: number }[] = [];
-  const rootElement = scrolled("root", {
-    children: [],
-    dataset: {},
-    dir: "",
-    getAnimations: animationsOf("root"),
-    getAttribute: () => null,
-    getBoundingClientRect: () => boxes.get("root") ?? { height: 0, top: 0 },
-    lang: "",
-  });
+  const wrapped = { bottom: 0, made: false };
   const log: string[] = [];
   const posted: FrameToPage[] = [];
   const on = listenersOf();
@@ -6840,34 +6269,14 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
   const elements: RunElement[] = [];
   const timers = new Map<number, () => void>();
   const observers: ((entries: readonly object[]) => void)[] = [];
-  const mutations: (() => void)[] = [];
+  const mutations: ((records: readonly object[]) => void)[] = [];
+  const taken = { count: 0 };
+  const watched: object[] = [];
+  const declarations = new WeakMap<object, Map<string, string>>();
+  const made: { wrapper?: RunElement } = {};
   const viewport = { height: 0, resolution: 1 };
   const acked = { count: 0 };
   const sent: { readonly kind: string; readonly posts: number }[] = [];
-  const sheets: RunSheet[] = [];
-  const taken = (moved: SheetOwner, place: RunSheet["place"]): RunSheet => {
-    const at = sheets.findIndex(({ ownerNode }) => ownerNode === moved);
-    const sheet = (at === -1 ? undefined : sheets.splice(at, 1)[0]) ?? { ownerNode: moved, place };
-
-    sheet.place = place;
-
-    return sheet;
-  };
-  const placedBefore = (node: SheetOwner, moved: SheetOwner): void => {
-    const at = sheets.findIndex(({ ownerNode }) => ownerNode === node);
-
-    sheets.splice(at, 0, taken(moved, sheets[at]?.place ?? "in the head"));
-  };
-  const owner = (): SheetOwner => {
-    const node: SheetOwner = {
-      before: (moved) => {
-        placedBefore(node, moved);
-      },
-    };
-
-    return node;
-  };
-  const pending = new Set<SheetOwner>();
   const animations: RunAnimation[] = [];
 
   const installed = new Map<string, FixtureContext | FixtureDefine>();
@@ -6878,7 +6287,6 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
     },
   };
   const sandbox = {
-    CSSTransition: RunTransition,
     CustomEvent: class {
       detail: unknown = undefined;
     },
@@ -6918,16 +6326,23 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
         return true;
       }
     },
-    KeyframeEffect: RunEffect,
     MutationObserver: class {
       readonly observed: Document[] = [];
 
-      constructor(report: () => void) {
-        mutations.push(report);
+      constructor(report: (records: readonly object[]) => void) {
+        mutations.push((records) => {
+          report(records);
+        });
       }
 
       observe(target: Document): void {
         this.observed.push(target);
+      }
+
+      takeRecords(): readonly MutationRecord[] {
+        taken.count += 1;
+
+        return [];
       }
     },
     PointerEvent: RunPointerEvent,
@@ -6943,7 +6358,7 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
           const size: unknown = Array.isArray(sizes) ? sizes.at(0) : undefined;
 
           if (Predicate.hasProperty(size, "blockSize") && Predicate.isNumber(size.blockSize)) {
-            boxes.set("root", { height: size.blockSize, top: 0 });
+            wrapped.bottom = size.blockSize;
           }
 
           report(entries);
@@ -6952,6 +6367,15 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
 
       observe(target: Element): void {
         this.observed.push(target);
+        watched.push(target);
+      }
+
+      unobserve(target: Element): void {
+        this.observed.splice(this.observed.indexOf(target), 1);
+
+        if (watched.includes(target)) {
+          watched.splice(watched.indexOf(target), 1);
+        }
       }
     },
     addEventListener: (
@@ -6967,19 +6391,12 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
     fire: (type: string, event: RunEvent) => {
       dispatch(on, type, event);
     },
-    getComputedStyle: (element: { readonly getAttribute: (name: string) => string | null }) => ({
-      getPropertyValue: (property: string) => {
-        const key = `${element === rootElement ? "root" : "body"}:${property}`;
-
-        const moved = tweening.has(key) ? undefined : probed.get(key);
-        const pixels = Number(moved?.slice(0, -"px".length));
-        const read =
-          Number.isFinite(pixels) && reads.has(key)
-            ? `${String((reads.get(key) ?? String)(pixels))}px`
-            : moved;
-
-        return outranking.get(key) ?? read ?? computed.get(key) ?? "";
-      },
+    getComputedStyle: () => ({
+      getPropertyValue: (property: string) =>
+        new Map([
+          ["margin-top", "0px"],
+          ["zoom", "1"],
+        ]).get(property) ?? "",
     }),
     location: { hash },
     matchMedia: (query: string) => ({
@@ -7005,6 +6422,41 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
    */
   const faces = [{ loaded: Promise.resolve(null), status: "loading" }];
   const scripted: ScriptedDocument<RunElement> = { currentScript: null };
+  /**
+   * Give an element of the run's document its own style, which records each declaration set on it,
+   * by property (`Run.declared`), and lays out nothing by it.
+   *
+   * @param element The element.
+   * @returns The element, styled.
+   */
+  const styled = <Styled extends object>(
+    element: Styled,
+  ): Styled & { readonly style: OwnStyle } => {
+    const declared = new Map<string, string>();
+
+    declarations.set(element, declared);
+
+    return Object.assign(element, {
+      style: {
+        setProperty: (property: string, value: string) => {
+          declared.set(property, value);
+        },
+      },
+    });
+  };
+  /**
+   * Make a body of the run's document, its box the content's, which takes every declaration and
+   * lays out nothing by it.
+   *
+   * @returns The body.
+   */
+  const bodyOf = () =>
+    styled({
+      append: () => {},
+      getBoundingClientRect: () => wrapped,
+      ownerDocument: {},
+      scrollTop: 0,
+    });
   const documentOf = {
     addEventListener: (
       type: string,
@@ -7013,26 +6465,15 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
     ) => {
       listen(onDocument, type, listener, options);
     },
-    body: scrolled("body", {
-      append: () => {},
-      get children() {
-        return held.map((rect) => ({ getBoundingClientRect: () => rect }));
-      },
-      getAnimations: animationsOf("body"),
-      getAttribute: () => null,
-      getBoundingClientRect: () => boxes.get("body") ?? { height: 0, top: 0 },
-      ownerDocument: {},
-    }),
+    body: bodyOf(),
     createElement: (tag: string): RunElement => {
       const listeners = new Map<string, (event: RunEvent) => void>();
+      const declared = new Map<string, string>();
       const element: RunElement = {
         addEventListener: (type, listener) => {
           listeners.set(type, listener);
         },
         append: () => {},
-        before: (moved) => {
-          placedBefore(element, moved);
-        },
         dataset: {},
         fire: (type, event) => {
           const listener = listeners.get(type);
@@ -7042,10 +6483,23 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
         innerHTML: "",
         listeners,
         ownerDocument: documentOf,
-        sheet: null,
         src: "",
+        style: {
+          setProperty: (property, value) => {
+            declared.set(property, value);
+          },
+        },
         tag,
       };
+
+      declarations.set(element, declared);
+
+      if (tag === "div" && !wrapped.made) {
+        wrapped.made = true;
+        made.wrapper = element;
+
+        return Object.assign(element, { getBoundingClientRect: () => ({ bottom: 0 }) });
+      }
 
       elements.push(element);
 
@@ -7055,58 +6509,11 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
       return scripted.currentScript;
     },
     defaultView: sandbox,
-    documentElement: rootElement,
+    documentElement: styled({ dir: "", lang: "", scrollTop: 0 }),
     fonts: faces,
     getAnimations: () => animations,
-    head: {
-      append: () => {},
-      prepend: (moved: SheetOwner) => {
-        const sheet = taken(moved, "in the head");
-        const made = elements.find((each) => each === moved);
-
-        if (made?.tag === "style") {
-          made.sheet = styled
-            ? {
-                deleteRule: () => {
-                  probed.clear();
-                },
-                insertRule: (rule: string) => {
-                  const element = rule.startsWith("@layer{html{") ? "root" : "body";
-                  const body = rule.slice(rule.indexOf("{", "@layer{".length) + 1, -"}}".length);
-
-                  if (!body.startsWith("transition:")) {
-                    probes.count += 1;
-                  }
-
-                  for (const declaration of body.split(";")) {
-                    const colon = declaration.indexOf(":");
-                    const value = declaration.slice(colon + 1, declaration.indexOf("!important"));
-
-                    const key = `${element}:${declaration.slice(0, colon)}`;
-
-                    if (value !== "") {
-                      probed.set(key, value);
-                    }
-
-                    if (tweens.has(key)) {
-                      tweening.add(key);
-                    }
-                  }
-
-                  return 0;
-                },
-              }
-            : null;
-        }
-
-        sheets.splice(sheets.filter(({ place }) => place === "before the head").length, 0, sheet);
-      },
-    },
+    head: { append: () => {} },
     made: elements,
-    querySelector: () => sheets[0]?.ownerNode ?? null,
-    get styleSheets() {
-      return sheets.filter(({ ownerNode }) => !pending.has(ownerNode));
-    },
     title: "",
   };
 
@@ -7154,13 +6561,7 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
 
   return {
     acked,
-    animationOf: (properties: readonly string[], finished: Promise<null>, playState: string) => ({
-      effect: new RunEffect(properties),
-      finished,
-      playState,
-    }),
     animations,
-    boxes,
     clone: (data) => {
       const cloned: unknown = runInContext(
         `JSON.parse(${JSON.stringify(JSON.stringify(data))})`,
@@ -7169,29 +6570,33 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
 
       return Predicate.isObject(cloned) || Predicate.isNumber(cloned) ? cloned : undefined;
     },
-    computed,
+    declared: (element) => (element === undefined ? undefined : declarations.get(element)),
     elements,
     evaluate: (source) => {
       runInContext(source, context, { filename: "module.js" });
     },
     framing,
     global: sandbox,
-    held,
     island,
     log,
     mutations,
     observers,
     on,
     onDocument,
-    outranked: outranking,
-    overflows,
-    owner,
-    pending,
-    get pins() {
-      return elements.find(({ tag }) => tag === "style");
+    opened: () => {
+      on.clear();
+      onDocument.clear();
+      documentOf.documentElement = styled({ dir: "", lang: "", scrollTop: 0 });
+      documentOf.body = Object.assign(bodyOf(), { ownerDocument: documentOf });
+    },
+    page: {
+      body: () => documentOf.body,
+      get root() {
+        return documentOf.documentElement;
+      },
+      wrapper: () => made.wrapper,
     },
     posted,
-    probes,
     ranAs: (source, as) => {
       scripted.currentScript = as ?? null;
       runInContext(source, context, { filename: "module.js" });
@@ -7205,16 +6610,15 @@ const ran = (script: string, hash: string, styled: boolean, outranked: string): 
 
       return Predicate.isString(found) ? found : "";
     },
-    reads,
-    running,
+    replaceBody: () => {
+      documentOf.body = Object.assign(bodyOf(), { ownerDocument: documentOf });
+    },
     sent,
-    sheets,
+    taken,
     timers,
-    transitionOf: (property: string, finished: Promise<null>, playState: string) =>
-      new RunTransition(`body:${property}`, finished, playState),
-    tweening,
-    tweens,
     viewport,
+    watched,
+    wrapped,
   };
 };
 
@@ -7433,167 +6837,6 @@ const changedWith = (detail: string): string =>
   `var changed = new CustomEvent("qti-interaction-changed"); changed.detail = ${detail}; document.made.find((each) => each.tag === "div").fire("qti-interaction-changed", changed);`;
 
 /**
- * Play RED i5's `pins-fight` in a run: the boot's observer takes the document's mutations, and a
- * PCI whose own observer answers each move of the pins ahead of its sheet by putting the sheet
- * back first, or, where it makes them anew, a new sheet, for at most a number of rounds, all in
- * one task.
- *
- * @param run The run, its script evaluated.
- * @param sheet The PCI's sheet, first in the document.
- * @param rounds The most rounds to play.
- * @param anew Whether the PCI puts a new sheet first each time, rather than its own back.
- * @returns How many times the boot moved the pins ahead of the PCI's sheet.
- */
-const fought = (run: Run, sheet: RunSheet, rounds: number, anew: boolean): number => {
-  for (const mutated of run.mutations) {
-    mutated();
-  }
-
-  if (rounds === 0 || run.sheets[0] === sheet) {
-    return 0;
-  }
-
-  const next: RunSheet = anew ? { ownerNode: run.owner(), place: "in the head" } : sheet;
-
-  run.sheets.splice(run.sheets.indexOf(next), anew ? 0 : 1);
-  run.sheets.unshift(next);
-
-  return 1 + fought(run, next, rounds - 1, anew);
-};
-
-/**
- * Play RED i5's `pins-fight-new` in a run, for a number of tasks: in each, the boot's observer
- * takes the document's mutations, and a PCI whose own observer answers each move of the pins by
- * putting a new sheet first, for at most a number of rounds; then the task's timers run.
- *
- * @param run The run, its script evaluated.
- * @param tasks How many tasks to play.
- * @returns How many times the boot moved the pins in each task.
- */
-const foughtAnew = (run: Run, tasks: number): readonly number[] => {
-  if (tasks === 0) {
-    return [];
-  }
-
-  run.sheets.unshift({ ownerNode: run.owner(), place: "in the head" });
-
-  const moves = fought(
-    run,
-    run.sheets[0] ?? { ownerNode: run.owner(), place: "in the head" },
-    100,
-    true,
-  );
-
-  ranOut(run);
-
-  return [moves, ...foughtAnew(run, tasks - 1)];
-};
-
-/**
- * Play RED i5's `pins-fight` in a run across a number of tasks: in each, the document changes, the
- * boot's observer takes the mutation, and the PCI's observer puts its own sheet back first each
- * time the boot moves the pins ahead of it; then the task's timers run.
- *
- * @param run The run, its script evaluated.
- * @param sheet The PCI's sheet, first in the document.
- * @param tasks How many tasks to play.
- * @returns How many times the boot moved the pins in each task.
- */
-const foughtAcross = (run: Run, sheet: RunSheet, tasks: number): readonly number[] => {
-  if (tasks === 0) {
-    return [];
-  }
-
-  const moves = fought(run, sheet, 100, false);
-
-  ranOut(run);
-
-  return [moves, ...foughtAcross(run, sheet, tasks - 1)];
-};
-
-/**
- * Put a PCI's sheet first in a run's document, a mutation the boot's observer takes.
- *
- * @param run The run, its script evaluated.
- */
-const prepended = (run: Run): void => {
-  run.sheets.unshift({ ownerNode: run.owner(), place: "in the head" });
-
-  for (const mutated of run.mutations) {
-    mutated();
-  }
-};
-
-/**
- * Play RED i5's `pins-fight-new` in a run through its timers: the frame's timers run one by one,
- * and wherever one leaves the pins first, the PCI's observer answers with a new sheet put first,
- * a mutation the boot's observer takes, for at most a number of timers.
- *
- * @param run The run, its script evaluated.
- * @param rounds The most timers to run.
- * @returns How many times a timer left the pins first.
- */
-const answered = (run: Run, rounds: number): number => {
-  const [next] = [...run.timers];
-
-  if (next === undefined || rounds === 0) {
-    return 0;
-  }
-
-  run.timers.delete(next[0]);
-  next[1].call(run.global);
-
-  const first = run.sheets[0]?.ownerNode === run.pins;
-
-  if (first) {
-    prepended(run);
-  }
-
-  return (first ? 1 : 0) + answered(run, rounds - 1);
-};
-
-/**
- * Play COLD i5's case in a run: a PCI puts a sheet first, the pins move ahead of it, and the PCI
- * puts a second sheet first later in that task, in a later microtask or after an `await`, or in a
- * 0 ms timer of its own set before the boot's; then the task's timers run.
- *
- * @param run The run, its script evaluated.
- * @param own Whether the second sheet comes in a timer of the PCI's own.
- * @returns Whether the pins end first.
- */
-const secondLater = (run: Run, own: boolean): boolean => {
-  if (own) {
-    run.timers.set(0, () => {
-      prepended(run);
-    });
-  }
-
-  prepended(run);
-
-  if (!own) {
-    prepended(run);
-  }
-
-  ranOut(run);
-
-  return run.sheets[0]?.ownerNode === run.pins;
-};
-
-/**
- * Run the timer a run's frame set last, and only that one.
- *
- * @param run The run.
- */
-const ranLast = (run: Run): void => {
-  const [last] = [...run.timers].slice(-1);
-
-  if (last !== undefined) {
-    run.timers.delete(last[0]);
-    last[1].call(run.global);
-  }
-};
-
-/**
  * Drive the observations of a run's root through every way the frame follows its height, each run
  * of them begun at a width of its own so its chain starts afresh, as `wholeLife` lists them.
  *
@@ -7614,6 +6857,7 @@ const observedLife = async (
   observe([]);
   observe([{ borderBoxSize: [] }]);
   observe([{ borderBoxSize: [{ blockSize: 216, inlineSize: 600 }] }]);
+  observer([{ borderBoxSize: [{ blockSize: 216, inlineSize: 600 }], target: run.page.wrapper() }]);
   run.viewport.height = 216;
   observe([{ borderBoxSize: [{ blockSize: 240, inlineSize: 600 }] }]);
   dispatch(run.on, "resize", {});
@@ -7626,7 +6870,7 @@ const observedLife = async (
   observe([{ borderBoxSize: [{ blockSize: 250, inlineSize: 600 }] }]);
 
   for (const mutated of run.mutations) {
-    mutated();
+    mutated([]);
   }
 
   observe([{ borderBoxSize: [{ blockSize: 300, inlineSize: 600 }] }]);
@@ -7640,25 +6884,7 @@ const observedLife = async (
   observe([{ borderBoxSize: [{ blockSize: 375, inlineSize: 600 }] }]);
 
   for (const mutated of run.mutations) {
-    mutated();
-  }
-
-  run.sheets.unshift({ ownerNode: run.owner(), place: "in the head" });
-
-  for (const mutated of run.mutations) {
-    mutated();
-  }
-
-  run.sheets.splice(0);
-
-  for (const mutated of run.mutations) {
-    mutated();
-  }
-
-  ranLast(run);
-
-  for (const mutated of run.mutations) {
-    mutated();
+    mutated([]);
   }
 
   observe([{ borderBoxSize: [{ blockSize: 400, inlineSize: 610 }] }]);
@@ -7763,7 +6989,7 @@ const observedLife = async (
   observe([{ borderBoxSize: [{ blockSize: 6100, inlineSize: 660 }] }]);
 
   for (const mutated of run.mutations) {
-    mutated();
+    mutated([]);
   }
 
   run.viewport.height = 6100;
@@ -7849,7 +7075,7 @@ const observedLife = async (
   observe([{ borderBoxSize: [{ blockSize: 4600, inlineSize: 690 }] }]);
 
   for (const mutated of run.mutations) {
-    mutated();
+    mutated([]);
   }
 
   run.viewport.height = 4600;
@@ -7886,7 +7112,7 @@ const observedLife = async (
   observer([{ borderBoxSize: [{ blockSize: 572, inlineSize: 710 }] }]);
 
   for (const mutated of run.mutations) {
-    mutated();
+    mutated([]);
   }
 
   acked(run, false);
@@ -7967,47 +7193,13 @@ const observedLife = async (
  * (`wholeModule`), a factory chosen that is not registered and then one that is, a second
  * `instantiate`, an input before and after, each way the PCI fires `qti-interaction-changed`,
  * `ondone`, observations of the root, each run of them begun at a width of its own so its chain
- * starts afresh (an entry with no box; an echo of the frame's own resize posted once more; a change
- * at a fixed viewport with no slope kept; a change seen while that chain's post is on its way,
- * waited for and judged by the timer after the `resize` as its echo, and a contraction's fixed
- * point from there, which fits; `V + c`'s echo dropped; content of slope 0 followed at a fixed
- * viewport, its echo as the slope says, a change below a pixel there, its post the height the
- * viewport stands at, a fall within the step at a resolution of 0.8, posted as the height again,
- * and a change after it, followed from a frame that fit its content by the viewport measured; a
- * change seen while a post is on its way, waited for and judged by the timer after the `resize`,
- * off the slope and refitted, its drop posted at a `load`, whose echo is dropped as spent; at a
- * resolution of 0.8, content that still overflows at a slope above 1, probed two pixels below its
- * stop, the slope holding there, and back, content that now fits, a chain, and a rise of a pixel,
- * which no post of less than the step shows, posted as the step; a contraction's fixed point, which
- * fits, a change at a fixed viewport posted at the kept slope's fixed point, a host's own resize of
- * the frame taken at its `resize`, and a change at the viewport it set, posted, then the host's own
- * resizes, met with no post where the content moved along its line nor where it did not, and an
- * acknowledgment of no post of the frame's; an estimate a step skews, refitted to a point that
- * fits; an estimate whose refit has no fixed point, whose own height is followed, off the slope,
- * refitted once more, that refit's own height posted with no slope to check, which fits, and, a
- * second time, does not, kept and posted at once for a mutation before it, and a look with nothing
- * to check; estimates the timer checks, the bound holding one; a drop a mutation before its
- * observation posts at once; changes a transition moves, deferred and judged once it has ended, by
- * the timer after its `finished`, a probe whose echo shows a steeper slope and goes back, or by the
- * next observation, whose probe's echo, which the timer after the `resize` checks, shows content
- * that no longer grows with the viewport, a chain, the timer after its `finished` then judging
- * nothing, and the `resize` timer looking at nothing meanwhile; a drop a `load` posts, followed; a
- * viewport half a pixel below its posts, where a probe one pixel below the stop moves the element
- * by less than a host pixel, so it is echoed at the acknowledgment and tells nothing, and the frame
- * goes back to its stop; a change at a fixed viewport, probed, whose stop's echo shows a change the
- * probe's flight hid, followed; a host holding the frame where it was, a change seen before the
- * acknowledgment and a second echo at the first's viewport, no line, so the chain stops; a width
- * change beside content that overflows at a kept slope of 1, observed at one width and then another
- * before the probe's echo, each probed below the same stop, the probe swallowed and probed deeper,
- * and back; a host's tween resting between its steps, the island settling the post where the
- * element had not moved, its next step short of the post posting nothing, and its rest at the post
- * judged as the post's echo, posted once more; a box observed while a transition runs, which a move
- * of the viewport restarts, the box judged only once the restarted one has ended, and a post
- * settled while a transition runs, which a move of the viewport restarts, its look waiting for the
- * restarted one; and a width change, which forgets the slope; each width after a slope of 1 or more
- * kept begun with content that fits, so its chain starts afresh), a style sheet put before the pins
- * and the pins removed, each with the mutation that puts them back first, a `resize`, an uncaught
- * error, unhandled rejections, a message the frame posts itself, a `pagehide` the back/forward
+ * starts afresh (`observedLife`: an entry with no box; chains, estimates and their refits, probes
+ * below a stop and the returns to it; changes at a fixed viewport, and changes seen while a post
+ * is on its way; echoes taken before their move reached the frame, judged at the move by the
+ * timer after the `resize`; a host's own moves of the frame and a host holding it; transitions a
+ * move restarts, a host's tween resting between its steps, `load`s and mutations; resolutions of
+ * 1 and 0.8; and an episode's bound reached), a `resize`, an uncaught error,
+ * unhandled rejections, a message the frame posts itself, a `pagehide` the back/forward
  * cache keeps, `complete` twice, and the `pagehide` that unloads it. Each event names the frame's
  * window where a browser's would.
  *
@@ -8104,8 +7296,7 @@ const fallenBack = async (run: Run): Promise<void> => {
 
 /**
  * Drive a run whose first route's only location does not load, and whose script then reports
- * loading after all, which the settled load ignores; then a mutation of its document, which holds
- * no pins to keep first.
+ * loading after all, which the settled load ignores.
  *
  * @param run The run.
  * @returns Once driven.
@@ -8114,11 +7305,6 @@ const exhausted = async (run: Run): Promise<void> => {
   dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a"), routeOf("b")], "a")));
   lastScript(run)?.fire("error", {});
   lastScript(run)?.fire("load", {});
-
-  for (const mutated of run.mutations) {
-    mutated();
-  }
-
   await setImmediate();
 };
 
@@ -8466,78 +7652,6 @@ const toggledLife = async (run: Run): Promise<void> => {
 };
 
 /**
- * Drive a run whose PCI's script, once the frame has posted a height, gives the body's position an
- * `!important` of its own, which outranks the pins: the root's display and minimum height read as
- * their pins, the latter as an engine that resolves `auto` reads it, and its zoom as an engine
- * might spell its `1`, `100%`, which the pin's own value moves; then the body's position as the
- * script left it, at the next observation and at one after.
- *
- * @param run The run, its script evaluated.
- * @returns Once the run has been driven.
- */
-const unpinnedLater = async (run: Run): Promise<void> => {
-  const observe = (entries: readonly object[]): void => {
-    for (const observer of run.observers) {
-      observer(entries);
-    }
-  };
-
-  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
-  run.computed.set("root:display", "block");
-  run.computed.set("root:min-height", "0px");
-  run.computed.set("root:zoom", "100%");
-  observe([{ borderBoxSize: [{ blockSize: 300, inlineSize: 600 }] }]);
-  run.outranked.set("body:position", "fixed");
-  observe([{ borderBoxSize: [{ blockSize: 0, inlineSize: 600 }] }]);
-  observe([{ borderBoxSize: [{ blockSize: 0, inlineSize: 600 }] }]);
-  await setImmediate();
-};
-
-/**
- * Drive a run whose body's content overflows it once the frame has posted, its height still the
- * pin's, then outranked, as a shadow root's `:host` rule or a replaced body's own attribute does,
- * at 200 px: each at an observation.
- *
- * @param run The run, its script evaluated.
- * @returns Once the run has been driven.
- */
-const bodyOutranked = async (run: Run): Promise<void> => {
-  const observe = (blockSize: number): void => {
-    for (const observer of run.observers) {
-      observer([{ borderBoxSize: [{ blockSize, inlineSize: 600 }] }]);
-    }
-  };
-
-  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
-  observe(300);
-  run.overflows.add("body");
-  observe(1216);
-  run.outranked.set("body:height", "200px");
-  observe(216);
-  await setImmediate();
-};
-
-/**
- * Drive a run whose root's height runs a transition that outranks the boot's own `transition:
- * none`, as its own style attribute's `transition: all 1s !important` does, its content
- * overflowing it: at an observation.
- *
- * @param run The run, its script evaluated.
- * @returns Once the run has been driven.
- */
-const rootTweened = async (run: Run): Promise<void> => {
-  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
-  run.tweens.add("root:height");
-  run.overflows.add("root");
-
-  for (const observer of run.observers) {
-    observer([{ borderBoxSize: [{ blockSize: 300, inlineSize: 600 }] }]);
-  }
-
-  await setImmediate();
-};
-
-/**
  * Drive a run under a host that moves the frame between its stop and a pixel past it for ever:
  * 50vh over 300 px reaches its fixed point, 632; the host's move to 633 is its own, the move back
  * to 632 a viewport seen since the post with the content as it was there, nothing; then 300 px
@@ -8685,21 +7799,21 @@ const mutatedMoveLife = async (run: Run): Promise<void> => {
   run.viewport.height = 632;
   observe(632);
   run.viewport.height = 640;
-  run.boxes.set("root", { height: 636, top: 0 });
+  run.wrapped.bottom = 636;
   dispatch(run.on, "resize", {});
   observe(636);
-  run.boxes.set("root", { height: 336, top: 0 });
+  run.wrapped.bottom = 336;
 
   for (const mutated of run.mutations) {
-    mutated();
+    mutated([]);
   }
 
   run.viewport.height = 648;
-  run.boxes.set("root", { height: 340, top: 0 });
+  run.wrapped.bottom = 340;
   dispatch(run.on, "resize", {});
 
   for (const mutated of run.mutations) {
-    mutated();
+    mutated([]);
   }
 
   observe(340);
@@ -8750,13 +7864,13 @@ const revertedLife = async (run: Run): Promise<void> => {
   run.viewport.height = 632;
   observe(632);
   run.viewport.height = 640;
-  run.boxes.set("root", { height: 636, top: 0 });
+  run.wrapped.bottom = 636;
   dispatch(run.on, "resize", {});
   observe(636);
-  run.boxes.set("root", { height: 637.5, top: 0 });
+  run.wrapped.bottom = 637.5;
 
   for (const mutated of run.mutations) {
-    mutated();
+    mutated([]);
   }
 
   run.viewport.height = 648;
@@ -8808,13 +7922,13 @@ const steppedOffLife = async (run: Run): Promise<void> => {
   run.viewport.height = 632;
   observe(632);
   run.viewport.height = 640;
-  run.boxes.set("root", { height: 636, top: 0 });
+  run.wrapped.bottom = 636;
   dispatch(run.on, "resize", {});
   observe(636);
-  run.boxes.set("root", { height: 637.5, top: 0 });
+  run.wrapped.bottom = 637.5;
 
   for (const mutated of run.mutations) {
-    mutated();
+    mutated([]);
   }
 
   run.viewport.height = 648;
@@ -8829,7 +7943,9 @@ const steppedOffLife = async (run: Run): Promise<void> => {
  * above the line, 637.5, and ends; then the host moves the frame to 648, the root as far off the
  * line, 641.5: a mutation made while a transition moves the content marks no change, so the move
  * is the host's own, and nothing is posted (RED's TA2 under the step tween, a colour toggled
- * beside a transition of every property, stepped toward each post in halves, 8 posts for 3).
+ * beside a transition of every property, stepped toward each post in halves, 8 posts for 3). The
+ * run's web font loads at the first observation, as it does in a run that waits there, so no
+ * content event comes in the move.
  *
  * @param run The run, its script evaluated.
  * @returns Once the run has been driven.
@@ -8859,6 +7975,7 @@ const transitionedOffLife = async (run: Run): Promise<void> => {
   dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
   run.viewport.height = 150;
   observe(391);
+  await setImmediate();
   land(391, 150);
   run.viewport.height = 391;
   observe(511.5);
@@ -8869,14 +7986,14 @@ const transitionedOffLife = async (run: Run): Promise<void> => {
   run.viewport.height = 632;
   observe(632);
   run.viewport.height = 640;
-  run.boxes.set("root", { height: 636, top: 0 });
+  run.wrapped.bottom = 636;
   dispatch(run.on, "resize", {});
   observe(636);
   run.animations.push(runningOn("height"));
-  run.boxes.set("root", { height: 637.5, top: 0 });
+  run.wrapped.bottom = 637.5;
 
   for (const mutated of run.mutations) {
-    mutated();
+    mutated([]);
   }
 
   endAll(run.animations);
@@ -8933,13 +8050,13 @@ const nudgedLife = async (run: Run): Promise<void> => {
   run.viewport.height = 632;
   observe(632);
   run.viewport.height = 640;
-  run.boxes.set("root", { height: 636, top: 0 });
+  run.wrapped.bottom = 636;
   dispatch(run.on, "resize", {});
   observe(636);
-  run.boxes.set("root", { height: 636.5, top: 0 });
+  run.wrapped.bottom = 636.5;
 
   for (const mutated of run.mutations) {
-    mutated();
+    mutated([]);
   }
 
   run.viewport.height = 648;
@@ -8992,13 +8109,13 @@ const resizeMutationLife = async (run: Run): Promise<void> => {
   run.viewport.height = 632;
   observe(632);
   run.viewport.height = 640;
-  run.boxes.set("root", { height: 636, top: 0 });
+  run.wrapped.bottom = 636;
   run.framing.held = true;
   dispatch(run.on, "resize", {});
-  run.boxes.set("root", { height: 336, top: 0 });
+  run.wrapped.bottom = 336;
 
   for (const mutated of run.mutations) {
-    mutated();
+    mutated([]);
   }
 
   run.framing.held = false;
@@ -9055,11 +8172,11 @@ const thresholdTickLife = async (run: Run): Promise<void> => {
   run.viewport.height = 632;
   observe(632);
   run.viewport.height = 640;
-  run.boxes.set("root", { height: 620, top: 0 });
+  run.wrapped.bottom = 620;
   dispatch(run.on, "resize", {});
 
   for (const mutated of run.mutations) {
-    mutated();
+    mutated([]);
   }
 
   observe(620);
@@ -9104,7 +8221,7 @@ const jitteredSplashLife = async (run: Run): Promise<void> => {
   const laid = { root: 0 };
   const moved = (viewport: number, root: number): void => {
     run.viewport.height = viewport;
-    run.boxes.set("root", { height: root, top: 0 });
+    run.wrapped.bottom = root;
     dispatch(run.on, "resize", {});
 
     if (root === laid.root) {
@@ -9183,45 +8300,45 @@ const overflowedEchoLife = async (run: Run): Promise<void> => {
 
   dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
   run.viewport.height = 150;
-  run.boxes.set("root", { height: 409, top: 0 });
+  run.wrapped.bottom = 409;
   observe(409);
   run.viewport.height = 414;
-  run.boxes.set("root", { height: 541, top: 0 });
+  run.wrapped.bottom = 541;
   dispatch(run.on, "resize", {});
   observe(541);
   land(409, 150);
   run.viewport.height = 546;
-  run.boxes.set("root", { height: 667, top: 0 });
+  run.wrapped.bottom = 667;
   dispatch(run.on, "resize", {});
   observe(667);
   land(541, 414);
   land(1213, 546);
   run.viewport.height = 993;
-  run.boxes.set("root", { height: 990.5, top: 0 });
+  run.wrapped.bottom = 990.5;
   dispatch(run.on, "resize", {});
   observe(990.5);
   run.viewport.height = 989;
-  run.boxes.set("root", { height: 988.5, top: 0 });
+  run.wrapped.bottom = 988.5;
   dispatch(run.on, "resize", {});
   observe(988.5);
   land(984, 1218);
   run.viewport.height = 994;
-  run.boxes.set("root", { height: 991, top: 0 });
+  run.wrapped.bottom = 991;
   dispatch(run.on, "resize", {});
   observe(991);
   land(989, 989);
   run.viewport.height = 997;
-  run.boxes.set("root", { height: 992.5, top: 0 });
+  run.wrapped.bottom = 992.5;
   dispatch(run.on, "resize", {});
   observe(992.5);
   land(988, 994);
   run.viewport.height = 993;
-  run.boxes.set("root", { height: 990.5, top: 0 });
+  run.wrapped.bottom = 990.5;
   dispatch(run.on, "resize", {});
   observe(990.5);
   land(988, 997);
   run.viewport.height = 1000;
-  run.boxes.set("root", { height: 1044, top: 0 });
+  run.wrapped.bottom = 1044;
   dispatch(run.on, "resize", {});
   observe(1044);
   land(991, 993);
@@ -9266,11 +8383,11 @@ const pastJitterLife = async (run: Run): Promise<void> => {
 
   dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
   run.viewport.height = 150;
-  run.boxes.set("root", { height: 877, top: 0 });
+  run.wrapped.bottom = 877;
   observe(877);
   land(877, 150);
   run.viewport.height = 877;
-  run.boxes.set("root", { height: 477, top: 0 });
+  run.wrapped.bottom = 477;
   dispatch(run.on, "resize", {});
   observe(477);
   run.viewport.height = 625;
@@ -9282,7 +8399,7 @@ const pastJitterLife = async (run: Run): Promise<void> => {
   ranOut(run);
   run.viewport.height = 479;
   dispatch(run.on, "resize", {});
-  run.boxes.set("root", { height: 1177, top: 0 });
+  run.wrapped.bottom = 1177;
   observe(1177);
   run.viewport.height = 478;
   dispatch(run.on, "resize", {});
@@ -9332,7 +8449,7 @@ const twoViewportLife = async (run: Run): Promise<void> => {
 
   dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
   run.viewport.height = 150;
-  run.boxes.set("root", { height: 434, top: 0 });
+  run.wrapped.bottom = 434;
   observe(434);
   run.viewport.height = 439;
   land(434, 150);
@@ -9340,7 +8457,7 @@ const twoViewportLife = async (run: Run): Promise<void> => {
   stood(443);
   stood(439);
   run.viewport.height = 443;
-  run.boxes.set("root", { height: 734, top: 0 });
+  run.wrapped.bottom = 734;
   dispatch(run.on, "resize", {});
   observe(734);
   stood(439);
@@ -9389,10 +8506,10 @@ const stillMoveLife = async (run: Run): Promise<void> => {
   ranOut(run);
   run.viewport.height = 404;
   dispatch(run.on, "resize", {});
-  run.boxes.set("root", { height: 700, top: 0 });
+  run.wrapped.bottom = 700;
 
   for (const mutated of run.mutations) {
-    mutated();
+    mutated([]);
   }
 
   observe(700);
@@ -9450,20 +8567,20 @@ const revisitedBy =
     run.viewport.height = 632;
     observe(632);
     run.viewport.height = 633;
-    run.boxes.set("root", { height: 632.5, top: 0 });
+    run.wrapped.bottom = 632.5;
     dispatch(run.on, "resize", {});
     observe(632.5);
     run.viewport.height = 634;
-    run.boxes.set("root", { height: 633 - drop, top: 0 });
+    run.wrapped.bottom = 633 - drop;
 
     for (const mutated of run.mutations) {
-      mutated();
+      mutated([]);
     }
 
     dispatch(run.on, "resize", {});
     observe(633 - drop);
     run.viewport.height = 633 + 1 / 64;
-    run.boxes.set("root", { height: 632.5 - drop, top: 0 });
+    run.wrapped.bottom = 632.5 - drop;
 
     if (moving) {
       run.animations.push(runningOn("height"));
@@ -9520,17 +8637,17 @@ const animatedTickLife = async (run: Run): Promise<void> => {
   run.viewport.height = 632;
   observe(632);
   run.viewport.height = 640;
-  run.boxes.set("root", { height: 636, top: 0 });
+  run.wrapped.bottom = 636;
   dispatch(run.on, "resize", {});
-  run.boxes.set("root", { height: 637.5, top: 0 });
+  run.wrapped.bottom = 637.5;
   observe(637.5);
 
   for (const mutated of run.mutations) {
-    mutated();
+    mutated([]);
   }
 
   run.viewport.height = 648;
-  run.boxes.set("root", { height: 643, top: 0 });
+  run.wrapped.bottom = 643;
   dispatch(run.on, "resize", {});
   observe(643);
   await setImmediate();
@@ -9582,10 +8699,10 @@ const unanchoredLife = async (run: Run): Promise<void> => {
   run.viewport.height = 632;
   observe(632);
   run.viewport.height = 633;
-  run.boxes.set("root", { height: 631, top: 0 });
+  run.wrapped.bottom = 631;
 
   for (const mutated of run.mutations) {
-    mutated();
+    mutated([]);
   }
 
   dispatch(run.on, "resize", {});
@@ -9636,119 +8753,13 @@ const stillMutationLife = async (run: Run): Promise<void> => {
   run.viewport.height = 632;
   observe(632);
   run.viewport.height = 640;
-  run.boxes.set("root", { height: 636, top: 0 });
+  run.wrapped.bottom = 636;
 
   for (const mutated of run.mutations) {
-    mutated();
+    mutated([]);
   }
 
   observe(336);
-  await setImmediate();
-};
-
-/**
- * Drive a run whose body pulses its background for ever, beside an animation with no keyframe
- * effect, while its height a declaration outranks holds it at 200 px over what overflows it: at
- * an observation.
- *
- * @param run The run, its script evaluated.
- * @returns Once the run has been driven.
- */
-const bodyPulsed = async (run: Run): Promise<void> => {
-  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
-  run.running.push(run.animationOf(["backgroundColor"], stubPromise().settled, "running"), {
-    effect: null,
-    finished: stubPromise().settled,
-    playState: "running",
-  });
-  run.overflows.add("body");
-  run.outranked.set("body:height", "200px");
-
-  for (const observer of run.observers) {
-    observer([{ borderBoxSize: [{ blockSize: 216, inlineSize: 600 }] }]);
-  }
-
-  ranOut(run);
-  await setImmediate();
-};
-
-/**
- * Drive a run whose body runs a transition of its height as the frame observes it, then, as that
- * one ends, a paused one of its top margin, which ends too: the pins are checked only once both
- * have.
- *
- * @param run The run, its script evaluated.
- * @returns Once the run has been driven.
- */
-const bodyAnimated = async (run: Run): Promise<void> => {
-  const first = stubPromise();
-  const second = stubPromise();
-
-  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
-  run.running.push(
-    run.transitionOf("height", first.settled, "running"),
-    run.animationOf(["height"], Promise.resolve(null), "finished"),
-  );
-
-  for (const observer of run.observers) {
-    observer([{ borderBoxSize: [{ blockSize: 300, inlineSize: 600 }] }]);
-  }
-
-  ranOut(run);
-  run.running.splice(0, 1, run.transitionOf("margin-top", second.settled, "paused"));
-  first.settle();
-  await setImmediate();
-  run.running.splice(0, 1);
-  second.settle();
-  await setImmediate();
-};
-
-/**
- * Drive a run whose body a declaration holds at 5000 px, taller than the 300 px it holds, which no
- * overflow tells, beside a script element laid out at no size: at an observation.
- *
- * @param run The run, its script evaluated.
- * @returns Once the run has been driven.
- */
-const bodyTaller = async (run: Run): Promise<void> => {
-  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
-  run.boxes.set("body", { height: 5000, top: 8 });
-  run.held.push({ bottom: 308, height: 300, width: 600 }, { bottom: 0, height: 0, width: 0 });
-  run.outranked.set("body:height", "5000px");
-
-  for (const observer of run.observers) {
-    observer([{ borderBoxSize: [{ blockSize: 5016, inlineSize: 600 }] }]);
-  }
-
-  await setImmediate();
-};
-
-/**
- * Drive a run whose root's height a declaration outranks once the frame has posted, at the height
- * it stands at, so its box does not change and no observation comes, while the content the PCI
- * draws then overflows it: twice a mutation of the document, the second before the check the
- * first set has run, and the timers run.
- *
- * @param run The run, its script evaluated.
- * @returns Once the run has been driven.
- */
-const rootHeldQuiet = async (run: Run): Promise<void> => {
-  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
-
-  for (const observer of run.observers) {
-    observer([{ borderBoxSize: [{ blockSize: 300, inlineSize: 600 }] }]);
-  }
-
-  run.outranked.set("root:height", "300px");
-  run.overflows.add("root");
-
-  for (const _ of [0, 1]) {
-    for (const report of run.mutations) {
-      report();
-    }
-  }
-
-  ranOut(run);
   await setImmediate();
 };
 
@@ -10092,34 +9103,6 @@ const fellLife = async (run: Run): Promise<void> => {
 };
 
 /**
- * Drive a run whose root and body read `min-height` as `0px`, as Chrome reads their pin's `auto`,
- * at an observation.
- *
- * @param run The run, its script evaluated.
- * @returns Once the run has been driven.
- */
-const zeroMinimum = async (run: Run): Promise<void> => {
-  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
-  run.computed.set("root:min-height", "0px");
-  run.computed.set("body:min-height", "0px");
-
-  for (const observer of run.observers) {
-    observer([{ borderBoxSize: [{ blockSize: 300, inlineSize: 600 }] }]);
-  }
-
-  await setImmediate();
-};
-
-/**
- * Every run the coverage test drives: a frame with no nonce, which does nothing, each life above, a
- * change in a host's tween's pause, a page whose policy refuses the boot's inline pins, a page
- * whose root's height a declaration outranks, its content overflowing it, a body whose content
- * overflows it at the pin's height and then at a height that outranks it, a root held at its height
- * by one that outranks it while the content it holds grows, which no observation tells, a PCI's
- * script that outranks a pin once the frame has posted, content that toggles at each of the frame's
- * looks, and a host that moves the frame back and forth every frame, each in a context of its own.
- */
-/**
  * A release as the island would send it to the frame, or with one field of the wrong kind, which
  * the frame must not take as one.
  */
@@ -10203,363 +9186,1598 @@ const releasedLife = async (run: Run): Promise<void> => {
   await setImmediate();
 };
 
+/**
+ * Drive a run whose PCI writes the `style` attribute of each of the boot's elements and of its
+ * `dom`, puts a new body in the body's place and moves its content with no box resized, each write
+ * reported to the frame's mutation observer as a browser reports it: the frame's first post, 300,
+ * its echo; the root's, the body's and the wrapper's attributes written, which the boot sets again
+ * at once, and written again before the next animation frame, which it sets again at that frame;
+ * the `dom`'s, which it sets nothing on; a new body, whose box the frame observes in the old one's
+ * place and whose declarations it sets; 40 px more of its top margin, no observation of which
+ * comes; and 40 px more again, taken back before the move's check, which finds the content where
+ * it was observed.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const restyledLife = async (run: Run): Promise<void> => {
+  const restyled = (targets: readonly (object | undefined)[]): void => {
+    for (const mutated of run.mutations) {
+      mutated(targets.map((target) => ({ attributeName: "style", target })));
+    }
+  };
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = 150;
+
+  for (const observer of run.observers) {
+    observer([{ borderBoxSize: [{ blockSize: 300, inlineSize: 600 }] }]);
+  }
+
+  ranOut(run);
+  dispatch(
+    run.on,
+    "message",
+    fromIsland(run, { from: 150, height: 300, kind: "landed", nonce, pixels: 300, ratio: 1 }),
+  );
+  run.viewport.height = 300;
+  dispatch(run.on, "resize", {});
+  ranOut(run);
+  dispatch(
+    run.on,
+    "message",
+    fromIsland(run, { height: 300, kind: "settled", nonce, pixels: 300 }),
+  );
+  ranOut(run);
+
+  const dom = run.elements.find(({ dataset }) => dataset.pciDom === "");
+
+  run.framing.held = true;
+  restyled([run.page.root, run.page.body(), run.page.wrapper()]);
+  restyled([run.page.root, run.page.body(), run.page.wrapper()]);
+  run.framing.held = false;
+
+  for (const frame of run.framing.frames.splice(0)) {
+    frame();
+  }
+
+  restyled([dom]);
+  run.replaceBody();
+  restyled([]);
+  run.wrapped.bottom = 340;
+  restyled([]);
+  ranOut(run);
+  run.wrapped.bottom = 380;
+  restyled([]);
+  run.wrapped.bottom = 340;
+  restyled([]);
+  ranOut(run);
+  await setImmediate();
+};
+
+/**
+ * Drive a run whose PCI's script opens the document anew after the frame's first post, before the
+ * island's echo of it, as `document.open()` does: every listener of the window's and the
+ * document's erased, and a new root and body in the old ones' place, reported to the frame's
+ * mutation observer, which adds each of the boot's listeners again, once, and sets the boot's
+ * declarations on the new root; then the echo of that post, 300, and the new body's 400 px.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const openedLife = async (run: Run): Promise<void> => {
+  const observe = (blockSize: number): void => {
+    for (const observer of run.observers) {
+      observer([{ borderBoxSize: [{ blockSize, inlineSize: 600 }] }]);
+    }
+  };
+  const listening = (): readonly string[] => [
+    ...[...run.on].map(([type, added]) => `window ${type} ${String(added.length)}`),
+    ...[...run.onDocument].map(([type, added]) => `document ${type} ${String(added.length)}`),
+  ];
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = 150;
+  observe(300);
+  ranOut(run);
+
+  const listened = listening();
+
+  run.opened();
+
+  for (const mutated of run.mutations) {
+    mutated([]);
+  }
+
+  ranOut(run);
+  assert.deepStrictEqual(
+    listening(),
+    listened,
+    "the boot adds each listener of its own again, once, where `document.open()` erased them",
+  );
+  assert.strictEqual(
+    run.declared(run.page.root)?.get("position"),
+    "static",
+    "the root put in the old one's place takes the boot's declarations",
+  );
+  dispatch(
+    run.on,
+    "message",
+    fromIsland(run, { from: 150, height: 300, kind: "landed", nonce, pixels: 300, ratio: 1 }),
+  );
+  run.viewport.height = 300;
+  dispatch(run.on, "resize", {});
+  ranOut(run);
+  dispatch(
+    run.on,
+    "message",
+    fromIsland(run, { height: 300, kind: "settled", nonce, pixels: 300 }),
+  );
+  ranOut(run);
+  observe(400);
+  ranOut(run);
+  assert.deepStrictEqual(
+    run.posted.flatMap((message) => (message.kind === "height" ? [message.pixels] : [])),
+    [300, 400],
+    "the frame hears the echo of its post made before the document was opened anew, and posts the new body's height",
+  );
+  await setImmediate();
+};
+
+/**
+ * Drive a run whose content toggles 20 px at each of the frame's looks for longer than the frame
+ * waits, its viewport standing at the post: 50vh over 300 px posts 391, 512 and the kept slope's
+ * fixed point, 632, and the island says it settled; then the content toggles between 652 and 632
+ * px at 32 looks in a row.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const restlessLife = async (run: Run): Promise<void> => {
+  const observe = (blockSize: number): void => {
+    for (const observer of run.observers) {
+      observer([{ borderBoxSize: [{ blockSize, inlineSize: 600 }] }]);
+    }
+  };
+  const landed = (pixels: number, from: number): void => {
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { from, height: pixels, kind: "landed", nonce, pixels, ratio: 1 }),
+    );
+  };
+  const settled = (pixels: number): void => {
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { height: pixels, kind: "settled", nonce, pixels }),
+    );
+  };
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = 150;
+  observe(391);
+  ranOut(run);
+  landed(391, 150);
+  settled(391);
+  ranOut(run);
+  run.viewport.height = 391;
+  observe(511.5);
+  ranOut(run);
+  landed(512, 391);
+  settled(512);
+  ranOut(run);
+  run.viewport.height = 512;
+  observe(572);
+  ranOut(run);
+  landed(632, 512);
+  run.viewport.height = 632;
+  ranOut(run);
+  settled(632);
+
+  for (const at of Array.from({ length: 32 }, (_, index) => index)) {
+    const [timer] = run.timers;
+
+    observe(at % 2 === 0 ? 652 : 632);
+
+    if (timer !== undefined) {
+      run.timers.delete(timer[0]);
+      timer[1].call(run.global);
+    }
+  }
+
+  ranOut(run);
+  await setImmediate();
+};
+
+/**
+ * Drive a run whose content goes back and forth over a frame too short for it, as a PCI's own
+ * `ResizeObserver` on its `dom` that sets a block of its to 300 px or 301 in turn at each callback
+ * makes it: 16 px of content, before the PCI draws, posts 16, and the island says it settled; the
+ * content then stands at 335 and 334 px in turn at three of the frame's looks, fewer than the frame
+ * waits (`restlessLooks`), and the third, which finds it back within what the two before found,
+ * takes the echo at the most, 335; that post settles, and the content toggles on at more looks
+ * than the frame waits, at most its post, which holds it there, and rests at 335: nothing more is
+ * posted.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const turnedLife = async (run: Run): Promise<void> => {
+  const observe = (blockSize: number): void => {
+    for (const observer of run.observers) {
+      observer([{ borderBoxSize: [{ blockSize, inlineSize: 600 }] }]);
+    }
+  };
+  const settled = (pixels: number, from: number): void => {
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { from, height: pixels, kind: "landed", nonce, pixels, ratio: 1 }),
+    );
+    run.viewport.height = pixels;
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { height: pixels, kind: "settled", nonce, pixels }),
+    );
+  };
+  const looks = (count: number): void => {
+    for (const at of Array.from({ length: count }, (_, index) => index)) {
+      const [timer] = run.timers;
+
+      observe(at % 2 === 0 ? 335 : 334);
+
+      if (timer !== undefined) {
+        run.timers.delete(timer[0]);
+        timer[1].call(run.global);
+      }
+    }
+  };
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = 150;
+  observe(16);
+  ranOut(run);
+  settled(16, 150);
+  looks(3);
+  assert.deepStrictEqual(
+    run.posted.flatMap((message) => (message.kind === "height" ? [message.pixels] : [])),
+    [16, 335],
+    "three looks that find the content back and forth over a frame too short for it take the echo at the most they found, where thirty kept the frame at 16",
+  );
+  settled(335, 16);
+  looks(33);
+  ranOut(run);
+  await setImmediate();
+};
+
+/**
+ * Drive a run whose content goes back and forth below a frame too tall for it: 500 px of content
+ * posts 500, and the island says it settled; the content then stands at 301 and 300 px in turn at
+ * three of the frame's looks, fewer than the frame waits (`restlessLooks`), and the third, which
+ * finds it back within what the two before found, takes the echo at the most, 301, which is
+ * posted; that post settles, and the content toggles on at more looks than the frame waits, at
+ * most its post, which holds it there: nothing more is posted.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const turnedBelowLife = async (run: Run): Promise<void> => {
+  const observe = (blockSize: number): void => {
+    for (const observer of run.observers) {
+      observer([{ borderBoxSize: [{ blockSize, inlineSize: 600 }] }]);
+    }
+  };
+  const settled = (pixels: number, from: number): void => {
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { from, height: pixels, kind: "landed", nonce, pixels, ratio: 1 }),
+    );
+    run.viewport.height = pixels;
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { height: pixels, kind: "settled", nonce, pixels }),
+    );
+  };
+  const looks = (count: number): void => {
+    for (const at of Array.from({ length: count }, (_, index) => index)) {
+      const [timer] = run.timers;
+
+      observe(at % 2 === 0 ? 301 : 300);
+
+      if (timer !== undefined) {
+        run.timers.delete(timer[0]);
+        timer[1].call(run.global);
+      }
+    }
+  };
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = 150;
+  observe(500);
+  ranOut(run);
+  settled(500, 150);
+  looks(3);
+  assert.deepStrictEqual(
+    run.posted.flatMap((message) => (message.kind === "height" ? [message.pixels] : [])),
+    [500, 301],
+    "three looks that find the content back and forth below a frame too tall for it take the echo at the most they found, where thirty kept the frame at 500",
+  );
+  settled(301, 500);
+  looks(33);
+  ranOut(run);
+  await setImmediate();
+};
+
+/**
+ * Drive a run until the frame holds content that keeps changing at a standing viewport: 300 px of
+ * content beside no viewport length posts 300; the content then toggles between 320 and 300 px at
+ * each of the frame's looks, through more looks than the frame waits, twice: the first judgment
+ * posts the most the looks found, 320 (`heldAt`); the second, at a viewport of 320, finds that
+ * most at its post and posts nothing, and the frame holds the content there (`banded`), its wait
+ * for a rendering with no observation on.
+ *
+ * @param run The run, its script evaluated.
+ * @returns The run's observation of a box of the content's.
+ */
+const bandOf = (run: Run): ((blockSize: number) => void) => {
+  const observe = (blockSize: number): void => {
+    for (const observer of run.observers) {
+      observer([{ borderBoxSize: [{ blockSize, inlineSize: 600 }] }]);
+    }
+  };
+  const landed = (pixels: number, from: number): void => {
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { from, height: pixels, kind: "landed", nonce, pixels, ratio: 1 }),
+    );
+  };
+  const settled = (pixels: number): void => {
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { height: pixels, kind: "settled", nonce, pixels }),
+    );
+  };
+  const alternated = (high: number, low: number): void => {
+    for (const at of Array.from({ length: 32 }, (_, index) => index)) {
+      const [timer] = run.timers;
+
+      observe(at % 2 === 0 ? high : low);
+
+      if (timer !== undefined) {
+        run.timers.delete(timer[0]);
+        timer[1].call(run.global);
+      }
+    }
+  };
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = 300;
+  observe(300);
+  ranOut(run);
+  landed(300, 300);
+  settled(300);
+  alternated(320, 300);
+  run.viewport.height = 320;
+  landed(320, 300);
+  settled(320);
+  alternated(320, 300);
+
+  return observe;
+};
+
+/**
+ * Drive a run whose content, held where it kept changing (`bandOf`), keeps toggling below the most
+ * its looks found for a rendering more, then grows past it, to 340 px, which posts 340 and leaves
+ * the wait for a rendering with no observation nothing to let go of; then toggles between 340 and
+ * 320 px through more looks than the frame waits, which holds it at 340; and rests at 320, which
+ * posts 320.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const bandedLife = async (run: Run): Promise<void> => {
+  const observe = bandOf(run);
+  const rendered = (): void => {
+    const [timer] = run.timers;
+
+    if (timer !== undefined) {
+      run.timers.delete(timer[0]);
+      timer[1].call(run.global);
+    }
+  };
+
+  observe(320);
+  rendered();
+  observe(340);
+  ranOut(run);
+  run.viewport.height = 340;
+  dispatch(
+    run.on,
+    "message",
+    fromIsland(run, { from: 320, height: 340, kind: "landed", nonce, pixels: 340, ratio: 1 }),
+  );
+  dispatch(
+    run.on,
+    "message",
+    fromIsland(run, { height: 340, kind: "settled", nonce, pixels: 340 }),
+  );
+
+  for (const at of Array.from({ length: 32 }, (_, index) => index)) {
+    const [timer] = run.timers;
+
+    observe(at % 2 === 0 ? 340 : 320);
+
+    if (timer !== undefined) {
+      run.timers.delete(timer[0]);
+      timer[1].call(run.global);
+    }
+  }
+
+  ranOut(run);
+  await setImmediate();
+};
+
+/**
+ * Drive a run whose content, held where it kept changing (`bandOf`), rests at the most its looks
+ * found, which posts nothing; the second judgment found that most at its post, a stop, so the
+ * frame keeps no drop, and the document's web font face, loaded, posts nothing either (`heldAt`).
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const bandRestedLife = async (run: Run): Promise<void> => {
+  const observe = bandOf(run);
+
+  observe(320);
+  ranOut(run);
+  await setImmediate();
+};
+
+/**
+ * Drive a run under a host that holds the frame where it stands once the frame has posted the
+ * fixed point of its line, its content then toggling past that post: 50vh over 300 px posts 391,
+ * 512 and the kept slope's fixed point, 632, which the host leaves at 512, the element unmoved; the
+ * content, grown, toggles between 652 and 632 px at 512 through more looks than the frame waits,
+ * and the estimate's echo, at the viewport its sample stood at, is a stop (`checked`): the frame
+ * stands short of the most its looks found, so it holds the content at its post, 632, and the
+ * toggle's next 652 is a change past that, followed by the kept slope, its fixed point 792.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const bandShortLife = async (run: Run): Promise<void> => {
+  const observe = (blockSize: number): void => {
+    for (const observer of run.observers) {
+      observer([{ borderBoxSize: [{ blockSize, inlineSize: 600 }] }]);
+    }
+  };
+  const landed = (pixels: number, from: number, moved: number): void => {
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { from, height: moved, kind: "landed", nonce, pixels, ratio: 1 }),
+    );
+  };
+  const settled = (pixels: number, moved: number): void => {
+    dispatch(run.on, "message", fromIsland(run, { height: moved, kind: "settled", nonce, pixels }));
+  };
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = 150;
+  observe(391);
+  ranOut(run);
+  landed(391, 150, 391);
+  settled(391, 391);
+  ranOut(run);
+  run.viewport.height = 391;
+  observe(511.5);
+  ranOut(run);
+  landed(512, 391, 512);
+  settled(512, 512);
+  ranOut(run);
+  run.viewport.height = 512;
+  observe(572);
+  ranOut(run);
+  landed(632, 512, 512);
+  settled(632, 512);
+
+  for (const at of Array.from({ length: 32 }, (_, index) => index)) {
+    const [timer] = run.timers;
+
+    observe(at % 2 === 0 ? 652 : 632);
+
+    if (timer !== undefined) {
+      run.timers.delete(timer[0]);
+      timer[1].call(run.global);
+    }
+  }
+
+  observe(652);
+  ranOut(run);
+  await setImmediate();
+};
+
+/**
+ * Drive a run whose content stands at 300 px through its chain's first echo, which posts 300 once
+ * more, and then toggles between 320 and 300 px at each of the frame's looks, through more looks
+ * than the frame waits: the second echo, at the viewport the first stood in, is no sample of the
+ * chain's line, and the frame posts the most its looks found, 320 (`heldAt`).
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const heldPastLife = async (run: Run): Promise<void> => {
+  const observe = (blockSize: number): void => {
+    for (const observer of run.observers) {
+      observer([{ borderBoxSize: [{ blockSize, inlineSize: 600 }] }]);
+    }
+  };
+  const settled = (): void => {
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { from: 300, height: 300, kind: "landed", nonce, pixels: 300, ratio: 1 }),
+    );
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { height: 300, kind: "settled", nonce, pixels: 300 }),
+    );
+  };
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = 300;
+  observe(300);
+  ranOut(run);
+  observe(300);
+  settled();
+  ranOut(run);
+  settled();
+
+  for (const at of Array.from({ length: 32 }, (_, index) => index)) {
+    const [timer] = run.timers;
+
+    observe(at % 2 === 0 ? 320 : 300);
+
+    if (timer !== undefined) {
+      run.timers.delete(timer[0]);
+      timer[1].call(run.global);
+    }
+  }
+
+  observe(320);
+  ranOut(run);
+  await setImmediate();
+};
+
+/**
+ * Drive a run's island and its content's boxes, each post landed and settled at a viewport of its
+ * own before the content there is observed.
+ *
+ * @param run The run, its script evaluated.
+ * @returns How to observe a box, and how to land and settle a post.
+ */
+const echoesOf = (
+  run: Run,
+): {
+  readonly land: (pixels: number, from: number) => void;
+  readonly observe: (blockSize: number) => void;
+} => ({
+  land: (pixels, from) => {
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { from, height: pixels, kind: "landed", nonce, pixels, ratio: 1 }),
+    );
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { height: pixels, kind: "settled", nonce, pixels }),
+    );
+    ranOut(run);
+  },
+  observe: (blockSize) => {
+    for (const observer of run.observers) {
+      observer([{ borderBoxSize: [{ blockSize, inlineSize: 600 }] }]);
+    }
+
+    ranOut(run);
+  },
+});
+
+/**
+ * Drive a run whose content, 50vh over 300 px, grows to 672 px and a quarter of the viewport while
+ * the frame looks at its chain's second post, 512, once its `resize` has read the content there,
+ * 572: that echo, 800, a mutation's change since the post, reads a slope of 2.38 through the first,
+ * no line yet, so the frame probes a step below its stop, 511 (`probedAt`); the probe's echo,
+ * 799.75, grows more slowly than the viewport, so a chain starts from the content, 800, and the
+ * line through its echo, 872, and the next, 890, gives the fixed point, 896, which fits
+ * (`fitted`). Each post lands at a viewport of its own before the content there is observed.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const lookGrownLife = async (run: Run): Promise<void> => {
+  const { land, observe } = echoesOf(run);
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = 150;
+  observe(391);
+  land(391, 150);
+  run.viewport.height = 391;
+  observe(511.5);
+  land(512, 391);
+  run.viewport.height = 512;
+  run.wrapped.bottom = 572;
+  dispatch(run.on, "resize", {});
+  run.wrapped.bottom = 800;
+
+  for (const mutated of run.mutations) {
+    mutated([]);
+  }
+
+  observe(800);
+
+  for (const [pixels, from] of [
+    [511, 512],
+    [800, 511],
+    [872, 800],
+    [896, 872],
+  ] as const) {
+    run.viewport.height = pixels;
+    run.wrapped.bottom = 672 + pixels / 4;
+    dispatch(run.on, "resize", {});
+    observe(672 + pixels / 4);
+    land(pixels, from);
+  }
+
+  await setImmediate();
+};
+
+/**
+ * Drive a run whose content answers every height the frame takes: a block of 300 px, from a
+ * viewport of 150, that a `resize` listener grows by 50 px at each of the frame's moves, the island
+ * landing each of the frame's posts in a round, until a round in which the frame posted nothing.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const answeredLife = async (run: Run): Promise<void> => {
+  const { land, observe } = echoesOf(run);
+  const heights = (): readonly number[] =>
+    run.posted.flatMap((message) => (message.kind === "height" ? [message.pixels] : []));
+  let content = 300;
+  let viewport = 150;
+  let seen = 0;
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = viewport;
+  run.wrapped.bottom = content;
+  observe(content);
+
+  for (const _round of Array.from({ length: 30 })) {
+    await setImmediate();
+
+    const posted = heights();
+    const last = posted.at(-1);
+
+    if (last === undefined || posted.length === seen) {
+      break;
+    }
+
+    seen = posted.length;
+
+    const from = viewport;
+
+    viewport = last;
+    content += 50;
+    run.viewport.height = viewport;
+    run.wrapped.bottom = content;
+    dispatch(run.on, "resize", {});
+    observe(content);
+    land(last, from);
+  }
+
+  await setImmediate();
+};
+
+/**
+ * Drive a run whose content, a `50vh` block over 300 px, grows by a block appended while each of
+ * the frame's first eight posts is on its way, 37 to 89 px, the viewport still where it stood, so
+ * each waits for that post's echo (`waited`) and none begins an episode; the island lands each
+ * post in a round, until a round in which the frame posted nothing. The renderings of the round
+ * that lands the tenth post are held and run one at a time, the island's renderings between them:
+ * a picture loads, or 40 px more are appended at rest, between the first and the second.
+ *
+ * @param run The run, its script evaluated.
+ * @param meanwhile What comes between the held round's first rendering and its second: a
+ *   picture's `load`, or 40 px appended at rest.
+ * @param rendered Called after each of the held round's renderings, with the posts by then.
+ * @returns Once the run has been driven.
+ */
+const stilledLife = async (
+  run: Run,
+  meanwhile: "grown" | "loaded",
+  rendered: (posts: readonly number[]) => void,
+): Promise<void> => {
+  const { land, observe } = echoesOf(run);
+  const heights = (): readonly number[] =>
+    run.posted.flatMap((message) => (message.kind === "height" ? [message.pixels] : []));
+  const appended = [37, 89, 52, 71, 44, 60, 75, 48];
+  let stack = 300;
+  let viewport = 150;
+  let seen = 0;
+  const content = (): number => stack + viewport / 2;
+  const rendering = (): void => {
+    for (const frame of run.framing.frames.splice(0)) {
+      frame();
+    }
+
+    ranOut(run);
+    rendered(heights());
+  };
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = viewport;
+  observe(content());
+
+  for (const _round of Array.from({ length: 30 })) {
+    await setImmediate();
+
+    const posted = heights();
+    const last = posted.at(-1);
+
+    if (last === undefined || posted.length === seen) {
+      break;
+    }
+
+    seen = posted.length;
+
+    const block = appended.shift();
+
+    if (block !== undefined) {
+      stack += block;
+      observe(content());
+    }
+
+    const from = viewport;
+
+    viewport = last;
+    run.viewport.height = viewport;
+    run.wrapped.bottom = content();
+    dispatch(run.on, "resize", {});
+    observe(content());
+    run.framing.held = posted.length === 10;
+    land(last, from);
+
+    if (run.framing.held) {
+      rendering();
+      rendering();
+
+      if (meanwhile === "loaded") {
+        dispatch(run.onDocument, "load", {});
+      } else {
+        stack += 40;
+        observe(content());
+      }
+
+      rendering();
+      run.framing.held = false;
+      rendering();
+    }
+  }
+
+  await setImmediate();
+};
+
+/**
+ * Drive a run whose content, 300 px, fits its chain's first post, so its first echo posts 300 once
+ * more, the element unmoved, and grows to 340 px while that post is on its way, a picture laid out
+ * with no mutation: the second echo, at the viewport the first stood at, is no line, a stop, which
+ * leaves the post 40 px short, so the frame starts a chain from the content (`pursued`), 340, which
+ * fits. Stopped, it stood at 300 for 340 for good.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const repostedLife = async (run: Run): Promise<void> => {
+  const { land, observe } = echoesOf(run);
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = 150;
+  observe(300);
+  land(300, 150);
+  run.viewport.height = 300;
+  observe(300);
+  observe(340);
+  land(300, 300);
+  land(340, 300);
+  run.viewport.height = 340;
+  observe(340);
+  land(340, 340);
+  await setImmediate();
+};
+
+/**
+ * Drive a run of 50vh over 300 px with 60 px more at a viewport of 500 or more, from 150: its
+ * chain posts 391, 512, an estimate the step skews, 1144, and the refit through its echo, 752; a
+ * picture laid out in the refit's echo adds 100 px, so the frame posts the content's own height
+ * there, 852, whose echo, 902, lies on the kept slope, a stop that leaves the post 50 px short:
+ * followed along the kept slope (`pursued`), its fixed point, 952, fits. Stopped, it stood at 852
+ * for 902.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const refitLaidOutLife = async (run: Run): Promise<void> => {
+  const { land, observe } = echoesOf(run);
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = 150;
+  observe(391);
+  land(391, 150);
+  run.viewport.height = 391;
+  observe(511.5);
+  land(512, 391);
+  run.viewport.height = 512;
+  observe(632);
+  land(1144, 512);
+  run.viewport.height = 1144;
+  observe(948);
+  land(752, 1144);
+  run.viewport.height = 752;
+  observe(852);
+  land(852, 752);
+  run.viewport.height = 852;
+  observe(902);
+  land(952, 852);
+  run.viewport.height = 952;
+  observe(952);
+  await setImmediate();
+};
+
+/**
+ * Drive a run of 50vh over 300 px, from 150, the island landing each of the frame's posts in a
+ * round, its `resize` reading the content at the viewport the post set: the chain posts 375 and
+ * 488, and the estimate, 600; 10 px appended while the estimate is on its way skew it, so the
+ * refit through its echo, 625, is no fixed point, and the frame posts the content's own height
+ * there, 623, a post down; 100 px appended while that post is on its way, a mutation that moved the
+ * content where the frame last read it, read a slope of −49.5 through the refit's echo and this
+ * one, a change's and no line, so the frame starts a chain from the content, 722, whose line gives
+ * the fixed point, 820, which fits (`fitted`). Each append's box is observed at the viewport it
+ * came at, before the post lands. Dropped as the slope of a query that flips, the post its signal
+ * made stood at 722 for 771 for good.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const appendedDownLife = async (run: Run): Promise<void> => {
+  const { land, observe } = echoesOf(run);
+  const heights = (): readonly number[] =>
+    run.posted.flatMap((message) => (message.kind === "height" ? [message.pixels] : []));
+  const appended: ReadonlyMap<number, number> = new Map([
+    [3, 10],
+    [5, 100],
+  ]);
+  let stack = 300;
+  let viewport = 150;
+  let seen = 0;
+  const content = (): number => stack + viewport / 2;
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = viewport;
+  run.wrapped.bottom = content();
+  observe(content());
+
+  for (const _round of Array.from({ length: 20 })) {
+    await setImmediate();
+
+    const posted = heights();
+    const last = posted.at(-1);
+
+    if (last === undefined || posted.length === seen) {
+      break;
+    }
+
+    seen = posted.length;
+
+    const block = appended.get(posted.length);
+
+    if (block !== undefined) {
+      stack += block;
+      run.wrapped.bottom = content();
+
+      for (const mutated of run.mutations) {
+        mutated([]);
+      }
+
+      observe(content());
+    }
+
+    const from = viewport;
+
+    viewport = last;
+    run.viewport.height = viewport;
+    run.wrapped.bottom = content();
+    dispatch(run.on, "resize", {});
+    observe(content());
+    land(last, from);
+  }
+
+  await setImmediate();
+};
+
+/**
+ * A moment in a round of the island's echoes: before the frame's `resize` reads the content at the
+ * viewport the post set (0), after it and before the island settles the post (1), or after the
+ * island settled it (2).
+ */
+type EchoMoment = 0 | 1 | 2;
+
+/**
+ * How a run's content grows twice in its chain (`grownTwice`): the share of the viewport's height
+ * it takes beside its 316 px, whether a mutation grows it or a picture laid out with its `load`,
+ * and whether that `load` fires after the observation of the layout it changed rather than before
+ * it, the round of the island's echoes the first growth, 170 px, comes in and how many rounds
+ * after it the second, 330 px, comes, and the moment of its round each comes at.
+ */
+interface Growth {
+  readonly apart: number;
+  readonly first: number;
+  readonly late: boolean;
+  readonly later: EchoMoment;
+  readonly marked: boolean;
+  readonly phase: EchoMoment;
+  readonly screens: number;
+}
+
+/**
+ * Where a run whose content grew twice in its chain stands once the frame posts nothing more: the
+ * viewport the island last set, the content's extent there, and the heights the frame posted.
+ */
+interface Grown {
+  readonly content: number;
+  readonly posts: readonly number[];
+  readonly viewport: number;
+}
+
+/**
+ * Drive a run whose content, 316 px and a share of the viewport's height, grows twice in its
+ * chain, from a viewport of 150: the island lands each of the frame's last posts in a round, the
+ * frame's `resize` reading the content at the viewport it set, the content's box observed whenever
+ * it changed, as a `ResizeObserver` reports, until a round in which the frame posted nothing; each
+ * growth comes at its moment of its round, a mutation's, or a picture's, its `load` fired before
+ * the observation of the layout it changed or, late, after it.
+ *
+ * @param run The run, its script evaluated.
+ * @param growth How the content grows.
+ * @returns Where the run stands once the frame posts nothing more.
+ */
+const grownTwice = async (run: Run, growth: Growth): Promise<Grown> => {
+  const { land, observe } = echoesOf(run);
+  const heights = (): readonly number[] =>
+    run.posted.flatMap((message) => (message.kind === "height" ? [message.pixels] : []));
+  let grown = 0;
+  let viewport = 150;
+  let seen = 0;
+  let looked = 0;
+  const content = (at: number): number => 316 + grown + growth.screens * at;
+  const look = (): void => {
+    if (content(viewport) !== looked) {
+      looked = content(viewport);
+      observe(looked);
+    }
+  };
+  const grow = (by: number): void => {
+    grown += by;
+    run.wrapped.bottom = content(viewport);
+
+    if (growth.marked) {
+      for (const mutated of run.mutations) {
+        mutated([]);
+      }
+    } else if (!growth.late) {
+      dispatch(run.onDocument, "load", {});
+      ranOut(run);
+    }
+
+    look();
+
+    if (!growth.marked && growth.late) {
+      dispatch(run.onDocument, "load", {});
+      ranOut(run);
+    }
+  };
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.height = viewport;
+  run.wrapped.bottom = content(viewport);
+  look();
+
+  for (const round of Array.from({ length: 40 }, (_, at) => at)) {
+    await setImmediate();
+
+    const posted = heights();
+    const last = posted.at(-1);
+
+    if (last === undefined || posted.length === seen) {
+      break;
+    }
+
+    seen = posted.length;
+
+    const from = viewport;
+    const step =
+      round === growth.first
+        ? { at: growth.phase, by: 170 }
+        : round === growth.first + growth.apart
+          ? { at: growth.later, by: 330 }
+          : undefined;
+
+    viewport = last;
+    run.viewport.height = viewport;
+    run.wrapped.bottom = content(viewport);
+
+    if (last !== from) {
+      dispatch(run.on, "resize", {});
+    }
+
+    if (step?.at === 0) {
+      grow(step.by);
+    }
+
+    look();
+
+    if (step?.at === 1) {
+      grow(step.by);
+    }
+
+    land(last, from);
+
+    if (step?.at === 2) {
+      grow(step.by);
+    }
+  }
+
+  await setImmediate();
+
+  return { content: content(viewport), posts: heights(), viewport };
+};
+
+/**
+ * Drive a run's island and content through the given phases, after the content's first box, 300
+ * px at a viewport of 300, which posts 300: each phase lands and settles the last post at the
+ * viewport it sets, then observes the content's boxes, one at each of the frame's looks, and, where
+ * it says so, fires a picture's `load`.
+ *
+ * @param run The run, its script evaluated.
+ * @param resolution The frame's resolution.
+ * @param phases The phases: the viewport each lands the last post at, the element's height before
+ *   that post, the boxes, and whether a `load` follows them.
+ * @returns Once the run has been driven.
+ */
+const heldPhases = async (
+  run: Run,
+  resolution: number,
+  phases: readonly {
+    readonly boxes: readonly number[];
+    readonly from: number;
+    readonly loads?: boolean;
+    readonly viewport: number;
+  }[],
+): Promise<void> => {
+  const observe = (blockSize: number): void => {
+    for (const observer of run.observers) {
+      observer([{ borderBoxSize: [{ blockSize, inlineSize: 600 }] }]);
+    }
+  };
+
+  dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+  run.viewport.resolution = resolution;
+  run.viewport.height = 300;
+  observe(300);
+  ranOut(run);
+
+  for (const { boxes, from, loads = false, viewport } of phases) {
+    run.viewport.height = viewport;
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, {
+        from,
+        height: viewport,
+        kind: "landed",
+        nonce,
+        pixels: viewport,
+        ratio: 1,
+      }),
+    );
+    dispatch(
+      run.on,
+      "message",
+      fromIsland(run, { height: viewport, kind: "settled", nonce, pixels: viewport }),
+    );
+
+    for (const blockSize of boxes) {
+      const [timer] = run.timers;
+
+      observe(blockSize);
+
+      if (timer !== undefined) {
+        run.timers.delete(timer[0]);
+        timer[1].call(run.global);
+      }
+    }
+
+    if (loads) {
+      dispatch(run.onDocument, "load", {});
+    }
+
+    ranOut(run);
+  }
+
+  await setImmediate();
+};
+
+/**
+ * The boxes of content that toggles between two heights, one at each of the frame's looks,
+ * through more looks than the frame waits.
+ *
+ * @param high The higher.
+ * @param low The lower.
+ * @returns The boxes, the higher first.
+ */
+const toggling = (high: number, low: number): readonly number[] =>
+  Array.from({ length: 32 }, (_, index) => (index % 2 === 0 ? high : low));
+
+/**
+ * Drive a run, at a resolution of 0.8 and so a step of 2 px, whose content keeps changing at the
+ * echoes of the most it reached (`heldPhases`): toggling between 320 and 300 px at the first
+ * post's echo, it posts the most, 320; toggling between 330 and 300 at that post's echo, a most
+ * that grew more slowly than the viewport, the most again, 330; and toggling between 329 and 300
+ * there, a most within a step below the post, it posts nothing and holds the content at 329, which
+ * rests at 300 and posts 300.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const heldLife = async (run: Run): Promise<void> => {
+  await heldPhases(run, 0.8, [
+    { boxes: toggling(320, 300), from: 300, viewport: 300 },
+    { boxes: toggling(330, 300), from: 300, viewport: 320 },
+    { boxes: [...toggling(329, 300), 300], from: 320, viewport: 330 },
+  ]);
+};
+
+/**
+ * Drive a run whose content keeps changing at its first post's echo and at the echo of the most it
+ * reached, that most grown twice as fast as the viewport (`heldPhases`): toggling between 320 and
+ * 300 px at the first post's echo, it posts the most, 320; toggling between 360 and 340 at that
+ * post's echo, content no height fits, it posts nothing, keeps the slope of 2 and holds the content
+ * at 360; resting at 340, a change at a fixed viewport, it probes a pixel below its stop, 319; the
+ * content 338 there, the slope holds, and it goes back to its stop, 320, where the content is 340
+ * again, a stop.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const heldSteepLife = async (run: Run): Promise<void> => {
+  await heldPhases(run, 1, [
+    { boxes: toggling(320, 300), from: 300, viewport: 300 },
+    { boxes: [...toggling(360, 340), 340], from: 300, viewport: 320 },
+    { boxes: [338], from: 320, viewport: 319 },
+    { boxes: [340], from: 319, viewport: 320 },
+  ]);
+};
+
+/**
+ * Drive a run whose content keeps changing at its first post's echo, then rests below the most it
+ * reached (`heldPhases`): toggling between 320 and 300 px at that echo, it posts the most, 320;
+ * resting at 300 at that post's echo, it posts 300, a chain's first echo; and as content of half
+ * the viewport's height over 140 px, 290 at that post's echo, the fixed point of the line through
+ * the two, 280.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const heldRestedLife = async (run: Run): Promise<void> => {
+  await heldPhases(run, 1, [
+    { boxes: toggling(320, 300), from: 300, viewport: 300 },
+    { boxes: [300], from: 300, viewport: 320 },
+    { boxes: [290], from: 320, viewport: 300 },
+    { boxes: [280], from: 300, viewport: 280 },
+  ]);
+};
+
+/**
+ * Drive a run whose content keeps changing at its chain's second echo, the most it reaches there
+ * that echo's post (`heldPhases`): 320 px of content at the first post's echo posts 320, a chain's
+ * first echo posted once more; toggling between 320 and 300 at that post's echo, the most its
+ * looks found stands at the post, a stop (`heldAt`), so the frame keeps no drop of an echo at its
+ * post, and a picture's `load` as the content still changes posts nothing; the content rests at
+ * 300, which posts 300.
+ *
+ * @param run The run, its script evaluated.
+ * @returns Once the run has been driven.
+ */
+const heldFitLife = async (run: Run): Promise<void> => {
+  await heldPhases(run, 1, [
+    { boxes: [320], from: 300, viewport: 300 },
+    { boxes: toggling(320, 300), from: 300, loads: true, viewport: 320 },
+  ]);
+};
+
+/**
+ * Every run the coverage test drives, each in a context of its own: a frame with no nonce, which
+ * does nothing, and each life above.
+ */
 const lives: readonly {
   readonly drive: (run: Run) => Promise<void>;
   readonly hash: string;
   readonly name: string;
-  readonly outranked: string;
-  readonly styled: boolean;
 }[] = [
-  { drive: async () => {}, hash: "", name: "no nonce", outranked: "", styled: true },
-  { drive: wholeLife, hash: `#${nonce}`, name: "its whole life", outranked: "", styled: true },
-  { drive: fallenBack, hash: `#${nonce}`, name: "a fallback", outranked: "", styled: true },
-  { drive: exhausted, hash: `#${nonce}`, name: "a route exhausted", outranked: "", styled: true },
-  { drive: timedOut, hash: `#${nonce}`, name: "a wait run out", outranked: "", styled: true },
+  { drive: async () => {}, hash: "", name: "no nonce" },
+  { drive: wholeLife, hash: `#${nonce}`, name: "its whole life" },
+  { drive: fallenBack, hash: `#${nonce}`, name: "a fallback" },
+  { drive: exhausted, hash: `#${nonce}`, name: "a route exhausted" },
+  { drive: timedOut, hash: `#${nonce}`, name: "a wait run out" },
   {
     drive: missingDependency,
     hash: `#${nonce}`,
     name: "a missing dependency",
-    outranked: "",
-    styled: true,
   },
-  { drive: missingEntry, hash: `#${nonce}`, name: "a missing entry", outranked: "", styled: true },
+  { drive: missingEntry, hash: `#${nonce}`, name: "a missing entry" },
   {
     drive: brokenLoad,
     hash: `#${nonce}`,
     name: "its own code throwing as it loads",
-    outranked: "",
-    styled: true,
   },
   {
     drive: strayAfter,
     hash: `#${nonce}`,
     name: "errors after it registers",
-    outranked: "",
-    styled: true,
   },
   {
     drive: strayBefore,
     hash: `#${nonce}`,
     name: "an error before it answers",
-    outranked: "",
-    styled: true,
   },
   {
     drive: refusedInstance,
     hash: `#${nonce}`,
     name: "a factory refusing",
-    outranked: "",
-    styled: true,
   },
   {
     drive: thrownEarly,
     hash: `#${nonce}`,
     name: "errors before the PCI runs",
-    outranked: "",
-    styled: true,
   },
   {
     drive: factoryThrew,
     hash: `#${nonce}`,
     name: "a factory that throws",
-    outranked: "",
-    styled: true,
   },
   {
     drive: caughtRequire,
     hash: `#${nonce}`,
     name: "a require's throw caught",
-    outranked: "",
-    styled: true,
   },
-  { drive: staleLoad, hash: `#${nonce}`, name: "a stale load", outranked: "", styled: true },
-  { drive: noInteraction, hash: `#${nonce}`, name: "no interaction", outranked: "", styled: true },
+  { drive: staleLoad, hash: `#${nonce}`, name: "a stale load" },
+  { drive: noInteraction, hash: `#${nonce}`, name: "no interaction" },
   {
     drive: releasedLife,
     hash: `#${nonce}`,
     name: "a drag let go outside the frame",
-    outranked: "",
-    styled: true,
-  },
-  {
-    drive: async () => {},
-    hash: `#${nonce}`,
-    name: "a policy refusing the pins",
-    outranked: "",
-    styled: false,
-  },
-  {
-    drive: async () => {},
-    hash: `#${nonce}`,
-    name: "a declaration outranking the pins' height",
-    outranked: "150px",
-    styled: true,
   },
   {
     drive: probedLife,
     hash: `#${nonce}`,
     name: "probes' echoes",
-    outranked: "",
-    styled: true,
   },
   {
     drive: tweenPaused,
     hash: `#${nonce}`,
     name: "a change in a host's tween's pause",
-    outranked: "",
-    styled: true,
-  },
-  {
-    drive: bodyOutranked,
-    hash: `#${nonce}`,
-    name: "the body's height outranked",
-    outranked: "",
-    styled: true,
   },
   {
     drive: shrinkingLife(0),
     hash: `#${nonce}`,
     name: "content that shrinks as the frame grows",
-    outranked: "",
-    styled: true,
   },
   {
     drive: shrinkingLife(-300),
     hash: `#${nonce}`,
     name: "content that shrinks as the frame grows, stepping down at its fixed point",
-    outranked: "",
-    styled: true,
   },
   {
     drive: shrinkingLife(80),
     hash: `#${nonce}`,
     name: "content that shrinks as the frame grows, rising at its fixed point",
-    outranked: "",
-    styled: true,
   },
   {
     drive: hostMovedLife,
     hash: `#${nonce}`,
     name: "a host's own moves beside a contracting slope",
-    outranked: "",
-    styled: true,
-  },
-  {
-    drive: rootTweened,
-    hash: `#${nonce}`,
-    name: "the root's height tweened past the boot's own transition",
-    outranked: "",
-    styled: true,
-  },
-  {
-    drive: bodyAnimated,
-    hash: `#${nonce}`,
-    name: "the body animated as the frame observes it",
-    outranked: "",
-    styled: true,
   },
   {
     drive: jitteredDropLife,
     hash: `#${nonce}`,
     name: "a host moving the frame back to near where it stood, the content less",
-    outranked: "",
-    styled: true,
   },
   {
     drive: stillMutationLife,
     hash: `#${nonce}`,
     name: "a mutation moving no layout as a host moves the frame",
-    outranked: "",
-    styled: true,
   },
   {
     drive: animatedTickLife,
     hash: `#${nonce}`,
     name: "a tick after an observation the frame's resize did not read",
-    outranked: "",
-    styled: true,
   },
   {
     drive: stillMoveLife,
     hash: `#${nonce}`,
     name: "a change in a host's move with no slope kept",
-    outranked: "",
-    styled: true,
   },
   {
     drive: revisitedBy(100, false),
     hash: `#${nonce}`,
     name: "a change read at a host's move back to a viewport read since the post",
-    outranked: "",
-    styled: true,
   },
   {
     drive: revisitedBy(1.5, false),
     hash: `#${nonce}`,
     name: "a step and a half read at a host's move back to a viewport read since the post",
-    outranked: "",
-    styled: true,
   },
   {
     drive: revisitedBy(0.5, false),
     hash: `#${nonce}`,
     name: "half a step read at a host's move back to a viewport read since the post",
-    outranked: "",
-    styled: true,
   },
   {
     drive: revisitedBy(100, true),
     hash: `#${nonce}`,
     name: "a change read at a host's move back as a transition runs",
-    outranked: "",
-    styled: true,
   },
   {
     drive: jitteredSplashLife,
     hash: `#${nonce}`,
     name: "a splash replaced under a host that jitters every rendering",
-    outranked: "",
-    styled: true,
   },
   {
     drive: pastJitterLife,
     hash: `#${nonce}`,
     name: "a change found at a viewport read since the post, under a host past its post",
-    outranked: "",
-    styled: true,
   },
   {
     drive: twoViewportLife,
     hash: `#${nonce}`,
     name: "a change at a viewport read since the post, under a host 5 and 9 px past its post",
-    outranked: "",
-    styled: true,
   },
   {
     drive: overflowedEchoLife,
     hash: `#${nonce}`,
     name: "an echo past its post that still overflows, under a host 5 and 9 px past each post",
-    outranked: "",
-    styled: true,
   },
   {
     drive: thresholdTickLife,
     hash: `#${nonce}`,
     name: "a tick beside a threshold the host's move crossed",
-    outranked: "",
-    styled: true,
   },
   {
     drive: resizeMutationLife,
     hash: `#${nonce}`,
     name: "a resize listener's mutation as a host moves the frame",
-    outranked: "",
-    styled: true,
   },
   {
     drive: steppedOffLife,
     hash: `#${nonce}`,
     name: "a mutation a step and a half off the line in a host's move",
-    outranked: "",
-    styled: true,
   },
   {
     drive: unanchoredLife,
     hash: `#${nonce}`,
     name: "a mutation off the line at a viewport the frame has not read",
-    outranked: "",
-    styled: true,
   },
   {
     drive: transitionedOffLife,
     hash: `#${nonce}`,
     name: "a mutation off the line as a transition runs, in a host's move",
-    outranked: "",
-    styled: true,
   },
   {
     drive: nudgedLife,
     hash: `#${nonce}`,
     name: "a mutation half a step off the line in a host's move",
-    outranked: "",
-    styled: true,
   },
   {
     drive: revertedLife,
     hash: `#${nonce}`,
     name: "a mutation off the line, back on it at the host's move",
-    outranked: "",
-    styled: true,
   },
   {
     drive: mutatedMoveLife,
     hash: `#${nonce}`,
     name: "a mutation landing in a host's move",
-    outranked: "",
-    styled: true,
   },
   {
     drive: jitteredBackLife,
     hash: `#${nonce}`,
     name: "a host moving the frame to a viewport seen since the post",
-    outranked: "",
-    styled: true,
   },
   {
     drive: steppedLife,
     hash: `#${nonce}`,
     name: "a step above the last post at a resolution of 0.8",
-    outranked: "",
-    styled: true,
   },
   {
     drive: fellLife,
     hash: `#${nonce}`,
     name: "content falling as fast as the viewport",
-    outranked: "",
-    styled: true,
-  },
-  {
-    drive: bodyPulsed,
-    hash: `#${nonce}`,
-    name: "the body pulsing for ever beside its height outranked",
-    outranked: "",
-    styled: true,
-  },
-  {
-    drive: bodyTaller,
-    hash: `#${nonce}`,
-    name: "the body's height outranked above its content",
-    outranked: "",
-    styled: true,
-  },
-  {
-    drive: rootHeldQuiet,
-    hash: `#${nonce}`,
-    name: "the root's height outranked with no observation",
-    outranked: "",
-    styled: true,
-  },
-  {
-    drive: unpinnedLater,
-    hash: `#${nonce}`,
-    name: "a PCI's script outranking a pin",
-    outranked: "",
-    styled: true,
   },
   {
     drive: toggledLife,
     hash: `#${nonce}`,
     name: "content toggled at each look",
-    outranked: "",
-    styled: true,
   },
   {
     drive: jitteredLife,
     hash: `#${nonce}`,
     name: "a host moving the frame back and forth",
-    outranked: "",
-    styled: true,
+  },
+  {
+    drive: restyledLife,
+    hash: `#${nonce}`,
+    name: "the boot's elements restyled and the body replaced",
+  },
+  {
+    drive: openedLife,
+    hash: `#${nonce}`,
+    name: "the document opened anew after the first post",
+  },
+  {
+    drive: restlessLife,
+    hash: `#${nonce}`,
+    name: "content toggled at more looks than the frame waits",
+  },
+  {
+    drive: turnedLife,
+    hash: `#${nonce}`,
+    name: "content toggled over a frame too short for it at fewer looks than the frame waits",
+  },
+  {
+    drive: turnedBelowLife,
+    hash: `#${nonce}`,
+    name: "content toggled below a frame too tall for it at fewer looks than the frame waits",
+  },
+  {
+    drive: bandedLife,
+    hash: `#${nonce}`,
+    name: "content held where it kept changing, grown past it, held again and rested below it",
+  },
+  {
+    drive: bandRestedLife,
+    hash: `#${nonce}`,
+    name: "content held where it kept changing, rested at its most",
+  },
+  {
+    drive: bandShortLife,
+    hash: `#${nonce}`,
+    name: "content held where it kept changing past its post",
+  },
+  {
+    drive: heldLife,
+    hash: `#${nonce}`,
+    name: "content still changing at the echoes of the most it reached",
+  },
+  {
+    drive: heldSteepLife,
+    hash: `#${nonce}`,
+    name: "content whose most grew twice as fast as the viewport",
+  },
+  {
+    drive: heldRestedLife,
+    hash: `#${nonce}`,
+    name: "content resting below the most it reached",
+  },
+  {
+    drive: heldFitLife,
+    hash: `#${nonce}`,
+    name: "content changing at its second echo, at most that echo's post",
+  },
+  {
+    drive: heldPastLife,
+    hash: `#${nonce}`,
+    name: "content changing at its second echo, past that echo's post",
+  },
+  {
+    drive: lookGrownLife,
+    hash: `#${nonce}`,
+    name: "content grown as the frame looks at its chain's second post",
+  },
+  {
+    drive: answeredLife,
+    hash: `#${nonce}`,
+    name: "content that answers every height the frame takes",
+  },
+  {
+    drive: async (run) => {
+      await stilledLife(run, "loaded", () => {});
+    },
+    hash: `#${nonce}`,
+    name: "content appended while each of its first eight posts is on its way, a picture loaded as the frame waits",
+  },
+  {
+    drive: async (run) => {
+      await stilledLife(run, "grown", () => {});
+    },
+    hash: `#${nonce}`,
+    name: "content appended while each of its first eight posts is on its way, grown at rest as the frame waits",
+  },
+  {
+    drive: repostedLife,
+    hash: `#${nonce}`,
+    name: "content grown while its first echo's post is on its way, the element unmoved",
+  },
+  {
+    drive: refitLaidOutLife,
+    hash: `#${nonce}`,
+    name: "a picture laid out in a refit's echo",
+  },
+  {
+    drive: appendedDownLife,
+    hash: `#${nonce}`,
+    name: "content appended while an estimate is on its way and while the refit's post down is",
+  },
+  {
+    drive: async (run) => {
+      await grownTwice(run, {
+        apart: 2,
+        first: 2,
+        late: false,
+        later: 0,
+        marked: true,
+        phase: 0,
+        screens: 0.5,
+      });
+    },
+    hash: `#${nonce}`,
+    name: "content grown by mutations at an estimate's echo and its refit's",
+  },
+  {
+    drive: async (run) => {
+      await grownTwice(run, {
+        apart: 1,
+        first: 0,
+        late: false,
+        later: 0,
+        marked: false,
+        phase: 0,
+        screens: 0,
+      });
+    },
+    hash: `#${nonce}`,
+    name: "pictures laid out at a chain's first two echoes",
+  },
+  {
+    drive: async (run) => {
+      await grownTwice(run, {
+        apart: 1,
+        first: 0,
+        late: true,
+        later: 0,
+        marked: false,
+        phase: 0,
+        screens: 0,
+      });
+    },
+    hash: `#${nonce}`,
+    name: "pictures laid out at a chain's first two echoes, each `load` after the layout's observation",
   },
 ];
 
@@ -10604,7 +10822,7 @@ describe("the frame's boot, run", () => {
     const reads = await Effect.runPromise(
       Effect.forEach(lives, (life) =>
         Effect.promise(async () => {
-          const run = ran(script, life.hash, life.styled, life.outranked);
+          const run = ran(script, life.hash);
 
           await life.drive(run);
 
@@ -10636,7 +10854,7 @@ describe("the frame's boot, run", () => {
   it("runs in a realm with no built-in or DOM member past the hosts' browser floor, and names none, nor any later syntax, in its source", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
     const script = scriptOf(page.html);
-    const run = ran(script, `#${nonce}`, true, "");
+    const run = ran(script, `#${nonce}`);
     const paths = laterMembers;
 
     assert.deepStrictEqual(
@@ -10651,7 +10869,7 @@ describe("the frame's boot, run", () => {
 
   it("refuses a load that names another frame page by its digest, or none, as stale, and loads no script for it", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-    const run = ran(scriptOf(page.html), `#${nonce}`, true, "");
+    const run = ran(scriptOf(page.html), `#${nonce}`);
 
     await staleLoad(run);
     assert.deepStrictEqual(
@@ -10669,7 +10887,7 @@ describe("the frame's boot, run", () => {
   it("names its page by its digest, the SHA-256 of the page's HTML as this build writes it, its own digest written empty, which the boot holds as its own", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
     const unsigned = page.html.replace(`(${JSON.stringify(page.digest)});`, () => '("");');
-    const run = ran(scriptOf(page.html), `#${nonce}`, true, "");
+    const run = ran(scriptOf(page.html), `#${nonce}`);
 
     assert.include(
       page.html,
@@ -10696,7 +10914,7 @@ describe("the frame's boot, run", () => {
       kinds: readonly string[],
       isTrusted: boolean,
     ): number => {
-      const run = ran(scriptOf(page.html), `#${nonce}`, true, "");
+      const run = ran(scriptOf(page.html), `#${nonce}`);
 
       for (const [index, timeStamp] of times.entries()) {
         dispatch(
@@ -10721,7 +10939,7 @@ describe("the frame's boot, run", () => {
     const sent = (
       events: readonly { readonly kind: string; readonly event: RunEvent }[],
     ): number => {
-      const run = ran(scriptOf(page.html), `#${nonce}`, true, "");
+      const run = ran(scriptOf(page.html), `#${nonce}`);
 
       for (const { event, kind } of events) {
         dispatch(run.on, kind, atWindow(run, { isTrusted: true, ...event }));
@@ -10780,7 +10998,7 @@ describe("the frame's boot, run", () => {
 
   it("throws a factory's error into the PCI's own require, which may catch it, and fails the frame only for a throw the boot's own resolution meets", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-    const run = ran(scriptOf(page.html), `#${nonce}`, true, "");
+    const run = ran(scriptOf(page.html), `#${nonce}`);
 
     await caughtRequire(run);
     assert.deepStrictEqual(
@@ -10792,7 +11010,7 @@ describe("the frame's boot, run", () => {
 
   it("names a script's uncaught error though a PCI's own listener at the window, in capture, stops it at once", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-    const run = ran(scriptOf(page.html), `#${nonce}`, true, "");
+    const run = ran(scriptOf(page.html), `#${nonce}`);
 
     run.evaluate(
       'addEventListener("error", function (event) { event.stopImmediatePropagation(); }, true);',
@@ -10822,7 +11040,7 @@ describe("the frame's boot, run", () => {
     const made = await Effect.runPromise(
       Effect.forEach(lives, (life) =>
         Effect.promise(async () => {
-          const run = ran(script, life.hash, life.styled, life.outranked);
+          const run = ran(script, life.hash);
 
           await life.drive(run);
 
@@ -10853,13 +11071,30 @@ describe("the frame's boot, run", () => {
     ["a drag let go outside the frame", 0],
     ["no nonce", 0],
     ["probes' echoes", 0],
+    ["content grown as the frame looks at its chain's second post", 0],
+    ["content that answers every height the frame takes", 0],
+    [
+      "content appended while each of its first eight posts is on its way, a picture loaded as the frame waits",
+      0,
+    ],
+    [
+      "content appended while each of its first eight posts is on its way, grown at rest as the frame waits",
+      0,
+    ],
+    ["content grown while its first echo's post is on its way, the element unmoved", 0],
+    ["a picture laid out in a refit's echo", 0],
+    ["content appended while an estimate is on its way and while the refit's post down is", 0],
+    ["content grown by mutations at an estimate's echo and its refit's", 0],
+    ["pictures laid out at a chain's first two echoes", 0],
+    [
+      "pictures laid out at a chain's first two echoes, each `load` after the layout's observation",
+      0,
+    ],
     ["a change in a host's tween's pause", 0],
     ["content that shrinks as the frame grows", 0],
     ["content that shrinks as the frame grows, stepping down at its fixed point", 0],
     ["content that shrinks as the frame grows, rising at its fixed point", 0],
     ["a host's own moves beside a contracting slope", 0],
-    ["the root's height tweened past the boot's own transition", 0],
-    ["the body animated as the frame observes it", 0],
     ["a host moving the frame back to near where it stood, the content less", 0],
     ["a mutation moving no layout as a host moves the frame", 0],
     ["a tick after an observation the frame's resize did not read", 0],
@@ -10883,6 +11118,19 @@ describe("the frame's boot, run", () => {
     ["a host moving the frame to a viewport seen since the post", 0],
     ["a step above the last post at a resolution of 0.8", 0],
     ["content falling as fast as the viewport", 0],
+    ["the boot's elements restyled and the body replaced", 0],
+    ["the document opened anew after the first post", 0],
+    ["content toggled at more looks than the frame waits", 0],
+    ["content toggled over a frame too short for it at fewer looks than the frame waits", 0],
+    ["content toggled below a frame too tall for it at fewer looks than the frame waits", 0],
+    ["content held where it kept changing, grown past it, held again and rested below it", 0],
+    ["content held where it kept changing, rested at its most", 0],
+    ["content held where it kept changing past its post", 0],
+    ["content still changing at the echoes of the most it reached", 0],
+    ["content whose most grew twice as fast as the viewport", 0],
+    ["content resting below the most it reached", 0],
+    ["content changing at its second echo, at most that echo's post", 0],
+    ["content changing at its second echo, past that echo's post", 0],
   ]);
 
   it("answers each load it takes once: one registered or failed before the island instantiates", async () => {
@@ -10891,7 +11139,7 @@ describe("the frame's boot, run", () => {
     const answers = await Effect.runPromise(
       Effect.forEach(lives, (life) =>
         Effect.promise(async () => {
-          const run = ran(script, life.hash, life.styled, life.outranked);
+          const run = ran(script, life.hash);
 
           await life.drive(run);
 
@@ -10916,13 +11164,301 @@ describe("the frame's boot, run", () => {
     );
   });
 
+  it("sets its declarations again on its root, its body and its wrapper when a script writes their `style` attributes, once an animation frame, taking back its own writes, on a body put in the body's place, which it observes in the page's body's place, and nothing on the PCI's `dom`", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const run = ran(scriptOf(page.html), `#${nonce}`);
+    const restyled = (targets: readonly (object | undefined)[]): void => {
+      for (const mutated of run.mutations) {
+        mutated(targets.map((target) => ({ attributeName: "style", target })));
+      }
+    };
+    const own = (): readonly (object | undefined)[] => [
+      run.page.root,
+      run.page.body(),
+      run.page.wrapper(),
+    ];
+    const snapshot = (): readonly (readonly (readonly [string, string])[])[] =>
+      own().map((element) => [...(run.declared(element) ?? new Map<string, string>())]);
+    const wiped = (): void => {
+      for (const element of own()) {
+        run.declared(element)?.clear();
+      }
+    };
+
+    dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+
+    for (const observer of run.observers) {
+      observer([{ borderBoxSize: [{ blockSize: 300, inlineSize: 600 }] }]);
+    }
+
+    ranOut(run);
+
+    const loaded = snapshot();
+    const dom = run.elements.find(({ dataset }) => dataset.pciDom === "");
+
+    assert.deepStrictEqual(
+      [...(run.declared(dom) ?? new Map<string, string>())],
+      [],
+      "the boot declares nothing on the PCI's `dom`",
+    );
+
+    assert.isTrue(
+      loaded.every((declarations) => declarations.length > 0),
+      "the boot declared its own on each of its elements",
+    );
+    run.framing.held = true;
+
+    const taken = run.taken.count;
+
+    wiped();
+    restyled(own());
+    assert.deepStrictEqual(snapshot(), loaded, "an attribute written is set again at once");
+    assert.strictEqual(
+      run.taken.count,
+      taken + 1,
+      "and the boot's own writes are taken back from the mutation observer before it reports them, no change of the content's",
+    );
+    wiped();
+    restyled(own());
+    assert.isTrue(
+      snapshot().every((declarations) => declarations.length === 0),
+      "one written again before the next animation frame waits for it",
+    );
+
+    run.framing.held = false;
+
+    for (const frame of run.framing.frames.splice(0)) {
+      frame();
+    }
+
+    assert.deepStrictEqual(snapshot(), loaded, "and is set again at that frame");
+    restyled([dom]);
+    assert.deepStrictEqual(
+      [...(run.declared(dom) ?? new Map<string, string>())],
+      [],
+      "and a script's write of the `dom`'s `style` attribute sets nothing on it",
+    );
+
+    const [, kept] = loaded;
+    const replaced = run.page.body();
+
+    run.replaceBody();
+    restyled([]);
+    assert.deepStrictEqual(
+      [...(run.declared(run.page.body()) ?? new Map<string, string>())],
+      kept,
+      "a body put in the body's place takes the boot's declarations",
+    );
+    assert.include(run.watched, run.page.body(), "and is observed in the page's body's place");
+    assert.notInclude(run.watched, replaced, "the body it took the place of no longer");
+  });
+
+  it("holds content that keeps changing at a standing viewport at the most its looks found, posting nothing while it changes below that, its root held there too, and follows the content once it rests", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const run = ran(scriptOf(page.html), `#${nonce}`);
+    const observe = bandOf(run);
+    const heights = (): readonly string[] =>
+      run.posted.map(postedAs).filter((post) => post.startsWith("height"));
+    const held = (): string | undefined => run.declared(run.page.root)?.get("min-height");
+
+    assert.deepStrictEqual(
+      [heights(), held()],
+      [["height 300", "height 320"], "320px"],
+      "300 px of content toggling between 320 and 300 at each look posts the most its looks found once more looks than the frame waits found it changed, and the frame holds it there, its root held at 320 while the content stands at 300",
+    );
+
+    for (const at of Array.from({ length: 4 }, (_, index) => index)) {
+      const [timer] = run.timers;
+
+      observe(at % 2 === 0 ? 320 : 300);
+
+      if (timer !== undefined) {
+        run.timers.delete(timer[0]);
+        timer[1].call(run.global);
+      }
+    }
+
+    assert.deepStrictEqual(
+      [heights(), held()],
+      [["height 300", "height 320"], "320px"],
+      "the content toggling on below the most posts nothing, a rendering at a time, the root still held at the most",
+    );
+    ranOut(run);
+    assert.deepStrictEqual(
+      [heights(), held()],
+      [["height 300", "height 320", "height 300"], "300px"],
+      "once a rendering comes with no observation, the content resting at 300, the frame follows it, a change at a fixed viewport from the most, and the root goes back to the content",
+    );
+  });
+
+  it("lets go of content held at the most its looks found once a rendering comes with no observation, though it rests at that most, and probes below its stop where the slope of 1 or more two mosts read lies on no probe's line: content grown by the clock a few pixels a look", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const run = ran(scriptOf(page.html), `#${nonce}`);
+    const heights = (): readonly string[] =>
+      run.posted.map(postedAs).filter((post) => post.startsWith("height"));
+    const held = (): string | undefined => run.declared(run.page.root)?.get("min-height");
+    const observe = (blockSize: number): void => {
+      for (const observer of run.observers) {
+        observer([{ borderBoxSize: [{ blockSize, inlineSize: 600 }] }]);
+      }
+    };
+    const echoed = (pixels: number, from: number): void => {
+      run.viewport.height = pixels;
+      dispatch(
+        run.on,
+        "message",
+        fromIsland(run, { from, height: pixels, kind: "landed", nonce, pixels, ratio: 1 }),
+      );
+      dispatch(
+        run.on,
+        "message",
+        fromIsland(run, { height: pixels, kind: "settled", nonce, pixels }),
+      );
+    };
+    const grown = (from: number, by: number, looks: number): void => {
+      for (const at of Array.from({ length: looks }, (_, index) => index + 1)) {
+        const [timer] = run.timers;
+
+        observe(from + by * at);
+
+        if (timer !== undefined) {
+          run.timers.delete(timer[0]);
+          timer[1].call(run.global);
+        }
+      }
+    };
+
+    dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
+    run.viewport.height = 300;
+    observe(300);
+    ranOut(run);
+    echoed(300, 300);
+    grown(300, 5, 31);
+    echoed(455, 300);
+    grown(455, 10, 31);
+    assert.deepStrictEqual(
+      [heights(), held()],
+      [["height 300", "height 455"], "765px"],
+      "300 px of content growing 5 px at each look posts the most its looks found once more looks than the frame waits found it changed, 455; growing 10 px a look on, its next judgment reads a slope of 2 through the two mosts, posts nothing and holds the content at the most, 765, its root held there",
+    );
+    ranOut(run);
+    assert.deepStrictEqual(
+      heights(),
+      ["height 300", "height 455", "height 454"],
+      "once a rendering comes with no observation, the content resting at the most, the frame lets go of it and follows the slope no probe confirmed as a change at a fixed viewport: a probe one step below the stop",
+    );
+    echoed(454, 455);
+    ranOut(run);
+    assert.deepStrictEqual(
+      heights(),
+      ["height 300", "height 455", "height 454", "height 765"],
+      "the probe's echo finds the content where it stood, a slope of 0 from the stop, and starts a chain from it",
+    );
+    echoed(765, 454);
+    ranOut(run);
+    assert.deepStrictEqual(
+      [heights(), held()],
+      [["height 300", "height 455", "height 454", "height 765"], "765px"],
+      "whose echo fits it, and the frame posts nothing more, its root held at the content",
+    );
+  });
+
+  it("waits, once an episode's posts run out, for the content's rest, a rendering with no observation and no content event in it, and fits the content in the one episode that rest grants, unless a change at rest begins one first: blocks appended while each post is on its way", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const script = scriptOf(page.html);
+    const phases = async (meanwhile: "grown" | "loaded"): Promise<readonly string[]> => {
+      const run = ran(script, `#${nonce}`);
+      const seen: string[] = [];
+
+      await stilledLife(run, meanwhile, (posts) => {
+        seen.push(`${String(posts.length)} posts, the last ${String(posts.at(-1))}`);
+      });
+
+      return [
+        ...seen,
+        run.posted
+          .map(postedAs)
+          .filter((post) => post.startsWith("height"))
+          .slice(10)
+          .join(", "),
+      ];
+    };
+
+    assert.deepStrictEqual(
+      await phases("loaded"),
+      [
+        "10 posts, the last 1038",
+        "10 posts, the last 1038",
+        "10 posts, the last 1038",
+        "11 posts, the last 1295",
+        "height 1295, height 1424, height 1552",
+      ],
+      "eight blocks appended while the frame's first eight posts are on their way, each taken at that post's echo, spend its ten posts, the last 1038, short of 1295 there; its eleventh is refused at that echo's judgment, in the round's second rendering, and it posts nothing in the third, a picture's load since then holding the rest back a rendering more; in the fourth it judges the content at rest, 1295, and the episode that rest grants ends at the fixed point, 1552",
+    );
+    assert.deepStrictEqual(
+      await phases("grown"),
+      [
+        "10 posts, the last 1038",
+        "10 posts, the last 1038",
+        "11 posts, the last 1335",
+        "11 posts, the last 1335",
+        "height 1335, height 1484, height 1632",
+      ],
+      "40 px appended at rest once the eleventh is refused begin an episode of their own at once, 1335, which ends the wait for the rest with nothing to grant, and the frame fits the content, 1632",
+    );
+  });
+
+  it("ends where its content fits, wherever in its chain the content grows twice, by a mutation or a picture's layout, at any moment of the island's echoes", async () => {
+    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
+    const script = scriptOf(page.html);
+    const moments: readonly EchoMoment[] = [0, 1, 2];
+    const growths = [0.5, 0].flatMap((screens) =>
+      [false, true].flatMap((marked) =>
+        (marked ? [false] : [false, true]).flatMap((late) =>
+          [0, 1, 2, 3, 4, 5].flatMap((first) =>
+            [1, 2, 3].flatMap((apart) =>
+              moments.flatMap((phase) =>
+                moments.map((later) => ({ apart, first, late, later, marked, phase, screens })),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    const ends = await Effect.runPromise(
+      Effect.forEach(growths, (growth) =>
+        Effect.promise(async () => ({
+          growth,
+          ...(await grownTwice(ran(script, `#${nonce}`), growth)),
+        })),
+      ),
+    );
+
+    assert.deepStrictEqual(
+      ends.flatMap(({ content, growth, posts, viewport }) =>
+        Math.abs(viewport - Math.ceil(content)) <= 1
+          ? []
+          : [
+              `${JSON.stringify(growth)}: ${String(viewport)} for ${String(content)}; ${posts.join(", ")}`,
+            ],
+      ),
+      [],
+      "in each of 972 cases, 50vh or nothing over 316 px grown by 170 px and 330 px, by a mutation or by a picture whose `load` fires before the observation of its layout or after it, at any round of its chain and any moment of it, the frame's last post is the content's own height there: a slope of 1 or more read through two echoes a growth came between is no line, and a judgment that ends the chain there probes below its stop, whose echo reads the content's line (`pursued`). Taken for content no height fits, it stood at 1302 for 1467 in 27 cases, a slope of 2.44 read through an estimate's echo",
+    );
+    assert.isAtMost(
+      ends.reduce((most, { posts }) => Math.max(most, posts.length), 0),
+      10,
+      "and no case takes more than ten posts",
+    );
+  });
+
   it("posts what its whole life posts, each failure by its closed cause", async () => {
     const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
     const script = scriptOf(page.html);
     const posts = await Effect.runPromise(
       Effect.forEach(lives, (life) =>
         Effect.promise(async () => {
-          const run = ran(script, life.hash, life.styled, life.outranked);
+          const run = ran(script, life.hash);
 
           await life.drive(run);
 
@@ -10933,7 +11469,7 @@ describe("the frame's boot, run", () => {
 
     assert.deepStrictEqual(posts, [
       "no nonce: ",
-      'its whole life: booted, touched, registered, failed {"cause":"no-instance","typeIdentifier":"urn:qti-pie:test:unregistered"}, ready, changed, changed, changed, changed, changed, done, height 216, height 240, height 258, height 343, height 360, height 375, height 425, height 500, height 520, height 520, height 520, height 530, height 600, height 610, height 900, height 888, height 1100, height 1300, height 1500, height 1540, height 1540, height 1600, height 1620, height 2050, height 2125, height 2350, height 2238, height 3762, height 3116, height 3150, height 3149, height 3148, height 3150, height 4534, height 5183, height 4600, height 8530, height 5400, height 5398, height 6602, height 6120, height 6300, height 6299, height 6298, height 6300, height 6299, height 6300, height 6299, height 7200, height 8000, height 8100, height 8099, height 8098, height 8100, height 300, height 500, height 600, height 599, height 598, height 600, height 300, height 800, height 900, height 300, height 3000, height 3100, height 3200, height 3700, height 4200, height 4534, height 4600, height 4650, height 300, height 9000, height 9100, height 9099, height 9098, height 9099, height 9098, height 9100, height 300, height 372, height 444, height 443, height 442, height 444, height 443, height 442, height 300, height 300, height 300, height 299, height 300, height 299, height 300, completed',
+      'its whole life: booted, touched, registered, failed {"cause":"no-instance","typeIdentifier":"urn:qti-pie:test:unregistered"}, ready, changed, changed, changed, changed, changed, done, height 216, height 240, height 250, height 300, height 360, height 375, height 438, height 500, height 520, height 520, height 520, height 530, height 600, height 600, height 612, height 900, height 888, height 1100, height 1300, height 1500, height 1540, height 1540, height 1600, height 1620, height 2050, height 2125, height 2350, height 2238, height 3762, height 3116, height 3150, height 3149, height 3148, height 3150, height 4534, height 5183, height 4600, height 8530, height 5400, height 5398, height 6000, height 6100, height 6099, height 6098, height 6100, height 6099, height 6098, height 6100, height 6099, height 6100, height 6099, height 6098, height 6100, height 6099, height 6100, height 300, height 500, height 600, height 599, height 598, height 600, height 599, height 300, height 800, height 900, height 300, height 3000, height 3100, height 3200, height 3700, height 4200, height 4534, height 4600, height 4650, height 300, height 9000, height 9100, height 9099, height 9098, height 9099, height 9098, height 9100, height 300, height 372, height 444, height 443, height 442, height 444, height 443, height 442, height 300, height 300, height 300, height 299, height 300, height 299, height 300, completed',
       "a fallback: booted, registered, completed",
       'a route exhausted: booted, failed {"cause":"load","module":"a","url":"modules/a.js"}',
       'a wait run out: booted, failed {"cause":"undefined-module","module":"a","url":"modules/fallback.js","primary":{"cause":"timeout","module":"a","url":"modules/a.js","waitSeconds":5}}',
@@ -10949,17 +11485,12 @@ describe("the frame's boot, run", () => {
       'a stale load: booted, failed {"cause":"stale","digest":"another"}, failed {"cause":"stale"}',
       'no interaction: booted, registered, failed {"cause":"no-instance","typeIdentifier":"urn:qti-pie:test:none"}',
       "a drag let go outside the frame: booted",
-      'a policy refusing the pins: failed {"cause":"pins"}',
-      'a declaration outranking the pins\' height: failed {"cause":"unpinned","element":"root","property":"height"}',
       "probes' echoes: booted, height 372, height 444, height 443, height 444, height 443, height 444, height 443, height 600, height 620, height 1260, height 1259, height 1260, height 500",
       "a change in a host's tween's pause: booted, height 541, height 722, height 1264, height 885",
-      'the body\'s height outranked: booted, height 300, failed {"cause":"unpinned","element":"body","property":"height"}',
       "content that shrinks as the frame grows: booted, height 670, height 485, height 547, height 547",
       "content that shrinks as the frame grows, stepping down at its fixed point: booted, height 670, height 485, height 547, height 670, height 185",
       "content that shrinks as the frame grows, rising at its fixed point: booted, height 670, height 485, height 547, height 927, height 437",
       "a host's own moves beside a contracting slope: booted, height 450, height 525, height 600, height 600, height 640",
-      "the root's height tweened past the boot's own transition: booted, height 300",
-      "the body animated as the frame observes it: booted, height 300",
       "a host moving the frame back to near where it stood, the content less: booted, height 391, height 512, height 632, height 432",
       "a mutation moving no layout as a host moves the frame: booted, height 391, height 512, height 632",
       "a tick after an observation the frame's resize did not read: booted, height 391, height 512, height 632",
@@ -10983,330 +11514,32 @@ describe("the frame's boot, run", () => {
       "a host moving the frame to a viewport seen since the post: booted, height 391, height 512, height 632, height 1232",
       "a step above the last post at a resolution of 0.8: booted, height 200, height 202",
       "content falling as fast as the viewport: booted, height 200, height 100, height 60, height 20, height 19, height 11",
-      'the body pulsing for ever beside its height outranked: booted, failed {"cause":"unpinned","element":"body","property":"height"}',
-      'the body\'s height outranked above its content: booted, failed {"cause":"unpinned","element":"body","property":"height"}',
-      'the root\'s height outranked with no observation: booted, height 300, failed {"cause":"unpinned","element":"root","property":"height"}',
-      'a PCI\'s script outranking a pin: booted, height 300, failed {"cause":"unpinned","element":"body","property":"position"}',
       "content toggled at each look: booted, height 300, height 320",
       "a host moving the frame back and forth: booted, height 300",
+      "the boot's elements restyled and the body replaced: booted, height 300, height 340",
+      "the document opened anew after the first post: booted, height 300, height 400",
+      "content toggled at more looks than the frame waits: booted, height 391, height 512, height 632, height 692",
+      "content toggled over a frame too short for it at fewer looks than the frame waits: booted, height 16, height 335",
+      "content toggled below a frame too tall for it at fewer looks than the frame waits: booted, height 500, height 301",
+      "content held where it kept changing, grown past it, held again and rested below it: booted, height 300, height 320, height 340, height 320",
+      "content held where it kept changing, rested at its most: booted, height 300, height 320",
+      "content held where it kept changing past its post: booted, height 391, height 512, height 632, height 792",
+      "content still changing at the echoes of the most it reached: booted, height 300, height 320, height 330, height 300",
+      "content whose most grew twice as fast as the viewport: booted, height 300, height 320, height 319, height 320",
+      "content resting below the most it reached: booted, height 300, height 320, height 300, height 280",
+      "content changing at its second echo, at most that echo's post: booted, height 300, height 320, height 300",
+      "content changing at its second echo, past that echo's post: booted, height 300, height 300, height 320",
+      "content grown as the frame looks at its chain's second post: booted, height 391, height 512, height 511, height 800, height 872, height 896",
+      "content that answers every height the frame takes: booted, height 300, height 350, height 349, height 450, height 500, height 499, height 600, height 650, height 649, height 750, height 800, height 850, height 849, height 950, height 1000, height 999, height 1100, height 1150, height 1149, height 1250",
+      "content appended while each of its first eight posts is on its way, a picture loaded as the frame waits: booted, height 375, height 525, height 524, height 525, height 524, height 525, height 524, height 525, height 524, height 1038, height 1295, height 1424, height 1552",
+      "content appended while each of its first eight posts is on its way, grown at rest as the frame waits: booted, height 375, height 525, height 524, height 525, height 524, height 525, height 524, height 525, height 524, height 1038, height 1335, height 1484, height 1632",
+      "content grown while its first echo's post is on its way, the element unmoved: booted, height 300, height 300, height 340, height 340",
+      "a picture laid out in a refit's echo: booted, height 391, height 512, height 1144, height 752, height 852, height 952",
+      "content appended while an estimate is on its way and while the refit's post down is: booted, height 375, height 488, height 600, height 625, height 623, height 722, height 771, height 820",
+      "content grown by mutations at an estimate's echo and its refit's: booted, height 391, height 512, height 632, height 802, height 972, height 1302, height 1301, height 1467, height 1550, height 1632",
+      "pictures laid out at a chain's first two echoes: booted, height 316, height 486, height 485, height 816",
+      "pictures laid out at a chain's first two echoes, each `load` after the layout's observation: booted, height 316, height 486, height 485, height 816",
     ]);
-  });
-
-  it("moves its own height to see whether its pin holds only where the content overflows the root or the body, so a life with none moves it never", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-    const script = scriptOf(page.html);
-    const counted = async (drive: (run: Run) => Promise<void>): Promise<number> => {
-      const run = ran(script, `#${nonce}`, true, "");
-
-      await drive(run);
-
-      return run.probes.count;
-    };
-
-    assert.deepStrictEqual(
-      {
-        overflowing: await counted(bodyOutranked),
-        tween: await counted(tweenPaused),
-        zero: await counted(zeroMinimum),
-      },
-      { overflowing: 2, tween: 0, zero: 0 },
-      "each observation reads the pins' computed values, and tries by its effect only a pin that reads otherwise than its text, `0px` for `auto` reading as the pin's, as Chrome reads `min-height` on the root and the body, so it moves nothing there; the height, whose resolved value is its used one, is read by moving it, which lays the document out once more, and only where an element's content overflows it, the only place an outranked height hides any: through a host's tween's posts and its pause, never; beside a body that overflows, at each of its two observations, the pin holding at the first and outranked at the second",
-    );
-  });
-
-  it("has another value for every pin it probes by effect: COLD's note on FP's overscroll-behavior-x", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-    const script = scriptOf(page.html);
-    const sheet = script.slice(
-      script.indexOf("@layer{html{"),
-      script.indexOf("}}", script.indexOf("@layer{html{")),
-    );
-    const pinned = new Set(
-      sheet
-        .replaceAll("{", ";")
-        .replaceAll("}", ";")
-        .split(";")
-        .filter((declaration) => declaration.includes(":"))
-        .map((declaration) => declaration.slice(0, declaration.indexOf(":")).trim())
-        .filter((property) => property !== "" && !["height", "margin"].includes(property)),
-    );
-    const table = script.slice(
-      script.indexOf("new Map(["),
-      script.indexOf("]);", script.indexOf("new Map([")),
-    );
-    const others = new Set(
-      table
-        .split('["')
-        .slice(1)
-        .map((entry) => entry.slice(0, entry.indexOf('"'))),
-    );
-
-    assert.deepStrictEqual(
-      [...pinned].filter((property) => !others.has(property)),
-      [],
-      "each pinned property but the height, which moves by the element's own height, and the margins, by 1px, has another value the boot sets for a moment (`others`); one without would be set to nothing, and its pin read as outranked wherever its computed value reads otherwise than the pin's text, failing every PCI on the page",
-    );
-  });
-
-  it("probes no pin while the body runs an animation, and probes them once it has ended: CLEAN i10r's fade", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-    const run = ran(scriptOf(page.html), `#${nonce}`, true, "");
-    const fade = stubPromise();
-
-    dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
-    run.overflows.add("body");
-    run.running.push(run.transitionOf("background-color", fade.settled, "running"));
-
-    for (const observer of run.observers) {
-      observer([{ borderBoxSize: [{ blockSize: 300, inlineSize: 600 }] }]);
-    }
-
-    ranOut(run);
-
-    const during = run.probes.count;
-
-    run.running.splice(0);
-    fade.settle();
-    await setImmediate();
-    ranOut(run);
-
-    assert.deepStrictEqual(
-      { after: run.probes.count > 0, during },
-      { after: true, during: 0 },
-      "a probe sets the body's height with `transition: none`, which cancels a transition of the body's own running then, a 2 s background fade jumping to its end (CLEAN i10r): an observation while the body animates posts its height and leaves the pins to a check once the animation has ended, and that check probes them",
-    );
-  });
-
-  it("checks the pins while the root or the body runs an animation, an infinite one too, whatever it animates, and waits only for a transition: RED i10r4's B8 and CLEAN i10r4's X7", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-    const failedBeside = async (made: (run: Run) => object): Promise<boolean> => {
-      const run = ran(scriptOf(page.html), `#${nonce}`, true, "");
-
-      dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
-      run.running.push(made(run));
-      run.overflows.add("body");
-      run.outranked.set("body:height", "200px");
-
-      for (const observer of run.observers) {
-        observer([{ borderBoxSize: [{ blockSize: 216, inlineSize: 600 }] }]);
-      }
-
-      ranOut(run);
-      await setImmediate();
-
-      return run.posted.some(({ kind }) => kind === "failed");
-    };
-
-    assert.deepStrictEqual(
-      {
-        background: await failedBeside((run) =>
-          run.animationOf(["backgroundColor"], stubPromise().settled, "running"),
-        ),
-        height: await failedBeside((run) =>
-          run.animationOf(["height"], stubPromise().settled, "running"),
-        ),
-        outline: await failedBeside((run) =>
-          run.animationOf(["outlineWidth"], stubPromise().settled, "paused"),
-        ),
-        transition: await failedBeside((run) =>
-          run.transitionOf("background-color", stubPromise().settled, "running"),
-        ),
-      },
-      { background: true, height: true, outline: true, transition: false },
-      "a body held at 200 px over its content by its own `!important` height, beside an infinite animation of its background, its height or its outline, running or paused, fails by name at once: an animation's values sit below every `!important` author declaration, the probe's layer among them, so none can move what the probe reads. Beside a transition, which outranks the probe and which the probe's `transition: none` would cancel, the check waits for its end. Waiting for every animation, the check never ran beside an infinite pulse, and the height went unnamed (RED i10r4's B8: Q16 and Q19 in Chrome, 216 px for 1200; CLEAN i10r4's X7 and X8)",
-    );
-  });
-
-  it("cancels a transition its own probe starts, where a page's `!important` transition outranks the probe's `transition: none`: RED i10r4's Z3", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-    const run = ran(scriptOf(page.html), `#${nonce}`, true, "");
-
-    await rootTweened(run);
-
-    assert.deepStrictEqual(
-      { failed: run.posted.some(({ kind }) => kind === "failed"), running: [...run.tweening] },
-      { failed: false, running: [] },
-      "the root's own `transition: all 1s !important` outranks the probe's `transition: none`, so the probe's move of its height starts a transition: the boot cancels it and makes no read, so no tween of its own is left running on the page's root and no verdict comes from one. Left running, the root's height ran a second's tween to the probed height and back at each probe (RED i10r's Q15)",
-    );
-  });
-
-  it("checks the pins a mutation calls for only once the transitions running then have ended: CLEAN i10r4's deferral on the mutation path", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-    const run = ran(scriptOf(page.html), `#${nonce}`, true, "");
-    const fade = stubPromise();
-
-    dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
-    run.running.push(run.transitionOf("background-color", fade.settled, "running"));
-    run.overflows.add("body");
-    run.outranked.set("body:height", "200px");
-
-    for (const mutated of run.mutations) {
-      mutated();
-    }
-
-    ranOut(run);
-    await setImmediate();
-
-    const during = {
-      failed: run.posted.some(({ kind }) => kind === "failed"),
-      probes: run.probes.count,
-    };
-
-    run.running.splice(0);
-    fade.settle();
-    await setImmediate();
-
-    assert.deepStrictEqual(
-      { after: run.posted.some(({ kind }) => kind === "failed"), during },
-      { after: true, during: { failed: false, probes: 0 } },
-      "a mutation of the document calls for a check of the pins (`checkedSoon`), and the body runs a transition then: the check waits for the transition's end, an event, probing nothing meanwhile, and then names the body's outranked height. Checked at once, the probe's `transition: none` cut the page's own transition short",
-    );
-  });
-
-  it("takes its height pin to hold only where the element reads the probed height, to a layout unit: RED i10r's X1 and X2", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-    const script = scriptOf(page.html);
-    const failedWhere = async (
-      read: (probed: number) => number,
-      height: string,
-    ): Promise<boolean> => {
-      const run = ran(script, `#${nonce}`, true, "");
-
-      run.computed.set("body:height", height);
-
-      dispatch(run.on, "message", fromIsland(run, loadOf([routeOf("a")], "a")));
-      run.overflows.add("body");
-      run.reads.set("body:height", read);
-
-      for (const observer of run.observers) {
-        observer([{ borderBoxSize: [{ blockSize: 300, inlineSize: 600 }] }]);
-      }
-
-      await setImmediate();
-
-      return run.posted.some(({ kind }) => kind === "failed");
-    };
-
-    assert.deepStrictEqual(
-      {
-        partway: await failedWhere((probed) => probed - 70, ""),
-        serialized: await failedWhere(
-          (probed) => Math.trunc((Math.floor(probed * 64) / 64) * 1000) / 1000,
-          "411.078px",
-        ),
-        snapped: await failedWhere((probed) => probed - 1 / 128, ""),
-        stopped: await failedWhere((probed) => Math.min(probed, 60), ""),
-      },
-      { partway: true, serialized: false, snapped: false, stopped: true },
-      "the boot moves the body's height 100 px and reads it back: read 30 px moved, held there by what outranks the pin, it fails by name; read 1/128 px short, as a layout's grid takes it, the pin holds. A verdict of any move held the first, and one of the whole move failed the second. A height of 411.078125 px reads `411.078px`, as Chrome serializes a computed length to three decimals: moved to that reading plus 100, it lays out at 511.0625 and reads `511.062px`, 0.016 px off, past a layout unit, and the pin read as outranked (TR1 in Chrome 158); moved to a whole number of pixels, 511, it reads exactly that. Stopped 40 px short of the move, as a maximum that outranks the pin stops it, it fails by name: a tolerance of a few dozen pixels held it, and so did a move of a pixel, which such a maximum lets through (RED i10r4's Z1 and Z5)",
-    );
-  });
-
-  it("keeps the page's pins first among the document's style sheets, before one a PCI puts ahead of them and back in where a PCI removed them", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-    const settled = (change: (run: Run) => void) => {
-      const run = ran(scriptOf(page.html), `#${nonce}`, true, "");
-
-      change(run);
-
-      for (const mutated of run.mutations) {
-        mutated();
-      }
-
-      return { first: run.sheets[0]?.ownerNode === run.pins, sheets: run.sheets.length };
-    };
-
-    assert.deepStrictEqual(
-      {
-        emptied: settled((run) => {
-          run.sheets.splice(0);
-        }),
-        linked: settled((run) => {
-          const link = run.owner();
-
-          run.sheets.unshift({ ownerNode: link, place: "in the head" });
-          run.pending.add(link);
-        }),
-        prepended: settled((run) => {
-          run.sheets.unshift({ ownerNode: run.owner(), place: "in the head" });
-        }),
-        removed: settled((run) => {
-          run.sheets.push({ ownerNode: run.owner(), place: "in the head" });
-          run.sheets.shift();
-        }),
-        rooted: settled((run) => {
-          run.sheets.unshift({ ownerNode: run.owner(), place: "before the head" });
-        }),
-      },
-      {
-        emptied: { first: true, sheets: 1 },
-        linked: { first: true, sheets: 2 },
-        prepended: { first: true, sheets: 2 },
-        removed: { first: true, sheets: 2 },
-        rooted: { first: true, sheets: 2 },
-      },
-      "a style sheet put before the pins, first in the head or in the root ahead of the head, or a stylesheet link whose sheet has not loaded, and so is not yet among the document's sheets, whose layer would come first, and a removal of the pins, with another sheet left and with none, are each undone at the mutation: the pins are put back before the document's first style or link, wherever it stands, or first in the head",
-    );
-  });
-
-  it("lets a PCI whose own observer keeps its sheet first win after one move, and one that puts a new sheet first at each move win after one move a task, so the frame stays live", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-    const run = ran(scriptOf(page.html), `#${nonce}`, true, "");
-    const sheet: RunSheet = { ownerNode: run.owner(), place: "in the head" };
-
-    run.sheets.unshift(sheet);
-
-    const moves = fought(run, sheet, 100, false);
-    const anew = ran(scriptOf(page.html), `#${nonce}`, true, "");
-    const across = ran(scriptOf(page.html), `#${nonce}`, true, "");
-    const kept: RunSheet = { ownerNode: across.owner(), place: "in the head" };
-    const timed = ran(scriptOf(page.html), `#${nonce}`, true, "");
-
-    across.sheets.unshift(kept);
-    prepended(timed);
-    prepended(timed);
-
-    assert.deepStrictEqual(
-      {
-        across: foughtAcross(across, kept, 3),
-        anew: foughtAnew(anew, 3),
-        answered: answered(timed, 100),
-        first: run.sheets[0] === sheet,
-        moves,
-      },
-      { across: [1, 0, 0], anew: [1, 1, 1], answered: 1, first: true, moves: 1 },
-      "RED i5's pins-fight: the boot puts the pins ahead of the PCI's sheet once, the PCI's observer puts its sheet back first, and the boot leaves it there; without the once, the two trade places at every mutation, a microtask loop that freezes the frame. The same fight across three tasks, the document changed in each, moves the pins once in all: the sheet has been passed, so the task's bound alone, which would move them once every task, forever, is not what holds it. RED's pins-fight-new, a new sheet put first at each move, costs the boot one move a task, three tasks three moves, and the page renders between; without the task's bound, a hundred moves in one task at the test's cap. Answered in its timers too, the fight costs one move more, the look that ends the task, which is not looked at again; a look that looked again would trade moves with the PCI timer after timer, a hundred at the test's cap",
-    );
-  });
-
-  it("puts the pins back first where a PCI puts a second sheet first later in the task they moved in, in a later microtask, after an await or in a 0 ms timer of its own", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-
-    assert.deepStrictEqual(
-      {
-        microtask: secondLater(ran(scriptOf(page.html), `#${nonce}`, true, ""), false),
-        timer: secondLater(ran(scriptOf(page.html), `#${nonce}`, true, ""), true),
-      },
-      { microtask: true, timer: true },
-      "COLD i5: a CSS-in-JS PCI writes a sheet first, the pins move ahead of it, and it writes a second first in the same task, in a later microtask or after an await, or in a 0 ms timer set in that task, which runs before the boot's; the pins cannot move again in that task, and the timer that ends its bound looks once more, so the pins end first in each. Without that look, they stayed second, the root's overflow hidden",
-    );
-  });
-
-  it("leaves first, as frame-page.ts names, a sheet a PCI puts first after the last look's move and before the timer that ends it", async () => {
-    const page = await Effect.runPromise(framePage.pipe(Effect.provide(Digest.layerWebCrypto)));
-    const run = ran(scriptOf(page.html), `#${nonce}`, true, "");
-
-    prepended(run);
-    prepended(run);
-    run.timers.set(Number.MAX_SAFE_INTEGER, () => {
-      prepended(run);
-    });
-    ranOut(run);
-
-    assert.isFalse(
-      run.sheets[0]?.ownerNode === run.pins,
-      "COLD i5's residue: a sheet, the pins moved ahead of it; a second after an await, in the same task, which the timer ending the task's bound looks at and moves the pins ahead of; and a third in a 0 ms timer the PCI set after another await, queued after that look and before the timer that ends the look's own bound, which looks no more: the third keeps its place, the pins second. A look that looked again would trade moves with a fight timer after timer, and no bound on it but a tuned count is known",
-    );
   });
 
   it("records a read the syntax scan cannot see: through `this`, a value, an event's window, a computed member", async () => {
@@ -11326,7 +11559,7 @@ describe("the frame's boot, run", () => {
       '  addEventListener("message", (event) => { void [event.srcElement.screenLeft, event.composedPath()[0].screenTop]; });',
       "})();",
     ].join("\n");
-    const run = ran(`${scriptOf(page.html)}\n${planted}`, `#${nonce}`, true, "");
+    const run = ran(`${scriptOf(page.html)}\n${planted}`, `#${nonce}`);
 
     await wholeLife(run);
 

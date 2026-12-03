@@ -37,13 +37,16 @@ type NodeOf<T extends AnyNode["type"]> = Extract<AnyNode, { type: T }>;
 
 /**
  * The rule's options, decoded once where the rule is created, each file by its path relative to
- * qti-pie's root: the files whose HTML markup pins its root's and its body's geometry in a `style`
- * element of its own (`markupPins`), the frame page's; and the files that pass the author's QTI
- * class through to the markup (`passthrough`).
+ * qti-pie's root: the files that set a declaration on an element through the CSSOM, by the
+ * element's `.style.setProperty`, the PCI frame's boot (`cssomWrites`); the files whose stand-in
+ * elements take those declarations on an object literal's `style`, the boot's test
+ * (`styleStandIns`); and the files that pass the author's QTI class through to the markup
+ * (`passthrough`).
  */
 const Options = Schema.Struct({
-  markupPins: Schema.Array(Schema.String),
+  cssomWrites: Schema.Array(Schema.String),
   passthrough: Schema.Array(Schema.String),
+  styleStandIns: Schema.Array(Schema.String),
 });
 
 /**
@@ -62,14 +65,16 @@ const classMessage = [
 /**
  * The diagnostic for a style plate writes.
  */
-const styleMessage =
-  "plate's UI writes no style: a part's look lives in plate/src/styles/*.css, keyed on data-slot and data-* states.";
+const styleMessage = [
+  "plate's UI writes no style: a part's look lives in plate/src/styles/*.css, keyed on data-slot and data-* states.",
+  "A declaration the PCI frame needs is set by .style.setProperty at a site the rule's cssomWrites option lists, and a stand-in element's style is taken at a site its styleStandIns option lists.",
+].join(" ");
 
 /**
  * The diagnostic for a style in markup plate's UI writes as a string.
  */
 const markupStyleMessage =
-  "plate's UI writes no style in its markup: no style attribute anywhere, and one style element, the frame page's pins of its root and body, at the sites the rule's markupPins option lists.";
+  "plate's UI writes no style in its markup: no style attribute and no style element.";
 
 /**
  * A `style` element in markup written as a string.
@@ -159,6 +164,25 @@ const memberNameOf = (member: NodeOf<"MemberExpression">): string | undefined =>
   !member.computed && member.property.type === "Identifier" ? member.property.name : undefined;
 
 /**
+ * Tell whether a `.style` read is the object of a `.setProperty` call,
+ * `element.style.setProperty(…)`.
+ *
+ * @param style The member expression that reads `.style`.
+ * @returns Whether it is.
+ */
+const isSetPropertyCall = (style: NodeOf<"MemberExpression">): boolean => {
+  const { parent } = style;
+
+  return (
+    parent.type === "MemberExpression" &&
+    parent.object === style &&
+    memberNameOf(parent) === "setProperty" &&
+    parent.parent.type === "CallExpression" &&
+    parent.parent.callee === parent
+  );
+};
+
+/**
  * Tell whether a module specifier names a stylesheet.
  *
  * @param source A string literal or anything else a module's source is written as.
@@ -172,16 +196,16 @@ const isStylesheet = (source: AnyNode | null): boolean =>
  * (a JSX `className`, `class` or `*ClassName`, an object literal's key of those names, which a
  * spread writes as an attribute, a `.className` assignment or `.classList`), no style (a JSX
  * `style`, an object literal's `style`, a `.style` read or write, a `style` attribute or element in
- * markup a string or a template writes, but one `style` element in the whole of a `markupPins`
- * site's file, however its markup is split among strings) and no stylesheet import. Its
- * look is the separate imports `plate/src/styles/base.css` and `theme.css`, which a host chooses,
- * so a part names itself by `data-slot` and its state by `data-*`, and a new look replaces the
- * stylesheet alone. The one class plate writes is the author's QTI class, passed through at the
- * sites the `passthrough` option lists; a stylesheet has no such site, and a style one: the frame
- * page's own `style` element, which pins its root's and its body's geometry (`pins` in
- * `packages/plate/src/ui/portable-custom/frame-page.ts`), at the sites the `markupPins` option
- * lists, one per string. A `style` attribute in markup fails everywhere, and a second element
- * there too.
+ * markup a string or a template writes) and no stylesheet import. Its look is the separate imports
+ * `plate/src/styles/base.css` and `theme.css`, which a host chooses, so a part names itself by
+ * `data-slot` and its state by `data-*`, and a new look replaces the stylesheet alone. The one
+ * class plate writes is the author's QTI class, passed through at the sites the `passthrough`
+ * option lists; a stylesheet has no such site, and a style one: a declaration the PCI frame needs
+ * on an element, which its boot sets by the element's `.style.setProperty` call (`wrapper` in
+ * `packages/plate/src/ui/portable-custom/frame-boot.ts`), at the sites the `cssomWrites` option
+ * lists, and the object literal's `style` of a stand-in element that takes it in its test, at the
+ * sites the `styleStandIns` option lists. Any other `.style` there fails, an object literal's
+ * `style` at a `cssomWrites` site too, and a style in markup fails everywhere.
  */
 const classesLiveInStyles = {
   /**
@@ -198,7 +222,7 @@ const classesLiveInStyles = {
          */
         Program(node) {
           context.report({
-            message: `${context.id} takes one object option, { markupPins: string[], passthrough: string[] }, the files whose markup pins its root's and body's style, and the files that pass the author's class through.`,
+            message: `${context.id} takes one object option, { cssomWrites: string[], passthrough: string[], styleStandIns: string[] }, the files that set a declaration by an element's .style.setProperty, the files that pass the author's class through, and the files whose stand-in elements take a declaration on an object literal's style.`,
             node,
           });
         },
@@ -208,23 +232,16 @@ const classesLiveInStyles = {
     const listed = (paths: readonly string[]): boolean =>
       paths.some((path) => context.filename === path || context.filename.endsWith(`/${path}`));
     const passes = listed(options.value.passthrough);
-    const allowed = listed(options.value.markupPins) ? 1 : 0;
-    /**
-     * The `style` elements the file's markup has written so far, in every string and template
-     * before this one: the file holds at most `allowed`, however its markup is split.
-     */
-    const written = { elements: 0 };
+    const writes = listed(options.value.cssomWrites);
+    const standIns = listed(options.value.styleStandIns);
 
     /**
-     * @param node A string or a template, whose markup may carry a style: refused but for one
-     *   `style` element in the whole of a `markupPins` site's file.
+     * @param node A string or a template, whose markup may carry a style: refused.
      */
     const reportMarkup = (node: AnyNode): void => {
       const styles = markupStylesOf(node);
 
-      written.elements += styles.elements;
-
-      if (styles.attributes > 0 || (styles.elements > 0 && written.elements > allowed)) {
+      if (styles.attributes > 0 || styles.elements > 0) {
         context.report({ message: markupStyleMessage, node });
       }
     };
@@ -320,7 +337,9 @@ const classesLiveInStyles = {
         const name = memberNameOf(node);
 
         if (name === "style") {
-          reportStyle(node);
+          if (!(writes && isSetPropertyCall(node))) {
+            reportStyle(node);
+          }
         } else if (name === "classList") {
           reportClass(node);
         }
@@ -337,7 +356,9 @@ const classesLiveInStyles = {
         const key = keyOf(node);
 
         if (key === "style") {
-          reportStyle(node);
+          if (!standIns) {
+            reportStyle(node);
+          }
         } else if (key !== undefined && isClassName(key)) {
           reportClass(node);
         }
@@ -353,7 +374,7 @@ const classesLiveInStyles = {
   meta: {
     docs: {
       description:
-        "Disallow classes, styles and stylesheet imports in plate's UI but the author's class at its passthrough sites and the frame page's own style element, its pins, at its markupPins sites, so plate's look is its separate stylesheets.",
+        "Disallow classes, styles and stylesheet imports in plate's UI but the author's class at its passthrough sites, the PCI frame's declarations an element's .style.setProperty call sets at its cssomWrites sites, and a stand-in element's style at its styleStandIns sites, so plate's look is its separate stylesheets.",
     },
     schema: [{ type: "object" }],
     type: "problem",

@@ -274,18 +274,39 @@ const failedRead =
 /**
  * The uses of a CSS feature past the floor that a frame applies, each reviewed:
  *
- * - `overscroll-behavior-x`, the frame boot's pin of the root's sideways overscroll (`pinSheet` in
- *   `#plate/ui/portable-custom/frame-boot.ts`), which every browser of the floor has in part: it
- *   holds no scroll container without scrollable overflow (Chrome in full from 144, Firefox from
- *   150, Safari in no release yet), so a frame that cannot scroll sideways chains a swipe on as it
- *   did before the pin, as the stylesheets' `overscroll-behavior` findings do;
+ * - `anchor-name`, the frame boot's declaration of the root's anchor name (`wrapper` in
+ *   `#plate/ui/portable-custom/frame-boot.ts`), which Chrome has from 125, Firefox from 147 and
+ *   Safari from 26: a browser of the floor without it names no anchor by a page's rule either, so
+ *   it has nothing there for the declaration to hold;
+ * - `interactivity`, the frame boot's declaration of the wrapper's interactivity (`wrapper` in
+ *   `#plate/ui/portable-custom/frame-boot.ts`), which Chrome has from 135 and Firefox and Safari in
+ *   no release yet: a browser without it reads a page's `interactivity: inert` no more than the
+ *   boot's `auto`, so it has nothing there for the declaration to hold;
+ * - `overscroll-behavior-x`, the frame boot's declaration of the root's sideways overscroll
+ *   (`wrapper` in `#plate/ui/portable-custom/frame-boot.ts`), which every browser of the floor has
+ *   in part: it holds no scroll container without scrollable overflow (Chrome in full from 144,
+ *   Firefox from 150, Safari in no release yet), so a frame that cannot scroll sideways chains a
+ *   swipe on as it did before the declaration, as the stylesheets' `overscroll-behavior` findings
+ *   do;
+ * - `position-area`, the frame boot's declaration of the body's position area (`wrapper` in
+ *   `#plate/ui/portable-custom/frame-boot.ts`), which Chrome has from 129, Firefox from 147 and
+ *   Safari from 26: a browser of the floor without it places no box by a page's area either, so it
+ *   has nothing there for the declaration to hold;
+ * - `position-visibility`, the frame boot's declaration of the body's position visibility (`wrapper`
+ *   in `#plate/ui/portable-custom/frame-boot.ts`), which Chrome has from 125, Firefox from 147 and
+ *   Safari from 26.2: a browser of the floor without it hides no box by a page's `no-overflow`
+ *   either, so it has nothing there for the declaration to hold;
  * - `user-select`, which the floor's Safari reads only as `-webkit-user-select`. A module writes
  *   both, as the stylesheets do (`#plate/test/browser-floor.test.ts`'s guarded findings), and
  *   Chrome, which reads the prefixed one as the other's name, serializes the two as one, so the
  *   guard is not there to read.
  */
 export const reviewedAppliedStyles: readonly string[] = [
+  "open property anchor-name",
+  "open property interactivity",
   "open property overscroll-behavior-x",
+  "open property position-area",
+  "open property position-visibility",
   "open property user-select",
 ];
 

@@ -282,8 +282,7 @@ const isFrameFailure = (node: Fields): boolean => {
 
   switch (node["cause"]) {
     case "anonymous-define":
-    case "masked":
-    case "pins": {
+    case "masked": {
       return true;
     }
     case "dependency": {
@@ -303,11 +302,6 @@ const isFrameFailure = (node: Fields): boolean => {
     }
     case "undefined-entry": {
       return isString(node["module"]);
-    }
-    case "unpinned": {
-      return (
-        (node["element"] === "body" || node["element"] === "root") && isString(node["property"])
-      );
     }
     default: {
       return false;

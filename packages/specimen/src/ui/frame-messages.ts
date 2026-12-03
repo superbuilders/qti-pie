@@ -7,7 +7,8 @@
  * after, so a wait for its message alone hangs where a failure belongs (CLEAN's `Promise.try` kill
  * on frame-parent, stopped at 31 minutes, 2026-11-28). The error is the event that bounds the wait,
  * never a clock. The lint holds frame-parent's and the hydrated PCI's suites to this module
- * (oxlint.config.ts, `no-restricted-properties` on `waitForFunction` and `waitForEvent`).
+ * (oxlint.config.ts, `no-restricted-properties` on `waitForFunction` and `waitForEvent`), and bans
+ * them a clock's wait (`waitForTimeout`).
  *
  * @module
  */

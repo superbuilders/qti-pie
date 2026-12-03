@@ -283,10 +283,13 @@ const specimenChromeProperties: ReadonlyArray<RestrictedProperty> = [
 }));
 
 /**
- * The properties frame-parent's and the hydrated PCI's suites never read beside Chrome's: a suite
- * there waits on a PCI's frame through `#specimen/ui/frame-messages.ts` alone, whose wait an error
- * the suite did not plant ends by name, so a silenced frame fails rather than hangs (CLEAN's
- * `Promise.try` kill on frame-parent, stopped at 31 minutes, 2026-11-28).
+ * The properties the frame suites, frame-parent's and the catalogue's shards with their support
+ * (`frame-laid.ts`, `frame-catalogue-shard.ts`), and the hydrated PCI's suites never read beside
+ * Chrome's: a suite there waits on a PCI's frame through `#specimen/ui/frame-messages.ts` alone,
+ * whose wait an error the suite did not plant ends by name, so a silenced frame fails rather than
+ * hangs (CLEAN's `Promise.try` kill on frame-parent, stopped at 31 minutes, 2026-11-28); and never
+ * on a clock (`waitForTimeout`), which a loaded machine outruns, so a wait for the frame's posts to
+ * stop counts the page's renderings instead.
  */
 const frameWaitProperties: ReadonlyArray<RestrictedProperty> = [
   ...specimenChromeProperties,
@@ -295,6 +298,11 @@ const frameWaitProperties: ReadonlyArray<RestrictedProperty> = [
     message:
       "A suite waits on a PCI's frame through #specimen/ui/frame-messages.ts alone, whose wait an error the suite did not plant ends by name, so a silenced frame fails rather than hangs.",
   })),
+  {
+    message:
+      "A suite waits on a PCI's frame for what must come, a post, a failure, an error or a count of the page's renderings, never on a clock, which a loaded machine outruns.",
+    property: "waitForTimeout",
+  },
 ];
 
 /**
@@ -436,6 +444,12 @@ const restrictions: ReadonlyArray<Restriction> = [
   {
     ...importsOn(
       [
+        "packages/specimen/src/ui/frame-catalogue-1.test.ts",
+        "packages/specimen/src/ui/frame-catalogue-2.test.ts",
+        "packages/specimen/src/ui/frame-catalogue-3.test.ts",
+        "packages/specimen/src/ui/frame-catalogue-4.test.ts",
+        "packages/specimen/src/ui/frame-catalogue-shard.ts",
+        "packages/specimen/src/ui/frame-laid.ts",
         "packages/specimen/src/ui/frame-parent.test.ts",
         "packages/specimen/src/ui/portable-custom.test.ts",
       ],
@@ -655,13 +669,15 @@ export default defineConfig(
          * src/alpha/styles/, which a host imports. The author's class passes through the shell into
          * the interaction's context (item.tsx), the island's context copies it (index.tsx), the
          * roots carry it (labels.ts), and two UI SDK parts write it only where the author did
-         * (position-object.tsx, select-point.tsx); the PCI frame's page is markup of its own.
+         * (position-object.tsx, select-point.tsx); the PCI frame's boot sets the declarations the
+         * frame needs on its elements through the CSSOM (frame-boot.ts), which its test's stand-in
+         * elements take (frame-boot.test.ts).
          */
         rules: active({
           "workspace/classes-live-in-styles": [
             "error",
             {
-              markupPins: ["packages/plate/src/ui/portable-custom/frame-page.ts"],
+              cssomWrites: ["packages/plate/src/ui/portable-custom/frame-boot.ts"],
               passthrough: [
                 "packages/plate/src/ui/item/interactions/index.tsx",
                 "packages/plate/src/ui/item/interactions/labels.ts",
@@ -670,6 +686,7 @@ export default defineConfig(
                 "packages/plate/src/ui/position-object/position-object.tsx",
                 "packages/plate/src/ui/select-point/select-point.tsx",
               ],
+              styleStandIns: ["packages/plate/src/ui/portable-custom/frame-boot.test.ts"],
             },
           ],
         }),

@@ -669,10 +669,15 @@ export const listening = (): void => {
       const element = window.harnessPressMeant?.element ?? null;
       const parts = window.harnessPressMeant?.beside ?? null;
       const dom = document.querySelector("[data-pci-dom]");
+      /**
+       * The div plate's frame wraps the PCI's `dom` in, which takes a press beside the content.
+       */
+      const wrapper = dom?.parentElement;
       const beside =
         parts !== null &&
         (event.target === document.documentElement ||
           event.target === document.body ||
+          event.target === wrapper ||
           (dom !== null && path.includes(dom))) &&
         !path.some((node) => node instanceof Element && node.matches(parts));
 
@@ -906,6 +911,11 @@ const meantAt = (aimed: { readonly slot: Slot; readonly target: Target }): Found
   if ("at" in target) {
     const { at } = target;
     const hit = document.elementFromPoint(at.x, at.y);
+    const dom = document.querySelector("[data-pci-dom]");
+    /**
+     * The div plate's frame wraps the PCI's `dom` in, which takes a press beside the content.
+     */
+    const wrapper = dom?.parentElement;
 
     keep({ beside: target.meant.parts, element: null });
 
@@ -918,8 +928,8 @@ const meantAt = (aimed: { readonly slot: Slot; readonly target: Target }): Found
       found:
         hit === document.documentElement ||
         hit === document.body ||
-        (document.querySelector("[data-pci-dom]")?.contains(hit) === true &&
-          hit.closest(target.meant.parts) === null)
+        hit === wrapper ||
+        (dom?.contains(hit) === true && hit.closest(target.meant.parts) === null)
           ? ""
           : `its ${hit.localName}`,
     };
