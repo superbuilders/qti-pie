@@ -323,14 +323,32 @@ const charactersOf = (text: string): string =>
     .replaceAll(SPACES, " ");
 
 /**
- * A text's signs for finding a refused character in it: compatibility-normalized, every hyphen,
- * dash and minus sign one hyphen, so a refusal that names the minus read hears in a hyphen is
- * found in the text that holds the hyphen.
+ * A text's signs for finding a refused character in it: every hyphen (U+002D, U+2010 to U+2015)
+ * and the minus sign (U+2212) one hyphen, so a refusal that names the minus read hears in a hyphen
+ * is found in the text that holds the hyphen.
  *
  * @param text The text.
  * @returns Its signs.
  */
-const signsOf = (text: string): string => text.normalize("NFKC").replaceAll(MINUS_OR_DASH, "-");
+const signsOf = (text: string): string => text.replaceAll(MINUS_OR_DASH, "-");
+
+/**
+ * Tell whether a refusal is principled: one of the case's texts, as written or in its compatibility
+ * form (NFKC), holds the character it names as named (never normalized itself, so a compatibility
+ * character such as ① is found only where it is written), with every hyphen, dash and minus sign as
+ * one. A refusal that names no character (read refuses a script that fails its own form) is held by
+ * every text.
+ *
+ * @param character The character the refusal names.
+ * @param texts The case's texts.
+ * @returns Whether a text holds it.
+ */
+export const isSourced = (character: string, texts: readonly string[]): boolean =>
+  texts.some(
+    (one) =>
+      signsOf(one).includes(signsOf(character)) ||
+      signsOf(one.normalize("NFKC")).includes(signsOf(character)),
+  );
 
 /**
  * Tell whether a script holds a span: by words, or by characters for a `raw:` span.
@@ -377,9 +395,9 @@ export const formMissesOf = (script: string): readonly string[] => [
 /**
  * A case's reading by today's read: its lock, an HMAC of the case's id and its joined script (or
  * its refusal) keyed by the secret, and what it gets wrong: `refused U+…` when read refuses one of
- * its texts by a character the text holds (a principled refusal), with `unsourced` too when the
- * text holds no such character (so it ranks as wrong), none when it is right; with the script or
- * the refusal, for a failure's message.
+ * its texts by a character a text holds ({@link isSourced}: a principled refusal), with `unsourced`
+ * too when no text holds it (so it ranks as wrong), none when it is right; with the script or the
+ * refusal, for a failure's message.
  *
  * @param c The case.
  * @param secret The lock's key: the freeze's secret, which only the cache holds.
@@ -395,9 +413,7 @@ export const readingOf = (
     if (!said.ok) {
       const point = said.character.codePointAt(0) ?? 0;
       const refused = `refused U+${point.toString(16).toUpperCase().padStart(4, "0")}`;
-      const sourced =
-        said.character === "" ||
-        c.texts.some((one) => signsOf(one).includes(signsOf(said.character)));
+      const sourced = isSourced(said.character, c.texts);
       return {
         lock: keyedDigest(secret, [c.id, refused]).toString("hex").slice(0, 16),
         misses: sourced ? [refused] : [refused, "unsourced"],
@@ -603,21 +619,33 @@ const written = (
   });
 
 /**
- * The cases a file holds, each given as the bench gives it.
+ * The cases a file holds, each given as the bench gives it, one a line with no blank line, so a
+ * case's place in the file is its physical line.
  *
  * @param input The file, one JSON line each.
- * @returns The cases.
+ * @returns The cases; it fails on a blank line.
  */
 const givenIn = (input: string) =>
-  Effect.map(bytesOf(input), (bytes) =>
-    linesOf(bytes, Schema.decodeUnknownSync(Schema.fromJsonString(Given))),
-  );
+  Effect.gen(function* () {
+    const lines = new TextDecoder().decode(yield* bytesOf(input)).split("\n");
+    const body = lines.at(-1) === "" ? lines.slice(0, -1) : lines;
+    const blank = body.flatMap((line, at) =>
+      line.trim() === "" ? [`line ${at + 1} is blank`] : [],
+    );
+    if (blank.length > 0) {
+      return yield* Effect.fail(
+        new Error(`refused: ${blank.join("; ")}: a case is one line, and no line is blank`),
+      );
+    }
+    const decode = Schema.decodeUnknownSync(Schema.fromJsonString(Given));
+    return body.map((line) => decode(line));
+  });
 
 /**
  * Each case whose id, group or class is none the bench names.
  *
  * @param given The cases.
- * @returns One line each, by place in the input, never its words.
+ * @returns One line each, by its physical line in the input, never its words.
  */
 const unnamedOf = (given: readonly (typeof Given.Type)[]): readonly string[] =>
   given.flatMap((c, at) =>

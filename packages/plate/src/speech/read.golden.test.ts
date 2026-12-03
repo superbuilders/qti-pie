@@ -26,6 +26,7 @@ import { Duration, Effect } from "effect";
 import { boxHolds } from "#plate/test/box.ts";
 import {
   formMissesOf,
+  isSourced,
   keyMissesOf,
   keysDigestOf,
   pinnedCases,
@@ -156,6 +157,122 @@ describe("the order of a case's readings", () => {
                     `${from} to ${to} is worse exactly when it ranks lower`,
                   );
                 }
+              }),
+          ),
+        ),
+      ),
+  );
+});
+
+/**
+ * The hyphen, the dashes and the minus sign, each by its code point: U+002D, U+2010 to U+2015,
+ * U+2212.
+ */
+const DASH_SIGNS: ReadonlySet<string> = new Set(
+  [0x2d, 0x2010, 0x2011, 0x2012, 0x2013, 0x2014, 0x2015, 0x2212].map((point) =>
+    String.fromCodePoint(point),
+  ),
+);
+
+/**
+ * A text's signs by a second rule, written apart from the module's: each grapheme in turn, a dash
+ * sign as the hyphen, any other as written.
+ *
+ * @param text The text.
+ * @returns Its signs.
+ */
+const dashesApart = (text: string): string =>
+  Array.from(new Intl.Segmenter("en", { granularity: "grapheme" }).segment(text), ({ segment }) =>
+    DASH_SIGNS.has(segment) ? "-" : segment,
+  ).join("");
+
+/**
+ * A text's compatibility signs by the second rule: each grapheme in turn, a dash sign as the
+ * hyphen, any other as its own compatibility form.
+ *
+ * @param text The text.
+ * @returns Its signs.
+ */
+const signsApart = (text: string): string =>
+  Array.from(new Intl.Segmenter("en", { granularity: "grapheme" }).segment(text), ({ segment }) =>
+    DASH_SIGNS.has(segment) ? "-" : segment.normalize("NFKC"),
+  ).join("");
+
+/**
+ * The characters a refusal of the sourcing box names: none, the hyphen, the minus sign, an en
+ * dash, the letters "fi" and their ligature, a letter, a subscript two and a circled one.
+ */
+const named = ["", "-", "−", "–", "fi", "ﬁ", "x", "₂", "①"] as const;
+
+/**
+ * The texts of the sourcing box: with a hyphen, a minus sign, an en dash; with the ligature and
+ * the letters; with none of them; empty; with a subscript two; with the digits one and two.
+ */
+const held = ["a-b", "a−b", "a–b", "ﬁne", "fine", "xyz", "abc", "", "H₂O", "1 or 2"] as const;
+
+/**
+ * How a text holds a refused character, each a situation the sourcing box must reach.
+ */
+const holdings = ["as written", "by compatibility", "by its dash", "not at all"] as const;
+
+/**
+ * A {@link holdings} member.
+ */
+type Holding = (typeof holdings)[number];
+
+/**
+ * The sourcing box: each refused character with each text.
+ */
+const sourcings = element(
+  ((all) => {
+    const [first, ...rest] = all;
+    if (first === undefined) {
+      throw new Error("the sourcing box is empty");
+    }
+    return [first, ...rest] as const;
+  })(named.flatMap((character) => held.map((text) => ({ character, text })))),
+);
+
+describe("a principled refusal", () => {
+  it.effect(
+    `names a character its text holds, up to compatibility and with every dash sign one: ${String(named.length * held.length)} cases`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(sourcings, named.length * held.length),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "each of no character, a hyphen, a minus sign, an en dash, the letters fi, their ligature, a letter, a subscript two and a circled one, in each of ten texts holding them as written, by compatibility, by a dash sign, or not at all",
+              caseHang: Duration.seconds(30),
+              coverage: requiredInSpace<Holding>(holdings),
+              generator: sourcings,
+              literal: (drawn) => JSON.stringify(drawn),
+              oracle: {
+                kind: "second-implementation",
+                name: "the named character as named, each grapheme a dash sign (U+002D, U+2010 to U+2015, U+2212) as the hyphen, found in the text as written or in each grapheme's NFKC form",
+              },
+              suite: "plate/speech/read-golden/sourced",
+            },
+            ({ character, text }, c) =>
+              Effect.sync(() => {
+                const holds =
+                  dashesApart(text).includes(dashesApart(character)) ||
+                  signsApart(text).includes(dashesApart(character));
+                c.note(
+                  (text.includes(character)
+                    ? "as written"
+                    : !holds
+                      ? "not at all"
+                      : text.normalize("NFKC").includes(character)
+                        ? "by compatibility"
+                        : "by its dash") satisfies Holding,
+                );
+                assert.strictEqual(
+                  isSourced(character, [text]),
+                  holds,
+                  `${JSON.stringify(character)} in ${JSON.stringify(text)}`,
+                );
               }),
           ),
         ),
