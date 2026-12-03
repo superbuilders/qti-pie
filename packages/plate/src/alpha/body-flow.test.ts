@@ -41,6 +41,7 @@ import {
   catalogsNamedIn,
   deliveredBodyFlow,
   documentPieces,
+  flowInline,
   flowSaysStem,
   interactionSlot,
   markupPieces,
@@ -472,6 +473,11 @@ const CROWDED_CASES = crowds.length * 2;
  * What a crowded body reaches.
  */
 const crowdedSituations = ["no flow"] as const;
+
+/**
+ * What a body read by flowInline reaches: a flow with an inline, or none.
+ */
+const inlineSituations = ["inline", "no inline"] as const;
 
 /**
  * The plain body a crowded one is built from: the said stem before its interactions.
@@ -1017,6 +1023,54 @@ describe("Alpha's body flow", () => {
                   deliveredOf(flow),
                   flow === undefined ? { kind: "none" } : { flow: writtenFlow(flow), kind: "flow" },
                 );
+              }),
+          ),
+        ),
+      ),
+  );
+
+  it.effect(
+    `gives, as flowInline, the span of the item it serves as inline: ${String(BODY_CASES + CROWDED_CASES)} bodies`,
+    (ctx) =>
+      Effect.andThen(
+        Effect.andThen(boxHolds(drawnBody, BODY_CASES), boxHolds(drawnCrowded, CROWDED_CASES)),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "every body of the parts suite (a child of the body, a holder, text entries) and every crowded body, read by bodyFlow and by flowInline",
+              caseHang: Duration.seconds(30),
+              coverage: requiredInSpace<(typeof inlineSituations)[number]>(inlineSituations),
+              generator: (source) => {
+                if (source.draw(element([true, false] as const))) {
+                  const body = drawnBody(source);
+                  return itemOf(body, placedOf(body));
+                }
+                return crowdedItemOf(drawnCrowded(source));
+              },
+              literal: Formatter.format,
+              oracle: {
+                kind: "specification",
+                name: "body-flow's own bodyFlow: the inline it serves",
+              },
+              suite: "plate/alpha/body-flow/inline-span",
+            },
+            (item, c) =>
+              Effect.sync(() => {
+                const inline = bodyFlow(item, base)?.inline;
+                const span = flowInline(item).inline;
+                c.note(inline === undefined ? "no inline" : "inline");
+
+                assert.strictEqual(span === undefined, inline === undefined);
+                if (span === undefined || inline === undefined) {
+                  return;
+                }
+                const first = item.slice(span.start, item.indexOf(">", span.start) + 1);
+                const last = item.slice(item.lastIndexOf("<", span.end - 1), span.end);
+
+                assert.isTrue(first.startsWith("<") && inline.startsWith(first), first);
+                assert.isTrue(last.endsWith(">") && inline.endsWith(last), last);
+                assert.isAtMost(inline.length, span.end - span.start);
               }),
           ),
         ),

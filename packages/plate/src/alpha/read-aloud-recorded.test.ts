@@ -3,13 +3,19 @@
  * from generated lists of parts, each case one assertion:
  *
  * - **Cards.** Every card element in every place it stands (a choice, an inline choice, a gap text, a
- *   match's second or first set, an associate interaction), its words as text, an `img`'s `alt` or
+ *   match's first or second set, an associate interaction), its words as text, an `img`'s `alt` or
  *   a `math`'s `alttext`, silenced on itself, inside it, on its interaction or not at all, and its
  *   recording absent, unnamed, or written `http:`, `https:`, relative, `javascript:` or `data:`.
  * - **Host.** A said part of every kind is unplayable exactly when the host's `played` leaves its
  *   kind out, a passage's for any item reaching it, and `played` is given each item's identifier,
  *   markup and the host's record. The suite's host is a synthetic fixture.
- * - **Labels.** A hotspot's and an associable hotspot's `hotspot-label` and an End Attempt's `title`.
+ * - **Said labels.** An element naming a catalog of its own in every place it stands (a body's
+ *   paragraph or span, a gap match's content, a prompt, an interaction itself), its words said each
+ *   way, marked on itself, inside it, around it or not at all, its recording absent or in each
+ *   form; a label inside a card, a label inside a label, an interaction inside a label, and an item
+ *   whose only words are a label's.
+ * - **Label attributes.** A hotspot's and an associable hotspot's `hotspot-label` and an End
+ *   Attempt's `title`.
  * - **Stem.** A stem said as text, a picture's `alt`, a formula's `alttext` or a prompt, silenced or
  *   not, naming `audio-stem` or not, its recording in each form, and AlphaTest's legacy resource.
  * - **Shown.** Feedback of every kind never demands a recording; a rubric block for the candidate
@@ -36,6 +42,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect, Formatter } from "effect";
 import type {
   CatalogInfoEntry,
+  SaidElement,
   PartKind,
   PlayedItem,
   PlayedParts,
@@ -47,6 +54,9 @@ import {
   readAloudRecorded,
   readAloudRefusals,
   readAloudWork,
+  saidCatalogsOf,
+  saidPartsIn,
+  saidPartsWork,
 } from "#plate/alpha/read-aloud-recorded.ts";
 
 /**
@@ -191,14 +201,30 @@ const allParts: ReadonlyArray<PartKind> = [
   "inline-choice",
   "gap-text",
   "associable-choice",
+  "associate-choice",
+  "body-label",
+  "gap-label",
+  "interaction-label",
   "passage-title",
   "passage-content",
 ];
 
 /**
- * The part kinds the suite's synthetic host plays: every kind but a gap text's.
+ * The part kinds the suite's synthetic host leaves unplayed: a gap text's, an associate
+ * interaction's choice's and an interaction's label's.
  */
-const playedParts: ReadonlySet<PartKind> = new Set(allParts.filter((kind) => kind !== "gap-text"));
+const unplayedParts: ReadonlySet<PartKind> = new Set<PartKind>([
+  "gap-text",
+  "associate-choice",
+  "interaction-label",
+]);
+
+/**
+ * The part kinds the suite's synthetic host plays: every kind but {@link unplayedParts}.
+ */
+const playedParts: ReadonlySet<PartKind> = new Set(
+  allParts.filter((kind) => !unplayedParts.has(kind)),
+);
 
 /**
  * The suite's synthetic host: it plays {@link playedParts} for every item.
@@ -245,8 +271,8 @@ const placeNames = [
 type PlaceName = (typeof placeNames)[number];
 
 /**
- * A place a card stands: its element, whether the player plays its own recording there, and the
- * interaction around it, given the card and the interaction's attributes.
+ * A place a card stands: its element, the kind of part it is there, and the interaction around
+ * it, given the card and the interaction's attributes.
  */
 interface Place {
   /**
@@ -254,9 +280,9 @@ interface Place {
    */
   readonly local: string;
   /**
-   * Whether the player plays the card's own recording there.
+   * The kind of part the card is there.
    */
-  readonly played: boolean;
+  readonly kind: PartKind;
   /**
    * The interaction holding the card.
    */
@@ -268,38 +294,38 @@ interface Place {
  */
 const places: Readonly<Record<PlaceName, Place>> = {
   "a choice": {
+    kind: "simple-choice",
     local: "qti-simple-choice",
-    played: true,
     wrap: (card, attributes) =>
       `<qti-choice-interaction response-identifier="R" max-choices="1"${attributes}>${card}</qti-choice-interaction>`,
   },
   "a gap text": {
+    kind: "gap-text",
     local: "qti-gap-text",
-    played: false,
     wrap: (card, attributes) =>
       `<qti-gap-match-interaction response-identifier="R" max-associations="1"${attributes}>${card}<p>A <qti-gap identifier="G"/> flies.</p></qti-gap-match-interaction>`,
   },
   "a match's first set": {
+    kind: "associable-choice",
     local: "qti-simple-associable-choice",
-    played: false,
     wrap: (card, attributes) =>
       `<qti-match-interaction response-identifier="R" max-associations="1"${attributes}><qti-simple-match-set>${card}</qti-simple-match-set><qti-simple-match-set><qti-simple-associable-choice identifier="Z" match-max="1" data-qti-suppress-tts="all">Zebra</qti-simple-associable-choice></qti-simple-match-set></qti-match-interaction>`,
   },
   "a match's second set": {
+    kind: "associable-choice",
     local: "qti-simple-associable-choice",
-    played: true,
     wrap: (card, attributes) =>
       `<qti-match-interaction response-identifier="R" max-associations="1"${attributes}><qti-simple-match-set><qti-simple-associable-choice identifier="Z" match-max="1" data-qti-suppress-tts="all">Zebra</qti-simple-associable-choice></qti-simple-match-set><qti-simple-match-set>${card}</qti-simple-match-set></qti-match-interaction>`,
   },
   "an associate interaction": {
+    kind: "associate-choice",
     local: "qti-simple-associable-choice",
-    played: false,
     wrap: (card, attributes) =>
       `<qti-associate-interaction response-identifier="R" max-associations="1"${attributes}>${card}</qti-associate-interaction>`,
   },
   "an inline choice": {
+    kind: "inline-choice",
     local: "qti-inline-choice",
-    played: true,
     wrap: (card, attributes) =>
       `<p>It is a <qti-inline-choice-interaction response-identifier="R"${attributes}>${card}</qti-inline-choice-interaction>.</p>`,
   },
@@ -366,6 +392,20 @@ const silent = (silence: Silence): boolean =>
 const cardRecordings = [...forms, "no catalog", "no idref"] as const;
 
 /**
+ * A card standing in a place, identified `C`, of the attributes and words given.
+ *
+ * @param place - Where it stands.
+ * @param attributes - Its attributes after its identifier and match limit.
+ * @param words - What it holds.
+ * @returns The card.
+ */
+const cardIn = (place: PlaceName, attributes: string, words: string): string => {
+  const { local } = places[place];
+  const matched = local === "qti-gap-text" || local === "qti-simple-associable-choice";
+  return `<${local} identifier="C"${matched ? ' match-max="1"' : ""}${attributes}>${words}</${local}>`;
+};
+
+/**
  * The item of a card case.
  *
  * @param place - Where the card stands.
@@ -382,18 +422,16 @@ const cardItem = (
 ): string => {
   const mark = silence === "none" ? "" : ` data-qti-suppress-tts="${silence[1]}"`;
   const where = silence === "none" ? "" : silence[0];
-  const { local, wrap } = places[place];
   const idref = recording === "no idref" ? "" : ' data-catalog-idref="audio-C"';
   const words = where === "inside the card" ? `<span${mark}>${saidAs[said]}</span>` : saidAs[said];
-  const matched = local === "qti-gap-text" || local === "qti-simple-associable-choice";
-  const card = `<${local} identifier="C"${matched ? ' match-max="1"' : ""}${idref}${where === "the card" ? mark : ""}>${words}</${local}>`;
+  const card = cardIn(place, `${idref}${where === "the card" ? mark : ""}`, words);
   const catalog =
     recording === "no catalog" || recording === "no idref"
       ? ""
       : catalogOf("audio-C", referenceOf[recording]);
   return itemOf(
     "i",
-    `${recordedStem}${wrap(card, where === "its interaction" ? mark : "")}`,
+    `${recordedStem}${places[place].wrap(card, where === "its interaction" ? mark : "")}`,
     `${stemCatalog}${catalog}`,
     "",
   );
@@ -414,7 +452,7 @@ const cardRefusals = (
 ): ReadonlyArray<string> =>
   silent(silence)
     ? []
-    : !places[place].played
+    : !playedParts.has(places[place].kind)
       ? ["part-unplayable i C"]
       : plays(recording)
         ? []
@@ -426,12 +464,12 @@ const cardRefusals = (
 const cardCases = pairs(pairs(pairs(placeNames, saidNames), silences), cardRecordings);
 
 /**
- * A silencing in words.
+ * A silencing or a mark in words.
  *
- * @param silence - The silencing.
+ * @param silence - The silencing or mark: none, or its place and value.
  * @returns The words.
  */
-const silenceWords = (silence: Silence): string =>
+const silenceWords = (silence: "none" | readonly [string, string]): string =>
   silence === "none" ? "nothing" : `"${silence[1]}" on ${silence[0]}`;
 
 describe("a test's read-aloud, each card", () => {
@@ -457,37 +495,40 @@ describe("a test's read-aloud is recorded exactly when it has no refusal", () =>
 });
 
 /**
- * The places whose card a host may play, each with its card's kind.
+ * Every set of some of the kinds given: with or without each.
+ *
+ * @param kinds - The kinds.
+ * @returns Each set.
  */
-const playablePlaces: ReadonlyArray<readonly [PlaceName, PartKind]> = [
-  ["a choice", "simple-choice"],
-  ["an inline choice", "inline-choice"],
-  ["a match's second set", "associable-choice"],
-] as const;
+const subsetsOf = (kinds: ReadonlyArray<PartKind>): ReadonlyArray<ReadonlySet<PartKind>> =>
+  kinds.reduce<ReadonlyArray<ReadonlySet<PartKind>>>(
+    (sets, kind) => sets.concat(sets.map((set) => new Set([...set, kind]))),
+    [new Set<PartKind>()],
+  );
 
 /**
- * Every set of the parts kinds an item's stem and its card make: with or without each.
+ * Every set of the part kinds an item's stem and its card make: with or without each.
  */
-const kindSets: ReadonlyArray<ReadonlySet<PartKind>> = (
-  ["stem", "simple-choice", "inline-choice", "associable-choice"] as const
-).reduce<ReadonlyArray<ReadonlySet<PartKind>>>(
-  (sets, kind) => sets.concat(sets.map((set) => new Set([...set, kind]))),
-  [new Set<PartKind>()],
-);
+const kindSets: ReadonlyArray<ReadonlySet<PartKind>> = subsetsOf([
+  "stem",
+  "simple-choice",
+  "inline-choice",
+  "gap-text",
+  "associable-choice",
+  "associate-choice",
+]);
 
 describe("a said stem or card is unplayable exactly when the host's player does not play its kind", () => {
-  for (const [[place, kind], kinds] of pairs(playablePlaces, kindSets)) {
+  for (const [place, kinds] of pairs(placeNames, kindSets)) {
     it(`${place}, the host playing ${[...kinds].join(", ") || "no kind"}`, () => {
-      const { local, wrap } = places[place];
-      const matched = local === "qti-simple-associable-choice" ? ' match-max="1"' : "";
-      const card = `<${local} identifier="C"${matched} data-catalog-idref="audio-C">A kite</${local}>`;
+      const card = cardIn(place, ' data-catalog-idref="audio-C"', "A kite");
 
       assert.deepStrictEqual(
         readAloudRefusals(
           oneItem(
             itemOf(
               "i",
-              `${recordedStem}${wrap(card, "")}`,
+              `${recordedStem}${places[place].wrap(card, "")}`,
               `${stemCatalog}${catalogOf("audio-C", referenceOf.https)}`,
               "",
             ),
@@ -496,7 +537,7 @@ describe("a said stem or card is unplayable exactly when the host's player does 
         ).map(keyOf),
         [
           ...(kinds.has("stem") ? [] : ["part-unplayable i stem"]),
-          ...(kinds.has(kind) ? [] : ["part-unplayable i C"]),
+          ...(kinds.has(places[place].kind) ? [] : ["part-unplayable i C"]),
         ],
       );
     });
@@ -506,12 +547,10 @@ describe("a said stem or card is unplayable exactly when the host's player does 
 /**
  * The passage parts a host may play for an item.
  */
-const passageKindSets: ReadonlyArray<ReadonlySet<PartKind>> = (
-  ["passage-title", "passage-content"] as const
-).reduce<ReadonlyArray<ReadonlySet<PartKind>>>(
-  (sets, kind) => sets.concat(sets.map((set) => new Set([...set, kind]))),
-  [new Set<PartKind>()],
-);
+const passageKindSets: ReadonlyArray<ReadonlySet<PartKind>> = subsetsOf([
+  "passage-title",
+  "passage-content",
+]);
 
 describe("a said passage part is unplayable when the host's player does not play it for any item reaching it", () => {
   for (const [first, second] of pairs(passageKindSets, passageKindSets)) {
@@ -671,10 +710,10 @@ describe("the host's played is given each item's identifier, markup and the host
 });
 
 /**
- * The elements whose label the player shows and plays no recording for, each written with its
- * label and its own attributes.
+ * The labelled elements, whose label attribute the player shows and plays no recording for, each
+ * written with its label and its own attributes.
  */
-const labels: Readonly<Record<string, (label: string, attributes: string) => string>> = {
+const labelledElements: Readonly<Record<string, (label: string, attributes: string) => string>> = {
   "a hotspot's hotspot-label": (label, attributes) =>
     `<qti-hotspot-interaction response-identifier="R" max-choices="1"><img src="map.png" alt=""/><qti-hotspot-choice identifier="H" shape="circle" coords="1,1,1"${label === "" ? "" : ` hotspot-label="${label}"`}${attributes}/></qti-hotspot-interaction>`,
   "an End Attempt's title": (label, attributes) =>
@@ -683,12 +722,11 @@ const labels: Readonly<Record<string, (label: string, attributes: string) => str
     `<qti-graphic-associate-interaction response-identifier="R" max-associations="1"><img src="map.png" alt=""/><qti-associable-hotspot identifier="H" shape="circle" coords="1,1,1" match-max="1"${label === "" ? "" : ` hotspot-label="${label}"`}${attributes}/></qti-graphic-associate-interaction>`,
 };
 
-describe("a said label is unplayable", () => {
-  for (const [[name, label], mark] of pairs(pairs(Object.keys(labels), ["", "  ", "the lake"]), [
-    "",
-    "all",
-    "screen-reader",
-  ])) {
+describe("a said label attribute is unplayable", () => {
+  for (const [[name, label], mark] of pairs(
+    pairs(Object.keys(labelledElements), ["", "  ", "the lake"]),
+    ["", "all", "screen-reader"],
+  )) {
     it(`${name} ${label === "" ? "absent" : label.trim() === "" ? "blank" : "written"}, marked ${mark === "" ? "nothing" : mark}`, () => {
       const attributes = mark === "" ? "" : ` data-qti-suppress-tts="${mark}"`;
 
@@ -697,7 +735,7 @@ describe("a said label is unplayable", () => {
           oneItem(
             itemOf(
               "i",
-              `${recordedStem}${(labels[name] ?? (() => ""))(label, attributes)}`,
+              `${recordedStem}${(labelledElements[name] ?? (() => ""))(label, attributes)}`,
               stemCatalog,
               "",
             ),
@@ -707,6 +745,1181 @@ describe("a said label is unplayable", () => {
       );
     });
   }
+});
+
+/**
+ * The places a said label stands, by name.
+ */
+const labelPlaceNames = [
+  "a body's paragraph",
+  "a body's span",
+  "a gap match's content",
+  "a gap match's prompt",
+  "a choice interaction's prompt",
+  "an interaction itself",
+] as const;
+
+/**
+ * One of {@link labelPlaceNames}.
+ */
+type LabelPlaceName = (typeof labelPlaceNames)[number];
+
+/**
+ * The silenced choice a choice interaction holding a label holds, so that the label alone speaks
+ * in it.
+ */
+const silencedChoice =
+  '<qti-simple-choice identifier="K" data-qti-suppress-tts="all">A kite</qti-simple-choice>';
+
+/**
+ * The silenced gap text a gap match interaction holding a label holds, so that the label alone
+ * speaks in it.
+ */
+const silencedGapText =
+  '<qti-gap-text identifier="T" match-max="1" data-qti-suppress-tts="all">kite</qti-gap-text>';
+
+/**
+ * Markup held alone by an element of the attributes given, or the markup itself where they are
+ * empty.
+ *
+ * @param local - The element's name.
+ * @param attributes - Its attributes.
+ * @param inner - The markup.
+ * @returns The markup, held or not.
+ */
+const heldIn = (local: string, attributes: string, inner: string): string =>
+  attributes === "" ? inner : `<${local}${attributes}>${inner}</${local}>`;
+
+/**
+ * A span label naming catalog `audio-L`.
+ *
+ * @param words - What it says.
+ * @param attributes - Its attributes after its catalog's.
+ * @returns The span.
+ */
+const spanLabel = (words: string, attributes: string): string =>
+  `<span data-catalog-idref="audio-L"${attributes}>${words}</span>`;
+
+/**
+ * A place a said label stands: the kind of part it is there, the label's element, and the body
+ * holding it.
+ */
+interface LabelPlace {
+  /**
+   * The kind of part the label is there.
+   */
+  readonly kind: PartKind;
+  /**
+   * The name of the label's element, which its refusal's `why` names.
+   */
+  readonly element: string;
+  /**
+   * Whether the player draws a play control inside the label's element: never inside an
+   * interaction itself.
+   */
+  readonly hosts: boolean;
+  /**
+   * The body holding the label, given its words, its own attributes, and the attributes of an
+   * element holding it alone (no such element where they are empty).
+   */
+  readonly body: (words: string, attributes: string, around: string) => string;
+}
+
+/**
+ * Each place a said label stands, its catalog `audio-L`.
+ */
+const labelPlaces: Readonly<Record<LabelPlaceName, LabelPlace>> = {
+  "a body's paragraph": {
+    body: (words, attributes, around) =>
+      heldIn("div", around, `<p data-catalog-idref="audio-L"${attributes}>${words}</p>`),
+    element: "p",
+    hosts: true,
+    kind: "body-label",
+  },
+  "a body's span": {
+    body: (words, attributes, around) =>
+      `<p>${heldIn("span", around, spanLabel(words, attributes))}</p>`,
+    element: "span",
+    hosts: true,
+    kind: "body-label",
+  },
+  "a choice interaction's prompt": {
+    body: (words, attributes, around) =>
+      `<qti-choice-interaction response-identifier="R" max-choices="1"><qti-prompt>${heldIn("span", around, spanLabel(words, attributes))}</qti-prompt>${silencedChoice}</qti-choice-interaction>`,
+    element: "span",
+    hosts: true,
+    kind: "interaction-label",
+  },
+  "a gap match's content": {
+    body: (words, attributes, around) =>
+      `<qti-gap-match-interaction response-identifier="R" max-associations="1">${silencedGapText}<p>${heldIn("span", around, spanLabel(words, attributes))} <qti-gap identifier="G"/></p></qti-gap-match-interaction>`,
+    element: "span",
+    hosts: true,
+    kind: "gap-label",
+  },
+  "a gap match's prompt": {
+    body: (words, attributes, around) =>
+      `<qti-gap-match-interaction response-identifier="R" max-associations="1"><qti-prompt>${heldIn("span", around, spanLabel(words, attributes))}</qti-prompt>${silencedGapText}<p><qti-gap identifier="G"/></p></qti-gap-match-interaction>`,
+    element: "span",
+    hosts: true,
+    kind: "interaction-label",
+  },
+  "an interaction itself": {
+    body: (words, attributes, around) =>
+      heldIn(
+        "div",
+        around,
+        `<qti-choice-interaction response-identifier="R" max-choices="1" data-catalog-idref="audio-L"${attributes}><qti-prompt>${words}</qti-prompt>${silencedChoice}</qti-choice-interaction>`,
+      ),
+    element: "qti-choice-interaction",
+    hosts: false,
+    kind: "interaction-label",
+  },
+};
+
+/**
+ * Where a label's mark stands.
+ */
+const labelMarkPlaces = ["the label", "inside the label", "around the label"] as const;
+
+/**
+ * A label's mark: none, or a mark of a value in a place.
+ */
+type LabelMark = "none" | readonly [(typeof labelMarkPlaces)[number], (typeof markValues)[number]];
+
+/**
+ * Every mark of a label.
+ */
+const labelMarks: ReadonlyArray<LabelMark> = ["none", ...pairs(labelMarkPlaces, markValues)];
+
+/**
+ * How a label names its recording: a catalog in a form, or a catalog the item does not hold.
+ */
+const labelRecordings = [...forms, "no catalog"] as const;
+
+/**
+ * The item of a said label case, the label after the recorded stem.
+ *
+ * @param place - Where the label stands.
+ * @param said - How it says its words.
+ * @param mark - Its mark.
+ * @param recording - How it names its recording.
+ * @returns The item.
+ */
+const labelItem = (
+  place: LabelPlaceName,
+  said: (typeof saidNames)[number],
+  mark: LabelMark,
+  recording: (typeof labelRecordings)[number],
+): string => {
+  const written = mark === "none" ? "" : ` data-qti-suppress-tts="${mark[1]}"`;
+  const where = mark === "none" ? "" : mark[0];
+  const words =
+    where === "inside the label" ? `<span${written}>${saidAs[said]}</span>` : saidAs[said];
+  const body = labelPlaces[place].body(
+    words,
+    where === "the label" ? written : "",
+    where === "around the label" ? written : "",
+  );
+  return itemOf(
+    "i",
+    `${recordedStem}${body}`,
+    `${stemCatalog}${recording === "no catalog" ? "" : catalogOf("audio-L", referenceOf[recording])}`,
+    "",
+  );
+};
+
+/**
+ * The refusals of a said label case, each its key and its `why`, which names the label's element:
+ * none where its mark silences its words; unplayable where its element is one the player draws
+ * no play control inside (an interaction itself), or where a mark of any value stands on it or
+ * around it, as the player draws no play control there, or else where the host's player does not
+ * play its kind; else unrecorded unless the player plays its recording.
+ *
+ * @param place - Where the label stands.
+ * @param mark - Its mark.
+ * @param recording - How it names its recording.
+ * @returns The refusals' keys and whys.
+ */
+const labelRefusals = (
+  place: LabelPlaceName,
+  mark: LabelMark,
+  recording: (typeof labelRecordings)[number],
+): ReadonlyArray<readonly [string, string]> => {
+  const { element: named, hosts } = labelPlaces[place];
+  const said = `the ${named} label is said, and`;
+  return mark !== "none" && silencesWith(mark[1])
+    ? []
+    : !hosts
+      ? [
+          [
+            "part-unplayable i audio-L",
+            `${said} the player draws a label's play control inside its element, and draws none inside an element named ${named}`,
+          ],
+        ]
+      : mark !== "none" && mark[0] !== "inside the label"
+        ? [
+            [
+              "part-unplayable i audio-L",
+              `${said} the player draws no play control for a label carrying, or standing inside an element carrying, a data-qti-suppress-tts mark`,
+            ],
+          ]
+        : !playedParts.has(labelPlaces[place].kind)
+          ? [
+              [
+                "part-unplayable i audio-L",
+                `${said} the host's player does not play this part kind for this item`,
+              ],
+            ]
+          : plays(recording)
+            ? []
+            : [
+                [
+                  "part-unrecorded i audio-L",
+                  `${said} catalog "audio-L" holds no spoken card with an absolute http(s) recording`,
+                ],
+              ];
+};
+
+describe("a test's read-aloud, each said label", () => {
+  for (const [[[place, said], mark], recording] of pairs(
+    pairs(pairs(labelPlaceNames, saidNames), labelMarks),
+    labelRecordings,
+  )) {
+    it(`${place} said as ${said}, marked by ${silenceWords(mark)}, recording ${recording}`, () => {
+      assert.deepStrictEqual(
+        readAloudRefusals(oneItem(labelItem(place, said, mark, recording)), hostPlays).map(
+          (refusal): readonly [string, string] => [keyOf(refusal), refusal.why],
+        ),
+        labelRefusals(place, mark, recording),
+      );
+    });
+  }
+});
+
+describe("a said label is unplayable exactly when the host's player does not play its kind or the player draws it no control", () => {
+  for (const [place, kinds] of pairs(
+    labelPlaceNames,
+    subsetsOf(["stem", "body-label", "gap-label", "interaction-label"]),
+  )) {
+    it(`${place}, the host playing ${[...kinds].join(", ") || "no kind"}`, () => {
+      assert.deepStrictEqual(
+        readAloudRefusals(oneItem(labelItem(place, "text", "none", "https")), () => kinds).map(
+          keyOf,
+        ),
+        [
+          ...(kinds.has("stem") ? [] : ["part-unplayable i stem"]),
+          ...(kinds.has(labelPlaces[place].kind) && labelPlaces[place].hosts
+            ? []
+            : ["part-unplayable i audio-L"]),
+        ],
+      );
+    });
+  }
+});
+
+describe("a label inside a card is the card's words", () => {
+  for (const [place, recording] of pairs(placeNames, labelRecordings)) {
+    it(`${place} holding a span naming audio-L, recording ${recording}`, () => {
+      assert.deepStrictEqual(
+        keysOf(
+          oneItem(
+            itemOf(
+              "i",
+              `${recordedStem}${places[place].wrap(cardIn(place, ' data-catalog-idref="audio-C"', spanLabel("A kite", "")), "")}`,
+              `${stemCatalog}${catalogOf("audio-C", referenceOf.https)}${recording === "no catalog" ? "" : catalogOf("audio-L", referenceOf[recording])}`,
+              "",
+            ),
+          ),
+        ),
+        cardRefusals(place, unsilenced, "https"),
+      );
+    });
+  }
+});
+
+describe("a label inside a label is its own part", () => {
+  for (const [[words, outer], inner] of pairs(pairs(booleans, booleans), booleans)) {
+    it(`an outer label saying ${words ? "words of its own" : "none of its own"}, ${outer ? "recorded" : "unrecorded"}, the inner ${inner ? "recorded" : "unrecorded"}`, () => {
+      assert.deepStrictEqual(
+        keysOf(
+          oneItem(
+            itemOf(
+              "i",
+              `${recordedStem}<div data-catalog-idref="audio-L">${words ? "<p>A red kite.</p>" : ""}<p data-catalog-idref="audio-M">A blue kite.</p></div>`,
+              `${stemCatalog}${outer ? catalogOf("audio-L", referenceOf.https) : ""}${inner ? catalogOf("audio-M", referenceOf.https) : ""}`,
+              "",
+            ),
+          ),
+        ),
+        [
+          ...(words && !outer ? ["part-unrecorded i audio-L"] : []),
+          ...(inner ? [] : ["part-unrecorded i audio-M"]),
+        ],
+      );
+    });
+  }
+});
+
+describe("an interaction inside a label speaks in the stem", () => {
+  for (const [[words, recorded], prompt] of pairs(pairs(booleans, booleans), booleans)) {
+    it(`a label saying ${words ? "words of its own" : "none of its own"}, ${recorded ? "recorded" : "unrecorded"}, around a choice interaction ${prompt ? "with" : "without"} a prompt, and no element naming audio-stem`, () => {
+      const interaction = prompt
+        ? recordedChoice.body.replace(
+            "<qti-simple-choice",
+            "<qti-prompt>Which one flies?</qti-prompt><qti-simple-choice",
+          )
+        : recordedChoice.body;
+
+      assert.deepStrictEqual(
+        keysOf(
+          oneItem(
+            itemOf(
+              "i",
+              `<div data-catalog-idref="audio-L">${words ? "<p>Read this.</p>" : ""}${interaction}</div>`,
+              `${recorded ? catalogOf("audio-L", referenceOf.https) : ""}${recordedChoice.catalog}`,
+              "",
+            ),
+          ),
+        ),
+        [
+          ...(prompt ? ["stem-unrecorded i stem"] : []),
+          ...(words && !recorded ? ["part-unrecorded i audio-L"] : []),
+        ],
+      );
+    });
+  }
+});
+
+describe("an item whose only words are a label's and a card's has no said stem", () => {
+  for (const [recorded, stem] of pairs(booleans, booleans)) {
+    it(`a body label ${recorded ? "recorded" : "unrecorded"} beside a recorded choice, the host ${stem ? "playing" : "not playing"} the stem`, () => {
+      assert.deepStrictEqual(
+        readAloudRefusals(
+          oneItem(
+            itemOf(
+              "i",
+              `<p data-catalog-idref="audio-L">A red kite.</p>${recordedChoice.body}`,
+              `${recorded ? catalogOf("audio-L", referenceOf.https) : ""}${recordedChoice.catalog}`,
+              "",
+            ),
+          ),
+          () => (stem ? playedParts : new Set([...playedParts].filter((kind) => kind !== "stem"))),
+        ).map(keyOf),
+        recorded ? [] : ["part-unrecorded i audio-L"],
+      );
+    });
+  }
+});
+
+/**
+ * Why a label's element is one the player draws no play control inside.
+ *
+ * @param local - Its element's name.
+ * @returns Why.
+ */
+const notHosted = (local: string): string =>
+  `the player draws a label's play control inside its element, and draws none inside an element named ${local}`;
+
+/**
+ * Why a label standing inside an element the player draws no play control inside is unplayable.
+ *
+ * @param local - That element's name.
+ * @returns Why.
+ */
+const insideOf = (local: string): string =>
+  `it stands inside an element named ${local}, inside which the player draws no play control`;
+
+/**
+ * Why a label carrying, or standing inside an element carrying, an attribute that hides its play
+ * control is unplayable.
+ *
+ * @param name - The attribute's name.
+ * @returns Why.
+ */
+const hiddenBy = (name: string): string =>
+  `it carries, or stands inside an element carrying, the attribute ${name}, under which the player draws no play control or may hide it`;
+
+/**
+ * Why a label under a mark is unplayable.
+ */
+const underMark =
+  "the player draws no play control for a label carrying, or standing inside an element carrying, a data-qti-suppress-tts mark";
+
+/**
+ * A label element in each form it is written, its catalog's attribute given, and why the player
+ * draws it no play control in a body and in a gap match's content (`undefined` where it draws one).
+ */
+interface LabelHost {
+  /**
+   * The name of the element carrying the catalog, which a refusal's `why` names.
+   */
+  readonly element: string;
+  /**
+   * The markup holding the label, given its catalog's attribute.
+   */
+  readonly markup: (catalog: string) => string;
+  /**
+   * Why its control is not drawn in a body, or `undefined`.
+   */
+  readonly body: string | undefined;
+  /**
+   * Why its control is not drawn in a gap match's content, or `undefined`.
+   */
+  readonly gap: string | undefined;
+}
+
+/**
+ * Each element a said label is written on, and around.
+ */
+const labelHosts: Readonly<Record<string, LabelHost>> = {
+  "a div": {
+    body: undefined,
+    element: "div",
+    gap: undefined,
+    markup: (c) => `<div${c}>A dog</div>`,
+  },
+  "a drawing": {
+    body: notHosted("svg"),
+    element: "svg",
+    gap: notHosted("svg"),
+    markup: (c) => `<svg xmlns="http://www.w3.org/2000/svg"${c}><title>A star</title></svg>`,
+  },
+  "a formula": {
+    body: notHosted("math"),
+    element: "math",
+    gap: notHosted("math"),
+    markup: (c) =>
+      `<math xmlns="http://www.w3.org/1998/Math/MathML" alttext="x squared"${c}><mi>x</mi></math>`,
+  },
+  "a formula's identifier": {
+    body: insideOf("math"),
+    element: "mi",
+    gap: insideOf("math"),
+    markup: (c) => `<math xmlns="http://www.w3.org/1998/Math/MathML"><mi${c}>x</mi></math>`,
+  },
+  "a gap placeholder's span": {
+    body: "it carries, or stands inside an element carrying, the class gap-placeholder, which is not one of QTI's shared vocabulary classes that leave the play control the player draws in sight",
+    element: "span",
+    gap: "it carries, or stands inside an element carrying, the class gap-placeholder, which is not one of QTI's shared vocabulary classes that leave the play control the player draws in sight",
+    markup: (c) => `<span class="gap-placeholder"${c}>A dog</span>`,
+  },
+  "a hidden span": {
+    body: hiddenBy("hidden"),
+    element: "span",
+    gap: hiddenBy("hidden"),
+    markup: (c) => `<span hidden="hidden"${c}>A dog</span>`,
+  },
+  "a link": {
+    body: notHosted("a"),
+    element: "a",
+    gap: notHosted("a"),
+    markup: (c) => `<a href="x.html"${c}>A dog</a>`,
+  },
+  "a list item": {
+    body: undefined,
+    element: "li",
+    gap: undefined,
+    markup: (c) => `<ul><li${c}>A dog</li></ul>`,
+  },
+  "a math input's span": {
+    body: "it carries, or stands inside an element carrying, the class input__math, which is not one of QTI's shared vocabulary classes that leave the play control the player draws in sight",
+    element: "span",
+    gap: "it carries, or stands inside an element carrying, the class input__math, which is not one of QTI's shared vocabulary classes that leave the play control the player draws in sight",
+    markup: (c) => `<span class="input__math" data-latex="x^2"${c}></span>`,
+  },
+  "a paragraph carrying plate's clipping data-slot": {
+    body: "it carries, or stands inside an element carrying, the attribute data-slot, which is not one of the attributes that leave the play control the player draws in sight",
+    element: "p",
+    gap: "it carries, or stands inside an element carrying, the attribute data-slot, which is not one of the attributes that leave the play control the player draws in sight",
+    markup: (c) => `<p data-slot="plate-graphic-gap-match-placed-from"${c}>A dog runs far.</p>`,
+  },
+  "a paragraph clipped by overflow-hidden whitespace-nowrap": {
+    body: "it carries, or stands inside an element carrying, the class overflow-hidden, which is not one of QTI's shared vocabulary classes that leave the play control the player draws in sight",
+    element: "p",
+    gap: "it carries, or stands inside an element carrying, the class overflow-hidden, which is not one of QTI's shared vocabulary classes that leave the play control the player draws in sight",
+    markup: (c) =>
+      `<p class="overflow-hidden whitespace-nowrap"${c}>A dog runs far across the wide green field until the sun sets</p>`,
+  },
+  "a paragraph clipped by truncate": {
+    body: "it carries, or stands inside an element carrying, the class truncate, which is not one of QTI's shared vocabulary classes that leave the play control the player draws in sight",
+    element: "p",
+    gap: "it carries, or stands inside an element carrying, the class truncate, which is not one of QTI's shared vocabulary classes that leave the play control the player draws in sight",
+    markup: (c) =>
+      `<p class="truncate"${c}>A dog runs far across the wide green field until the sun sets</p>`,
+  },
+  "a paragraph inside a div clipped by overflow-hidden h-6": {
+    body: "it carries, or stands inside an element carrying, the class overflow-hidden, which is not one of QTI's shared vocabulary classes that leave the play control the player draws in sight",
+    element: "p",
+    gap: "it carries, or stands inside an element carrying, the class overflow-hidden, which is not one of QTI's shared vocabulary classes that leave the play control the player draws in sight",
+    markup: (c) =>
+      `<div class="overflow-hidden h-6"><p${c}>A dog runs far. A cat runs farther still.</p></div>`,
+  },
+  "a paragraph inside plate's clipping data-slot": {
+    body: "it carries, or stands inside an element carrying, the attribute data-slot, which is not one of the attributes that leave the play control the player draws in sight",
+    element: "p",
+    gap: "it carries, or stands inside an element carrying, the attribute data-slot, which is not one of the attributes that leave the play control the player draws in sight",
+    markup: (c) =>
+      `<div data-slot="plate-graphic-gap-match-placed-from"><p${c}>A dog runs far.</p></div>`,
+  },
+  "a paragraph of QTI's shared vocabulary classes": {
+    body: undefined,
+    element: "p",
+    gap: undefined,
+    markup: (c) =>
+      `<div class="qti-well qti-bordered"><p class=" qti-align-center  qti-italic qti-underline"${c}>A dog</p></div>`,
+  },
+  "a picture": {
+    body: notHosted("img"),
+    element: "img",
+    gap: notHosted("img"),
+    markup: (c) => `<img src="dog.png" alt="A dog"${c}/>`,
+  },
+  "a picture in a table cell": {
+    body: notHosted("img"),
+    element: "img",
+    gap: notHosted("img"),
+    markup: (c) =>
+      `<table><tbody><tr><td><img src="dog.png" alt="A dog"${c}/></td></tr></tbody></table>`,
+  },
+  "a span": {
+    body: undefined,
+    element: "span",
+    gap: undefined,
+    markup: (c) => `<span${c}>A dog</span>`,
+  },
+  "a span after a plaintext element": {
+    body: "it stands after a plaintext element, after which the player's HTML reading reads every tag as text",
+    element: "span",
+    gap: "it stands after a plaintext element, after which the player's HTML reading reads every tag as text",
+    markup: (c) => `<plaintext>A</plaintext><span${c}>A dog</span>`,
+  },
+  "a span beside a style element": {
+    body: "the markup it stands in holds a style or link element, or an attribute whose name starts with on, which may hide the play control the player draws",
+    element: "span",
+    gap: "the markup it stands in holds a style or link element, or an attribute whose name starts with on, which may hide the play control the player draws",
+    markup: (c) => `<style>b {}</style><span${c}>A dog</span>`,
+  },
+  "a span carrying aria-hidden": {
+    body: "it carries, or stands inside an element carrying, the attribute aria-hidden, which is not one of the attributes that leave the play control the player draws in sight",
+    element: "span",
+    gap: "it carries, or stands inside an element carrying, the attribute aria-hidden, which is not one of the attributes that leave the play control the player draws in sight",
+    markup: (c) => `<span aria-hidden="true"${c}>A dog</span>`,
+  },
+  "a span hidden by qti-visually-hidden": {
+    body: "it carries, or stands inside an element carrying, the class qti-visually-hidden, which is not one of QTI's shared vocabulary classes that leave the play control the player draws in sight",
+    element: "span",
+    gap: "it carries, or stands inside an element carrying, the class qti-visually-hidden, which is not one of QTI's shared vocabulary classes that leave the play control the player draws in sight",
+    markup: (c) => `<span class="qti-visually-hidden"${c}>A dog</span>`,
+  },
+  "a span inside a link": {
+    body: insideOf("a"),
+    element: "span",
+    gap: insideOf("a"),
+    markup: (c) => `<a href="x.html"><span${c}>A dog</span></a>`,
+  },
+  "a span inside a mark named in upper case": {
+    body: underMark,
+    element: "span",
+    gap: underMark,
+    markup: (c) => `<span DATA-QTI-SUPPRESS-TTS="screen-reader"><span${c}>A dog</span></span>`,
+  },
+  "a span inside an inert div": {
+    body: hiddenBy("inert"),
+    element: "span",
+    gap: hiddenBy("inert"),
+    markup: (c) => `<div inert="inert"><span${c}>A dog</span></div>`,
+  },
+  "a table cell": {
+    body: undefined,
+    element: "td",
+    gap: undefined,
+    markup: (c) => `<table><tbody><tr><td${c}>A dog</td></tr></tbody></table>`,
+  },
+  "a table cell outside a table": {
+    body: "the player's HTML reading drops a td tag standing outside its place in a table, and the catalog it names with it",
+    element: "td",
+    gap: "the player's HTML reading drops a td tag standing outside its place in a table, and the catalog it names with it",
+    markup: (c) => `<td${c}>A dog</td>`,
+  },
+  "a table cell spanning two columns": {
+    body: undefined,
+    element: "td",
+    gap: undefined,
+    markup: (c) =>
+      `<table><tbody><tr><td colspan="2" scope="col" lang="en" dir="ltr" title="Dogs"${c}>A dog</td></tr></tbody></table>`,
+  },
+  "a video": {
+    body: notHosted("video"),
+    element: "video",
+    gap: notHosted("video"),
+    markup: (c) => `<video src="star.mp4"${c}>A star</video>`,
+  },
+  "an object": {
+    body: notHosted("object"),
+    element: "object",
+    gap: notHosted("object"),
+    markup: (c) => `<object data="star.svg" type="image/svg+xml"${c}>A star</object>`,
+  },
+};
+
+/**
+ * The places a label element stands: a body, or a gap match's content.
+ */
+const hostPlaces = ["body", "gap"] as const;
+
+/**
+ * A label element's item body: the recorded stem, then the element in its place, its catalog
+ * `audio-L`.
+ *
+ * @param host - The element.
+ * @param place - Where it stands.
+ * @returns The body's inside.
+ */
+const hostBody = (host: LabelHost, place: (typeof hostPlaces)[number]): string => {
+  const label = host.markup(' data-catalog-idref="audio-L"');
+  return place === "body"
+    ? `${recordedStem}<div>${label}</div>${recordedChoice.body}`
+    : `${recordedStem}<qti-gap-match-interaction response-identifier="R" max-associations="1">${silencedGapText}<div>${label} <qti-gap identifier="G"/></div></qti-gap-match-interaction>`;
+};
+
+/**
+ * Each label element in each place, by name.
+ */
+const hostCases = pairs(Object.keys(labelHosts), hostPlaces);
+
+describe("a said label is unplayable where the player draws it no play control", () => {
+  for (const [name, place] of hostCases) {
+    it(`${name} in ${place === "body" ? "a body" : "a gap match's content"}, recorded`, () => {
+      const host = labelHosts[name];
+      if (host === undefined) {
+        throw new Error(`no label host ${name}`);
+      }
+      const why = host[place];
+
+      assert.deepStrictEqual(
+        readAloudRefusals(
+          oneItem(
+            itemOf(
+              "i",
+              hostBody(host, place),
+              `${stemCatalog}${recordedChoice.catalog}${catalogOf("audio-L", referenceOf.https)}`,
+              "",
+            ),
+          ),
+          hostPlays,
+        ).map((refusal): readonly [string, string] => [keyOf(refusal), refusal.why]),
+        why === undefined
+          ? []
+          : [["part-unplayable i audio-L", `the ${host.element} label is said, and ${why}`]],
+      );
+    });
+  }
+});
+
+describe("saidPartsIn names each catalog of an item's body as readAloudRefusals reads it", () => {
+  for (const [name, place] of hostCases) {
+    it(`${name} in ${place === "body" ? "a body" : "a gap match's content"}`, () => {
+      const host = labelHosts[name];
+      if (host === undefined) {
+        throw new Error(`no label host ${name}`);
+      }
+      const body = hostBody(host, place);
+      const refused = readAloudRefusals(
+        oneItem(
+          itemOf(
+            "i",
+            body,
+            `${stemCatalog}${recordedChoice.catalog}${catalogOf("audio-L", referenceOf.https)}`,
+            "",
+          ),
+        ),
+        () => new Set(allParts),
+      ).some((refusal) => refusal.where === "audio-L");
+
+      assert.deepStrictEqual(
+        (saidPartsIn([{ markup: body, within: {} }]) ?? [])
+          .filter(({ catalog }) => catalog === "audio-L")
+          .map(({ kind }) => kind === undefined),
+        [refused],
+      );
+    });
+  }
+});
+
+/**
+ * Markup a gap match's content holds before its said label, and why it keeps the player from
+ * drawing every gap label's play control (`undefined` where it does not).
+ */
+const gapContents: Readonly<Record<string, string | undefined>> = {
+  "a break": undefined,
+  "a comment holding a reference to a tag":
+    "the gap match's content holds a comment, CDATA section or instruction the player's HTML reading may read as markup",
+  "a math gap slot":
+    "the gap match's content holds a math gap slot (a data-latex holding gapslot), whose expansion by the player may swallow the markup after it",
+  "a math input's span written empty": undefined,
+  "a reference decoding to a tag":
+    "the gap match's content holds a reference the deployed serve decodes into markup: a &lt; before a tag's name, or a &#39; or &quot; in a tag",
+  "a reference to a quote in a tag":
+    "the gap match's content holds a reference the deployed serve decodes into markup: a &lt; before a tag's name, or a &#39; or &quot; in a tag",
+  "a self-closed div marked all":
+    "the gap match's content holds an element HTML holds not void written as one empty-element tag, which the player's HTML reading leaves open over the markup after it",
+  "a self-closed span marked computer-read-aloud":
+    "the gap match's content holds an element HTML holds not void written as one empty-element tag, which the player's HTML reading leaves open over the markup after it",
+  "a self-closed span marked screen-reader":
+    "the gap match's content holds an element HTML holds not void written as one empty-element tag, which the player's HTML reading leaves open over the markup after it",
+  "an image board's gap":
+    "the gap match's content holds a div with a data-gap-id, for which the player may draw an image board in place of that content",
+  nothing: undefined,
+};
+
+/**
+ * The markup each of {@link gapContents} names.
+ */
+const gapContentMarkup: Readonly<Record<string, string>> = {
+  "a break": "<br/>",
+  "a comment holding a reference to a tag": "<!-- &lt;b -->",
+  "a math gap slot": '<span class="input__math" data-latex="\\htmlData{gapslot=H}{}"></span>',
+  "a math input's span written empty": '<span class="input__math" data-latex="x"/>',
+  "a reference decoding to a tag": "<b>&lt;b&gt;</b>",
+  "a reference to a quote in a tag": '<span title="it&#39;s">x</span>',
+  "a self-closed div marked all": '<div data-qti-suppress-tts="all"/>',
+  "a self-closed span marked computer-read-aloud":
+    '<span data-qti-suppress-tts="computer-read-aloud"/>',
+  "a self-closed span marked screen-reader": '<span data-qti-suppress-tts="screen-reader"/>',
+  "an image board's gap": '<div data-gap-id="H"></div>',
+  nothing: "",
+};
+
+describe("a data- attribute on the gap match interaction refuses the gap label inside it", () => {
+  for (const [attribute, recorded] of pairs(
+    ['data-slot="plate-graphic-gap-match-placed-from"', 'data-note="x"', 'class="qti-well"'],
+    booleans,
+  )) {
+    it(`${attribute} on the interaction, the gap label ${recorded ? "recorded" : "unrecorded"}`, () => {
+      const name = attribute.slice(0, attribute.indexOf("="));
+
+      assert.deepStrictEqual(
+        readAloudRefusals(
+          oneItem(
+            itemOf(
+              "i",
+              `${recordedStem}<qti-gap-match-interaction response-identifier="R" max-associations="1" ${attribute}>${silencedGapText}<p><span data-catalog-idref="audio-L">A dog</span> <qti-gap identifier="G"/></p></qti-gap-match-interaction>`,
+              `${stemCatalog}${recorded ? catalogOf("audio-L", referenceOf.https) : ""}`,
+              "",
+            ),
+          ),
+          hostPlays,
+        ).map((refusal): readonly [string, string] => [keyOf(refusal), refusal.why]),
+        name === "class"
+          ? recorded
+            ? []
+            : [
+                [
+                  "part-unrecorded i audio-L",
+                  'the span label is said, and catalog "audio-L" holds no spoken card with an absolute http(s) recording',
+                ],
+              ]
+          : [
+              [
+                "part-unplayable i audio-L",
+                `the span label is said, and it carries, or stands inside an element carrying, the attribute ${name}, which is not one of the attributes that leave the play control the player draws in sight`,
+              ],
+            ],
+      );
+    });
+  }
+});
+
+describe("a gap match's content the player reads apart refuses every gap label", () => {
+  for (const [name, recorded] of pairs(Object.keys(gapContents), booleans)) {
+    it(`${name} before a span label, ${recorded ? "recorded" : "unrecorded"}`, () => {
+      const why = gapContents[name];
+
+      assert.deepStrictEqual(
+        readAloudRefusals(
+          oneItem(
+            itemOf(
+              "i",
+              `${recordedStem}<qti-gap-match-interaction response-identifier="R" max-associations="1">${silencedGapText}<p>${gapContentMarkup[name] ?? ""}<span data-catalog-idref="audio-L">A dog</span> <qti-gap identifier="G"/></p></qti-gap-match-interaction>`,
+              `${stemCatalog}${recorded ? catalogOf("audio-L", referenceOf.https) : ""}`,
+              "",
+            ),
+          ),
+          hostPlays,
+        ).map((refusal): readonly [string, string] => [keyOf(refusal), refusal.why]),
+        why !== undefined
+          ? [["part-unplayable i audio-L", `the span label is said, and ${why}`]]
+          : recorded
+            ? []
+            : [
+                [
+                  "part-unrecorded i audio-L",
+                  'the span label is said, and catalog "audio-L" holds no spoken card with an absolute http(s) recording',
+                ],
+              ],
+      );
+    });
+  }
+});
+
+/**
+ * Why each of {@link gapContents} keeps the player from drawing the play control of a label in a
+ * body flow's `inline`, which the player draws as raw HTML (`undefined` where it does not): a gap
+ * match's own rules (a math gap slot, an image board) do not reach it.
+ */
+const inlineContents: Readonly<Record<string, string | undefined>> = {
+  "a break": undefined,
+  "a comment holding a reference to a tag":
+    "the body flow's inline it stands in holds a comment, CDATA section or instruction the player's HTML reading may read as markup",
+  "a math gap slot": undefined,
+  "a math input's span written empty": undefined,
+  "a reference decoding to a tag":
+    "the body flow's inline it stands in holds a reference the deployed serve decodes into markup: a &lt; before a tag's name, or a &#39; or &quot; in a tag",
+  "a reference to a quote in a tag":
+    "the body flow's inline it stands in holds a reference the deployed serve decodes into markup: a &lt; before a tag's name, or a &#39; or &quot; in a tag",
+  "a self-closed div marked all":
+    "the body flow's inline it stands in holds an element HTML holds not void written as one empty-element tag, which the player's HTML reading leaves open over the markup after it",
+  "a self-closed span marked computer-read-aloud":
+    "the body flow's inline it stands in holds an element HTML holds not void written as one empty-element tag, which the player's HTML reading leaves open over the markup after it",
+  "a self-closed span marked screen-reader":
+    "the body flow's inline it stands in holds an element HTML holds not void written as one empty-element tag, which the player's HTML reading leaves open over the markup after it",
+  "an image board's gap": undefined,
+  nothing: undefined,
+};
+
+/**
+ * Where a label stands in a body flow's `inline`, two blocks each holding a text entry: in the
+ * first block, in a block between them, or at the body's top level between them.
+ */
+const inlinePlaces = ["an entry block", "a block between", "the top level between"] as const;
+
+/**
+ * The elements a label in `inline` is written on.
+ */
+const inlineLabels = ["span", "p"] as const;
+
+/**
+ * A body of the recorded stem and a body flow's `inline` of two blocks each holding a text entry,
+ * the markup given and a label standing where given, its catalog `audio-L`.
+ *
+ * @param before - The markup before the label.
+ * @param place - Where the label stands.
+ * @param label - Its element.
+ * @returns The body's inside.
+ */
+const inlineBody = (
+  before: string,
+  place: (typeof inlinePlaces)[number],
+  label: (typeof inlineLabels)[number],
+): string => {
+  const said = `${before}<${label} data-catalog-idref="audio-L">Dogs</${label}>`;
+  const first = '<p>A <qti-text-entry-interaction response-identifier="R"/></p>';
+  const last = '<p>B <qti-text-entry-interaction response-identifier="S"/></p>';
+  return place === "an entry block"
+    ? `${recordedStem}<div>${said} <qti-text-entry-interaction response-identifier="R"/></div>${last}`
+    : place === "a block between"
+      ? `${recordedStem}${first}<div>${said}</div>${last}`
+      : `${recordedStem}${first}${said}${last}`;
+};
+
+describe("a body flow's inline, drawn as raw HTML from its first text entry's block to its last, refuses its labels as gap content does", () => {
+  for (const [[[name, place], label], recorded] of pairs(
+    pairs(pairs(Object.keys(inlineContents), inlinePlaces), inlineLabels),
+    booleans,
+  )) {
+    it(`${name} before a ${label} label in ${place}, ${recorded ? "recorded" : "unrecorded"}`, () => {
+      const why =
+        inlineContents[name] ??
+        (label === "p"
+          ? "it is a paragraph in the body flow's inline, which the player's NumericEntry.tsx may redraw as a span beside a box without the catalog it names"
+          : undefined);
+
+      assert.deepStrictEqual(
+        readAloudRefusals(
+          oneItem(
+            itemOf(
+              "i",
+              inlineBody(gapContentMarkup[name] ?? "", place, label),
+              `${stemCatalog}${recorded ? catalogOf("audio-L", referenceOf.https) : ""}`,
+              "",
+            ),
+          ),
+          hostPlays,
+        ).map((refusal): readonly [string, string] => [keyOf(refusal), refusal.why]),
+        why !== undefined
+          ? [["part-unplayable i audio-L", `the ${label} label is said, and ${why}`]]
+          : recorded
+            ? []
+            : [
+                [
+                  "part-unrecorded i audio-L",
+                  `the ${label} label is said, and catalog "audio-L" holds no spoken card with an absolute http(s) recording`,
+                ],
+              ],
+      );
+    });
+  }
+});
+
+describe("saidPartsIn reads a fragment marked inline entire by the raw HTML rules", () => {
+  it("a self-closed span between blocks keeps a later label from playing only where the fragment is inline", () => {
+    const markup =
+      '<p>A <qti-text-entry-interaction response-identifier="R"/></p><span data-qti-suppress-tts="all"/><div><span data-catalog-idref="audio-L">Dogs</span></div><p>B <qti-text-entry-interaction response-identifier="S"/></p>';
+
+    assert.deepStrictEqual(
+      [false, true].map((inline) =>
+        (saidPartsIn([{ markup, within: { inline } }]) ?? []).map(({ kind }) => kind),
+      ),
+      [["body-label"], [undefined]],
+    );
+  });
+});
+
+/**
+ * Each catalog `saidPartsIn` names, its kinds in order and whether marked, as the suite compares
+ * them.
+ *
+ * @param said - Its answer.
+ * @returns Each catalog's entry.
+ */
+const saidOf = (
+  said: ReadonlyArray<SaidElement> | undefined,
+): ReadonlyArray<readonly [string, ReadonlyArray<PartKind>, boolean]> | undefined =>
+  said === undefined
+    ? undefined
+    : [...saidCatalogsOf(said)].map(([catalog, { kinds, marked }]) => [
+        catalog,
+        [...kinds].toSorted(),
+        marked,
+      ]);
+
+describe("saidPartsIn answers for each element naming a catalog, at its start tag", () => {
+  it("one catalog named by a span the player draws a control for and a picture it draws none for gives two entries", () => {
+    const markup =
+      '<p>A <span data-catalog-idref="audio-L">dog</span> <img data-catalog-idref="audio-L" src="d.png" alt="a dog"/></p>';
+
+    assert.deepStrictEqual(
+      (saidPartsIn([{ markup, within: {} }]) ?? []).map(({ catalog, kind, offset, unplayable }) => [
+        catalog,
+        kind,
+        offset,
+        unplayable,
+      ]),
+      [
+        ["audio-L", "body-label", markup.indexOf("<span"), undefined],
+        [
+          "audio-L",
+          undefined,
+          markup.indexOf("<img"),
+          "the player draws a label's play control inside its element, and draws none inside an element named img",
+        ],
+      ],
+    );
+  });
+
+  for (const [name, place] of hostCases) {
+    it(`each entry's offset is its element's start tag: ${name} in ${place === "body" ? "a body" : "a gap match's content"}`, () => {
+      const host = labelHosts[name];
+      if (host === undefined) {
+        throw new Error(`no label host ${name}`);
+      }
+      const markup = hostBody(host, place);
+      const tags = markup
+        .split(" data-catalog-idref=")
+        .slice(0, -1)
+        .map((_, n, parts) => {
+          const before = parts.slice(0, n + 1).join(" data-catalog-idref=");
+          const at = before.lastIndexOf("<");
+          return [at, before.slice(at + 1).split(" ")[0] ?? ""] as const;
+        });
+
+      assert.deepStrictEqual(
+        (saidPartsIn([{ markup, within: {} }]) ?? []).map(({ fragment, offset }) => [
+          fragment,
+          offset,
+          tags.some(([at, tag]) => at === offset && markup.startsWith(`<${tag}`, offset)),
+        ]),
+        tags.map(([at]) => [0, at, true]),
+      );
+    });
+  }
+});
+
+describe("saidPartsIn says what each catalog the served fragments name is said as, by where each stands", () => {
+  it("a body's inside: the stem, a body label, and a picture label the player draws no control for", () => {
+    assert.deepStrictEqual(
+      saidOf(
+        saidPartsIn([
+          {
+            markup:
+              '<p data-catalog-idref="audio-stem">Which?</p><p data-catalog-idref="audio-L">A dog.</p><img data-catalog-idref="audio-M" src="d.png" alt="A dog"/>',
+            within: {},
+          },
+        ]),
+      ),
+      [
+        ["audio-stem", ["stem"], false],
+        ["audio-L", ["body-label"], false],
+        ["audio-M", [], false],
+      ],
+    );
+  });
+
+  it("a prompt's inside: an interaction label", () => {
+    assert.deepStrictEqual(
+      saidOf(
+        saidPartsIn([
+          {
+            markup: '<span data-catalog-idref="audio-L">A dog</span>',
+            within: {
+              interaction: "qti-choice-interaction",
+              region: "qti-prompt",
+            },
+          },
+        ]),
+      ),
+      [["audio-L", ["interaction-label"], false]],
+    );
+  });
+
+  it("a gap match's content: a gap label, and none after a self-closed span", () => {
+    const within = {
+      interaction: "qti-gap-match-interaction",
+      region: "qti-gap-match-interaction",
+    };
+
+    assert.deepStrictEqual(
+      [
+        saidOf(
+          saidPartsIn([
+            {
+              markup:
+                '<p><span data-catalog-idref="audio-L">A dog</span> <qti-gap identifier="G"/></p>',
+              within: within,
+            },
+          ]),
+        ),
+        saidOf(
+          saidPartsIn([
+            {
+              markup:
+                '<p><span data-qti-suppress-tts="all"/><span data-catalog-idref="audio-L">A dog</span> <qti-gap identifier="G"/></p>',
+              within: within,
+            },
+          ]),
+        ),
+        saidOf(
+          saidPartsIn([
+            {
+              markup:
+                '<p><span class="input__math" data-latex="x^2" data-catalog-idref="audio-L"></span> <qti-gap identifier="G"/></p>',
+              within: within,
+            },
+          ]),
+        ),
+      ],
+      [[["audio-L", ["gap-label"], false]], [["audio-L", [], false]], [["audio-L", [], false]]],
+    );
+  });
+
+  it("a gap match's content: a label under a mark is marked and plays nothing", () => {
+    assert.deepStrictEqual(
+      saidOf(
+        saidPartsIn([
+          {
+            markup:
+              '<p data-qti-suppress-tts="screen-reader"><span data-catalog-idref="audio-L">A dog</span></p>',
+            within: {
+              interaction: "qti-gap-match-interaction",
+              region: "qti-gap-match-interaction",
+            },
+          },
+        ]),
+      ),
+      [["audio-L", [], true]],
+    );
+  });
+
+  it("a card's inside: an element naming a catalog is the card's words, of no kind", () => {
+    assert.deepStrictEqual(
+      saidOf(
+        saidPartsIn([
+          {
+            markup: '<span data-catalog-idref="audio-L">A dog</span>',
+            within: {
+              card: true,
+              interaction: "qti-choice-interaction",
+            },
+          },
+        ]),
+      ),
+      [["audio-L", [], false]],
+    );
+  });
+
+  it("an interaction's inside: its cards by kind, an associate interaction's apart", () => {
+    assert.deepStrictEqual(
+      [
+        saidOf(
+          saidPartsIn([
+            {
+              markup:
+                '<qti-simple-choice identifier="A" data-catalog-idref="audio-A">A kite</qti-simple-choice>',
+              within: { interaction: "qti-choice-interaction", region: "qti-choice-interaction" },
+            },
+          ]),
+        ),
+        saidOf(
+          saidPartsIn([
+            {
+              markup:
+                '<qti-simple-associable-choice identifier="A" match-max="1" data-catalog-idref="audio-A">A kite</qti-simple-associable-choice>',
+              within: {
+                interaction: "qti-associate-interaction",
+                region: "qti-associate-interaction",
+              },
+            },
+          ]),
+        ),
+      ],
+      [[["audio-A", ["simple-choice"], false]], [["audio-A", ["associate-choice"], false]]],
+    );
+  });
+
+  it("a style element in one fragment keeps every label of the item from playing", () => {
+    const label = { markup: '<p data-catalog-idref="audio-L">A dog.</p>', within: {} };
+
+    assert.deepStrictEqual(
+      [
+        saidOf(saidPartsIn([label])),
+        saidOf(saidPartsIn([label, { markup: "<style>p {}</style>", within: {} }])),
+      ],
+      [[["audio-L", ["body-label"], false]], [["audio-L", [], false]]],
+    );
+  });
+
+  it("a catalog named in two fragments joins what each says it is", () => {
+    assert.deepStrictEqual(
+      saidOf(
+        saidPartsIn([
+          { markup: '<p data-catalog-idref="audio-L">A dog.</p>', within: {} },
+          {
+            markup: '<span data-catalog-idref="audio-L">A dog</span>',
+            within: {
+              interaction: "qti-gap-match-interaction",
+              region: "qti-gap-match-interaction",
+            },
+          },
+        ]),
+      ),
+      [["audio-L", ["body-label", "gap-label"], false]],
+    );
+  });
+
+  it("markup that is not XML as the one reader reads it says nothing", () => {
+    assert.strictEqual(saidPartsIn([{ markup: "<p>A dog", within: {} }]), undefined);
+  });
 });
 
 /**
@@ -1436,6 +2649,9 @@ const ambiguousItems: Readonly<Record<string, AmbiguousItem>> = {
   "a catalog with its id spaced around =": catalogsAnd(
     `<qti-catalog id = "audio-x"><qti-card support="spoken"><qti-card-entry><qti-file-href>${referenceOf.https}</qti-file-href></qti-card-entry></qti-card></qti-catalog>`,
   ),
+  "a catalog's attribute named in upper case": beyondChoice(
+    '<p DATA-CATALOG-IDREF="audio-K">A kite</p>',
+  ),
   "a choice in a rubric block": beyondChoice(
     '<qti-rubric-block view="scorer"><qti-simple-choice identifier="Q">Q</qti-simple-choice></qti-rubric-block>',
   ),
@@ -1527,6 +2743,15 @@ const ambiguousItems: Readonly<Record<string, AmbiguousItem>> = {
     body: matchOf('<qti-simple-match-set identifier="S1">', ""),
     bodyTag: "<qti-item-body>",
   },
+  "a match's choice outside its sets": {
+    after: "",
+    around: "",
+    body: matchOf(
+      "<qti-simple-match-set>",
+      '<qti-simple-associable-choice identifier="X1" match-max="1" data-qti-suppress-tts="all">bird</qti-simple-associable-choice>',
+    ),
+    bodyTag: "<qti-item-body>",
+  },
   "a prefixed choice": choicesOf(
     '<x:qti-simple-choice xmlns:x="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="K" data-catalog-idref="audio-K">A kite</x:qti-simple-choice>',
   ),
@@ -1608,6 +2833,8 @@ const ambiguousItems: Readonly<Record<string, AmbiguousItem>> = {
     bodyTag: "<qti-item-body>",
   },
   "a text input in the body": beyondChoice('<p>Name: <input type="text" value="Kite"/></p>'),
+  "an attribute name holding a letter beyond ASCII": beyondChoice('<p tïtle="x">A kite</p>'),
+  "an element name starting with _": beyondChoice("<p><_b>A kite</_b></p>"),
   "an element named after a card element": beyondChoice(
     '<qti-simple-choice-note identifier="N"></qti-simple-choice-note>',
   ),
@@ -2188,6 +3415,9 @@ const hostileKinds = [
   "comments",
   "headings",
   "match sets",
+  "labels",
+  "gap labels",
+  "inline blocks",
   "items and passages",
 ] as const;
 
@@ -2275,6 +3505,34 @@ const hostileInput = (kind: (typeof hostileKinds)[number], size: number): ReadAl
       grown(size, () => "<h3>A heading</h3>"),
     );
   }
+  if (kind === "labels") {
+    return item(
+      grown(
+        size,
+        (n) =>
+          `<div class="qti-well"><p data-catalog-idref="audio-L${String(n % 50)}">A dog <span data-catalog-idref="audio-M">runs</span>.</p></div>`,
+      ),
+      Array.from({ length: 50 }, (_, n) =>
+        catalogOf(`audio-L${String(n)}`, referenceOf.https),
+      ).join(""),
+    );
+  }
+  if (kind === "gap labels") {
+    return item(
+      `<qti-gap-match-interaction response-identifier="R" max-associations="1">${silencedGapText}${grown(size, () => '<p><span data-qti-suppress-tts="all"/><span data-catalog-idref="audio-G">A dog</span> <!-- a remark --></p>')}<p><qti-gap identifier="G"/></p></qti-gap-match-interaction>`,
+      "",
+    );
+  }
+  if (kind === "inline blocks") {
+    return item(
+      grown(
+        size,
+        (n) =>
+          `<div><!-- a remark --><span data-catalog-idref="audio-L">Dogs</span>: <qti-text-entry-interaction response-identifier="R${String(n)}"/></div>`,
+      ),
+      catalogOf("audio-L", referenceOf.https),
+    );
+  }
   if (kind === "match sets") {
     return item(
       `<qti-match-interaction response-identifier="R" max-associations="1">${grown(size, (n) => `<qti-simple-match-set><qti-simple-associable-choice identifier="M${String(n)}" match-max="1" data-qti-suppress-tts="all">a</qti-simple-associable-choice></qti-simple-match-set>`)}</qti-match-interaction>`,
@@ -2323,7 +3581,7 @@ describe("a test's read-aloud is checked with work linear in its markup", () => 
         ctx,
         exhaust(
           {
-            box: "a test of 100,000 and of 400,000 characters of a resource tag naming its identifier again and again, resources, html contents after a part's catalog, catalogs, cards on one long catalog, cards with their own, nesting, comments, headings, match sets, or items and passages",
+            box: "a test of 100,000 and of 400,000 characters of a resource tag naming its identifier again and again, resources, html contents after a part's catalog, catalogs, cards on one long catalog, cards with their own, nesting, comments, headings, match sets, labels, gap labels after self-closed spans, blocks holding text entries, or items and passages",
             caseHang: Duration.seconds(60),
             coverage: requiredInSpace<"checked">(["checked"] as const),
             generator: (source) => source.draw(element(hostileKinds)),
@@ -2341,6 +3599,93 @@ describe("a test's read-aloud is checked with work linear in its markup", () => 
 
               assert.isAtMost(
                 perCharacter(larger) / perCharacter(smaller),
+                linearPerCharacter,
+                `work per character of 400 KB over 100 KB of ${kind}`,
+              );
+            }),
+        ),
+      ),
+  );
+});
+
+/**
+ * The kinds of hostile fragments `saidPartsIn` reads, each grown to a size of {@link hostileSizes}:
+ * many labels in one fragment, many fragments, deep nesting, and a gap match's content of many
+ * labels after self-closed spans.
+ */
+const hostileFragmentKinds = ["labels", "fragments", "nesting", "gap content"] as const;
+
+/**
+ * The hostile fragments of a kind and a size.
+ *
+ * @param kind - The kind.
+ * @param size - The size.
+ * @returns The fragments.
+ */
+const hostileFragments = (
+  kind: (typeof hostileFragmentKinds)[number],
+  size: number,
+): ReadonlyArray<{ readonly markup: string; readonly within: Record<string, string> }> => {
+  const label = '<p class="qti-well" data-catalog-idref="audio-L">A dog.</p>';
+  if (kind === "labels") {
+    return [{ markup: grown(size, () => label), within: {} }];
+  }
+  if (kind === "fragments") {
+    return Array.from({ length: Math.floor(size / label.length) }, () => ({
+      markup: label,
+      within: {},
+    }));
+  }
+  if (kind === "nesting") {
+    const depth = Math.floor(size / 50);
+    return [
+      {
+        markup: `${'<div class="qti-bordered">'.repeat(depth)}${label}${"</div>".repeat(depth)}`,
+        within: {},
+      },
+    ];
+  }
+  return [
+    {
+      markup: grown(
+        size,
+        () => '<span data-qti-suppress-tts="all"/><span data-catalog-idref="audio-G">A dog</span>',
+      ),
+      within: { interaction: "qti-gap-match-interaction", region: "qti-gap-match-interaction" },
+    },
+  ];
+};
+
+describe("saidPartsIn reads served fragments with work linear in their markup", () => {
+  it.effect(
+    `reads hostile fragments of every kind with work linear in their size: ${String(hostileFragmentKinds.length)} kinds`,
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "fragments of 100,000 and of 400,000 characters of labels, of one label each, of deep nesting, or of a gap match's content",
+            caseHang: Duration.seconds(60),
+            coverage: requiredInSpace<"read">(["read"] as const),
+            generator: (source) => source.draw(element(hostileFragmentKinds)),
+            literal: Formatter.format,
+            oracle: { kind: "universal", name: "a read linear in the markup" },
+            suite: "plate/alpha/read-aloud-recorded/said-parts-linear",
+          },
+          (kind, c) =>
+            Effect.sync(() => {
+              const perCharacter = (size: number): number => {
+                const fragments = hostileFragments(kind, size);
+                return (
+                  saidPartsWork(fragments) /
+                  fragments.reduce((total, { markup }) => total + markup.length, 0)
+                );
+              };
+
+              c.note("read");
+
+              assert.isAtMost(
+                perCharacter(hostileSizes[1]) / perCharacter(hostileSizes[0]),
                 linearPerCharacter,
                 `work per character of 400 KB over 100 KB of ${kind}`,
               );

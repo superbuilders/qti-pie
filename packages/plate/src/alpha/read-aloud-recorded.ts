@@ -34,25 +34,67 @@
  *   plays a recording for in an item is the host's knowledge, not this check's: the host passes
  *   `played` ({@link PlayedParts}), asked once for each item with the item's markup and the host's
  *   own record of it ({@link HostItem}), and a said part of a kind ({@link PartKind}) it leaves out
- *   is unplayable: the stem, a card, or a passage's title or content, which is asked of every item
- *   that reaches the passage and played only where every one of them plays it. A test the host's
- *   player voices nothing in (a fluency test, say) gets the empty set, and every said part of it is
- *   refused.
- * - **Stem** (`stem-unrecorded`). Every said part of an item's shown body outside a card element,
- *   taken together, as the voicing pipeline records one stem take. It is recorded when an element
- *   of the shown body names `data-catalog-idref="audio-stem"` and that catalog holds a recording.
- *   The pipeline writes only `audio-stem`, so the check holds that form and does not take the
- *   legacy `qti-resource identifier="tts-audio-title-0"` the deployed reader also plays.
+ *   is unplayable: the stem, a card, a said label, or a passage's title or content, which is asked
+ *   of every item that reaches the passage and played only where every one of them plays it. A test
+ *   the host's player voices nothing in (a fluency test, say) gets the empty set, and every said
+ *   part of it is refused.
+ * - **Stem** (`stem-unrecorded`). Every said part of an item's shown body outside a card element and
+ *   a said label, taken together, as the voicing pipeline records one stem take. It is recorded
+ *   when an element of the shown body names `data-catalog-idref="audio-stem"` and that catalog
+ *   holds a recording. The pipeline writes only `audio-stem`, so the check holds that form and does
+ *   not take the legacy `qti-resource identifier="tts-audio-title-0"` the deployed reader also
+ *   plays.
  * - **Cards** (`part-unrecorded`, `part-unplayable`). A said card must name, by `data-catalog-idref`,
- *   a catalog with a recording, and must carry an identifier, the key the player plays it by.
- *   Whatever the host says, a said choice of a match's first set or of an associate interaction is
- *   unplayable, as the player plays only a match's second set (qti.service.ts, its match bin
- *   reader). So a match item whose first set says something is refused until its first set is
- *   silenced or the player plays it.
- * - **Labels** (`part-unplayable`). A `hotspot-label` of a `qti-hotspot-choice` or
+ *   a catalog with a recording, and must carry an identifier, the key the player plays it by. Its
+ *   kind is its element's, an associable choice's by the interaction it stands in: a match's
+ *   (`associable-choice`, in either of its sets) or an associate interaction's
+ *   (`associate-choice`). Whether the player plays a card is `played`'s answer for its kind alone.
+ * - **Said labels** (`part-unrecorded`, `part-unplayable`). An element of the shown body that names a
+ *   catalog other than `audio-stem` by `data-catalog-idref`, and is not a card element, a labelled
+ *   element (below) or inside a card element, is a label: the play control the player draws as the
+ *   element's last child (the player's SpokenControls.tsx) plays that catalog's recording, so its
+ *   words are its own part, never the stem's. Its words are its content's but for the cards inside
+ *   it, each its own part, and the interactions inside it, whose words are the stem's, their cards'
+ *   and their labels'; a label inside a label is its own part. A said label must name a catalog
+ *   with a recording. Its kind is where it stands: `body-label` outside every interaction and
+ *   prompt; `gap-label` inside a gap match interaction and outside its prompt; and
+ *   `interaction-label` anywhere else, inside a prompt or another interaction, or the element
+ *   itself an interaction. A said label is unplayable wherever the player draws it no play control
+ *   or may hide the one it draws, every name read in lower case as the player's HTML reading reads
+ *   it: its element is not one whose content every HTML reading keeps and lays out as text (a
+ *   `div`, `p`, `span`, `li`, `td`, heading or phrase element; not an `img`, `math`, `svg`,
+ *   `object`, `video`, `a`, `qti-gap` or interaction), is a `span` with a `data-latex` formula
+ *   (which the player may replace by its formula), or is a table's cell, row, row group or caption
+ *   outside its place in a table; an element it stands in is neither such an element nor a table,
+ *   row group, row, list, prompt or interaction; it or an element it stands in carries `inert`,
+ *   `contenteditable`, `style`, `hidden`, `popover`, a body flow's slot, a `class` token outside
+ *   QTI's shared vocabulary for alignment, borders, underline, italics and a well (any other may
+ *   name a rule of the player's stylesheets that clips the control while the words show), an
+ *   attribute outside QTI 3.0.1's XHTML attributes of text, lists, tables and media (any other
+ *   `data-` one, `data-slot` above all, `aria-` and `role` among them; a QTI element's own
+ *   attributes but its `data-` ones stand), or a `data-qti-suppress-tts` mark of any tokens; it
+ *   stands after a `plaintext` element; the markup holds a `style` or `link` element or an
+ *   attribute whose name starts with `on`; or, a gap label, it or an element it stands in carries a
+ *   gap placeholder's class or a gap wrapper's id, or the gap match's content holds a math gap slot
+ *   (a `data-latex` holding `gapslot`), a `div` with a `data-gap-id` (an image board), an
+ *   empty-element tag of an element HTML holds not void (a `qti-gap` and a math input's `span`
+ *   aside), a reference the deployed serve decodes into markup, or a comment, CDATA section or
+ *   instruction holding a `<`. A body flow's `inline` (body-flow's {@link flowInline}: from the
+ *   first child of the body holding a text entry to the last, every child and all markup between
+ *   them), which the player's NumericEntry.tsx draws as raw HTML, is held entire to the same raw
+ *   HTML rules for its labels (no non-void empty-element tag but a text entry's, no reference
+ *   decoded into markup, no comment read as markup), and a label that is a paragraph in it is
+ *   unplayable, as NumericEntry.tsx may redraw a paragraph beside a box as a span without the
+ *   catalog it names. These are the facts of AlphaTest's player this check holds, its one home:
+ *   route.ts imports this leaf and never the other way. One classifier, {@link saidPartsIn}, says
+ *   by the same rules, on the same walk, what each element naming a catalog in the fragments the
+ *   deployed serve delivers of one item is said as, given every fragment of the item at once
+ *   ({@link saidPartsWork} counts its work).
+ * - **Label attributes** (`part-unplayable`). A `hotspot-label` of a `qti-hotspot-choice` or
  *   `qti-associable-hotspot`, and a `title` of a `qti-end-attempt-interaction`, holding more than
  *   white space and not silenced: the player shows them and plays no recording for them (as the
- *   review of the player's renderers found; no player file here states it).
+ *   review of the player's renderers found; no player file here states it). These labelled elements
+ *   are their own parts, never said labels.
  * - **Passage** (`title-unrecorded`, `content-unrecorded`, `part-unplayable`). Its title is its first
  *   `h1`-`h6` when that is said, its content every other said part. The recordings are read as the
  *   deployed reader reads them: first the record's `catalogInfo`, whose ids name the part
@@ -109,35 +151,39 @@
  *   entry's, file's and `qti-html-content`'s, a `qti-resource`'s, a reference's, and one naming a
  *   catalog or carrying a silencing mark); and no `>` in a value of an interaction's tag. Every
  *   other tag may be pretty-printed as XML admits. No element name, anywhere, has a namespace
- *   prefix. Beside the tags: no comment, CDATA section or instruction holding a `<`, every card
- *   element and match set inside its own interaction and nowhere else, no `qti-prompt` inside
- *   feedback, a rubric block or a template, no card inside a card and no match set inside a match
- *   set, one interaction of each kind that holds cards or match sets (a choice, order, gap match,
- *   match or associate interaction), each stimulus referred to once, and no card identifier or
- *   catalog id repeated or written with a `&`; and, on a tag the matchers read attribute by
- *   attribute, no value holding an `=` (the matchers would take the text after it as an attribute).
- *   An item holding a rubric block whose `view` does not name the candidate is refused the same
- *   way, as the deployed serve may deliver the block to the candidate, and so is a passage holding
- *   any feedback element or rubric block, or text outside its `qti-stimulus-body` and catalog info,
- *   all of which the player shows with it. No element is named like one the deployed readers find
- *   by its name's start (a body, feedback, rubric or template element, a card element, the match
- *   set, the prompt, a catalog, an interaction); no attribute value holds a `<`, `>` or `"`,
- *   written so or as a reference, on any tag of a passage or a test, whose values the deployed
- *   serve writes back as HTML decoded, or on an item's `qti-item-body` tag, whose end it finds at
- *   the first `>`; no tag inside an item's body (the body's own tag held by the rule before) holds
- *   a `"` in a value, written so or as a reference, which the player, decoding what it is
- *   delivered, would read as the value's end, nor, there or in a passage or the test, a value still
- *   holding, once XML has decoded it, a reference the player decodes again (`&lt;`, `&gt;`, `&amp;`
- *   or `&quot;`, case aside, a `data-latex` formula's too); no feedback block or inline feedback
- *   stands inside a card element or a prompt, which the serve delivers as written; no feedback,
- *   rubric or template tag holds a `/` or `>` in a value (a `/` written as a reference too, on
- *   purpose, as the serve reads the decoded value); no HTML form control (`input`, `textarea`,
- *   `select`, `button`, `option`) stands in an item's body or a passage's; and in an item, every
- *   prompt, interaction, card element and match set stands inside its `qti-item-body`. An item
- *   carrying on any element, with a non-empty value, an attribute that is not QTI's whose text the
- *   player shows and no recording form carries ({@link shownAttributes}: a drop-down's placeholder,
- *   a match's column header, a histogram's axis labels, a graph's line and point names) is refused
- *   the same way, silenced or not. A document not in plain form is refused whole
+ *   prefix; every element name is an ASCII letter followed by ASCII letters, digits, `_`, `.` and
+ *   `-`, and every attribute name an ASCII letter or `_` followed by those and `:`, as the player's
+ *   HTML reading reads them; and no attribute is a `data-catalog-idref` written in another case,
+ *   which that reading takes for it. Beside the tags: no comment, CDATA section or instruction
+ *   holding a `<`, every card element and match set inside its own interaction and nowhere else (an
+ *   associable choice inside a match set or an associate interaction, never a match outside its
+ *   sets), no `qti-prompt` inside feedback, a rubric block or a template, no card inside a card and
+ *   no match set inside a match set, one interaction of each kind that holds cards or match sets (a
+ *   choice, order, gap match, match or associate interaction), each stimulus referred to once, and
+ *   no card identifier or catalog id repeated or written with a `&`; and, on a tag the matchers
+ *   read attribute by attribute, no value holding an `=` (the matchers would take the text after it
+ *   as an attribute). An item holding a rubric block whose `view` does not name the candidate is
+ *   refused the same way, as the deployed serve may deliver the block to the candidate, and so is a
+ *   passage holding any feedback element or rubric block, or text outside its `qti-stimulus-body`
+ *   and catalog info, all of which the player shows with it. No element is named like one the
+ *   deployed readers find by its name's start (a body, feedback, rubric or template element, a card
+ *   element, the match set, the prompt, a catalog, an interaction); no attribute value holds a `<`,
+ *   `>` or `"`, written so or as a reference, on any tag of a passage or a test, whose values the
+ *   deployed serve writes back as HTML decoded, or on an item's `qti-item-body` tag, whose end it
+ *   finds at the first `>`; no tag inside an item's body (the body's own tag held by the rule
+ *   before) holds a `"` in a value, written so or as a reference, which the player, decoding what
+ *   it is delivered, would read as the value's end, nor, there or in a passage or the test, a value
+ *   still holding, once XML has decoded it, a reference the player decodes again (`&lt;`, `&gt;`,
+ *   `&amp;` or `&quot;`, case aside, a `data-latex` formula's too); no feedback block or inline
+ *   feedback stands inside a card element or a prompt, which the serve delivers as written; no
+ *   feedback, rubric or template tag holds a `/` or `>` in a value (a `/` written as a reference
+ *   too, on purpose, as the serve reads the decoded value); no HTML form control (`input`,
+ *   `textarea`, `select`, `button`, `option`) stands in an item's body or a passage's; and in an
+ *   item, every prompt, interaction, card element and match set stands inside its `qti-item-body`.
+ *   An item carrying on any element, with a non-empty value, an attribute that is not QTI's whose
+ *   text the player shows and no recording form carries ({@link shownAttributes}: a drop-down's
+ *   placeholder, a match's column header, a histogram's axis labels, a graph's line and point
+ *   names) is refused the same way, silenced or not. A document not in plain form is refused whole
  *   (`form-ambiguous`), the first place it leaves it named.
  * - A card's recording counts only where the markup it is read from (its tag, the tag naming the
  *   stem's catalog, and the catalog from its `qti-catalog` start tag to its file's end) is plain:
@@ -161,10 +207,17 @@
  * @see https://www.imsglobal.org/spec/qti/v3p0/impl#h.read-aloud
  */
 import { regex } from "arkregex";
-import type { CardRecording, Piece, TagPiece, UnreadPassage } from "#plate/alpha/body-flow.ts";
+import type {
+  CardRecording,
+  MarkupPieces,
+  Piece,
+  TagPiece,
+  UnreadPassage,
+} from "#plate/alpha/body-flow.ts";
 import {
   cardRecordings,
   documentPieces,
+  flowInline,
   markupPieces,
   ownKey,
   stemCatalog,
@@ -219,10 +272,11 @@ export interface ReadAloudRefusal {
    */
   readonly document: string;
   /**
-   * The part refused: `"stem"`, a card's or label's identifier (or its element's name), `"title"`,
-   * `"content"`, `"offset N"` for a document not in plain form (the offset of the first place it
-   * leaves it), `"markup"` for any other document refused whole, or the reference that reaches an
-   * absent or unread one.
+   * The part refused: `"stem"`; a card's or labelled element's identifier (an End Attempt's
+   * response identifier), or its element's name where it has none; a said label's catalog id, or
+   * its element's name where that is empty; `"title"`; `"content"`; `"offset N"` for a document not
+   * in plain form (the offset of the first place it leaves it); `"markup"` for any other document
+   * refused whole; or the reference that reaches an absent or unread one.
    */
   readonly where: string;
   /**
@@ -697,13 +751,15 @@ const writesFirst = (tag: TagPiece, attribute: string): boolean => {
 
 /**
  * The elements a card element and a match set stand in: each may stand only inside one of its
- * interactions, as the deployed delivery finds it.
+ * own, as the deployed delivery finds it. A match's associable choices stand in its two match sets
+ * (QTI 3.0.1, `qti-simple-match-set`), so one inside a match and outside its sets is not in plain
+ * form.
  */
 const ownInteractions: ReadonlyMap<string, ReadonlyArray<string>> = new Map([
   ["qti-simple-choice", ["qti-choice-interaction", "qti-order-interaction"]],
   ["qti-inline-choice", ["qti-inline-choice-interaction"]],
   ["qti-gap-text", ["qti-gap-match-interaction", "qti-graphic-gap-match-interaction"]],
-  ["qti-simple-associable-choice", ["qti-match-interaction", "qti-associate-interaction"]],
+  ["qti-simple-associable-choice", ["qti-simple-match-set", "qti-associate-interaction"]],
   ["qti-simple-match-set", ["qti-match-interaction"]],
 ]);
 
@@ -844,8 +900,23 @@ const bodyBound = (local: string): boolean =>
   interactionName.test(local);
 
 /**
+ * An element name the player's HTML reading reads as this reader does, its empty-element tag
+ * expanded too: an ASCII letter, then ASCII letters, digits, `_`, `.` and `-`.
+ */
+const plainElementName = regex("^[A-Za-z][A-Za-z0-9_.-]*$");
+
+/**
+ * An attribute name the player's HTML reading and the deployed reader's text matchers read as this
+ * reader does: an ASCII letter or `_`, then ASCII letters, digits, `_`, `.`, `:` and `-`.
+ */
+const plainAttributeName = regex("^[A-Za-z_][A-Za-z0-9_.:-]*$");
+
+/**
  * How a tag leaves the form the deployed reader's text matchers read as this reader does, or
- * `undefined` where it keeps it: no tag's name prefixed; a tag they read attribute by attribute
+ * `undefined` where it keeps it: no tag's name prefixed, every element name a
+ * {@link plainElementName} and every attribute name a {@link plainAttributeName}, none a
+ * `data-catalog-idref` in another case, which the player's HTML reading takes for it while the
+ * deployed reader's text matchers do not; a tag they read attribute by attribute
  * ({@link readByMatchers}) {@link doubleQuotedTag}; the start tag of {@link bareStarts} exactly
  * `<name>`; the end tag of {@link exactEnds} exactly `</name>`, and none written as one
  * empty-element tag; the attribute of {@link firstAttributes} first; a feedback, rubric or template
@@ -859,6 +930,17 @@ const bodyBound = (local: string): boolean =>
 function tagOffence(tag: TagPiece): string | undefined {
   if (tag.name !== tag.local) {
     return "an element name with a namespace prefix";
+  }
+  if (!plainElementName.test(tag.name)) {
+    return "an element name not an ASCII letter followed by ASCII letters, digits, _, . and -";
+  }
+  for (const name of tag.attributes.keys()) {
+    if (!plainAttributeName.test(name)) {
+      return "an attribute name not an ASCII letter or _ followed by ASCII letters, digits, _, ., : and -";
+    }
+    if (name !== "data-catalog-idref" && name.toLowerCase() === "data-catalog-idref") {
+      return "a data-catalog-idref written in another case, which the player's HTML reading takes for it";
+    }
   }
   const matched = readByMatchers(tag);
   if (tag.kind === "end") {
@@ -911,9 +993,9 @@ function tagOffence(tag: TagPiece): string | undefined {
  *   tag only XML, any white space inside it;
  * - No comment, CDATA section or instruction holding a `<`;
  * - No element named as a card element followed by `-`, but QTI's own inline choice interaction;
- * - Every card element and every `qti-simple-match-set` inside its own interaction and outside
- *   feedback, rubric blocks and templates, no card element inside another and no match set inside
- *   another;
+ * - Every card element and every `qti-simple-match-set` inside its own interaction (an associable
+ *   choice inside a match set or an associate interaction) and outside feedback, rubric blocks and
+ *   templates, no card element inside another and no match set inside another;
  * - At most one interaction of each kind that holds cards or match sets ({@link oneOfAKind});
  * - Each `qti-assessment-stimulus-ref` its `identifier` first, and no identifier referred to twice;
  * - No card's identifier and no catalog's id on two elements, and none written with a `&`.
@@ -1048,7 +1130,7 @@ function plainForm(
       ) {
         return {
           at: piece.at,
-          why: `a ${piece.local} outside its own interaction, or inside feedback, a rubric block, a template, another card or another match set: ${quoted(piece.written)}`,
+          why: `a ${piece.local} outside its own interaction (a match's choice outside its sets), or inside feedback, a rubric block, a template, another card or another match set: ${quoted(piece.written)}`,
         };
       }
     }
@@ -1247,16 +1329,17 @@ const ambiguousRefusal = (
 });
 
 /**
- * A said part of an item that is not its stem: a card element or a label, where it is, and what
- * the player does with it.
+ * A part of an item that is not its stem: a card element, a labelled element or a label, how a
+ * refusal names it, and what the player does with it.
  */
 interface Part {
   /**
-   * Its element's name without prefix.
+   * What a refusal calls it: its element's name without prefix, a label's followed by `label`.
    */
-  readonly local: string;
+  readonly what: string;
   /**
-   * Its identifier, or its element's name where it has none.
+   * Where a refusal places it: its identifier (an End Attempt's response identifier), a label's
+   * catalog id, or its element's name where it has none.
    */
   readonly where: string;
   /**
@@ -1271,68 +1354,18 @@ interface Part {
    * The form its tag is written in that the player does not read, or `undefined`.
    */
   readonly form: string | undefined;
+  /**
+   * Whether it is a label, whose words are never those of an interaction inside it.
+   */
+  readonly label: boolean;
 }
 
 /**
- * Where an associable choice stands: in a match's first or second set, in an associate
- * interaction, or elsewhere.
- */
-type Placement = "first set" | "second set" | "associate" | "elsewhere";
-
-/**
- * The placement of each associable choice of a body, by its tag.
- *
- * @param work - The check's work.
- * @param shown - The body's pieces.
- * @returns Each choice's placement.
- */
-function placements(work: Work, shown: ReadonlyArray<Piece>): ReadonlyMap<TagPiece, Placement> {
-  const placed = new Map<TagPiece, Placement>();
-  const around = new Set([
-    "qti-simple-match-set",
-    "qti-associate-interaction",
-    "qti-match-interaction",
-  ]);
-  const nearest: Array<string> = [];
-  let sets = 0;
-  let set = 0;
-  for (const piece of shown) {
-    count(work, 1);
-    if (piece.kind === "end") {
-      nearest.pop();
-      continue;
-    }
-    if (!opens(piece)) {
-      continue;
-    }
-    if (piece.local === "qti-match-interaction") {
-      sets = 0;
-    } else if (piece.local === "qti-simple-match-set") {
-      sets += 1;
-      set = sets;
-    } else if (piece.local === "qti-simple-associable-choice") {
-      const inside = nearest.at(-1) ?? "";
-      placed.set(
-        piece,
-        inside === "qti-associate-interaction"
-          ? "associate"
-          : inside === "qti-simple-match-set"
-            ? set === 2
-              ? "second set"
-              : "first set"
-            : "elsewhere",
-      );
-    }
-    if (piece.kind === "start") {
-      nearest.push(around.has(piece.local) ? piece.local : (nearest.at(-1) ?? ""));
-    }
-  }
-  return placed;
-}
-
-/**
- * The kinds of said part whose recording a host's player may play: an item's stem, each kind of
- * card element, and a passage's title and content.
+ * The kinds of said part whose recording a host's player may play: an item's stem; each kind of
+ * card element, an associable choice's by the interaction it stands in (a match's, in either of
+ * its sets, or an associate interaction's); each kind of label, by where it stands (outside every
+ * interaction and prompt, in a gap match's content, or anywhere else); and a passage's title and
+ * content.
  */
 export const partKinds = [
   "stem",
@@ -1340,6 +1373,10 @@ export const partKinds = [
   "inline-choice",
   "gap-text",
   "associable-choice",
+  "associate-choice",
+  "body-label",
+  "gap-label",
+  "interaction-label",
   "passage-title",
   "passage-content",
 ] as const;
@@ -1350,7 +1387,8 @@ export const partKinds = [
 export type PartKind = (typeof partKinds)[number];
 
 /**
- * Each card element's kind.
+ * Each card element's kind: an associable choice's is a match's, and {@link partKindsIn} takes an
+ * associate interaction's apart.
  */
 const cardKindOf: ReadonlyMap<string, PartKind> = new Map<string, PartKind>([
   ["qti-simple-choice", "simple-choice"],
@@ -1358,6 +1396,982 @@ const cardKindOf: ReadonlyMap<string, PartKind> = new Map<string, PartKind>([
   ["qti-gap-text", "gap-text"],
   ["qti-simple-associable-choice", "associable-choice"],
 ]);
+
+/**
+ * The kinds of label.
+ */
+const labelKinds: ReadonlySet<PartKind> = new Set<PartKind>([
+  "body-label",
+  "gap-label",
+  "interaction-label",
+]);
+
+/**
+ * A card element's or a label's kind, why the player draws no play control for it, and whether it
+ * stands under a `data-qti-suppress-tts` mark.
+ */
+interface Kinded {
+  /**
+   * Its kind.
+   */
+  readonly kind: PartKind;
+  /**
+   * Why the player draws no play control for it, or may hide the one it draws, whatever its
+   * catalog holds, or `undefined` where it draws one ({@link partKindsIn}). A card element's is
+   * `undefined`: the player stands a card's play control beside the card, reading the card's own
+   * tag alone.
+   */
+  readonly unplayable: string | undefined;
+  /**
+   * Whether it is a label that carries a `data-qti-suppress-tts` mark of any tokens, or stands
+   * inside an element of the walk that carries one, the attribute's name in any case: the player
+   * draws no play control inside such a mark. A card element is never marked so.
+   */
+  readonly marked: boolean;
+}
+
+/**
+ * An element open in the walk of {@link partKindsIn}, its own tag counted: its name, the interaction
+ * it stands in nearest, the interaction or prompt it stands in nearest, whether it stands in a card
+ * element or under a `data-qti-suppress-tts` mark, why the player draws no play control inside it,
+ * whether it stands in its place in a table, and why a gap match's player anchors no play control
+ * inside it.
+ */
+interface Around {
+  /**
+   * Its element's name without prefix, in lower case as the player's HTML reading names it, or `""`
+   * where nothing is open.
+   */
+  readonly local: string;
+  /**
+   * The name of the interaction it stands in nearest, or `""`.
+   */
+  readonly interaction: string;
+  /**
+   * The name of the interaction or prompt it stands in nearest, or `""`.
+   */
+  readonly region: string;
+  /**
+   * Whether it stands in a card element.
+   */
+  readonly card: boolean;
+  /**
+   * Whether it stands under a `data-qti-suppress-tts` mark, of any tokens.
+   */
+  readonly marked: boolean;
+  /**
+   * Why the player draws no play control inside it, or may hide one, or `undefined`: it, or an
+   * element it stands in, is not one the player draws a play control inside ({@link holdsControls})
+   * or carries one of the {@link hidingAttributes}.
+   */
+  readonly undrawn: string | undefined;
+  /**
+   * Whether it is a table, or a table's part standing in its place in a table ({@link
+   * tableParents}).
+   */
+  readonly tabled: boolean;
+  /**
+   * Why a gap match's player anchors no play control inside it, or `undefined`: it, or an element
+   * it stands in, carries a gap placeholder's class or a gap wrapper's id.
+   */
+  readonly gap: string | undefined;
+}
+
+/**
+ * Where nothing of a body is open.
+ */
+const outside: Around = Object.freeze({
+  card: false,
+  gap: undefined,
+  interaction: "",
+  local: "",
+  marked: false,
+  region: "",
+  tabled: false,
+  undrawn: undefined,
+});
+
+/**
+ * The HTML elements the player draws a label's play control inside and shows it in, the control
+ * standing as the last child of the element that names the catalog (the player's
+ * SpokenControls.tsx): elements whose content every HTML reading keeps and lays out as text. The
+ * player draws no label's play control on any other element (an `img`, a `math` or `svg`, an
+ * `object` or `video`, an `a`, a `qti-gap`, an interaction itself).
+ */
+const controlHosts: ReadonlySet<string> = new Set([
+  "abbr",
+  "acronym",
+  "address",
+  "article",
+  "aside",
+  "b",
+  "bdi",
+  "bdo",
+  "big",
+  "blockquote",
+  "caption",
+  "cite",
+  "code",
+  "dd",
+  "del",
+  "dfn",
+  "div",
+  "dt",
+  "em",
+  "figcaption",
+  "figure",
+  "footer",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "header",
+  "i",
+  "ins",
+  "kbd",
+  "label",
+  "li",
+  "mark",
+  "nav",
+  "p",
+  "pre",
+  "q",
+  "s",
+  "samp",
+  "section",
+  "small",
+  "span",
+  "strong",
+  "sub",
+  "sup",
+  "td",
+  "th",
+  "tt",
+  "u",
+  "var",
+]);
+
+/**
+ * The elements the player draws no label's play control on but draws one inside, on a
+ * {@link controlHosts} element standing in them: a table, its row groups and rows, a list, and a
+ * prompt (an interaction too, {@link holdsControls}).
+ */
+const controlHolders: ReadonlySet<string> = new Set([
+  "table",
+  "thead",
+  "tbody",
+  "tfoot",
+  "tr",
+  "ul",
+  "ol",
+  "dl",
+  "qti-prompt",
+]);
+
+/**
+ * Whether the player draws a label's play control inside an element: a {@link controlHosts} or
+ * {@link controlHolders} element, or an interaction.
+ *
+ * @param name - Its element's name without prefix, as written.
+ * @param local - That name in lower case.
+ * @returns Whether it does.
+ */
+const holdsControls = (name: string, local: string): boolean =>
+  controlHosts.has(local) || controlHolders.has(local) || interactionName.test(name);
+
+/**
+ * The elements whose tag an HTML reading keeps only in their place in a table, each with the
+ * elements it keeps it inside: a caption and a row group inside a table, a row inside a table or a
+ * row group, a cell inside a row, each of those in its place too. Anywhere else the reading drops
+ * the tag, its attributes with it, and keeps its content.
+ */
+const tableParents: ReadonlyMap<string, ReadonlyArray<string>> = new Map([
+  ["caption", ["table"]],
+  ["thead", ["table"]],
+  ["tbody", ["table"]],
+  ["tfoot", ["table"]],
+  ["tr", ["table", "thead", "tbody", "tfoot"]],
+  ["td", ["tr"]],
+  ["th", ["tr"]],
+]);
+
+/**
+ * The attributes, by name in lower case as the player's HTML reading names them, on a label or on
+ * an element it stands in, under which the player draws no label's play control or may hide the
+ * one it draws: the slot a body flow holds an interaction's place with (the player's
+ * SpokenControls.tsx passes over it), `inert`, `contenteditable`, `style`, `hidden` and `popover`.
+ */
+const hidingAttributes: ReadonlySet<string> = new Set([
+  "data-body-flow-slot",
+  "inert",
+  "contenteditable",
+  "style",
+  "hidden",
+  "popover",
+]);
+
+/**
+ * The class tokens a label, or an element it stands in, may carry and keep its play control
+ * drawn: QTI 3.0.1's shared vocabulary for text alignment, vertical alignment, borders, underline,
+ * italics and a well, none of which clips or hides content. Any other token may name a rule of the
+ * player's own stylesheets (its utility classes, `truncate`, `overflow-hidden`, `h-6` among them)
+ * that clips the play control the player appends as the label's last child while the words still
+ * show, so it refuses the label; QTI's `qti-visually-hidden` and `qti-layout-*` are left out.
+ *
+ * @see https://www.imsglobal.org/spec/qti/v3p0/impl#h.shared-vocabulary
+ */
+const drawnClasses: ReadonlySet<string> = new Set([
+  "qti-align-left",
+  "qti-align-center",
+  "qti-align-right",
+  "qti-align-justify",
+  "qti-valign-top",
+  "qti-valign-middle",
+  "qti-valign-baseline",
+  "qti-valign-bottom",
+  "qti-bordered",
+  "qti-underline",
+  "qti-italic",
+  "qti-well",
+]);
+
+/**
+ * The attributes, by name in lower case, a label or an element it stands in may carry, beside its
+ * `class` ({@link drawnClasses}), its catalog, its mark and those that hide it
+ * ({@link hidingAttributes}), and keep its play control drawn: QTI 3.0.1's XHTML attributes of
+ * text, lists and tables (`id`, `lang`, `xml:lang`, `dir`, `title`, a list's and a cell's), a
+ * medium's, and a namespace's, which no rule of the player's or plate's stylesheets keys on; and
+ * `data-latex`, the formula qti-pie reads. On a QTI element (`qti-…`) every attribute but a `data-`
+ * one is QTI's own and may stand. Any other attribute, every other `data-` one above all
+ * (`data-slot`, which plate's own stylesheet keys a clipping overlay on, and the player's
+ * page-wide `data-choice-*`), `aria-` or `role`, may name a rule that clips the control the player
+ * appends while the words still show, so it refuses the label.
+ */
+const drawnAttributes: ReadonlySet<string> = new Set([
+  "id",
+  "lang",
+  "xml:lang",
+  "dir",
+  "title",
+  "cite",
+  "datetime",
+  "start",
+  "type",
+  "value",
+  "abbr",
+  "align",
+  "valign",
+  "border",
+  "cellpadding",
+  "cellspacing",
+  "colspan",
+  "rowspan",
+  "headers",
+  "scope",
+  "span",
+  "summary",
+  "width",
+  "height",
+  "alt",
+  "src",
+  "href",
+  "data",
+  "alttext",
+  "xmlns",
+  "data-latex",
+]);
+
+/**
+ * Whether an attribute, by its name in lower case, on an element keeps a label's play control
+ * drawn: one {@link partKindsIn} reads apart (a class, a catalog, a mark, a hiding attribute), one
+ * of the {@link drawnAttributes}, a namespace's (`xmlns:…`), or any but a `data-` one on a QTI
+ * element.
+ *
+ * @param name - The attribute's name, in lower case.
+ * @param local - The element's name, in lower case.
+ * @returns Whether it does.
+ */
+const drawnAttribute = (name: string, local: string): boolean =>
+  name === "class" ||
+  name === "data-catalog-idref" ||
+  name === "data-qti-suppress-tts" ||
+  hidingAttributes.has(name) ||
+  drawnAttributes.has(name) ||
+  name.startsWith("xmlns:") ||
+  (local.startsWith("qti-") && !name.startsWith("data-"));
+
+/**
+ * HTML's void elements, whose empty-element tag an HTML reading closes as XML does; it reads that
+ * of any other element as a start tag alone.
+ */
+const htmlVoid: ReadonlySet<string> = new Set([
+  "area",
+  "base",
+  "br",
+  "col",
+  "embed",
+  "hr",
+  "img",
+  "input",
+  "link",
+  "meta",
+  "source",
+  "track",
+  "wbr",
+]);
+
+/**
+ * The gap match interaction's element name.
+ */
+const gapMatch = "qti-gap-match-interaction";
+
+/**
+ * A label's kind, by where it stands: `interaction-label` where it is itself an interaction, else
+ * by the interaction or prompt it stands in nearest: `body-label` where none, `gap-label` where a
+ * gap match interaction, `interaction-label` where any other.
+ *
+ * @param local - Its element's name without prefix.
+ * @param region - The name of the interaction or prompt it stands in nearest, or `""`.
+ * @returns Its kind.
+ */
+const labelKindOf = (local: string, region: string): PartKind =>
+  interactionName.test(local) || (region !== "" && region !== gapMatch)
+    ? "interaction-label"
+    : region === ""
+      ? "body-label"
+      : "gap-label";
+
+/**
+ * A reference the deployed serve decodes, in a gap match's content, into the start of a tag or of a
+ * markup declaration: `&lt;` before an ASCII letter, `/`, `!` or `?` (qti.service.ts, its gap
+ * match reader).
+ */
+const decodedMarkup = regex("&lt;[A-Za-z/!?]");
+
+/**
+ * What a tag's attributes, each by its name in lower case as the player's HTML reading names it,
+ * bear on the play control of a label it is or stands in.
+ */
+interface Bearing {
+  /**
+   * The first of its attributes that is one of the {@link hidingAttributes}, by its name in lower
+   * case, or `undefined`.
+   */
+  readonly hiding: string | undefined;
+  /**
+   * The first token of its `class` that is not one of the {@link drawnClasses}, or `undefined`.
+   */
+  readonly classed: string | undefined;
+  /**
+   * The first of its attributes that keeps no label's play control drawn
+   * ({@link drawnAttribute}), by its name in lower case, or `undefined`.
+   */
+  readonly foreign: string | undefined;
+  /**
+   * Whether it carries a `data-qti-suppress-tts` mark.
+   */
+  readonly marks: boolean;
+  /**
+   * Whether it carries a `data-latex` formula.
+   */
+  readonly latex: boolean;
+  /**
+   * Whether it carries a class holding `gap-placeholder` or an id starting `gap-wrapper-`, case
+   * aside, inside which the player's authored gap match anchors no play control.
+   */
+  readonly placeholder: boolean;
+}
+
+/**
+ * What a tag's attributes bear on the play control of a label it is or stands in.
+ *
+ * @param work - The check's work.
+ * @param tag - The tag.
+ * @returns Its bearing.
+ */
+function bearingOf(work: Work, tag: TagPiece): Bearing {
+  let hiding: string | undefined;
+  let classed: string | undefined;
+  let foreign: string | undefined;
+  const local = tag.local.toLowerCase();
+  let marks = false;
+  let latex = false;
+  let placeholder = false;
+  for (const [name, value] of tag.attributes) {
+    count(work, name.length);
+    const lower = name.toLowerCase();
+    if (hiding === undefined && hidingAttributes.has(lower)) {
+      hiding = lower;
+    }
+    foreign ??= drawnAttribute(lower, local) ? undefined : lower;
+    marks ||= lower === "data-qti-suppress-tts";
+    latex ||= lower === "data-latex";
+    if (lower === "class" || lower === "id") {
+      count(work, value.length);
+      classed ??=
+        lower === "class"
+          ? value.split(separators).find((token) => token !== "" && !drawnClasses.has(token))
+          : undefined;
+      const folded = value.toLowerCase();
+      placeholder ||=
+        lower === "class" ? folded.includes("gap-placeholder") : folded.startsWith("gap-wrapper-");
+    }
+  }
+  return { classed, foreign, hiding, latex, marks, placeholder };
+}
+
+/**
+ * Why a label of an element the player draws no label's play control on is unplayable.
+ *
+ * @param local - Its element's name, in lower case.
+ * @returns Why.
+ */
+const hostWhy = (local: string): string =>
+  `the player draws a label's play control inside its element, and draws none inside an element named ${local}`;
+
+/**
+ * Why a label standing inside an element the player draws no play control inside is unplayable.
+ *
+ * @param local - That element's name, in lower case.
+ * @returns Why.
+ */
+const insideWhy = (local: string): string =>
+  `it stands inside an element named ${local}, inside which the player draws no play control`;
+
+/**
+ * Why a label of a table's part standing outside its place in a table is unplayable.
+ *
+ * @param local - Its element's name, in lower case.
+ * @returns Why.
+ */
+const placementWhy = (local: string): string =>
+  `the player's HTML reading drops a ${local} tag standing outside its place in a table, and the catalog it names with it`;
+
+/**
+ * Why a label carrying, or standing inside an element carrying, one of the
+ * {@link hidingAttributes} is unplayable.
+ *
+ * @param name - The attribute's name, in lower case.
+ * @returns Why.
+ */
+const hidingWhy = (name: string): string =>
+  `it carries, or stands inside an element carrying, the attribute ${name}, under which the player draws no play control or may hide it`;
+
+/**
+ * Why a label carrying, or standing inside an element carrying, a class token outside the
+ * {@link drawnClasses} is unplayable.
+ *
+ * @param token - The token.
+ * @returns Why.
+ */
+const classWhy = (token: string): string =>
+  `it carries, or stands inside an element carrying, the class ${token}, which is not one of QTI's shared vocabulary classes that leave the play control the player draws in sight`;
+
+/**
+ * Why a label carrying, or standing inside an element carrying, an attribute that keeps no play
+ * control drawn ({@link drawnAttribute}) is unplayable.
+ *
+ * @param name - The attribute's name, in lower case.
+ * @returns Why.
+ */
+const attributeWhy = (name: string): string =>
+  `it carries, or stands inside an element carrying, the attribute ${name}, which is not one of the attributes that leave the play control the player draws in sight`;
+
+/**
+ * Why a label standing after a `plaintext` element is unplayable.
+ */
+const plaintextWhy =
+  "it stands after a plaintext element, after which the player's HTML reading reads every tag as text";
+
+/**
+ * Why a label of markup holding a `style` or `link` element, or an attribute whose name starts with
+ * `on`, is unplayable.
+ */
+const styledWhy =
+  "the markup it stands in holds a style or link element, or an attribute whose name starts with on, which may hide the play control the player draws";
+
+/**
+ * Why a said label under a `data-qti-suppress-tts` mark is unplayable.
+ */
+const markedWhy =
+  "the player draws no play control for a label carrying, or standing inside an element carrying, a data-qti-suppress-tts mark";
+
+/**
+ * Why a label that is a `span` with a `data-latex` formula is unplayable: the player's gap match
+ * renderers and its numeric entry's inline blocks (the player's gap-markup.ts and process-latex.ts)
+ * replace an empty such span by its formula, its tag and the catalog it names with it, and the
+ * check holds every such label alike, wherever it stands.
+ */
+const latexWhy =
+  "it is a span with a data-latex formula, which the player may draw as a formula in its place, the catalog it names gone with its tag";
+
+/**
+ * Why a gap label carrying, or standing inside an element carrying, a gap placeholder's class or a
+ * gap wrapper's id is unplayable.
+ */
+const placeholderWhy =
+  "it carries, or stands inside an element carrying, a gap-placeholder class or a gap-wrapper- id, inside which the player anchors no play control";
+
+/**
+ * Why every gap label of a gap match whose content holds a math gap slot is unplayable.
+ */
+const gapSlotWhy =
+  "the gap match's content holds a math gap slot (a data-latex holding gapslot), whose expansion by the player may swallow the markup after it";
+
+/**
+ * Why every gap label of a gap match whose content holds a `div` with a `data-gap-id` is
+ * unplayable.
+ */
+const boardWhy =
+  "the gap match's content holds a div with a data-gap-id, for which the player may draw an image board in place of that content";
+
+/**
+ * The markup the player reads as raw HTML, as a refusal names it: a gap match's content, or a body
+ * flow's `inline`, which the player's NumericEntry.tsx draws.
+ */
+type RawPlace = "the gap match's content" | "the body flow's inline it stands in";
+
+/**
+ * Why every label of raw HTML holding a non-void element's empty-element tag is unplayable.
+ *
+ * @param place - The raw HTML.
+ * @returns Why.
+ */
+const unclosedWhy = (place: RawPlace): string =>
+  `${place} holds an element HTML holds not void written as one empty-element tag, which the player's HTML reading leaves open over the markup after it`;
+
+/**
+ * Why every label of raw HTML holding a reference the deployed serve or the player decodes into
+ * markup is unplayable.
+ *
+ * @param place - The raw HTML.
+ * @returns Why.
+ */
+const decodedWhy = (place: RawPlace): string =>
+  `${place} holds a reference the deployed serve decodes into markup: a &lt; before a tag's name, or a &#39; or &quot; in a tag`;
+
+/**
+ * Why every label of raw HTML holding a comment, CDATA section or instruction the player's HTML
+ * reading may read as markup is unplayable.
+ *
+ * @param place - The raw HTML.
+ * @returns Why.
+ */
+const unreadWhy = (place: RawPlace): string =>
+  `${place} holds a comment, CDATA section or instruction the player's HTML reading may read as markup`;
+
+/**
+ * Why a label that is a paragraph in a body flow's `inline` is unplayable.
+ */
+const inlineParagraphWhy =
+  "it is a paragraph in the body flow's inline, which the player's NumericEntry.tsx may redraw as a span beside a box without the catalog it names";
+
+/**
+ * Why the player draws no label's play control on an element, or `undefined` where it draws one:
+ * it is not one of the {@link controlHosts}, or is a table's part standing outside its place in a
+ * table.
+ *
+ * @param local - Its element's name, in lower case.
+ * @param placed - Whether it stands in its place in a table, or is a table.
+ * @returns Why, or `undefined`.
+ */
+const hostingWhy = (local: string, placed: boolean): string | undefined =>
+  !controlHosts.has(local)
+    ? hostWhy(local)
+    : tableParents.has(local) && !placed
+      ? placementWhy(local)
+      : undefined;
+
+/**
+ * Why the play control of every label of a walk may be hidden, or `undefined`: the walk holds a
+ * `style` or `link` element, or an attribute whose name starts with `on`, case aside, any of which
+ * may restyle or move every play control the player draws.
+ *
+ * @param work - The check's work.
+ * @param walked - The walk's pieces.
+ * @returns Why, or `undefined`.
+ */
+function restyled(work: Work, walked: ReadonlyArray<Piece>): string | undefined {
+  for (const piece of walked) {
+    count(work, 1);
+    if (!opens(piece)) {
+      continue;
+    }
+    count(work, piece.local.length);
+    const local = piece.local.toLowerCase();
+    if (local === "style" || local === "link") {
+      return styledWhy;
+    }
+    for (const name of piece.attributes.keys()) {
+      count(work, name.length);
+      if (name.toLowerCase().startsWith("on")) {
+        return styledWhy;
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Whether an empty-element tag of raw HTML is one the player replaces whole before its HTML
+ * reading: a `qti-gap` with an identifier (its gap renderers), a `qti-text-entry-interaction` (its
+ * NumericEntry.tsx), or a `span` whose class holds `input__math` and that carries a `data-latex`
+ * formula (both), each written with every name in lower case.
+ *
+ * @param tag - The tag.
+ * @returns Whether it is.
+ */
+const replacedWhole = (tag: TagPiece): boolean =>
+  [...tag.attributes.keys()].every((name) => name === name.toLowerCase()) &&
+  ((tag.name === "qti-gap" && holdsText.test(tag.attributes.get("identifier") ?? "")) ||
+    tag.name === "qti-text-entry-interaction" ||
+    (tag.name === "span" &&
+      (tag.attributes.get("class") ?? "").split(separators).includes("input__math") &&
+      tag.attributes.has("data-latex")));
+
+/**
+ * Why a piece of raw HTML keeps the player from drawing the play control of every label in it as
+ * this check reads them, or `undefined`: an empty-element tag of an element HTML holds not void
+ * that the player does not replace whole ({@link replacedWhole}), and, where the deployed serve or
+ * the player still decodes its references, text holding a {@link decodedMarkup} reference or a tag
+ * holding a `&#39;` or `&quot;`. Names are read in lower case.
+ *
+ * @param work - The check's work.
+ * @param piece - The piece.
+ * @param decodes - Whether its references are still decoded.
+ * @param place - The raw HTML, as a refusal names it.
+ * @returns Why, or `undefined`.
+ */
+function rawPieceWhy(
+  work: Work,
+  piece: Piece,
+  decodes: boolean,
+  place: RawPlace,
+): string | undefined {
+  count(work, piece.written.length);
+  if (piece.kind === "text") {
+    return decodes && decodedMarkup.test(piece.written) ? decodedWhy(place) : undefined;
+  }
+  return piece.kind === "empty" && !htmlVoid.has(piece.local.toLowerCase()) && !replacedWhole(piece)
+    ? unclosedWhy(place)
+    : decodes && (piece.written.includes("&#39;") || piece.written.includes("&quot;"))
+      ? decodedWhy(place)
+      : undefined;
+}
+
+/**
+ * Why a piece of a gap match's content keeps the player from drawing the play control of every gap
+ * label as this check reads them, or `undefined`: a tag with a `data-latex` holding `gapslot`, a
+ * `div` with a `data-gap-id`, or what {@link rawPieceWhy} refuses. Names are read in lower case.
+ *
+ * @param work - The check's work.
+ * @param piece - The piece.
+ * @param decodes - Whether the deployed serve still decodes the content's references.
+ * @returns Why, or `undefined`.
+ */
+function gapPieceWhy(work: Work, piece: Piece, decodes: boolean): string | undefined {
+  if (piece.kind !== "text") {
+    let slot = false;
+    let board = false;
+    for (const [name, value] of piece.attributes) {
+      count(work, name.length);
+      const lower = name.toLowerCase();
+      slot ||= lower === "data-latex" && value.toLowerCase().includes("gapslot");
+      board ||= lower === "data-gap-id";
+    }
+    if (slot) {
+      return gapSlotWhy;
+    }
+    if (board && piece.local.toLowerCase() === "div") {
+      return boardWhy;
+    }
+  }
+  return rawPieceWhy(work, piece, decodes, "the gap match's content");
+}
+
+/**
+ * The spans of raw HTML given in which a passage no tag reader reads as tags keeps the player from
+ * drawing every label's play control: one holding a `<` after its own, or, where references are
+ * still decoded, a {@link decodedMarkup} reference.
+ *
+ * @param work - The check's work.
+ * @param spans - The spans, from and to, in order and disjoint.
+ * @param unread - The passages, in order.
+ * @param decodes - Whether references are still decoded.
+ * @returns The indices of those spans.
+ */
+function unreadIn(
+  work: Work,
+  spans: ReadonlyArray<readonly [number, number]>,
+  unread: ReadonlyArray<UnreadPassage>,
+  decodes: boolean,
+): ReadonlySet<number> {
+  const hit = new Set<number>();
+  let span = 0;
+  for (const passage of unread) {
+    count(work, 1);
+    while ((spans[span]?.[1] ?? Number.POSITIVE_INFINITY) <= passage.at) {
+      count(work, 1);
+      span += 1;
+    }
+    const current = spans[span];
+    if (current === undefined) {
+      return hit;
+    }
+    if (passage.at < current[0]) {
+      continue;
+    }
+    count(work, passage.written.length);
+    if (
+      passage.written.slice(1).includes("<") ||
+      (decodes && decodedMarkup.test(passage.written))
+    ) {
+      hit.add(span);
+    }
+  }
+  return hit;
+}
+
+/**
+ * Why the content of a gap match keeps the player from drawing the play control of every gap label
+ * as this check reads them, or `undefined`: a piece of it {@link gapPieceWhy} refuses, or a
+ * passage in it {@link unreadIn} names. A gap match's content is every piece strictly inside a
+ * `qti-gap-match-interaction` among the pieces, its prompt and its gap texts too, or every piece
+ * where they are a gap match's content entire.
+ *
+ * @param work - The check's work.
+ * @param pieces - The pieces.
+ * @param unread - The passages among them no tag reader reads as tags, in order.
+ * @param entire - Whether the pieces are a gap match's content entire.
+ * @param decodes - Whether the deployed serve still decodes the content's references: it does an
+ *   item's, and has decoded a fragment it serves.
+ * @returns Why, or `undefined`.
+ */
+function gapContentWhy(
+  work: Work,
+  pieces: ReadonlyArray<Piece>,
+  unread: ReadonlyArray<UnreadPassage>,
+  entire: boolean,
+  decodes: boolean,
+): string | undefined {
+  const spans: Array<readonly [number, number]> = entire ? [[0, Number.POSITIVE_INFINITY]] : [];
+  let from: number | undefined = entire ? 0 : undefined;
+  for (const piece of pieces) {
+    count(work, 1);
+    if (!entire && piece.kind !== "text" && piece.local === gapMatch) {
+      if (piece.kind === "start") {
+        from = piece.at + piece.written.length;
+      } else if (piece.kind === "end" && from !== undefined) {
+        spans.push([from, piece.at]);
+        from = undefined;
+      }
+      continue;
+    }
+    const why = from === undefined ? undefined : gapPieceWhy(work, piece, decodes);
+    if (why !== undefined) {
+      return why;
+    }
+  }
+  return unreadIn(work, spans, unread, decodes).size === 0
+    ? undefined
+    : unreadWhy("the gap match's content");
+}
+
+/**
+ * The body flow's `inline` a walk holds ({@link flowInline}): the span of markup the player's
+ * NumericEntry.tsx draws as raw HTML, its references decoded by its formula processing, from the
+ * first block holding a text entry to the last; and why it keeps the player from drawing every
+ * label's play control in it ({@link rawPieceWhy}, {@link unreadIn}), or `undefined`.
+ */
+interface InlineSpan {
+  /**
+   * Where the span starts, an offset of the walk's markup.
+   */
+  readonly start: number;
+  /**
+   * Where it ends.
+   */
+  readonly end: number;
+  /**
+   * Why, or `undefined`.
+   */
+  readonly why: string | undefined;
+}
+
+/**
+ * The body flow's `inline` of a walk, held to the raw HTML rules, or `undefined` where the walk
+ * holds none.
+ *
+ * @param work - The check's work.
+ * @param walked - The walk's pieces.
+ * @param unread - The passages among them no tag reader reads as tags, in order.
+ * @param span - The span of `inline`, or `undefined`.
+ * @returns The span and why its labels are unplayable, or `undefined`.
+ */
+function inlineOf(
+  work: Work,
+  walked: ReadonlyArray<Piece>,
+  unread: ReadonlyArray<UnreadPassage>,
+  span: { readonly start: number; readonly end: number } | undefined,
+): InlineSpan | undefined {
+  if (span === undefined) {
+    return undefined;
+  }
+  let why: string | undefined;
+  for (const piece of walked) {
+    count(work, 1);
+    if (why === undefined && piece.at >= span.start && piece.at < span.end) {
+      why = rawPieceWhy(work, piece, true, "the body flow's inline it stands in");
+    }
+  }
+  why ??=
+    unreadIn(work, [[span.start, span.end]], unread, true).size === 0
+      ? undefined
+      : unreadWhy("the body flow's inline it stands in");
+  return { ...span, why };
+}
+
+/**
+ * The kind of each card element and each label of a walk of a body's pieces, by its tag, and why
+ * the player draws no play control for a label. A card element's kind is its element's
+ * ({@link cardKindOf}), an associable choice's `associate-choice` where the interaction it stands
+ * in nearest is an associate interaction. A label is an element that names a catalog other than
+ * the stem's by `data-catalog-idref` and is not a card element, a labelled element or inside a
+ * card element; its kind is {@link labelKindOf}'s. The player draws a label's play control as the
+ * last child of the label's element, and draws none, or may hide it, where the first of these that
+ * holds names why:
+ *
+ * - An element the label stands in is not one the player draws a play control inside
+ *   ({@link holdsControls}), or carries one of the {@link hidingAttributes}, a class token outside
+ *   the {@link drawnClasses} or an attribute outside those {@link drawnAttribute} admits;
+ * - The label stands after a `plaintext` element, or the walk holds a `style` or `link` element or an
+ *   attribute whose name starts with `on` ({@link restyled});
+ * - The label's element is not one of the {@link controlHosts}, or is a table's part standing outside
+ *   its place in a table ({@link tableParents});
+ * - The label carries one of the {@link hidingAttributes}, a class token outside the
+ *   {@link drawnClasses}, or an attribute outside those {@link drawnAttribute} admits;
+ * - The label is a `span` with a `data-latex` formula ({@link latexWhy});
+ * - The label is a gap label that carries or stands inside an element carrying a gap placeholder's
+ *   class or a gap wrapper's id, or whose gap match's content `gapWhy` names
+ *   ({@link gapContentWhy});
+ * - The label stands in the body flow's `inline` ({@link inlineOf}) and it keeps the player from
+ *   drawing its labels' play controls, or is a paragraph ({@link inlineParagraphWhy});
+ * - The label carries, or stands inside an element carrying, a `data-qti-suppress-tts` mark.
+ *
+ * Element and attribute names are read in lower case, as the player's HTML reading names them.
+ *
+ * @param work - The check's work.
+ * @param walked - The pieces walked: those inside a body, or a fragment the deployed serve delivers
+ *   of them.
+ * @param gapWhy - Why the gap match's content keeps the player from drawing every gap label's play
+ *   control, or `undefined`.
+ * @param styled - Why the markup shown with the walk may hide every play control
+ *   ({@link restyled}), or `undefined`.
+ * @param inline - The body flow's `inline` the walk holds ({@link inlineOf}), or `undefined`.
+ * @param within - Where the walk stands: {@link outside} where it is a body's inside.
+ * @returns Each card element's and label's kind, by its tag.
+ */
+function partKindsIn(
+  work: Work,
+  walked: ReadonlyArray<Piece>,
+  gapWhy: string | undefined,
+  styled: string | undefined,
+  inline: InlineSpan | undefined,
+  within: Around,
+): ReadonlyMap<TagPiece, Kinded> {
+  const kinds = new Map<TagPiece, Kinded>();
+  const open: Array<Around> = [];
+  let plaintext: string | undefined;
+  for (const piece of walked) {
+    count(work, 1);
+    if (piece.kind === "end") {
+      open.pop();
+      continue;
+    }
+    if (!opens(piece)) {
+      continue;
+    }
+    const around = open.at(-1) ?? within;
+    count(work, piece.local.length);
+    const local = piece.local.toLowerCase();
+    const bearing = bearingOf(work, piece);
+    const marked = around.marked || bearing.marks;
+    const hidden =
+      bearing.hiding === undefined
+        ? bearing.classed === undefined
+          ? bearing.foreign === undefined
+            ? undefined
+            : attributeWhy(bearing.foreign)
+          : classWhy(bearing.classed)
+        : hidingWhy(bearing.hiding);
+    const placed =
+      local === "table" ||
+      (around.tabled && (tableParents.get(local) ?? []).includes(around.local));
+    const block =
+      inline !== undefined && piece.at >= inline.start && piece.at < inline.end
+        ? inline
+        : undefined;
+    const card = cardKindOf.get(piece.local);
+    const catalog = piece.attributes.get("data-catalog-idref");
+    if (card !== undefined) {
+      kinds.set(piece, {
+        kind:
+          card === "associable-choice" && around.interaction === "qti-associate-interaction"
+            ? "associate-choice"
+            : card,
+        marked: false,
+        unplayable: undefined,
+      });
+    } else if (
+      catalog !== undefined &&
+      catalog !== stemCatalog &&
+      !around.card &&
+      !labelled.has(piece.local)
+    ) {
+      const kind = labelKindOf(piece.local, around.region);
+      kinds.set(piece, {
+        kind,
+        marked,
+        unplayable:
+          around.undrawn ??
+          plaintext ??
+          styled ??
+          hostingWhy(local, placed) ??
+          hidden ??
+          (local === "span" && bearing.latex ? latexWhy : undefined) ??
+          (kind === "gap-label"
+            ? ((bearing.placeholder ? placeholderWhy : around.gap) ?? gapWhy)
+            : undefined) ??
+          (block === undefined
+            ? undefined
+            : (block.why ?? (local === "p" ? inlineParagraphWhy : undefined))) ??
+          (marked ? markedWhy : undefined),
+      });
+    }
+    if (local === "plaintext") {
+      plaintext = plaintextWhy;
+    }
+    if (piece.kind === "start") {
+      const interaction = interactionName.test(piece.local);
+      open.push({
+        card: around.card || card !== undefined,
+        gap: around.gap ?? (bearing.placeholder ? placeholderWhy : undefined),
+        interaction: interaction ? piece.local : around.interaction,
+        local,
+        marked,
+        region: interaction || piece.local === "qti-prompt" ? piece.local : around.region,
+        tabled: placed,
+        undrawn:
+          around.undrawn ??
+          hidden ??
+          (holdsControls(piece.local, local) ? undefined : insideWhy(local)),
+      });
+    }
+  }
+  return kinds;
+}
 
 /**
  * An item as the host's `played` is asked about it: its identifier, its markup and the host's own
@@ -1389,32 +2403,72 @@ export type PlayedParts<H> = (item: PlayedItem<H>) => ReadonlySet<PartKind>;
 const unplayedWhy = "the host's player does not play this part kind for this item";
 
 /**
- * Why the player plays no recording for a part whatever its catalog holds, or `undefined`: a label
- * it shows, an associable choice outside a match's second set, or a card of a kind the host's
- * player does not play for the item.
+ * Why the player plays no recording for a part whatever its catalog holds, or `undefined`: a
+ * labelled element, whose label attribute it shows; a label the player draws no play control for,
+ * or may hide it ({@link partKindsIn}); or a card or label of a kind the host's player does not
+ * play for the item.
  *
  * @param tag - The part's tag.
- * @param placed - Where each associable choice stands.
+ * @param kinded - Its kind as a card element or a label, or `undefined` where it is neither.
  * @param played - The part kinds the host's player plays for the item.
  * @returns Why, or `undefined`.
  */
 function unplayableOf(
   tag: TagPiece,
-  placed: ReadonlyMap<TagPiece, Placement>,
+  kinded: Kinded | undefined,
   played: ReadonlySet<PartKind>,
 ): string | undefined {
   const label = labelled.get(tag.local);
   if (label !== undefined) {
     return `the player shows its ${label} and plays no recording for it`;
   }
-  const placement = placed.get(tag);
-  if (placement !== undefined && placement !== "second set") {
-    return placement === "elsewhere"
-      ? "the player plays no recording for an associable choice outside a match"
-      : `the player plays no recording for a choice of ${placement === "associate" ? "an associate interaction" : "a match's first set"}`;
+  if (kinded === undefined) {
+    return undefined;
   }
-  const kind = cardKindOf.get(tag.local);
-  return kind === undefined || played.has(kind) ? undefined : unplayedWhy;
+  return kinded.unplayable ?? (played.has(kinded.kind) ? undefined : unplayedWhy);
+}
+
+/**
+ * A part an element opens: a label, called by its element's name and placed by its catalog id; or
+ * a card element or a labelled element, which must carry an identifier (an End Attempt's response
+ * identifier places it).
+ *
+ * @param work - The check's work.
+ * @param tag - The element's tag.
+ * @param kinded - Its kind as a card element or a label, or `undefined` where it is a labelled
+ *   element.
+ * @param played - The part kinds the host's player plays for the item.
+ * @returns The part.
+ */
+function partOf(
+  work: Work,
+  tag: TagPiece,
+  kinded: Kinded | undefined,
+  played: ReadonlySet<PartKind>,
+): Part {
+  const catalog = tag.attributes.get("data-catalog-idref");
+  const unplayable = unplayableOf(tag, kinded, played);
+  if (kinded !== undefined && labelKinds.has(kinded.kind)) {
+    return {
+      catalog,
+      form: formOf(work, tag.written),
+      label: true,
+      unplayable,
+      what: `${tag.local} label`,
+      where: catalog === undefined || catalog === "" ? tag.local : catalog,
+    };
+  }
+  const identifier = tag.attributes.get("identifier");
+  return {
+    catalog,
+    form:
+      formOf(work, tag.written) ??
+      (identifier === undefined ? "a card without an identifier" : undefined),
+    label: false,
+    unplayable,
+    what: tag.local,
+    where: identifier ?? tag.attributes.get("response-identifier") ?? tag.local,
+  };
 }
 
 /**
@@ -1533,7 +2587,9 @@ function stemUnrecorded(
 
 /**
  * An item's refusals: refused whole when unreadable or ambiguous, else its stem and each said
- * card or label the player plays no recording for.
+ * card, labelled element or label the player plays no recording for. A label's words are its
+ * content's but for each card, labelled element and label inside it, each its own part, and each
+ * interaction inside it, whose words are the stem's.
  *
  * @param work - The check's work.
  * @param identifier - The item's identifier.
@@ -1578,25 +2634,28 @@ function itemRead<H>(
       stimuli,
     };
   }
-  const placed = placements(work, shown);
+  const flow = flowInline(xml);
+  count(work, flow.work);
+  const kinded = partKindsIn(
+    work,
+    shown,
+    gapContentWhy(work, read.pieces, read.unread, false, true),
+    restyled(work, shown),
+    inlineOf(work, shown, read.unread, flow.inline),
+    outside,
+  );
   const parts: Array<Part> = [];
   const said = saidParts(
     work,
     shown,
     (tag, enclosing) => {
-      if (!cardElements.has(tag.local) && !labelled.has(tag.local)) {
-        return enclosing;
+      const found = kinded.get(tag);
+      if (found === undefined && !labelled.has(tag.local)) {
+        return interactionName.test(tag.local) && parts[enclosing - 1]?.label === true
+          ? 0
+          : enclosing;
       }
-      const card = tag.attributes.get("identifier");
-      parts.push({
-        catalog: tag.attributes.get("data-catalog-idref"),
-        form:
-          formOf(work, tag.written) ??
-          (card === undefined ? "a card without an identifier" : undefined),
-        local: tag.local,
-        unplayable: unplayableOf(tag, placed, kinds),
-        where: card ?? tag.attributes.get("response-identifier") ?? tag.local,
-      });
+      parts.push(partOf(work, tag, found, kinds));
       return parts.length;
     },
     (tag) => cardElements.has(tag.local),
@@ -1652,7 +2711,7 @@ function itemRead<H>(
         document: identifier,
         of: "item",
         where: part.where,
-        why: `the ${part.local} is said, and ${why}`,
+        why: `the ${part.what} is said, and ${why}`,
       });
     }
   }
@@ -2084,3 +3143,252 @@ export const readAloudWork = <H>(input: ReadAloudInput<H>, played: PlayedParts<H
 
   return work.done;
 };
+
+/**
+ * Where a fragment of an item's body that the deployed serve delivers stands in the body. A field
+ * left out is none, or `false`. It carries no attribute of the elements the fragment stands in (an
+ * interaction's `class`, say), so a label {@link readAloudRefusals} refuses for an ancestor's
+ * attribute alone may be one {@link saidPartsIn} gives a kind: a play control drawn that the check
+ * does not count, which keeps a test from activation and never passes one.
+ */
+export interface Standing {
+  /**
+   * The name of the interaction the fragment stands in nearest, without prefix; none where left
+   * out.
+   */
+  readonly interaction?: string;
+  /**
+   * The name of the interaction or `qti-prompt` the fragment stands in nearest, without prefix;
+   * none where left out.
+   */
+  readonly region?: string;
+  /**
+   * Whether the fragment stands in a card element; `false` where left out.
+   */
+  readonly card?: boolean;
+  /**
+   * Whether the fragment stands under a `data-qti-suppress-tts` mark, of any tokens; `false` where
+   * left out.
+   */
+  readonly marked?: boolean;
+  /**
+   * Whether the fragment is a body flow's `inline`, which the player's NumericEntry.tsx draws as
+   * raw HTML, read entire by the raw HTML rules; `false` where left out.
+   */
+  readonly inline?: boolean;
+}
+
+/**
+ * One element of the served fragments that names a catalog by `data-catalog-idref`, and what the
+ * player does with it: the play control it draws for it, or why it draws none.
+ */
+export interface SaidElement {
+  /**
+   * The index, among the fragments given, of the fragment it stands in.
+   */
+  readonly fragment: number;
+  /**
+   * Where its start tag's `<` stands in that fragment's markup, as passed in (a UTF-16 index), so
+   * a host that rewrites the markup before drawing it marks the element first by this place.
+   */
+  readonly offset: number;
+  /**
+   * The catalog it names.
+   */
+  readonly catalog: string;
+  /**
+   * The kind of part whose play control plays its catalog: `stem` for any element naming
+   * `audio-stem` but a card element (the question's own control plays the stem's catalog wherever
+   * an element names it), a card element's kind, or a label's kind where the player draws the
+   * label's play control; `undefined` where it is none ({@link SaidElement.unplayable} says why).
+   */
+  readonly kind: PartKind | undefined;
+  /**
+   * Why the player draws no play control for it, or `undefined` where {@link SaidElement.kind}
+   * names one: a label's reason ({@link partKindsIn}), or, for an element inside a card element
+   * or a labelled element, that it is no part of its own.
+   */
+  readonly unplayable: string | undefined;
+  /**
+   * Whether it is a label that carries, or stands inside an element carrying, a
+   * `data-qti-suppress-tts` mark of any tokens, or the fragment stands under one.
+   */
+  readonly marked: boolean;
+}
+
+/**
+ * Why an element inside a card element, or a labelled element, naming a catalog other than the
+ * stem's plays nothing of its own.
+ */
+const partlessWhy =
+  "it stands inside a card element or is a labelled element, and is no part of its own: its words are its card's or its label attribute's";
+
+/**
+ * What a catalog the served fragments name is said as: the kinds of part whose play control plays
+ * it, and whether a label naming it stands under a mark.
+ */
+export interface SaidCatalog {
+  /**
+   * The kinds of part naming it whose play control the player draws: `stem` for any element naming
+   * `audio-stem` but a card element (one inside a card element or a labelled one too, as the
+   * question's own control plays the stem's catalog wherever an element names it), a card
+   * element's kind, and a label's kind where the player draws the label's play control. Empty where
+   * only a label the player draws no play control for, or an element inside a card element or a
+   * labelled element naming another catalog, names it.
+   */
+  readonly kinds: ReadonlySet<PartKind>;
+  /**
+   * Whether a label naming it carries, or stands inside an element carrying, a
+   * `data-qti-suppress-tts` mark of any tokens, or the fragment stands under one.
+   */
+  readonly marked: boolean;
+}
+
+/**
+ * A fragment of an item's body the deployed serve delivers, and where it stands in the body.
+ */
+export interface ServedFragment {
+  /**
+   * The fragment, as delivered: its references decoded where the serve decodes them.
+   */
+  readonly markup: string;
+  /**
+   * Where it stands in the body.
+   */
+  readonly within: Standing;
+}
+
+/**
+ * Every element of the fragments of one served item's body that names a catalog by
+ * `data-catalog-idref`, in document order, fragment by fragment, each with where it stands (its
+ * start tag's offset in its fragment's markup as passed in) and the play control the player draws
+ * for it or why it draws none, by the rules {@link readAloudRefusals} reads an item's cards and
+ * labels by: the one classifier, which a host reading what its serve delivers asks rather than
+ * holding a second. It takes every fragment the player shows of the item at once (a body flow's
+ * parts, a prompt's inside, a gap match's content, each card's inside), never one alone, as a rule
+ * of the whole shown markup ({@link restyled}: a `style` or `link` element, or an `on…` attribute,
+ * in any fragment) keeps the player from drawing every label's play control in all of them. Each
+ * fragment is walked from where it stands; one in a gap match interaction outside its prompt is
+ * that gap match's content entire, read by the gap content rules ({@link gapContentWhy}) as the
+ * serve delivers it, decoded. A fragment's own elements are its outermost; one standing outside the
+ * place in a table its element keeps its tag in ({@link tableParents}) is read so. One catalog
+ * named by several elements is one entry for each, so a host draws exactly the controls this check
+ * counts; {@link saidCatalogsOf} folds them by catalog.
+ *
+ * @param fragments - Every fragment the player shows of the item.
+ * @returns Each element naming a catalog, or `undefined` where a fragment is not XML as
+ *   body-flow's reader reads it or its tags do not nest.
+ */
+export const saidPartsIn = (
+  fragments: ReadonlyArray<ServedFragment>,
+): ReadonlyArray<SaidElement> | undefined => saidOf({ done: 0 }, fragments);
+
+/**
+ * The work {@link saidPartsIn} does on the fragments given, their reads' included, counted as
+ * {@link readAloudWork} counts a check's, so a host's suite holds it linear in the markup.
+ *
+ * @param fragments - Every fragment the player shows of the item.
+ * @returns The work.
+ */
+export const saidPartsWork = (fragments: ReadonlyArray<ServedFragment>): number => {
+  const work: Work = { done: 0 };
+  saidOf(work, fragments);
+
+  return work.done;
+};
+
+/**
+ * {@link saidPartsIn}, counting its work.
+ *
+ * @param work - Its work.
+ * @param fragments - Every fragment the player shows of the item.
+ * @returns What {@link saidPartsIn} returns.
+ */
+function saidOf(
+  work: Work,
+  fragments: ReadonlyArray<ServedFragment>,
+): ReadonlyArray<SaidElement> | undefined {
+  const reads: Array<readonly [MarkupPieces, Standing]> = [];
+  for (const { markup, within } of fragments) {
+    const read = markupPieces(markup);
+    if (read === undefined) {
+      return undefined;
+    }
+    count(work, read.work);
+    reads.push([read, within]);
+  }
+  const styled = restyled(
+    work,
+    reads.flatMap(([read]) => read.pieces),
+  );
+  const said: Array<SaidElement> = [];
+  for (const [fragment, [read, within]] of reads.entries()) {
+    const region = within.region ?? "";
+    const kinded = partKindsIn(
+      work,
+      read.pieces,
+      gapContentWhy(work, read.pieces, read.unread, region === gapMatch, false),
+      styled,
+      inlineOf(
+        work,
+        read.pieces,
+        read.unread,
+        within.inline === true ? { end: Number.POSITIVE_INFINITY, start: 0 } : undefined,
+      ),
+      {
+        ...outside,
+        card: within.card ?? false,
+        interaction: within.interaction ?? "",
+        marked: within.marked ?? false,
+        region,
+      },
+    );
+    for (const piece of read.pieces) {
+      count(work, 1);
+      if (!opens(piece)) {
+        continue;
+      }
+      const catalog = piece.attributes.get("data-catalog-idref");
+      if (catalog === undefined) {
+        continue;
+      }
+      const found = kinded.get(piece);
+      const at = { catalog, fragment, offset: piece.at };
+      said.push(
+        found === undefined
+          ? catalog === stemCatalog
+            ? { ...at, kind: "stem", marked: false, unplayable: undefined }
+            : { ...at, kind: undefined, marked: false, unplayable: partlessWhy }
+          : {
+              ...at,
+              kind: found.unplayable === undefined ? found.kind : undefined,
+              marked: found.marked,
+              unplayable: found.unplayable,
+            },
+      );
+    }
+  }
+  return said;
+}
+
+/**
+ * What each catalog the elements {@link saidPartsIn} gives name is said as: every kind an element
+ * naming it gives, and whether a label naming it is marked.
+ *
+ * @param elements - The elements, as {@link saidPartsIn} gives them.
+ * @returns Each catalog, in the order the elements first name it.
+ */
+export function saidCatalogsOf(
+  elements: ReadonlyArray<SaidElement>,
+): ReadonlyMap<string, SaidCatalog> {
+  const named = new Map<string, { readonly kinds: Set<PartKind>; marked: boolean }>();
+  for (const element of elements) {
+    const said = named.get(element.catalog) ?? { kinds: new Set<PartKind>(), marked: false };
+    named.set(element.catalog, said);
+    if (element.kind !== undefined) {
+      said.kinds.add(element.kind);
+    }
+    said.marked ||= element.marked;
+  }
+  return named;
+}
