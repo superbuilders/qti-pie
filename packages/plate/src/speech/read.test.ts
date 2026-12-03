@@ -16,7 +16,7 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { regex } from "arkregex";
 import { Duration, Effect } from "effect";
 import { growthFactor, growthLimit, growthRatio } from "@qti-pie/crust/test/growth.ts";
-import { isSayable, read } from "#plate/speech/read.ts";
+import { chainsOf, isSayable, read } from "#plate/speech/read.ts";
 import type { Read } from "#plate/speech/read.ts";
 import { boxHolds } from "#plate/test/box.ts";
 
@@ -2378,6 +2378,99 @@ describe("each rule family", () => {
         `refused ${letter}`,
       ]),
     );
+  });
+
+  it("says a letter after a decimal or a grouped number as its variable where it is a term of a formula of one relation, and refuses it alone, on two relations or where a unit may stand", () => {
+    const letters = "jkqz".split("");
+    const decimals = ["0.386", "6.83", "83.9", "4,096"];
+    const cases = letters.flatMap((letter) => decimals.map((decimal) => ({ decimal, letter })));
+
+    assert.deepStrictEqual(
+      cases.flatMap(({ decimal, letter }) => [
+        heard(`${decimal}${letter} − 6 ≤ 13`),
+        heard(`13 > 8 × ${decimal}${letter}`),
+        heard(`9(${decimal}${letter}) > 17`),
+        heard(`${decimal}${letter}³ − 1 ≥ 11`),
+        heard(`${decimal}${letter}`),
+        heard(`Round ${decimal}${letter}.`),
+        heard(`${decimal}${letter} − 6 ≤ 13 ≤ 20`),
+        heard(`It was ${decimal}${letter} − 6`),
+      ]),
+      cases.flatMap(({ decimal, letter }) => {
+        const [number, name] = [saidWords(decimal), letter.toUpperCase()];
+        const opened = `${number.charAt(0).toUpperCase()}${number.slice(1)}`;
+        return [
+          `${opened} ${name} minus six is less than or equal to thirteen.`,
+          `Thirteen is greater than eight times ${number} ${name}.`,
+          `Nine, open parenthesis, ${number} ${name}, close parenthesis, is greater than seventeen.`,
+          `${opened} ${name} cubed minus one is greater than or equal to eleven.`,
+          `refused ${letter}`,
+          `refused ${letter}`,
+          `refused ${letter}`,
+          `refused ${letter}`,
+        ];
+      }),
+    );
+    says(
+      "12q − 5 > 0.386 q − 1",
+      "Twelve Q minus five is greater than zero point three eight six Q minus one.",
+    );
+    says(
+      "j ≥ 0.386c − 9",
+      "J is greater than or equal to zero point three eight six C minus nine.",
+    );
+    says("k = 6.83s", "K equals six point eight three seconds.");
+    refuses("7 j − 2 j > 4 j", "j");
+    refuses("7 k − 1 ≥ 6", "k");
+    refuses("8 q > 13", "q");
+    refuses("Tile a 9 x 7 wall.", "x");
+    refuses("2.97z = 297%", "z");
+    says("2.97z − 4 ≥ 3", "Two point nine seven Z minus four is greater than or equal to three.");
+  });
+
+  it("refuses a letter set apart after a number before an operation said in words, which may be a unit's symbol in prose", () => {
+    refuses("The van holds 6 t plus crates.", "t");
+    refuses("The barn rests 9 d minus holidays.", "d");
+    refuses("Its side is 11 k plus a bit.", "k");
+    refuses("Tile a 9 x 7 wall plus trim.", "x");
+    refuses("Add 3 g plus salt.", "g");
+  });
+
+  it("says two small letters between a formula's signs as a product, and refuses them beside a word, as “or”, between two differing signs of one kind unless each letter stands alone, or on two relations", () => {
+    says("j ≥ qz − 13", "J is greater than or equal to Q Z minus thirteen.");
+    says("11 − jk − 7 ≠ 0", "Eleven minus J K minus seven is not equal to zero.");
+    says(
+      "k³ − qz + 9 > 1. Find q and z.",
+      "K cubed minus Q Z plus nine is greater than one. Find Q and Z.",
+    );
+    refuses("k³ − qz + 9 > 1", "qz");
+    refuses("7 − or + 3 > j", "or");
+    refuses("j > or = 11", "or");
+    refuses("Let o and r be sides. o − or + r ≥ 8", "or");
+    refuses("j > 4 − up front", "up");
+    refuses("j ≤ qz", "qz");
+    refuses("qz ≥ 9", "qz");
+    refuses("j < qz − 1 < 7", "qz");
+    refuses("j − qz", "qz");
+  });
+
+  it("says “in” after a number before a phrase no inches precede, and refuses it before any other word", () => {
+    says("Show 13 in vertex form.", "Show thirteen in vertex form.");
+    refuses("Show 13 in vertex notation.", "in");
+    refuses("The kite measures 8 in vertex to vertex.", "in");
+    refuses("The strut is 8 in vertex to vertex.", "in");
+    refuses("Each side is 3 in, measured 4 in vertex to vertex.", "in");
+    refuses("A 6 in vertex angle", "in");
+    refuses("The pyramid is 9 in vertex height.", "in");
+    refuses("A 14 in round form holds it.", "in");
+    refuses("Leave 13 in mixed form.", "in");
+    refuses("The shelf is 17 in long.", "in");
+    says("The wire is 13 in.", "The wire is thirteen inches.");
+  });
+
+  it("finds a text's chains of terms and signs once per text, every later query of it costing no second pass", () => {
+    const pieces: Parameters<typeof chainsOf>[0] = [];
+    assert.strictEqual(chainsOf(pieces), chainsOf(pieces));
   });
 
   it("says an arrow between two values “to”, and refuses one anywhere else", () => {

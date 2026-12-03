@@ -73,7 +73,11 @@
  *   sine of X"), on any other letter "to the negative first power" only where the text shows the
  *   letter a quantity ("If k = 5, find k⁻¹."), else refused ("Find A⁻¹."); a letter in lower case
  *   written straight after a decimal, its variable where the text uses it alone too ("4.7k + 2,
- *   where k" "four point seven K").
+ *   where k" "four point seven K"), and so one after a decimal or a number grouped by commas, or
+ *   set apart after a number before an operation's sign where the text writes the letter a variable
+ *   too, as a term of a formula of one relation and an operation ("j ≤ 6.83k" "J is less than or
+ *   equal to six point eight three K", "12q − 5 > 0.386 q − 1"); alone ("0.386j"), in prose ("6 t
+ *   plus crates") or on a chain of two relations ("0.386j − 1 > k ≥ 13") it is refused.
  * - **Units** in full after a number, singular after one ("1 kg" "one kilogram", "5 mL" "five
  *   milliliters", "4 cm²" "four square centimeters", "30 sq yd" "thirty square yards", "8 in.²"
  *   "eight square inches", the unit's stop no sentence's end), and a unit's abbreviation in
@@ -110,15 +114,19 @@
  *   it ("Let k be" is "Let K be"), but "a", "A" and "I", which a voice reads right as written; a
  *   lone "a" is the variable "A" only where its place says so ("a + b"), and a text whose "a" is
  *   both is refused; points named by capitals are said letter by letter ("triangle PQR" "triangle P
- *   Q R", "P′" "P prime"); any other run of capitals, which may be a word, an initialism or an
- *   acronym ("SHH", "TV", "NASA", "IV"), refused; a dash between two letters or names ("A–B") is
- *   refused; a number written straight before a letter is a coefficient ("4x" "four X") (a
- *   paragraph's number is written as a list's, "4. Later", by `#plate/speech/said.ts` where its
- *   document numbers a neighbour too), but one before a word's letters ("1Then", "1Mr.", "8I swam")
- *   may be a paragraph's number or a count, and is refused; "I" after a capitalized word is a Roman
- *   numeral and refused ("Volume I", "Volume I holds maps"), but after a word that only opens a
- *   clause, first in its sentence ("Once I swam"). A word may hold Latin letters with diacritics
- *   ("Brontë"), said as written; in capitals ("CRÈME") it is refused.
+ *   Q R", "P′" "P prime"); two small letters between two signs of a formula of one relation a
+ *   product, said letter by letter ("j ≥ qz − 13" "J is greater than or equal to Q Z minus
+ *   thirteen"), but "or" there the word ("7 − or + 3" refused), and between two other signs of one
+ *   kind that differ only where the text uses each letter alone; any other run of capitals, which
+ *   may be a word, an initialism or an acronym ("SHH", "TV", "NASA", "IV"), refused; a dash between
+ *   two letters or names ("A–B") is refused; a number written straight before a letter is a
+ *   coefficient ("4x" "four X") (a paragraph's number is written as a list's, "4. Later", by
+ *   `#plate/speech/said.ts` where its document numbers a neighbour too), but one before a word's
+ *   letters ("1Then", "1Mr.", "8I swam") may be a paragraph's number or a count, and is refused;
+ *   "I" after a capitalized word is a Roman numeral and refused ("Volume I", "Volume I holds
+ *   maps"), but after a word that only opens a clause, first in its sentence ("Once I swam"). A
+ *   word may hold Latin letters with diacritics ("Brontë"), said as written; in capitals ("CRÈME")
+ *   it is refused.
  * - **A number whose digit or units the text asks about** ("the 4 in 4,512", "How many tens are in
  *   370?") is said digit by digit wherever it stands, so its words never name the answer.
  * - **The blank** (`__`, `□`, `☐`, `▢`) is "blank".
@@ -1708,7 +1716,8 @@ const IN_LEADS: ReadonlySet<string> = new Set([
 /**
  * The words "in" after a number is the word before besides {@link IN_LEADS}'s, each the start of a
  * phrase "in" opens that no inches precede ("from 0 to 20 in steps of 2", "4 in order", "0.75 in
- * simplest form", "6.2 in expanded notation").
+ * simplest form", "6.2 in expanded notation"); an entry of two words is a phrase both words open
+ * ("vertex form": "13 in vertex form", never "8 in vertex to vertex").
  */
 const IN_PHRASES: ReadonlySet<string> = new Set([
   "steps",
@@ -1719,6 +1728,7 @@ const IN_PHRASES: ReadonlySet<string> = new Set([
   "lowest",
   "scientific",
   "total",
+  "vertex form",
 ]);
 
 /**
@@ -3798,7 +3808,8 @@ const isInchesOrWord = (text: string, around: Around): boolean => {
       !grouped &&
       !isOf(around.after, NUMERALS) &&
       !IN_LEADS.has(lowerOf(around.after)) &&
-      !IN_PHRASES.has(lowerOf(around.after)))
+      !IN_PHRASES.has(lowerOf(around.after)) &&
+      !IN_PHRASES.has(`${lowerOf(around.after)} ${lowerOf(around.afterAfter)}`))
   );
 };
 
@@ -4087,23 +4098,230 @@ const modifiedOf = (
 };
 
 /**
- * Tell whether a letter alone written straight after a decimal is a variable its coefficient
- * multiplies ("4.7k + 2, where k is"): a letter in lower case the text also uses alone, so it names
- * a variable there, or one in a power after a caret ("e^(0.05t)", where no unit stands), and no
- * unit read where it stands. Anywhere else ("0.35w" alone, "3.2V") it
- * may be a unit or an amount's, and is refused; the letters a voice reads as written ("a") aside.
+ * The kinds of piece a formula's chain of terms and signs holds ({@link chainsOf}): numbers,
+ * letters, powers, indices, groups and signs; a mark or a word of two letters or more ends it.
+ */
+const CHAINED: ReadonlySet<Kind> = new Set([
+  "sign",
+  "number",
+  "decimal",
+  "coefficient",
+  "exponent",
+  "subscript",
+  "group",
+  "fraction",
+  "function",
+  "variable",
+  "symbol",
+]);
+
+/**
+ * The numbers a letter set apart after them may be a term's coefficient ({@link isFormulaTerm}): a
+ * count or a decimal, never an amount or a fraction.
+ */
+const COUNTED: ReadonlySet<Kind> = new Set(["number", "decimal"]);
+
+/**
+ * Tell whether a piece goes on a formula's chain ({@link CHAINED}), a letter alone among them.
+ *
+ * @param piece The piece, or none.
+ * @returns Whether it does.
+ */
+const isChained = (piece: Piece | undefined): boolean =>
+  isOf(piece, CHAINED) || (piece?.kind === "word" && isLoneLetter(piece));
+
+/**
+ * A text's chains of terms and signs ({@link isChained}): each piece's chain, none for a piece no
+ * chain holds, how many signs of a relation ({@link RELATIONS}) each chain holds, and whether it
+ * holds an operation ({@link isOperation}); the letters the text uses alone ({@link
+ * isLetterAlone}), no number before them, and the letters a counting number's coefficient writes
+ * ("11q").
+ */
+interface Chains {
+  readonly of: readonly (number | undefined)[];
+  readonly relations: readonly number[];
+  readonly operated: readonly boolean[];
+  readonly alone: ReadonlySet<string>;
+  readonly coefficients: ReadonlySet<string>;
+}
+
+/**
+ * Each text's chains, found once for all its pieces, so a text of many terms is read in one pass.
+ */
+const CHAINS = new WeakMap<readonly Piece[], Chains>();
+
+/**
+ * Give a text's chains ({@link Chains}), found in one pass over its pieces and kept for that
+ * pieces' array ({@link CHAINS}), so every later query of the same text costs no second pass.
+ *
+ * @param pieces The text's pieces.
+ * @returns Its chains, the same each time for one array.
+ */
+export const chainsOf = (pieces: readonly Piece[]): Chains => {
+  const known = CHAINS.get(pieces);
+  if (known !== undefined) {
+    return known;
+  }
+
+  const of: (number | undefined)[] = [];
+  const relations: number[] = [];
+  const operated: boolean[] = [];
+  const alone = new Set<string>();
+  const coefficients = new Set<string>();
+  for (const [at, piece] of pieces.entries()) {
+    if (isLetterAlone(piece) && !isOf(pieces[at - 1], NUMERALS)) {
+      alone.add(lowerOf(piece));
+    }
+
+    if (piece.kind === "coefficient") {
+      coefficients.add(piece.letters);
+    }
+
+    if (!isChained(piece)) {
+      of.push(undefined);
+      continue;
+    }
+
+    if (!isChained(pieces[at - 1])) {
+      relations.push(0);
+      operated.push(false);
+    }
+
+    const chain = relations.length - 1;
+    of.push(chain);
+    if (isRelation(piece)) {
+      relations[chain] = (relations[chain] ?? 0) + 1;
+    }
+
+    if (isOperation(piece)) {
+      operated[chain] = true;
+    }
+  }
+
+  const found = { alone, coefficients, of, operated, relations };
+  CHAINS.set(pieces, found);
+  return found;
+};
+
+/**
+ * Tell whether a piece on a chain shows it a formula's operation, beside its relation: a sign of an
+ * operation ({@link OPERATIONS}), a group, a coefficient or a letter alone, no digit against it
+ * ({@link isLetterAlone}). A chain of a decimal's term, a relation and a number alone ("2.97z =
+ * 297%") may write "times" with the letter, and shows none.
+ *
+ * @param piece The piece.
+ * @returns Whether it does.
+ */
+const isOperation = (piece: Piece): boolean =>
+  (piece.kind === "sign" && OPERATIONS.has(piece.sign)) ||
+  piece.kind === "group" ||
+  piece.kind === "coefficient" ||
+  isLetterAlone(piece);
+
+/**
+ * Tell whether the chain a piece stands on holds an operation ({@link isOperation}).
+ *
+ * @param pieces The text's pieces.
+ * @param at The piece's place.
+ * @returns Whether it does.
+ */
+const isChainOperated = (pieces: readonly Piece[], at: number): boolean => {
+  const { of, operated } = chainsOf(pieces);
+  const chain = of[at];
+  return chain !== undefined && operated[chain] === true;
+};
+
+/**
+ * Count the signs of a relation ({@link RELATIONS}) on the chains of terms and signs a piece stands
+ * on or between ({@link chainsOf}): its own, or the two it parts.
+ *
+ * @param pieces The text's pieces.
+ * @param at The piece's place.
+ * @returns Their count.
+ */
+const relationsAround = (pieces: readonly Piece[], at: number): number => {
+  const { of, relations } = chainsOf(pieces);
+  const chains = new Set([of[at - 1], of[at], of[at + 1]]);
+  return [...chains].reduce<number>(
+    (sum, chain) => sum + (chain === undefined ? 0 : (relations[chain] ?? 0)),
+    0,
+  );
+};
+
+/**
+ * Tell whether a piece stands on a term's side as one formula's operand: a sign of an operation or
+ * a relation ({@link OPERATORS}), the group a term opens or closes on that side, a mark or the
+ * text's edge.
+ *
+ * @param piece The piece, or none for the text's edge.
+ * @param side The term's side it stands on.
+ * @returns Whether it does.
+ */
+const isTermEdge = (piece: Piece | undefined, side: "before" | "after"): boolean =>
+  isMarkOrEnd(piece) ||
+  (piece?.kind === "sign" && OPERATORS.has(piece.sign)) ||
+  (side === "before" ? isOpening(piece) : isClosing(piece));
+
+/**
+ * Tell whether a letter after a number that no coefficient's piece holds is a term of a formula
+ * with one relation ({@link relationsAround}): written straight after a decimal or a number grouped
+ * by commas ("j ≤ 6.83k", "z > 4,096j − 11", "9(0.386j) > 17", "k ≥ 2.97q³"), or set apart after
+ * one before a sign of an operation or a group's close where the text writes the letter a variable
+ * too, alone or after a count ("12q − 5 > 0.386 q − 1"; a unit's symbol is written set apart, and
+ * "7 j − 2 j > 4 j" is refused); the number's other side and the letter's (its power aside) a sign,
+ * a group's edge, a mark or the text's edge ({@link isTermEdge}), and the chain holding an
+ * operation ({@link isChainOperated}). Two relations on one chain may be two rows a lost line break
+ * ran together, or a chain no rule here reads ("0.386j − 1 > k ≥ 13"), the letter in a phrase
+ * holding no relation ("0.386j", "Round 6.83k.", "6 t plus crates") may be an amount's unit, and
+ * one beside a relation and a number alone "times" ("2.97z = 297%"); none is a formula's term. A
+ * unit read where the letter stands keeps its unit ("6.83m − 1 ≥ 6").
+ *
+ * @param piece The letter.
+ * @param around The pieces around it.
+ * @returns Whether it is.
+ */
+const isFormulaTerm = (piece: PieceOf<"word">, around: Around): boolean => {
+  const { after, afterAfter, at, before, pieces } = around;
+  const glued =
+    piece.afterDigit &&
+    (before?.kind === "decimal" || (before?.kind === "number" && before.written.includes(",")));
+  const end = after?.kind === "exponent" ? afterAfter : after;
+  const { alone, coefficients } = chainsOf(pieces);
+  const apart =
+    !piece.afterDigit &&
+    isOf(before, COUNTED) &&
+    ((after?.kind === "sign" && OPERATIONS.has(after.sign)) || isClosing(after)) &&
+    (alone.has(piece.text) || coefficients.has(piece.text));
+
+  return (
+    (glued || apart) &&
+    isTermEdge(pieces[at - 2], "before") &&
+    isTermEdge(glued ? end : after, "after") &&
+    relationsAround(pieces, at) === 1 &&
+    isChainOperated(pieces, at)
+  );
+};
+
+/**
+ * Tell whether a letter alone after a number no coefficient's piece holds is a variable the number
+ * multiplies, no unit read where it stands: written straight after a decimal ("4.7k + 2, where k
+ * is"), where the text also uses the letter alone in lower case, so it names a variable there, or
+ * in a power after a caret ("e^(0.05t)", where no unit stands); or as a formula's term
+ * ({@link isFormulaTerm}). Anywhere else ("0.35w" alone, "3.2V", "9 x 7", "6 t plus crates") it may
+ * be a unit, an amount's or "by", and is refused; the letters a voice reads as written ("a") aside.
  *
  * @param piece The word.
  * @param around The pieces around it.
  * @returns Whether it is.
  */
 const isDecimalVariable = (piece: PieceOf<"word">, around: Around): boolean =>
-  piece.afterDigit &&
-  around.before?.kind === "decimal" &&
   LONE_LETTER.test(piece.text) &&
   !READ_AS_WRITTEN.has(piece.text) &&
-  (around.alone.has(piece.text) || around.powered) &&
-  unitOf(piece, around.before, around.after) === undefined;
+  unitOf(piece, around.before, around.after) === undefined &&
+  ((piece.afterDigit &&
+    around.before?.kind === "decimal" &&
+    (around.alone.has(piece.text) || around.powered)) ||
+    isFormulaTerm(piece, around));
 
 /**
  * The words that open a clause or a question and are never followed by a Roman numeral, after
@@ -7346,7 +7564,7 @@ const isAAfterSet = (pieces: readonly Piece[], at: number): boolean => {
 
 /**
  * Tell whether a sign of an operation follows an operand with no operand after it ("9− foot"),
- * outside a range.
+ * outside a range; a product of two letters ({@link isLetterProduct}) is one.
  *
  * @param pieces The text's pieces.
  * @param at The sign's place.
@@ -7360,7 +7578,8 @@ const isDangling = (pieces: readonly Piece[], at: number): boolean => {
     OPERATIONS.has(piece.sign) &&
     isOperand(pieces[at - 1]) &&
     !isRange(pieces, at) &&
-    (isMarkOrEnd(next) || (next?.kind === "word" && !isLoneLetter(next)))
+    (isMarkOrEnd(next) ||
+      (next?.kind === "word" && !isLoneLetter(next) && !isLetterProduct(pieces, at + 1)))
   );
 };
 
@@ -7467,10 +7686,53 @@ const OPERATORS: ReadonlySet<string> = new Set([
 const COMPARING: ReadonlySet<string> = new Set(["<", ">", "≤", "≥", "≠"]);
 
 /**
+ * Two lower-case letters, a product of two variables where a formula's signs stand on both sides
+ * ({@link isLetterProduct}).
+ */
+const LETTER_PAIR = regex("^[a-z]{2}$", "u");
+
+/**
+ * Tell whether two lower-case letters ({@link LETTER_PAIR}) are a product of two variables, said
+ * letter by letter ("j ≥ qz − 13" "J is greater than or equal to Q Z minus thirteen", "11 − jk − 7
+ * ≠ 0"): a sign of an operation or a relation ({@link OPERATORS}) on each side, on a chain of one
+ * relation ({@link relationsAround}), and no unit's letters. "or" ({@link JOINING}) between two
+ * signs is the word that joins them, never letters ("7 − or + 3 > j"); any other pair between two
+ * signs of one kind that differ is a product only where the text uses each of its letters alone
+ * too ("k³ − qz + 9 > 1. Find q and z."); a word on either side ("j > 4 − up front", "8 − up to")
+ * leaves it no product: refused ({@link isRunBesideSign}).
+ *
+ * @param pieces The text's pieces.
+ * @param at The piece's place.
+ * @returns Whether it is.
+ */
+const isLetterProduct = (pieces: readonly Piece[], at: number): boolean => {
+  const piece = pieces[at];
+  const before = pieces[at - 1];
+  const after = pieces[at + 1];
+  return (
+    piece?.kind === "word" &&
+    LETTER_PAIR.test(piece.text) &&
+    !JOINING.has(piece.text) &&
+    !WORD_UNITS.has(piece.text) &&
+    !UNREAD.has(piece.text) &&
+    !isUnitName(piece.text) &&
+    before?.kind === "sign" &&
+    after?.kind === "sign" &&
+    OPERATORS.has(before.sign) &&
+    OPERATORS.has(after.sign) &&
+    (before.sign === after.sign ||
+      isRelation(before) !== isRelation(after) ||
+      charactersOf(piece.text).every((letter) => chainsOf(pieces).alone.has(letter))) &&
+    relationsAround(pieces, at) === 1
+  );
+};
+
+/**
  * Tell whether a run of two or three lower-case letters ({@link LOWER_RUN}) stands right beside a
  * sign of an operation or a relation ("ab = 3", "x + yz"), where it may be a product of variables
  * ("A B") or a word: it is refused, but a unit's word or abbreviation read ("5 cm + 2 cm") and "is"
  * before a comparison, its verb ("x is > 3").
+ * A product a formula's signs prove ({@link isLetterProduct}) is none.
  *
  * @param pieces The text's pieces.
  * @param at The piece's place.
@@ -7488,6 +7750,7 @@ const isRunBesideSign = (pieces: readonly Piece[], at: number): boolean => {
     piece?.kind === "word" &&
     besideSign &&
     !verb &&
+    !isLetterProduct(pieces, at) &&
     LOWER_RUN.test(piece.text) &&
     !WORD_UNITS.has(piece.text) &&
     !isUnitName(piece.text)
@@ -8734,6 +8997,10 @@ const wordSaid = (piece: PieceOf<"word">, place: Place): readonly string[] => {
 
   if (isAbbreviated(pieces, at)) {
     return [lettersOf(text).toUpperCase()];
+  }
+
+  if (isLetterProduct(pieces, at)) {
+    return [lettersOf(text.toUpperCase())];
   }
 
   if (isCriterion(piece, before, next)) {
