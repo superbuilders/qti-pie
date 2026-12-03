@@ -17,9 +17,11 @@
  *   word "Copyright"), a day after a month by its ordinal ("May third"); a trademark's mark after
  *   its name ("®", "™") is unsaid.
  * - **Signs**: `+` is "plus", `−` and `-` "minus" between operands and "negative" on a number that
- *   follows none, `×` "times", `÷` "divided by", `=` "equals" ("equal" in a question asked with
- *   "do" or "does"), `<` "is less than", `>` "is greater than", `≤`, `≥` and `≠` in words; a dash
- *   between two numbers after a word that counts a range, or between two years, or in a label
+ *   follows none, `×` "times", and so a middle dot written closed after a digit and before a
+ *   letter, pi, a root or an opening group ("3·x"), refused anywhere else, a decimal point between
+ *   two digits ("0·25") among them, `÷` "divided by", `=` "equals" ("equal" in a question asked
+ *   with "do" or "does"), `<` "is less than", `>` "is greater than", `≤`, `≥` and `≠` in words; a
+ *   dash between two numbers after a word that counts a range, or between two years, or in a label
  *   opening a text ("P3-6: Sort" "P three to six: Sort"), is "to", and so is an arrow between two
  *   values ("Start 5 → End" "Start five to End"), "maps to" from a point's two variables to a pair
  *   ("(w, z) → (z, −w)"), "to" between points of numbers or after "As", "When" or "If", but
@@ -48,12 +50,13 @@
  *   ("the HL theorem" "the H L theorem"), refused elsewhere ("SAS is hard").
  * - **Groups that say what they hold by their notation**: an interval with an endpoint infinity where
  *   a union joins it, a stretch's "on" or "over" takes it, or it is the whole text ("(−∞, 7) ∪ (9,
- *   ∞)", "(−∞, 8)"), and one of two finite ends where its brackets are of two kinds ("[0, 4π)") or
- *   a union joins it to one reaching infinity ("(1, 2) ∪ (5, ∞)"); angle brackets holding numbers
- *   alone a vector ("⟨5, 9⟩" "the vector five, nine"); a decimal's repeating digits under a bar
- *   after a decimal or "0." ("0.42 ‾6" "zero point four two six, with six repeating"); a bar
- *   between a table's rows written on one line, each a letter and a colon before its values ("w: 5,
- *   6 | z: 7, 9"), a pause.
+ *   ∞)", "(−∞, 8)"), and one of two finite ends where its brackets are of two kinds ("[0, 4π)") a
+ *   union joins it to one reaching infinity ("(1, 2) ∪ (5, ∞)") or the word "interval" stands right
+ *   before it ("the interval [2, 7]"), any other pair of finite ends keeping its symbols, a point's
+ *   or a row's; angle brackets holding numbers alone a vector ("⟨5, 9⟩" "the vector five, nine"); a
+ *   decimal's repeating digits under a bar after a decimal or "0." ("0.42 ‾6" "zero point four two
+ *   six, with six repeating"); a bar between a table's rows written on one line, each a letter and
+ *   a colon before its values ("w: 5, 6 | z: 7, 9"), a pause.
  * - **Ordinals, fractions, times and money**: "1st" is "first"; a fraction is its numerator's words
  *   and its denominator's ordinal, plural unless the numerator is one, a denominator of 2 a half
  *   ("3/8" "three eighths", "3/2" "three halves"), a power of ten's ordinal hyphenated ("3/10000"
@@ -102,15 +105,18 @@
  *   absolute value "the square root of" and "the absolute value of", with "the quantity" where they
  *   reach more than one term; a stacked fraction (`{y + 1}/{4}`) "X over Y" where its terms are
  *   single and hold a letter, else "the fraction with numerator … and denominator …"; "f(x)" "F of
- *   X", "f⁻¹(x)" "F inverse of X"; a ratio "4:7" "four to seven", "3 : 4 : 5" "three to four to
- *   five", "1,250:3" "one thousand two hundred fifty to three"; a group of numbers and signs inside
- *   another after an operation's sign is mathematics ("(3 × (1/8))"); a caret's group "to the power
- *   of", "the quantity" where it holds an operation ("2^(x+1)" "two to the power of the quantity X
- *   plus one"); an interval by its ends, a bracket's "inclusive" ("[2, ∞)" "the interval from two
- *   inclusive to infinity"), one in parentheses "the open interval" ("The domain is (−∞, 7)." "…
- *   the open interval from negative infinity to seven"), and where the text's word names it, an
- *   endpoint a parenthesis leaves out "not including" ("on the interval (−∞, 6)" "… to six, not
- *   including six").
+ *   X", "the quantity" where the argument holds an operation outside a group of its own ("f(x − 2)"
+ *   "F of the quantity X minus two"), its close a pause, and refused where it holds more than one
+ *   entry ("f(x, y + 1)") or where what follows a one-term argument's close does not end the term,
+ *   which reads as the argument's own ("f(t)²" as "f(t²)"), "f⁻¹(x)" "F inverse of X"; a ratio
+ *   "4:7" "four to seven", "3 : 4 : 5" "three to four to five", "1,250:3" "one thousand two hundred
+ *   fifty to three"; a group of numbers and signs inside another after an operation's sign is
+ *   mathematics ("(3 × (1/8))"); a caret's group "to the power of", "the quantity" where it holds
+ *   an operation ("2^(x+1)" "two to the power of the quantity X plus one"); an interval by its
+ *   ends, a bracket's "inclusive" ("[2, ∞)" "the interval from two inclusive to infinity"), one in
+ *   parentheses "the open interval" ("The domain is (−∞, 7)." "… the open interval from negative
+ *   infinity to seven"), and where the text's word names it, an endpoint a parenthesis leaves out
+ *   "not including" ("on the interval (−∞, 6)" "… to six, not including six").
  * - **Letters**: a letter standing alone is said by its name, written as its capital so a voice names
  *   it ("Let k be" is "Let K be"), but "a", "A" and "I", which a voice reads right as written; a
  *   lone "a" is the variable "A" only where its place says so ("a + b"), and a text whose "a" is
@@ -209,6 +215,17 @@ type Grouped =
   | "vector"
   | "interval"
   | "probability";
+
+/**
+ * The groups that say "the quantity" where they hold an operation, so their reach is heard: a
+ * power's, a root's, a named function's and a letter's function's argument ({@link listMarkOf}).
+ */
+const QUANTITY_GROUPS: ReadonlySet<Grouped> = new Set([
+  "power",
+  "radicand",
+  "function",
+  "argument",
+]);
 
 /**
  * The part a stacked fraction's brace plays: its opening, the middle between its terms, its close.
@@ -547,7 +564,7 @@ export const isLetterPowerPlace = (text: string): boolean =>
  * of so many groups is too deep to instantiate.
  */
 const PIECE = regex.as<string, { names: PieceNames }>(
-  `(?<phone>(?<![0-9A-Za-z\\-−+×÷=*/<>.,])(?:(?:1-)?[2-9][0-9]{2}-|\\([2-9][0-9]{2}\\) )[2-9][0-9]{2}-[0-9]{4}(?![0-9A-Za-z%\\-]))|(?<time>[0-9]{1,2}:[0-9]{2})(?![0-9])|(?<ordinal>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:[sS][tT]|[nN][dD]|[rR][dD]|[tT][hH]))(?![A-Za-z])|(?<decade>[0-9]+s)(?![A-Za-z'’])|(?<coefficient>[0-9]+(?![ap]m(?![A-Za-z]))[A-RT-Za-rt-z][a-z]*)(?![A-Za-z0-9'’]|-[A-Za-z])|(?<dollars>\\$ ?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\\.[0-9]+)?)|(?<repeating>(?:[0-9]+\\.[0-9]+|0\\.) ?‾[0-9]+)(?![0-9])|(?<decimal>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+|(?<![0-9A-Za-z.]))\\.[0-9]+)(?![0-9])|(?<fraction>[0-9]+\\/[0-9]+)|(?<ratio>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?::(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+))+|(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?: : (?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+))+)(?![0-9])|(?<number>[0-9]{1,3}(?:,[0-9]{3})+(?![0-9])|[0-9]+)|(?<exponent>⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+(?![⁰¹²³⁴⁵⁶⁷⁸⁹√${RAISED_LETTERS}])|(?<=[A-Za-z)\\]])[²³⁴](?=√)|(?<=[${LETTER_POWER_BASE}])[${RAISED_LETTERS}](?![⁰¹²³⁴⁵⁶⁷⁸⁹⁻√${RAISED_LETTERS}]))|(?<subscript>(?<=[A-Za-zθ]|𝑎)[₀₁₂₃₄₅₆₇₈₉ₙₓᵢⱼₖₘ₋₊]+)|(?<caret>\\^(?=\\())|(?<blank>_+|[□☐▢])|(?<phrase>e\\.g\\.|i\\.e\\.|etc\\.|vs\\.|(?:[A-Z]\\.){2,}['’]s(?![A-Za-z])|[A-Z][a-z]{0,3}\\.['’]s(?![A-Za-z])|(?:[A-Z]\\.){2,})|(?<optional>(?<=\\ba)\\(n\\)|(?<=[A-Za-z]{2})\\((?:s|es)\\))|(?<suffix>(?<=\\b(?:[Ss]uffix(?:es)?|[Ee]nding(?:s)?) (?:[“‘'"]?[\\-–][A-Za-z]+[”’'"]?,? (?:(?:and|or) )?)*[“‘'"]?)[\\-–](?=[A-Za-z]))|(?<prefix>(?<=[A-Za-z]{2})[\\-–](?=\\s+[A-Za-z]|\\s*[(\\[‘“'"]|[,.’”]|$))|(?<hyphen>(?<=[0-9A-Za-z] ?)[\\-‑](?=[A-Za-z]{2})|(?<=[A-Za-z]{2})[\\-‑](?= ?[0-9A-Za-z]))|(?<sign>[+−×÷=<>≤≥≠–→∼±∪∉≅∥\\-]|(?<= )~(?= ))|(?<slash>\\/)|(?<group>[()\\[\\]⟨⟩])|(?<root>[√∛∜]|(?<![0-9A-Za-z)\\]⁰¹²³⁴⁵⁶⁷⁸⁹])[⁵⁶⁷⁸⁹]√)|(?<bar>[|∣])|(?<brace>\\}\\/\\{|[{}])|(?<segment>‾[A-Z]+)|(?<symbol>[∠△π%°&©®™∞θΔ$])|(?<primed>(?:[A-Z](?:′′| ?′|[′'’])?)*[A-Z](?:′′| ?′|[′'’])(?:[A-Z](?:′′| ?′|[′'’])?)*)(?![A-Za-z])|(?<meridiem>[ap]\\.m\\.|(?<=[0-9] ?)[AP]\\.M ?\\.|(?<=[0-9] ?)[ap]m(?![A-Za-z]))|(?<variable>𝑎)|(?<file>(?<![A-Za-z0-9_\\-'’.\\u200b])(?:[a-z]{3,}|[A-Z][a-z]{2,})\\.(?:png|jpe?g|gif|svg|webp|pdf|txt|csv|wav|docx?))(?![A-Za-z0-9_'’\\-])|(?<rate>[A-Za-z]+\\/[A-Za-z]+)(?![A-Za-z])|(?<word>(?=[À-ÖØ-öø-ÿĀ-ſ]*[A-Za-z])[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]+(?:['’‘‑\\-][A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]+)*|¢)|(?<pause>[“”"‘’'—•…\\u200b])|(?<mark>[.,?!;](?![A-Za-z])|:(?=\\s|$)|,(?=[A-Za-z](?![A-Za-z0-9])))|(?<space>\\s+)`,
+  `(?<phone>(?<![0-9A-Za-z\\-−+×÷=*/<>.,])(?:(?:1-)?[2-9][0-9]{2}-|\\([2-9][0-9]{2}\\) )[2-9][0-9]{2}-[0-9]{4}(?![0-9A-Za-z%\\-]))|(?<time>[0-9]{1,2}:[0-9]{2})(?![0-9])|(?<ordinal>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:[sS][tT]|[nN][dD]|[rR][dD]|[tT][hH]))(?![A-Za-z])|(?<decade>[0-9]+s)(?![A-Za-z'’])|(?<coefficient>[0-9]+(?![ap]m(?![A-Za-z]))[A-RT-Za-rt-z][a-z]*)(?![A-Za-z0-9'’]|-[A-Za-z])|(?<dollars>\\$ ?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\\.[0-9]+)?)|(?<repeating>(?:[0-9]+\\.[0-9]+|0\\.) ?‾[0-9]+)(?![0-9])|(?<decimal>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+|(?<![0-9A-Za-z.]))\\.[0-9]+)(?![0-9])|(?<fraction>[0-9]+\\/[0-9]+)|(?<ratio>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?::(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+))+|(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?: : (?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+))+)(?![0-9])|(?<number>[0-9]{1,3}(?:,[0-9]{3})+(?![0-9])|[0-9]+)|(?<exponent>⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+(?![⁰¹²³⁴⁵⁶⁷⁸⁹√${RAISED_LETTERS}])|(?<=[A-Za-z)\\]])[²³⁴](?=√)|(?<=[${LETTER_POWER_BASE}])[${RAISED_LETTERS}](?![⁰¹²³⁴⁵⁶⁷⁸⁹⁻√${RAISED_LETTERS}]))|(?<subscript>(?<=[A-Za-zθ]|𝑎)[₀₁₂₃₄₅₆₇₈₉ₙₓᵢⱼₖₘ₋₊]+)|(?<caret>\\^(?=\\())|(?<blank>_+|[□☐▢])|(?<phrase>e\\.g\\.|i\\.e\\.|etc\\.|vs\\.|(?:[A-Z]\\.){2,}['’]s(?![A-Za-z])|[A-Z][a-z]{0,3}\\.['’]s(?![A-Za-z])|(?:[A-Z]\\.){2,})|(?<optional>(?<=\\ba)\\(n\\)|(?<=[A-Za-z]{2})\\((?:s|es)\\))|(?<suffix>(?<=\\b(?:[Ss]uffix(?:es)?|[Ee]nding(?:s)?) (?:[“‘'"]?[\\-–][A-Za-z]+[”’'"]?,? (?:(?:and|or) )?)*[“‘'"]?)[\\-–](?=[A-Za-z]))|(?<prefix>(?<=[A-Za-z]{2})[\\-–](?=\\s+[A-Za-z]|\\s*[(\\[‘“'"]|[,.’”]|$))|(?<hyphen>(?<=[0-9A-Za-z] ?)[\\-‑](?=[A-Za-z]{2})|(?<=[A-Za-z]{2})[\\-‑](?= ?[0-9A-Za-z]))|(?<sign>[+−×÷=<>≤≥≠–→∼±∪∉≅∥\\-]|(?<= )~(?= )|(?<=[0-9])[·⋅](?=[A-Za-z(√∛∜π𝑎]))|(?<slash>\\/)|(?<group>[()\\[\\]⟨⟩])|(?<root>[√∛∜]|(?<![0-9A-Za-z)\\]⁰¹²³⁴⁵⁶⁷⁸⁹])[⁵⁶⁷⁸⁹]√)|(?<bar>[|∣])|(?<brace>\\}\\/\\{|[{}])|(?<segment>‾[A-Z]+)|(?<symbol>[∠△π%°&©®™∞θΔ$])|(?<primed>(?:[A-Z](?:′′| ?′|[′'’])?)*[A-Z](?:′′| ?′|[′'’])(?:[A-Z](?:′′| ?′|[′'’])?)*)(?![A-Za-z])|(?<meridiem>[ap]\\.m\\.|(?<=[0-9] ?)[AP]\\.M ?\\.|(?<=[0-9] ?)[ap]m(?![A-Za-z]))|(?<variable>𝑎)|(?<file>(?<![A-Za-z0-9_\\-'’.\\u200b])(?:[a-z]{3,}|[A-Z][a-z]{2,})\\.(?:png|jpe?g|gif|svg|webp|pdf|txt|csv|wav|docx?))(?![A-Za-z0-9_'’\\-])|(?<rate>[A-Za-z]+\\/[A-Za-z]+)(?![A-Za-z])|(?<word>(?=[À-ÖØ-öø-ÿĀ-ſ]*[A-Za-z])[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]+(?:['’‘‑\\-][A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]+)*|¢)|(?<pause>[“”"‘’'—•…\\u200b])|(?<mark>[.,?!;](?![A-Za-z])|:(?=\\s|$)|,(?=[A-Za-z](?![A-Za-z0-9])))|(?<space>\\s+)`,
   "uy",
 );
 
@@ -1146,6 +1163,15 @@ const BETWEEN_ASKED: ReadonlySet<Kind> = new Set([
   "coefficient",
   "sign",
 ]);
+
+/**
+ * The middle dots a product is written with ("3·x", "3⋅√2"), a sign of multiplication only written
+ * closed after a digit and before a letter, pi, a root or an opening group ({@link PIECE}): there
+ * it is read as "×" is. Between two digits it is the decimal point as Britain writes it ("0·25",
+ * "3·14"), and anywhere else it may join words ("l·l"), part a list ("Item · Item"), or multiply a
+ * letter's term ("x·y") in a text no other sign shows mathematical, and is refused.
+ */
+const MIDDLE_DOTS: ReadonlySet<string> = new Set(["·", "⋅"]);
 
 /**
  * The function whose subscript is its base ("log₂ 8" "log base two of eight").
@@ -2608,10 +2634,68 @@ const isMonomial = (pieces: readonly Piece[]): boolean =>
   pieces.length > 0 && pieces.every((piece) => isTerm(piece) || piece.kind === "exponent");
 
 /**
- * Tell whether a power's group holds an operation, a sign after its first piece and in no group of
- * its own ("2^(x+7)"), which is said as "the quantity" so the power's end is heard ("two to the
- * power of the quantity X plus seven"); a term, signed or not, ends where the power does
- * ("2^(3x)", "e^(−0.5t)"), and a group's own symbols are said ("6^((y+5))").
+ * Tell whether what follows a letter's function's close ends the term the function writes, so an
+ * argument of one term, which closes with no pause ("f(t²)" "F of T squared"), cannot be heard as
+ * running on past it: the end of the text, a sign or a relation, a mark or a pause, a closing
+ * group, brace or bar (a bar closing an absolute value the function stands in, "|f(t)|"), or a word
+ * that is no letter alone ("Find f(3) and f(4)."). Anything else written after the close would read
+ * as the argument's own ("f(t)²", "f(t)^(2)", "f(t)%", "f(t)½",
+ * "f(t)1/2", "f(t)|t|", "f(t)θ", "f(3)t", "f(t) w", "f(t)(t + 1)") and is refused; a named
+ * function's or a root's close pauses ("sin(t)²" "Sine of T, squared") and tells them apart.
+ *
+ * @param pieces The text's pieces.
+ * @param at The close's place.
+ * @returns Whether it does.
+ */
+const isTermEnded = (pieces: readonly Piece[], at: number): boolean => {
+  const next = pieces[at + 1];
+  if (next?.kind === "bar") {
+    return pieces.slice(0, at).filter((each) => each.kind === "bar").length % 2 === 1;
+  }
+
+  return (
+    next === undefined ||
+    next.kind === "sign" ||
+    next.kind === "mark" ||
+    next.kind === "pause" ||
+    (next.kind === "group" && !isOpening(next)) ||
+    (next.kind === "brace" && next.part !== "open") ||
+    (next.kind === "word" && !isLoneLetter(next))
+  );
+};
+
+/**
+ * Give the mark that parts a group whose reach must be heard into more than one entry: its first
+ * comma or semicolon outside any group of its own ("t, t + 3"; "(t, w)" holds none). "The
+ * quantity" covers one entry only, and without it the entries' reach is unheard, so every group
+ * that says "the quantity" where it holds an operation (a power's, a root's, a named or a letter's
+ * function's argument, an absolute value, a sum's or a limit's body) is refused at this mark:
+ * "2^(t, t + 3)", "√(t, t + 3)", "sin(t, t + 3)", "f(t, w)", "|t, t + 3|", "Σ (t, t + 3)".
+ *
+ * @param pieces The group's pieces.
+ * @returns The mark, or none where the group holds one entry.
+ */
+const listMarkOf = (pieces: readonly Piece[]): string | undefined => {
+  let depth = 0;
+  for (const each of pieces) {
+    if (each.kind === "group") {
+      depth += isOpening(each) ? 1 : -1;
+    }
+
+    if (depth === 0 && each.kind === "mark" && (each.mark === "," || each.mark === ";")) {
+      return each.mark;
+    }
+  }
+
+  return undefined;
+};
+
+/**
+ * Tell whether a power's group or a function's argument holds an operation, a sign after its first
+ * piece and in no group of its own ("2^(x+7)", "f(x − 2)"), which is said as "the quantity" so
+ * where the group ends is heard ("two to the power of the quantity X plus seven", "F of the
+ * quantity X minus two, minus one"); a term, signed or not, ends where the group does ("2^(3x)",
+ * "e^(−0.5t)", "f(2x)"), and a group's own symbols are said ("6^((y+5))").
  *
  * @param pieces The group's pieces.
  * @returns Whether it does.
@@ -6503,7 +6587,7 @@ const BUILDERS: readonly (readonly [PieceName, Builder])[] = [
     (text, { at, end, shown }) => ({
       apart: at > 0 && SPACE.test(shown.slice(at - 1, at)),
       kind: "sign",
-      sign: text,
+      sign: MIDDLE_DOTS.has(text) ? "×" : text,
       tight: !SPACE.test(shown.slice(end, end + 1)),
     }),
   ],
@@ -7041,16 +7125,25 @@ const lonelyCommaOf = (inner: readonly Piece[]): number | undefined => {
 /**
  * Tell whether a group's pieces are an interval's endpoints, one of them infinity, or either where
  * a union's sign stands beside the group ({@link isUnited}: "(a, b) ∪ (c, ∞)", so the two halves
- * of one union read alike) or the group is half-open ({@link isHalfOpen}: "[0, 4π)"): an endpoint,
+ * of one union read alike), the group is half-open ({@link isHalfOpen}: "[0, 4π)") or the word
+ * "interval" stands right before it ("the interval (−3, 9)", "the interval [2, 7]"): an endpoint,
  * a comma and an endpoint, each an operand ({@link isEndpoint}: "(−∞, 7)", "[2, ∞)", "(√2, ∞)",
- * "(f(0), ∞)"); whether a text says it is one is {@link unsaidOf}'s.
+ * "(f(0), ∞)"); whether a text says it is one is {@link unsaidOf}'s. With none of these, two
+ * finite ends in parentheses may be a point and in brackets a row ("(−3, 9)", "[2, 7]"), and keep
+ * their symbols.
  *
  * @param inner The pieces the group holds.
  * @param united Whether a union's sign stands beside the group.
  * @param halfOpen Whether the group is half-open.
+ * @param named Whether the word "interval" stands right before it ({@link INTERVAL_NOUNS}).
  * @returns Whether they are.
  */
-const isInterval = (inner: readonly Piece[], united: boolean, halfOpen: boolean): boolean => {
+const isInterval = (
+  inner: readonly Piece[],
+  united: boolean,
+  halfOpen: boolean,
+  named: boolean,
+): boolean => {
   const comma = lonelyCommaOf(inner);
   if (comma === undefined) {
     return false;
@@ -7061,7 +7154,7 @@ const isInterval = (inner: readonly Piece[], united: boolean, halfOpen: boolean)
   return (
     isEndpoint(left) &&
     isEndpoint(right) &&
-    (united || halfOpen || [...left, ...right].some(isInfinity))
+    (united || halfOpen || named || [...left, ...right].some(isInfinity))
   );
 };
 
@@ -7240,7 +7333,9 @@ const aroundOf = (
 
   const closing = pieces[at];
   const halfOpen = closing?.kind === "group" && isHalfOpen(opening.mark, closing.mark);
-  if (isInterval(inner, isUnited(pieces, from, at), halfOpen)) {
+  if (
+    isInterval(inner, isUnited(pieces, from, at), halfOpen, INTERVAL_NOUNS.has(lowerOf(before)))
+  ) {
     return "interval";
   }
 
@@ -7301,7 +7396,7 @@ const OPERANDS: ReadonlySet<Kind> = new Set([
  */
 const isPartner = (opening: string, closing: string, inner: readonly Piece[]): boolean =>
   CLOSING.get(opening) === closing ||
-  (isHalfOpen(opening, closing) && isInterval(inner, false, true));
+  (isHalfOpen(opening, closing) && isInterval(inner, false, true, false));
 
 /**
  * Tell whether a group holds infinity's sign itself, not inside a group it holds.
@@ -7528,8 +7623,17 @@ const groupedOf = (shown: string, pieces: readonly Piece[]): Told => {
       return refused(shown, piece.mark);
     }
 
+    const listMark = QUANTITY_GROUPS.has(around) ? listMarkOf(inner) : undefined;
+    if (listMark !== undefined) {
+      return refused(shown, listMark);
+    }
+
+    if (around === "argument" && !isOperated(inner) && !isTermEnded(pieces, at)) {
+      return refused(shown, piece.mark);
+    }
+
     const quantity =
-      around === "power"
+      around === "power" || around === "argument"
         ? isOperated(inner)
         : (around === "radicand" || around === "function") &&
           !isAtom(inner) &&
@@ -8510,6 +8614,11 @@ const scopedOf = (shown: string, pieces: readonly Piece[]): Told => {
     } else if (piece.kind === "bar" && from !== undefined && isOperand(scoped[at - 1])) {
       bars.pop();
 
+      const listMark = listMarkOf(pieces.slice(from + 1, at));
+      if (listMark !== undefined) {
+        return refused(shown, listMark);
+      }
+
       const quantity = !isAtom(pieces.slice(from + 1, at));
       scoped[from] = { kind: "bar", opens: true, quantity };
       scoped[at] = { kind: "bar", opens: false, quantity };
@@ -8787,9 +8896,31 @@ const formulaSaid = (text: string): readonly string[] | undefined => {
 };
 
 /**
+ * Give the words `read` says for the inner text of a formula's group whose reach must be heard
+ * ({@link formulaSaid}), "the quantity" before them where it holds an operation outside a group of
+ * its own ({@link isOperated}), the one rule a power's group and a function's argument follow; none
+ * where it is refused, holds any other word, or holds more than one entry ({@link listMarkOf}: "(k,
+ * k + 1)").
+ *
+ * @param text The inner text.
+ * @returns Its words, or none.
+ */
+const formulaGroupSaid = (text: string): readonly string[] | undefined => {
+  const words = formulaSaid(text);
+  const told = piecesOf(text);
+
+  return words === undefined || !told.ok || listMarkOf(told.pieces) !== undefined
+    ? undefined
+    : isOperated(told.pieces)
+      ? ["the quantity", ...words]
+      : words;
+};
+
+/**
  * What a formula's grammar reads its inner texts by ({@link formulasOf}).
  */
 const FORMULA_READER: Reader = {
+  grouped: formulaGroupSaid,
   number: (value: number) => numberWords(value),
   said: formulaSaid,
   unit: (run: string) => isUnitLetters(run),
@@ -9807,10 +9938,10 @@ const groupSaid = (piece: PieceOf<"group">, place: Place): readonly string[] => 
     }
     case "argument": {
       if (opens) {
-        return ["of"];
+        return piece.quantity ? ["of", "the quantity"] : ["of"];
       }
 
-      return closing.some((part) => saidOfPart(part) === ".") ? closing : [];
+      return piece.quantity || closing.some((part) => saidOfPart(part) === ".") ? closing : [];
     }
     case "mathematics": {
       return [...opening, GROUPS.get(piece.mark) ?? piece.mark, ...closing];

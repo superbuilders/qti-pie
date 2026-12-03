@@ -2913,6 +2913,85 @@ describe("each rule family", () => {
     refuses("5 → ∞", "→");
   });
 
+  it("says a function's argument holding an operation outside a group of its own as the quantity, its close a pause, as a power's is, and refuses every group of more than one entry that would say the quantity: arguments, a power, a root, an absolute value", () => {
+    says("g(t) = f(t + 4) − 6", "G of T equals F of the quantity T plus four, minus six.");
+    says("Let h(t) = f(t − 9).", "Let H of T equals F of the quantity T minus nine.");
+    says("h(s) = g(s − 3)²", "H of S equals G of the quantity S minus three, squared.");
+    says("Find f(7t).", "Find F of seven T.");
+    says("Find f(−t) + 8.", "Find F of negative T plus eight.");
+    says("Find f(t) + 8.", "Find F of T plus eight.");
+    says("h(f(t) + 8)", "H of the quantity F of T plus eight.");
+    says("f((t − 9))", "F of open parenthesis, T minus nine, close parenthesis.");
+    says("cos(t − 9)", "Cosine of the quantity T minus nine.");
+    refuses("f(t, w)", ",");
+    refuses("f(t, w + 4)", ",");
+    refuses("f(t − 4, w)", ",");
+    refuses("2^(t, t + 3)", ",");
+    refuses("√(t, t + 3)", ",");
+    refuses("sin(t, t + 3)", ",");
+    refuses("|t, t + 3|", ",");
+  });
+
+  it("ends a letter's function of one term only where a sign, a mark, a closing group or bar, a word or the text's end follows its close, and refuses anything else there, which reads as the argument's own", () => {
+    says("f(t²)", "F of T squared.");
+    refuses("f(t)²", ")");
+    says("f(t^(2))", "F of T to the power of two.");
+    refuses("f(t)^(2)", ")");
+    says("f(t½)", "F of T one half.");
+    refuses("f(t)½", ")");
+    says("f(t 1/2)", "F of T one half.");
+    refuses("f(t)1/2", ")");
+    says("f(t|t|)", "F of T times the absolute value of T.");
+    refuses("f(t)|t|", ")");
+    says("f(tθ)", "F of T theta.");
+    refuses("f(t)θ", ")");
+    says("g(t w)", "G of T W.");
+    refuses("g(t)w", ")");
+    says("f(3t)", "F of three T.");
+    refuses("f(3)t", ")");
+    refuses("f(3) t", ")");
+    refuses("f(t)(t + 1)", ")");
+    refuses("f(t)f(w)", ")");
+    says("f(t) dt", "F of T dt.");
+    refuses("f(t)%", ")");
+    says("f(t) = 4", "F of T equals four.");
+    says("f(t) + 4", "F of T plus four.");
+    says("f(t) > 0", "F of T is greater than zero.");
+    says("Let f(t) be 4.", "Let F of T be four.");
+    says("|f(t)|", "The absolute value of the quantity F of T.");
+    says("√f(t)", "The square root of F of T.");
+    says("∫₀¹ f(t) dt", "The integral from zero to one of F of T, D T.");
+    says("f⁻¹(t)", "F inverse of T.");
+    says("{f(t)}/{3}", "The fraction with numerator F of T and denominator three.");
+    says("Find f(3) and f(4).", "Find F of three and F of four.");
+    says("f(t + 4)²", "F of the quantity T plus four, squared.");
+    says("sin(t²)", "Sine of the quantity T squared.");
+    says("sin(t)²", "Sine of T, squared.");
+    says("√(t)²", "The square root of T, squared.");
+  });
+
+  it("says a middle dot written closed after a digit and before a letter, pi, a root or an opening group as times, and refuses it anywhere else, a British decimal point between two digits among them", () => {
+    says(
+      "g(t) = −7·f(t−4) + 6",
+      "G of T equals negative seven times F of the quantity T minus four, plus six.",
+    );
+    says("6·t", "Six times T.");
+    says("5·π", "Five times pi.");
+    says("2·sin t", "Two times sine of T.");
+    says("9·√5", "Nine times the square root of five.");
+    says("4·(t + 1)", "Four times, open parenthesis, T plus one, close parenthesis.");
+    says("4⋅t", "Four times T.");
+    refuses("x = 0·75", "·");
+    refuses("It is about 7·35.", "·");
+    refuses("4·6 cm", "·");
+    refuses("Cost 4·60", "·");
+    refuses("4⋅6", "⋅");
+    refuses("8 · 9", "·");
+    refuses("t·w", "·");
+    refuses("Find f(t)·6.", "·");
+    refuses("Ula·Ito", "·");
+  });
+
   it("says a caret before a group as the power of the group, the quantity where it holds an operation outside a group of its own", () => {
     says("c^(d)", "C to the power of D.");
     says("6^((y+5))", "Six to the power of open parenthesis, Y plus five, close parenthesis.");
@@ -3404,7 +3483,7 @@ describe("geometry's and relations' signs in their closed shapes", () => {
         "If W approaches infinity, then H of W approaches one.",
         "As W approaches six, G of W approaches seven.",
         "The rule maps, open parenthesis, W, Z, close parenthesis, to, open parenthesis, W, two Z, close parenthesis.",
-        "F of W, Z to, open parenthesis, one, two, close parenthesis.",
+        "refused ,",
         "The picture shows delta T equals four degrees after a rotation.",
         "If W to Z and Z to K, then W to K.",
         "As W approaches infinity, G of W approaches zero. Then K to five in the table.",
@@ -3620,6 +3699,20 @@ describe("geometry's and relations' signs where their shape is not settled", () 
       "The domain is the interval from negative infinity to infinity.",
     );
     says("(−∞, ∞)", "The interval from negative infinity to infinity.");
+    says(
+      "The interval (−3, 9) holds t.",
+      "The interval from negative three to nine, not including negative three or nine, holds T.",
+    );
+    says(
+      "Sketch the interval [2, 7].",
+      "Sketch the interval from two inclusive to seven inclusive.",
+    );
+    says("Sketch it on [2, 7].", "Sketch it on, open bracket, two, seven, close bracket.");
+    says(
+      "The point (−3, 9) is high.",
+      "The point, open parenthesis, negative three, nine, close parenthesis, is high.",
+    );
+    says("(−3, 9)", "Open parenthesis, negative three, nine, close parenthesis.");
   });
 
   it("says a capital after a parenthesis's close mid-sentence as the sentence going on", () => {
@@ -3789,7 +3882,7 @@ describe("a formula read by its own notation", () => {
 
   it("says a sum, an integral and a limit by their bounds and bodies, and refuses a body whose end is read two ways", () => {
     says("∑ᵢ₌₁⁴ i²", "The sum from I equals one to four of I squared.");
-    says("Σ_(k=2)^(7) (k−1)", "The sum from K equals two to seven of K minus one.");
+    says("Σ_(k=2)^(7) (k−1)", "The sum from K equals two to seven of the quantity K minus one.");
     says("∫₁³ 2x dx", "The integral from one to three of two X, D X.");
     says("∫₀¹ u dv du", "The integral from zero to one of U, D V, D U.");
     says(
@@ -3798,9 +3891,36 @@ describe("a formula read by its own notation", () => {
     );
     says(
       "Σ_(k=1)^(3) (k+9)\nΣ_(k=0)^(2) (k+8)",
-      "The sum from K equals one to three of K plus nine. The sum from K equals zero to two of K plus eight.",
+      "The sum from K equals one to three of the quantity K plus nine. The sum from K equals zero to two of the quantity K plus eight.",
     );
     refuses("∑ₖ₌₁³ k + 1", "∑");
+  });
+
+  it("says a sum's or a limit's bracketed body holding an operation as the quantity, pausing before a relation after it, by the rule a function's argument follows, and refuses a body of more than one entry, which the quantity would reach across, and a product's sign, which no grammar reads", () => {
+    says(
+      "Σ_(k=2)^(6) (3k+7)",
+      "The sum from K equals two to six of the quantity three K plus seven.",
+    );
+    says("Σ_(k=2)^(6) (4k)", "The sum from K equals two to six of four K.");
+    says("Σ_(k=2)^(6) (−k)", "The sum from K equals two to six of negative K.");
+    says("Σ (k − 9)", "The sum of the quantity K minus nine.");
+    says(
+      "Σ_(k=2)^(6) (k+6) = 30",
+      "The sum from K equals two to six of the quantity K plus six, equals thirty.",
+    );
+    refuses("Σ_(k=2)^(6) (k+6) + 9", "Σ");
+    says(
+      "lim_(t→3) (t + 8) = 11",
+      "The limit as T approaches three of the quantity T plus eight, equals eleven.",
+    );
+    refuses("Σ (t, t + 3)", "Σ");
+    refuses("Σ (4, t + 3)", "Σ");
+    refuses("Σ (t + 3, 4)", "Σ");
+    refuses("Σ_(t=1)^(5) (t, t + 3)", "Σ");
+    refuses("lim t→4 (t, t + 3)", "lim");
+    refuses("Σ (t + 3; 4)", "Σ");
+    refuses("Π_(k=2)^(6) (k+6)", "Π");
+    refuses("∏_(k=2)^(6) (k+6)", "∏");
   });
 
   it("says a matrix of atoms, a column vector, their product and matrices drawn one under another, and refuses any other bracketed rows and a matrix anything binds to", () => {
