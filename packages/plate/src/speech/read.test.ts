@@ -1467,8 +1467,9 @@ describe("each rule family", () => {
     says("10¢", "Ten cents.");
     says("1¢", "One cent.");
     says("$1 and $20 bills", "One dollar and twenty dollar bills.");
+    says("a $20 ticket", "A twenty dollar ticket.");
     refuses("$2.5", "$2.5");
-    refuses("a $20 ticket", "$20");
+    refuses("$20 ticket", "$20");
     refuses("¢", "¢");
   });
 
@@ -2444,7 +2445,7 @@ describe("each rule family", () => {
     says("tan θ = 1", "Tangent of theta equals one.");
   });
 
-  it("says an interval reaching infinity in a sentence by its ends, each any operand, and refuses one standing alone, one with a word for an end, infinity in any other group or an arrow to infinity", () => {
+  it("says an interval reaching infinity in a sentence by its ends, each any operand, and one standing alone, and refuses one with a word for an end and infinity in any other group, and says an arrow to infinity after a letter as its limit", () => {
     says("The domain is (−∞, 7).", "The domain is the interval from negative infinity to seven.");
     says("The range is [4, ∞).", "The range is the interval from four inclusive to infinity.");
     const ends: readonly (readonly [string, string])[] = [
@@ -2469,7 +2470,7 @@ describe("each rule family", () => {
         `The range is the interval from ${said} inclusive to infinity.`,
         `The domain is the interval from negative infinity to ${said}.`,
         `The domain is the interval from negative infinity to ${said} inclusive.`,
-        "refused ∞",
+        `The interval from ${said} to infinity.`,
       ]),
     );
     const words = ["see below", "the top"];
@@ -2482,7 +2483,8 @@ describe("each rule family", () => {
     );
     refuses("Let h(∞) = 0.", "∞");
     refuses("The range is (√7, ∞, 2).", "∞");
-    refuses("x → ∞", "→");
+    says("x → ∞", "X approaches infinity.");
+    refuses("5 → ∞", "→");
   });
 
   it("says a caret before a group as the power of the group", () => {
@@ -2506,7 +2508,7 @@ describe("each rule family", () => {
     refuses("CO₂", "CO");
   });
 
-  it("says plus or minus, congruence, union, non-membership, theta, delta before a variable and a vector's brackets after “vector”, and refuses delta before a figure's points or brackets standing alone", () => {
+  it("says plus or minus, congruence, union, non-membership, theta, delta before a variable, a vector's brackets after “vector” and brackets holding numbers alone, and refuses delta before a figure's points and brackets holding names alone", () => {
     says("y ± 4", "Y plus or minus four.");
     says("△JKL ≅ △MNO", "Triangle J K L is congruent to triangle M N O.");
     says("C ∪ D", "C union D.");
@@ -2516,7 +2518,8 @@ describe("each rule family", () => {
     says("the vector ⟨5, 6⟩", "The vector five, six.");
     says("Find vector v = ⟨2, −3⟩.", "Find vector V equals the vector two, negative three.");
     refuses("ΔPQR", "Δ");
-    refuses("⟨5, 6⟩", "⟨");
+    says("⟨5, 6⟩", "The vector five, six.");
+    refuses("⟨p, q⟩", "⟨");
   });
 
   it("says braces around a list as its set and around a fraction's parts as the fraction, and refuses braces around one letter", () => {
@@ -2662,5 +2665,389 @@ describe("each rule family", () => {
     );
     says("(9p, 9q)", "Open parenthesis, nine P, nine Q, close parenthesis.");
     refuses("(1.5p, 4q)", "p");
+  });
+
+  it("says “in” after a number as the word before a phrase no inches precede, and a unit after “in” or pi by its words", () => {
+    says("Count from 0 to 10 in steps of 5.", "Count from zero to ten in steps of five.");
+    says("Write 0.25 in simplest form.", "Write zero point two five in simplest form.");
+    says("Write 6.4 in expanded notation.", "Write six point four in expanded notation.");
+    says("Sort the 6 in order.", "Sort the six in order.");
+    says("Give the width, in mm.", "Give the width, in millimeters.");
+    says("What is the area, in cm²?", "What is the area, in square centimeters?");
+    says("5π cm²", "Five pi square centimeters.");
+    says("__ π mm", "Blank pi millimeters.");
+    refuses("6π in", "in");
+    refuses("Find it in min.", "min");
+  });
+
+  it("says a measure describing the noun after an article as one, a measure before a capitalized word on a line run together as its sentence's end, and refuses a measure before a noun elsewhere", () => {
+    says("a 3 kg box", "A three kilogram box.");
+    says("the 6 cm side", "The six centimeter side.");
+    says("an 8 ft pole", "An eight foot pole.");
+    says("a 4 cm by 2 cm card", "A four centimeter by two centimeter card.");
+    says("a 2.5 kg bag", "A two point five kilogram bag.");
+    says("a rod of length 7 cm cut in half", "A rod of length seven centimeters cut in half.");
+    says("Width: 3 ft Height: 2 ft", "Width: three feet. Height: two feet.");
+    says("It is 4 cm Then add 2.", "It is four centimeters. Then add two.");
+    refuses("the 4 cm sides", "cm");
+    refuses("the 5 ft Wall", "ft");
+    refuses("a 3 kg Box", "kg");
+  });
+
+  it("says a degree's sign before a turn, its direction or its centre, a verb's helper or in a triangle's angles, and refuses one before any other noun with no article", () => {
+    says("a 90° clockwise turn", "A ninety degree clockwise turn.");
+    says(
+      "It has 120° rotational symmetry.",
+      "It has one hundred twenty degree rotational symmetry.",
+    );
+    says("Turn it 60° about point C.", "Turn it sixty degrees about point C.");
+    says("Turn it 120° clockwise.", "Turn it one hundred twenty degrees clockwise.");
+    says("An angle of 40° can be drawn.", "An angle of forty degrees can be drawn.");
+    says("a 40° bend", "A forty degree bend.");
+    says(
+      "a 25°-65°-90° triangle",
+      "A twenty-five degree, sixty-five degree, ninety degree triangle.",
+    );
+    says(
+      "Draw a 20 ° - 70 ° - 90 ° triangle.",
+      "Draw a twenty degree, seventy degree, ninety degree triangle.",
+    );
+    refuses("30° prism", "°");
+    refuses("a 90° clockwise", "°");
+    refuses("a 25°-65°-90° shape", "°");
+  });
+
+  it("says dollars before a word the amount goes on before, set apart from the sign, and past cents as a decimal, the sign alone before a blank or its name, and refuses it elsewhere", () => {
+    says("She paid $3 plus $1 per lap.", "She paid three dollars plus one dollar per lap.");
+    says("$40 total", "Forty dollars total.");
+    says("Save $20 that you earn.", "Save twenty dollars that you earn.");
+    says("a $20 bus pass", "A twenty dollar bus pass.");
+    says("It costs $ 12 per week.", "It costs twelve dollars per week.");
+    says("$4.125", "Four point one two five dollars.");
+    says("$1,000.125", "One thousand point one two five dollars.");
+    says("Pay $ __ now.", "Pay blank dollars now.");
+    says("Type the $ sign.", "Type the dollar sign.");
+    refuses("the $20 we saved", "$20");
+    refuses("the $20 spent", "$20");
+    refuses("a $20 that", "$20");
+    refuses("an $80 total", "$80");
+    refuses("Pay $  12.", "$");
+    refuses("$x", "$");
+  });
+
+  it("says a letter alone in parentheses after a letter alone and before an equals sign as a function's variable, and a letter alone opening a group before a sign or after a caret as a variable, never a unit", () => {
+    says("k(m) = 9", "K, open parenthesis, M, close parenthesis, equals nine.");
+    says(
+      "q(m)=3^(m)",
+      "Q, open parenthesis, M, close parenthesis, equals three to the power of M.",
+    );
+    says("(m+1)", "Open parenthesis, M plus one, close parenthesis.");
+    says("length (m) = 5", "Length, M, equals five.");
+  });
+});
+
+describe("geometry's and relations' signs in their closed shapes", () => {
+  const numbers = Array.from({ length: 9 }, (_, k) => k + 1);
+
+  it("says an interval whose endpoint is infinity where a union, a stretch's preposition or the whole text says it is one, and refuses it anywhere else", () => {
+    assert.deepStrictEqual(
+      numbers.flatMap((n) => [
+        heard(`(−∞, ${String(n)})`),
+        heard(`(${String(n)}, ∞) ∪ (−∞, −${String(n)}]`),
+        heard(`Over (${String(n)}, ∞) the graph rises.`),
+        heard(`(${String(n)}, ∞) is the answer`),
+      ]),
+      numbers.flatMap((n) => {
+        const said = saidWords(`${n}`);
+
+        return [
+          `The interval from negative infinity to ${said}.`,
+          `The interval from ${said} to infinity, union the interval from negative infinity to negative ${said} inclusive.`,
+          `Over the interval from ${said} to infinity, the graph rises.`,
+          "refused ∞",
+        ];
+      }),
+    );
+  });
+
+  it("says angle brackets that hold numbers alone as a vector, and refuses them around anything else", () => {
+    assert.deepStrictEqual(
+      numbers.flatMap((n) => [
+        heard(`⟨${String(n)}, −7⟩`),
+        heard(`Add ⟨1.5, ${String(n)}⟩ and ⟨0, −2⟩.`),
+        heard(`w=⟨${String(n)}, 7, 8⟩`),
+        heard("⟨u, w⟩"),
+      ]),
+      numbers.flatMap((n) => {
+        const said = saidWords(`${n}`);
+
+        return [
+          `The vector ${said}, negative seven.`,
+          `Add the vector one point five, ${said}, and the vector zero, negative two.`,
+          `W equals the vector ${said}, seven, eight.`,
+          "refused ⟨",
+        ];
+      }),
+    );
+  });
+
+  it("says a comparison after an expression with a letter once, with its clause's “is” or its own after a word that names the expression, and keeps refusing one after numbers alone", () => {
+    assert.deepStrictEqual(
+      numbers.flatMap((n) => [
+        heard(`The domain is w ≥ ${String(n)}.`),
+        heard(`Solve the inequality 2k+${String(n)} ≤ 9.`),
+        heard(`For which w is g(w)>${String(n)}?`),
+        heard(`It is ${String(n)} > 2.`),
+      ]),
+      numbers.flatMap((n) => {
+        const said = saidWords(`${n}`);
+
+        return [
+          `The domain is W greater than or equal to ${said}.`,
+          `Solve the inequality two K plus ${said} is less than or equal to nine.`,
+          `For which W is G of W greater than ${said}?`,
+          "refused >",
+        ];
+      }),
+    );
+  });
+
+  it("says congruences of numbered angles and of segments and angles joined by “and”, and refuses one whose clause has a verb of its own", () => {
+    assert.deepStrictEqual(
+      [
+        ...numbers.map((n) => heard(`∠${String(n)} ≅ ∠${String(n + 1)}`)),
+        heard("‾JK ≅ ‾LM and ‾MN ≅ ‾NJ"),
+        heard("∠J K L ≅ ∠M N O, ∠J ≅ ∠M and ∠K ≅ ∠N."),
+        heard("Name ∠J ≅ ∠K."),
+      ],
+      [
+        ...numbers.map(
+          (n) => `Angle ${saidWords(`${n}`)} is congruent to angle ${saidWords(`${n + 1}`)}.`,
+        ),
+        "Segment J K is congruent to segment L M and segment M N is congruent to segment N J.",
+        "Angle J K L is congruent to angle M N O, angle J is congruent to angle M and angle K is congruent to angle N.",
+        "refused ≅",
+      ],
+    );
+  });
+
+  it("says a similarity between figures named by points set apart or by blanks, and one a phrase with “with” follows, and refuses unlike figures and an approximation that phrase follows", () => {
+    assert.deepStrictEqual(
+      [
+        heard("△F G H ∼ △S T U"),
+        heard("△F G H ∼ △ __ __ __"),
+        heard("△FGH ∼ △STU, with F matched to S."),
+        heard("△F G ∼ △S T U"),
+        heard("x ∼ 6, with care"),
+      ],
+      [
+        "Triangle F G H is similar to triangle S T U.",
+        "Triangle F G H is similar to triangle blank blank blank.",
+        "Triangle F G H is similar to triangle S T U, with F matched to S.",
+        "refused ∼",
+        "refused ∼",
+      ],
+    );
+  });
+
+  it("says a prime set apart from its point and a double prime, a parallel between lines, a repeating decimal's bar, a limit's arrow, a bar between a table's rows and a triangle's criterion, and refuses each anywhere else", () => {
+    assert.deepStrictEqual(
+      [
+        heard("Square J′K′L′ M ′ is new."),
+        heard("Triangle J′′K′′L′′"),
+        heard("r ∥ s"),
+        heard("‾JK ∥ ‾LM"),
+        heard("6 ∥ 3"),
+        ...numbers.map((n) => heard(`0.${String(n)} ‾7`)),
+        heard("1. ‾45"),
+        heard("As w → ∞"),
+        heard("g(w) → −∞"),
+        heard("6 → ∞"),
+        heard("w: 1, 2, 6 | z: 3, 4, 7"),
+        heard("6 | z: 4"),
+        heard("We proved it by SSS."),
+        heard("the HL theorem"),
+        heard("That one holds for AA."),
+        heard("SAS is hard"),
+        heard("AA cells"),
+      ],
+      [
+        "Square J prime K prime L prime M prime is new.",
+        "Triangle J double prime K double prime L double prime.",
+        "R is parallel to S.",
+        "Segment J K is parallel to segment L M.",
+        "refused ∥",
+        ...numbers.map((n) => `Zero point ${saidWords(`${n}`)} seven, with seven repeating.`),
+        "refused ‾",
+        "As W approaches infinity.",
+        "G of W approaches negative infinity.",
+        "refused →",
+        "W: one, two, six; Z: three, four, seven.",
+        "refused |",
+        "We proved it by S S S.",
+        "The H L theorem.",
+        "That one holds for A A.",
+        "refused SAS",
+        "refused AA",
+      ],
+    );
+  });
+
+  it("says an angle's sign once after the noun “angle”, a transformation sentence's delta before a capital as a triangle, a unit's stop before its power as no sentence's end, a number and a unit's letter filling a factor's parentheses as refused, an arrow between two pairs as a map, a limit's arrow after its variable anywhere in a limit's text, and an arrow after “maps” as its “to”", () => {
+    assert.deepStrictEqual(
+      [
+        heard("the obtuse angle ∠F G H"),
+        heard("angles ∠1 and ∠2"),
+        heard("Which reflection takes ΔK to ΔM?"),
+        heard("In the rotation lab, ΔT rose."),
+        heard("During the rotation, compare ΔK and ΔU."),
+        heard("ΔT is the image of ΔS after a turn."),
+        heard("Find Δy."),
+        ...numbers.map((n) => heard(`It is ${String(n)} ft.²`)),
+        ...numbers.map((n) => heard(`W=π(${String(n)} m)²`)),
+        heard("(0, 0) → (3, 4)"),
+        heard("The answer is w = 4 > 3."),
+        heard("The walk (3 h) was long."),
+        heard("(w, z) → (z, −w)"),
+        heard("(w) → (z)"),
+        heard("As w → ∞, the rule maps w → 2w."),
+        heard("When w → 6, g(w) → ∞."),
+        heard("If w → ∞, then h(w) → 1."),
+        heard("As w → 6, g(w) → 7."),
+        heard("The rule maps (w, z) → (w, 2z)."),
+        heard("f(w, z) → (1, 2)"),
+        heard("The picture shows ΔT = 4 degrees after a rotation."),
+        heard("If w → z and z → k, then w → k."),
+        heard("As w → ∞, g(w) → 0. Then k → 5 in the table."),
+        heard("V = π(2.5 m)²"),
+        heard("V = 3.14 (2 m)²"),
+        heard("As (w, z) → (0, 0), g → 1."),
+        heard("As w → 1/4, z → 0."),
+        heard("Pick ΔK to be small, so ΔM drops."),
+        heard("The turn takes ΔF to ΔG, and ΔG to ΔJ."),
+        heard("Reflect ΔF onto ΔG."),
+        heard("Pick ΔK equal to ΔM here."),
+        heard("Which turn maps ΔF G H onto ΔJ K L?"),
+        heard("When w → 1/2 w, z grows."),
+      ],
+      [
+        "The obtuse angle F G H.",
+        "Angles angle one and angle two.",
+        "Which reflection takes triangle K to triangle M?",
+        "In the rotation lab, delta T rose.",
+        "During the rotation, compare delta K and delta U.",
+        "Triangle T is the image of triangle S after a turn.",
+        "Find delta Y.",
+        ...numbers.map((n) => `It is ${saidWords(`${n}`)} square feet.`),
+        ...numbers.map(() => "refused m"),
+        "Open parenthesis, zero, zero, close parenthesis, to, open parenthesis, three, four, close parenthesis.",
+        "refused >",
+        "The walk, three hours, was long.",
+        "Open parenthesis, W, Z, close parenthesis, maps to, open parenthesis, Z, negative W, close parenthesis.",
+        "W, to, Z.",
+        "As W approaches infinity, the rule maps W to two W.",
+        "When W approaches six, G of W approaches infinity.",
+        "If W approaches infinity, then H of W approaches one.",
+        "As W approaches six, G of W approaches seven.",
+        "The rule maps, open parenthesis, W, Z, close parenthesis, to, open parenthesis, W, two Z, close parenthesis.",
+        "F of W, Z to, open parenthesis, one, two, close parenthesis.",
+        "The picture shows delta T equals four degrees after a rotation.",
+        "If W to Z and Z to K, then W to K.",
+        "As W approaches infinity, G of W approaches zero. Then K to five in the table.",
+        "refused m",
+        "refused m",
+        "As, open parenthesis, W, Z, close parenthesis, to, open parenthesis, zero, zero, close parenthesis, G to one.",
+        "As W approaches one fourth, Z approaches zero.",
+        "Pick delta K to be small, so delta M drops.",
+        "The turn takes triangle F to triangle G, and triangle G to triangle J.",
+        "Reflect triangle F onto triangle G.",
+        "Pick delta K equal to delta M here.",
+        "Which turn maps triangle F G H onto triangle J K L?",
+        "When W to one half W, Z grows.",
+      ],
+    );
+  });
+});
+
+describe("geometry's and relations' signs where their shape is not settled", () => {
+  it("refuses a comparison after “of” but the solution set's, after a unit's letter, inside a group, and before words that follow it, and says one after “inequalities” and “solutions of”", () => {
+    assert.deepStrictEqual(
+      [
+        heard("Which is true for values of w > 3?"),
+        heard("What is the mean of the values of k ≤ 4?"),
+        heard("The length is 5 m > 3 m."),
+        heard("What is P(W > 3)?"),
+        heard("What is w > 3 called?"),
+        heard("Graph the inequalities 2k+1 ≤ 9 and k > 0."),
+        heard("Find the solutions of t² − 4 ≤ 0."),
+        heard("Name the solution set of t ≥ 8."),
+      ],
+      [
+        "refused >",
+        "refused ≤",
+        "refused >",
+        "refused >",
+        "refused >",
+        "Graph the inequalities two K plus one is less than or equal to nine and K is greater than zero.",
+        "Find the solutions of T squared minus four is less than or equal to zero.",
+        "Name the solution set of T is greater than or equal to eight.",
+      ],
+    );
+  });
+
+  it("says every arrow of a limit's text as “approaches”, and refuses a limit's written name, an arrow after a group of anything but a function's argument and one after a label", () => {
+    assert.deepStrictEqual(
+      [
+        heard("As w → ∞, g(w) → 0."),
+        heard("g(w) → 3 as w → ∞."),
+        heard("As t → 2, h(t) → −∞"),
+        heard("lim t→∞ g(t)"),
+        heard("(w + 1) → ∞"),
+        heard("Option A → ∞"),
+      ],
+      [
+        "As W approaches infinity, G of W approaches zero.",
+        "G of W approaches three as W approaches infinity.",
+        "As T approaches two, H of T approaches negative infinity.",
+        "refused lim",
+        "refused →",
+        "refused →",
+      ],
+    );
+  });
+
+  it("says “on” before an interval, lines named by two capitals, more rows of a table and the other criteria's nouns, and refuses a repeating bar after a sentence's number, triangles of two or four points set apart, five points a side, a criterion inside its sentence and a parallel beside the article", () => {
+    assert.deepStrictEqual(
+      [
+        heard("On (−∞, −5) the curve falls."),
+        heard("JK ∥ LM"),
+        heard("w: 1, 2 | z: 3, 4 | v: 5, 6"),
+        heard("the SAS postulate"),
+        heard("the AA similarity"),
+        heard("the SSS congruence"),
+        heard("Divide 1 by 3. ‾3 is the result."),
+        heard("0.‾3 = 1/3"),
+        heard("△F G ∼ △S T"),
+        heard("△F G H J ∼ △S T U V"),
+        heard("Quadrilateral F G H J K ∼ quadrilateral S T U V W"),
+        heard("We use SAS here."),
+        heard("a ∥ b"),
+      ],
+      [
+        "On the interval from negative infinity to negative five, the curve falls.",
+        "J K is parallel to L M.",
+        "W: one, two; Z: three, four; V: five, six.",
+        "The S A S postulate.",
+        "The A A similarity.",
+        "The S S S congruence.",
+        "refused ‾",
+        "Zero point three, with three repeating, equals one third.",
+        "refused ∼",
+        "refused ∼",
+        "refused ∼",
+        "refused SAS",
+        "refused ∥",
+      ],
+    );
   });
 });
