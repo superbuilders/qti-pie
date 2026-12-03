@@ -391,6 +391,35 @@ export const readingOf = (
 };
 
 /**
+ * Tell whether a reading's misses are a refusal.
+ *
+ * @param misses The misses.
+ * @returns Whether read refused the case.
+ */
+const isRefusal = (misses: readonly string[]): boolean =>
+  misses.length === 1 && misses[0]?.startsWith("refused ") === true;
+
+/**
+ * What makes a reading worse than a floor, in the order right, then a refusal, then wrong: wrong
+ * audio is the harm, a refusal costs only a recording (read refuses what no rule of it says). A
+ * right floor is worsened by any miss, a refusal among them; a refused floor only by a wrong
+ * reading; a wrong floor by a miss it did not have, never by a refusal.
+ *
+ * @param misses Today's misses.
+ * @param floor The floor's misses.
+ * @returns The misses that make it worse: none when it is no worse.
+ */
+export const worseOf = (misses: readonly string[], floor: readonly string[]): readonly string[] => {
+  if (floor.length === 0) {
+    return misses;
+  }
+  if (misses.length === 0 || isRefusal(misses)) {
+    return [];
+  }
+  return isRefusal(floor) ? misses : misses.filter((miss) => !floor.includes(miss));
+};
+
+/**
  * A file's bytes.
  *
  * @param file The file.
@@ -624,11 +653,11 @@ const freeze = (input: string | undefined, rekeyed: ReadonlySet<string>) =>
       if (was === undefined) {
         continue;
       }
-      const added = c.floor.misses.filter((miss) => !was.floor.misses.includes(miss));
+      const added = worseOf(c.floor.misses, was.floor.misses);
       const underPinned = [
-        ...readingOf(was, pinned.secret).misses,
-        ...readingOf({ ...was, texts: c.texts }, pinned.secret).misses,
-      ].filter((miss, at, all) => !was.floor.misses.includes(miss) && all.indexOf(miss) === at);
+        ...worseOf(readingOf(was, pinned.secret).misses, was.floor.misses),
+        ...worseOf(readingOf({ ...was, texts: c.texts }, pinned.secret).misses, was.floor.misses),
+      ].filter((miss, at, all) => all.indexOf(miss) === at);
       if (added.length > 0) {
         refusals.push(`reads worse than its floor: ${c.id} ${JSON.stringify(added)}`);
       }

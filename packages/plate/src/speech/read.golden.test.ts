@@ -2,15 +2,17 @@
  * The read-aloud golden: every pinned case of the read-aloud bench read by {@link read} and held
  * to its floor, as `src/test/read-golden.ts` states the cases, their pin and their grading.
  *
- * A case's floor is its reading when it was frozen: its lock and what it got wrong. Today's reading
- * must equal it exactly, so any change to any case's reading fails: a right one's words, marks,
- * letter case or extra material, and a pending one's, better or worse. A change that is meant is
- * accepted only by a new freeze (`pnpm run read-golden freeze`), which refuses a dropped case, an
- * unnamed key change and any case that reads worse than its floor, and lists every change; the
- * commit then pins its two digests, the cases' and their keys', and carries its list. The pinned
- * keys' digest makes every key change show in the commit. A script's ellipsis is read's pause and
- * is graded as one, like a comma or a colon. Each case's needed reading passes its own key and
- * read's form.
+ * A case's floor is its reading when it was frozen: its lock and what it got wrong. Readings are
+ * ordered right, then a refusal, then wrong (worseOf): wrong audio is the harm, a refusal costs
+ * only a recording, so a wrong case that read now refuses is no worse, and a right one is. Today's
+ * reading must equal it exactly, so any change to any case's reading fails: a right one's words,
+ * marks, letter case or extra material, and a pending one's, better or worse. A change that is
+ * meant is accepted only by a new freeze (`pnpm run read-golden freeze`), which refuses a dropped
+ * case, an unnamed key change and any case that reads worse than its floor, and lists every change;
+ * the commit then pins its two digests, the cases' and their keys', and carries its list. The
+ * pinned keys' digest makes every key change show in the commit. A script's ellipsis is read's
+ * pause and is graded as one, like a comma or a colon. Each case's needed reading passes its own
+ * key and read's form.
  *
  * @module
  */
@@ -24,6 +26,7 @@ import {
   readGoldenKeysDigest,
   readGoldenSecretDigest,
   readingOf,
+  worseOf,
 } from "#plate/test/read-golden.ts";
 
 /**
@@ -63,14 +66,14 @@ describe("the read-aloud golden", { tags: ["read-aloud-golden"] }, () => {
       const changed: string[] = [];
       for (const c of cases) {
         const { lock, misses, script } = readingOf(c, secret);
-        const added = misses.filter((miss) => !c.floor.misses.includes(miss));
+        const added = worseOf(misses, c.floor.misses);
         const same =
           lock === c.floor.lock &&
           misses.length === c.floor.misses.length &&
           misses.every((miss, at) => miss === c.floor.misses[at]);
         if (added.length > 0) {
           worse.push(
-            `${c.id} (${c.group} ${c.cls}) newly misses ${JSON.stringify(added)}: ${JSON.stringify(script)}`,
+            `${c.id} (${c.group} ${c.cls}) reads worse than its floor ${JSON.stringify(c.floor.misses)}, it misses ${JSON.stringify(added)}: ${JSON.stringify(script)}`,
           );
         } else if (!same) {
           changed.push(
