@@ -14,9 +14,11 @@
  * one list of them.
  */
 export const PAUSE_RULES = {
+  bullet:
+    "a comma for a bullet a space or the text's edge sets apart on one side at least, opening an item or between items, only one a letter or its line's edge is nearest on one side at least, or a sentence's mark before it (“• one”, “red • green”)",
   cases: "a comma between a function's cases drawn in a brace",
   credit: "a comma after a copyright credit's year before what it dates, and between its years",
-  dash: "a comma for a dash or a bullet said as a pause, and for the dash between a run of angles",
+  dash: "a comma for a dash said as a pause, and for the dash between a run of angles",
   end: "a full stop ending a sentence whose text has none: a script's last; a number or a measure before the capital of givens run together (“AB = 6 BC = 8”); a formula's close before a sentence's opener",
   group:
     "a comma setting off mathematics: a group's opening and close, an interval's close, a chemical formula's group and charge, a fraction's “over” between groups, a differential",

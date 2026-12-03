@@ -98,7 +98,11 @@
  *   a coordinate's compound with its hyphen set apart from the letter ("the z -axis") said whole; a
  *   file's name ("sketch.png") by its stem, "dot" and its extension's letters; an ellipsis ("…")
  *   ending a text or a sentence after a word is a pause said as nothing (anywhere else it is
- *   refused), and a format character (a soft hyphen, a joiner) is dropped.
+ *   refused); a bullet is a pause ("• one", "red • green") where a space or the text's edge sets it
+ *   apart on one side at least and a letter or its line's edge is the nearest character other than
+ *   a space on one side at least, or a sentence's mark or a zero-width space before it; any other
+ *   ("3 • 4", "2 • π", "12 • ½"), and one written closed between two characters ("m•n"), may be a
+ *   product's dot and is refused; and a format character (a soft hyphen, a joiner) is dropped.
  * - **Grouping**: around mathematics "(" is "open parenthesis", ")" "close parenthesis", "[" "open
  *   bracket", "]" "close bracket", each set off by commas; around words a pause ("Shelf widths
  *   (inches)" is "Shelf widths, inches"); a point "(2, 3)" by its parentheses; a root and an
@@ -168,7 +172,14 @@ import {
   type Reader,
   unreadFormulaAt,
 } from "#plate/speech/formula.ts";
-import { bareOfPart, marked, pause, saidOfPart, unheldMarksOf } from "#plate/speech/pause.ts";
+import {
+  bareOfPart,
+  marked,
+  pause,
+  type PauseRule,
+  saidOfPart,
+  unheldMarksOf,
+} from "#plate/speech/pause.ts";
 
 /**
  * The brand only {@link read} gives a script.
@@ -557,14 +568,17 @@ export const isLetterPowerPlace = (text: string): boolean =>
  * a file's extension ("sketch.png"); a word (letters, Latin's with diacritics among them but never
  * alone, with the apostrophes and hyphens between them, or the cent's sign); a suffix's hyphen
  * after "suffix" or "ending" ("the suffix -ship"); the marks a voice only pauses at (quotation
- * marks, dashes, a bullet, a zero-width space); a sentence's mark (`.` `,` `?` `!` `;` before no
- * letter, or `:` before a space or the end); a comma before a letter alone ("(m,n)"), which
- * {@link settledOf} reads or refuses; or white space. The first character none of these starts is
- * the one no rule says. The pattern is `regex.as`, its groups named by hand: arkregex's inference
- * of so many groups is too deep to instantiate.
+ * marks, dashes, a bullet a space or the text's edge sets apart on one side at least, a zero-width
+ * space), but only a bullet a letter or its line's edge is nearest on one side at least, or a
+ * sentence's mark or a zero-width space before it, never one written closed between two characters
+ * ("m•n") or one between numbers ("3 • 4", {@link PAUSES}), which may be a product's dot; a
+ * sentence's mark (`.` `,` `?` `!` `;` before no letter, or `:` before a space or the end); a comma
+ * before a letter alone ("(m,n)"), which {@link settledOf} reads or refuses; or white space. The
+ * first character none of these starts is the one no rule says. The pattern is `regex.as`, its
+ * groups named by hand: arkregex's inference of so many groups is too deep to instantiate.
  */
 const PIECE = regex.as<string, { names: PieceNames }>(
-  `(?<phone>(?<![0-9A-Za-z\\-−+×÷=*/<>.,])(?:(?:1-)?[2-9][0-9]{2}-|\\([2-9][0-9]{2}\\) )[2-9][0-9]{2}-[0-9]{4}(?![0-9A-Za-z%\\-]))|(?<time>[0-9]{1,2}:[0-9]{2})(?![0-9])|(?<ordinal>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:[sS][tT]|[nN][dD]|[rR][dD]|[tT][hH]))(?![A-Za-z])|(?<decade>[0-9]+s)(?![A-Za-z'’])|(?<coefficient>[0-9]+(?![ap]m(?![A-Za-z]))[A-RT-Za-rt-z][a-z]*)(?![A-Za-z0-9'’]|-[A-Za-z])|(?<dollars>\\$ ?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\\.[0-9]+)?)|(?<repeating>(?:[0-9]+\\.[0-9]+|0\\.) ?‾[0-9]+)(?![0-9])|(?<decimal>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+|(?<![0-9A-Za-z.]))\\.[0-9]+)(?![0-9])|(?<fraction>[0-9]+\\/[0-9]+)|(?<ratio>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?::(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+))+|(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?: : (?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+))+)(?![0-9])|(?<number>[0-9]{1,3}(?:,[0-9]{3})+(?![0-9])|[0-9]+)|(?<exponent>⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+(?![⁰¹²³⁴⁵⁶⁷⁸⁹√${RAISED_LETTERS}])|(?<=[A-Za-z)\\]])[²³⁴](?=√)|(?<=[${LETTER_POWER_BASE}])[${RAISED_LETTERS}](?![⁰¹²³⁴⁵⁶⁷⁸⁹⁻√${RAISED_LETTERS}]))|(?<subscript>(?<=[A-Za-zθ]|𝑎)[₀₁₂₃₄₅₆₇₈₉ₙₓᵢⱼₖₘ₋₊]+)|(?<caret>\\^(?=\\())|(?<blank>_+|[□☐▢])|(?<phrase>e\\.g\\.|i\\.e\\.|etc\\.|vs\\.|(?:[A-Z]\\.){2,}['’]s(?![A-Za-z])|[A-Z][a-z]{0,3}\\.['’]s(?![A-Za-z])|(?:[A-Z]\\.){2,})|(?<optional>(?<=\\ba)\\(n\\)|(?<=[A-Za-z]{2})\\((?:s|es)\\))|(?<suffix>(?<=\\b(?:[Ss]uffix(?:es)?|[Ee]nding(?:s)?) (?:[“‘'"]?[\\-–][A-Za-z]+[”’'"]?,? (?:(?:and|or) )?)*[“‘'"]?)[\\-–](?=[A-Za-z]))|(?<prefix>(?<=[A-Za-z]{2})[\\-–](?=\\s+[A-Za-z]|\\s*[(\\[‘“'"]|[,.’”]|$))|(?<hyphen>(?<=[0-9A-Za-z] ?)[\\-‑](?=[A-Za-z]{2})|(?<=[A-Za-z]{2})[\\-‑](?= ?[0-9A-Za-z]))|(?<sign>[+−×÷=<>≤≥≠–→∼±∪∉≅∥\\-]|(?<= )~(?= )|(?<=[0-9])[·⋅](?=[A-Za-z(√∛∜π𝑎]))|(?<slash>\\/)|(?<group>[()\\[\\]⟨⟩])|(?<root>[√∛∜]|(?<![0-9A-Za-z)\\]⁰¹²³⁴⁵⁶⁷⁸⁹])[⁵⁶⁷⁸⁹]√)|(?<bar>[|∣])|(?<brace>\\}\\/\\{|[{}])|(?<segment>‾[A-Z]+)|(?<symbol>[∠△π%°&©®™∞θΔ$])|(?<primed>(?:[A-Z](?:′′| ?′|[′'’])?)*[A-Z](?:′′| ?′|[′'’])(?:[A-Z](?:′′| ?′|[′'’])?)*)(?![A-Za-z])|(?<meridiem>[ap]\\.m\\.|(?<=[0-9] ?)[AP]\\.M ?\\.|(?<=[0-9] ?)[ap]m(?![A-Za-z]))|(?<variable>𝑎)|(?<file>(?<![A-Za-z0-9_\\-'’.\\u200b])(?:[a-z]{3,}|[A-Z][a-z]{2,})\\.(?:png|jpe?g|gif|svg|webp|pdf|txt|csv|wav|docx?))(?![A-Za-z0-9_'’\\-])|(?<rate>[A-Za-z]+\\/[A-Za-z]+)(?![A-Za-z])|(?<word>(?=[À-ÖØ-öø-ÿĀ-ſ]*[A-Za-z])[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]+(?:['’‘‑\\-][A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]+)*|¢)|(?<pause>[“”"‘’'—•…\\u200b])|(?<mark>[.,?!;](?![A-Za-z])|:(?=\\s|$)|,(?=[A-Za-z](?![A-Za-z0-9])))|(?<space>\\s+)`,
+  `(?<phone>(?<![0-9A-Za-z\\-−+×÷=*/<>.,])(?:(?:1-)?[2-9][0-9]{2}-|\\([2-9][0-9]{2}\\) )[2-9][0-9]{2}-[0-9]{4}(?![0-9A-Za-z%\\-]))|(?<time>[0-9]{1,2}:[0-9]{2})(?![0-9])|(?<ordinal>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:[sS][tT]|[nN][dD]|[rR][dD]|[tT][hH]))(?![A-Za-z])|(?<decade>[0-9]+s)(?![A-Za-z'’])|(?<coefficient>[0-9]+(?![ap]m(?![A-Za-z]))[A-RT-Za-rt-z][a-z]*)(?![A-Za-z0-9'’]|-[A-Za-z])|(?<dollars>\\$ ?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\\.[0-9]+)?)|(?<repeating>(?:[0-9]+\\.[0-9]+|0\\.) ?‾[0-9]+)(?![0-9])|(?<decimal>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+|(?<![0-9A-Za-z.]))\\.[0-9]+)(?![0-9])|(?<fraction>[0-9]+\\/[0-9]+)|(?<ratio>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?::(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+))+|(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?: : (?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+))+)(?![0-9])|(?<number>[0-9]{1,3}(?:,[0-9]{3})+(?![0-9])|[0-9]+)|(?<exponent>⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+(?![⁰¹²³⁴⁵⁶⁷⁸⁹√${RAISED_LETTERS}])|(?<=[A-Za-z)\\]])[²³⁴](?=√)|(?<=[${LETTER_POWER_BASE}])[${RAISED_LETTERS}](?![⁰¹²³⁴⁵⁶⁷⁸⁹⁻√${RAISED_LETTERS}]))|(?<subscript>(?<=[A-Za-zθ]|𝑎)[₀₁₂₃₄₅₆₇₈₉ₙₓᵢⱼₖₘ₋₊]+)|(?<caret>\\^(?=\\())|(?<blank>_+|[□☐▢])|(?<phrase>e\\.g\\.|i\\.e\\.|etc\\.|vs\\.|(?:[A-Z]\\.){2,}['’]s(?![A-Za-z])|[A-Z][a-z]{0,3}\\.['’]s(?![A-Za-z])|(?:[A-Z]\\.){2,})|(?<optional>(?<=\\ba)\\(n\\)|(?<=[A-Za-z]{2})\\((?:s|es)\\))|(?<suffix>(?<=\\b(?:[Ss]uffix(?:es)?|[Ee]nding(?:s)?) (?:[“‘'"]?[\\-–][A-Za-z]+[”’'"]?,? (?:(?:and|or) )?)*[“‘'"]?)[\\-–](?=[A-Za-z]))|(?<prefix>(?<=[A-Za-z]{2})[\\-–](?=\\s+[A-Za-z]|\\s*[(\\[‘“'"]|[,.’”]|$))|(?<hyphen>(?<=[0-9A-Za-z] ?)[\\-‑](?=[A-Za-z]{2})|(?<=[A-Za-z]{2})[\\-‑](?= ?[0-9A-Za-z]))|(?<sign>[+−×÷=<>≤≥≠–→∼±∪∉≅∥\\-]|(?<= )~(?= )|(?<=[0-9])[·⋅](?=[A-Za-z(√∛∜π𝑎]))|(?<slash>\\/)|(?<group>[()\\[\\]⟨⟩])|(?<root>[√∛∜]|(?<![0-9A-Za-z)\\]⁰¹²³⁴⁵⁶⁷⁸⁹])[⁵⁶⁷⁸⁹]√)|(?<bar>[|∣])|(?<brace>\\}\\/\\{|[{}])|(?<segment>‾[A-Z]+)|(?<symbol>[∠△π%°&©®™∞θΔ$])|(?<primed>(?:[A-Z](?:′′| ?′|[′'’])?)*[A-Z](?:′′| ?′|[′'’])(?:[A-Z](?:′′| ?′|[′'’])?)*)(?![A-Za-z])|(?<meridiem>[ap]\\.m\\.|(?<=[0-9] ?)[AP]\\.M ?\\.|(?<=[0-9] ?)[ap]m(?![A-Za-z]))|(?<variable>𝑎)|(?<file>(?<![A-Za-z0-9_\\-'’.\\u200b])(?:[a-z]{3,}|[A-Z][a-z]{2,})\\.(?:png|jpe?g|gif|svg|webp|pdf|txt|csv|wav|docx?))(?![A-Za-z0-9_'’\\-])|(?<rate>[A-Za-z]+\\/[A-Za-z]+)(?![A-Za-z])|(?<word>(?=[À-ÖØ-öø-ÿĀ-ſ]*[A-Za-z])[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]+(?:['’‘‑\\-][A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]+)*|¢)|(?<pause>[“”"‘’'—…\\u200b]|(?:(?<!\\S)|(?=•(?!\\S)))(?:(?<=(?:^|\\n|[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ.,;:?!\\u200b])[^\\S\\n]*)•|•(?=[^\\S\\n]*(?:$|\\n|[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]))))|(?<mark>[.,?!;](?![A-Za-z])|:(?=\\s|$)|,(?=[A-Za-z](?![A-Za-z0-9])))|(?<space>\\s+)`,
   "uy",
 );
 
@@ -1623,10 +1637,22 @@ const READ_AS_WRITTEN: ReadonlySet<string> = new Set(["a", "A", "I"]);
 const SENTENCE_ENDS: ReadonlySet<string> = new Set([".", "?", "!"]);
 
 /**
- * The marks a voice pauses at as at a comma; quotation marks and a zero-width space it passes
- * silently.
+ * The marks a voice pauses at as at a comma, each by the rule that says its pause: a dash, and a
+ * bullet; quotation marks and a zero-width space it passes silently. {@link PIECE} reads a bullet as
+ * a mark of a list only where a space or the text's edge sets it apart on one side at least and the
+ * nearest character other than a space on one side at least, within its line, is a letter or the
+ * line's edge, or before it a sentence's mark or a zero-width space: opening its line or an item,
+ * or standing between items ("• one", "red • green", "Item 4 • Item 5", "m=4 • n=6"). Any other
+ * bullet, one written closed between two characters ("(p+q)•r") or one whose nearest characters are
+ * a number's, a sign's, a bracket's or a bar's on both sides ("3 • 4 = 12", "3 • −4", "2 • π"), may
+ * be a product's dot, as a middle dot is, and no rule tells which, so it starts no piece and is
+ * refused. The residue is a spaced bullet with a letter on one side ("x • y", "3 • x"): it is still
+ * a pause, as a list's bullet beside a variable may be.
  */
-const PAUSES: ReadonlySet<string> = new Set(["—", "•"]);
+export const PAUSES: ReadonlyMap<string, PauseRule> = new Map([
+  ["—", "dash"],
+  ["•", "bullet"],
+]);
 
 /**
  * The months, after which a day's number is its ordinal ("May 3" is "May third").
@@ -10537,7 +10563,9 @@ const SAYERS: ByKind<Place, readonly string[]> = {
       return ["to"];
     }
 
-    return PAUSES.has(piece.text) ? [pause("dash", ",")] : [];
+    const rule = PAUSES.get(piece.text);
+
+    return rule === undefined ? [] : [pause(rule, ",")];
   },
   phone: (piece) =>
     groupsOf(piece).flatMap((group, at) => [

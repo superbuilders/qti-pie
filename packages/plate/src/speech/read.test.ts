@@ -16,8 +16,8 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { regex } from "arkregex";
 import { Array as Arr, Duration, Effect } from "effect";
 import { growthFactor, growthLimit, growthRatio } from "@qti-pie/crust/test/growth.ts";
-import { unheldMarksOf } from "#plate/speech/pause.ts";
-import { SUPERSCRIPT_LETTERS, chainsOf, isSayable, read } from "#plate/speech/read.ts";
+import { PAUSE_RULES, unheldMarksOf } from "#plate/speech/pause.ts";
+import { PAUSES, SUPERSCRIPT_LETTERS, chainsOf, isSayable, read } from "#plate/speech/read.ts";
 import type { Read } from "#plate/speech/read.ts";
 import { boxHolds } from "#plate/test/box.ts";
 
@@ -2995,6 +2995,55 @@ describe("each rule family", () => {
     refuses("t·w", "·");
     refuses("Find f(t)·6.", "·");
     refuses("Ula·Ito", "·");
+  });
+
+  it("says a bullet set apart by a space or the text's edge as a pause only where a letter or its line's edge is nearest on one side at least, and refuses any other, or one written closed between two characters, a product's dot among them", () => {
+    says("• Plums\n• Figs", "Plums, Figs.");
+    says("Fruits:\n• Plums\n• Figs", "Fruits: Plums, Figs.");
+    says("•Plums", "Plums.");
+    says("Plums • figs • kiwis", "Plums, figs, kiwis.");
+    says("Item 4 • Item 5", "Item four, Item five.");
+    says("Step 1 • Step 2", "Step one, Step two.");
+    says("red • 3", "Red, three.");
+    says("x\n• 4", "X, four.");
+    says("4\n• 5", "Four, five.");
+    says("Jo has 9 pens. • 2 are red.", "Jo has nine pens. two are red.");
+    says("Pens: \u200b • 2 red • 7 blue", "Pens: two red, seven blue.");
+    says("m=4 • n=6", "M equals four, N equals six.");
+    says("• k=7   • w=9", "K equals seven, W equals nine.");
+    says("x • y", "X, Y.");
+    says("3 • x", "Three, X.");
+    refuses("3 • 4 = 12", "•");
+    refuses("Find 6 • 7.", "•");
+    refuses("2 • √9", "•");
+    refuses("(p+q) • 4", "•");
+    refuses("C = 2 • π • r", "•");
+    refuses("A = 5² • π", "•");
+    refuses("2³ • 2² = 2⁵", "•");
+    refuses("3 • −4 = −12", "•");
+    refuses("−3 • −4 = 12", "•");
+    refuses("12 • ½ = 6", "•");
+    refuses("|−4| • 2", "•");
+    refuses("m•n=p", "•");
+    refuses("(p+q)•r", "•");
+    refuses("4•(1+6)", "•");
+    refuses("k²•w", "•");
+    refuses("π•d", "•");
+    refuses("Weigh 7•8 kilograms.", "•");
+    refuses("Ula•Ito", "•");
+  });
+
+  it("pins each mark a voice pauses at to the rule that says its pause", () => {
+    assert.deepStrictEqual(
+      [...PAUSES],
+      [
+        ["—", "dash"],
+        ["•", "bullet"],
+      ],
+    );
+    for (const [mark, rule] of PAUSES) {
+      assert.isTrue(Object.hasOwn(PAUSE_RULES, rule), mark);
+    }
   });
 
   it("says a caret before a group as the power of the group, the quantity where it holds an operation outside a group of its own", () => {
