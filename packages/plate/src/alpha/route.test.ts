@@ -41,9 +41,14 @@ import {
   EDULASTIC_HISTOGRAM,
   playedKinds,
   playsBodyLabels,
+  deliveredType,
+  hasCompositeInteractions,
+  MULTIPLE_CHOICE_TITLE,
   questionRoute,
   questionRoutes,
+  rebuiltFromXml,
   servedFragmentsOf,
+  titleOfType,
 } from "#plate/alpha/route.ts";
 
 /**
@@ -1703,79 +1708,362 @@ describe("a served question's fragments are one list, each where it stands", () 
   });
 });
 
+/**
+ * The ways a served question carries its item's markup, by name, each the `rawXml` written (none
+ * where `undefined`): the student serve's (none), `null`, empty, an item with no body, one whose
+ * body is white space, one ill-formed so its body has no end, and an item with a body.
+ */
+const rawXmlShapes: Arr.NonEmptyReadonlyArray<readonly [string, unknown]> = [
+  ["no rawXml, as the student serve sends", undefined],
+  ["a null rawXml", null],
+  ["an empty rawXml", ""],
+  ["an item with no body", '<qti-assessment-item identifier="i"></qti-assessment-item>'],
+  [
+    "an item whose body is white space",
+    '<qti-assessment-item identifier="i"><qti-item-body>  </qti-item-body></qti-assessment-item>',
+  ],
+  ["an ill-formed item", '<qti-assessment-item identifier="i"><qti-item-body><p>'],
+  [
+    "an item with a body",
+    '<qti-assessment-item identifier="i"><qti-item-body><p>Made up</p></qti-item-body></qti-assessment-item>',
+  ],
+];
+
+/**
+ * The routes whose renderer the player's question view hands its content, which a rebuilt body
+ * replaces (QuestionContent.tsx): CompositeItem, InlineChoiceInteraction, FluencyInteraction and
+ * NumericEntry.
+ */
+const contentDrawn: ReadonlySet<string> = new Set([
+  "composite",
+  "inline-choice",
+  "fluency",
+  "numeric-entry",
+]);
+
+/**
+ * The routes whose renderer the player's question view hands the served prompt where it is a
+ * non-empty string (QuestionContent.tsx).
+ */
+const promptDrawn: ReadonlySet<string> = new Set(["composite", "inline-choice"]);
+
+/**
+ * The value at a path of a served question, as JSON reads it: `undefined` past a value that is no
+ * object.
+ *
+ * @param path - The path.
+ * @param from - The question.
+ * @returns The value.
+ */
+const fieldAt = (path: ReadonlyArray<string | number>, from: unknown): unknown =>
+  path.reduce<unknown>((value, key) => {
+    const found: unknown =
+      typeof value === "object" && value !== null
+        ? Object.getOwnPropertyDescriptor(value, key)?.value
+        : value === undefined
+          ? value
+          : undefined;
+    return found;
+  }, from);
+
+/**
+ * A served question with the value written at a path, every object on the way kept or made.
+ *
+ * @param question - The question.
+ * @param path - The path.
+ * @param value - The value.
+ * @returns The question with it.
+ */
+const withField = (
+  question: ServedQuestion,
+  path: ReadonlyArray<string | number>,
+  value: unknown,
+): ServedQuestion => {
+  const written = (at: unknown, rest: ReadonlyArray<string | number>): unknown => {
+    const [key, ...more] = rest;
+    if (key === undefined) {
+      return value;
+    }
+    const inner = fieldAt([key], at);
+    if (typeof key === "number") {
+      const list: Array<unknown> = Array.isArray(at) ? Array.from<unknown>(at) : [];
+      list[key] = written(inner, more);
+      return list;
+    }
+    return {
+      ...(typeof at === "object" && at !== null && !Array.isArray(at) ? at : {}),
+      [key]: written(inner, more),
+    };
+  };
+  const result = written(question, path);
+  return typeof result === "object" && result !== null ? { ...result } : {};
+};
+
+/**
+ * Every served field the player draws markup from, in the order servedFragmentsOf lists them,
+ * each with a value of its own; a table case writes each that keeps its question on its route.
+ */
+const drawnFields: ReadonlyArray<readonly [ReadonlyArray<string | number>, unknown]> = [
+  [["qti-item-body", "qti-prompt"], "PROMPT"],
+  [["qti-item-body", "gap-content"], "GAP"],
+  [["qti-item-body", "qti-simple-choice", 0, "content"], "CHOICE"],
+  [["qti-item-body", "qti-gap-text", 0, "content"], "GAPTEXT"],
+  [["qti-item-body", "qti-simple-match-set-1", 0, "content"], "FIRST"],
+  [["qti-item-body", "qti-simple-match-set-2", 0, "content"], "SECOND"],
+  [["qti-item-body", "body-flow", "before"], "BEFORE"],
+  [["qti-item-body", "body-flow", "inline"], "INLINE"],
+  [["qti-item-body", "body-flow", "holder"], "HOLDER"],
+  [["qti-item-body", "body-flow", "after"], "AFTER"],
+  [["qti-item-body", "qti-hotspot-interaction", "xml"], "HOTSPOT"],
+  [["qti-item-body", "qti-portable-custom-interaction", "xml"], "PCI"],
+  [["qti-item-body", "prompt-upload-interaction"], "UPLOAD"],
+  [["qti-assessment-stimulus-ref", 0, "qti-stimulus-body"], "PASSAGE"],
+  [["qti-assessment-stimulus-ref", 1, "qti-stimulus-body"], "SECOND PASSAGE"],
+];
+
+/**
+ * A served prompt by the kinds of interaction it names: two (a text entry and a drop-down), one (a
+ * drop-down), or none, empty.
+ */
+const promptsByKinds = {
+  empty: "",
+  one: '<p><qti-inline-choice-interaction response-identifier="B"><qti-inline-choice identifier="b">b</qti-inline-choice></qti-inline-choice-interaction></p>',
+  two: '<p><qti-text-entry-interaction response-identifier="A"/> <qti-inline-choice-interaction response-identifier="B"><qti-inline-choice identifier="b">b</qti-inline-choice></qti-inline-choice-interaction></p>',
+} as const;
+
+/**
+ * The prompt listed alone, the item's markup listed alone, and nothing listed.
+ */
+const P: ReadonlyArray<ReadonlyArray<string>> = [["qti-item-body", "qti-prompt"]];
+const X: ReadonlyArray<ReadonlyArray<string>> = [["rawXml"]];
+const N: ReadonlyArray<ReadonlyArray<string>> = [];
+
+/**
+ * Every input AlphaTest's player's question view reads to choose between a question's served
+ * content and its item's markup (QuestionContent.tsx, its `questionData` and the rebuild of its
+ * `parsedContent`), crossed: the item type and the body type, which give the title ({@link
+ * titleOfType}, multiple choice for `choice`, `unknown` or none) and ask for a composite where the
+ * item is typed `composite`; the prompt, which names two kinds of interaction (a composite), one,
+ * or none; and whether the test is a fluency test. Each row gives the route, whether the view
+ * rebuilds from a `rawXml` with a body, the sources listed with one, and the sources listed with
+ * any other `rawXml` shape ({@link rawXmlShapes}). A question shown as multiple choice draws its
+ * prompt whatever its `rawXml` (the view gives it no question data); an order or a match typed
+ * composite is rebuilt but drawn by a renderer that ignores the content, so lists no markup.
+ */
+const rebuildCases: Arr.NonEmptyReadonlyArray<
+  readonly [
+    string | undefined,
+    string | undefined,
+    keyof typeof promptsByKinds,
+    boolean,
+    QuestionRoute,
+    boolean,
+    ReadonlyArray<ReadonlyArray<string>>,
+    ReadonlyArray<ReadonlyArray<string>>,
+  ]
+> = [
+  ["choice", "choice", "two", false, "composite", false, P, P],
+  ["choice", "choice", "two", true, "fluency", false, P, P],
+  ["choice", "choice", "one", false, "multiple-choice", false, P, P],
+  ["choice", "choice", "one", true, "fluency", false, P, P],
+  ["choice", "choice", "empty", false, "multiple-choice", false, P, P],
+  ["choice", "choice", "empty", true, "fluency", false, P, P],
+  ["unknown", "unknown", "two", false, "composite", false, P, P],
+  ["unknown", "unknown", "two", true, "fluency", false, P, P],
+  ["unknown", "unknown", "one", false, "multiple-choice", false, P, P],
+  ["unknown", "unknown", "one", true, "fluency", false, P, P],
+  ["unknown", "unknown", "empty", false, "multiple-choice", false, P, P],
+  ["unknown", "unknown", "empty", true, "fluency", false, P, P],
+  [undefined, undefined, "two", false, "composite", false, P, P],
+  [undefined, undefined, "two", true, "fluency", false, P, P],
+  [undefined, undefined, "one", false, "multiple-choice", false, P, P],
+  [undefined, undefined, "one", true, "fluency", false, P, P],
+  [undefined, undefined, "empty", false, "multiple-choice", false, P, P],
+  [undefined, undefined, "empty", true, "fluency", false, P, P],
+  ["composite", "composite", "two", false, "composite", true, X, P],
+  ["composite", "composite", "two", true, "fluency", true, X, P],
+  ["composite", "composite", "one", false, "composite", true, X, P],
+  ["composite", "composite", "one", true, "fluency", true, X, P],
+  ["composite", "composite", "empty", false, "composite", true, X, N],
+  ["composite", "composite", "empty", true, "fluency", true, X, P],
+  ["text-entry", "text-entry", "two", false, "composite", true, X, P],
+  ["text-entry", "text-entry", "two", true, "fluency", true, X, P],
+  ["text-entry", "text-entry", "one", false, "numeric-entry", false, P, P],
+  ["text-entry", "text-entry", "one", true, "fluency", false, P, P],
+  ["text-entry", "text-entry", "empty", false, "numeric-entry", false, P, P],
+  ["text-entry", "text-entry", "empty", true, "fluency", false, P, P],
+  ["inline-choice", "inline-choice", "two", false, "composite", true, X, P],
+  ["inline-choice", "inline-choice", "two", true, "fluency", true, X, P],
+  ["inline-choice", "inline-choice", "one", false, "inline-choice", false, P, P],
+  ["inline-choice", "inline-choice", "one", true, "fluency", false, P, P],
+  ["inline-choice", "inline-choice", "empty", false, "inline-choice", false, N, N],
+  ["inline-choice", "inline-choice", "empty", true, "fluency", false, P, P],
+  ["choice", "composite", "two", false, "composite", true, X, P],
+  ["choice", "composite", "two", true, "fluency", true, X, P],
+  ["choice", "composite", "one", false, "composite", false, P, P],
+  ["choice", "composite", "one", true, "fluency", false, P, P],
+  ["choice", "composite", "empty", false, "composite", false, N, N],
+  ["choice", "composite", "empty", true, "fluency", false, P, P],
+  ["composite", "text-entry", "two", false, "composite", true, X, P],
+  ["composite", "text-entry", "two", true, "fluency", true, X, P],
+  ["composite", "text-entry", "one", false, "numeric-entry", true, X, P],
+  ["composite", "text-entry", "one", true, "fluency", true, X, P],
+  ["composite", "text-entry", "empty", false, "numeric-entry", true, X, P],
+  ["composite", "text-entry", "empty", true, "fluency", true, X, P],
+  ["composite", "order", "two", false, "composite", true, X, P],
+  ["composite", "order", "two", true, "fluency", true, X, P],
+  ["composite", "order", "one", false, "order", true, P, P],
+  ["composite", "order", "one", true, "fluency", true, X, P],
+  ["composite", "order", "empty", false, "order", true, P, P],
+  ["composite", "order", "empty", true, "fluency", true, X, P],
+  ["composite", "match", "two", false, "composite", true, X, P],
+  ["composite", "match", "two", true, "fluency", true, X, P],
+  ["composite", "match", "one", false, "match", true, P, P],
+  ["composite", "match", "one", true, "fluency", true, X, P],
+  ["composite", "match", "empty", false, "match", true, P, P],
+  ["composite", "match", "empty", true, "fluency", true, X, P],
+];
+
+/**
+ * A row of {@link rebuildCases} with a `rawXml` shape.
+ *
+ * @param source - The draws.
+ * @returns The case.
+ */
+const rebuildCase: Gen<{
+  readonly row: (typeof rebuildCases)[number];
+  readonly shape: (typeof rawXmlShapes)[number];
+}> = (source) => ({
+  row: source.draw(element(rebuildCases)),
+  shape: source.draw(element(rawXmlShapes)),
+});
+
 describe("a served question's fragments hold every markup field the player draws, on every route", () => {
   for (const [route, served] of questionRoutes.flatMap((each) =>
     servedFor[each].map((one) => [each, one] as const),
   )) {
-    it(`${route}: ${served.name}, every drawn field served`, () => {
-      const body = served.question["qti-item-body"];
-      const question: ServedQuestion & { readonly rawXml: string } = {
-        ...served.question,
-        "qti-assessment-stimulus-ref": [
-          { identifier: "S", "qti-stimulus-body": "PASSAGE", title: "A" },
-          { identifier: "T", "qti-stimulus-body": "SECOND PASSAGE", title: "B" },
-        ],
-        "qti-item-body": {
-          ...(typeof body === "object" && body !== null ? body : {}),
-          "body-flow": { after: "AFTER", before: "BEFORE", holder: "HOLDER", inline: "INLINE" },
-          "gap-content": "GAP",
-          "prompt-upload-interaction": "UPLOAD",
-          "qti-gap-text": [{ content: "GAPTEXT", identifier: "T" }],
-          "qti-hotspot-interaction": { xml: "HOTSPOT" },
-          "qti-portable-custom-interaction": { xml: "PCI" },
-          "qti-prompt": "PROMPT",
-          "qti-simple-choice": [{ content: "CHOICE", identifier: "C" }],
-          "qti-simple-match-set-1": [{ content: "FIRST", identifier: "F" }],
-          "qti-simple-match-set-2": [{ content: "SECOND", identifier: "S" }],
-        },
-        rawXml: "ITEM",
-      };
-      const composite = questionRoute(question, { fluency: served.fluency }) === "composite";
+    it(`${route}: ${served.name}, every drawn field it keeps its route with served`, () => {
+      const question = drawnFields.reduce<ServedQuestion>((kept, [path, value]) => {
+        const tried = withField(kept, path, value);
+        return questionRoute(tried, { fluency: served.fluency }) === route ? tried : kept;
+      }, served.question);
       const fragments = servedFragmentsOf(question, { fluency: served.fluency });
-      const at = (path: ReadonlyArray<string | number>, from: unknown): unknown =>
-        path.reduce<unknown>(
-          (value, key) =>
-            typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined,
-          from,
-        );
+      const drawn = drawnFields.flatMap(([path]) => {
+        const value = fieldAt(path, question);
+        return typeof value === "string" &&
+          !(path[1] === "qti-prompt" && promptDrawn.has(route) && value === "")
+          ? [[path.join("."), value] as const]
+          : [];
+      });
 
       assert.deepStrictEqual(
         [
+          questionRoute(question, { fluency: served.fluency }),
           new Set(fragments.map(({ source }) => JSON.stringify(source))).size,
-          fragments.every(({ markup, source }) => at(source, question) === markup),
+          fragments.every(({ markup, source }) => fieldAt(source, question) === markup),
+          fragments.map(({ markup, source }) => [source.join("."), markup]),
         ],
-        [fragments.length, true],
+        [route, fragments.length, true, drawn],
+      );
+    });
+  }
+
+  for (const [[route, served], [shape, rawXml]] of questionRoutes
+    .flatMap((each) => servedFor[each].map((one) => [each, one] as const))
+    .flatMap((one) => rawXmlShapes.map((written) => [one, written] as const))) {
+    it(`${route}: ${served.name}, its own route kept, with ${shape}`, () => {
+      const question: ServedQuestion =
+        rawXml === undefined ? served.question : { ...served.question, rawXml };
+      const body = served.question["qti-item-body"];
+      const prompt: unknown =
+        typeof body === "object" && body !== null
+          ? Object.getOwnPropertyDescriptor(body, "qti-prompt")?.value
+          : undefined;
+      const asked =
+        titleOfType(deliveredType(question)) !== MULTIPLE_CHOICE_TITLE &&
+        (hasCompositeInteractions(JSON.stringify(question)) ||
+          question["qti-assessment-item-type"] === "composite");
+      const drawn = shape === "an item with a body" && asked && contentDrawn.has(route);
+      const sources = servedFragmentsOf(question, { fluency: served.fluency }).map(({ source }) =>
+        source.join("."),
       );
 
       assert.deepStrictEqual(
-        servedFragmentsOf(question, { fluency: served.fluency }).map(({ markup }) => markup),
         [
-          ...(composite ? [] : ["PROMPT"]),
-          "GAP",
-          "CHOICE",
-          "GAPTEXT",
-          "FIRST",
-          "SECOND",
-          "BEFORE",
-          "INLINE",
-          "HOLDER",
-          "AFTER",
-          "HOTSPOT",
-          "PCI",
-          "UPLOAD",
-          "PASSAGE",
-          "SECOND PASSAGE",
-          ...(composite ? ["ITEM"] : []),
+          questionRoute(question, { fluency: served.fluency }),
+          sources.includes("qti-item-body.qti-prompt"),
+          sources.includes("rawXml") && route !== "gap-match",
+        ],
+        [
+          route,
+          typeof prompt === "string" && !drawn && (!promptDrawn.has(route) || prompt !== ""),
+          drawn,
         ],
       );
     });
   }
 
+  it.effect(
+    "rebuilds a question from its rawXml exactly where the player's question view does, and lists the prompt everywhere else",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "every row of rebuildCases (item type and body type, a prompt naming two kinds of interaction, one or none, in a fluency test or not), each with every rawXml shape",
+            caseHang,
+            coverage: requiredInSpace(["rawXml", "prompt", "nothing"] as const),
+            generator: rebuildCase,
+            literal: Formatter.format,
+            oracle: {
+              kind: "specification",
+              name: "AlphaTest's player's question view (src/components/QuestionContent.tsx: its questionData, the prompt handed to CompositeItem and InlineChoiceInteraction, and the rebuild from rawXml), over test-helpers.ts questionTitleAndContent and is-composite.ts extractCompositeItemBodyHtml",
+            },
+            suite: "plate/alpha/route/rebuilt",
+          },
+          (
+            {
+              row: [item, typed, prompted, fluency, route, rebuilds, withBody, without],
+              shape: [shape, rawXml],
+            },
+            c,
+          ) =>
+            Effect.sync(() => {
+              const served: ServedQuestion = {
+                ...(item === undefined ? {} : { "qti-assessment-item-type": item }),
+                "qti-item-body": {
+                  "qti-prompt": promptsByKinds[prompted],
+                  ...(typed === undefined ? {} : { type: typed }),
+                },
+              };
+              const question: ServedQuestion =
+                rawXml === undefined ? served : { ...served, rawXml };
+              const bodied = shape === "an item with a body";
+              const sources = servedFragmentsOf(question, { fluency }).map(({ source }) => source);
+              c.note(
+                sources.length === 0
+                  ? "nothing"
+                  : sources[0]?.[0] === "rawXml"
+                    ? "rawXml"
+                    : "prompt",
+              );
+
+              assert.deepStrictEqual(
+                [questionRoute(question, { fluency }), rebuiltFromXml(question), sources],
+                [route, bodied && rebuilds, bodied ? withBody : without],
+                `${item ?? "no item type"}, body ${typed ?? "untyped"}, ${prompted} prompt, fluency ${fluency}, ${shape}`,
+              );
+            }),
+        ),
+      ),
+  );
+
   it("gives a composite its item's markup in place of its prompt", () => {
     const question: ServedQuestion & { readonly rawXml: string } = {
       "qti-assessment-item-type": "composite",
       "qti-item-body": { "qti-prompt": "<p>P</p>", type: "composite" },
-      rawXml: "<qti-assessment-item/>",
+      rawXml:
+        "<qti-assessment-item><qti-item-body><p>Made up</p></qti-item-body></qti-assessment-item>",
     };
 
     assert.deepStrictEqual(
@@ -1783,7 +2071,17 @@ describe("a served question's fragments hold every markup field the player draws
         questionRoute(question, { fluency: false }),
         servedFragmentsOf(question, { fluency: false }),
       ],
-      ["composite", [{ markup: "<qti-assessment-item/>", source: ["rawXml"], within: {} }]],
+      [
+        "composite",
+        [
+          {
+            markup:
+              "<qti-assessment-item><qti-item-body><p>Made up</p></qti-item-body></qti-assessment-item>",
+            source: ["rawXml"],
+            within: {},
+          },
+        ],
+      ],
     );
   });
 
@@ -1970,6 +2268,138 @@ describe("a served question's fragments hold every markup field the player draws
         ];
       }),
       triggers.map(([name, , falls]) => [name, "gap-match", falls]),
+    );
+  });
+
+  it("draws a composite's prompt where the serve sends no rawXml, and its rawXml in its place where it does", () => {
+    const prompt =
+      '<p>A <qti-text-entry-interaction response-identifier="A"/> and <qti-inline-choice-interaction response-identifier="B"><qti-inline-choice identifier="b1" data-catalog-idref="audio-B1">one</qti-inline-choice></qti-inline-choice-interaction></p>';
+    const served: ServedQuestion = {
+      "qti-assessment-item-type": "composite",
+      "qti-item-body": { "qti-prompt": prompt, type: "composite" },
+    };
+
+    assert.deepStrictEqual(
+      [
+        served,
+        {
+          ...served,
+          rawXml:
+            "<qti-assessment-item><qti-item-body><p>Made up</p></qti-item-body></qti-assessment-item>",
+        },
+      ].map((question) => [
+        questionRoute(question, { fluency: false }),
+        servedFragmentsOf(question, { fluency: false }).map(({ source }) => source),
+      ]),
+      [
+        ["composite", [["qti-item-body", "qti-prompt"]]],
+        ["composite", [["rawXml"]]],
+      ],
+    );
+  });
+
+  it("reads a composite's drop-down and its label in the served prompt, plain or marked, with no rawXml", () => {
+    const promptOf = (mark: string): ServedQuestion => ({
+      "qti-assessment-item-type": "text-entry",
+      "qti-item-body": {
+        "qti-prompt": `<p${mark}><span data-catalog-idref="audio-L">Dogs</span>: <qti-text-entry-interaction response-identifier="A"/> or <qti-inline-choice-interaction response-identifier="B"><qti-inline-choice identifier="b1" data-catalog-idref="audio-B1">one</qti-inline-choice></qti-inline-choice-interaction></p>`,
+        type: "text-entry",
+      },
+    });
+
+    assert.deepStrictEqual(
+      ["", ' data-qti-suppress-tts="screen-reader"'].map((mark) => {
+        const question = promptOf(mark);
+        return [
+          questionRoute(question, { fluency: false }),
+          (saidPartsIn(servedFragmentsOf(question, { fluency: false })) ?? []).map(
+            ({ catalog, kind, marked }) => [catalog, kind, marked],
+          ),
+        ];
+      }),
+      [
+        [
+          "composite",
+          [
+            ["audio-L", "body-label", false],
+            ["audio-B1", "inline-choice", false],
+          ],
+        ],
+        [
+          "composite",
+          [
+            ["audio-L", undefined, true],
+            ["audio-B1", "inline-choice", false],
+          ],
+        ],
+      ],
+    );
+  });
+
+  it("reads a drop-down in a gap match's content, with no rawXml", () => {
+    const question: ServedQuestion = {
+      "qti-assessment-item-type": "gap-match",
+      "qti-item-body": {
+        "gap-content":
+          '<p>A <qti-gap identifier="G"/> and <qti-inline-choice-interaction response-identifier="B"><qti-inline-choice identifier="b1" data-catalog-idref="audio-B1">one</qti-inline-choice></qti-inline-choice-interaction></p>',
+        "qti-gap-text": [{ content: "kite", identifier: "T" }],
+        "qti-prompt": "<p>Fill the gap.</p>",
+        type: "gap-match",
+      },
+    };
+
+    assert.deepStrictEqual(
+      [
+        questionRoute(question, { fluency: false }),
+        servedFragmentsOf(question, { fluency: false }).map(({ source }) => source),
+        (saidPartsIn(servedFragmentsOf(question, { fluency: false })) ?? []).map(
+          ({ catalog, kind }) => [catalog, kind],
+        ),
+      ],
+      [
+        "gap-match",
+        [
+          ["qti-item-body", "qti-prompt"],
+          ["qti-item-body", "gap-content"],
+          ["qti-item-body", "qti-gap-text", 0, "content"],
+        ],
+        [["audio-B1", "inline-choice"]],
+      ],
+    );
+  });
+
+  it("draws the prompt of a body typed composite under another item type holding one kind of interaction, its rawXml written", () => {
+    const question: ServedQuestion = {
+      "qti-assessment-item-type": "choice",
+      "qti-item-body": { "qti-prompt": "<p>P</p>", type: "composite" },
+      rawXml:
+        "<qti-assessment-item><qti-item-body><p>Made up</p></qti-item-body></qti-assessment-item>",
+    };
+
+    assert.deepStrictEqual(
+      [
+        questionRoute(question, { fluency: false }),
+        servedFragmentsOf(question, { fluency: false }).map(({ source }) => source),
+      ],
+      [questionRoute(question, { fluency: false }), [["qti-item-body", "qti-prompt"]]],
+    );
+  });
+
+  it("keeps every fragment where the item's markup is ill-formed, drawing the prompt", () => {
+    const question: ServedQuestion = {
+      "qti-assessment-item-type": "composite",
+      "qti-item-body": {
+        "qti-prompt": '<p><span data-catalog-idref="audio-L">Dogs</span></p>',
+        type: "composite",
+      },
+      rawXml: "<qti-assessment-item><qti-item-body><p>",
+    };
+
+    assert.deepStrictEqual(
+      (saidPartsIn(servedFragmentsOf(question, { fluency: false })) ?? []).map(
+        ({ catalog, kind }) => [catalog, kind],
+      ),
+      [["audio-L", "interaction-label"]],
     );
   });
 

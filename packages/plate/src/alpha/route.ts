@@ -21,12 +21,14 @@
  * does not carry: that gate is the host's. The table is a record over every route, so a route added
  * to {@link questionRoutes} does not compile until its controls are written.
  *
- * **Why a leaf.** It imports arkregex and a type alone, so AlphaTest's backend imports it from its
- * path with none of plate's dependencies installed (held by the lint's import rule for this file).
+ * **Why a leaf.** It imports arkregex, types of the read-aloud check and body-flow's reader of an
+ * item's shown body, itself a leaf, so AlphaTest's backend imports it from its path with none of
+ * plate's dependencies installed (held by the lint's import rule for this file).
  *
  * @module
  */
 import { regex } from "arkregex";
+import { shownItemBody } from "#plate/alpha/body-flow.ts";
 import type { PartKind, ServedFragment } from "#plate/alpha/read-aloud-recorded.ts";
 
 /**
@@ -91,6 +93,12 @@ export interface ServedQuestion {
    * The item's metadata, whose `tts` turns read-aloud on or off for the item.
    */
   readonly metadata?: unknown;
+  /**
+   * The item's markup, where the serve sends it (the builder's and the preview's do; the student
+   * serve sends none), from which the player may rebuild a composite's body
+   * ({@link rebuiltFromXml}).
+   */
+  readonly rawXml?: unknown;
 }
 
 /**
@@ -775,29 +783,96 @@ export interface SourcedFragment extends ServedFragment {
 const interactionTag = regex("<qti-[a-z-]+-interaction[\\t\\n\\r />]");
 
 /**
+ * The routes whose renderer draws the question's content as the player's question view hands it
+ * on: CompositeItem, InlineChoiceInteraction, FluencyInteraction and NumericEntry
+ * (QuestionContent.tsx, its `parsedContent`), the content a composite's rebuilt body replaces.
+ */
+const contentRoutes: ReadonlySet<QuestionRoute> = new Set<QuestionRoute>([
+  "composite",
+  "inline-choice",
+  "fluency",
+  "numeric-entry",
+]);
+
+/**
+ * The routes whose renderer is handed the question's served prompt as its content where the prompt
+ * is a non-empty string (QuestionContent.tsx).
+ */
+const promptRoutes: ReadonlySet<QuestionRoute> = new Set<QuestionRoute>([
+  "composite",
+  "inline-choice",
+]);
+
+/**
+ * Whether the player draws a served question from its item's markup in place of its served content,
+ * as AlphaTest's player's question view decides it (`src/components/QuestionContent.tsx`). Every
+ * one of these must hold:
+ *
+ * - The view has the question as data. It reads its content with `parseQuestionContent`
+ *   (QuestionContent.tsx:286, `src/utils/test/interaction-route.ts`:49-63), which is the question
+ *   only where the content parses as JSON. A question shown under its type's own title is handed on
+ *   as the whole question in JSON; one shown under the multiple-choice title is handed on as its
+ *   prompt itself (`src/utils/test/test-helpers.ts`:207, `questionTitleAndContent`), so the parse
+ *   fails, there is no question data and nothing is rebuilt. This reads the served question as
+ *   data, so it states that condition as the title: its delivered type ({@link deliveredType}) has
+ *   a title ({@link titleOfType}). A prompt holding a JSON object of a question's fields is read as
+ *   the multiple choice it was served as, as {@link questionRoute} reads it.
+ * - It asks to be drawn as a composite (QuestionContent.tsx:301): its content names two kinds of
+ *   interaction ({@link hasCompositeInteractions}), or its `qti-assessment-item-type` is
+ *   `composite`.
+ * - Its `rawXml` is a string (QuestionContent.tsx:303).
+ * - That string's shown item body, trimmed, is not empty (QuestionContent.tsx:304-305,
+ *   `extractCompositeItemBodyHtml`, `src/utils/test/is-composite.ts`:40-45): body-flow's
+ *   `shownItemBody`, the inside of its `qti-item-body` with feedback and other views' rubric blocks
+ *   left out. An empty `rawXml`, one with no body, a body of white space alone, or one ill-formed
+ *   so its body has no end rebuilds nothing, and the view keeps the served content.
+ *
+ * The view rebuilds whatever the route, but only the renderers it hands that content draw it
+ * ({@link contentRoutes}); {@link servedFragmentsOf} applies that gate. The route is plate's
+ * {@link questionRoute}, standing in for the player's own `interactionRoute`
+ * (`src/utils/test/interaction-route.ts`).
+ *
+ * @param question - The served question.
+ * @returns Whether it does.
+ */
+export const rebuiltFromXml = (question: ServedQuestion): boolean => {
+  const rawXml = fieldOf(question, "rawXml");
+  return (
+    titleOfType(deliveredType(question)) !== MULTIPLE_CHOICE_TITLE &&
+    (hasCompositeInteractions(JSON.stringify(question)) ||
+      question["qti-assessment-item-type"] === "composite") &&
+    typeof rawXml === "string" &&
+    (shownItemBody(rawXml)?.trim() ?? "") !== ""
+  );
+};
+
+/**
  * The fragments of a served question's item body the player draws markup from, each with where it
  * stands in the body, in one order: the one list a host gives `saidPartsIn` of
- * `#plate/alpha/read-aloud-recorded.ts`, so the player and the serve read the same fragments
- * alike. They are its `qti-prompt` (in a `qti-prompt`, or in the body where it holds an
- * interaction), its `gap-content` (a gap match's content entire), each card's `content` of its
- * options (an order's under its order interaction), gap texts and match sets (inside a card), its
- * `body-flow`'s `before`, `holder` and `after` (in the body) and `inline` (in the body, the flow's
- * `inline`, read entire), the `xml` of the delivered hotspot and PCI elements (each the element
- * whole, in the body), the upload's prompt (`prompt-upload-interaction`, in its prompt), and, where
- * the question's route is `composite`, its `rawXml`, the item whole, in place of its prompt
- * (CompositeItem draws the body it rebuilds from the item's markup, never the prompt beside it);
- * every served passage's `qti-stimulus-body` (a passage's, no element of it a label), drawn on the
- * same page; and, on the `gap-match` route where the served prompt, gap texts or choices, or gap
- * content is empty, the `rawXml` the player falls back to for them (QuestionContent.tsx,
+ * `#plate/alpha/read-aloud-recorded.ts`, so the player and the serve read the same fragments alike.
+ * They are its `qti-prompt` (in a `qti-prompt`, or in the body where it holds an interaction), its
+ * `gap-content` (a gap match's content entire), each card's `content` of its options (an order's
+ * under its order interaction), gap texts and match sets (inside a card), its `body-flow`'s
+ * `before`, `holder` and `after` (in the body) and `inline` (in the body, the flow's `inline`, read
+ * entire), the `xml` of the delivered hotspot and PCI elements (each the element whole, in the
+ * body), the upload's prompt (`prompt-upload-interaction`, in its prompt), and, where the player
+ * draws the question from its item's markup ({@link rebuiltFromXml}) on a route whose renderer
+ * draws its content ({@link contentRoutes}), its `rawXml`, the item whole, in place of its prompt.
+ * The prompt of a question not rebuilt is listed on the composite and inline choice routes where it
+ * is a non-empty string, as the player hands it on, and on every other route wherever it is a
+ * string. Every served
+ * passage's `qti-stimulus-body` (a passage's, no element of it a label), drawn on the same page;
+ * and, on the `gap-match` route where the served prompt, gap texts or choices, or gap content is
+ * empty, the `rawXml` the player falls back to for them (QuestionContent.tsx,
  * `extractGapMatchFromRawXml`), the item whole. The choices are picked as the player picks them,
  * `qti-gap-text || qti-simple-choice` in JavaScript's truthiness: an empty list of gap texts is
- * picked, and falls back.
- * A field that is not a string is no fragment. Two fragments may hold the same markup (a numeric
- * entry's prompt and its flow's `inline`): `saidPartsIn` then gives each copy's elements their own
- * entries, by its fragment's index, and reads each fragment alone but for the page-wide rule, so a
- * copy only adds entries and never changes another fragment's. Each fragment names its source
- * ({@link FragmentSource}), so a host maps a `saidPartsIn` entry (its fragment's index and its
- * offset) to the served field it stands in by construction; no two fragments name one source.
+ * picked, and falls back. A field that is not a string is no fragment. Two fragments may hold the
+ * same markup (a numeric entry's prompt and its flow's `inline`): `saidPartsIn` then gives each
+ * copy's elements their own entries, by its fragment's index, and reads each fragment alone but for
+ * the page-wide rule, so a copy only adds entries and never changes another fragment's. Each
+ * fragment names its source ({@link FragmentSource}), so a host maps a `saidPartsIn` entry (its
+ * fragment's index and its offset) to the served field it stands in by construction; no two
+ * fragments name one source.
  *
  * @param question - The served question.
  * @param options - How it is served.
@@ -817,7 +892,8 @@ export const servedFragmentsOf = (
   const rawXml = fieldOf(question, "rawXml");
   const order = deliveredType(question) === "order";
   const route = questionRoute(question, options);
-  const composite = route === "composite";
+  const rebuilt = contentRoutes.has(route) && rebuiltFromXml(question);
+  const prompted = text(prompt) && !rebuilt && (!promptRoutes.has(route) || prompt !== "");
   const gapTexts = fieldOf(body, "qti-gap-text");
   const choices = truthy(gapTexts) ? gapTexts : fieldOf(body, "qti-simple-choice");
   const fallback =
@@ -880,7 +956,7 @@ export const servedFragmentsOf = (
     return text(xml) ? [{ markup: xml, source: ["qti-item-body", key, "xml"], within: {} }] : [];
   });
   return [
-    ...(text(prompt) && !composite
+    ...(text(prompt) && prompted
       ? [
           {
             markup: prompt,
@@ -914,7 +990,7 @@ export const servedFragmentsOf = (
         ]
       : []),
     ...passages,
-    ...((composite || fallback) && text(rawXml)
+    ...((rebuilt || fallback) && text(rawXml)
       ? [{ markup: rawXml, source: ["rawXml"] as const, within: {} }]
       : []),
   ];

@@ -530,9 +530,15 @@ const restrictions: ReadonlyArray<Restriction> = [
     paths: [],
     patterns: [
       {
-        group: ["*", "**", "!arkregex", "!#plate/alpha/read-aloud-recorded.ts"],
+        group: [
+          "*",
+          "**",
+          "!arkregex",
+          "!#plate/alpha/read-aloud-recorded.ts",
+          "!#plate/alpha/body-flow.ts",
+        ],
         message:
-          "Alpha's question routing is a leaf AlphaTest's player and backend import from its path: it imports arkregex and the read-aloud check's part kinds alone.",
+          "Alpha's question routing is a leaf AlphaTest's player and backend import from its path: it imports arkregex, the read-aloud check and body-flow's reader alone, themselves leaves.",
       },
     ],
   }),
