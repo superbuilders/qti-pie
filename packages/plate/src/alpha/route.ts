@@ -9,16 +9,17 @@
  * data. The route is decided by the interaction the serve parsed ({@link deliveredType}), never by
  * the item's title, by whether the test is a fluency test, and, for an Order, by its class
  * ({@link namesChoicesPosition}). What is played is the route's controls applied to the served
- * passages ({@link shownPassages}), and nothing where the item turns read-aloud off
+ * passages ({@link shownPassages}), with the body's labels where the serve delivers a body flow
+ * ({@link playsBodyLabels}), and nothing where the item turns read-aloud off
  * ({@link narrationOff}).
  *
  * **What it answers.** {@link questionRoute} names the renderer; {@link routeControls} holds, for
  * every route, the part kinds that renderer plays a recording for and how it draws the passage
- * controls; {@link playedKinds} is the two composed with the served passages and the item's own
- * read-aloud flag, which is this module's to read. An item that writes no flag inherits its
- * attempt's read-aloud setting (its assignment's or test's), which a served question does not
- * carry: that gate is the host's. The table is a record over every route, so a route added to
- * {@link questionRoutes} does not compile until its controls are written.
+ * controls; {@link playedKinds} is the two composed with the served passages, the served body flow
+ * and the item's own read-aloud flag, which is this module's to read. An item that writes no flag
+ * inherits its attempt's read-aloud setting (its assignment's or test's), which a served question
+ * does not carry: that gate is the host's. The table is a record over every route, so a route added
+ * to {@link questionRoutes} does not compile until its controls are written.
  *
  * **Why a leaf.** It imports arkregex and a type alone, so AlphaTest's backend imports it from its
  * path with none of plate's dependencies installed (held by the lint's import rule for this file).
@@ -113,9 +114,13 @@ export type PassageDrawing = "none" | "tabs" | "header";
  */
 export interface Controls {
   /**
-   * The stem and the card kinds it plays a recording for.
+   * The stem, the card kinds and the label kinds it plays a recording for, whether or not the serve
+   * delivers a body flow. A body label is played by the flow and not the renderer
+   * ({@link playsBodyLabels}).
    */
-  readonly kinds: ReadonlyArray<Exclude<PartKind, "passage-title" | "passage-content">>;
+  readonly kinds: ReadonlyArray<
+    Exclude<PartKind, "passage-title" | "passage-content" | "body-label">
+  >;
   /**
    * How it draws the passage controls for the passages the serve attaches: what they play is
    * {@link playedKinds}'s, by the passages.
@@ -127,12 +132,17 @@ export interface Controls {
  * The controls every renderer shows, by route: what AlphaTest's player renders for each case of its
  * question view (`src/components/QuestionContent.tsx`, `renderQuestion`), each entry naming the
  * component that draws it. A stem is played wherever the renderer is handed the question's stem
- * recording; a card kind wherever it plays a choice's own recording; `passage` is how it draws the
- * passage controls with the stimulus ({@link PassageDrawing}), the same on every page but for
- * OrderInteraction's. Where the serve delivers a body flow, the view draws every renderer inside
- * ItemBodyFlow (`src/components/questions/ItemBodyFlow.tsx`), which plays the stem's parts around
- * the interaction and no card or passage: it adds the stem alone, which every renderer but the
- * fluency drill plays already.
+ * recording; a card kind wherever it plays a choice's own recording; a label kind wherever it draws
+ * a play control beside each label of that kind (`src/components/questions/SpokenControls.tsx`);
+ * `passage` is how it draws the passage controls with the stimulus ({@link PassageDrawing}), the
+ * same on every page but for OrderInteraction's. No renderer plays an associate interaction's
+ * choices or an `interaction-label`. Where the serve delivers a body flow, the view draws every
+ * renderer inside ItemBodyFlow (`src/components/questions/ItemBodyFlow.tsx`), which plays the
+ * stem's parts and every body label in the body before, around and after the interaction, and no
+ * card or passage (OrderSlots draws the body after it itself, with the flow's recordings, and
+ * NumericEntry the blocks holding its boxes): it adds the stem, which every renderer but the
+ * fluency drill plays already, and the body labels, which {@link playsBodyLabels} reads from the
+ * flow.
  */
 export const routeControls: Readonly<Record<QuestionRoute, Controls>> = {
   /**
@@ -141,8 +151,9 @@ export const routeControls: Readonly<Record<QuestionRoute, Controls>> = {
   "box-plot": { kinds: ["stem"], passage: "tabs" },
   /**
    * Components/questions/CompositeItem.tsx: the stem, each interaction's cards beside the flow
-   * (simple choices, gap texts, a match's second set, a drop-down's options as InlineChoice speaks
-   * them), and the passage: a lone one's title in the panel's header, two or more in tabs.
+   * (simple choices, gap texts, a match's cards in both its sets, a drop-down's options as
+   * InlineChoice speaks them), and the passage: a lone one's title in the panel's header, two or
+   * more in tabs. It draws no label's control.
    */
   composite: {
     kinds: ["stem", "simple-choice", "gap-text", "associable-choice", "inline-choice"],
@@ -155,19 +166,21 @@ export const routeControls: Readonly<Record<QuestionRoute, Controls>> = {
   "extended-text": { kinds: ["stem"], passage: "header" },
   /**
    * Components/questions/FluencyInteraction.tsx: handed no recording, so it plays no part. Where
-   * the serve delivers a body flow that says the stem, ItemBodyFlow plays the stem around the
-   * drill; this table does not read the flow, so a fluency question's said stem is refused even
-   * then: a refusal the player may not need, never a pass it does not earn.
+   * the serve delivers a body flow, ItemBodyFlow plays the body labels around the drill
+   * ({@link playsBodyLabels}), and the stem where the flow says it; this table does not read the
+   * flow's stem, so a fluency question's said stem is refused even then: a refusal the player may
+   * not need, never a pass it does not earn.
    */
   fluency: { kinds: [], passage: "none" },
   /**
    * Components/questions/drag-and-drop-route.tsx (GapMatchRoute: GapMatchInteraction, or
-   * AuthoredGapMatchInteraction in a body flow): the stem, each gap text's card, and the passage in
-   * tabs. Its header's title control is drawn for a passage that is not a list, which the player
-   * never hands it (`src/utils/test/test-helpers.ts`, `transformQTIQuestions`, hands a renderer a
-   * list of passages or a passage's text).
+   * AuthoredGapMatchInteraction in a body flow): the stem, each gap text's card, a control beside
+   * each label of the gap content outside its prompt, and the passage in tabs. Its header's title
+   * control is drawn for a passage that is not a list, which the player never hands it
+   * (`src/utils/test/test-helpers.ts`, `transformQTIQuestions`, hands a renderer a list of passages
+   * or a passage's text).
    */
-  "gap-match": { kinds: ["stem", "gap-text"], passage: "tabs" },
+  "gap-match": { kinds: ["stem", "gap-text", "gap-label"], passage: "tabs" },
   /**
    * Components/questions/GraphicGapMatchInteraction.tsx: the stem and the passage in tabs; its
    * labels are drawn, not played.
@@ -201,7 +214,7 @@ export const routeControls: Readonly<Record<QuestionRoute, Controls>> = {
   "inline-choice": { kinds: ["stem", "inline-choice"], passage: "header" },
   /**
    * Components/questions/drag-and-drop-route.tsx (MatchRoute: MatchInteraction, or
-   * AuthoredMatchInteraction in a body flow): the stem, the second set's cards, and the passage in
+   * AuthoredMatchInteraction in a body flow): the stem, the cards of both sets, and the passage in
    * tabs. Its header's title control is drawn for a passage that is not a list, which the player
    * never hands it.
    */
@@ -227,8 +240,8 @@ export const routeControls: Readonly<Record<QuestionRoute, Controls>> = {
   "number-line-select-point": { kinds: ["stem"], passage: "none" },
   /**
    * Components/questions/NumericEntry.tsx: the stem (its spoken controls are the stem's parts in
-   * the body flow), and the passage: a lone one's title in the panel's header, two or more in
-   * tabs.
+   * the body flow, and the labels of the blocks holding its boxes where the flow is `inline`), and
+   * the passage: a lone one's title in the panel's header, two or more in tabs.
    */
   "numeric-entry": { kinds: ["stem"], passage: "header" },
   /**
@@ -633,8 +646,8 @@ const playsTitle = (drawing: PassageDrawing, passages: ReadonlyArray<unknown>): 
  * Whether a served question turns read-aloud off: its `metadata.tts` is written and not
  * {@link truthy}, as the player reads `metadata.tts ?? enabled` (`src/utils/tts-helpers.ts`,
  * `questionNarration` and `resolveItemTts`), so its renderer is handed no stem recording and shows
- * no card or passage control. An absent or `null` flag leaves the setting the attempt inherits
- * (its assignment's or test's), which the question does not carry, so the host gates it.
+ * no card, label or passage control. An absent or `null` flag leaves the setting the attempt
+ * inherits (its assignment's or test's), which the question does not carry, so the host gates it.
  *
  * @param question - The served question.
  * @returns Whether it does.
@@ -645,13 +658,41 @@ export const narrationOff = (question: ServedQuestion): boolean => {
 };
 
 /**
+ * Whether the player plays the labels of a served question's body, outside every interaction and
+ * prompt: its item body carries a `body-flow` of its own that is an object and not a list, so the
+ * view draws its renderer inside ItemBodyFlow, which draws a play control beside each label of the
+ * body before, around and after the interaction (`src/components/questions/SpokenHtml.tsx`); and,
+ * where the flow's `inline` holds text (the blocks holding a body's text entries, which the
+ * renderer draws and ItemBodyFlow does not), the route is `numeric-entry`, whose NumericEntry draws
+ * those blocks with their labels' controls. A flow whose `inline` another route draws plays none of
+ * the body's labels here, as a body label of those blocks is not told from one around them: a
+ * refusal the player may not need, never a pass it does not earn. A flow the player refuses
+ * (`deliveredBodyFlow` of `#plate/alpha/body-flow.ts`, a part that is not a string, say) opens no
+ * test (`src/utils/test/test-helpers.ts`, `UnreadableQuestionError`), so it shows no label
+ * unplayed.
+ *
+ * @param question - The served question.
+ * @param route - Its route ({@link questionRoute}).
+ * @returns Whether it does.
+ */
+export const playsBodyLabels = (question: ServedQuestion, route: QuestionRoute): boolean => {
+  const flow = fieldOf(question["qti-item-body"], "body-flow");
+  if (typeof flow !== "object" || flow === null || Array.isArray(flow)) {
+    return false;
+  }
+  const inline = fieldOf(flow, "inline");
+  return typeof inline !== "string" || inline === "" || route === "numeric-entry";
+};
+
+/**
  * Name the part kinds AlphaTest's player plays a recording for in a served question: none where
  * the item turns read-aloud off ({@link narrationOff}); else its route's controls
- * ({@link routeControls}), with, where the route draws passage controls and the question shows a
- * passage ({@link shownPassages}), a passage's content, and its title where the route's drawing
- * plays it for the shown passages ({@link PassageDrawing}). It is the read-aloud check's `played`
- * for an attempt with read-aloud on; where the item writes no flag and its attempt inherits
- * read-aloud off, the player plays nothing, a gate the host owns.
+ * ({@link routeControls}), with the body's labels where it plays them ({@link playsBodyLabels}),
+ * and, where the route draws passage controls and the question shows a passage
+ * ({@link shownPassages}), a passage's content, and its title where the route's drawing plays it
+ * for the shown passages ({@link PassageDrawing}). It is the read-aloud check's `played` for an
+ * attempt with read-aloud on; where the item writes no flag and its attempt inherits read-aloud
+ * off, the player plays nothing, a gate the host owns.
  *
  * @param question - The served question.
  * @param options - How it is served.
@@ -665,10 +706,12 @@ export const playedKinds = (
   if (narrationOff(question)) {
     return new Set<PartKind>();
   }
-  const controls = routeControls[questionRoute(question, options)];
+  const route = questionRoute(question, options);
+  const controls = routeControls[route];
+  const labels: ReadonlyArray<PartKind> = playsBodyLabels(question, route) ? ["body-label"] : [];
   const passages = controls.passage === "none" ? [] : shownPassages(question);
   const content: ReadonlyArray<PartKind> = passages.length > 0 ? ["passage-content"] : [];
   const title: ReadonlyArray<PartKind> =
     passages.length > 0 && playsTitle(controls.passage, passages) ? ["passage-title"] : [];
-  return new Set<PartKind>([...controls.kinds, ...content, ...title]);
+  return new Set<PartKind>([...controls.kinds, ...labels, ...content, ...title]);
 };

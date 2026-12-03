@@ -3,16 +3,19 @@
  * exhaustion of its box:
  *
  * - **Routes.** For every route, each served question the suite writes for it, one for every branch
- *   of the player's routing that reaches it: held to that route, as the player's question view
- *   draws it.
+ *   of the player's routing that reaches it and some whose body carries a body flow: held to that
+ *   route, as the player's question view draws it.
+ * - **Body labels.** For every route and each way the serve may write a body flow, whether the body's
+ *   labels are played: exactly where the view draws them, ItemBodyFlow those of a flow around the
+ *   interaction on every route and NumericEntry those of the blocks holding its boxes.
  * - **Read-aloud.** The read-aloud check run with {@link playedKinds} as its `played`, each of those
- *   questions the host's record of one item whose stem, cards of every kind and passage are all
- *   said, served with each way the serve may attach the passage and each read-aloud flag of the
- *   item: recorded, the item is refused exactly for the parts the suite writes, for that question,
- *   as its renderer leaving unplayed, for that passage as its renderer's passage controls leaving
- *   unplayed (in tabs, or a lone passage's title in the panel's header), and every part where the
- *   flag turns read-aloud off; unrecorded, those are unplayable and every other part is refused as
- *   unrecorded.
+ *   questions the host's record of one item whose stem, cards of every kind, labels in every place
+ *   and passage are all said, served with each way the serve may attach the passage and each
+ *   read-aloud flag of the item: recorded, the item is refused exactly for the parts the suite
+ *   writes, for that question, as its renderer and body flow leaving unplayed, for that passage as
+ *   its renderer's passage controls leaving unplayed (in tabs, or a lone passage's title in the
+ *   panel's header), and every part where the flag turns read-aloud off; unrecorded, those are
+ *   unplayable and every other part is refused as unrecorded.
  *
  * Whether each renderer shows the controls the routing's table names is the player's to test, where
  * the renderers are; this suite holds the route of each question and what the check refuses it.
@@ -37,6 +40,7 @@ import {
   EDULASTIC_FRACTION_EDITOR,
   EDULASTIC_HISTOGRAM,
   playedKinds,
+  playsBodyLabels,
   questionRoute,
   questionRoutes,
 } from "#plate/alpha/route.ts";
@@ -47,11 +51,25 @@ import {
 const caseHang = Duration.seconds(30);
 
 /**
- * The cards of the read-aloud item ({@link saidItem}), each named by its kind: a choice
- * interaction's simple choice, a drop-down's option, a gap match's gap text and a match's
- * second-set choice.
+ * The cards of the read-aloud item ({@link saidBody}), each named by its kind and place: a choice
+ * interaction's simple choice, a drop-down's option, a gap match's gap text, a match's choice in
+ * its first set and in its second, and an associate interaction's choice.
  */
-const cardParts = ["SimpleChoice", "InlineChoice", "GapText", "MatchChoice"] as const;
+const cardParts = [
+  "SimpleChoice",
+  "InlineChoice",
+  "GapText",
+  "FirstSetChoice",
+  "MatchChoice",
+  "AssociateChoice",
+] as const;
+
+/**
+ * The said labels of the read-aloud item ({@link saidBody}), each named by its place: a paragraph
+ * of the body outside every interaction, one of a gap match's content outside its prompt, and one
+ * of a choice interaction's prompt.
+ */
+const labelParts = ["BodyLabel", "GapLabel", "PromptLabel"] as const;
 
 /**
  * The passage's two said parts, its title and its content.
@@ -59,10 +77,14 @@ const cardParts = ["SimpleChoice", "InlineChoice", "GapText", "MatchChoice"] as 
 const passageParts = ["title", "content"] as const;
 
 /**
- * A said part of the read-aloud item or its passage: its stem, one of {@link cardParts}, or one of
- * {@link passageParts}.
+ * A said part of the read-aloud item or its passage: its stem, one of {@link cardParts} or
+ * {@link labelParts}, or one of {@link passageParts}.
  */
-type SaidPart = "stem" | (typeof cardParts)[number] | (typeof passageParts)[number];
+type SaidPart =
+  | "stem"
+  | (typeof cardParts)[number]
+  | (typeof labelParts)[number]
+  | (typeof passageParts)[number];
 
 /**
  * A served question of the suite, as the player is handed it.
@@ -81,12 +103,14 @@ interface Served {
    */
   readonly fluency: boolean;
   /**
-   * The said parts of the read-aloud item that the player's renderer for the question plays no
-   * recording for, read from the renderer (`src/components/questions/`), served with one titled
-   * passage: a stem it is not handed the recording of, a card whose own recording it does not
-   * play, and a passage it shows no passage controls (`PassagePlays`) for.
+   * The said parts of the read-aloud item and its passage that the player plays a recording for in
+   * the question, read from its renderer (`src/components/questions/`), served with one titled
+   * passage: a stem the renderer is handed the recording of, a card whose own recording it plays, a
+   * label it draws a play control beside (`SpokenControls.tsx`), a body's label where its body
+   * flow draws one (`ItemBodyFlow.tsx`), and a passage it shows passage controls (`PassagePlays`)
+   * for.
    */
-  readonly unplayed: ReadonlyArray<SaidPart>;
+  readonly played: ReadonlyArray<SaidPart>;
 }
 
 /**
@@ -136,136 +160,205 @@ const graphOf = (attributes: Readonly<Record<string, unknown>>): ServedQuestion 
   servedOf("graphic-gap-match", attributes, {});
 
 /**
+ * A body flow around a question's one interaction (`#plate/alpha/body-flow.ts`, `BodyFlow`): a
+ * block before it and one after, which ItemBodyFlow draws around the question's renderer.
+ */
+const flowAround: Readonly<Record<string, string>> = {
+  after: "<p>Made up after</p>",
+  before: "<p>Made up before</p>",
+};
+
+/**
+ * A body flow of the blocks holding a body's text entries (`BodyFlow`'s `inline`), which
+ * NumericEntry draws and ItemBodyFlow does not.
+ */
+const flowInline: Readonly<Record<string, string>> = {
+  inline: '<p>Made up <qti-text-entry-interaction response-identifier="B"/></p>',
+};
+
+/**
  * Each served question the suite writes for a route: one for every branch of the player's routing
  * (`src/utils/test/interaction-route.ts`, `interactionRoute`, `question-route.ts`, `routeQuestion`,
- * and `src/components/questions/OrderInteraction.tsx`, `OrderInteraction`) that reaches it.
+ * and `src/components/questions/OrderInteraction.tsx`, `OrderInteraction`) that reaches it, and
+ * some whose body carries a body flow, which routes a question as it would without one.
  */
 const servedFor: Readonly<Record<QuestionRoute, Arr.NonEmptyReadonlyArray<Served>>> = {
   "box-plot": [
     {
       fluency: false,
       name: "a hotspot drawn as a box plot",
+      played: ["stem", ...passageParts],
       question: servedOf("hotspot", { "data-graph-type": "boxPlot" }, {}),
-      unplayed: cardParts,
     },
   ],
   composite: [
     {
       fluency: false,
       name: "a composite by its type",
+      played: [
+        "stem",
+        "SimpleChoice",
+        "InlineChoice",
+        "GapText",
+        "FirstSetChoice",
+        "MatchChoice",
+        ...passageParts,
+      ],
       question: servedOf("composite", {}, {}),
-      unplayed: [],
     },
     {
       fluency: false,
       name: "a multiple choice whose prompt holds a drop-down and a text entry",
+      played: [
+        "stem",
+        "SimpleChoice",
+        "InlineChoice",
+        "GapText",
+        "FirstSetChoice",
+        "MatchChoice",
+        ...passageParts,
+      ],
       question: choiceOf(
         '<p>Made <qti-inline-choice-interaction response-identifier="A"></qti-inline-choice-interaction> up <qti-text-entry-interaction response-identifier="B"/></p>',
       ),
-      unplayed: [],
     },
     {
       fluency: false,
       name: "an essay whose body holds a gap match and an order interaction",
+      played: [
+        "stem",
+        "SimpleChoice",
+        "InlineChoice",
+        "GapText",
+        "FirstSetChoice",
+        "MatchChoice",
+        ...passageParts,
+      ],
       question: servedOf(
         "extended-text",
         {},
         { rawXml: "<qti-gap-match-interaction/><qti-order-interaction/>" },
       ),
-      unplayed: [],
     },
     {
       fluency: false,
       name: "an Order whose class names a choices-container position and whose body holds a gap match too",
+      played: [
+        "stem",
+        "SimpleChoice",
+        "InlineChoice",
+        "GapText",
+        "FirstSetChoice",
+        "MatchChoice",
+        ...passageParts,
+      ],
       question: servedOf(
         "order",
         { class: "qti-choices-top" },
         { rawXml: "<qti-order-interaction/><qti-gap-match-interaction/>" },
       ),
-      unplayed: [],
     },
   ],
   "extended-text": [
     {
       fluency: false,
       name: "an essay, its body typed unknown and its item extended-text",
+      played: ["stem", ...passageParts],
       question: {
         "qti-assessment-item-type": "extended-text",
         "qti-item-body": { "qti-prompt": "<p>Made up prompt</p>", type: "unknown" },
       },
-      unplayed: cardParts,
     },
     {
       fluency: true,
       name: "an essay in a fluency test",
+      played: ["stem", ...passageParts],
       question: servedOf("extended-text", {}, {}),
-      unplayed: cardParts,
     },
   ],
   fluency: [
     {
       fluency: true,
       name: "a multiple choice in a fluency test",
+      played: [],
       question: choiceOf("<p>Made up prompt</p>"),
-      unplayed: ["stem", ...cardParts, ...passageParts],
     },
     {
       fluency: true,
       name: "a numeric entry in a fluency test",
+      played: [],
       question: servedOf("numeric-entry", {}, {}),
-      unplayed: ["stem", ...cardParts, ...passageParts],
     },
     {
       fluency: true,
       name: "an Order whose class names a choices-container position, in a fluency test",
+      played: [],
       question: servedOf("order", { class: "qti-choices-top" }, {}),
-      unplayed: ["stem", ...cardParts, ...passageParts],
+    },
+    {
+      fluency: true,
+      name: "a multiple choice in a fluency test, its body carrying a flow around its drill",
+      played: ["BodyLabel"],
+      question: servedOf("choice", {}, { "body-flow": flowAround }),
+    },
+    {
+      fluency: true,
+      name: "a numeric entry in a fluency test, its body carrying a flow of the blocks holding its boxes",
+      played: [],
+      question: servedOf("numeric-entry", {}, { "body-flow": flowInline }),
     },
   ],
   "gap-match": [
     {
       fluency: false,
       name: "a gap match",
+      played: ["stem", "GapText", "GapLabel", ...passageParts],
       question: servedOf("gap-match", {}, {}),
-      unplayed: ["SimpleChoice", "InlineChoice", "MatchChoice"],
+    },
+    {
+      fluency: false,
+      name: "a gap match whose body carries a flow around its interaction",
+      played: ["stem", "GapText", "GapLabel", "BodyLabel", ...passageParts],
+      question: servedOf("gap-match", {}, { "body-flow": flowAround }),
     },
   ],
   "graphic-gap-match": [
     {
       fluency: false,
       name: "a graphic gap match labelling no point",
+      played: ["stem", ...passageParts],
       question: graphOf({ "data-graph-type": "axisLabels", "data-point-labels": "false" }),
-      unplayed: cardParts,
     },
   ],
   "graphic-gap-match-lines": [
     {
       fluency: false,
       name: "a graphic gap match plotting lines",
+      played: ["stem", ...passageParts],
       question: graphOf({ "data-graph-type": "quadrants", "data-plot-type": "line" }),
-      unplayed: cardParts,
     },
   ],
   "graphic-gap-match-quadrants": [
     {
       fluency: false,
       name: "a graphic gap match on quadrants",
+      played: ["stem", ...passageParts],
       question: graphOf({ "data-graph-type": "quadrants" }),
-      unplayed: cardParts,
     },
   ],
   histogram: [
     {
       fluency: false,
       name: "the Edulastic histogram",
+      played: ["stem", ...passageParts],
       question: pciOf(EDULASTIC_HISTOGRAM),
-      unplayed: cardParts,
     },
   ],
   hotspot: [
     {
       fluency: false,
       name: "a standard hotspot, its element delivered",
+      played: ["stem"],
       question: servedOf(
         "hotspot",
         {},
@@ -277,51 +370,51 @@ const servedFor: Readonly<Record<QuestionRoute, Arr.NonEmptyReadonlyArray<Served
           },
         },
       ),
-      unplayed: [...cardParts, ...passageParts],
     },
   ],
   hottext: [
     {
       fluency: false,
       name: "a hottext",
+      played: ["stem", ...passageParts],
       question: servedOf("hottext", {}, {}),
-      unplayed: cardParts,
     },
   ],
   "inline-choice": [
     {
       fluency: false,
       name: "a drop-down",
+      played: ["stem", "InlineChoice", ...passageParts],
       question: servedOf("inline-choice", {}, {}),
-      unplayed: ["SimpleChoice", "GapText", "MatchChoice"],
     },
   ],
   match: [
     {
       fluency: false,
       name: "a match",
+      played: ["stem", "FirstSetChoice", "MatchChoice", ...passageParts],
       question: servedOf("match", {}, {}),
-      unplayed: ["SimpleChoice", "InlineChoice", "GapText"],
     },
   ],
   "multiple-choice": [
     {
       fluency: false,
       name: "a multiple choice",
+      played: ["stem", "SimpleChoice", ...passageParts],
       question: choiceOf("<p>Made up prompt</p>"),
-      unplayed: ["InlineChoice", "GapText", "MatchChoice"],
     },
     {
       fluency: false,
       name: "a multiple choice whose prompt holds two choice interactions, one kind",
+      played: ["stem", "SimpleChoice", ...passageParts],
       question: choiceOf(
         "<p><qti-choice-interaction></qti-choice-interaction><qti-choice-interaction></qti-choice-interaction></p>",
       ),
-      unplayed: ["InlineChoice", "GapText", "MatchChoice"],
     },
     {
       fluency: false,
       name: "a multiple choice whose body carries a hotspot, routed by its prompt alone",
+      played: ["stem", "SimpleChoice", ...passageParts],
       question: {
         "qti-assessment-item-type": "choice",
         "qti-item-body": {
@@ -330,165 +423,182 @@ const servedFor: Readonly<Record<QuestionRoute, Arr.NonEmptyReadonlyArray<Served
           type: "choice",
         },
       },
-      unplayed: ["InlineChoice", "GapText", "MatchChoice"],
     },
     {
       fluency: false,
       name: "a hotspot with neither a graph type nor its element",
+      played: ["stem", "SimpleChoice", ...passageParts],
       question: servedOf("hotspot", {}, {}),
-      unplayed: ["InlineChoice", "GapText", "MatchChoice"],
     },
     {
       fluency: false,
       name: "a question of no type",
+      played: ["stem", "SimpleChoice", ...passageParts],
       question: { "qti-item-body": { "qti-prompt": "<p>Made up prompt</p>" } },
-      unplayed: ["InlineChoice", "GapText", "MatchChoice"],
     },
     {
       fluency: false,
       name: "a question typed like an object's own property",
+      played: ["stem", "SimpleChoice", ...passageParts],
       question: servedOf("constructor", {}, {}),
-      unplayed: ["InlineChoice", "GapText", "MatchChoice"],
+    },
+    {
+      fluency: false,
+      name: "a multiple choice whose body carries a flow around its interaction",
+      played: ["stem", "SimpleChoice", "BodyLabel", ...passageParts],
+      question: servedOf("choice", {}, { "body-flow": flowAround }),
     },
   ],
   "number-line-labelled-points": [
     {
       fluency: false,
       name: "a number line with labelled points, its graph type the default",
+      played: ["stem"],
       question: graphOf({ "data-point-labels": "true" }),
-      unplayed: [...cardParts, ...passageParts],
     },
     {
       fluency: false,
       name: "a number line with labelled points, its graph type written empty",
+      played: ["stem"],
       question: graphOf({ "data-graph-type": "", "data-point-labels": "true" }),
-      unplayed: [...cardParts, ...passageParts],
     },
   ],
   "number-line-plot": [
     {
       fluency: false,
       name: "a hotspot drawn as a number line plot",
+      played: ["stem", ...passageParts],
       question: servedOf("hotspot", { "data-graph-type": "numberLinePlot" }, {}),
-      unplayed: cardParts,
     },
   ],
   "number-line-select-point": [
     {
       fluency: false,
       name: "a number line to select a point on, plotting lines",
+      played: ["stem"],
       question: graphOf({ "data-graph-type": "selectPoint", "data-plot-type": "line" }),
-      unplayed: [...cardParts, ...passageParts],
     },
   ],
   "numeric-entry": [
     {
       fluency: false,
       name: "a numeric entry",
+      played: ["stem", ...passageParts],
       question: servedOf("numeric-entry", {}, {}),
-      unplayed: cardParts,
     },
     {
       fluency: false,
       name: "a text entry",
+      played: ["stem", ...passageParts],
       question: servedOf("text-entry", {}, {}),
-      unplayed: cardParts,
+    },
+    {
+      fluency: false,
+      name: "a numeric entry whose body carries a flow of the blocks holding its boxes",
+      played: ["stem", "BodyLabel", ...passageParts],
+      question: servedOf("numeric-entry", {}, { "body-flow": flowInline }),
+    },
+    {
+      fluency: false,
+      name: "a text entry whose body carries a flow around its box",
+      played: ["stem", "BodyLabel", ...passageParts],
+      question: servedOf("text-entry", {}, { "body-flow": flowAround }),
     },
   ],
   order: [
     {
       fluency: false,
       name: "an Order of no class",
+      played: ["stem", "SimpleChoice", ...passageParts],
       question: servedOf("order", {}, {}),
-      unplayed: ["InlineChoice", "GapText", "MatchChoice"],
     },
     {
       fluency: false,
       name: "an Order whose class names no choices-container position, one only beginning like one",
+      played: ["stem", "SimpleChoice", ...passageParts],
       question: servedOf("order", { class: "qti-choices-topmost qti-labels-decimal" }, {}),
-      unplayed: ["InlineChoice", "GapText", "MatchChoice"],
     },
     {
       fluency: false,
       name: "an Order whose class is written null",
+      played: ["stem", "SimpleChoice", ...passageParts],
       question: servedOf("order", { class: null }, {}),
-      unplayed: ["InlineChoice", "GapText", "MatchChoice"],
     },
   ],
   "order-slots": [
     {
       fluency: false,
       name: "an Order whose class names its choices container above its targets",
+      played: ["stem", "SimpleChoice"],
       question: servedOf("order", { class: "qti-choices-top" }, {}),
-      unplayed: ["InlineChoice", "GapText", "MatchChoice", ...passageParts],
     },
     {
       fluency: false,
       name: "an Order whose class names its choices container below, among classes spaced around",
+      played: ["stem", "SimpleChoice"],
       question: servedOf("order", { class: " qti-labels-none  qti-choices-bottom " }, {}),
-      unplayed: ["InlineChoice", "GapText", "MatchChoice", ...passageParts],
     },
     {
       fluency: false,
       name: "an Order whose class names its choices container to the left, after a tab",
+      played: ["stem", "SimpleChoice"],
       question: servedOf("order", { class: "qti-orientation-horizontal\tqti-choices-left" }, {}),
-      unplayed: ["InlineChoice", "GapText", "MatchChoice", ...passageParts],
     },
     {
       fluency: false,
       name: "an Order whose class names its choices container to the right, before a no-break space",
-      question: servedOf("order", { class: "qti-choices-right\u00a0qti-labels-upper-alpha" }, {}),
-      unplayed: ["InlineChoice", "GapText", "MatchChoice", ...passageParts],
+      played: ["stem", "SimpleChoice"],
+      question: servedOf("order", { class: "qti-choices-right qti-labels-upper-alpha" }, {}),
     },
   ],
   "pci-frame": [
     {
       fluency: false,
       name: "a PCI under Alpha's namespace that the index lacks",
+      played: ["stem"],
       question: pciOf("urn:fdc:alpha.school:2026:made-up"),
-      unplayed: [...cardParts, ...passageParts],
     },
     {
       fluency: false,
       name: "a PCI of no namespace the player knows",
+      played: ["stem"],
       question: pciOf("urn:fdc:example.test:made-up"),
-      unplayed: [...cardParts, ...passageParts],
     },
     ...alphaPciModules.map((module): Served => ({
       fluency: false,
       name: `Alpha's PCI ${module.id}, which the index holds`,
+      played: ["stem"],
       question: pciOf(module.typeIdentifier),
-      unplayed: [...cardParts, ...passageParts],
     })),
   ],
   "portable-custom": [
     {
       fluency: false,
       name: "the Edulastic fraction editor",
+      played: ["stem", ...passageParts],
       question: pciOf(EDULASTIC_FRACTION_EDITOR),
-      unplayed: cardParts,
     },
   ],
   slider: [
     {
       fluency: false,
       name: "a slider",
+      played: ["stem", ...passageParts],
       question: servedOf("slider", {}, {}),
-      unplayed: cardParts,
     },
   ],
   upload: [
     {
       fluency: true,
       name: "an upload, in a fluency test",
+      played: ["stem"],
       question: servedOf("upload", {}, {}),
-      unplayed: [...cardParts, ...passageParts],
     },
     {
       fluency: false,
       name: "a numeric entry whose body carries an upload",
+      played: ["stem"],
       question: servedOf("numeric-entry", {}, { "qti-upload-interaction": {} }),
-      unplayed: [...cardParts, ...passageParts],
     },
   ],
 };
@@ -525,7 +635,7 @@ describe("a served question is routed as AlphaTest's player's question view draw
       ctx,
       exhaust(
         {
-          box: "every route, and each served question the suite writes for it: one for every branch of the player's routing that reaches it, Alpha's PCIs one each",
+          box: "every route, and each served question the suite writes for it: one for every branch of the player's routing that reaches it, Alpha's PCIs one each, and some whose body carries a body flow",
           caseHang,
           coverage: requiredInSpace<QuestionRoute>(questionRoutes),
           generator: routedCase,
@@ -558,58 +668,53 @@ const catalogOf = (id: string): string =>
   `<qti-catalog id="${id}"><qti-card support="spoken"><qti-card-entry xml:lang="en"><qti-file-href mime-type="audio/mpeg">https://example.test/audio/${id}.mp3</qti-file-href></qti-card-entry></qti-card></qti-catalog>`;
 
 /**
- * Each said card of the read-aloud item: its identifier, and its interaction given the card.
+ * A said card element of the read-aloud item, identified by its part and naming its part's
+ * catalog.
+ *
+ * @param part - Its part.
+ * @param local - Its element's name without prefix.
+ * @param matched - Whether it carries a `match-max`, as a gap text and an associable choice must.
+ * @returns The element.
  */
-const saidCards: ReadonlyArray<
-  readonly [
-    (typeof cardParts)[number],
-    (card: (local: string, matched: boolean) => string) => string,
-  ]
-> = [
-  [
-    "SimpleChoice",
-    (card) =>
-      `<qti-choice-interaction response-identifier="R1" max-choices="1">${card("qti-simple-choice", false)}</qti-choice-interaction>`,
-  ],
-  [
-    "InlineChoice",
-    (card) =>
-      `<p>Made <qti-inline-choice-interaction response-identifier="R2">${card("qti-inline-choice", false)}</qti-inline-choice-interaction> up.</p>`,
-  ],
-  [
-    "GapText",
-    (card) =>
-      `<qti-gap-match-interaction response-identifier="R3" max-associations="1">${card("qti-gap-text", true)}<p>Made <qti-gap identifier="G"/> up.</p></qti-gap-match-interaction>`,
-  ],
-  [
-    "MatchChoice",
-    (card) =>
-      `<qti-match-interaction response-identifier="R4" max-associations="1"><qti-simple-match-set><qti-simple-associable-choice identifier="F" match-max="1" data-qti-suppress-tts="all">Made up</qti-simple-associable-choice></qti-simple-match-set><qti-simple-match-set>${card("qti-simple-associable-choice", true)}</qti-simple-match-set></qti-match-interaction>`,
-  ],
-];
+const cardOf = (part: (typeof cardParts)[number], local: string, matched: boolean): string =>
+  `<${local} identifier="${part}"${matched ? ' match-max="1"' : ""} data-catalog-idref="audio-${part}">Made up ${part}</${local}>`;
 
 /**
- * An item whose stem, cards of every kind and passage `S` are said, every part naming its catalog:
- * held, each with a recording, or none held.
+ * A said label of the read-aloud item: a paragraph naming its part's catalog.
+ *
+ * @param part - Its part.
+ * @returns The paragraph.
+ */
+const labelOf = (part: (typeof labelParts)[number]): string =>
+  `<p data-catalog-idref="audio-${part}">Made up ${part}</p>`;
+
+/**
+ * The body of the read-aloud item: its said stem, a said label outside every interaction, and an
+ * interaction of each kind holding its said cards, a choice interaction a said label in its prompt
+ * and a gap match one in its content.
+ */
+const saidBody = [
+  '<p data-catalog-idref="audio-stem">Made up stem</p>',
+  labelOf("BodyLabel"),
+  `<qti-choice-interaction response-identifier="R1" max-choices="1"><qti-prompt>${labelOf("PromptLabel")}</qti-prompt>${cardOf("SimpleChoice", "qti-simple-choice", false)}</qti-choice-interaction>`,
+  `<p>Made <qti-inline-choice-interaction response-identifier="R2">${cardOf("InlineChoice", "qti-inline-choice", false)}</qti-inline-choice-interaction> up.</p>`,
+  `<qti-gap-match-interaction response-identifier="R3" max-associations="1">${cardOf("GapText", "qti-gap-text", true)}<p>Made <qti-gap identifier="G"/> up.</p>${labelOf("GapLabel")}</qti-gap-match-interaction>`,
+  `<qti-match-interaction response-identifier="R4" max-associations="1"><qti-simple-match-set>${cardOf("FirstSetChoice", "qti-simple-associable-choice", true)}</qti-simple-match-set><qti-simple-match-set>${cardOf("MatchChoice", "qti-simple-associable-choice", true)}</qti-simple-match-set></qti-match-interaction>`,
+  `<qti-associate-interaction response-identifier="R5" max-associations="1">${cardOf("AssociateChoice", "qti-simple-associable-choice", true)}</qti-associate-interaction>`,
+].join("");
+
+/**
+ * An item whose body is {@link saidBody} and whose passage is `S`, every said part naming its
+ * catalog: held, each with a recording, or none held.
  *
  * @param recorded - Whether its catalogs are held.
  * @returns The item.
  */
 const saidItem = (recorded: boolean): string => {
-  const body = saidCards
-    .map(([identifier, wrap]) =>
-      wrap(
-        (local, matched) =>
-          `<${local} identifier="${identifier}"${matched ? ' match-max="1"' : ""} data-catalog-idref="audio-${identifier}">Made up ${identifier}</${local}>`,
-      ),
-    )
-    .join("");
   const catalogs = recorded
-    ? ["audio-stem", ...saidCards.map(([identifier]) => `audio-${identifier}`)]
-        .map(catalogOf)
-        .join("")
+    ? ["stem", ...cardParts, ...labelParts].map((part) => catalogOf(`audio-${part}`)).join("")
     : "";
-  return `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="Made up" adaptive="false" time-dependent="false"><qti-assessment-stimulus-ref identifier="S" href="s.xml"/><qti-item-body><p data-catalog-idref="audio-stem">Made up stem</p>${body}</qti-item-body><qti-catalog-info>${catalogs}</qti-catalog-info></qti-assessment-item>`;
+  return `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="Made up" adaptive="false" time-dependent="false"><qti-assessment-stimulus-ref identifier="S" href="s.xml"/><qti-item-body>${saidBody}</qti-item-body><qti-catalog-info>${catalogs}</qti-catalog-info></qti-assessment-item>`;
 };
 
 /**
@@ -861,10 +966,12 @@ const saidTest =
 /**
  * Every said part of the item and its passage.
  */
-const saidParts: ReadonlyArray<SaidPart> = ["stem", ...cardParts, ...passageParts];
+const saidParts: ReadonlyArray<SaidPart> = ["stem", ...cardParts, ...labelParts, ...passageParts];
 
 /**
- * The codes the read-aloud check refuses a said part of the item or its passage with.
+ * The codes the read-aloud check refuses a said part of the item or its passage with: what a case
+ * of the read-aloud box reaches, every case one at least, as no route plays an associate
+ * interaction's choice or a prompt's label.
  */
 const refusedCodes = [
   "part-unplayable",
@@ -878,16 +985,6 @@ const refusedCodes = [
  * One of {@link refusedCodes}.
  */
 type Refused = (typeof refusedCodes)[number];
-
-/**
- * What a case of the read-aloud box reaches: each code it is refused with, or nothing refused.
- */
-const refusalSituations = ["nothing refused", ...refusedCodes] as const;
-
-/**
- * One of {@link refusalSituations}.
- */
-type RefusalSituation = (typeof refusalSituations)[number];
 
 /**
  * A refusal the suite expects: its code, and the document and part it names.
@@ -904,11 +1001,12 @@ interface Expected {
 }
 
 /**
- * The refusals of the said item served as a question whose renderer leaves the parts unplayed, by
- * the read-aloud check's contract: each of those is unplayable, and each other part is refused as
- * unrecorded where its recordings are not held.
+ * The refusals of the said item served as a question whose renderer and body flow leave the parts
+ * unplayed, by the read-aloud check's contract: each of those is unplayable, and each other part is
+ * refused as unrecorded where its recordings are not held. A refusal names a card by its
+ * identifier and a label by its catalog.
  *
- * @param unplayed - The said parts its renderer plays no recording for.
+ * @param unplayed - The said parts the player plays no recording for.
  * @param recorded - Whether the recordings are held.
  * @returns The refusals.
  */
@@ -921,6 +1019,11 @@ const expectedOf = (
     ...cardParts.map((card): readonly [SaidPart, string, Refused] => [
       card,
       `i ${card}`,
+      "part-unrecorded",
+    ]),
+    ...labelParts.map((label): readonly [SaidPart, string, Refused] => [
+      label,
+      `i audio-${label}`,
       "part-unrecorded",
     ]),
     ["title", "S title", "title-unrecorded"],
@@ -1022,20 +1125,20 @@ const refusalsOf = (
 
 describe("the read-aloud check, played as the route plays", () => {
   it.effect(
-    "refuses exactly the parts the question's renderer leaves unplayed, and, unrecorded, every part it plays",
+    "refuses exactly the parts the player leaves unplayed in the question, and, unrecorded, every part it plays",
     (ctx) =>
       searched(
         ctx,
         exhaust(
           {
-            box: "every served question of the routing box as the host's record of one item whose stem, a simple choice, a drop-down option, a gap text, a match's second-set choice and passage title and content are all said, with each way the suite serves its passage and each read-aloud flag, its recordings and its passage's held or none held",
+            box: "every served question of the routing box as the host's record of one item whose stem, a simple choice, a drop-down option, a gap text, a match's choice in each set, an associate interaction's choice, a label outside every interaction, one in a gap match's content, one in a prompt, and passage title and content are all said, with each way the suite serves its passage and each read-aloud flag, its recordings and its passage's held or none held",
             caseHang,
-            coverage: requiredInSpace<RefusalSituation>(refusalSituations),
+            coverage: requiredInSpace<Refused>(refusedCodes),
             generator: saidCase,
             literal: Formatter.format,
             oracle: {
               kind: "specification",
-              name: "the read-aloud check's contract (read-aloud-recorded.ts readAloudRefusals): a said part of a kind `played` leaves out is part-unplayable, and a played part whose recording is not held is refused as unrecorded; the parts each served question's renderer leaves unplayed are read from AlphaTest's player's renderers (src/components/questions/), those each served passage leaves unplayed from its passage controls (PassagePlays.tsx, test-helpers.ts transformQTIQuestions, and the panel's header a lone passage's title is played in by MultipleChoiceStandard.tsx, CompositeItem.tsx, ExtendedTextInteraction.tsx, HottextInteraction.tsx, InlineChoiceInteraction.tsx and NumericEntry.tsx), and every part where the item's flag turns read-aloud off (tts-helpers.ts questionNarration)",
+              name: "the read-aloud check's contract (read-aloud-recorded.ts readAloudRefusals): a said part of a kind `played` leaves out is part-unplayable, and a played part whose recording is not held is refused as unrecorded; the parts each served question plays are read from AlphaTest's player's renderers (src/components/questions/), the labels they draw a control beside from SpokenControls.tsx, and the body's labels a body flow draws from ItemBodyFlow.tsx and NumericEntry.tsx; those each served passage leaves unplayed from its passage controls (PassagePlays.tsx, test-helpers.ts transformQTIQuestions, and the panel's header a lone passage's title is played in by MultipleChoiceStandard.tsx, CompositeItem.tsx, ExtendedTextInteraction.tsx, HottextInteraction.tsx, InlineChoiceInteraction.tsx and NumericEntry.tsx), and every part where the item's flag turns read-aloud off (tts-helpers.ts questionNarration)",
             },
             suite: "plate/alpha/route/read-aloud",
           },
@@ -1045,18 +1148,14 @@ describe("the read-aloud check, played as the route plays", () => {
                 narration.off
                   ? saidParts
                   : [
-                      ...served.unplayed,
+                      ...saidParts.filter((part) => !served.played.includes(part)),
                       ...(headerRoutes.has(route)
                         ? passage.unplayedInHeader
                         : passage.unplayedInTabs),
                     ],
                 recorded,
               );
-              c.noteAll(
-                expected.length === 0
-                  ? ["nothing refused"]
-                  : expected.map((refusal): RefusalSituation => refusal.code),
-              );
+              c.noteAll(expected.map((refusal) => refusal.code));
 
               const refusals = refusalsOf(
                 hostQuestionOf(served, passage, narration),
@@ -1078,7 +1177,7 @@ describe("the read-aloud check, played as the route plays", () => {
 
 describe("a passage titled empty whose heading is said, on a route showing passages in tabs", () => {
   it.effect(
-    "refuses a gap match its title as unplayable, and the cards no gap match plays, its content played",
+    "refuses a gap match its title as unplayable, and the cards and labels no gap match plays, its content played",
     () =>
       Effect.sync(() => {
         assertThat(
@@ -1094,40 +1193,51 @@ describe("a passage titled empty whose heading is said, on a route showing passa
           multisetOf([
             "part-unplayable i SimpleChoice",
             "part-unplayable i InlineChoice",
+            "part-unplayable i FirstSetChoice",
             "part-unplayable i MatchChoice",
+            "part-unplayable i AssociateChoice",
+            "part-unplayable i audio-BodyLabel",
+            "part-unplayable i audio-PromptLabel",
             "part-unplayable S title",
           ]),
         );
       }),
   );
 
-  it.effect("refuses a slider its title as unplayable, and every card, its content played", () =>
-    Effect.sync(() => {
-      assertThat(
-        refusalsOf(
-          {
-            ...servedOf("slider", {}, {}),
-            "qti-assessment-stimulus-ref": servedPassageOf(""),
-          },
-          false,
-          saidPassageOf(""),
-          true,
-        ),
-        multisetOf([
-          "part-unplayable i SimpleChoice",
-          "part-unplayable i InlineChoice",
-          "part-unplayable i GapText",
-          "part-unplayable i MatchChoice",
-          "part-unplayable S title",
-        ]),
-      );
-    }),
+  it.effect(
+    "refuses a slider its title as unplayable, and every card and label, its content played",
+    () =>
+      Effect.sync(() => {
+        assertThat(
+          refusalsOf(
+            {
+              ...servedOf("slider", {}, {}),
+              "qti-assessment-stimulus-ref": servedPassageOf(""),
+            },
+            false,
+            saidPassageOf(""),
+            true,
+          ),
+          multisetOf([
+            "part-unplayable i SimpleChoice",
+            "part-unplayable i InlineChoice",
+            "part-unplayable i GapText",
+            "part-unplayable i FirstSetChoice",
+            "part-unplayable i MatchChoice",
+            "part-unplayable i AssociateChoice",
+            "part-unplayable i audio-BodyLabel",
+            "part-unplayable i audio-GapLabel",
+            "part-unplayable i audio-PromptLabel",
+            "part-unplayable S title",
+          ]),
+        );
+      }),
   );
 });
 
 describe("a passage titled empty whose heading is said, on a route titling a lone passage in its header", () => {
   it.effect(
-    "plays a multiple choice its title, refusing only the cards no multiple choice plays",
+    "plays a multiple choice its title, refusing only the cards and labels no multiple choice plays",
     () =>
       Effect.sync(() => {
         assertThat(
@@ -1143,30 +1253,324 @@ describe("a passage titled empty whose heading is said, on a route titling a lon
           multisetOf([
             "part-unplayable i InlineChoice",
             "part-unplayable i GapText",
+            "part-unplayable i FirstSetChoice",
             "part-unplayable i MatchChoice",
+            "part-unplayable i AssociateChoice",
+            "part-unplayable i audio-BodyLabel",
+            "part-unplayable i audio-GapLabel",
+            "part-unplayable i audio-PromptLabel",
           ]),
         );
       }),
   );
 
-  it.effect("plays a drop-down its title, refusing only the cards no drop-down plays", () =>
+  it.effect(
+    "plays a drop-down its title, refusing only the cards and labels no drop-down plays",
+    () =>
+      Effect.sync(() => {
+        assertThat(
+          refusalsOf(
+            {
+              ...servedOf("inline-choice", {}, {}),
+              "qti-assessment-stimulus-ref": servedPassageOf(""),
+            },
+            false,
+            saidPassageOf(""),
+            true,
+          ),
+          multisetOf([
+            "part-unplayable i SimpleChoice",
+            "part-unplayable i GapText",
+            "part-unplayable i FirstSetChoice",
+            "part-unplayable i MatchChoice",
+            "part-unplayable i AssociateChoice",
+            "part-unplayable i audio-BodyLabel",
+            "part-unplayable i audio-GapLabel",
+            "part-unplayable i audio-PromptLabel",
+          ]),
+        );
+      }),
+  );
+});
+
+describe("a match's cards and an associate interaction's", () => {
+  it.effect("plays a match the cards of both its sets, and no associate interaction's", () =>
     Effect.sync(() => {
       assertThat(
         refusalsOf(
           {
-            ...servedOf("inline-choice", {}, {}),
-            "qti-assessment-stimulus-ref": servedPassageOf(""),
+            ...servedOf("match", {}, {}),
+            "qti-assessment-stimulus-ref": [servedPassageOf("Made up")],
           },
           false,
-          saidPassageOf(""),
+          saidPassageOf("Made up"),
           true,
         ),
         multisetOf([
           "part-unplayable i SimpleChoice",
+          "part-unplayable i InlineChoice",
           "part-unplayable i GapText",
-          "part-unplayable i MatchChoice",
+          "part-unplayable i AssociateChoice",
+          "part-unplayable i audio-BodyLabel",
+          "part-unplayable i audio-GapLabel",
+          "part-unplayable i audio-PromptLabel",
         ]),
       );
     }),
+  );
+
+  it.effect("plays a composite every card but an associate interaction's, and no label", () =>
+    Effect.sync(() => {
+      assertThat(
+        refusalsOf(
+          {
+            ...servedOf("composite", {}, {}),
+            "qti-assessment-stimulus-ref": [servedPassageOf("Made up")],
+          },
+          false,
+          saidPassageOf("Made up"),
+          true,
+        ),
+        multisetOf([
+          "part-unplayable i AssociateChoice",
+          "part-unplayable i audio-BodyLabel",
+          "part-unplayable i audio-GapLabel",
+          "part-unplayable i audio-PromptLabel",
+        ]),
+      );
+    }),
+  );
+});
+
+describe("a said label, played where the renderer or the body flow draws its control", () => {
+  it.effect("plays a gap match the labels of its content outside its prompt, and no other", () =>
+    Effect.sync(() => {
+      assertThat(
+        refusalsOf(
+          {
+            ...servedOf("gap-match", {}, {}),
+            "qti-assessment-stimulus-ref": [servedPassageOf("Made up")],
+          },
+          false,
+          saidPassageOf("Made up"),
+          true,
+        ),
+        multisetOf([
+          "part-unplayable i SimpleChoice",
+          "part-unplayable i InlineChoice",
+          "part-unplayable i FirstSetChoice",
+          "part-unplayable i MatchChoice",
+          "part-unplayable i AssociateChoice",
+          "part-unplayable i audio-BodyLabel",
+          "part-unplayable i audio-PromptLabel",
+        ]),
+      );
+    }),
+  );
+
+  it.effect("plays a multiple choice the body's labels of a flow around its interaction", () =>
+    Effect.sync(() => {
+      assertThat(
+        refusalsOf(
+          {
+            ...servedOf("choice", {}, { "body-flow": flowAround }),
+            "qti-assessment-stimulus-ref": [servedPassageOf("Made up")],
+          },
+          false,
+          saidPassageOf("Made up"),
+          true,
+        ),
+        multisetOf([
+          "part-unplayable i InlineChoice",
+          "part-unplayable i GapText",
+          "part-unplayable i FirstSetChoice",
+          "part-unplayable i MatchChoice",
+          "part-unplayable i AssociateChoice",
+          "part-unplayable i audio-GapLabel",
+          "part-unplayable i audio-PromptLabel",
+        ]),
+      );
+    }),
+  );
+
+  it.effect(
+    "plays a numeric entry the body's labels of a flow of the blocks holding its boxes, and a fluency drill none",
+    () =>
+      Effect.sync(() => {
+        const question: ServedQuestion = {
+          ...servedOf("numeric-entry", {}, { "body-flow": flowInline }),
+          "qti-assessment-stimulus-ref": [servedPassageOf("Made up")],
+        };
+        assertThat(
+          refusalsOf(question, false, saidPassageOf("Made up"), true),
+          multisetOf([
+            ...cardParts.map((card) => `part-unplayable i ${card}`),
+            "part-unplayable i audio-GapLabel",
+            "part-unplayable i audio-PromptLabel",
+          ]),
+        );
+        assertThat(
+          refusalsOf(question, true, saidPassageOf("Made up"), true),
+          multisetOf([
+            "part-unplayable i stem",
+            ...cardParts.map((card) => `part-unplayable i ${card}`),
+            ...labelParts.map((label) => `part-unplayable i audio-${label}`),
+            "part-unplayable S title",
+            "part-unplayable S content",
+          ]),
+        );
+      }),
+  );
+});
+
+/**
+ * A way the serve may write a question's body flow, and where the player draws a play control
+ * beside each of the body's labels with it.
+ */
+interface WrittenFlow {
+  /**
+   * The way in words.
+   */
+  readonly name: string;
+  /**
+   * The item body's `body-flow`, or `undefined` where none is written.
+   */
+  readonly flow: unknown;
+  /**
+   * Where the player draws the body's labels' controls: on every route, where the view draws the
+   * question's renderer inside ItemBodyFlow, which draws them around the interaction; on a numeric
+   * entry alone, where the flow holds the blocks holding its boxes, which NumericEntry draws and
+   * ItemBodyFlow does not; and on no route where the view draws no flow, there being none, or one
+   * the player opens no test for, as it is no object (`src/utils/test/test-helpers.ts`).
+   */
+  readonly drawn: "every route" | "a numeric entry" | "no route";
+}
+
+/**
+ * Each way the suite writes a question's body flow.
+ */
+const writtenFlows: Arr.NonEmptyReadonlyArray<WrittenFlow> = [
+  { drawn: "no route", flow: undefined, name: "no flow" },
+  { drawn: "every route", flow: flowAround, name: "a flow around the interaction" },
+  {
+    drawn: "every route",
+    flow: { holder: '<p>Made up <span data-body-flow-slot=""></span></p>' },
+    name: "a flow whose block holds the interaction",
+  },
+  {
+    drawn: "every route",
+    flow: { before: "<p>Made up before</p>", inline: "" },
+    name: "a flow writing the blocks holding its boxes empty",
+  },
+  { drawn: "a numeric entry", flow: flowInline, name: "a flow of the blocks holding its boxes" },
+  { drawn: "no route", flow: [], name: "a flow written as a list" },
+  { drawn: "no route", flow: null, name: "a flow written null" },
+  { drawn: "no route", flow: "<p>Made up</p>", name: "a flow written as text" },
+];
+
+/**
+ * What a case of the body-label box reaches: where the flow is drawn, and whether the body's labels
+ * are played.
+ */
+const flowSituations = [
+  "every route: played",
+  "a numeric entry: played",
+  "a numeric entry: unplayed",
+  "no route: unplayed",
+] as const;
+
+/**
+ * One of {@link flowSituations}.
+ */
+type FlowSituation = (typeof flowSituations)[number];
+
+/**
+ * A case of the body-label box: a route, its first served question, which carries no flow, and a
+ * way its flow is written.
+ */
+interface FlowCase extends RoutedCase {
+  /**
+   * The way its flow is written.
+   */
+  readonly written: WrittenFlow;
+}
+
+/**
+ * Draw a case of the body-label box: each route, with each way the suite writes a flow.
+ *
+ * @param source - The draws.
+ * @returns The case.
+ */
+const flowCase: Gen<FlowCase> = (source) => {
+  const route = source.draw(element(questionRoutes));
+
+  return { route, served: servedFor[route][0], written: source.draw(element(writtenFlows)) };
+};
+
+/**
+ * A served question with its body's flow written so.
+ *
+ * @param question - The question, its body carrying no flow.
+ * @param flow - The flow, or `undefined` for none.
+ * @returns The question.
+ */
+const flowedOf = (question: ServedQuestion, flow: unknown): ServedQuestion => {
+  if (flow === undefined) {
+    return question;
+  }
+  const body = question["qti-item-body"];
+  return {
+    ...question,
+    "qti-item-body": {
+      ...(typeof body === "object" && body !== null ? body : {}),
+      "body-flow": flow,
+    },
+  };
+};
+
+describe("a served question's body labels are played exactly where the player draws them", () => {
+  it.effect("plays them by the flow its body carries, routing the question as without one", (ctx) =>
+    searched(
+      ctx,
+      exhaust(
+        {
+          box: "every route's first served question, with no body flow, one around its interaction, one whose block holds it, one writing the blocks holding its boxes empty, one of those blocks, and one written as a list, null or text",
+          caseHang,
+          coverage: requiredInSpace<FlowSituation>(flowSituations),
+          generator: flowCase,
+          literal: Formatter.format,
+          oracle: {
+            kind: "specification",
+            name: "AlphaTest's player's question view (src/components/QuestionContent.tsx), which draws a question's renderer inside ItemBodyFlow (src/components/questions/ItemBodyFlow.tsx) where the serve delivers a body flow, ItemBodyFlow drawing a play control beside each label of the flow's before, holder and after (SpokenHtml.tsx, SpokenControls.tsx) and NumericEntry.tsx beside those of its inline; and test-helpers.ts, which opens no test for a flow that is no object",
+          },
+          suite: "plate/alpha/route/body-labels",
+        },
+        ({ route, served, written }, c) =>
+          Effect.sync(() => {
+            const plays =
+              written.drawn === "every route" ||
+              (written.drawn === "a numeric entry" && route === "numeric-entry");
+            c.note(
+              written.drawn === "every route"
+                ? "every route: played"
+                : written.drawn === "no route"
+                  ? "no route: unplayed"
+                  : plays
+                    ? "a numeric entry: played"
+                    : "a numeric entry: unplayed",
+            );
+            const question = flowedOf(served.question, written.flow);
+            const name = `${served.name}, with ${written.name}`;
+
+            assert.strictEqual(questionRoute(question, { fluency: served.fluency }), route, name);
+            assert.strictEqual(playsBodyLabels(question, route), plays, name);
+            assert.strictEqual(
+              playedKinds(question, { fluency: served.fluency }).has("body-label"),
+              plays,
+              name,
+            );
+          }),
+      ),
+    ),
   );
 });

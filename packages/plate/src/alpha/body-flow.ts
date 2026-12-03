@@ -1598,9 +1598,22 @@ export function bodyFlow(rawXml: string, base: URL): BodyFlow | undefined {
 }
 
 /**
- * {@link bodyFlow}, counting its work.
+ * The shape of an item's body flow: its tokens, its shown body, and the spans of the item it cuts
+ * the body into, the span around the interaction, the span of `inline` where the flow has one, and
+ * the two spans of `holder` where it has one; `undefined` where {@link bodyFlow} gives none.
  */
-function flowOf(work: Work, rawXml: string, base: URL): BodyFlow | undefined {
+interface FlowShape {
+  readonly tokens: Tokens;
+  readonly shown: Shown;
+  readonly around: Span;
+  readonly inline: Span | undefined;
+  readonly holder: ReadonlyArray<Span>;
+}
+
+/**
+ * {@link FlowShape} of an item, counting its work.
+ */
+function shapeOf(work: Work, rawXml: string): FlowShape | undefined {
   const tokens = tokensIn(work, rawXml);
   const shown = shownOf(work, rawXml, tokens, itemBodyName);
   if (shown === undefined || !wellFormed(work, rawXml, tokens)) {
@@ -1643,7 +1656,48 @@ function flowOf(work: Work, rawXml: string, base: URL): BodyFlow | undefined {
   } else {
     return undefined;
   }
+  return { around, holder, inline, shown, tokens };
+}
 
+/**
+ * The span of an item's markup its body flow delivers as `inline`, and the work the read did.
+ */
+export interface FlowInline {
+  /**
+   * The span, its start and end offsets in the item: from the start of the first child of the body
+   * holding a text entry to the end of the last, every child and all markup between them in it; or
+   * `undefined` where {@link bodyFlow} gives no flow or a flow with no `inline`.
+   */
+  readonly inline: { readonly start: number; readonly end: number } | undefined;
+  /**
+   * The work the read did, as {@link readWork} counts it.
+   */
+  readonly work: number;
+}
+
+/**
+ * The span of an item's markup its body flow delivers as `inline` ({@link FlowInline}), the one
+ * place the flow's shape is read, so a host reading what the player draws of `inline` reads the
+ * same span.
+ *
+ * @param rawXml - The item.
+ * @returns The span and the work.
+ */
+export function flowInline(rawXml: string): FlowInline {
+  const work = meter();
+  const inline = shapeOf(work, rawXml)?.inline;
+  return { inline, work: work.done };
+}
+
+/**
+ * {@link bodyFlow}, counting its work.
+ */
+function flowOf(work: Work, rawXml: string, base: URL): BodyFlow | undefined {
+  const shape = shapeOf(work, rawXml);
+  if (shape === undefined) {
+    return undefined;
+  }
+  const { around, holder, inline, shown, tokens } = shape;
   const text = (span: Span): string => shownText(work, rawXml, shown, span.start, span.end);
   const beforeSpan: Span = { end: around.start, start: shown.start };
   const afterSpan: Span = { end: shown.end, start: around.end };
