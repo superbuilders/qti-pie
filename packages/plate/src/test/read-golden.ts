@@ -31,8 +31,8 @@
  * freezes the pinned cases again under today's read (or the cases of the file, one JSON line each:
  * id, group, cls, texts, needed, critical, absent), keeping the pinned freeze's secret, and prints
  * the digests to pin and every change, for the commit's message: by id and by place in a key
- * (`c2 changed`, `a0 removed`) only, never a key's words, which it prints apart, under a heading
- * that says so, for review on the machine and never for a commit. It refuses:
+ * (`c2 changed`, `a0 removed`) only, never a key's words: those it writes to a file in the cache,
+ * whose path it prints first, for review on the machine and never for a commit. It refuses:
  *
  * - A pinned case the cases leave out, so no case is dropped or renamed away;
  * - A case whose texts, needed reading or key changed, unless `--rekey` names it;
@@ -49,6 +49,7 @@
  * @module
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { regex } from "arkregex";
@@ -92,6 +93,133 @@ const freezeDirectory = (digest: string): Config.Config<string> =>
  * The directory the cases {@link readGoldenDigest} pins are read from.
  */
 export const readGoldenDirectory: Config.Config<string> = freezeDirectory(readGoldenDigest);
+
+/**
+ * The bench's groups: a case's group is one of them, so no text can reach a change's line.
+ */
+const GROUPS: ReadonlySet<string> = new Set(["corner", "equations", "latex", "poetry"]);
+
+/**
+ * The bench's classes: a case's class is one of them, so no text can reach a change's line.
+ */
+const CLASSES: ReadonlySet<string> = new Set([
+  "abbreviation",
+  "algebra/absolute-value",
+  "algebra/compound-inequality",
+  "algebra/mixed-number",
+  "algebra/multi-step-equation",
+  "algebra/negative-exponent-of-power",
+  "algebra/nested-grouping",
+  "algebra/plus-minus-complex",
+  "algebra/quadratic-formula",
+  "algebra/quadratic-with-parameter",
+  "algebra/radical-with-variables",
+  "algebra/rational-exponent",
+  "algebra/rational-expression",
+  "algebra/recursive-sequence",
+  "algebra/system-of-equations",
+  "algebra/variable-exponent",
+  "blank",
+  "caps",
+  "chemical-formula",
+  "chemistry/parenthesized-group",
+  "chemistry/polyatomic-ion-charge",
+  "chemistry/reaction-arrow",
+  "chemistry/simple-formula",
+  "chemistry/states-of-matter",
+  "date",
+  "decimal",
+  "degree-angle",
+  "degree-temperature",
+  "ellipsis",
+  "exponent",
+  "footnote",
+  "fraction",
+  "function-notation",
+  "functions/composition",
+  "functions/end-behavior",
+  "functions/interval-notation",
+  "functions/inverse-function",
+  "functions/log-with-base",
+  "functions/natural-log",
+  "functions/rational-function",
+  "functions/trig-degrees",
+  "functions/trig-fraction",
+  "functions/trig-squared",
+  "geometry",
+  "geometry/angle-measure",
+  "geometry/circle-area",
+  "geometry/congruence",
+  "geometry/delta-as-triangle",
+  "geometry/prime-notation",
+  "geometry/pythagorean",
+  "geometry/segment-bar",
+  "geometry/similar-triangles",
+  "geometry/three-letter-angle",
+  "geometry/transformation-rule",
+  "geometry/volume-units",
+  "inequality",
+  "interval",
+  "latex/brace-comma-thousands",
+  "latex/cdot-inverse",
+  "latex/circ-degree",
+  "latex/cup-interval",
+  "latex/dfrac",
+  "latex/div",
+  "latex/frac",
+  "latex/greek-pi",
+  "latex/html-entity",
+  "latex/le-glued",
+  "latex/left-right",
+  "latex/log-subscript",
+  "latex/mathrm-chemistry",
+  "latex/mathrm-unit",
+  "latex/mixed-number-frac",
+  "latex/neq",
+  "latex/nth-root",
+  "latex/overline-repeating",
+  "latex/pm",
+  "latex/rightarrow",
+  "latex/sqrt",
+  "latex/superscript-braces",
+  "latex/text-and-spacing",
+  "latex/times-unbraced-exponent",
+  "latex/to-infty",
+  "latex/triangle-prime",
+  "mixed-number",
+  "money",
+  "negative",
+  "ordinal",
+  "paragraph-number",
+  "percent",
+  "physics/acceleration-units",
+  "physics/delta-quantities",
+  "physics/kinetic-energy",
+  "physics/momentum-units",
+  "physics/newtons-second-law",
+  "physics/ohm-unit",
+  "physics/scientific-notation",
+  "physics/scientific-notation-negative",
+  "physics/significant-figures",
+  "range",
+  "ratio",
+  "refused/trig-fraction",
+  "roman-numeral",
+  "root",
+  "set",
+  "slash",
+  "statistics/conditional-probability",
+  "statistics/margin-of-error",
+  "statistics/range-dash",
+  "time",
+  "unit",
+  "year",
+]);
+
+/**
+ * A case's id: a group's letter and three digits.
+ */
+const CASE_ID = regex("^[a-z][0-9]{3}$", "u");
 
 /**
  * One case as the bench gives it: the texts read is given, in order, and its key.
@@ -367,7 +495,12 @@ const sameKey = (a: typeof Given.Type, b: typeof Given.Type): boolean =>
  * @param changes Every change, for the commit's message.
  * @returns Nothing.
  */
-const written = (cases: readonly Case[], secret: string, changes: readonly string[]) =>
+const written = (
+  cases: readonly Case[],
+  secret: string,
+  changes: readonly string[],
+  review: readonly string[],
+) =>
   Effect.gen(function* () {
     const file = new TextEncoder().encode(
       cases.map((c) => `${JSON.stringify(Schema.encodeSync(Case)(c))}\n`).join(""),
@@ -387,9 +520,25 @@ const written = (cases: readonly Case[], secret: string, changes: readonly strin
         await writeFile(path.join(root, "SHA256SUMS"), sums);
       },
     });
+    const reviewFile = path.join(path.dirname(root), "review", `${digest}.txt`);
+    if (review.length > 0) {
+      yield* Effect.tryPromise({
+        catch: (cause) => new Error(`writing ${reviewFile}`, { cause }),
+        try: async () => {
+          await mkdir(path.dirname(reviewFile), { recursive: true });
+          await writeFile(reviewFile, `${review.join("\n")}\n`);
+        },
+      });
+    }
+    const shown = (where: string): string => `~/${path.relative(homedir(), where)}`;
     yield* Effect.log(
       [
-        `froze ${cases.length} cases at ${root}`,
+        ...(review.length > 0
+          ? [
+              `the bank's secure words of each rekeyed case, for review on this machine only and NEVER for a commit, are in ${shown(reviewFile)}`,
+            ]
+          : []),
+        `froze ${cases.length} cases at ${shown(root)}`,
         `pin readGoldenDigest = "${digest}"`,
         `pin readGoldenKeysDigest = "${keysDigestOf(cases)}"`,
         `pin readGoldenSecretDigest = "${sha256Hex(secretBytes)}"`,
@@ -408,6 +557,19 @@ const written = (cases: readonly Case[], secret: string, changes: readonly strin
 const givenIn = (input: string) =>
   Effect.map(bytesOf(input), (bytes) =>
     linesOf(bytes, Schema.decodeUnknownSync(Schema.fromJsonString(Given))),
+  );
+
+/**
+ * Each case whose id, group or class is none the bench names.
+ *
+ * @param given The cases.
+ * @returns One line each, by place in the input, never its words.
+ */
+const unnamedOf = (given: readonly (typeof Given.Type)[]): readonly string[] =>
+  given.flatMap((c, at) =>
+    CASE_ID.test(c.id) && GROUPS.has(c.group) && CLASSES.has(c.cls)
+      ? []
+      : [`the case at line ${at + 1} has an id, group or class the bench does not name`],
   );
 
 /**
@@ -440,6 +602,7 @@ const freeze = (input: string | undefined, rekeyed: ReadonlySet<string>) =>
     const ids = new Set(given.map((c) => c.id));
     const before = new Map(pinned.cases.map((c) => [c.id, c] as const));
     const refusals = [
+      ...unnamedOf(given),
       ...[...ids].flatMap((id) =>
         given.filter((c) => c.id === id).length > 1 ? [`given more than once: ${id}`] : [],
       ),
@@ -530,15 +693,7 @@ const freeze = (input: string | undefined, rekeyed: ReadonlySet<string>) =>
         ];
       }),
     ];
-    yield* written(cases, pinned.secret, changes);
-    if (review.length > 0) {
-      yield* Effect.log(
-        [
-          "FOR REVIEW ON THIS MACHINE ONLY: the bank's secure words of each rekeyed case. NEVER put any of this into a commit, a message or the repository:",
-          ...review,
-        ].join("\n"),
-      );
-    }
+    yield* written(cases, pinned.secret, changes, review);
   });
 
 /**
@@ -565,7 +720,7 @@ const start = (input: string) =>
       );
     }
     const given = yield* givenIn(input);
-    const unsound = unsoundOf(given);
+    const unsound = [...unnamedOf(given), ...unsoundOf(given)];
     if (unsound.length > 0) {
       return yield* Effect.fail(
         new Error(`needed readings that fail their key or form: ${unsound.join("; ")}`),
@@ -576,7 +731,7 @@ const start = (input: string) =>
       const { lock, misses } = readingOf(c, secret);
       return { ...c, floor: { lock, misses } };
     });
-    yield* written(cases, secret, [`started with ${cases.length} cases`]);
+    yield* written(cases, secret, [`started with ${cases.length} cases`], []);
   });
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
