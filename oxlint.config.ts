@@ -526,6 +526,16 @@ const restrictions: ReadonlyArray<Restriction> = [
       },
     ],
   }),
+  importsOn(["packages/plate/src/alpha/answer-wire.ts", "packages/processing/src/completion.ts"], {
+    paths: [],
+    patterns: [
+      {
+        group: ["*", "**"],
+        message:
+          "AlphaTest's answer wire and processing's completion are leaves the AlphaTest player and backend import from their paths: they import nothing.",
+      },
+    ],
+  }),
   importsOn(["packages/plate/src/alpha/route.ts"], {
     paths: [],
     patterns: [

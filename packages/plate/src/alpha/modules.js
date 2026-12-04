@@ -9,15 +9,16 @@
  * @module
  */
 import * as entry0 from "@qti-pie/plate/alpha";
-import * as entry1 from "@qti-pie/plate/alpha/body-flow";
-import * as entry2 from "@qti-pie/plate/alpha/read-aloud-recorded";
-import * as entry3 from "@qti-pie/plate/alpha/math-entry";
-import * as entry4 from "@qti-pie/plate/alpha/pci-modules";
-import * as entry5 from "@qti-pie/plate/alpha/route";
-import * as entry6 from "@qti-pie/plate/alpha/checks";
-import * as entry7 from "@qti-pie/plate/alpha/mastery-gate";
-import * as entry8 from "@qti-pie/plate/alpha/record-keys";
-import * as entry9 from "@qti-pie/plate/alpha/test-part-modes";
+import * as entry1 from "@qti-pie/plate/alpha/answer-wire";
+import * as entry2 from "@qti-pie/plate/alpha/body-flow";
+import * as entry3 from "@qti-pie/plate/alpha/read-aloud-recorded";
+import * as entry4 from "@qti-pie/plate/alpha/math-entry";
+import * as entry5 from "@qti-pie/plate/alpha/pci-modules";
+import * as entry6 from "@qti-pie/plate/alpha/route";
+import * as entry7 from "@qti-pie/plate/alpha/checks";
+import * as entry8 from "@qti-pie/plate/alpha/mastery-gate";
+import * as entry9 from "@qti-pie/plate/alpha/record-keys";
+import * as entry10 from "@qti-pie/plate/alpha/test-part-modes";
 import * as client0 from "#plate/alpha/math-entry/math-entry.tsx";
 
 /**
@@ -25,15 +26,16 @@ import * as client0 from "#plate/alpha/math-entry/math-entry.tsx";
  */
 export const entries = Object.freeze([
   ["./alpha", Object.entries(entry0)],
-  ["./alpha/body-flow", Object.entries(entry1)],
-  ["./alpha/read-aloud-recorded", Object.entries(entry2)],
-  ["./alpha/math-entry", Object.entries(entry3)],
-  ["./alpha/pci-modules", Object.entries(entry4)],
-  ["./alpha/route", Object.entries(entry5)],
-  ["./alpha/checks", Object.entries(entry6)],
-  ["./alpha/mastery-gate", Object.entries(entry7)],
-  ["./alpha/record-keys", Object.entries(entry8)],
-  ["./alpha/test-part-modes", Object.entries(entry9)],
+  ["./alpha/answer-wire", Object.entries(entry1)],
+  ["./alpha/body-flow", Object.entries(entry2)],
+  ["./alpha/read-aloud-recorded", Object.entries(entry3)],
+  ["./alpha/math-entry", Object.entries(entry4)],
+  ["./alpha/pci-modules", Object.entries(entry5)],
+  ["./alpha/route", Object.entries(entry6)],
+  ["./alpha/checks", Object.entries(entry7)],
+  ["./alpha/mastery-gate", Object.entries(entry8)],
+  ["./alpha/record-keys", Object.entries(entry9)],
+  ["./alpha/test-part-modes", Object.entries(entry10)],
 ]);
 
 /**

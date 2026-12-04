@@ -20,6 +20,7 @@
     ".": "./src/index.ts",
     "./browser-floor": "./src/browser-floor.ts",
     "./alpha": "./src/alpha/renderers.ts",
+    "./alpha/answer-wire": "./src/alpha/answer-wire.ts",
     "./alpha/body-flow": "./src/alpha/body-flow.ts",
     "./alpha/read-aloud-recorded": "./src/alpha/read-aloud-recorded.ts",
     "./alpha/math-entry": "./src/alpha/math-entry/field.ts",
