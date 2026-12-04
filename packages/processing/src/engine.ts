@@ -29,6 +29,7 @@ import type {
   LookupTable,
   OutcomeRule,
   ResponseRule,
+  SetRule,
   TemplateRule,
 } from "#processing/program.ts";
 import { memberVariableOf } from "#processing/run.ts";
@@ -654,4 +655,55 @@ export const evaluateExpression = <K extends ExpressionKind>(
   return state.failure === undefined
     ? { kind: "value", value }
     : { failure: state.failure, kind: "failed" };
+};
+
+/**
+ * Response processing taken a step at a time over one state: each expression evaluated and each
+ * set run where the steps before it left the variables, as a run that met them in that order would.
+ */
+export interface Stepping {
+  /**
+   * An expression's value over the variables as they stand, or `undefined` where it, or a step
+   * before it, failed or demanded an input.
+   */
+  readonly evaluate: (expression: Expression) => Value | undefined;
+  /**
+   * Run a set or a lookup over the variables as they stand: whether it ran, false where it, or a
+   * step before it, failed or demanded an input.
+   */
+  readonly run: (rule: LookupRule | SetRule<"set-outcome">) => boolean;
+}
+
+/**
+ * Take response processing a step at a time over a run's input, its variables copied once, so a
+ * walk of s steps through rules of n nodes costs O(s + n) rather than a copy at each step.
+ *
+ * @param table - The operators.
+ * @param input - What the steps are over.
+ * @returns The stepping.
+ */
+export const steppedOver = <K extends ExpressionKind>(
+  table: OperatorTable<K>,
+  input: RunInput,
+): Stepping => {
+  const state = stateOf(input.variables);
+  const run = runOver(table, input, state);
+  const sound = (): boolean => state.failure === undefined && state.demands.length === 0;
+
+  return {
+    evaluate: (expression) => {
+      const value = sound() ? run.evaluate(expression) : undefined;
+
+      return sound() ? value : undefined;
+    },
+    run: (rule) => {
+      if (!sound()) {
+        return false;
+      }
+
+      runOutcomeRules(run, state, [rule]);
+
+      return sound();
+    },
+  };
 };

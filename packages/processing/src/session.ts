@@ -18,12 +18,16 @@
  */
 import { creditOf, marksOf } from "#processing/credit.ts";
 import type { Credit, Mark } from "#processing/credit.ts";
-import { runProcessing, runTemplateProcessing } from "#processing/engine.ts";
+import { runProcessing, runTemplateProcessing, steppedOver } from "#processing/engine.ts";
 import type { Variables } from "#processing/engine.ts";
 import type { ExpressionKind } from "#processing/ir.ts";
 import type { OperatorTable } from "#processing/operators/operator.ts";
 import type { Instant } from "#processing/graded.ts";
 import { invariant } from "#processing/invariant.ts";
+import { alikeIn, ownReadsOf } from "#processing/own-reads.ts";
+import type { Walker } from "#processing/own-reads.ts";
+import { partsOf } from "#processing/parts.ts";
+import type { Earning, Parts } from "#processing/parts.ts";
 import type { CompiledItem, Declaration } from "#processing/program.ts";
 import type { Demand, Evaluation, ProcessingFailure } from "#processing/run.ts";
 import { drawStream, responseLabel, templateLabel } from "#processing/stream.ts";
@@ -178,6 +182,11 @@ export type ItemResult =
        * Every outcome's value, by identifier.
        */
       readonly outcomes: ReadonlyMap<string, Value>;
+      /**
+       * Each response's part, right or not by the item's own processing (`#processing/parts.ts`),
+       * or unjudged.
+       */
+      readonly parts: Parts;
     }
   | { readonly demands: readonly Demand[]; readonly kind: "pending"; readonly numAttempts: bigint }
   | {
@@ -313,17 +322,108 @@ const handoffDemand = (attempt: Attempt): Demand | undefined => {
 };
 
 /**
- * Process one attempt. An item with a handoff (`CompiledItem.handoff`) is pending on it before any
- * rule runs, until its answer, or its decline, is in at the handoff's place.
+ * What one run of an attempt's response processing gives over other responses: the attempt's run
+ * in all but its responses (its seed, take, prior, numAttempts and draw stream), with no recorded
+ * answer in, so a run that reaches a recorded operator waits and judges nothing.
+ *
+ * @param table - The standard operators.
+ * @param attempt - The attempt.
+ * @param numAttempts - The attempt's `numAttempts`.
+ * @param responses - The responses to run over, each declared response named.
+ * @returns SCORE at the item's maximum, short of it by what it earns, or unjudged where the run
+ *   waits, fails or credits nothing.
+ */
+const earningOf = <K extends ExpressionKind>(
+  table: OperatorTable<K>,
+  attempt: Attempt,
+  numAttempts: bigint,
+  responses: ReadonlyMap<string, Value>,
+): Earning => {
+  const ran = runProcessing(table, attempt.item.responseProcessing, {
+    declarations: attempt.item.declarations,
+    draw: drawStream(attempt.seed, responseLabel(numAttempts)),
+    members: [],
+    recorded: new Map(),
+    variables: startingVariables({ ...attempt, responses }, numAttempts),
+  });
+  if (ran.kind === "failed" || ran.demands.length > 0) {
+    return { kind: "unjudged" };
+  }
+
+  const credit = creditOfOutcomes(attempt.item, ran.variables.values);
+  if (credit === undefined || credit.kind === "failed") {
+    return { kind: "unjudged" };
+  }
+
+  return credit.kind === "full" ? { kind: "maximum" } : { earned: credit.earned, kind: "short" };
+};
+
+/**
+ * How a response's walk is taken over an attempt (`#processing/own-reads.ts`): from the attempt's
+ * starting variables with the response at a value, copied once, each expression evaluated and each
+ * set run as the attempt's run would over them; `undefined` where one fails, draws or waits on an
+ * input.
+ *
+ * @param table - The standard operators.
+ * @param attempt - The attempt.
+ * @param numAttempts - The attempt's `numAttempts`.
+ * @returns The walker.
+ */
+const walkerOf = <K extends ExpressionKind>(
+  table: OperatorTable<K>,
+  attempt: Attempt,
+  numAttempts: bigint,
+): Walker => ({
+  start: (identifier, value) => {
+    const draws: number[] = [];
+    const drew = (): boolean => draws.length > 0;
+    const stepping = steppedOver(table, {
+      declarations: attempt.item.declarations,
+      draw: () => {
+        draws.push(0);
+
+        return 0;
+      },
+      members: [],
+      recorded: new Map(),
+      variables: startingVariables(
+        { ...attempt, responses: new Map(attempt.responses).set(identifier, value) },
+        numAttempts,
+      ),
+    });
+
+    return {
+      evaluate: (expression) => {
+        const evaluated = drew() ? undefined : stepping.evaluate(expression);
+
+        return drew() ? undefined : evaluated;
+      },
+      run: (rule) => !drew() && stepping.run(rule) && !drew(),
+    };
+  },
+});
+
+/**
+ * A processed attempt's result before its parts are judged: a done one without them.
+ */
+type Processed =
+  | Exclude<ItemResult, { readonly kind: "done" }>
+  | Omit<Extract<ItemResult, { readonly kind: "done" }>, "parts">;
+
+/**
+ * Process one attempt, its parts not judged: what its key earns at compile
+ * (`#processing/compile/key.ts`) needs its outcomes alone. An item with a handoff
+ * (`CompiledItem.handoff`) is pending on it before any rule runs, until its answer, or its decline,
+ * is in at the handoff's place.
  *
  * @param table - The standard operators.
  * @param attempt - The attempt.
  * @returns Its result, or the failure.
  */
-export const attemptWith = <K extends ExpressionKind>(
+export const processedWith = <K extends ExpressionKind>(
   table: OperatorTable<K>,
   attempt: Attempt,
-): Failed | ItemResult => {
+): Failed | Processed => {
   const numAttempts = countsAttempt(attempt.item, attempt.responses)
     ? attempt.numAttempts + 1n
     : attempt.numAttempts;
@@ -401,5 +501,50 @@ export const attemptWith = <K extends ExpressionKind>(
     marks,
     numAttempts,
     outcomes,
+  };
+};
+
+/**
+ * Process one attempt and, where it is done, judge its parts (`#processing/parts.ts`), each run as
+ * the attempt ran and each value proved alike to its key, or not, by the response's walk through
+ * the rules (`#processing/own-reads.ts`). An item with a handoff (`CompiledItem.handoff`) is
+ * pending on it before any rule runs, until its answer, or its decline, is in at the handoff's
+ * place.
+ *
+ * @param table - The standard operators.
+ * @param attempt - The attempt.
+ * @returns Its result, or the failure.
+ */
+export const attemptWith = <K extends ExpressionKind>(
+  table: OperatorTable<K>,
+  attempt: Attempt,
+): Failed | ItemResult => {
+  const result = processedWith(table, attempt);
+  if (result.kind !== "done") {
+    return result;
+  }
+
+  const { credit, numAttempts } = result;
+  const reads = ownReadsOf(attempt.item.responseProcessing);
+
+  return {
+    ...result,
+    parts: partsOf({
+      alike: alikeIn(reads, walkerOf(table, attempt, numAttempts)),
+      credit,
+      earns: (responses) => earningOf(table, attempt, numAttempts, responses),
+      responses: [...attempt.item.declarations.values()]
+        .filter((declaration) => declaration.role === "response")
+        .map((declaration) => {
+          const given = attempt.responses.get(declaration.identifier);
+          invariant(given !== undefined, "an attempt's responses name every declared response");
+
+          return {
+            correct: attempt.take.correct.get(declaration.identifier) ?? declaration.correct,
+            declaration,
+            given,
+          };
+        }),
+    }),
   };
 };

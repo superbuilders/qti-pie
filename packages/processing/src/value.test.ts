@@ -1,6 +1,8 @@
 import { assert, describe, it } from "@effect/vitest";
+import { writeValue } from "#processing/lexical.ts";
 import {
   container,
+  identicalSingle,
   isText,
   nullOf,
   recordOf,
@@ -105,8 +107,9 @@ describe("values", () => {
 const keyText = (written: string): Text => (isText(written) ? written : assert.fail("empty text"));
 
 /**
- * Singles of every base type at sameness's edges: −0 beside 0, NaN, a pair either way round, a
- * directed pair reversed, one text under three base types, a file with no name beside one named.
+ * Singles of every base type at sameness's edges: a float's and a duration's −0 beside its 0, NaN,
+ * a pair either way round, a directed pair reversed, one text under three base types, a file with
+ * no name.
  */
 const keyed: readonly [Single, ...Single[]] = [
   single("float", 0),
@@ -114,6 +117,7 @@ const keyed: readonly [Single, ...Single[]] = [
   single("float", Number.NaN),
   single("float", 1.5),
   single("duration", 0),
+  single("duration", -0),
   single("duration", Number.NaN),
   single("integer", 0n),
   single("integer", 1n),
@@ -175,6 +179,38 @@ describe("a single's key", () => {
           assert.strictEqual(
             key !== undefined && key === singleKey(other),
             sameSingle(member, other),
+          );
+        },
+      ),
+  );
+});
+
+/**
+ * A single's canonical text, none for a file, which has no lexical form.
+ *
+ * @param value - The single.
+ * @returns Its text, or `undefined` for a file.
+ */
+const writtenOf = (value: Single): string | undefined =>
+  value.base === "file" ? undefined : writeValue(value);
+
+describe("a single's identity (edu-maintenance #3519, round 8)", () => {
+  it.effect(
+    "holds two singles identical exactly where qti-match holds them the same and their canonical texts agree: a float's and a duration's −0 not its 0, a pair in its order, NaN identical to nothing, a file as qti-match compares it",
+    (ctx) =>
+      everyMember(
+        ctx,
+        {
+          box: "singles of every base type at sameness's edges",
+          members: pairsOf(keyed),
+          oracle:
+            "sameSingle, qti-match's sameness (§5.84), with writeValue's canonical lexical form",
+          suite: "processing/value/identical-single",
+        },
+        ([member, other]) => {
+          assert.strictEqual(
+            identicalSingle(member, other),
+            sameSingle(member, other) && writtenOf(member) === writtenOf(other),
           );
         },
       ),

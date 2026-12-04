@@ -96,6 +96,8 @@ export { candidateOutcomes, fullMarksOf, summaryOf } from "#processing/summary.t
 
 export type { Failed, ItemResult, Prior, Take } from "#processing/session.ts";
 
+export type { Part, Parts, Verdict } from "#processing/parts.ts";
+
 export { startOf } from "#processing/session.ts";
 
 export type { Seed } from "#processing/stream.ts";

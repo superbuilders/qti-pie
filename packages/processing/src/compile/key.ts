@@ -22,7 +22,9 @@ import type { AdmissionCode } from "#processing/admission.ts";
 import { checked, refused } from "#processing/operators/operator.ts";
 import type { Checked, OperatorTable } from "#processing/operators/operator.ts";
 import type { ExpressionKind } from "#processing/ir.ts";
-import { attemptWith } from "#processing/session.ts";
+import { keyOf, keyReadings } from "#processing/parts.ts";
+import type { KeyReading } from "#processing/parts.ts";
+import { processedWith } from "#processing/session.ts";
 import { processingSeed } from "#processing/stream.ts";
 import type { CompiledItem, Declaration } from "#processing/program.ts";
 import type { Single, Value } from "#processing/value.ts";
@@ -140,69 +142,36 @@ export const enterableKey = (item: CompiledItem): Checked<CompiledItem> => {
 };
 
 /**
- * A response at the key its declaration states: its correct response, or, from its mapping, its
- * best answer (a single response's best-mapped key; a container's every key mapped above 0); NULL
- * where it states neither.
- *
- * @param declaration - The response's declaration.
- * @param mapped - Whether to take the mapping's best answer before the correct response.
- * @returns The value.
- */
-const keyOf = (declaration: Declaration, mapped: boolean): Value => {
-  const positive = (declaration.mapping?.entries ?? []).filter((entry) => entry.value > 0);
-  const { correct, type } = declaration;
-  let byMapping: Value = correct;
-  if (type.cardinality === "single") {
-    let [best] = positive;
-    for (const entry of positive) {
-      if (best === undefined || entry.value > best.value) {
-        best = entry;
-      }
-    }
-
-    byMapping = best?.key ?? correct;
-  } else if (type.cardinality !== "record" && positive.length > 0) {
-    byMapping = containerOfSingles(
-      type.cardinality,
-      type.base,
-      positive.map((entry) => entry.key),
-    );
-  }
-
-  if (mapped || correct.kind === "null") {
-    return byMapping;
-  }
-
-  return correct;
-};
-
-/**
  * What an item's own processing gives its key: SCORE, or unjudged where the run waits on an input
  * (an essay's verdict) or fails.
  */
 type KeyScore = { readonly kind: "score"; readonly value: number } | { readonly kind: "unjudged" };
 
 /**
- * The SCORE an item's own processing gives its key, every response at it at once, or what keeps it
- * from saying: a demand (an essay's verdict, an input) or a failure.
+ * The SCORE an item's own processing gives its key, every response at it at once and no part judged
+ * (`processedWith`), or what keeps it from saying: a demand (an essay's verdict, an input) or a
+ * failure.
  *
  * @param table - The standard operators.
  * @param item - The item.
- * @param mapped - Whether each response takes its mapping's best answer before its correct
- *   response.
+ * @param reading - Whether each response takes its correct response or its mapping's best answer
+ *   first.
  * @returns SCORE, or unjudged where the run waits on an input or fails.
  */
 const keyScoreOf = <K extends ExpressionKind>(
   table: OperatorTable<K>,
   item: CompiledItem,
-  mapped: boolean,
+  reading: KeyReading,
 ): KeyScore => {
   const responses = new Map(
     [...item.declarations.values()]
       .filter((declaration) => declaration.role === "response")
-      .map((declaration) => [declaration.identifier, keyOf(declaration, mapped)] as const),
+      .map(
+        (declaration) =>
+          [declaration.identifier, keyOf(declaration, declaration.correct, reading)] as const,
+      ),
   );
-  const result = attemptWith(table, {
+  const result = processedWith(table, {
     context: new Map(),
     duration: 0,
     evaluations: new Map(),
@@ -260,7 +229,7 @@ export const earningKey = <K extends ExpressionKind>(
     return checked(item);
   }
 
-  const scores = [keyScoreOf(table, item, false), keyScoreOf(table, item, true)];
+  const scores = keyReadings.map((reading) => keyScoreOf(table, item, reading));
   const earned = scores.flatMap((score) => (score.kind === "score" ? [score.value] : []));
   if (earned.length < scores.length || earned.some((score) => score >= maximum)) {
     return checked(item);

@@ -470,6 +470,63 @@ export const sameSingle = (left: Single, right: Single): boolean =>
   sameOfBase(left.base, left, right);
 
 /**
+ * A number identical to another: by `===`, so NaN is identical to nothing, and by `Object.is`, so
+ * −0 is not 0.
+ *
+ * @param left - One number.
+ * @param right - The other.
+ * @returns Whether they are identical.
+ */
+const identicalNumber = (left: number, right: number): boolean =>
+  left === right && Object.is(left, right);
+
+/**
+ * Each base type's identity, finer than {@link sameness} where an operator can tell two scalars
+ * `qti-match` holds the same apart: a float's or a duration's −0 from its 0 (a division by it), a
+ * pair's order (a custom operator reads its first and second as written).
+ */
+const identity: Sameness = {
+  ...sameness,
+  duration: identicalNumber,
+  float: identicalNumber,
+  pair: (left, right) => left.first === right.first && left.second === right.second,
+};
+
+/**
+ * Whether a single of a base type and another single are identical.
+ *
+ * @param base - The first single's base type.
+ * @param left - The first single.
+ * @param right - The other.
+ * @returns Whether the other is of the same base type and holds an identical scalar.
+ */
+const identicalOfBase = <B extends BaseType>(
+  base: B,
+  left: SingleOf<B>,
+  right: Single,
+): boolean => {
+  if (!isOfBase(right, base)) {
+    return false;
+  }
+
+  const identical: Sameness[B] = identity[base];
+
+  return identical(left.value, right.value);
+};
+
+/**
+ * Whether two singles are identical, one value to every expression that reads them, as no
+ * operator can tell apart: of one base type, numbers by `===` and `Object.is` (NaN identical to
+ * nothing, −0 not 0), a pair in its order, every other scalar as {@link sameScalar} compares it.
+ *
+ * @param left - One single.
+ * @param right - The other.
+ * @returns Whether they are identical.
+ */
+export const identicalSingle = (left: Single, right: Single): boolean =>
+  identicalOfBase(left.base, left, right);
+
+/**
  * The members of a container as singles of its base type, in order.
  *
  * @param value - The container.
