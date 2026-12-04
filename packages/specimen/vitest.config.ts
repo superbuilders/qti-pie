@@ -24,7 +24,7 @@ export default defineConfig({
      * No hook here is bounded by the wall clock, as no test is (`testTimeout`).
      */
     hookTimeout: 0,
-    include: ["src/ui/*.test.ts", "src/alpha/*.test.ts"],
+    include: ["src/*.test.ts", "src/ui/*.test.ts", "src/alpha/*.test.ts"],
     reporters: [
       "default",
       ["@bjornpagen/testing/vitest/reporter", { examples: { kind: "allowed" } }],

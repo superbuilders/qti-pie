@@ -107,3 +107,9 @@ export type { XmlAttribute, XmlElement, XmlNode } from "#processing/xml.ts";
 export type { Admission } from "#processing/admission.ts";
 
 export type { Checked, Refusal, RefusalCode } from "#processing/operators/operator.ts";
+
+export type { Completion, Member, Need, Requirement } from "#processing/completion.ts";
+
+export { completions, itemCompletion, responseCompletion } from "#processing/completion.ts";
+
+export { requirementsOf } from "#processing/requirements.ts";

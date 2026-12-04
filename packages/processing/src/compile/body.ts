@@ -153,6 +153,11 @@ export type Interaction =
       readonly maxAssociations: bigint;
       readonly minAssociations: bigint;
       readonly sources: readonly (Associable & Choice)[];
+      /**
+       * Whether it is presented as a table (QTI's shared vocabulary class `qti-match-tabular`):
+       * each source a row the candidate answers in the targets' columns.
+       */
+      readonly tabular: boolean;
       readonly targets: readonly (Associable & Choice)[];
     })
   | (Common<"media"> & { readonly maxPlays: bigint; readonly minPlays: bigint })
@@ -711,6 +716,7 @@ const readMatch: Reader = ({ common, element, reading }) => {
     sources: sets
       .filter((set) => set !== last)
       .flatMap((set) => gatedAssociables(set, ["qti-simple-associable-choice"], reading)),
+    tabular: (written(element, "class") ?? "").split(" ").includes("qti-match-tabular"),
     targets:
       last === undefined ? [] : gatedAssociables(last, ["qti-simple-associable-choice"], reading),
   };
