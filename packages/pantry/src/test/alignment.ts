@@ -1207,6 +1207,11 @@ const readingEntries = {
     owner: "withdrawn: plate's test-delivery engine is deleted",
     status: "meta",
   },
+  "stated-reading-lifts-refusal": {
+    owner:
+      "plate's read-aloud: `saidOf` walks a document that says an alias once more with each alias the page sets apart between `STATED_OPEN` and `STATED_CLOSE` (`#plate/speech/said.ts`, `#plate/speech/read.ts`), and `read` reads the text without the marks first, lifting only a refusal at a run's own words, never beside a number, said as `read` says the alias alone (`statedSaidOf`); choices heard alike are judged on their writing without the marks; held by `#plate/speech/read.test.ts` and `#plate/speech/speech.test.ts`; pantry stores `data-ssml` as written",
+    status: "G",
+  },
   "string-map-key-case": {
     owner:
       "Q5.11's map keys (`src/qti/mapping.ts`): no key over a mapping's keys, so `York` and `york` and a key written twice are lawful entries in order, the first that matches giving the value, which plate's score reads; held by `src/import/program.oracle.db.test.ts`",

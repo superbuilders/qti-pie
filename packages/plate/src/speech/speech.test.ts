@@ -19,7 +19,7 @@
 import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it } from "@effect/vitest";
 import { regex } from "arkregex";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import { readSource } from "#plate/document/read.ts";
 import type { SourceDocument } from "#plate/document/source.ts";
 import { speechKey } from "#plate/speech/key.ts";
@@ -27,7 +27,7 @@ import type { SpeechKey } from "#plate/speech/key.ts";
 import vectors from "#plate/speech/key.vectors.json" with { type: "json" };
 import { manifestRefusals, qcOf } from "#plate/speech/qc.ts";
 import type { Refusal } from "#plate/speech/qc.ts";
-import { read } from "#plate/speech/read.ts";
+import { read, STATED_CLOSE, STATED_OPEN, unmarkedOf } from "#plate/speech/read.ts";
 import { isPlaceholder, saidOf as saidOfAny, verseJoined } from "#plate/speech/said.ts";
 import { poem as poemOf } from "#plate/test/counted.ts";
 import { blockGrowth, blockGrowthLimit } from "#plate/test/growth.ts";
@@ -163,6 +163,22 @@ const constructs: readonly Construct[] = [
     laws: ["stated"],
     markup: '<p>Find <span data-ssml=\'{"sub":{"alias":"12 plus"}}\'>12 +</span>.</p>',
     name: "a stated reading whose alias is not words",
+  },
+  {
+    laws: ["sayable"],
+    markup: "<p>The river runs on, however long a storm lasts.</p>",
+    name: "a letter alone the reading cannot tell from the article",
+  },
+  {
+    laws: [],
+    markup:
+      '<p>The river runs on, however long <span data-ssml=\'{"sub":{"alias":"a storm"}}\'>a storm</span> lasts.</p>',
+    name: "a stated reading of words the letter's rule refuses where they stand, said as its alias",
+  },
+  {
+    laws: ["sayable"],
+    markup: '<p>Segment <span data-ssml=\'{"sub":{"alias":"A"}}\'>A</span>-B is long.</p>',
+    name: "a stated reading the page refuses beyond its words, refused as the page is",
   },
   {
     laws: ["dialect"],
@@ -2726,5 +2742,250 @@ describe("voiced", () => {
 
       assertThat(verdict.ok ? [] : lawsOf(verdict.refusals), setOf<string>(["dialect"]));
     }),
+  );
+});
+
+/**
+ * A span of a stated reading ({@link STATED_OPEN}): its alias said in place of the text it shows.
+ *
+ * @param alias The alias, as the `data-ssml` JSON writes it.
+ * @param shown The text the span shows.
+ * @returns The span.
+ */
+const statedSpan = (alias: string, shown: string): string =>
+  `<span data-ssml='{"sub":{"alias":"${alias}"}}'>${shown}</span>`;
+
+describe("a stated reading", () => {
+  it.effect(
+    "says a stated reading's alias only where the page's own reading is refused at its words, as `read` says the alias alone, and keeps the page's reading wherever it speaks",
+    () =>
+      Effect.gen(function* stated() {
+        const bodies = [
+          `<p>The river runs on, however long ${statedSpan("a storm", "a storm")} lasts.</p>`,
+          `<p>We waited, however long ${statedSpan("a storm", "a storm")} lasted, and ${statedSpan("a storm", "a storm")} came.</p>`,
+          `<p>The river runs on, however long ${statedSpan("a", "a")} storm lasts.</p>`,
+          `<p>Solve ${statedSpan("x", "x")}-3 = 5.</p>`,
+          `<p>The ${statedSpan("y", "y")}-axis.</p>`,
+          `<p>Add 2 + ${statedSpan("x", "x")}.</p>`,
+          `<p>The ${statedSpan("U.S.", "US")} flag.</p>`,
+          `<p>Pick ${statedSpan("a", "a")}.</p>`,
+          `<p>1The kite rose.</p><p>2It fell.</p><p>3${statedSpan("Later", "Later")} we ran.</p>`,
+          `<p>Segment ${statedSpan("A", "A")}-B is long.</p>`,
+          `<p>The ${statedSpan("x", "x")}'s value.</p>`,
+        ];
+        const said = yield* Effect.forEach(bodies, (body) =>
+          Effect.map(sourceOf(itemOf(body, english, "")), (source) => saidOf(source).parts),
+        );
+
+        assert.deepStrictEqual(
+          said.map((parts) =>
+            parts.map((part) => {
+              const reading = read(part.spoken, part.document);
+
+              return reading.ok ? reading.script : `refused ${reading.character}`;
+            }),
+          ),
+          [
+            ["The river runs on, however long a storm lasts."],
+            ["We waited, however long a storm lasted, and a storm came."],
+            ["The river runs on, however long A storm lasts."],
+            ["Solve X minus three equals five."],
+            ["The y-axis."],
+            ["Add two plus X."],
+            ["The U.S. flag."],
+            ["Pick A."],
+            ["One. The kite rose.", "Two. It fell.", "Three. Later we ran."],
+            ["refused -"],
+            ["refused '"],
+          ],
+        );
+        for (const part of said.flat()) {
+          const written = read(unmarkedOf(part.spoken), part.document);
+          assert.strictEqual(unmarkedOf(part.text), part.text, part.text);
+          if (written.ok) {
+            assert.deepStrictEqual(read(part.spoken, part.document), written, part.spoken);
+          }
+        }
+      }),
+  );
+
+  it.effect(
+    "reads a stated reading the page writes against a word, a letter, a digit, an apostrophe, a hyphen, a dash or another stated reading, or sets beside a number, as the page reads it, and lifts one the page sets apart by a space, a bracket, a quotation mark or a stop",
+    () =>
+      Effect.gen(function* apart() {
+        const readingsOf = (body: string) =>
+          Effect.map(sourceOf(itemOf(`<p>${body}</p>`, english, "")), (source) =>
+            saidOf(source).parts.map((part) => {
+              const written = read(unmarkedOf(part.spoken), part.document);
+              assert.isFalse(written.ok, part.spoken);
+
+              return [read(part.spoken, part.document), written] as const;
+            }),
+          );
+        const storm = statedSpan("a storm", "a storm");
+        const kept = [
+          `However long ${storm}'s rain lasts.`,
+          `However long ${storm}s last.`,
+          `Count the ${statedSpan("a", "a")}s in the word.`,
+          `The ${storm}-1 end.`,
+          `The ${storm}-B end.`,
+          `The ${statedSpan("a", "a")}th end.`,
+          `Let x = ${statedSpan("one", "one")}2 now.`,
+          `However long ${statedSpan("a", "a")}${statedSpan("b", "b")} storm lasts.`,
+          `However long ${storm}—it lasts.`,
+          `4 ${statedSpan("A", "A")} end.`,
+          `Buy 5 ${statedSpan("A", "A")} batteries.`,
+          `Solve 2 ${statedSpan("a", "a")} = 6.`,
+          `However long ${storm} -1 lasts.`,
+        ];
+        const lifted = [
+          `However long ${storm} lasts.`,
+          `It lasts, however long ${storm}.`,
+          `However long ${storm}, it lasts.`,
+          `However long “${statedSpan("a", "a")}” storm lasts.`,
+          `It took 4 days, however long ${storm} lasts.`,
+        ];
+
+        const keptReadings = yield* Effect.forEach(kept, readingsOf);
+        assert.isTrue(
+          keptReadings.every((parts) => parts.length > 0),
+          "every kept document has a part",
+        );
+        assert.deepStrictEqual(
+          keptReadings.map((parts) => parts.map(([reading]) => reading)),
+          keptReadings.map((parts) => parts.map(([, written]) => written)),
+        );
+
+        assert.deepStrictEqual(
+          (yield* Effect.forEach(lifted, readingsOf)).map((parts) =>
+            parts.map(([reading]) =>
+              reading.ok ? reading.script : `refused ${reading.character}`,
+            ),
+          ),
+          [
+            ["However long a storm lasts."],
+            ["It lasts, however long a storm."],
+            ["However long a storm, it lasts."],
+            ["However long A storm lasts."],
+            ["It took four days, however long a storm lasts."],
+          ],
+        );
+      }),
+  );
+
+  it.effect(
+    "judges choices by the writing the page shows, so a choice that holds a stated reading and one the page writes alike are one writing, said, never heard alike",
+    () =>
+      Effect.gen(function* alike() {
+        const choices = (...written: readonly string[]): string =>
+          `<qti-choice-interaction response-identifier="RESPONSE" max-choices="1">${written
+            .map(
+              (text, at) =>
+                `<qti-simple-choice identifier="C${String(at)}">${text}</qti-simple-choice>`,
+            )
+            .join("")}</qti-choice-interaction>`;
+        const bodies = [
+          choices(statedSpan("Rome", "Rome"), "Rome"),
+          choices(`Go to ${statedSpan("Rome", "Rome")} now.`, "Go to Rome now."),
+          choices(`Its ${statedSpan("h d i", "h d i")} rose.`, "Its h d i rose."),
+          `<p>Pip saw <qti-inline-choice-interaction response-identifier="RESPONSE"><qti-inline-choice identifier="A">${statedSpan("a storm", "a storm")}</qti-inline-choice><qti-inline-choice identifier="B">a storm</qti-inline-choice></qti-inline-choice-interaction> pass.</p>`,
+        ];
+        const said = yield* Effect.forEach(bodies, (body) =>
+          Effect.map(sourceOf(itemOf(body, english, "")), (source) => {
+            const { findings, parts } = saidOf(source);
+
+            return [
+              findings.filter((finding) => finding.kind === "alike").length,
+              lawsOf(qcOf(source)),
+              parts.map((part) => {
+                const reading = read(part.spoken, part.document);
+
+                return reading.ok ? reading.script : `refused ${reading.character}`;
+              }),
+            ] as const;
+          }),
+        );
+
+        assert.deepStrictEqual(said, [
+          [0, [], ["Rome.", "Rome."]],
+          [0, [], ["Go to Rome now.", "Go to Rome now."]],
+          [0, [], ["Its H D I rose.", "Its H D I rose."]],
+          [0, [], ["Pip saw blank pass.", "A storm.", "A storm."]],
+        ]);
+      }),
+  );
+
+  it.effect(
+    "says an alias holding a stated reading's mark by a JSON escape as nothing, no words, refused by the Stated law",
+    () =>
+      Effect.gen(function* forged() {
+        const source = yield* sourceOf(
+          itemOf(
+            `<p>The kite flew, however long ${statedSpan("\\ufffea storm\\uffff", "a storm")} lasted, ${statedSpan("a storm\\uffff", "a storm")} passed and ${statedSpan("\\ufffe", "a storm")} ended.</p>`,
+            english,
+            "",
+          ),
+        );
+
+        assert.deepStrictEqual(
+          saidOf(source).parts.map((part) => part.spoken),
+          ["The kite flew, however long lasted, passed and ended."],
+        );
+        assertThat(lawsOf(qcOf(source)), setOf<string>(["stated"]));
+      }),
+  );
+
+  it.effect(
+    "has no document hold a stated reading's mark: XML 1.0 and 1.1 refuse each noncharacter written, referenced, in an attribute, in CDATA, through an entity and as an attribute's default, where the same shapes holding a letter read",
+    () =>
+      Effect.gen(function* noncharacters() {
+        const shapes = (raw: string, reference: string): readonly (readonly [string, string])[] => [
+          ["", `<p>A ${raw} b.</p>`],
+          ["", `<p>A ${reference} b.</p>`],
+          ["", `<p>A &#${String(raw.codePointAt(0) ?? 0)}; b.</p>`],
+          ["", `<p><img src="a.png" alt="A ${raw} b"/></p>`],
+          ["", `<p><img src="a.png" alt="A ${reference} b"/></p>`],
+          ["", `<p><![CDATA[A ${raw} b.]]></p>`],
+          [`<!DOCTYPE qti-assessment-item [<!ENTITY e "${reference}">]>`, "<p>A &e; b.</p>"],
+          [
+            `<!DOCTYPE qti-assessment-item [<!ENTITY e "${reference}">]>`,
+            '<p><img src="a.png" alt="A &e; b"/></p>',
+          ],
+          [
+            `<!DOCTYPE qti-assessment-item [<!ATTLIST img alt CDATA "A ${reference} b">]>`,
+            '<p><img src="a.png"/></p>',
+          ],
+          [
+            `<!DOCTYPE qti-assessment-item [<!ATTLIST img alt CDATA "A ${raw} b">]>`,
+            '<p><img src="a.png"/></p>',
+          ],
+        ];
+        const declarations = ["", '<?xml version="1.0"?>', '<?xml version="1.1"?>'] as const;
+        const documentsOf = (raw: string, reference: string): readonly string[] =>
+          declarations.flatMap((declaration) =>
+            shapes(raw, reference).map(
+              ([doctype, body]) => `${declaration}${doctype}${itemOf(body, english, "")}`,
+            ),
+          );
+        const marks = [
+          [STATED_OPEN, "&#xFFFE;"],
+          [STATED_CLOSE, "&#xFFFF;"],
+        ] as const;
+        const documents = marks.flatMap(([raw, reference]) => documentsOf(raw, reference));
+        const letters = documentsOf("b", "&#x62;");
+        const readOf = (xml: string) => Effect.result(readSource("item.xml", utf8.encode(xml)));
+        const marked = yield* Effect.forEach(documents, readOf);
+        const lettered = yield* Effect.forEach(letters, readOf);
+
+        assert.deepStrictEqual(
+          documents.filter((_, at) => marked[at] === undefined || Result.isSuccess(marked[at])),
+          [],
+        );
+        assert.deepStrictEqual(
+          letters.filter((_, at) => lettered[at] === undefined || Result.isFailure(lettered[at])),
+          [],
+        );
+        assert.strictEqual(documents.length, 60);
+      }),
   );
 });

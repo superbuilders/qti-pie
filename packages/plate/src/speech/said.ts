@@ -51,15 +51,16 @@
  * Entry or a gap a formula draws in its slot (`slotRun` in `#plate/content/math-slots.ts`, the
  * page's one rule) as nothing where it is written, the formula's `alttext` saying it where the
  * formula stands, an End Attempt as the `title` its button shows, and a `data-ssml` substitution's
- * alias in place of its span's text (section 5.2.1.8; the alias is said verbatim, see
- * `#plate/speech/qc.ts`). A choice inside a part's run (a Hottext) is said in the run and on its
- * own control. An Inline Choice's options are no words of the sentence a drop-down stands in: the
- * sentence says "blank", which names the drop-down's place, as a Text Entry's and a gap's are
- * said ("The river is the __ today." "The river is the blank today.", never "the blank, Seine,
- * Loire today"); its `data-prompt` is not spoken; and each option, which
- * the `select` lists once it is opened, is a part of its own, as any choice is. An End Attempt's
- * title is said in its run alone: it stands in its line among its words, so it is a word of the
- * sentence it stands in, said with it.
+ * alias in place of its span's text (section 5.2.1.8; the alias is words read as written, see
+ * `#plate/speech/qc.ts`), marked in the spoken text `read` is given, so that a refusal `read`
+ * makes at the alias's own words is lifted, and nothing else ({@link saidOf}). A choice inside a
+ * part's run (a Hottext) is said in the run and on its own control. An Inline Choice's options are
+ * no words of the sentence a drop-down stands in: the sentence says "blank", which names the
+ * drop-down's place, as a Text Entry's and a gap's are said ("The river is the __ today." "The
+ * river is the blank today.", never "the blank, Seine, Loire today"); its `data-prompt` is not
+ * spoken; and each option, which the `select` lists once it is opened, is a part of its own, as
+ * any choice is. An End Attempt's title is said in its run alone: it stands in its line among its
+ * words, so it is a word of the sentence it stands in, said with it.
  *
  * **Language.** Each part's language is its nearest `xml:lang`, the element's own or an
  * ancestor's (XML 1.0 section 2.12: "The intent declared with xml:lang is considered to apply to
@@ -88,12 +89,16 @@ import {
 import type { Seat } from "#plate/read-aloud/placement.ts";
 import {
   LETTER_KINDS,
+  STATED_CLOSE,
+  STATED_OPEN,
   SUPERSCRIPT_LETTERS,
   UNSEEN,
   documentOf,
   isLetterPowerPlace,
+  marksOf,
   namesUnit,
   read,
+  unmarkedOf,
 } from "#plate/speech/read.ts";
 import type { ReadDocument } from "#plate/speech/read.ts";
 import { writtenTag } from "#plate/ui/item/html.ts";
@@ -133,11 +138,16 @@ export interface SaidPart {
   readonly run: number;
   /**
    * The text `read` is given for the part: its text as shown, each paragraph number of its document
-   * written as a list's ("4Later we" "4. Later we", {@link paragraphsWritten}), a poem's line number
-   * it opens with taken off ({@link unnumbered}), a numbered poem's lines joined by line breaks
-   * ({@link verseJoined}), and a figure's blocks each a sentence of its own and each row of its
-   * table its cells' words joined by commas ({@link figureSpoken}); the one text every reader of
-   * the part's words reads, so the QC level and the voicing job hear alike.
+   * written as a list's ("4Later we" "4. Later we", {@link paragraphsWritten}), a poem's line
+   * number it opens with taken off ({@link unnumbered}), a numbered poem's lines joined by line
+   * breaks ({@link verseJoined}), and a figure's blocks each a sentence of its own and each row of
+   * its table its cells' words joined by commas ({@link figureSpoken}), and each stated reading the
+   * page sets apart ({@link statedApart}) its alias between `STATED_OPEN` and `STATED_CLOSE`
+   * (`#plate/speech/read.ts`), noncharacters no
+   * document's text holds, which `read` uses only where the text without them is refused at the
+   * alias's words ({@link saidOf}); the one text every reader of the part's words reads, so the QC
+   * level and the voicing job hear alike. A reader that shows or keeps the text, rather than read
+   * it, takes the marks off (`unmarkedOf`).
    */
   readonly spoken: string;
   readonly text: string;
@@ -566,6 +576,12 @@ interface Gathered {
    */
   readonly figures: Map<Omit<SaidPart, "document" | "spoken">, string>;
   /**
+   * Whether each alias said is written between `STATED_OPEN` and `STATED_CLOSE`, where the page
+   * sets its run apart ({@link statedApart}): the walk whose spoken texts `read` lifts its refusals
+   * at an alias's words in ({@link saidOf}, {@link statedTextOf}).
+   */
+  readonly marks: boolean;
+  /**
    * The Inline Choice Interactions whose options are gathered already, each once however many
    * runs' walks reach it ({@link gatherOptions}).
    */
@@ -583,6 +599,10 @@ interface Gathered {
     readonly path: string;
     readonly shown: string;
   }[];
+  /**
+   * The paths of the elements whose stated reading's alias is said ({@link aliasTextOf}).
+   */
+  readonly stated: Set<string>;
   readonly unsettled: Set<string>;
 }
 
@@ -1121,10 +1141,13 @@ const wordsOf = (text: string): string => {
  * Whether a stated reading's alias is already the words said: `read` gives it back unchanged but
  * for its case, its whitespace (a tab or a line break said as the space it stands for) and its
  * sentence's end, so a digit or a sign `read` would turn into words, a character it refuses, and a
- * no-break space make no alias. The alias is read as a document of its own (`documentOf` of it
- * alone), never in its part's document: it is words a voice says alone, so every document judges
- * it alike. The one test of an alias: the Stated law (`#plate/speech/qc.ts`) refuses exactly the
- * aliases this rejects, and the walk says exactly the ones it accepts, both calling it.
+ * no-break space make no alias, nor does a stated reading's mark (`STATED_OPEN`, `STATED_CLOSE`
+ * in `#plate/speech/read.ts`), which only the walk writes. The alias is read as a document of its
+ * own (`documentOf` of it alone), never in its part's document: it is words a voice says alone,
+ * so every document judges it alike, and where `read` refuses its part at its words it says it
+ * exactly so ({@link statedTextOf}). The one test of an alias: the Stated law
+ * (`#plate/speech/qc.ts`) refuses exactly the aliases this rejects, and the walk says exactly the
+ * ones it accepts, both calling it.
  *
  * @param alias The alias as written.
  * @returns Whether it is words.
@@ -1132,7 +1155,13 @@ const wordsOf = (text: string): string => {
 export const isWords = (alias: string): boolean => {
   const said = read(alias, documentOf([alias]));
 
-  return said.ok && sameReading(said.script, alias) && !alias.includes("\u00A0");
+  return (
+    said.ok &&
+    sameReading(said.script, alias) &&
+    !alias.includes("\u00A0") &&
+    !alias.includes(STATED_OPEN) &&
+    !alias.includes(STATED_CLOSE)
+  );
 };
 
 /**
@@ -1240,11 +1269,128 @@ const aliasTextOf = (element: SourceElement, ssml: string, reached: Reached): st
     return "";
   }
 
+  gathered.stated.add(path);
+  const text = statedTextOf(alias, gathered.marks);
   if (saidInRun.has(qtiName(element) ?? "")) {
-    addWhole(gathered, element, { lang, path }, alias);
+    addWhole(gathered, element, { lang, path }, text);
   }
 
-  return said(` ${alias} `);
+  return said(text);
+};
+
+/**
+ * The text a said alias stands as in its part: the alias as written, a space each side; or, in the
+ * walk that marks stated readings ({@link saidOf}), the alias between `STATED_OPEN` and
+ * `STATED_CLOSE` (noncharacters no document's text holds, `#plate/speech/read.ts`) and nothing
+ * beside them, so that the characters the page writes against the element stand against its
+ * marks until the part is whole, where its run is set apart as the walk says it or unmarked
+ * ({@link statedApart}). Either way the text unmarked is the alias as written, a space each side.
+ *
+ * @param alias The alias, words ({@link isWords}).
+ * @param marks Whether the walk marks stated readings.
+ * @returns Its text.
+ */
+const statedTextOf = (alias: string, marks: boolean): string =>
+  marks ? `${STATED_OPEN}${alias}${STATED_CLOSE}` : ` ${alias} `;
+
+/**
+ * A stated reading's run in a part's text as the marked walk gathers it ({@link statedTextOf}):
+ * its alias between its marks.
+ */
+const statedRun = regex("\uFFFE(?<alias>[^\uFFFE\uFFFF]*)\uFFFF", "gu");
+
+/**
+ * A character that sets a stated reading's run apart from what stands beside it
+ * ({@link statedApart}): XML's white space (production S), a no-break space, and a figure's marks
+ * of a cell's end and a block's edge ({@link cellEnd}, {@link blockEdge}), which the walk writes
+ * where the page sets a block apart.
+ */
+const apartSpace = regex("[ \\t\\n\\r\\u000B\\u000C\\u00A0]", "u");
+
+/**
+ * A mark that may open a stated reading's run on the page and leave it apart from the words before
+ * it: an opening bracket or quotation mark, an inverted question or exclamation mark.
+ */
+const apartOpening = regex('[(\\[{“‘«"¿¡]', "u");
+
+/**
+ * A mark that may close a stated reading's run on the page and leave it apart from the words after
+ * it: a closing bracket or quotation mark, a full stop, a comma, a semicolon, a colon, a question
+ * or exclamation mark, an ellipsis; never an apostrophe, which may join a word to it ("'s"), nor
+ * a hyphen or a dash, which may join a number or a word to it ("-1", "-like").
+ */
+const apartClosing = regex('[)\\]}”»".,;:!?…]', "u");
+
+/**
+ * Tell whether a stated reading's run stands apart from the words before it on the page
+ * ({@link statedApart}): past any opening marks, the text's start or a space.
+ *
+ * @param text The part's text as gathered.
+ * @param at Where its opening mark stands.
+ * @returns Whether it does.
+ */
+const isApartBefore = (text: string, at: number): boolean => {
+  let place = at - 1;
+  while (place >= 0 && apartOpening.test(text.charAt(place))) {
+    place -= 1;
+  }
+
+  return place < 0 || apartSpace.test(text.charAt(place));
+};
+
+/**
+ * Tell whether a stated reading's run stands apart from the words after it on the page
+ * ({@link statedApart}): past any closing marks and stops, the text's end or a space.
+ *
+ * @param text The part's text as gathered.
+ * @param end Where its closing mark ends.
+ * @returns Whether it does.
+ */
+const isApartAfter = (text: string, end: number): boolean => {
+  let place = end;
+  while (place < text.length && apartClosing.test(text.charAt(place))) {
+    place += 1;
+  }
+
+  return place >= text.length || apartSpace.test(text.charAt(place));
+};
+
+/**
+ * Give a part's whole text, gathered by the walk that marks stated readings, with each run as the
+ * walk says it: where the page sets it apart from the words beside it ({@link isApartBefore},
+ * {@link isApartAfter}: a space, the text's edge, a block's or a cell's, or a bracket, a quotation
+ * mark or a stop and then one), its alias between its marks, any whitespace around it left
+ * outside; where the page writes a word, a letter, a digit, an apostrophe, a hyphen or another
+ * run against it ("a storm's", "as", "-1", "2", "ab"), the alias unmarked, so that `read` reads it
+ * as the page's words around it make it, as the unmarked walk's text is read, and lifts no refusal
+ * there: a run read alone beside a word it is written against would be said as two words the
+ * page writes as one. Each run is set off by a space each side, as the unmarked walk sets off its
+ * alias ({@link statedTextOf}), so the text unmarked is the unmarked walk's.
+ *
+ * @param text The part's text as gathered.
+ * @returns The text, its runs set apart or unmarked.
+ */
+const statedApart = (text: string): string => {
+  if (!text.includes(STATED_OPEN)) {
+    return text;
+  }
+
+  let said = "";
+  let from = 0;
+  for (const run of text.matchAll(statedRun)) {
+    const end = run.index + run[0].length;
+    const alias = run.groups?.["alias"] ?? "";
+    const lead = alias.slice(0, alias.length - alias.trimStart().length);
+    const trail = alias.slice(alias.trimEnd().length);
+    said += text.slice(from, run.index);
+    said +=
+      isApartBefore(text, run.index) && isApartAfter(text, end)
+        ? ` ${lead}${STATED_OPEN}${alias.trim()}${STATED_CLOSE}${trail} `
+        : ` ${alias} `;
+    from = end;
+  }
+
+  return said + text.slice(from);
 };
 
 /**
@@ -1795,7 +1941,7 @@ const addPart = (
   lead: Option.Option<string>,
 ): void => {
   const text = collapsed(
-    feedbackChecked(scriptsResolved(part.text, gathered), part.path, false, gathered),
+    feedbackChecked(scriptsResolved(statedApart(part.text), gathered), part.path, false, gathered),
   );
   if (text !== "" && !UNSEEN.test(text) && !isRule(text, part.path)) {
     gathered.parts.push({
@@ -1838,7 +1984,7 @@ const gatherWhole = (
     .join("");
   const own = collapsed(
     feedbackChecked(
-      scriptsResolved(text, gathered),
+      scriptsResolved(statedApart(text), gathered),
       path,
       wholeParts.has(qtiName(element) ?? ""),
       gathered,
@@ -1936,22 +2082,24 @@ const gatherFigure = (
   const at = gathered.parts.length;
   const marked = feedbackChecked(
     scriptsResolved(
-      element.children
-        .map((child) =>
-          joinedIn(
-            child,
-            runTextOf(
+      statedApart(
+        element.children
+          .map((child) =>
+            joinedIn(
               child,
-              child.kind === "element" ? `${path}/${steps.get(child) ?? ""}` : path,
-              lang,
-              gathered,
-              false,
+              runTextOf(
+                child,
+                child.kind === "element" ? `${path}/${steps.get(child) ?? ""}` : path,
+                lang,
+                gathered,
+                false,
+                true,
+              ),
               true,
             ),
-            true,
-          ),
-        )
-        .join(""),
+          )
+          .join(""),
+      ),
       gathered,
     ),
     path,
@@ -3336,9 +3484,11 @@ const lineNumbersOf = (
  * closing mark after it or not, and white space or not. It is wider than the end an inline
  * feedback's check tells ({@link sentenceEnded}), which stays as strict as it was: a line that ends
  * in an ellipsis, a closing mark after its stop or white space ("…", ".”", ". ") ends its sentence
- * all the same, and the line after it runs on from none.
+ * all the same, and the line after it runs on from none. The mark a stated reading's run closes
+ * with (`STATED_CLOSE`, `#plate/speech/read.ts`) is a closing mark too, so a stated reading's
+ * alias that ends its sentence ends it marked as it does as written ({@link saidOf}).
  */
-const sentenceEnd = regex("[.!?…][\"”’')\\]]*\\s*$", "u");
+const sentenceEnd = regex("[.!?…][\"”’')\\]\uFFFF]*\\s*$", "u");
 
 /**
  * Tell whether a part may be a line that runs on from the line before: a part of running text
@@ -3917,9 +4067,9 @@ const listedLine = regex("^\\s*(?:[0-9]|[•▪◦·*\\-–—]\\s|[A-Za-z][.)]\
 
 /**
  * A line's end at a mark ("," ";" ":" and a sentence's ends), a closing quotation mark or bracket
- * after it or not.
+ * after it or not, or the mark a stated reading's run closes with ({@link sentenceEnd}).
  */
-const markedEnd = regex("[,;:.!?…][\"”’')\\]]*\\s*$", "u");
+const markedEnd = regex("[,;:.!?…][\"”’')\\]\uFFFF]*\\s*$", "u");
 
 /**
  * The small words a title writes in small letters between its capitalized ones, a closed class:
@@ -4306,9 +4456,11 @@ const unspokenOf = (element: SourceElement): string =>
  * spoken texts heard alike ({@link heardOf}) and what they show beyond their words the same ({@link
  * unspokenOf}), the words in small letters, their letters and digits alone, and what they show
  * exactly; a choice `read` refuses
- * compares with none. Any two so alike refuse the interaction whole, every choice of it, as
- * READ-ALOUD rules: a voice that cannot tell two choices apart cannot say the set, and content
- * silences the set whole.
+ * compares with none. A choice is written as its spoken texts without a stated reading's marks
+ * (`unmarkedOf`), which only tell `read` where it may lift a refusal, so a choice that holds a
+ * stated reading and one the page writes alike are one writing. Any two so alike refuse the
+ * interaction whole, every choice of it, as READ-ALOUD rules: a voice that cannot tell two choices
+ * apart cannot say the set, and content silences the set whole.
  *
  * @param choices The choices.
  * @param document The facts of the document their texts are read in, the document of the
@@ -4321,7 +4473,7 @@ const isHeardAlike = (choices: readonly Compared[], document: ReadDocument): boo
     const heard = spoken.map((text) => heardOf(text, document));
     if (heard.every((each) => each !== undefined)) {
       const sound = `${heard.join("\n")}\u0000${source}`;
-      writings.set(sound, (writings.get(sound) ?? new Set()).add(spoken.join("\n")));
+      writings.set(sound, (writings.get(sound) ?? new Set()).add(unmarkedOf(spoken.join("\n"))));
     }
   }
 
@@ -4479,27 +4631,112 @@ const ratiosWritten = (ratios: boolean, text: string): string => {
  * item's, a stimulus's and a test's alike: the parts of its body, its modal feedback, its stimulus
  * body, and its own and its parts' rubric blocks for the candidate. Each part's spoken text writes
  * a paragraph's number a part of running text opens with, or a sentence of it opens with, as a
- * list's where the document numbers a neighbouring paragraph too ({@link paragraphsWritten}),
- * drops a poem's line number a line opens with ({@link unnumbered}), and writes a pair written as a
+ * list's where the document numbers a neighbouring paragraph too ({@link paragraphsWritten}), drops
+ * a poem's line number a line opens with ({@link unnumbered}), and writes a pair written as a
  * clock's as a ratio's where its place makes it one ({@link ratiosWritten}); a numbered poem's
- * sentence is one part, its lines joined by line breaks ({@link verseJoined}); an interaction
- * whose choices a voice would say alike is a finding ({@link alikeChoices}); and every part
- * carries the facts of the document its text is read in, worked out once from all the spoken
- * texts (`documentOf`).
+ * sentence is one part, its lines joined by line breaks ({@link verseJoined}); an interaction whose
+ * choices a voice would say alike is a finding ({@link alikeChoices}); and every part carries the
+ * facts of the document its text is read in, worked out once from all the spoken texts
+ * (`documentOf`). A stated reading lifts only the page's own refusal at its words (SSML 1.1 section
+ * 3.1.11, implementation guide 5.2.1.8): where the document says an alias, the walk is made twice,
+ * once with no mark and once marked ({@link statedTextOf}), the marked walk marking only a run the
+ * page sets apart from the words beside it ({@link statedApart}), and a part's spoken text is the
+ * marked one where that is the same text with its marks, every mark its shown text holds kept
+ * ({@link isKept}). `read`, given it, reads the text without the marks first and keeps that reading
+ * wherever it says the part: an alias where the page already speaks is not applied, and the page's
+ * reading stands. Only where the page's reading is refused at the alias's own words is the alias
+ * said there, as `read` says it alone. Any other part keeps the unmarked walk's spoken text, read
+ * as the page shows it. The findings of the markup and the facts of the document are the unmarked
+ * walk's, which sees the text as the page shows it; which choices are heard alike is judged on the
+ * parts said, each choice's writing without its marks ({@link isHeardAlike}).
  *
  * @param document The document's source.
  * @returns Its said parts and findings.
  */
 export const saidOf = (document: SourceDocument): Said => {
+  const bare = walkOf(document, false);
+  const parts = bare.stated ? keptOf(bare.parts, walkOf(document, true).parts) : bare.parts;
+
+  return {
+    findings: [
+      ...bare.findings,
+      ...alikeChoices(document.root, parts).map((path) => ({ kind: "alike" as const, path })),
+    ],
+    parts,
+  };
+};
+
+/**
+ * One walk of a document ({@link saidOf}): its parts, the findings of its markup, and whether it
+ * says a stated reading's alias.
+ */
+interface Walked {
+  readonly findings: readonly Finding[];
+  readonly parts: readonly SaidPart[];
+  readonly stated: boolean;
+}
+
+/**
+ * Tell whether a part of the marked walk keeps its unmarked walk's part ({@link keptOf}): the same
+ * part, path, run, end, host, identifier and language alike, its text and spoken text the same
+ * once its stated readings' marks are taken off (`unmarkedOf`), and every mark its text holds held
+ * by its spoken text too.
+ *
+ * @param part The unmarked walk's part.
+ * @param other The marked walk's part in its place.
+ * @returns Whether it keeps it.
+ */
+const isKept = (part: SaidPart, other: SaidPart | undefined): other is SaidPart =>
+  other !== undefined &&
+  other.path === part.path &&
+  other.run === part.run &&
+  other.end === part.end &&
+  other.host === part.host &&
+  other.identifier === part.identifier &&
+  other.lang === part.lang &&
+  unmarkedOf(other.text) === part.text &&
+  unmarkedOf(other.spoken) === part.spoken &&
+  marksOf(other.text) === marksOf(other.spoken);
+
+/**
+ * Give a document's parts as said ({@link saidOf}): each part the unmarked walk's, its spoken text
+ * the marked walk's where that keeps it ({@link isKept}), so `read` may lift its refusal at a
+ * stated reading's words there; where the walks give as many parts, else every part the unmarked
+ * walk's. Every part keeps the facts of the document the unmarked walk's spoken texts make
+ * (`documentOf`).
+ *
+ * @param bare The unmarked walk's parts.
+ * @param marked The marked walk's parts.
+ * @returns The parts.
+ */
+const keptOf = (bare: readonly SaidPart[], marked: readonly SaidPart[]): readonly SaidPart[] =>
+  bare.length === marked.length
+    ? bare.map((part, at) => {
+        const other = marked[at];
+
+        return isKept(part, other) ? { ...part, spoken: other.spoken } : part;
+      })
+    : bare;
+
+/**
+ * Walk a document once ({@link saidOf}), its aliases marked or not.
+ *
+ * @param document The document's source.
+ * @param marks Whether each alias said is marked ({@link statedTextOf}).
+ * @returns Its said parts, the findings of its markup, and whether it says an alias.
+ */
+const walkOf = (document: SourceDocument, marks: boolean): Walked => {
   const { root } = document;
   const gathered: Gathered = {
     drawn: new Set(),
     figures: new Map(),
     findings: [],
+    marks,
     optioned: new Set(),
     parts: [],
     root,
     scripts: [],
+    stated: new Set(),
     unsettled: new Set(),
   };
   if (!silences(root)) {
@@ -4530,11 +4767,5 @@ export const saidOf = (document: SourceDocument): Said => {
   const facts = documentOf(joined.map((part) => part.spoken));
   const parts = joined.map((part) => ({ ...part, document: facts }));
 
-  return {
-    findings: [
-      ...gathered.findings,
-      ...alikeChoices(root, parts).map((path) => ({ kind: "alike" as const, path })),
-    ],
-    parts,
-  };
+  return { findings: gathered.findings, parts, stated: gathered.stated.size > 0 };
 };

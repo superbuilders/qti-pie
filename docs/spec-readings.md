@@ -6886,3 +6886,44 @@ C2: the oracle's own reader.)
      after the instant first, or sends the end at run-out as the delivery's event. This binds the ledger and every
      delivery over it. This is not a case of documents in conflict. (Stated 2026-12-01 by lane ISEE-PARTS, car 4, under
      ISEE-BUILD's ruling D4 = A.)
+
+298. [`stated-reading-lifts-refusal`] **A stated reading lifts only the reading's own refusal at its words: the text of
+     an element whose `data-ssml` is a substitution (`{"sub":{"alias":"…"}}`) is said as its alias, its words read
+     beside their neighbours as any words are; only where the reading refuses the part at the alias's own words are
+     they said as the reading says the alias alone, and wherever the reading says the part, that reading stands.**
+     SSML 1.1 says of `sub`: "The REQUIRED alias attribute specifies the string to be spoken instead of the enclosed
+     string", and the element "can only contain text" (section 3.1.11, https://www.w3.org/TR/speech-synthesis11/).
+     1EdTech's binding of `data-ssml` says the same of its Sub class: "sub is employed to indicate that the text in the
+     alias attribute value replaces the contained text for pronunciation". QTI's implementation guide gives `data-ssml`
+     as pronunciation guidance (section 5.2.1.8, "Pronunciation Guidance for Spoken Candidates"). The alias is spoken
+     instead of the text, so where the reading refuses a part only because it cannot tell what the alias's words are
+     where they stand (an article it cannot tell from the letter: "The river runs on, however long a storm lasts."),
+     the alias settles it. `saidOf` (`src/speech/said.ts`) walks a document that says an alias twice, once as written
+     and once with each alias said between two marks no document's text can hold (`STATED_OPEN` U+FFFE and
+     `STATED_CLOSE` U+FFFF, `src/speech/read.ts`: Unicode noncharacters, outside the `Char` of XML 1.0 and of XML 1.1,
+     which crust's reader refuses written, referenced, in an attribute, in CDATA, through an entity and as an
+     attribute's default), and gives a part the marked spoken text only where it is the unmarked one with its marks.
+     The marked walk marks a run only where the page sets it apart from the words beside it (`statedApart`): a space or
+     the text's edge on each side, past an opening bracket or quotation mark before it and a closing one or a stop after
+     it; an alias the page writes against a word, a letter, a digit, an apostrophe, a hyphen, a dash or another alias
+     ("a storm's", "as", "-1", "one2") is left unmarked and read as the page reads it. `read` reads a marked text
+     without its marks first, and that reading stands wherever it says the text; a text whose marks open no run is
+     never read again. Only where it is refused does `read` read the text again: each run's pieces spared the refusals
+     that judge a piece where it stands and said as `read` says the alias alone (`statedSaidOf`), every other piece
+     judged as before beside the same neighbours, and no run cut beside a piece that reads as a number (a number in any
+     form or a blank, or a sign or a hyphen written against one: "4 A end.", "Buy 5 A batteries.", "A -1"), where the
+     doubt is the number's, which the alias does not state; that reading stands where it is said and holds the law of
+     marks, and the refusal stands where it is not. Which choices are heard alike is judged on their writing without
+     the marks, so a choice that holds a stated reading and one the page writes alike are one writing. So a stated
+     reading turns a refusal into a script and never changes a script: with the alias "a storm" the river's sentence
+     is said with the article and its noun; "Pick a." with the alias "a" is said "Pick A.", as written; a refusal at
+     other words ("4 Later we ran."), a piece cut across the alias's edge ("Segment A-B is long."), a run across a
+     line, and an alias in a poem's joined lines stay as the reading has them. The limit, plainly: where the reading
+     already says the part, the alias's words are read as their neighbours make them, not as alone, so an alias
+     settles only what the reading refuses; and an alias the page writes against its neighbours, or sets beside a
+     number, settles nothing. An alias is still only words read as written (the
+     Stated law, `isWords`): an alias `read` alone would not give back as written, a unit's abbreviation alone ("cm",
+     which alone is said "centimeters"), a number, a sign or a stated reading's mark is refused. The QC level and the
+     voicing job read the one spoken text, so both hear it alike. This binds plate's read-aloud. This is not a case of
+     documents in conflict. (Stated 2026-12-05 by lane GEO-FORMS, car 2, under the coordinator's rulings on F3-Q15 and
+     on its first review.)

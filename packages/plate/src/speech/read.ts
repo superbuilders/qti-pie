@@ -181,6 +181,16 @@
  * - **Lines**: a line break before a word stays the script's line break ("Hum a\nlong\ntune." "Hum
  *   a\nlong\ntune."), a verse line's end, which a voice pauses at and never ends its sentence at:
  *   no stop and no capital is set there ({@link breakBefore}).
+ * - **Stated readings**: a stated reading's alias, which `#plate/speech/said.ts` writes between
+ *   {@link STATED_OPEN} and {@link STATED_CLOSE} (Unicode noncharacters, which no document's text
+ *   holds) where the page sets it apart from the words beside it, lifts only the text's own refusal
+ *   at its words. The text is read without the marks first, and where that reading says it, it
+ *   stands: an alias where the text already speaks is not applied. Where the rules refuse it, it is
+ *   read again, the pieces of the alias's words spared their own refusals and said as `read` says
+ *   the alias alone, every other piece read as before beside the same neighbours ("however long a
+ *   storm lasts" with "a storm" stated says the article "a" where the letter's rule refuses it),
+ *   but for a run cut beside a number ("4 A end."), which is not read again; a text that is still
+ *   refused, or whose marks open no run, is refused as before ({@link statedReadingOf}).
  *
  * Anything else, a character no rule says or a shape the rules read two ways, is refused rather
  * than guessed: a script never holds a sign a voice would read its own way. Every table is a `Map`
@@ -416,9 +426,19 @@ type ByKind<C, R> = { readonly [K in Kind]: (piece: PieceOf<K>, context: C) => R
 type Shown = { readonly [K in Kind]: (piece: PieceOf<K>) => string };
 
 /**
- * A text's pieces, each told what it is where it stands, or the text's refusal.
+ * A text's pieces, each told what it is where it stands, or the text's refusal. A text read again
+ * for its stated readings ({@link liftedPiecesOf}) gives, beside its pieces, the words said for
+ * each piece of a stated reading's words: the alias's words for the first, none for the rest.
  */
-type Told = Readonly<{ ok: true; pieces: readonly Piece[] }> | Refused;
+type Told =
+  | Readonly<{ ok: true; pieces: readonly Piece[]; stated?: ReadonlyMap<Piece, readonly string[]> }>
+  | Refused;
+
+/**
+ * The pieces a text read as written spares the refusals that judge a piece where it stands: none.
+ * Only a text read again for its stated readings spares their words ({@link liftedPiecesOf}).
+ */
+const UNLIFTED: ReadonlySet<Piece> = new Set();
 
 /**
  * A group {@link PIECE} names.
@@ -652,6 +672,54 @@ const FULL_WIDTH = regex("[\uFF01-\uFF5E]", "gu");
  * @formatConstant
  */
 const FULL_WIDTH_OFFSET = 0xfe_e0;
+
+/**
+ * The mark a stated reading's alias opens with in a part's spoken text, U+FFFE: a noncharacter, a
+ * code point "permanently reserved for internal use" (The Unicode Standard, definition D14), which
+ * XML's Char excludes (XML 1.0 and XML 1.1, section 2.2), so no document's text holds it, written
+ * as itself, by a character reference or through an entity. `#plate/speech/said.ts` writes each
+ * alias it says between this mark and {@link STATED_CLOSE}, and {@link read} lifts the text's own
+ * refusal at the alias's words, and only that ({@link statedReadingOf}).
+ */
+export const STATED_OPEN = "\uFFFE";
+
+/**
+ * The mark a stated reading's alias closes with ({@link STATED_OPEN}), U+FFFF, a noncharacter too.
+ */
+export const STATED_CLOSE = "\uFFFF";
+
+/**
+ * Either mark of a stated reading's run ({@link STATED_OPEN}, {@link STATED_CLOSE}), each one.
+ */
+const STATED_MARKS = regex("[\uFFFE\uFFFF]", "gu");
+
+/**
+ * Either mark of a stated reading's run, the first a text holds.
+ */
+const STATED_MARK = regex("[\uFFFE\uFFFF]", "u");
+
+/**
+ * Give a text without the marks of its stated readings' runs ({@link STATED_OPEN}): the text as
+ * the candidate sees it, which every rule reads first and a refusal names.
+ *
+ * @param text The text.
+ * @returns The text without the marks.
+ */
+export const unmarkedOf = (text: string): string => text.replaceAll(STATED_MARKS, "");
+
+/**
+ * Any character but a mark of a stated reading's run ({@link STATED_OPEN}), each one.
+ */
+const UNSTATED = regex("[^\uFFFE\uFFFF]", "gu");
+
+/**
+ * Give the marks of a text's stated readings' runs, in order, and nothing else of it
+ * ({@link STATED_OPEN}, {@link STATED_CLOSE}).
+ *
+ * @param text The text.
+ * @returns Its marks.
+ */
+export const marksOf = (text: string): string => text.replaceAll(UNSTATED, "");
 
 /**
  * A unit's abbreviation written alone, squared or cubed or not ("cm", "ft²", "cm³"), or a rate of
@@ -1618,6 +1686,22 @@ const ENDS_SENTENCE: ReadonlySet<Kind> = new Set([
   "decimal",
   "fraction",
   "blank",
+]);
+
+/**
+ * The pieces that read as a number, a blank among them: those whose words end a sentence before a
+ * capitalized word ({@link ENDS_SENTENCE}), a ratio, a repeating decimal, a decade and a telephone
+ * number. A stated reading's run cut beside one is not read again for its alias
+ * ({@link liftedPiecesOf}): what a number and the words beside it make is the text's to say (a
+ * sentence's end before a capital, "4 A"; a count, "5 A"), and where it refuses, the refusal
+ * stands.
+ */
+const NUMBERED: ReadonlySet<Kind> = new Set([
+  ...ENDS_SENTENCE,
+  "ratio",
+  "repeating",
+  "decade",
+  "phone",
 ]);
 
 /**
@@ -4731,7 +4815,7 @@ const numberedOf = (cuts: readonly (readonly Piece[])[]): ReadonlySet<string> =>
  * @returns Its facts.
  */
 export const documentOf = (texts: readonly string[]): ReadDocument => {
-  const cuts = texts.map((text) => cutOf(plainOf(text)));
+  const cuts = texts.map((text) => cutOf(plainOf(text), []));
   const pieces = cuts.filter((cut): cut is Piece[] => Array.isArray(cut));
 
   return { numbered: numberedOf(pieces) };
@@ -9083,16 +9167,27 @@ const isHyphenMinus = (pieces: readonly Piece[], at: number): boolean => {
  * sentence before a capitalized word ({@link isUnplacedNumber}) or written against a word's letters
  * ({@link isNumberedWord}), which may be a paragraph's number or a count; a sign of an operation
  * with nothing to operate on ({@link isDangling}, {@link isUnopened}); a piece that may be a unit or
- * another word ({@link isUnsure}); "and/or" beside a sign ({@link isAndOrBesideSign}).
+ * another word ({@link isUnsure}); "and/or" beside a sign ({@link isAndOrBesideSign}). A text read
+ * again for its stated readings ({@link liftedPiecesOf}) spares the pieces of their words each
+ * reading that judges a piece where it stands; its neighbours are judged beside it as before.
  *
  * @param shown The text.
  * @param pieces Its pieces.
+ * @param lifted The pieces of its stated readings' words, spared: none ({@link UNLIFTED}) unless
+ *   it is read again for them.
  * @returns The refusal, or none.
  */
-const ambiguityOf = (shown: string, pieces: readonly Piece[]): Refused | undefined => {
+const ambiguityOf = (
+  shown: string,
+  pieces: readonly Piece[],
+  lifted: ReadonlySet<Piece>,
+): Refused | undefined => {
   const named = namedOf(pieces, false);
   const twice = twiceOf(pieces);
-  const places = placesOf(pieces);
+  const places =
+    lifted.size === 0
+      ? placesOf(pieces)
+      : placesOf(pieces).filter((at) => !isLifted(lifted, pieces[at]));
   const dashed = places.find(
     (at) =>
       isDashBetweenNames(pieces, at) ||
@@ -9616,10 +9711,15 @@ const FORMULA_READER: Reader = {
  * or refuse it at the first character no piece holds or a formula's notation no grammar reads
  * ({@link unreadFormulaAt}). The text is plain ({@link plainOf}).
  *
+ * Each piece's span is put on the list given, in the pieces' order: where its formula, or the word
+ * or sign its piece was cut from, starts and ends in the text, which a text read again for its
+ * stated readings is told by ({@link liftedPiecesOf}).
+ *
  * @param text The text, plain.
+ * @param spans The list each piece's span is put on.
  * @returns Its pieces, or its refusal.
  */
-const cutOf = (text: string): Piece[] | Refused => {
+const cutOf = (text: string, spans: (readonly [at: number, end: number])[]): Piece[] | Refused => {
   const cut: Piece[] = [];
   const found = formulasOf(text, FORMULA_READER);
   PIECE.lastIndex = 0;
@@ -9628,6 +9728,7 @@ const cutOf = (text: string): Piece[] | Refused => {
     const formula = found.formulas.get(at);
     if (formula !== undefined) {
       cut.push({ formula, kind: "formula" });
+      spans.push([at, formula.end]);
       PIECE.lastIndex = formula.end;
       continue;
     }
@@ -9646,6 +9747,7 @@ const cutOf = (text: string): Piece[] | Refused => {
     if (piece !== undefined) {
       for (const each of unitSplit(piece)) {
         cut.push(each);
+        spans.push([at, PIECE.lastIndex]);
       }
     }
   }
@@ -9674,11 +9776,30 @@ const cutOf = (text: string): Piece[] | Refused => {
  * @returns Its pieces, or its refusal.
  */
 const piecesOf = (text: string, document: ReadDocument): Told => {
-  const cut = cutOf(text);
-  if (!Array.isArray(cut)) {
-    return cut;
-  }
+  const cut = cutOf(text, []);
 
+  return Array.isArray(cut) ? toldOf(text, cut, document, UNLIFTED) : cut;
+};
+
+/**
+ * Tell a text's pieces, cut ({@link cutOf}), what each is where it stands, or refuse it
+ * ({@link piecesOf}). A text read again for its stated readings ({@link liftedPiecesOf}) spares
+ * the pieces of their words each refusal that judges a piece where it stands ({@link REFUSALS},
+ * {@link ambiguityOf}); every other piece is judged as before, beside the same neighbours.
+ *
+ * @param text The text, plain.
+ * @param cut Its pieces as cut.
+ * @param document The facts of the document it is read in ({@link documentOf}).
+ * @param lifted The pieces of its stated readings' words, spared: none ({@link UNLIFTED}) unless
+ *   it is read again for them.
+ * @returns Its pieces, or its refusal.
+ */
+const toldOf = (
+  text: string,
+  cut: readonly Piece[],
+  document: ReadDocument,
+  lifted: ReadonlySet<Piece>,
+): Told => {
   const { pieces, unsettled } = settledOf(axisJoinedOf(cut));
   if (unsettled !== undefined) {
     return refused(text, unsettled);
@@ -9695,22 +9816,24 @@ const piecesOf = (text: string, document: ReadDocument): Told => {
       piece.kind === "word" && isLoneLetter(piece) && !piece.afterDigit ? [piece.text] : [],
     ),
   );
-  const first = kept.find((piece, at) =>
-    byKind(REFUSALS, piece.kind, piece, {
-      after: kept[at + 1],
-      afterAfter: kept[at + 2],
-      alone,
-      at,
-      before: kept[at - 1],
-      beforeBefore: kept[at - 2],
-      letterPower: letterPowers.has(at),
-      named,
-      numbered: document.numbered,
-      pieces: kept,
-      powered: powered.has(at),
-      quoted: isQuotedClose(kept, at),
-      words,
-    }),
+  const first = kept.find(
+    (piece, at) =>
+      !isLifted(lifted, piece) &&
+      byKind(REFUSALS, piece.kind, piece, {
+        after: kept[at + 1],
+        afterAfter: kept[at + 2],
+        alone,
+        at,
+        before: kept[at - 1],
+        beforeBefore: kept[at - 2],
+        letterPower: letterPowers.has(at),
+        named,
+        numbered: document.numbered,
+        pieces: kept,
+        powered: powered.has(at),
+        quoted: isQuotedClose(kept, at),
+        words,
+      }),
   );
   if (first !== undefined) {
     return refused(text, refusedTextOf(first));
@@ -9733,10 +9856,223 @@ const piecesOf = (text: string, document: ReadDocument): Told => {
     return refused(text, unread);
   }
 
-  const told = ambiguityOf(text, grouped.pieces) ?? scopedOf(text, grouped.pieces);
+  const told = ambiguityOf(text, grouped.pieces, lifted) ?? scopedOf(text, grouped.pieces);
   const mixed = told.ok ? mixedYearOf(grouped.pieces) : undefined;
 
   return mixed === undefined ? told : refused(text, mixed);
+};
+
+/**
+ * Tell whether a piece is one of a stated reading's words a text is read again for
+ * ({@link toldOf}), spared the refusals that judge a piece where it stands.
+ *
+ * @param lifted The pieces of the text's stated readings' words: none ({@link UNLIFTED}) unless it
+ *   is read again for them.
+ * @param piece The piece, or none.
+ * @returns Whether it is.
+ */
+const isLifted = (lifted: ReadonlySet<Piece>, piece: Piece | undefined): boolean =>
+  piece !== undefined && lifted.has(piece);
+
+/**
+ * A stated reading's run in a text ({@link STATED_OPEN}): where its alias stands in the text
+ * unmarked ({@link unmarkedOf}), trimmed, and the alias as written.
+ */
+interface StatedRun {
+  /**
+   * Where its alias starts in the text unmarked.
+   */
+  readonly at: number;
+  /**
+   * Where its alias ends in the text unmarked.
+   */
+  readonly end: number;
+  /**
+   * Its alias as written, trimmed.
+   */
+  readonly written: string;
+}
+
+/**
+ * Give the stated readings' runs of a text in order, each where its alias stands in the text
+ * unmarked ({@link StatedRun}); or refuse the text at a mark that opens no run: a closing mark no
+ * opening one goes before, an opening one not closed before the next opens or the text ends, and
+ * the opening mark of a run that holds no words. One pass over the text, character by character.
+ *
+ * @param text The text.
+ * @returns Its runs, or its refusal.
+ */
+const statedRunsOf = (text: string): readonly StatedRun[] | Refused => {
+  const runs: StatedRun[] = [];
+  let open = -1;
+  for (let at = 0; at < text.length; at += 1) {
+    const mark = text.charAt(at);
+    if (mark === STATED_OPEN) {
+      if (open !== -1) {
+        return refused(text, STATED_OPEN);
+      }
+
+      open = at;
+    } else if (mark === STATED_CLOSE) {
+      const alias = open === -1 ? "" : text.slice(open + 1, at);
+      const written = alias.trim();
+      if (written === "") {
+        return refused(text, open === -1 ? STATED_CLOSE : STATED_OPEN);
+      }
+
+      const start = open - runs.length * 2 + alias.length - alias.trimStart().length;
+      runs.push({ at: start, end: start + written.length, written });
+      open = -1;
+    }
+  }
+
+  return open === -1 ? runs : refused(text, STATED_OPEN);
+};
+
+/**
+ * Give the words a stated reading's alias says ({@link liftedPiecesOf}): the alias as `read` says
+ * it alone, a document of its own (`documentOf` of it alone, as `isWords` in
+ * `#plate/speech/said.ts`, which admits only an alias `read` gives back as written but for its
+ * case, reads it), each piece's words as the rules say them in the alias and in nothing else, one
+ * unit never read again with the words around it: "a storm" the article "a" and its noun, where
+ * the letter's rule refuses the "a" of "however long a storm lasts"; "h d i" the letters "H D I".
+ * SSML says the alias "instead of the enclosed string" (SSML 1.1 section 3.1.11). None where
+ * `read` refuses the alias alone, where it is a unit's abbreviation alone, which alone `read` says
+ * by its name ({@link unitAloneOf}: "cm" "Centimeters"), and where it says no word but marks.
+ *
+ * @param written The alias as written, trimmed.
+ * @returns The words, or none.
+ */
+const statedSaidOf = (written: string): readonly string[] | undefined => {
+  const document = documentOf([written]);
+  if (!read(written, document).ok || unitAloneOf(written) !== undefined) {
+    return undefined;
+  }
+
+  const told = piecesOf(written, document);
+  if (!told.ok) {
+    return undefined;
+  }
+
+  const named = namedOf(told.pieces, false);
+  const variables = variablesOf(told.pieces);
+  const said = placesOf(told.pieces).flatMap((at) => saidOf(told.pieces, at, named, variables));
+
+  return said.some((word) => word !== HYPHEN && !MARK.test(saidOfPart(word))) ? said : undefined;
+};
+
+/**
+ * Tell whether the piece at a place of a text's cut reads as a number ({@link NUMBERED}), or is a
+ * sign or a hyphen written against the next piece that does ("-1", "+2", "storm-3"): a stated
+ * reading's run cut beside one is not read again ({@link liftedPiecesOf}).
+ *
+ * @param cut The text's pieces as cut ({@link cutOf}).
+ * @param place The place.
+ * @returns Whether it does.
+ */
+const isNumberAt = (cut: readonly Piece[], place: number): boolean => {
+  const piece = cut[place];
+  const next = cut[place + 1];
+  const joined =
+    (piece?.kind === "sign" && piece.tight) || (piece?.kind === "hyphen" && !piece.spaced);
+
+  return (
+    piece !== undefined &&
+    (NUMBERED.has(piece.kind) || (joined && next !== undefined && NUMBERED.has(next.kind)))
+  );
+};
+
+/**
+ * Tell a text's pieces again for its stated readings ({@link statedReadingOf}), the text unmarked
+ * and its runs given ({@link statedRunsOf}): cut as `read` cuts any text ({@link cutOf}), each
+ * run's pieces those whose spans lie within its alias, and told as `read` tells any text
+ * ({@link toldOf}) but that a run's pieces are spared each refusal that judges a piece where it
+ * stands; every other piece is judged as before, beside the same neighbours, the run's pieces
+ * among them as the text shows them. The first piece of a run says its alias as `read` says it
+ * alone ({@link statedSaidOf}), the rest of its pieces nothing ({@link spokenOf}). A run cut beside
+ * a piece that reads as a number ({@link isNumberAt}: "4 A", "A 4", "A -1") is not read again: its
+ * pieces are judged as any piece is and say what the text says there, so the text's refusal at
+ * them stands. Refused at a run's alias where a piece is cut across its edge ("pre" written against
+ * a stated "x", the alias no whole pieces of the text), where it holds a line break, where `read`
+ * says it alone as no words ({@link statedSaidOf}), and where the rules that join, drop or group
+ * pieces leave its pieces other than all kept, in order, side by side.
+ *
+ * @param shown The text unmarked, plain.
+ * @param runs Its stated readings' runs, in order.
+ * @param document The facts of the document it is read in ({@link documentOf}).
+ * @returns Its pieces and the words of each of its runs' pieces, or its refusal.
+ */
+const liftedPiecesOf = (
+  shown: string,
+  runs: readonly StatedRun[],
+  document: ReadDocument,
+): Told => {
+  const spans: (readonly [at: number, end: number])[] = [];
+  const cut = cutOf(shown, spans);
+  if (!Array.isArray(cut)) {
+    return cut;
+  }
+
+  const owned: number[][] = runs.map(() => []);
+  let runAt = 0;
+  for (const [place] of cut.entries()) {
+    const [at, end] = spans[place] ?? [0, 0];
+    while ((runs[runAt]?.end ?? Number.POSITIVE_INFINITY) <= at) {
+      runAt += 1;
+    }
+
+    const run = runs[runAt];
+    if (run !== undefined && end > run.at) {
+      if (at < run.at || end > run.end) {
+        return refused(shown, run.written);
+      }
+
+      owned[runAt]?.push(place);
+    }
+  }
+
+  const liftedRuns = runs.flatMap((run, at) => {
+    const places = owned[at] ?? [];
+    const [first] = places;
+    const last = places.at(-1);
+
+    return first !== undefined &&
+      last !== undefined &&
+      (isNumberAt(cut, first - 1) || isNumberAt(cut, last + 1))
+      ? []
+      : [{ pieces: places.flatMap((place) => cut[place] ?? []), run }];
+  });
+  const said = liftedRuns.map(({ run }) =>
+    run.written.includes("\n") ? undefined : statedSaidOf(run.written),
+  );
+  const unsaid = liftedRuns.find(({ pieces }, at) => said[at] === undefined || pieces.length === 0);
+  if (unsaid !== undefined) {
+    return refused(shown, unsaid.run.written);
+  }
+
+  const told = toldOf(shown, cut, document, new Set(liftedRuns.flatMap(({ pieces }) => pieces)));
+  if (!told.ok) {
+    return told;
+  }
+
+  const places = new Map(told.pieces.map((piece, at) => [piece, at]));
+  const stated = new Map<Piece, readonly string[]>();
+  for (const [at, { pieces, run }] of liftedRuns.entries()) {
+    const [head] = pieces;
+    const first = head === undefined ? undefined : places.get(head);
+    if (
+      first === undefined ||
+      pieces.some((piece, offset) => places.get(piece) !== first + offset)
+    ) {
+      return refused(shown, run.written);
+    }
+
+    for (const [offset, piece] of pieces.entries()) {
+      stated.set(piece, offset === 0 ? (said[at] ?? []) : []);
+    }
+  }
+
+  return { ok: true, pieces: told.pieces, stated };
 };
 
 /**
@@ -11581,22 +11917,33 @@ const joinedOf = (text: string): string =>
  * hyphen joining the words beside it, and each sentence starting with a capital; then marks said
  * twice over where pauses meet made one, and marks before the first word dropped ({@link
  * joinedOf}). The same words with no pause ({@link pause}) are given beside them, the marks a
- * script says only where its text holds them.
+ * script says only where its text holds them. A text read again for its stated readings
+ * ({@link liftedPiecesOf}) says, for each piece of a stated reading's words, the words given for it
+ * in place of its own: its alias's words for the first, nothing for the rest.
  *
  * @param pieces The text's pieces, told.
+ * @param stated The words of each piece of its stated readings' words, if it is read again for
+ *   them.
  * @returns The words, and the words with no pause.
  */
-const spokenOf = (pieces: readonly Piece[]): { readonly said: string; readonly bare: string } => {
+const spokenOf = (
+  pieces: readonly Piece[],
+  stated: ReadonlyMap<Piece, readonly string[]> | undefined,
+): { readonly said: string; readonly bare: string } => {
   const named = namedOf(pieces, false);
   const variables = variablesOf(pieces);
+  const wordsAt = (at: number): readonly string[] => {
+    const piece = pieces[at];
+    const words = stated === undefined || piece === undefined ? undefined : stated.get(piece);
+
+    return words ?? saidOf(pieces, at, named, variables);
+  };
   let text = "";
   let bare = "";
   let starts = true;
   let glued = false;
   for (const [part, gap] of placesOf(pieces).flatMap((at) =>
-    saidOf(pieces, at, named, variables).map(
-      (each, nth) => [each, nth === 0 ? breakBefore(pieces[at]) : " "] as const,
-    ),
+    wordsAt(at).map((each, nth) => [each, nth === 0 ? breakBefore(pieces[at]) : " "] as const),
   )) {
     const [said, unmarked] = [saidOfPart(part), bareOfPart(part)];
     if (said === HYPHEN) {
@@ -11702,41 +12049,51 @@ const ROW_END = pause("end", ".");
 
 /**
  * Read one row of a text ({@link read}): a text with no line break, or one row of a system; it
- * ends with {@link ROW_END} where its text ends with no mark of a sentence's end.
+ * ends with {@link ROW_END} where its text ends with no mark of a sentence's end. A row read again
+ * for its stated readings ({@link statedReadingOf}) is read unmarked, its pieces told again for
+ * its runs ({@link liftedPiecesOf}); a row that holds none is read as any row is.
  *
  * @param text The row.
  * @param document The facts of the document it is read in ({@link documentOf}).
+ * @param lifted Whether it is read again for its stated readings.
  * @returns Its reading: its script, or the character or piece no rule says and the row.
  */
-const rowRead = (text: string, document: ReadDocument): Reading => {
-  const fused = FUSED_ROWS.exec(text)?.groups;
+const rowRead = (text: string, document: ReadDocument, lifted: boolean): Reading => {
+  const runs = lifted ? statedRunsOf(text) : [];
+  if ("ok" in runs) {
+    return refusedReading(runs);
+  }
+
+  const shown = runs.length === 0 ? text : unmarkedOf(text);
+  const fused = FUSED_ROWS.exec(shown)?.groups;
   if (fused !== undefined) {
-    return refusedReading(refused(text, fused.row));
+    return refusedReading(refused(shown, fused.row));
   }
 
-  const margin = MARGIN_NUMBER.exec(text)?.groups;
+  const margin = MARGIN_NUMBER.exec(shown)?.groups;
   if (margin !== undefined) {
-    return refusedReading(refused(text, margin.number));
+    return refusedReading(refused(shown, margin.number));
   }
 
-  const alone = unitAloneOf(text);
+  const alone = unitAloneOf(shown);
   const aloneScript = `${alone ?? ""}${saidOfPart(ROW_END)}`;
   if (alone !== undefined && isScript(aloneScript)) {
     return { bare: `${alone}${bareOfPart(ROW_END)}`, read: { ok: true, script: aloneScript } };
   }
 
-  const told = piecesOf(text, document);
+  const told =
+    runs.length === 0 ? piecesOf(shown, document) : liftedPiecesOf(shown, runs, document);
   if (!told.ok) {
     return refusedReading(told);
   }
 
-  const { bare, said } = spokenOf(told.pieces);
+  const { bare, said } = spokenOf(told.pieces, told.stated);
   const closed = ENDED.test(said);
   const script = closed ? said : `${said.replace(CLOSING_COLON, "")}${saidOfPart(ROW_END)}`;
 
   return isScript(script)
     ? { bare: closed ? bare : `${bare}${bareOfPart(ROW_END)}`, read: { ok: true, script } }
-    : refusedReading(refused(text, ""));
+    : refusedReading(refused(shown, ""));
 };
 
 /**
@@ -11786,14 +12143,49 @@ const plainOf = (text: string): string =>
  * word stays a line break between its words ("The dog\nran home." "The dog\nran home.",
  * {@link breakBefore}), a line break before anything else the space between words; rows run
  * together on one line ({@link FUSED_ROWS}) are refused. Every rule judges the text plain
- * ({@link plainOf}); a refusal names the text as the candidate sees it.
+ * ({@link plainOf}); a refusal names the text as the candidate sees it. A text that holds a stated
+ * reading's mark ({@link STATED_OPEN}) is read unmarked, and only where that is refused read again
+ * for its stated readings ({@link statedReadingOf}).
  *
  * @param text The part's text as the candidate sees it.
  * @param document The facts of the document it is read in, the same for every text of it
  *   ({@link documentOf}).
  * @returns Its script, or the character or piece no rule says and the text.
  */
-export const read = (text: string, document: ReadDocument): Read => readingOf(text, document).read;
+export const read = (text: string, document: ReadDocument): Read =>
+  (STATED_MARK.test(text) ? statedReadingOf(text, document) : readingOf(text, document)).read;
+
+/**
+ * Read a text that holds a stated reading's mark ({@link read}), so that a stated reading lifts
+ * only the text's own refusal at its words: the text unmarked ({@link unmarkedOf}) is read first,
+ * as `read` reads any text, and where it is said that reading stands: an alias where the text
+ * already speaks is not applied. Only where the text unmarked is refused, and its marks open and
+ * close its runs ({@link statedRunsOf}), is it read again for its stated readings
+ * ({@link liftedPiecesOf}): each run's words spared the refusals that judge them where they stand
+ * and said as `read` says the alias alone, every other piece read as before beside the same
+ * neighbours; that reading, held to the same law of marks ({@link unheldMarksOf}), stands where it
+ * is said, and the refusal of the text unmarked stands wherever that reading is refused, and for a
+ * text whose marks open no run. So `read` of a marked text is the unmarked text's script wherever
+ * that has one, and never another, and its refusal wherever it is not lifted: a stated reading
+ * turns a refusal into a script, and nothing else.
+ *
+ * @param text The part's text, its stated readings marked.
+ * @param document The facts of the document it is read in ({@link documentOf}).
+ * @returns Its reading.
+ */
+const statedReadingOf = (text: string, document: ReadDocument): Reading => {
+  const shown = unmarkedOf(text);
+  const reading = readingOf(shown, document);
+  if (reading.read.ok || "ok" in statedRunsOf(text)) {
+    return reading;
+  }
+
+  const lifted = rowsReadOf(text, document, true);
+
+  return lifted.read.ok && unheldMarksOf(plainOf(shown), lifted.bare).length === 0
+    ? lifted
+    : reading;
+};
 
 /**
  * Read a text ({@link read}), held to the law of its marks ({@link unheldMarksOf}): a script
@@ -11805,7 +12197,7 @@ export const read = (text: string, document: ReadDocument): Read => readingOf(te
  * @returns Its reading.
  */
 const readingOf = (text: string, document: ReadDocument): Reading => {
-  const reading = rowsReadOf(text, document);
+  const reading = rowsReadOf(text, document, false);
 
   return reading.read.ok && unheldMarksOf(plainOf(text), reading.bare).length > 0
     ? refusedReading(refused(text, ""))
@@ -11813,18 +12205,24 @@ const readingOf = (text: string, document: ReadDocument): Reading => {
 };
 
 /**
- * Read a text's rows ({@link read}), its script beside the same script with no named mark.
+ * Read a text's rows ({@link read}), its script beside the same script with no named mark. A text
+ * read again for its stated readings ({@link statedReadingOf}) is cut into rows as it is unmarked,
+ * each row read again for its own ({@link rowRead}).
  *
  * @param text The part's text as the candidate sees it.
  * @param document The facts of the document it is read in ({@link documentOf}).
+ * @param lifted Whether it is read again for its stated readings.
  * @returns Its reading.
  */
-const rowsReadOf = (text: string, document: ReadDocument): Reading => {
+const rowsReadOf = (text: string, document: ReadDocument, lifted: boolean): Reading => {
   const plain = plainOf(text);
   const lines = plain.split(ROW_BREAK).filter((line) => line.trim() !== "");
   const rows: string[] = [];
-  for (const [at, line] of lines.entries()) {
-    const previous = lines[at - 1];
+  for (const [at, written] of lines.entries()) {
+    const before = lines[at - 1];
+    const [previous, line] = lifted
+      ? [before === undefined ? undefined : unmarkedOf(before), unmarkedOf(written)]
+      : [before, written];
     const drawn = previous === undefined ? undefined : drawnBreakOf(previous, line);
     if (
       previous === undefined ||
@@ -11834,14 +12232,14 @@ const rowsReadOf = (text: string, document: ReadDocument): Reading => {
         ROW_RELATION.test(line) &&
         !isRowGoingOn(line))
     ) {
-      rows.push(line);
+      rows.push(written);
     } else {
-      rows.push(`${rows.pop() ?? ""}\n${line}`);
+      rows.push(`${rows.pop() ?? ""}\n${written}`);
     }
   }
 
   if (rows.length < 2) {
-    const only = rowRead(plain, document);
+    const only = rowRead(plain, document, lifted);
 
     return only.read.ok ? only : refusedReading(refused(text, only.read.character));
   }
@@ -11849,7 +12247,7 @@ const rowsReadOf = (text: string, document: ReadDocument): Reading => {
   const scripts: string[] = [];
   const bares: string[] = [];
   for (const row of rows) {
-    const each = rowRead(row, document);
+    const each = rowRead(row, document, lifted);
     if (!each.read.ok) {
       return refusedReading(refused(text, each.read.character));
     }

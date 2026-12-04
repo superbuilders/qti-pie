@@ -19,11 +19,14 @@ import { growthFactor, growthLimit, growthRatio } from "@qti-pie/crust/test/grow
 import { PAUSE_RULES, unheldMarksOf } from "#plate/speech/pause.ts";
 import {
   PAUSES,
+  STATED_CLOSE,
+  STATED_OPEN,
   SUPERSCRIPT_LETTERS,
   chainsOf,
   documentOf,
   isSayable,
   read,
+  unmarkedOf,
 } from "#plate/speech/read.ts";
 import type { Read } from "#plate/speech/read.ts";
 import { boxHolds } from "#plate/test/box.ts";
@@ -4753,6 +4756,268 @@ describe("the law of a reading's marks", () => {
                 const added = said.startsWith("added");
                 c.note(added ? "unheld" : "held");
                 assert.deepStrictEqual(unheldMarksOf(text, script), added ? [mark] : [], script);
+              }),
+          ),
+        ),
+      ),
+  );
+});
+
+/**
+ * Write an alias as `#plate/speech/said.ts` writes a stated reading's in a part's spoken text:
+ * between its marks.
+ *
+ * @param alias The alias.
+ * @returns The run.
+ */
+const stated = (alias: string): string => `${STATED_OPEN}${alias}${STATED_CLOSE}`;
+
+/**
+ * Read a text holding stated readings as the walk gives it to `read`: in the document of its text
+ * without the marks, whose facts every part of a document is read in (`saidOf`).
+ *
+ * @param text The text, its stated readings marked.
+ * @returns Its reading.
+ */
+const readStated = (text: string): Read => read(text, documentOf([unmarkedOf(text)]));
+
+/**
+ * Hold a text holding stated readings to its script.
+ *
+ * @param text The text, its stated readings marked.
+ * @param script The script it must be said as.
+ */
+const saysStated = (text: string, script: string): void => {
+  assert.deepStrictEqual<unknown>(readStated(text), { ok: true, script }, text);
+  assert.isTrue(isSayable(script), `“${script}” is sayable`);
+};
+
+/**
+ * Hold a text holding stated readings to the reading of its text without the marks, said or
+ * refused: the text's own reading, which its stated readings leave as it is.
+ *
+ * @param text The text, its stated readings marked.
+ */
+const readsAsWritten = (text: string): void => {
+  assert.deepStrictEqual(readStated(text), readAlone(unmarkedOf(text)), text);
+};
+
+/**
+ * Hold a text holding stated readings to its refusal without the marks ({@link readsAsWritten}),
+ * at a character of other words than theirs, or of a piece cut across a run's edge.
+ *
+ * @param text The text, its stated readings marked.
+ * @param character The character or piece it is refused at.
+ */
+const refusedAsWritten = (text: string, character: string): void => {
+  readsAsWritten(text);
+  assert.deepStrictEqual(readStated(text), { character, ok: false, shown: unmarkedOf(text) }, text);
+};
+
+/**
+ * What the words before a stated reading are in the stated box ({@link statedCase}): none, words,
+ * a number, a sign, a bracket, and a word written against it.
+ */
+const STATED_BEFORE = [
+  "",
+  "The ",
+  "4 ",
+  "Solve ",
+  "however long ",
+  "2 + ",
+  "Segment ",
+  "pre",
+  "x-",
+  "(",
+  "Point ",
+] as const;
+
+/**
+ * The aliases of the stated box ({@link statedCase}): letters, an article and its noun, a word and
+ * its letters, names, an abbreviation, a word a unit is written as, a capital after a number, and
+ * a hyphened word.
+ */
+const STATED_ALIASES = [
+  "a",
+  "a storm",
+  "x",
+  "A",
+  "I am",
+  "h d i",
+  "Rome",
+  "U.S.",
+  "per",
+  "Later",
+  "m",
+  "well-known",
+] as const;
+
+/**
+ * What the words after a stated reading are in the stated box ({@link statedCase}): none, words, a
+ * hyphen and a word, signs and numbers, a possessive, a unit, a digit against it, marks, and a
+ * line break.
+ */
+const STATED_AFTER = [
+  "",
+  " lasts.",
+  "-axis",
+  "-3 = 5.",
+  "-B",
+  "'s",
+  " cm",
+  "2",
+  ".",
+  " - 3",
+  ")",
+  "\nof rope.",
+] as const;
+
+/**
+ * How many cases {@link statedCase} draws.
+ */
+const STATED_CASES = STATED_BEFORE.length * STATED_ALIASES.length * STATED_AFTER.length;
+
+/**
+ * A case of the stated box: a stated reading, its words before it and after it.
+ */
+type StatedCase = Readonly<{ after: string; alias: string; before: string }>;
+
+/**
+ * Draw a case of the stated box: every alias between every pair of the words around it.
+ */
+const statedCase: Gen<StatedCase> = (source) => ({
+  after: source.draw(element(STATED_AFTER)),
+  alias: source.draw(element(STATED_ALIASES)),
+  before: source.draw(element(STATED_BEFORE)),
+});
+
+/**
+ * What a stated reading does to its text's reading in the stated box: nothing where the text is
+ * said, nothing where it is refused but at another's words, and a script where it is refused at
+ * the stated reading's own words.
+ */
+const statedSituations = ["kept", "refused", "lifted"] as const;
+
+/**
+ * The words around a stated reading in the stated box ({@link statedCase}) that set a number
+ * beside it: a number before it, and a digit or a signed number written against it after it. A
+ * run beside a number is never read again, so the box never lifts one.
+ */
+const STATED_BESIDE_NUMBER: ReadonlySet<string> = new Set(["4 ", "2", "-3 = 5."]);
+
+describe("a stated reading", () => {
+  it("lifts only the text's own refusal at its words, saying the alias there as `read` says it alone", () => {
+    refuses("The river runs on, however long a storm lasts.", "a");
+    saysStated(
+      `The river runs on, however long ${stated("a storm")} lasts.`,
+      "The river runs on, however long a storm lasts.",
+    );
+    saysStated(
+      `We waited, however long ${stated("a storm")} lasted, and ${stated("a storm")} came.`,
+      "We waited, however long a storm lasted, and a storm came.",
+    );
+    says("a", "A.");
+    saysStated(
+      `The river runs on, however long ${stated("a")} storm lasts.`,
+      "The river runs on, however long A storm lasts.",
+    );
+  });
+
+  it("keeps the text's own reading wherever it says the text: an alias where the text already speaks is not applied", () => {
+    readsAsWritten(`Its ${stated("h d i")} score rose.`);
+    readsAsWritten(`Add 2 + ${stated("x")} .`);
+    readsAsWritten(`The ${stated("U.S.")} flag.`);
+    readsAsWritten(`Mark ${stated("Rome")}, then ${stated("Ottoman")} lands.`);
+    readsAsWritten(`A ${STATED_OPEN} spaced ${STATED_CLOSE} alias.`);
+    readsAsWritten(`Pick ${stated("a")}.`);
+    saysStated(`Pick ${stated("a")}.`, "Pick A.");
+    readsAsWritten(`The ${stated("x")}-axis is flat.`);
+    saysStated(`The ${stated("x")}-axis is flat.`, "The x-axis is flat.");
+    readsAsWritten(`Solve ${stated("x")} -3 = 5.`);
+    saysStated(`Solve ${stated("x")} -3 = 5.`, "Solve X minus three equals five.");
+    readsAsWritten(`We found 5\n${stated("m")} of rope.`);
+    saysStated(`We found 5\n${stated("m")} of rope.`, "We found five\nmeters of rope.");
+  });
+
+  it("refuses a text as it is refused without the marks where its refusal is at other words, or where a piece is cut across a stated reading's edge", () => {
+    refusedAsWritten(`4 ${stated("Later")} we ran.`, "4");
+    refusedAsWritten(`On July 9 2031 12 kids ${stated("won")}.`, "12");
+    refusedAsWritten(`Segment ${stated("A")}-B is long.`, "A-B");
+    refusedAsWritten(`The ${stated("x")} 's value.`, "'");
+  });
+
+  it("reads a text whose marks open no run as the text without them, and never again for its runs: a closing mark first, an opening mark not closed before the next or the text's end, and a run of no words", () => {
+    readsAsWritten(`Count ${STATED_OPEN}a kite.`);
+    readsAsWritten(`Count a${STATED_CLOSE} kite.`);
+    readsAsWritten(`Count ${stated("a")}${STATED_CLOSE} kite.`);
+    readsAsWritten(`Count ${stated("")} kites.`);
+    readsAsWritten(`Count ${stated("  ")} kites.`);
+    readsAsWritten(`Count ${STATED_OPEN}a ${stated("b")} kite.`);
+    refusedAsWritten(`However long ${STATED_OPEN}a storm lasts.`, "a");
+    refusedAsWritten(`However long a storm${STATED_CLOSE} lasts.`, "a");
+    refusedAsWritten(`However long ${stated("a storm")}${STATED_CLOSE} lasts.`, "a");
+    refusedAsWritten(`However long ${stated("")} a storm lasts.`, "a");
+    refusedAsWritten(`However long ${STATED_OPEN}a ${stated("b")} storm lasts.`, "a");
+  });
+
+  it("never reads again a stated reading cut beside a number, its own sign or a hyphen written against it among them: the text's refusal there stands, and a run with a word or a spaced sign between it and a number is read again", () => {
+    refusedAsWritten(`4 ${stated("A")} end.`, "A");
+    refusedAsWritten(`Buy 5 ${stated("A")} batteries.`, "A");
+    refusedAsWritten(`Solve 2 ${stated("a")} = 6.`, "a");
+    refusedAsWritten(`In 1990 ${stated("A")} won.`, "A");
+    refusedAsWritten(`However long ${stated("a")} 4 storms last.`, "a");
+    refusedAsWritten(`However long ${stated("a storm")} -1 lasts.`, "a");
+    refusedAsWritten(`The ${stated("a storm")}-3 = 5.`, "a");
+    saysStated(
+      `It took 4 days, however long ${stated("a storm")} lasts.`,
+      "It took four days, however long a storm lasts.",
+    );
+    saysStated(
+      `However long ${stated("a storm")} - 1 lasts.`,
+      "However long a storm minus one lasts.",
+    );
+  });
+
+  it.effect(
+    `reads every text its stated reading is marked in as the text without the marks wherever that is said, and else as it is refused or said, never with a mark: ${String(STATED_CASES)} cases`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(statedCase, STATED_CASES),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "each alias of letters, words, names, an abbreviation and a hyphened word, stated between each of the words before it and each after it",
+              caseHang,
+              coverage: requiredInSpace<(typeof statedSituations)[number]>(statedSituations),
+              generator: statedCase,
+              literal: (drawn) => JSON.stringify(drawn),
+              oracle: {
+                kind: "universal",
+                name: "a stated reading turns the text's refusal into a script, and nothing else: the reading of the text without the marks stands wherever it says the text; where it is refused the marked text is refused alike or said, never beside a number, and no script holds a mark",
+              },
+              suite: "plate/speech/read/stated",
+            },
+            ({ after, alias, before }, c) =>
+              Effect.sync(() => {
+                const text = `${before}${stated(alias)}${after}`;
+                const written = readAlone(unmarkedOf(text));
+                const marked = readStated(text);
+                if (written.ok) {
+                  c.note("kept");
+                  assert.deepStrictEqual(marked, written, text);
+                } else if (marked.ok) {
+                  c.note("lifted");
+                  assert.strictEqual(unmarkedOf(marked.script), marked.script, text);
+                  assert.isTrue(isSayable(marked.script), `“${marked.script}” is sayable`);
+                  assert.isFalse(
+                    STATED_BESIDE_NUMBER.has(before) || STATED_BESIDE_NUMBER.has(after),
+                    `${text} is beside a number`,
+                  );
+                } else {
+                  c.note("refused");
+                  assert.deepStrictEqual(marked, written, text);
+                }
               }),
           ),
         ),

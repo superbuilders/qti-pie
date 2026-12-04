@@ -300,6 +300,7 @@ export const readingSlugs = [
   "end-by-time-derived",
   "max-time-zero",
   "min-time-floor",
+  "stated-reading-lifts-refusal",
 ] as const;
 
 /**
