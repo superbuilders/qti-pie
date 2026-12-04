@@ -30,7 +30,8 @@ import { asMicros, Micros, Moment, toMicros } from "#ledger/sittings.ts";
 /**
  * The parts of a sitting with their clocks, the read an application attaches under its own read of
  * a sitting, by the sitting's key its row carries (`#ledger/saved-rows.ts` SittingTerms): one row a
- * part of the sitting's test, in its test's order, by `part`, its element's place:
+ * part of the sitting's test, in its test's order, ordered by `part`, its element's place (an
+ * array child arrives in its query's own order, else its key's, the whole row of a union of rules):
  *
  * - `identifier`, its `qti-test-part` identifier; `navigation` and `submission`, its modes.
  * - `state` ({@link DeliveryLevel} `PartState`): `entry`, `open` or `ended`.
@@ -497,5 +498,6 @@ export const partClockOf = (delivery: DeliveryLevel) => {
                 .find({ by: PartEndedBy.handle("event") }),
             ),
         "array",
-      );
+      )
+      .orderBy(["part", "asc"]);
 };

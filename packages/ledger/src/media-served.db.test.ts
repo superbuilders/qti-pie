@@ -3,21 +3,37 @@
  * `ServedFile` and `WithheldFile` (`#pantry/qti/media.ts` listedMedia) serve a named file exactly
  * where its extension, as Node's `path.posix.extname` reads it, without its dot and in ASCII lower
  * case, is one the player's policy lists (`mediaPolicy`), and withhold every other; and the
- * derivation reads the policy once a statement, one equality a file, never a comparison of every
- * file with every extension.
+ * upkeep that keeps `ServedFile` reads the policy's verdict once a named file, by its key, never a
+ * comparison of every file with every extension.
  *
  * The oracle is Node's `path.posix.extname` over each path, apart from the SQL: no extension where
  * the last segment holds no `.`, begins with its only `.` or ends with a `.`, and the text after
  * the last `.` of the last segment otherwise, two dots in a row among them (`..png` is `.png`).
  * Every path is a case of the exhaustive space {@link paths}, each one situation of the oracle's.
  *
- * The work is PostgreSQL's own count, which no load moves: `ServedFile`'s definition as the
- * installed migration states it (the statement its table is created by), run under EXPLAIN ANALYZE
- * in a read-only transaction rolled back, and of it the rows every node over the policy's rows
- * returned, over all its loops. The policy is a closed relation of {@link policySize} rows the
- * statement writes as its values, so reading it once is that many rows whatever the package holds,
- * where the theta join this replaced (a path's ending compared with every extension's) read them
- * once a named file. The bound is that one reading, so no number here is a tuned allowance.
+ * The work is PostgreSQL's own count, which no load moves: the statement that keeps `ServedFile`
+ * as a write changes what it reads, its upkeep function as the copy installed it, run as grizzle
+ * runs it (generically, under the plan advice the function is set to) under EXPLAIN ANALYZE, for a
+ * write that publishes the case's package, in a transaction rolled back; and of it every scan of a
+ * relation of the policy's level: each an index scan of the relation's primary key, as the copy's
+ * catalog names it, at a condition that binds each of the key's columns but its last by an
+ * equality, the alias the scan reads the relation under and the column as EXPLAIN writes them, so
+ * each descent lands at one entry's package and path; at most one descent into the key a loop
+ * (`Index Searches`, PostgreSQL's own count over all the scan's loops), so no skip scan, which
+ * descends once a value of an unbound leading column, and no walk of the key, whose entries its
+ * condition drops inside the index and no row count shows, reads past them; their loops, each one
+ * probe of the policy's verdict on one media entry, one a named file; and the rows they read over
+ * all their loops, those they returned and those a filter or an index's recheck dropped, at most
+ * one a named file. The
+ * policy's verdict on an entry is one equality of its extension with an extension's name, kept at
+ * the policy's level once an entry under a key that leads with the entry's package and path, and
+ * at most one type an entry, the policy serving each extension as one type; the theta join this
+ * replaced (a path's ending compared with every extension's) read every extension once a named
+ * file, and a scan of the verdict whole, or by its package alone, reads every entry of the package
+ * at each probe. EXPLAIN gives a scan's rows a loop, those it returned rounded to two places and
+ * those it dropped to none, so a probe that returns its one row or none and drops none reads at
+ * most one a loop by that count however it rounds. The bound is a probe and a row a named file of
+ * the case's package, each named once by its item, so no number here is a tuned allowance.
  *
  * @module
  */
@@ -36,6 +52,7 @@ import { publicationRowsOf } from "#ledger/publication.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import { mediaPolicy } from "@qti-pie/pantry/qti/media-policy.ts";
 import { migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
+import { regex } from "arkregex";
 import {
   Array as Arr,
   ConfigProvider,
@@ -48,11 +65,7 @@ import {
   Schema,
 } from "effect";
 import type { QueryResultRow } from "pg";
-import {
-  resultDatabaseOf,
-  resultMigrations,
-  resultSettingsOf,
-} from "#ledger/test/result-database.ts";
+import { resultDatabaseOf, resultSettingsOf } from "#ledger/test/result-database.ts";
 import { lease, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 
 /**
@@ -206,12 +219,26 @@ const packageOf: Gen<readonly string[]> = map(array(pathOf, { max: 32, min: 1 })
 const caseHang = Duration.minutes(2);
 
 /**
- * A node of PostgreSQL's EXPLAIN (ANALYZE, FORMAT JSON), as far as the count reads it.
+ * A node of PostgreSQL's EXPLAIN (ANALYZE, VERBOSE, FORMAT JSON), as far as the count reads it: its
+ * kind, the relation a scan names, its schema and the alias the statement reads it under, the
+ * index it scans, the condition it scans it at and the descents it made into it over all its loops
+ * (`Index Searches`, PostgreSQL 18 and later), the rows it returned a loop (`Actual Rows`, rounded
+ * to two places) and the rows its filter and its index's recheck dropped a loop (rounded to none;
+ * PostgreSQL 19 `src/backend/commands/explain.c`, `show_instrumentation_count`), how many loops it
+ * ran, and its children.
  */
 interface PlanNode {
   readonly "Node Type": string;
+  readonly Schema?: string;
+  readonly "Relation Name"?: string;
+  readonly Alias?: string;
+  readonly "Index Name"?: string;
+  readonly "Index Cond"?: string;
+  readonly "Index Searches"?: number;
   readonly "Actual Rows": number;
   readonly "Actual Loops": number;
+  readonly "Rows Removed by Filter"?: number;
+  readonly "Rows Removed by Index Recheck"?: number;
   readonly Plans?: readonly PlanNode[];
 }
 
@@ -221,105 +248,164 @@ interface PlanNode {
 const PlanNodeSchema: Schema.Codec<PlanNode> = Schema.Struct({
   "Actual Loops": Schema.Number,
   "Actual Rows": Schema.Number,
+  Alias: Schema.optionalKey(Schema.String),
+  "Index Cond": Schema.optionalKey(Schema.String),
+  "Index Name": Schema.optionalKey(Schema.String),
+  "Index Searches": Schema.optionalKey(Schema.Number),
   "Node Type": Schema.String,
   Plans: Schema.optionalKey(
     Schema.Array(Schema.suspend((): Schema.Codec<PlanNode> => PlanNodeSchema)),
   ),
+  "Relation Name": Schema.optionalKey(Schema.String),
+  "Rows Removed by Filter": Schema.optionalKey(Schema.Number),
+  "Rows Removed by Index Recheck": Schema.optionalKey(Schema.Number),
+  Schema: Schema.optionalKey(Schema.String),
 });
 
 /**
- * EXPLAIN (ANALYZE, FORMAT JSON)'s one row, outside data decoded once here.
+ * EXPLAIN (ANALYZE, VERBOSE, FORMAT JSON)'s one row, outside data decoded once here.
  */
 const ExplainRow = Schema.Struct({
   "QUERY PLAN": Schema.Tuple([Schema.Struct({ Plan: PlanNodeSchema })]),
 });
 
 /**
- * Whether a node's subtree reads the policy's values and nothing else.
- *
- * @param node - A plan's node.
- * @returns Whether it does.
+ * The schema the policy's level (`QtiMediaPolicy`) stores its relations in, among them its verdict
+ * on each media entry (`listedMedia`: the media type the policy serves it as, where its extension
+ * is one the policy lists).
  */
-const readsPolicyAlone = (node: PlanNode): boolean =>
-  node["Node Type"] === "Values Scan" ||
-  ((node.Plans ?? []).length > 0 && (node.Plans ?? []).every(readsPolicyAlone));
+const policySchema = "qti_media_policy";
 
 /**
- * The rows the policy's reads handed the rest of the plan: each topmost node whose subtree reads
- * the policy's values and nothing else (the scan of its values, or a node that rereads or hashes
- * them), its rows over all its loops. Read once, that is the policy's rows; reread once a file,
- * that many times them.
+ * The scans of a relation of {@link policySchema} a plan makes, each as its node holds it.
  *
  * @param node - A plan's node.
- * @returns The rows.
+ * @returns The scans under it, its own among them.
  */
-const policyRows = (node: PlanNode): number =>
-  readsPolicyAlone(node)
-    ? node["Actual Rows"] * node["Actual Loops"]
-    : (node.Plans ?? []).reduce((sum, child) => sum + policyRows(child), 0);
+const policyScansOf = (node: PlanNode): readonly PlanNode[] => [
+  ...(node.Schema === policySchema ? [node] : []),
+  ...(node.Plans ?? []).flatMap(policyScansOf),
+];
 
 /**
- * A migration's text that names no statement it is read for: the installed migration and this
- * reading of it disagree, a defect.
+ * The rows a scan read over all its loops, by its node's averages a loop: those it returned and
+ * those its filter or its index's recheck dropped.
+ *
+ * @param scan - The scan's node.
+ * @returns The rows it read.
  */
-class UnreadMigration extends Schema.TaggedError<UnreadMigration>()("UnreadMigration", {
+const rowsReadOf = (scan: PlanNode) =>
+  (scan["Actual Rows"] +
+    (scan["Rows Removed by Filter"] ?? 0) +
+    (scan["Rows Removed by Index Recheck"] ?? 0)) *
+  scan["Actual Loops"];
+
+/**
+ * The primary key of every relation of {@link policySchema}, as the copy's catalog holds it: the
+ * relation's table and its key's index, each by its name, and the key's columns in its order, each
+ * as EXPLAIN writes a column, quoted where an identifier needs it (`quote_ident`).
+ */
+const policyKeysQuery = `SELECT t.relname AS relation, i.relname AS index,
+  array(SELECT quote_ident(a.attname)
+          FROM unnest(x.indkey::int2[]) WITH ORDINALITY AS k(attnum, at)
+          JOIN pg_attribute AS a ON a.attrelid = t.oid AND a.attnum = k.attnum
+         WHERE k.at <= x.indnkeyatts
+         ORDER BY k.at) AS columns
+FROM pg_index AS x
+JOIN pg_class AS i ON i.oid = x.indexrelid
+JOIN pg_class AS t ON t.oid = x.indrelid
+JOIN pg_namespace AS n ON n.oid = t.relnamespace
+WHERE n.nspname = '${policySchema}' AND x.indisprimary`;
+
+/**
+ * {@link policyKeysQuery}'s rows, outside data decoded once here.
+ */
+const PolicyKeyRows = Schema.Array(
+  Schema.Struct({
+    columns: Schema.Array(Schema.String),
+    index: Schema.String,
+    relation: Schema.String,
+  }),
+);
+
+/**
+ * An installed upkeep that is not as this reading reads it: the database and the reading
+ * disagree, a defect.
+ */
+class UnreadUpkeep extends Schema.TaggedError<UnreadUpkeep>()("UnreadUpkeep", {
   reason: Schema.String,
 }) {}
 
 /**
- * The text of `text` from the end of `head` to the first `end` after it, where `text` holds both.
- *
- * @param text - The migration's text.
- * @param head - What the wanted text follows.
- * @param end - What ends it.
- * @returns The text between, or the defect.
+ * `ServedFile`'s upkeep as the copy installed it: the function of `qti` grizzle writes as the rule
+ * judge's upkeep of stored relation ServedFile (`__upkeep_served_file_<digest>`), with its body
+ * (`pg_proc.prosrc`, however the migration quoted it, as `@qti-pie/plan-budget/served.ts` reads a
+ * judge's), the plan advice it is set to run under (its `pg_plan_advice.advice` setting) and its
+ * parameters in order, each the delta of a relation it reads, by its name and its element's type.
  */
-const between = (text: string, head: string, end: string) => {
-  const at = text.indexOf(head);
-  const to = text.indexOf(end, at + head.length);
+const upkeepQuery = `SELECT p.prosrc AS body,
+  (SELECT substr(setting, length('pg_plan_advice.advice=') + 1) FROM unnest(p.proconfig) AS setting WHERE setting LIKE 'pg\\_plan\\_advice.advice=%') AS advice,
+  (SELECT jsonb_agg(jsonb_build_object('element', format_type(t.typelem, NULL), 'name', p.proargnames[a.at]) ORDER BY a.at)
+     FROM unnest(p.proargtypes::oid[]) WITH ORDINALITY AS a(type, at) JOIN pg_type AS t ON t.oid = a.type) AS params
+FROM pg_proc AS p JOIN pg_namespace AS n ON n.oid = p.pronamespace
+WHERE n.nspname = 'qti' AND p.proname LIKE '\\_\\_upkeep\\_served\\_file\\_%'`;
 
-  return at < 0 || to < 0
-    ? Effect.die(new UnreadMigration({ reason: `no ${head} … ${end}` }))
-    : Effect.succeed(text.slice(at + head.length, to));
+/**
+ * {@link upkeepQuery}'s rows, outside data decoded once here: exactly one function, set to an
+ * advice of its own.
+ */
+const UpkeepRows = Schema.Tuple([
+  Schema.Struct({
+    advice: Schema.String,
+    body: Schema.String,
+    params: Schema.Array(Schema.Struct({ element: Schema.String, name: Schema.String })),
+  }),
+]);
+
+/**
+ * The one statement an upkeep's body runs, each of its parameters its place (`$1`, `$2`, …): the
+ * body is a block of one statement, and a parameter is its quoted name where no schema qualifies
+ * it (a type of the same name is `"qti"."<name>"`).
+ *
+ * @param body - The upkeep's body.
+ * @param names - Its parameters' names, in order.
+ * @returns The statement, or the defect.
+ */
+const statementOf = (body: string, names: readonly string[]) => {
+  const statement = regex("^\\s*BEGIN\\s+(?<statement>[^;]+?)\\s*;\\s*END\\s*$", "u").exec(body)
+    ?.groups.statement;
+
+  return statement === undefined
+    ? Effect.die(new UnreadUpkeep({ reason: "no block of one statement" }))
+    : Effect.succeed(
+        names.reduce(
+          (text, param, at) =>
+            text
+              .split(`"${param}"`)
+              .reduce(
+                (done, part) =>
+                  `${done}${done.endsWith(".") ? `"${param}"` : `$${String(at + 1)}`}${part}`,
+              ),
+          statement,
+        ),
+      );
 };
 
 /**
- * `ServedFile`'s definition, the query its stored table is created by in the installed migration:
- * the table the relation's published view reads (`05-publish.sql`, the view `served_file` of the
- * level's published schema, over the table grizzle stores it in under a name of its own), and of
- * that table's creation (`02-structure.sql`) the statement after its `AS`.
+ * The scans of the policy's level `ServedFile`'s upkeep makes for a write that publishes `pkg`, on
+ * the file's copy of the result database, as a grizzle session runs it, and the primary keys of
+ * the policy's relations ({@link policyKeysQuery}): its statement, prepared with its parameters'
+ * types and planned generically (`plan_cache_mode` at `force_generic_plan`, each login role's fixed
+ * default) under its own advice, set local to the transaction as the function's setting sets it,
+ * in a session that loaded pg_plan_advice; run under EXPLAIN ANALYZE with each delta of news
+ * holding the package (the one column the upkeep reads of a delta) and each delta of olds empty,
+ * in a transaction rolled back.
+ *
+ * @param pkg - The published package.
+ * @returns The scans and the keys.
  */
-const servedFileDefinition = Effect.gen(function* definition() {
-  const fs = yield* FileSystem.FileSystem;
-  const root = path.join(resultMigrations, "qti");
-  const init = (yield* fs.readDirectory(root)).find((entry) => entry.endsWith("_init"));
-  const read = (file: string) => fs.readFileString(path.join(root, init ?? "", file));
-  const view = yield* between(
-    yield* read("05-publish.sql"),
-    'CREATE VIEW "__qti_media"."served_file" ',
-    ";",
-  );
-  const table = yield* between(view, 'FROM "qti_media"."', '"');
-  const created = yield* between(
-    yield* read("02-structure.sql"),
-    `CREATE TABLE "qti_media"."${table}" `,
-    "\nWITH NO DATA;",
-  );
-  const from = created.indexOf(") AS\n");
-
-  return from < 0
-    ? yield* Effect.die(new UnreadMigration({ reason: `no AS in ${table}'s creation` }))
-    : created.slice(from + ") AS\n".length);
-});
-
-/**
- * The rows the nodes over the policy returned while `ServedFile`'s definition ran, on the file's
- * copy of the result database.
- */
-const policyWork = Effect.gen(function* work() {
-  const statement = yield* servedFileDefinition;
-
-  return yield* Effect.acquireUseRelease(
+const policyReadsOf = (pkg: string) =>
+  Effect.acquireUseRelease(
     migrationClientOf(`${resultDatabaseOf(Option.getOrThrow(lease))}_${copy}`).pipe(
       Effect.provide(
         ConfigProvider.layer(
@@ -329,21 +415,53 @@ const policyWork = Effect.gen(function* work() {
       Effect.tap((client) => Effect.promise(() => client.connect())),
     ),
     (client) =>
-      Effect.promise(async () => {
-        await client.query("BEGIN READ ONLY");
-        const explained = await client.query<QueryResultRow>(
-          `EXPLAIN (ANALYZE, FORMAT JSON) ${statement}`,
+      Effect.gen(function* probes() {
+        const [upkeep] = yield* Effect.flatMap(
+          Effect.promise(() => client.query<QueryResultRow>(upkeepQuery)),
+          ({ rows }) => Schema.decodeUnknownEffect(UpkeepRows)(rows),
         );
-        await client.query("ROLLBACK");
+        const statement = yield* statementOf(
+          upkeep.body,
+          upkeep.params.map((param) => param.name),
+        );
+        const types = upkeep.params.map(({ element }) => `${element}[]`).join(", ");
+        const deltas = upkeep.params
+          .map((param) =>
+            param.name.startsWith("__delta_news_")
+              ? `ARRAY[jsonb_populate_record(NULL::${param.element}, jsonb_build_object('package', ${client.escapeLiteral(pkg)}::text))]`
+              : `'{}'::${param.element}[]`,
+          )
+          .join(", ");
+        const explained = yield* Effect.promise(async () => {
+          await client.query("BEGIN");
+          await client.query("SET LOCAL plan_cache_mode = force_generic_plan");
+          const advised = await client.query<QueryResultRow>(
+            "SELECT EXISTS (SELECT FROM pg_get_loaded_modules() WHERE module_name = 'pg_plan_advice') AS loaded, set_config('pg_plan_advice.advice', $1, true) AS advice",
+            [upkeep.advice],
+          );
+          assert.deepStrictEqual(
+            advised.rows,
+            [{ advice: upkeep.advice, loaded: true }],
+            "ServedFile's upkeep is planned under its advice",
+          );
+          await client.query(`PREPARE upkeep(${types}) AS ${statement}`);
+          const { rows } = await client.query<QueryResultRow>(
+            `EXPLAIN (ANALYZE, VERBOSE, FORMAT JSON) EXECUTE upkeep(${deltas})`,
+          );
+          await client.query("ROLLBACK");
 
-        return explained.rows;
-      }).pipe(
-        Effect.flatMap(Schema.decodeUnknownEffect(Schema.Tuple([ExplainRow]))),
-        Effect.map(([row]) => policyRows(row["QUERY PLAN"][0].Plan)),
-      ),
+          return rows;
+        });
+        const [row] = yield* Schema.decodeUnknownEffect(Schema.Tuple([ExplainRow]))(explained);
+        const keys = yield* Effect.flatMap(
+          Effect.promise(() => client.query<QueryResultRow>(policyKeysQuery)),
+          ({ rows }) => Schema.decodeUnknownEffect(PolicyKeyRows)(rows),
+        );
+
+        return { keys, scans: policyScansOf(row["QUERY PLAN"][0].Plan) } as const;
+      }),
     (client) => Effect.promise(() => client.end()),
   );
-});
 
 /**
  * The item of a package naming `entries`: one image of each.
@@ -416,7 +534,7 @@ describe.skipIf(Option.isNone(lease))("the files an item names that the delivery
     "a named file is served by its extension, as Node reads it, in one equality with the policy",
     (it) => {
       it.effect(
-        "serves each file whose extension the policy lists, withholds every other, and reads the policy once",
+        "serves each file whose extension the policy lists, withholds every other, and probes the policy by its key once a named file, reading a row of it at most",
         (ctx) =>
           Effect.gen(function* everyPackage() {
             const runs = yield* Ref.make(0);
@@ -440,31 +558,64 @@ describe.skipIf(Option.isNone(lease))("the files an item names that the delivery
                   suite: "ledger/media-served",
                 },
                 (entries, c) =>
-                  Ref.getAndUpdate(runs, (k) => k + 1).pipe(
-                    Effect.flatMap((k) => publishedItemOf(`${name}-${String(k)}`, entries)),
-                    Effect.flatMap((item) =>
-                      Effect.sync(() => {
-                        for (const entry of entries) {
-                          for (const situation of situationsOf(entry)) {
-                            c.note(situation);
-                          }
-                          assert.deepStrictEqual(
-                            { served: item.served.has(entry), withheld: item.withheld.has(entry) },
-                            { served: servedByOracle(entry), withheld: !servedByOracle(entry) },
-                            `${entry}: served where Node's extname, without its dot, in ASCII lower case, is the policy's`,
-                          );
-                        }
-                      }),
-                    ),
-                    Effect.orDie,
-                  ),
-              ),
-            );
+                  Effect.gen(function* oneCase() {
+                    const pkg = `${name}-${String(yield* Ref.getAndUpdate(runs, (k) => k + 1))}`;
+                    const item = yield* publishedItemOf(pkg, entries);
 
-            assert.strictEqual(
-              yield* policyWork,
-              policySize,
-              "the definition reads the policy's rows once",
+                    for (const entry of entries) {
+                      for (const situation of situationsOf(entry)) {
+                        c.note(situation);
+                      }
+                      assert.deepStrictEqual(
+                        { served: item.served.has(entry), withheld: item.withheld.has(entry) },
+                        { served: servedByOracle(entry), withheld: !servedByOracle(entry) },
+                        `${entry}: served where Node's extname, without its dot, in ASCII lower case, is the policy's`,
+                      );
+                    }
+                    const policy = yield* policyReadsOf(pkg);
+                    for (const scan of policy.scans) {
+                      const key = policy.keys.find(
+                        ({ index, relation }) =>
+                          relation === scan["Relation Name"] && index === scan["Index Name"],
+                      );
+                      const cond = scan["Index Cond"];
+                      const alias = scan.Alias;
+                      const searches = scan["Index Searches"];
+
+                      assert.isTrue(
+                        (scan["Node Type"] === "Index Scan" ||
+                          scan["Node Type"] === "Index Only Scan") &&
+                          key !== undefined &&
+                          key.columns.length > 1 &&
+                          cond !== undefined &&
+                          alias !== undefined &&
+                          key.columns
+                            .slice(0, -1)
+                            .every((column) => cond.includes(`(${alias}.${column} = `)),
+                        `${pkg}: ServedFile's upkeep reads the policy's level by a relation's primary key, at an equality of each of its columns but its last (${key?.columns.join(", ") ?? "no key"}): ${scan["Node Type"]} of ${scan["Relation Name"] ?? "no relation"} as ${alias ?? "no alias"} by ${scan["Index Name"] ?? "no index"} at ${cond ?? "no condition"}`,
+                      );
+                      assert.isDefined(
+                        searches,
+                        `${pkg}: EXPLAIN counts the descents of the policy's scan by ${scan["Index Name"] ?? "no index"}`,
+                      );
+                      assert.isAtMost(
+                        searches,
+                        scan["Actual Loops"],
+                        `${pkg}: ServedFile's upkeep descends into the policy's key at most once a probe, ${String(searches)} times over ${String(scan["Actual Loops"])} loops`,
+                      );
+                    }
+                    assert.strictEqual(
+                      policy.scans.reduce((sum, scan) => sum + scan["Actual Loops"], 0),
+                      entries.length,
+                      `${pkg}: ServedFile's upkeep probes the policy once a named file`,
+                    );
+                    assert.isAtMost(
+                      policy.scans.reduce((sum, scan) => sum + rowsReadOf(scan), 0),
+                      entries.length,
+                      `${pkg}: ServedFile's upkeep reads at most one row of the policy's level a named file`,
+                    );
+                  }).pipe(Effect.orDie),
+              ),
             );
           }).pipe(Effect.orDie),
       );

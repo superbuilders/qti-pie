@@ -3647,3 +3647,297 @@ query (`analysis/theory/laws.ts:1290-1300`), judged whole wherever it is unit-lo
 Asked of grizzle: either drop the remedy from schema.md:876-881, or admit a unit that nests another's heading when
 every relation under it leads with the longer key and no write borrows both, and judge a unit-local rule by its probes
 where the probes' reads are bounded by the written rows' keys and the whole unit's are not.
+
+## A judge's read that ranges a key column beside its equalities lands on the key (grizzle defect; at the pin `7dcc03d7d`, lane ISEE-PARTS, car 1, 2026-12-04)
+
+"Windows in turn" holds each presence window's record of the one before it, a containment into a mutable relation that
+its own row triggers hold: `on(select(Presence, …), child, stage, prior, priorEnd, priorK) ⊆ on(Presence, child,
+stage, n, end, k)`. A sign that grows a window moves its `end`, and the reverse probe asks whether a window still names
+the moved row's old `(n, end, k)` as its prior: four equalities and, stated as `n > 0`, the selection's range on `n`.
+The probe's index request comes from the plan's access (`AccessIndexRequest`, `sql/requests.ts:67-75`), whose `fixed`
+(71-72) counts the keys its lookup binds by equality, from the first. `routineRequests` (`physical/ddl/rules.ts:477-542`)
+maps the access's keys into a law-maintenance request without `fixed`, its blocks the unit's lead and the rest
+(`unitLead`, 442-466, at 535), and a law's B-tree request is placed as an equality lookup on every column
+(`physical/indexes/coverage.ts:453-466`, `reversePlacements`), which any unique B-tree all of whose keys the request
+holds serves (`{ kind: "keyed", within: keys }`, "which finds at most one row"). The primary key `(child, stage, n)` is
+all within the request's keys, so it is taken, and no index is made: the probe ranges `n` past the sitting's
+equalities and reads every window of the sitting after the first, at every sign that grows one, where one probe was
+meant. Selected on the generated `prior` instead (`prior ≥ 0`, the same rows), no key column is ranged, an index over
+the probe's equalities is made, and the probe is one index-only scan of it.
+
+Workaround: none; "Windows in turn" selects `n > 0` as written (`src/sittings.ts`). The witness in
+`src/results.db.test.ts` (holdWindowsTurnGrowth, its test "grow by exactly the windows a moved window's prior is probed
+across, …") measures the signs of presence at five windows and at a hundred and one and expects each to read exactly
+the entries of the windows' primary key the probe reads more there (signTuplesOf, `ranged`): the windows past the first
+for each sign that moves the latest window, none for one that opens a window and moves none, and some sign more than
+none. It fails when every sign reads as many at either history, the finding fixed, when any reads other than that, and
+when the measurement fails another way. The part clock's budget (holdClockBudget, holdMinimumBudget, each by
+assertHeld) holds that key at each history to the first's count and exactly that surplus, so no other read of it, nor
+a walk of `Presence` by it, grows with the sitting, and an end, which moves no window, to the first's count. A
+workaround here does not close a finding.
+
+Reproduction with nothing from this repository (grizzle `7dcc03d7d`): `grizzle generate` of
+
+```ts
+const sKey = Symbol("S");
+const S = g.domain<typeof sKey>()("S", g.int8, (s) => g.Num.within(s, 0n, 2n ** 62n));
+const W = g.relation.generated(
+  "W",
+  { a: g.natural, n: g.natural, priorA: g.natural, s: S },
+  ["s", "n"],
+  (r) => ({ prior: g.generated(g.int8, g.Type.cast(g.Num.sub(g.Type.base(r.n), 1n), g.int8)) }),
+);
+export const Turn = g.schema(
+  "Turn",
+  [W],
+  [
+    g.unit("U", { s: S }),
+    g.mutable(W),
+    g.contained(
+      g.on(
+        g.select(W, (w) => w.gt(w.n, 0n)),
+        "s",
+        "prior",
+        "priorA",
+      ),
+      g.on(W, "s", "n", "a"),
+    ),
+  ],
+);
+const Runner = g.role(Turn, "runner", g.wholeEntriesOf(Turn), { write: ["W"] });
+export const App = g.login(Turn, "app", [Runner], { workload: [] });
+```
+
+makes the probe `__probe_w_n_in_w_*` ("over the rows a write removes from W"), which reads `"turn"."w" … WHERE s = …
+AND prior_a = … AND prior = … AND n > 0 LIMIT 1` under the advice `INDEX_SCAN(… turn.__w_pk_*)`, the primary key
+`(s, n)`, ranging `n` past the equality on `s`, and 03-indexes.sql makes no index of W. With `w.ge(w.prior, 0n)` in
+the selection, it makes `__w_ix_prior_a_s_prior_*` and the probe's advice is an `INDEX_ONLY_SCAN` of it.
+
+Asked of grizzle: carry the access's `fixed` into a law-maintenance request and place it by its equalities, so a range
+of a key column past them is no lookup of the key; or refuse the plan whose probe the key serves only by a range.
+
+## A clocked relation's guard probes its head unadvised (grizzle defect; at the pin `7dcc03d7d`, lane ISEE-PARTS, car 1, 2026-12-04)
+
+Every write of a relation with an instant (`g.instant`) runs its clock's insert guard, which probes the clock's head at
+each key and instant the statement's rows hold. `physical/ddl/clocked.ts:39-43` states the cost: "one probe of the
+head's primary key for each distinct key and instant the statement's rows hold". The guard is installed as a definer
+trigger (`clocked.ts:279`, `definerTrigger(fn, [], guard.body)`), and `definerTrigger` gives its function no advice
+(`physical/ddl/definer.ts:45`, `advice: noAdvice`): the installed function's advice holds `NO_GATHER` items alone, no
+scan. So PostgreSQL picks the head's scan by its statistics: the primary key's index while the head holds a few keys,
+and a sequential scan of the head once an ANALYZE counts more, which reads the head's rows, one a learner, in their
+order on its pages until it meets the written learner's own, so a write of one learner's rows reads every other
+learner's row that lies before it. The served statements and the rule probes are advised to their indexes; this probe
+is not, so its cost follows the database's statistics and where the head's rows lie, never the write.
+
+Workaround: none; the witness in `src/results.db.test.ts` (holdHeadAdvice, its test "probes the clock's head under
+advice that names none of its indexes at every write of a clocked relation, …", the part clock's budget's last) reads
+each clock guard on the budget's copy by the catalog (`src/test/scanned-rows.ts` clockGuardsOf: each function grizzle
+comments `clock guard of …`, `core/identity.ts:1760`, with each head whose table, commented `head table of …`,
+`core/identity.ts:1692, 1720`, its body names exactly by its always-quoted schema-qualified name, the
+`pg_plan_advice.advice` it is installed under and the head's indexes by their schema-qualified names) and expects some
+guard's advice to name none of its head's indexes as one of its tokens. It fails when every guard's advice names one,
+the finding fixed, when no guard reads a head, and when the reading fails another way. It reads no plan and no count,
+so no statistics, load or history move it. The part clock's budget compares a clock's head by no count (`Reads`,
+`rest`), since the head's scan follows its statistics and where its rows lie, never the call; once the finding is
+fixed the head goes back into `rest`, as the witness's note of the fix says. The rule judge's log, which is no
+finding, is compared between histories by its probes and the versions a call writes of it, and held at every call to
+no row of it read whole and its entries at most those probes times those versions. A workaround here does not close a
+finding.
+
+Reproduction with nothing from this repository (grizzle `7dcc03d7d`): `grizzle generate` of
+
+```ts
+const sKey = Symbol("S");
+const S = g.domain<typeof sKey>()("S", g.int8, (s) => g.Num.within(s, 0n, 2n ** 62n));
+const Moment = g.relation("Moment", { s: S, at: g.instant }, ["s", "at"]);
+export const Clock = g.schema("Clock", [Moment], [g.unit("U", { s: S })]);
+const Runner = g.role(Clock, "runner", g.wholeEntriesOf(Clock), { insert: ["Moment"] });
+export const App = g.login(Clock, "app", [Runner], { workload: [] });
+```
+
+installs the guard `__clocked_moment_*` with `SET pg_plan_advice.advice = 'NO_GATHER(r2@r1) NO_GATHER(r4@r3)'` and
+no scan of the head; with a few dozen keys' head rows and an ANALYZE, an insert of one key's `Moment` reads the head by
+a sequential scan.
+
+Asked of grizzle: advise the guard's probe to the head's primary key, as every other installed statement is advised,
+so its read is the one probe `clocked.ts:39-43` states.
+
+## An explain refuses the plan of a statement that reads a stored anonymous relation (grizzle defect; at the pin `7dcc03d7d`, lane ISEE-PARTS, car 1, 2026-12-04)
+
+A sub-query grizzle stores under no declared name, a canonical relation (`analysis/derived/canonical.ts:41-45`,
+`canonicalName`), has a table of its own, which a statement reading the sub-query reads. The served file names the
+tables an explain may meet by the login's footprint, the base relations its entries read and the derived ones'
+definitions' reads (`adapter/served/project.ts:111-127`, `tablesOf`, `footprint.has(table.relation)`); no canonical
+relation is in it. An explain of such a statement decodes the plan's nodes by the served file's tables, and a node of
+the canonical table is refused: "the table …, which the served file does not name" (`adapter/explain/plan.ts:114-125`,
+`namedOf`, at 123). `decodedPlans` (`adapter/served/explain.ts:69-89`) turns that refusal into `UnreadableAnswer` at
+the statement's index, `fate: "rolledBack"`, dropping the decoder's reason, so the caller reads only "statement N
+answered rows grizzle cannot read, and the transaction rolled back", a failed read.
+
+In this repository, the beacon's read-back of a sitting's standing (`src/sitting-queries.ts` sittingStandingOf) reads
+its unsuspended visits so, and its explain is refused at that statement; the part clocks' read (`partClockOf`) alike.
+
+Workaround: none; the witness is the part clock's budget in `src/results.db.test.ts` (holdClockBudget), which asserts
+the refusal itself, at its one statement and with its exact message, the same at either history, and checks the
+beacon's plan shape only once grizzle reads it. Its reads' rows are counted by a plain `EXPLAIN ANALYZE` of the served
+statement under its advice (`src/test/scanned-rows.ts` scannedRowsOf), which goes when grizzle's explain decodes the
+plan. A workaround here does not close a finding.
+
+Reproduction with nothing from this repository (grizzle `7dcc03d7d`): `grizzle generate` of
+
+```ts
+const childKey = Symbol("Child");
+const Child = g.domain<typeof childKey>()("Child", g.int8, (c) => g.Num.within(c, 0n, 2n ** 62n));
+const Visit = g.relation("Visit", { child: Child, k: g.natural, stage: g.natural }, [
+  "child",
+  "stage",
+  "k",
+]);
+const Suspension = g.relation("Suspension", { child: Child, k: g.natural, stage: g.natural }, [
+  "child",
+  "stage",
+  "k",
+]);
+export const School = g.schema(
+  "School",
+  [Visit, Suspension],
+  [
+    g.unit("Learner", { child: Child }),
+    g.contained(g.on(Suspension, "child", "stage", "k"), g.on(Visit, "child", "stage", "k")),
+  ],
+);
+const Runner = g.role(School, "runner", g.wholeEntriesOf(School), {
+  insert: ["Visit", "Suspension"],
+});
+const unsuspended = g.query(School).rule((r) => {
+  const { child, k, stage } = g.v(Visit, "visit");
+  return r
+    .match(Visit, { child, k, stage })
+    .where(r.not(Suspension, { child, k, stage }))
+    .find({ child, stage });
+});
+const openOf = g.query(School).rule((r) => {
+  const { child, stage } = g.v(unsuspended, "open");
+  return r
+    .match(unsuspended, { child, stage })
+    .where(r.eq(child, r.param("child", Child)), r.eq(stage, r.param("stage", g.natural)))
+    .find({ child, stage });
+});
+export const App = g.login(School, "app", [Runner], { workload: [g.workload(Runner, { openOf })] });
+```
+
+serves `openOf` reading `"__school"."__stored_*"`, while `served/app.json`'s `tables` name `school.suspension` and
+`school.visit` alone; `db.workload.openOf.explain` on a database migrated with it is refused as above.
+
+Asked of grizzle: name each canonical table a served statement reads in the served file, so its explain decodes; and
+keep the decoder's reason in `UnreadableAnswer`, so a refused decode says what it could not read.
+
+## A child learned from a stored row binds no key past a query of more than one rule (grizzle defect; at the pin `7dcc03d7d`, lane ISEE-PARTS, car 1, 2026-12-04)
+
+The borrow check proves a statement's reads of a unit's rows bound to the unit's key by what the call holds
+(`program/isolation/extract.ts`, its fixpoint of held bindings; refused as `BorrowRefused`, `core/errors.ts:821`, its
+faults `core/certificate.ts:185-245`, `program/isolation/certification.ts:100-110`). A child read from a stored row the
+call names by key, a seat's account at the call's user, is held: a statement that reads the learner's unit at that
+child compiles, through any number of queries of one rule. Passed on by a query of more than one rule, the same child
+is not: every read or write of the learner's unit at the union's child is refused as binding no key of it, though
+each arm passes on the same column of the same row. A one-rule query's column carries a stored table's column binding
+up through its core (`carriedBinding`, 1226-1253; `call ?? direct`, 2764-2766); a UNION's arms are merged by
+`sameBoundTo` (1493-1513), which compares two `column` bindings by their source and the CTE sources they were carried
+through (`via`), so two arms reading one relation parameter through their own sources differ, and `unionOf`
+(1324-1362) makes a `union` of two `column` members, of which `callOf` (1370-1382) holds nothing. Which consumer then
+fails to resolve the union to the row the call holds is not traced to its line here; the reproduction separates it.
+
+In this repository, the start of a sitting whose child is learned from a seat (the test runtime's
+`seatedStartWorkload`, `src/test/result-level.ts`; metis learns its student's child so, its `ownOpenSitting`) is
+refused at 24 sites, each a key of the learner's unit missing `child`: its reads and writes past the sitting's open part
+(`openPart`, two rules), the windows a sign is read against (`signWindows`, three) and the part clocks it extends
+(`presenceClocks`, five), `src/sitting-programs.ts`, among them; its statement 0's `TestSession` is not traced to a
+query of more than one rule. The same start with the child named by the call compiles.
+
+Workaround: none; the witness `src/learned-child.db.test.ts` first compiles its positive control, the test runtime's
+suspension of the same seated sitting (`seatedSuspendWorkload`), whose child no query of more than one rule passes on,
+which must compile; the witness's login serves it, so the installation's lock order ranks the seat's unit before the
+learner's, as a compile beside the served writes needs (`UnrankedLock`). It then expects the start's compile to be
+refused for this reason, and fails when the control is refused, when the start compiles, and when the start is refused
+for another reason. A workaround here does not close a finding.
+
+Reproduction with nothing from this repository (grizzle `7dcc03d7d`): `grizzle generate` of
+
+```ts
+const childKey = Symbol("Child");
+const Child = g.domain<typeof childKey>()("Child", g.int8, (c) => g.Num.within(c, 0n, 2n ** 62n));
+const userKey = Symbol("User");
+const User = g.domain<typeof userKey>()("User", g.int8, (u) => g.Num.within(u, 0n, 2n ** 62n));
+const Account = g.relation("Account", { child: Child, user: User }, ["user"]);
+const Visit = g.relation("Visit", { child: Child, k: g.natural, stage: g.natural }, [
+  "child",
+  "stage",
+  "k",
+]);
+const Latest = g.relation("Latest", { child: Child, k: g.natural, stage: g.natural }, [
+  "child",
+  "stage",
+]);
+export const School = g.schema(
+  "School",
+  [Account, Visit, Latest],
+  [
+    g.unit("Learner", { child: Child }),
+    g.unit("User", { user: User }),
+    g.mutable(Account),
+    g.mutable(Latest),
+  ],
+);
+const Runner = g.role(School, "runner", g.wholeEntriesOf(School), {
+  insert: ["Visit"],
+  write: ["Account", "Latest"],
+});
+const sittingHeading = { child: Child, stage: g.natural };
+const either = g
+  .query(School)
+  .rule((r) => {
+    const { child, stage } = g.v(r.relation("sittings", sittingHeading), "a");
+    return r.match(r.relation("sittings", sittingHeading), { child, stage }).find({ child, stage });
+  })
+  .rule((r) => {
+    const { child, stage } = g.v(r.relation("sittings", sittingHeading), "b");
+    return r.match(r.relation("sittings", sittingHeading), { child, stage }).find({ child, stage });
+  });
+const latest = g.ChangeSet.empty(School).put(
+  Latest,
+  g.query(School).rule((r) => {
+    const sittings = either.bind({ sittings: r.relation("sittings", sittingHeading) });
+    const { child, stage } = g.v(sittings, "sitting");
+    const { k } = g.v(Visit, "visit");
+    return r
+      .match(sittings, { child, stage })
+      .match(Visit, { child, k, stage })
+      .find({ child, k, stage });
+  }),
+);
+const named = g
+  .query(School)
+  .rule((r) => r.find({ child: r.param("child", Child), stage: r.param("stage", g.natural) }));
+const seated = g.query(School).rule((r) => {
+  const { child } = g.v(Account, "account");
+  return r
+    .match(Account, { child, user: r.param("user", User) })
+    .find({ child, stage: r.param("stage", g.natural) });
+});
+export const App = g.login(School, "app", [Runner], {
+  workload: [
+    g.workload(Runner, {
+      latestNamed: latest.bind({ sittings: named }),
+      latestSeated: latest.bind({ sittings: seated }),
+    }),
+  ],
+});
+```
+
+refuses `latestSeated`: "BorrowRefused at the installation's served writes: change member latestSeated of login app,
+role runner, runs READ COMMITTED with sites no borrow proves: statement 2, Latest: a read or write of unit Learner's
+rows that binds no key of it, its fields child unbound where it binds stage: …; statement 3, Latest: …; statement 1,
+Visit: …". `latestNamed` alone compiles, and so does `latestSeated` with `either` of its first rule alone.
+
+Asked of grizzle: hold a UNION's column wherever every arm holds it, a column of the one row the call names by key
+among them, as a query of one rule holds it.

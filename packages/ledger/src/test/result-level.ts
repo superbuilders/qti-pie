@@ -19,8 +19,9 @@
  * takes a timed sitting with the applied limits the call gives (`takeTimed`), as an application's
  * level writes them at the take; and reads the Delivery relations the suite holds to its table, its
  * parts' clocks (`partClockOf`) beside their definition (`OnScreenTime`, `OnScreenRunOut`), one
- * child's at a time. Its presence role beacons and pauses on the database's clock and writes a
- * presence window as host rows ({@link presenceWorkload}).
+ * child's at a time. Its presence role beacons and pauses on the database's clock, writes a
+ * presence window and a part clock as host rows and deletes a sitting's latest window
+ * ({@link presenceWorkload}).
  *
  * @module
  */
@@ -583,13 +584,43 @@ const clockFacts = g.ChangeSet.empty(ResultLevel)
   .put(ResultLevel.relations.PresenceSessionLast, []);
 
 /**
+ * The latest window of the sitting a call names by its key, `child` and `stage`, deleted, as no
+ * sign of presence deletes one: its windows left with no latest window, which "Latest window"
+ * refuses, a containment of `Presence` in `PresenceLatest` by the sitting. Every other law that
+ * reads the latest window checks rows that match it, so a sitting with none breaks that one law
+ * alone.
+ */
+const latestCleared = g.ChangeSet.empty(ResultLevel).deleteWhere({
+  PresenceLatest: { child: g.param("child", LearnerId), stage: g.param("stage", SittingKey) },
+});
+
+/**
  * A part's end as host rows, written as no end writes one: an end at a window its statement did not
  * read, which "End at a window" judges, at the moment of the sitting the same statement stamps
- * (`TestMoment`).
+ * (`TestMoment`), with the read its grade names (`EndRead`), as every end is written with one
+ * ("Ended on a read"); then, one stratum after, the named sitting (`child`, `stage`) turning final
+ * where the end settles it, as a graded end's last stratum writes it (`#ledger/grading/writes.ts`
+ * finalOf, "Unfinal ended"), so an end of a sitting's last part breaks only the law its rows are
+ * written to break.
  */
-const endFacts = g.ChangeSet.empty(ResultLevel)
-  .insert(ResultLevel.relations.TestMoment, [])
-  .insert(ResultLevel.relations.PartEnd, []);
+const endFacts = g.ChangeSet.sequence(
+  g.ChangeSet.empty(ResultLevel)
+    .insert(ResultLevel.relations.TestMoment, [])
+    .insert(ResultLevel.relations.PartEnd, [])
+    .insert(ResultLevel.relations.EndRead, []),
+  g.ChangeSet.empty(ResultLevel).insert(
+    SittingFinal,
+    g.query(ResultLevel).rule((r) => {
+      const child = r.param("child", LearnerId);
+      const stage = r.param("stage", SittingKey);
+
+      return r
+        .match(SettledSitting, { child, stage })
+        .where(r.not(SittingFinal, { child, stage }))
+        .find({ child, stage });
+    }),
+  ),
+);
 
 /**
  * An application's decision of an item stage as host rows, as its decision writes them
@@ -977,20 +1008,22 @@ const takeSitting = sittingPrograms.take.bind({ taken: namedTaken });
 const takeTimed = g.ChangeSet.union(sittingPrograms.take, budgetFacts).bind({ taken: namedTaken });
 
 /**
- * The presence role's workload: the beacon, the pause and a window written as host rows, each an
- * insert into Presence. The login's own, compiled with it for a moved clock
- * (`#ledger/test/result-clock.ts`).
+ * The presence role's workload: the beacon, the pause, a window and a part clock written as host
+ * rows, each a write of Presence, and a sitting's latest window deleted ({@link latestCleared}).
+ * The login's own, compiled with it for a moved clock (`#ledger/test/result-clock.ts`).
  */
 export const presenceWorkload = g.workload(PresenceRunner, {
   beaconTest,
   clockFacts,
+  latestCleared,
   pauseTest,
   windowFacts,
 });
 
 /**
  * The suite's login, `result_suite`, acting as two roles: `result_runner`, and `presence_runner`,
- * the beacons, a pause and a window written as host rows, each an insert into Presence.
+ * the beacons, a pause, a window and a part clock written as host rows, each a write of Presence,
+ * and a sitting's latest window deleted.
  */
 export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, PresenceRunner], {
   workload: [
@@ -1070,4 +1103,106 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
     }),
     presenceWorkload,
   ],
+});
+
+/**
+ * A seat's key: a text of its own an application keys its account by, `seat_` and at most 64 ASCII
+ * letters or digits, as metis's Clerk user is (`ClerkUser`), so the seat's unit leads with a key
+ * no other field shares.
+ */
+const SeatId = g.str.regex("^seat_[0-9A-Za-z]{1,64}$");
+
+/**
+ * A seat: a learner an application knows by a key of its own (`seat`), the child learned from a
+ * stored row rather than named by the call, as metis learns its signed-in student's child from its
+ * Clerk account (`ClerkAccount`, its session's `sub`). Open, under a unit of its own key
+ * ({@link Seating}'s `Seat`), outside the learner's (`#ledger/ledger.ts` learnerUnit), its key
+ * leading with no `child`, as metis's account is, under its Clerk user's unit.
+ */
+const Seat = g.relation("Seat", { child: LearnerId, seat: SeatId }, ["seat"]);
+
+/**
+ * The level of the learned child's witness (`#ledger/learned-child.db.test.ts`): the composition
+ * and its seats, each seat a unit and open, as metis's `ClerkAccount` is (`g.unit("ClerkUser")`,
+ * `g.mutable(ClerkAccount)`), the test level an application's own level over the delivery level
+ * stands for.
+ */
+export const Seating = g.schema.extend(
+  [ResultLevel],
+  "Seating",
+  [Seat],
+  [g.unit("Seat", { seat: SeatId }), g.mutable(Seat)],
+);
+
+/**
+ * The sitting a call names by its seat and its stage: the child its seat holds, learned from the
+ * row, never a parameter, as metis's `ownOpenSitting` learns it.
+ */
+const seatedSitting = g.query(Seating).rule((r) => {
+  const { child } = g.v(Seat, "seat");
+
+  return r
+    .match(Seat, { child, seat: r.param("seat", SeatId) })
+    .find({ child, stage: r.param("stage", SittingKey) });
+});
+
+/**
+ * The witness's role: every relation to read, and the test runtime's writes of a sitting
+ * (`sittingWrites`), its seats among them, written as metis's Identity writes its accounts.
+ */
+const SeatRunner = g.role(Seating, "seat_runner", g.wholeEntriesOf(Seating), {
+  insert: [...sittingWrites.insert],
+  write: ["Seat", ...sittingWrites.write],
+});
+
+/**
+ * The seat a call names, its child: a member of the witness's login, which compiles.
+ */
+const seatOf = g.query(Seating).rule((r) => {
+  const { child } = g.v(Seat, "seatOf");
+
+  return r.match(Seat, { child, seat: r.param("seat", SeatId) }).find({ child });
+});
+
+/**
+ * The test runtime's suspension of the sitting a call names by its seat and its stage ({@link
+ * seatedSitting}), as {@link ResultSuite} serves it (`suspendTest`): the witness's positive
+ * control, its child learned from the seat's row as the start's is, and passed on by no query of
+ * more than one rule, so the borrow check binds it to the seat's key. Served by the witness's
+ * login, so the installation's lock order ranks the seat's unit before the learner's, which a
+ * write of a seated sitting holds under it: a write compiled beside the served ones borrows only
+ * what that order ranks (grizzle's `UnrankedLock`).
+ */
+const seatedSuspend = sittingPrograms.suspendTest.bind({ sittings: seatedSitting });
+
+/**
+ * The witness's login, `seat_witness`: its role, its seat's read and its positive control
+ * ({@link
+ * seatedSuspend}), so it generates; the start the witness compiles in their place is
+ * {@link
+ * seatedStartWorkload}.
+ */
+export const SeatWitness = g.login(Seating, "seat_witness", [SeatRunner], {
+  workload: [g.workload(SeatRunner, { seatOf, suspendTest: seatedSuspend })],
+});
+
+/**
+ * The witness's positive control alone ({@link seatedSuspend}), which the witness compiles in its
+ * login's place before the start.
+ */
+export const seatedSuspendWorkload = g.workload(SeatRunner, { suspendTest: seatedSuspend });
+
+/**
+ * The test runtime's start at the member the call names, of the sitting its seat holds ({@link
+ * seatedSitting}): the start {@link ResultSuite} serves (`startTest`) with its child learned from a
+ * row, as metis's entry learns it.
+ */
+export const seatedStartWorkload = g.workload(SeatRunner, {
+  startTest: g.clocked(
+    namedStart.bind({ sittings: seatedSitting }),
+    { now: "micros" },
+    {
+      now: readingKey,
+    },
+  ),
 });

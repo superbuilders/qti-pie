@@ -51,13 +51,9 @@ export const ledgerLaws = {
   "Candidate session place": {
     source: `${info}#Main2p2 (§2.2.1: 'During each attempt the candidate interacts with the item through one or more candidate sessions'): a sitting's candidate sessions by their place k, a visit and its suspension one a place (src/sittings.ts TestVisit, TestSuspension)`,
   },
-  "Clock of a started part": {
-    source:
-      "src/sittings.ts PartClock: a part's clock is of a part its sitting entered, the first at the sitting's first candidate session and each later one at the stop of the part before it (src/delivery.ts PartStart, PartStop)",
-  },
   "Clock on screen": {
     source:
-      "src/sittings.ts PartClock, PartStretch: each stretch is its window's cut to the part, the stretches' windows run from the part's anchor to the latest, and no window credits the part outside them, so the clock is OnScreenTime up to its limit and its run-out OnScreenRunOut (src/delivery.ts ClockReach, StretchReach, FirstWindow, ClockLatest, ClockNext, UnclockedOpen, UnclockedEnded)",
+      "src/sittings.ts PartClock, PartStretch: each clock is of a part its sitting entered (ClockReach, whose every row is of a started part, src/delivery.ts PartStart), each stretch is its window's cut to the part, the stretches' windows run from the part's anchor to the latest, and no window credits the part outside them, so the clock is OnScreenTime up to its limit and its run-out OnScreenRunOut (src/delivery.ts ClockReach, StretchReach, FirstWindow, ClockLatest, ClockNext, UnclockedOpen, UnclockedEnded)",
   },
   "Closed answer never rewritten": {
     source: `${info}#DataCharacteristic_ItemBody (§5.79: in the closed or review state 'the interactions must be disabled so as to prevent the candidate from setting or updating the values of the associated response variables'; Table 7.19.1, max-attempts 1 by default): no response snapshot of a member that takes one attempt follows that attempt, keyed on its item session and its item ref's control (src/test-laws.ts ClosedSnapshot)`,

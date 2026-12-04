@@ -1133,18 +1133,20 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
   /**
    * Each sitting's latest window ({@link PresenceLatest}) beside a window past it: none stands, so
    * the latest is the window of the greatest ordinal, the one a sign grows or is stale against.
-   * Driven by the latest window, one row a sitting, and one probe by its successor key.
+   * Driven by the latest window, one row a sitting, and one probe of the window whose `prior`, the
+   * ordinal before its own, is the latest's, so the window past it is a probe of a stored field by
+   * construction, never a filter over the sitting's windows.
    */
   const PastLatest = g.derived(
     "PastLatest",
     g.query(ledger).rule((r) => {
       const { child, stage, n } = g.v(PresenceLatest, "pastLatest");
-      const { n: past } = g.v(Presence, "pastWindow");
+      const { prior } = g.v(Presence, "pastWindow");
 
       return r
         .match(PresenceLatest, { child, n, stage })
-        .match(Presence, { child, n: past, stage })
-        .where(r.eq(g.Type.base(past), g.Num.add(g.Type.base(n), 1n)))
+        .match(Presence, { child, prior, stage })
+        .where(r.eq(g.Type.base(n), prior))
         .find({ child, n, stage });
     }),
   );
@@ -1538,23 +1540,21 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
   /**
    * Each ended part's clock that has not run out, beside the window after its current stretch's,
    * where one stands: that window's first sign beside the part's stop. "Clock on screen" holds it
-   * at or after the stop, so no later window credits the part. Keyed probes.
+   * at or after the stop, so no later window credits the part. Keyed probes, the window after the
+   * clock's one of the window whose `prior` is the clock's window.
    */
   const ClockNext = g.derived(
     "ClockNext",
     g.query(ledger).rule((r) => {
       const { child, stage, part, window } = g.v(PartClock, "nextClock");
       const { at: stop } = g.v(partStops, "nextClockStop");
-      const { n, during } = g.v(Presence, "nextWindow");
+      const { during, prior } = g.v(Presence, "nextWindow");
 
       return r
         .match(PartClock, { child, part, stage, window })
         .match(partStops, { at: stop, child, part, stage })
-        .match(Presence, { child, during, n, stage })
-        .where(
-          r.eq(g.Type.base(n), g.Num.add(g.Type.base(window), 1n)),
-          r.not(clockRunOuts, { child, part, stage }),
-        )
+        .match(Presence, { child, during, prior, stage })
+        .where(r.eq(g.Type.base(window), prior), r.not(clockRunOuts, { child, part, stage }))
         .find({ child, from: g.Type.base(g.Range.lower(during, Moment)), part, stage, stop });
     }),
   );
@@ -1635,17 +1635,14 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
         const { at: start, child, part, stage } = g.v(partStarts, "unclockedNextStart");
         const { at: stop } = g.v(partStops, "unclockedNextStop");
         const { window: anchor } = g.v(partAnchors, "unclockedNextAnchor");
-        const { n, during } = g.v(Presence, "unclockedNextWindow");
+        const { n, during, prior } = g.v(Presence, "unclockedNextWindow");
 
         return r
           .match(partStarts, { at: start, child, part, stage })
           .match(partStops, { at: stop, child, part, stage })
           .match(partAnchors, { child, part, stage, window: anchor })
-          .match(Presence, { child, during, n, stage })
-          .where(
-            r.not(PartClock, { child, part, stage }),
-            r.eq(g.Type.base(n), g.Num.add(g.Type.base(anchor), 1n)),
-          )
+          .match(Presence, { child, during, n, prior, stage })
+          .where(r.not(PartClock, { child, part, stage }), r.eq(g.Type.base(anchor), prior))
           .find({
             child,
             from: g.Logic.greatest(g.Type.base(g.Range.lower(during, Moment)), start),
@@ -2363,13 +2360,6 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     named(
       "Presented in time",
       g.check("Presented_in_time", TimedPresentation, (p) => p.le(p.arrived, p.ranOut)),
-    ),
-    named(
-      "Clock of a started part",
-      g.contained(
-        g.on(PartClock, "child", "stage", "part"),
-        g.on(PartStart, "child", "stage", "part"),
-      ),
     ),
     named(
       "Latest window",

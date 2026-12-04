@@ -7,13 +7,19 @@
  * its loops: those it returns and those its filter or its index's recheck drops, a keyed probe's
  * one row among them. Rows, not pages: a probe's pages grow with its index's depth, the bound's
  * own log factor, where its rows do not. And a write's whole transaction, its COMMIT's law checks
- * and stored upkeep among them, by PostgreSQL's cumulative counts of the tuples each scan of every
- * table read (`callTuplesOf`).
+ * and stored upkeep among them, by PostgreSQL's cumulative counts of the rows and index entries
+ * each scan of every table read, of a copy vacuumed just before it, apart by what bounds them
+ * (`callTuplesOf`, {@link Reads}). And, by the copy's catalog, each clock's guard with the heads it
+ * reads and the advice it is installed under (`clockGuardsOf`), the one probe whose plan no count
+ * compared can hold.
  *
  * The served statement under plain EXPLAIN ANALYZE stands in for grizzle's own
- * `db.workload.<read>.explainAnalyze`, whose decode refuses every plan that reads a stored derived
- * relation's table ("statement 0 answered rows grizzle cannot read"). When grizzle decodes those
- * plans, the count reads its ExecutedPlan and this module goes.
+ * `db.workload.<read>.explainAnalyze`, whose decode refuses every plan that reads the table of a
+ * stored anonymous relation, a sub-query grizzle stores under no declared name, as the part
+ * clocks' read does (`partClockOf`; "statement 0 answered rows grizzle cannot read";
+ * `docs/grizzle-findings.md`, "An explain refuses the plan of a statement that reads a stored
+ * anonymous relation"). When grizzle decodes those plans, the count reads its ExecutedPlan and
+ * this module goes.
  *
  * @module
  */
@@ -104,6 +110,28 @@ const servedRead = (read: string): { readonly sql: string; readonly advice: stri
 };
 
 /**
+ * `use` with a migration client of a test file's copy of the result database, connected first and
+ * ended once `use` is done, whatever its outcome.
+ *
+ * @param file - The test file's copy (`#ledger/test/result-suite.ts` suiteLayerOf).
+ * @param use - What runs with the client.
+ * @returns What `use` returns.
+ */
+const onCopyClient = <A, E, R>(file: string, use: (client: Client) => Effect.Effect<A, E, R>) =>
+  Effect.acquireUseRelease(
+    migrationClientOf(`${resultDatabaseOf(Option.getOrThrow(lease))}_${file}`).pipe(
+      Effect.provide(
+        ConfigProvider.layer(
+          ConfigProvider.fromUnknown(resultSettingsOf(process.env, Option.getOrThrow(lease))),
+        ),
+      ),
+      Effect.tap((client) => Effect.promise(() => client.connect())),
+    ),
+    use,
+    (client) => Effect.promise(() => client.end()),
+  );
+
+/**
  * The rows a read of one parameter, the child, scans for `child`, on a test file's copy of the
  * result database, as a grizzle session plans it: in a transaction whose plan advice is the read's
  * own, set local to it as grizzle's read frame sets it (`set_config('pg_plan_advice.advice',
@@ -116,83 +144,249 @@ const servedRead = (read: string): { readonly sql: string; readonly advice: stri
  * @returns The rows its scans returned.
  */
 export const scannedRowsOf = (file: string, read: string, params: readonly string[]) =>
-  Effect.acquireUseRelease(
-    migrationClientOf(`${resultDatabaseOf(Option.getOrThrow(lease))}_${file}`).pipe(
-      Effect.provide(
-        ConfigProvider.layer(
-          ConfigProvider.fromUnknown(resultSettingsOf(process.env, Option.getOrThrow(lease))),
-        ),
-      ),
-      Effect.tap((client) => Effect.promise(() => client.connect())),
+  onCopyClient(file, (client) =>
+    Effect.promise(async () => {
+      const served = servedRead(read);
+
+      await client.query("BEGIN READ ONLY");
+      await client.query("SET LOCAL plan_cache_mode = force_generic_plan");
+      const advised = await client.query<QueryResultRow>(
+        "SELECT EXISTS (SELECT FROM pg_get_loaded_modules() WHERE module_name = 'pg_plan_advice') AS loaded, set_config('pg_plan_advice.advice', $1, true) AS advice",
+        [served.advice],
+      );
+      assert.deepStrictEqual(
+        advised.rows,
+        [{ advice: served.advice, loaded: true }],
+        `${read} is planned under its advice`,
+      );
+      await client.query(`PREPARE scanned_rows AS ${served.sql}`);
+      const explained = await client.query<QueryResultRow>(
+        `EXPLAIN (ANALYZE, FORMAT JSON) EXECUTE scanned_rows(${params.map((param) => client.escapeLiteral(param)).join(", ")})`,
+      );
+      await client.query("ROLLBACK");
+
+      return explained.rows;
+    }).pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(Schema.Tuple([ExplainRow]))),
+      Effect.map(([row]) => scannedRows(row["QUERY PLAN"][0].Plan)),
     ),
-    (client) =>
-      Effect.promise(async () => {
-        const served = servedRead(read);
-
-        await client.query("BEGIN READ ONLY");
-        await client.query("SET LOCAL plan_cache_mode = force_generic_plan");
-        const advised = await client.query<QueryResultRow>(
-          "SELECT EXISTS (SELECT FROM pg_get_loaded_modules() WHERE module_name = 'pg_plan_advice') AS loaded, set_config('pg_plan_advice.advice', $1, true) AS advice",
-          [served.advice],
-        );
-        assert.deepStrictEqual(
-          advised.rows,
-          [{ advice: served.advice, loaded: true }],
-          `${read} is planned under its advice`,
-        );
-        await client.query(`PREPARE scanned_rows AS ${served.sql}`);
-        const explained = await client.query<QueryResultRow>(
-          `EXPLAIN (ANALYZE, FORMAT JSON) EXECUTE scanned_rows(${params.map((param) => client.escapeLiteral(param)).join(", ")})`,
-        );
-        await client.query("ROLLBACK");
-
-        return explained.rows;
-      }).pipe(
-        Effect.flatMap(Schema.decodeUnknownEffect(Schema.Tuple([ExplainRow]))),
-        Effect.map(([row]) => scannedRows(row["QUERY PLAN"][0].Plan)),
-      ),
-    (client) => Effect.promise(() => client.end()),
   );
 
 /**
- * The tuples every scan of every table of a test file's copy of the result database has read, by
- * PostgreSQL's cumulative statistics: `seq_tup_read`, each row a sequential scan read, and
- * `idx_tup_fetch`, each heap row an index scan fetched, filtered or not (`pg_stat_user_tables`),
- * and `idx_tup_read`, each entry an index scan read, an index-only scan's among them
- * (`pg_stat_user_indexes`). Every table, the stored derived relations' and the learner's among
- * them, so no read a call's COMMIT makes is left out.
+ * The SQL condition that the table `relid` names is one of grizzle's own bookkeeping of a kind,
+ * known by the comment its identity gives it (grizzle `core/identity.ts:1692, 1720, 2582`,
+ * published as `COMMENT ON TABLE`).
  *
- * @param client - A migration client of the copy.
- * @returns The count.
+ * @param relid - The column naming the table's oid.
+ * @param kind - The comment's first words as SQL text: `head table of` for a clock's head, `the
+ *   rule judge''s log of` for the rule judge's log.
+ * @returns The SQL condition.
  */
-const tuplesOf = async (client: Client) => {
-  await client.query("SELECT pg_stat_clear_snapshot()");
-  const { rows } = await client.query<QueryResultRow>(
-    `SELECT (
-       (SELECT coalesce(sum(seq_tup_read + coalesce(idx_tup_fetch, 0)), 0) FROM pg_stat_user_tables)
-       + (SELECT coalesce(sum(idx_tup_read), 0) FROM pg_stat_user_indexes)
-     )::text AS tuples`,
+const commented = (relid: string, kind: string) =>
+  `coalesce(obj_description(${relid}, 'pg_class') LIKE '${kind} %', false)`;
+
+/**
+ * The SQL condition that a clock's head is the table `relid` names.
+ *
+ * @param relid - The column naming the table's oid.
+ * @returns The SQL condition.
+ */
+const head = (relid: string) => commented(relid, "head table of");
+
+/**
+ * The SQL condition that the rule judge's log is the table `relid` names.
+ *
+ * @param relid - The column naming the table's oid.
+ * @returns The SQL condition.
+ */
+const judgeLog = (relid: string) => commented(relid, "the rule judge''s log of");
+
+/**
+ * The SQL condition that the index `indexrelid` names is the windows' primary key,
+ * `ledger.presence` at `(child, stage, n)`.
+ *
+ * @param indexrelid - The column naming the index's oid.
+ * @returns The SQL condition.
+ */
+const windowsKey = (indexrelid: string) =>
+  `${indexrelid} IN (SELECT indexrelid FROM pg_index WHERE indrelid = 'ledger.presence'::regclass AND indisprimary)`;
+
+/**
+ * A clock's guard as a copy's catalog holds it, with a clock's head it reads: the guard's
+ * function, the plan advice it is installed under (its function's `pg_plan_advice.advice`
+ * setting, empty where it sets none), the head's table and the head's indexes, each by its
+ * schema-qualified name as plan advice names an index (`INDEX_SCAN(r4@r3 qti.…_pk_…)`), each part
+ * quoted where an identifier needs it (`quote_ident`).
+ */
+const GuardRow = Schema.Struct({
+  advice: Schema.String,
+  guard: Schema.String,
+  head: Schema.String,
+  indexes: Schema.Array(Schema.String),
+});
+
+/**
+ * Each clock's guard on a test file's copy of the result database with each clock's head it reads
+ * ({@link GuardRow}), by the copy's catalog: a guard is a function grizzle comments `clock guard of
+ * …` (grizzle `core/identity.ts:1760`), a head a table it comments `head table of …`
+ * ({@link head}, `core/identity.ts:1692, 1720`), and a guard reads each head its body names
+ * exactly, by the schema-qualified name it renders every table by, each part always quoted
+ * (`"qti"."__learner_head_…"`, grizzle `physical/ddl/clocked.ts:116-187`), so no head whose name
+ * begins or ends another's is taken for it. What each guard is installed to run and under which
+ * advice, which no statistics and no load move: the plan PostgreSQL picks for a probe no advice
+ * fixes follows the head's statistics, its advice does not.
+ *
+ * @param file - The test file's copy (`#ledger/test/result-suite.ts` suiteLayerOf).
+ * @returns The guards, each with each head it reads, by the guard's name and then the head's.
+ */
+export const clockGuardsOf = (file: string) =>
+  onCopyClient(file, (client) =>
+    Effect.promise(() =>
+      client.query<QueryResultRow>(
+        `SELECT p.oid::regprocedure::text AS guard,
+                coalesce((SELECT substr(setting, strpos(setting, '=') + 1)
+                            FROM unnest(p.proconfig) AS setting
+                           WHERE split_part(setting, '=', 1) = 'pg_plan_advice.advice'), '') AS advice,
+                h.oid::regclass::text AS head,
+                array(SELECT quote_ident(ns.nspname) || '.' || quote_ident(i.relname)
+                        FROM pg_index x
+                        JOIN pg_class i ON i.oid = x.indexrelid
+                        JOIN pg_namespace ns ON ns.oid = i.relnamespace
+                       WHERE x.indrelid = h.oid ORDER BY 1) AS indexes
+           FROM pg_proc p
+           JOIN pg_class h ON h.relkind = 'r' AND ${head("h.oid")}
+           JOIN pg_namespace hn ON hn.oid = h.relnamespace
+            AND strpos(p.prosrc, '"' || replace(hn.nspname, '"', '""') || '"."' || replace(h.relname, '"', '""') || '"') > 0
+          WHERE coalesce(obj_description(p.oid, 'pg_proc') LIKE 'clock guard of %', false)
+          ORDER BY guard, head`,
+      ),
+    ).pipe(Effect.flatMap(({ rows }) => Schema.decodeUnknownEffect(Schema.Array(GuardRow))(rows))),
   );
 
-  return BigInt(String(rows[0]?.["tuples"] ?? "0"));
+/**
+ * The tuples one call reads of every table of the copy, apart by what bounds them
+ * (`callTuplesOf`):
+ *
+ * - `windows`, the entries of the windows' primary key ({@link windowsKey}). Advised plans read it by
+ *   key, and "Windows in turn"'s probe of a moved window, run at every sign that moves one, ranges
+ *   its `n` past the sitting's equalities on it, reading every window of the sitting past the first
+ *   (`docs/grizzle-findings.md`, "A judge's read that ranges a key column beside its equalities
+ *   lands on the key"), so while that finding stands they grow with the sitting's windows, by the
+ *   windows that probe reads, a count the history gives (`src/results.db.test.ts` signTuplesOf,
+ *   `ranged`), and a comparison holds them to exactly that surplus. An index scan of the key
+ *   fetches a heap row only for an entry it read, and counted here, so `windows` held to that
+ *   surplus bounds every walk of `Presence` by its key, its heap rows among them. Of a vacuumed
+ *   copy (`callTuplesOf`) the key holds one entry a window, and a call's own update of a window
+ *   adds a second at the window's key, which a later scan in the call reads, only where it does not
+ *   land in place (HOT, `src/backend/access/heap/README.HOT`): the window's updated field,
+ *   `during`, and the `end` and `from` generated of it, are in none of `Presence`'s indexes (its
+ *   primary key `(child, stage, n)`, `(child, stage, k, began)` and `(child, stage, prior,
+ *   prior_k)`), so whether an update lands in place follows the room its page holds, which each
+ *   comparison, `rest`'s too, rests on alike at either history: the same at every run of a fixed
+ *   history, and moved by a change of `Presence`'s row width or of its indexes, which measures the
+ *   budgets' counts and the finding's witness again (`src/results.db.test.ts`
+ *   holdWindowsTurnGrowth).
+ * - `log`, the rule judge's log: its probes (`idx_scan`, one at each descent of its B-tree,
+ *   `_bt_first`'s `pgstat_count_index_scan`, PostgreSQL 19 `src/backend/access/nbtree/nbtsearch.c`)
+ *   and the versions the call wrote of it (`versions`, each insert and each update, in place or
+ *   not, `n_tup_ins + n_tup_upd`), each of the call's own captures, which follow its writes, never
+ *   the history (grizzle `physical/ddl/rules.ts:3816-3865`). The entries its probes read follow the
+ *   room its pages hold for an update in place as well, so they are held under a bound of the
+ *   call's own at every call and compared at none (`callTuplesOf`).
+ * - `rest`, every other table's and index's, the stored derived relations' among them, which only
+ *   advised plans read, but a clock's head's: each clocked relation's guard probes the head at the
+ *   key and instant its rows hold (grizzle `physical/ddl/clocked.ts:116-187`) with no advice of its
+ *   own (`physical/ddl/definer.ts:45`; its generated advice is `NO_GATHER` alone), so PostgreSQL
+ *   picks the probe's scan by the head's statistics, and a sequential scan reads the head's rows in
+ *   their order on its pages until it meets the learner's own (`docs/grizzle-findings.md`, "A
+ *   clocked relation's guard probes its head unadvised"): while that finding stands its reads
+ *   follow the copy's statistics and where its rows lie, not the call, so no comparison counts
+ *   them, and the finding's witness reads the guards' advice instead (`src/results.db.test.ts`
+ *   holdHeadAdvice, {@link clockGuardsOf}). Once every guard is advised to one of the head's
+ *   indexes, the head's reads follow the call alone and the head goes back into `rest`, as that
+ *   witness's note of the fix says.
+ */
+export type Reads = Readonly<{
+  log: Readonly<{ probes: bigint; versions: bigint }>;
+  rest: bigint;
+  windows: bigint;
+}>;
+
+/**
+ * PostgreSQL's cumulative counts of a copy, as the measurer reads them: the {@link Reads} parts,
+ * and of the rule judge's log the rows its sequential scans read (`logWhole`), the entries its
+ * index scans read (`logEntries`), those scans (`logProbes`), the versions written of it
+ * (`logVersions`) and those written into its index (`logWritten`, each insert's and each update's
+ * but a HOT one's, which adds no entry, `n_tup_hot_upd`; `src/backend/access/heap/README.HOT`).
+ * Each a sum's text, decoded once here.
+ */
+const CountsRow = Schema.Struct({
+  logEntries: Schema.BigIntFromString,
+  logProbes: Schema.BigIntFromString,
+  logVersions: Schema.BigIntFromString,
+  logWhole: Schema.BigIntFromString,
+  logWritten: Schema.BigIntFromString,
+  rest: Schema.BigIntFromString,
+  windows: Schema.BigIntFromString,
+});
+
+/**
+ * The counts every scan of every table of a test file's copy of the result database has made, by
+ * PostgreSQL's cumulative statistics ({@link CountsRow}): `seq_tup_read`, each row a sequential
+ * scan read (`pg_stat_user_tables`), and `idx_tup_read`, each entry an index scan read, a plain
+ * one's, an index-only one's and a bitmap one's alike (`pg_stat_user_indexes`). Not
+ * `idx_tup_fetch`, the heap rows index scans fetched: each is the row of an entry its scan read and
+ * counted already, and an index-only scan fetches one only off a page the visibility map does not
+ * hold all-visible (PostgreSQL 19, `src/backend/executor/nodeIndexonlyscan.c:165-173`), which
+ * follows the copy's last VACUUM and the writes since, not the call's work. Every table, so no read
+ * a call's COMMIT makes is left out. A read by `ctid` reaches neither: a TID scan fetches its row
+ * by `heap_fetch` (`src/backend/access/heap/heapam.c`), which counts nothing.
+ *
+ * @param client - A migration client of the copy.
+ * @returns The counts' one row.
+ */
+const countsOf = async (client: Client) => {
+  await client.query("SELECT pg_stat_clear_snapshot()");
+  const read = (where: string) =>
+    `(SELECT coalesce(sum(seq_tup_read), 0) FROM pg_stat_user_tables WHERE ${where})`;
+  const entries = (where: string) =>
+    `(SELECT coalesce(sum(idx_tup_read), 0) FROM pg_stat_user_indexes WHERE ${where})`;
+  const { rows } = await client.query<QueryResultRow>(
+    `SELECT
+       (${read(`NOT ${head("relid")} AND NOT ${judgeLog("relid")}`)}
+         + ${entries(`NOT ${head("relid")} AND NOT ${judgeLog("relid")} AND NOT ${windowsKey("indexrelid")}`)})::text AS "rest",
+       ${entries(windowsKey("indexrelid"))}::text AS "windows",
+       ${read(judgeLog("relid"))}::text AS "logWhole",
+       ${entries(judgeLog("relid"))}::text AS "logEntries",
+       (SELECT coalesce(sum(idx_scan), 0) FROM pg_stat_user_indexes
+         WHERE ${judgeLog("relid")})::text AS "logProbes",
+       (SELECT coalesce(sum(n_tup_ins + n_tup_upd), 0) FROM pg_stat_user_tables
+         WHERE ${judgeLog("relid")})::text AS "logVersions",
+       (SELECT coalesce(sum(n_tup_ins + n_tup_upd - n_tup_hot_upd), 0) FROM pg_stat_user_tables
+         WHERE ${judgeLog("relid")})::text AS "logWritten"`,
+  );
+
+  return rows;
 };
 
 /**
  * The backends of the copy other than the client's own that can add to the counts
- * {@link tuplesOf} sums, each by its pid and its type (`pg_stat_activity`): client backends and
- * their parallel workers. Those counts are a relation's `tuples_returned` and `tuples_fetched`,
- * which only a scan's executor-side reads bump (PostgreSQL 19, `src/include/pgstat.h:723-742`):
- * a heap scan's next tuple (`src/backend/access/heap/heapam.c:1471, 1499, 1647`), a sample's and
- * a bitmap's (`heapam_handler.c:2121, 2300`) and an index scan's tuple and heap fetch
- * (`src/backend/access/index/indexam.c:632, 667, 758`). An autovacuum worker reaches none of
- * them on a user table: its ANALYZE samples through `table_scan_analyze_next_tuple`
- * (`src/backend/commands/analyze.c:1343`; `heapam_scan_analyze_next_tuple`,
- * `heapam_handler.c:990`, counts nothing), and its VACUUM reads the heap and each index by its
- * read stream and bulk-delete callbacks (`src/backend/access/heap/vacuumlazy.c`,
- * `src/backend/access/nbtree/nbtree.c`, neither calling a `pgstat_count_*` scan counter), its
- * `heap_getnext` scans in `src/backend/commands/vacuum.c:1050, 1898` being of `pg_class` and
- * `pg_database`, catalogs `pg_stat_user_tables` leaves out. So an autovacuum worker may run on the
- * copy mid-measurement and add nothing to the count.
+ * {@link countsOf} sums, each by its pid and its type (`pg_stat_activity`): client backends and
+ * their parallel workers. Those counts are a table's and an index's `tuples_returned`, which only
+ * a scan's executor-side reads bump (PostgreSQL 19, `src/include/pgstat.h:723-727, 738-742`): a
+ * heap scan's next tuple (`src/backend/access/heap/heapam.c:1471, 1499, 1647`), a sample's
+ * (`heapam_handler.c:2300`) and an index scan's entries, one at a time or a bitmap's at once
+ * (`src/backend/access/index/indexam.c:632, 758`); an index's scans, which only a scan's descent
+ * bumps; and a table's inserts and updates, which only a write bumps. Neither an ANALYZE nor a
+ * VACUUM reaches one on a user table, an autovacuum worker's or the measurer's own: ANALYZE
+ * samples through `table_scan_analyze_next_tuple` (`src/backend/commands/analyze.c:1343`;
+ * `heapam_scan_analyze_next_tuple`, `heapam_handler.c:990`, counts nothing), and VACUUM reads the
+ * heap and each index by its read stream and bulk-delete callbacks
+ * (`src/backend/access/heap/vacuumlazy.c`, `src/backend/access/nbtree/nbtree.c`, neither calling
+ * a `pgstat_count_*` scan counter), its `heap_getnext` scans in
+ * `src/backend/commands/vacuum.c:1050, 1898` being of `pg_class` and `pg_database`, catalogs
+ * `pg_stat_user_tables` leaves out. So an autovacuum worker may run on the copy mid-measurement
+ * and add nothing to the count.
  *
  * @param client - A migration client of the copy.
  * @returns Them.
@@ -224,21 +418,71 @@ const aloneOn = async (client: Client, when: string) => {
 };
 
 /**
- * The tuples one call reads, of every table, its COMMIT's law checks and stored upkeep among them,
- * exactly, by construction: no other session that can add to the counts is on the copy before
- * the call or after it, which the measurer asserts (`aloneOn`), so every count between its two
- * reads is the call's; and `call` runs on a session of its own (`#ledger/test/result-clock.ts`
- * onOwnSession, `#ledger/test/result-suite.ts` onSuiteSession), whose pool's release waits for
- * its backend to exit, and a backend's exit reports every statistic its transactions kept
+ * Vacuums every table of the copy, every index of each among them however few dead entries it
+ * holds (`INDEX_CLEANUP ON`, where the default may bypass them, PostgreSQL 19
+ * `src/backend/access/heap/vacuumlazy.c:731-735, 2422-2423`), on the measurer's own backend
+ * (`PARALLEL 0`), and counts the dead rows they hold after it: those it found dead and could not
+ * remove, a snapshot still seeing them or a page it could not lock, which a VACUUM reports as a
+ * table's `n_dead_tup` (`vacuumlazy.c:980-983`,
+ * `src/backend/utils/activity/pgstat_relation.c:240`).
+ *
+ * @param client - A migration client of the copy.
+ * @returns The dead rows left.
+ */
+const vacuumed = async (client: Client) => {
+  const { rows: tables } = await client.query<QueryResultRow>(
+    "SELECT string_agg(format('%I.%I', schemaname, relname), ', ') AS tables FROM pg_stat_user_tables",
+  );
+  await client.query(`VACUUM (INDEX_CLEANUP ON, PARALLEL 0) ${String(tables[0]?.["tables"])}`);
+  await client.query("SELECT pg_stat_clear_snapshot()");
+  const { rows } = await client.query<QueryResultRow>(
+    "SELECT coalesce(sum(n_dead_tup), 0)::text AS dead FROM pg_stat_user_tables",
+  );
+
+  return BigInt(String(rows[0]?.["dead"] ?? "0"));
+};
+
+/**
+ * The tuples one call reads ({@link Reads}), its COMMIT's law checks and stored upkeep among them,
+ * exactly, by construction: no other session that can add to the counts is on the copy before the
+ * call or after it, which the measurer asserts (`aloneOn`), so every count between its two reads is
+ * the call's; and `call` runs on a session of its own (`#ledger/test/result-clock.ts`
+ * onOwnSession, `#ledger/test/result-suite.ts` onSuiteSession), whose pool's release waits for its
+ * backend to exit, and a backend's exit reports every statistic its transactions kept
  * (`pgstat_shutdown_hook`, a forced flush, a before_shmem_exit callback, run before the
- * on_shmem_exit one that takes it out of `pg_stat_activity`). Every earlier call of the file's
- * copy (`clock_budget`) ran on such a session too, so nothing of it is pending.
+ * on_shmem_exit one that takes it out of `pg_stat_activity`). Every earlier call of the file's copy
+ * ran on such a session too, so nothing of it is pending.
+ *
+ * And of the copy as a VACUUM leaves it ({@link vacuumed}), which the measurer, alone on it, runs
+ * just before the call and asserts left no dead row: an index scan counts each entry it reads
+ * before it learns whether the entry's row is visible (PostgreSQL 19
+ * `src/backend/access/index/indexam.c:599-632`, `index_getnext_tid`), and each earlier call's
+ * updates and refused writes leave their dead versions' entries in an index until a scan marks
+ * them dead or a VACUUM removes them, so of a copy a longer history wrote the same call would read
+ * more of them than of one a shorter history wrote. Of a vacuumed copy an index holds the entries
+ * of live rows alone, however long the history that wrote it. The VACUUM bumps no count the
+ * measurer sums ({@link backendsOf}).
+ *
+ * The rule judge's log is counted under a bound of its own, asserted at every call: no row of it
+ * read whole, and its entries read at most its probes times the versions the call wrote into it.
+ * The judge reads its log by `ctid` and by its slot's arbiter, the UNIQUE (`__xact`, `__moved`)
+ * each capture upserts its transaction's slot through (grizzle `physical/ddl/rules.ts:3335-3346,
+ * 3816-3865`), never whole (its one statement over many rows, its closing DELETE, is advised to a
+ * TID scan, `TID_SCAN`); each probe is one descent at its slot's key, the call's own transaction's
+ * id (`pg_current_xact_id()`, which no transaction shares), so it reads only the entries of its own
+ * slot's versions, each one the call's own insert or update of the log wrote, `logWritten` at
+ * most. A bound of the call's own captures, which no history moves; the count under it moves with
+ * the room the log's pages hold for an update in place (HOT), so it bounds every call and compares
+ * none, and the probes and the versions written, which no page room moves, are returned for the
+ * comparisons ({@link Reads}, `log`).
  *
  * A comparison of two such counts is stable however statistics move between them, an
- * autovacuum's ANALYZE among them: every statement grizzle emits, a law's probe and a stored
- * relation's upkeep among them, runs under the plan its proof fixed, carried as plan advice that
- * PostgreSQL 19's `pg_plan_advice` enforces and every grizzle transaction checks is loaded
- * (grizzle `docs/operations.md:21-23`, `docs/schema.md:688-689`); and the one check of
+ * autovacuum's ANALYZE and the measurer's VACUUM among them: every statement grizzle emits, a
+ * law's probe and a stored relation's upkeep among them, runs under the plan its proof fixed,
+ * carried as plan advice that PostgreSQL 19's `pg_plan_advice` enforces and every grizzle
+ * transaction checks is loaded (grizzle `docs/operations.md:21-23`, `docs/schema.md:688-689`), a
+ * clock's guard alone excepted, whose reads of its head no count compared holds ({@link Reads},
+ * `rest`); and the one check of
  * PostgreSQL's own a write here runs, a foreign key's at a source row's insert, is its direct
  * probe of the referenced key's index, which no planner chooses (grizzle
  * `laws/model/plan.ts:944-952`, `ri_FastPathCheck`): a containment of field terms into a
@@ -250,23 +494,44 @@ const aloneOn = async (client: Client, when: string) => {
  * @returns The tuples it read.
  */
 export const callTuplesOf = <A, E, R>(file: string, call: Effect.Effect<A, E, R>) =>
-  Effect.acquireUseRelease(
-    migrationClientOf(`${resultDatabaseOf(Option.getOrThrow(lease))}_${file}`).pipe(
-      Effect.provide(
-        ConfigProvider.layer(
-          ConfigProvider.fromUnknown(resultSettingsOf(process.env, Option.getOrThrow(lease))),
-        ),
-      ),
-      Effect.tap((client) => Effect.promise(() => client.connect())),
-    ),
-    (client) =>
-      Effect.gen(function* measured() {
-        yield* Effect.promise(() => aloneOn(client, "before"));
-        const before = yield* Effect.promise(() => tuplesOf(client));
-        yield* call;
-        yield* Effect.promise(() => aloneOn(client, "after"));
+  onCopyClient(file, (client) =>
+    Effect.gen(function* measured() {
+      const counts = (rows: readonly QueryResultRow[]) =>
+        Schema.decodeUnknownEffect(Schema.Tuple([CountsRow]))(rows).pipe(
+          Effect.map(([row]) => row),
+        );
+      yield* Effect.promise(() => aloneOn(client, "before"));
+      assert.strictEqual(
+        yield* Effect.promise(() => vacuumed(client)),
+        0n,
+        "the VACUUM before the measured call leaves no dead row",
+      );
+      const before = yield* counts(yield* Effect.promise(() => countsOf(client)));
+      yield* call;
+      yield* Effect.promise(() => aloneOn(client, "after"));
+      const after = yield* counts(yield* Effect.promise(() => countsOf(client)));
+      const logProbes = after.logProbes - before.logProbes;
+      const logWritten = after.logWritten - before.logWritten;
+      const logEntries = after.logEntries - before.logEntries;
 
-        return (yield* Effect.promise(() => tuplesOf(client))) - before;
-      }),
-    (client) => Effect.promise(() => client.end()),
+      assert.strictEqual(
+        after.logWhole - before.logWhole,
+        0n,
+        "the call reads no row of the rule judge's log whole",
+      );
+      assert.isAtMost(
+        Number(logEntries),
+        Number(logProbes * logWritten),
+        `the call's ${String(logProbes)} probes of the rule judge's log read ${String(logEntries)} entries, each at most its own slot's versions, of the ${String(logWritten)} the call wrote`,
+      );
+
+      return {
+        log: {
+          probes: logProbes,
+          versions: after.logVersions - before.logVersions,
+        },
+        rest: after.rest - before.rest,
+        windows: after.windows - before.windows,
+      } satisfies Reads;
+    }),
   );

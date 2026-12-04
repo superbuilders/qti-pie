@@ -110,18 +110,23 @@ import { notesOnly } from "@bjornpagen/testing/sense";
 import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
+import { regex } from "arkregex";
 import { createHash, createHmac } from "node:crypto";
 import { publicationRowsOf } from "#ledger/publication.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import {
   Array as Arr,
+  Cause,
+  Data,
   Duration,
   Effect,
+  Exit,
   FileSystem,
   Formatter,
   Layer,
   Option,
   Order,
+  Predicate,
   Ref,
   Result,
 } from "effect";
@@ -154,7 +159,9 @@ import {
   onOwnSession,
 } from "#ledger/test/result-clock.ts";
 import { lease, onSuiteSession, SuiteLogin, suiteLayerOf } from "#ledger/test/result-suite.ts";
-import { callTuplesOf, scannedRowsOf } from "#ledger/test/scanned-rows.ts";
+import type { ResultFile } from "#ledger/test/result-suite.ts";
+import { callTuplesOf, clockGuardsOf, scannedRowsOf } from "#ledger/test/scanned-rows.ts";
+import type { Reads } from "#ledger/test/scanned-rows.ts";
 import { grader, ResultLevel, rubricUse } from "#ledger/test/result-level.ts";
 import { framePage } from "@qti-pie/plate/ui/pci-frame";
 import { Digest as DigestService } from "effect/crypto";
@@ -1312,6 +1319,45 @@ const refusedBy = (refused: g.BrokenLaws, names: readonly LedgerLawName[]) =>
   refusedLawsOf(refused).some(({ law }) => names.some((name) => law.entry.name === name));
 
 /**
+ * The relations a sign of presence writes (`#ledger/sitting-programs.ts` presenceAt): its window,
+ * the sitting's latest and its session's last, and the clocks and stretches of the parts it moves.
+ */
+const signRelations: ReadonlySet<string> = new Set([
+  "PartClock",
+  "PartStretch",
+  "Presence",
+  "PresenceLatest",
+  "PresenceSessionLast",
+]);
+
+/**
+ * Whether a write's outcome is its sign of presence alone: accepted, with its window added or put
+ * (`Presence`), and nothing added, deleted or put outside the relations a sign writes
+ * ({@link signRelations}). A save of a member that takes no response is still the candidate on
+ * screen, a sign of presence (the ruling of 2026-12-01), so on the database's own clock, past the
+ * last sign, it grows the window and writes no save.
+ *
+ * @param outcome - The write's outcome.
+ */
+const signedAlone = (
+  outcome: Readonly<{
+    _tag: string;
+    counts?: Iterable<Readonly<{ added: bigint; deleted: bigint; put: bigint; relation: string }>>;
+  }>,
+) => {
+  const counts = Arr.fromIterable(outcome.counts ?? []);
+
+  return (
+    outcome._tag === "accepted" &&
+    counts.some(({ added, put, relation }) => relation === "Presence" && added + put > 0n) &&
+    counts.every(
+      ({ added, deleted, put, relation }) =>
+        signRelations.has(relation) || added + deleted + put === 0n,
+    )
+  );
+};
+
+/**
  * A read's string singles, each row with its text for its cell: its rows whose cell is a string's.
  *
  * @param rows - The read's rows.
@@ -1903,10 +1949,12 @@ const takeTimedOf = (
 /**
  * The beacons a candidate on screen sends from `from` up to, not including, `until`, one every
  * {@link presenceGraceMicros}, the longest gap a window bridges: each extends the window before
- * it, so the open part's clock runs from `from` to the last of them, each accepted.
+ * it, so the open part's clock runs from `from` to the last of them, each accepted. `from` lies
+ * after the sitting's last sign, within the grace of it: a sign at or before the last one adds
+ * nothing (`#ledger/sitting-programs.ts` presenceAt), and is `unchanged`.
  *
  * @param sitting - The sitting's key.
- * @param from - The first beacon's instant.
+ * @param from - The first beacon's instant, after the last sign.
  * @param until - The instant the run stops before.
  */
 const beaconsBetween = (
@@ -2312,7 +2360,7 @@ const holdResponse = (
     }
 
     if (c.when === "open" && c.limits.kind === "timed") {
-      yield* beaconsBetween(sitting, began, began + BigInt(c.arrives));
+      yield* beaconsBetween(sitting, began + presenceGraceMicros, began + BigInt(c.arrives));
     }
 
     const values = yield* cellRowsOf(new Map());
@@ -2632,10 +2680,11 @@ type SubmittedText = number | "default";
 
 /**
  * What a controls move answers: a write accepted; a save of a session that takes no other attempt
- * writes nothing, `unchanged`; an answer to one reads no session, `closed`; and an answer its
- * validated member's admission refuses (§7.19.7), `refused`, each of the last two writing nothing.
+ * writes no save, its sign of presence alone (`signed`, {@link signedAlone}); an answer to one
+ * reads no session, `closed`; and an answer its validated member's admission refuses (§7.19.7),
+ * `refused`, each of the last two writing nothing.
  */
-type ControlOutcome = "accepted" | "closed" | "refused" | "unchanged";
+type ControlOutcome = "accepted" | "closed" | "refused" | "signed";
 
 /**
  * What the rule gives a move: its outcome, and the situations of the rule it reaches.
@@ -2705,8 +2754,9 @@ const reachedWhere = (holds: boolean, situation: ControlsSituation): readonly Co
  *   some expected event, such as the end of a test" (§2.2.4), a submission.
  * - A member takes a response while its attempt is in progress: under max-attempts 1, until its one
  *   attempt (Table 7.19.1; "Once in the closed state the values of the response variables are
- *   fixed", §2.2.1), and under max-attempts 0, always ("A value of 0 indicates no limit"). A save
- *   or an answer of a member that takes none writes nothing.
+ *   fixed", §2.2.1), and under max-attempts 0, always ("A value of 0 indicates no limit"). An
+ *   answer of a member that takes none writes nothing; a save of one writes no save, and is still
+ *   the candidate on screen, a sign of presence alone ({@link signedAlone}).
  * - An answer is the candidate's submission: a validated member's is accepted only where its text is
  *   valid, {@link minimumWords} words or more by its `pattern-mask` ("the candidates are not
  *   allowed to submit the item until they have provided valid responses for all interactions",
@@ -2738,10 +2788,10 @@ const controlsExpectedOf = (c: ControlsCase): ControlsExpected => {
       return {
         reaches: [
           move.kind === "save"
-            ? "a limited member's save after its attempt writes nothing"
+            ? "a limited member's save after its attempt writes no save, its sign alone"
             : "a limited member's second answer writes nothing",
         ],
-        verdict: move.kind === "save" ? "unchanged" : "closed",
+        verdict: move.kind === "save" ? "signed" : "closed",
       };
     }
 
@@ -2837,7 +2887,7 @@ const controlsSituations = [
   "an unvalidated member's invalid answer is accepted",
   "an unlimited member answered again",
   "a limited member's second answer writes nothing",
-  "a limited member's save after its attempt writes nothing",
+  "a limited member's save after its attempt writes no save, its sign alone",
   "a presentation submits nothing",
   "the end submits an invalid save of a validated member, unvalidated",
   "the end submits an unlimited member saved since its last attempt",
@@ -2937,7 +2987,14 @@ const holdControls = (
                 { ...sitting, given, item: move.ref, next: [] },
                 { kind: "posted", values: responses },
               );
-        assert.strictEqual(outcome._tag, want, what);
+        if (want === "signed") {
+          assert.isTrue(
+            signedAlone(outcome),
+            `${what}: its sign of presence alone, got ${Formatter.format(outcome)}`,
+          );
+        } else {
+          assert.strictEqual(outcome._tag, want, what);
+        }
         if (move.kind === "save" && want === "accepted") {
           const sittings = Arr.fromIterable(
             yield* db.workload.savesOf.once({ facts: {}, params: { child } }),
@@ -3945,7 +4002,7 @@ const holdSupersede = (
     );
 
     const arrives = began + supersedeBudgetMicros + c.pastMicros;
-    yield* beaconsBetween(sitting, began, arrives);
+    yield* beaconsBetween(sitting, began + oneSecond + presenceGraceMicros, arrives);
     const later = yield* at(arrives, saveOf(supersedeTexts.later));
     if (want.later === "accepted") {
       assert.isTrue(
@@ -5346,41 +5403,50 @@ const limitBudgetMicros = budgetOf(allowanceAt(firstPartSeconds, Option.none()))
 const limitOffsets = [inFlightGraceMicros, inFlightGraceMicros + 1n] as const;
 
 /**
- * One time limit case: a fresh child's sitting of the two-part timed test, its first part limited
- * to its `max-time` and its second unlimited, the candidate on screen from the entry (a beacon
- * every {@link presenceGraceMicros}) past the first part's run-out, so it runs out mid-stretch, at
- * the entry and its limit exactly; then, at `offset` past the run-out, a save of the member the
- * entry presented and a presentation of another member of the part at the same instant, each
- * held to Table 7.40.3: by the run-out and the in-flight grace admitted, past it refused ("Response
- * in time", "Presented in time"); then the candidate's move into the second part with its finish,
- * the candidate on screen across it, the first part ended by time; and a beacon a second later,
- * the second part's clock counting from the first part's end.
+ * One time limit case: two fresh children's sittings of the two-part timed test, each first part
+ * limited to its `max-time` and each second unlimited, each candidate on screen from the entry (a
+ * beacon every {@link presenceGraceMicros}) past the first part's run-out, so it runs out
+ * mid-stretch, at the entry and its limit exactly; then, at `offset` past the run-out, a save of
+ * the member the entry presented in the one and a presentation of another member of the part in
+ * the other, each held to Table 7.40.3: by the run-out and the in-flight grace admitted, past it
+ * refused ("Response in time", "Presented in time"). Each is the first call its sitting's clock
+ * stamps past the run-out: a learner's calls stamp one instant each above the last its unit holds
+ * (grizzle's README, Instants), so a save and a presentation of one sitting at one reading are
+ * stamped a microsecond apart, the later past the offset. Then the save's candidate's move into
+ * the second part with its finish, the candidate on screen across it, the first part ended by
+ * time; and a beacon a second later, the second part's clock counting from the first part's end.
  *
- * @param offset - The save's microseconds past the run-out.
- * @param child - The case's fresh child.
+ * @param offset - The save's and the presentation's microseconds past the run-out.
+ * @param child - The case's fresh child, whose sitting the save is of; the presentation's is
+ *   `${child}_shown`'s.
  */
 const holdTimeLimit = (offset: bigint, child: string) =>
   Effect.gen(function* hold() {
     const name = `a save ${String(offset)} µs past the first part's run-out`;
     const { at, db, presence } = yield* clockedDb;
     const programs = programsOfPackage(yield* suiteRead);
-    const sitting = { child, stage: toSittingKey(1n) };
-    const taken = yield* takeTimedOf(PARTS_TIMED_TEST, sitting, {
-      first: allowanceAt(firstPartSeconds, Option.none()),
-      second: allowanceAt(secondPartSeconds, Option.some({ _tag: "unlimited" })),
-    });
-    assert.strictEqual(taken._tag, "accepted", `${name}: the sitting`);
-
     const began = clockStart + oneSecond;
-    const entered = yield* at(
-      began,
-      db.workload.startTest.once({ facts: {}, params: { ...sitting, item: "part-a" } }),
-    );
-    assert.strictEqual(entered._tag, "accepted", `${name}: the entry`);
-
     const ranOut = began + limitBudgetMicros;
     const arrives = ranOut + offset;
-    yield* beaconsBetween(sitting, began, arrives);
+    const onScreen = (who: string) =>
+      Effect.gen(function* enter() {
+        const entering = { child: who, stage: toSittingKey(1n) };
+        const taken = yield* takeTimedOf(PARTS_TIMED_TEST, entering, {
+          first: allowanceAt(firstPartSeconds, Option.none()),
+          second: allowanceAt(secondPartSeconds, Option.some({ _tag: "unlimited" })),
+        });
+        assert.strictEqual(taken._tag, "accepted", `${name}: the sitting of ${who}`);
+        const entered = yield* at(
+          began,
+          db.workload.startTest.once({ facts: {}, params: { ...entering, item: "part-a" } }),
+        );
+        assert.strictEqual(entered._tag, "accepted", `${name}: the entry of ${who}`);
+        yield* beaconsBetween(entering, began + presenceGraceMicros, arrives);
+
+        return entering;
+      });
+    const sitting = yield* onScreen(child);
+    const shownSitting = yield* onScreen(`${child}_shown`);
 
     const values = yield* cellRowsOf(new Map());
     const saved = yield* Effect.result(
@@ -5406,7 +5472,7 @@ const holdTimeLimit = (offset: bigint, child: string) =>
       ),
     );
     const shown = yield* Effect.result(
-      at(arrives, movedPresent(db, programs, { ...sitting, item: "part-b" })),
+      at(arrives, movedPresent(db, programs, { ...shownSitting, item: "part-b" })),
     );
     if (offset <= inFlightGraceMicros) {
       assert.isTrue(
@@ -6114,20 +6180,33 @@ const holdMinimum = Effect.gen(function* minimum() {
  *   after its window's first sign ("Clock on screen", into Presence), Stretch_from_its_cut,
  *   Clock_window_in_turn, a stretch skipping a window ("Stretches in turn") or banked past the one
  *   before it ("Banked time", each into PartStretch), Clock_banked, Clock_from_its_anchor, a clock
- *   of a part not started ("Clock of a started part"), Rolled_below_its_budget,
- *   Unclocked_open_part_unseen, Clock_to_its_last_window, Unclocked_ended_part_unseen (its anchor
+ *   of a part not started ("Clock on screen", into ClockReach, whose every row is of a started
+ *   part), Rolled_below_its_budget, Unclocked_open_part_unseen, Clock_to_its_last_window (the
+ *   window the sitting's latest and the second part's clock in it from the first's stop, so the
+ *   first part's clock alone is short of it), Unclocked_ended_part_unseen (the entry's window grown
+ *   past the first part's stop, that part's clock given to its cut, one past the stop, so the
+ *   second part, started there and ended with no sign, alone is credited with no clock; its anchor
  *   crediting the part, and a one-sign window after the anchor with a later one crediting it),
  *   Stretch_from_nothing, a gap in the windows' ordinals and a window whose record of the one
  *   before it is false ("Windows in turn"), a latest window that is no window ("Latest window"), an
  *   ended part's stretch past its stop (Clock_to_its_cut), Window_in_its_session_order,
- *   Window_from_its_session, Window_to_its_suspension, a session's last window in another session
- *   and a session's last window with a later window of the session after it ("Latest window"), and
- *   a window of a sitting with no latest window, of a session with no last window and of no
- *   candidate session ("Latest window", "Window in its session"), each containment pinned by its
- *   law and its two relations.
- * - On an end, as host rows (`endFacts`): an end at a window the sitting does not have ("End at a
- *   window") and an end whose reach is past its window's end or at its first sign
- *   (End_within_its_window).
+ *   Window_from_its_session, Window_to_its_suspension (the suspended session's latest window
+ *   restated past the suspension with the clock in it, before the resumption), a session's last
+ *   window in another session and a session's last window with a later window of the session after
+ *   it ("Latest window"), and a window of no candidate session, of a sitting never entered, beside
+ *   its latest window and its session's last ("Window in its session"), each containment pinned by
+ *   its law and its two relations. A window of a sitting with no latest window or of a session with
+ *   no last window is no write these host rows make alone: a visit is written in one statement with
+ *   its window, its session's last and its sitting's latest (`#ledger/sitting-programs.ts`
+ *   presenceAt), and they state no visit, so such a window breaks "Window in its session" too, and
+ *   a refused foreign key names the law of the one constraint PostgreSQL tried, whichever it tried
+ *   first. A sitting with no latest window is witnessed apart, the latest window the signs left
+ *   deleted (`latestCleared`), the sitting's windows kept ("Latest window", into PresenceLatest).
+ * - On an end, as host rows (`endFacts`, each with the read its grade names): an end at a window the
+ *   sitting does not have ("End at a window") and an end whose reach is past its window's end or at
+ *   its first sign (End_within_its_window), the entry's window ending a microsecond past its last
+ *   beacon, six seconds in, each beacon within the grace of the sign before it growing it
+ *   (`presenceGraceMicros`).
  */
 const holdClockLaws = Effect.gen(function* clockLaws() {
   const second = oneSecond;
@@ -6592,17 +6671,13 @@ const holdClockLaws = Effect.gen(function* clockLaws() {
     "Clock_from_its_anchor",
     "a first stretch past a window that credits the part",
   );
-  {
-    const outcome = yield* factsOf({
+  refusedInto(
+    yield* factsOf({
       clock: [{ banked: 0n, end: reach, n: 0n, part: secondPart, start: began, window: 0n }],
-    });
-    assert.isTrue(
-      Result.isFailure(outcome) &&
-        outcome.failure._tag === "refused" &&
-        refusedBy(outcome.failure.refused, ["Clock of a started part"]),
-      `a clock of a part not started: refused by "Clock of a started part", got ${Formatter.format(outcome)}`,
-    );
-  }
+    }),
+    { from: "PartClock", law: "Clock on screen", to: "ClockReach" },
+    "a clock of a part not started",
+  );
 
   yield* beaconsBetween(sitting, began + 3n * second, began + 7n * second);
   const ranOutReach = began + 6n * second + 1n;
@@ -6632,9 +6707,9 @@ const holdClockLaws = Effect.gen(function* clockLaws() {
   );
 
   const gap = yield* enteredTimed(PARTS_TEST, "user_ledgerlaw_gap", {}, "part-a");
-  const gapFirst = Option.getOrThrow(
-    Option.fromUndefinedOr((yield* partStartsOf(gap.db, PARTS_TEST)).get("first")),
-  );
+  const gapStarts = yield* partStartsOf(gap.db, PARTS_TEST);
+  const gapFirst = Option.getOrThrow(Option.fromUndefinedOr(gapStarts.get("first")));
+  const gapSecond = Option.getOrThrow(Option.fromUndefinedOr(gapStarts.get("second")));
   const gapEnd = gap.began + 6n * second;
   const gapEnded = yield* gap.at(
     gapEnd,
@@ -6643,6 +6718,8 @@ const holdClockLaws = Effect.gen(function* clockLaws() {
   assert.strictEqual(gapEnded._tag, "accepted", "the candidate's end six seconds after the entry");
   refusedAt(
     yield* factsAt(gap, gap.sitting, gapFirst, gapEnd + second, {
+      clock: [{ banked: 0n, end: gapEnd + 1n, n: 0n, part: gapSecond, start: gapEnd, window: 1n }],
+      latest: [1n],
       windows: [{ end: gapEnd + 1n, n: 1n, start: gap.began + 3n * second }],
     }),
     "Clock_to_its_last_window",
@@ -6668,8 +6745,20 @@ const holdClockLaws = Effect.gen(function* clockLaws() {
     }),
   );
   assert.strictEqual(secondEnded._tag, "accepted", "the second part's end by an expected event");
+  const unclockedFirst = Option.getOrThrow(
+    Option.fromUndefinedOr((yield* partStartsOf(unclocked.db, PARTS_TEST)).get("first")),
+  );
   refusedAt(
-    yield* factsAt(unclocked, unclocked.sitting, 0n, unclocked.began + 4n * second, {
+    yield* factsAt(unclocked, unclocked.sitting, unclockedFirst, unclocked.began + 4n * second, {
+      clock: [
+        {
+          banked: 0n,
+          end: unclocked.began + 2n * second + 1n,
+          n: 0n,
+          start: unclocked.began,
+          window: 0n,
+        },
+      ],
       windows: [{ end: unclocked.began + 2n * second + 5n * tenth, n: 0n, start: unclocked.began }],
     }),
     "Unclocked_ended_part_unseen",
@@ -6720,6 +6809,13 @@ const holdClockLaws = Effect.gen(function* clockLaws() {
     { from: "PresenceLatest", law: "Latest window", to: "Presence" },
     "a latest window that is no window",
   );
+  refusedInto(
+    yield* Effect.result(
+      at(now, clocked.presence.workload.latestCleared.once({ facts: {}, params: sitting })),
+    ),
+    { from: "Presence", law: "Latest window", to: "PresenceLatest" },
+    "a sitting's windows with no latest window",
+  );
   const endAt = (window: bigint, ended: bigint) =>
     Effect.result(
       at(
@@ -6727,6 +6823,14 @@ const holdClockLaws = Effect.gen(function* clockLaws() {
         clocked.db.workload.endFacts.once({
           facts: {
             insert: {
+              EndRead: rowsOf("EndRead", [
+                {
+                  ...sitting,
+                  inputDigest: g.Sha256.ofBytes(new TextEncoder().encode("the end's read")),
+                  part: secondPart,
+                  readAt: now,
+                },
+              ]),
               PartEnd: rowsOf("PartEnd", [
                 {
                   ...sitting,
@@ -6740,7 +6844,7 @@ const holdClockLaws = Effect.gen(function* clockLaws() {
               TestMoment: rowsOf("TestMoment", [sitting]),
             },
           },
-          params: {},
+          params: { child: sitting.child, stage: sitting.stage },
         }),
       ),
     );
@@ -6749,8 +6853,9 @@ const holdClockLaws = Effect.gen(function* clockLaws() {
     { from: "PartEnd", law: "End at a window", to: "Presence" },
     "an end at a window the sitting does not have",
   );
+  const entryWindowEnd = began + 6n * second + 1n;
   refusedAt(
-    yield* endAt(0n, reach + second),
+    yield* endAt(0n, entryWindowEnd + 1n),
     "End_within_its_window",
     "an end whose presence's reach is past its window's end",
   );
@@ -6798,6 +6903,18 @@ const holdClockLaws = Effect.gen(function* clockLaws() {
     session.presence.workload.pauseTest.once({ facts: {}, params: session.sitting }),
   );
   assert.strictEqual(paused._tag, "accepted", "the pause a second in");
+  const sessionFirst = Option.getOrThrow(
+    Option.fromUndefinedOr((yield* partStartsOf(session.db, PARTS_TEST)).get("first")),
+  );
+  const pastSuspension = session.began + 15n * tenth;
+  refusedAt(
+    yield* factsAt(session, session.sitting, sessionFirst, pastSuspension, {
+      clock: [{ banked: 0n, end: pastSuspension, n: 0n, start: session.began, window: 0n }],
+      windows: [{ end: pastSuspension, k: 0n, n: 0n, start: session.began }],
+    }),
+    "Window_to_its_suspension",
+    "a window past its candidate session's suspension",
+  );
   const resumed = yield* session.at(
     session.began + 2n * second,
     session.db.workload.resumeTest.once({
@@ -6806,9 +6923,6 @@ const holdClockLaws = Effect.gen(function* clockLaws() {
     }),
   );
   assert.strictEqual(resumed._tag, "accepted", "the resumption a second later");
-  const sessionFirst = Option.getOrThrow(
-    Option.fromUndefinedOr((yield* partStartsOf(session.db, PARTS_TEST)).get("first")),
-  );
   const sessionFacts = (rows: ClockRows) =>
     factsAt(session, session.sitting, sessionFirst, session.began + 4n * second, rows);
   refusedAt(
@@ -6838,13 +6952,6 @@ const holdClockLaws = Effect.gen(function* clockLaws() {
     }),
     "Window_from_its_session",
     "a window starting before its candidate session",
-  );
-  refusedAt(
-    yield* sessionFacts({
-      windows: [{ end: session.began + 15n * tenth, k: 0n, n: 0n, start: session.began }],
-    }),
-    "Window_to_its_suspension",
-    "a window past its candidate session's suspension",
   );
   refusedInto(
     yield* sessionFacts({
@@ -6876,24 +6983,13 @@ const holdClockLaws = Effect.gen(function* clockLaws() {
     params: { ...otherSitting, package: PACKAGE, path: UNTIMED_TEST, seed: DECISION },
   });
   assert.strictEqual(otherTaken._tag, "accepted", "a second sitting, never entered");
-  const stray = yield* factsAt(stranger, otherSitting, 0n, session.began + 4n * second, {
-    sessions: [],
-    windows: [{ end: session.began + second, n: 0n, start: session.began }],
-  });
   refusedInto(
-    stray,
-    { from: "Presence", law: "Latest window", to: "PresenceLatest" },
-    "a window of a sitting with no latest window",
-  );
-  refusedInto(
-    stray,
-    { from: "Presence", law: "Latest window", to: "PresenceSessionLast" },
-    "a window of a session with no last window",
-  );
-  refusedInto(
-    stray,
+    yield* factsAt(stranger, otherSitting, 0n, session.began + 4n * second, {
+      latest: [0n],
+      windows: [{ end: session.began + second, n: 0n, start: session.began }],
+    }),
     { from: "Presence", law: "Window in its session", to: "TestVisit" },
-    "a window of no candidate session",
+    "a window of no candidate session, beside its sitting's latest window and its session's last",
   );
 });
 
@@ -6927,13 +7023,20 @@ type HistoryPlace = Readonly<{
 /**
  * A sitting of a two-part test whose candidate came back to screen `stretches` times in each part,
  * each a beacon a microsecond past the grace after the one before and a second beacon a second
- * later, the first part ended by the candidate between: a history of `stretches` banked stretches
- * and windows a part, from its entry on. Every instant is the moved clock's, and every call runs on
- * a session of its own (`onOwnSession`), so the history leaves no backend on the copy.
+ * later, the first part ended by the candidate between: a history of `stretches` windows a part
+ * from its entry on, `stretches` banked stretches in the first part and one fewer in the second,
+ * whose clock starts in the window its first beacon opens (the window before it holds no piece of
+ * it, its last sign before the part's start). Every instant is the moved clock's, and every call
+ * runs on a session of its own (`onOwnSession`), so the history leaves no backend on the copy.
+ *
+ * Its windows are counted by its construction: the entry opens the first, each beacon past the
+ * grace after the sign before it one more, a beacon within it none, and the first part's end, no
+ * sign, none (`#ledger/sitting-programs.ts`), `1 + 2 × stretches` of them; the sitting's windows
+ * as the suite reads them (`windowsOf`) are asserted to be that many.
  *
  * @param child - The sitting's child.
  * @param place - Its test, its sitting, its entry and its stretches.
- * @returns The sitting's key, its programs and the instant of its last step.
+ * @returns The sitting's key, its programs, the instant of its last step and its windows' count.
  */
 const clockHistoryOf = (child: string, place: HistoryPlace) =>
   onOwnSession(
@@ -6945,6 +7048,7 @@ const clockHistoryOf = (child: string, place: HistoryPlace) =>
       assert.strictEqual(taken._tag, "accepted", `${child}: the sitting`);
 
       let now = place.entry;
+      let windows = 1n;
       const entered = yield* at(
         now,
         db.workload.startTest.once({ facts: {}, params: { ...sitting, item: "part-a" } }),
@@ -6960,6 +7064,7 @@ const clockHistoryOf = (child: string, place: HistoryPlace) =>
               presence.workload.beaconTest.once({ facts: {}, params: sitting }),
             );
             assert.strictEqual(sent._tag, "accepted", `${child}: the beacon at ${String(now)}`);
+            windows += gap > presenceGraceMicros ? 1n : 0n;
           }
         }
 
@@ -6972,8 +7077,16 @@ const clockHistoryOf = (child: string, place: HistoryPlace) =>
           assert.strictEqual(ended._tag, "accepted", `${child}: the first part's end`);
         }
       }
+      const kept = Arr.fromIterable(
+        yield* db.workload.windowsOf.once({ facts: {}, params: { child } }),
+      ).filter((row) => row.stage === sitting.stage);
+      assert.strictEqual(
+        BigInt(kept.length),
+        windows,
+        `${child}: the sitting's windows, one at its entry and one at each beacon past the grace`,
+      );
 
-      return { now, programs, sitting } as const;
+      return { now, programs, sitting, windows } as const;
     }),
   );
 
@@ -7044,6 +7157,13 @@ const wholeReadsOf = (plan: gRuntime.StatementPlan["plan"]): readonly string[] =
 ];
 
 /**
+ * A sign of presence measured at a history ({@link signTuplesOf}): its name, its tuples
+ * (`callTuplesOf`) and the entries of the windows' primary key that "Windows in turn"'s probe of
+ * a moved window reads in it while that finding stands (`ranged`).
+ */
+type SignTuples = Readonly<{ ranged: bigint; reads: Reads; sign: string }>;
+
+/**
  * The signs of presence measured at a history, each a whole transaction on a session of its own,
  * its tuples of every table (`callTuplesOf`): the second part's first member presented, a beacon
  * and a save within the grace, each growing the latest window and the open part's clock; a beacon
@@ -7051,12 +7171,27 @@ const wholeReadsOf = (plan: gRuntime.StatementPlan["plan"]): readonly string[] =
  * pause; and the resumption, a sign in a new candidate session, which opens a window and rolls the
  * clock again.
  *
+ * Each with the entries of the windows' primary key that "Windows in turn"'s probe of a moved
+ * window reads while its finding stands (`ranged`; `docs/grizzle-findings.md`, "A judge's read that
+ * ranges a key column beside its equalities lands on the key"): a sign that moves the latest of a
+ * sitting's `W` windows runs the probe at that window's old record, which no window names as its
+ * prior, so it ranges `n > 0` past the sitting's equalities to the key's end and reads the `W - 1`
+ * windows after the first; a sign that opens a window and moves none runs no probe. Counted by
+ * the history's windows ({@link clockHistoryOf}): the presentation, the beacon and the save each
+ * move the latest of them, so `windows - 1`; the roll opens one and moves none, so none; the pause
+ * moves the latest of the one more the roll left, so `windows`; and the resumption opens one, so
+ * none.
+ *
  * @param history - The history, as {@link clockHistoryOf} leaves it.
- * @returns Each sign's tuples, by its name, in that order.
+ * @param file - The copy the history is on.
+ * @returns Each sign's name, its tuples and its `ranged`, in that order.
  */
-const signTuplesOf = (history: Effect.Success<ReturnType<typeof clockHistoryOf>>) =>
+const signTuplesOf = (
+  history: Effect.Success<ReturnType<typeof clockHistoryOf>>,
+  file: ResultFile,
+) =>
   Effect.gen(function* signTuples() {
-    const { now, programs, sitting } = history;
+    const { now, programs, sitting, windows } = history;
     const rolled = now + 3n * oneSecond + presenceGraceMicros + 1n;
     const measured = <E, R>(
       what: string,
@@ -7064,7 +7199,7 @@ const signTuplesOf = (history: Effect.Success<ReturnType<typeof clockHistoryOf>>
       call: (clocked: ClockedDb) => Effect.Effect<Readonly<{ _tag: string }>, E, R>,
     ) =>
       callTuplesOf(
-        "clock_budget",
+        file,
         onOwnSession(
           Effect.gen(function* sign() {
             const clocked = yield* clockedDb;
@@ -7111,14 +7246,62 @@ const signTuplesOf = (history: Effect.Success<ReturnType<typeof clockHistoryOf>>
     );
 
     return [
-      ["present", present],
-      ["beacon", beacon],
-      ["save", save],
-      ["roll", roll],
-      ["pause", pause],
-      ["resume", resume],
-    ] as const;
+      { ranged: windows - 1n, reads: present, sign: "present" },
+      { ranged: windows - 1n, reads: beacon, sign: "beacon" },
+      { ranged: windows - 1n, reads: save, sign: "save" },
+      { ranged: 0n, reads: roll, sign: "roll" },
+      { ranged: windows, reads: pause, sign: "pause" },
+      { ranged: 0n, reads: resume, sign: "resume" },
+    ] satisfies readonly SignTuples[];
   });
+
+/**
+ * A call's reads at a longer history beside its reads at the first ({@link Reads}), each count
+ * PostgreSQL's own and the bound the call's own count at the first history: no more tuples of the
+ * tables `rest` counts, no more probes of the rule judge's log and no more versions written of it,
+ * and no more entries of the windows' primary key than at the first but the `surplus` "Windows in
+ * turn"'s probe of a moved window reads while its finding stands (`docs/grizzle-findings.md`, "A
+ * judge's read that ranges a key column beside its equalities lands on the key"), the longer
+ * history's `ranged` less the first's ({@link signTuplesOf}), none for a call that moves no
+ * window.
+ */
+type Held = Readonly<{
+  at: Reads;
+  bound: Reads;
+  call: string;
+  first: string;
+  history: string;
+  surplus: bigint;
+}>;
+
+/**
+ * Asserts a call's reads held at a longer history ({@link Held}).
+ *
+ * @param held - The call, as the messages name it, its reads at either history, the histories as
+ *   the messages name them, and the windows' key's surplus.
+ */
+const assertHeld = ({ at, bound, call, first, history, surplus }: Held) => {
+  assert.isAtMost(
+    Number(at.rest),
+    Number(bound.rest),
+    `${call} reads ${String(at.rest)} tuples of every table but the windows' key, a clock's head and the judge's log ${history}, ${String(bound.rest)} ${first}`,
+  );
+  assert.isAtMost(
+    Number(at.windows),
+    Number(bound.windows + surplus),
+    `${call} reads ${String(at.windows)} entries of the windows' key ${history}, ${String(bound.windows)} ${first}, and "Windows in turn"'s probe of a moved window ${String(surplus)} more while its finding stands`,
+  );
+  assert.isAtMost(
+    Number(at.log.probes),
+    Number(bound.log.probes),
+    `${call} probes the rule judge's log ${String(at.log.probes)} times ${history}, ${String(bound.log.probes)} ${first}`,
+  );
+  assert.isAtMost(
+    Number(at.log.versions),
+    Number(bound.log.versions),
+    `${call} writes ${String(at.log.versions)} versions of the rule judge's log ${history}, ${String(bound.log.versions)} ${first}`,
+  );
+};
 
 /**
  * The part clock's budget, on a copy of the result database of its own (`clock_budget`), every
@@ -7126,15 +7309,43 @@ const signTuplesOf = (history: Effect.Success<ReturnType<typeof clockHistoryOf>>
  *
  * - The signs of presence ({@link signTuplesOf}: a presentation, a beacon and a save that grow the
  *   latest window, a beacon that opens one and rolls the clock, a pause and a resumption) at a
- *   history of one stretch a part, about three windows, measured before any other history exists,
+ *   history of two stretches a part, about five windows, measured before any other history exists,
  *   then at fifty stretches a part, about a hundred windows, beside twelve other children's
- *   sittings, and at one stretch a part for a child with twenty earlier ended sittings: each reads
- *   no more tuples than at the first, so no sign's statements, law checks or upkeep read a
- *   sitting's windows or stretches, another child's rows or the child's other sittings.
+ *   sittings, and at two stretches a part for a child with twenty earlier ended sittings: each
+ *   reads no more tuples than at the first, so no sign's statements, law checks or upkeep read a
+ *   sitting's windows or stretches, another child's rows or the child's other sittings. Two, not
+ *   one: the open part's clock then stands past its first stretch at every history
+ *   ({@link clockHistoryOf}), so the laws and upkeep of a banked stretch (`ClockStep`, the stretch
+ *   before it) run on both sides of each comparison, as they run at every roll of a real sitting.
+ *   Every table's tuples are counted ({@link Reads}) and compared ({@link assertHeld}), the rule
+ *   judge's log by its probes and the versions written of it, its entries held under a bound of
+ *   their own at every call (`callTuplesOf`), and two reads grizzle's own defects leave to more
+ *   than the call apart. The windows' primary key, which "Windows in turn"'s probe of a moved
+ *   window ranges past the sitting's equalities, is held at each history to the first's count and
+ *   exactly the windows that probe reads more there ({@link signTuplesOf}, `ranged`), so no other
+ *   read of it, nor any walk of `Presence` by it, grows with the sitting, and the finding's witness
+ *   fails while that surplus is exactly what each sign reads more ({@link holdWindowsTurnGrowth}).
+ *   That bound and `rest`'s rest on where a sign's update of a window lands, in place (HOT) or off
+ *   its page, the latter adding entries of `Presence`'s indexes that a later scan in the call reads
+ *   (`#ledger/test/scanned-rows.ts` Reads): the room the histories' pages hold, the same at every
+ *   run of a fixed history and alike at each, which a change of `Presence`'s row width or of its
+ *   indexes moves, so such a change measures the budget's counts again. A clock's head, which a
+ *   clocked relation's guard probes unadvised, so that its scan follows the head's statistics and
+ *   where its rows lie, is counted by no comparison while that finding stands, and its finding's
+ *   witness reads the guards' advice on this copy once both budgets are measured, the head going
+ *   back into the comparisons once the guards are advised ({@link holdHeadAdvice}).
  * - A sitting's part clocks read as every application reads them (`partClockOf`) and a sign's reads
- *   (`childSignOf`) scan no more rows at fifty stretches a part than at one.
+ *   (`childSignOf`) scan no more rows at fifty stretches a part than at two.
  * - The beacon sends the same statements at either history, each reading the sitting's relations
- *   through an index, never whole.
+ *   through an index, never whole, by their plans, where grizzle's explain reads them. At its pin
+ *   it refuses them (`docs/grizzle-findings.md`, "An explain refuses the plan of a statement that
+ *   reads a stored anonymous relation"): the beacon's read-back of the sitting's standing
+ *   (`#ledger/sitting-queries.ts` sittingStandingOf) reads its unsuspended visits from the table
+ *   grizzle stores them in, which the served file names nothing of. So the budget holds the refusal
+ *   to grizzle's of a plan it cannot read (`failed`, its statement's answer unreadable and the
+ *   transaction rolled back), at one statement, the same at either history, the tuple counts above
+ *   bounding every statement's reads meanwhile, and the plans' own check stands again once grizzle
+ *   reads them.
  *
  * Every law over a sitting's windows and stretches is a containment of stored fields or a check of
  * one row (`#ledger/sittings.ts`), each probed from the rows a write writes, and every other a
@@ -7143,23 +7354,23 @@ const signTuplesOf = (history: Effect.Success<ReturnType<typeof clockHistoryOf>>
  * call's own count at the first history, so no number here is a tuned allowance.
  */
 const holdClockBudget = Effect.gen(function* clockBudget() {
-  const atOne = (stage: bigint, entry: bigint): HistoryPlace => ({
+  const atTwo = (stage: bigint, entry: bigint): HistoryPlace => ({
     entry,
     stage,
-    stretches: 1,
+    stretches: 2,
     test: timedHistory,
   });
-  const small = yield* clockHistoryOf("user_ledgerbudget_small", atOne(1n, clockStart + oneSecond));
-  const smallTuples = yield* signTuplesOf(small);
+  const small = yield* clockHistoryOf("user_ledgerbudget_small", atTwo(1n, clockStart + oneSecond));
+  const smallTuples = yield* signTuplesOf(small, "clock_budget");
 
   for (let other = 0; other < 12; other += 1) {
     yield* clockHistoryOf(`user_ledgerbudget_other${String(other)}`, {
-      ...atOne(1n, clockStart + oneSecond),
+      ...atTwo(1n, clockStart + oneSecond),
       stretches: 3,
     });
   }
   const large = yield* clockHistoryOf("user_ledgerbudget_large", {
-    ...atOne(1n, clockStart + oneSecond),
+    ...atTwo(1n, clockStart + oneSecond),
     stretches: 50,
   });
   const earlier = 20;
@@ -7173,24 +7384,29 @@ const holdClockBudget = Effect.gen(function* clockBudget() {
   }
   const many = yield* clockHistoryOf(
     "user_ledgerbudget_many",
-    atOne(BigInt(earlier + 1), clockStart + BigInt(earlier + 2) * 10n * oneSecond),
+    atTwo(BigInt(earlier + 1), clockStart + BigInt(earlier + 2) * 10n * oneSecond),
   );
-  const largeTuples = yield* signTuplesOf(large);
-  const manyTuples = yield* signTuplesOf(many);
-  for (const [[sign, bound], [, atLarge], [, atMany]] of Arr.zip(
-    Arr.zip(smallTuples, largeTuples),
-    manyTuples,
-  ).map(([[first, second], third]) => [first, second, third] as const)) {
-    assert.isAtMost(
-      Number(atLarge),
-      Number(bound),
-      `the ${sign}'s whole transaction reads ${String(atLarge)} tuples at about a hundred windows beside twelve other children, ${String(bound)} at three with no other history`,
-    );
-    assert.isAtMost(
-      Number(atMany),
-      Number(bound),
-      `the ${sign}'s whole transaction reads ${String(atMany)} tuples for a child with ${String(earlier)} earlier sittings, ${String(bound)} for one with none`,
-    );
+  const largeTuples = yield* signTuplesOf(large, "clock_budget");
+  const manyTuples = yield* signTuplesOf(many, "clock_budget");
+  for (const [bound, atLarge, atMany] of Arr.zip(Arr.zip(smallTuples, largeTuples), manyTuples).map(
+    ([[first, second], third]) => [first, second, third] as const,
+  )) {
+    assertHeld({
+      at: atLarge.reads,
+      bound: bound.reads,
+      call: `the ${bound.sign}'s whole transaction`,
+      first: "at five windows with no other history",
+      history: "at about a hundred windows beside twelve other children",
+      surplus: atLarge.ranged - bound.ranged,
+    });
+    assertHeld({
+      at: atMany.reads,
+      bound: bound.reads,
+      call: `the ${bound.sign}'s whole transaction`,
+      first: "for a child with no other sitting",
+      history: `for a child with ${String(earlier)} earlier sittings`,
+      surplus: atMany.ranged - bound.ranged,
+    });
   }
 
   const smallRows = yield* scannedRowsOf("clock_budget", "childPartClocksOf", [
@@ -7202,7 +7418,7 @@ const holdClockBudget = Effect.gen(function* clockBudget() {
   assert.isAtMost(
     largeRows,
     smallRows,
-    `the part clocks' rows: ${String(largeRows)} at fifty stretches a part, ${String(smallRows)} at one`,
+    `the part clocks' rows: ${String(largeRows)} at fifty stretches a part, ${String(smallRows)} at two`,
   );
 
   const smallSign = yield* scannedRowsOf("clock_budget", "childSignOf", [small.sitting.child]);
@@ -7210,7 +7426,7 @@ const holdClockBudget = Effect.gen(function* clockBudget() {
   assert.isAtMost(
     largeSign,
     smallSign,
-    `a sign of presence's reads, a beacon's and a save's alike: ${String(largeSign)} rows at about a hundred windows, ${String(smallSign)} at three`,
+    `a sign of presence's reads, a beacon's and a save's alike: ${String(largeSign)} rows at about a hundred windows, ${String(smallSign)} at five`,
   );
 
   const explainedAt = (history: typeof small) =>
@@ -7218,23 +7434,45 @@ const holdClockBudget = Effect.gen(function* clockBudget() {
       Effect.gen(function* explained() {
         const { presence } = yield* clockedDb;
 
-        return yield* presence.workload.beaconTest.explain({
-          facts: {},
-          params: history.sitting,
-        });
+        return yield* Effect.result(
+          presence.workload.beaconTest.explain({ facts: {}, params: history.sitting }),
+        );
       }),
     );
   const smallPlans = yield* explainedAt(small);
   const largePlans = yield* explainedAt(large);
-  assert.deepStrictEqual(
-    largePlans.map((plan) => plan.statement),
-    smallPlans.map((plan) => plan.statement),
-    "the beacon sends the same statements at either history",
-  );
-  assert.deepStrictEqual(
-    largePlans.flatMap((plan) => wholeReadsOf(plan.plan)),
-    [],
-    "the beacon reads no sitting relation whole at fifty stretches a part",
+
+  if (Result.isSuccess(smallPlans) && Result.isSuccess(largePlans)) {
+    assert.deepStrictEqual(
+      largePlans.success.map((plan) => plan.statement),
+      smallPlans.success.map((plan) => plan.statement),
+      "the beacon sends the same statements at either history",
+    );
+    assert.deepStrictEqual(
+      largePlans.success.flatMap((plan) => wholeReadsOf(plan.plan)),
+      [],
+      "the beacon reads no sitting relation whole at fifty stretches a part",
+    );
+    return;
+  }
+  const refusedAt = [smallPlans, largePlans].map((explained) => {
+    const message =
+      Result.isFailure(explained) && explained.failure._tag === "failed"
+        ? explained.failure.message
+        : "";
+    const statement = regex("statement (?<statement>\\d+) answered", "u").exec(message)?.groups
+      .statement;
+
+    return statement === undefined ||
+      !message.endsWith(
+        `statement ${statement} answered rows grizzle cannot read, and the transaction rolled back`,
+      )
+      ? `not grizzle's refusal of a plan it cannot read: ${Formatter.format(explained)}`
+      : Number(statement);
+  });
+  assert.isTrue(
+    typeof refusedAt[0] === "number" && refusedAt[1] === refusedAt[0],
+    `the beacon's explain is refused as a plan grizzle cannot read, at one statement, the same at either history, its read-back of the sitting's standing (docs/grizzle-findings.md, "An explain refuses the plan of a statement that reads a stored anonymous relation"): ${refusedAt.join(", ")}`,
   );
 });
 
@@ -7258,7 +7496,13 @@ const minimumHistory: HistoryTest = {
  * windows nor the child's other sittings and their minimums. The five-window history is the first
  * of the min-time test on the copy, measured before the others, after the clock budget's
  * histories of the timed test, which both sides of each comparison see alike. PostgreSQL's own
- * count, the bound the call's own count at the five-window history.
+ * count, the bound the call's own count at the five-window history. Every table's tuples are
+ * counted ({@link Reads}) and compared as the clock budget compares them ({@link assertHeld}), the
+ * windows' primary key with no surplus: an end is no sign (`#ledger/sitting-programs.ts`), so it
+ * moves no window and runs no probe of "Windows in turn", and it reads no more entries of the key
+ * at a hundred windows than at five, nor for the child with earlier sittings. A clock's head is
+ * counted by no comparison while its guards are unadvised, and goes back into them once they are
+ * advised ({@link holdHeadAdvice}).
  */
 const holdMinimumBudget = Effect.gen(function* minimumBudget() {
   const endOf = (history: Effect.Success<ReturnType<typeof clockHistoryOf>>) =>
@@ -7310,16 +7554,213 @@ const holdMinimumBudget = Effect.gen(function* minimumBudget() {
       place(BigInt(earlier + 1), clockStart + BigInt(earlier + 2) * 10n * oneSecond, 2),
     ),
   );
-  assert.isAtMost(
-    Number(large),
-    Number(small),
-    `the end write on a test with min-times, its whole transaction, reads ${String(large)} tuples at about a hundred windows, ${String(small)} at five`,
+  assertHeld({
+    at: large,
+    bound: small,
+    call: "the end write on a test with min-times, its whole transaction,",
+    first: "at five",
+    history: "at about a hundred windows",
+    surplus: 0n,
+  });
+  assertHeld({
+    at: many,
+    bound: small,
+    call: "the end write on a test with min-times, its whole transaction,",
+    first: "for a child with no other sitting",
+    history: `for a child with ${String(earlier)} earlier sittings`,
+    surplus: 0n,
+  });
+});
+
+/**
+ * A grizzle finding's witness (`docs/grizzle-findings.md`), held by a test that expects to fail:
+ * its measurement fails exactly when the finding stands as the finding predicts, by the finding's
+ * own error and no defect beside it, so the test passes only while the finding stands. A
+ * measurement that succeeds, its note that the finding is fixed or that what it read is neither
+ * the finding nor its fix, or that fails any other way succeeds, and the test fails, its note or
+ * the other cause left on it as an annotation, as the learned child's witness does
+ * (`src/learned-child.db.test.ts`).
+ *
+ * @param finding - The tag of the error the measurement fails by while the finding stands.
+ * @param measured - The measurement, its note when it does not find the finding standing.
+ * @param annotate - The test's annotation.
+ */
+const witnessOf = <E, R>(
+  finding: string,
+  measured: Effect.Effect<string, E, R>,
+  annotate: (note: string) => Promise<unknown>,
+) =>
+  Effect.gen(function* witness() {
+    const exit = yield* Effect.exit(measured);
+
+    if (Exit.isSuccess(exit)) {
+      yield* Effect.promise(() => annotate(exit.value));
+      return;
+    }
+    const found = Cause.findError(exit.cause);
+
+    if (
+      Result.isSuccess(found) &&
+      Predicate.isTagged(found.success, finding) &&
+      !Cause.hasDies(exit.cause)
+    ) {
+      return yield* Effect.failCause(exit.cause);
+    }
+    yield* Effect.promise(() =>
+      annotate(
+        `the measurement failed but not by the finding, so it is not known to stand: ${Cause.pretty(exit.cause)}`,
+      ),
+    );
+  });
+
+/**
+ * Each sign's entries of the windows' primary key at one history's measure and at another's
+ * ({@link signTuplesOf}): its name, its count at either, and the more "Windows in turn"'s probe of
+ * a moved window reads at the second than at the first while its finding stands (`surplus`, the
+ * second's `ranged` less the first's).
+ *
+ * @param before - The signs' tuples at the first history.
+ * @param after - The same signs' tuples at the second.
+ */
+const windowsGrowthOf = (before: readonly SignTuples[], after: readonly SignTuples[]) =>
+  Arr.zip(before, after).map(([first, second]) => ({
+    after: second.reads.windows,
+    before: first.reads.windows,
+    sign: first.sign,
+    surplus: second.ranged - first.ranged,
+  }));
+
+/**
+ * Signs' counts as a note, each sign's name, its count at either history and the surplus the
+ * finding predicts.
+ *
+ * @param counts - The counts, as {@link windowsGrowthOf} gives them.
+ */
+const notedOf = (counts: ReturnType<typeof windowsGrowthOf>) =>
+  counts
+    .map(
+      ({ after, before, sign, surplus }) =>
+        `the ${sign} ${String(before)} then ${String(after)}, ${String(surplus)} more predicted`,
+    )
+    .join(", ");
+
+/**
+ * The windows' key read past a sitting's equalities (`docs/grizzle-findings.md`, "A judge's read
+ * that ranges a key column beside its equalities lands on the key"): every sign's reads of it at
+ * either history, each growing by exactly the windows the finding's probe reads more, each sign's
+ * updates of a window landing in place (HOT) or off its page alike at either, as the room the
+ * histories' pages hold gives it ({@link holdWindowsTurnGrowth}).
+ */
+class WindowsTurnRanged extends Data.TaggedError("WindowsTurnRanged")<{
+  readonly reads: string;
+}> {}
+
+/**
+ * A clock's guard installed with no advice of its head's scan (`docs/grizzle-findings.md`, "A
+ * clocked relation's guard probes its head unadvised"): each guard reading a head whose advice
+ * names none of the head's indexes, with that advice.
+ */
+class HeadUnadvised extends Data.TaggedError("HeadUnadvised")<{
+  readonly guards: string;
+}> {}
+
+/**
+ * The witness of a grizzle finding (`docs/grizzle-findings.md`, "A judge's read that ranges a key
+ * column beside its equalities lands on the key"), on a copy of the result database of its own
+ * (`windows_turn`), every call on a session of its own. "Windows in turn" (`#ledger/sittings.ts`)
+ * selects a window's record of the one before it by `n > 0`, and grizzle serves the probe of a
+ * moved window's old record by the windows' primary key `(child, stage, n)`, ranging `n` past the
+ * sitting's equalities, so a sign that moves the latest window, which no window names as its
+ * prior, reads every window of its sitting after the first, in the key's order, where one probe
+ * was meant. The signs of presence ({@link signTuplesOf}) are measured at a history of two
+ * stretches a part, five windows, then at one of fifty, a hundred and one, each its own child's
+ * sitting, and the finding predicts each sign's growth exactly, the windows its probe reads more
+ * at the longer history (`ranged`): the finding stands while every sign reads exactly that many
+ * more entries of the windows' key and some sign more than none ({@link WindowsTurnRanged}), and
+ * is fixed once every sign reads as many at either, every sign's counts its note. Any other
+ * growth, more or less than the finding's, is no reading of it, and the witness succeeds with that
+ * note, so the test fails on it. PostgreSQL's own counts, of copies each vacuumed before the call
+ * (`callTuplesOf`). Exact by the room the histories' pages hold: a sign's update of a window lands
+ * in place (HOT) while its page holds room for the new version, adding no entry of the key, and
+ * off it otherwise, adding one that a later scan in the call reads
+ * (`#ledger/test/scanned-rows.ts` Reads, `windows`). That room is the same at every run of these
+ * histories, so the witness is deterministic, and a change of `Presence`'s row width or of its
+ * indexes moves it, which the note of growth other than the finding's names as a cause to measure
+ * again.
+ */
+const holdWindowsTurnGrowth = Effect.gen(function* windowsTurnGrowth() {
+  const place = (stretches: number): HistoryPlace => ({
+    entry: clockStart + oneSecond,
+    stage: 1n,
+    stretches,
+    test: timedHistory,
+  });
+  const short = yield* signTuplesOf(
+    yield* clockHistoryOf("user_ledgerturn_short", place(2)),
+    "windows_turn",
   );
-  assert.isAtMost(
-    Number(many),
-    Number(small),
-    `the end write on a test with min-times reads ${String(many)} tuples for a child with ${String(earlier)} earlier sittings, ${String(small)} for one with none`,
+  const long = yield* signTuplesOf(
+    yield* clockHistoryOf("user_ledgerturn_long", place(50)),
+    "windows_turn",
   );
+  const counts = windowsGrowthOf(short, long);
+
+  if (counts.every(({ after, before }) => after === before)) {
+    return `every sign reads as many entries of the windows' key at a hundred and one windows as at five (${notedOf(counts)}): the finding is fixed, and this witness goes`;
+  }
+  if (
+    counts.every(({ after, before, surplus }) => after - before === surplus) &&
+    counts.some(({ surplus }) => surplus > 0n)
+  ) {
+    return yield* new WindowsTurnRanged({ reads: notedOf(counts) });
+  }
+  return `the signs' entries of the windows' key grow, but not as the finding predicts (${notedOf(counts)}): some read other than "Windows in turn"'s probe ranges, or a sign's update of a window lands off its page (not HOT) at one history and in place at the other, as a change of Presence's row width or indexes makes it, so neither the finding nor its fix is read here`;
+});
+
+/**
+ * The witness of a grizzle finding (`docs/grizzle-findings.md`, "A clocked relation's guard probes
+ * its head unadvised"), on the part clock's budget's copy (`clock_budget`) once its budgets are
+ * measured. It reads the catalog alone and writes nothing, so it takes no copy of its own: a copy
+ * made for one read is dropped about a second after its first session, when PostgreSQL has sent
+ * an autovacuum worker into the database it has never vacuumed, a backend of no role that the
+ * lane's migration identity, which holds no `pg_signal_backend`, may not end, so the forced drop
+ * is refused (42501). Every write of a clocked relation runs its clock's guard, which probes the
+ * clock's head at each key and instant its rows hold, and grizzle installs the guard with no
+ * advice of that probe's scan, so PostgreSQL picks it by the head's statistics: the head's key
+ * while the head holds a few rows, and a sequential scan of it, reading every learner's row before
+ * the written one's, once its statistics count more. The witness reads what each guard is
+ * installed to run, by the copy's catalog (`#ledger/test/scanned-rows.ts` clockGuardsOf), and no
+ * plan: the finding stands while some guard reading a head is installed under advice that names
+ * none of the head's indexes ({@link HeadUnadvised}), and is fixed once every one names one, each
+ * guard and its advice its note, which no statistics, no load and no history move. An index is
+ * named by its whole schema-qualified name as one of the advice's tokens, its words apart from its
+ * parentheses, never as a part of a longer name. A copy whose guards read no head is no reading of
+ * the finding, and the witness succeeds with that note, so the test fails on it. Once the finding
+ * is fixed, a head's reads follow the call alone, as every other advised read's do, and the head
+ * goes back into the budgets' comparisons (`#ledger/test/scanned-rows.ts` Reads, `rest`, which
+ * leaves it out while the finding stands) as this witness goes, which its note of the fix says.
+ */
+const holdHeadAdvice = Effect.gen(function* headAdvice() {
+  const guards = yield* clockGuardsOf("clock_budget");
+  const tokensOf = (advice: string) =>
+    advice
+      .replaceAll("(", " ")
+      .replaceAll(")", " ")
+      .split(" ")
+      .filter((token) => token.length > 0);
+  const unadvised = guards.filter(
+    ({ advice, indexes }) => !indexes.some((index) => tokensOf(advice).includes(index)),
+  );
+  const noted = (some: typeof guards) =>
+    some.map(({ advice, guard, head }) => `${guard} of ${head} under '${advice}'`).join(", ");
+
+  if (guards.length === 0) {
+    return "no clock's guard on the copy reads a clock's head, so neither the finding nor its fix is read here";
+  }
+  if (unadvised.length > 0) {
+    return yield* new HeadUnadvised({ guards: noted(unadvised) });
+  }
+  return `every clock's guard reading a head is advised to one of its indexes (${noted(guards)}): the finding is fixed, so each clock's head goes back into the budgets' comparisons (scanned-rows' Reads, \`rest\`), and this witness goes`;
 });
 
 /**
@@ -7514,9 +7955,10 @@ const windowSituationsOf = (want: WindowExpected): readonly WindowSituation[] =>
 /**
  * One presence-window case, held to {@link windowExpectedOf}: its moves, each at the instant the
  * table states and with the outcome it states, then its reads; then a window written as host rows
- * at its first window's ordinal, refused by Presence's key, and one at the ordinal after its
- * latest, over that window, refused by "Windows in turn" (Window_after_window), since a sitting's
- * windows run in order and no two overlap.
+ * at its first window's ordinal, in that window's session and from its start, refused by
+ * Presence's key, and one at the ordinal after its latest, in the latest's session and over it,
+ * refused by "Windows in turn" (Window_after_window), since a sitting's windows run in order and no
+ * two overlap.
  *
  * @param c - The case.
  * @param child - The run's fresh child.
@@ -7548,11 +7990,14 @@ const holdWindow = (c: WindowCase, child: string, note: (situation: WindowSituat
     const stored = Arr.fromIterable(
       yield* db.workload.windowsOf.once({ facts: {}, params: { child: sitting.child } }),
     );
-    const latest = stored.reduce(
-      (was, row) => (row.n > was.n ? row : was),
-      Option.getOrThrow(Arr.head(stored)),
-    );
-    const windowAt = ([start, end]: Window, n: bigint) =>
+    const first = Option.getOrThrow(Arr.findFirst(stored, (row) => row.n === 0n));
+    const latest = stored.reduce((was, row) => (row.n > was.n ? row : was), first);
+    const windowAt = (
+      of: (typeof stored)[number],
+      [start, end]: Window,
+      n: bigint,
+      priorEnd: bigint,
+    ) =>
       Effect.result(
         presence.workload.windowFacts.once({
           facts: {
@@ -7560,12 +8005,12 @@ const holdWindow = (c: WindowCase, child: string, note: (situation: WindowSituat
               Presence: rowsOf("Presence", [
                 {
                   ...sitting,
-                  began: latest.began,
+                  began: of.began,
                   during: { end: began + end, start: began + start },
-                  k: latest.k,
+                  k: of.k,
                   n,
-                  priorEnd: n === 0n ? began + start : latest.to,
-                  priorK: latest.k,
+                  priorEnd,
+                  priorK: of.k,
                 },
               ]),
             },
@@ -7574,7 +8019,7 @@ const holdWindow = (c: WindowCase, child: string, note: (situation: WindowSituat
         }),
       );
     const [start, end] = Option.getOrThrow(Arr.head(want.windows));
-    const taken = yield* windowAt([start, end + 1n], 0n);
+    const taken = yield* windowAt(first, [start, end + 1n], 0n, began + start);
     assert.isTrue(
       Result.isFailure(taken) &&
         taken.failure._tag === "refused" &&
@@ -7585,7 +8030,12 @@ const holdWindow = (c: WindowCase, child: string, note: (situation: WindowSituat
     );
 
     const [latestStart, latestEnd] = Option.getOrThrow(Arr.last(want.windows));
-    const over = yield* windowAt([latestStart, latestEnd + 1n], BigInt(want.windows.length));
+    const over = yield* windowAt(
+      latest,
+      [latestStart, latestEnd + 1n],
+      BigInt(want.windows.length),
+      latest.to,
+    );
     assert.isTrue(
       Result.isFailure(over) &&
         over.failure._tag === "refused" &&
@@ -8210,11 +8660,13 @@ interface PartsState {
 }
 
 /**
- * What a move must do: be accepted, write nothing, find no item session to answer (`closed`, an
- * answer of a member whose one attempt closed it), or be refused naming one of the laws.
+ * What a move must do: be accepted, write nothing, write its sign of presence alone (`signed`, a
+ * save of a member whose one attempt closed it, in an open candidate session, on the database's
+ * clock: {@link signedAlone}), find no item session to answer (`closed`, an answer of a member
+ * whose one attempt closed it), or be refused naming one of the laws.
  */
 type PartsWant =
-  | Readonly<{ kind: "accepted" | "closed" | "unchanged" }>
+  | Readonly<{ kind: "accepted" | "closed" | "signed" | "unchanged" }>
   | Readonly<{ kind: "refused"; laws: readonly LedgerLawName[] }>
   | Readonly<{ kind: "refusedAlone"; law: EndedPartLaw }>;
 
@@ -8471,13 +8923,13 @@ const refusedAlone = (refused: g.BrokenLaws, law: LedgerLawName) => {
  * Whether a move's outcome is what the model says it must be.
  *
  * @param want - What it must do.
- * @param accepted - The kind of a write that succeeded, none where it failed.
+ * @param accepted - The outcome of a write that succeeded, none where it failed.
  * @param refusal - The laws that refused it, none where none did.
  * @returns Whether they agree.
  */
 const wantHeld = (
   want: PartsWant,
-  accepted: Option.Option<string>,
+  accepted: Option.Option<Parameters<typeof signedAlone>[0]>,
   refusal: Option.Option<g.BrokenLaws>,
 ): boolean => {
   switch (want.kind) {
@@ -8487,10 +8939,13 @@ const wantHeld = (
     case "refusedAlone": {
       return Option.exists(refusal, (refused) => refusedAlone(refused, want.law));
     }
+    case "signed": {
+      return Option.exists(accepted, signedAlone);
+    }
     case "accepted":
     case "closed":
     case "unchanged": {
-      return Option.contains(accepted, want.kind);
+      return Option.exists(accepted, ({ _tag }) => _tag === want.kind);
     }
   }
 };
@@ -8507,6 +8962,9 @@ const wantText = (want: PartsWant): string => {
     }
     case "refusedAlone": {
       return `refused by ${want.law} alone`;
+    }
+    case "signed": {
+      return "its sign of presence alone";
     }
     case "accepted":
     case "closed":
@@ -8617,7 +9075,8 @@ const presentStepOf = (free: boolean, s: PartsState, at: number): PartsStep => {
 
 /**
  * A save of `at`, with a value: of a member shown, in an open candidate session, its part not
- * ended; a member closed by its one attempt takes none.
+ * ended; a member closed by its one attempt takes none, and its save, in an open candidate
+ * session, is its sign of presence alone (the ruling of 2026-12-01: every save is a sign).
  *
  * @param free - Whether the run's test is the free one.
  * @param s - The state.
@@ -8625,7 +9084,7 @@ const presentStepOf = (free: boolean, s: PartsState, at: number): PartsStep => {
  */
 const saveStepOf = (free: boolean, s: PartsState, at: number): PartsStep => {
   if ((s.attempts[at] ?? 0) > 0 && !unlimitedIn(free, at)) {
-    return unchangedStep(s);
+    return s.open ? [{ kind: "signed" }, s, []] : unchangedStep(s);
   }
 
   const laws: readonly LedgerLawName[] = [
@@ -9218,7 +9677,7 @@ const holdParts = (run: PartsRun, child: string, note: (situation: PartsSituatio
           assert.isTrue(
             wantHeld(
               want,
-              Result.isSuccess(outcome) ? Option.some(outcome.success._tag) : Option.none(),
+              Result.isSuccess(outcome) ? Option.some(outcome.success) : Option.none(),
               Result.isFailure(outcome) && outcome.failure._tag === "refused"
                 ? Option.some(outcome.failure.refused)
                 : Option.none(),
@@ -10688,6 +11147,33 @@ describe.skipIf(Option.isNone(lease))(
             yield* onSuiteSession(Effect.scoped(published));
             yield* holdMinimumBudget;
           }).pipe(Effect.orDie),
+      );
+
+      it.effect.fails(
+        "probes the clock's head under advice that names none of its indexes at every write of a clocked relation, its scan left to the head's statistics, as the copy's catalog installs each guard",
+        (ctx) => witnessOf("HeadUnadvised", holdHeadAdvice, (note) => ctx.annotate(note)),
+      );
+    });
+  },
+);
+
+describe.skipIf(Option.isNone(lease))(
+  "a sign's reads of the windows' key, on a copy of the result database of its own",
+  () => {
+    layer(movedSuiteLayer.pipe(Layer.provideMerge(suiteLayerOf("windows_turn"))), {
+      excludeTestServices: true,
+    })("every call on a session of its own, so the measurer is the copy's one backend", (it) => {
+      it.effect.fails(
+        "grow by exactly the windows a moved window's prior is probed across, a range of the windows' key past the sitting's equalities",
+        (ctx) =>
+          witnessOf(
+            "WindowsTurnRanged",
+            Effect.gen(function* windowsTurn() {
+              yield* onSuiteSession(Effect.scoped(published));
+              return yield* holdWindowsTurnGrowth;
+            }),
+            (note) => ctx.annotate(note),
+          ),
       );
     });
   },
