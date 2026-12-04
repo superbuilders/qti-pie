@@ -657,6 +657,50 @@ const constructs: readonly Construct[] = [
       "</qti-hotspot-interaction>",
     name: "a hotspot labelled in Spanish",
   },
+  {
+    laws: [],
+    markup:
+      '<figure data-catalog-idref="map"><img src="m.png" alt="A map of the town"/><figcaption>Drawn by hand</figcaption></figure>',
+    name: "a figure that references a catalog, a picture and its credit said as one part",
+  },
+  {
+    laws: [],
+    markup:
+      '<figure data-catalog-idref="rain"><table><tbody><tr><th>Month</th><th>Rain</th></tr><tr><td>May</td><td>Some</td></tr></tbody></table>' +
+      "<figcaption>Kept by the school</figcaption></figure>",
+    name: "a figure that references a catalog, a table and its source said as one part",
+  },
+  {
+    laws: ["sayable"],
+    markup:
+      '<figure data-catalog-idref="map"><p>A map of the town.</p><figcaption data-catalog-idref="credit">Drawn by hand</figcaption></figure>',
+    name: "a catalog referenced inside a figure said as one part",
+  },
+  {
+    laws: ["sayable"],
+    markup:
+      '<figure data-catalog-idref="pick"><div><qti-choice-interaction response-identifier="RESPONSE" max-choices="1">' +
+      '<qti-simple-choice identifier="A">A cat</qti-simple-choice></qti-choice-interaction></div><figcaption>Pick one</figcaption></figure>',
+    name: "an interaction inside a figure said as one part, whose choices it would hide",
+  },
+  {
+    laws: [],
+    markup:
+      '<figure data-catalog-idref="blank"><p>Type <qti-text-entry-interaction response-identifier="RESPONSE"/> now.</p><figcaption>One word</figcaption></figure>',
+    name: "an answer box inside a figure said as one part, said as the blank",
+  },
+  {
+    laws: [],
+    markup:
+      '<div data-catalog-idref="stem"><p>Read the map.</p><p>Type <qti-text-entry-interaction response-identifier="RESPONSE"/> now.</p></div>',
+    name: "a division that references a catalog, its paragraphs said as they are",
+  },
+  {
+    laws: [],
+    markup:
+      '<figure data-catalog-idref="map" data-qti-suppress-tts="computer-read-aloud"><p>Pay ¤ now</p><figcaption data-catalog-idref="credit">Drawn</figcaption></figure>',
+    name: "a silenced figure, said as nothing, whatever it holds",
+  },
 ];
 
 describe("qcOf", () => {
@@ -2077,6 +2121,191 @@ describe("saidOf", () => {
         ],
       );
     }),
+  );
+
+  it.effect(
+    "says a figure that references a catalog and holds a block as one part, each block a sentence and each row of its table its cells' words joined by commas, and keeps every other element's runs",
+    () =>
+      Effect.gen(function* figures() {
+        const source = yield* sourceOf(
+          itemOf(
+            '<figure data-catalog-idref="map"><img src="m.png" alt="A map of the town"/><figcaption>Source: the town hall</figcaption></figure>' +
+              '<figure data-catalog-idref="rain"><table><thead><tr><th>Month</th><th>Rain, in inches</th></tr></thead>' +
+              "<tbody><tr><td>May</td><td>3</td></tr><tr><td>June</td><td></td></tr></tbody></table>" +
+              "<figcaption>Kept by the school.</figcaption></figure>" +
+              '<figure data-catalog-idref="words"><blockquote><p>“We walked to the river.”</p></blockquote>' +
+              "<figcaption>A walker’s diary</figcaption></figure>" +
+              '<figure><img src="m.png" alt="A map of the farm"/><figcaption>Source: the farmer</figcaption></figure>' +
+              '<figure data-catalog-idref="leaf">A map of the park, <em>drawn</em> by hand</figure>' +
+              '<div data-catalog-idref="stem"><p>Read the map.</p><p>Type <qti-text-entry-interaction response-identifier="RESPONSE"/> now.</p></div>',
+            english,
+            "",
+          ),
+        );
+        const body = "qti-assessment-item/qti-item-body";
+
+        assert.deepStrictEqual(
+          {
+            parts: saidOf(source).parts.map((part) => [
+              part.path,
+              part.run,
+              part.end,
+              part.text,
+              part.spoken,
+              part.host === "",
+            ]),
+            refusals: qcOf(source),
+          },
+          {
+            parts: [
+              [
+                `${body}/figure[1]`,
+                0,
+                2,
+                "A map of the town Source: the town hall",
+                "A map of the town. Source: the town hall.",
+                false,
+              ],
+              [
+                `${body}/figure[2]`,
+                0,
+                2,
+                "Month Rain, in inches May 3 June Kept by the school.",
+                "Month, Rain, in inches. May, 3. June. Kept by the school.",
+                false,
+              ],
+              [
+                `${body}/figure[3]`,
+                0,
+                2,
+                "“We walked to the river.” A walker’s diary",
+                "“We walked to the river.” A walker’s diary.",
+                false,
+              ],
+              [`${body}/figure[4]`, 0, 1, "A map of the farm", "A map of the farm", false],
+              [
+                `${body}/figure[4]/figcaption`,
+                0,
+                1,
+                "Source: the farmer",
+                "Source: the farmer",
+                false,
+              ],
+              [
+                `${body}/figure[5]`,
+                0,
+                3,
+                "A map of the park, drawn by hand",
+                "A map of the park, drawn by hand",
+                false,
+              ],
+              [`${body}/div/p[1]`, 0, 1, "Read the map.", "Read the map.", false],
+              [`${body}/div/p[2]`, 0, 3, "Type __ now.", "Type __ now.", false],
+            ],
+            refusals: [],
+          },
+        );
+      }),
+  );
+
+  it.effect(
+    "refuses a catalog referenced inside a figure said as one part, and a part of its own inside one, and says such a figure's parts as any element's",
+    () =>
+      Effect.gen(function* figureFindings() {
+        const source = yield* sourceOf(
+          itemOf(
+            '<figure data-catalog-idref="map"><div><p data-catalog-idref="key">A map of the town.</p></div>' +
+              '<figure data-catalog-idref="inset"><img src="i.png" alt="The harbour"/><figcaption>An inset</figcaption></figure></figure>' +
+              '<figure data-catalog-idref="pick"><div><qti-choice-interaction response-identifier="RESPONSE" max-choices="1">' +
+              '<qti-simple-choice identifier="A">A cat</qti-simple-choice></qti-choice-interaction></div><figcaption>Pick one</figcaption></figure>' +
+              '<figure data-catalog-idref="note"><p>Well done. <qti-feedback-inline outcome-identifier="F" identifier="x" show-hide="show">You got it.</qti-feedback-inline></p>' +
+              "<figcaption>A note</figcaption></figure>",
+            english,
+            "",
+          ),
+        );
+        const body = "qti-assessment-item/qti-item-body";
+        const said = saidOf(source);
+
+        assert.deepStrictEqual(
+          {
+            findings: said.findings,
+            parts: said.parts.map((part) => [part.path, part.text]),
+            refusals: qcOf(source).map((refusal) => [refusal.law, refusal.path]),
+          },
+          {
+            findings: [
+              { kind: "nested", path: `${body}/figure[1]/div/p` },
+              { kind: "nested", path: `${body}/figure[1]/figure` },
+              { kind: "enclosed", path: `${body}/figure[2]/div/qti-choice-interaction` },
+              { kind: "enclosed", path: `${body}/figure[3]/p/qti-feedback-inline` },
+            ],
+            parts: [
+              [`${body}/figure[1]/div/p`, "A map of the town."],
+              [`${body}/figure[1]/figure`, "The harbour An inset"],
+              [`${body}/figure[2]/div/qti-choice-interaction/qti-simple-choice`, "A cat"],
+              [`${body}/figure[2]/figcaption`, "Pick one"],
+              [`${body}/figure[3]/p`, "Well done."],
+              [`${body}/figure[3]/p/qti-feedback-inline`, "You got it."],
+              [`${body}/figure[3]/figcaption`, "A note"],
+            ],
+            refusals: [
+              ["sayable", `${body}/figure[1]/div/p`],
+              ["sayable", `${body}/figure[1]/figure`],
+              ["sayable", `${body}/figure[2]/div/qti-choice-interaction`],
+              ["sayable", `${body}/figure[3]/p/qti-feedback-inline`],
+            ],
+          },
+        );
+      }),
+  );
+
+  it.effect(
+    "refuses a superscript that opens a block or a cell of a figure said as one part, nothing standing before it on the page, and raises one after a digit in its own block",
+    () =>
+      Effect.gen(function* figureScripts() {
+        const source = yield* sourceOf(
+          itemOf(
+            '<figure data-catalog-idref="count"><table><tbody><tr><th>Year</th><th>People</th></tr><tr><td>1990</td><td>1200</td></tr></tbody></table>' +
+              "<figcaption><sup>1</sup> From a count</figcaption></figure>" +
+              '<figure data-catalog-idref="area"><p>Area 3</p><p><sup>2</sup> is a note</p></figure>' +
+              '<figure data-catalog-idref="sides"><table><tbody><tr><td>3</td><td><sup>2</sup></td><td>5<sup>2</sup></td></tr></tbody></table></figure>',
+            english,
+            "",
+          ),
+        );
+        const body = "qti-assessment-item/qti-item-body";
+        const said = saidOf(source);
+
+        assert.deepStrictEqual(
+          {
+            findings: said.findings,
+            parts: said.parts.map((part) => [part.path, part.text, part.spoken]),
+            refusals: qcOf(source).map((refusal) => [refusal.law, refusal.path]),
+          },
+          {
+            findings: [
+              { kind: "script", path: `${body}/figure[1]/figcaption/sup` },
+              { kind: "script", path: `${body}/figure[2]/p[2]/sup` },
+              { kind: "script", path: `${body}/figure[3]/table/tbody/tr/td[2]/sup` },
+            ],
+            parts: [
+              [
+                `${body}/figure[1]`,
+                "Year People 1990 1200 From a count",
+                "Year, People. 1990, 1200. From a count.",
+              ],
+              [`${body}/figure[2]`, "Area 3 is a note", "Area 3. is a note."],
+              [`${body}/figure[3]`, "3 5²", "3, 5²."],
+            ],
+            refusals: [
+              ["sayable", `${body}/figure[1]/figcaption/sup`],
+              ["sayable", `${body}/figure[2]/p[2]/sup`],
+              ["sayable", `${body}/figure[3]/table/tbody/tr/td[2]/sup`],
+            ],
+          },
+        );
+      }),
   );
 
   it.effect(

@@ -5321,7 +5321,19 @@ C2: the oracle's own reader.)
      source (`#plate/speech/said.ts`): a prompt and each choice the page stands a control beside, its whole content one
      part, and each run of text and phrasing content among a body element's children, an Inline Choice's options and an
      End Attempt's title words of the run they stand in, and a `details`'s and a Portable Custom Interaction's markup's
-     whole content one part, since no control can stand inside either. Each part's script is read once and keyed by its
+     whole content one part, since no control can stand inside either. A `figure` that references a catalog and holds a
+     block is one part too, its whole content read in order, each block a sentence of its own and each row of its table
+     its cells' words joined by commas: QTI 3.0's schema documents a figure as content "that is self-contained (like a
+     complete sentence) and is typically referenced as a single unit from the main flow of the document"
+     (`FigureDType`), and the catalog it references is the alternative of that portion of the body (section 5.2.8.3; "A
+     catalog is referenced from a specific portion of the content body", information model section 5.28; "Catalogs can
+     be referenced from the qti-item-body element, from any element within the qti-item-body node", implementation guide
+     section 3.7.10.2), so a picture and its credit, a table and its source, a quotation and its source are heard from
+     one control. Such a figure holding an element that references a catalog too, or a part of its own (an interaction
+     but a wordless answer box, a choice, a prompt, a hotspot, a feedback or a template's conditional content, a
+     `details`), is refused by the read-aloud QC level's Sayable law; every other element that references a catalog, a
+     `div` among them (HTML: it "represents its children"), keeps its runs, and a figure of text and phrasing alone is
+     one run already. Each part's script is read once and keyed by its
      SHA-256 (`#plate/speech/key.ts`), and the host serves its recording, WebM of Opus, at the address it gives that
      key, so one sentence has one recording wherever it stands; a document the read-aloud QC level refuses has no
      sentences, and the publish law never publishes it. Plate presents each part the page shows as one play control: a
@@ -5404,7 +5416,11 @@ C2: the oracle's own reader.)
      playing the recording the host keeps by the part's key, under the `computer-read-aloud` reading type, with no
      catalog support. Amended 2026-12-01 by lane ISEE-CLOCK on the rubric car's reviews: the namer is the host's, one
      per page, handed to every `<Item>` and `<Rubric>` the page shows, so a test's rubric beside an item shares its
-     names with no control of the item.)
+     names with no control of the item. Amended 2026-12-04 by lane GEO-FORMS, Bjorn approving through the coordinator: a
+     `figure` that references a catalog and holds a block is one said part, its whole content read as one unit with one
+     alternative (the QTI 3.0 schema's `FigureDType`; information model section 5.28; implementation guide sections
+     5.2.8.3 and 3.7.10.2), a catalog referenced inside it or a part of its own inside it refused, and every other
+     element that references a catalog keeps its runs.)
 
 238. [`tolerance-exact-binary`] **Under `tolerance-mode` absolute or relative, a `qti-equal` compares the exact binary values of its floats, the
      ends of its range computed exactly over them.** The information model gives the range, "In absolute mode the result

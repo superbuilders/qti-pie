@@ -23,9 +23,13 @@
  *   says is refused there), a MathML `math` in it writes its `alttext`, no `qti-printed-variable`
  *   stands in it, whose words only an attempt knows, and no element of it writes a second text a
  *   voice could read in its place (`aria-label`, `title`, `placeholder-text`; a hotspot's
- *   `aria-label` and an End Attempt's `title` are their words), and no answer box is drawn in a
+ *   `aria-label` and an End Attempt's `title` are their words), no answer box is drawn in a
  *   formula's slot only while conditional content shows, so its sentence says it or not by what the
- *   page shows.
+ *   page shows, and a `figure` that references a catalog and holds a block, which is one part read
+ *   whole (`#plate/speech/said.ts`), holds no element that references a catalog too and no part of
+ *   its own (an interaction but a wordless answer box, a choice, a prompt, a hotspot, a feedback or
+ *   a template's conditional content, a `details`), so one alternative stands for its words and its
+ *   reading hides no part's.
  * - **Stated in words** (`stated`): a stated reading is QTI's SSML substitution in its one form,
  *   `data-ssml='{"sub":{"alias":"…"}}'` (implementation guide 5.2.1.8; 1EdTech's SSML using
  *   `data-ssml`, the Sub class), and its alias is already the words said: a voice says it as
@@ -412,6 +416,22 @@ export const qcOf = (document: SourceDocument): readonly Refusal[] => {
           law: "sayable",
           path: finding.path,
           why: "a drop-down's option no reading says: dashes alone, or a lone x beside an option with no letter or digit, which may be times or the letter",
+        });
+        break;
+      }
+      case "nested": {
+        refusals.push({
+          law: "sayable",
+          path: finding.path,
+          why: "a catalog is referenced inside a figure that references one and is read whole, so two alternatives stand for its words",
+        });
+        break;
+      }
+      case "enclosed": {
+        refusals.push({
+          law: "sayable",
+          path: finding.path,
+          why: "a part of its own stands inside a figure that references a catalog and is read whole, whose one reading would say its words and hide its part",
         });
         break;
       }

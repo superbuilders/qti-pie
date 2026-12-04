@@ -26,6 +26,17 @@
  *   inside: an HTML `details`, whose `summary` a press opens and whose content shows only while it
  *   is open, and a Portable Custom Interaction's `qti-interaction-markup`, which its module draws
  *   in its own frame;
+ * - A `figure` that references a catalog (`data-catalog-idref`) and holds a block, its whole content
+ *   one part ({@link gatherFigure}): QTI 3.0's schema documents a figure as content "that is
+ *   self-contained (like a complete sentence) and is typically referenced as a single unit from the
+ *   main flow of the document" (`FigureDType`, as HTML's `figure`), and a catalog is the
+ *   alternative of the portion of the body that references it (information model section 5.28: "A
+ *   catalog is referenced from a specific portion of the content body"; implementation guide
+ *   section 5.2.8.3), so a figure that references one is one unit with one alternative, a picture
+ *   and its credit, a table and its source, a quotation and its source heard as one. Every other
+ *   element that references a catalog keeps its runs: a `div` has no meaning of its own (HTML: it
+ *   "represents its children"), so the portion it names is its children, each said as it is, and a
+ *   figure whose children are all text and phrasing is one run already, said as one;
  * - Each run of text and phrasing content that stands among the children of any other element of a
  *   body (an item's `qti-item-body`, a stimulus's `qti-stimulus-body`, a modal feedback, a test's
  *   or a test part's `qti-rubric-block` for the candidate), from its first text or phrasing child
@@ -121,11 +132,12 @@ export interface SaidPart {
   readonly path: string;
   readonly run: number;
   /**
-   * The text `read` is given for the part: its text as shown, each paragraph number of its
-   * document written as a list's ("4Later we" "4. Later we", {@link paragraphsWritten}), a poem's
-   * line number it opens with taken off ({@link unnumbered}), and a numbered poem's lines joined by
-   * line breaks ({@link verseJoined}); the one text every reader of the part's words reads, so the
-   * QC level and the voicing job hear alike.
+   * The text `read` is given for the part: its text as shown, each paragraph number of its document
+   * written as a list's ("4Later we" "4. Later we", {@link paragraphsWritten}), a poem's line number
+   * it opens with taken off ({@link unnumbered}), a numbered poem's lines joined by line breaks
+   * ({@link verseJoined}), and a figure's blocks each a sentence of its own and each row of its
+   * table its cells' words joined by commas ({@link figureSpoken}); the one text every reader of
+   * the part's words reads, so the QC level and the voicing job hear alike.
    */
   readonly spoken: string;
   readonly text: string;
@@ -184,7 +196,15 @@ export interface SaidPart {
  *   beside an option that is a symbol, no letter or digit in it ("+", "÷", "*"), which may be the
  *   times sign or the letter; or one of dashes alone ("--", "—"), which stands for no answer;
  * - `alias`: a `data-ssml` substitution whose alias is not written as `{"sub":{"alias":"…"}}` with a
- *   nonempty alias.
+ *   nonempty alias;
+ * - `nested`: an element inside a `figure` that references a catalog and holds a block references a
+ *   catalog too, so two alternatives would stand for its words, the figure's and its own;
+ * - `enclosed`: an element that is a part of its own or the place of one ({@link ownsPart}: an
+ *   interaction but a wordless answer box, a choice, a prompt, a hotspot, a feedback or a
+ *   template's conditional content, a `details`) stands inside such a figure, whose one reading
+ *   would say its words among the figure's and hide its own part. A figure with either finding is
+ *   not read whole ({@link figureFindings}): its parts are gathered as any element's, and the
+ *   finding refuses it.
  */
 export interface Finding {
   /**
@@ -193,6 +213,8 @@ export interface Finding {
   readonly attribute?: string;
   readonly kind:
     | "alike"
+    | "enclosed"
+    | "nested"
     | "option"
     | "embed"
     | "object"
@@ -537,6 +559,12 @@ interface Gathered {
    */
   readonly drawn: Set<string>;
   readonly findings: Finding[];
+  /**
+   * The spoken text each figure's part starts from ({@link figureSpoken}), by the part, which its
+   * text as shown is not: a figure's blocks each closed as a sentence, its table's rows' cells
+   * joined by commas ({@link gatherFigure}).
+   */
+  readonly figures: Map<Omit<SaidPart, "document" | "spoken">, string>;
   /**
    * The Inline Choice Interactions whose options are gathered already, each once however many
    * runs' walks reach it ({@link gatherOptions}).
@@ -1369,10 +1397,28 @@ const scriptsResolved = (text: string, gathered: Gathered): string => {
   for (const place of text.matchAll(scriptPlace)) {
     said += text.slice(from, place.index);
     from = place.index + place[0].length;
-    said += scriptSaid(gathered.scripts[Number(place[1])], said.trimEnd(), gathered);
+    said += scriptSaid(gathered.scripts[Number(place[1])], scriptBefore(said), gathered);
   }
 
   return said + text.slice(from);
+};
+
+/**
+ * What stands before a superscript or a subscript in a part's text, by which it is resolved
+ * ({@link scriptsResolved}): the text so far, the white space at its end taken off; none where the
+ * script opens a block or a cell of a figure's content, a cell's end or a block's edge
+ * ({@link cellEnd}, {@link blockEdge}) between it and the text, since the page shows it first in
+ * its block, so a footnote's number that opens a caption is never a power of the table's last
+ * number before it. No other part's text holds either mark.
+ *
+ * @param said The part's text before the script, its earlier scripts resolved.
+ * @returns What stands before it.
+ */
+const scriptBefore = (said: string): string => {
+  const before = said.trimEnd();
+  const gap = said.slice(before.length);
+
+  return gap.includes(cellEnd) || gap.includes(blockEdge) ? "" : before;
 };
 
 /**
@@ -1514,6 +1560,7 @@ const objectTextOf = (element: SourceElement): string =>
  * @param lang The language that reaches it.
  * @param gathered The walk's state.
  * @param hiddenAbove Whether an ancestor in the run writes `aria-hidden="true"`.
+ * @param joins Whether its children's texts are joined as a figure's ({@link joinedIn}).
  * @returns Its text.
  */
 const runTextOf = (
@@ -1522,6 +1569,7 @@ const runTextOf = (
   lang: string | undefined,
   gathered: Gathered,
   hiddenAbove: boolean,
+  joins: boolean,
 ): string => {
   if (child.kind === "text") {
     return child.text;
@@ -1640,22 +1688,77 @@ const runTextOf = (
   }
 
   const steps = stepsOf(child);
+  const within = joins && !cells.has(name);
 
   return said(
     child.children
-      .map((grandchild) => {
-        const text = runTextOf(
+      .map((grandchild) =>
+        joinedIn(
           grandchild,
-          grandchild.kind === "element" ? `${path}/${steps.get(grandchild) ?? ""}` : path,
-          own,
-          gathered,
-          hidden,
-        );
-
-        return inRun(grandchild) ? text : ` ${text} `;
-      })
+          runTextOf(
+            grandchild,
+            grandchild.kind === "element" ? `${path}/${steps.get(grandchild) ?? ""}` : path,
+            own,
+            gathered,
+            hidden,
+            within,
+          ),
+          within,
+        ),
+      )
       .join(""),
   );
+};
+
+/**
+ * The cells of a table's row, HTML's `td` and `th`, whose words a figure's part says as a row's
+ * ({@link figureSpoken}).
+ */
+const cells: ReadonlySet<string> = new Set(["td", "th"]);
+
+/**
+ * The mark a cell's end carries in a figure's text until its part is whole
+ * ({@link figureSpoken}), U+000B, and the mark of a block's edge there, U+000C: neither is XML's
+ * white space (production S), so collapsing keeps them apart from the words; both are
+ * JavaScript's, so a feedback's check reads past them ({@link feedbackChecked}), and a superscript
+ * or a subscript right after one has nothing before it ({@link scriptBefore}); no document's text
+ * holds either (XML 1.0's Char excludes both).
+ */
+const cellEnd = "\u000B";
+
+/**
+ * The mark of a block's edge in a figure's text ({@link cellEnd}).
+ */
+const blockEdge = "\u000C";
+
+/**
+ * Either mark of a figure's text ({@link cellEnd}, {@link blockEdge}).
+ */
+const figureMarks = regex("[\u000B\u000C]", "gu");
+
+/**
+ * Give a child's text as its parent's content holds it: a run's child as it is, a block set apart
+ * by spaces from what stands beside it, as the page sets it apart; in a figure's content
+ * ({@link gatherFigure}), a cell's end and a block's edges marked instead ({@link cellEnd},
+ * {@link blockEdge}), which its text as shown reads as the same spaces.
+ *
+ * @param child The child.
+ * @param text Its text.
+ * @param joins Whether its parent's content is a figure's.
+ * @returns Its text in its parent's.
+ */
+const joinedIn = (child: SourceChild, text: string, joins: boolean): string => {
+  if (inRun(child)) {
+    return text;
+  }
+
+  if (!joins) {
+    return ` ${text} `;
+  }
+
+  return child.kind === "element" && cells.has(qtiName(child) ?? "")
+    ? ` ${text}${cellEnd}`
+    : `${blockEdge}${text}${blockEdge}`;
 };
 
 /**
@@ -1724,11 +1827,11 @@ const gatherWhole = (
   const text = element.children
     .map((child) => {
       if (child.kind !== "element") {
-        return runTextOf(child, path, lang, gathered, false);
+        return runTextOf(child, path, lang, gathered, false, false);
       }
 
       const childPath = `${path}/${steps.get(child) ?? ""}`;
-      const said = runTextOf(child, childPath, lang, gathered, false);
+      const said = runTextOf(child, childPath, lang, gathered, false, false);
 
       return inRun(child) ? said : ` ${said} `;
     })
@@ -1753,6 +1856,181 @@ const gatherWhole = (
     });
   }
 };
+
+/**
+ * The attribute by which an element references a catalog of alternative content (information
+ * model section 5.15.9 and the BaseSequence classes; implementation guide section 3.7.10.2:
+ * "Catalogs can be referenced from the qti-item-body element, from any element within the
+ * qti-item-body node").
+ */
+const catalogReference = "data-catalog-idref";
+
+/**
+ * Whether an element references a catalog: it writes `data-catalog-idref`, its value more than
+ * white space.
+ *
+ * @param element The element.
+ * @returns Whether it does.
+ */
+const referencesCatalog = (element: SourceElement): boolean =>
+  (attributeOf(element, catalogReference)?.trim() ?? "") !== "";
+
+/**
+ * Whether an element is a figure its part reads whole ({@link gatherFigure}): a `figure` that
+ * references a catalog and holds a block, a child that ends a run ({@link inRun}). A figure whose
+ * children are all text and phrasing is one run, its whole content already, gathered as any
+ * element's.
+ *
+ * @param element The element.
+ * @param name Its local name in QTI's namespace.
+ * @returns Whether it is.
+ */
+const isWholeFigure = (element: SourceElement, name: string): boolean =>
+  name === "figure" &&
+  referencesCatalog(element) &&
+  element.children.some((child) => !inRun(child));
+
+/**
+ * Find what keeps a figure that references a catalog from being read whole, in document order,
+ * each a finding at the element that is it: an element inside it that references a catalog too
+ * (`nested`), and an element that is a part of its own or the place of one ({@link ownsPart}),
+ * whose content is searched no further (`enclosed`). Each is a fact of the markup, silenced or
+ * not, since the figure's one alternative stands for all its content.
+ *
+ * @param element The figure, or an element inside it.
+ * @param path Its path.
+ * @returns The findings.
+ */
+const figureFindings = (element: SourceElement, path: string): readonly Finding[] =>
+  [...stepsOf(element)].flatMap(([child, step]): readonly Finding[] => {
+    const at = `${path}/${step}`;
+    if (ownsPart(child)) {
+      return [{ kind: "enclosed", path: at }];
+    }
+
+    return [
+      ...(referencesCatalog(child) ? [{ kind: "nested" as const, path: at }] : []),
+      ...figureFindings(child, at),
+    ];
+  });
+
+/**
+ * Gather a figure that references a catalog and holds a block as one part, its whole content
+ * ({@link isWholeFigure}): its runs and blocks read in order as one text, as a choice's whole
+ * content is ({@link gatherWhole}), its host the figure's seat. Its text as shown sets each block
+ * apart by spaces; the spoken text it starts from says each block as a sentence and each row of
+ * its table as a list ({@link figureSpoken}).
+ *
+ * @param element The figure.
+ * @param path Its path.
+ * @param lang The language that reaches it.
+ * @param gathered The walk's state.
+ */
+const gatherFigure = (
+  element: SourceElement,
+  path: string,
+  lang: string | undefined,
+  gathered: Gathered,
+): void => {
+  const steps = stepsOf(element);
+  const at = gathered.parts.length;
+  const marked = feedbackChecked(
+    scriptsResolved(
+      element.children
+        .map((child) =>
+          joinedIn(
+            child,
+            runTextOf(
+              child,
+              child.kind === "element" ? `${path}/${steps.get(child) ?? ""}` : path,
+              lang,
+              gathered,
+              false,
+              true,
+            ),
+            true,
+          ),
+        )
+        .join(""),
+      gathered,
+    ),
+    path,
+    false,
+    gathered,
+  );
+  const text = collapsed(marked.replaceAll(figureMarks, " "));
+  if (text === "" || UNSEEN.test(text) || isRule(text, path)) {
+    return;
+  }
+
+  const part = {
+    end: element.children.length,
+    host: hostFound(path, undefined, gathered),
+    identifier: attributeOf(element, "identifier"),
+    lang,
+    path,
+    run: 0,
+    text,
+  };
+  gathered.parts.splice(at, 0, part);
+  gathered.figures.set(part, figureSpoken(marked));
+};
+
+/**
+ * A comma, a semicolon or a colon at a text's end, which a sentence's stop takes the place of.
+ */
+const clauseEnd = regex("[,;:]+$", "u");
+
+/**
+ * Give a block's words as a sentence: as they are where they end one ({@link sentenceEnd}), else
+ * with a stop, a comma, a semicolon or a colon at their end taken off first ("Source: the town
+ * hall" "Source: the town hall.", "Month, Rain:" "Month, Rain.").
+ *
+ * @param words The block's words, collapsed.
+ * @returns The sentence, none for no words.
+ */
+const sentenceOf = (words: string): string => {
+  if (words === "" || sentenceEnd.test(words)) {
+    return words;
+  }
+
+  const open = words.replace(clauseEnd, "").trimEnd();
+
+  return open === "" ? "" : `${open}.`;
+};
+
+/**
+ * Give the spoken text a figure's part starts from, from its text with its marks
+ * ({@link gatherFigure}): each block of it (a paragraph, a caption, a list's item, a table's row)
+ * and the text and phrasing that stand among them a sentence of its own ({@link sentenceOf}), as
+ * the page sets each apart, so a voice says a picture's description and then its credit, never
+ * one run into the other ("A map of the town. Source: the town hall."); and a row of its table its
+ * cells' words, an empty cell's none, joined by commas, but after a cell whose words end with a
+ * mark of their own ({@link markedEnd}), so the table is said row by row as the page shows it
+ * ("Month, Rain. May, 3."), never its cells' words run together.
+ *
+ * @param marked The figure's text with its marks, its scripts resolved.
+ * @returns The spoken text.
+ */
+const figureSpoken = (marked: string): string =>
+  marked
+    .split(blockEdge)
+    .map((block) =>
+      sentenceOf(
+        block.includes(cellEnd)
+          ? block
+              .split(cellEnd)
+              .map((cell) => collapsed(cell))
+              .filter((cell) => cell !== "")
+              .map((cell, at, row) =>
+                at < row.length - 1 && !markedEnd.test(cell) ? `${cell},` : cell,
+              )
+              .join(" ")
+          : collapsed(block),
+      ),
+    )
+    .filter((sentence) => sentence !== "")
+    .join(" ");
 
 /**
  * Gather the parts among an element's children: each run of text and phrasing children one part,
@@ -1835,7 +2113,7 @@ const gatherWithin = (
         run.led = true;
         run.lead = child.kind === "element" ? childPath : undefined;
       }
-      run.text += runTextOf(child, childPath, lang, gathered, false);
+      run.text += runTextOf(child, childPath, lang, gathered, false, false);
     } else {
       close();
       if (child.kind === "element") {
@@ -1982,7 +2260,7 @@ const gatherShown = (
           lang,
           path,
           run: 0,
-          text: runTextOf(element, path, lang, gathered, false),
+          text: runTextOf(element, path, lang, gathered, false, false),
         },
         Option.none(),
       );
@@ -2048,6 +2326,19 @@ const gatherShown = (
     gatherWhole(element, path, lang, gathered);
 
     return;
+  }
+
+  if (isWholeFigure(element, name)) {
+    const findings = figureFindings(element, path);
+    for (const finding of findings) {
+      gathered.findings.push(finding);
+    }
+
+    if (findings.length === 0) {
+      gatherFigure(element, path, lang, gathered);
+
+      return;
+    }
   }
 
   gatherWithin(element, path, lang, gathered);
@@ -4203,6 +4494,7 @@ export const saidOf = (document: SourceDocument): Said => {
   const { root } = document;
   const gathered: Gathered = {
     drawn: new Set(),
+    figures: new Map(),
     findings: [],
     optioned: new Set(),
     parts: [],
@@ -4218,7 +4510,9 @@ export const saidOf = (document: SourceDocument): Said => {
   const verse = verseNumbersOf(gathered.parts, counted, lineNumbersOf(gathered.parts));
   const numbers = verse.size === 0 && isStepped(counted) ? new Set<number>() : counted;
   const ratios = isRatioDocument(gathered.parts);
-  const written = gathered.parts.map((part) => paragraphsWritten(part, numbers));
+  const written = gathered.parts.map((part) =>
+    paragraphsWritten({ ...part, text: gathered.figures.get(part) ?? part.text }, numbers),
+  );
   const spokens = gathered.parts.map((part, at) =>
     unnumbered(part, verse, written[at] ?? part.text),
   );
