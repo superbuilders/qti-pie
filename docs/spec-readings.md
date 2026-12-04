@@ -5888,13 +5888,14 @@ C2: the oracle's own reader.)
 
 ## Dated TimeBack fallbacks
 
-269. [`dated-timeback-fallbacks`] **TimeBack's entry point reads, until 2026-12-13, what its store holds that its old
+269. [`dated-timeback-fallbacks`] **TimeBack's entry point reads, until 2026-12-31, what its store holds that its old
      service tolerated and QTI 3.0.1 does not say; nothing else reads it.** `compileTimeBackItem`
      (`@qti-pie/processing/alpha/timeback.ts`, in `alpha/`) takes the item's stored text, applies each fallback to the
      text and then to the tree in memory, the stored item never written, then compiles it as the core does; AlphaTest
      compiles through the core's `compileItem`, so no fallback reaches it. `removeLegacyMaximumBy` is the day they go:
      from it a test fails until every fallback is removed and the store's content fixed in its place (Bjorn, 2026-11-29:
-     shim or content, at the lane's discretion, two weeks). The fallbacks:
+     shim or content, at the lane's discretion, two weeks; Bjorn, 2026-12-04: moved from 2026-12-13 to 2026-12-31). The
+     fallbacks:
      - `value-literal`: a `qti-value` written in response processing where an expression stands, with its `base-type`,
        is read as the `qti-base-value` it spells (`src/alpha/value-literals.ts`); QTI 3.0.1's expression group has no
        `qti-value`, and the old service bound both names to one `baseValue` (`expressions/built-in.ts:31-32`), which

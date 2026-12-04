@@ -202,19 +202,20 @@ describe("the dated TimeBack fallbacks", () => {
       {
         box: "the days around the removal day, and a year either side",
         members: [
-          "2025-12-13",
+          "2025-12-31",
           "2026-11-29",
-          "2026-12-12",
           "2026-12-13",
-          "2026-12-14",
-          "2027-12-13",
+          "2026-12-30",
+          "2026-12-31",
+          "2027-01-01",
+          "2027-12-31",
         ],
         oracle:
-          "Bjorn's ruling of 2026-11-29: the fallbacks go on 2026-12-13, choice-identity-per-interaction (repeatedChoiceInInteraction) among them",
+          "Bjorn's rulings of 2026-11-29 and 2026-12-04: the fallbacks go on 2026-12-31, choice-identity-per-interaction (repeatedChoiceInInteraction) among them",
         suite: "processing/alpha/timeback-expiry",
       },
       (day) => {
-        assert.strictEqual(legacyFallbacksExpired(day), day >= "2026-12-13");
+        assert.strictEqual(legacyFallbacksExpired(day), day >= "2026-12-31");
       },
     ),
   );

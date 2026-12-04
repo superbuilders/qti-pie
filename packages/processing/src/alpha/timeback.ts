@@ -93,7 +93,7 @@ export type { GraderHosts } from "#processing/alpha/timeback/class-keyed-operato
  * `no-wall-clock-verdict`, and the gate keeps a verdict by its inputs), so the host's own suite,
  * which runs on its every build, holds the service to it with {@link legacyFallbacksExpired}.
  */
-export const removeLegacyMaximumBy = "2026-12-13";
+export const removeLegacyMaximumBy = "2026-12-31";
 
 /**
  * Whether the dated fallbacks are past their day: true from {@link removeLegacyMaximumBy} on, when
