@@ -10,16 +10,15 @@
  * and stored upkeep among them, by PostgreSQL's cumulative counts of the rows and index entries
  * each scan of every table read, of a copy vacuumed just before it, apart by what bounds them
  * (`callTuplesOf`, {@link Reads}). And, by the copy's catalog, each clock's guard with the heads it
- * reads and the advice it is installed under (`clockGuardsOf`), the one probe whose plan no count
- * compared can hold.
+ * reads and the advice it is installed under (`clockGuardsOf`), which fixes the guard's probe of
+ * each head whatever the head's statistics.
  *
- * The served statement under plain EXPLAIN ANALYZE stands in for grizzle's own
- * `db.workload.<read>.explainAnalyze`, whose decode refuses every plan that reads the table of a
- * stored anonymous relation, a sub-query grizzle stores under no declared name, as the part
- * clocks' read does (`partClockOf`; "statement 0 answered rows grizzle cannot read";
- * `docs/grizzle-findings.md`, "An explain refuses the plan of a statement that reads a stored
- * anonymous relation"). When grizzle decodes those plans, the count reads its ExecutedPlan and
- * this module goes.
+ * The served statement runs under plain EXPLAIN ANALYZE, not grizzle's own
+ * `db.workload.<read>.explainAnalyze`, because the rows a scan drops are the count's and grizzle's
+ * executed plan does not keep them: its ExecutedPlan holds each node's actual rows, loops, times
+ * and buffers (grizzle `adapter/types/db.ts:317-326`, `adapter/explain/plan.ts:202-220`), never its
+ * "Rows Removed by Filter" nor its "Rows Removed by Index Recheck", so a scan that reads many rows
+ * and keeps one would count as one there.
  *
  * @module
  */
@@ -220,15 +219,19 @@ const windowsKey = (indexrelid: string) =>
  */
 const GuardRow = Schema.Struct({
   advice: Schema.String,
+  clocked: Schema.String,
   guard: Schema.String,
   head: Schema.String,
   indexes: Schema.Array(Schema.String),
+  kind: Schema.Literals(["insert", "move"]),
 });
 
 /**
  * Each clock's guard on a test file's copy of the result database with each clock's head it reads
  * ({@link GuardRow}), by the copy's catalog: a guard is a function grizzle comments `clock guard of
- * …` (grizzle `core/identity.ts:1760`), a head a table it comments `head table of …`
+ * …`, the guard of a clocked relation's insert (`kind` `insert`), or `clock move guard of …`, the
+ * guard of an update of its clock or its key (`move`), each followed by the clocked relation's name
+ * (`clocked`; grizzle `core/identity.ts:1760, 1770`), a head a table it comments `head table of …`
  * ({@link head}, `core/identity.ts:1692, 1720`), and a guard reads each head its body names
  * exactly, by the schema-qualified name it renders every table by, each part always quoted
  * (`"qti"."__learner_head_…"`, grizzle `physical/ddl/clocked.ts:116-187`), so no head whose name
@@ -244,6 +247,8 @@ export const clockGuardsOf = (file: string) =>
     Effect.promise(() =>
       client.query<QueryResultRow>(
         `SELECT p.oid::regprocedure::text AS guard,
+                CASE WHEN obj_description(p.oid, 'pg_proc') LIKE 'clock move guard of %' THEN 'move' ELSE 'insert' END AS kind,
+                regexp_replace(obj_description(p.oid, 'pg_proc'), '^clock (move )?guard of ', '') AS clocked,
                 coalesce((SELECT substr(setting, strpos(setting, '=') + 1)
                             FROM unnest(p.proconfig) AS setting
                            WHERE split_part(setting, '=', 1) = 'pg_plan_advice.advice'), '') AS advice,
@@ -257,7 +262,8 @@ export const clockGuardsOf = (file: string) =>
            JOIN pg_class h ON h.relkind = 'r' AND ${head("h.oid")}
            JOIN pg_namespace hn ON hn.oid = h.relnamespace
             AND strpos(p.prosrc, '"' || replace(hn.nspname, '"', '""') || '"."' || replace(h.relname, '"', '""') || '"') > 0
-          WHERE coalesce(obj_description(p.oid, 'pg_proc') LIKE 'clock guard of %', false)
+          WHERE coalesce(obj_description(p.oid, 'pg_proc') LIKE 'clock guard of %'
+                      OR obj_description(p.oid, 'pg_proc') LIKE 'clock move guard of %', false)
           ORDER BY guard, head`,
       ),
     ).pipe(Effect.flatMap(({ rows }) => Schema.decodeUnknownEffect(Schema.Array(GuardRow))(rows))),
@@ -268,43 +274,39 @@ export const clockGuardsOf = (file: string) =>
  * (`callTuplesOf`):
  *
  * - `windows`, the entries of the windows' primary key ({@link windowsKey}). Advised plans read it by
- *   key, and "Windows in turn"'s probe of a moved window, run at every sign that moves one, ranges
- *   its `n` past the sitting's equalities on it, reading every window of the sitting past the first
+ *   key, and "Windows in turn"'s probe of a moved window, run at every sign that moves one, reads
+ *   none of it: one descent of `Presence`'s index led by the probe's equalities, `(child, stage,
+ *   prior, prior_k, prior_end, n)`, where it ranged `n` past the sitting's equalities on the key,
+ *   reading every window of the sitting past the first, until grizzle `b83d37ac`
  *   (`docs/grizzle-findings.md`, "A judge's read that ranges a key column beside its equalities
- *   lands on the key"), so while that finding stands they grow with the sitting's windows, by the
- *   windows that probe reads, a count the history gives (`src/results.db.test.ts` signTuplesOf,
- *   `ranged`), and a comparison holds them to exactly that surplus. An index scan of the key
- *   fetches a heap row only for an entry it read, and counted here, so `windows` held to that
- *   surplus bounds every walk of `Presence` by its key, its heap rows among them. Of a vacuumed
- *   copy (`callTuplesOf`) the key holds one entry a window, and a call's own update of a window
- *   adds a second at the window's key, which a later scan in the call reads, only where it does not
- *   land in place (HOT, `src/backend/access/heap/README.HOT`): the window's updated field,
- *   `during`, and the `end` and `from` generated of it, are in none of `Presence`'s indexes (its
- *   primary key `(child, stage, n)`, `(child, stage, k, began)` and `(child, stage, prior,
- *   prior_k)`), so whether an update lands in place follows the room its page holds, which each
- *   comparison, `rest`'s too, rests on alike at either history: the same at every run of a fixed
- *   history, and moved by a change of `Presence`'s row width or of its indexes, which measures the
- *   budgets' counts and the finding's witness again (`src/results.db.test.ts`
- *   holdWindowsTurnGrowth).
+ *   lands on the key"). So a comparison holds them to the first history's count
+ *   (`src/results.db.test.ts` holdWindowsTurn). An index scan of the key fetches a heap row only
+ *   for an entry it read, and counted here, so `windows` held bounds every walk of `Presence` by
+ *   its key, its heap rows among them. Of a vacuumed copy (`callTuplesOf`) the key holds one entry
+ *   a window, and a call's own update of a window adds a second at the window's key, which a later
+ *   scan in the call reads, only where it does not land in place (HOT,
+ *   `src/backend/access/heap/README.HOT`): the window's updated field, `during`, and the `end` and
+ *   `from` generated of it, are in none of `Presence`'s indexes (its primary key `(child, stage,
+ *   n)`, `(child, stage, k, began)` and `(child, stage, prior, prior_k, prior_end, n)`), so whether
+ *   an update lands in place follows the room its page holds, which each comparison, `rest`'s too,
+ *   rests on alike at either history: the same at every run of a fixed history, and moved by a
+ *   change of `Presence`'s row width or of its indexes, which measures the budgets' counts again
+ *   (`src/results.db.test.ts` holdClockBudget, holdWindowsTurn).
  * - `log`, the rule judge's log: its probes (`idx_scan`, one at each descent of its B-tree,
  *   `_bt_first`'s `pgstat_count_index_scan`, PostgreSQL 19 `src/backend/access/nbtree/nbtsearch.c`)
  *   and the versions the call wrote of it (`versions`, each insert and each update, in place or
  *   not, `n_tup_ins + n_tup_upd`), each of the call's own captures, which follow its writes, never
- *   the history (grizzle `physical/ddl/rules.ts:3816-3865`). The entries its probes read follow the
+ *   the history (grizzle `physical/ddl/rules.ts:3825-3874`). The entries its probes read follow the
  *   room its pages hold for an update in place as well, so they are held under a bound of the
  *   call's own at every call and compared at none (`callTuplesOf`).
- * - `rest`, every other table's and index's, the stored derived relations' among them, which only
- *   advised plans read, but a clock's head's: each clocked relation's guard probes the head at the
- *   key and instant its rows hold (grizzle `physical/ddl/clocked.ts:116-187`) with no advice of its
- *   own (`physical/ddl/definer.ts:45`; its generated advice is `NO_GATHER` alone), so PostgreSQL
- *   picks the probe's scan by the head's statistics, and a sequential scan reads the head's rows in
- *   their order on its pages until it meets the learner's own (`docs/grizzle-findings.md`, "A
- *   clocked relation's guard probes its head unadvised"): while that finding stands its reads
- *   follow the copy's statistics and where its rows lie, not the call, so no comparison counts
- *   them, and the finding's witness reads the guards' advice instead (`src/results.db.test.ts`
- *   holdHeadAdvice, {@link clockGuardsOf}). Once every guard is advised to one of the head's
- *   indexes, the head's reads follow the call alone and the head goes back into `rest`, as that
- *   witness's note of the fix says.
+ * - `rest`, every other table's and index's, the stored derived relations' and the clocks' heads'
+ *   among them, which only advised plans read: each clocked relation's guard probes its clock's
+ *   head at the key and instant its rows hold (grizzle `physical/ddl/clocked.ts:116-187`) under
+ *   advice of its own that names the head's primary key since grizzle `672526a2`
+ *   (`docs/grizzle-findings.md`, "A clocked relation's guard probes its head unadvised"), so the
+ *   head's reads follow the call alone, as every other advised read's do, whatever the head's
+ *   statistics; that advice is read off the copy's catalog (`src/results.db.test.ts`
+ *   holdHeadAdvice, {@link clockGuardsOf}).
  */
 export type Reads = Readonly<{
   log: Readonly<{ probes: bigint; versions: bigint }>;
@@ -353,8 +355,8 @@ const countsOf = async (client: Client) => {
     `(SELECT coalesce(sum(idx_tup_read), 0) FROM pg_stat_user_indexes WHERE ${where})`;
   const { rows } = await client.query<QueryResultRow>(
     `SELECT
-       (${read(`NOT ${head("relid")} AND NOT ${judgeLog("relid")}`)}
-         + ${entries(`NOT ${head("relid")} AND NOT ${judgeLog("relid")} AND NOT ${windowsKey("indexrelid")}`)})::text AS "rest",
+       (${read(`NOT ${judgeLog("relid")}`)}
+         + ${entries(`NOT ${judgeLog("relid")} AND NOT ${windowsKey("indexrelid")}`)})::text AS "rest",
        ${entries(windowsKey("indexrelid"))}::text AS "windows",
        ${read(judgeLog("relid"))}::text AS "logWhole",
        ${entries(judgeLog("relid"))}::text AS "logEntries",
@@ -466,8 +468,8 @@ const vacuumed = async (client: Client) => {
  * The rule judge's log is counted under a bound of its own, asserted at every call: no row of it
  * read whole, and its entries read at most its probes times the versions the call wrote into it.
  * The judge reads its log by `ctid` and by its slot's arbiter, the UNIQUE (`__xact`, `__moved`)
- * each capture upserts its transaction's slot through (grizzle `physical/ddl/rules.ts:3335-3346,
- * 3816-3865`), never whole (its one statement over many rows, its closing DELETE, is advised to a
+ * each capture upserts its transaction's slot through (grizzle `physical/ddl/rules.ts:3344-3355,
+ * 3825-3874`), never whole (its one statement over many rows, its closing DELETE, is advised to a
  * TID scan, `TID_SCAN`); each probe is one descent at its slot's key, the call's own transaction's
  * id (`pg_current_xact_id()`, which no transaction shares), so it reads only the entries of its own
  * slot's versions, each one the call's own insert or update of the log wrote, `logWritten` at
@@ -481,8 +483,7 @@ const vacuumed = async (client: Client) => {
  * law's probe and a stored relation's upkeep among them, runs under the plan its proof fixed,
  * carried as plan advice that PostgreSQL 19's `pg_plan_advice` enforces and every grizzle
  * transaction checks is loaded (grizzle `docs/operations.md:21-23`, `docs/schema.md:688-689`), a
- * clock's guard alone excepted, whose reads of its head no count compared holds ({@link Reads},
- * `rest`); and the one check of
+ * clock's guard's probe of its head among them ({@link Reads}, `rest`); and the one check of
  * PostgreSQL's own a write here runs, a foreign key's at a source row's insert, is its direct
  * probe of the referenced key's index, which no planner chooses (grizzle
  * `laws/model/plan.ts:944-952`, `ri_FastPathCheck`): a containment of field terms into a
