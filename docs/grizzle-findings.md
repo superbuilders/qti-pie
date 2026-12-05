@@ -3648,7 +3648,7 @@ Asked of grizzle: either drop the remedy from schema.md:876-881, or admit a unit
 every relation under it leads with the longer key and no write borrows both, and judge a unit-local rule by its probes
 where the probes' reads are bounded by the written rows' keys and the whole unit's are not.
 
-## A judge's read that ranges a key column beside its equalities lands on the key (grizzle defect; at the pin `7dcc03d7d`, lane ISEE-PARTS, car 1, 2026-12-04; still so at the pin `dcde2643`)
+## A judge's read that ranges a key column beside its equalities lands on the key (grizzle defect; at the pin `7dcc03d7d`, lane ISEE-PARTS, car 1, 2026-12-04; fixed in grizzle `b83d37ac`, vendored at `7ce38a1d`)
 
 "Windows in turn" holds each presence window's record of the one before it, a containment into a mutable relation that
 its own row triggers hold: `on(select(Presence, …), child, stage, prior, priorEnd, priorK) ⊆ on(Presence, child,
@@ -3665,16 +3665,18 @@ equalities and reads every window of the sitting after the first, at every sign 
 meant. Selected on the generated `prior` instead (`prior ≥ 0`, the same rows), no key column is ranged, an index over
 the probe's equalities is made, and the probe is one index-only scan of it.
 
-Workaround: none; "Windows in turn" selects `n > 0` as written (`src/sittings.ts`). The witness in
-`src/results.db.test.ts` (holdWindowsTurnGrowth, its test "grow by exactly the windows a moved window's prior is probed
-across, …") measures the signs of presence at five windows and at a hundred and one and expects each to read exactly
-the entries of the windows' primary key the probe reads more there (signTuplesOf, `ranged`): the windows past the first
-for each sign that moves the latest window, none for one that opens a window and moves none, and some sign more than
-none. It fails when every sign reads as many at either history, the finding fixed, when any reads other than that, and
-when the measurement fails another way. The part clock's budget (holdClockBudget, holdMinimumBudget, each by
-assertHeld) holds that key at each history to the first's count and exactly that surplus, so no other read of it, nor
-a walk of `Presence` by it, grows with the sitting, and an end, which moves no window, to the first's count. A
-workaround here does not close a finding.
+Fixed in grizzle `b83d37ac` (a law's index request says how many of its keys its probe binds by equality,
+`LawIndexRequest` `fixed`, each key past them a block of its own after them, so a unique index serves the request by
+its bound keys alone and an index made for it leads with its equalities), vendored at `7ce38a1d` (lane ISEE-PARTS,
+2026-12-05): the result database's migration makes `Presence`'s index `(child, stage, prior, prior_k, prior_end, n)`
+where it made `(child, stage, prior, prior_k)`, and the probe is one descent of it. The witness in
+`src/results.db.test.ts`, which expected each sign of presence to read exactly the entries of the windows' primary key
+the probe ranged over more at a hundred and one windows than at five, is now the plain test holdWindowsTurn ("hold at a
+hundred and one windows to their count at five, …"): each sign reads as many entries of that key at either history
+(signTuplesOf, its `ranged` gone). The part clock's budget (holdClockBudget, holdMinimumBudget, each by assertHeld)
+holds the key at each history to the first's count, its surplus gone, so no read of it, nor a walk of `Presence` by it,
+grows with the sitting. qti-pie carried no workaround: "Windows in turn" selects `n > 0` as written
+(`src/sittings.ts`).
 
 Reproduction with nothing from this repository (grizzle `7dcc03d7d`): `grizzle generate` of
 
@@ -3716,7 +3718,7 @@ the selection, it makes `__w_ix_prior_a_s_prior_*` and the probe's advice is an 
 Asked of grizzle: carry the access's `fixed` into a law-maintenance request and place it by its equalities, so a range
 of a key column past them is no lookup of the key; or refuse the plan whose probe the key serves only by a range.
 
-## A clocked relation's guard probes its head unadvised (grizzle defect; at the pin `7dcc03d7d`, lane ISEE-PARTS, car 1, 2026-12-04; still so at the pin `dcde2643`)
+## A clocked relation's guard probes its head unadvised (grizzle defect; at the pin `7dcc03d7d`, lane ISEE-PARTS, car 1, 2026-12-04; fixed in grizzle `672526a2`, vendored at `7ce38a1d`)
 
 Every write of a relation with an instant (`g.instant`) runs its clock's insert guard, which probes the clock's head at
 each key and instant the statement's rows hold. `physical/ddl/clocked.ts:39-43` states the cost: "one probe of the
@@ -3729,20 +3731,24 @@ order on its pages until it meets the written learner's own, so a write of one l
 learner's row that lies before it. The served statements and the rule probes are advised to their indexes; this probe
 is not, so its cost follows the database's statistics and where the head's rows lie, never the write.
 
-Workaround: none; the witness in `src/results.db.test.ts` (holdHeadAdvice, its test "probes the clock's head under
-advice that names none of its indexes at every write of a clocked relation, …", the part clock's budget's last) reads
-each clock guard on the budget's copy by the catalog (`src/test/scanned-rows.ts` clockGuardsOf: each function grizzle
-comments `clock guard of …`, `core/identity.ts:1760`, with each head whose table, commented `head table of …`,
-`core/identity.ts:1692, 1720`, its body names exactly by its always-quoted schema-qualified name, the
-`pg_plan_advice.advice` it is installed under and the head's indexes by their schema-qualified names) and expects some
-guard's advice to name none of its head's indexes as one of its tokens. It fails when every guard's advice names one,
-the finding fixed, when no guard reads a head, and when the reading fails another way. It reads no plan and no count,
-so no statistics, load or history move it. The part clock's budget compares a clock's head by no count (`Reads`,
-`rest`), since the head's scan follows its statistics and where its rows lie, never the call; once the finding is
-fixed the head goes back into `rest`, as the witness's note of the fix says. The rule judge's log, which is no
-finding, is compared between histories by its probes and the versions a call writes of it, and held at every call to
-no row of it read whole and its entries at most those probes times those versions. A workaround here does not close a
-finding.
+Fixed in grizzle `672526a2` (a head's table has one account, `physical/ddl/context.ts` HeadTable, which the
+installation's catalog binds as a table and whose primary key index planning holds, so the guard's read of its head is
+advised to that key), vendored at `7ce38a1d` (lane ISEE-PARTS, 2026-12-05): the result database's migration changes
+the advice of 12 guards, six insert guards and six move guards, each now advising `INDEX_SCAN(…
+qti.__learner_head_pk_…)` of its head's read. The witness in `src/results.db.test.ts`, which expected some guard's
+advice to name none of its head's indexes, is now the plain test holdHeadAdvice ("probes the clock's head under advice
+that names one of its indexes at every insert and move of a clocked relation, …", the part clock's budget's last). It
+reads each clock guard on the budget's copy by the catalog, the move guards beside the insert guards the witness read
+(`src/test/scanned-rows.ts` clockGuardsOf: each function grizzle comments `clock guard of …` or `clock move guard of …`,
+`core/identity.ts:1760, 1770`, with each head whose table, commented `head table of …`, `core/identity.ts:1692, 1720`,
+its body names exactly by its always-quoted schema-qualified name, the `pg_plan_advice.advice` it is installed under
+and the head's indexes by their schema-qualified names), and asserts that twelve guards read a head, an insert guard
+and a move guard of each of the six clocked relations, and that every one's advice names one of the head's indexes as
+one of its tokens. No login is granted an update of a clocked relation, so no move guard runs here yet; the test holds
+its advice all the same. It reads no plan and no count, so no statistics, load or history move it. The part clock's budget now counts a clock's
+head in `rest` (`Reads`), its reads following the call alone. The rule judge's log, which is no finding, is compared
+between histories by its probes and the versions a call writes of it, and held at every call to no row of it read whole
+and its entries at most those probes times those versions. qti-pie carried no workaround.
 
 Reproduction with nothing from this repository (grizzle `7dcc03d7d`): `grizzle generate` of
 
@@ -3762,7 +3768,7 @@ a sequential scan.
 Asked of grizzle: advise the guard's probe to the head's primary key, as every other installed statement is advised,
 so its read is the one probe `clocked.ts:39-43` states.
 
-## An explain refuses the plan of a statement that reads a stored anonymous relation (grizzle defect; at the pin `7dcc03d7d`, lane ISEE-PARTS, car 1, 2026-12-04; still so at the pin `dcde2643`)
+## An explain refuses the plan of a statement that reads a stored anonymous relation (grizzle defect; at the pin `7dcc03d7d`, lane ISEE-PARTS, car 1, 2026-12-04; fixed in grizzle `04a7b857`, vendored at `7ce38a1d`)
 
 A sub-query grizzle stores under no declared name, a canonical relation (`analysis/derived/canonical.ts:41-45`,
 `canonicalName`), has a table of its own, which a statement reading the sub-query reads. The served file names the
@@ -3781,11 +3787,19 @@ guard ("An explain plans a guarded flight's guard where its borrow statement nev
 witness is the explain of the test runtime's part clocks' read (`childPartClocksOf`, `src/test/result-level.ts`), a
 read and so no guarded flight, refused at the same statement at either history (statement 0, where this lane read it).
 
-Workaround: none; the witness is the part clock's budget in `src/results.db.test.ts` (holdClockBudget), which asserts
-the part clocks' read's refusal itself, its message ending as grizzle's unreadable answer's does, at one statement, the
-same at either history, and checks its plan shape, and the beacon's, only once grizzle reads them. Its reads' rows are
-counted by a plain `EXPLAIN ANALYZE` of the served statement under its advice (`src/test/scanned-rows.ts`
-scannedRowsOf), which goes when grizzle's explain decodes the plan. A workaround here does not close a finding.
+Fixed in grizzle `04a7b857` (the served file names the table of each canonical relation whose holders all lie in the
+login's footprint, and `UnreadableAnswer` carries `what` it could not read), vendored at `7ce38a1d` (lane ISEE-PARTS,
+2026-12-05): the result suite's served file names the table storing each canonical relation the part clocks' read
+reads, and its explain decodes. The witness, the part clock's budget in `src/results.db.test.ts` (holdClockBudget),
+which asserted the part clocks' read's refusal, now asserts that its plan at fifty stretches a part reads some canonical
+relation, and none whole, nor any sitting relation (`wholeReadsOf`, a scan whose target is a canonical relation, named
+`__canonical_…` and read through its table `__stored_…`, `canonicalLead`); the beacon's plans are held to read no
+sitting relation nor canonical relation whole as well ("An explain plans a guarded flight's guard where its borrow
+statement never ran", below, freed them). Its reads' rows are still counted by a plain `EXPLAIN ANALYZE` of the served statement under its advice
+(`src/test/scanned-rows.ts` scannedRowsOf, which `src/member-reads.db.test.ts` counts by too), now for a reason of the
+count's own and no finding: it counts each scan's rows returned and those its filter or its index's recheck dropped,
+and grizzle's executed plan keeps neither drop (`adapter/types/db.ts:317-326`, `ExecutedPlan`). qti-pie carried no
+workaround.
 
 Reproduction with nothing from this repository (grizzle `7dcc03d7d`): `grizzle generate` of
 
@@ -3947,7 +3961,7 @@ Visit: …". `latestNamed` alone compiles, and so does `latestSeated` with `eith
 Asked of grizzle: hold a UNION's column wherever every arm holds it, a column of the one row the call names by key
 among them, as a query of one rule holds it.
 
-## An explain plans a guarded flight's guard where its borrow statement never ran (grizzle defect; at the pin `dcde2643`, since grizzle `580c94589` for a guard that reads again a site borrowed shared, since `3b19b6a71` for every guard, lane ISEE-PARTS, 2026-12-05)
+## An explain plans a guarded flight's guard where its borrow statement never ran (grizzle defect; at the pin `dcde2643`, since grizzle `580c94589` for a guard that reads again a site borrowed shared, since `3b19b6a71` for every guard, lane ISEE-PARTS, 2026-12-05; fixed in grizzle `51f5472e` and `26cf23cb`, vendored at `7ce38a1d`)
 
 A call whose borrow keys a lock by a row another call may change runs a guarded flight. Its borrow statement takes
 every lock and records the ones it took in two settings local to the transaction, `grizzle.__borrowed` and
@@ -3994,12 +4008,16 @@ is refused so at either history, as 42704, since each explain runs on a session 
 of the sitting's standing met at the old pin ("An explain refuses the plan of a statement that reads a stored anonymous
 relation", above).
 
-Workaround: none; the witness is the part clock's budget in `src/results.db.test.ts` (holdClockBudget). At either
-history it asserts the beacon's refusal at its guard: the call error's message ends with PostgreSQL's naming the
-setting (`explainRefusalOf`, `guardUnset`). The witness depends on each explain's fresh session. On a session a
-guarded flight had run on, the refusal would be the 22P02 above, which `explainRefusalOf` reads as `other`, and the
-witness would fail. It checks the beacon's plan shape only once grizzle plans it. A workaround here does not close a
-finding.
+Fixed in grizzle `51f5472e` (the explain runs `noneBorrowed` before each guard it plans, setting both settings to `{}`
+local to its transaction, so the guard plans over the locks of none taken) and `26cf23cb` (a program records every
+setting its flight's statements set for later ones, `ServedWrite` `settings`, a served file's change members gaining
+`settings`, and the explain runs `nothingRecorded` over them once before the flight's first statement, the guard's
+special case gone), vendored at `7ce38a1d` (lane ISEE-PARTS, 2026-12-05). The witness, the part clock's budget in
+`src/results.db.test.ts` (holdClockBudget), which asserted the beacon's refusal at its guard at either history
+(`explainRefusalOf`, gone), now asserts the beacon's plans: the same statements at either history, and no sitting
+relation nor canonical relation read whole at fifty stretches a part (`wholeReadsOf`). Each explain still runs on a
+session of its own (`onOwnSession`, `src/test/result-clock.ts`), as every call there does, though the explain now
+plans the guard on any session. qti-pie carried no workaround.
 
 Reproduction (grizzle `dcde2643`; its schema and login need nothing from this repository): `grizzle generate` of the
 schema and login of "A child learned from a stored row binds no key past a query of more than one rule", above,
