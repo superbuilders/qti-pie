@@ -9,7 +9,10 @@
  * 42501 (CORE's t5075 and R1's t5169, 2026-11-28), and left to the drop's wait alone it may outlast
  * the wait, 55006 (FORM-AUDIO's t4941). And dropped while an autovacuum worker stands in it, a
  * backend of no role the owner may not terminate, which the drop leaves to PostgreSQL to end, where
- * a drop `WITH (FORCE)` is refused whole (42501, ISEE-PARTS's ledger4, 2026-12-05).
+ * a drop `WITH (FORCE)` is refused whole (42501, ISEE-PARTS's ledger4, 2026-12-05). The worker is
+ * held in the copy by a lock the case's own session holds on the maintenance database until both
+ * drops have returned, so it stands at each by construction: held for a timed turn instead, it once
+ * ended before the forced drop, which then dropped the copy (GEO-FORMS's gate at `2a6e2a7e`).
  *
  * @module
  */
@@ -147,32 +150,63 @@ const refusalOf = (statement: string) =>
 /**
  * The statements of {@link analyzedHeld}, one simple query: a table whose analyze thresholds are 0,
  * so one row written is enough for autovacuum to analyze it, and an expression index on a function
- * that sleeps, again and again, while the backend running it stands as no role and its
- * transaction began less than a turn of the autovacuum launcher (`autovacuum_naptime`) ago, and
- * returns at once on a session of a role. An autovacuum worker stands as no role, and its ANALYZE
- * of the table, a transaction of its own, evaluates the index's expression for each row it
- * samples, so it stands analyzing until a turn of the launcher past that transaction's start, far
- * past the drop the witness makes once it finds it, and no longer: a run killed before its drop
- * leaves a worker that holds an autovacuum slot and the shared catalogs' horizon one turn at most,
- * then ends its ANALYZE, after which the table's thresholds ask no other. The start is the
- * transaction's (`transaction_timestamp`), not the backend's: the ANALYZE runs the expression as
- * the table's owner, and `pg_stat_activity` shows a role a backend of no role's pid and role
- * alone, its `backend_start` null. The owner's session that builds the index and writes the rows
- * runs it as a role. Every name the function reads is `pg_catalog`'s, the one schema an autovacuum
- * worker's search path keeps.
+ * that, on a backend of no role, sleeps, again and again, while any session holds the advisory lock
+ * whose key is the database's oid ({@link heldLock}), and returns at once on a session of a role.
+ * An autovacuum worker stands as no role, and its ANALYZE of the table evaluates the index's
+ * expression for each row it samples, so it stands analyzing until the lock's holder lets it go,
+ * and no longer: the holder's lock is a session's, which PostgreSQL releases when the session ends,
+ * so a run killed before its drop leaves a worker that holds an autovacuum slot and the shared
+ * catalogs' horizon only until the killed run's holding session has ended with its connection, a
+ * pause later, after which it ends its ANALYZE and the table's thresholds ask no other.
+ *
+ * The lock is read, not awaited: PostgreSQL keys an advisory lock by its database as well as its
+ * key, so the worker, in the copy, cannot wait on one the holder takes on the maintenance database,
+ * and a holder in the copy is a session the drop terminates before it drops. The function reads the
+ * granted advisory locks of the maintenance database (`postgres`) in `pg_locks`, which shows every
+ * backend's locks to every role, each reading at once, where `pg_stat_activity` is held as the
+ * transaction first read it; a lock of the same key some other session of the server holds on
+ * another database does not hold the worker. The role it tests is its own backend's: the ANALYZE
+ * runs the expression as the table's owner, and `pg_stat_activity` shows a role a backend of no
+ * role's pid and role alone. The owner's session that builds the index and writes the rows runs it
+ * as a role. Every name the function reads is `pg_catalog`'s, the one schema an autovacuum worker's
+ * search path keeps.
  */
 const analyzedHeldStatements = [
   "CREATE SCHEMA roleless",
-  "CREATE FUNCTION roleless.held(x integer) RETURNS integer IMMUTABLE LANGUAGE plpgsql AS $$ BEGIN WHILE NOT EXISTS (SELECT FROM pg_catalog.pg_stat_activity WHERE pid = pg_catalog.pg_backend_pid() AND usesysid IS NOT NULL) AND pg_catalog.clock_timestamp() < pg_catalog.transaction_timestamp() + pg_catalog.current_setting('autovacuum_naptime')::pg_catalog.interval LOOP PERFORM pg_catalog.pg_sleep(0.1); END LOOP; RETURN x; END $$",
+  "CREATE FUNCTION roleless.held(x integer) RETURNS integer IMMUTABLE LANGUAGE plpgsql AS $$ BEGIN IF NOT EXISTS (SELECT FROM pg_catalog.pg_stat_activity WHERE pid = pg_catalog.pg_backend_pid() AND usesysid IS NOT NULL) THEN WHILE EXISTS (SELECT FROM pg_catalog.pg_locks AS l JOIN pg_catalog.pg_database AS d ON d.oid = l.objid WHERE l.locktype = 'advisory' AND l.database = (SELECT oid FROM pg_catalog.pg_database WHERE datname = 'postgres') AND l.classid = 0 AND l.objsubid = 1 AND l.granted AND d.datname = pg_catalog.current_database()) LOOP PERFORM pg_catalog.pg_sleep(0.1); END LOOP; END IF; RETURN x; END $$",
   "CREATE TABLE roleless.analyzed (x integer) WITH (autovacuum_analyze_threshold = 0, autovacuum_analyze_scale_factor = 0)",
   "CREATE INDEX ON roleless.analyzed (roleless.held(x))",
   "INSERT INTO roleless.analyzed SELECT generate_series(1, 10)",
 ].join("; ");
 
 /**
- * A table of `database`'s that an autovacuum worker analyzes for a turn of the launcher past its
- * ANALYZE's start ({@link analyzedHeldStatements}), made as the owner on a session that has ended
- * when this returns, so the server holds the counts of its writes, which autovacuum reads.
+ * Takes, on `client`'s session, the advisory lock {@link analyzedHeldStatements}' function reads
+ * for `database`: its key the database's oid, one `bigint`, which `pg_locks` shows as `classid` 0,
+ * `objid` the oid and `objsubid` 1. A lock of the session's, held until the session ends. The
+ * statement takes it for each row of `pg_database` named `database`, so it asserts it answered one
+ * row: where `database` is not yet made, it takes none, and the worker it was to hold goes free.
+ *
+ * @param client - A connected client of the maintenance database.
+ * @param database - The database.
+ */
+const heldLock = (client: Client, database: string) =>
+  Effect.map(
+    Effect.promise(() =>
+      client.query(
+        "SELECT pg_catalog.pg_advisory_lock(oid::bigint) FROM pg_catalog.pg_database WHERE datname = $1",
+        [database],
+      ),
+    ),
+    ({ rowCount }) => {
+      assert.strictEqual(rowCount, 1, `the advisory lock is taken for ${database}, which is made`);
+    },
+  );
+
+/**
+ * A table of `database`'s that an autovacuum worker analyzes for as long as a session holds the
+ * database's lock ({@link analyzedHeldStatements}, {@link heldLock}), made as the owner on a
+ * session that has ended when this returns, so the server holds the counts of its writes, which
+ * autovacuum reads.
  * PostgreSQL sends a worker into a database it has not vacuumed at its launcher's next turn there,
  * which on the shared server came about a second after a fresh copy's first session; where the
  * worker comes before this session's counts are held, it finds nothing to analyze, and the next
@@ -451,28 +485,31 @@ describe.skipIf(!hasLease)("A test file's database, on the lease", () => {
           "the server runs autovacuum and counts the writes it reads (autovacuum, track_counts)",
         );
 
-        const { database, forced, worker } = yield* Effect.scoped(
+        const { database, forced, standsAfter, worker } = yield* Effect.scoped(
           Effect.gen(function* stand() {
-            const named = yield* fileDatabase(file);
-            const relation = yield* analyzedHeld(named);
-            assert.isDefined(relation, "the copy holds the table an autovacuum worker analyzes");
-
-            const maintenance = yield* Effect.acquireRelease(
+            const holder = yield* Effect.acquireRelease(
               migrationClientOf("postgres").pipe(
                 Effect.tap((client) => Effect.promise(() => client.connect())),
               ),
               (client) => Effect.promise(() => client.end()),
             );
-            const awaited = yield* rolelessAwaited(maintenance, named, relation);
+            const named = yield* fileDatabase(file);
+            yield* heldLock(holder, named);
+            const relation = yield* analyzedHeld(named);
+            assert.isDefined(relation, "the copy holds the table an autovacuum worker analyzes");
+
+            const awaited = yield* rolelessAwaited(holder, named, relation);
             assert.isTrue(
               Option.isSome(awaited.worker),
               `an autovacuum worker stands analyzing the copy's table within two turns of the launcher, ${String(awaited.seconds)} s`,
             );
             const analyzing = Option.getOrThrow(awaited.worker);
+            const refused = yield* refusalOf(`DROP DATABASE "${named}" WITH (FORCE)`);
 
             return {
               database: named,
-              forced: yield* refusalOf(`DROP DATABASE "${named}" WITH (FORCE)`),
+              forced: refused,
+              standsAfter: yield* rolelessAnalyzing(holder, named, relation),
               worker: analyzing,
             };
           }),
@@ -481,6 +518,11 @@ describe.skipIf(!hasLease)("A test file's database, on the lease", () => {
           forced,
           "42501",
           `a drop WITH (FORCE) is refused while the autovacuum worker, pid ${String(worker)}, stands, the owner holding no pg_signal_backend`,
+        );
+        assert.deepStrictEqual(
+          standsAfter,
+          Option.some(worker),
+          `the autovacuum worker, pid ${String(worker)}, still stands analyzing after the refused drop, held by the lock its ANALYZE reads`,
         );
         assert.isFalse(
           yield* standing(database),
@@ -493,7 +535,7 @@ describe.skipIf(!hasLease)("A test file's database, on the lease", () => {
         );
         assert.isFalse(
           after[0]?.held === true,
-          `the autovacuum worker, pid ${String(worker)}, was ended by PostgreSQL at the drop`,
+          `the autovacuum worker, pid ${String(worker)}, was ended by PostgreSQL at the drop, its lock held until the drop had returned`,
         );
       }).pipe(Effect.provide(NodeServices.layer)),
   );
