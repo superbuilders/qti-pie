@@ -7157,6 +7157,70 @@ const wholeReadsOf = (plan: gRuntime.StatementPlan["plan"]): readonly string[] =
 ];
 
 /**
+ * How grizzle refused an explain ({@link explainRefusalOf}).
+ */
+type ExplainRefusal =
+  | Readonly<{ kind: "guardUnset" }>
+  | Readonly<{ kind: "other"; outcome: string }>
+  | Readonly<{ kind: "unreadable"; statement: number }>;
+
+/**
+ * How grizzle refused an explain, read from its `failed` call error's message: at a guarded
+ * flight's guard, which PostgreSQL plans where the borrow statement that sets the setting it reads
+ * never ran, so on a session no guarded flight has run on it refuses the setting as unknown, 42704
+ * (`guardUnset`; `docs/grizzle-findings.md`, "An explain plans a guarded flight's guard where its
+ * borrow statement never ran"); as a plan grizzle cannot read, at the statement whose answer it
+ * could not decode (`unreadable`; "An explain refuses the plan of a statement that reads a stored
+ * anonymous relation"); or neither (`other`), the explain's outcome. On a session a guarded flight
+ * has run on, the setting is left as the empty text, and the guard's refusal is 22P02, a malformed
+ * array, which reads as `other`: so every explain read here runs on a session of its own
+ * (`onOwnSession`).
+ *
+ * @param explained - An explain's outcome.
+ * @returns How it was refused.
+ */
+const explainRefusalOf = (
+  explained: Result.Result<unknown, { readonly _tag: string }>,
+): ExplainRefusal => {
+  const failure = Result.isFailure(explained) ? explained.failure : undefined;
+  const message =
+    failure?._tag === "failed" && "message" in failure && typeof failure.message === "string"
+      ? failure.message
+      : "";
+  if (message.endsWith('unrecognized configuration parameter "grizzle.__borrowed"')) {
+    return { kind: "guardUnset" };
+  }
+  const statement = regex("statement (?<statement>\\d+) answered", "u").exec(message)?.groups
+    .statement;
+
+  return statement !== undefined &&
+    message.endsWith(
+      `statement ${statement} answered rows grizzle cannot read, and the transaction rolled back`,
+    )
+    ? { kind: "unreadable", statement: Number(statement) }
+    : { kind: "other", outcome: Formatter.format(explained) };
+};
+
+/**
+ * An explain's refusal ({@link explainRefusalOf}) as an assertion's message reads it.
+ *
+ * @param refusal - The refusal, none where the explain gave no outcome.
+ * @returns Its text.
+ */
+const refusalText = (refusal: ExplainRefusal | undefined): string => {
+  switch (refusal?.kind) {
+    case "guardUnset":
+      return 'refused at its guard, "grizzle.__borrowed" unknown';
+    case "unreadable":
+      return `refused as a plan grizzle cannot read at statement ${String(refusal.statement)}`;
+    case "other":
+      return `not refused so: ${refusal.outcome}`;
+    case undefined:
+      return "no outcome";
+  }
+};
+
+/**
  * A sign of presence measured at a history ({@link signTuplesOf}): its name, its tuples
  * (`callTuplesOf`) and the entries of the windows' primary key that "Windows in turn"'s probe of
  * a moved window reads in it while that finding stands (`ranged`).
@@ -7338,14 +7402,23 @@ const assertHeld = ({ at, bound, call, first, history, surplus }: Held) => {
  *   (`childSignOf`) scan no more rows at fifty stretches a part than at two.
  * - The beacon sends the same statements at either history, each reading the sitting's relations
  *   through an index, never whole, by their plans, where grizzle's explain reads them. At its pin
- *   it refuses them (`docs/grizzle-findings.md`, "An explain refuses the plan of a statement that
- *   reads a stored anonymous relation"): the beacon's read-back of the sitting's standing
- *   (`#ledger/sitting-queries.ts` sittingStandingOf) reads its unsuspended visits from the table
- *   grizzle stores them in, which the served file names nothing of. So the budget holds the refusal
- *   to grizzle's of a plan it cannot read (`failed`, its statement's answer unreadable and the
- *   transaction rolled back), at one statement, the same at either history, the tuple counts above
- *   bounding every statement's reads meanwhile, and the plans' own check stands again once grizzle
- *   reads them.
+ *   it refuses them before it reads any (`docs/grizzle-findings.md`, "An explain plans a guarded
+ *   flight's guard where its borrow statement never ran"): the beacon's flight records the locks
+ *   its borrow statement takes in a setting its guard reads, and the explain plans the borrow
+ *   statement without running it, so PostgreSQL refuses the guard's setting as unknown, on a
+ *   session of its own (`onOwnSession`), where no guarded flight has left the setting empty, which
+ *   PostgreSQL would refuse as a malformed array instead. So the budget holds the refusal to that
+ *   one, at either history, the tuple counts above bounding every statement's reads meanwhile, and
+ *   the plans' own check stands again once grizzle reads them.
+ * - The part clocks' read reads the sitting's relations through an index, never whole, by its plan,
+ *   where grizzle's explain reads it. At its pin it refuses it (`docs/grizzle-findings.md`, "An
+ *   explain refuses the plan of a statement that reads a stored anonymous relation"): the read of a
+ *   part's clock (`partClockOf`) reads the sitting's unsuspended visits from the table grizzle
+ *   stores them in, which the served file names nothing of, as the beacon's read-back of the
+ *   sitting's standing (`#ledger/sitting-queries.ts` sittingStandingOf) does past its guard. So the
+ *   budget holds the refusal to grizzle's of a plan it cannot read (`failed`, its statement's
+ *   answer unreadable and the transaction rolled back), at one statement, the same at either
+ *   history, and the plan's own check stands again once grizzle reads it.
  *
  * Every law over a sitting's windows and stretches is a containment of stored fields or a check of
  * one row (`#ledger/sittings.ts`), each probed from the rows a write writes, and every other a
@@ -7453,27 +7526,45 @@ const holdClockBudget = Effect.gen(function* clockBudget() {
       [],
       "the beacon reads no sitting relation whole at fifty stretches a part",
     );
-    return;
+  } else {
+    const refused = [smallPlans, largePlans].map(explainRefusalOf);
+    assert.isTrue(
+      refused.every((refusal) => refusal.kind === "guardUnset"),
+      `the beacon's explain is refused at either history at its guard, which PostgreSQL plans where the borrow statement that sets the setting it reads never ran (docs/grizzle-findings.md, "An explain plans a guarded flight's guard where its borrow statement never ran"): ${refused.map(refusalText).join(", ")}`,
+    );
   }
-  const refusedAt = [smallPlans, largePlans].map((explained) => {
-    const message =
-      Result.isFailure(explained) && explained.failure._tag === "failed"
-        ? explained.failure.message
-        : "";
-    const statement = regex("statement (?<statement>\\d+) answered", "u").exec(message)?.groups
-      .statement;
 
-    return statement === undefined ||
-      !message.endsWith(
-        `statement ${statement} answered rows grizzle cannot read, and the transaction rolled back`,
-      )
-      ? `not grizzle's refusal of a plan it cannot read: ${Formatter.format(explained)}`
-      : Number(statement);
-  });
-  assert.isTrue(
-    typeof refusedAt[0] === "number" && refusedAt[1] === refusedAt[0],
-    `the beacon's explain is refused as a plan grizzle cannot read, at one statement, the same at either history, its read-back of the sitting's standing (docs/grizzle-findings.md, "An explain refuses the plan of a statement that reads a stored anonymous relation"): ${refusedAt.join(", ")}`,
-  );
+  const partClocksExplainedAt = (history: typeof small) =>
+    onOwnSession(
+      Effect.gen(function* explained() {
+        const { db } = yield* clockedDb;
+
+        return yield* Effect.result(
+          db.workload.childPartClocksOf.explain({
+            facts: {},
+            params: { child: history.sitting.child },
+          }),
+        );
+      }),
+    );
+  const smallClocks = yield* partClocksExplainedAt(small);
+  const largeClocks = yield* partClocksExplainedAt(large);
+
+  if (Result.isSuccess(smallClocks) && Result.isSuccess(largeClocks)) {
+    assert.deepStrictEqual(
+      largeClocks.success.flatMap((plan) => wholeReadsOf(plan.plan)),
+      [],
+      "the part clocks' read reads no sitting relation whole at fifty stretches a part",
+    );
+  } else {
+    const [atSmall, atLarge] = [smallClocks, largeClocks].map(explainRefusalOf);
+    assert.isTrue(
+      atSmall?.kind === "unreadable" &&
+        atLarge?.kind === "unreadable" &&
+        atLarge.statement === atSmall.statement,
+      `the part clocks' read's explain is refused as a plan grizzle cannot read, at one statement, the same at either history, its read of the sitting's unsuspended visits (docs/grizzle-findings.md, "An explain refuses the plan of a statement that reads a stored anonymous relation"): ${[atSmall, atLarge].map(refusalText).join(", ")}`,
+    );
+  }
 });
 
 /**
@@ -7578,8 +7669,7 @@ const holdMinimumBudget = Effect.gen(function* minimumBudget() {
  * own error and no defect beside it, so the test passes only while the finding stands. A
  * measurement that succeeds, its note that the finding is fixed or that what it read is neither
  * the finding nor its fix, or that fails any other way succeeds, and the test fails, its note or
- * the other cause left on it as an annotation, as the learned child's witness does
- * (`src/learned-child.db.test.ts`).
+ * the other cause left on it as an annotation.
  *
  * @param finding - The tag of the error the measurement fails by while the finding stands.
  * @param measured - The measurement, its note when it does not find the finding standing.

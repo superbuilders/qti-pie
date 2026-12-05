@@ -3648,7 +3648,7 @@ Asked of grizzle: either drop the remedy from schema.md:876-881, or admit a unit
 every relation under it leads with the longer key and no write borrows both, and judge a unit-local rule by its probes
 where the probes' reads are bounded by the written rows' keys and the whole unit's are not.
 
-## A judge's read that ranges a key column beside its equalities lands on the key (grizzle defect; at the pin `7dcc03d7d`, lane ISEE-PARTS, car 1, 2026-12-04)
+## A judge's read that ranges a key column beside its equalities lands on the key (grizzle defect; at the pin `7dcc03d7d`, lane ISEE-PARTS, car 1, 2026-12-04; still so at the pin `dcde2643`)
 
 "Windows in turn" holds each presence window's record of the one before it, a containment into a mutable relation that
 its own row triggers hold: `on(select(Presence, …), child, stage, prior, priorEnd, priorK) ⊆ on(Presence, child,
@@ -3716,7 +3716,7 @@ the selection, it makes `__w_ix_prior_a_s_prior_*` and the probe's advice is an 
 Asked of grizzle: carry the access's `fixed` into a law-maintenance request and place it by its equalities, so a range
 of a key column past them is no lookup of the key; or refuse the plan whose probe the key serves only by a range.
 
-## A clocked relation's guard probes its head unadvised (grizzle defect; at the pin `7dcc03d7d`, lane ISEE-PARTS, car 1, 2026-12-04)
+## A clocked relation's guard probes its head unadvised (grizzle defect; at the pin `7dcc03d7d`, lane ISEE-PARTS, car 1, 2026-12-04; still so at the pin `dcde2643`)
 
 Every write of a relation with an instant (`g.instant`) runs its clock's insert guard, which probes the clock's head at
 each key and instant the statement's rows hold. `physical/ddl/clocked.ts:39-43` states the cost: "one probe of the
@@ -3762,7 +3762,7 @@ a sequential scan.
 Asked of grizzle: advise the guard's probe to the head's primary key, as every other installed statement is advised,
 so its read is the one probe `clocked.ts:39-43` states.
 
-## An explain refuses the plan of a statement that reads a stored anonymous relation (grizzle defect; at the pin `7dcc03d7d`, lane ISEE-PARTS, car 1, 2026-12-04)
+## An explain refuses the plan of a statement that reads a stored anonymous relation (grizzle defect; at the pin `7dcc03d7d`, lane ISEE-PARTS, car 1, 2026-12-04; still so at the pin `dcde2643`)
 
 A sub-query grizzle stores under no declared name, a canonical relation (`analysis/derived/canonical.ts:41-45`,
 `canonicalName`), has a table of its own, which a statement reading the sub-query reads. The served file names the
@@ -3775,13 +3775,17 @@ the statement's index, `fate: "rolledBack"`, dropping the decoder's reason, so t
 answered rows grizzle cannot read, and the transaction rolled back", a failed read.
 
 In this repository, the beacon's read-back of a sitting's standing (`src/sitting-queries.ts` sittingStandingOf) reads
-its unsuspended visits so, and its explain is refused at that statement; the part clocks' read (`partClockOf`) alike.
+its unsuspended visits so, and at the pin `7dcc03d7d` its explain was refused at that statement; the part clocks' read
+(`partClockOf`) alike. At the pin `dcde2643` the beacon's explain is refused before that statement, at its flight's
+guard ("An explain plans a guarded flight's guard where its borrow statement never ran", below), so this finding's
+witness is the explain of the test runtime's part clocks' read (`childPartClocksOf`, `src/test/result-level.ts`), a
+read and so no guarded flight, refused at the same statement at either history (statement 0, where this lane read it).
 
 Workaround: none; the witness is the part clock's budget in `src/results.db.test.ts` (holdClockBudget), which asserts
-the refusal itself, at its one statement and with its exact message, the same at either history, and checks the
-beacon's plan shape only once grizzle reads it. Its reads' rows are counted by a plain `EXPLAIN ANALYZE` of the served
-statement under its advice (`src/test/scanned-rows.ts` scannedRowsOf), which goes when grizzle's explain decodes the
-plan. A workaround here does not close a finding.
+the part clocks' read's refusal itself, its message ending as grizzle's unreadable answer's does, at one statement, the
+same at either history, and checks its plan shape, and the beacon's, only once grizzle reads them. Its reads' rows are
+counted by a plain `EXPLAIN ANALYZE` of the served statement under its advice (`src/test/scanned-rows.ts`
+scannedRowsOf), which goes when grizzle's explain decodes the plan. A workaround here does not close a finding.
 
 Reproduction with nothing from this repository (grizzle `7dcc03d7d`): `grizzle generate` of
 
@@ -3832,7 +3836,7 @@ serves `openOf` reading `"__school"."__stored_*"`, while `served/app.json`'s `ta
 Asked of grizzle: name each canonical table a served statement reads in the served file, so its explain decodes; and
 keep the decoder's reason in `UnreadableAnswer`, so a refused decode says what it could not read.
 
-## A child learned from a stored row binds no key past a query of more than one rule (grizzle defect; at the pin `7dcc03d7d`, lane ISEE-PARTS, car 1, 2026-12-04)
+## A child learned from a stored row binds no key past a query of more than one rule (grizzle defect; at the pin `7dcc03d7d`, lane ISEE-PARTS, car 1, 2026-12-04; fixed in grizzle `98379d3c` and `6a84bf56`, vendored at `dcde2643`)
 
 The borrow check proves a statement's reads of a unit's rows bound to the unit's key by what the call holds
 (`program/isolation/extract.ts`, its fixpoint of held bindings; refused as `BorrowRefused`, `core/errors.ts:821`, its
@@ -3854,12 +3858,13 @@ refused at 24 sites, each a key of the learner's unit missing `child`: its reads
 (`presenceClocks`, five), `src/sitting-programs.ts`, among them; its statement 0's `TestSession` is not traced to a
 query of more than one rule. The same start with the child named by the call compiles.
 
-Workaround: none; the witness `src/learned-child.db.test.ts` first compiles its positive control, the test runtime's
-suspension of the same seated sitting (`seatedSuspendWorkload`), whose child no query of more than one rule passes on,
-which must compile; the witness's login serves it, so the installation's lock order ranks the seat's unit before the
-learner's, as a compile beside the served writes needs (`UnrankedLock`). It then expects the start's compile to be
-refused for this reason, and fails when the control is refused, when the start compiles, and when the start is refused
-for another reason. A workaround here does not close a finding.
+Fixed in grizzle `98379d3c` (a region read by lookup where every occurrence's source is) and `6a84bf56` (a share of a
+stratum its statements realize one after another, held at its readers' keys where nothing its key set reads changes
+between them), vendored at `dcde2643` (lane ISEE-PARTS, 2026-12-05): the start compiles. The witness
+`src/learned-child.db.test.ts`, which expected the start's refusal, is now the start's plain test: its positive control,
+the test runtime's suspension of the same seated sitting (`seatedSuspendWorkload`), whose child no query of more than
+one rule passes on, must compile, and then the start (`seatedStartWorkload`) must compile. qti-pie carried no
+workaround.
 
 Reproduction with nothing from this repository (grizzle `7dcc03d7d`): `grizzle generate` of
 
@@ -3941,3 +3946,75 @@ Visit: …". `latestNamed` alone compiles, and so does `latestSeated` with `eith
 
 Asked of grizzle: hold a UNION's column wherever every arm holds it, a column of the one row the call names by key
 among them, as a query of one rule holds it.
+
+## An explain plans a guarded flight's guard where its borrow statement never ran (grizzle defect; at the pin `dcde2643`, since grizzle `580c94589` for a guard that reads again a site borrowed shared, since `3b19b6a71` for every guard, lane ISEE-PARTS, 2026-12-05)
+
+A call whose borrow keys a lock by a row another call may change runs a guarded flight. Its borrow statement takes
+every lock and records the ones it took in two settings local to the transaction, `grizzle.__borrowed` and
+`grizzle.__borrowed_exclusive`, by `set_config(…, true)` (`write/borrow/statement.ts:22-35`, `borrowedSettings`
+150-153, `recordedBorrowQuery` 291-317). Its guard, the flight's next statement, reads them back: both settings'
+arrays unnested in one function scan, `ROWS FROM (unnest(current_setting('grizzle.__borrowed')::text[]), …)`
+(`borrowedText` 352-353, `borrowedRows` 361-386, `buildGuard` 394). An explain of a change runs a write's `fill`
+statements alone and plans every other one by an estimate-only `EXPLAIN`, the borrow statement among them
+(`adapter/served/explain.ts:204-224`, `explainedOf`, at 216). So the borrow statement never sets the settings before
+the guard is planned. PostgreSQL evaluates the `unnest`'s array argument while it plans, for the function scan's row
+estimate. On a session where no guarded flight has run, it refuses the unset setting: 42704, `unrecognized
+configuration parameter "grizzle.__borrowed"`. On a session where one has run, the setting outlives that transaction
+as a placeholder whose value is the empty text, and the guard's cast refuses it: 22P02, `malformed array literal: ""`,
+as grizzle's plan bounds' own doc says (`test/pg/plan-bounds/observed.ts:371-378`). Either way the explain fails as a
+call error, `failed`, before any statement after the guard is planned. The plan bounds set both settings before they
+plan a flight's statements apart (`recordedSettings` 155-163, whose doc says each is "set before it runs, wherever it
+is planned apart from its flight"; `observed.ts:374-389`); the explain does not. A served call is not affected: it
+sends the borrow statement before the guard in one pipeline.
+
+The guard has read the settings since `580c94589` (2026-12-02), first in a filter per site it reads again: for a site
+borrowed shared, `NOT (id = ANY (current_setting('grizzle.__borrowed')::bigint[]))`; for one borrowed exclusive, `NOT
+COALESCE((current_setting('grizzle.__borrowed_exclusive')::boolean[])[array_position(current_setting('grizzle.__borrowed')::bigint[],
+id)], false)`. Since `3b19b6a71` (2026-12-03) every guard reads them in the function scan. PostgreSQL plans the shared
+site's filter and the scan by evaluating the setting: it folds the filter's array to a constant to estimate the
+filter's selectivity, and it evaluates the scan's argument to estimate its rows. The exclusive site's filter it plans
+without evaluating it. So from `580c94589` a guard was refused where it read again any site borrowed shared, and from
+`3b19b6a71` every guard is. Checked by psql on PostgreSQL 19.0, in a fresh session:
+
+- `EXPLAIN SELECT 1 FROM pg_class WHERE NOT (oid::bigint = ANY (current_setting('grizzle.__nope')::bigint[]))` fails
+  with 42704.
+- `EXPLAIN SELECT * FROM unnest(current_setting('grizzle.__nope')::text[]) AS u(c1)` fails with 42704.
+- `EXPLAIN SELECT 1 FROM pg_class WHERE NOT
+  COALESCE((current_setting('grizzle.__nope_exclusive')::boolean[])[array_position(current_setting('grizzle.__nope')::bigint[],
+  oid::bigint)], false)` plans.
+- `EXPLAIN SELECT current_setting('grizzle.__nope')` plans.
+- After `SELECT set_config('grizzle.__nope', '{}', true)` in a transaction, the scan plans in that transaction.
+- Once that transaction has ended, both of the first two fail with 22P02.
+
+The old pin `7dcc03d7d` had no guard.
+
+In this repository, the presence beacon (`beaconTest`, `src/sitting-programs.ts`) runs a guarded flight. Its explain
+is refused so at either history, as 42704, since each explain runs on a session of its own (`onOwnSession`,
+`src/test/result-clock.ts`). That refusal masks the stored anonymous relation's refusal, which the beacon's read-back
+of the sitting's standing met at the old pin ("An explain refuses the plan of a statement that reads a stored anonymous
+relation", above).
+
+Workaround: none; the witness is the part clock's budget in `src/results.db.test.ts` (holdClockBudget). At either
+history it asserts the beacon's refusal at its guard: the call error's message ends with PostgreSQL's naming the
+setting (`explainRefusalOf`, `guardUnset`). The witness depends on each explain's fresh session. On a session a
+guarded flight had run on, the refusal would be the 22P02 above, which `explainRefusalOf` reads as `other`, and the
+witness would fail. It checks the beacon's plan shape only once grizzle plans it. A workaround here does not close a
+finding.
+
+Reproduction (grizzle `dcde2643`; its schema and login need nothing from this repository): `grizzle generate` of the
+schema and login of "A child learned from a stored row binds no key past a query of more than one rule", above,
+compiles. Its served file's `latestSeated` sets `grizzle.__borrowed` and `grizzle.__borrowed_exclusive` and reads them
+back, its guard reading again a site borrowed exclusive. Its `latestNamed` reads neither, since only `latestSeated`
+reads its child from the mutable `Account`. Run on a scratch database migrated with it (lane ISEE-PARTS, 2026-12-05),
+as `runner`, through the served module `grizzle generate` wrote and a `DbLayer` of one session, connected as pantry's
+`installationConnection` connects:
+
+- On a fresh session, `db.workload.latestSeated.explain({ facts: {}, params: { stage: 1n, user: 1n } })` fails,
+  `failed`: "the read failed at stage execute: unrecognized configuration parameter "grizzle.__borrowed"".
+- On the same session, `db.workload.latestNamed.explain({ facts: {}, params: { child: 1n, stage: 1n } })` gives its 3
+  plans.
+- On a second fresh session, `db.workload.latestSeated.once` with the first parameters answers `unchanged`, and then
+  `latestSeated.explain` with them fails: "the read failed at stage execute: malformed array literal: """.
+
+Asked of grizzle: run a guarded flight's borrow statement before planning its guard, or set each of `recordedSettings`
+to `{}` in the explain's transaction, as the plan bounds do.

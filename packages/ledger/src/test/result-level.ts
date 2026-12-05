@@ -1122,7 +1122,7 @@ const SeatId = g.str.regex("^seat_[0-9A-Za-z]{1,64}$");
 const Seat = g.relation("Seat", { child: LearnerId, seat: SeatId }, ["seat"]);
 
 /**
- * The level of the learned child's witness (`#ledger/learned-child.db.test.ts`): the composition
+ * The level of the learned child's test (`#ledger/learned-child.db.test.ts`): the composition
  * and its seats, each seat a unit and open, as metis's `ClerkAccount` is (`g.unit("ClerkUser")`,
  * `g.mutable(ClerkAccount)`), the test level an application's own level over the delivery level
  * stands for.
@@ -1147,8 +1147,9 @@ const seatedSitting = g.query(Seating).rule((r) => {
 });
 
 /**
- * The witness's role: every relation to read, and the test runtime's writes of a sitting
- * (`sittingWrites`), its seats among them, written as metis's Identity writes its accounts.
+ * The role of the learned child's test: every relation to read, and the test runtime's writes of
+ * a sitting (`sittingWrites`), its seats among them, written as metis's Identity writes its
+ * accounts.
  */
 const SeatRunner = g.role(Seating, "seat_runner", g.wholeEntriesOf(Seating), {
   insert: [...sittingWrites.insert],
@@ -1156,7 +1157,7 @@ const SeatRunner = g.role(Seating, "seat_runner", g.wholeEntriesOf(Seating), {
 });
 
 /**
- * The seat a call names, its child: a member of the witness's login, which compiles.
+ * The seat a call names, its child: a member of {@link SeatedLogin}, which compiles.
  */
 const seatOf = g.query(Seating).rule((r) => {
   const { child } = g.v(Seat, "seatOf");
@@ -1166,29 +1167,27 @@ const seatOf = g.query(Seating).rule((r) => {
 
 /**
  * The test runtime's suspension of the sitting a call names by its seat and its stage ({@link
- * seatedSitting}), as {@link ResultSuite} serves it (`suspendTest`): the witness's positive
- * control, its child learned from the seat's row as the start's is, and passed on by no query of
- * more than one rule, so the borrow check binds it to the seat's key. Served by the witness's
- * login, so the installation's lock order ranks the seat's unit before the learner's, which a
- * write of a seated sitting holds under it: a write compiled beside the served ones borrows only
+ * seatedSitting}), as {@link ResultSuite} serves it (`suspendTest`): the positive control of the
+ * learned child's test, its child learned from the seat's row as the start's is, and passed on by
+ * no query of more than one rule, so the borrow check binds it to the seat's key. Served by {@link
+ * SeatedLogin}, so the installation's lock order ranks the seat's unit before the learner's, which
+ * a write of a seated sitting holds under it: a write compiled beside the served ones borrows only
  * what that order ranks (grizzle's `UnrankedLock`).
  */
 const seatedSuspend = sittingPrograms.suspendTest.bind({ sittings: seatedSitting });
 
 /**
- * The witness's login, `seat_witness`: its role, its seat's read and its positive control
- * ({@link
- * seatedSuspend}), so it generates; the start the witness compiles in their place is
- * {@link
- * seatedStartWorkload}.
+ * The login of the learned child's test, `seated`: its role, its seat's read and its positive
+ * control ({@link seatedSuspend}), so it generates; the start the test compiles in their place is
+ * {@link seatedStartWorkload}.
  */
-export const SeatWitness = g.login(Seating, "seat_witness", [SeatRunner], {
+export const SeatedLogin = g.login(Seating, "seated", [SeatRunner], {
   workload: [g.workload(SeatRunner, { seatOf, suspendTest: seatedSuspend })],
 });
 
 /**
- * The witness's positive control alone ({@link seatedSuspend}), which the witness compiles in its
- * login's place before the start.
+ * The positive control alone ({@link seatedSuspend}), which the learned child's test compiles in
+ * its login's place before the start.
  */
 export const seatedSuspendWorkload = g.workload(SeatRunner, { suspendTest: seatedSuspend });
 

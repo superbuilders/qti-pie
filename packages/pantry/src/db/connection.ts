@@ -467,11 +467,13 @@ export const FileDatabase = Context.Reference<Option.Option<string>>("pantry/db/
 
 /**
  * Read the server's CA and build from the settings the connection every connection to the server
- * is: TCP to the host and port, verify-full TLS against the CA file, whose server certificate must
- * name the host, node-postgres as the driver, and the database's name as the role prefix, so each
- * database is an installation of its own; a test file's copy ({@link FileDatabase}) is named in
- * place of the database, under the same prefix. It states no connect timeout: grizzle's connection
- * has none, and an unreachable server answers as its socket fails.
+ * is: TCP to the host and port, TLS from its first byte (grizzle's `directTls`: no SSLRequest, ALPN
+ * `postgresql`, and grizzle's one TLS policy, TLS 1.3 with the X25519MLKEM768 key exchange alone,
+ * which a server must meet or be refused) verified full against the CA file, whose server
+ * certificate must name the host, node-postgres as the driver, and the database's name as the role
+ * prefix, so each database is an installation of its own; a test file's copy ({@link FileDatabase})
+ * is named in place of the database, under the same prefix. It states no connect timeout: grizzle's
+ * connection has none, and an unreachable server answers as its socket fails.
  *
  * The CA is read through Effect's `FileSystem`, whichever the caller provides: Node's
  * (`NodeFileSystem.layer`) for a login's connection, and the command line's for the migration
@@ -485,7 +487,7 @@ export const FileDatabase = Context.Reference<Option.Option<string>>("pantry/db/
  * @param settings.host - The server's host.
  * @param settings.port - The server's port.
  * @returns The connection, without its password.
- * @see https://github.com/bjornpagen/grizzle/blob/eb56d58bb3191b6645f1334dc55f63c7a73c2dc4/packages/grizzle/src/adapter/types/config.ts#L41-L45
+ * @see https://github.com/bjornpagen/grizzle/blob/dcde2643547fdff6b3ad79fb7661765c15c4099f/packages/grizzle/src/adapter/types/layer.ts#L62-L77
  */
 const connectionAt = (settings: {
   readonly ca: string;
@@ -493,7 +495,7 @@ const connectionAt = (settings: {
   readonly host: string;
   readonly port: number;
 }): Effect.Effect<
-  Omit<gRuntime.SslRequestConnection, "password">,
+  Omit<gRuntime.PasswordConnection, "password">,
   ClusterConfigError,
   FileSystem.FileSystem
 > =>
@@ -503,15 +505,15 @@ const connectionAt = (settings: {
     const text = yield* fs
       .readFileString(settings.ca)
       .pipe(Effect.mapError(() => new ClusterConfigError({ path: settings.ca })));
-    const transport: gRuntime.SslRequestTransport = {
+    const transport: gRuntime.DirectTlsTransport = {
       ca: text,
       host: settings.host,
-      kind: "sslRequest",
+      kind: "directTls",
       open: () => new net.Socket(),
       port: settings.port,
       servername: settings.host,
     };
-    const connection: Omit<gRuntime.SslRequestConnection, "password"> = {
+    const connection: Omit<gRuntime.PasswordConnection, "password"> = {
       database: Option.getOrElse(fileDatabase, () => settings.database),
       driver: pg,
       rolePrefix: settings.database,
@@ -569,7 +571,7 @@ export const installationConnection = Effect.gen(function* installationConnectio
     passwords._tag === "files"
       ? filePassword(fs, passwords.secrets, role)
       : attemptPassword(passwords.command, role);
-  const result: gRuntime.SslRequestConnection = { ...connection, password };
+  const result: gRuntime.PasswordConnection = { ...connection, password };
 
   return result;
 }).pipe(Effect.withSpan("db.installationConnection"));
@@ -608,7 +610,7 @@ export const primedConnection = <L>(login: g.AnyLogin | gRuntime.ServedLogin<L>)
     });
     const first = yield* runPasswordCommand(passwords.command, role);
     const password = yield* primedPassword(passwords.command, { password: first, role });
-    const result: gRuntime.SslRequestConnection = { ...connection, password };
+    const result: gRuntime.PasswordConnection = { ...connection, password };
 
     return result;
   }).pipe(Effect.withSpan("db.primedConnection"));
@@ -617,7 +619,7 @@ export const primedConnection = <L>(login: g.AnyLogin | gRuntime.ServedLogin<L>)
  * The migration identity's connection: grizzle's migration connection over verify-full TLS, the
  * one transport pantry connects by ({@link connectionAt}), with the migration role.
  */
-export type MigrationConnection = gRuntime.SslRequestConnection & { readonly role: string };
+export type MigrationConnection = gRuntime.PasswordConnection & { readonly role: string };
 
 /**
  * The migration identity's connection to the cluster, which every grizzle config over the QTI

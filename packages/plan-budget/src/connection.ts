@@ -34,7 +34,7 @@ export const scratchMigrationConnection = Effect.gen(function* scratchMigrationC
     transport: {
       ca,
       host: "localhost",
-      kind: "sslRequest",
+      kind: "directTls",
       open: () => new net.Socket(),
       port,
       servername: "localhost",

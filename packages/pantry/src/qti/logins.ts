@@ -22,7 +22,8 @@ import * as g from "@bjornpagen/grizzle";
 import { pipe, Record as Rec, Struct } from "effect";
 import { documentScan, entriesOf } from "#pantry/export/scan.ts";
 import { writtenFactsOf } from "#pantry/import/write.ts";
-import { PackageName } from "#pantry/qti/limits.ts";
+import { EntryPath, PackageName } from "#pantry/qti/limits.ts";
+import { CnPartText } from "#pantry/qti/overlay-queries/mathml-cn.ts";
 import { Author } from "#pantry/qti/roles.ts";
 import { Qti } from "#pantry/qti/schema.ts";
 
@@ -90,8 +91,45 @@ export const authorReads = {
 } as const;
 
 /**
+ * Each part of the judged `m:cn`s of one document of a package ({@link CnPartText}), by the
+ * package's name and the document's path: the read pantry's views suite holds those parts to the
+ * item's text by (`src/qti/attribute-views.db.test.ts`). No process of pantry's runs it.
+ *
+ * It is in the committed workload because grizzle serves a program only from a workload of a login
+ * of the installation: its plan reads the judged `cn`s' stored relation by an equality lookup on a
+ * `cn`'s package, path, separators' count and start, an index no other program of the installation
+ * asks for, which `grizzle generate` installs only for a program of the installation's own
+ * workload. pantry has no installation of its tests' own, as the ledger's result suite has, with a
+ * configuration and a database of its own (`packages/ledger/grizzle.result.config.ts`).
+ *
+ * So every installation carries what it asks: the law's index on the judged `cn`s, by package, path
+ * and separators' count, is by start too, and a partial one, where the count is above 0, serves
+ * this read alone, each kept at every write of the judged `cn`s. Since the first widened,
+ * `qti.__recheck()` reads the judged `cn`s by package, path, count and start through it, where that
+ * read scanned them whole.
+ */
+export const cnPartsOf = g.answered(
+  g.query(Qti).rule((r) => {
+    const { base, form, part, start, text, type } = g.v(CnPartText, "part");
+
+    return r
+      .match(CnPartText, {
+        base,
+        form,
+        package: r.param("package", PackageName),
+        part,
+        path: r.param("path", EntryPath),
+        start,
+        text,
+        type,
+      })
+      .find({ base, part, start, text, type });
+  }),
+);
+
+/**
  * The author application's login over `Qti`, over its author role (`#pantry/qti/roles.ts`
- * `Author`), with two workloads:
+ * `Author`), with three workloads:
  *
  * - **the reads** ({@link authorReads}): one document's ordered scan and a package's entries with
  *   each entry's document or media digest, each compiled by `grizzle generate` into the login's
@@ -104,7 +142,9 @@ export const authorReads = {
  *   also guards the refusals of the write program itself: the schema's own compile already refuses
  *   a column or a relation no write fills, and this one refuses a write outside the author role
  *   (`OutsideRole`, an update or a delete among them) and a stratum no order of its statements
- *   keeps every key at (`UnorderableStratum`).
+ *   keeps every key at (`UnorderableStratum`);
+ * - **the views suite's read**: {@link cnPartsOf}, each part of one document's judged `m:cn`s, in the
+ *   workload only so that the installation holds the index its plan reads through.
  *
  * Where it is installed, its PostgreSQL role is the one grizzle's `roleNameOf` gives it. A login
  * over `Qti` is a login of any installation whose levels include `Qti`, so an application that
@@ -113,7 +153,11 @@ export const authorReads = {
  * @see https://github.com/bjornpagen/grizzle/blob/eb56d58bb3191b6645f1334dc55f63c7a73c2dc4/packages/engine/src/program/names.ts#L61-L76
  */
 export const AuthorApp = g.login(Qti, "author_app", [Author], {
-  workload: [g.workload(Author, authorReads), g.workload(Author, { insertWrite })],
+  workload: [
+    g.workload(Author, authorReads),
+    g.workload(Author, { insertWrite }),
+    g.workload(Author, { cnParts: cnPartsOf }),
+  ],
 });
 
 /**

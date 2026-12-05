@@ -238,3 +238,63 @@ END
 $$;
 
 REVOKE EXECUTE ON FUNCTION "checks"."__snapshot_guard"("pg_catalog"."text") FROM PUBLIC;
+
+COMMENT ON FUNCTION "checks"."__constant_lsatdepoob"() IS 'closed constant 1b49e215eac1a3be69cd919f8b4f54556dfeb1e93655dfe12a1c9bd903aa7ef0';
+
+COMMENT ON FUNCTION "checks"."__constant_pead3fiji3"() IS 'closed constant 2cdf2596441e525d83b1fc7c74b8872c913ee148d7a60ff332e4eccf38bec22e';
+
+COMMENT ON FUNCTION "checks"."__constant_6nmxnxxdrw"() IS 'closed constant a585ba40d56d3b447f49507daa57edab3b56b97843ade4ef985abd2e1ee71853';
+
+COMMENT ON FUNCTION "checks"."__text_digest_2x5x4iwe4m"("pg_catalog"."text") IS 'library function textDigest (da364432aaff69eb9ff03bb55dd710826331c1394522123ddfb92b1e3d7c5ba7)';
+
+COMMENT ON FUNCTION "checks"."__check_names_ketpnmcchy"() IS 'names of roster Check (a684384818c45f4b1f563d748be0e18776480e090776087d231376dbd8803859)';
+
+COMMENT ON FUNCTION "checks"."__code_names_xq3p5dlm2j"() IS 'names of roster Code (a4f39720e120db76e62d4e9782ef44bf6d2fb08b751f94d218be48627d977548)';
+
+COMMENT ON FUNCTION "checks"."__gate_grade_names_aptvx24adr"() IS 'names of roster GateGrade (a2a23c80d7e9b996182d4b2c999db187b9e94e1eac64d4fc747601b62d3ee002)';
+
+COMMENT ON FUNCTION "checks"."__pull_kind_names_flgw5ugn3g"() IS 'names of roster PullKind (f758efbfc03651eff9e70ee37b6e1f4d90e9f4ed1d042ecce4a3b3a1cdf77707)';
+
+COMMENT ON FUNCTION "checks"."__record_refusal_names_ktliqvm2le"() IS 'names of roster RecordRefusal (6f249f40e3bb1f4ab01a98300a7627249edb3b2ae659144c6ecb1c33bbb09e87)';
+
+COMMENT ON FUNCTION "checks"."__check_live_5s3pjckw3u"() IS 'live codes of roster Check (591ae590686ec68aa03e699030fe62fdeae06b893d263428aab7d66397d0f1fe)';
+
+COMMENT ON FUNCTION "checks"."__code_live_hixyerazhk"() IS 'live codes of roster Code (984c80a55441b00bda8b39e9a1809f2edd74837fc5a2c01260ec9c8f7220c9c8)';
+
+COMMENT ON FUNCTION "checks"."__gate_grade_live_ecget4gpxy"() IS 'live codes of roster GateGrade (9eded03305dc3b71a9ff087d6c7dc83f77fd3ee7f4793a489bbb0b1704a87f51)';
+
+COMMENT ON FUNCTION "checks"."__pull_kind_live_7ukl653eoy"() IS 'live codes of roster PullKind (172efd8b2eef24193d3dce248edca3d8416daad89c20bd6348c3a5d0e86d4d5b)';
+
+COMMENT ON FUNCTION "checks"."__record_refusal_live_anmys5y4zp"() IS 'live codes of roster RecordRefusal (172efd8b2eef24193d3dce248edca3d8416daad89c20bd6348c3a5d0e86d4d5b)';
+
+COMMENT ON FUNCTION "checks"."__row_4kaaiqgyvv"("pg_catalog"."text") IS 'row function ebd85bd6685341a45296d0e1bf0313159d9a696ae8ac78a12b363a711e3aaf0b';
+
+COMMENT ON FUNCTION "checks"."__row_krajr6bahw"("checks"."check", "checks"."code") IS 'row function 72a065b3de825ebed1cf9986f2edc0ad4c7e584ae3f69f176ceb9e2a9234afc0';
+
+COMMENT ON FUNCTION "checks"."__row_2qrg5vvd6w"("pg_catalog"."text") IS 'row function 0dd0159b7686e563bb841d49811456b9abf29d1d2d54abc516c563308e61f15d';
+
+COMMENT ON DOMAIN "checks"."__domain_azhscbpabj" IS 'domain of definition 39922592cedecf769d6df372d6df99e0b82206b0bf6dacd9722d0490f83cc782';
+
+COMMENT ON DOMAIN "checks"."__text_4f7z5e2bd6" IS 'text domain of definition 0f9fedc090782d30b6e3be7fc8368fa4f1752c27eaba3fd84e93b77454a35c07';
+
+COMMENT ON DOMAIN "checks"."__text_dnkyev2flm" IS 'text domain of definition 3baa06dd82d23abb9d6e7f460956960508d934110a3dc677d57744ab17b1c122';
+
+COMMENT ON DOMAIN "checks"."__text_sg6rzm6gb5" IS 'text domain of definition 8796a4f519eea31c758b558ac227f0e23ae17fed7ca557738d408f95b7a338b6';
+
+COMMENT ON DOMAIN "checks"."__text_ptbuuwsap2" IS 'text domain of definition ece49a89bc409a189bda33a6cb35eada597be269b9a42e9f3fc53b9120704c59';
+
+COMMENT ON TYPE "checks"."__delta_news_pull_cm3zdeusge" IS 'delta of news of Pull';
+
+COMMENT ON TYPE "checks"."__delta_news_pull_done_xmz5haq4bg" IS 'delta of news of PullDone';
+
+COMMENT ON TYPE "checks"."__delta_news_pull_test_tiglot3yc4" IS 'delta of news of PullTest';
+
+COMMENT ON TYPE "checks"."__delta_olds_refusal_tally_75ef4vvuv5" IS 'delta of olds of RefusalTally';
+
+COMMENT ON TYPE "checks"."__delta_news_refused_record_npdgxuztij" IS 'delta of news of RefusedRecord';
+
+COMMENT ON TYPE "checks"."__delta_olds_test_tally_dua4bttqym" IS 'delta of olds of TestTally';
+
+COMMENT ON TYPE "checks"."__delta_news_canonical_bedbaa_0792195_c_23_k6slijgwek" IS 'delta of news of __canonical_bedbaa0792195c23';
+
+COMMENT ON TYPE "checks"."__delta_olds_canonical_bedbaa_0792195_c_23_xlstbyfs4s" IS 'delta of olds of __canonical_bedbaa0792195c23';

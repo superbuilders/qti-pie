@@ -125,7 +125,7 @@ directory: `pnpm grizzle <command> grizzle.config.ts`.
 - The lint's `sort-keys` rule orders a relation's fields, and field order is column order: fix lint before
   `grizzle generate`, or the fix becomes an ungenerated schema change that `grizzle check` refuses.
 - Read every drafted SQL file and resolve its markers; write no SQL by hand. Never edit `snapshot.json`,
-  `manifest.json`, `meta.json` or a `served/*.json` file: `grizzle generate` writes them.
+  `manifest.json`, `meta.json`, a `served/*.json` file or a `served/*.ts` module: `grizzle generate` writes them.
 - grizzle refuses what its README's Limits section lists: no nullable columns, no timestamp type, no outer joins, no
   window functions, no raw SQL at run time, no JSON or XML type. Model within them.
 - When grizzle behaves wrongly or a limit blocks a correct model, triage it against grizzle's source and the newest

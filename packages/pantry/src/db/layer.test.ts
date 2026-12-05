@@ -2,12 +2,12 @@
  * `AuthorAppLayer` with no database: built from the committed served module and released at once,
  * and the one migration artifact the production path imports is that module, by the layer alone.
  *
- * The layer imports the author login's served module, `#migrations/qti/served/author_app.js`, the
- * one form grizzle serves a login in (b7ad3e46), so only a process that imports the layer, the
- * command line or a test, parses the served file; an application builds its own author `DbLayer`
- * over its own served module. grizzle's `DbLayer.make` loads the module's workloads and compiles
- * nothing, and its pool opens no session until a `Db` asks for one. Test support may import the
- * snapshot as a module, since only a test evaluates it.
+ * The layer imports the author login's served module, `#migrations/qti/served/author_app.ts`, the
+ * one form grizzle serves a login in (b7ad3e46; a TypeScript module since d5b986329), so only a
+ * process that imports the layer, the command line or a test, parses the served file; an
+ * application builds its own author `DbLayer` over its own served module. grizzle's `DbLayer.make`
+ * loads the module's workloads and compiles nothing, and its pool opens no session until a `Db`
+ * asks for one. Test support may import the snapshot as a module, since only a test evaluates it.
  *
  * Oracle: grizzle's `DbLayer.make`; and a search of every production module of `src` (no test, no
  * test support under `src/test/`) for a static, type-only or dynamic import, or a re-export, of a
@@ -120,7 +120,7 @@ describe("db/layer.ts, read from disk", () => {
       );
 
     assert.deepStrictEqual(imported, [
-      `${path.join("db", "layer.ts")}: #migrations/qti/served/author_app.js`,
+      `${path.join("db", "layer.ts")}: #migrations/qti/served/author_app.ts`,
     ]);
   });
 

@@ -87,7 +87,7 @@ const commandSides = ["migration", "login", "primed login"] as const;
  * the services any of them reads.
  */
 type SideBuild = Effect.Effect<
-  gRuntime.SslRequestConnection,
+  gRuntime.PasswordConnection,
   Effect.Error<typeof migrationConnection | typeof primedRootConnection | typeof rootConnection>,
   Effect.Services<typeof migrationConnection | typeof primedRootConnection | typeof rootConnection>
 >;
@@ -469,7 +469,7 @@ type CommandReached = "command" | "exited" | "local" | "not run" | "silent";
  * @param connection - The connection.
  * @returns The password's text.
  */
-const passwordText = (connection: gRuntime.SslRequestConnection | MigrationConnection) =>
+const passwordText = (connection: gRuntime.PasswordConnection | MigrationConnection) =>
   connection
     .password("role" in connection ? connection.role : gRuntime.roleNameOf(rootLogin, connection))
     .pipe(Effect.map(Redacted.value));
@@ -518,7 +518,7 @@ const lingeringCases = [
  * @param connection - The connection.
  * @returns The password's text.
  */
-const firstAttempt = (connection: gRuntime.SslRequestConnection | MigrationConnection) =>
+const firstAttempt = (connection: gRuntime.PasswordConnection | MigrationConnection) =>
   passwordText(connection).pipe(Effect.map((text) => ({ password: text })));
 
 /**
@@ -607,13 +607,13 @@ interface Expected {
  * @param expected - Where it must be.
  */
 const assertAt = (
-  connection: Omit<gRuntime.SslRequestConnection, "password">,
+  connection: Omit<gRuntime.PasswordConnection, "password">,
   expected: Expected,
 ): void => {
   assert.strictEqual(connection.driver, pg);
   assert.strictEqual(connection.database, expected.database);
   assert.strictEqual(connection.rolePrefix, expected.database);
-  assert.strictEqual(connection.transport.kind, "sslRequest");
+  assert.strictEqual(connection.transport.kind, "directTls");
   assert.strictEqual(connection.transport.host, expected.host);
   assert.strictEqual(connection.transport.servername, expected.host);
   assert.strictEqual(connection.transport.port, expected.port);
@@ -674,7 +674,7 @@ const assertMissingCa = (built: Result.Result<unknown, unknown>, scratch: Scratc
 const loginReached = Effect.fnUntraced(function* loginReached(
   settings: Settings,
   scratch: Scratch,
-  built: Result.Result<gRuntime.SslRequestConnection, unknown>,
+  built: Result.Result<gRuntime.PasswordConnection, unknown>,
   provider: Layer.Layer<never>,
 ) {
   const database = Option.getOrThrow(settings.database.value);

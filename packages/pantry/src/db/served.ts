@@ -1,6 +1,6 @@
 /**
  * The author login's served workload, as this package's runtime opens it: the served module
- * `grizzle generate` commits for the login, `migrations/qti/served/author_app.js`, which serves its
+ * `grizzle generate` commits for the login, `migrations/qti/served/author_app.ts`, which serves its
  * file `author_app.json` as the configuration's login of its name, imported by the layer
  * (`#pantry/db/layer.ts`), so the layer and every `Db.open` hold one value and no schema module is
  * evaluated.

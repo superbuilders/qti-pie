@@ -48,8 +48,8 @@ When grizzle behaves wrongly or a limit blocks a correct model, triage it as AGE
 
 ## Never edit by hand
 
-- `snapshot.json`, `manifest.json`, `served/<login>.json`, `openapi/<login>.json`, `meta.json`: generate writes them;
-  restore them from git.
+- `snapshot.json`, `manifest.json`, `served/<login>.json`, `served/<login>.ts`, `openapi/<login>.json`, `meta.json`:
+  generate writes them; restore them from git.
 - An applied migration: put new steps in a new migration.
 - Transaction control (`BEGIN`, `COMMIT`, `ROLLBACK`, `END`, `ABORT`, `PREPARE TRANSACTION`). `SAVEPOINT` and
   `ROLLBACK TO` are allowed.

@@ -31,7 +31,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { Context, Effect, FileSystem, Layer, Schema } from "effect";
 import { describe } from "vitest";
-import { AuthorAppLayer } from "#pantry/db/layer.ts";
+import { AuthorAppLayer, authorDb } from "#pantry/db/layer.ts";
 import { primedConnection } from "#pantry/db/connection.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
 import { Node } from "#pantry/qti/node.ts";
@@ -42,7 +42,7 @@ import { AssembledCatalog } from "#pantry/qti/overlay-queries/catalog.ts";
 import { RoundingModeFigures, ToleranceToken } from "#pantry/qti/overlay-queries/expression.ts";
 import { TableHeader } from "#pantry/qti/overlay-queries/html.ts";
 import { LeastCount, MostCount } from "#pantry/qti/overlay-queries/counts.ts";
-import { CnCount, CnPartText } from "#pantry/qti/overlay-queries/mathml-cn.ts";
+import { CnCount } from "#pantry/qti/overlay-queries/mathml-cn.ts";
 import { UsageValueBaseType } from "#pantry/qti/queries.ts";
 import { Author } from "#pantry/qti/roles.ts";
 import { Qti } from "#pantry/qti/schema.ts";
@@ -204,24 +204,6 @@ const packageRows = {
       return r
         .match(CnCount, { package: r.param("package", PackageName), parts, path: at, start, type })
         .find({ parts, path: at, start, type });
-    }),
-  ),
-  cnParts: g.answered(
-    g.query(Qti).rule((r) => {
-      const { base, form, part, start, text, type } = g.v(CnPartText, "part");
-
-      return r
-        .match(CnPartText, {
-          base,
-          form,
-          package: r.param("package", PackageName),
-          part,
-          path: r.param("path", EntryPath),
-          start,
-          text,
-          type,
-        })
-        .find({ base, part, start, text, type });
     }),
   ),
   counts: g.answered(
@@ -430,19 +412,40 @@ const digestOf = (text: string): string => g.Sha256.ofBytes(new TextEncoder().en
 const collapsed = (text: string): string => text.replaceAll(regex("[\t\n\r ]+", "gu"), " ").trim();
 
 /**
+ * Read each part of the item's judged `m:cn`s through the committed author login: the read its
+ * served workload holds for this suite (`cnPartsOf` of `#pantry/qti/logins.ts`), since the index
+ * its plan reads through is installed only for a program of the installation's own workload.
+ */
+const cnPartsRead = Effect.gen(function* cnPartsRead() {
+  const author = yield* authorDb;
+
+  return [
+    ...(yield* author.workload.cnParts.once({
+      facts: {},
+      params: { package: packageName, path: "item.xml" },
+    })),
+  ];
+});
+
+/**
  * Read every view of the imported package through the views' reader, and hold each to what the
- * item's text states beside the positions of the database's own tree. Each read comes back in its
+ * item's text states beside the positions of the database's own tree, and the item's `cn`s' parts
+ * the committed author login read ({@link cnPartsRead}) to the same. Each read comes back in its
  * result key's order (grizzle's canonical order), a text by code point and a roster's value by its
  * code, and each table is stated in that order.
  *
  * Oracle: the item's text, each attribute's value by its whitespace class, beside the positions of
  * the database's own tree, and a walk up the tree's parents written here. Bound: one package, every
  * kind of row of each view.
+ *
+ * @param cnParts - The item's `cn`s' parts, as {@link cnPartsRead} read them.
+ * @returns The reads, each held.
  */
-const viewsRead = Effect.gen(function* viewsRead() {
+const viewsRead = Effect.fn("test.attributeViews.viewsRead")(function* viewsRead(
+  cnParts: Effect.Success<typeof cnPartsRead>,
+) {
   const db = yield* gRuntime.Db.open((yield* ViewLogin).roles.author, {});
   const read = { facts: {}, params: { package: packageName } } as const;
-  const itemRead = { facts: {}, params: { package: packageName, path: "item.xml" } } as const;
   const nodes = [...(yield* db.workload.nodes.once(read))].filter(
     ({ path: at }) => at === "item.xml",
   );
@@ -618,7 +621,7 @@ const viewsRead = Effect.gen(function* viewsRead() {
     "LeastCount and MostCount: a choice interaction's min-choices unwritten, its XSD default 0 (CountDefault), and its max-choices written with a sign and whitespace, collapsed, its integer read by the guarded cast (reading count-range)",
   );
   assertThat(
-    [...(yield* db.workload.cnParts.once(itemRead))].map(({ base, part, start, text, type }) => ({
+    cnParts.map(({ base, part, start, text, type }) => ({
       base,
       part,
       start,
@@ -660,7 +663,7 @@ describe.skipIf(!hasLease)("qti/attribute-views.db.test.ts, on the lease", () =>
           const imported = yield* importDir(yield* scopedPackage(entries), packageName);
           assert.include(["accepted", "unchanged"], imported.outcome, "the package");
 
-          yield* Effect.provide(viewsRead, ViewReaderLayer);
+          yield* Effect.provide(viewsRead(yield* cnPartsRead), ViewReaderLayer);
         }).pipe(Effect.scoped),
     );
   });
