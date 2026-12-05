@@ -16,7 +16,8 @@
  */
 import { createDatabaseStatements } from "@qti-pie/plan-budget/database.ts";
 import { Array as Arr, Effect, Layer, Option, Redacted, Result, Schema } from "effect";
-import { Client } from "pg";
+import { Client, escapeIdentifier } from "pg";
+import type { QueryResult, QueryResultRow } from "pg";
 import {
   DatabaseName,
   FileDatabase,
@@ -35,8 +36,9 @@ const maintenanceDatabase = "postgres";
  * A statement the migration identity ran on the maintenance database that PostgreSQL refused; its
  * `cause` is the driver's error, which a reporter prints beside the message, and `connected` each
  * backend standing in a database the statement names when it was refused, read on the same session
- * (`pg_stat_activity`), since a copy is refused while a session holds its template (55006) and a
- * drop while a backend it may not end stands (42501): the refusal names who held it.
+ * (`pg_stat_activity`), since a copy is refused while a session holds its template (55006), a
+ * backend's termination where its role's privileges are not the migration identity's (42501), and a
+ * drop while a backend outlasts PostgreSQL's wait for it (55006): the refusal names who held it.
  */
 export class FileDatabaseRefused extends Schema.TaggedError<FileDatabaseRefused>()(
   "FileDatabaseRefused",
@@ -101,14 +103,27 @@ const connectedTo = (client: Client, databases: readonly string[]) =>
   );
 
 /**
- * One statement on the maintenance database, as the lane's migration identity
- * ({@link migrationClientOf}), on a session of its own.
- *
- * @param statement - The statement.
- * @param databases - The databases it names, whose backends a refusal reports.
- * @returns Completes once it has run; fails with {@link FileDatabaseRefused}.
+ * One statement, with its parameters, run on a session of the maintenance database
+ * ({@link onMaintenance}); a refusal fails with {@link FileDatabaseRefused}.
  */
-const onMaintenance = (statement: string, databases: readonly string[]) =>
+type Run = <Row extends QueryResultRow>(
+  statement: string,
+  values: readonly unknown[],
+) => Effect.Effect<QueryResult<Row>, FileDatabaseRefused>;
+
+/**
+ * Statements on one session of the maintenance database, as the lane's migration identity
+ * ({@link migrationClientOf}), each run in `use`'s order by the {@link Run} it is given.
+ *
+ * @param databases - The databases the statements name, whose backends a refusal reports.
+ * @param use - The statements.
+ * @returns What `use` returns, once the session has ended; a refusal fails with
+ *   {@link FileDatabaseRefused}.
+ */
+const onMaintenance = <A, E, R>(
+  databases: readonly string[],
+  use: (run: Run) => Effect.Effect<A, E, R>,
+) =>
   Effect.acquireUseRelease(
     migrationClientOf(maintenanceDatabase).pipe(
       Effect.tap((client) =>
@@ -120,17 +135,75 @@ const onMaintenance = (statement: string, databases: readonly string[]) =>
       ),
     ),
     (client) =>
-      Effect.gen(function* run() {
-        const ran = yield* Effect.result(Effect.tryPromise(() => client.query(statement)));
-        if (Result.isSuccess(ran)) {
-          return ran.success;
-        }
+      use(<Row extends QueryResultRow>(statement: string, values: readonly unknown[]) =>
+        Effect.gen(function* run() {
+          const ran = yield* Effect.result(
+            Effect.tryPromise(() => client.query<Row>(statement, [...values])),
+          );
+          if (Result.isSuccess(ran)) {
+            return ran.success;
+          }
 
-        const connected = yield* connectedTo(client, databases);
+          const connected = yield* connectedTo(client, databases);
 
-        return yield* FileDatabaseRefused.make({ cause: ran.failure.cause, connected, statement });
-      }),
+          return yield* FileDatabaseRefused.make({
+            cause: ran.failure.cause,
+            connected,
+            statement,
+          });
+        }),
+      ),
     (client) => Effect.promise(() => client.end()),
+  );
+
+/**
+ * Drops `database` where it stands, with every session in it, on one session of the maintenance
+ * database as the lane's migration identity: the database is closed to new sessions (`ALTER
+ * DATABASE … WITH ALLOW_CONNECTIONS false`, where it stands), each backend standing in it as a role
+ * is terminated (`pg_terminate_backend`), and the database dropped (`DROP DATABASE IF EXISTS`).
+ *
+ * A backend outlives its client's close by an exit PostgreSQL announces by no event, so one may
+ * still stand in the database at the drop (FORM-AUDIO's t4941, 2026-11-28, at 70% memory pressure).
+ * A terminated backend exits at its next check for interrupts, not after whatever statement it
+ * still runs for a client that is gone. PostgreSQL lets a role terminate only a backend of a role
+ * whose privileges it has (42501 otherwise), and `scripts/db.sh` sets the owner's
+ * `createrole_self_grant` to `inherit` before any role is made, so the owner holds every role it
+ * makes from its making (CORE's t5075, R1's t5169).
+ *
+ * The backend of no role a copy meets is an autovacuum worker, which PostgreSQL sends into a
+ * database it has not vacuumed: one stood in a fresh copy about a second after its first session on
+ * the shared server (ISEE-PARTS's ledger4, 2026-12-05). Only a role with
+ * `pg_signal_autovacuum_worker` may terminate one, and `DROP DATABASE … WITH (FORCE)` refuses the
+ * whole drop (42501) unless the dropping role holds `pg_signal_backend`, which reaches every role
+ * on the server and is never granted here. So no backend of no role is terminated here: the drop
+ * meets it, and PostgreSQL sends each autovacuum worker it meets in the database SIGTERM itself.
+ *
+ * The drop then waits, as every drop does, `WITH (FORCE)` included, up to 5 s for the backends it
+ * meets to exit, and refuses with 55006 past that: it sets no clock of its own, but rests on that
+ * wait. Closing the database first keeps a new session from standing in it between the
+ * terminations and the drop.
+ *
+ * @param database - The database.
+ * @returns Completes once no database by that name stands; a refusal fails with
+ *   {@link FileDatabaseRefused}, naming the backends still in it.
+ */
+export const databaseDropped = (database: string) =>
+  onMaintenance([database], (run) =>
+    Effect.gen(function* dropped() {
+      const { rows } = yield* run<{ found: boolean }>(
+        "SELECT EXISTS (SELECT FROM pg_database WHERE datname = $1) AS found",
+        [database],
+      );
+      if (rows[0]?.found === true) {
+        yield* run(`ALTER DATABASE ${escapeIdentifier(database)} WITH ALLOW_CONNECTIONS false`, []);
+      }
+
+      yield* run(
+        "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND usesysid IS NOT NULL AND pid <> pg_backend_pid()",
+        [database],
+      );
+      yield* run(`DROP DATABASE IF EXISTS ${escapeIdentifier(database)}`, []);
+    }),
   );
 
 /**
@@ -142,20 +215,13 @@ const onMaintenance = (statement: string, databases: readonly string[]) =>
  * measured 0.4 s that way against 94 to 138 s by default. A file copy checkpoints, which a test
  * server's durability (no fsync) makes cheap.
  *
- * The drop is `WITH (FORCE)`. The file's layers are released before this scope closes, but a
- * DbLayer's release (grizzle's pool end) returns once the client's sockets close, not once the
- * server's backends have exited: each backend exits after its client is gone, and PostgreSQL gives
- * no event for that exit, so a plain drop, which waits 5 s for other sessions and then refuses with
- * 55006, races it, and a backend's exit outlasts the wait on a loaded server (FORM-AUDIO's t4941,
- * 2026-11-28, at 70% memory pressure). A forced drop terminates any backend still in the database,
- * so it holds with no clock, as `scripts/db.sh` and the ledger's result install drop theirs. It
- * may end a backend of any role the owner made, since `scripts/db.sh` sets the owner's
- * `createrole_self_grant` to `inherit` before any role is made, so each role the owner creates is
- * the owner's to inherit from its making, and PostgreSQL terminates only a backend of a role whose
- * privileges the terminating role has (42501, CORE's t5075, R1's t5169). A
- * layer whose pool was never ended has its sessions terminated with the database, and its next
- * statement fails naming the termination; grizzle gives the client no proof that a pool ended, so
- * one never used again is not seen here.
+ * The drop is {@link databaseDropped}'s. The file's layers are released before this scope closes,
+ * but a DbLayer's release (grizzle's pool end) returns once the client's sockets close, not once
+ * the server's backends have exited, so the drop terminates each backend of the lane's roles still
+ * in the database and the server ends any autovacuum worker there. A layer whose pool was never
+ * ended has its sessions terminated with the database, and its next statement fails naming the
+ * termination; grizzle gives the client no proof that a pool ended, so one never used again is not
+ * seen here.
  *
  * @param file - The file, which names its database: a member of its package's closed union of
  *   writing files, at most 18 bytes.
@@ -167,16 +233,19 @@ export const fileDatabase = (file: string) =>
     const lane = yield* clusterDatabase;
     const database = yield* Schema.decodeUnknownEffect(DatabaseName)(`${lane}_${file}`);
 
-    const drop = onMaintenance(`DROP DATABASE IF EXISTS "${database}" WITH (FORCE)`, [database]);
-
-    yield* drop;
+    yield* databaseDropped(database);
     yield* Effect.acquireRelease(
-      Effect.forEach(
-        createDatabaseStatements(`"${database}"`, { strategy: "FILE_COPY", template: `"${lane}"` }),
-        (statement) => onMaintenance(statement, [database, lane]),
-        { discard: true },
+      onMaintenance([database, lane], (run) =>
+        Effect.forEach(
+          createDatabaseStatements(`"${database}"`, {
+            strategy: "FILE_COPY",
+            template: `"${lane}"`,
+          }),
+          (statement) => run(statement, []),
+          { discard: true },
+        ),
       ),
-      () => Effect.orDie(drop),
+      () => Effect.orDie(databaseDropped(database)),
     );
 
     return database;

@@ -15,7 +15,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { clusterDatabase } from "@qti-pie/pantry/db/connection.ts";
-import { migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
+import { databaseDropped, migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
 import { Config, ConfigProvider, Effect, Option } from "effect";
 import { resultSettingsOf } from "#ledger/test/result-database.ts";
 
@@ -25,15 +25,15 @@ import { resultSettingsOf } from "#ledger/test/result-database.ts";
 const ledger = path.join(import.meta.dirname, "..", "..");
 
 /**
- * PostgreSQL's maintenance database, which initdb makes on every server: where a database is
- * dropped, since no session may hold the database a drop names.
+ * PostgreSQL's maintenance database, which initdb makes on every server: where the copies are
+ * listed.
  */
 const maintenanceDatabase = "postgres";
 
 /**
  * Drops every database in the namespace of the configured database's copies, `QTI_PIE_PG_DATABASE`
- * and `_` (pantry's `fileDatabase` names a test file's copy `<database>_<file>`), each `WITH
- * (FORCE)`, so a session a killed run left in one ends with it. Under the result settings
+ * and `_` (pantry's `fileDatabase` names a test file's copy `<database>_<file>`), each by pantry's
+ * `databaseDropped`, so a session a killed run left in one ends with it. Under the result settings
  * (`resultSettingsOf`) that is `<lease>_r_`, the result database's copies, which the run's lease
  * makes its own: every database there when a run's setup begins is one a killed run left. A copy
  * holds the grants of the installation's roles, and PostgreSQL refuses to drop a role another
@@ -56,14 +56,9 @@ export const copiesDropped = Effect.acquireUseRelease(
         ),
       );
 
-      yield* Effect.forEach(
-        rows,
-        ({ datname }) =>
-          Effect.promise(() =>
-            client.query(`DROP DATABASE ${client.escapeIdentifier(datname)} WITH (FORCE)`),
-          ),
-        { discard: true },
-      );
+      yield* Effect.forEach(rows, ({ datname }) => Effect.orDie(databaseDropped(datname)), {
+        discard: true,
+      });
     }),
   (client) => Effect.promise(() => client.end()),
 );

@@ -148,13 +148,14 @@ create() {
 # Before any role is made, the owner's sessions are set to grant each role they create to the owner WITH INHERIT
 # (`createrole_self_grant = 'inherit'`, a default of the owner's own, ALTER ROLE ... SET), so the owner holds the
 # privileges of every role it makes the moment that role exists: grizzle's installation's roles and logins, a test's
-# role made after the reset, any. A drop `WITH (FORCE)` (drop below, pantry's src/test/file-database.ts, the ledger's
-# result install) terminates each backend still in the database, and PostgreSQL lets a role terminate only a backend of
-# a role whose privileges it has (42501 otherwise). A backend outlives its client's close by an exit PostgreSQL
-# announces by no event, so a role's backend may still stand at the drop (FORM-AUDIO's t4941 at 55006, CORE's t5075 and
-# R1's t5169 at 42501, 2026-11-28). Since PostgreSQL 16 the role that creates a role holds it with ADMIN OPTION alone,
-# inheriting nothing, unless createrole_self_grant says otherwise; a sweep of the roles after the installation missed
-# a role made later (t5169). Never pg_signal_backend, which reaches every role on the server.
+# role made after the reset, any. A drop (dropped below, pantry's src/test/file-database.ts databaseDropped, which the
+# ledger's result install runs too) terminates each backend of a role still in the database (pg_terminate_backend),
+# and PostgreSQL lets a role terminate only a backend of a role whose privileges it has (42501 otherwise). A backend
+# outlives its client's close by an exit PostgreSQL announces by no event, so a role's backend may still stand at the
+# drop (FORM-AUDIO's t4941 at 55006, CORE's t5075 and R1's t5169 at 42501, 2026-11-28). Since PostgreSQL 16 the role
+# that creates a role holds it with ADMIN OPTION alone, inheriting nothing, unless createrole_self_grant says
+# otherwise; a sweep of the roles after the installation missed a role made later (t5169). Never pg_signal_backend,
+# which reaches every role on the server.
 self_granting() {
 	as_owner postgres -c "ALTER ROLE $owner SET createrole_self_grant = 'inherit'"
 }
@@ -175,10 +176,25 @@ migrate() {
 	done
 }
 
-# The installation uninstalled where the database stands, then the database dropped, its sessions ended.
+# The installation uninstalled where the database stands, then the database dropped, its sessions ended, as pantry's
+# src/test/file-database.ts databaseDropped drops a copy: closed to new sessions where it stands, each backend of a
+# role in it terminated, then dropped. The drop waits up to 5 s for the backends it meets to exit, as every drop does,
+# and sends an autovacuum worker there, a backend of no role, SIGTERM itself; `WITH (FORCE)` would refuse the whole
+# drop (42501) while one stands, since the owner holds no pg_signal_backend (ISEE-PARTS, 2026-12-05). A drop that
+# fails past the close (a backend that outlived the terminate and the drop's wait, 55006) leaves the database closed,
+# which grizzle uninstall cannot connect to, so a run that finds it closed opens it again first: the uninstall then
+# connects and finds what the failed run left installed, nothing where it got past its own, and every run goes
+# through the same steps to the drop.
 dropped() {
-	! exists || as_migration uninstall
-	as_owner postgres -c "DROP DATABASE IF EXISTS $QTI_PIE_PG_DATABASE WITH (FORCE)"
+	local open
+	open="$(as_owner postgres -c "SELECT datallowconn FROM pg_database WHERE datname = '$QTI_PIE_PG_DATABASE'")" || exit
+	if [[ -n "$open" ]]; then
+		[[ "$open" == t ]] || as_owner postgres -c "ALTER DATABASE $QTI_PIE_PG_DATABASE WITH ALLOW_CONNECTIONS true"
+		as_migration uninstall
+		as_owner postgres -c "ALTER DATABASE $QTI_PIE_PG_DATABASE WITH ALLOW_CONNECTIONS false"
+	fi
+	as_owner postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '$QTI_PIE_PG_DATABASE' AND usesysid IS NOT NULL AND pid <> pg_backend_pid()" >/dev/null
+	as_owner postgres -c "DROP DATABASE IF EXISTS $QTI_PIE_PG_DATABASE"
 }
 
 drop() {

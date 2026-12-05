@@ -34,8 +34,8 @@ const lease = Effect.runSync(Config.option(clusterDatabase));
 const probeOf = (lane: string): string => `${resultDatabaseOf(lane)}_cleared`;
 
 /**
- * PostgreSQL's code for a session ended by an administrator's command, as `DROP DATABASE … WITH
- * (FORCE)` ends one.
+ * PostgreSQL's code for a session ended by an administrator's command, as `pg_terminate_backend`
+ * ends one (pantry's `databaseDropped`).
  */
 const adminShutdown = "57P01";
 

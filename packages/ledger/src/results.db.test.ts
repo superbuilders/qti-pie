@@ -7720,25 +7720,22 @@ const holdWindowsTurnGrowth = Effect.gen(function* windowsTurnGrowth() {
 /**
  * The witness of a grizzle finding (`docs/grizzle-findings.md`, "A clocked relation's guard probes
  * its head unadvised"), on the part clock's budget's copy (`clock_budget`) once its budgets are
- * measured. It reads the catalog alone and writes nothing, so it takes no copy of its own: a copy
- * made for one read is dropped about a second after its first session, when PostgreSQL has sent
- * an autovacuum worker into the database it has never vacuumed, a backend of no role that the
- * lane's migration identity, which holds no `pg_signal_backend`, may not end, so the forced drop
- * is refused (42501). Every write of a clocked relation runs its clock's guard, which probes the
- * clock's head at each key and instant its rows hold, and grizzle installs the guard with no
- * advice of that probe's scan, so PostgreSQL picks it by the head's statistics: the head's key
- * while the head holds a few rows, and a sequential scan of it, reading every learner's row before
- * the written one's, once its statistics count more. The witness reads what each guard is
- * installed to run, by the copy's catalog (`#ledger/test/scanned-rows.ts` clockGuardsOf), and no
- * plan: the finding stands while some guard reading a head is installed under advice that names
- * none of the head's indexes ({@link HeadUnadvised}), and is fixed once every one names one, each
- * guard and its advice its note, which no statistics, no load and no history move. An index is
- * named by its whole schema-qualified name as one of the advice's tokens, its words apart from its
- * parentheses, never as a part of a longer name. A copy whose guards read no head is no reading of
- * the finding, and the witness succeeds with that note, so the test fails on it. Once the finding
- * is fixed, a head's reads follow the call alone, as every other advised read's do, and the head
- * goes back into the budgets' comparisons (`#ledger/test/scanned-rows.ts` Reads, `rest`, which
- * leaves it out while the finding stands) as this witness goes, which its note of the fix says.
+ * measured. It reads the catalog alone and writes nothing, so it takes no copy of its own. Every
+ * write of a clocked relation runs its clock's guard, which probes the clock's head at each key and
+ * instant its rows hold, and grizzle installs the guard with no advice of that probe's scan, so
+ * PostgreSQL picks it by the head's statistics: the head's key while the head holds a few rows, and
+ * a sequential scan of it, reading every learner's row before the written one's, once its
+ * statistics count more. The witness reads what each guard is installed to run, by the copy's
+ * catalog (`#ledger/test/scanned-rows.ts` clockGuardsOf), and no plan: the finding stands while
+ * some guard reading a head is installed under advice that names none of the head's indexes
+ * ({@link HeadUnadvised}), and is fixed once every one names one, each guard and its advice its
+ * note, which no statistics, no load and no history move. An index is named by its whole
+ * schema-qualified name as one of the advice's tokens, its words apart from its parentheses, never
+ * as a part of a longer name. A copy whose guards read no head is no reading of the finding, and
+ * the witness succeeds with that note, so the test fails on it. Once the finding is fixed, a
+ * head's reads follow the call alone, as every other advised read's do, and the head goes back
+ * into the budgets' comparisons (`#ledger/test/scanned-rows.ts` Reads, `rest`, which leaves it out
+ * while the finding stands) as this witness goes, which its note of the fix says.
  */
 const holdHeadAdvice = Effect.gen(function* headAdvice() {
   const guards = yield* clockGuardsOf("clock_budget");
