@@ -337,6 +337,112 @@
 					"keys": [
 						{
 							"column": {
+								"field": "kind",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
+						},
+						{
+							"column": {
+								"field": "store",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
+						},
+						{
+							"column": {
+								"field": "source",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
+						}
+					],
+					"method": "btree",
+					"ref": {
+						"method": "btree",
+						"name": {
+							"name": "__pull_ix_kind_store_source_niwvtyfh3q",
+							"schema": "checks"
+						},
+						"returns": true,
+						"stores": [
+							"kind",
+							"store",
+							"source"
+						]
+					},
+					"relation": "Pull",
+					"standing": {
+						"kind": "created"
+					},
+					"unique": false
+				},
+				{
+					"keys": [
+						{
+							"column": {
+								"field": "store",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
+						},
+						{
+							"column": {
+								"field": "source",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
+						},
+						{
+							"column": {
+								"field": "registry",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
+						}
+					],
+					"method": "btree",
+					"ref": {
+						"method": "btree",
+						"name": {
+							"name": "__pull_key_store_source_registry_blpzykkl7o",
+							"schema": "checks"
+						},
+						"returns": true,
+						"stores": [
+							"store",
+							"source",
+							"registry"
+						]
+					},
+					"relation": "Pull",
+					"standing": {
+						"kind": "unique"
+					},
+					"unique": true
+				},
+				{
+					"keys": [
+						{
+							"column": {
 								"field": "store",
 								"kind": "field"
 							},
@@ -374,6 +480,154 @@
 						"kind": "primary"
 					},
 					"unique": true
+				},
+				{
+					"keys": [
+						{
+							"column": {
+								"field": "store",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
+						},
+						{
+							"column": {
+								"field": "test",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
+						}
+					],
+					"method": "btree",
+					"ref": {
+						"method": "btree",
+						"name": {
+							"name": "__pull_test_ix_store_test_j3pgshl3i6",
+							"schema": "checks"
+						},
+						"returns": true,
+						"stores": [
+							"store",
+							"test"
+						]
+					},
+					"relation": "PullTest",
+					"standing": {
+						"kind": "created"
+					},
+					"unique": false
+				},
+				{
+					"keys": [
+						{
+							"column": {
+								"field": "digest",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
+						},
+						{
+							"column": {
+								"field": "registry",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
+						},
+						{
+							"column": {
+								"field": "test",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
+						}
+					],
+					"method": "btree",
+					"ref": {
+						"method": "btree",
+						"name": {
+							"name": "__pull_test_ix_digest_registry_test_r7csyhpbgw",
+							"schema": "checks"
+						},
+						"returns": true,
+						"stores": [
+							"digest",
+							"registry",
+							"test"
+						]
+					},
+					"relation": "PullTest",
+					"standing": {
+						"kind": "created"
+					},
+					"unique": false
+				},
+				{
+					"keys": [
+						{
+							"column": {
+								"field": "registry",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
+						},
+						{
+							"column": {
+								"field": "source",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
+						},
+						{
+							"column": {
+								"field": "store",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
+						}
+					],
+					"method": "btree",
+					"ref": {
+						"method": "btree",
+						"name": {
+							"name": "__pull_test_ix_registry_source_store_vzhitqqv4n",
+							"schema": "checks"
+						},
+						"returns": true,
+						"stores": [
+							"registry",
+							"source",
+							"store"
+						]
+					},
+					"relation": "PullTest",
+					"standing": {
+						"kind": "created"
+					},
+					"unique": false
 				},
 				{
 					"keys": [
@@ -555,6 +809,90 @@
 							"opclass": {
 								"kind": "default"
 							}
+						}
+					],
+					"method": "btree",
+					"ref": {
+						"method": "btree",
+						"name": {
+							"name": "__refusal_tally_key_source_store_l3ixw4l6lg",
+							"schema": "check_pulls"
+						},
+						"returns": true,
+						"stores": [
+							"store",
+							"source"
+						]
+					},
+					"relation": "RefusalTally",
+					"standing": {
+						"kind": "unique"
+					},
+					"unique": true
+				},
+				{
+					"keys": [
+						{
+							"column": {
+								"field": "store",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
+						},
+						{
+							"column": {
+								"field": "digest",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
+						}
+					],
+					"method": "btree",
+					"ref": {
+						"method": "btree",
+						"name": {
+							"name": "__refused_record_ix_store_digest_q6lcyimxrk",
+							"schema": "checks"
+						},
+						"returns": true,
+						"stores": [
+							"store",
+							"digest"
+						]
+					},
+					"relation": "RefusedRecord",
+					"standing": {
+						"kind": "created"
+					},
+					"unique": false
+				},
+				{
+					"keys": [
+						{
+							"column": {
+								"field": "store",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
+						},
+						{
+							"column": {
+								"field": "source",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
 						},
 						{
 							"column": {
@@ -629,90 +967,6 @@
 							"opclass": {
 								"kind": "default"
 							}
-						}
-					],
-					"method": "btree",
-					"ref": {
-						"method": "btree",
-						"name": {
-							"name": "__subject_gate_pk_vknfkykevr",
-							"schema": "checks"
-						},
-						"returns": true,
-						"stores": [
-							"digest"
-						]
-					},
-					"relation": "SubjectGate",
-					"standing": {
-						"kind": "primary"
-					},
-					"unique": true
-				},
-				{
-					"keys": [
-						{
-							"column": {
-								"field": "store",
-								"kind": "field"
-							},
-							"dir": "asc",
-							"opclass": {
-								"kind": "default"
-							}
-						},
-						{
-							"column": {
-								"field": "source",
-								"kind": "field"
-							},
-							"dir": "asc",
-							"opclass": {
-								"kind": "default"
-							}
-						},
-						{
-							"column": {
-								"field": "registry",
-								"kind": "field"
-							},
-							"dir": "asc",
-							"opclass": {
-								"kind": "default"
-							}
-						}
-					],
-					"method": "btree",
-					"ref": {
-						"method": "btree",
-						"name": {
-							"name": "__pull_key_store_source_registry_blpzykkl7o",
-							"schema": "checks"
-						},
-						"returns": true,
-						"stores": [
-							"store",
-							"source",
-							"registry"
-						]
-					},
-					"relation": "Pull",
-					"standing": {
-						"kind": "unique"
-					},
-					"unique": true
-				},
-				{
-					"keys": [
-						{
-							"column": {
-								"field": "digest",
-								"kind": "field"
-							},
-							"dir": "asc",
-							"opclass": {
-								"kind": "default"
-							}
 						},
 						{
 							"column": {
@@ -759,17 +1013,7 @@
 					"keys": [
 						{
 							"column": {
-								"field": "store",
-								"kind": "field"
-							},
-							"dir": "asc",
-							"opclass": {
-								"kind": "default"
-							}
-						},
-						{
-							"column": {
-								"field": "source",
+								"field": "digest",
 								"kind": "field"
 							},
 							"dir": "asc",
@@ -782,18 +1026,17 @@
 					"ref": {
 						"method": "btree",
 						"name": {
-							"name": "__refusal_tally_key_source_store_l3ixw4l6lg",
-							"schema": "check_pulls"
+							"name": "__subject_gate_pk_vknfkykevr",
+							"schema": "checks"
 						},
 						"returns": true,
 						"stores": [
-							"store",
-							"source"
+							"digest"
 						]
 					},
-					"relation": "RefusalTally",
+					"relation": "SubjectGate",
 					"standing": {
-						"kind": "unique"
+						"kind": "primary"
 					},
 					"unique": true
 				},
@@ -922,254 +1165,6 @@
 						"kind": "unique"
 					},
 					"unique": true
-				},
-				{
-					"keys": [
-						{
-							"column": {
-								"field": "kind",
-								"kind": "field"
-							},
-							"dir": "asc",
-							"opclass": {
-								"kind": "default"
-							}
-						},
-						{
-							"column": {
-								"field": "store",
-								"kind": "field"
-							},
-							"dir": "asc",
-							"opclass": {
-								"kind": "default"
-							}
-						},
-						{
-							"column": {
-								"field": "source",
-								"kind": "field"
-							},
-							"dir": "asc",
-							"opclass": {
-								"kind": "default"
-							}
-						}
-					],
-					"method": "btree",
-					"ref": {
-						"method": "btree",
-						"name": {
-							"name": "__pull_ix_kind_store_source_niwvtyfh3q",
-							"schema": "checks"
-						},
-						"returns": true,
-						"stores": [
-							"kind",
-							"store",
-							"source"
-						]
-					},
-					"relation": "Pull",
-					"standing": {
-						"at": 14,
-						"kind": "created"
-					},
-					"unique": false
-				},
-				{
-					"keys": [
-						{
-							"column": {
-								"field": "digest",
-								"kind": "field"
-							},
-							"dir": "asc",
-							"opclass": {
-								"kind": "default"
-							}
-						},
-						{
-							"column": {
-								"field": "registry",
-								"kind": "field"
-							},
-							"dir": "asc",
-							"opclass": {
-								"kind": "default"
-							}
-						},
-						{
-							"column": {
-								"field": "test",
-								"kind": "field"
-							},
-							"dir": "asc",
-							"opclass": {
-								"kind": "default"
-							}
-						}
-					],
-					"method": "btree",
-					"ref": {
-						"method": "btree",
-						"name": {
-							"name": "__pull_test_ix_digest_registry_test_r7csyhpbgw",
-							"schema": "checks"
-						},
-						"returns": true,
-						"stores": [
-							"digest",
-							"registry",
-							"test"
-						]
-					},
-					"relation": "PullTest",
-					"standing": {
-						"at": 15,
-						"kind": "created"
-					},
-					"unique": false
-				},
-				{
-					"keys": [
-						{
-							"column": {
-								"field": "registry",
-								"kind": "field"
-							},
-							"dir": "asc",
-							"opclass": {
-								"kind": "default"
-							}
-						},
-						{
-							"column": {
-								"field": "source",
-								"kind": "field"
-							},
-							"dir": "asc",
-							"opclass": {
-								"kind": "default"
-							}
-						},
-						{
-							"column": {
-								"field": "store",
-								"kind": "field"
-							},
-							"dir": "asc",
-							"opclass": {
-								"kind": "default"
-							}
-						}
-					],
-					"method": "btree",
-					"ref": {
-						"method": "btree",
-						"name": {
-							"name": "__pull_test_ix_registry_source_store_vzhitqqv4n",
-							"schema": "checks"
-						},
-						"returns": true,
-						"stores": [
-							"registry",
-							"source",
-							"store"
-						]
-					},
-					"relation": "PullTest",
-					"standing": {
-						"at": 16,
-						"kind": "created"
-					},
-					"unique": false
-				},
-				{
-					"keys": [
-						{
-							"column": {
-								"field": "store",
-								"kind": "field"
-							},
-							"dir": "asc",
-							"opclass": {
-								"kind": "default"
-							}
-						},
-						{
-							"column": {
-								"field": "test",
-								"kind": "field"
-							},
-							"dir": "asc",
-							"opclass": {
-								"kind": "default"
-							}
-						}
-					],
-					"method": "btree",
-					"ref": {
-						"method": "btree",
-						"name": {
-							"name": "__pull_test_ix_store_test_j3pgshl3i6",
-							"schema": "checks"
-						},
-						"returns": true,
-						"stores": [
-							"store",
-							"test"
-						]
-					},
-					"relation": "PullTest",
-					"standing": {
-						"at": 17,
-						"kind": "created"
-					},
-					"unique": false
-				},
-				{
-					"keys": [
-						{
-							"column": {
-								"field": "store",
-								"kind": "field"
-							},
-							"dir": "asc",
-							"opclass": {
-								"kind": "default"
-							}
-						},
-						{
-							"column": {
-								"field": "digest",
-								"kind": "field"
-							},
-							"dir": "asc",
-							"opclass": {
-								"kind": "default"
-							}
-						}
-					],
-					"method": "btree",
-					"ref": {
-						"method": "btree",
-						"name": {
-							"name": "__refused_record_ix_store_digest_q6lcyimxrk",
-							"schema": "checks"
-						},
-						"returns": true,
-						"stores": [
-							"store",
-							"digest"
-						]
-					},
-					"relation": "RefusedRecord",
-					"standing": {
-						"at": 18,
-						"kind": "created"
-					},
-					"unique": false
 				}
 			],
 			"relations": {
@@ -2353,8 +2348,8 @@
 			"ffeeebce7a8d237fab815b2ff5ef2a6b2d8dae14e682406a09c6624f0f3a2595": "8796a4f519eea31c758b558ac227f0e23ae17fed7ca557738d408f95b7a338b6"
 		}
 	},
-	"fingerprint": "c20d10e3c43921bcafd7beb1f54ca2f96fd0d404373982bd2edbc21b160ea4b5",
-	"format": "10:fc29521082ac9b89c96ed501460a5c999c3452f6e47be81132dbf670826a721d",
+	"fingerprint": "ade2fa311c0513f786cabac8f18e5facf104c3b679c787ac9bd6f22c8d22cd96",
+	"format": "10:eaafd0e48314b345b56105956f001da0212639b596be32cf7a0d8df52f00c03b",
 	"levels": [
 		{
 			"fingerprint": "a59e62efe8798c697e15ffcfe3c39239400f2bac0d8bcbc0924748ad8e1fa4d8",

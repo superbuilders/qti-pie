@@ -36,7 +36,7 @@ CREATE INDEX "__interaction_attribute_ix_kind_name_path_start_6ekwrewu4j" ON "qt
 
 CREATE INDEX "__interaction_attribute_ix_name_path_start_package_4kzzuik4c4" ON "qti"."interaction_attribute" USING btree ("name", "path", "start", "__package_py2hqgnzbf");
 
-CREATE INDEX "__node_ix_package_kind_element_children_parent_kind_4sdvqk7tjq" ON "qti"."node" USING btree ("package", "kind", "element_children", "parent_kind");
+CREATE INDEX "__node_ix_package_nearest_kind_kind_te7fjbqd36" ON "qti"."node" USING btree ("package", "nearest_kind", "kind");
 
 CREATE INDEX "__node_ix_package_path_at_parent_rafmcwol76" ON "qti"."node" USING btree ("package", "path", "at", "parent");
 

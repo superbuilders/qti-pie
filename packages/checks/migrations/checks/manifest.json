@@ -23,7 +23,7 @@
 			"method": "btree",
 			"relation": "Pull",
 			"role": "access",
-			"use": "membership lookup"
+			"use": "key lookup"
 		},
 		{
 			"fixed": 3,
@@ -100,23 +100,6 @@
 			"relation": "PullDone",
 			"role": "access",
 			"use": "key lookup"
-		},
-		{
-			"fixed": 2,
-			"keys": [
-				{
-					"dir": "asc",
-					"expr": "source"
-				},
-				{
-					"dir": "asc",
-					"expr": "store"
-				}
-			],
-			"method": "btree",
-			"relation": "PullDone",
-			"role": "access",
-			"use": "membership lookup"
 		},
 		{
 			"fixed": 3,
@@ -2578,7 +2561,7 @@
 	},
 	"schema": "checks",
 	"schemaName": "Checks",
-	"seal": "15be72275ddc89fdb28d7d251d3fd9d3dff5abc5d64f27adebf35695b3449901",
+	"seal": "779d62fbabe1652be4ff50e1dedcf8ce5676defed3d0e1125b565b9f78548823",
 	"theory": {
 		"laws": {
 			"__natural_gmmo37xygd": {
@@ -3123,7 +3106,7 @@
 						],
 						"method": "btree",
 						"relation": "Pull",
-						"use": "membership lookup"
+						"use": "key lookup"
 					},
 					{
 						"derived": false,
@@ -3179,23 +3162,6 @@
 						"method": "btree",
 						"relation": "PullDone",
 						"use": "key lookup"
-					},
-					{
-						"derived": false,
-						"fixed": 2,
-						"keys": [
-							{
-								"dir": "asc",
-								"field": "source"
-							},
-							{
-								"dir": "asc",
-								"field": "store"
-							}
-						],
-						"method": "btree",
-						"relation": "PullDone",
-						"use": "membership lookup"
 					},
 					{
 						"derived": false,
@@ -3288,7 +3254,7 @@
 						],
 						"method": "btree",
 						"relation": "Pull",
-						"use": "membership lookup"
+						"use": "key lookup"
 					},
 					{
 						"derived": false,
@@ -3344,23 +3310,6 @@
 						"method": "btree",
 						"relation": "PullDone",
 						"use": "key lookup"
-					},
-					{
-						"derived": false,
-						"fixed": 2,
-						"keys": [
-							{
-								"dir": "asc",
-								"field": "source"
-							},
-							{
-								"dir": "asc",
-								"field": "store"
-							}
-						],
-						"method": "btree",
-						"relation": "PullDone",
-						"use": "membership lookup"
 					},
 					{
 						"derived": false,
@@ -3453,7 +3402,7 @@
 						],
 						"method": "btree",
 						"relation": "Pull",
-						"use": "membership lookup"
+						"use": "key lookup"
 					},
 					{
 						"derived": false,
@@ -3509,23 +3458,6 @@
 						"method": "btree",
 						"relation": "PullDone",
 						"use": "key lookup"
-					},
-					{
-						"derived": false,
-						"fixed": 2,
-						"keys": [
-							{
-								"dir": "asc",
-								"field": "source"
-							},
-							{
-								"dir": "asc",
-								"field": "store"
-							}
-						],
-						"method": "btree",
-						"relation": "PullDone",
-						"use": "membership lookup"
 					},
 					{
 						"derived": false,
@@ -3601,7 +3533,7 @@
 						],
 						"method": "btree",
 						"relation": "Pull",
-						"use": "membership lookup"
+						"use": "key lookup"
 					},
 					{
 						"derived": false,
@@ -3657,23 +3589,6 @@
 						"method": "btree",
 						"relation": "PullDone",
 						"use": "key lookup"
-					},
-					{
-						"derived": false,
-						"fixed": 2,
-						"keys": [
-							{
-								"dir": "asc",
-								"field": "source"
-							},
-							{
-								"dir": "asc",
-								"field": "store"
-							}
-						],
-						"method": "btree",
-						"relation": "PullDone",
-						"use": "membership lookup"
 					},
 					{
 						"derived": false,
@@ -3834,7 +3749,7 @@
 						],
 						"method": "btree",
 						"relation": "PullDone",
-						"use": "membership lookup"
+						"use": "key lookup"
 					},
 					{
 						"derived": false,
@@ -3948,7 +3863,7 @@
 						],
 						"method": "btree",
 						"relation": "PullDone",
-						"use": "membership lookup"
+						"use": "key lookup"
 					},
 					{
 						"derived": false,
@@ -4011,7 +3926,7 @@
 						],
 						"method": "btree",
 						"relation": "Pull",
-						"use": "membership lookup"
+						"use": "key lookup"
 					},
 					{
 						"derived": false,
@@ -4067,23 +3982,6 @@
 						"method": "btree",
 						"relation": "PullDone",
 						"use": "key lookup"
-					},
-					{
-						"derived": false,
-						"fixed": 2,
-						"keys": [
-							{
-								"dir": "asc",
-								"field": "source"
-							},
-							{
-								"dir": "asc",
-								"field": "store"
-							}
-						],
-						"method": "btree",
-						"relation": "PullDone",
-						"use": "membership lookup"
 					},
 					{
 						"derived": false,
