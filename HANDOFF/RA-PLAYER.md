@@ -37,9 +37,35 @@ Each round gets three independent reviews: COLD (a fresh read), RED (adversarial
 CLEANROOM (a fresh-tree build and the full checks).
 
 - **Rounds 1–9:** each failed at least one review. Every finding is folded into round 10.
-- **Round 10:** its COLD, RED and CLEANROOM reviews and its differential gate were running at handoff. Their verdicts
-  are not recorded here.
-- **The last full results (round 9, 52f5eeb5):**
+- **Round 10 COLD: FAIL** (fp 7babb640). One blocking finding, B1:
+  - **Failure.** Content that keeps changing for seconds beside a `50vh` block is left short for good. Forty to sixty
+    blocks appended 65 ms apart left 8 of 18 runs short by 538-2269 px, while base fit all 18. Over every 50vh page
+    the candidate was short in 10/78 runs and base in 6/78. Pages without a viewport length went the other way:
+    candidate 0/18 short, base 12/18 (up to 3852 px).
+  - **Cause.** The rest that grants the second episode (`stilled`) waits for only one quiet rendering, so steady
+    appends earn the grant too early and spend it. A mutant requiring twelve quiet renderings fits every failing page,
+    still holds the Chrome test at 20 posts, and changes one exact count in the unit tests (RT1: 116 posts become 110).
+  - **To close it:** make the rest longer than a post's round trip, and add a seed page (40 blocks 65 ms apart beside
+    50vh) that must end fitting. Otherwise state the residue with its rate and pin it with a test.
+  - **Coverage gaps:** removing `waited`'s lift of a final refusal passes every test.
+- **Round 10 CLEANROOM: PASS** (same fp). Fresh tree:
+  - Static checks: oxfmt, oxlint and typecheck pass; so do the ratchets against 19f8044e.
+  - Tests: plate 9572/9572; specimen frame-parent 7/7 and frame-watch 6/6; all four catalogue shards; all alpha suites.
+  - Failures: tools fails only reading-citations, which fails on base too. The candidate's gate fails only the base's
+    known failures.
+- **Round 10 RED: PASS** (same fp): no undocumented regression against base or round 9. In headless Chrome:
+  - The zoom matrix fit all 1984/1984 cells. The root repro fit 324/324, against round 9's 16 stuck short. The
+    extension repro fit 109/109 (base 81). Twelve late answers fit 36/36 (base 26).
+  - RED's staggered pages were round 9's B1 (28/28). They are not the denser pages of COLD's round-10 B1.
+  - Mutants that survived, so tests are missing:
+    - R3, R4: how `waited` clears a refusal. R3 is visible in Chrome: one cell ends at 114 for 2095.
+    - R9: `rescaled` keeps the refusal.
+    - E9, E11: carried over from earlier rounds.
+    - Q7, Q9: the test checker's own limits.
+  - Not blocking (F16): a box toggled under a pixel every frame leaves staggered content short in 14 of 24 cells, as
+    round 9 did. Base fits none of them.
+- **Net: 2 PASS, 1 FAIL, so it did not land.** Round 11 must fix COLD's B1 and add tests for the R3/R4/R9 survivors.
+- **Round 9 (52f5eeb5), for history:**
   - Passing: the zoom matrix, 1984/1984 cells presented and fitted; the extension repro, 109/109; the root repro,
     324/324 presented.
   - Failing: COLD failed it because the episode bound cut fits short for content built in steps. RED failed it because
@@ -55,7 +81,9 @@ CLEANROOM (a fresh-tree build and the full checks).
   tools reading-citations (1), ledger (13), specimen read-aloud-placement (2).
 - So it lands on a **differential** gate, not a green one. Gate base and tip with the same seed, and compare the
   failing tests per phase by test id: zero new.
-- Round 8's gate matched base exactly.
+- Round 10's differential gate (gate fcc59b6e, `TEST_SEED=2219874524` on both) found zero new failures: tip and base fail
+  the same test names. Plate has 9572 tests against base's 9574 (frame-boot 90 vs 92). Specimen passes 408/413 against
+  base's 407/412; the four new catalogue shards pass.
 
 ### Next commands, in order
 
@@ -63,7 +91,7 @@ CLEANROOM (a fresh-tree build and the full checks).
    and specimen's frame suites.
 2. Differential gate: run the repo's gate on base and tip with the same `TEST_SEED`, compare failing test ids per phase,
    and require zero new.
-3. If the round-10 reviews have not all passed, run the three reviews again on the final commit:
+3. Fix COLD's B1 (above) as round 11, then run the three reviews again on the final commit:
    - fresh read (COLD);
    - adversarial: the zoom × DPR × page-zoom matrix on both host pages, OOPIF and in-process, plus both repros, the
      band, feedback and staggered pages, and mutants run in Chrome (RED);
