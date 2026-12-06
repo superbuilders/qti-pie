@@ -99,7 +99,7 @@ export const DrawnArea = (
  *   child taps.
  * @param props.drawing Its drawing, from `drawingOf`.
  * @param props The group's other attributes: the area's state, `data-selected`,
- *   `data-focus-visible`, `data-placed`, and in a review `data-mark`.
+ *   `data-eliminated`, `data-focus-visible`, `data-placed`, and in a review `data-mark`.
  * @returns The mark.
  */
 export const GraphicMark = (
@@ -162,8 +162,14 @@ export const PairLine = (props: {
 const checkPath = "M -0.32 0.02 L -0.1 0.24 L 0.34 -0.22";
 
 /**
+ * The cross's path, in a box one unit across centred on the origin: two strokes as wide as the
+ * check's.
+ */
+const crossPath = "M -0.22 -0.22 L 0.22 0.22 M 0.22 -0.22 L -0.22 0.22";
+
+/**
  * The radius of a badge pinned in an area's corner, in CSS px: a 28 px disc, a picked area's check
- * badge and a Graphic Order's position number alike.
+ * badge, a review's mark badge and a Graphic Order's position number alike.
  */
 export const badgeRadius = 14;
 
@@ -277,6 +283,37 @@ export const CheckBadge = () => (
     <path
       d={checkPath}
       data-slot="plate-graphic-check-glyph"
+      fill="none"
+      transform={`scale(${String(glyphSize)})`}
+    />
+  </g>
+);
+
+/**
+ * Draw the badge that marks an area a review marks, `<g data-slot="plate-graphic-mark-badge">` with
+ * `data-mark` its mark: a disc, `plate-graphic-mark-badge-disc`, holding its glyph,
+ * `plate-graphic-mark-badge-glyph`, a tick for `right` and `missed` and a cross for `wrong`, in CSS
+ * px round its origin, which {@link CornerPin} places inside the area's corner, as a picked area's
+ * {@link CheckBadge} is. The stylesheet fills it with the mark's colour, and a `missed` one light
+ * with its tick in that colour, as a reviewed row's badge is. It takes no pointer and is hidden
+ * from assistive technology: the list's row says the mark in words, and the glyph's shape repeats
+ * it for the eye, where colour does not (1.4.1 Use of Color).
+ *
+ * @param props.mark The review's mark on the area.
+ * @returns The badge.
+ * @see https://www.w3.org/TR/WCAG22/#use-of-color
+ */
+export const MarkBadge = (props: { readonly mark: AnswerMark }) => (
+  <g
+    aria-hidden="true"
+    data-mark={props.mark}
+    data-slot="plate-graphic-mark-badge"
+    pointerEvents="none"
+  >
+    <circle data-slot="plate-graphic-mark-badge-disc" r={badgeRadius} />
+    <path
+      d={props.mark === "wrong" ? crossPath : checkPath}
+      data-slot="plate-graphic-mark-badge-glyph"
       fill="none"
       transform={`scale(${String(glyphSize)})`}
     />

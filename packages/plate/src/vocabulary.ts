@@ -552,7 +552,6 @@ const reservedDataNames: ReadonlySet<string> = new Set([
   "data-frame",
   "data-full",
   "data-highlighted",
-  "data-hotspot-list",
   "data-hotspot-picks",
   "data-indent",
   "data-indeterminate",

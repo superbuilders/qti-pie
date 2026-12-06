@@ -2,8 +2,9 @@
 
 /**
  * The Hotspot interaction's client island (`qti-hotspot-interaction`): the child picks one or more
- * areas of the author's image, by a tap on the image or from a labelled list of its areas, and the
- * picks are the response's identifiers.
+ * areas of the author's image, by a tap on the image or, by keyboard or screen reader, from a
+ * labelled list of its areas, out of sight wherever the image's areas are drawn, and the picks are
+ * the response's identifiers.
  *
  * Two inputs reach one response. On the image, the graphic stage (`#plate/ui/graphic/stage.tsx`)
  * draws each area over the picture and takes a tap as the area it falls in, as scoring's
@@ -11,10 +12,13 @@
  * model 5.68.6), a `default` area only what no other area holds, and the boundary is the area's
  * own. Below the image, the same areas are the options of a picks group
  * (`#plate/ui/picks/picks-group.tsx`), a radio group or checkboxes, one row per area named by its
- * `hotspot-label`: the large-target path a finger, a keyboard and a screen reader use, and the only
- * one where the image's size is unknown, an `object` the author gave no `width` and `height`,
- * which the stage never measures and so draws no area over. A tap on the image presses the area's
- * option and the group's one refusal, and a tap on a picked area takes it back (`pressedOf` in
+ * `hotspot-label`: the path a keyboard and a screen reader use, hidden from the eye wherever the
+ * stage draws the areas, so there the areas on the image are the one control a child sees (the
+ * base sheet). The list shows while a row's read-aloud control has keyboard focus, so the focused
+ * control is seen, and while the image's size is unknown: where the author did not write both its
+ * `width` and `height` the stage draws no area until it has measured the image on the client, and
+ * never over an image that loads nothing. A tap on the image presses the area's option and the
+ * group's one refusal, and a tap on a picked area takes it back (`pressedOf` in
  * `#plate/interactions/picks.ts`), the one pick as one of several, where a radio row, as ARIA's
  * radio group has it, never clears its one checked row.
  *
@@ -118,9 +122,10 @@ export interface HotspotProps extends Authored<Named> {
 
 /**
  * Render the Hotspot's stage inside its picks group, the areas over the image, each picked one
- * selected and the one whose row has keyboard focus so shown, and press the option of the area a
- * tap falls in; a tap that falls in no area, or on the image before its size is known, presses
- * nothing.
+ * selected, each the host has eliminated veiled (`data-eliminated`), and the one whose row has
+ * keyboard focus so shown, and press the option of the area a tap falls in; a tap that falls in no
+ * area, or on the image before its size is known, presses nothing, and the picks group refuses a
+ * tap on an eliminated one.
  *
  * @param props.focused The hotspot whose row's control has keyboard focus, none while no row's
  *   does.
@@ -143,7 +148,7 @@ const HotspotStage = (props: {
   readonly size: AuthoredSize;
 }) => {
   const { focused, hotspots, image, labels, naming, readOnly, size } = props;
-  const { picked, press } = usePicks();
+  const { eliminated, picked, press } = usePicks();
 
   return (
     <GraphicStage
@@ -166,6 +171,7 @@ const HotspotStage = (props: {
         renderArea: (area, drawing) => (
           <GraphicMark
             area={area}
+            data-eliminated={flag(eliminated.identifiers.has(area.identifier))}
             data-focus-visible={flag(focused === area.identifier)}
             data-selected={flag(picked.has(area.identifier))}
             drawing={drawing}
@@ -190,9 +196,10 @@ const HotspotStage = (props: {
  *   checkboxes with a limit hold `max-choices` identifiers;
  * - `plate-prompt`, the prompt, which names the stage's region and the list where it names something;
  * - The graphic stage's parts, `plate-graphic` and below it, its region named by `stageNaming`, each
- *   area's `plate-graphic-mark` with `data-selected` and a check while it is picked, and with
- *   `data-focus-visible` while its row's control has keyboard focus, so a sighted keyboard user
- *   sees which area the row means;
+ *   area's `plate-graphic-mark` with `data-selected` and a check while it is picked, with
+ *   `data-eliminated` while the host has eliminated it, which the stylesheet veils on the image as
+ *   it fades the row, and with `data-focus-visible` while its row's control has keyboard focus, so
+ *   a sighted keyboard user sees which area the row means;
  * - UI SDK's `radio-group` or `checkbox-group`, named by `naming`;
  * - `plate-hotspot-option`, one `label` per hotspot, with `data-selected` while it is picked. It
  *   wraps the UI SDK `radio` or `checkbox` button and the hotspot's name, so a press anywhere on it

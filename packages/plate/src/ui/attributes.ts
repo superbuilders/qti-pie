@@ -75,11 +75,11 @@ export const contentRootOf = (
 /**
  * The attributes of an item's root that only an interaction's rules key on, beside its content
  * root's ({@link contentRootOf}): `data-mode`, the state the item is shown in, and
- * `data-hotspot-list` and `data-hotspot-picks`, how a graphic interaction draws its list and its
- * picks. A test's rubric holds no interaction (reading `test-rubric-feedback-content`), so it
- * writes none of them, and a rule keyed on one styles nothing a rubric holds.
+ * `data-hotspot-picks`, how a graphic interaction draws its picks. A test's rubric holds no
+ * interaction (reading `test-rubric-feedback-content`), so it writes none of them, and a rule keyed
+ * on one styles nothing a rubric holds.
  */
-export const interactionStates = ["data-hotspot-list", "data-hotspot-picks", "data-mode"] as const;
+export const interactionStates = ["data-hotspot-picks", "data-mode"] as const;
 
 /**
  * The attribute that names a group or a control by the text of other elements: the ids of its

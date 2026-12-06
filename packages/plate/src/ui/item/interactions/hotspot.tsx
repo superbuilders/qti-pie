@@ -9,7 +9,8 @@
  * (`#plate/ui/graphic/frame.tsx`): the image, its areas' marks over it where the author wrote both
  * of the image's dimensions, since the server cannot measure an image, and the list of hotspots,
  * each picked one `data-selected` and each one the review marks `data-mark`, each marked as a
- * Choice's options are (`marksOf` in `#plate/ui/picks/marks.ts`).
+ * Choice's options are (`marksOf` in `#plate/ui/picks/marks.ts`), and each marked area with its
+ * mark's badge pinned in its corner (`MarkBadge` in `#plate/ui/graphic/drawn.tsx`).
  *
  * The stage's region and the list are named apart: the list is a group of controls, so plate names
  * it where the author named it by nothing ("Answer", numbered among the item's unnamed controls),
@@ -20,7 +21,7 @@
  */
 import type { ReactNode } from "react";
 import type { Paired } from "#plate/payload.ts";
-import { CheckBadge, CornerPin, GraphicMark } from "#plate/ui/graphic/drawn.tsx";
+import { CheckBadge, CornerPin, GraphicMark, MarkBadge } from "#plate/ui/graphic/drawn.tsx";
 import { StageFrame, reviewStageOf } from "#plate/ui/graphic/frame.tsx";
 import { paintedOf } from "#plate/graphic/geometry.ts";
 import { graphicKeys } from "#plate/ui/graphic/labels.ts";
@@ -81,8 +82,11 @@ export const island = (
 /**
  * Render a Hotspot's review or solution: its image in the stage's frame, the areas' marks over it
  * where the server knows the image's size, and its list of hotspots, each marked as a Choice's
- * options are, on its area's mark and its row alike, a picked area with its check badge, and each
- * row holding its mark's words. The frame is sized by the smallest area, as the island's stage is.
+ * options are, on its area's mark and its row alike, each marked area with its mark's badge in its
+ * corner, a tick or a cross in the mark's colour, a picked area the review marks nothing on with
+ * its check badge, and each row holding its mark's words. The list is hidden from the eye wherever
+ * the areas are drawn, so the badges carry the marks' glyphs and colours on the image. The frame is
+ * sized by the smallest area, as the island's stage is.
  *
  * @param paired The Hotspot and its payload node.
  * @param paired.model The redacted model node: its `data-*`, and its place among the item's
@@ -119,13 +123,23 @@ export const review = (
         }
         naming={groupNameOf(prompt, node, context)}
         pins={({ size }) =>
-          hotspots.map((hotspot) =>
-            picked.has(hotspot.identifier) ? (
+          hotspots.map((hotspot) => {
+            const { attributes } = pickParts[reviewOf(hotspot.identifier)];
+
+            if ("data-mark" in attributes) {
+              return (
+                <CornerPin key={hotspot.identifier} area={hotspot} size={size}>
+                  <MarkBadge mark={attributes["data-mark"]} />
+                </CornerPin>
+              );
+            }
+
+            return picked.has(hotspot.identifier) ? (
               <CornerPin key={hotspot.identifier} area={hotspot} size={size}>
                 <CheckBadge />
               </CornerPin>
-            ) : null,
-          )
+            ) : null;
+          })
         }
         stage={reviewStageOf(hotspots, node.size, "enhanced")}
       />

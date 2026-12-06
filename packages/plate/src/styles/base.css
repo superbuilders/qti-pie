@@ -24,10 +24,9 @@
  * `data-empty`, `data-refuses`, `data-copies`, `data-used`, `data-selected`, `data-disabled`,
  * `data-pending`, `data-mark`, `data-missed`) or a UI SDK one (`data-checked`, `data-open`,
  * `data-highlighted`, `data-placeholder`, `data-invalid`). The host's settings that change a look
- * are `data-*` on the item's root (`data-hotspot-list`, `data-hotspot-picks`). The only classes
- * read are the author's: QTI's shared vocabulary, in the body and on an interaction's island root.
- * A UI SDK component is styled only inside a plate part, so the host's own UI SDK components keep
- * the host's look.
+ * are `data-*` on the item's root (`data-hotspot-picks`). The only classes read are the author's:
+ * QTI's shared vocabulary, in the body and on an interaction's island root. A UI SDK component is
+ * styled only inside a plate part, so the host's own UI SDK components keep the host's look.
  *
  * Layers. Every rule sits in `@layer plate`, so any unlayered rule of the host's, or one in a
  * later layer, wins whatever its specificity. The theme's rules sit in the same layer after these,
@@ -1959,8 +1958,9 @@
   /*
    * A review's mark on an area: its ring as heavy as a pick's, the ink solid where right, dashed
    * where wrong, dotted where missed, so the mark shows by the ring's shape over any picture. The
-   * mark's colour is not used on the image, where it could not hold 3:1; the list row beside it
-   * carries the colour and the glyph.
+   * mark's colour is not used on the ring, where it could not hold 3:1. A Graphic Order's list row
+   * beside the image carries the colour and the glyph; a Hotspot's list is hidden from the eye, so
+   * its review pins the mark's badge in the area's corner, which carries them (below).
    */
   [data-slot="plate-graphic-mark"][data-mark] > [data-tone="light"] {
     stroke-width: 10px;
@@ -1998,6 +1998,41 @@
     stroke-linecap: round;
     stroke-linejoin: round;
     vector-effect: non-scaling-stroke;
+  }
+
+  /*
+   * A review's mark badge inside a marked area's corner, a check badge's size and glyph: a 28 px
+   * disc in the mark's colour (`--plate-mark`, the theme's; the ink where no theme sets it) ringed
+   * 2 px in the light tone, so it holds 3:1 over any picture as a ring does, and its glyph in the
+   * light tone, a tick for right and a cross for wrong, 3 px and round. A missed one is the
+   * reviewed row's outlined badge: a light disc ringed in the mark's colour, which holds 3:1 over a
+   * light picture as the disc does over a dark one, with its tick in the mark's colour. The glyph's
+   * shape tells the mark, where its colour does not (1.4.1).
+   */
+  [data-slot="plate-graphic-mark-badge-disc"] {
+    fill: var(--plate-mark, var(--plate-tone-ink));
+    stroke: var(--plate-tone-light);
+    stroke-width: 2px;
+  }
+
+  [data-slot="plate-graphic-mark-badge-glyph"] {
+    fill: none;
+    stroke: var(--plate-tone-light);
+    stroke-width: 3px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  [data-slot="plate-graphic-mark-badge"][data-mark="missed"]
+    > [data-slot="plate-graphic-mark-badge-disc"] {
+    fill: var(--plate-tone-light);
+    stroke: var(--plate-mark, var(--plate-tone-ink));
+  }
+
+  [data-slot="plate-graphic-mark-badge"][data-mark="missed"]
+    > [data-slot="plate-graphic-mark-badge-glyph"] {
+    stroke: var(--plate-mark, var(--plate-tone-ink));
   }
 
   /* == graphic order == */
@@ -2477,7 +2512,7 @@
    * takes a press through `pointer-events="visibleFill"`, which needs it visible and ignores its
    * paint, so a hidden area still takes the tap that picks it. Nor by the overlay's opacity, which
    * would hide its other marks with it, a placed gap image among them. The list of areas under the
-   * image stays as the host's `hotspotList` says.
+   * image stays hidden from the eye wherever the stage draws the areas.
    */
   :where([data-slot="plate-hotspot"].qti-unselected-hidden)
     [data-slot="plate-graphic-mark"]:not(
@@ -2634,18 +2669,22 @@
     display: none;
   }
 
+  /* == a Hotspot's list of areas and its eliminated areas == */
+
   /*
-   * The list of areas under the image hidden from the eye (`hotspotList: "visually-hidden"`), and
-   * only from the eye: its rows stay in the accessibility tree and the tab order, and the area of
-   * the row a keyboard focuses is drawn focused on the image (`data-focus-visible`), so the image is
-   * the sighted child's way in and the list everyone else's. A row's read-aloud control stays in
-   * the list, reached by Tab and named for its area, but no area is drawn for a control that
-   * picks nothing: while a keyboard focuses one the list shows, so the focused control is seen
-   * beside the area it reads (WCAG 2.4.7). Only where the stage draws its areas, which it does once
-   * it has an overlay: over an image of unknown size the list is the only way to answer, and it
-   * shows.
+   * The list of areas under the image hidden from the eye, and only from the eye, wherever the
+   * stage draws the areas: there a Hotspot's areas on its image are the one control the eye sees
+   * (QTI's hotspot is an area of the image, and its `hotspot-label` names it for assistive
+   * technology). No host's setting changes it. Its rows stay in the accessibility tree and the tab
+   * order, and the area of the row a keyboard focuses is drawn focused on the image
+   * (`data-focus-visible`), so the image is the sighted child's way in and the list everyone
+   * else's. A row's read-aloud control stays in the list, reached by Tab and named for its area,
+   * but no area is drawn for a control that picks nothing: while a keyboard focuses one the list
+   * shows, so the focused control is seen beside the area it reads (WCAG 2.4.7). Only where the
+   * stage draws its areas, which it does once it has an overlay: over an image of unknown size the
+   * list is the only way to answer, and it shows.
    */
-  [data-plate-content][data-hotspot-list="visually-hidden"]
+  [data-plate-content]
     [data-slot="plate-hotspot"]:has(
       > [data-slot="plate-graphic"] [data-slot="plate-graphic-overlay"]
     ):not(:has([data-slot="plate-read-aloud"] :focus-visible))
@@ -2659,6 +2698,21 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+
+  /*
+   * An area the host has eliminated, a test's cross-out, faded on the image as its row is in the
+   * list: its own shape, the light tone's copy of its outline, filled with the light tone at 40%,
+   * so the picture under it shows at the 60% the row's opacity leaves its words, and its hit shape
+   * shows the cursor of a control that takes no press, since the picks group refuses its tap. Its
+   * ring stays, so the area is still read where it is.
+   */
+  [data-slot="plate-graphic-mark"][data-eliminated] > [data-tone="light"] {
+    fill: color-mix(in oklab, var(--plate-tone-light) 40%, transparent);
+  }
+
+  [data-slot="plate-graphic-mark"][data-eliminated] > [data-slot="plate-graphic-area"] {
+    cursor: not-allowed;
   }
 
   /* == a review's marks == */
@@ -2948,6 +3002,26 @@
 
     [data-slot="plate-graphic-check-glyph"] {
       stroke: CanvasText;
+    }
+
+    /*
+     * A review's mark badge as the check badge is, whatever its mark: its glyph's shape tells the
+     * mark, as it does where colour is shown. Its rules weigh as the missed badge's, after them.
+     */
+    [data-slot="plate-graphic-mark-badge"][data-mark]
+      > [data-slot="plate-graphic-mark-badge-disc"] {
+      fill: Canvas;
+      stroke: CanvasText;
+    }
+
+    [data-slot="plate-graphic-mark-badge"][data-mark]
+      > [data-slot="plate-graphic-mark-badge-glyph"] {
+      stroke: CanvasText;
+    }
+
+    /* An eliminated area's veil, Canvas at the same 40%, over a picture forced colours keep. */
+    [data-slot="plate-graphic-mark"][data-eliminated] > [data-tone="light"] {
+      fill: color-mix(in srgb, Canvas 40%, transparent);
     }
 
     [data-slot="plate-graphic-mark"]:has(

@@ -1,16 +1,17 @@
 /**
  * An item as a host shows it: wrapped in plate's `<Responses>`, which holds the state the item's
- * islands answer from and hands each change to the host, and, in a scene, under an `<Activity>` the
- * host may hide. The one place specimen's harnesses and suites wrap an item so, written in JSX,
- * where a child is the element's own child and never a prop.
+ * islands answer from and hands each change to the host, under plate's `<Eliminated>` where the
+ * host has crossed options out, and, in a scene, under an `<Activity>` the host may hide. The one
+ * place specimen's harnesses and suites wrap an item so, written in JSX, where a child is the
+ * element's own child and never a prop.
  *
  * @module
  */
 import { Function } from "effect";
 import { Activity } from "react";
 import type { ComponentProps, ReactNode } from "react";
-import { Responses } from "@qti-pie/plate/ui/client";
-import type { Held } from "@qti-pie/plate/ui/client";
+import { Eliminated, Responses } from "@qti-pie/plate/ui/client";
+import type { EliminatedOption, Held } from "@qti-pie/plate/ui/client";
 
 /**
  * An item wrapped in plate's `<Responses>`, holding `value` and handing each change to `onChange`.
@@ -50,4 +51,16 @@ export const answeringServed = (item: ReactNode, value: Held) =>
  */
 export const hideable = (hidden: boolean, item: ReactNode) => (
   <Activity mode={hidden ? "hidden" : "visible"}>{item}</Activity>
+);
+
+/**
+ * An item under plate's `<Eliminated>`, as a host's test with a cross-out tool shows it: the
+ * options given struck, each its response's identifier and its own.
+ *
+ * @param item The item, with its islands.
+ * @param options The options the host has eliminated.
+ * @returns The item, those options struck.
+ */
+export const crossedOut = (item: ReactNode, options: readonly EliminatedOption[]) => (
+  <Eliminated value={options}>{item}</Eliminated>
 );

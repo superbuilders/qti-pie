@@ -193,9 +193,8 @@ const classOf = (paired: PairedInteraction): Option.Option<string> => paired.pay
  *   `data-keyword-emphasis` when the host enabled the candidate's keyword emphasis (A-23), under
  *   which the stylesheet emphasises the body's `qti-keyword-emphasis` text; with the scoped id
  *   `<instance>-item`, and the interaction states (`interactionStates` there): `data-mode` naming
- *   the mode, and `data-hotspot-list` and `data-hotspot-picks`, the configuration's `hotspotList`
- *   and `hotspotPicks`, by which the stylesheet shows a Hotspot's list of areas and its picked
- *   areas;
+ *   the mode, and `data-hotspot-picks`, the configuration's `hotspotPicks`, by which the stylesheet
+ *   shows a Hotspot's picked areas;
  * - `plate-companion-materials`, before the body, an `aside` listing the materials the item says the
  *   candidate may use, each with the data attributes a host reads to supply it
  *   (`#plate/ui/item/contents/companion-materials.tsx`);
@@ -537,7 +536,6 @@ export const Item = (
         keywordEmphasis: supports.display.keywordEmphasis,
         lang: redacted.lang,
       })}
-      data-hotspot-list={configuration.hotspotList}
       data-hotspot-picks={configuration.hotspotPicks}
       data-mode={mode}
       id={scopedId(instance, "item")}

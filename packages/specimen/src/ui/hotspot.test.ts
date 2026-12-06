@@ -264,7 +264,9 @@ const pickedAt = (picked: readonly number[]): readonly boolean[] =>
   areas.map((_, each) => picked.includes(each));
 
 /**
- * Press an area's row in the list beside the picture.
+ * Press an area's row in the list beside the picture. The page loads none of plate's stylesheets
+ * (`#specimen/ui/hydrated.ts`), whose base sheet hides the list from the eye, so the row is laid
+ * out where a click reaches it.
  *
  * @param hydrated The page.
  * @param at The area's place among the areas.
