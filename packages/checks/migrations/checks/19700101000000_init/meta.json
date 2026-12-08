@@ -438,7 +438,7 @@
 				]
 			},
 			{
-				"advice": "SEQ_SCAN(r3@r2) NO_GATHER(r3@r2) INDEX_ONLY_SCAN(r7@r6 checks.__refused_record_pk_hed257w7od) NO_GATHER(r7@r6) SEQ_SCAN(r5@r4) NO_GATHER(r5@r4) NO_GATHER(r1) SEQ_SCAN(r10@r9) NO_GATHER(r10@r9) INDEX_ONLY_SCAN(r14@r13 checks.__pull_test_pk_y46ake5hmw) NO_GATHER(r14@r13) SEQ_SCAN(r12@r11) NO_GATHER(r12@r11) NO_GATHER(r8) INDEX_SCAN(r21@r20 checks.__pull_pk_n7ucsbbm5f) NO_GATHER(r21@r20) INDEX_ONLY_SCAN(r19@r18 checks.__pull_done_pk_kqgpgnkvvk) NO_GATHER(r19@r18) INDEX_SCAN(r25@r24 checks.__pull_pk_n7ucsbbm5f) NO_GATHER(r25@r24) INDEX_ONLY_SCAN(r23@r22 checks.__pull_done_pk_kqgpgnkvvk) NO_GATHER(r23@r22) NO_GATHER(r17@r16) SEQ_SCAN(r15) NO_GATHER(r15) INDEX_SCAN(r30@r29 checks.__pull_pk_n7ucsbbm5f) NO_GATHER(r30@r29) SEQ_SCAN(r28@r27) NO_GATHER(r28@r27) INDEX_SCAN(r34@r33 checks.__pull_pk_n7ucsbbm5f) NO_GATHER(r34@r33) SEQ_SCAN(r32@r31) NO_GATHER(r32@r31) NO_GATHER(r26) JOIN_ORDER(fk pk) HASH_JOIN(pk) SEQ_SCAN(fk) SEQ_SCAN(pk) NO_GATHER(fk) NO_GATHER(pk)",
+				"advice": "SEQ_SCAN(r3@r2) NO_GATHER(r3@r2) INDEX_ONLY_SCAN(r7@r6 checks.__refused_record_pk_hed257w7od) NO_GATHER(r7@r6) SEQ_SCAN(r5@r4) NO_GATHER(r5@r4) NO_GATHER(r1) SEQ_SCAN(r10@r9) NO_GATHER(r10@r9) INDEX_ONLY_SCAN(r14@r13 checks.__pull_test_pk_y46ake5hmw) NO_GATHER(r14@r13) SEQ_SCAN(r12@r11) NO_GATHER(r12@r11) NO_GATHER(r8) INDEX_SCAN(r19@r18 checks.__pull_pk_n7ucsbbm5f) NO_GATHER(r19@r18) SEQ_SCAN(r17@r16) NO_GATHER(r17@r16) INDEX_SCAN(r23@r22 checks.__pull_pk_n7ucsbbm5f) NO_GATHER(r23@r22) SEQ_SCAN(r21@r20) NO_GATHER(r21@r20) NO_GATHER(r15) INDEX_ONLY_SCAN(r26@r25 checks.__canonical_f_8_dcf_64_f_560_c_90_ea_key_source_ovzbyrvd3r) NO_GATHER(r26@r25) SEQ_SCAN(r24) NO_GATHER(r24) JOIN_ORDER(fk pk) HASH_JOIN(pk) SEQ_SCAN(fk) SEQ_SCAN(pk) NO_GATHER(fk) NO_GATHER(pk)",
 				"locks": 113,
 				"name": "02-structure.sql",
 				"steps": [
@@ -499,18 +499,6 @@
 						"kind": "digest"
 					},
 					{
-						"digest": "8ba31fed76faef220e07b20ca31ca8b0760828955b8e0136eb5ef67ab4ee178e",
-						"kind": "digest"
-					},
-					{
-						"digest": "d41bc2f7628afa86131efa85f9754363f5fa083e4cb968a05a9fadbffbbbda9f",
-						"kind": "digest"
-					},
-					{
-						"digest": "5d8b53b35d24fd017937f6b7277ba1949f0b847684555c49fb67c8b010b6f7b5",
-						"kind": "digest"
-					},
-					{
 						"digest": "13ffa8e3bbb3057c897a8a39383a3c9962cd224ef666652c2dad938d1648bb29",
 						"kind": "digest"
 					},
@@ -523,6 +511,18 @@
 						"kind": "digest"
 					},
 					{
+						"digest": "9185f04a808c064eab15c05684743b6ab0727cd91f9caba6c8694c1d98ebdcfe",
+						"kind": "digest"
+					},
+					{
+						"digest": "d41bc2f7628afa86131efa85f9754363f5fa083e4cb968a05a9fadbffbbbda9f",
+						"kind": "digest"
+					},
+					{
+						"digest": "5d8b53b35d24fd017937f6b7277ba1949f0b847684555c49fb67c8b010b6f7b5",
+						"kind": "digest"
+					},
+					{
 						"digest": "9d90435152e7cfc3c776cc2dcf87c719ee0655974cac892690209c5ac6501e3a",
 						"kind": "digest"
 					},
@@ -531,11 +531,11 @@
 						"kind": "digest"
 					},
 					{
-						"digest": "931b55b70c5ebe1e8fc67b069194bb98e737a40f53a5813996d1d9fa236a9aa7",
+						"digest": "92eacb73a9af82c5c0b949f72e8fec054005fb883ffcb6e254adce37f509c7ee",
 						"kind": "digest"
 					},
 					{
-						"digest": "e7f285cdc0291a57eb69c8083e10ca4d7fd4ecc1c2a9921e97dfd6216d017c37",
+						"digest": "f5dee21a762047628557b5550c0e0106f1f5ff4d020a44f341ea73de3eaa542f",
 						"kind": "digest"
 					},
 					{
@@ -651,19 +651,19 @@
 						"kind": "digest"
 					},
 					{
-						"digest": "2ff6f4d00d38da44bd421eeff1cb3ac6ac106ec5cbd3e52f1da4ba4de61518bb",
-						"kind": "digest"
-					},
-					{
-						"digest": "dbc3b5a48d52669ca710fbadbaa8bae3612340463e3079138dc96c5036732eda",
-						"kind": "digest"
-					},
-					{
 						"digest": "d0d94a66544116f77c61a340e95372b659628ca1ce168f6706bac06db0cd0d33",
 						"kind": "digest"
 					},
 					{
 						"digest": "f2644941b7eb6e6a1fa339611ab6981aad2f88af8f773773283d79a3a404e04f",
+						"kind": "digest"
+					},
+					{
+						"digest": "2ff6f4d00d38da44bd421eeff1cb3ac6ac106ec5cbd3e52f1da4ba4de61518bb",
+						"kind": "digest"
+					},
+					{
+						"digest": "dbc3b5a48d52669ca710fbadbaa8bae3612340463e3079138dc96c5036732eda",
 						"kind": "digest"
 					}
 				]
@@ -713,7 +713,7 @@
 				"name": "04-validate.sql",
 				"steps": [
 					{
-						"digest": "24d912bacaff24b306e41000fc02b44dc331414a0d4f62948ca803c5e5776698",
+						"digest": "a7470efaa10b329746c073b38f36870527166e8ac977b7c5ae2b1f5f87ded16c",
 						"kind": "digest"
 					},
 					{
@@ -1720,7 +1720,7 @@
 		"schema": "checks",
 		"schemaName": "Checks",
 		"source": "cf2ea1f6c3e6f18403e389a5f603f70e34485d094efe1ba84533840c921f38c1",
-		"target": "5d2342f9a47f32165e4bd2da4f51a183985551142095538ccf9b1d04b52d9131"
+		"target": "0c09a4a82985f36277b9b0f3c2586a9ec46018bb1d718c70a0a839b3ecebe377"
 	},
-	"seal": "af7bf9fe69dccfd9a3a49bd17936266870048ce4e3ad512a4ec14930d59a0b36"
+	"seal": "aafe0ebc4ec8fe92365899241229742885b79498b7b1b1d30c2719121a094a43"
 }

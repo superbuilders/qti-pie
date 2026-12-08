@@ -56,8 +56,13 @@ describe("the committed migration", () => {
     ]);
     assertThat(
       served,
-      multisetOf(["author_app.json", "author_app.ts"]),
-      "the author login's served file and its module, the login of its name an application imports whole",
+      multisetOf([
+        "author_app.json",
+        "author_app.json.d.mts",
+        "author_app.json.mjs",
+        "author_app.ts",
+      ]),
+      "the author login's served file and its module's three files (the module, its file's loader and the loader's declaration), the login of its name an application imports whole",
     );
     assertThat(openapi, multisetOf(["author_app.json"]), "the author login's one OpenAPI document");
     assert.deepStrictEqual(

@@ -1,10 +1,13 @@
 /**
- * Witnesses that the committed served files are laid out as grizzle lays them out, one served file,
- * and one served module per configured login (`migrations/<schema>/served/<login>.json` and
- * `<login>.ts`, a TypeScript module typed by itself since grizzle d5b986329),
- * and none for another, and that the author login's `DbLayer` (`#pantry/db/layer.ts`) imports one
- * of them: so a login added, renamed or removed in source without `grizzle generate` fails here, in
- * the free suite, with no database and no cluster.
+ * Witnesses that the committed served files are laid out as grizzle lays them out, one served file
+ * and its served module's three files per configured login
+ * (`migrations/<schema>/served/<login>.json`; `<login>.ts`, a TypeScript module typed by itself
+ * since grizzle d5b986329; and, since grizzle d410b242, `<login>.json.mjs`, the loader the module
+ * imports its served file through, and `<login>.json.d.mts`, the loader's declaration TypeScript
+ * reads in its place, so no program parses the JSON), and none for another, and that the author
+ * login's `DbLayer` (`#pantry/db/layer.ts`) imports one of them: so a login added, renamed or
+ * removed in source without `grizzle generate` fails here, in the free suite, with no database and
+ * no cluster.
  *
  * That each committed file and module is the one `grizzle generate` writes from the schema and the
  * workloads in source is `grizzle check`'s to hold (it refuses an edited, missing or extra served
@@ -28,7 +31,8 @@ import { AuthorApp } from "#pantry/qti/logins.ts";
 
 /**
  * The package's `migrations` folder, which `grizzle.config.ts` names and grizzle lays out as
- * `<schema>/snapshot.json` beside `<schema>/served/<login>.json` and `<login>.ts`.
+ * `<schema>/snapshot.json` beside `<schema>/served/<login>.json`, `<login>.ts`, `<login>.json.mjs`
+ * and `<login>.json.d.mts`.
  */
 const migrationsDirectory = path.resolve(import.meta.dirname, "..", "..", "migrations");
 
@@ -48,7 +52,7 @@ const layerServed = "#migrations/qti/served/author_app.ts";
 
 layer(NodeServices.layer)("the committed served files", (live) => {
   live.effect(
-    "holds a served file and a served module for each configured login, and none for another, as grizzle lays them out (<schema>/served/<login>.json and .ts): every folder named served under migrations/",
+    "holds a served file and its served module's three files for each configured login, and none for another, as grizzle lays them out (<schema>/served/<login>.json, .ts, .json.mjs and .json.d.mts): every folder named served under migrations/",
     () =>
       Effect.gen(function* servedFiles() {
         const fs = yield* FileSystem.FileSystem;
@@ -62,10 +66,12 @@ layer(NodeServices.layer)("the committed served files", (live) => {
           multisetOf(
             configured.flatMap(({ login, schema }) => [
               path.join(schema, "served", `${login.name}.json`),
+              path.join(schema, "served", `${login.name}.json.d.mts`),
+              path.join(schema, "served", `${login.name}.json.mjs`),
               path.join(schema, "served", `${login.name}.ts`),
             ]),
           ),
-          `the served files under ${migrationsDirectory} are not one file and one module per login of grizzle.config.ts: list a new login in \`configured\` here, or run \`pnpm exec grizzle generate\` in packages/pantry, which removes the files of a login the config no longer lists`,
+          `the served files under ${migrationsDirectory} are not one served file and its module's three files per login of grizzle.config.ts: list a new login in \`configured\` here, or run \`pnpm exec grizzle generate\` in packages/pantry, which removes the files of a login the config no longer lists`,
         );
         assert.include(
           readFileSync(path.join(import.meta.dirname, "..", "db", "layer.ts"), "utf-8"),
