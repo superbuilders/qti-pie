@@ -212,7 +212,7 @@ const startTagAt = (text: string, at: number): Option.Option<Omit<StartTag, "end
       };
     },
   );
-  const empty = groups["slash"] === "/";
+  const empty = groups.slash === "/";
 
   return Option.some({
     attributes,

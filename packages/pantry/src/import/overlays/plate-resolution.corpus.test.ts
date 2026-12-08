@@ -248,13 +248,11 @@ const corpus: Effect.Effect<Corpus> = Effect.runSync(
           const read = file.path.endsWith(".xml")
             ? yield* Effect.option(readXml(file.bytes))
             : Option.none();
-          if (
-            !(
-              Option.isSome(read) &&
-              read.value.root.namespace === qtiNamespace &&
-              read.value.root.local === "qti-assessment-item"
-            )
-          ) {
+          if (!(
+            Option.isSome(read) &&
+            read.value.root.namespace === qtiNamespace &&
+            read.value.root.local === "qti-assessment-item"
+          )) {
             continue;
           }
 

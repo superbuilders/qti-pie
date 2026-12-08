@@ -1220,8 +1220,8 @@ const relabelledText = (text: string): string => {
     "^(?<head><\\?xml\\s[^?]*?encoding\\s*=\\s*)(?<quote>[\"'])[^\"']*\\k<quote>",
     "u",
   ).exec(text)?.groups;
-  const head = groups?.["head"];
-  const quote = groups?.["quote"];
+  const head = groups?.head;
+  const quote = groups?.quote;
 
   return head === undefined || quote === undefined
     ? text

@@ -249,13 +249,11 @@ const cheapestPath = (
 
     for (const next of automaton.follow.get(state) ?? []) {
       const through = least + (costs.get(next) ?? Number.POSITIVE_INFINITY);
-      if (
-        !(
-          !settled.has(next) &&
-          Number.isFinite(through) &&
-          through < (best.get(next) ?? Number.POSITIVE_INFINITY)
-        )
-      ) {
+      if (!(
+        !settled.has(next) &&
+        Number.isFinite(through) &&
+        through < (best.get(next) ?? Number.POSITIVE_INFINITY)
+      )) {
         continue;
       }
 

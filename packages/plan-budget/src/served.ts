@@ -402,15 +402,13 @@ export const judgeBlocksOf = (judge: string, body: string): readonly JudgeBlock[
     const from = tokens[at + 1];
     const keyword = tokens[at + 2];
 
-    if (
-      !(
-        head?.kind === "word" &&
-        head.upper === "PERFORM" &&
-        from?.kind === "number" &&
-        keyword?.kind === "word" &&
-        keyword.upper === "FROM"
-      )
-    ) {
+    if (!(
+      head?.kind === "word" &&
+      head.upper === "PERFORM" &&
+      from?.kind === "number" &&
+      keyword?.kind === "word" &&
+      keyword.upper === "FROM"
+    )) {
       continue;
     }
 

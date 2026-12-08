@@ -2273,10 +2273,7 @@ const decimalBelow = (a: string, b: string): boolean => {
     return false;
   }
 
-  const places = Math.max(
-    first.groups["fraction"]?.length ?? 0,
-    second.groups["fraction"]?.length ?? 0,
-  );
+  const places = Math.max(first.groups.fraction?.length ?? 0, second.groups.fraction?.length ?? 0);
   const scaled = ({ fraction = "", sign = "", whole = "" }: Record<string, string | undefined>) =>
     (sign === "-" ? -1n : 1n) * BigInt(`0${whole}${fraction.padEnd(places, "0")}`);
 
@@ -3053,7 +3050,7 @@ const braced = arkregex("^\\{(?<identifier>[^{}]+)\\}$", "u");
  */
 const referenced: Readonly<Record<Spelling, (form: string) => Option.Option<string>>> = {
   bare: (form) => Option.liftPredicate(collapsed(form), (value) => nameForm.test(value)),
-  braced: (form) => Option.fromNullishOr(braced.exec(form)?.groups["identifier"]),
+  braced: (form) => Option.fromNullishOr(braced.exec(form)?.groups.identifier),
 };
 
 /**
@@ -4072,7 +4069,7 @@ const toleranceSignOf = (value: string): "not positive" | "positive" | "string" 
     return "not positive";
   }
 
-  const mantissa = xsDoubleForm.exec(value)?.groups["mantissa"];
+  const mantissa = xsDoubleForm.exec(value)?.groups.mantissa;
   if (mantissa === undefined) {
     return "string";
   }

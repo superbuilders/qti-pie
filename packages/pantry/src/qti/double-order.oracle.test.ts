@@ -838,7 +838,7 @@ const edgesOf = (form: string): readonly Situation[] => {
     ["past 15 digits", digits.length > 15],
     [
       "exponent past 293",
-      Option.exists(Option.fromUndefinedOr(groups["power"]), (power) => {
+      Option.exists(Option.fromUndefinedOr(groups.power), (power) => {
         const magnitude = BigInt(power);
 
         return magnitude > 293n || magnitude < -293n;

@@ -607,7 +607,7 @@ const readDuration = (payload: unknown, path: string): Read<Option.Option<Single
 
   const calendared = calendar.exec(payload)?.groups;
 
-  return calendared?.["years"] === undefined && calendared?.["months"] === undefined
+  return calendared?.years === undefined && calendared?.months === undefined
     ? refuse("malformed", path)
     : refuse("duration-calendar", path);
 };

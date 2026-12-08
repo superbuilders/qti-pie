@@ -176,7 +176,7 @@ interface Relative {
 const relativeOf = (value: string): Relative => {
   const parts = regex("^(?<authority>//[^/?#]*)?(?<path>[^?#]*)", "su").exec(value)?.groups;
 
-  return { authority: parts?.["authority"] !== undefined, path: parts?.["path"] ?? "" };
+  return { authority: parts?.authority !== undefined, path: parts?.path ?? "" };
 };
 
 /**

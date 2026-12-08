@@ -320,10 +320,10 @@ const clockClasses = (core: string): readonly string[] => {
     ...(time === undefined
       ? []
       : [
-          ...firstOf([["hour-24", time["hour"] === "24"]]),
-          ...firstOf([["minute-60+", Number(time["minute"]) > 59]]),
-          ...firstOf([["second-60+", Number(time["second"]) > 59]]),
-          ...firstOf([["second-fraction", time["fraction"] !== undefined]]),
+          ...firstOf([["hour-24", time.hour === "24"]]),
+          ...firstOf([["minute-60+", Number(time.minute) > 59]]),
+          ...firstOf([["second-60+", Number(time.second) > 59]]),
+          ...firstOf([["second-fraction", time.fraction !== undefined]]),
         ]),
     ...(zone === null
       ? []

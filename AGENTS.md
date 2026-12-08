@@ -42,8 +42,8 @@ the specifications.
 
 ## Toolchain
 
-- Effect is pinned to `4.1.4`, one copy in the workspace. plate's UI SDK (`@ui-sdk/core`, `@ui-sdk/react`) is pinned
-  exactly to `0.1.0-beta.17`. Versions live in edullm's catalog.
+- Effect is pinned to `4.1.4`, one copy in the workspace. plate's UI SDK (`@ui-sdk/core`, `@ui-sdk/react`) is at
+  `0.1.0-beta.24`, the lockfile's resolution of the catalog's `>=0.1.0-beta.24`. Versions live in edullm's catalog.
 - grizzle is this repository's submodule `vendor/grizzle`, which edullm reaches through recursion (its
   `submodule.recurse`), at its pinned commit. Move it one exact commit at a time, never
   floating, and run the whole gate on the bump before pushing it.

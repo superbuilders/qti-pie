@@ -210,7 +210,7 @@ const numericNamed = (text: string): Numeric | undefined => {
   }
 
   const parts = decimalParts.exec(text)?.groups;
-  const [sign, whole, fraction] = [parts?.["sign"], parts?.["whole"], parts?.["fraction"] ?? ""];
+  const [sign, whole, fraction] = [parts?.sign, parts?.whole, parts?.fraction ?? ""];
   if (sign === undefined || whole === undefined || (whole === "" && fraction === "")) {
     return undefined;
   }

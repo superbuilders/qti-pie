@@ -329,10 +329,10 @@ const integerField = (name: string, value: bigint): RecordField => ({
 const numberFields = (text: string): readonly RecordField[] => {
   const lexical = trimmed(text);
   const parts = recordNumber.exec(lexical)?.groups;
-  const sign = parts?.["sign"] ?? "";
-  const whole = parts?.["whole"] ?? "";
-  const fraction = parts?.["fraction"] ?? "";
-  const written = Option.fromUndefinedOr(parts?.["exponent"]);
+  const sign = parts?.sign ?? "";
+  const whole = parts?.whole ?? "";
+  const fraction = parts?.fraction ?? "";
+  const written = Option.fromUndefinedOr(parts?.exponent);
   if (whole === "" && fraction === "") {
     return [];
   }

@@ -131,10 +131,7 @@ const formerOracleBelow = (a: string, b: string): boolean => {
     return false;
   }
 
-  const places = Math.max(
-    first.groups["fraction"]?.length ?? 0,
-    second.groups["fraction"]?.length ?? 0,
-  );
+  const places = Math.max(first.groups.fraction?.length ?? 0, second.groups.fraction?.length ?? 0);
   const scaled = ({ fraction = "", sign = "", whole = "" }: Record<string, string | undefined>) =>
     (sign === "-" ? -1n : 1n) * BigInt(`0${whole}${fraction.padEnd(places, "0")}`);
 

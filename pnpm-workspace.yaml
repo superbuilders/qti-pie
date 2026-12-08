@@ -17,41 +17,42 @@ minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   - effect
   - "@effect/*"
-  - "@ui-sdk/core@0.1.0-beta.17"
-  - "@ui-sdk/react@0.1.0-beta.17"
+  - "@ui-sdk/core@0.1.0-beta.24"
+  - "@ui-sdk/react@0.1.0-beta.24"
 overrides:
   "@types/node": "catalog:"
+  typescript: "catalog:"
 # Every version a manifest of this workspace names by `catalog:` (qti-pie's packages, grizzle's and the toolchain's), at
 # the consumer's version. A second copy of the consumers' catalog entries, kept equal by hand: README.md, "Installing
 # qti-pie by itself", says how and why.
 catalog:
-  "@effect/language-service": 0.87.5
+  "@effect/language-service": ">=0.87.5"
   "@effect/platform-node": 4.1.4
-  "@effect/tsgo": 0.73.2
+  "@effect/tsgo": ">=0.74.2"
   "@effect/vitest": 4.1.4
-  "@mdn/browser-compat-data": 8.1.11
-  "@types/node": 26.6.6
-  "@types/pg": 8.23.1
-  "@types/react": 19.3.0
-  "@types/react-dom": 19.3.0
-  "@ui-sdk/core": 0.1.0-beta.17
-  "@ui-sdk/react": 0.1.0-beta.17
+  "@mdn/browser-compat-data": ">=8.1.12"
+  "@types/node": ">=26.6.11"
+  "@types/pg": ">=8.23.1"
+  "@types/react": ">=19.3.3"
+  "@types/react-dom": ">=19.3.0"
+  "@ui-sdk/core": ">=0.1.0-beta.24"
+  "@ui-sdk/react": ">=0.1.0-beta.24"
   arkregex: 0.0.15
   effect: 4.1.4
-  eslint-plugin-better-tailwindcss: 4.11.0
-  linkedom: 0.18.15
-  mathjax-full: 3.2.2
-  mathlive: 0.105.3
-  oxc-parser: 0.159.0
-  oxfmt: 0.79.0
-  oxlint: 1.94.0
-  pg: 8.23.1
-  playwright-core: 1.65.1
-  quill: 2.0.3
-  quill-delta: 5.1.0
-  react: 19.3.1
-  react-dom: 19.3.1
-  saxes: 6.0.0
-  tsrs: 7.1.0-beta.tsrs3
-  typescript: 7.1.0-beta
-  vitest: 5.1.1
+  eslint-plugin-better-tailwindcss: ">=4.11.0"
+  linkedom: ">=0.18.15"
+  mathjax-full: ">=3.2.2"
+  mathlive: ">=0.111.4"
+  oxc-parser: ">=0.162.0"
+  oxfmt: ">=0.82.0"
+  oxlint: 1.96.0
+  pg: ">=8.23.1"
+  playwright-core: ">=1.65.2"
+  quill: ">=2.0.3"
+  quill-delta: ">=5.1.0"
+  react: ">=19.3.1"
+  react-dom: ">=19.3.1"
+  saxes: ">=6.0.0"
+  tsrs: ">=7.1.0-rc.1"
+  typescript: ">=7.1.1-rc"
+  vitest: ">=5.1.2"

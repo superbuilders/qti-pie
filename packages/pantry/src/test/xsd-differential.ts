@@ -917,7 +917,7 @@ export const isOutsideSet = (
     .map((segment) => segment.replace(regex("\\[\\d+\\]$", "u"), ""));
   const kind = kinds.at(-1) ?? "";
   const { rest } = groups;
-  const attribute = groups["law"] === "value domain" ? rest.slice(0, rest.indexOf(": ")) : "";
+  const attribute = groups.law === "value domain" ? rest.slice(0, rest.indexOf(": ")) : "";
   if (attribute.startsWith("xsi:")) {
     return false;
   }

@@ -6993,7 +6993,7 @@ const isSuffixAfterNumber = ({ after, before }: Around): boolean => {
   const written = `1${after.text.replace(PLURAL_ENDING, "")}`;
   const from = PIECE.lastIndex;
   PIECE.lastIndex = 0;
-  const ordinal = PIECE.exec(written)?.groups["ordinal"];
+  const ordinal = PIECE.exec(written)?.groups.ordinal;
   PIECE.lastIndex = from;
 
   return ordinal === written;
