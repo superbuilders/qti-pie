@@ -13,7 +13,7 @@ import { overlayPartsOf } from "#pantry/import/overlays/index.ts";
 import { readProgram } from "#pantry/import/program.ts";
 import { documentLayerNames, overlayRelations, writtenRelations } from "#pantry/import/roster.ts";
 import { documentRowsOf, packageFactsOf } from "#pantry/import/write.ts";
-import { Author } from "#pantry/qti/roles.ts";
+import { Uploader } from "#pantry/qti/roles.ts";
 import { Qti } from "#pantry/qti/schema.ts";
 import { everyRelationPackage, scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
@@ -97,7 +97,7 @@ layer(NodeServices.layer)("the roster", (it) => {
       Effect.gen(function* inserts() {
         const { program } = yield* everyRelation;
         const { desc } = Schema.decodeUnknownSync(InsertedRelations)(
-          g.ChangeSet.empty(Author).insertAll(packageFactsOf(program.inputs)),
+          g.ChangeSet.empty(Uploader).insertAll(packageFactsOf(program.inputs)),
         );
         const inserted = desc.strata.flatMap(({ members }) =>
           members.map(({ relation }) => relation),

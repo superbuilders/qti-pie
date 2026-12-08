@@ -8,14 +8,27 @@
  * `oracleVerdict`, a second implementation): a package the oracle accepts commits, and one it
  * refuses is refused under one of the rules its breaches keep. A disagreement is a finding of the
  * schema or the oracle, never of the package.
+ *
+ * Every import here runs through the uploader login (`#pantry/test/import-dir.ts`), and every read
+ * back through the author login. Who may write is judged against PostgreSQL itself, not grizzle's
+ * compile: its privilege check (`has_table_privilege`) over every table and view of the file's
+ * database, and its answer to a session of each login that sets its own role or the other's and
+ * inserts into the package relation's table, answered by the SQLSTATEs grizzle's direct SQL access
+ * documents (42501 for a table outside the role and for `SET ROLE` to another login's role, 23502
+ * for a column an INSERT leaves out).
+ *
+ * @see https://github.com/bjornpagen/grizzle/blob/ba267d2a60aa526167e00b2395cbe17d9dc12b68/docs/access.md#direct-sql-access
  */
 import { randomUUID } from "node:crypto";
+import * as g from "@bjornpagen/grizzle";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
-import { Effect, Layer, Ref, Result } from "effect";
+import { Array as Arr, Effect, Layer, Redacted, Ref, Result } from "effect";
+import { Client, DatabaseError, escapeIdentifier } from "pg";
 import { describe, inject } from "vitest";
-import { AuthorAppLayer } from "#pantry/db/layer.ts";
+import { installationConnection, migrationConnection } from "#pantry/db/connection.ts";
+import { AuthorAppLayer, UploaderAppLayer } from "#pantry/db/layer.ts";
 import { WrapApply } from "#pantry/import/package.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
 import { importDir } from "#pantry/test/import-dir.ts";
@@ -27,7 +40,10 @@ import type { FixtureName } from "#pantry/test/fixtures.ts";
 import { importAgreesWithOracle } from "#pantry/test/oracle-verdict.ts";
 import { hasLease } from "#pantry/test/settings.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
-import { AuthorLogin } from "#pantry/db/served.ts";
+import { AuthorLogin, UploaderLogin } from "#pantry/db/served.ts";
+import { QtiBase } from "#pantry/qti/base.ts";
+import { Author, Uploader } from "#pantry/qti/roles.ts";
+import { migrationClientOf } from "#pantry/test/file-database.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
 
 const fixtures = inject("fixtures");
@@ -85,9 +101,122 @@ const brokenBeyondOracle: readonly (readonly [FixtureName, readonly string[]])[]
  */
 const clean: readonly FixtureName[] = ["utf16", "padded-identifier-value"];
 
+/**
+ * The PostgreSQL roles of the file's database's installation, as grizzle names them
+ * (`roleNameOf`) under the installation's role prefix: the uploader's and the author's, which a
+ * session sets, and the logins', which sign in, each a NOINHERIT member of its one role.
+ */
+const installedRoles = Effect.gen(function* installedRolesOf() {
+  const connection = yield* installationConnection;
+
+  return {
+    author: gRuntime.roleNameOf(Author, connection),
+    authorApp: gRuntime.roleNameOf(yield* AuthorLogin, connection),
+    uploader: gRuntime.roleNameOf(Uploader, connection),
+    uploaderApp: gRuntime.roleNameOf(yield* UploaderLogin, connection),
+  };
+});
+
+/**
+ * What PostgreSQL's privilege check (`has_table_privilege`, which counts what a role inherits)
+ * lets each of `roles` do to the tables and views of the file's database, every schema the
+ * installation made and none of PostgreSQL's own: how many it may insert into, and how many it may
+ * update, delete from or truncate. Read as the lane's owner.
+ *
+ * @param roles - The PostgreSQL roles.
+ * @returns The counts, by role.
+ */
+const writableBy = (roles: readonly string[]) =>
+  Effect.gen(function* writableByRole() {
+    const { database } = yield* installationConnection;
+
+    return yield* Effect.acquireUseRelease(
+      migrationClientOf(database).pipe(
+        Effect.tap((client) => Effect.promise(() => client.connect())),
+      ),
+      (client) =>
+        Effect.map(
+          Effect.promise(() =>
+            client.query<{ changes: number; inserts: number; name: string }>(
+              "SELECT r.name, count(*) FILTER (WHERE has_table_privilege(r.name, c.oid, 'INSERT'))::integer AS inserts, count(*) FILTER (WHERE has_table_privilege(r.name, c.oid, 'UPDATE, DELETE, TRUNCATE'))::integer AS changes FROM unnest($1::text[]) AS r (name) CROSS JOIN pg_class AS c JOIN pg_namespace AS n ON n.oid = c.relnamespace WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f') AND n.nspname <> 'information_schema' AND NOT starts_with(n.nspname, 'pg_') GROUP BY r.name",
+              [[...roles]],
+            ),
+          ),
+          ({ rows }) =>
+            Object.fromEntries(
+              rows.map(({ changes, inserts, name }) => [name, { changes, inserts }]),
+            ),
+        ),
+      (client) => Effect.promise(() => client.end()),
+    );
+  });
+
+/**
+ * The SQLSTATE PostgreSQL refuses the first statement of `statements` it refuses with, each run in
+ * order in one transaction on a session of the file's database signed in as `login`, by the
+ * password `scripts/db.sh migrate` gave it ({@link installationConnection}'s); none where every one
+ * runs. The session ends with its transaction open, which PostgreSQL rolls back, so nothing stays.
+ *
+ * @param login - The login's PostgreSQL role.
+ * @param statements - The statements.
+ * @returns The SQLSTATE, or `undefined`.
+ */
+const refusalAs = (login: string, statements: readonly string[]) =>
+  Effect.gen(function* refusedAs() {
+    const connection = yield* installationConnection;
+    const { transport } = yield* migrationConnection;
+    const secret = yield* connection.password(login);
+    const client = new Client({
+      database: connection.database,
+      host: transport.host,
+      password: Redacted.value(secret),
+      port: transport.port,
+      ssl: { ca: Arr.ensure(transport.ca), servername: transport.servername },
+      user: login,
+    });
+
+    return yield* Effect.acquireUseRelease(
+      Effect.as(
+        Effect.promise(() => client.connect()),
+        client,
+      ),
+      (session) =>
+        Effect.map(
+          Effect.result(
+            Effect.forEach(
+              ["BEGIN", ...statements],
+              (statement) => Effect.tryPromise(() => session.query(statement)),
+              { discard: true },
+            ),
+          ),
+          (ran) =>
+            Result.isFailure(ran) && ran.failure.cause instanceof DatabaseError
+              ? ran.failure.cause.code
+              : undefined,
+        ),
+      (session) => Effect.promise(() => session.end()),
+    );
+  });
+
+/**
+ * The statement that sets a session's role to `role`.
+ *
+ * @param role - The PostgreSQL role.
+ * @returns The statement.
+ */
+const setRole = (role: string) => `SET ROLE ${escapeIdentifier(role)}`;
+
+/**
+ * An insert of no values into the package relation's table, `"qti"."package"`, whose one column,
+ * its key, is NOT NULL: PostgreSQL refuses it with 42501 (`insufficient_privilege`) for a role with
+ * no INSERT on the table, before it builds a row, and with 23502 (`not_null_violation`) for one
+ * with INSERT, so it never writes a row.
+ */
+const insertNoPackage = `INSERT INTO ${escapeIdentifier(g.schemaNameOf(QtiBase))}.${escapeIdentifier("package")} DEFAULT VALUES`;
+
 describe.skipIf(!hasLease)("import/package.test.ts, on the lease", () => {
   layer(
-    Layer.mergeAll(AuthorAppLayer, NodeServices.layer, memoryMediaStore).pipe(
+    Layer.mergeAll(UploaderAppLayer, AuthorAppLayer, NodeServices.layer, memoryMediaStore).pipe(
       Layer.provideMerge(fileDatabaseOf("package")),
     ),
     {
@@ -274,6 +403,55 @@ describe.skipIf(!hasLease)("import/package.test.ts, on the lease", () => {
         );
         assert.strictEqual(again.outcome, "unchanged", "the stored package stays");
       }),
+    );
+
+    it.effect(
+      "PostgreSQL lets the uploader's role insert into each table of a relation it inserts and change no table, and the author's role and both logins write nothing",
+      () =>
+        Effect.gen(function* privileges() {
+          const roles = yield* installedRoles;
+
+          assert.deepStrictEqual(
+            yield* writableBy(Object.values(roles)),
+            {
+              [roles.author]: { changes: 0, inserts: 0 },
+              [roles.authorApp]: { changes: 0, inserts: 0 },
+              [roles.uploader]: { changes: 0, inserts: Uploader.insert.length },
+              [roles.uploaderApp]: { changes: 0, inserts: 0 },
+            },
+            "the uploader's role holds INSERT on one table per relation of its insert list and no UPDATE, DELETE or TRUNCATE anywhere; the author's role holds no write, and a login holds none of its own, being a NOINHERIT member of its role",
+          );
+        }),
+    );
+
+    it.effect(
+      "PostgreSQL refuses the author login an insert and the uploader's role, and lets the uploader login's insert past its privilege, and not into the author's role",
+      () =>
+        Effect.gen(function* sessions() {
+          const roles = yield* installedRoles;
+
+          assert.deepStrictEqual(
+            {
+              authorAsAuthorInserts: yield* refusalAs(roles.authorApp, [
+                setRole(roles.author),
+                insertNoPackage,
+              ]),
+              authorAsUploader: yield* refusalAs(roles.authorApp, [setRole(roles.uploader)]),
+              uploaderAsAuthor: yield* refusalAs(roles.uploaderApp, [setRole(roles.author)]),
+              uploaderAsUploaderInserts: yield* refusalAs(roles.uploaderApp, [
+                setRole(roles.uploader),
+                insertNoPackage,
+              ]),
+            },
+            {
+              authorAsAuthorInserts: "42501",
+              authorAsUploader: "42501",
+              uploaderAsAuthor: "42501",
+              uploaderAsUploaderInserts: "23502",
+            },
+            "each login sets its own role alone (42501, permission denied to set role), the author's role may not insert (42501), and the uploader's may, so its insert of no values meets the table's NOT NULL key (23502)",
+          );
+        }),
     );
   });
 });

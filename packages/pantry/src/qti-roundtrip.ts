@@ -13,7 +13,7 @@ import {
   requirePackage,
   requireReplaceable,
 } from "#pantry/cli/args.ts";
-import { requireName, withAuthorApp } from "#pantry/cli/engine.ts";
+import { requireName, withUploaderAndAuthorApps } from "#pantry/cli/engine.ts";
 import { RoundtripDiffers } from "#pantry/cli/errors.ts";
 import { emitSuccess, outputMode } from "#pantry/cli/output.ts";
 import type { OutputMode } from "#pantry/cli/output.ts";
@@ -24,7 +24,7 @@ import {
   RoundtripSummary,
 } from "#pantry/cli/roundtrip.ts";
 import { asProgram, runMain } from "#pantry/cli/run.ts";
-import { authorDb } from "#pantry/db/layer.ts";
+import { uploaderDb } from "#pantry/db/layer.ts";
 import { byPath, compareSource, renderReport } from "#pantry/export/compare.ts";
 import type { Report } from "#pantry/export/compare.ts";
 import { exportPackage } from "#pantry/export/package.ts";
@@ -72,8 +72,8 @@ const reportRoundtrip = Effect.fnUntraced(function* reportRoundtrip(
 /**
  * Import the package in `dir` under `name`, export it to `work/export/<name>` and compare the two,
  * or under `--dry-run` read and check it and say where the export would go
- * ({@link roundtripDefinition} says what each does). The import, the export and the comparison
- * share one pool (`withAuthorApp`).
+ * ({@link roundtripDefinition} says what each does). The import runs through the
+ * uploader login's pool and the export through the author login's (`withUploaderAndAuthorApps`).
  */
 const handleRoundtrip = Effect.fn("cli.roundtrip")(function* roundtripHandler({
   dir,
@@ -120,9 +120,9 @@ const handleRoundtrip = Effect.fn("cli.roundtrip")(function* roundtripHandler({
     return;
   }
 
-  const { report, stored } = yield* withAuthorApp(
+  const { report, stored } = yield* withUploaderAndAuthorApps(
     Effect.gen(function* roundtripOnPool() {
-      const db = yield* authorDb;
+      const db = yield* uploaderDb;
       const pkg = yield* readPackage(dir, named);
       const imported = yield* importPackage(db.workload, pkg);
       const source = new Map(

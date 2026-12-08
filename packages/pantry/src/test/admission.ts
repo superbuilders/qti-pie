@@ -279,7 +279,7 @@ export const AdmissionVerdict = Schema.Union([
  * Import one admission package into the database under a name, once, and give the verdict that
  * import met: `Unjudged` where it failed otherwise than by the database's refusal.
  *
- * @param workload The author role's workload (`authorDb`'s).
+ * @param workload The uploader role's workload (`uploaderDb`'s).
  * @param folder The package's folder.
  * @param name The name it is imported under.
  * @returns The verdict; it never fails.
@@ -339,7 +339,7 @@ const turnstile = Semaphore.makeUnsafe(1);
  * a failure that recurs alone. The admission run and qti-pie's specimen database suite both judge
  * through it.
  *
- * @param workload The author role's workload (`authorDb`'s).
+ * @param workload The uploader role's workload (`uploaderDb`'s).
  * @param folder The package's folder.
  * @param name The name it is imported under.
  * @returns The verdict; it never fails.

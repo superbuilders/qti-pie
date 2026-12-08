@@ -46,7 +46,7 @@ import {
   Schema,
 } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
-import { authorDb, ImportLive } from "#pantry/db/layer.ts";
+import { ImportLive, uploaderDb } from "#pantry/db/layer.ts";
 import { grammar } from "#pantry/grammar/install.ts";
 import {
   admitPackage,
@@ -321,7 +321,7 @@ const importCommand = Command.make(
   Effect.fn("admit.importCommand")(function* importCommand({ directory }) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const db = yield* authorDb;
+    const db = yield* uploaderDb;
     const packages = yield* linesOf(path.join(directory, "packages.jsonl"), Packaged);
     const verdicts = yield* Effect.forEach(
       packages,

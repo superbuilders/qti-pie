@@ -14,7 +14,7 @@
  * admits. A corruption no written type admits (a gap in a family's slots, a wrong count, a junk
  * accumulator) cannot be written through the API at all; those are the slices' direct-SQL cases.
  *
- * Each case also logs how long its apply takes: the author login's `insertWrite` member, compiled
+ * Each case also logs how long its apply takes: the uploader login's `insertWrite` member, compiled
  * once by `grizzle generate` into the login's served file, applied to the package's facts.
  */
 import { regex } from "arkregex";
@@ -55,7 +55,7 @@ import { resourceTypeCases } from "#pantry/test/resource-type-cases.ts";
 import { judge, lawsOf, verdictOf } from "#pantry/test/oracle.ts";
 import { hasLease } from "#pantry/test/settings.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
-import { AuthorAppLayer } from "#pantry/db/layer.ts";
+import { AuthorAppLayer, UploaderAppLayer } from "#pantry/db/layer.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
 import {
@@ -428,7 +428,7 @@ const metadataVerdicts: readonly (readonly [FixtureName, readonly string[]])[] =
 
 describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () => {
   layer(
-    Layer.mergeAll(AuthorAppLayer, NodeServices.layer, memoryMediaStore).pipe(
+    Layer.mergeAll(UploaderAppLayer, AuthorAppLayer, NodeServices.layer, memoryMediaStore).pipe(
       Layer.provideMerge(fileDatabaseOf("oracle")),
     ),
     {

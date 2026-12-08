@@ -8,11 +8,11 @@
 import { Effect } from "effect";
 import { Command } from "effect/cli";
 import { databaseNotChecked, requirePackage } from "#pantry/cli/args.ts";
-import { requireName, withAuthorApp } from "#pantry/cli/engine.ts";
+import { requireName, withUploaderApp } from "#pantry/cli/engine.ts";
 import { ImportData, importDefinition, reportImported } from "#pantry/cli/import.ts";
 import { emitSuccess, outputMode } from "#pantry/cli/output.ts";
 import { asProgram, runMain } from "#pantry/cli/run.ts";
-import { authorDb } from "#pantry/db/layer.ts";
+import { uploaderDb } from "#pantry/db/layer.ts";
 import { importPackage } from "#pantry/import/package.ts";
 import { previewPackage } from "#pantry/import/preview.ts";
 import { readPackage } from "#pantry/import/read.ts";
@@ -20,7 +20,7 @@ import { readPackage } from "#pantry/import/read.ts";
 /**
  * Import the package in `dir` under `name`, or under `--dry-run` read and check it and print how
  * much it holds ({@link importDefinition} says what each does). The importer runs inside the
- * database's pool (`withAuthorApp`).
+ * uploader login's pool (`withUploaderApp`).
  */
 const handleImport = Effect.fn("cli.import")(function* importHandler({
   dir,
@@ -51,9 +51,9 @@ const handleImport = Effect.fn("cli.import")(function* importHandler({
     return;
   }
 
-  const stored = yield* withAuthorApp(
+  const stored = yield* withUploaderApp(
     Effect.gen(function* importOnPool() {
-      const db = yield* authorDb;
+      const db = yield* uploaderDb;
 
       return yield* importPackage(db.workload, yield* readPackage(dir, named));
     }),

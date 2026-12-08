@@ -15,7 +15,7 @@
  * test whose item did not compile is refused at that ref.
  *
  * An application publishes through {@link publishWriteOf}'s ChangeSet, from a role that inserts
- * pantry's `authorWrites` and {@link publicationWrites}, applying it to {@link publicationRowsOf}'s
+ * pantry's `uploaderWrites` and {@link publicationWrites}, applying it to {@link publicationRowsOf}'s
  * rows: `once({ facts: { insert: rows.insert }, params: { package: rows.package } })`.
  *
  * @module

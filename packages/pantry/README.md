@@ -21,16 +21,23 @@ around them. There is no pantry runtime: the application opens its own connectio
 | `qti/schema.ts` | `Qti`, the one schema constant, every relation public and typed on `Qti.relations` |
 | `qti/media.ts` | `QtiMedia`, the package-media level to stack with `schema.extend`; its policy is `MediaType` rows |
 | `qti/media-policy.ts` | `mediaPolicy`, the player's media policy as data alone (each extension and its media type), importing nothing |
-| `qti/roles.ts`, `qti/logins.ts` | `Author`, `AuthorApp` and `insertWrite`, the import's insert-only publish: a package is never changed or removed |
+| `qti/roles.ts`, `qti/logins.ts` | `Uploader` and `UploaderApp`, whose one program is `insertWrite`, the import's insert-only publish (a package is never changed or removed), and `uploaderWrites`; `Author` and `AuthorApp`, which read and write nothing |
 | `import/read.ts` | `readPackage(dir, name)`: one read under the name the package is stored by, bytes to documents, files by path and referenced paths |
 | `import/program.ts` | `importRowsOf`: the rows a read package is written as, for `insertWrite`, and its media files with their digests |
-| `import/package.ts` | `importPackage(db.workload, pkg)`: its media put in the `MediaStore`, then `importRowsOf` applied once through an author `Db`'s `insertWrite` |
+| `import/package.ts` | `importPackage(db.workload, pkg)`: its media put in the `MediaStore`, then `importRowsOf` applied once through an uploader `Db`'s `insertWrite` |
 | `package/media.ts` | `MediaStore`, the content-addressed store media bytes live in, whose `put(bytes)` returns the digest it computes, and its folder and in-memory layers |
 | `package/media-laws.ts` | `mediaStoreBreaches(bytes)`: the laws every media store holds, for a host to run over its own |
 | `import/refusal.ts`, `vocab/laws.ts` | `lawNameOf`, `rulesOf` and `lawTable`: a refused law's QTI rule |
 | `export/scan.ts`, `export/render.ts` | `documentScan` and `entriesOf` (grizzle queries), `documentScanOf(document)`, and `documentXml(document, rows)` |
 | `db/install.ts` | `MediaPolicySchema`, which parses `policy.json`, `{ "media": { "<extension>": "<type>" } }` |
 | `test/package-judgment.ts` | `judgePackage(dir, samples)`: the law oracle's prediction, with no database, of what the import's laws refuse in a package |
+
+Uploading and reading are two logins, each a trust boundary of its own: `UploaderApp` (`uploader_app`) runs
+`insertWrite` and nothing else, and `AuthorApp` (`author_app`) runs the export's reads and writes nothing. An
+application whose schema stacks levels over `Qti` lists `UploaderApp`, and `AuthorApp` where it serves the reads, in its
+grizzle config's `logins` beside its own, since grizzle installs a login over any level of a listed schema; or it
+declares a role of its own over its level, holding `Qti` whole and spreading `uploaderWrites` into its insert and write
+lists, and puts `insertWrite`, or its `ChangeSet.union` with a write of its own level, in that role's workload.
 
 The database holds no file's bytes. A document is its tree alone, which the export writes back as canonical XML, and a
 media file is its `Media` row, the SHA-256 of its bytes, which a content-addressed store holds: the application's own
@@ -41,8 +48,8 @@ media file is its `Media` row, the SHA-256 of its bytes, which a content-address
 const pkg = yield* readPackage(dir, "g3-science")
 const { insert, media } = yield* importRowsOf(pkg)
 yield* Effect.forEach(media, ({ bytes, digest }) => upload(digest, bytes))
-const db = yield* Db.open(AuthorServed.roles.author, {})
-const outcome = yield* db.workload.insertWrite.once({ facts: { insert }, params: {} })
+const db = yield* Db.open(UploaderServed.roles.uploader, {})
+const outcome = yield* db.workload.insertWrite.once({ facts: { insert }, params: { package: pkg.name } })
 ```
 
 A package is stored under the name `readPackage` is given (an NCName of any length, refused as `BadPackageName`
@@ -52,8 +59,8 @@ new name is `accepted`, the same package again under its name is `unchanged`, an
 is refused on the keys the two share. A refusal is grizzle's `refused` call error; `rulesOf(error.refused.laws)` names
 its QTI rules.
 
-Or it imports one with its media put in its `MediaStore` (`package/media.ts`) and its refusal named, through its author
-`Db`'s workload, over `AuthorApp` or `MediaAuthorApp` (`qti/media.ts`) alike. Its outcome is `accepted` or
+Or it imports one with its media put in its `MediaStore` (`package/media.ts`) and its refusal named, through its
+uploader `Db`'s workload, over `UploaderApp` or `MediaUploaderApp` (`qti/media.ts`) alike. Its outcome is `accepted` or
 `unchanged`; a commit with no answer fails it with grizzle's `commitUnknown`, and importing the package again answers
 `unchanged` where it committed:
 

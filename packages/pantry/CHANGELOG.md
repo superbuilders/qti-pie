@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased: a package is published through the uploader login, and the author login only reads
+
+- `Uploader` (`qti/roles.ts`) inserts every stored relation of `Qti`, holding `Qti` whole as grizzle requires of a role
+  that runs a program over it, and `UploaderApp` (`qti/logins.ts`, `uploader_app`) serves it with one workload,
+  `insertWrite`. `Author` is a read role, and `AuthorApp` serves `authorReads` and `cnParts` alone: `insertWrite` is no
+  longer one of its members. `authorWrites` is now `uploaderWrites`. On the media level, `MediaUploader` and
+  `MediaUploaderApp` publish, and `MediaAuthor` and `MediaAuthorApp` only read.
+- The committed migrations serve both logins (`served/uploader_app.*`, `openapi/uploader_app.json`). The command line
+  imports through the uploader login and exports through the author login (`withUploaderApp`, `withAuthorApp`,
+  `withUploaderAndAuthorApps` of `cli/engine.ts`); `db/layer.ts` builds `UploaderAppLayer` beside `AuthorAppLayer`,
+  `ImportLive` over the first and `ExportLive` over the second, and opens `uploaderDb` beside `authorDb`.
+
 ## Unreleased: the database derives each label that asks for its tool, and the importer writes no LabelUse row
 
 - `LabelUse` is derived (`qti/overlay-queries/labels.ts`): each `label` of a kind `toolLabelKinds` names, beside its

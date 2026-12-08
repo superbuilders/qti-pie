@@ -12,7 +12,7 @@ import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect, Layer } from "effect";
 import { describe } from "vitest";
-import { AuthorAppLayer } from "#pantry/db/layer.ts";
+import { UploaderAppLayer } from "#pantry/db/layer.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
 import { importDir } from "#pantry/test/import-dir.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
@@ -26,7 +26,7 @@ import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
 
 describe.skipIf(!hasLease)("import/package.packaging.test.ts, on the lease", () => {
   layer(
-    Layer.mergeAll(AuthorAppLayer, NodeServices.layer, memoryMediaStore).pipe(
+    Layer.mergeAll(UploaderAppLayer, NodeServices.layer, memoryMediaStore).pipe(
       Layer.provideMerge(fileDatabaseOf("packaging")),
     ),
     {

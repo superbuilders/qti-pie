@@ -8,11 +8,11 @@
  * transaction of its own), its directory never read again. Its media files' bytes are put in the
  * content-addressed store first (`MediaStore` of `#pantry/package/media.ts`), each under the
  * SHA-256 its `Media` row states, so no stored row names bytes the store lacks; then the rows are
- * written by the author login's `insertWrite` member, the one ChangeSet step
+ * written by the uploader login's `insertWrite` member, the one ChangeSet step
  * (`#pantry/qti/logins.ts`) that `grizzle generate` compiled into the login's served file, applied
  * once to those rows. The caller passes its own `Db`'s workload, of any login whose workload serves
- * `insertWrite` (grizzle's `MemberHandle`): `AuthorApp`'s over `Qti` and `MediaAuthorApp`'s over
- * `QtiMedia` alike. This module is a convenience over that one apply, made once: it names a
+ * `insertWrite` (grizzle's `MemberHandle`): `UploaderApp`'s over `Qti` and `MediaUploaderApp`'s
+ * over `QtiMedia` alike. This module is a convenience over that one apply, made once: it names a
  * refusal's QTI rules, and every other failure is the call's own typed `CallError`.
  *
  * The write only inserts, and every row is keyed by the package's name, so a package under a new
@@ -95,7 +95,7 @@ export interface Imported {
 
 /**
  * Import a package `readPackage` read under its name, through a `Db`'s workload, `db.workload` of
- * any author login, and the content-addressed store its media files' bytes go to.
+ * any uploader login, and the content-addressed store its media files' bytes go to.
  *
  * Builds every row from the package's documents and files, reading nothing of its directory and
  * minting nothing, puts every media file's bytes in the store, which holds them under the digest it
@@ -108,11 +108,11 @@ export interface Imported {
  * `transient` `CallError`, and a commit with no answer fails it with `commitUnknown`; importing the
  * package again is the caller's, and answers `unchanged` where that commit landed, since the write
  * only inserts. Its member is grizzle's `MemberHandle` of the program the login serves, so the
- * handle of either author login is one, `AuthorApp`'s over `Qti` and `MediaAuthorApp`'s over
+ * handle of either uploader login is one, `UploaderApp`'s over `Qti` and `MediaUploaderApp`'s over
  * `QtiMedia`. Each attempt of the apply runs through {@link WrapApply}, a reference whose default is
  * the live one, so a caller provides nothing.
  *
- * @param workload - The author `Db`'s workload: its `insertWrite` member.
+ * @param workload - The uploader `Db`'s workload: its `insertWrite` member.
  * @param pkg - The package, as `readPackage` read it under its name.
  * @returns The package's name and what the import did. Fails with `MediaUnstored` when the store
  *   refuses a media file's bytes, before anything is written to the database; with `ImportRefused`

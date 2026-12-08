@@ -23,7 +23,7 @@ import { TargetNotEmpty } from "#pantry/cli/args.ts";
 import { describeFailure } from "#pantry/cli/errors.ts";
 import { ExportData } from "#pantry/cli/export.ts";
 import { ErrorObject, successEnvelope } from "#pantry/cli/output.ts";
-import { AuthorAppLayer } from "#pantry/db/layer.ts";
+import { AuthorAppLayer, UploaderAppLayer } from "#pantry/db/layer.ts";
 import { localMediaStore } from "#pantry/package/media.ts";
 import { PackageNotFound } from "#pantry/export/package.ts";
 import { boxHolds } from "#pantry/test/box.ts";
@@ -106,7 +106,7 @@ const cliMediaStore = localMediaStore.pipe(Layer.provide(NodeServices.layer));
 
 describe.skipIf(!hasLease)("cli/export.db.test.ts, on the lease", () => {
   layer(
-    Layer.mergeAll(AuthorAppLayer, NodeServices.layer, cliMediaStore).pipe(
+    Layer.mergeAll(UploaderAppLayer, AuthorAppLayer, NodeServices.layer, cliMediaStore).pipe(
       Layer.provideMerge(fileDatabaseOf("export")),
     ),
     {

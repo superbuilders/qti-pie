@@ -4,13 +4,13 @@
  */
 import { Effect } from "effect";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
-import { AuthorLogin } from "#pantry/db/served.ts";
+import { UploaderLogin } from "#pantry/db/served.ts";
 import { importPackage } from "#pantry/import/package.ts";
 import { readPackage } from "#pantry/import/read.ts";
 
 /**
  * Read the package at `dir` under `name` and import what was read: `readPackage`, then
- * `importPackage`.
+ * `importPackage`, through the uploader login.
  *
  * @param dir - The package directory or `.zip` file.
  * @param name - The name it is stored under, most often its directory's base name
@@ -20,7 +20,7 @@ import { readPackage } from "#pantry/import/read.ts";
  */
 export const importDir = (dir: string, name: string) =>
   Effect.gen(function* importDirectory() {
-    const db = yield* gRuntime.Db.open((yield* AuthorLogin).roles.author, {});
+    const db = yield* gRuntime.Db.open((yield* UploaderLogin).roles.uploader, {});
 
     return yield* importPackage(db.workload, yield* readPackage(dir, name));
   });

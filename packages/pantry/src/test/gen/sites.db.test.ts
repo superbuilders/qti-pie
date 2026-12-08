@@ -19,7 +19,7 @@ import { requiredInSpace } from "@bjornpagen/testing/features";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect, Layer } from "effect";
 import { describe } from "vitest";
-import { AuthorAppLayer } from "#pantry/db/layer.ts";
+import { UploaderAppLayer } from "#pantry/db/layer.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
 import { readEntries } from "#pantry/package/read.ts";
@@ -104,7 +104,7 @@ const judged = (box: SiteBox, c: Case<Situation>) =>
 
 describe.skipIf(!hasLease)("test/gen/sites.db.test.ts, on the lease", () => {
   layer(
-    Layer.mergeAll(AuthorAppLayer, NodeServices.layer, memoryMediaStore).pipe(
+    Layer.mergeAll(UploaderAppLayer, NodeServices.layer, memoryMediaStore).pipe(
       Layer.provideMerge(fileDatabaseOf("sites")),
     ),
     { excludeTestServices: true },

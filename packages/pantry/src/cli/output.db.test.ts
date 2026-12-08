@@ -6,7 +6,7 @@ import { describe, inject } from "vitest";
 import { ImportData } from "#pantry/cli/import.ts";
 import { RoundtripData } from "#pantry/cli/roundtrip.ts";
 import { successEnvelope } from "#pantry/cli/output.ts";
-import { AuthorAppLayer } from "#pantry/db/layer.ts";
+import { AuthorAppLayer, UploaderAppLayer } from "#pantry/db/layer.ts";
 import { localMediaStore } from "#pantry/package/media.ts";
 import { byPath, compareSource } from "#pantry/export/compare.ts";
 import { exportEntries } from "#pantry/export/package.ts";
@@ -78,7 +78,7 @@ const cliMediaStore = localMediaStore.pipe(Layer.provide(NodeServices.layer));
 
 describe.skipIf(!hasLease)("output.db.test.ts, on the lease", () => {
   layer(
-    Layer.mergeAll(AuthorAppLayer, NodeServices.layer, cliMediaStore).pipe(
+    Layer.mergeAll(UploaderAppLayer, AuthorAppLayer, NodeServices.layer, cliMediaStore).pipe(
       Layer.provideMerge(fileDatabaseOf("output")),
     ),
     {

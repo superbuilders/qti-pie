@@ -1,6 +1,6 @@
 /**
- * The rows one package is written as, the facts the author login's `insertWrite` ChangeSet applies
- * (`#pantry/qti/logins.ts`; plan W5, Q5.15; the W5 amendment's A, C5, C13, C19 and C21;
+ * The rows one package is written as, the facts the uploader login's `insertWrite` ChangeSet
+ * applies (`#pantry/qti/logins.ts`; plan W5, Q5.15; the W5 amendment's A, C5, C13, C19 and C21;
  * rows-first.md §1 and §2).
  *
  * A package is written once, as one ChangeSet step over the author role that inserts every owner
@@ -732,7 +732,7 @@ const rowsOfSet = Struct.lambda<RowsOfSet>((set) => [...set.values()]);
 
 /**
  * Read one package's facts, the rows of each relation of its inputs as `insertAll` takes them: each
- * keyed set's rows, in the order the set holds them. They are what the author login's
+ * keyed set's rows, in the order the set holds them. They are what the uploader login's
  * `insertWrite` member inserts (`db.workload.insertWrite.once({ facts: { insert: facts }, params:
  * {} })`), which grizzle checks as each relation's insert checks its rows. The rows are a set: no
  * order of them changes what the write holds or which law refuses it.

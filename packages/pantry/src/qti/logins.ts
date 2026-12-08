@@ -1,8 +1,26 @@
 /**
- * The author application's login, the import's write program, and the author login's reads, plain
- * grizzle values over `Qti`: an application's grizzle config lists {@link AuthorApp} beside its own
- * logins, or puts {@link insertWrite} and the reads ({@link authorReads}) in a workload of a role
- * of its own, a role that writes {@link authorWrites} by their modes.
+ * Pantry's two logins over `Qti` and their programs, plain grizzle values: {@link UploaderApp}, the
+ * import's, whose one workload is the publish ({@link insertWrite}), and {@link AuthorApp}, the
+ * export's, whose workloads are reads alone ({@link authorReads}, {@link cnPartsOf}). A login is
+ * the trust boundary (whoever holds its password opens any of its roles), so a process that uploads
+ * content holds no author read and a process that reads content can write nothing.
+ *
+ * An application composes pantry as a level of its own installation, its schema extending `Qti`
+ * (`Qti` below its own levels, each `schema.extend` over the one beneath), in one of two ways:
+ *
+ * - Its grizzle config's `logins` lists {@link UploaderApp}, and {@link AuthorApp} if it serves the
+ *   author reads, beside its own logins over its top level: grizzle installs a login over any level
+ *   of a listed schema, and its PostgreSQL role carries its level (`qti__uploader_app`), so its
+ *   process serves the committed `served/uploader_app.json` and compiles nothing of the levels
+ *   above `Qti`, whose laws over a `Qti` write refuse it as `refused` of kind `above`; or
+ * - It declares a role of its own over its own level, holding `Qti` whole (`wholeEntriesOf(Qti)`
+ *   spread beside its own entries, or `wholeEntriesOf` of its level) and spreading
+ *   {@link uploaderWrites} into its insert and write lists beside its own relations, and puts
+ *   {@link insertWrite}, or its union with a ChangeSet of its own level (`ChangeSet.union`), in
+ *   that role's workload, so a package's rows and its own are written in one transaction.
+ *
+ * Login and role names are unique across an installation, so the application names none of its own
+ * `uploader_app`, `author_app`, `uploader` or `author` where it lists pantry's.
  *
  * A package is published whole and never changed or removed: every relation of `Qti` is closed, so
  * its name is one revision forever, `(package, item)` names the exact tree a child was served in
@@ -11,12 +29,15 @@
  * ({@link insertWrite}) is declared with no rows, an empty array for each relation an import
  * inserts, so each insert is an array member that takes a package's rows with each call. grizzle
  * compiles it wherever it compiles a workload: `grizzle generate`, which writes the compiled login
- * as the served file (`migrations/qti/served/author_app.json` for this package's own), and `grizzle
- * check`, which compiles it again and holds the file to it. A schema whose writes cannot compile
- * then fails there, never at the first import (R87, whose one unfilled field made every import's
- * ChangeSet refuse once a migrated schema ran it). A process serves that file and compiles nothing:
- * it applies the served `insertWrite` member to each package's rows (`importRowsOf` of
+ * as the served file (`migrations/qti/served/uploader_app.json` for this package's own), and
+ * `grizzle check`, which compiles it again and holds the file to it. A schema whose writes cannot
+ * compile then fails there, never at the first import (R87, whose one unfilled field made every
+ * import's ChangeSet refuse once a migrated schema ran it). A process serves that file and compiles
+ * nothing: it applies the served `insertWrite` member to each package's rows (`importRowsOf` of
  * `#pantry/import/program.ts`; the W5 amendment's C19).
+ *
+ * @see https://github.com/bjornpagen/grizzle/blob/ba267d2a60aa526167e00b2395cbe17d9dc12b68/docs/operations.md#migrations
+ * @see https://github.com/bjornpagen/grizzle/blob/ba267d2a60aa526167e00b2395cbe17d9dc12b68/docs/schema.md#levels
  */
 import * as g from "@bjornpagen/grizzle";
 import { pipe, Record as Rec, Struct } from "effect";
@@ -24,7 +45,7 @@ import { documentScan, entriesOf } from "#pantry/export/scan.ts";
 import { writtenFactsOf } from "#pantry/import/write.ts";
 import { EntryPath, PackageName } from "#pantry/qti/limits.ts";
 import { CnPartText } from "#pantry/qti/overlay-queries/mathml-cn.ts";
-import { Author } from "#pantry/qti/roles.ts";
+import { Author, Uploader } from "#pantry/qti/roles.ts";
 import { Qti } from "#pantry/qti/schema.ts";
 
 /**
@@ -60,23 +81,24 @@ const packageInserts = writtenFactsOf(
  * ledger's containment, deferred to COMMIT, and change the tree under a session it recorded. Two
  * packages that share a manifest identifier under two names are two packages.
  *
- * It is over the schema, so a workload of any role that inserts every relation of `Qti` holds it,
- * the author role's ({@link AuthorApp}) or an application's own. An application that writes rows of
- * its own in the same transaction applies the union of this and its own ChangeSet
- * (`ChangeSet.union(insertWrite, its own)`), through a role that writes {@link authorWrites}.
+ * It is over the schema, so a workload of any role that holds `Qti` whole and inserts every
+ * relation of it holds it: the uploader role's ({@link UploaderApp}) or an application's own. An
+ * application that writes rows of its own in the same transaction applies the union of this and its
+ * own ChangeSet (`ChangeSet.union(insertWrite, its own)`), through a role that writes
+ * {@link uploaderWrites}.
  */
 export const insertWrite = g.ChangeSet.empty(Qti).insertAllComputed(packageInserts, {
   package: g.param("package", PackageName),
 });
 
 /**
- * The relations the author role writes, by name and by the mode it writes each by ({@link Author}):
- * every stored relation of `Qti`, each closed, so under `insert`, only inserted into, never updated
- * or deleted from. An application whose own role over its level writes content beside rows of its
- * own, in one transaction and under one login ({@link insertWrite}), spreads each list into its
- * role's list of the same mode beside its own relations.
+ * The relations the uploader role writes, by name and by the mode it writes each by
+ * ({@link Uploader}): every stored relation of `Qti`, each closed, so under `insert`, only inserted
+ * into, never updated or deleted from. An application whose own role over its level writes content
+ * beside rows of its own, in one transaction and under one login ({@link insertWrite}), spreads
+ * each list into its role's list of the same mode beside its own relations.
  */
-export const authorWrites = { insert: Author.insert, write: Author.write } as const;
+export const uploaderWrites = { insert: Uploader.insert, write: Uploader.write } as const;
 
 /**
  * The author login's reads, as its first workload holds them, the export's: one document's ordered
@@ -128,36 +150,59 @@ export const cnPartsOf = g.answered(
 );
 
 /**
+ * The uploader application's login over `Qti`, over its uploader role (`#pantry/qti/roles.ts`
+ * `Uploader`), with one workload, the import's write program, {@link insertWrite}, every insert an
+ * array member: so whoever holds its password publishes packages and runs no read and no other
+ * program through it. grizzle compiles a ChangeSet from its Description, which names each insert
+ * and none of its rows, so it is the program every package's import applies, compiled once into
+ * the served file (`migrations/qti/served/uploader_app.json`). Compiling it also guards the
+ * refusals of the write program itself: the schema's own compile already refuses a column or a
+ * relation no write fills, and this one refuses a write outside the uploader role (`OutsideRole`,
+ * an update or a delete among them) and a stratum no order of its statements keeps every key at
+ * (`UnorderableStratum`).
+ *
+ * Its role holds `Qti`'s whole views, as grizzle requires of a role that runs a program over `Qti`
+ * (`#pantry/qti/roles.ts` `Uploader`), but the login serves none of the author's reads: a `Db` of
+ * it has `insertWrite` as its one workload member.
+ *
+ * Where it is installed, its PostgreSQL role is the one grizzle's `roleNameOf` gives it. A login
+ * over `Qti` is a login of any installation whose levels include `Qti`, so an application that
+ * stacks levels over `Qti` lists it as it is.
+ *
+ * @see https://github.com/bjornpagen/grizzle/blob/ba267d2a60aa526167e00b2395cbe17d9dc12b68/docs/access.md#security-model
+ */
+export const UploaderApp = g.login(Qti, "uploader_app", [Uploader], {
+  workload: [g.workload(Uploader, { insertWrite })],
+});
+
+/**
+ * The uploader application's login, the type of {@link UploaderApp}: the type the runtime serves
+ * the login's committed workload as (`#pantry/db/served.ts`), read by `import type` alone.
+ */
+export type UploaderAppLogin = typeof UploaderApp;
+
+/**
  * The author application's login over `Qti`, over its author role (`#pantry/qti/roles.ts`
- * `Author`), with three workloads:
+ * `Author`), a read role, with two workloads and no write:
  *
  * - **the reads** ({@link authorReads}): one document's ordered scan and a package's entries with
  *   each entry's document or media digest, each compiled by `grizzle generate` into the login's
  *   served file, its access paths earning their indexes (the W5 amendment's C20); and `packageOf`,
  *   the `Package` row by its name, a key member whose handle's `get` the export reads to refuse a
  *   name no package has, so every read pantry runs is a member of the workload;
- * - **the import's write program**: {@link insertWrite}, every insert an array member. grizzle
- *   compiles a ChangeSet from its Description, which names each insert and none of its rows, so it
- *   is the program every package's import applies, compiled once into the served file. Compiling it
- *   also guards the refusals of the write program itself: the schema's own compile already refuses
- *   a column or a relation no write fills, and this one refuses a write outside the author role
- *   (`OutsideRole`, an update or a delete among them) and a stratum no order of its statements
- *   keeps every key at (`UnorderableStratum`);
  * - **the views suite's read**: {@link cnPartsOf}, each part of one document's judged `m:cn`s, in the
  *   workload only so that the installation holds the index its plan reads through.
  *
+ * Packages are published through {@link UploaderApp}, never through this login.
+ *
  * Where it is installed, its PostgreSQL role is the one grizzle's `roleNameOf` gives it. A login
  * over `Qti` is a login of any installation whose levels include `Qti`, so an application that
- * stacks a level over `Qti` (`#pantry/qti/media.ts`) lists it as it is.
+ * stacks levels over `Qti` lists it as it is.
  *
  * @see https://github.com/bjornpagen/grizzle/blob/eb56d58bb3191b6645f1334dc55f63c7a73c2dc4/packages/engine/src/program/names.ts#L61-L76
  */
 export const AuthorApp = g.login(Qti, "author_app", [Author], {
-  workload: [
-    g.workload(Author, authorReads),
-    g.workload(Author, { insertWrite }),
-    g.workload(Author, { cnParts: cnPartsOf }),
-  ],
+  workload: [g.workload(Author, authorReads), g.workload(Author, { cnParts: cnPartsOf })],
 });
 
 /**

@@ -85205,6 +85205,10 @@
 			{
 				"login": "author_app",
 				"role": "author"
+			},
+			{
+				"login": "uploader_app",
+				"role": "uploader"
 			}
 		],
 		"tables": {
@@ -118177,7 +118181,7 @@
 			"fa90810d9401bf0a81bfec203c004cd0f8847433ed32c3733b3f55991eea413d": "3cd53cc0df2c42f1b44a53e1d672bc47fed1067e25cfaf7059cdd1021552f469"
 		}
 	},
-	"fingerprint": "3f243e6f2445616f8455d1c7f7de3ee8a0e057b7ce297a0b12a4c1909af16510",
+	"fingerprint": "03bd7b1b8d2d59e203aaa6e232a369e94644ff74e6e9f980a64d2a1adcbc7a65",
 	"format": "10:0ebb3646a269babbbcd55ff1612dd0f872f5cedd22aefb6e0d8a175669b78328",
 	"levels": [
 		{

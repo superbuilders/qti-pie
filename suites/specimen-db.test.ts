@@ -30,7 +30,7 @@ import { drawn, explore } from "@bjornpagen/testing/explore";
 import { noCoverage } from "@bjornpagen/testing/features";
 import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
-import { authorDb, ImportLive } from "@qti-pie/pantry/db/layer.ts";
+import { ImportLive, uploaderDb } from "@qti-pie/pantry/db/layer.ts";
 import { admitPackage, writeAdmissionPackage } from "@qti-pie/pantry/test/admission.ts";
 import { localMediaStore } from "@qti-pie/pantry/package/media.ts";
 import { openAdmitted } from "@qti-pie/plate";
@@ -44,7 +44,7 @@ import { Effect, FileSystem, Formatter, Layer, Option } from "effect";
 const run = randomBytes(6).toString("hex");
 
 /**
- * The layer the importer runs on: the author application's database and the local media store.
+ * The layer the importer runs on: the uploader application's database and the local media store.
  */
 const importer = localMediaStore.pipe(
   Layer.provideMerge(ImportLive),
@@ -59,7 +59,7 @@ layer(importer, { excludeTestServices: true })(
       (ctx) =>
         Effect.scoped(
           Effect.gen(function* againstTheDatabase() {
-            const db = yield* authorDb;
+            const db = yield* uploaderDb;
             const fs = yield* FileSystem.FileSystem;
             const scratch = yield* fs.makeTempDirectoryScoped({ prefix: "specimen-db-" });
 

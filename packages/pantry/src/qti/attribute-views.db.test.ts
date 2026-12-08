@@ -31,7 +31,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { Context, Effect, FileSystem, Layer, Schema } from "effect";
 import { describe } from "vitest";
-import { AuthorAppLayer, authorDb } from "#pantry/db/layer.ts";
+import { AuthorAppLayer, UploaderAppLayer, authorDb } from "#pantry/db/layer.ts";
 import { primedConnection } from "#pantry/db/connection.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
 import { Node } from "#pantry/qti/node.ts";
@@ -651,7 +651,7 @@ const viewsRead = Effect.fn("test.attributeViews.viewsRead")(function* viewsRead
 
 describe.skipIf(!hasLease)("qti/attribute-views.db.test.ts, on the lease", () => {
   layer(
-    Layer.mergeAll(AuthorAppLayer, NodeServices.layer, memoryMediaStore).pipe(
+    Layer.mergeAll(UploaderAppLayer, AuthorAppLayer, NodeServices.layer, memoryMediaStore).pipe(
       Layer.provideMerge(fileDatabaseOf("views")),
     ),
     { excludeTestServices: true },

@@ -154,14 +154,14 @@ const unsided: ByStep = [];
  *
  * - **S10** takes out of each module the code of the other side, which no export can carry across:
  *   `ingest` with its login's member (the type of `insertWrite` in `qti/logins.ts`, which type the
- *   author `Db`'s workload it applies through), retries and refusal report out of
+ *   uploader `Db`'s workload it applies through), retries and refusal report out of
  *   `import/package.ts`; the row type with its relations out of `import/write.ts` into the schema,
- *   where the author login's workload reads them, and with it the names of the relations the
+ *   where the uploader login's workload writes them, and with it the names of the relations the
  *   ChangeSet writes (`WrittenName` of `import/roster.ts`), whose complement the login's deletes
  *   omit; the reader's refusal out of `package/refusal-origin.ts` beside `ruleOfError` in
  *   `import/rules.ts`, and the database's refusal an error of its own, so `import/refusal.ts` reads
  *   no `ImportRefused` and the command line gets the database's refusal from `ingest`; the export's
- *   reads, with the same login and role, out of `export/package.ts`, behind the scan; and crust's
+ *   reads, with the author login and role, out of `export/package.ts`, behind the scan; and crust's
  *   reader types out of `vocab/open.ts`, with shred's reader. No step places `export/pages.ts`'s
  *   assembly or `qti/attributes.ts`'s `handlePrefixes` yet: S10 owes each a side.
  * - **S11** moves the XML side into filling, which then reaches pantry only through its `exports`:

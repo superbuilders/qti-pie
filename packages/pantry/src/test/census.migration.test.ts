@@ -61,10 +61,18 @@ describe("the committed migration", () => {
         "author_app.json.d.mts",
         "author_app.json.mjs",
         "author_app.ts",
+        "uploader_app.json",
+        "uploader_app.json.d.mts",
+        "uploader_app.json.mjs",
+        "uploader_app.ts",
       ]),
-      "the author login's served file and its module's three files (the module, its file's loader and the loader's declaration), the login of its name an application imports whole",
+      "each login's served file and its module's three files (the module, its file's loader and the loader's declaration), the uploader's and the author's, the logins of their names an application imports whole",
     );
-    assertThat(openapi, multisetOf(["author_app.json"]), "the author login's one OpenAPI document");
+    assertThat(
+      openapi,
+      multisetOf(["author_app.json", "uploader_app.json"]),
+      "each login's one OpenAPI document, the uploader's and the author's",
+    );
     assert.deepStrictEqual(
       {
         enums: held.enums,

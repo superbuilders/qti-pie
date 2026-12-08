@@ -1,15 +1,15 @@
 /**
- * A package applied through the author login as the database tests apply one: its import program
+ * A package applied through the uploader login as the database tests apply one: its import program
  * read, one edit of its inputs, and the login's `insertWrite` member called on its facts, its
  * refusal by the schema's laws an answer beside its outcome; and the laws a refusal is matched
- * against. A test judges its own package by its manifest identifier
- * ({@link packageStored}), never by a count of every stored package, so it holds beside another
- * file's imports.
+ * against, read back through the author login. A test judges its own package by its manifest
+ * identifier ({@link packageStored}), never by a count of every stored package, so it holds beside
+ * another file's imports.
  */
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import type * as g from "@bjornpagen/grizzle";
 import { Duration, Effect } from "effect";
-import { AuthorLogin } from "#pantry/db/served.ts";
+import { AuthorLogin, UploaderLogin } from "#pantry/db/served.ts";
 import { readProgram } from "#pantry/import/program.ts";
 import { lawsOfRefusal } from "#pantry/import/refusal.ts";
 import { writtenFactsOf } from "#pantry/import/write.ts";
@@ -37,7 +37,7 @@ export const applyEdited = (dir: string, edit: (inputs: PackageInputs) => Packag
   Effect.gen(function* appliesEdited() {
     const name = nameOf(dir);
     const program = yield* readProgram(dir, name);
-    const db = yield* gRuntime.Db.open((yield* AuthorLogin).roles.author, {});
+    const db = yield* gRuntime.Db.open((yield* UploaderLogin).roles.uploader, {});
     const [applied, outcome] = yield* Effect.timed(
       db.workload.insertWrite
         .once({

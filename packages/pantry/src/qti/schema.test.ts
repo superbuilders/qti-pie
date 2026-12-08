@@ -1,8 +1,9 @@
 /**
- * The composition of `Qti`, `Author` and `AuthorApp` against the W5 amendment's §C table, the
- * specification of which module exports which law array and which relations: each law array is in
- * the schema once, nothing else is, no relation is `mutable`, and the author role holds and writes
- * every stored relation.
+ * The composition of `Qti`, its roles `Uploader` and `Author` and their logins against the W5
+ * amendment's §C table, the specification of which module exports which law array and which
+ * relations: each law array is in the schema once, nothing else is, no relation is `mutable`, both
+ * roles hold every stored relation whole, the uploader role writes every one and the author role
+ * none, and each login opens its one role.
  */
 import { assert, describe, it } from "@effect/vitest";
 import type * as g from "@bjornpagen/grizzle";
@@ -38,8 +39,8 @@ import * as pkg from "#pantry/qti/package.ts";
 import { packageLaws } from "#pantry/qti/package.ts";
 import { queryLawsByName } from "#pantry/qti/queries.ts";
 import { Qti } from "#pantry/qti/schema.ts";
-import { AuthorApp } from "#pantry/qti/logins.ts";
-import { Author } from "#pantry/qti/roles.ts";
+import { AuthorApp, UploaderApp } from "#pantry/qti/logins.ts";
+import { Author, Uploader } from "#pantry/qti/roles.ts";
 import * as tests from "#pantry/qti/tests.ts";
 import { testLaws } from "#pantry/qti/tests.ts";
 
@@ -176,31 +177,66 @@ describe("qti/schema.ts, composed", () => {
   });
 });
 
-describe("qti/roles.ts, the author role", () => {
-  it("holds every stored relation and roster of Qti whole, and no closed or derived relation", () => {
-    for (const [name, member] of Object.entries(Qti.relations)) {
-      const entry: unknown = Object.getOwnPropertyDescriptor(Author.relations, name)?.value;
+/**
+ * The names of the relations of `Qti` a role holds whole: every one but the closed and the derived
+ * relations.
+ */
+const wholeNames = Object.entries(Qti.relations).flatMap(([name, member]) =>
+  heldWhole(member) ? [name] : [],
+);
 
-      assert.strictEqual(entry, heldWhole(member) ? member : undefined, name);
-    }
+/**
+ * The names of `Qti`'s stored relations, each closed, which a role that publishes inserts.
+ */
+const storedNames = Object.entries(Qti.relations).flatMap(([name, member]) =>
+  member.kind === "relation" ? [name] : [],
+);
 
-    assert.sameMembers(
-      Object.keys(Author.relations),
-      Object.entries(Qti.relations).flatMap(([name, member]) => (heldWhole(member) ? [name] : [])),
-    );
+/**
+ * Assert that a role over `Qti` holds every stored relation and roster of `Qti` whole, each the
+ * schema's own member under its own name, and no closed or derived relation.
+ *
+ * @param role - The role.
+ * @param role.relations - Its entries, by name.
+ */
+const assertHoldsQtiWhole = (role: { readonly relations: object }): void => {
+  for (const [name, member] of Object.entries(Qti.relations)) {
+    const entry: unknown = Object.getOwnPropertyDescriptor(role.relations, name)?.value;
+
+    assert.strictEqual(entry, heldWhole(member) ? member : undefined, name);
+  }
+
+  assert.sameMembers(Object.keys(role.relations), wholeNames);
+};
+
+describe("qti/roles.ts, the entries", () => {
+  it("the uploader role holds every stored relation and roster of Qti whole, and no closed or derived relation, as grizzle requires of a role that runs a program over Qti", () => {
+    assertHoldsQtiWhole(Uploader);
   });
 
-  it("writes exactly Qti's stored relations", () => {
-    const stored = Object.entries(Qti.relations).flatMap(([name, member]) =>
-      member.kind === "relation" ? [name] : [],
-    );
-
-    assert.sameMembers([...Author.insert, ...Author.write], stored);
+  it("the author role holds every stored relation and roster of Qti whole, and no closed or derived relation", () => {
+    assertHoldsQtiWhole(Author);
   });
 });
 
-describe("qti/logins.ts, the author application", () => {
-  it("opens the author role, and only it", () => {
+describe("qti/roles.ts, the writes", () => {
+  it("the uploader role inserts exactly Qti's stored relations and updates none", () => {
+    assert.sameMembers([...Uploader.insert], storedNames);
+    assert.deepStrictEqual([...Uploader.write], []);
+  });
+
+  it("the author role writes nothing", () => {
+    assert.deepStrictEqual([...Author.insert, ...Author.write], []);
+  });
+});
+
+describe("qti/logins.ts, the applications", () => {
+  it("the uploader application opens the uploader role, and only it", () => {
+    assert.sameMembers(Object.keys(UploaderApp.roles), ["uploader"]);
+    assert.strictEqual(UploaderApp.roles.uploader.role, Uploader);
+  });
+
+  it("the author application opens the author role, and only it", () => {
     assert.sameMembers(Object.keys(AuthorApp.roles), ["author"]);
     assert.strictEqual(AuthorApp.roles.author.role, Author);
   });

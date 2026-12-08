@@ -27,7 +27,7 @@
  */
 import * as g from "@bjornpagen/grizzle";
 import { EntryPath, PackageName } from "@qti-pie/pantry/qti/limits.ts";
-import { authorWrites } from "@qti-pie/pantry/qti/logins.ts";
+import { uploaderWrites } from "@qti-pie/pantry/qti/logins.ts";
 import { QtiLom } from "@qti-pie/pantry/qti/lom.ts";
 import { deliveryOf } from "#ledger/delivery.ts";
 import { evaluationWrites } from "#ledger/evaluation-programs.ts";
@@ -136,14 +136,14 @@ const {
 
 /**
  * The suite's role: every relation to read, and each family it writes by the mode the ledger
- * exports it in (pantry's `authorWrites` and the ledger's `*Writes`): a package's relations with
+ * exports it in (pantry's `uploaderWrites` and the ledger's `*Writes`): a package's relations with
  * its verdicts, an item session's, the evaluations and a person's value, the take's values,
  * grading's, what settling a sitting writes, and what the test runtime's programs write of a
  * sitting, its signs of presence among them.
  */
 const Suite = g.role(ResultLevel, "result_runner", g.wholeEntriesOf(ResultLevel), {
   insert: [
-    ...authorWrites.insert,
+    ...uploaderWrites.insert,
     ...publicationWrites.insert,
     ...sessionWrites.insert,
     ...evaluationWrites.insert,
@@ -151,7 +151,7 @@ const Suite = g.role(ResultLevel, "result_runner", g.wholeEntriesOf(ResultLevel)
     ...sittingWrites.insert,
   ],
   write: [
-    ...authorWrites.write,
+    ...uploaderWrites.write,
     ...publicationWrites.write,
     ...sessionWrites.write,
     ...evaluationWrites.write,

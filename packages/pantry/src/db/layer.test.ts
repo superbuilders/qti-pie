@@ -1,11 +1,15 @@
 /**
- * `AuthorAppLayer` with no database: built from the committed served module and released at once,
- * and the one migration artifact the production path imports is that module, by the layer alone.
+ * `UploaderAppLayer` and `AuthorAppLayer` with no database: each built from its committed served
+ * module and released at once; a `Db` of each login's role opened on them, the uploader's offering
+ * its one program, `insertWrite`, and serving no read, the author's its reads and no write; and the
+ * only migration artifacts the production path imports are those two modules, by the layer module
+ * alone.
  *
- * The layer imports the author login's served module, `#migrations/qti/served/author_app.ts`, the
- * one form grizzle serves a login in (b7ad3e46; a TypeScript module since d5b986329), so only a
- * process that imports the layer, the command line or a test, parses the served file; an
- * application builds its own author `DbLayer` over its own served module. grizzle's `DbLayer.make`
+ * The layers import the uploader's and the author login's served modules,
+ * `#migrations/qti/served/uploader_app.ts` and `#migrations/qti/served/author_app.ts`, the one form
+ * grizzle serves a login in (b7ad3e46; a TypeScript module since d5b986329), so only a process that
+ * imports the layer module, the command line or a test, parses the served files; an application
+ * builds its own `DbLayer`s over its own served modules. grizzle's `DbLayer.make`
  * loads the module's workloads and compiles nothing, and its pool opens no session until a `Db`
  * asks for one. Test support may import the snapshot as a module, since only a test evaluates it.
  *
@@ -18,8 +22,9 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it, layer } from "@effect/vitest";
-import { Cause, ConfigProvider, Effect, Exit, FileSystem } from "effect";
-import { AuthorAppLayer } from "#pantry/db/layer.ts";
+import { Cause, ConfigProvider, Effect, Exit, FileSystem, Layer } from "effect";
+import { AuthorAppLayer, UploaderAppLayer, authorDb, uploaderDb } from "#pantry/db/layer.ts";
+import { AuthorLogin, UploaderLogin } from "#pantry/db/served.ts";
 import { scratchDirectory } from "#pantry/test/scratch.ts";
 
 /**
@@ -71,44 +76,94 @@ const migrationImports = (text: string): readonly string[] =>
 const isProduction = (file: string): boolean =>
   !file.endsWith(".test.ts") && !file.startsWith(`test${path.sep}`);
 
-layer(NodeServices.layer)("db/layer.ts, built from the committed served module", (test) => {
-  test.effect("builds the author login's layer with no database, compiling nothing", () =>
-    Effect.gen(function* layerBuilds() {
-      const fs = yield* FileSystem.FileSystem;
-      /**
-       * A folder of this run's own, so a concurrent run of the suite never rewrites the CA this one
-       * reads.
-       */
-      const scratch = yield* scratchDirectory("layer-served-");
-      const secrets = `${scratch}/secrets`;
-      const ca = `${scratch}/ca.crt`;
-      yield* fs.makeDirectory(secrets, { recursive: true });
-      yield* fs.writeFileString(ca, unusedCa);
+/**
+ * The two logins' layers, built together, as the command line's round trip builds them.
+ */
+const loginLayers = Layer.merge(UploaderAppLayer, AuthorAppLayer);
 
-      /**
-       * The layer's build, with no session. Oracle: grizzle itself, `DbLayer.make`. Bound: the
-       * one login and its committed served module; residual none.
-       */
-      const exit = yield* Effect.provide(Effect.void, AuthorAppLayer).pipe(
-        Effect.provide(
-          ConfigProvider.layer(
-            ConfigProvider.fromUnknown({
-              ...unusedServer,
-              QTI_PIE_PG_CA: ca,
-              QTI_PIE_PG_SECRETS: secrets,
-            }),
-          ),
+/**
+ * Run `use` over {@link loginLayers}, built from {@link unusedServer} with a CA and a secrets folder
+ * of this run's own, so a concurrent run of the suite never rewrites the CA this one reads, and
+ * released once it returns. Oracle: grizzle itself, `DbLayer.make` and `Db.open`. Bound: the two
+ * logins and their committed served modules; residual none.
+ *
+ * @param use - What runs over the layers.
+ * @returns What `use` returns; fails as the layers' build or `use` fails.
+ */
+const overLoginLayers = <A, E>(use: Effect.Effect<A, E, Layer.Success<typeof loginLayers>>) =>
+  Effect.gen(function* builtOver() {
+    const fs = yield* FileSystem.FileSystem;
+    const scratch = yield* scratchDirectory("layer-served-");
+    const secrets = `${scratch}/secrets`;
+    const ca = `${scratch}/ca.crt`;
+    yield* fs.makeDirectory(secrets, { recursive: true });
+    yield* fs.writeFileString(ca, unusedCa);
+
+    return yield* use.pipe(
+      Effect.provide(loginLayers),
+      Effect.provide(
+        ConfigProvider.layer(
+          ConfigProvider.fromUnknown({
+            ...unusedServer,
+            QTI_PIE_PG_CA: ca,
+            QTI_PIE_PG_SECRETS: secrets,
+          }),
         ),
-        Effect.exit,
-      );
+      ),
+    );
+  }).pipe(Effect.scoped);
 
-      assert.isTrue(Exit.isSuccess(exit), Exit.isFailure(exit) ? Cause.pretty(exit.cause) : "");
-    }).pipe(Effect.scoped),
+layer(NodeServices.layer)("db/layer.ts, built from the committed served modules", (test) => {
+  test.effect(
+    "builds the uploader's and the author login's layers with no database, compiling nothing",
+    () =>
+      Effect.gen(function* layerBuilds() {
+        const exit = yield* Effect.exit(overLoginLayers(Effect.void));
+
+        assert.isTrue(Exit.isSuccess(exit), Exit.isFailure(exit) ? Cause.pretty(exit.cause) : "");
+      }),
+  );
+
+  test.effect(
+    "opens the uploader's Db with insertWrite alone and no read, and the author's with its reads and no write, contacting no database",
+    () =>
+      Effect.gen(function* dbsOpen() {
+        const opened = yield* overLoginLayers(
+          Effect.gen(function* opened() {
+            const uploader = yield* uploaderDb;
+            const author = yield* authorDb;
+
+            return {
+              author: Object.keys(author.workload),
+              authorDecoder: (yield* AuthorLogin).decoder.kind,
+              uploader: Object.keys(uploader.workload),
+              uploaderDecoder: (yield* UploaderLogin).decoder.kind,
+            };
+          }),
+        );
+
+        assert.deepStrictEqual(
+          opened.uploader,
+          ["insertWrite"],
+          "the uploader login's one workload member is the publish",
+        );
+        assert.strictEqual(
+          opened.uploaderDecoder,
+          "none",
+          "grizzle gives a served login a decoder login exactly where a member of it serves a read, and the uploader login's file names none",
+        );
+        assert.sameMembers(
+          opened.author,
+          ["cnParts", "documentScan", "entriesOf", "packageOf"],
+          "the author login's members are the export's reads and the views suite's, and no write",
+        );
+        assert.strictEqual(opened.authorDecoder, "decoderLogin");
+      }),
   );
 });
 
 describe("db/layer.ts, read from disk", () => {
-  it("imports one migration artifact on the production path, the author login's served module, by the layer alone", () => {
+  it("imports two migration artifacts on the production path, the uploader's and the author login's served modules, by the layer alone", () => {
     const imported = readdirSync(sourceRoot, { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile() && entry.name.endsWith(".ts"))
       .map((entry) => path.relative(sourceRoot, path.join(entry.parentPath, entry.name)))
@@ -121,6 +176,7 @@ describe("db/layer.ts, read from disk", () => {
 
     assert.deepStrictEqual(imported, [
       `${path.join("db", "layer.ts")}: #migrations/qti/served/author_app.ts`,
+      `${path.join("db", "layer.ts")}: #migrations/qti/served/uploader_app.ts`,
     ]);
   });
 
