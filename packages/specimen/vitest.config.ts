@@ -17,9 +17,9 @@ export default defineConfig({
     /**
      * @bjornpagen/testing's setup draws the run seed every searched() test reads, or replays a
      * given one (TEST_SEED, TEST_REPLAY), and its reporter tables what each search proved or
-     * estimated.
+     * estimated. The suite's own inputs are fetched into the cache next, before any test opens.
      */
-    globalSetup: ["@bjornpagen/testing/vitest/global-setup"],
+    globalSetup: ["@bjornpagen/testing/vitest/global-setup", "./src/test/inputs.ts"],
     /**
      * No hook here is bounded by the wall clock, as no test is (`testTimeout`).
      */

@@ -1,19 +1,15 @@
 /**
- * Read a pinned file of the spec cache, `~/.cache/qti-pie/`, for a test whose oracle it is. A test
- * never skips for want of it: an absent or changed file fails the test with the file's path and
- * the command that fills the cache.
+ * Read a pinned file of the spec cache, `~/.cache/qti-pie/`, for a test whose oracle it is. The
+ * suite's global setup (`#pantry/test/inputs.ts`) fetches every pinned file before the first test,
+ * so a test never skips for want of one: a file absent or changed since fails the test with the
+ * file's path and the command that fetches it again.
  */
 import { Effect, FileSystem, Result, Schema } from "effect";
 import { Digest } from "effect/crypto";
-import { cacheDirectory } from "#pantry/test/spec-cache/pins.ts";
-import { renderText } from "#pantry/test/spec-cache/render.ts";
+import { cacheDirectory } from "@qti-pie/inputs/cache.ts";
+import { render } from "@qti-pie/inputs/render.ts";
 import type { HtmlPin } from "#pantry/test/spec-sections.ts";
-
-/**
- * The command that fills the spec cache, `src/test/spec-cache/fetch.ts`, which every error of a
- * missing or changed cached file names as the repair.
- */
-export const fetchSpecsCommand = "pnpm --filter @qti-pie/pantry run fetch-specs";
+import { inputsCommand } from "#pantry/vocab/derive/sources.ts";
 
 /**
  * A pinned file of the spec cache is absent. `file` is where it belongs.
@@ -25,7 +21,7 @@ export class SpecFileMissing extends Schema.TaggedError<SpecFileMissing>()("Spec
    * Which file is absent, and how to fill the cache.
    */
   override get message(): string {
-    return `The spec cache holds no ${this.file}, which this test reads as its oracle. Run \`${fetchSpecsCommand}\` to download every pinned specification file into the cache, each checked against its pin.`;
+    return `The spec cache holds no ${this.file}, which this test reads as its oracle. Run \`${inputsCommand}\` to fetch every input of pantry's suite into the cache, each checked against its pin, as the suite's global setup does before its first test.`;
   }
 }
 
@@ -42,7 +38,7 @@ export class SpecFileMismatch extends Schema.TaggedError<SpecFileMismatch>()("Sp
    * Which file differs from its pin, and the two ways to settle it.
    */
   override get message(): string {
-    return `The cached ${this.file} has SHA-256 ${this.actual}, not the pinned ${this.expected}. Run \`${fetchSpecsCommand}\` to download it again; if the published file itself changed, re-pin it in src/test/spec-cache/pins.ts.`;
+    return `The cached ${this.file} has SHA-256 ${this.actual}, not the pinned ${this.expected}. Run \`${inputsCommand}\` to download it again; if the published file itself changed, re-pin it in src/test/spec-cache/pins.ts.`;
   }
 }
 
@@ -88,14 +84,14 @@ export class SpecRenderingMismatch extends Schema.TaggedError<SpecRenderingMisma
    * again.
    */
   override get message(): string {
-    return `The cached ${this.file} renders to a text with SHA-256 ${this.actual}, not the pinned ${this.expected}. Run \`${fetchSpecsCommand}\` to download it again; if every download of it renders to the new text, review that text and re-pin it in src/test/spec-sections.ts.`;
+    return `The cached ${this.file} renders to a text with SHA-256 ${this.actual}, not the pinned ${this.expected}. Run \`${inputsCommand}\` to download it again; if every download of it renders to the new text, review that text and re-pin it in src/test/spec-sections.ts.`;
   }
 }
 
 /**
  * Read a specification's cached HTML as its pin holds it: a byte-pinned page by its own SHA-256
  * ({@link readPinned}); a page held to its rendering alone by the SHA-256 of its rendering by the
- * recorded command, which must be the text rendering's pin.
+ * recorded `text` command, which must be the text rendering's pin.
  *
  * @param path - The HTML's path under the cache directory.
  * @param pin - How the HTML is held.
@@ -119,7 +115,7 @@ export const readPinnedHtml = Effect.fn("test.specCache.readPinnedHtml")(functio
   }
 
   const bytes = yield* fs.readFile(file);
-  const text = renderText(new TextDecoder().decode(bytes));
+  const text = render("text", new TextDecoder().decode(bytes));
   if (Result.isFailure(text)) {
     return yield* new SpecRenderingMismatch({
       actual: `an undecodable ${text.failure.entity} at offset ${String(text.failure.offset)}`,

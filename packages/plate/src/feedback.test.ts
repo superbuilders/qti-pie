@@ -18,7 +18,7 @@
  * page, and an interaction inside hidden feedback "must also be hidden. The candidate must not be
  * able to set or update the value of the associated response variables" (5.49).
  *
- * The 1EdTech cases read the corpus (tag `corpus`), and fail when it is missing.
+ * The 1EdTech cases read the corpus, which the suite's global setup fetches before the first test.
  *
  * @module
  */
@@ -368,7 +368,7 @@ const bpig = {
   templateBlock: "QTI3_BPIG_Examples/items/Example04-feedbackBlock-templateBlock.xml",
 } as const;
 
-describe("the BPIG feedback examples", { tags: ["corpus"] }, () => {
+describe("the BPIG feedback examples", () => {
   it.effect(
     "Example01-modalFeedback shows only correct after the right answer, only incorrect after a wrong one, and neither before scoring",
     () =>
@@ -1211,7 +1211,7 @@ describe("feedback in its place", () => {
  */
 const feedbackPackage = "qtiv3-examples/packaging/feedbackTest/feedbackTest.zip.d";
 
-describe("feedbackTest.zip", { tags: ["corpus"] }, () => {
+describe("feedbackTest.zip", () => {
   it.effect(
     "opens every item of the package as it is, with no feedback element marked or noticed",
     () =>

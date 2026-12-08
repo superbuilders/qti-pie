@@ -2,69 +2,49 @@
  * Where the 1EdTech QTI 3 example corpus sits on this machine, and how tests list its folders and
  * read its files and extracted packages.
  *
- * The corpus is extracted once, outside the repository, by {@link extractionCommand}; this module
- * never extracts it and never writes. It reads through `node:fs/promises` inside
- * `Effect.tryPromise`, because the package carries no platform layer for Effect's `FileSystem`.
+ * The corpus is fetched and extracted into the cache by the suite itself: its global setup
+ * (`#plate/test/inputs.ts`) puts it there before the first test (`@qti-pie/inputs`'s
+ * `examplesCorpus`). This module never extracts it and never writes. It reads through
+ * `node:fs/promises` inside `Effect.tryPromise`, because the package carries no platform layer for
+ * Effect's `FileSystem`.
  *
  * @module
  */
 import { readdir, readFile, stat } from "node:fs/promises";
 import { availableParallelism } from "node:os";
 import path from "node:path";
-import { Config, Effect, Schema } from "effect";
-import { qtiPieCache } from "#plate/test/qti-pie.ts";
+import { Effect, Schema } from "effect";
+import type { Config } from "effect";
+import { inCache } from "@qti-pie/inputs/cache.ts";
+import { examplesCorpus } from "@qti-pie/inputs/examples.ts";
 
 /**
- * The directory under `qti3-examples` the corpus is read from, named for the commit of 1EdTech's
- * examples the tarball holds. The tarball's own top directory is `1EdTech-qti-examples-0a92fbb`,
- * so the extraction step strips it and unpacks into this one.
+ * The command that fetches the suite's inputs by itself, as its global setup does before the first
+ * test, from anywhere in the workspace.
  */
-const corpusDirectory = "qti-examples-0a92fbbb6d2e620a1f7fad19977be4c418246bc0";
+const inputsCommand = "pnpm --filter @qti-pie/plate exec node src/test/inputs.ts";
 
 /**
- * The one-time extraction of the corpus, the shell text {@link CorpusMissing} hands the operator.
- *
- * It unpacks the cached tarball into {@link corpusDirectory}, its top directory stripped, then each
- * nested `X.zip` beside itself into `X.zip.d/`.
+ * The corpus root: the extraction directory in the cache, `qti3-examples/qti-examples-<commit>`
+ * under `.cache/qti-pie` in `HOME`.
  */
-const extractionCommand = [
-  "D=~/.cache/qti-pie/qti3-examples",
-  `mkdir -p "$D/${corpusDirectory}"`,
-  `tar -xzf "$D/qti-examples-0a92fbb.tar.gz" -C "$D/${corpusDirectory}" --strip-components=1`,
-  `find "$D/${corpusDirectory}" -name '*.zip' -exec sh -c 'unzip -q -n "$1" -d "$1.d"' _ {} \\;`,
-].join("\n");
-
-/**
- * The corpus root: `PLATE_CORPUS_DIR` when it is set and not empty, otherwise the extraction
- * directory, `qti3-examples/<corpusDirectory>` in the cache ({@link qtiPieCache}).
- *
- * `HOME` is read only when `PLATE_CORPUS_DIR` is absent, so a run that names the root needs no
- * home.
- */
-export const corpusRoot: Config.Config<string> = Config.NonEmptyString("PLATE_CORPUS_DIR").pipe(
-  Config.orElse(() => qtiPieCache("qti3-examples", corpusDirectory)),
-);
+export const corpusRoot: Config.Config<string> = inCache(examplesCorpus.path);
 
 /**
  * The failure of a corpus read whose root directory does not exist.
  *
- * `root` is the directory {@link corpusRoot} resolved, and `command` is the extraction
- * ({@link extractionCommand}), which creates the default root.
+ * `root` is the directory {@link corpusRoot} resolved, and `command` is the one that fetches and
+ * extracts the corpus there ({@link inputsCommand}).
  */
 export class CorpusMissing extends Schema.TaggedError<CorpusMissing>()("CorpusMissing", {
   command: Schema.String,
   root: Schema.String,
 }) {
   /**
-   * The missing root and the two ways to supply it: run the extraction, or point
-   * `PLATE_CORPUS_DIR` at a directory that holds the corpus.
+   * The missing root, and the command that puts the corpus there.
    */
   override get message(): string {
-    return [
-      `No corpus directory at ${this.root}.`,
-      "Extract the 1EdTech QTI 3 examples once with these commands, or set PLATE_CORPUS_DIR to the directory that holds them:",
-      this.command,
-    ].join("\n");
+    return `No corpus directory at ${this.root}, though the suite's global setup fetches and extracts 1EdTech's QTI 3 examples there before the first test. Run \`${this.command}\` to put them there.`;
   }
 }
 
@@ -79,11 +59,10 @@ export class CorpusFileUnreadable extends Schema.TaggedError<CorpusFileUnreadabl
   { detail: Schema.String, path: Schema.String },
 ) {
   /**
-   * The path asked for, why it cannot be read, and the two repairs: name a file inside the corpus
-   * root, or point `PLATE_CORPUS_DIR` at the directory that holds the corpus.
+   * The path asked for, why it cannot be read, and the repair: name a file inside the corpus root.
    */
   override get message(): string {
-    return `Cannot read corpus file ${this.path}: ${this.detail}. Name a file inside the corpus root, or set PLATE_CORPUS_DIR to the directory that holds the corpus.`;
+    return `Cannot read corpus file ${this.path}: ${this.detail}. Name a file inside the corpus root.`;
   }
 }
 
@@ -128,7 +107,7 @@ const insideRoot = (
  * @returns Nothing; {@link CorpusMissing} when it does not exist or is not a directory.
  */
 const requireRoot = (root: string): Effect.Effect<void, CorpusMissing> => {
-  const missing = new CorpusMissing({ command: extractionCommand, root });
+  const missing = new CorpusMissing({ command: inputsCommand, root });
 
   return Effect.tryPromise({ catch: () => missing, try: () => stat(root) }).pipe(
     Effect.flatMap((stats) => (stats.isDirectory() ? Effect.void : Effect.fail(missing))),
@@ -146,7 +125,7 @@ const requireRoot = (root: string): Effect.Effect<void, CorpusMissing> => {
  *   `QTI3_BPIG_Examples/items/BG007.xml`.
  * @returns The file's bytes; {@link CorpusMissing} when the root directory does not exist,
  *   {@link CorpusFileUnreadable} when the path leaves the root or names no readable file, and a
- *   `ConfigError` when neither `PLATE_CORPUS_DIR` nor `HOME` is set.
+ *   `ConfigError` when `HOME` is not set.
  */
 export const readCorpusFile = Effect.fn("plate.readCorpusFile")(function* readCorpusFile(
   relative: string,
@@ -179,7 +158,7 @@ export const readCorpusFile = Effect.fn("plate.readCorpusFile")(function* readCo
  *   `QTI3_BPIG_Examples/BPIG_22April.zip.d`; `.` for the root itself.
  * @returns The files' paths; {@link CorpusMissing} when the root directory does not exist,
  *   {@link CorpusFileUnreadable} when the folder leaves the root or it or a folder under it cannot
- *   be listed, and a `ConfigError` when neither `PLATE_CORPUS_DIR` nor `HOME` is set.
+ *   be listed, and a `ConfigError` when `HOME` is not set.
  */
 export const filesUnder = Effect.fn("plate.filesUnder")(function* filesUnder(
   directory: string,
@@ -219,8 +198,7 @@ export const filesUnder = Effect.fn("plate.filesUnder")(function* filesUnder(
  *   `QTI3_BPIG_Examples/BPIG_22April.zip.d`.
  * @returns Each file's bytes by its path from the folder; {@link CorpusMissing} when the root
  *   directory does not exist, {@link CorpusFileUnreadable} when the folder leaves the root or a
- *   folder or file under it cannot be read, and a `ConfigError` when neither `PLATE_CORPUS_DIR` nor
- *   `HOME` is set.
+ *   folder or file under it cannot be read, and a `ConfigError` when `HOME` is not set.
  */
 export const readCorpusPackage = Effect.fn("plate.readCorpusPackage")(function* readCorpusPackage(
   directory: string,

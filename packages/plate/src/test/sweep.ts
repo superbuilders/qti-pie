@@ -3,8 +3,8 @@
  * templated item is redacted in, and the time a sweep may take.
  *
  * Test support, outside the core: nothing under `src/index.ts`'s closure imports it
- * (`src/boundary.test.ts`). It reads the corpus through `corpusDocuments` and `readCorpusFile`, so
- * a test points it elsewhere with `PLATE_CORPUS_DIR` through `ConfigProvider.fromUnknown`.
+ * (`src/boundary.test.ts`). It reads the corpus through `corpusDocuments` and `readCorpusFile`,
+ * from the cache the suite's global setup fills (`#plate/test/inputs.ts`).
  *
  * @module
  */

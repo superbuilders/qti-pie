@@ -2,11 +2,12 @@
  * The XSD files the vocabulary deriver reads, pinned by URL and SHA-256, and the reads that refuse
  * any file the pin does not describe.
  *
- * The files are downloaded once into the shared cache `~/.cache/qti-pie/qti3/xsd/`, never into the
- * repository: the two ASI XSDs alone are 37 MB. A file is located by its path under that directory,
- * which keeps the publisher's folders (`mathml/`, `ssml/`, `w3/`). Every read hashes the bytes
- * before parsing them, so a derivation runs only over the exact files the pin names, and a file
- * that changed upstream or in the cache is refused rather than read.
+ * The files are downloaded into the shared cache `~/.cache/qti-pie/qti3/xsd/`, never into the
+ * repository (the two ASI XSDs alone are 37 MB), by pantry's suite itself: its global setup
+ * (`#pantry/test/inputs.ts`) fetches every pinned file before the first test. A file is located by
+ * its path under that directory, which keeps the publisher's folders (`mathml/`, `ssml/`, `w3/`).
+ * Every read hashes the bytes before parsing them, so a derivation runs only over the exact files
+ * the pin names, and a file that changed upstream or in the cache is refused rather than read.
  *
  * The pins were taken on 2026-11-05 from the URLs below, each of which answered 200 with the cached
  * file's length. `w3/XInclude.xsd` is published in UTF-16 with a byte-order mark; crust's `readXml`
@@ -16,6 +17,7 @@ import { Array as Arr, Config, Effect, FileSystem, Option, Result, Schema } from
 import { SaxesParser } from "saxes";
 import type { PlatformError } from "effect";
 import { Digest } from "effect/crypto";
+import { inCache } from "@qti-pie/inputs/cache.ts";
 import { readXml } from "@qti-pie/crust/read.ts";
 import type { ReaderRefusal, WellFormednessError } from "@qti-pie/crust/errors.ts";
 import type { Element, XmlDocument } from "@qti-pie/crust/tree.ts";
@@ -138,18 +140,22 @@ const isSourcePath = (path: string): path is SourcePath => Object.hasOwn(sources
 export const sourcePaths: readonly SourcePath[] = Object.keys(sources).filter(isSourcePath);
 
 /**
- * The cache directory the pinned XSDs are read from: `.cache/qti-pie/qti3/xsd` under `HOME`.
+ * The folder of the cache the pinned XSDs sit in, relative to the cache.
  */
-export const xsdDirectory = Config.NonEmptyString("HOME").pipe(
-  Config.map((home) => `${home}/.cache/qti-pie/qti3/xsd`),
-);
+export const xsdFolder = "qti3/xsd";
 
 /**
- * The command that downloads every pinned XSD into {@link xsdDirectory} and checks each against its
- * pin: `src/vocab/derive/fetch-xsds.ts`, run from anywhere in the workspace. The errors that a
- * missing or changed cached file raises name it as their repair.
+ * The cache directory the pinned XSDs are read from: `.cache/qti-pie/qti3/xsd` under `HOME`.
  */
-export const fetchCommand = "pnpm --filter @qti-pie/pantry run fetch-xsds";
+export const xsdDirectory = inCache(xsdFolder);
+
+/**
+ * The command that puts every input of pantry's suite in the cache, each checked against its pin:
+ * the suite's global setup (`src/test/inputs.ts`), which every test run of the package runs before
+ * its first test, run by itself from anywhere in the workspace. The errors that a missing or
+ * changed cached file raises name it as their repair.
+ */
+export const inputsCommand = "pnpm --filter @qti-pie/pantry exec node src/test/inputs.ts";
 
 /**
  * One pinned XSD that is not in the cache directory: its path under the directory and the URL it
@@ -172,7 +178,7 @@ export class XsdSourceMissing extends Schema.TaggedError<XsdSourceMissing>()("Xs
   override get message(): string {
     const files = this.missing.map(({ path, url }) => `${path} (${url})`).join(", ");
 
-    return `${this.missing.length} of the ${sourcePaths.length} pinned XSDs are not in ${this.directory}: ${files}. Run \`${fetchCommand}\` to download them into that directory, each checked against its pin.`;
+    return `${this.missing.length} of the ${sourcePaths.length} pinned XSDs are not in ${this.directory}: ${files}. Run \`${inputsCommand}\` to download them into that directory, each checked against its pin, as the suite's global setup does before its first test.`;
   }
 }
 
@@ -189,7 +195,7 @@ export class XsdSourceMismatch extends Schema.TaggedError<XsdSourceMismatch>()(
    * Which file differs from its pin, by how much, and the two ways to settle it.
    */
   override get message(): string {
-    return `The cached ${this.path} has SHA-256 ${this.actual}, not the pinned ${this.expected}. Run \`${fetchCommand}\` to download it again from ${this.url}; if the published file itself changed, re-pin it in src/vocab/derive/sources.ts and re-run the deriver's tests.`;
+    return `The cached ${this.path} has SHA-256 ${this.actual}, not the pinned ${this.expected}. Run \`${inputsCommand}\` to download it again from ${this.url}; if the published file itself changed, re-pin it in src/vocab/derive/sources.ts and re-run the deriver's tests.`;
   }
 }
 

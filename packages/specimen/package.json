@@ -26,6 +26,7 @@
   "devDependencies": {
     "@bjornpagen/devtools": "workspace:*",
     "@effect/vitest": "catalog:",
+    "@qti-pie/inputs": "workspace:*",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "linkedom": "catalog:",

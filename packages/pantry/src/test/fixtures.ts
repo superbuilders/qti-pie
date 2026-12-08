@@ -1,10 +1,13 @@
 import { regex } from "arkregex";
 import { createHash } from "node:crypto";
 import path from "node:path";
-import { Config, Effect, FileSystem, Match, Option, Record as Rec, Schema, Stream } from "effect";
+import { Config, Effect, FileSystem, Match, Record as Rec, Schema, Stream } from "effect";
 import type { PlatformError } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { inCache } from "@qti-pie/inputs/cache.ts";
+import { examplesTarball as pinnedTarball } from "@qti-pie/inputs/examples.ts";
 import { processWidth } from "#pantry/test/settings.ts";
+import { inputsCommand } from "#pantry/vocab/derive/sources.ts";
 
 /**
  * The version of this module's own extraction code, one of the four inputs of every fixture's hash.
@@ -6813,20 +6816,10 @@ const fixturesRoot = Config.NonEmptyString("QTI_PIE_QTI_FIXTURES").pipe(
 );
 
 /**
- * The examples tarball, read from `QTI_PIE_QTI_EXAMPLES`, or else from the shared cache under
- * `HOME`.
+ * The path of the examples tarball in the shared cache under `HOME`, where the suite's global setup
+ * (`#pantry/test/inputs.ts`) fetches it, checked against its pin, before the first test.
  */
-export const examplesTarball = Effect.gen(function* examplesTarball() {
-  const configured = yield* Config.option(Config.NonEmptyString("QTI_PIE_QTI_EXAMPLES"));
-
-  if (Option.isSome(configured)) {
-    return configured.value;
-  }
-
-  const home = yield* Config.NonEmptyString("HOME");
-
-  return `${home}/.cache/qti-pie/qti3-examples/qti-examples-0a92fbb.tar.gz`;
-});
+export const examplesTarball: Config.Config<string> = inCache(pinnedTarball.path);
 
 /**
  * Collect a byte stream into text.
@@ -6887,7 +6880,7 @@ const listTarball = Effect.fn("fixtures.listTarball")(function* listTarball(tarb
 
   if (!(yield* fs.exists(tarball))) {
     return yield* new ExamplesError({
-      detail: `the examples tarball is not at ${tarball}; fetch qti-examples-0a92fbb.tar.gz into ~/.cache/qti-pie/qti3-examples/ or point QTI_PIE_QTI_EXAMPLES at it`,
+      detail: `the examples tarball is not at ${tarball}, where the suite's global setup fetches it before the first test; run \`${inputsCommand}\` to fetch it`,
       step: "missing",
     });
   }

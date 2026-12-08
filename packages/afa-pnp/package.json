@@ -16,7 +16,6 @@
     "./write.ts": "./src/write.ts"
   },
   "scripts": {
-    "fetch-xsds": "node src/test/fetch-xsds.ts",
     "typecheck": "toolchain-typecheck",
     "test": "mkdir -p work/.vp-tmp && TMPDIR=\"$PWD/work/.vp-tmp\" NODE_OPTIONS=\"$NODE_OPTIONS --disable-proto=delete --disable-sigusr1\" vitest run"
   },
@@ -30,6 +29,7 @@
     "@bjornpagen/devtools": "workspace:*",
     "@bjornpagen/testing": "workspace:*",
     "@effect/vitest": "catalog:",
+    "@qti-pie/inputs": "workspace:*",
     "vitest": "catalog:"
   }
 }

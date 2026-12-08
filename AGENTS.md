@@ -19,8 +19,8 @@ metis). Every qti-pie change is committed here and pushed to `main`; edullm then
   `supportsOf`, `pnpSupportsJson` and `pnpSupportsFromJson`) and a max-time with additional testing time applied
   (`time.ts`). It depends only on crust, `effect`, `arkregex` and grizzle-text's `isNcName`
   (`@bjornpagen/grizzle-text/regex/xml`).
-  Its XSD oracle's schemas are pinned in `~/.cache/qti-pie/afa-pnp-3p0/xsd/` (`pnpm --filter @qti-pie/afa-pnp run
-  fetch-xsds`).
+  Its XSD oracle's schemas are pinned in `~/.cache/qti-pie/afa-pnp-3p0/xsd/`, which its suite fetches itself
+  (`src/test/inputs.ts`).
 - `pantry` (`@qti-pie/pantry`) imports QTI 3.0.1 packages into a strict PostgreSQL model on grizzle, and exports them
   back.
 - `plate` (`@qti-pie/plate`) renders QTI 3.0.1 and scores the responses, for the supports `@qti-pie/afa-pnp` reads
@@ -172,4 +172,6 @@ relation represents a real optional value.
 
 Leftovers are a defect: drop the databases and private clusters you made, keep downloaded inputs (specifications,
 schema files, 1EdTech's examples) in `~/.cache/qti-pie/`, scratch in a package's git-ignored `work/`, never `/tmp`, and
-let no process outlive its task.
+let no process outlive its task. Each suite fetches the inputs it reads itself: its Vitest global setup
+(`src/test/inputs.ts`) puts every one in the cache, pinned by SHA-256, before the first test (`packages/inputs`,
+`@qti-pie/inputs`), so no test rests on a file fetched by hand and deleting any of them is always safe.

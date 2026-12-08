@@ -29,9 +29,9 @@ import { Option } from "effect";
  * How a specification's cached HTML is held to the copy its sections were judged on: by its own
  * SHA-256, or, for a page its publisher serves with a token of its own on every request, so that no
  * two downloads share their bytes, by its text rendering alone: where the token stands inside
- * what the recorded command (`#pantry/test/spec-cache/render.ts`) strips as a tag, every download
- * renders to the same text, so the rendering's SHA-256, {@link SpecDocument.textSha256}, holds
- * what was judged, and the cached HTML is any download whose rendering hashes to it.
+ * what the recorded `text` command (`@qti-pie/inputs`'s `src/render.ts`) strips as a tag, every
+ * download renders to the same text, so the rendering's SHA-256, {@link SpecDocument.textSha256},
+ * holds what was judged, and the cached HTML is any download whose rendering hashes to it.
  */
 export type HtmlPin =
   | { readonly kind: "bytes"; readonly sha256: string }
