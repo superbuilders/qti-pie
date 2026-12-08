@@ -32,14 +32,14 @@
 			}
 		},
 		"tables": {
-			"__stored_swussstgwl": {
-				"__rule_pull_done_in_test_tally_2rx7wyxfhs": [
-					"__pull_done_in_test_tally_f5zcza4f7j"
-				]
-			},
-			"__stored_vwn2iys3jf": {
+			"__stored_gucp5to4me": {
 				"__rule_pull_done_in_refusal_tally_hip4n7vf3k": [
 					"__pull_done_in_refusal_tally_ak7lc2vgfi"
+				]
+			},
+			"__stored_voznu3dyjc": {
+				"__rule_pull_done_in_test_tally_2rx7wyxfhs": [
+					"__pull_done_in_test_tally_f5zcza4f7j"
 				]
 			},
 			"pull": {
@@ -337,59 +337,6 @@
 					"keys": [
 						{
 							"column": {
-								"field": "kind",
-								"kind": "field"
-							},
-							"dir": "asc",
-							"opclass": {
-								"kind": "default"
-							}
-						},
-						{
-							"column": {
-								"field": "store",
-								"kind": "field"
-							},
-							"dir": "asc",
-							"opclass": {
-								"kind": "default"
-							}
-						},
-						{
-							"column": {
-								"field": "source",
-								"kind": "field"
-							},
-							"dir": "asc",
-							"opclass": {
-								"kind": "default"
-							}
-						}
-					],
-					"method": "btree",
-					"ref": {
-						"method": "btree",
-						"name": {
-							"name": "__pull_ix_kind_store_source_niwvtyfh3q",
-							"schema": "checks"
-						},
-						"returns": true,
-						"stores": [
-							"kind",
-							"store",
-							"source"
-						]
-					},
-					"relation": "Pull",
-					"standing": {
-						"kind": "created"
-					},
-					"unique": false
-				},
-				{
-					"keys": [
-						{
-							"column": {
 								"field": "store",
 								"kind": "field"
 							},
@@ -480,48 +427,6 @@
 						"kind": "primary"
 					},
 					"unique": true
-				},
-				{
-					"keys": [
-						{
-							"column": {
-								"field": "store",
-								"kind": "field"
-							},
-							"dir": "asc",
-							"opclass": {
-								"kind": "default"
-							}
-						},
-						{
-							"column": {
-								"field": "test",
-								"kind": "field"
-							},
-							"dir": "asc",
-							"opclass": {
-								"kind": "default"
-							}
-						}
-					],
-					"method": "btree",
-					"ref": {
-						"method": "btree",
-						"name": {
-							"name": "__pull_test_ix_store_test_j3pgshl3i6",
-							"schema": "checks"
-						},
-						"returns": true,
-						"stores": [
-							"store",
-							"test"
-						]
-					},
-					"relation": "PullTest",
-					"standing": {
-						"kind": "created"
-					},
-					"unique": false
 				},
 				{
 					"keys": [
@@ -686,6 +591,59 @@
 					"keys": [
 						{
 							"column": {
+								"field": "store",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
+						},
+						{
+							"column": {
+								"field": "test",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
+						},
+						{
+							"column": {
+								"field": "source",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
+						}
+					],
+					"method": "btree",
+					"ref": {
+						"method": "btree",
+						"name": {
+							"name": "__pull_test_ix_store_test_source_p4vzsrmytn",
+							"schema": "checks"
+						},
+						"returns": true,
+						"stores": [
+							"store",
+							"test",
+							"source"
+						]
+					},
+					"relation": "PullTest",
+					"standing": {
+						"kind": "created"
+					},
+					"unique": false
+				},
+				{
+					"keys": [
+						{
+							"column": {
 								"field": "digest",
 								"kind": "field"
 							},
@@ -815,7 +773,7 @@
 					"ref": {
 						"method": "btree",
 						"name": {
-							"name": "__refusal_tally_key_source_store_l3ixw4l6lg",
+							"name": "__refusal_tally_key_source_store_ax5gsi6iys",
 							"schema": "check_pulls"
 						},
 						"returns": true,
@@ -851,19 +809,30 @@
 							"opclass": {
 								"kind": "default"
 							}
+						},
+						{
+							"column": {
+								"field": "source",
+								"kind": "field"
+							},
+							"dir": "asc",
+							"opclass": {
+								"kind": "default"
+							}
 						}
 					],
 					"method": "btree",
 					"ref": {
 						"method": "btree",
 						"name": {
-							"name": "__refused_record_ix_store_digest_q6lcyimxrk",
+							"name": "__refused_record_ix_store_digest_source_pr42vtu6z5",
 							"schema": "checks"
 						},
 						"returns": true,
 						"stores": [
 							"store",
-							"digest"
+							"digest",
+							"source"
 						]
 					},
 					"relation": "RefusedRecord",
@@ -1067,7 +1036,7 @@
 					"ref": {
 						"method": "btree",
 						"name": {
-							"name": "__test_tally_key_source_store_hwvzyiqrlu",
+							"name": "__test_tally_key_source_store_xs56fflkae",
 							"schema": "check_pulls"
 						},
 						"returns": true,
@@ -1109,7 +1078,7 @@
 					"ref": {
 						"method": "btree",
 						"name": {
-							"name": "__canonical_5258_ea_54771446_c_6_key_source_store_bru4aceonf",
+							"name": "__canonical_3667286_e_2_b_687_ce_5_key_source_store_bpuwnhvutx",
 							"schema": "checks"
 						},
 						"returns": true,
@@ -1118,7 +1087,7 @@
 							"source"
 						]
 					},
-					"relation": "__canonical_5258ea54771446c6",
+					"relation": "__canonical_3667286e2b687ce5",
 					"standing": {
 						"kind": "unique"
 					},
@@ -1151,7 +1120,7 @@
 					"ref": {
 						"method": "btree",
 						"name": {
-							"name": "__canonical_bedbaa_0792195_c_23_key_source_store_7aprp3knmo",
+							"name": "__canonical_f_8_dcf_64_f_560_c_90_ea_key_source_ovzbyrvd3r",
 							"schema": "checks"
 						},
 						"returns": true,
@@ -1160,7 +1129,7 @@
 							"source"
 						]
 					},
-					"relation": "__canonical_bedbaa0792195c23",
+					"relation": "__canonical_f8dcf64f560c90ea",
 					"standing": {
 						"kind": "unique"
 					},
@@ -1191,6 +1160,7 @@
 							"family": "text"
 						}
 					},
+					"endpoints": {},
 					"holds": {
 						"kind": "few",
 						"registry": "many",
@@ -1234,6 +1204,7 @@
 							"family": "int8"
 						}
 					},
+					"endpoints": {},
 					"holds": {
 						"refused": "many",
 						"source": "many",
@@ -1277,6 +1248,7 @@
 							"family": "text"
 						}
 					},
+					"endpoints": {},
 					"holds": {
 						"digest": "many",
 						"registry": "many",
@@ -1306,6 +1278,7 @@
 							"family": "bytea"
 						}
 					},
+					"endpoints": {},
 					"holds": {
 						"check": "few",
 						"digest": "many"
@@ -1342,6 +1315,7 @@
 							"family": "text"
 						}
 					},
+					"endpoints": {},
 					"holds": {
 						"check": "few",
 						"code": "few",
@@ -1381,6 +1355,7 @@
 							"family": "text"
 						}
 					},
+					"endpoints": {},
 					"holds": {
 						"n": "many",
 						"source": "many",
@@ -1423,6 +1398,7 @@
 							"family": "text"
 						}
 					},
+					"endpoints": {},
 					"holds": {
 						"digest": "many",
 						"identifier": "many",
@@ -1463,6 +1439,7 @@
 							"family": "text"
 						}
 					},
+					"endpoints": {},
 					"holds": {
 						"digest": "many",
 						"registry": "many",
@@ -1484,6 +1461,7 @@
 							"family": "code"
 						}
 					},
+					"endpoints": {},
 					"holds": {
 						"digest": "many",
 						"grade": "few"
@@ -1515,6 +1493,7 @@
 							"family": "text"
 						}
 					},
+					"endpoints": {},
 					"holds": {
 						"n": "many",
 						"source": "many",
@@ -1529,7 +1508,7 @@
 						}
 					}
 				},
-				"__canonical_5258ea54771446c6": {
+				"__canonical_3667286e2b687ce5": {
 					"datums": {
 						"source": {
 							"align": 8,
@@ -1542,6 +1521,7 @@
 							"family": "text"
 						}
 					},
+					"endpoints": {},
 					"holds": {
 						"source": "many",
 						"store": "many"
@@ -1555,7 +1535,7 @@
 						}
 					}
 				},
-				"__canonical_bedbaa0792195c23": {
+				"__canonical_f8dcf64f560c90ea": {
 					"datums": {
 						"source": {
 							"align": 8,
@@ -1568,6 +1548,7 @@
 							"family": "text"
 						}
 					},
+					"endpoints": {},
 					"holds": {
 						"source": "many",
 						"store": "many"
@@ -1609,7 +1590,7 @@
 				"\"checks\".\"record_refusal\"": "h6ohpulkru"
 			},
 			"functions": {
-				"\"checks\".\"__borrow\"": {"kind":"definer","reach":"uu37d53b2q"},
+				"\"checks\".\"__borrow\"": {"kind":"definer","reach":"bscvrgm763"},
 				"\"checks\".\"__check_live_5s3pjckw3u\"": {"kind":"invoker","reach":"4cu4oi5kjb"},
 				"\"checks\".\"__check_names_ketpnmcchy\"": {"kind":"invoker","reach":"4cu4oi5kjb"},
 				"\"checks\".\"__code_live_hixyerazhk\"": {"kind":"invoker","reach":"4cu4oi5kjb"},
@@ -1617,127 +1598,127 @@
 				"\"checks\".\"__constant_6nmxnxxdrw\"": {"kind":"invoker","reach":"4cu4oi5kjb"},
 				"\"checks\".\"__gate_grade_live_ecget4gpxy\"": {"kind":"invoker","reach":"4cu4oi5kjb"},
 				"\"checks\".\"__gate_grade_names_aptvx24adr\"": {"kind":"invoker","reach":"4cu4oi5kjb"},
-				"\"checks\".\"__judge_net_pull_3wmsavcrqq\"": {"kind":"definer","reach":"hqp3zj2ohu"},
-				"\"checks\".\"__judge_net_pull_done_7yorvc7qc5\"": {"kind":"definer","reach":"4hel2s7yys"},
-				"\"checks\".\"__judge_pull_5jixpaj2au\"": {"kind":"definer","reach":"mprz2r457j"},
-				"\"checks\".\"__judge_pull_done_in_refusal_tally_dqe73ga5wg\"": {"kind":"definer","reach":"qiztwo253s"},
-				"\"checks\".\"__judge_pull_done_in_test_tally_h2thz43ha6\"": {"kind":"definer","reach":"lz3zenfemw"},
-				"\"checks\".\"__judge_pull_done_okxnv2ohdd\"": {"kind":"definer","reach":"acli5uw6nb"},
-				"\"checks\".\"__judge_pull_done_xvmyrx6k3l\"": {"kind":"definer","reach":"5quoqqkf77"},
-				"\"checks\".\"__judge_pull_orkg5ggswc\"": {"kind":"definer","reach":"niaoao6rzf"},
+				"\"checks\".\"__judge_net_pull_3wmsavcrqq\"": {"kind":"definer","reach":"dn2i6gqnp7"},
+				"\"checks\".\"__judge_net_pull_done_7yorvc7qc5\"": {"kind":"definer","reach":"nmme3lwung"},
+				"\"checks\".\"__judge_pull_done_in_refusal_tally_dqe73ga5wg\"": {"kind":"definer","reach":"5p2u2442z2"},
+				"\"checks\".\"__judge_pull_done_in_test_tally_h2thz43ha6\"": {"kind":"definer","reach":"wswetftyqy"},
+				"\"checks\".\"__judge_pull_done_okxnv2ohdd\"": {"kind":"definer","reach":"nckh2jmykz"},
+				"\"checks\".\"__judge_pull_done_xvmyrx6k3l\"": {"kind":"definer","reach":"6yqaebjuvx"},
+				"\"checks\".\"__judge_pull_orkg5ggswc\"": {"kind":"definer","reach":"njfuyx5c43"},
+				"\"checks\".\"__judge_pull_wjbxqpjwup\"": {"kind":"definer","reach":"2aw3lxihb6"},
 				"\"checks\".\"__pull_kind_live_7ukl653eoy\"": {"kind":"invoker","reach":"4cu4oi5kjb"},
 				"\"checks\".\"__pull_kind_names_flgw5ugn3g\"": {"kind":"invoker","reach":"4cu4oi5kjb"},
-				"\"checks\".\"__recheck\"": {"kind":"definer","reach":"wkjer3w7ml"},
+				"\"checks\".\"__recheck\"": {"kind":"definer","reach":"rydiuv6wmw"},
 				"\"checks\".\"__record_refusal_live_anmys5y4zp\"": {"kind":"invoker","reach":"4cu4oi5kjb"},
 				"\"checks\".\"__record_refusal_names_ktliqvm2le\"": {"kind":"invoker","reach":"4cu4oi5kjb"},
-				"\"checks\".\"__refuse\"": {"kind":"definer","reach":"xhmabpwuo3"},
-				"\"checks\".\"__row_2qrg5vvd6w\"": {"kind":"invoker","reach":"xj2ik6re4v"},
-				"\"checks\".\"__row_4kaaiqgyvv\"": {"kind":"invoker","reach":"54cdqfvphv"},
-				"\"checks\".\"__row_krajr6bahw\"": {"kind":"invoker","reach":"ap2rj2neph"},
-				"\"checks\".\"__snapshot_guard\"": {"kind":"definer","reach":"nmivc7ml3y"},
+				"\"checks\".\"__refuse\"": {"kind":"definer","reach":"ipi7fz7rvh"},
+				"\"checks\".\"__row_2qrg5vvd6w\"": {"kind":"invoker","reach":"vlyfrx7xxa"},
+				"\"checks\".\"__row_4kaaiqgyvv\"": {"kind":"invoker","reach":"wfoo3r4d7v"},
+				"\"checks\".\"__row_krajr6bahw\"": {"kind":"invoker","reach":"krczurtgzx"},
+				"\"checks\".\"__snapshot_guard\"": {"kind":"definer","reach":"7t344m3c6i"},
 				"\"checks\".\"__text_digest_2x5x4iwe4m\"": {"kind":"invoker","reach":"4cu4oi5kjb"},
-				"\"checks\".\"__upkeep_canonical_5258_ea_54771446_c_6_6wu5mb5d4s\"": {"kind":"definer","reach":"vkx4gd6bae"},
-				"\"checks\".\"__upkeep_canonical_5258_ea_54771446_c_6_ao2zmg2zdt\"": {"kind":"definer","reach":"wbbomccm2e"},
-				"\"checks\".\"__upkeep_canonical_bedbaa_0792195_c_23_vqyw7j37mv\"": {"kind":"definer","reach":"gc425nndya"},
-				"\"checks\".\"__upkeep_refusal_tally_czsppbxg33\"": {"kind":"definer","reach":"rbenyo65mc"},
-				"\"checks\".\"__upkeep_test_tally_2oscimxthy\"": {"kind":"definer","reach":"prfpdz4yfq"}
+				"\"checks\".\"__upkeep_canonical_3667286_e_2_b_687_ce_5_ko7s7iu244\"": {"kind":"definer","reach":"7iri6tq6a5"},
+				"\"checks\".\"__upkeep_canonical_3667286_e_2_b_687_ce_5_lbjk3vnqh6\"": {"kind":"definer","reach":"m3kzt55ra5"},
+				"\"checks\".\"__upkeep_canonical_f_8_dcf_64_f_560_c_90_ea_dvfpyyboo2\"": {"kind":"definer","reach":"zkpikx4m53"},
+				"\"checks\".\"__upkeep_refusal_tally_czsppbxg33\"": {"kind":"definer","reach":"vsh7hqhgy4"},
+				"\"checks\".\"__upkeep_test_tally_2oscimxthy\"": {"kind":"definer","reach":"cauhw3k44x"}
 			},
 			"reaches": {
-				"24y7wi5fhm": {"calls":[],"queries":[81,212,224,227,238,254,284,289,290,304,318],"raises":[],"reads":["\"checks\".\"__judge_log_qq44cakm4v\""],"types":["\"checks\".\"__delta_olds_test_tally_dua4bttqym\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""}]},
-				"2ablqjn5m2": {"calls":[],"queries":[261,298],"raises":[],"reads":[],"types":[],"writes":[]},
-				"2ustwk7r3r": {"calls":[],"queries":[54,62,68,97,144,150,178,184,191,258,269,279,296],"raises":[],"reads":["\"checks\".\"__judge_log_qq44cakm4v\""],"types":["\"checks\".\"__delta_news_refused_record_npdgxuztij\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""}]},
-				"34pqwsi2i2": {"calls":[],"queries":[156,165],"raises":[[167,251,295]],"reads":[],"types":[],"writes":[]},
-				"34sw6o2fhc": {"calls":[],"queries":[],"raises":[],"reads":["\"check_pulls\".\"__stored_swussstgwl\""],"types":[],"writes":[]},
+				"2aw3lxihb6": {"calls":["\"checks\".\"__upkeep_canonical_3667286_e_2_b_687_ce_5_ko7s7iu244\"","\"checks\".\"__upkeep_canonical_3667286_e_2_b_687_ce_5_lbjk3vnqh6\""],"queries":[46,49,64,76,82,86,153,194,202,213,221,236,245,265,285,293],"raises":[],"reads":["\"checks\".\"__judge_log_qdgkuqn4ff\""],"types":["\"checks\".\"__delta_news_canonical_f_8_dcf_64_f_560_c_90_ea_dez3juoi6v\"","\"checks\".\"__delta_news_pull_cm3zdeusge\"","\"checks\".\"__delta_olds_canonical_f_8_dcf_64_f_560_c_90_ea_266t56drmi\""],"writes":[]},
+				"3fg3rf6qyq": {"calls":[],"queries":[3,21,72,108,128,136,170,171,186,196,209,319,321],"raises":[],"reads":["\"checks\".\"__judge_log_qdgkuqn4ff\""],"types":["\"checks\".\"__delta_news_pull_done_xmz5haq4bg\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""}]},
 				"3md4f6f3xw": {"calls":[],"queries":[],"raises":[],"reads":[],"types":["\"checks\".\"__sha256\"","\"checks\".\"__text_dnkyev2flm\""],"writes":[]},
 				"3qskjp26jx": {"calls":["\"checks\".\"__row_2qrg5vvd6w\"","\"checks\".\"__row_4kaaiqgyvv\"","\"checks\".\"__text_digest_2x5x4iwe4m\""],"queries":[],"raises":[],"reads":[],"types":["\"checks\".\"__domain_azhscbpabj\"","\"checks\".\"__sha256\"","\"checks\".\"__text_sg6rzm6gb5\"","\"checks\".\"record_refusal\""],"writes":[]},
-				"3wdelbpjuk": {"calls":[],"queries":[3,5,64,105,117,162,172,176,193,200,242,321],"raises":[],"reads":["\"checks\".\"__judge_log_qq44cakm4v\""],"types":["\"checks\".\"__delta_news_pull_done_xmz5haq4bg\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""}]},
+				"3v3ggv6utr": {"calls":[],"queries":[],"raises":[],"reads":["\"checks\".\"__stored_ttza7shobl\""],"types":[],"writes":[]},
+				"3vpyairdsw": {"calls":[],"queries":[17,89,147,179,184,189,254,259,272,289,292,308],"raises":[],"reads":["\"checks\".\"__judge_log_qdgkuqn4ff\""],"types":["\"checks\".\"__delta_news_pull_cm3zdeusge\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""}]},
+				"44f5tk6y4t": {"calls":[],"queries":[2,35,48,95,144,177,188,263,273,276,281],"raises":[],"reads":["\"checks\".\"__judge_log_qdgkuqn4ff\""],"types":["\"checks\".\"__delta_news_canonical_f_8_dcf_64_f_560_c_90_ea_dez3juoi6v\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""}]},
 				"4cu4oi5kjb": {"calls":[],"queries":[],"raises":[],"reads":[],"types":[],"writes":[]},
-				"4hel2s7yys": {"calls":[],"queries":[57,168,201,213,287],"raises":[],"reads":["\"checks\".\"__judge_log_qq44cakm4v\""],"types":["\"checks\".\"__delta_news_pull_done_xmz5haq4bg\""],"writes":[{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""}]},
-				"54cdqfvphv": {"calls":[],"queries":[241],"raises":[],"reads":[],"types":[],"writes":[]},
-				"5quoqqkf77": {"calls":["\"checks\".\"__judge_pull_done_in_refusal_tally_dqe73ga5wg\"","\"checks\".\"__judge_pull_done_in_test_tally_h2thz43ha6\""],"queries":[2,6,11,26,45,163,187,197,262,291,292,305,314],"raises":[],"reads":["\"checks\".\"__judge_log_qq44cakm4v\""],"types":["\"checks\".\"__delta_news_pull_done_xmz5haq4bg\"","\"checks\".\"__delta_olds_refusal_tally_75ef4vvuv5\"","\"checks\".\"__delta_olds_test_tally_dua4bttqym\""],"writes":[]},
+				"5p2u2442z2": {"calls":[],"queries":[32,133],"raises":[[296]],"reads":["\"check_pulls\".\"__stored_gucp5to4me\"","\"checks\".\"pull_done\""],"types":[],"writes":[]},
+				"5unv6csbdq": {"calls":[],"queries":[19,33,34,57,138,147,154,157,172,201,275,300],"raises":[],"reads":["\"checks\".\"__judge_log_qdgkuqn4ff\""],"types":["\"checks\".\"__delta_news_refused_record_npdgxuztij\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""}]},
+				"5xfp72hcug": {"calls":[],"queries":[67,81,87,90,97,114,217,220,229,239,250],"raises":[],"reads":["\"checks\".\"__judge_log_qdgkuqn4ff\""],"types":["\"checks\".\"__delta_olds_test_tally_dua4bttqym\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""}]},
 				"5yivtnpbts": {"calls":[],"queries":[],"raises":[],"reads":[],"types":["\"checks\".\"__domain_azhscbpabj\"","\"checks\".\"__sha256\"","\"checks\".\"__text_dnkyev2flm\"","\"checks\".\"__text_sg6rzm6gb5\""],"writes":[]},
-				"652evzkj2j": {"calls":[],"queries":[4,23,35,43,82,93,108,174,202,222,259,260,271],"raises":[],"reads":["\"checks\".\"__judge_log_qq44cakm4v\""],"types":["\"checks\".\"__delta_news_canonical_bedbaa_0792195_c_23_k6slijgwek\"","\"checks\".\"__delta_olds_canonical_bedbaa_0792195_c_23_xlstbyfs4s\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""}]},
+				"623owc2njq": {"calls":[],"queries":[61,176],"raises":[[180,255,296]],"reads":[],"types":[],"writes":[]},
 				"6d2h6ultdq": {"calls":[],"queries":[],"raises":[],"reads":[],"types":["\"checks\".\"__domain_azhscbpabj\"","\"checks\".\"__text_sg6rzm6gb5\""],"writes":[]},
 				"6oanq4bg2l": {"calls":["\"checks\".\"__check_live_5s3pjckw3u\""],"queries":[],"raises":[],"reads":[],"types":[],"writes":[]},
+				"6yqaebjuvx": {"calls":["\"checks\".\"__judge_pull_done_in_refusal_tally_dqe73ga5wg\"","\"checks\".\"__judge_pull_done_in_test_tally_h2thz43ha6\""],"queries":[1,4,25,51,135,173,206,228,267,294,310,312,318],"raises":[],"reads":["\"checks\".\"__judge_log_qdgkuqn4ff\""],"types":["\"checks\".\"__delta_news_pull_done_xmz5haq4bg\"","\"checks\".\"__delta_olds_refusal_tally_75ef4vvuv5\"","\"checks\".\"__delta_olds_test_tally_dua4bttqym\""],"writes":[]},
 				"74ldqueidf": {"calls":["\"checks\".\"__code_live_hixyerazhk\""],"queries":[],"raises":[],"reads":[],"types":[],"writes":[]},
 				"7aii6cdzws": {"calls":[],"queries":[],"raises":[],"reads":["\"checks\".\"pull_done\""],"types":[],"writes":[]},
-				"a3pjsdkufx": {"calls":[],"queries":[48,165],"raises":[[167,251,295]],"reads":[],"types":[],"writes":[]},
-				"a4chiocllh": {"calls":[],"queries":[146,165],"raises":[[167,251,295],[167,251,295]],"reads":[],"types":[],"writes":[]},
-				"acli5uw6nb": {"calls":["\"checks\".\"__upkeep_canonical_bedbaa_0792195_c_23_vqyw7j37mv\""],"queries":[114,154,186,263,274,317],"raises":[],"reads":["\"checks\".\"__judge_log_qq44cakm4v\""],"types":["\"checks\".\"__delta_news_pull_done_xmz5haq4bg\""],"writes":[]},
-				"ap2rj2neph": {"calls":["\"checks\".\"__constant_pead3fiji3\""],"queries":[49],"raises":[],"reads":[],"types":["\"checks\".\"check\"","\"checks\".\"code\""],"writes":[]},
-				"apqydcjlr3": {"calls":[],"queries":[228,286],"raises":[],"reads":[],"types":[],"writes":[]},
-				"bda6luxd3z": {"calls":[],"queries":[59,81,152,169,190,198,212,215,224,229,238],"raises":[],"reads":["\"checks\".\"__judge_log_qq44cakm4v\""],"types":["\"checks\".\"__delta_olds_test_tally_dua4bttqym\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""}]},
-				"cgghdor6uf": {"calls":[],"queries":[48,165],"raises":[[167,251,295],[167,251,295]],"reads":[],"types":[],"writes":[]},
+				"7iri6tq6a5": {"calls":[],"queries":[55],"raises":[],"reads":["\"checks\".\"__stored_dfijuakt53\"","\"checks\".\"__stored_ttza7shobl\"","\"checks\".\"pull\""],"types":[],"writes":[{"event":{"kind":"insert"},"relation":"\"checks\".\"__stored_dfijuakt53\""}]},
+				"7pmrfun7k3": {"calls":[],"queries":[48,69,104,144,163,210,212,233,279,281,290,299],"raises":[],"reads":["\"checks\".\"__judge_log_qdgkuqn4ff\""],"types":["\"checks\".\"__delta_news_canonical_f_8_dcf_64_f_560_c_90_ea_dez3juoi6v\"","\"checks\".\"__delta_olds_canonical_f_8_dcf_64_f_560_c_90_ea_266t56drmi\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""}]},
+				"7t344m3c6i": {"calls":[],"queries":[11,115,242,309],"raises":[[296],[296],[296]],"reads":["\"checks\".\"__ledger_head\""],"types":[],"writes":[]},
+				"7yagrf2qnv": {"calls":[],"queries":[31,176],"raises":[[180,255,296],[180,255,296]],"reads":[],"types":[],"writes":[]},
+				"7zg7cslkpk": {"calls":[],"queries":[61,176],"raises":[[180,255,296],[180,255,296]],"reads":[],"types":[],"writes":[]},
+				"agje4euns6": {"calls":[],"queries":[23,50,62,87,143,165,217,229,230,239,317],"raises":[],"reads":["\"checks\".\"__judge_log_qdgkuqn4ff\""],"types":["\"checks\".\"__delta_olds_test_tally_dua4bttqym\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""}]},
+				"bc5edpggzf": {"calls":[],"queries":[54,60,74,84,103,147,151,164,214,302,306,314],"raises":[],"reads":["\"checks\".\"__judge_log_qdgkuqn4ff\""],"types":["\"checks\".\"__delta_news_pull_test_tiglot3yc4\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""}]},
+				"bscvrgm763": {"calls":[],"queries":[101,139,156,253],"raises":[],"reads":[],"types":[],"writes":[]},
+				"bzdyv5gl4k": {"calls":[],"queries":[121,176],"raises":[[180,255,296],[180,255,296]],"reads":[],"types":[],"writes":[]},
+				"cauhw3k44x": {"calls":[],"queries":[40,110,192],"raises":[],"reads":["\"check_pulls\".\"__stored_voznu3dyjc\""],"types":["\"checks\".\"__domain_azhscbpabj\""],"writes":[{"event":{"columns":["n"],"kind":"update"},"relation":"\"check_pulls\".\"__stored_voznu3dyjc\""},{"event":{"kind":"insert"},"relation":"\"check_pulls\".\"__stored_voznu3dyjc\""}]},
+				"cvlcgrzxee": {"calls":[],"queries":[176,284],"raises":[[180,255,296]],"reads":[],"types":[],"writes":[]},
 				"de4jvpwrkm": {"calls":["\"checks\".\"__check_names_ketpnmcchy\"","\"checks\".\"__code_names_xq3p5dlm2j\""],"queries":[],"raises":[],"reads":["\"checks\".\"refusal\""],"types":[],"writes":[]},
-				"dq7obwzmav": {"calls":[],"queries":[25,76],"raises":[],"reads":[],"types":[],"writes":[]},
-				"eclmdas6ki": {"calls":[],"queries":[],"raises":[],"reads":["\"checks\".\"__stored_l2i7zojkil\""],"types":[],"writes":[]},
-				"ekdva23dbj": {"calls":[],"queries":[37,50,111,138,144,150,184,220,269,281,300,301],"raises":[],"reads":["\"checks\".\"__judge_log_qq44cakm4v\""],"types":["\"checks\".\"__delta_news_refused_record_npdgxuztij\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""}]},
-				"er4blyf34b": {"calls":[],"queries":[47,79,90,104,129,142,158,193,199,243,265,315],"raises":[],"reads":["\"checks\".\"__judge_log_qq44cakm4v\""],"types":["\"checks\".\"__delta_news_pull_test_tiglot3yc4\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""}]},
+				"dn2i6gqnp7": {"calls":[],"queries":[58,99,124,211,234],"raises":[],"reads":["\"checks\".\"__judge_log_qdgkuqn4ff\""],"types":["\"checks\".\"__delta_news_pull_cm3zdeusge\""],"writes":[{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""}]},
+				"dopbwsujlm": {"calls":[],"queries":[28,162],"raises":[],"reads":[],"types":[],"writes":[]},
+				"durd574vnj": {"calls":[],"queries":[117,125],"raises":[],"reads":[],"types":[],"writes":[]},
 				"eurzlrvms4": {"calls":["\"checks\".\"__pull_kind_live_7ukl653eoy\""],"queries":[],"raises":[],"reads":[],"types":[],"writes":[]},
-				"fqqvutdkf2": {"calls":[],"queries":[111,122,147,173,267,268,285,288,299,302,306,311],"raises":[],"reads":["\"checks\".\"__judge_log_qq44cakm4v\""],"types":["\"checks\".\"__delta_news_pull_cm3zdeusge\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""}]},
+				"ffvyvvoxpq": {"calls":[],"queries":[31,176],"raises":[[180,255,296]],"reads":[],"types":[],"writes":[]},
+				"fsh4lbpkn5": {"calls":[],"queries":[28,42],"raises":[],"reads":[],"types":[],"writes":[]},
 				"fyryrljotf": {"calls":["\"checks\".\"__pull_kind_names_flgw5ugn3g\""],"queries":[],"raises":[],"reads":["\"checks\".\"pull\""],"types":[],"writes":[]},
-				"gc425nndya": {"calls":[],"queries":[196],"raises":[],"reads":["\"checks\".\"__stored_5ssib3e4s6\"","\"checks\".\"pull\""],"types":[],"writes":[{"event":{"kind":"insert"},"relation":"\"checks\".\"__stored_5ssib3e4s6\""}]},
-				"gvpa7l62ok": {"calls":[],"queries":[165,244],"raises":[[167,251,295]],"reads":[],"types":[],"writes":[]},
+				"g5z2p7cnqs": {"calls":[],"queries":[176,191],"raises":[[180,255,296],[180,255,296]],"reads":[],"types":[],"writes":[]},
+				"h572mnqyqu": {"calls":[],"queries":[],"raises":[],"reads":["\"checks\".\"__stored_dfijuakt53\""],"types":[],"writes":[]},
 				"h6ohpulkru": {"calls":["\"checks\".\"__record_refusal_live_anmys5y4zp\""],"queries":[],"raises":[],"reads":[],"types":[],"writes":[]},
 				"hdtceepkk3": {"calls":["\"checks\".\"__record_refusal_names_ktliqvm2le\""],"queries":[],"raises":[],"reads":["\"checks\".\"refused_record\""],"types":[],"writes":[]},
-				"hjyb25defo": {"calls":[],"queries":[5,32,40,44,62,87,101,117,125,162,172,192,272],"raises":[],"reads":["\"checks\".\"__judge_log_qq44cakm4v\""],"types":["\"checks\".\"__delta_news_pull_done_xmz5haq4bg\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""}]},
-				"hn44onznr5": {"calls":[],"queries":[99,165],"raises":[[167,251,295]],"reads":[],"types":[],"writes":[]},
-				"hqp3zj2ohu": {"calls":[],"queries":[51,78,80,203,232],"raises":[],"reads":["\"checks\".\"__judge_log_qq44cakm4v\""],"types":["\"checks\".\"__delta_news_pull_cm3zdeusge\""],"writes":[{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""}]},
-				"htnlgx6iyt": {"calls":[],"queries":[36,165],"raises":[[167,251,295],[167,251,295]],"reads":[],"types":[],"writes":[]},
-				"i76jmmocia": {"calls":[],"queries":[9,15,46,70,89,148,185,214,225,235,254],"raises":[],"reads":["\"checks\".\"__judge_log_qq44cakm4v\""],"types":["\"checks\".\"__delta_olds_refusal_tally_75ef4vvuv5\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""}]},
 				"idflivjmxo": {"calls":[],"queries":[],"raises":[],"reads":[],"types":["\"checks\".\"__domain_azhscbpabj\"","\"checks\".\"__sha256\"","\"checks\".\"__text_sg6rzm6gb5\"","\"checks\".\"pull_kind\""],"writes":[]},
-				"jbl3esbv5r": {"calls":[],"queries":[66,165],"raises":[[167,251,295]],"reads":[],"types":[],"writes":[]},
-				"jqn5mw573e": {"calls":[],"queries":[99,165],"raises":[[167,251,295],[167,251,295]],"reads":[],"types":[],"writes":[]},
-				"jsgpr6kkbg": {"calls":["\"checks\".\"__borrow\"","\"checks\".\"__judge_net_pull_3wmsavcrqq\"","\"checks\".\"__judge_net_pull_done_7yorvc7qc5\"","\"checks\".\"__judge_pull_5jixpaj2au\"","\"checks\".\"__judge_pull_done_okxnv2ohdd\"","\"checks\".\"__judge_pull_done_xvmyrx6k3l\"","\"checks\".\"__judge_pull_orkg5ggswc\""],"queries":[7,8,13,24,27,63,83,102,109,110,115,116,126,131,132,133,135,136,137,151,160,210,211,217,223,245,246,252,253,283,294,312],"raises":[],"reads":["\"checks\".\"__judge_log_qq44cakm4v\""],"types":[],"writes":[{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"kind":"delete"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""}]},
+				"iegkmoea5u": {"calls":[],"queries":[21,27,83,122,150,189,246,277,283,288,289,292,308],"raises":[],"reads":["\"checks\".\"__judge_log_qdgkuqn4ff\""],"types":["\"checks\".\"__delta_news_pull_cm3zdeusge\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""}]},
+				"ihv46a2jv6": {"calls":[],"queries":[15,21,84,85,151,164,174,182,197,258,278,314,316],"raises":[],"reads":["\"checks\".\"__judge_log_qdgkuqn4ff\""],"types":["\"checks\".\"__delta_news_pull_test_tiglot3yc4\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""}]},
+				"ihv5mpc725": {"calls":[],"queries":[195,232],"raises":[],"reads":[],"types":[],"writes":[]},
+				"ipi7fz7rvh": {"calls":[],"queries":[],"raises":[[65,137,269]],"reads":[],"types":[],"writes":[]},
+				"itqcuwlpxn": {"calls":[],"queries":[3,10,20,47,113,128,155,171,181,186,204,225],"raises":[],"reads":["\"checks\".\"__judge_log_qdgkuqn4ff\""],"types":["\"checks\".\"__delta_news_pull_done_xmz5haq4bg\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""}]},
+				"iwj6yx4mtw": {"calls":[],"queries":[176,208],"raises":[[180,255,296]],"reads":[],"types":[],"writes":[]},
 				"kjtex5lxqy": {"calls":["\"checks\".\"__check_names_ketpnmcchy\""],"queries":[],"raises":[],"reads":["\"checks\".\"ran\""],"types":[],"writes":[]},
-				"l7wifu2xi2": {"calls":[],"queries":[0,52,67,79,111,142,158,177,221,226,315,319],"raises":[],"reads":["\"checks\".\"__judge_log_qq44cakm4v\""],"types":["\"checks\".\"__delta_news_pull_test_tiglot3yc4\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""}]},
+				"krczurtgzx": {"calls":["\"checks\".\"__constant_pead3fiji3\""],"queries":[56],"raises":[],"reads":[],"types":["\"checks\".\"check\"","\"checks\".\"code\""],"writes":[]},
+				"krkooxupgm": {"calls":[],"queries":[0,20,45,116,154,157,201,235,251,256,275,307],"raises":[],"reads":["\"checks\".\"__judge_log_qdgkuqn4ff\""],"types":["\"checks\".\"__delta_news_refused_record_npdgxuztij\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""}]},
+				"kusc6k74sv": {"calls":[],"queries":[8,52,66,70,77,93,183,203,230,237,261],"raises":[],"reads":["\"checks\".\"__judge_log_qdgkuqn4ff\""],"types":["\"checks\".\"__delta_olds_refusal_tally_75ef4vvuv5\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""}]},
+				"kwxnj64yt3": {"calls":[],"queries":[20,39,84,134,151,164,241,260,270,274,314,320],"raises":[],"reads":["\"checks\".\"__judge_log_qdgkuqn4ff\""],"types":["\"checks\".\"__delta_news_pull_test_tiglot3yc4\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""}]},
 				"lfebd3jbwl": {"calls":[],"queries":[],"raises":[],"reads":[],"types":["\"checks\".\"__sha256\"","\"checks\".\"check\""],"writes":[]},
-				"lj7upu5z5u": {"calls":[],"queries":[146,165],"raises":[[167,251,295]],"reads":[],"types":[],"writes":[]},
-				"lz3zenfemw": {"calls":[],"queries":[171,313],"raises":[[295]],"reads":["\"check_pulls\".\"__stored_swussstgwl\"","\"checks\".\"pull_done\""],"types":[],"writes":[]},
-				"mnl6fme42q": {"calls":[],"queries":[30,62,79,98,142,158,161,170,183,218,250,275,315],"raises":[],"reads":["\"checks\".\"__judge_log_qq44cakm4v\""],"types":["\"checks\".\"__delta_news_pull_test_tiglot3yc4\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""}]},
-				"mokhqsmarb": {"calls":[],"queries":[9,39,46,55,89,94,145,185,189,194,229],"raises":[],"reads":["\"checks\".\"__judge_log_qq44cakm4v\""],"types":["\"checks\".\"__delta_olds_refusal_tally_75ef4vvuv5\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""}]},
-				"mprz2r457j": {"calls":["\"checks\".\"__upkeep_canonical_5258_ea_54771446_c_6_6wu5mb5d4s\"","\"checks\".\"__upkeep_canonical_5258_ea_54771446_c_6_ao2zmg2zdt\""],"queries":[1,10,16,20,33,60,75,130,159,181,206,207,209,255,257,270],"raises":[],"reads":["\"checks\".\"__judge_log_qq44cakm4v\""],"types":["\"checks\".\"__delta_news_canonical_bedbaa_0792195_c_23_k6slijgwek\"","\"checks\".\"__delta_news_pull_cm3zdeusge\"","\"checks\".\"__delta_olds_canonical_bedbaa_0792195_c_23_xlstbyfs4s\""],"writes":[]},
-				"niaoao6rzf": {"calls":["\"checks\".\"__upkeep_refusal_tally_czsppbxg33\"","\"checks\".\"__upkeep_test_tally_2oscimxthy\""],"queries":[17,19,41,65,69,77,92,95,112,118,121,143,216,219,240,249,307],"raises":[],"reads":["\"checks\".\"__judge_log_qq44cakm4v\""],"types":["\"checks\".\"__delta_news_pull_cm3zdeusge\"","\"checks\".\"__delta_news_pull_test_tiglot3yc4\"","\"checks\".\"__delta_news_refused_record_npdgxuztij\""],"writes":[]},
+				"m3kzt55ra5": {"calls":[],"queries":[88],"raises":[],"reads":["\"checks\".\"__stored_dfijuakt53\"","\"checks\".\"__stored_ttza7shobl\"","\"checks\".\"pull\""],"types":[],"writes":[{"event":{"kind":"delete"},"relation":"\"checks\".\"__stored_dfijuakt53\""}]},
+				"m7n46ysuy4": {"calls":[],"queries":[],"raises":[],"reads":["\"check_pulls\".\"__stored_gucp5to4me\""],"types":[],"writes":[]},
+				"nckh2jmykz": {"calls":["\"checks\".\"__upkeep_canonical_f_8_dcf_64_f_560_c_90_ea_dvfpyyboo2\""],"queries":[92,126,205,268,304,315],"raises":[],"reads":["\"checks\".\"__judge_log_qdgkuqn4ff\""],"types":["\"checks\".\"__delta_news_pull_done_xmz5haq4bg\""],"writes":[]},
+				"ngbczmyfzm": {"calls":[],"queries":[18,20,94,98,189,200,218,224,271,289,292,308],"raises":[],"reads":["\"checks\".\"__judge_log_qdgkuqn4ff\""],"types":["\"checks\".\"__delta_news_pull_cm3zdeusge\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""}]},
+				"nhzuxpx52d": {"calls":[],"queries":[176,208],"raises":[[180,255,296],[180,255,296]],"reads":[],"types":[],"writes":[]},
+				"njfuyx5c43": {"calls":["\"checks\".\"__upkeep_refusal_tally_czsppbxg33\"","\"checks\".\"__upkeep_test_tally_2oscimxthy\""],"queries":[14,16,73,79,80,96,100,123,130,132,152,169,207,243,247,311,313],"raises":[],"reads":["\"checks\".\"__judge_log_qdgkuqn4ff\""],"types":["\"checks\".\"__delta_news_pull_cm3zdeusge\"","\"checks\".\"__delta_news_pull_test_tiglot3yc4\"","\"checks\".\"__delta_news_refused_record_npdgxuztij\""],"writes":[]},
 				"nkxl643knj": {"calls":["\"checks\".\"__row_krajr6bahw\""],"queries":[],"raises":[],"reads":[],"types":["\"checks\".\"__sha256\"","\"checks\".\"__text_4f7z5e2bd6\"","\"checks\".\"__text_ptbuuwsap2\"","\"checks\".\"check\"","\"checks\".\"code\""],"writes":[]},
-				"nmivc7ml3y": {"calls":[],"queries":[12,106,239,303],"raises":[[295],[295],[295]],"reads":["\"checks\".\"__ledger_head\""],"types":[],"writes":[]},
-				"prfpdz4yfq": {"calls":[],"queries":[21,56,195],"raises":[],"reads":["\"check_pulls\".\"__stored_swussstgwl\""],"types":["\"checks\".\"__domain_azhscbpabj\""],"writes":[{"event":{"columns":["n"],"kind":"update"},"relation":"\"check_pulls\".\"__stored_swussstgwl\""},{"event":{"kind":"insert"},"relation":"\"check_pulls\".\"__stored_swussstgwl\""}]},
-				"q7xv3hvttj": {"calls":[],"queries":[120,165],"raises":[[167,251,295]],"reads":[],"types":[],"writes":[]},
-				"qiztwo253s": {"calls":[],"queries":[74,123],"raises":[[295]],"reads":["\"check_pulls\".\"__stored_vwn2iys3jf\"","\"checks\".\"pull_done\""],"types":[],"writes":[]},
-				"rbenyo65mc": {"calls":[],"queries":[175,231,234],"raises":[],"reads":["\"check_pulls\".\"__stored_vwn2iys3jf\""],"types":["\"checks\".\"__domain_azhscbpabj\""],"writes":[{"event":{"columns":["n"],"kind":"update"},"relation":"\"check_pulls\".\"__stored_vwn2iys3jf\""},{"event":{"kind":"insert"},"relation":"\"check_pulls\".\"__stored_vwn2iys3jf\""}]},
-				"rt2zicnd46": {"calls":[],"queries":[165,244],"raises":[[167,251,295],[167,251,295]],"reads":[],"types":[],"writes":[]},
+				"nmme3lwung": {"calls":[],"queries":[68,166,190,198,219],"raises":[],"reads":["\"checks\".\"__judge_log_qdgkuqn4ff\""],"types":["\"checks\".\"__delta_news_pull_done_xmz5haq4bg\""],"writes":[{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""}]},
+				"nrvmal7rr4": {"calls":[],"queries":[176,284],"raises":[[180,255,296],[180,255,296]],"reads":[],"types":[],"writes":[]},
+				"ojgu5udlug": {"calls":["\"checks\".\"__borrow\"","\"checks\".\"__judge_net_pull_3wmsavcrqq\"","\"checks\".\"__judge_net_pull_done_7yorvc7qc5\"","\"checks\".\"__judge_pull_done_okxnv2ohdd\"","\"checks\".\"__judge_pull_done_xvmyrx6k3l\"","\"checks\".\"__judge_pull_orkg5ggswc\"","\"checks\".\"__judge_pull_wjbxqpjwup\""],"queries":[5,6,9,12,22,26,30,41,44,71,105,107,112,118,119,127,140,141,142,145,146,167,187,216,223,227,248,249,257,280,295,305],"raises":[],"reads":["\"checks\".\"__judge_log_qdgkuqn4ff\""],"types":[],"writes":[{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"kind":"delete"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""}]},
+				"poz7wcwnbf": {"calls":[],"queries":[121,176],"raises":[[180,255,296]],"reads":[],"types":[],"writes":[]},
+				"pukcaownec": {"calls":[],"queries":[7,13,21,38,43,154,157,193,201,215,264,275,298],"raises":[],"reads":["\"checks\".\"__judge_log_qdgkuqn4ff\""],"types":["\"checks\".\"__delta_news_refused_record_npdgxuztij\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""}]},
+				"q5vnxpjsi7": {"calls":[],"queries":[59,176],"raises":[[180,255,296],[180,255,296]],"reads":[],"types":[],"writes":[]},
+				"qbshje3nnv": {"calls":[],"queries":[232,291],"raises":[],"reads":[],"types":[],"writes":[]},
+				"qrsoz6i2c7": {"calls":[],"queries":[],"raises":[],"reads":["\"check_pulls\".\"__stored_voznu3dyjc\""],"types":[],"writes":[]},
+				"qxloiqz7df": {"calls":[],"queries":[149,176],"raises":[[180,255,296],[180,255,296]],"reads":[],"types":[],"writes":[]},
+				"rydiuv6wmw": {"calls":[],"queries":[75,102,111,159,178,231,287],"raises":[[296],[296]],"reads":["\"check_pulls\".\"__stored_gucp5to4me\"","\"check_pulls\".\"__stored_voznu3dyjc\"","\"checks\".\"__stored_dfijuakt53\"","\"checks\".\"__stored_ttza7shobl\"","\"checks\".\"pull\"","\"checks\".\"pull_done\"","\"checks\".\"pull_test\"","\"checks\".\"refused_record\""],"types":["\"checks\".\"__domain_azhscbpabj\"","\"checks\".\"__text_sg6rzm6gb5\""],"writes":[{"event":{"columns":["n"],"kind":"update"},"relation":"\"check_pulls\".\"__stored_gucp5to4me\""},{"event":{"columns":["n"],"kind":"update"},"relation":"\"check_pulls\".\"__stored_voznu3dyjc\""},{"event":{"kind":"delete"},"relation":"\"check_pulls\".\"__stored_gucp5to4me\""},{"event":{"kind":"delete"},"relation":"\"check_pulls\".\"__stored_voznu3dyjc\""},{"event":{"kind":"delete"},"relation":"\"checks\".\"__stored_dfijuakt53\""},{"event":{"kind":"delete"},"relation":"\"checks\".\"__stored_ttza7shobl\""},{"event":{"kind":"insert"},"relation":"\"check_pulls\".\"__stored_gucp5to4me\""},{"event":{"kind":"insert"},"relation":"\"check_pulls\".\"__stored_voznu3dyjc\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__stored_dfijuakt53\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__stored_ttza7shobl\""}]},
 				"s2kp66ztdh": {"calls":["\"checks\".\"__gate_grade_names_aptvx24adr\""],"queries":[],"raises":[],"reads":["\"checks\".\"subject_gate\""],"types":[],"writes":[]},
 				"s74ikwk6vm": {"calls":["\"checks\".\"__gate_grade_live_ecget4gpxy\""],"queries":[],"raises":[],"reads":[],"types":[],"writes":[]},
-				"shi5f6g2iy": {"calls":[],"queries":[],"raises":[],"reads":["\"check_pulls\".\"__stored_vwn2iys3jf\""],"types":[],"writes":[]},
-				"sibto73goz": {"calls":[],"queries":[66,165],"raises":[[167,251,295],[167,251,295]],"reads":[],"types":[],"writes":[]},
-				"slmtihbxqs": {"calls":[],"queries":[29,42],"raises":[],"reads":[],"types":[],"writes":[]},
-				"szbzcxwhzo": {"calls":[],"queries":[120,165],"raises":[[167,251,295],[167,251,295]],"reads":[],"types":[],"writes":[]},
-				"tgjwasqyhb": {"calls":[],"queries":[107,113],"raises":[],"reads":[],"types":[],"writes":[]},
-				"tm7twxitwt": {"calls":[],"queries":[14,31,38,43,61,164,166,222,260,282,316],"raises":[],"reads":["\"checks\".\"__judge_log_qq44cakm4v\""],"types":["\"checks\".\"__delta_news_canonical_bedbaa_0792195_c_23_k6slijgwek\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""}]},
-				"u5ewiq6awg": {"calls":[],"queries":[22,85,153,173,179,193,248,276,285,288,302,310],"raises":[],"reads":["\"checks\".\"__judge_log_qq44cakm4v\""],"types":["\"checks\".\"__delta_news_pull_cm3zdeusge\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""}]},
+				"tfo4pq3knz": {"calls":[],"queries":[36,37,48,53,106,129,144,158,226,262,281,282,290],"raises":[],"reads":["\"checks\".\"__judge_log_qdgkuqn4ff\""],"types":["\"checks\".\"__delta_news_canonical_f_8_dcf_64_f_560_c_90_ea_dez3juoi6v\"","\"checks\".\"__delta_olds_canonical_f_8_dcf_64_f_560_c_90_ea_266t56drmi\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""}]},
+				"tft5cwm7jx": {"calls":[],"queries":[149,176],"raises":[[180,255,296]],"reads":[],"types":[],"writes":[]},
 				"ukdptgcrzy": {"calls":[],"queries":[],"raises":[],"reads":[],"types":["\"checks\".\"__sha256\"","\"checks\".\"gate_grade\""],"writes":[]},
-				"uoiltuc7my": {"calls":[],"queries":[156,165],"raises":[[167,251,295],[167,251,295]],"reads":[],"types":[],"writes":[]},
-				"uu37d53b2q": {"calls":[],"queries":[96,128,149,247],"raises":[],"reads":[],"types":[],"writes":[]},
-				"vavgxxytix": {"calls":[],"queries":[43,88,100,103,108,134,205,208,222,260,277,309],"raises":[],"reads":["\"checks\".\"__judge_log_qq44cakm4v\""],"types":["\"checks\".\"__delta_news_canonical_bedbaa_0792195_c_23_k6slijgwek\"","\"checks\".\"__delta_olds_canonical_bedbaa_0792195_c_23_xlstbyfs4s\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""}]},
-				"vhvxmq7ehk": {"calls":[],"queries":[],"raises":[],"reads":["\"checks\".\"__stored_5ssib3e4s6\""],"types":[],"writes":[]},
-				"vkx4gd6bae": {"calls":[],"queries":[293],"raises":[],"reads":["\"checks\".\"__stored_5ssib3e4s6\"","\"checks\".\"__stored_l2i7zojkil\"","\"checks\".\"pull\""],"types":[],"writes":[{"event":{"kind":"delete"},"relation":"\"checks\".\"__stored_l2i7zojkil\""}]},
-				"vo2azdhgmh": {"calls":[],"queries":[29,157],"raises":[],"reads":[],"types":[],"writes":[]},
-				"wbbomccm2e": {"calls":[],"queries":[155],"raises":[],"reads":["\"checks\".\"__stored_5ssib3e4s6\"","\"checks\".\"__stored_l2i7zojkil\"","\"checks\".\"pull\""],"types":[],"writes":[{"event":{"kind":"insert"},"relation":"\"checks\".\"__stored_l2i7zojkil\""}]},
-				"wdungsk7bd": {"calls":[],"queries":[180,228],"raises":[],"reads":[],"types":[],"writes":[]},
-				"wkjer3w7ml": {"calls":[],"queries":[71,124,188,237,273,278,308],"raises":[[295],[295]],"reads":["\"check_pulls\".\"__stored_swussstgwl\"","\"check_pulls\".\"__stored_vwn2iys3jf\"","\"checks\".\"__stored_5ssib3e4s6\"","\"checks\".\"__stored_l2i7zojkil\"","\"checks\".\"pull\"","\"checks\".\"pull_done\"","\"checks\".\"pull_test\"","\"checks\".\"refused_record\""],"types":["\"checks\".\"__domain_azhscbpabj\"","\"checks\".\"__text_sg6rzm6gb5\""],"writes":[{"event":{"columns":["n"],"kind":"update"},"relation":"\"check_pulls\".\"__stored_swussstgwl\""},{"event":{"columns":["n"],"kind":"update"},"relation":"\"check_pulls\".\"__stored_vwn2iys3jf\""},{"event":{"kind":"delete"},"relation":"\"check_pulls\".\"__stored_swussstgwl\""},{"event":{"kind":"delete"},"relation":"\"check_pulls\".\"__stored_vwn2iys3jf\""},{"event":{"kind":"delete"},"relation":"\"checks\".\"__stored_5ssib3e4s6\""},{"event":{"kind":"delete"},"relation":"\"checks\".\"__stored_l2i7zojkil\""},{"event":{"kind":"insert"},"relation":"\"check_pulls\".\"__stored_swussstgwl\""},{"event":{"kind":"insert"},"relation":"\"check_pulls\".\"__stored_vwn2iys3jf\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__stored_5ssib3e4s6\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__stored_l2i7zojkil\""}]},
-				"x7d2b3ioul": {"calls":[],"queries":[18,28,84,91,144,150,182,184,193,233,269,297],"raises":[],"reads":["\"checks\".\"__judge_log_qq44cakm4v\""],"types":["\"checks\".\"__delta_news_refused_record_npdgxuztij\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""}]},
-				"xhmabpwuo3": {"calls":[],"queries":[],"raises":[[53,127,264]],"reads":[],"types":[],"writes":[]},
-				"xj2ik6re4v": {"calls":[],"queries":[86],"raises":[],"reads":[],"types":[],"writes":[]},
-				"ydf4g6ds4h": {"calls":[],"queries":[36,165],"raises":[[167,251,295]],"reads":[],"types":[],"writes":[]},
+				"vlyfrx7xxa": {"calls":[],"queries":[91],"raises":[],"reads":[],"types":[],"writes":[]},
+				"vohxcvu5id": {"calls":[],"queries":[3,109,128,131,147,148,161,171,175,186,238,297],"raises":[],"reads":["\"checks\".\"__judge_log_qdgkuqn4ff\""],"types":["\"checks\".\"__delta_news_pull_done_xmz5haq4bg\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""}]},
+				"vsh7hqhgy4": {"calls":[],"queries":[63,160,303],"raises":[],"reads":["\"check_pulls\".\"__stored_gucp5to4me\""],"types":["\"checks\".\"__domain_azhscbpabj\""],"writes":[{"event":{"columns":["n"],"kind":"update"},"relation":"\"check_pulls\".\"__stored_gucp5to4me\""},{"event":{"kind":"insert"},"relation":"\"check_pulls\".\"__stored_gucp5to4me\""}]},
+				"wfoo3r4d7v": {"calls":[],"queries":[244],"raises":[],"reads":[],"types":[],"writes":[]},
+				"wswetftyqy": {"calls":[],"queries":[120,185],"raises":[[296]],"reads":["\"check_pulls\".\"__stored_voznu3dyjc\"","\"checks\".\"pull_done\""],"types":[],"writes":[]},
+				"xzlnyv2dds": {"calls":[],"queries":[59,176],"raises":[[180,255,296]],"reads":[],"types":[],"writes":[]},
+				"y3uajowqgo": {"calls":[],"queries":[8,29,52,67,93,168,199,203,222,240,252],"raises":[],"reads":["\"checks\".\"__judge_log_qdgkuqn4ff\""],"types":["\"checks\".\"__delta_olds_refusal_tally_75ef4vvuv5\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qdgkuqn4ff\""}]},
 				"ynzq6jjpw4": {"calls":[],"queries":[],"raises":[],"reads":["\"checks\".\"subject\""],"types":[],"writes":[]},
-				"zi7uwngrk4": {"calls":[],"queries":[5,73,111,117,119,162,172,236,256,266,280,320],"raises":[],"reads":["\"checks\".\"__judge_log_qq44cakm4v\""],"types":["\"checks\".\"__delta_news_pull_done_xmz5haq4bg\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""}]},
-				"znvscyq7vi": {"calls":[],"queries":[34,58,62,72,139,140,141,173,204,230,285,288,302],"raises":[],"reads":["\"checks\".\"__judge_log_qq44cakm4v\""],"types":["\"checks\".\"__delta_news_pull_cm3zdeusge\""],"writes":[{"event":{"columns":["__last"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"columns":["__moved"],"kind":"update"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""},{"event":{"kind":"insert"},"relation":"\"checks\".\"__judge_log_qq44cakm4v\""}]},
+				"ytvgeyaytb": {"calls":[],"queries":[24,78],"raises":[],"reads":[],"types":[],"writes":[]},
+				"z3nezqk5x2": {"calls":[],"queries":[176,191],"raises":[[180,255,296]],"reads":[],"types":[],"writes":[]},
+				"zaa3hlboux": {"calls":[],"queries":[266,301],"raises":[],"reads":[],"types":[],"writes":[]},
+				"zkpikx4m53": {"calls":[],"queries":[286],"raises":[],"reads":["\"checks\".\"__stored_ttza7shobl\"","\"checks\".\"pull\""],"types":[],"writes":[{"event":{"kind":"insert"},"relation":"\"checks\".\"__stored_ttza7shobl\""}]},
 				"zpglpm5a6p": {"calls":[],"queries":[],"raises":[],"reads":["\"checks\".\"pull_test\""],"types":[],"writes":[]}
 			},
 			"relations": {
-				"\"__check_pulls\".\"refusal_tally\"": {"read":"shi5f6g2iy","row":"4cu4oi5kjb","triggers":[]},
-				"\"__check_pulls\".\"test_tally\"": {"read":"34sw6o2fhc","row":"4cu4oi5kjb","triggers":[]},
-				"\"__checks\".\"__stored_sc77z6tcqu\"": {"read":"vhvxmq7ehk","row":"4cu4oi5kjb","triggers":[]},
-				"\"__checks\".\"__stored_yksv6ycoky\"": {"read":"eclmdas6ki","row":"4cu4oi5kjb","triggers":[]},
+				"\"__check_pulls\".\"refusal_tally\"": {"read":"m7n46ysuy4","row":"4cu4oi5kjb","triggers":[]},
+				"\"__check_pulls\".\"test_tally\"": {"read":"qrsoz6i2c7","row":"4cu4oi5kjb","triggers":[]},
+				"\"__checks\".\"__stored_qbnampyzg4\"": {"read":"3v3ggv6utr","row":"4cu4oi5kjb","triggers":[]},
+				"\"__checks\".\"__stored_xekqu67fnp\"": {"read":"h572mnqyqu","row":"4cu4oi5kjb","triggers":[]},
 				"\"__checks\".\"pull\"": {"read":"fyryrljotf","row":"4cu4oi5kjb","triggers":[]},
 				"\"__checks\".\"pull_done\"": {"read":"7aii6cdzws","row":"4cu4oi5kjb","triggers":[]},
 				"\"__checks\".\"pull_test\"": {"read":"zpglpm5a6p","row":"4cu4oi5kjb","triggers":[]},
@@ -1746,19 +1727,19 @@
 				"\"__checks\".\"refused_record\"": {"read":"hdtceepkk3","row":"4cu4oi5kjb","triggers":[]},
 				"\"__checks\".\"subject\"": {"read":"ynzq6jjpw4","row":"4cu4oi5kjb","triggers":[]},
 				"\"__checks\".\"subject_gate\"": {"read":"s2kp66ztdh","row":"4cu4oi5kjb","triggers":[]},
-				"\"check_pulls\".\"__stored_swussstgwl\"": {"read":"4cu4oi5kjb","row":"4cu4oi5kjb","triggers":[{"columns":[],"event":"delete","fires":"immediate","reach":"bda6luxd3z"},{"columns":[],"event":"update","fires":"immediate","reach":"24y7wi5fhm"}]},
-				"\"check_pulls\".\"__stored_vwn2iys3jf\"": {"read":"4cu4oi5kjb","row":"4cu4oi5kjb","triggers":[{"columns":[],"event":"delete","fires":"immediate","reach":"mokhqsmarb"},{"columns":[],"event":"update","fires":"immediate","reach":"i76jmmocia"}]},
-				"\"checks\".\"__judge_log_qq44cakm4v\"": {"read":"4cu4oi5kjb","row":"4cu4oi5kjb","triggers":[{"columns":[],"event":"insert","fires":"deferred","reach":"jsgpr6kkbg"}]},
-				"\"checks\".\"__stored_5ssib3e4s6\"": {"read":"4cu4oi5kjb","row":"4cu4oi5kjb","triggers":[{"columns":[],"event":"delete","fires":"immediate","reach":"vavgxxytix"},{"columns":[],"event":"insert","fires":"immediate","reach":"tm7twxitwt"},{"columns":[],"event":"update","fires":"immediate","reach":"652evzkj2j"}]},
-				"\"checks\".\"__stored_l2i7zojkil\"": {"read":"4cu4oi5kjb","row":"4cu4oi5kjb","triggers":[]},
-				"\"checks\".\"pull\"": {"read":"4cu4oi5kjb","row":"idflivjmxo","triggers":[{"columns":[],"event":"delete","fires":"immediate","reach":"fqqvutdkf2"},{"columns":[],"event":"insert","fires":"immediate","reach":"u5ewiq6awg"},{"columns":[],"event":"update","fires":"immediate","reach":"znvscyq7vi"},{"columns":[],"event":"update","fires":"immediate","reach":"34pqwsi2i2"},{"columns":[],"event":"delete","fires":"immediate","reach":"uoiltuc7my"},{"columns":[],"event":"truncate","fires":"immediate","reach":"uoiltuc7my"},{"columns":[],"event":"delete","fires":"deferred","reach":"wdungsk7bd"},{"columns":["source","store"],"event":"update","fires":"deferred","reach":"wdungsk7bd"},{"columns":[],"event":"delete","fires":"deferred","reach":"tgjwasqyhb"},{"columns":["registry","source","store"],"event":"update","fires":"deferred","reach":"tgjwasqyhb"},{"columns":[],"event":"delete","fires":"deferred","reach":"apqydcjlr3"},{"columns":["source","store"],"event":"update","fires":"deferred","reach":"apqydcjlr3"}]},
-				"\"checks\".\"pull_done\"": {"read":"4cu4oi5kjb","row":"6d2h6ultdq","triggers":[{"columns":[],"event":"delete","fires":"immediate","reach":"zi7uwngrk4"},{"columns":[],"event":"insert","fires":"immediate","reach":"3wdelbpjuk"},{"columns":[],"event":"update","fires":"immediate","reach":"hjyb25defo"},{"columns":[],"event":"update","fires":"immediate","reach":"lj7upu5z5u"},{"columns":[],"event":"delete","fires":"immediate","reach":"a4chiocllh"},{"columns":[],"event":"truncate","fires":"immediate","reach":"a4chiocllh"},{"columns":[],"event":"insert","fires":"deferred","reach":"4cu4oi5kjb"},{"columns":["source","store"],"event":"update","fires":"deferred","reach":"4cu4oi5kjb"}]},
-				"\"checks\".\"pull_test\"": {"read":"4cu4oi5kjb","row":"5yivtnpbts","triggers":[{"columns":[],"event":"delete","fires":"immediate","reach":"l7wifu2xi2"},{"columns":[],"event":"insert","fires":"immediate","reach":"er4blyf34b"},{"columns":[],"event":"update","fires":"immediate","reach":"mnl6fme42q"},{"columns":[],"event":"update","fires":"immediate","reach":"ydf4g6ds4h"},{"columns":[],"event":"delete","fires":"immediate","reach":"htnlgx6iyt"},{"columns":[],"event":"truncate","fires":"immediate","reach":"htnlgx6iyt"},{"columns":[],"event":"insert","fires":"immediate","reach":"4cu4oi5kjb"},{"columns":["digest","registry","test"],"event":"update","fires":"immediate","reach":"4cu4oi5kjb"},{"columns":[],"event":"insert","fires":"deferred","reach":"4cu4oi5kjb"},{"columns":["registry","source","store"],"event":"update","fires":"deferred","reach":"4cu4oi5kjb"}]},
-				"\"checks\".\"ran\"": {"read":"4cu4oi5kjb","row":"lfebd3jbwl","triggers":[{"columns":[],"event":"update","fires":"immediate","reach":"gvpa7l62ok"},{"columns":[],"event":"delete","fires":"immediate","reach":"rt2zicnd46"},{"columns":[],"event":"truncate","fires":"immediate","reach":"rt2zicnd46"},{"columns":[],"event":"insert","fires":"deferred","reach":"4cu4oi5kjb"},{"columns":["digest"],"event":"update","fires":"deferred","reach":"4cu4oi5kjb"},{"columns":[],"event":"delete","fires":"immediate","reach":"dq7obwzmav"},{"columns":["check","digest"],"event":"update","fires":"immediate","reach":"dq7obwzmav"}]},
-				"\"checks\".\"refusal\"": {"read":"4cu4oi5kjb","row":"nkxl643knj","triggers":[{"columns":[],"event":"update","fires":"immediate","reach":"q7xv3hvttj"},{"columns":[],"event":"delete","fires":"immediate","reach":"szbzcxwhzo"},{"columns":[],"event":"truncate","fires":"immediate","reach":"szbzcxwhzo"},{"columns":[],"event":"insert","fires":"immediate","reach":"4cu4oi5kjb"},{"columns":["check","digest"],"event":"update","fires":"immediate","reach":"4cu4oi5kjb"}]},
-				"\"checks\".\"refused_record\"": {"read":"4cu4oi5kjb","row":"3qskjp26jx","triggers":[{"columns":[],"event":"delete","fires":"immediate","reach":"ekdva23dbj"},{"columns":[],"event":"insert","fires":"immediate","reach":"x7d2b3ioul"},{"columns":[],"event":"update","fires":"immediate","reach":"2ustwk7r3r"},{"columns":[],"event":"update","fires":"immediate","reach":"a3pjsdkufx"},{"columns":[],"event":"delete","fires":"immediate","reach":"cgghdor6uf"},{"columns":[],"event":"truncate","fires":"immediate","reach":"cgghdor6uf"},{"columns":[],"event":"insert","fires":"deferred","reach":"4cu4oi5kjb"},{"columns":["source","store"],"event":"update","fires":"deferred","reach":"4cu4oi5kjb"}]},
-				"\"checks\".\"subject\"": {"read":"4cu4oi5kjb","row":"3md4f6f3xw","triggers":[{"columns":[],"event":"update","fires":"immediate","reach":"hn44onznr5"},{"columns":[],"event":"delete","fires":"immediate","reach":"jqn5mw573e"},{"columns":[],"event":"truncate","fires":"immediate","reach":"jqn5mw573e"},{"columns":[],"event":"delete","fires":"immediate","reach":"2ablqjn5m2"},{"columns":["digest","registry","test"],"event":"update","fires":"immediate","reach":"2ablqjn5m2"},{"columns":[],"event":"delete","fires":"deferred","reach":"slmtihbxqs"},{"columns":["digest"],"event":"update","fires":"deferred","reach":"slmtihbxqs"},{"columns":[],"event":"delete","fires":"deferred","reach":"vo2azdhgmh"},{"columns":["digest"],"event":"update","fires":"deferred","reach":"vo2azdhgmh"}]},
-				"\"checks\".\"subject_gate\"": {"read":"4cu4oi5kjb","row":"ukdptgcrzy","triggers":[{"columns":[],"event":"update","fires":"immediate","reach":"jbl3esbv5r"},{"columns":[],"event":"delete","fires":"immediate","reach":"sibto73goz"},{"columns":[],"event":"truncate","fires":"immediate","reach":"sibto73goz"},{"columns":[],"event":"insert","fires":"deferred","reach":"4cu4oi5kjb"},{"columns":["digest"],"event":"update","fires":"deferred","reach":"4cu4oi5kjb"}]}
+				"\"check_pulls\".\"__stored_gucp5to4me\"": {"read":"4cu4oi5kjb","row":"4cu4oi5kjb","triggers":[{"columns":[],"event":"delete","fires":"immediate","reach":"y3uajowqgo"},{"columns":[],"event":"update","fires":"immediate","reach":"kusc6k74sv"}]},
+				"\"check_pulls\".\"__stored_voznu3dyjc\"": {"read":"4cu4oi5kjb","row":"4cu4oi5kjb","triggers":[{"columns":[],"event":"delete","fires":"immediate","reach":"5xfp72hcug"},{"columns":[],"event":"update","fires":"immediate","reach":"agje4euns6"}]},
+				"\"checks\".\"__judge_log_qdgkuqn4ff\"": {"read":"4cu4oi5kjb","row":"4cu4oi5kjb","triggers":[{"columns":[],"event":"insert","fires":"deferred","reach":"ojgu5udlug"}]},
+				"\"checks\".\"__stored_dfijuakt53\"": {"read":"4cu4oi5kjb","row":"4cu4oi5kjb","triggers":[]},
+				"\"checks\".\"__stored_ttza7shobl\"": {"read":"4cu4oi5kjb","row":"4cu4oi5kjb","triggers":[{"columns":[],"event":"delete","fires":"immediate","reach":"7pmrfun7k3"},{"columns":[],"event":"insert","fires":"immediate","reach":"44f5tk6y4t"},{"columns":[],"event":"update","fires":"immediate","reach":"tfo4pq3knz"}]},
+				"\"checks\".\"pull\"": {"read":"4cu4oi5kjb","row":"idflivjmxo","triggers":[{"columns":[],"event":"delete","fires":"immediate","reach":"3vpyairdsw"},{"columns":[],"event":"insert","fires":"immediate","reach":"ngbczmyfzm"},{"columns":[],"event":"update","fires":"immediate","reach":"iegkmoea5u"},{"columns":[],"event":"update","fires":"immediate","reach":"iwj6yx4mtw"},{"columns":[],"event":"delete","fires":"immediate","reach":"nhzuxpx52d"},{"columns":[],"event":"truncate","fires":"immediate","reach":"nhzuxpx52d"},{"columns":[],"event":"delete","fires":"deferred","reach":"ihv5mpc725"},{"columns":["source","store"],"event":"update","fires":"deferred","reach":"ihv5mpc725"},{"columns":[],"event":"delete","fires":"deferred","reach":"durd574vnj"},{"columns":["registry","source","store"],"event":"update","fires":"deferred","reach":"durd574vnj"},{"columns":[],"event":"delete","fires":"deferred","reach":"qbshje3nnv"},{"columns":["source","store"],"event":"update","fires":"deferred","reach":"qbshje3nnv"}]},
+				"\"checks\".\"pull_done\"": {"read":"4cu4oi5kjb","row":"6d2h6ultdq","triggers":[{"columns":[],"event":"delete","fires":"immediate","reach":"vohxcvu5id"},{"columns":[],"event":"insert","fires":"immediate","reach":"itqcuwlpxn"},{"columns":[],"event":"update","fires":"immediate","reach":"3fg3rf6qyq"},{"columns":[],"event":"update","fires":"immediate","reach":"cvlcgrzxee"},{"columns":[],"event":"delete","fires":"immediate","reach":"nrvmal7rr4"},{"columns":[],"event":"truncate","fires":"immediate","reach":"nrvmal7rr4"},{"columns":[],"event":"insert","fires":"deferred","reach":"4cu4oi5kjb"},{"columns":["source","store"],"event":"update","fires":"deferred","reach":"4cu4oi5kjb"}]},
+				"\"checks\".\"pull_test\"": {"read":"4cu4oi5kjb","row":"5yivtnpbts","triggers":[{"columns":[],"event":"delete","fires":"immediate","reach":"bc5edpggzf"},{"columns":[],"event":"insert","fires":"immediate","reach":"kwxnj64yt3"},{"columns":[],"event":"update","fires":"immediate","reach":"ihv46a2jv6"},{"columns":[],"event":"update","fires":"immediate","reach":"xzlnyv2dds"},{"columns":[],"event":"delete","fires":"immediate","reach":"q5vnxpjsi7"},{"columns":[],"event":"truncate","fires":"immediate","reach":"q5vnxpjsi7"},{"columns":[],"event":"insert","fires":"immediate","reach":"4cu4oi5kjb"},{"columns":["digest","registry","test"],"event":"update","fires":"immediate","reach":"4cu4oi5kjb"},{"columns":[],"event":"insert","fires":"deferred","reach":"4cu4oi5kjb"},{"columns":["registry","source","store"],"event":"update","fires":"deferred","reach":"4cu4oi5kjb"}]},
+				"\"checks\".\"ran\"": {"read":"4cu4oi5kjb","row":"lfebd3jbwl","triggers":[{"columns":[],"event":"update","fires":"immediate","reach":"ffvyvvoxpq"},{"columns":[],"event":"delete","fires":"immediate","reach":"7yagrf2qnv"},{"columns":[],"event":"truncate","fires":"immediate","reach":"7yagrf2qnv"},{"columns":[],"event":"insert","fires":"deferred","reach":"4cu4oi5kjb"},{"columns":["digest"],"event":"update","fires":"deferred","reach":"4cu4oi5kjb"},{"columns":[],"event":"delete","fires":"immediate","reach":"ytvgeyaytb"},{"columns":["check","digest"],"event":"update","fires":"immediate","reach":"ytvgeyaytb"}]},
+				"\"checks\".\"refusal\"": {"read":"4cu4oi5kjb","row":"nkxl643knj","triggers":[{"columns":[],"event":"update","fires":"immediate","reach":"poz7wcwnbf"},{"columns":[],"event":"delete","fires":"immediate","reach":"bzdyv5gl4k"},{"columns":[],"event":"truncate","fires":"immediate","reach":"bzdyv5gl4k"},{"columns":[],"event":"insert","fires":"immediate","reach":"4cu4oi5kjb"},{"columns":["check","digest"],"event":"update","fires":"immediate","reach":"4cu4oi5kjb"}]},
+				"\"checks\".\"refused_record\"": {"read":"4cu4oi5kjb","row":"3qskjp26jx","triggers":[{"columns":[],"event":"delete","fires":"immediate","reach":"5unv6csbdq"},{"columns":[],"event":"insert","fires":"immediate","reach":"krkooxupgm"},{"columns":[],"event":"update","fires":"immediate","reach":"pukcaownec"},{"columns":[],"event":"update","fires":"immediate","reach":"623owc2njq"},{"columns":[],"event":"delete","fires":"immediate","reach":"7zg7cslkpk"},{"columns":[],"event":"truncate","fires":"immediate","reach":"7zg7cslkpk"},{"columns":[],"event":"insert","fires":"deferred","reach":"4cu4oi5kjb"},{"columns":["source","store"],"event":"update","fires":"deferred","reach":"4cu4oi5kjb"}]},
+				"\"checks\".\"subject\"": {"read":"4cu4oi5kjb","row":"3md4f6f3xw","triggers":[{"columns":[],"event":"update","fires":"immediate","reach":"z3nezqk5x2"},{"columns":[],"event":"delete","fires":"immediate","reach":"g5z2p7cnqs"},{"columns":[],"event":"truncate","fires":"immediate","reach":"g5z2p7cnqs"},{"columns":[],"event":"delete","fires":"immediate","reach":"zaa3hlboux"},{"columns":["digest","registry","test"],"event":"update","fires":"immediate","reach":"zaa3hlboux"},{"columns":[],"event":"delete","fires":"deferred","reach":"fsh4lbpkn5"},{"columns":["digest"],"event":"update","fires":"deferred","reach":"fsh4lbpkn5"},{"columns":[],"event":"delete","fires":"deferred","reach":"dopbwsujlm"},{"columns":["digest"],"event":"update","fires":"deferred","reach":"dopbwsujlm"}]},
+				"\"checks\".\"subject_gate\"": {"read":"4cu4oi5kjb","row":"ukdptgcrzy","triggers":[{"columns":[],"event":"update","fires":"immediate","reach":"tft5cwm7jx"},{"columns":[],"event":"delete","fires":"immediate","reach":"qxloiqz7df"},{"columns":[],"event":"truncate","fires":"immediate","reach":"qxloiqz7df"},{"columns":[],"event":"insert","fires":"deferred","reach":"4cu4oi5kjb"},{"columns":["digest"],"event":"update","fires":"deferred","reach":"4cu4oi5kjb"}]}
 			}
 		},
 		"proved": {},
@@ -1775,42 +1756,9 @@
 		],
 		"tables": {
 			"check_pulls": {
-				"__stored_swussstgwl": {
+				"__stored_gucp5to4me": {
 					"indexes": {
-						"__test_tally_key_source_store_hwvzyiqrlu": {
-							"columns": [
-								{
-									"direction": "asc",
-									"field": "store",
-									"kind": "field"
-								},
-								{
-									"direction": "asc",
-									"field": "source",
-									"kind": "field"
-								}
-							],
-							"reasons": [
-								{
-									"kind": "enforcement",
-									"of": "derived relation TestTally"
-								},
-								{
-									"kind": "proof",
-									"premises": []
-								},
-								{
-									"kind": "law",
-									"law": "__pull_done_in_test_tally_f5zcza4f7j"
-								}
-							]
-						}
-					},
-					"relation": "TestTally"
-				},
-				"__stored_vwn2iys3jf": {
-					"indexes": {
-						"__refusal_tally_key_source_store_l3ixw4l6lg": {
+						"__refusal_tally_key_source_store_ax5gsi6iys": {
 							"columns": [
 								{
 									"direction": "asc",
@@ -1840,12 +1788,45 @@
 						}
 					},
 					"relation": "RefusalTally"
+				},
+				"__stored_voznu3dyjc": {
+					"indexes": {
+						"__test_tally_key_source_store_xs56fflkae": {
+							"columns": [
+								{
+									"direction": "asc",
+									"field": "store",
+									"kind": "field"
+								},
+								{
+									"direction": "asc",
+									"field": "source",
+									"kind": "field"
+								}
+							],
+							"reasons": [
+								{
+									"kind": "enforcement",
+									"of": "derived relation TestTally"
+								},
+								{
+									"kind": "proof",
+									"premises": []
+								},
+								{
+									"kind": "law",
+									"law": "__pull_done_in_test_tally_f5zcza4f7j"
+								}
+							]
+						}
+					},
+					"relation": "TestTally"
 				}
 			},
 			"checks": {
-				"__stored_5ssib3e4s6": {
+				"__stored_dfijuakt53": {
 					"indexes": {
-						"__canonical_bedbaa_0792195_c_23_key_source_store_7aprp3knmo": {
+						"__canonical_3667286_e_2_b_687_ce_5_key_source_store_bpuwnhvutx": {
 							"columns": [
 								{
 									"direction": "asc",
@@ -1861,40 +1842,7 @@
 							"reasons": [
 								{
 									"kind": "enforcement",
-									"of": "derived relation __canonical_bedbaa0792195c23"
-								},
-								{
-									"kind": "proof",
-									"premises": []
-								},
-								{
-									"kind": "enforcement",
-									"of": "derived relation __canonical_5258ea54771446c6"
-								}
-							]
-						}
-					},
-					"relation": "__canonical_bedbaa0792195c23"
-				},
-				"__stored_l2i7zojkil": {
-					"indexes": {
-						"__canonical_5258_ea_54771446_c_6_key_source_store_bru4aceonf": {
-							"columns": [
-								{
-									"direction": "asc",
-									"field": "store",
-									"kind": "field"
-								},
-								{
-									"direction": "asc",
-									"field": "source",
-									"kind": "field"
-								}
-							],
-							"reasons": [
-								{
-									"kind": "enforcement",
-									"of": "derived relation __canonical_5258ea54771446c6"
+									"of": "derived relation __canonical_3667286e2b687ce5"
 								},
 								{
 									"kind": "proof",
@@ -1906,34 +1854,43 @@
 							]
 						}
 					},
-					"relation": "__canonical_5258ea54771446c6"
+					"relation": "__canonical_3667286e2b687ce5"
+				},
+				"__stored_ttza7shobl": {
+					"indexes": {
+						"__canonical_f_8_dcf_64_f_560_c_90_ea_key_source_ovzbyrvd3r": {
+							"columns": [
+								{
+									"direction": "asc",
+									"field": "store",
+									"kind": "field"
+								},
+								{
+									"direction": "asc",
+									"field": "source",
+									"kind": "field"
+								}
+							],
+							"reasons": [
+								{
+									"kind": "enforcement",
+									"of": "derived relation __canonical_f8dcf64f560c90ea"
+								},
+								{
+									"kind": "proof",
+									"premises": []
+								},
+								{
+									"kind": "enforcement",
+									"of": "derived relation __canonical_3667286e2b687ce5"
+								}
+							]
+						}
+					},
+					"relation": "__canonical_f8dcf64f560c90ea"
 				},
 				"pull": {
 					"indexes": {
-						"__pull_ix_kind_store_source_niwvtyfh3q": {
-							"columns": [
-								{
-									"direction": "asc",
-									"field": "kind",
-									"kind": "field"
-								},
-								{
-									"direction": "asc",
-									"field": "store",
-									"kind": "field"
-								},
-								{
-									"direction": "asc",
-									"field": "source",
-									"kind": "field"
-								}
-							],
-							"reasons": [
-								{
-									"kind": "access"
-								}
-							]
-						},
 						"__pull_key_store_source_registry_blpzykkl7o": {
 							"columns": [
 								{
@@ -1986,11 +1943,11 @@
 								},
 								{
 									"kind": "enforcement",
-									"of": "derived relation __canonical_bedbaa0792195c23"
+									"of": "derived relation __canonical_f8dcf64f560c90ea"
 								},
 								{
 									"kind": "enforcement",
-									"of": "derived relation __canonical_5258ea54771446c6"
+									"of": "derived relation __canonical_3667286e2b687ce5"
 								}
 							]
 						}
@@ -2092,7 +2049,7 @@
 								}
 							]
 						},
-						"__pull_test_ix_store_test_j3pgshl3i6": {
+						"__pull_test_ix_store_test_source_p4vzsrmytn": {
 							"columns": [
 								{
 									"direction": "asc",
@@ -2102,6 +2059,11 @@
 								{
 									"direction": "asc",
 									"field": "test",
+									"kind": "field"
+								},
+								{
+									"direction": "asc",
+									"field": "source",
 									"kind": "field"
 								}
 							],
@@ -2215,7 +2177,7 @@
 				},
 				"refused_record": {
 					"indexes": {
-						"__refused_record_ix_store_digest_q6lcyimxrk": {
+						"__refused_record_ix_store_digest_source_pr42vtu6z5": {
 							"columns": [
 								{
 									"direction": "asc",
@@ -2225,6 +2187,11 @@
 								{
 									"direction": "asc",
 									"field": "digest",
+									"kind": "field"
+								},
+								{
+									"direction": "asc",
+									"field": "source",
 									"kind": "field"
 								}
 							],
@@ -2348,8 +2315,8 @@
 			"ffeeebce7a8d237fab815b2ff5ef2a6b2d8dae14e682406a09c6624f0f3a2595": "8796a4f519eea31c758b558ac227f0e23ae17fed7ca557738d408f95b7a338b6"
 		}
 	},
-	"fingerprint": "ade2fa311c0513f786cabac8f18e5facf104c3b679c787ac9bd6f22c8d22cd96",
-	"format": "10:eaafd0e48314b345b56105956f001da0212639b596be32cf7a0d8df52f00c03b",
+	"fingerprint": "5d2342f9a47f32165e4bd2da4f51a183985551142095538ccf9b1d04b52d9131",
+	"format": "10:0ebb3646a269babbbcd55ff1612dd0f872f5cedd22aefb6e0d8a175669b78328",
 	"levels": [
 		{
 			"fingerprint": "a59e62efe8798c697e15ffcfe3c39239400f2bac0d8bcbc0924748ad8e1fa4d8",

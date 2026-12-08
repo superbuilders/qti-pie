@@ -96,10 +96,12 @@ REVOKE ALL ON FUNCTION "checks"."__row_4kaaiqgyvv"("pg_catalog"."text") FROM PUB
 
 CREATE DOMAIN "checks"."__sha256" AS "pg_catalog"."bytea" CONSTRAINT "check" CHECK (VALUE IS NULL OR ("pg_catalog"."octet_length"(VALUE) = 32) IS TRUE);
 
+CREATE DOMAIN "checks"."__ledger_file_name" AS "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" CONSTRAINT "check" CHECK (VALUE IS NULL OR ("pg_catalog"."octet_length"(VALUE) <= 255) IS TRUE);
+
 CREATE TABLE "checks"."__ledger" (
-  "folder" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" NOT NULL,
+  "folder" "checks"."__ledger_file_name" NOT NULL,
   "ordinal" integer NOT NULL,
-  "file" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" NOT NULL,
+  "file" "checks"."__ledger_file_name" NOT NULL,
   "source" "checks"."__sha256" NOT NULL,
   "target" "checks"."__sha256" NOT NULL,
   "files" integer NOT NULL,
@@ -113,7 +115,7 @@ REVOKE ALL ON TABLE "checks"."__ledger" FROM PUBLIC;
 
 CREATE TABLE "checks"."__ledger_head" (
   "head" boolean NOT NULL,
-  "folder" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8" NOT NULL,
+  "folder" "checks"."__ledger_file_name" NOT NULL,
   "target" "checks"."__sha256" NOT NULL,
   "complete" boolean NOT NULL,
   CONSTRAINT "__ledger_head_pk" PRIMARY KEY ("head"),
@@ -195,13 +197,13 @@ CREATE TYPE "checks"."__delta_olds_test_tally_dua4bttqym" AS ("source" bigint, "
 
 REVOKE ALL ON TYPE "checks"."__delta_olds_test_tally_dua4bttqym" FROM PUBLIC;
 
-CREATE TYPE "checks"."__delta_news_canonical_bedbaa_0792195_c_23_k6slijgwek" AS ("source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
+CREATE TYPE "checks"."__delta_news_canonical_f_8_dcf_64_f_560_c_90_ea_dez3juoi6v" AS ("source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8", "__count" smallint);
 
-REVOKE ALL ON TYPE "checks"."__delta_news_canonical_bedbaa_0792195_c_23_k6slijgwek" FROM PUBLIC;
+REVOKE ALL ON TYPE "checks"."__delta_news_canonical_f_8_dcf_64_f_560_c_90_ea_dez3juoi6v" FROM PUBLIC;
 
-CREATE TYPE "checks"."__delta_olds_canonical_bedbaa_0792195_c_23_xlstbyfs4s" AS ("source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8");
+CREATE TYPE "checks"."__delta_olds_canonical_f_8_dcf_64_f_560_c_90_ea_266t56drmi" AS ("source" bigint, "store" "pg_catalog"."text" COLLATE "pg_catalog"."pg_c_utf8");
 
-REVOKE ALL ON TYPE "checks"."__delta_olds_canonical_bedbaa_0792195_c_23_xlstbyfs4s" FROM PUBLIC;
+REVOKE ALL ON TYPE "checks"."__delta_olds_canonical_f_8_dcf_64_f_560_c_90_ea_266t56drmi" FROM PUBLIC;
 
 CREATE OR REPLACE FUNCTION "checks"."__refuse"("state" "pg_catalog"."text", "constraint_name" "pg_catalog"."text", "detail" "pg_catalog"."text") RETURNS boolean
 LANGUAGE plpgsql VOLATILE PARALLEL SAFE SECURITY DEFINER SET search_path = "pg_catalog", "pg_temp" SET pg_plan_advice.advice = ''
@@ -295,6 +297,6 @@ COMMENT ON TYPE "checks"."__delta_news_refused_record_npdgxuztij" IS 'delta of n
 
 COMMENT ON TYPE "checks"."__delta_olds_test_tally_dua4bttqym" IS 'delta of olds of TestTally';
 
-COMMENT ON TYPE "checks"."__delta_news_canonical_bedbaa_0792195_c_23_k6slijgwek" IS 'delta of news of __canonical_bedbaa0792195c23';
+COMMENT ON TYPE "checks"."__delta_news_canonical_f_8_dcf_64_f_560_c_90_ea_dez3juoi6v" IS 'delta of news of __canonical_f8dcf64f560c90ea';
 
-COMMENT ON TYPE "checks"."__delta_olds_canonical_bedbaa_0792195_c_23_xlstbyfs4s" IS 'delta of olds of __canonical_bedbaa0792195c23';
+COMMENT ON TYPE "checks"."__delta_olds_canonical_f_8_dcf_64_f_560_c_90_ea_266t56drmi" IS 'delta of olds of __canonical_f8dcf64f560c90ea';
