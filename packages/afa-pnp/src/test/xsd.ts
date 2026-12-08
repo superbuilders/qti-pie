@@ -4,9 +4,9 @@
  * (spec reading `afa-pnp-profile`), with every schema it reads pinned by SHA-256 and resolved from
  * the cache through an XML catalog, `--nonet` refusing any other location.
  *
- * The pins live in the cache `~/.cache/qti-pie/afa-pnp-3p0/xsd/`, which `pnpm --filter
- * @qti-pie/afa-pnp run fetch-xsds` fills (`#afa-pnp/test/fetch-xsds.ts`); the cache is data, never
- * run. A driver schema imports the PNP namespace and one extension namespace of the tests' own,
+ * The pins live in the cache `~/.cache/qti-pie/afa-pnp-3p0/xsd/`, which the suite's global setup
+ * fills before the first test (`#afa-pnp/test/inputs.ts`); the cache is data, never run. A driver
+ * schema imports the PNP namespace and one extension namespace of the tests' own,
  * `urn:qti-pie:afa-pnp:test-extension`, whose schema declares any element of any content, so an
  * extension the tests write is judged under the PNP XSD's strict wildcard as a real program's
  * extension would be under its own schema.
@@ -16,13 +16,25 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import path from "node:path";
+import { Effect } from "effect";
+import { inCache } from "@qti-pie/inputs/cache.ts";
+
+/**
+ * The folder of the cache the pinned schemas sit in, relative to the cache.
+ */
+export const xsdFolder = "afa-pnp-3p0/xsd";
 
 /**
  * The cache directory of the pinned schemas.
  */
-export const xsdDirectory = path.join(homedir(), ".cache", "qti-pie", "afa-pnp-3p0", "xsd");
+export const xsdDirectory = Effect.runSync(inCache(xsdFolder));
+
+/**
+ * The command that fetches the suite's inputs by itself, as its global setup does before the first
+ * test, from anywhere in the workspace.
+ */
+export const inputsCommand = "pnpm --filter @qti-pie/afa-pnp exec node src/test/inputs.ts";
 
 /**
  * The pinned schemas: each file's published URL and the SHA-256 of its bytes as fetched on
@@ -64,13 +76,13 @@ export const cacheProblem = (): string | undefined => {
     const at = path.join(xsdDirectory, file);
 
     if (!existsSync(at)) {
-      return `${at} is missing; run \`pnpm --filter @qti-pie/afa-pnp run fetch-xsds\` to download it from ${pin.url}`;
+      return `${at} is missing, though the suite's global setup fetches it before the first test; run \`${inputsCommand}\` to download it from ${pin.url}`;
     }
 
     const found = sha256(readFileSync(at));
 
     if (found !== pin.sha256) {
-      return `${at} has SHA-256 ${found}, not the pinned ${pin.sha256}; run \`pnpm --filter @qti-pie/afa-pnp run fetch-xsds\` to download it again, or re-pin it in src/test/xsd.ts if 1EdTech republished it`;
+      return `${at} has SHA-256 ${found}, not the pinned ${pin.sha256}; run \`${inputsCommand}\` to download it again, or re-pin it in src/test/xsd.ts if 1EdTech republished it`;
     }
   }
 

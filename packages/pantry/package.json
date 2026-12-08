@@ -45,8 +45,6 @@
   "scripts": {
     "typecheck": "toolchain-typecheck",
     "db": "scripts/db.sh",
-    "fetch-xsds": "node src/vocab/derive/fetch-xsds.ts",
-    "fetch-specs": "node src/test/spec-cache/fetch.ts",
     "generate:grammar": "node src/grammar/production.generate.ts",
     "generate:reading-slugs": "node src/test/generate-reading-slugs.ts && oxfmt src/test/reading-slugs.generated.ts",
     "grizzle": "grizzle",
@@ -68,6 +66,7 @@
   "devDependencies": {
     "@bjornpagen/devtools": "workspace:*",
     "@effect/vitest": "catalog:",
+    "@qti-pie/inputs": "workspace:*",
     "@qti-pie/plan-budget": "workspace:*",
     "@qti-pie/plate": "workspace:*",
     "@types/pg": "catalog:",

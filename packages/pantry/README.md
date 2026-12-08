@@ -183,11 +183,13 @@ pnpm --filter @qti-pie/pantry test
 
 Tests that need the database run on your own database on the shared server, under a lease ([`AGENTS.md`](../../AGENTS.md#local-database)). Agents start at [`AGENTS.md`](../../AGENTS.md).
 
-The vocabulary's derivations and the XSD differentials read the 23 XSDs that
+The vocabulary's derivations and the XSD differentials read the 18 XSDs that
 [`src/vocab/derive/sources.ts`](src/vocab/derive/sources.ts) pins by URL and SHA-256, all published by 1EdTech under
-`https://purl.imsglobal.org/spec/`. They are cached outside the repository, in `~/.cache/qti-pie/qti3/xsd/`:
-`pnpm --filter @qti-pie/pantry run fetch-xsds` downloads them there and checks each digest. Without them those tests
-are skipped, or fail naming that command.
+`https://purl.imsglobal.org/spec/`; the spec tests read the specifications
+[`src/test/spec-cache/pins.ts`](src/test/spec-cache/pins.ts) pins, and the fixtures are made from 1EdTech's QTI 3
+examples tarball. All are cached outside the repository, in `~/.cache/qti-pie/`, and the suite fetches them itself: its
+global setup, [`src/test/inputs.ts`](src/test/inputs.ts), puts each in the cache before the first test, checked against
+its digest (`@qti-pie/inputs`), so no test waits on a file fetched by hand.
 
 ## License
 

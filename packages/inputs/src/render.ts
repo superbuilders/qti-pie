@@ -1,14 +1,22 @@
 /**
- * The goal's one recorded command for making the text rendering of a cached HTML specification
- * (aidenzepp/qti-pie#98): the line-keeping tag strip. Every tag becomes one space, the character
- * references are decoded, and each run of spaces and tabs then becomes one space, in that order;
- * nothing else changes, no trim and no newline added or removed, so a document whose tags each
- * stand on one line keeps its line count, and line N of the text is line N of the HTML. A tag that
- * spans lines takes those newlines with it. On every input it accepts it gives the bytes of
- * Python's `re.sub(r"[ \t]+", " ", html.unescape(re.sub(r"<[^>]*>", " ", s)))`, which reproduces
- * the pinned renderings byte for byte.
+ * The two recorded commands that make the text rendering of a cached HTML page, each the input a
+ * pinned rendering is checked against:
  *
- * Three rules of that formula decide bytes a reader would not expect:
+ * - `text`, the line-keeping tag strip of a specification (aidenzepp/qti-pie#98): every tag becomes
+ *   one space, the character references are decoded, and each run of spaces and tabs then becomes
+ *   one space, in that order. It gives the bytes of Python's `re.sub(r"[ \t]+", " ",
+ *   html.unescape(re.sub(r"<[^>]*>", " ", s)))`.
+ * - `code`, the tag strip that keeps a page's code as written: every tag is removed and the character
+ *   references are decoded, nothing collapsed, so the markup a page wraps around the tokens of a
+ *   code listing leaves no space between them and its indentation stays. It gives the bytes of
+ *   Python's `html.unescape(re.sub(r"<[^>]*>", "", s))`.
+ *
+ * Nothing else changes, no trim and no newline added or removed, so a page whose tags each stand on
+ * one line keeps its line count, and line N of the rendering is line N of the HTML. A tag that
+ * spans lines takes those newlines with it. Both formulas reproduce their pinned renderings byte
+ * for byte.
+ *
+ * Three rules of `html.unescape` decide bytes a reader would not expect:
  *
  * 1. The references are decoded before the blanks are collapsed, so a reference to a space (`&#32;`)
  *    joins the run of blanks it stands in.
@@ -22,18 +30,29 @@
  * The decoding is closed: a named entity or a legacy name outside {@link namedEntities}, or a
  * character reference to a control character, a surrogate or a value past U+10FFFF, fails with
  * {@link UnknownEntity} rather than render, so a changed input can never be rendered silently
- * differently from the pins made with this command.
+ * differently from the pins made with these commands.
  *
+ * @module
  * @see {@link https://github.com/python/cpython/blob/v3.12.3/Lib/html/__init__.py | CPython's html.unescape}
  */
 import { regex } from "arkregex";
 import { Result, Schema } from "effect";
 
 /**
+ * The recorded commands, by name: `text` and `code`, as the module says.
+ */
+export const renderKinds = ["text", "code"] as const;
+
+/**
+ * One of {@link renderKinds}.
+ */
+export type RenderKind = (typeof renderKinds)[number];
+
+/**
  * The named entities the renderer decodes, and the character each stands for: those the cached IMS
- * specifications and XML Schema Part 2 use, and no other. Of these names `amp`, `copy`, `gt`,
- * `laquo`, `lt`, `nbsp`, `quot` and `raquo` are legacy names, which {@link legacyNames} holds, and
- * `apos` is not.
+ * specifications, XML Schema Part 2 and the QTI 3.0 implementation guide use, and no other. Of
+ * these names `amp`, `copy`, `gt`, `laquo`, `lt`, `nbsp`, `quot`, `raquo` and `reg` are legacy
+ * names, which {@link legacyNames} holds, and `apos` and `mdash` are not.
  */
 const namedEntities: ReadonlyMap<string, string> = new Map([
   ["amp", "&"],
@@ -42,9 +61,11 @@ const namedEntities: ReadonlyMap<string, string> = new Map([
   ["gt", ">"],
   ["laquo", "«"],
   ["lt", "<"],
+  ["mdash", "—"],
   ["nbsp", "\u{A0}"],
   ["quot", '"'],
   ["raquo", "»"],
+  ["reg", "®"],
 ]);
 
 /**
@@ -87,15 +108,10 @@ const reference = regex("&(?:#[0-9]+;?|#[xX][0-9a-fA-F]+;?|[^\t\n\f <&#;]{1,32};
 const entityName = regex("^[A-Za-z][A-Za-z0-9]*$", "u");
 
 /**
- * A tag or a character reference, the tag first, so a reference inside a tag is the tag's and
- * leaves with it, as the strip removes it before the decoding.
- */
-const tagOrReference = regex.as(`${tag.source}|${reference.source}`, "gu");
-
-/**
  * The HTML holds a character reference the renderer does not decode: a named entity or a legacy
  * name outside its table, or a character reference to a control character, a surrogate or a value
- * past U+10FFFF.
+ * past U+10FFFF. `offset` is where it stands in the HTML with its tags stripped, the text the
+ * references are decoded in.
  */
 export class UnknownEntity extends Schema.TaggedError<UnknownEntity>()("UnknownEntity", {
   entity: Schema.String,
@@ -105,7 +121,7 @@ export class UnknownEntity extends Schema.TaggedError<UnknownEntity>()("UnknownE
    * The reference, where it stands, and the repair.
    */
   override get message(): string {
-    return `The HTML holds ${this.entity} at offset ${this.offset}, which the spec-cache renderer does not decode, so its text rendering would not be the recorded one. Check the source against its pin, and add the entity to the renderer's table only if the pinned rendering decodes it.`;
+    return `The HTML holds ${this.entity} at offset ${String(this.offset)} of its text with the tags stripped, which the renderer does not decode, so its rendering would not be the recorded one. Check the source against its pin, and add the entity to the renderer's table (@qti-pie/inputs's src/render.ts) only if the pinned rendering decodes it.`;
   }
 }
 
@@ -183,23 +199,22 @@ const decodedOf = (entity: string): string | undefined =>
   entity[1] === "#" ? numericOf(entity.slice(1)) : namedOf(entity.slice(1));
 
 /**
- * Render a cached HTML specification as its text, by the goal's one recorded command.
+ * Render a cached HTML page by one of the recorded commands.
  *
+ * @param kind - The command, `text` or `code` ({@link renderKinds}).
  * @param html - The HTML, as read from the cache.
- * @returns The text rendering, or {@link UnknownEntity} for the first character reference outside
- *   the tags that the renderer does not decode, with its offset in `html`.
+ * @returns The rendering, or {@link UnknownEntity} for the first character reference of the HTML
+ *   with its tags stripped that the renderer does not decode.
  */
-export const renderText = (html: string): Result.Result<string, UnknownEntity> => {
-  const unknown = html
-    .matchAll(tagOrReference)
-    .find(([match]) => !match.startsWith("<") && decodedOf(match) === undefined);
+export const render = (kind: RenderKind, html: string): Result.Result<string, UnknownEntity> => {
+  const stripped = html.replaceAll(tag, kind === "text" ? " " : "");
+  const unknown = stripped.matchAll(reference).find(([match]) => decodedOf(match) === undefined);
 
-  return unknown === undefined
-    ? Result.succeed(
-        html
-          .replaceAll(tag, " ")
-          .replaceAll(reference, (entity) => decodedOf(entity) ?? entity)
-          .replaceAll(blanks, " "),
-      )
-    : Result.fail(new UnknownEntity({ entity: unknown[0], offset: unknown.index }));
+  if (unknown !== undefined) {
+    return Result.fail(new UnknownEntity({ entity: unknown[0], offset: unknown.index }));
+  }
+
+  const decoded = stripped.replaceAll(reference, (entity) => decodedOf(entity) ?? entity);
+
+  return Result.succeed(kind === "text" ? decoded.replaceAll(blanks, " ") : decoded);
 };

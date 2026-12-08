@@ -12,10 +12,10 @@
  * file's kind in its place (`pantry/src/test/admission.ts`): the suite shows the document the
  * database admitted.
  *
- * The corpus is extracted once, outside the repository, as plate's own corpus sweeps read it
- * (`plate/src/test/corpus.ts`): under `PLATE_CORPUS_DIR`, or the extraction directory in
- * `~/.cache/qti-pie/qti3-examples`. This module never extracts it and never writes. Test support
- * for plate's UI suite under `src/ui/`.
+ * The corpus is fetched and extracted into the cache by the suite itself, as plate's own corpus
+ * sweeps read it: specimen's global setup (`#specimen/test/inputs.ts`) puts it there before the
+ * first test (`@qti-pie/inputs`'s `examplesCorpus`). This module never extracts it and never
+ * writes. Test support for plate's UI suite under `src/ui/`.
  *
  * @module
  */
@@ -39,15 +39,12 @@ import type {
 } from "@qti-pie/plate";
 import { isAdmitted } from "@qti-pie/plate/test/admitted";
 import { takenRecord } from "@qti-pie/plate/test/records";
-import { Config, Data, Effect, Option } from "effect";
+import { Data, Effect, Option } from "effect";
+import type { Config } from "effect";
+import { inCache } from "@qti-pie/inputs/cache.ts";
+import { examplesCommit, examplesCorpus } from "@qti-pie/inputs/examples.ts";
 import type { SourceItem } from "#specimen/ui/rules.ts";
 import { itemFactsOf } from "#specimen/ui/source.ts";
-
-/**
- * The directory under `~/.cache/qti-pie/qti3-examples` the corpus is extracted into, named for the
- * commit of 1EdTech's examples its tarball holds.
- */
-const corpusDirectory = "qti-examples-0a92fbbb6d2e620a1f7fad19977be4c418246bc0";
 
 /**
  * The digest of the corpus's files ({@link digestOf}), which pins the suite to the corpus it was
@@ -58,16 +55,15 @@ const corpusDirectory = "qti-examples-0a92fbbb6d2e620a1f7fad19977be4c418246bc0";
 const corpusDigest = "3ee408912ab0b1d6fd7edbbc19ba9085fad26e0f394de1d1368fa1c1664369ce";
 
 /**
- * The corpus root: `PLATE_CORPUS_DIR` when it is set and not empty, otherwise the extraction
- * directory under `HOME`.
+ * The corpus root: the extraction directory in the cache, under `.cache/qti-pie` in `HOME`.
  */
-const corpusRoot: Config.Config<string> = Config.NonEmptyString("PLATE_CORPUS_DIR").pipe(
-  Config.orElse(() =>
-    Config.NonEmptyString("HOME").pipe(
-      Config.map((home) => path.join(home, ".cache", "qti-pie", "qti3-examples", corpusDirectory)),
-    ),
-  ),
-);
+const corpusRoot: Config.Config<string> = inCache(examplesCorpus.path);
+
+/**
+ * The command that fetches the suite's inputs by itself, as its global setup does before the first
+ * test, from anywhere in the workspace.
+ */
+const inputsCommand = "pnpm --filter @qti-pie/specimen exec node src/test/inputs.ts";
 
 /**
  * The corpus could not be read at its root: it is not extracted there, or a file under it cannot be
@@ -78,10 +74,10 @@ class CorpusUnreadable extends Data.TaggedError("CorpusUnreadable")<{
   readonly root: string;
 }> {
   /**
-   * What could not be read, and the two repairs.
+   * What could not be read, and the command that puts the corpus there.
    */
   override get message(): string {
-    return `Cannot read 1EdTech's QTI 3 examples at ${this.root}: ${this.detail}. Extract them there as plate's src/test/corpus.ts says, or set PLATE_CORPUS_DIR to the folder that holds them.`;
+    return `Cannot read 1EdTech's QTI 3 examples at ${this.root}: ${this.detail}. The suite's global setup fetches and extracts them there before the first test; run \`${inputsCommand}\` to put them there.`;
   }
 }
 
@@ -97,7 +93,7 @@ class CorpusUnpinned extends Data.TaggedError("CorpusUnpinned")<{
    * The two digests, and the two repairs.
    */
   override get message(): string {
-    return `The corpus at ${this.root} has the digest ${this.digest}, and plate's UI suite is pinned to ${corpusDigest}. Extract commit ${corpusDirectory.slice("qti-examples-".length)} of 1EdTech's QTI 3 examples there afresh, as plate's src/test/corpus.ts says, or, to move the suite to another corpus, change corpusDirectory and corpusDigest in this module together.`;
+    return `The corpus at ${this.root} has the digest ${this.digest}, and plate's UI suite is pinned to ${corpusDigest}. Delete that folder and run \`${inputsCommand}\` to extract commit ${examplesCommit} of 1EdTech's QTI 3 examples there afresh, or, to move the suite to another corpus, change the examples' pin (@qti-pie/inputs's src/examples.ts) and corpusDigest in this module together.`;
   }
 }
 

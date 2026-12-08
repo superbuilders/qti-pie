@@ -1,11 +1,13 @@
 /**
  * The implementation guide's own PNP examples, judged. QTI 3.0.1's Best Practices and
  * Implementation Guide gives forty-odd AfA PNP documents in §5 (cached at
- * `~/.cache/qti-pie/qti301/docs/impl.txt`, pinned by SHA-256). Every one is written in a namespace
- * the XSD does not declare, and many carry other typos (an unclosed `<additional-testing-time>`,
- * `<color-theme/>` for `</color-theme>`, `fixed-time`, `ext:iowa-reading`). Each is judged as
- * written, and again with its namespace corrected to the XSD's, so the verdict file says which are
- * invalid beyond their namespace and why; the reader never reads one silently.
+ * `~/.cache/qti-pie/qti301/docs/impl.txt`, the page's rendering pinned by SHA-256, which the
+ * suite's global setup fetches before the first test: `#afa-pnp/test/inputs.ts`). Every one is
+ * written in a namespace the XSD does not declare, and many carry other typos (an unclosed
+ * `<additional-testing-time>`, `<color-theme/>` for `</color-theme>`, `fixed-time`,
+ * `ext:iowa-reading`). Each is judged as written, and again with its namespace corrected to the
+ * XSD's, so the verdict file says which are invalid beyond their namespace and why; the reader
+ * never reads one silently.
  *
  * An extension's element is judged by its own schema under the PNP XSD's strict wildcard; the
  * guide's custom-support example names a schema at a URL no cache holds, so its XSD verdict is
@@ -13,30 +15,31 @@
  *
  * The verdict file `src/fixtures/ig-examples.tsv` holds, for each example, the guide's line, the
  * SHA-256 of its text, and both pairs of verdicts (the XSD's, and the reader's rule), and no
- * 1EdTech text. When the guide is re-fetched or the reader changes, the test's failure prints the
+ * 1EdTech text. When the guide is re-pinned or the reader changes, the test's failure prints the
  * file to adopt.
  *
  * @module
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import path from "node:path";
 import { regex } from "arkregex";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Result } from "effect";
+import { inCache } from "@qti-pie/inputs/cache.ts";
 import { pnpNamespace } from "#afa-pnp/model.ts";
 import { readPnpDocument } from "#afa-pnp/read.ts";
-import { cacheProblem, sha256, validate, writeOracle } from "#afa-pnp/test/xsd.ts";
+import { implementationGuide } from "#afa-pnp/test/inputs.ts";
+import { cacheProblem, inputsCommand, sha256, validate, writeOracle } from "#afa-pnp/test/xsd.ts";
 
 /**
  * The cached guide, as text.
  */
-const guide = path.join(homedir(), ".cache", "qti-pie", "qti301", "docs", "impl.txt");
+const guide = Effect.runSync(inCache(implementationGuide.rendering.path));
 
 /**
  * The SHA-256 of the cached guide's text the verdict file was derived from.
  */
-const guidePin = "a6529af7dd60ba6887f407d67829e010c8bf85119703ce9f48d85d7e2619044b";
+const guidePin = implementationGuide.rendering.sha256;
 
 /**
  * The committed verdict file.
@@ -136,7 +139,7 @@ describe("the implementation guide's PNP examples", () => {
     assert.isUndefined(problem, problem);
     assert.isTrue(
       existsSync(guide),
-      `${guide} is missing; it is the text of https://www.imsglobal.org/spec/qti/v3p0/impl/`,
+      `${guide} is missing, though the suite's global setup fetches it before the first test; run \`${inputsCommand}\` to fetch it`,
     );
 
     const text = readFileSync(guide, "utf-8");

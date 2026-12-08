@@ -10,9 +10,9 @@ export default defineConfig({
   test: {
     /**
      * @bjornpagen/testing's setup draws the run seed every searched() test reads, or replays a
-     * given one.
+     * given one; the suite's own inputs are fetched into the cache next, before any test opens.
      */
-    globalSetup: ["@bjornpagen/testing/vitest/global-setup"],
+    globalSetup: ["@bjornpagen/testing/vitest/global-setup", "./src/test/inputs.ts"],
     hookTimeout: 0,
     include: ["src/**/*.test.ts"],
     reporters: [

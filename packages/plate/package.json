@@ -85,6 +85,7 @@
     "@bjornpagen/testing": "workspace:*",
     "@effect/vitest": "catalog:",
     "@mdn/browser-compat-data": "catalog:",
+    "@qti-pie/inputs": "workspace:*",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "linkedom": "catalog:",

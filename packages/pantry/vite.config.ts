@@ -4,9 +4,14 @@ export default defineConfig({
   test: {
     /**
      * @bjornpagen/testing's setup draws the run seed every searched() test reads, or replays a
-     * given one.
+     * given one; the suite's own inputs are fetched into the cache next, before the fixtures are
+     * made from them.
      */
-    globalSetup: ["@bjornpagen/testing/vitest/global-setup", "./src/test/global-setup.ts"],
+    globalSetup: [
+      "@bjornpagen/testing/vitest/global-setup",
+      "./src/test/inputs.ts",
+      "./src/test/global-setup.ts",
+    ],
     /**
      * No test or hook is bounded by the wall clock: testTimeout and hookTimeout are 0, Vitest's
      * none, so a verdict never rests on how long the machine took to let the work run. A search's
