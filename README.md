@@ -37,7 +37,7 @@ workspace and its catalog gives every version; qti-pie's own `pnpm-workspace.yam
 part there, as grizzle's do inside qti-pie. They are read only when qti-pie is installed by itself: in its own checkout,
 and in trunk@qti-pie's worktree, whose gate is `pnpm run trunk`.
 
-So qti-pie's catalog is a second copy of its consumers' entries for the 24 packages its workspace names by `catalog:`,
+So qti-pie's catalog is a second copy of its consumers' entries for the 30 packages its workspace names by `catalog:`,
 and no check holds the two equal: the toolchain's workspace gate reads one workspace at a time. The risk is drift, a
 version qti-pie's gate proves that its consumers do not run. Keep them equal by hand: a change to one of those entries in
 a consumer's catalog is made here in the same change, and a bump here only follows the consumers'. grizzle carries the

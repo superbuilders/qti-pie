@@ -233,7 +233,7 @@ const collapsed = (pieces: readonly ValuePiece[]): readonly ValuePiece[] =>
       return [piece];
     }
 
-    const spaced = piece.text.replaceAll(regex.as(" +", "gu"), " ");
+    const spaced = piece.text.replaceAll(regex(" +", "gu"), " ");
     const start = at === 0 && spaced.startsWith(" ") ? 1 : 0;
     const end =
       at === pieces.length - 1 && spaced.endsWith(" ") ? spaced.length - 1 : spaced.length;

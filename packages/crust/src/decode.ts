@@ -83,7 +83,7 @@ interface Unsupported {
  * The XML declaration up to and including its `encoding` pseudo-attribute, matched at the start of
  * the declaration's text (XML 1.0 sections 2.8 and 4.3.3).
  */
-const declarationPattern = regex.as<string, { names: { quoted: string } }>(
+const declarationPattern = regex(
   "^<\\?xml[ \t\r\n]+version[ \t\r\n]*=[ \t\r\n]*(?:\"[^\"]*\"|'[^']*')[ \t\r\n]+encoding[ \t\r\n]*=[ \t\r\n]*(?<quoted>\"[A-Za-z][A-Za-z0-9._-]*\"|'[A-Za-z][A-Za-z0-9._-]*')",
   "u",
 );

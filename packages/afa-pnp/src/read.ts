@@ -10,8 +10,6 @@
  * profile per person and context). A spelling of the implementation guide that the XSD does not
  * hold, its namespaces among them, is refused, never read as the schema's.
  *
- * It runs on Node 20 and on any later Node: it uses no built-in Node 20 lacks.
- *
  * @module
  */
 import { regex } from "arkregex";
@@ -178,7 +176,7 @@ const xsd = "imsqtiv3p0_afa3p0pnp_v1p0.xsd";
  * XML's whitespace characters (XML 1.0 production [3]), the only text an element of element-only
  * content may hold.
  */
-const xmlWhitespace: RegExp = regex.as("^[ \\t\\n\\r]*$", "u");
+const xmlWhitespace = regex("^[ \\t\\n\\r]*$", "u");
 
 /**
  * Collapse a value as XML Schema's `collapse` whitespace facet does: each tab, line feed and
@@ -189,7 +187,7 @@ const xmlWhitespace: RegExp = regex.as("^[ \\t\\n\\r]*$", "u");
  * @returns The collapsed value.
  */
 const collapse = (text: string): string =>
-  text.replaceAll(regex.as("[\\t\\n\\r ]+", "gu"), " ").replace(regex.as("^ | $", "gu"), "");
+  text.replaceAll(regex("[\\t\\n\\r ]+", "gu"), " ").replace(regex("^ | $", "gu"), "");
 
 /**
  * Replace as XML Schema's `replace` whitespace facet does: each tab, line feed and carriage return
@@ -199,21 +197,18 @@ const collapse = (text: string): string =>
  * @returns The replaced value.
  */
 const replaceWhitespace = (text: string): string =>
-  text.replaceAll(regex.as("[\\t\\n\\r]", "gu"), " ");
+  text.replaceAll(regex("[\\t\\n\\r]", "gu"), " ");
 
 /**
  * The lexical space of `xs:float` (XML Schema 1.0 Part 2 §3.2.4.1): a decimal with an optional
  * exponent, `INF`, `-INF` or `NaN`, after `collapse`.
  */
-const floatForm: RegExp = regex.as(
-  "^(?:[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?|-?INF|NaN)$",
-  "u",
-);
+const floatForm = regex("^(?:[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?|-?INF|NaN)$", "u");
 
 /**
  * The lexical space of `xs:integer` (XML Schema 1.0 Part 2 §3.3.13.1), after `collapse`.
  */
-const integerForm: RegExp = regex.as("^[+-]?\\d+$", "u");
+const integerForm = regex("^[+-]?\\d+$", "u");
 
 /**
  * The PNP's elements by path, for refusals.

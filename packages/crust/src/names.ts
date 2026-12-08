@@ -137,7 +137,7 @@ export const nameViolation = (text: string, production: Production): Option.Opti
 /**
  * The target `xml` in any case.
  */
-const reservedTarget: RegExp = regex.as("^xml$", "iu");
+const reservedTarget = regex("^xml$", "iu");
 
 /**
  * Whether a processing instruction's target is the one Name XML 1.0's [17] PITarget excludes: `xml`

@@ -17,9 +17,7 @@ metis). Every qti-pie change is committed here and pushed to `main`; edullm then
   canonical writer (`write.ts`), the profile in force for a person and an appointment (`profile.ts`, IG §5.5), the
   supports a profile asks for with their one JSON form (`supports.ts`: `Supports`, `PnpSupports`, `pnpSupportsOf`,
   `pnpSupportsJson` and `pnpSupportsFromJson`) and a max-time with additional testing time applied (`time.ts`). It
-  depends only on crust, `effect`, `arkregex` and grizzle-text's `isNcName` (`@bjornpagen/grizzle-text/regex/xml`), and
-  runs on Node 20 and typechecks under a consumer's TypeScript 5.9 and ES2023 library (`src/consumers.test.ts`): every
-  pattern its public API reaches, crust's among them, is `regex.as`, whose type TypeScript does not parse.
+  depends only on crust, `effect`, `arkregex` and grizzle-text's `isNcName` (`@bjornpagen/grizzle-text/regex/xml`).
   Its XSD oracle's schemas are pinned in `~/.cache/qti-pie/afa-pnp-3p0/xsd/` (`pnpm --filter @qti-pie/afa-pnp run
   fetch-xsds`).
 - `pantry` (`@qti-pie/pantry`) imports QTI 3.0.1 packages into a strict PostgreSQL model on grizzle, and exports them

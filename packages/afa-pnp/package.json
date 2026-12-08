@@ -30,7 +30,6 @@
     "@bjornpagen/devtools": "workspace:*",
     "@bjornpagen/testing": "workspace:*",
     "@effect/vitest": "catalog:",
-    "typescript-5.9": "catalog:",
     "vitest": "catalog:"
   }
 }

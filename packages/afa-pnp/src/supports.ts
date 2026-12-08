@@ -294,7 +294,7 @@ const positive = XsdFloat.check(
 /**
  * The pattern of `SupportExtStringDType`, `(ext:)[a-zA-Z0-9_\.\-]+` (the ASI XSD), anchored.
  */
-const supportExtensionPattern = regex.as<`ext:${string}`>("^ext:[a-zA-Z0-9_.-]+$", "u");
+const supportExtensionPattern = regex("^ext:[a-zA-Z0-9_.-]+$", "u");
 
 /**
  * A catalog support: a predefined name, or an `ext:` extension in the form a card's `support`
@@ -536,10 +536,7 @@ const pnpFeature = Schema.Literals(pnpFeatures);
  * An extension element's name as `ignored` writes it, `{namespace}local`: its namespace, any
  * text, and its local name, an NCName, after the last brace.
  */
-const ignoredPattern = regex.as<`{${string}}${string}`, { names: { local: string } }>(
-  "^\\{.*\\}(?<local>[^{}]+)$",
-  "u",
-);
+const ignoredPattern = regex("^\\{.*\\}(?<local>[^{}]+)$", "u");
 
 /**
  * An extension element's name, `{namespace}local`, the form {@link pnpSupportsOf} writes.
@@ -798,8 +795,9 @@ const namedBy = (set: AccessForAllPnp["prohibitSet"]): ReadonlySet<PnpFeature> =
   );
 
 /**
- * The members of one set that another does not hold, without Node 22's `Set.prototype.difference`
- * (a host runs plate on Node 20).
+ * The members of one set that another does not hold, without `Set.prototype.difference`, which
+ * Firefox ships from 127 and the hosts' browser floor (`@qti-pie/plate/browser-floor`) admits
+ * Firefox 126.
  *
  * @param from The set.
  * @param left What to leave out.

@@ -66,7 +66,7 @@ export const profileDroppedAttributes = [
  * every pattern: `ext:` then one or more ASCII letters, `|`, `.` or `_` (IM §7.2: "The extensions
  * must be strings that start with the sub-string of 'ext:'"). A hyphen or a digit is no part of it.
  */
-export const extensionPattern = regex.as<`ext:${string}`>("^ext:[a-z|A-Z._]+$", "u");
+export const extensionPattern = regex("^ext:[a-z|A-Z._]+$", "u");
 
 /**
  * An extension of an extensible vocabulary (IM §7.2, ExtensionString; XSD
@@ -85,7 +85,7 @@ export type ExtensionString = typeof ExtensionString.Type;
  * The pattern of `HexDType`, `(#)([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})`, anchored (IM §7.3, Hex: "A
  * data-type that constrains the value to a hex number").
  */
-export const hexPattern = regex.as<`#${string}`>("^#(?:[A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$", "u");
+export const hexPattern = regex("^#(?:[A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$", "u");
 
 /**
  * A colour as a hex number, `#` and three or six hex digits (IM §7.3; XSD `HexDType`).
@@ -96,7 +96,7 @@ export const Hex = Schema.String.check(Schema.isPattern(hexPattern));
  * The pattern of XML Schema's `language`, the type of `xml:lang` beside the empty string
  * (`xml.xsd`; XML Schema 1.0 Part 2 §3.3.3).
  */
-export const languagePattern: RegExp = regex.as("^[a-zA-Z]{1,8}(?:-[a-zA-Z0-9]{1,8})*$", "u");
+export const languagePattern = regex("^[a-zA-Z]{1,8}(?:-[a-zA-Z0-9]{1,8})*$", "u");
 
 /**
  * A language tag, the value of an `xml:lang` that names a language (IM §5.12.1, LanguageMode's
@@ -162,7 +162,7 @@ export const LocalName = Schema.String.check(
  * environment's descriptions.
  */
 export const NormalizedString = Schema.String.check(
-  Schema.isPattern(regex.as("^[^\\t\\n\\r]*$", "u")),
+  Schema.isPattern(regex("^[^\\t\\n\\r]*$", "u")),
 ).check(xmlCharacters);
 
 /**

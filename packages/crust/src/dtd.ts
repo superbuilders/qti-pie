@@ -267,7 +267,7 @@ const declaredAfterDefault = (
 /**
  * White space that XML allows between tokens: space, tab, carriage return and line feed.
  */
-const SPACE = regex.as("[ \t\r\n]+", "uy");
+const SPACE = regex("[ \t\r\n]+", "uy");
 
 /**
  * One XML name at the read position.
@@ -293,17 +293,17 @@ const DECLARATION_KEYWORD = regex.as(
 /**
  * The rest of a markup declaration through its closing `>`, which a quoted literal can contain.
  */
-const DECLARATION_REST = regex.as("(?:[^\"'>]|\"[^\"]*\"|'[^']*')*>", "uy");
+const DECLARATION_REST = regex("(?:[^\"'>]|\"[^\"]*\"|'[^']*')*>", "uy");
 
 /**
  * A text that opens with white space that XML allows between tokens.
  */
-const spaceStart: RegExp = regex.as("^[ \t\r\n]", "u");
+const spaceStart = regex("^[ \t\r\n]", "u");
 
 /**
  * A text that opens an XML declaration: `<?xml` and white space.
  */
-const xmlDeclarationStart: RegExp = regex.as("^<\\?xml[ \t\r\n]", "u");
+const xmlDeclarationStart = regex("^<\\?xml[ \t\r\n]", "u");
 
 /**
  * Each construct that can appear inside an entity value: a hexadecimal or decimal character
@@ -1068,7 +1068,7 @@ const expandDefault = (
     literal,
     DEFAULT_TOKEN,
     (text): readonly ValuePiece[] => [
-      { kind: "text", text: text.replaceAll(regex.as("\r\n|[\t\n\r]", "gu"), " ") },
+      { kind: "text", text: text.replaceAll(regex("\r\n|[\t\n\r]", "gu"), " ") },
     ],
     Effect.fnUntraced(function* replaceDefaultToken(
       token: RegExpExecArray,
@@ -2032,7 +2032,7 @@ export const substitute = (text: string, prolog: Prolog): Effect.Effect<string, 
                 offset += 1;
               }
             } else {
-              const next = source.slice(offset).search(regex.as("[<&]", "u"));
+              const next = source.slice(offset).search(regex("[<&]", "u"));
               const end = next === -1 ? source.length : offset + next;
               body += source.slice(offset, end);
               offset = end;

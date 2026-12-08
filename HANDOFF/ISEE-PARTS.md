@@ -25,8 +25,7 @@ Every car had COLD + RED review (verdicts under `~/.cache/metis/ISEE/build/revie
    fb78101b, 955d50ea, 2693ce75, 4164f3eb). Expected, harmless diffs grizzle announced: 2e7857ff (a query-bound
    relation parameter evaluated once: 16 ledger served members gain a binding-fill statement), 9a880b9b (an
    existence test's held CTEs no longer re-run per row; new index `ItemSession(child, path, stage)`).
-2. **Main's own reds, not this lane's**, still red at handoff: afa-pnp consumers 3/55 (grizzle-text `utf8.ts`
-   `isWellFormed` under the player's TS 5.9/ES2023 floor), tools reading-citations 1/51 (plate `said.ts`), specimen
+2. **Main's own reds, not this lane's**, still red at handoff: tools reading-citations 1/51 (plate `said.ts`), specimen
    RP1/RP3 2/412 (RA-QC fixture).
 3. **S-06 carried time** (metis side) needs Bjorn's ruling. If he rules option (a), qti-pie gains one stated fact,
    a part's carried time from another delivery (in microseconds, at the take), and the clock's definition becomes
