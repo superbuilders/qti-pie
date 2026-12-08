@@ -12,20 +12,45 @@ export default defineConfig({
       "./src/test/inputs.ts",
       "./src/test/global-setup.ts",
     ],
-    /**
-     * No test or hook is bounded by the wall clock: testTimeout and hookTimeout are 0, Vitest's
-     * none, so a verdict never rests on how long the machine took to let the work run. A search's
-     * case is held by its `caseHang`, the testing library's work guard; a test that runs no search
-     * is the gate's to see hung, by its unit's lack of progress.
-     */
     hookTimeout: 0,
     /**
-     * Every test module, the free and the database ones alike, stated as a literal glob so the
-     * toolchain's workspace gate reads which modules the run reaches. A database file
-     * (`*.db.test.ts`, `*.packaging.test.ts`, or one gated on `hasLease` from
-     * `#pantry/test/settings.ts`) skips where no lease is named.
+     * The free suites and the database suites, each project's modules stated as literal globs so
+     * the toolchain's workspace gate reads which modules the run reaches: the database files are
+     * named `*.db.test.ts` or `*.packaging.test.ts`, so a new file joins by its name and no list
+     * needs keeping. No test or hook of either is bounded by the wall clock: each project's
+     * testTimeout and hookTimeout are 0, Vitest's none, so a verdict never rests on how long the
+     * machine took to let the work run. A search's case is held by its `caseHang`, the testing
+     * library's work guard; a test that runs no search is the gate's to see hung, by its unit's
+     * lack of progress.
      */
-    include: ["src/**/*.test.ts"],
+    projects: [
+      {
+        extends: true,
+        test: {
+          exclude: ["**/node_modules/**", "src/**/*.db.test.ts", "src/**/*.packaging.test.ts"],
+          hookTimeout: 0,
+          include: ["src/**/*.test.ts"],
+          name: "free",
+          sequence: { groupOrder: 1 },
+          testTimeout: 0,
+        },
+      },
+      {
+        extends: true,
+        test: {
+          /**
+           * The run's own database, made before the first database file opens and dropped with
+           * everything under its name when the run ends; a run of free files alone makes none.
+           */
+          globalSetup: ["./src/test/database-setup.ts"],
+          hookTimeout: 0,
+          include: ["src/**/*.db.test.ts", "src/**/*.packaging.test.ts"],
+          name: "database",
+          sequence: { groupOrder: 2 },
+          testTimeout: 0,
+        },
+      },
+    ],
     reporters: [
       "default",
       ["@bjornpagen/testing/vitest/reporter", { examples: { kind: "allowed" } }],

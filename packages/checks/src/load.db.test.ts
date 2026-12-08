@@ -1,19 +1,20 @@
 /**
- * The Checks level on one lane database (`#checks/test/install.ts`): pulls opened, paged and closed
- * as a host's steps write them, and the current state following each, read through the reader in
- * the database's order: an empty whole pull, a bad then a fixed reading, an older pull loaded
- * later, a one-test subset reading, an older subset, a plan, a pull never closed, a record kept
- * apart, a test repeated across pages refused with its law named, and a page of 5,000 records with
- * a refusal each loaded as one ChangeSet; and a close held to its pages: an empty pull closes with
- * 0, a miscounted close is refused, and a page after the close is refused, each by the law it
- * breaks. Where no lease is named, the suite skips.
+ * The Checks level on the run's Checks database (`#checks/test/install.ts`): pulls opened, paged
+ * and closed as a host's steps write them, and the current state following each, read through the
+ * reader in the database's order: an empty whole pull, a bad then a fixed reading, an older pull
+ * loaded later, a one-test subset reading, an older subset, a plan, a pull never closed, a record
+ * kept apart, a test repeated across pages refused with its law named, and a page of 5,000 records
+ * with a refusal each loaded as one ChangeSet; and a close held to its pages: an empty pull closes
+ * with 0, a miscounted close is refused, and a page after the close is refused, each by the law it
+ * breaks.
  *
  * @module
  */
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as g from "@bjornpagen/grizzle";
-import { ConfigProvider, Effect, Layer, Option, Schema } from "effect";
+import { clusterDatabase } from "@qti-pie/pantry/db/connection.ts";
+import { ConfigProvider, Effect, Layer, Schema } from "effect";
 import {
   closePull,
   LoaderLayer,
@@ -28,11 +29,9 @@ import { closeOf, loadOf, pullOf } from "#checks/pull.ts";
 import { checksSettingsOf } from "#checks/test/install.ts";
 
 /**
- * The lane's lease, where it names one.
+ * The run's database, which the suite's global setup names (`#checks/test/install.ts`).
  */
-const lease = Option.fromNullishOr(process.env["QTI_PIE_PG_DATABASE"]).pipe(
-  Option.filter((name) => name !== ""),
-);
+const run = Effect.runSync(clusterDatabase);
 
 /**
  * A test document of one part with the attributes given.
@@ -160,20 +159,13 @@ const whole = (source: bigint): PullStatement => ({
   store: "s",
 });
 
-describe.skipIf(Option.isNone(lease))("the Checks level, pull after pull", () => {
+describe("the Checks level, pull after pull", () => {
   /**
-   * Both logins' layers, on the lease's Checks database.
+   * Both logins' layers, on the run's Checks database.
    */
   const layer = Layer.merge(LoaderLayer, ReaderLayer).pipe(
     Layer.provide(
-      ConfigProvider.layer(
-        ConfigProvider.fromUnknown(
-          checksSettingsOf(
-            process.env,
-            Option.getOrElse(lease, () => ""),
-          ),
-        ),
-      ),
+      ConfigProvider.layer(ConfigProvider.fromUnknown(checksSettingsOf(process.env, run))),
     ),
     Layer.provide(NodeServices.layer),
   );

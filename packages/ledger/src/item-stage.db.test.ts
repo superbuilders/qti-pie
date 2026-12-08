@@ -1,7 +1,7 @@
 /**
  * An item stage's answer is graded as a test's member's is, by the one grader and the one grade
  * stratum (`#ledger/grading/answer.ts` answerStageItem, `#ledger/grading/writes.ts`
- * itemAnswerGradedOf over gradesOf), on the lease's result database: an application's decision
+ * itemAnswerGradedOf over gradesOf), on the run's result database: an application's decision
  * stages one item (`ItemStage`, `StageControl`, its host rows), and each answer of it is read,
  * graded in TypeScript and written in one statement, its attempt with its values and its grade.
  *
@@ -39,7 +39,7 @@ import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
 import type { LedgerLawName } from "#ledger/laws.ts";
 import { gradedCalls, storedProgramsOf } from "#ledger/test/graded-calls.ts";
 import { ResultLevel } from "#ledger/test/result-level.ts";
-import { lease, publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
+import { publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 
@@ -207,7 +207,7 @@ const stagedOf = (child: string, maxAttempts: bigint) =>
     return { ...stageKey, package: name, path: ITEM } as const;
   });
 
-describe.skipIf(Option.isNone(lease))("an item stage's answer, graded", () => {
+describe("an item stage's answer, graded", () => {
   layer(suiteLayerOf(copy), { excludeTestServices: true })(
     "an item stage's attempt is graded by the sitting's one grader and its one grade stratum",
     (it) => {

@@ -6,6 +6,7 @@ import type { PlatformError } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { inCache } from "@qti-pie/inputs/cache.ts";
 import { examplesTarball as pinnedTarball } from "@qti-pie/inputs/examples.ts";
+import type { Rule } from "#pantry/import/rules.ts";
 import { processWidth } from "#pantry/test/settings.ts";
 import { inputsCommand } from "#pantry/vocab/derive/sources.ts";
 
@@ -495,7 +496,7 @@ const catalogNegativeNames = [
 
 /**
  * The rules each of {@link catalogNegativeNames} may be refused under, from the predicted column
- * of the spec's 4.9 table, as the metadata fixtures' verdicts are written. A leased run that
+ * of the spec's 4.9 table, as the metadata fixtures' verdicts are written. A database run that
  * refuses one under a rule outside its row reports a finding; it does not edit this table.
  *
  * - `child-set` or `ordering` name the content model's automaton, which refuses an empty container, a
@@ -679,8 +680,8 @@ export const pciNegativeNames = [
 
 /**
  * The rules each of {@link pciNegativeNames} may be refused under, from the predicted column of the
- * spec's 4.5 table, as {@link catalogVerdicts} writes them. A leased run that refuses one under a
- * rule outside its row reports a finding; it does not edit this table.
+ * spec's 4.5 table, as {@link catalogVerdicts} writes them. A database run that refuses one under
+ * a rule outside its row reports a finding; it does not edit this table.
  *
  * - `child-set` or `ordering` name the content model's automaton, which refuses a repeated, an empty
  *   and a missing required child alike; `admission` or `ordering` are the two ways it can refuse a
@@ -724,6 +725,100 @@ export const pciVerdicts: readonly (readonly [FixtureName, readonly string[]])[]
   ["pci-items-unlisted", ["file-listed"]],
   ["pci-items-missing", ["file-exists"]],
   ["pci-configuration-missing", ["file-exists", "file-listed"]],
+];
+
+/**
+ * The packaging fixtures of the retired guards, each with the rules its refusal may name: the
+ * rules of every law the law oracle (`src/test/oracle.ts` `judge`) finds broken in it, judged on
+ * 2026-11-06 over the composed grammar, so a refusal's rules meet the rules the oracle predicts.
+ * `import/refusal.packaging.test.ts` holds the import to them.
+ *
+ * A fixture that breaks several laws lists each one's rule, since PostgreSQL reports whichever
+ * constraint it checks first: `extmeta-item-href` breaks `Href listed`, `LomObjectIdentifier`,
+ * `LomObjectTitle`, `Document lang` and, since its item and its record name one file under two
+ * types, `Document entry`; the file's `lom:lom` root is a record's, so the file is read as the
+ * record's document and `RootOfType` holds (spec reading `path-document-type`; judged again on
+ * 2026-11-07). A second `GUID` (`csm-two-guids`) or a second set (`csm-two-sets`) breaks its
+ * particle's at-most-once, which the content automaton holds (`N5 Follow`), so its rule is
+ * `ordering`.
+ *
+ * One fixture per rule stays, 7 of the 26: the other 15 named a rule one of these already names,
+ * the four of a `cpx:variant` hold an element QTI 3.0.1's content packaging forbids
+ * (`imsqtiv3p0p1_imscpv1p2_v1p0.xsd` line 344, `maxOccurs="0"`), so the content model refuses
+ * each under `admission` before its own law reads it, and `package.packaging.test.ts` draws every
+ * packaging fixture against the law oracle.
+ *
+ * The guards' other fixtures break no law the cutover states: the LOM and CSM capacities, which
+ * the deleted unsourced caps held, and the guards' departures from the XSD (plan §2.2). The
+ * importer accepts them, and Q5.15's packaging test holds that.
+ */
+export const packagingVerdicts = [
+  ["csm-no-guid", ["child-set"]],
+  ["csm-two-guids", ["ordering"]],
+  [
+    "extmeta-item-href",
+    ["href-listed", "lom-identifier", "lom-title", "document-lang", "entry-kind"],
+  ],
+  ["extmeta-item-root", ["root-type-reverse"]],
+  ["lti-basic", ["attribute-lexical"]],
+  ["outcome-title", ["attribute-admission"]],
+  ["usage3-ordinary-mapping", ["unmodeled-vocabulary"]],
+] as const satisfies readonly (readonly [FixtureName, readonly Rule[]])[];
+
+/**
+ * The refusing fixtures, each a copy of `simple` with one hand edit.
+ */
+const brokenNames: readonly FixtureName[] = [
+  "undeclared-response",
+  "choice-in-prompt",
+  "choice-bounds",
+  "body-empty",
+  "bad-template-uri",
+  "identifier-mismatch",
+];
+
+/**
+ * The accepted fixtures, each a copy of `simple` in another encoding or layout: one decoded from
+ * UTF-16, and one whose identifier value is padded with the whitespace its type collapses. The
+ * other layouts' verdicts are the law oracle's over generated packages (`genetic.oracle`), and the
+ * codec's encodings are crust's.
+ */
+const cleanNames: readonly FixtureName[] = ["utf16", "padded-identifier-value"];
+
+/**
+ * The fixtures `import/package.db.test.ts` gives the law oracle's verdict over the same entries
+ * (`#pantry/test/oracle-verdict.ts` `importAgreesWithOracle`): the refusing ones of
+ * {@link brokenNames}, then the accepted ones of {@link cleanNames}.
+ */
+export const oracleAgreedNames: readonly FixtureName[] = [...brokenNames, ...cleanNames];
+
+/**
+ * The refusing fixtures whose law the oracle states no host predicate for (Q5.08's value laws),
+ * with the rules the law each breaks keeps: judged against the rule, not the oracle.
+ * `title-mismatch`, whose `lom-title` the oracle states none for either, is judged in
+ * `program.oracle.db.test.ts` with Q5.12's cases.
+ */
+export const brokenBeyondOracle: readonly (readonly [FixtureName, readonly string[]])[] = [
+  ["two-values-single", ["value-cardinality"]],
+  ["bad-identifier-value", ["typed-copy", "attribute-lexical"]],
+];
+
+/**
+ * The metadata fixtures and the verdicts Q5.12 states for them: the rules each may be refused
+ * under, none for an accepted one. `usage3-integer-float` is accepted: its `0.87` under `integer`
+ * is outside a record, so untyped text (reading `usage-statistic-value`). PostgreSQL holds each to
+ * its verdict by Q5.12's laws over a whole package (lom-identifier, lom-title, and lastUpdated's
+ * value domain) beside every other law (`import/program.oracle.db.test.ts`).
+ */
+export const metadataVerdicts: readonly (readonly [FixtureName, readonly string[]])[] = [
+  ["identifier-mismatch", ["lom-identifier"]],
+  ["title-mismatch", ["lom-title"]],
+  ["usage3", []],
+  ["usage3-typed", []],
+  ["usage3-padded", []],
+  ["usage3-float-padded", []],
+  ["usage3-feb-30", ["attribute-lexical"]],
+  ["usage3-integer-float", []],
 ];
 
 /**
@@ -2145,7 +2240,7 @@ const svgMember = "qtiv3-examples/packaging/svg/svg.zip";
 export const simpleIdentifier = "MANIFEST-85D76736-6D19-9DC0-7C0B-57C31A9FD390";
 
 /**
- * The manifest identifier of each corpus package whose variants the lease imports into one
+ * The manifest identifier of each corpus package whose variants a database run imports into one
  * database, by its tarball member: `simple`'s, which 1EdTech's `svg` shares, `sharedMedia`'s and
  * `usageData`'s. A package is keyed by its manifest identifier (`#pantry/qti/package.ts`), so two
  * variants under one identifier would be one package twice, the second replacing the first; each
@@ -2189,7 +2284,7 @@ export const ownIdentifier = (
 /**
  * A variant of a fixture: its package with more edits, under a name of its own. A variant of a
  * package of {@link copiedIdentifiers} holds its own manifest identifier ({@link ownIdentifier}),
- * its first text edit, so any two fixtures a lease imports into one database are two packages; the
+ * its first text edit, so any two fixtures a run imports into one database are two packages; the
  * package itself, unedited, keeps its own. Its base is the corpus package as the fixtures read it
  * (`corpusPackage`, whose one edit, the migration to QTI 3.0.1, leaves its identifier), since a
  * fixture's own edits hold its identifier already, and the variant's edit of it then finds nothing

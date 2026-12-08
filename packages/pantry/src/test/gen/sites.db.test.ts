@@ -1,8 +1,8 @@
 /**
- * The site generator's packages (`#pantry/test/gen/sites.ts`) on the lease, PostgreSQL itself the
- * judge (spec readings `include-as-information-model` and `include-target`): every way each of the
- * package's two sites can write its href, exhausted, each package imported whole, and the verdicts
- * held to one: PostgreSQL's, the law oracle's, and the case table's (`rulesOfBox`).
+ * The site generator's packages (`#pantry/test/gen/sites.ts`) in the run's database, PostgreSQL
+ * itself the judge (spec readings `include-as-information-model` and `include-target`): every way
+ * each of the package's two sites can write its href, exhausted, each package imported whole, and
+ * the verdicts held to one: PostgreSQL's, the law oracle's, and the case table's (`rulesOfBox`).
  *
  * The database derives each site (`Site`) and its href path (`SitePath`, only where the href names
  * a path of the package, with whether an entry is there), `#pantry/qti/overlay-queries/sites.ts`,
@@ -36,7 +36,6 @@ import type { HrefCase, SiteBox, SiteName } from "#pantry/test/gen/sites.ts";
 import { importDir } from "#pantry/test/import-dir.ts";
 import { oracleVerdict } from "#pantry/test/oracle-verdict.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
-import { hasLease } from "#pantry/test/settings.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
 
 /**
@@ -104,7 +103,7 @@ const judged = (box: SiteBox, c: Case<Situation>) =>
     }
   }).pipe(Effect.scoped);
 
-describe.skipIf(!hasLease)("test/gen/sites.db.test.ts, on the lease", () => {
+describe("test/gen/sites.db.test.ts, on the run's database", () => {
   layer(
     Layer.mergeAll(UploaderAppLayer, NodeServices.layer, memoryMediaStore).pipe(
       Layer.provideMerge(fileDatabaseOf("sites")),

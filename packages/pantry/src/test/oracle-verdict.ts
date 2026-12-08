@@ -57,9 +57,9 @@ export const oracleCodecRule = (
   );
 
 /**
- * Import a package on the lease, and hold its verdict to the oracle's: accepted where the oracle
- * accepts, and refused under rules that meet the rules the oracle's breaches keep where it
- * refuses.
+ * Import a package into the run's database, and hold its verdict to the oracle's: accepted where
+ * the oracle accepts, and refused under rules that meet the rules the oracle's breaches keep where
+ * it refuses.
  *
  * @param dir - The package directory.
  * @param label - Its name, for the assertion's message.

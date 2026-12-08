@@ -15,7 +15,6 @@ import { qtiImport } from "#pantry/qti-import.ts";
 import { qtiRoundtrip } from "#pantry/qti-roundtrip.ts";
 import { StoredName } from "#pantry/qti/limits.ts";
 import { captureCli, packageCopy } from "#pantry/test/cli.ts";
-import { hasLease } from "#pantry/test/settings.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
 
 const fixtures = inject("fixtures");
@@ -77,7 +76,7 @@ const entryLine = Schema.fromJsonString(
  */
 const cliMediaStore = localMediaStore.pipe(Layer.provide(NodeServices.layer));
 
-describe.skipIf(!hasLease)("output.db.test.ts, on the lease", () => {
+describe("output.db.test.ts, on the run's database", () => {
   layer(
     Layer.mergeAll(UploaderAppLayer, AuthorAppLayer, NodeServices.layer, cliMediaStore).pipe(
       Layer.provideMerge(fileDatabaseOf("output")),
@@ -85,7 +84,7 @@ describe.skipIf(!hasLease)("output.db.test.ts, on the lease", () => {
     {
       excludeTestServices: true,
     },
-  )("--output on the lease", (it) => {
+  )("--output on the run's database", (it) => {
     it.effect(
       "--json import prints one line, the envelope with the package's name, and the same package again is unchanged under it",
       () =>

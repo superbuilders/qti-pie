@@ -22,20 +22,18 @@
  * as a lock order that does not rank the seat's unit before the learner's (`UnrankedLock`), refuses
  * the control, so a refused start is the start's own only where the control compiles. Oracle:
  * grizzle's own compile of the login, which refuses a read of a unit no borrow proves. It reads the
- * snapshot the ledger's global setup generates (`grizzle.result.config.ts`) and runs only where a
- * lane names its lease, as every database suite does.
+ * snapshot the ledger's global setup generates (`grizzle.result.config.ts`).
  */
 import * as gCompile from "@bjornpagen/grizzle/compile";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, FileSystem, Option, Schema } from "effect";
+import { Effect, FileSystem, Schema } from "effect";
 import { resultMigrations } from "#ledger/test/result-database.ts";
 import {
   SeatedLogin,
   seatedStartWorkload,
   seatedSuspendWorkload,
 } from "#ledger/test/result-level.ts";
-import { lease } from "#ledger/test/result-suite.ts";
 
 /**
  * A compile's failure as text, its bigints as decimal strings.
@@ -48,7 +46,7 @@ const failureText = (failure: unknown) =>
     typeof value === "bigint" ? String(value) : value,
   );
 
-describe.skipIf(Option.isNone(lease))("a sitting's child learned from a stored row", () => {
+describe("a sitting's child learned from a stored row", () => {
   it.effect(
     "compiles under grizzle's borrow check in the start, its reads past a query of more than one rule bound by the seat's key, as the suspension it learns alike compiles",
     () =>

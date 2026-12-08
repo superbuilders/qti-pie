@@ -44,10 +44,10 @@ import {
   stdTest,
   writeChoicePackage,
 } from "@qti-pie/plan-budget/content.ts";
-import { Effect, FileSystem, Option } from "effect";
+import { Effect, FileSystem } from "effect";
 import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
 import { gradedCalls } from "#ledger/test/graded-calls.ts";
-import { lease, publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
+import { publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 import { scannedRowsOf as rowsScannedOf } from "#ledger/test/scanned-rows.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
@@ -160,7 +160,7 @@ const endedSitting = (child: string) =>
     assert.strictEqual(ended._tag, "accepted", `${child}: ended, graded and final`);
   });
 
-describe.skipIf(Option.isNone(lease))("a sitting's reads, by key", () => {
+describe("a sitting's reads, by key", () => {
   layer(suiteLayerOf(file), { excludeTestServices: true })(
     "a read of a child's rows reads them alone: each session one probe of its member's control, and no other child's sitting",
     (it) => {

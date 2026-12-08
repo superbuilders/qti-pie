@@ -1,8 +1,8 @@
 /**
  * The views of `Attribute` and `Node` that the database keeps where the importer once wrote copies,
- * against the tree they read, on the lease: each map entry's key and each lookup table's typed
- * values (`MapKey`, `LookupValue`, `#pantry/qti/mapping.ts`), each catalog's `id` and its bindings
- * in its assembly (`CatalogId`, `#pantry/qti/names.ts`; `AssembledCatalog`,
+ * against the tree they read, in the run's database: each map entry's key and each lookup table's
+ * typed values (`MapKey`, `LookupValue`, `#pantry/qti/mapping.ts`), each catalog's `id` and its
+ * bindings in its assembly (`CatalogId`, `#pantry/qti/names.ts`; `AssembledCatalog`,
  * `#pantry/qti/overlay-queries/catalog.ts`), each table cell's `headers` tokens, its nearest table
  * and each tabled header's `id` (`HeaderToken`, `CellTable`, `#pantry/qti/names.ts`; `TableHeader`,
  * `#pantry/qti/overlay-queries/html.ts`), and each rounding operator's `figures` beside its mode in
@@ -49,7 +49,6 @@ import { Qti } from "#pantry/qti/schema.ts";
 import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import { importDir } from "#pantry/test/import-dir.ts";
 import { asi, manifestOf } from "#pantry/test/probe.ts";
-import { hasLease } from "#pantry/test/settings.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
 import { natural } from "#pantry/grammar/install.ts";
 
@@ -649,7 +648,7 @@ const viewsRead = Effect.fn("test.attributeViews.viewsRead")(function* viewsRead
   );
 });
 
-describe.skipIf(!hasLease)("qti/attribute-views.db.test.ts, on the lease", () => {
+describe("qti/attribute-views.db.test.ts, on the run's database", () => {
   layer(
     Layer.mergeAll(UploaderAppLayer, AuthorAppLayer, NodeServices.layer, memoryMediaStore).pipe(
       Layer.provideMerge(fileDatabaseOf("views")),

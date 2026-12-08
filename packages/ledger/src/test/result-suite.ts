@@ -1,13 +1,12 @@
 /**
  * The services the database suites over the result composition (`#ledger/test/result-level.ts`) run
- * on: the lane's lease, where one is named, and the two logins, the suite's and the publisher's,
- * each compiled with its workloads from the snapshot `grizzle generate` drew into the run's
- * migrations folder (`#ledger/test/result-database.ts`; `compileServed`, as the served file beside
- * it was), on a copy of the lease's result database of the file's own, where the ledger's global
- * setup installs the composition (`#ledger/test/result-install.ts`): the suite's with a database
- * layer of one session for the file, the publisher's on a session of each publish's own ({@link
- * onPublisherSession}), so a publish leaves no backend on the copy. A suite over it runs wherever a
- * lane names its lease and is skipped elsewhere, as every database suite is.
+ * on: the run's database, and the two logins, the suite's and the publisher's, each compiled with
+ * its workloads from the snapshot `grizzle generate` drew into the run's migrations folder
+ * (`#ledger/test/result-database.ts`; `compileServed`, as the served file beside it was), on a copy
+ * of the run's result database of the file's own, where the ledger's global setup installs the
+ * composition (`#ledger/test/result-install.ts`): the suite's with a database layer of one session
+ * for the file, the publisher's on a session of each publish's own ({@link onPublisherSession}), so
+ * a publish leaves no backend on the copy.
  *
  * Vitest runs a package's database files side by side, and the result runner's writes are
  * serializable with nothing run again, so two files on one database refuse each other's
@@ -24,15 +23,16 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { clusterDatabase } from "@qti-pie/pantry/db/connection.ts";
 import type { QtiPackage } from "@qti-pie/pantry/import/read.ts";
 import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
-import { Config, ConfigProvider, Context, Effect, FileSystem, Layer, Option, Schema } from "effect";
+import { ConfigProvider, Context, Effect, FileSystem, Layer, Schema } from "effect";
 import { resultMigrations, resultSettingsOf } from "#ledger/test/result-database.ts";
 import { publishInputOf } from "#ledger/publication.ts";
 import { ResultPublisher, ResultSuite } from "#ledger/test/result-level.ts";
 
 /**
- * The lane's lease, where one is named: a suite runs on a copy of its result database.
+ * The run's database, which the ledger's global setup opened and named
+ * (`#ledger/test/result-install.ts`): a suite runs on a copy of its result database.
  */
-export const lease = Effect.runSync(Config.option(clusterDatabase));
+export const runDatabase = Effect.runSync(clusterDatabase);
 
 /**
  * The ledger's database test files over the result composition, each by the suffix of its copy of
@@ -78,9 +78,9 @@ export class SuiteLogin extends Context.Service<SuiteLogin, Logins>()(
 export const onePool = { max: 1 } as const;
 
 /**
- * A file's services: its served logins, the suite's database layer on its own copy of the lease's
+ * A file's services: its served logins, the suite's database layer on its own copy of the run's
  * result database, and Node's platform. The settings name the result database in place of the
- * lease, so the copy is taken of it and its connections keep its role prefix.
+ * run's, so the copy is taken of it and its connections keep its role prefix.
  *
  * @param file - The file, which names its copy.
  * @returns The layer, which drops the copy when it is released.
@@ -101,7 +101,7 @@ export const suiteLayerOf = (file: ResultFile) =>
       const { connection } = yield* fileConnections(file).pipe(
         Effect.provide(
           ConfigProvider.layer(
-            ConfigProvider.fromUnknown(resultSettingsOf(process.env, Option.getOrThrow(lease))),
+            ConfigProvider.fromUnknown(resultSettingsOf(process.env, runDatabase)),
           ),
         ),
       );

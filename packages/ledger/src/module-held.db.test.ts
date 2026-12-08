@@ -1,12 +1,11 @@
 /**
- * "Module held" on the lease's result database (the result composition,
+ * "Module held" on the run's result database (the result composition,
  * `#ledger/test/result-level.ts`, which the ledger's global setup installs,
  * `#ledger/test/result-install.ts`): a package whose items' portable custom interactions name
  * modules it holds as files the delivery serves is published, and every module of each of its
  * items' PCIs is routed to the address of its file by the delivery's own routing (`pciFactsOf`,
  * `#ledger/served-item.ts`); a package whose item's PCI names a module the delivery could not serve
- * is refused, naming the laws that refuse it. It runs wherever a lane names its lease (pantry's
- * `QTI_PIE_PG_*`), and is skipped elsewhere, as every database suite is.
+ * is refused, naming the laws that refuse it.
  *
  * The oracle is {@link verdictOf} and {@link fallbackWaitOf}, written from the sources apart from
  * the code: QTI 3.0.1 makes a PCI's `module` "the Module Id which would be passed at runtime to the
@@ -55,7 +54,7 @@ import { MediaStore, memoryMediaStore } from "@qti-pie/pantry/package/media.ts";
 import { mediaPolicy } from "@qti-pie/pantry/qti/media-policy.ts";
 import { Array as Arr, Duration, Effect, FileSystem, Formatter, Option, Result } from "effect";
 import { openServedItem, pciFactsOf } from "#ledger/served-item.ts";
-import { lease, publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
+import { publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 
@@ -1113,7 +1112,7 @@ const situations = [
 
 type Situation = (typeof situations)[number];
 
-describe.skipIf(Option.isNone(lease))("Module held, on the lease's result database", () => {
+describe("Module held, on the run's result database", () => {
   layer(suiteLayerOf("module_held"), { excludeTestServices: true })(
     "a PCI's modules are files of its own package the delivery serves",
     (it) => {

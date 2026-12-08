@@ -66,8 +66,8 @@ when it is done.
 
 Roles are the server's, unlike databases, so two lanes must never share one. The database's name is its installation's
 role prefix (every role grizzle installs is `<database>__<role>`), so a lane names its database for itself
-(`edullm_<lane>`, `metis_<lane>`), and its owner role sits under that prefix, `<database>_owner`. Make the owner as
-`bjorn`, with a random password in a mode-600 file:
+(`edullm_<lane>`, `metis_<lane>`; never `qtitest_`, the test runs' mark), and its owner role sits under that prefix,
+`<database>_owner`. Make the owner as `bjorn`, with a random password in a mode-600 file:
 
 ```sh
 db=edullm_<lane>; secrets=~/.local/var/qti-pie/$db; mkdir -p "$secrets"; chmod 700 "$secrets"
@@ -101,18 +101,35 @@ scripts/db.sh check-clear  # list this installation's roles (the catalog's ${db}
 Run `grizzle migrate` through `scripts/db.sh`, which exports the settings and the owner's password for the config's
 migration connection. Login passwords live in `QTI_PIE_PG_SECRETS` (`<role>.password` in that folder);
 `QTI_PIE_PG_PASSWORD_COMMAND` gives every role's password in their place. The command line's media store is the
-folder `QTI_PIE_MEDIA` names. pantry's database tests run only
-under a lease: `QTI_PIE_PG_DATABASE` names a migrated database and `QTI_PIE_PG_MIGRATION_PASSWORD` its
-owner's password, and each file that writes runs on a copy of that database of its own
-(`src/test/file-database.ts`), `${db}_<file>`, dropped when the file ends. When the lane is done,
-drop any copy a killed run left first, since a copy holds grants of the installation's roles, then
-`scripts/db.sh drop`, then the owner, and remove its secrets folder:
+folder `QTI_PIE_MEDIA` names. When the lane is done, drop any other database under its name first, `${db}_*`, since
+one may hold grants of the installation's roles, then `scripts/db.sh drop`, then the owner, and remove its secrets
+folder:
 
 ```sh
 psql -h localhost -d postgres -Atc "SELECT format('DROP DATABASE %I;', datname) FROM pg_database WHERE starts_with(datname, '${db}_')" \
   | psql -h localhost -d postgres
 scripts/db.sh drop
 psql -h localhost -d postgres -c "DROP ROLE ${db}_owner"
+```
+
+Tests never run on a lane's database, whatever `QTI_PIE_PG_*` the shell sets. Each run of a suite with database files
+(pantry's `*.db.test.ts` and `*.packaging.test.ts`, checks', the ledger's, `pnpm run test:specimen-db`) opens one of its
+own in its global setup (`packages/pantry/src/test/run-database.ts`): as `bjorn` it takes a name no other run holds,
+`qtitest_` and twelve hexadecimal digits, makes `<name>_owner` with a random password in
+`~/.local/var/qti-pie/<name>`, and creates and migrates each of the suite's installations through `scripts/db.sh`:
+pantry's in `<name>`, checks' in `<name>_k`, the ledger's result composition in `<name>_r`. Each file that writes runs
+on a copy of its own (`src/test/file-database.ts`), `<database>_<file>`. When the run ends, its teardown drops every
+database and role under the name, the owner last, and its folders, then reads the catalog again and fails the run,
+naming anything left. A run killed or interrupted (Ctrl-C) before its teardown leaves what it made; once no run of
+that name is running, drop its databases, then its roles, the owner last, then its folders:
+
+```sh
+name=qtitest_<hex>
+psql -h localhost -d postgres -Atc "SELECT format('DROP DATABASE %I WITH (FORCE);', datname) FROM pg_database WHERE starts_with(datname, '$name')" \
+  | psql -h localhost -d postgres
+psql -h localhost -d postgres -Atc "SELECT format('DROP OWNED BY %I; DROP ROLE %I;', rolname, rolname) FROM pg_roles WHERE starts_with(rolname, '${name}_') ORDER BY rolname = '${name}_owner', rolname" \
+  | psql -h localhost -d postgres
+rm -rf ~/.local/var/qti-pie/"$name" ~/.local/var/qti-pie/"$name"_*
 ```
 
 ## grizzle
@@ -158,8 +175,8 @@ Read `node_modules/effect/AGENTS.md` before writing Effect code, and UI SDK's do
 
 The corpus verdict file `packages/pantry/verdicts/<corpus tarball basename>.tsv` records what the importer did with
 each 1EdTech example zip (`file`, `verdict`, `rule`; sorted; no 1EdTech content). Regenerate it with the corpus witness
-under a lease (`QTI_PIE_CORPUS=1 QTI_PIE_PG_DATABASE=<database>`, pantry's `src/cli.corpus.db.test.ts`) and adopt the
-file its failure message names.
+(`QTI_PIE_CORPUS=1`, pantry's `src/cli.corpus.db.test.ts`, on the run's own database) and adopt the file its failure
+message names.
 
 ## Schema intent
 

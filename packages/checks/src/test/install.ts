@@ -1,32 +1,32 @@
 /**
- * The Checks installation a lane's database tests run on: where a lane names its lease (pantry's
- * `QTI_PIE_PG_DATABASE`), its own database, the lease's name with {@link checksSuffix} after it,
- * installed afresh before any file runs through pantry's `scripts/db.sh reset` over this package's
- * `grizzle.config.ts`, with the lane's own owner and server and a password folder of its own.
- * Where no lease is named, nothing: the database suite skips.
+ * The global setup of the Checks suite: the run's own database on the shared server (pantry's
+ * `@qti-pie/pantry/test/run-database.ts`), and in it the Checks installation, in a database of its
+ * own, the run's name with {@link checksSuffix} after it, created and migrated through pantry's
+ * `scripts/db.sh` over this package's `grizzle.config.ts`, under the run's owner and server and a
+ * password folder of its own. Everything under the run's name is dropped when the run ends.
  *
  * @module
  */
-import { execFileSync } from "node:child_process";
 import path from "node:path";
+import { runDatabaseSetup } from "@qti-pie/pantry/test/run-database.ts";
 import { checksSuffix } from "#checks/database.ts";
 
 /**
- * The lane's settings pointed at its lease's Checks database: the database, and its logins'
- * password folder, the lease's folder with {@link checksSuffix} after its name, so a drop of either
- * database reaches no file of the other's. Where a password command gives every password, no folder
- * is named.
+ * The run's settings pointed at its Checks database: the database, and its logins' password
+ * folder, the run's folder with {@link checksSuffix} after its name, so a drop of either database
+ * reaches no file of the other's. Where a password command gives every password, no folder is
+ * named.
  *
- * @param environment - The lane's settings, `process.env`.
- * @param lease - The lease, pantry's `QTI_PIE_PG_DATABASE`.
- * @returns The lane's settings, the Checks database's in place of the lease's.
+ * @param environment - The run's settings, `process.env`.
+ * @param run - The run's database, pantry's `QTI_PIE_PG_DATABASE`.
+ * @returns The run's settings, the Checks database's in place of the run's.
  */
 export const checksSettingsOf = (
   environment: NodeJS.ProcessEnv,
-  lease: string,
+  run: string,
 ): NodeJS.ProcessEnv => {
   const secrets = environment["QTI_PIE_PG_SECRETS"];
-  const database = { ...environment, QTI_PIE_PG_DATABASE: `${lease}${checksSuffix}` };
+  const database = { ...environment, QTI_PIE_PG_DATABASE: `${run}${checksSuffix}` };
 
   return secrets === undefined
     ? database
@@ -39,28 +39,9 @@ export const checksSettingsOf = (
       };
 };
 
-/**
- * The package's folder.
- */
-const checks = path.join(import.meta.dirname, "..", "..");
-
-/**
- * Installs the Checks installation in the lease's Checks database, where a lease is named.
- */
-const setup = (): void => {
-  const lease = process.env["QTI_PIE_PG_DATABASE"];
-
-  if (lease === undefined || lease === "") {
-    return;
-  }
-
-  execFileSync("bash", [path.join(checks, "..", "pantry", "scripts", "db.sh"), "reset"], {
-    env: {
-      ...checksSettingsOf(process.env, lease),
-      QTI_PIE_GRIZZLE_CONFIG: path.join(checks, "grizzle.config.ts"),
-    },
-    stdio: "inherit",
-  });
-};
-
-export default setup;
+export default runDatabaseSetup([
+  {
+    config: path.resolve(import.meta.dirname, "..", "..", "grizzle.config.ts"),
+    settingsOf: checksSettingsOf,
+  },
+]);

@@ -17,7 +17,7 @@ import { qtiRoundtrip } from "#pantry/qti-roundtrip.ts";
 import { captureCli, matchesCommitted } from "#pantry/test/cli.ts";
 import { examplesTarball, materializeCorpus } from "#pantry/test/fixtures.ts";
 import { exitCodeOf } from "#pantry/cli/run.ts";
-import { hasLease, settings } from "#pantry/test/settings.ts";
+import { settings } from "#pantry/test/settings.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
 import { renderVerdicts, verdictsPath } from "#pantry/test/verdicts.ts";
 import type { VerdictRow } from "#pantry/test/verdicts.ts";
@@ -31,16 +31,15 @@ import { PackageLocation } from "#pantry/package/read.ts";
 const scratchRoot = path.resolve(import.meta.dirname, "..", "work", "cli-corpus");
 
 /**
- * The corpus's packages when `QTI_PIE_CORPUS=1` and a lease is held, and none otherwise.
+ * The corpus's packages when `QTI_PIE_CORPUS=1`, and none otherwise.
  *
  * Vitest declares a file's cases before any runs, so the corpus's names are listed while the file
- * is collected; a run without both settings never opens the tarball. Each `dir` is the directory
- * a corpus zip is unpacked into.
+ * is collected; a run without the setting never opens the tarball. Each `dir` is the directory a
+ * corpus zip is unpacked into.
  */
-const corpus =
-  hasLease && settings.corpusRequested
-    ? await Effect.runPromise(materializeCorpus().pipe(Effect.provide(NodeServices.layer)))
-    : [];
+const corpus = settings.corpusRequested
+  ? await Effect.runPromise(materializeCorpus().pipe(Effect.provide(NodeServices.layer)))
+  : [];
 
 /**
  * The envelope `roundtrip` prints under `--json`, as a reader decodes it from standard output.
@@ -307,7 +306,7 @@ const judge = Effect.fn("cli.corpus.judge")(function* judge(
  */
 const cliMediaStore = localMediaStore.pipe(Layer.provide(NodeServices.layer));
 
-describe.skipIf(!hasLease)("cli.corpus.db.test.ts, on the lease", () => {
+describe("cli.corpus.db.test.ts, on the run's database", () => {
   layer(
     Layer.mergeAll(UploaderAppLayer, AuthorAppLayer, NodeServices.layer, cliMediaStore).pipe(
       Layer.provideMerge(fileDatabaseOf("corpus")),

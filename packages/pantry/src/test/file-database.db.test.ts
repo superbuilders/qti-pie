@@ -1,5 +1,5 @@
 /**
- * A test file's database dropped while a login's session still stands in it, on the lease: the drop
+ * A test file's database dropped while a login's session still stands in it: the drop
  * (`#pantry/test/file-database.ts` databaseDropped) terminates the session and succeeds, since the
  * owner that drops holds the privileges of every role it makes (`scripts/db.sh` sets its
  * `createrole_self_grant` to `inherit` before any role is made), the installation's logins and a
@@ -32,7 +32,6 @@ import {
   fileDatabase,
   migrationClientOf,
 } from "#pantry/test/file-database.ts";
-import { hasLease } from "#pantry/test/settings.ts";
 import type { WritingFile } from "#pantry/test/writing-files.ts";
 
 /**
@@ -41,7 +40,7 @@ import type { WritingFile } from "#pantry/test/writing-files.ts";
 const file: WritingFile = "drops";
 
 /**
- * Every login of the lease's installation, beside whether the owner holds its privileges (its
+ * Every login of the run's installation, beside whether the owner holds its privileges (its
  * `USAGE`, PostgreSQL's inherited membership), read on the maintenance database.
  */
 const loginsHeld = Effect.acquireUseRelease(
@@ -112,7 +111,7 @@ const loginClientOf = (login: string, database: string) =>
   });
 
 /**
- * One statement as the lane's owner on the maintenance database, on a session of its own: a
+ * One statement as the run's owner on the maintenance database, on a session of its own: a
  * session of the owner's, so the defaults it set for its sessions (`createrole_self_grant`) hold.
  *
  * @param statement - The statement.
@@ -128,7 +127,7 @@ const asOwner = (statement: string, values: readonly unknown[]) =>
   );
 
 /**
- * The SQLSTATE PostgreSQL refuses `statement` with, run as the lane's owner on the maintenance
+ * The SQLSTATE PostgreSQL refuses `statement` with, run as the run's owner on the maintenance
  * database on a session of its own; none where it runs.
  *
  * @param statement - The statement.
@@ -297,7 +296,7 @@ const rolelessAwaited = (client: Client, database: string, relation: number) =>
     return { seconds, worker: Option.none<number>() };
   });
 
-describe.skipIf(!hasLease)("A test file's database, on the lease", () => {
+describe("A test file's database, on the run's database", () => {
   it.effect(
     "preloads pg_plan_advice in every fresh session, set on the copy itself, which CREATE DATABASE … TEMPLATE never copies",
     () =>
@@ -340,7 +339,7 @@ describe.skipIf(!hasLease)("A test file's database, on the lease", () => {
     () =>
       Effect.gen(function* dropOpen() {
         const logins = yield* loginsHeld;
-        assert.isNotEmpty(logins, "the lease's installation holds a login");
+        assert.isNotEmpty(logins, "the run's installation holds a login");
         assert.deepStrictEqual(
           logins.filter(({ held }) => !held).map(({ rolname }) => rolname),
           [],

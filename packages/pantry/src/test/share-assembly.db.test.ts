@@ -1,10 +1,10 @@
 /**
- * An assembled document's `m:share` elements on the lease, PostgreSQL itself the judge (spec
- * reading `fragment-placement`; MathML 3 §4.2.7, "An element may not dominate itself"): each case
- * of `#pantry/test/share-cases.ts` is imported whole, and PostgreSQL accepts exactly the packages
- * the law oracle accepts (`#pantry/test/oracle-verdict.ts`), refusing the others under the oracle's
- * rule by the law the case names: "MathML share cycle", which reads the walk up from each placed
- * share through every element of its assembly's merged document that dominates it
+ * An assembled document's `m:share` elements in the run's database, PostgreSQL itself the judge
+ * (spec reading `fragment-placement`; MathML 3 §4.2.7, "An element may not dominate itself"): each
+ * case of `#pantry/test/share-cases.ts` is imported whole, and PostgreSQL accepts exactly the
+ * packages the law oracle accepts (`#pantry/test/oracle-verdict.ts`), refusing the others under the
+ * oracle's rule by the law the case names: "MathML share cycle", which reads the walk up from each
+ * placed share through every element of its assembly's merged document that dominates it
  * (`PlacedShareWalk`, `#pantry/qti/overlay-queries/expression.ts`): each instance's parents, the
  * include that splices an instance in place, and each placed share that names an element reached,
  * MathML or not; or "Idref target", which a share naming nothing in its assembly breaks alone
@@ -22,11 +22,10 @@ import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import { importDir } from "#pantry/test/import-dir.ts";
 import { oracleVerdict } from "#pantry/test/oracle-verdict.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
-import { hasLease } from "#pantry/test/settings.ts";
 import { cases, entriesOf } from "#pantry/test/share-cases.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
 
-describe.skipIf(!hasLease)("test/share-assembly.db.test.ts, on the lease", () => {
+describe("test/share-assembly.db.test.ts, on the run's database", () => {
   layer(
     Layer.mergeAll(UploaderAppLayer, NodeServices.layer, memoryMediaStore).pipe(
       Layer.provideMerge(fileDatabaseOf("shares")),

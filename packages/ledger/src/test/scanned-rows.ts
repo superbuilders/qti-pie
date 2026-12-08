@@ -26,14 +26,14 @@ import path from "node:path";
 import { assert } from "@effect/vitest";
 import { migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
 import { actionsOf } from "@qti-pie/plan-budget/served.ts";
-import { ConfigProvider, Effect, Option, Schema } from "effect";
+import { ConfigProvider, Effect, Schema } from "effect";
 import type { Client, QueryResultRow } from "pg";
 import {
   resultDatabaseOf,
   resultMigrations,
   resultSettingsOf,
 } from "#ledger/test/result-database.ts";
-import { lease } from "#ledger/test/result-suite.ts";
+import { runDatabase } from "#ledger/test/result-suite.ts";
 
 /**
  * A node of PostgreSQL's EXPLAIN (ANALYZE, FORMAT JSON), as far as the count reads it: the relation
@@ -118,10 +118,10 @@ const servedRead = (read: string): { readonly sql: string; readonly advice: stri
  */
 const onCopyClient = <A, E, R>(file: string, use: (client: Client) => Effect.Effect<A, E, R>) =>
   Effect.acquireUseRelease(
-    migrationClientOf(`${resultDatabaseOf(Option.getOrThrow(lease))}_${file}`).pipe(
+    migrationClientOf(`${resultDatabaseOf(runDatabase)}_${file}`).pipe(
       Effect.provide(
         ConfigProvider.layer(
-          ConfigProvider.fromUnknown(resultSettingsOf(process.env, Option.getOrThrow(lease))),
+          ConfigProvider.fromUnknown(resultSettingsOf(process.env, runDatabase)),
         ),
       ),
       Effect.tap((client) => Effect.promise(() => client.connect())),

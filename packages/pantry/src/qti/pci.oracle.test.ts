@@ -2,7 +2,7 @@
  * Phase 10's PCI negatives held to the law oracle, on the free tier: each is refused, and where the
  * oracle's breaches keep one rule, under one its row of `pciVerdicts` allows (the GEN-A rule,
  * research c92da8fd). The database's own verdict over imported packages is the law oracle's
- * (`#pantry/import/program.oracle.db.test.ts`), so these need no lease.
+ * (`#pantry/import/program.oracle.db.test.ts`), so these need no database.
  */
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
