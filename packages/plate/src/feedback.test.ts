@@ -35,7 +35,7 @@ import type { Configuration } from "#plate/configuration.ts";
 import { qtiNamespace } from "#plate/document/source.ts";
 import type { BodyNode, FeedbackContent } from "#plate/model/item.ts";
 import type { ItemRecord, Showing } from "#plate/model/record.ts";
-import { container, isText, nullOf } from "@qti-pie/processing/value.ts";
+import { container, isText, nullOf, single } from "@qti-pie/processing/value.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import { singlesIn } from "#plate/model/values.ts";
 import { shownResponses } from "#plate/starting.ts";
@@ -46,7 +46,7 @@ import { restore } from "#plate/restore.ts";
 import { readCorpusFile, readCorpusPackage } from "#plate/test/corpus.ts";
 import { float, identifier, identifiers, jsonField } from "#plate/test/fixtures.ts";
 import { showingOf, shownToCandidate, textOf } from "#plate/test/page.ts";
-import { documentDigest, goldenRecords, recordOf } from "#plate/test/records.ts";
+import { recordOf, takenRecord } from "#plate/test/records.ts";
 import { admitted } from "#plate/test/admitted.ts";
 import { boxHolds } from "#plate/test/box.ts";
 import { acceptedItem } from "#plate/validate/verdict.ts";
@@ -255,23 +255,55 @@ const shownBy = (
 ): Shown => pageShown(accepted, configuration, showingOf(record));
 
 /**
+ * The record each corpus item the database refuses to take begins with, by corpus path, stated from
+ * the item's declarations as a take states a start (`startOf` in `@qti-pie/processing`: an outcome
+ * at its default, a numeric single one with none at 0, a response at its default):
+ * Example03-feedbackBlock-solution declares SCORE's normal-maximum 10.0 while its response
+ * processing awards 2, and `@qti-pie/processing` refuses an item whose declarations state two
+ * maximums (`undeclared-scoring`, QTI 3.0.1 §5.108).
+ */
+const refusedStarts: ReadonlyMap<string, ItemRecord> = new Map([
+  [
+    "QTI3_BPIG_Examples/items/Example03-feedbackBlock-solution.xml",
+    recordOf({
+      outcomes: {
+        ASKSOLUTION: identifier("asksolution"),
+        EMPTY: nullOf({ base: "identifier", cardinality: "single" }),
+        FEEDBACK: nullOf({ base: "identifier", cardinality: "multiple" }),
+        SCORE: float(0),
+        seenSolution: single("boolean", false),
+      },
+      responses: {
+        RESPONSE: nullOf({ base: "float", cardinality: "single" }),
+        SOLREQUEST: nullOf({ base: "boolean", cardinality: "single" }),
+      },
+    }),
+  ],
+]);
+
+/**
  * Give an item's record before its first attempt, as the database's take returns it, and restore
- * it, as a host shows an item's first attempt: for a corpus item, the golden recording's first
- * record of its document (`goldenRecords`), which holds every outcome and response at the start the
- * database gives it, the database grader being held to the recording; for an item the corpus does
- * not hold, as a hand-built grid, no value (`recordOf`), each case stating the values it shows.
+ * it, as a host shows an item's first attempt: for a corpus item, the record a take of its
+ * document begins with (`takenRecord`), which holds every outcome and response at the start the
+ * database gives it, or, for one the database refuses to take, the start the suite states of it
+ * (`refusedStarts`); for an item the corpus does not hold, as a hand-built grid, no value
+ * (`recordOf`), each case stating the values it shows.
  *
  * @param accepted The accepted item.
  * @returns The record, attempt `none`.
  */
 const begun = Effect.fnUntraced(function* begun(accepted: Accepted) {
-  const bytes = yield* Effect.option(readCorpusFile(accepted.item.document));
-  const golden = yield* goldenRecords;
+  const { document } = accepted.item;
+  const bytes = yield* Effect.option(readCorpusFile(document));
   const start = Option.match(bytes, {
     onNone: () => recordOf({}),
     onSome: (read) =>
-      Option.getOrElse(Option.fromUndefinedOr(golden.get(documentDigest(read))?.[0]), () =>
-        assert.fail(`the golden recording holds no record of ${accepted.item.document}`),
+      Option.getOrElse(
+        Option.orElse(takenRecord(read), () => Option.fromUndefinedOr(refusedStarts.get(document))),
+        () =>
+          assert.fail(
+            `no take of ${document} gives a record, and the suite states no start of it: state its declared start in refusedStarts`,
+          ),
       ),
   });
 

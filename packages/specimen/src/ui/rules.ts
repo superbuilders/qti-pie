@@ -99,8 +99,8 @@ export type Described = Exclude<ResponseClass, "unjudged">;
 /**
  * An item a source hands the suite: the accepted item, where it came from, the configuration it is
  * rendered under, and, for an item with template processing, which the QTI database runs at the
- * take, the record the take gives it (`taken`): the golden grading data's for a corpus item, none
- * where the source has none, which shows the item with no record.
+ * take, the record the take gives it (`taken`): `@qti-pie/processing`'s take of a corpus item,
+ * none where the source has none, which shows the item with no record.
  */
 export interface SourceItem {
   readonly accepted: Accepted;
