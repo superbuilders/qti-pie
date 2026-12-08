@@ -281,7 +281,7 @@ const readingEntries = {
   "completion-status-name": { owner: "Variable declared (`variable-declared`)", status: "G" },
   "completion-status-values": {
     owner:
-      "pantry's laws refuse a set of `completionStatus` to a literal outside its four values, and the QTI database's grader (`@qti-pie/ledger`'s `grading.ts`, the port of plate's former engine, held equal to it on the golden recording) refuses a run that sets it to one; pantry runs no processing",
+      "pantry's laws refuse a set of `completionStatus` to a literal outside its four values, and the QTI database's grader (`@qti-pie/ledger`'s `grading.ts`, the port of plate's former engine) refuses a run that sets it to one; pantry runs no processing",
     status: "G",
   },
   "condition-order": {
@@ -291,7 +291,7 @@ const readingEntries = {
   },
   "container-operands": {
     owner:
-      "the QTI database's grader (`@qti-pie/ledger`'s `grading.ts`, the port of plate's former engine, held equal to it on the golden recording) builds `qti-multiple`, `qti-ordered` and `qti-repeat` from their operands' run-time values, a `qti-field-value`'s among them, NULL when the non-NULL values differ in base type; pantry runs no processing",
+      "the QTI database's grader (`@qti-pie/ledger`'s `grading.ts`, the port of plate's former engine) builds `qti-multiple`, `qti-ordered` and `qti-repeat` from their operands' run-time values, a `qti-field-value`'s among them, NULL when the non-NULL values differ in base type; pantry runs no processing",
     status: "G",
   },
   "context-declaration-in-test": { owner: "N5", status: "G" },
@@ -388,7 +388,7 @@ const readingEntries = {
   },
   "engine-size-limit": {
     owner:
-      "the QTI database's grader (`@qti-pie/ledger`'s `grading.ts`, the port of plate's former engine, held equal to it on the golden recording) makes a computed integer past 1,000,000 bits and a computed container past 1,000,000 values the NULL of their type; pantry runs no processing",
+      "the QTI database's grader (`@qti-pie/ledger`'s `grading.ts`, the port of plate's former engine) makes a computed integer past 1,000,000 bits and a computed container past 1,000,000 values the NULL of their type; pantry runs no processing",
     status: "G",
   },
   "entity-reference-name": {
@@ -569,7 +569,7 @@ const readingEntries = {
   },
   "infinite-rounding-operand": {
     owner:
-      "the QTI database's grader (`@qti-pie/ledger`'s `grading.ts`, the port of plate's former engine, held equal to it on the golden recording) gives `qti-round`, `qti-truncate`, `floor` and `ceil` the integer NULL for INF, -INF and NaN; pantry runs no processing",
+      "the QTI database's grader (`@qti-pie/ledger`'s `grading.ts`, the port of plate's former engine) gives `qti-round`, `qti-truncate`, `floor` and `ceil` the integer NULL for INF, -INF and NaN; pantry runs no processing",
     status: "G",
   },
   "inline-choice-required": {
@@ -698,7 +698,7 @@ const readingEntries = {
   "mapping-base-type": { owner: "MappableBaseType", status: "G" },
   "mapping-bounds": {
     owner:
-      "the QTI database's grader (`@qti-pie/ledger`'s `grading.ts`, the port of plate's former engine, held equal to it on the golden recording) clamps a `multiple` or `ordered` response's mapped sum to `lower-bound` and `upper-bound`, and gives a `single` response's mapped value unbounded; pantry stores the bounds as written and scores nothing",
+      "the QTI database's grader (`@qti-pie/ledger`'s `grading.ts`, the port of plate's former engine) clamps a `multiple` or `ordered` response's mapped sum to `lower-bound` and `upper-bound`, and gives a `single` response's mapped value unbounded; pantry stores the bounds as written and scores nothing",
     status: "G",
   },
   "match-group-both-sides": {
@@ -838,7 +838,7 @@ const readingEntries = {
   "nothing-valid-refused": { owner: "every law", status: "meta" },
   "null-results": {
     owner:
-      "the QTI database's grader (`@qti-pie/ledger`'s `grading.ts`, the port of plate's former engine, held equal to it on the golden recording) gives NULL where the information model names no value, as the reading lists; pantry runs no processing",
+      "the QTI database's grader (`@qti-pie/ledger`'s `grading.ts`, the port of plate's former engine) gives NULL where the information model names no value, as the reading lists; pantry runs no processing",
     status: "G",
   },
   "numbered-reference": {
@@ -1022,7 +1022,7 @@ const readingEntries = {
   },
   "relative-equal-range": {
     owner:
-      "the QTI database's grader (`@qti-pie/ledger`'s `grading.ts`, the port of plate's former engine, held equal to it on the golden recording) holds a relative `qti-equal` to `[x − |x|·t0/100, x + |x|·t1/100]`, `include-lower-bound` closing the `t0` end; pantry stores the tolerance as written",
+      "the QTI database's grader (`@qti-pie/ledger`'s `grading.ts`, the port of plate's former engine) holds a relative `qti-equal` to `[x − |x|·t0/100, x + |x|·t1/100]`, `include-lower-bound` closing the `t0` end; pantry stores the tolerance as written",
     status: "G",
   },
   "repeat-operands": { owner: "O4 arity", status: "G" },

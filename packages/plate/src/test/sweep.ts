@@ -1,7 +1,6 @@
 /**
- * The corpus sweeps' shared support: every corpus member opened once per test file, the records a
- * templated item is redacted under, read from the golden grading data, and the time a sweep may
- * take.
+ * The corpus sweeps' shared support: every corpus member opened once per test file, the state a
+ * templated item is redacted in, and the time a sweep may take.
  *
  * Test support, outside the core: nothing under `src/index.ts`'s closure imports it
  * (`src/boundary.test.ts`). It reads the corpus through `corpusDocuments` and `readCorpusFile`, so
@@ -17,7 +16,6 @@ import type { ItemRecord } from "#plate/model/record.ts";
 import { corpusDocuments, readCorpusFile } from "#plate/test/corpus.ts";
 import type { CorpusFileUnreadable, CorpusMissing } from "#plate/test/corpus.ts";
 import { admitted, isAdmitted } from "#plate/test/admitted.ts";
-import { documentDigest } from "#plate/test/records.ts";
 import { acceptedItem } from "#plate/validate/verdict.ts";
 import type { Accepted, Verdict } from "#plate/validate/verdict.ts";
 
@@ -120,11 +118,11 @@ export const acceptedOf = (member: Member): Option.Option<Accepted> =>
 export const templated = (accepted: Accepted): boolean => accepted.item.templated;
 
 /**
- * One state a templated item is redacted in: a record the golden grading data holds, or no record.
+ * One state a templated item is redacted in: a record the database's take gave it, or no record.
  */
 export interface RecordState {
   /**
-   * The state as a failure names it: `golden 1`, or `no record`.
+   * The state as a failure names it: `taken`, or `no record`.
    */
   readonly name: string;
   /**
@@ -137,23 +135,3 @@ export interface RecordState {
  * The state of an item redacted with no record.
  */
 export const noRecord: RecordState = { name: "no record", record: Option.none() };
-
-/**
- * Give the states a templated corpus item is redacted in: a record per seed of the golden recording
- * (`goldenRecords` in `#plate/test/records.ts`), named `golden 1`, `golden 2`, … in the recording's
- * order, then {@link noRecord}. An item the recording did not run is redacted with no record only.
- *
- * @param bytes The item's bytes, by whose digest the recording keys it.
- * @param golden The recording's records, by document digest.
- * @returns The states.
- */
-export const recordStates = (
-  bytes: Uint8Array,
-  golden: ReadonlyMap<string, readonly ItemRecord[]>,
-): readonly RecordState[] => [
-  ...(golden.get(documentDigest(bytes)) ?? []).map((record, index): RecordState => ({
-    name: `golden ${String(index + 1)}`,
-    record: Option.some(record),
-  })),
-  noRecord,
-];

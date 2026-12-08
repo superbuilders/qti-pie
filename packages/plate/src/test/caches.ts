@@ -8,8 +8,7 @@
  * that should run only on request is left out by its tag (`--tags-filter`), never by its cache's
  * absence.
  *
- * Test support: `vite.config.ts` declares {@link cacheTags} as the unit run's tags, and a test that
- * reads the response-processing templates imports that cache's reader from here. Nothing here
+ * Test support: `vite.config.ts` declares {@link cacheTags} as the unit run's tags. Nothing here
  * fetches or writes a cache. vitest's `strictTags` (on by default) refuses a tag the run does not
  * declare.
  *
@@ -21,15 +20,6 @@ import path from "node:path";
 import type { Config } from "effect";
 import { Effect, Option, Schema } from "effect";
 import { corpusRoot } from "#plate/test/corpus.ts";
-import { goldenDirectory } from "#plate/test/golden.ts";
-import { qtiPieCache } from "#plate/test/qti-pie.ts";
-import { readGoldenDirectory } from "#plate/test/read-golden.ts";
-
-/**
- * Where QTI 3's response-processing templates are cached, `.cache/qti-pie/qti3/rptemplates` under
- * `HOME`, one `<name>.xml` per template.
- */
-export const rptemplatesDirectory: Config.Config<string> = qtiPieCache("qti3", "rptemplates");
 
 /**
  * The setting that relocates a cache: `PLATE_CORPUS_DIR` names the corpus root itself, and `HOME`
@@ -85,32 +75,6 @@ export const caches: readonly Cache[] = [
     tag: "corpus",
     variable: "PLATE_CORPUS_DIR",
     what: "1EdTech's QTI 3 examples",
-  },
-  {
-    fetch:
-      "record it there with plate's recorder from a checkout that still holds it and plate's grader (qti-pie 6200430: node packages/qti-pie/packages/plate/scripts/golden.ts), from the bank's local copies and the corpus, as the recording src/test/golden.ts pins",
-    files: ["SHA256SUMS", "corpus.jsonl"],
-    path: goldenDirectory,
-    tag: "grading-golden",
-    variable: "HOME",
-    what: "the golden grading data",
-  },
-  {
-    fetch:
-      "fetch there, as <name>.xml, each template the tests name from https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/<name>.xml",
-    path: rptemplatesDirectory,
-    tag: "rptemplates",
-    variable: "HOME",
-    what: "QTI 3's response-processing templates",
-  },
-  {
-    fetch:
-      "copy there, from a machine that holds them, the three files (SHA256SUMS, cases.jsonl, secret) of the freeze src/test/read-golden.ts pins: they hold the bank's secure content and a random secret, so the repository cannot rebuild them",
-    files: ["SHA256SUMS", "cases.jsonl", "secret"],
-    path: readGoldenDirectory,
-    tag: "read-aloud-golden",
-    variable: "HOME",
-    what: "the read-aloud golden cases",
   },
 ];
 
