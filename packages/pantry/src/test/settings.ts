@@ -1,10 +1,5 @@
 import { availableParallelism } from "node:os";
-import { Config, Effect, Option } from "effect";
-
-/**
- * The named lease database, when one is held; `Option.none()` otherwise.
- */
-const leaseDatabase = Config.option(Config.String("QTI_PIE_PG_DATABASE"));
+import { Config, Effect } from "effect";
 
 /**
  * Whether `QTI_PIE_CORPUS=1` asks for the 1EdTech corpus tests.
@@ -26,14 +21,7 @@ export const geneticRequested = Config.String("QTI_PIE_GENETIC").pipe(
 /**
  * The settings, resolved once at load through the default provider.
  */
-export const settings = Effect.runSync(
-  Config.all({ corpusRequested, geneticRequested, leaseDatabase }),
-);
-
-/**
- * Whether this run holds a lease, so the database suites may run.
- */
-export const hasLease = Option.isSome(settings.leaseDatabase);
+export const settings = Effect.runSync(Config.all({ corpusRequested, geneticRequested }));
 
 /**
  * How many sketches an exhaustion runs at once where its cases share no state, no session, schema,

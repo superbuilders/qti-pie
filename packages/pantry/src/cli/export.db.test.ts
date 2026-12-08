@@ -34,7 +34,6 @@ import { exitCodeOf } from "#pantry/cli/run.ts";
 import { qtiExport } from "#pantry/qti-export.ts";
 import { qtiRoundtrip } from "#pantry/qti-roundtrip.ts";
 import { captureCli } from "#pantry/test/cli.ts";
-import { hasLease } from "#pantry/test/settings.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
 
 const fixtures = inject("fixtures");
@@ -46,8 +45,8 @@ const fixtures = inject("fixtures");
 const root = path.resolve(import.meta.dirname, "..", "..", "work", "cli-export-db");
 
 /**
- * A package name, an NCName, that no package a test here imports has, so the lease
- * database holds no package under it.
+ * A package name, an NCName, that no package a test here imports has, so the run's database
+ * holds no package under it.
  */
 const absentIdentifier = "NO-PACKAGE-HAS-THIS";
 
@@ -143,7 +142,7 @@ const filesUnder = Effect.fn("test.export.db.filesUnder")(function* filesUnder(f
  */
 const cliMediaStore = localMediaStore.pipe(Layer.provide(NodeServices.layer));
 
-describe.skipIf(!hasLease)("cli/export.db.test.ts, on the lease", () => {
+describe("cli/export.db.test.ts, on the run's database", () => {
   layer(
     Layer.mergeAll(UploaderAppLayer, AuthorAppLayer, NodeServices.layer, cliMediaStore).pipe(
       Layer.provideMerge(fileDatabaseOf("export")),
@@ -151,7 +150,7 @@ describe.skipIf(!hasLease)("cli/export.db.test.ts, on the lease", () => {
     {
       excludeTestServices: true,
     },
-  )("export on the lease", (it) => {
+  )("export on the run's database", (it) => {
     it.effect("--dry-run writes nothing and lists the files a real export writes", () =>
       Effect.gen(function* dryRunLists() {
         const fs = yield* FileSystem.FileSystem;

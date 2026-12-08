@@ -15,8 +15,8 @@ export default g.defineConfig({
   installations: () => import("#checks/installations.ts"),
   migrations: "migrations",
   /**
-   * The longest role prefix an installation of this config runs under: a lane's Checks database,
-   * its lease's name (pantry's `leaseNameBytes`) and the suffix after it.
+   * The longest role prefix an installation of this config runs under: a Checks database, its
+   * lane's or test run's database's name (pantry's `leaseNameBytes`) and the suffix after it.
    */
   rolePrefixBytes: leaseNameBytes + checksSuffix.length,
 });

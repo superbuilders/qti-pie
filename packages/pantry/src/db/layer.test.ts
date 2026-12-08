@@ -42,7 +42,7 @@ const unusedCa = "an unused CA: this layer is built and released without connect
  * The server the layer is given, every setting a connection requires (`#pantry/db/connection.ts`
  * refuses a missing one by name) but the CA and the secrets folder, which the test makes: never
  * reached, since no session connects. They are the test's own, never the process environment's, so
- * the test runs the same with a lease set or none.
+ * the test runs the same whatever database the run has opened, or none.
  */
 const unusedServer = {
   QTI_PIE_PG_DATABASE: "layer_unused",

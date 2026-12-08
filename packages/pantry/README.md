@@ -181,7 +181,7 @@ pnpm types
 pnpm --filter @qti-pie/pantry test
 ```
 
-Tests that need the database run on your own database on the shared server, under a lease ([`AGENTS.md`](../../AGENTS.md#local-database)). Agents start at [`AGENTS.md`](../../AGENTS.md).
+Tests that need the database open one of their own on the shared server for the run, and drop it when the run ends ([`AGENTS.md`](../../AGENTS.md#local-database)). Agents start at [`AGENTS.md`](../../AGENTS.md).
 
 The vocabulary's derivations and the XSD differentials read the 18 XSDs that
 [`src/vocab/derive/sources.ts`](src/vocab/derive/sources.ts) pins by URL and SHA-256, all published by 1EdTech under

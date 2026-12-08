@@ -1,6 +1,6 @@
 /**
- * The packaging fixtures on the lease (the spec's 4.12 to 4.14), PostgreSQL the judge: each
- * fixture's verdict is the law oracle's (`#pantry/test/oracle-verdict.ts`, a second
+ * The packaging fixtures in the run's database (the spec's 4.12 to 4.14), PostgreSQL the judge:
+ * each fixture's verdict is the law oracle's (`#pantry/test/oracle-verdict.ts`, a second
  * implementation), and a dangling include is refused under the law it breaks.
  */
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -20,11 +20,10 @@ import { materialize } from "#pantry/test/fixtures.ts";
 import { importAgreesWithOracle } from "#pantry/test/oracle-verdict.ts";
 import { packagingFixtures } from "#pantry/test/packaging.dictionary.ts";
 import { danglingIncludeName, materializeProcessing } from "#pantry/test/processing-fixtures.ts";
-import { hasLease } from "#pantry/test/settings.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
 
-describe.skipIf(!hasLease)("import/package.packaging.test.ts, on the lease", () => {
+describe("import/package.packaging.test.ts, on the run's database", () => {
   layer(
     Layer.mergeAll(UploaderAppLayer, NodeServices.layer, memoryMediaStore).pipe(
       Layer.provideMerge(fileDatabaseOf("packaging")),
@@ -32,7 +31,7 @@ describe.skipIf(!hasLease)("import/package.packaging.test.ts, on the lease", () 
     {
       excludeTestServices: true,
     },
-  )("importPackage of the packaging fixtures on the lease", (it) => {
+  )("importPackage of the packaging fixtures on the run's database", (it) => {
     it.effect("gives each drawn packaging fixture the law oracle's verdict", (ctx) =>
       searched(
         ctx,

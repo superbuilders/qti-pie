@@ -8,7 +8,8 @@ export default defineConfig({
   test: {
     /**
      * @bjornpagen/testing's setup draws the run seed every searched() test reads, or replays a
-     * given one; the package's installs the Checks installation where a lane names its lease.
+     * given one; the package's opens the run's own database and installs the Checks installation
+     * in it, and drops everything under the run's name when the run ends.
      */
     globalSetup: ["@bjornpagen/testing/vitest/global-setup", "./src/test/install.ts"],
     hookTimeout: 0,

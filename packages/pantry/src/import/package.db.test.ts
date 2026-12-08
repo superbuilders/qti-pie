@@ -1,10 +1,11 @@
 /**
- * The importer's front door (`#pantry/import/package.ts`), on the lease: its verdicts, its one
- * attempt, which a transient refusal fails with the refusal itself, and a `commitUnknown`, which
- * fails the import and which importing the package again settles, the write being insert-only,
- * with the failures injected through the workload the import is handed (`importDirThrough`).
+ * The importer's front door (`#pantry/import/package.ts`), in the run's database: its verdicts,
+ * its one attempt, which a transient refusal fails with the refusal itself, and a `commitUnknown`,
+ * which fails the import and which importing the package again settles, the write being
+ * insert-only, with the failures injected through the workload the import is handed
+ * (`importDirThrough`).
  *
- * A verdict on the lease is judged against the law oracle (`#pantry/test/oracle-verdict.ts`
+ * A verdict there is judged against the law oracle (`#pantry/test/oracle-verdict.ts`
  * `oracleVerdict`, a second implementation): a package the oracle accepts commits, and one it
  * refuses is refused under one of the rules its breaches keep. A disagreement is a finding of the
  * schema or the oracle, never of the package.
@@ -35,10 +36,8 @@ import { importDir, importDirThrough } from "#pantry/test/import-dir.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
 import { packageStored } from "#pantry/test/apply-edited.ts";
 
-import { materialize } from "#pantry/test/fixtures.ts";
-import type { FixtureName } from "#pantry/test/fixtures.ts";
+import { brokenBeyondOracle, materialize, oracleAgreedNames } from "#pantry/test/fixtures.ts";
 import { importAgreesWithOracle } from "#pantry/test/oracle-verdict.ts";
-import { hasLease } from "#pantry/test/settings.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
 import { AuthorLogin, UploaderLogin } from "#pantry/db/served.ts";
 import { QtiBase } from "#pantry/qti/base.ts";
@@ -72,37 +71,6 @@ const commitUnknown: gRuntime.CallError = {
 };
 
 /**
- * The refusing fixtures, each a copy of `simple` with one hand edit.
- */
-const broken: readonly FixtureName[] = [
-  "undeclared-response",
-  "choice-in-prompt",
-  "choice-bounds",
-  "body-empty",
-  "bad-template-uri",
-  "identifier-mismatch",
-];
-
-/**
- * The refusing fixtures whose law the oracle states no host predicate for (Q5.08's value laws),
- * with the rules the law each breaks keeps: judged against the rule, not the oracle.
- * `title-mismatch`, whose `lom-title` the oracle states none for either, is judged in
- * `program.oracle.db.test.ts` with Q5.12's cases.
- */
-const brokenBeyondOracle: readonly (readonly [FixtureName, readonly string[]])[] = [
-  ["two-values-single", ["value-cardinality"]],
-  ["bad-identifier-value", ["typed-copy", "attribute-lexical"]],
-];
-
-/**
- * The accepted fixtures, each a copy of `simple` in another encoding or layout: one decoded from
- * UTF-16, and one whose identifier value is padded with the whitespace its type collapses. The
- * other layouts' verdicts are the law oracle's over generated packages (`genetic.oracle`), and the
- * codec's encodings are crust's.
- */
-const clean: readonly FixtureName[] = ["utf16", "padded-identifier-value"];
-
-/**
  * The PostgreSQL roles of the file's database's installation, as grizzle names them
  * (`roleNameOf`) under the installation's role prefix: the uploader's and the author's, which a
  * session sets, and the logins', which sign in, each a NOINHERIT member of its one role.
@@ -122,7 +90,7 @@ const installedRoles = Effect.gen(function* installedRolesOf() {
  * What PostgreSQL's privilege check (`has_table_privilege`, which counts what a role inherits)
  * lets each of `roles` do to the tables and views of the file's database, every schema the
  * installation made and none of PostgreSQL's own: how many it may insert into, and how many it may
- * update, delete from or truncate. Read as the lane's owner.
+ * update, delete from or truncate. Read as the run's owner.
  *
  * @param roles - The PostgreSQL roles.
  * @returns The counts, by role.
@@ -214,8 +182,7 @@ const setRole = (role: string) => `SET ROLE ${escapeIdentifier(role)}`;
  * with INSERT, so it never writes a row.
  */
 const insertNoPackage = `INSERT INTO ${escapeIdentifier(g.schemaNameOf(QtiBase))}.${escapeIdentifier("package")} DEFAULT VALUES`;
-
-describe.skipIf(!hasLease)("import/package.test.ts, on the lease", () => {
+describe("import/package.db.test.ts, on the run's database", () => {
   layer(
     Layer.mergeAll(UploaderAppLayer, AuthorAppLayer, NodeServices.layer, memoryMediaStore).pipe(
       Layer.provideMerge(fileDatabaseOf("package")),
@@ -223,7 +190,7 @@ describe.skipIf(!hasLease)("import/package.test.ts, on the lease", () => {
     {
       excludeTestServices: true,
     },
-  )("importPackage on the lease", (it) => {
+  )("importPackage on the run's database", (it) => {
     it.effect(
       "puts two media files of one content in the content-addressed store once, under their one digest",
       () =>
@@ -314,7 +281,7 @@ describe.skipIf(!hasLease)("import/package.test.ts, on the lease", () => {
         }),
     );
 
-    for (const name of [...broken, ...clean]) {
+    for (const name of oracleAgreedNames) {
       it.effect(`gives ${name} the law oracle's verdict over the same entries`, () =>
         Effect.gen(function* oracleAgrees() {
           yield* importAgreesWithOracle(yield* materialize(name), name);
@@ -381,7 +348,7 @@ describe.skipIf(!hasLease)("import/package.test.ts, on the lease", () => {
         Effect.gen(function* settlesByImportingAgain() {
           /**
            * A name this run draws, stored nowhere before the import, so only this apply's commit
-           * can be what the second import finds, on a lease any run has used before.
+           * can be what the second import finds, on a copy the file's other tests import into.
            */
           const name = StoredName.make(`commit-unknown-again-${randomUUID()}`);
           const attempts = yield* Ref.make(0);

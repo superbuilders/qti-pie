@@ -195,8 +195,9 @@ export type PasswordCommandError =
 
 /**
  * The longest database name a lane leases, which is its installation's role prefix: the longest in
- * use, edullm_keydigest_pantry. A config's `rolePrefixBytes` states it (grizzle.config.ts), and
- * grizzle refuses a longer prefix at connect.
+ * use, edullm_keydigest_pantry; a test run's (`#pantry/test/run-database.ts`) is 20 bytes. A
+ * config's `rolePrefixBytes` states it (grizzle.config.ts), and grizzle refuses a longer prefix at
+ * connect.
  */
 export const leaseNameBytes = 23;
 

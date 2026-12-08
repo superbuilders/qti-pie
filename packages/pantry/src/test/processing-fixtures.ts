@@ -465,8 +465,8 @@ const writtenSpecOf = (name: ProcessingFixtureName): ProcessingFixtureSpec => {
 /**
  * Look up a derived package's spec: its written one ({@link writtenSpecOf}), its first edit giving
  * it a manifest identifier of its own in place of `simple`'s (`ownIdentifier` of
- * `#pantry/test/fixtures.ts`), so the lease imports each beside `simple` and every other fixture as
- * a package of its own.
+ * `#pantry/test/fixtures.ts`), so a database run imports each beside `simple` and every other
+ * fixture as a package of its own.
  *
  * @param name - One of {@link processingFixtureNames}.
  * @returns The package's spec.

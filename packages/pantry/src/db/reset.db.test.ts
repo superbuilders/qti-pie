@@ -6,10 +6,10 @@
  * migrate, which refuses any session without `pg_plan_advice` at its advice stage, passes. Before,
  * reset kept a standing database, `create` printed "exists", and migrate was refused on it.
  *
- * The case runs on the lease, on a database of its own beside the lane's, `<lane>_resetprobe`,
- * through a probe composition of one relation, generated into the case's scratch folder, so the
- * migrate is one small installation's; and it drops the database and its installation when it is
- * done (`scripts/db.sh drop`).
+ * The case runs on a database of its own beside the run's, `<run>_resetprobe`, through a probe
+ * composition of one relation, generated into the case's scratch folder, so the migrate is one
+ * small installation's; and it drops the database and its installation when it is done
+ * (`scripts/db.sh drop`).
  *
  * @module
  */
@@ -22,7 +22,6 @@ import { Effect, FileSystem } from "effect";
 import { clusterDatabase, leaseNameBytes } from "#pantry/db/connection.ts";
 import { migrationClientOf } from "#pantry/test/file-database.ts";
 import { scratchDirectory } from "#pantry/test/scratch.ts";
-import { hasLease } from "#pantry/test/settings.ts";
 
 /**
  * The package folder, where `scripts/db.sh` runs.
@@ -30,14 +29,14 @@ import { hasLease } from "#pantry/test/settings.ts";
 const packageRoot = path.resolve(import.meta.dirname, "..", "..");
 
 /**
- * The probe database's name after the lane's: a database of its own, its own installation's
- * role prefix.
+ * The probe database's name after the run's: a database of its own, its own installation's role
+ * prefix.
  */
 const suffix = "_resetprobe";
 
 /**
  * A composition of one relation, its own installation in the probe database, whose role prefix is
- * the database's name: the lease's and {@link suffix}. Its installations are a module of their own
+ * the database's name: the run's and {@link suffix}. Its installations are a module of their own
  * beside it ({@link probeInstallations}), which grizzle imports only when a command compiles them.
  */
 const probeConfig = `import * as g from "@bjornpagen/grizzle";
@@ -112,15 +111,14 @@ const run = (
     }),
   );
 
-describe.skipIf(!hasLease)("scripts/db.sh reset, on the lease", () => {
+describe("scripts/db.sh reset, on the run's database", () => {
   it.effect(
     "makes a database made without the preloaded libraries afresh through the one creation, and migrates it",
     () =>
       Effect.scoped(
         Effect.gen(function* resetFresh() {
           const fs = yield* FileSystem.FileSystem;
-          const lane = yield* clusterDatabase;
-          const database = `${lane}${suffix}`;
+          const database = `${yield* clusterDatabase}${suffix}`;
           const scratch = yield* scratchDirectory("db-reset-");
           const config = `${scratch}/grizzle.config.ts`;
           const environment = {

@@ -2,8 +2,9 @@
  * The rules version (`#checks/registry.generated.ts`) is the closure of `#checks/check.ts` as the
  * toolchain's resolver gives it now (`#checks/registry.closure.ts`): its files, packages and hash,
  * so a rule, a parser under it, a package's lockfile entry or the Node runtime changed without
- * `pnpm run generate` fails here. And the package starts no process: no module of its source but
- * its install helper names `node:child_process`.
+ * `pnpm run generate` fails here. And the package starts no process: no module of its source names
+ * `node:child_process`; its database suite's setup is pantry's
+ * (`@qti-pie/pantry/test/run-database.ts`).
  *
  * @module
  */
@@ -33,7 +34,7 @@ describe("the rules version", () => {
     }),
   );
 
-  it("starts no process: no source module but its install helper names node:child_process", () => {
+  it("starts no process: no source module names node:child_process", () => {
     const source = path.join(import.meta.dirname);
     const naming = readdirSync(source, { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile() && entry.name.endsWith(".ts"))
@@ -42,6 +43,6 @@ describe("the rules version", () => {
       .filter((file) => readFileSync(file, "utf8").includes("child_process"))
       .map((file) => path.relative(source, file));
 
-    assert.deepStrictEqual(naming, ["test/install.ts"]);
+    assert.deepStrictEqual(naming, []);
   });
 });

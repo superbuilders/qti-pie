@@ -1,5 +1,5 @@
 /**
- * The files an item names that the delivery serves, on the lease's result database: pantry's
+ * The files an item names that the delivery serves, on the run's result database: pantry's
  * `ServedFile` and `WithheldFile` (`#pantry/qti/media.ts` listedMedia) serve a named file exactly
  * where its extension, as Node's `path.posix.extname` reads it, without its dot and in ASCII lower
  * case, is one the player's policy lists (`mediaPolicy`), and withhold every other; and the
@@ -65,7 +65,7 @@ import {
 } from "effect";
 import type { QueryResultRow } from "pg";
 import { resultDatabaseOf, resultSettingsOf } from "#ledger/test/result-database.ts";
-import { lease, publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
+import { publishedOf, runDatabase, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 
@@ -407,10 +407,10 @@ const statementOf = (body: string, names: readonly string[]) => {
  */
 const policyReadsOf = (pkg: string) =>
   Effect.acquireUseRelease(
-    migrationClientOf(`${resultDatabaseOf(Option.getOrThrow(lease))}_${copy}`).pipe(
+    migrationClientOf(`${resultDatabaseOf(runDatabase)}_${copy}`).pipe(
       Effect.provide(
         ConfigProvider.layer(
-          ConfigProvider.fromUnknown(resultSettingsOf(process.env, Option.getOrThrow(lease))),
+          ConfigProvider.fromUnknown(resultSettingsOf(process.env, runDatabase)),
         ),
       ),
       Effect.tap((client) => Effect.promise(() => client.connect())),
@@ -528,7 +528,7 @@ const publishedItemOf = (pkg: StoredName, entries: readonly string[]) =>
     }),
   );
 
-describe.skipIf(Option.isNone(lease))("the files an item names that the delivery serves", () => {
+describe("the files an item names that the delivery serves", () => {
   layer(suiteLayerOf(copy), { excludeTestServices: true })(
     "a named file is served by its extension, as Node reads it, in one equality with the policy",
     (it) => {

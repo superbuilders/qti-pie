@@ -1,8 +1,9 @@
 /**
- * Long values on the lease, with PostgreSQL as the judge. An item's single string correct response
- * is a `qti-value` text, an element's string value (`Node.stringValue`), bounded only by the regex
- * engine (`matchedTextBytes`, spec reading `key-text-length`). The served AlphaTest item with the
- * longest such value has 433 bytes, past the 428 that LIMITS5 held a matched text to (SV-LIMIT-01).
+ * Long values in the run's database, with PostgreSQL as the judge. An item's single string correct
+ * response is a `qti-value` text, an element's string value (`Node.stringValue`), bounded only by
+ * the regex engine (`matchedTextBytes`, spec reading `key-text-length`). The served AlphaTest item
+ * with the longest such value has 433 bytes, past the 428 that LIMITS5 held a matched text to
+ * (SV-LIMIT-01).
  * So each case writes one value: at that length, one byte past what a lone B-tree entry holds of a
  * text as itself (grizzle's `keyTextBytes`), so that no key could hold it as itself, and at 64 KiB.
  * It imports the item whole, then exports it byte for byte as it was read.
@@ -19,7 +20,6 @@
  * the host. An item whose pattern is 1,961 bytes, the served AlphaTest items' longest, is imported
  * and exported byte for byte.
  */
-import * as g from "@bjornpagen/grizzle";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { Effect, FileSystem, Layer } from "effect";
@@ -38,16 +38,9 @@ import {
 import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import { importDir } from "#pantry/test/import-dir.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
-import { hasLease } from "#pantry/test/settings.ts";
+import { longValueLengths } from "#pantry/test/long-values.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
 import { PackageLocation } from "#pantry/package/read.ts";
-
-/**
- * The UTF-8 bytes of each case's correct response: 433, the served item's; one past what a lone
- * B-tree entry holds of a text as itself; and 64 KiB. Each length is its own case, so each imports
- * one package.
- */
-const lengths = [433, g.keyTextBytes([]) + 1, 65_536] as const;
 
 /**
  * A sentence of exactly `bytes` ASCII bytes: words of a stem, the last one cut to fit.
@@ -254,7 +247,7 @@ const keyedPackageOf = (
     ],
   ]);
 };
-describe.skipIf(!hasLease)("qti/long-values.db.test.ts, on the lease", () => {
+describe("qti/long-values.db.test.ts, on the run's database", () => {
   layer(
     Layer.mergeAll(UploaderAppLayer, AuthorAppLayer, NodeServices.layer, memoryMediaStore).pipe(
       Layer.provideMerge(fileDatabaseOf("long_values")),
@@ -263,7 +256,7 @@ describe.skipIf(!hasLease)("qti/long-values.db.test.ts, on the lease", () => {
       excludeTestServices: true,
     },
   )("a long string value, stored and exported", (it) => {
-    for (const bytes of lengths) {
+    for (const bytes of longValueLengths) {
       it.effect(
         `imports an item whose string correct response is ${String(bytes)} bytes and exports it as it was read`,
         () =>

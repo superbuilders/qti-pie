@@ -1,9 +1,9 @@
 /**
- * The import on the lease, PostgreSQL itself the judge (testing doctrine, rule 3): each accepted
- * package commits whole in one transaction, and each refused one is refused under the law its one
- * edit breaks (membership in the laws the outcome's refusal names, `lawsOfRefusal`, since one
- * native object may discharge several, C22). Written to run at N1 on the lease and restated in the
- * network seat's probe, never by a hand.
+ * The import in the run's database, PostgreSQL itself the judge (testing doctrine, rule 3): each
+ * accepted package commits whole in one transaction, and each refused one is refused under the law
+ * its one edit breaks (membership in the laws the outcome's refusal names, `lawsOfRefusal`, since
+ * one native object may discharge several, C22). Written to run at N1 in the run's database and
+ * restated in the network seat's probe, never by a hand.
  *
  * The cases over a whole package that the slices left to the importer (their reports, and the
  * orchestrator's lists of 2026-11-06) run through one helper: a valid package, one edit, the
@@ -18,7 +18,6 @@
  * once by `grizzle generate` into the login's served file, applied to the package's facts.
  */
 import { regex } from "arkregex";
-import type * as g from "@bjornpagen/grizzle";
 import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
@@ -35,36 +34,34 @@ import { boxHolds } from "#pantry/test/box.ts";
 import { importDir, importDirThrough } from "#pantry/test/import-dir.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
 
-import type { NodeMember, NodeRoot, PackageInputs } from "#pantry/import/write.ts";
-import type { Place } from "#pantry/qti/schema.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 
 import {
-  corpusPackage,
   materialize,
   materializeSpec,
-  ownIdentifierOf,
+  metadataVerdicts,
   specOf,
   variantOf,
 } from "#pantry/test/fixtures.ts";
-import type { FixtureName, FixtureSpec, TextEdit } from "#pantry/test/fixtures.ts";
 import { materializeProcessing, processingFixtureNames } from "#pantry/test/processing-fixtures.ts";
 import { processingVerdicts } from "#pantry/test/processing-verdicts.ts";
 import { resourceTypeCases } from "#pantry/test/resource-type-cases.ts";
 import { judge, lawsOf, verdictOf } from "#pantry/test/oracle.ts";
-import { hasLease } from "#pantry/test/settings.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
 import { AuthorAppLayer, UploaderAppLayer } from "#pantry/db/layer.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
+import { applyEdited, checkNamed, packageStored, rejectedBy } from "#pantry/test/apply-edited.ts";
 import {
-  applyEdited,
-  checkNamed,
-  keyOn,
-  packageStored,
-  rejectedBy,
-} from "#pantry/test/apply-edited.ts";
-import { identifierBytes } from "#pantry/qti/limits.ts";
+  afterResponse,
+  asRead,
+  containedIn,
+  editedSimple,
+  holdsVerdict,
+  oneEditCases,
+  repeatedKeyCases,
+  svgSpec,
+} from "#pantry/test/one-edit-cases.ts";
 
 /**
  * The call error of a write whose COMMIT got no answer, as grizzle's call ends with it: it may
@@ -79,24 +76,6 @@ const commitUnknown: gRuntime.CallError = {
 const fixtures = inject("fixtures");
 
 /**
- * A package's inputs as read: the edit that applies the package unchanged.
- *
- * @param inputs - The inputs.
- * @returns The same inputs.
- */
-const asRead = (inputs: PackageInputs): PackageInputs => inputs;
-
-/**
- * 1EdTech's `svg`, a QTI 3.0.1 package as every fixture is ({@link corpusPackage}), otherwise
- * unedited.
- */
-const svgSpec: FixtureSpec = corpusPackage({
-  edits: [],
-  member: "qtiv3-examples/packaging/svg/svg.zip",
-  name: "svg",
-});
-
-/**
  * The corpus packages pantry accepts, by name. 1EdTech's `svg` holds `simple`'s manifest
  * identifier, and each is stored under its own name, its directory's
  * ({@link variantOf} gives the variant a directory of its own).
@@ -105,39 +84,6 @@ const acceptedPackages = Effect.all({
   sharedMedia: materialize("sharedMedia"),
   simple: Effect.succeed(fixtures.simple),
   svg: materializeSpec(variantOf(svgSpec, "q5.15-svg", [])),
-});
-
-/**
- * The name of a variant of `simple` this file imports.
- *
- * @param name - The case's name.
- * @returns The variant's name.
- */
-const simpleVariant = (name: string): string => `q5.15-${name}`;
-
-/**
- * `simple` with edits of its text, materialized once under its own name and manifest identifier
- * ({@link variantOf}), so each case's package is one of its own on the lease.
- *
- * @param name - The fixture's name.
- * @param edits - The edits, each a replacement of one occurrence in one file.
- * @returns The package's directory.
- */
-const editedSimple = (name: string, edits: readonly TextEdit[]) =>
-  materializeSpec(variantOf(specOf("simple"), simpleVariant(name), edits));
-
-/**
- * Insert declarations into `simple`'s item after its response declaration, which content order
- * admits there.
- *
- * @param markup - The declarations.
- * @returns The edit.
- */
-const afterResponse = (markup: string): TextEdit => ({
-  _tag: "ReplaceText",
-  file: "choice.xml",
-  replacement: `</qti-response-declaration>${markup}`,
-  search: "</qti-response-declaration>",
 });
 
 /**
@@ -186,246 +132,7 @@ const labelled = (carried: boolean, label: string): string => (carried ? ` label
 const labelledBody = (sites: LabelSites): string =>
   `<qti-companion-materials-info><qti-calculator><qti-calculator-type>basic</qti-calculator-type><qti-description>A calculator</qti-description><qti-calculator-info${labelled(sites.calculator, "calculator")}><qti-file-href>https://example.org/calculator.html</qti-file-href></qti-calculator-info></qti-calculator><qti-digital-material${labelled(sites.material, "table")}><qti-file-href>https://example.org/table.html</qti-file-href></qti-digital-material></qti-companion-materials-info><qti-item-body><p${labelled(sites.paragraph, "paragraph")}>Labelled</p><p>Score: <qti-printed-variable identifier="SCORE"${labelled(sites.printed, "score")}/></p>`;
 
-/**
- * Insert declarations into `simple`'s item after its outcome declaration.
- *
- * @param markup - The declarations.
- * @returns The edit.
- */
-const afterOutcome = (markup: string): TextEdit => ({
-  _tag: "ReplaceText",
-  file: "choice.xml",
-  replacement: `</qti-outcome-declaration>${markup}`,
-  search: "</qti-outcome-declaration>",
-});
-
-/**
- * Insert a resource into `simple`'s manifest before its first.
- *
- * @param markup - The resource.
- * @returns The edit.
- */
-const resourceBefore = (markup: string): TextEdit => ({
-  _tag: "ReplaceText",
-  file: "imsmanifest.xml",
-  replacement: `<resources>${markup}`,
-  search: "<resources>",
-});
-
-/**
- * Pick a containment by the relations of its two sides.
- *
- * @param from - The source's relation.
- * @param to - The target's relation.
- * @returns The predicate.
- */
-const containedIn =
-  (from: string, to: string) =>
-  (law: g.Law): boolean =>
-    law.kind === "contained" && law.from.relation === from && law.to.relation === to;
-
-/**
- * Hold PostgreSQL to a verdict on a package: an accepted one commits, and a refused one is
- * refused under rules that include its rule.
- *
- * @param name - The package's name, for the assertions' messages.
- * @param dir - The package.
- * @param verdict - The verdict it is held to.
- * @returns Nothing, once PostgreSQL's verdict is the one given.
- */
-const holdsVerdict = (
-  name: string,
-  dir: string,
-  verdict:
-    | { readonly verdict: "accepted" }
-    | { readonly rule: string; readonly verdict: "refused" },
-) =>
-  Effect.gen(function* heldToVerdict() {
-    if (verdict.verdict === "accepted") {
-      const { outcome } = yield* applyEdited(dir, asRead);
-
-      assert.strictEqual(outcome._tag, "accepted", `${name}: ${Formatter.format(outcome)}`);
-
-      return;
-    }
-
-    const refused = yield* Effect.flip(importDir(dir, nameOf(dir)));
-
-    assert.include(
-      refused instanceof ImportRefused ? refused.rules : [refused._tag],
-      verdict.rule,
-      name,
-    );
-  });
-
-/**
- * A document's tree after one node of it is replaced, and whether one was.
- */
-interface Replaced {
-  readonly done: boolean;
-  readonly root: NodeRoot;
-}
-
-/**
- * Replace each node of a document's tree that a predicate picks, the first of them only, through
- * its nesting.
- *
- * @param root - The document node.
- * @param picks - Picks the node to replace.
- * @param replace - Its replacement.
- * @returns The tree with the node replaced, and whether one was.
- */
-const replaceFirst = (
-  root: NodeRoot,
-  picks: (node: NodeMember) => boolean,
-  replace: (node: NodeMember) => NodeMember,
-): Replaced => {
-  let done = false;
-  const walk = (node: NodeMember): NodeMember => {
-    if (!done && picks(node)) {
-      done = true;
-
-      return replace(node);
-    }
-
-    return { ...node, children: node.children.map(walk) };
-  };
-  const children = root.children.map(walk);
-
-  return { done, root: { ...root, children } };
-};
-
-/**
- * Edit the first node any document's tree holds that a predicate picks.
- *
- * @param picks - Picks the node.
- * @param replace - Its replacement.
- * @returns The edit of a package's inputs; a test failure when no tree holds such a node.
- */
-const editNode =
-  (picks: (node: NodeMember) => boolean, replace: (node: NodeMember) => NodeMember) =>
-  (inputs: PackageInputs): PackageInputs => {
-    for (const [key, root] of inputs.Node) {
-      const edited = replaceFirst(root, picks, replace);
-      if (edited.done) {
-        return { ...inputs, Node: new Map([...inputs.Node, [key, edited.root]]) };
-      }
-    }
-
-    return assert.fail("no tree of the package holds the node the case edits");
-  };
-
-/**
- * An element's place in its package: its document's path and its start.
- */
-interface At {
-  readonly start: bigint;
-}
-
-/**
- * Whether a row is of the element at a place.
- *
- * @param row - The row, of an element.
- * @param at - The place.
- * @returns Whether its path and start are the place's.
- */
-const isAt = (row: Pick<Place, "path"> & At, at: Pick<Place, "path"> & At): boolean =>
-  row.path === at.path && row.start === at.start;
-
-/**
- * Find the first element any document's tree holds that a predicate picks, by its place: its
- * document's path and its start, its pre-order position in its tree, which grizzle draws from the
- * nesting as `flatten` numbers it.
- *
- * @param inputs - The package's inputs.
- * @param picks - Picks the element.
- * @returns Its place; a test failure when no tree holds such an element.
- */
-const placeOf = (
-  inputs: PackageInputs,
-  picks: (node: NodeMember) => boolean,
-): Pick<Place, "path"> & At => {
-  for (const root of inputs.Node.values()) {
-    let start = 0n;
-    const stack: NodeMember[] = [root];
-    for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
-      if (picks(node)) {
-        return { path: root.path, start };
-      }
-
-      start += 1n;
-      for (const each of node.children.toReversed()) {
-        stack.push(each);
-      }
-    }
-  }
-
-  return assert.fail("no tree of the package holds the element the case edits");
-};
-
-/**
- * Edit the first open-class attribute of a class a package's inputs hold.
- *
- * @param inputs - The package's inputs.
- * @param name - The attribute's open class.
- * @param edit - The edit of its inputs, given its key in its keyed set and its row.
- * @returns The edited inputs; a test failure when no open attribute is of the class.
- */
-const editOpen = (
-  inputs: PackageInputs,
-  name: string,
-  edit: (
-    key: string,
-    row: PackageInputs["OpenAttribute"] extends ReadonlyMap<string, infer Row> ? Row : never,
-  ) => PackageInputs,
-): PackageInputs => {
-  for (const [key, row] of inputs.OpenAttribute) {
-    if (row.class === name) {
-      return edit(key, row);
-    }
-  }
-
-  return assert.fail(`no open attribute of the package is of the class ${name}`);
-};
-
-/**
- * Insert markup into `simple`'s item body before its choice interaction, where flow content stands.
- *
- * @param markup - The markup.
- * @returns The edit.
- */
-const inBody = (markup: string): TextEdit => ({
-  _tag: "ReplaceText",
-  file: "choice.xml",
-  replacement: `${markup}<qti-choice-interaction`,
-  search: "<qti-choice-interaction",
-});
-
-/**
- * The item body's first paragraph's text, which no text domain holds, so the text arm alone
- * refuses it: the manifest's first text, cp:schema's, is TextDomain's first.
- */
-const firstParagraphText = "Look at the text in the picture.";
-
-/**
- * The metadata fixtures and the verdicts Q5.12 states for them: the rules each may be refused
- * under, none for an accepted one. `usage3-integer-float` is accepted: its `0.87` under `integer`
- * is outside a record, so untyped text (reading `usage-statistic-value`). PostgreSQL holds each to
- * its verdict by Q5.12's laws over a whole package (lom-identifier, lom-title, and lastUpdated's
- * value domain) beside every other law.
- */
-const metadataVerdicts: readonly (readonly [FixtureName, readonly string[]])[] = [
-  ["identifier-mismatch", ["lom-identifier"]],
-  ["title-mismatch", ["lom-title"]],
-  ["usage3", []],
-  ["usage3-typed", []],
-  ["usage3-padded", []],
-  ["usage3-float-padded", []],
-  ["usage3-feb-30", ["attribute-lexical"]],
-  ["usage3-integer-float", []],
-];
-
-describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () => {
+describe("import/program.oracle.db.test.ts, on the run's database", () => {
   layer(
     Layer.mergeAll(UploaderAppLayer, AuthorAppLayer, NodeServices.layer, memoryMediaStore).pipe(
       Layer.provideMerge(fileDatabaseOf("oracle")),
@@ -520,14 +227,7 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
       }),
     );
 
-    for (const [name, identifier, baseType, first, second] of [
-      ["york-keys", "CITY", "string", "York", "york"],
-      ["mapping-repeated-entry", "TWICE", "identifier", "a", "a"],
-      ["mapping-integer-keys", "INT", "integer", "1", "01"],
-      ["mapping-float-keys", "FLT", "float", "1", "1.0"],
-      ["mapping-pair-keys", "PAIR", "pair", "A B", "B A"],
-      ["mapping-point-keys", "POINT", "point", "1 2", "01 +2"],
-    ] as const) {
+    for (const [name, identifier, baseType, first, second] of repeatedKeyCases) {
       it.effect(
         `accepts a ${baseType} mapping keyed ${first} and ${second}, a repeat as written or as the value they name (spec reading \`string-map-key-case\`)`,
         () =>
@@ -620,422 +320,7 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
         ),
     );
 
-    const cases = [
-      {
-        apply: () =>
-          Effect.flatMap(
-            editedSimple("mapping-file", [
-              afterResponse(
-                `<qti-response-declaration identifier="UPLOAD" cardinality="single" base-type="file"><qti-mapping default-value="0"><qti-map-entry map-key="a" mapped-value="1"/></qti-mapping></qti-response-declaration>`,
-              ),
-            ]),
-            (dir) => applyEdited(dir, asRead),
-          ),
-        laws: [containedIn("MappingBaseType", "MappableBaseType")],
-        name: "a mapping on a file response (mapping-base-type, Q5.11)",
-      },
-      {
-        apply: () =>
-          Effect.flatMap(
-            editedSimple("mapping-record", [
-              afterResponse(
-                `<qti-response-declaration identifier="REC" cardinality="record"><qti-mapping default-value="0"><qti-map-entry map-key="a" mapped-value="1"/></qti-mapping></qti-response-declaration>`,
-              ),
-            ]),
-            (dir) => applyEdited(dir, asRead),
-          ),
-        laws: [checkNamed("MappingCardinality", "MappableBaseType")],
-        name: "a mapping on a record response (mapping-base-type, Q5.11)",
-      },
-      {
-        apply: () =>
-          Effect.flatMap(
-            editedSimple("area-mapping-pair", [
-              afterResponse(
-                `<qti-response-declaration identifier="AREA" cardinality="single" base-type="pair"><qti-area-mapping default-value="0"><qti-area-map-entry shape="circle" coords="1,1,1" mapped-value="1"/></qti-area-mapping></qti-response-declaration>`,
-              ),
-            ]),
-            (dir) => applyEdited(dir, asRead),
-          ),
-        laws: [checkNamed("AreaMappingBaseType", "AreaMapping_base_type")],
-        name: "an area mapping on a pair response (mapping-base-type, Q5.11)",
-      },
-      {
-        apply: () =>
-          Effect.flatMap(
-            editedSimple("match-table-multiple", [
-              afterOutcome(
-                `<qti-outcome-declaration identifier="TABLE" cardinality="multiple" base-type="integer"><qti-match-table default-value="0"><qti-match-table-entry source-value="1" target-value="1"/></qti-match-table></qti-outcome-declaration>`,
-              ),
-            ]),
-            (dir) => applyEdited(dir, asRead),
-          ),
-        laws: [checkNamed("LookupTableCardinality", "Lookup_table_cardinality")],
-        name: "a match table on a multiple-cardinality outcome (lookup-cardinality, Q5.11)",
-      },
-      {
-        /**
-         * P2's (resource type, root kind) containment into RootOfType, read from the document's
-         * ResourceDocument, the row its resource type is held in (`qti/package.ts` packageLaws,
-         * spec reading `document-type-total`): of the statements named RootOfType, the one this
-         * edit breaks; the oracle's one breach; and the rule the import names for it,
-         * root-type-reverse.
-         */
-        apply: () =>
-          Effect.flatMap(
-            editedSimple("stimulus-root", [
-              {
-                _tag: "ReplaceText",
-                file: "imsmanifest.xml",
-                replacement: `type="imsqti_stimulus_xmlv3p0" href="choice.xml"`,
-                search: `type="imsqti_item_xmlv3p0" href="choice.xml"`,
-              },
-            ]),
-            (dir) =>
-              Effect.gen(function* oneLawBroken() {
-                const judgment = yield* judge(
-                  yield* readEntries(PackageLocation.Directory({ path: dir })),
-                  grammar,
-                  lawsOf(grammar),
-                );
-
-                assert.deepStrictEqual(
-                  judgment._tag === "Judged" ? judgment.breaches.map(({ law }) => law) : judgment,
-                  ["RootOfType"],
-                  "the oracle finds RootOfType alone broken",
-                );
-
-                const applied = yield* applyEdited(dir, asRead);
-
-                yield* holdsVerdict("an item named as a stimulus", dir, {
-                  rule: "root-type-reverse",
-                  verdict: "refused",
-                });
-
-                return applied;
-              }),
-          ),
-        laws: [containedIn("ResourceDocument", "RootOfType")],
-        name: "an item named as a stimulus, a root its resource type does not name (root-type-reverse, Q5.06)",
-      },
-      {
-        apply: () =>
-          Effect.flatMap(
-            editedSimple("unlisted-href", [
-              resourceBefore(
-                `<resource identifier="extra" type="webcontent" href="choice.xml"><file href="images/sign.png"/></resource>`,
-              ),
-            ]),
-            (dir) => applyEdited(dir, asRead),
-          ),
-        laws: [containedIn("ResourceHrefPath", "ResourceFilePath")],
-        name: "a resource href its own files do not list (href-listed, Q5.06)",
-      },
-      {
-        apply: () =>
-          Effect.flatMap(
-            editedSimple("missing-entry", [
-              resourceBefore(
-                `<resource identifier="ghost" type="imsqti_item_xmlv3p0" href="ghost.xml"><file href="ghost.xml"/></resource>`,
-              ),
-            ]),
-            (dir) => applyEdited(dir, asRead),
-          ),
-        /**
-         * "Document entry" over the query `TypedPath` (`qti/queries.ts`): the document a typed href
-         * names in the package is one the package lists; and the listed file's own entry.
-         */
-        laws: [containedIn("TypedPath", "ResourceDocument"), containedIn("FilePath", "Entry")],
-        name: "a document href no entry holds (entry-kind, Q5.06)",
-      },
-      {
-        apply: () =>
-          Effect.flatMap(
-            editedSimple("shared-identifier", [
-              {
-                _tag: "ReplaceText",
-                file: "imsmanifest.xml",
-                replacement: `identifier="${ownIdentifierOf(simpleVariant("shared-identifier"))}" type="imsqti_item_xmlv3p0"`,
-                search: `identifier="choice" type="imsqti_item_xmlv3p0"`,
-              },
-            ]),
-            (dir) => applyEdited(dir, asRead),
-          ),
-        laws: [keyOn("IdBinding", "package", "path", "idDigest")],
-        name: "a resource sharing its manifest's identifier (document-key over the manifest's IDs, Q5.06)",
-      },
-      {
-        apply: () =>
-          Effect.flatMap(materializeSpec(variantOf(svgSpec, "q5.15-comment-missing", [])), (dir) =>
-            applyEdited(dir, (inputs) => ({
-              ...inputs,
-              Comment: new Map([...inputs.Comment].slice(1)),
-            })),
-          ),
-        laws: [containedIn("Node", "Comment")],
-        name: "a comment node with no Comment row (the comment arm, Q5.04)",
-      },
-      {
-        apply: () =>
-          Effect.flatMap(editedSimple("namespace-twice", []), (dir) =>
-            applyEdited(dir, (inputs) => {
-              const [declared] = inputs.Namespace.values();
-              if (declared === undefined) {
-                return assert.fail("no element of the package declares a namespace");
-              }
-
-              /**
-               * The same prefix on the same element again, bound to another name: a second row
-               * at a place past every declaration of the element, under a key text of its own,
-               * so the facts hold both and only the prefix's key, by its SHA-256, is broken.
-               */
-              let after = declared.at + 1n;
-              for (const { at, start } of inputs.Namespace.values()) {
-                if (start === declared.start && at >= after) {
-                  after = at + 1n;
-                }
-              }
-
-              return {
-                ...inputs,
-                Namespace: new Map([
-                  ...inputs.Namespace,
-                  ["twice", { ...declared, at: after, uri: `${declared.uri}/twice` }],
-                ]),
-              };
-            }),
-          ),
-        laws: [keyOn("Namespace", "package", "path", "start", "prefixDigest")],
-        name: "one prefix declared twice on an element (Namespace family, Q5.04)",
-      },
-      {
-        apply: () =>
-          Effect.flatMap(editedSimple("text-whitespace", []), (dir) =>
-            applyEdited(
-              dir,
-              editNode(
-                (node) => node.kind === "text" && node.chars === firstParagraphText,
-                (node) => ({ ...node, chars: " ", first: " ", last: " " }),
-              ),
-            ),
-          ),
-        laws: [checkNamed("Node", "text_arm")],
-        name: "a text node of whitespace alone (the text arm, Q5.04)",
-      },
-      {
-        apply: () =>
-          Effect.flatMap(editedSimple("ws-letter", []), (dir) =>
-            applyEdited(
-              dir,
-              editNode(
-                (node) => node.kind === "ws",
-                (node) => ({ ...node, chars: "x", first: "x", last: "x" }),
-              ),
-            ),
-          ),
-        laws: [checkNamed("Node", "ws_arm")],
-        name: "a whitespace node holding a letter (the ws arm, Q5.04)",
-      },
-      {
-        apply: () =>
-          Effect.flatMap(editedSimple("item-identifier-missing", []), (dir) =>
-            applyEdited(dir, (inputs) => {
-              const item = placeOf(inputs, (node) => node.kind === "qti-assessment-item");
-
-              return {
-                ...inputs,
-                Attribute: new Map(
-                  [...inputs.Attribute].filter(
-                    ([, row]) => !(isAt(row, item) && row.name === "identifier"),
-                  ),
-                ),
-              };
-            }),
-          ),
-        laws: [checkNamed("Node", "AL3_required")],
-        name: "an item without its required identifier (AL3, Q5.05)",
-      },
-      {
-        apply: () =>
-          Effect.flatMap(editedSimple("schema-version", []), (dir) =>
-            applyEdited(
-              dir,
-              editNode(
-                (node) => node.kind === "cp:schemaversion",
-                (node) => ({
-                  ...node,
-                  children: node.children.map((child) =>
-                    child.kind === "text"
-                      ? { ...child, chars: "3.0.x", first: "3", last: "x" }
-                      : child,
-                  ),
-                }),
-              ),
-            ),
-          ),
-        laws: [checkNamed("Node", "TextDomain")],
-        name: "a schema version outside its text domain (TextDomain, Q5.05)",
-      },
-      {
-        apply: () =>
-          Effect.flatMap(
-            editedSimple("mapping-integer-word", [
-              afterResponse(
-                `<qti-response-declaration identifier="WORD" cardinality="single" base-type="integer"><qti-mapping default-value="0"><qti-map-entry map-key="abc" mapped-value="1"/></qti-mapping></qti-response-declaration>`,
-              ),
-            ]),
-            (dir) => applyEdited(dir, asRead),
-          ),
-        laws: [checkNamed("MapKeyType", "Typed_attribute_value")],
-        name: "an integer mapping keyed abc (Typed attribute value, Q5.11)",
-      },
-      {
-        apply: () =>
-          Effect.flatMap(
-            editedSimple("match-table-target", [
-              afterOutcome(
-                `<qti-outcome-declaration identifier="LOOK" cardinality="single" base-type="integer"><qti-match-table default-value="0"><qti-match-table-entry source-value="1" target-value="x"/></qti-match-table></qti-outcome-declaration>`,
-              ),
-            ]),
-            (dir) => applyEdited(dir, asRead),
-          ),
-        laws: [checkNamed("LookupValueType", "Typed_attribute_value")],
-        name: "an integer outcome's match table entry targeting x (Typed attribute value, Q5.11)",
-      },
-      {
-        apply: () =>
-          Effect.flatMap(
-            editedSimple("dangling-idref", [inBody(`<p aria-describedby="nowhere">See.</p>`)]),
-            (dir) => applyEdited(dir, asRead),
-          ),
-        laws: [containedIn("IdrefTarget", "IdBinding")],
-        name: "an IDREF token naming no id of its document (Idref target, Q5.07)",
-      },
-      {
-        apply: () =>
-          Effect.flatMap(
-            editedSimple("data-name-upper", [inBody(`<p data-note="x">See.</p>`)]),
-            (dir) =>
-              applyEdited(dir, (inputs) =>
-                editOpen(inputs, "data-*", (key, open) => ({
-                  ...inputs,
-                  OpenAttribute: new Map([
-                    ...inputs.OpenAttribute,
-                    [key, { ...open, local: "data-A" }],
-                  ]),
-                })),
-              ),
-          ),
-        laws: [checkNamed("OpenAttribute", "AL4_data_name")],
-        name: "a data-* name with an upper-case local (AL4 data name)",
-      },
-      {
-        apply: () =>
-          Effect.flatMap(
-            editedSimple("data-name-declared", [inBody(`<p data-note="x">See.</p>`)]),
-            (dir) =>
-              applyEdited(dir, (inputs) =>
-                editOpen(inputs, "data-*", (key, open) => ({
-                  ...inputs,
-                  OpenAttribute: new Map([
-                    ...inputs.OpenAttribute,
-                    [key, { ...open, local: "data-catalog-idref" }],
-                  ]),
-                })),
-              ),
-          ),
-        laws: [checkNamed("OpenAttribute", "AL4_declared_data_name")],
-        name: "a data-* name the p element's governor declares (AL4 declared data name)",
-      },
-      {
-        apply: () =>
-          Effect.flatMap(
-            editedSimple("ssml-trim-mark-collapsed", [
-              {
-                _tag: "InsertAfterLine",
-                file: "imsmanifest.xml",
-                line: 66,
-                text: "                        <imsmd:language>en</imsmd:language>",
-              },
-              inBody(
-                `<p><ssml:speak xmlns:ssml="http://www.w3.org/2001/10/synthesis" version="1.1" xml:lang="en" startmark="a b"><ssml:mark name="a b"/><ssml:mark name="a  b"/>x</ssml:speak></p>`,
-              ),
-            ]),
-            (dir) => applyEdited(dir, asRead),
-          ),
-        laws: [keyOn("TrimmedMark", "package", "path", "fragment", "valueDigest")],
-        name: "a startmark naming two marks that collapse to one name (SSML trim mark, reading `ssml-document-is-fragment`)",
-      },
-      {
-        apply: () =>
-          Effect.flatMap(
-            editedSimple("ssml-voice-und", [
-              {
-                _tag: "InsertAfterLine",
-                file: "imsmanifest.xml",
-                line: 66,
-                text: "                        <imsmd:language>en</imsmd:language>",
-              },
-              inBody(
-                `<p><ssml:speak xmlns:ssml="http://www.w3.org/2001/10/synthesis" version="1.1" xml:lang="en"><ssml:voice languages="und">hi</ssml:voice></ssml:speak></p>`,
-              ),
-            ]),
-            (dir) => applyEdited(dir, asRead),
-          ),
-        laws: [checkNamed("Attribute", "value_domain")],
-        name: "a voice whose languages is und (value domain, reading `ssml-voice-languages`)",
-      },
-      {
-        apply: () =>
-          Effect.flatMap(
-            editedSimple("mathml-share-html-holder", [
-              inBody(
-                `<div id="holder"><p>x <m:math xmlns:m="http://www.w3.org/1998/Math/MathML"><m:mrow><m:share src="#holder"/></m:mrow></m:math></p></div>`,
-              ),
-            ]),
-            (dir) => applyEdited(dir, asRead),
-          ),
-        laws: [checkNamed("ShareDominator", "MathML_share_cycle")],
-        name: "a share naming the HTML element that holds its m:math, a cycle through foreign elements (MathML share cycle, MathML 3 §4.2.7: an element may not dominate itself)",
-      },
-      {
-        apply: () =>
-          Effect.flatMap(
-            editedSimple("binding-past-key-bound", [
-              afterResponse(
-                `<qti-response-declaration identifier="${"R".repeat(identifierBytes + 1)}" cardinality="single" base-type="identifier"/>`,
-              ),
-              inBody(
-                `<qti-choice-interaction response-identifier="${"R".repeat(identifierBytes + 1)}" max-choices="1"><qti-simple-choice identifier="Z">z</qti-simple-choice></qti-choice-interaction>`,
-              ),
-            ]),
-            (dir) => applyEdited(dir, asRead),
-          ),
-        laws: [
-          checkNamed("BoundVariable", "Key_text_bound"),
-          (law: g.Law) => law.kind === "pattern" && law.relation === "BindingName",
-        ],
-        name: "a binding whose name is past identifierBytes (Key text bound: BindingName's identifier and BoundVariable's check over the text its byte-guarded cast keys)",
-      },
-      {
-        apply: () =>
-          Effect.flatMap(
-            editedSimple("feedback-past-key-bound", [
-              afterResponse(
-                `<qti-outcome-declaration identifier="${"F".repeat(identifierBytes + 1)}" cardinality="single" base-type="identifier"/>`,
-              ),
-              inBody(
-                `<p><qti-feedback-inline outcome-identifier="${"F".repeat(identifierBytes + 1)}" identifier="X" show-hide="show">x</qti-feedback-inline></p>`,
-              ),
-            ]),
-            (dir) => applyEdited(dir, asRead),
-          ),
-        laws: [checkNamed("FeedbackRef", "Key_text_bound")],
-        name: "a feedback element whose outcome's name is past identifierBytes (Key text bound over a derived own content reference)",
-      },
-    ];
-
-    for (const { apply, laws, name } of cases) {
+    for (const { apply, laws, name } of oneEditCases) {
       it.effect(`refuses ${name}`, () =>
         Effect.gen(function* refused() {
           const { outcome, package: identifier } = yield* apply();

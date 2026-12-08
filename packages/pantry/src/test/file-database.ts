@@ -1,15 +1,15 @@
 /**
- * A database of one test file's own: the lane's database, the one `QTI_PIE_PG_DATABASE` names,
- * copied whole (`CREATE DATABASE … TEMPLATE`), its schemas, rows and grants, under the lane's
- * roles. vitest runs a package's database files side by side, and grizzle runs no call again, so
- * each file that writes takes a copy of its own, and a transient refusal is a finding of the file's
- * own writes, never another file's. The lane's migration identity copies and drops them, so it
- * needs CREATEDB and to own the lane's database. While files copy it, no session holds the lane's
- * database: a template is copied only while no session holds it, and copies of one template run
- * side by side.
+ * A database of one test file's own: the run's database (`#pantry/test/run-database.ts`), the one
+ * `QTI_PIE_PG_DATABASE` names, copied whole (`CREATE DATABASE … TEMPLATE`), its schemas, rows and
+ * grants, under the run's roles. vitest runs a package's database files side by side, and grizzle
+ * runs no call again, so each file that writes takes a copy of its own, and a transient refusal is
+ * a finding of the file's own writes, never another file's. The run's migration identity copies and
+ * drops them, so it needs CREATEDB and to own the run's database. While files copy it, no session
+ * holds the run's database: a template is copied only while no session holds it, and copies of one
+ * template run side by side.
  *
  * The one implementation for pantry's suites and the QTI database's: each package names its own
- * writing files, a closed union of suffixes of at most 18 bytes, so a copy's name, the lane's (at
+ * writing files, a closed union of suffixes of at most 18 bytes, so a copy's name, the run's (at
  * most 43 bytes), `_` and the suffix, stays within PostgreSQL's 63.
  *
  * @module
@@ -50,12 +50,12 @@ export class FileDatabaseRefused extends Schema.TaggedError<FileDatabaseRefused>
   override get message(): string {
     const backends = this.connected.length === 0 ? "none" : this.connected.join("; ");
 
-    return `PostgreSQL refused ${this.statement} for the lane's migration identity, which needs CREATEDB and to own the lane's database; backends connected to the databases it names: ${backends}`;
+    return `PostgreSQL refused ${this.statement} for the run's migration identity, which needs CREATEDB and to own the run's database; backends connected to the databases it names: ${backends}`;
   }
 }
 
 /**
- * A client of a database as the lane's migration identity, which owns every schema the lane's
+ * A client of a database as the run's migration identity, which owns every schema the run's
  * installation holds: verify-full TLS to the server's host against its CA, the role and the
  * password the migration connection reads. The caller connects it and ends it.
  *
@@ -112,7 +112,7 @@ type Run = <Row extends QueryResultRow>(
 ) => Effect.Effect<QueryResult<Row>, FileDatabaseRefused>;
 
 /**
- * Statements on one session of the maintenance database, as the lane's migration identity
+ * Statements on one session of the maintenance database, as the run's migration identity
  * ({@link migrationClientOf}), each run in `use`'s order by the {@link Run} it is given.
  *
  * @param databases - The databases the statements name, whose backends a refusal reports.
@@ -158,7 +158,7 @@ const onMaintenance = <A, E, R>(
 
 /**
  * Drops `database` where it stands, with every session in it, on one session of the maintenance
- * database as the lane's migration identity: the database is closed to new sessions (`ALTER
+ * database as the run's migration identity: the database is closed to new sessions (`ALTER
  * DATABASE … WITH ALLOW_CONNECTIONS false`, where it stands), each backend standing in it as a role
  * is terminated (`pg_terminate_backend`), and the database dropped (`DROP DATABASE IF EXISTS`).
  *
@@ -207,7 +207,7 @@ export const databaseDropped = (database: string) =>
   );
 
 /**
- * A database of one test file's own, `<lane>_<file>`, which the scope drops when it closes; one a
+ * A database of one test file's own, `<run>_<file>`, which the scope drops when it closes; one a
  * killed run left is dropped first.
  *
  * The copy is `STRATEGY FILE_COPY`, the template's files copied whole, never `WAL_LOG`,
@@ -217,7 +217,7 @@ export const databaseDropped = (database: string) =>
  *
  * The drop is {@link databaseDropped}'s. The file's layers are released before this scope closes,
  * but a DbLayer's release (grizzle's pool end) returns once the client's sockets close, not once
- * the server's backends have exited, so the drop terminates each backend of the lane's roles still
+ * the server's backends have exited, so the drop terminates each backend of the run's roles still
  * in the database and the server ends any autovacuum worker there. A layer whose pool was never
  * ended has its sessions terminated with the database, and its next statement fails naming the
  * termination; grizzle gives the client no proof that a pool ended, so one never used again is not
@@ -269,12 +269,12 @@ export const fileDatabaseLayer = (file: string) =>
 
 /**
  * A test file's database ({@link fileDatabase}), and the installation's connection to it, which
- * every role and login of it signs in by (grizzle calls its password with the role), the lane's
+ * every role and login of it signs in by (grizzle calls its password with the role), the run's
  * role prefix their installation's: for a suite that builds its own layers from a connection, as
  * the QTI database's do.
  *
  * @param file - The file, which names its database.
- * @returns The database, the lane's role prefix, and the connection.
+ * @returns The database, the run's role prefix, and the connection.
  */
 export const fileConnections = (file: string) =>
   Effect.gen(function* fileConnectionsOf() {

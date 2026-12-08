@@ -38,8 +38,10 @@
     "./qti/schema.ts": "./src/qti/schema.ts",
     "./qti/templates.ts": "./src/qti/templates.ts",
     "./test/admission.ts": "./src/test/admission.ts",
+    "./test/database-setup.ts": "./src/test/database-setup.ts",
     "./test/file-database.ts": "./src/test/file-database.ts",
     "./test/fixtures.ts": "./src/test/fixtures.ts",
+    "./test/run-database.ts": "./src/test/run-database.ts",
     "./vocab/laws.ts": "./src/vocab/laws.ts"
   },
   "scripts": {

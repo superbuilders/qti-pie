@@ -3,9 +3,8 @@
  * rubric-score's grader (`#ledger/test/result-level.ts`), every answer, end and evaluation graded
  * in TypeScript in its own write (`#ledger/test/graded-calls.ts`: the clocked read, the pure grade
  * of `@qti-pie/processing`, and one graded write), each held to a decision table written apart from
- * the code. It runs wherever a lane names its lease (pantry's `QTI_PIE_PG_*`), on the lease's
- * result database, where the ledger's global setup generates and installs the composition
- * (`#ledger/test/result-install.ts`), and is skipped elsewhere, as every database suite is.
+ * the code. It runs on the run's result database, where the ledger's global setup generates and
+ * installs the composition (`#ledger/test/result-install.ts`).
  *
  * An AI-graded essay ({@link essaySpace}): its answer graded pending on its draws' evaluations
  * (`ApplicationDemand`, `PendingApplication`), each draw's reply recorded by the evaluator's write,
@@ -154,7 +153,6 @@ import {
   onOwnSession,
 } from "#ledger/test/result-clock.ts";
 import {
-  lease,
   onSuiteSession,
   publishedOf,
   SuiteLogin,
@@ -9714,1373 +9712,1356 @@ const servedPair = Effect.gen(function* served() {
   );
 });
 
-describe.skipIf(Option.isNone(lease))(
-  "an AI-graded essay's result relations, a templated item's take and an adaptive item's attempts, on the runner's database",
-  () => {
-    layer(movedSuiteLayer.pipe(Layer.provideMerge(suiteLayerOf("results"))), {
-      excludeTestServices: true,
-    })(
-      "waiting, grading in the write after which nothing waits, operands, status, values and credit under a composition with rubric-score's grader",
-      (it) => {
-        it.effect(
-          "grades an AI-graded essay pending on its draws, completes it with their replies, a declined draw pending while another is open, every draw declined unscored and final",
-          (ctx) =>
-            Effect.gen(function* holdEveryEssay() {
-              yield* Effect.scoped(published);
+describe("an AI-graded essay's result relations, a templated item's take and an adaptive item's attempts, on the runner's database", () => {
+  layer(movedSuiteLayer.pipe(Layer.provideMerge(suiteLayerOf("results"))), {
+    excludeTestServices: true,
+  })(
+    "waiting, grading in the write after which nothing waits, operands, status, values and credit under a composition with rubric-score's grader",
+    (it) => {
+      it.effect(
+        "grades an AI-graded essay pending on its draws, completes it with their replies, a declined draw pending while another is open, every draw declined unscored and final",
+        (ctx) =>
+          Effect.gen(function* holdEveryEssay() {
+            yield* Effect.scoped(published);
 
-              const runs = yield* Ref.make(0);
-              const explored = yield* searched(
+            const runs = yield* Ref.make(0);
+            const explored = yield* searched(
+              ctx,
+              explore(
+                {
+                  caseHang,
+                  coverage: required<EssaySituation>(essaySituations, {
+                    cases: mostCases,
+                    sense: notesOnly,
+                  }),
+                  draw: drawnBy(essaySpace),
+                  floor: 8,
+                  kept: [],
+                  literal: (c) => c.name,
+                  oracle: {
+                    kind: "specification",
+                    name: "essayExpectedOf, the item's rules: rubric-score's contract, the owner's credit, a decline never an input",
+                  },
+                  shrink: completeShrink,
+                  steerEvery: 8,
+                  suite: "ledger/results/essay",
+                },
+                (row, c) =>
+                  Ref.getAndUpdate(runs, (k) => k + 1).pipe(
+                    Effect.flatMap((k) =>
+                      holdEssay(row, `user_ledgeressay${String(k)}`, (situation) => {
+                        c.note(situation);
+                      }),
+                    ),
+                    Effect.orDie,
+                  ),
+              ),
+            );
+            yield* Effect.log(`the essay held over ${String(explored.cases)} cases`);
+          }).pipe(Effect.orDie),
+      );
+
+      it.effect(
+        "holds a test's responses to its candidate sessions and its time, and reads back each move's standing",
+        (ctx) =>
+          Effect.gen(function* holdEveryResponse() {
+            yield* Effect.scoped(published);
+
+            const runs = yield* Ref.make(0);
+            const explored = yield* onMovedClock(
+              searched(
                 ctx,
                 explore(
                   {
                     caseHang,
-                    coverage: required<EssaySituation>(essaySituations, {
+                    coverage: required<ResponseSituation>(responseSituations, {
                       cases: mostCases,
                       sense: notesOnly,
                     }),
-                    draw: drawnBy(essaySpace),
+                    draw: drawnBy(responseSpace),
                     floor: 8,
-                    kept: [],
-                    literal: (c) => c.name,
-                    oracle: {
-                      kind: "specification",
-                      name: "essayExpectedOf, the item's rules: rubric-score's contract, the owner's credit, a decline never an input",
-                    },
-                    shrink: completeShrink,
-                    steerEvery: 8,
-                    suite: "ledger/results/essay",
-                  },
-                  (row, c) =>
-                    Ref.getAndUpdate(runs, (k) => k + 1).pipe(
-                      Effect.flatMap((k) =>
-                        holdEssay(row, `user_ledgeressay${String(k)}`, (situation) => {
-                          c.note(situation);
-                        }),
-                      ),
-                      Effect.orDie,
-                    ),
-                ),
-              );
-              yield* Effect.log(`the essay held over ${String(explored.cases)} cases`);
-            }).pipe(Effect.orDie),
-        );
-
-        it.effect(
-          "holds a test's responses to its candidate sessions and its time, and reads back each move's standing",
-          (ctx) =>
-            Effect.gen(function* holdEveryResponse() {
-              yield* Effect.scoped(published);
-
-              const runs = yield* Ref.make(0);
-              const explored = yield* onMovedClock(
-                searched(
-                  ctx,
-                  explore(
-                    {
-                      caseHang,
-                      coverage: required<ResponseSituation>(responseSituations, {
-                        cases: mostCases,
-                        sense: notesOnly,
-                      }),
-                      draw: drawnBy(responseSpace),
-                      floor: 8,
-                      kept: [],
-                      literal: (c) => JSON.stringify(c),
-                      oracle: {
-                        kind: "specification",
-                        name: "responseExpectedOf: inside a candidate session (QTI 3.0.1 §2.2.1), of a member shown (§2.3), arriving, by the database's stamp, within its time and the in-flight grace unless the test allows late submission (Table 7.40.3), the browser's reading deciding nothing",
-                      },
-                      shrink: completeShrink,
-                      steerEvery: 8,
-                      suite: "ledger/results/responses",
-                    },
-                    (row, c) =>
-                      Ref.getAndUpdate(runs, (k) => k + 1).pipe(
-                        Effect.flatMap((k) =>
-                          holdResponse(row, `user_ledgerresp${String(k)}`, (situation) => {
-                            c.note(situation);
-                          }),
-                        ),
-                        Effect.orDie,
-                      ),
-                  ),
-                ),
-              );
-              yield* Effect.log(`the responses held over ${String(explored.cases)} cases`);
-            }).pipe(Effect.orDie),
-        );
-
-        it.effect(
-          "submits the latest save admitted by the database's clock, a later one within the in-flight grace and none past it",
-          (ctx) =>
-            Effect.gen(function* holdEverySupersedeCase() {
-              yield* Effect.scoped(published);
-
-              const runs = yield* Ref.make(0);
-              const exhausted = yield* onMovedClock(
-                searched(
-                  ctx,
-                  exhaust(
-                    {
-                      box: "an in-time save, then a later one at each microsecond of the deadline's edge and the in-flight grace's edge and every odd second from one to one short of twice the grace past the deadline, 16 cases, each on a fresh child",
-                      caseHang,
-                      coverage: requiredInSpace<SupersedeSituation>(supersedeSituations),
-                      generator: supersedeSpace,
-                      literal: (c: SupersedeCase) => c.name,
-                      oracle: {
-                        kind: "specification",
-                        name: "supersedeExpectedOf: the database is the clock; what arrives by the deadline and the in-flight grace is admitted, the latest save winning, and the end submits it (Table 7.40.3, §2.2.4)",
-                      },
-                      suite: "ledger/results/supersede",
-                    },
-                    (row, c) =>
-                      Ref.getAndUpdate(runs, (k) => k + 1).pipe(
-                        Effect.flatMap((k) =>
-                          holdSupersede(row, `user_ledgersup${String(k)}`, (situation) => {
-                            c.note(situation);
-                          }),
-                        ),
-                        Effect.orDie,
-                      ),
-                  ),
-                ),
-              );
-              yield* Effect.log(`the supersedes held over ${String(exhausted.cases)} cases`);
-            }).pipe(Effect.orDie),
-        );
-
-        it.effect(
-          "keeps each part's clock, one probe a part, equal to its time on screen up to its limit over every schedule of signs of three parts, beacons, saves, moves, pauses and out-of-order beacons, and ends a timed part by time at its run-out",
-          (ctx) =>
-            Effect.gen(function* holdEveryClockCase() {
-              yield* Effect.scoped(published);
-
-              const runs = yield* Ref.make(0);
-              const explored = yield* onMovedClock(
-                searched(
-                  ctx,
-                  explore(
-                    {
-                      caseHang,
-                      coverage: required<ClockSituation>(clockSituations, {
-                        cases: mostCases,
-                        sense: notesOnly,
-                      }),
-                      draw: drawnBy(clockSpace),
-                      floor: 12,
-                      kept: [],
-                      literal: (c) => c.name,
-                      oracle: {
-                        kind: "specification",
-                        name: "referenceClockOf: a part's time is the sitting's presence windows (windowsOfSigns: every sign of presence, a beacon's, a save's, an entry's, a move's and a resumption's alike, in commit order, a stale one adding nothing, a window never across a suspension) cut to the part's span, first sign to last (§2.8.5, spec reading part-time-on-screen), the part's start the first candidate session or the prior part's end (§5.98), its run-out the instant that time reaches its applied limit (Table 7.40.2), an end at or after it the end by time",
-                      },
-                      shrink: completeShrink,
-                      steerEvery: 8,
-                      suite: "ledger/results/clocks",
-                    },
-                    (row, c) =>
-                      Ref.getAndUpdate(runs, (k) => k + 1).pipe(
-                        Effect.flatMap((k) =>
-                          holdClock(row, `user_ledgerclock${String(k)}`, (situation) => {
-                            c.note(situation);
-                          }),
-                        ),
-                        Effect.orDie,
-                      ),
-                  ),
-                ),
-              );
-              yield* Effect.log(`the part clocks held over ${String(explored.cases)} cases`);
-            }).pipe(Effect.orDie),
-        );
-
-        it.effect(
-          "admits a timed part's responses and presentations by its run-out and the in-flight grace, refuses them past it, and starts the next part's clock at its end",
-          () =>
-            Effect.gen(function* holdEveryTimeLimit() {
-              yield* Effect.scoped(published);
-              yield* onMovedClock(
-                Effect.forEach(limitOffsets, (offset, k) =>
-                  holdTimeLimit(offset, `user_ledgerlimit${String(k)}`),
-                ),
-              );
-            }).pipe(Effect.orDie),
-        );
-
-        it.effect(
-          "keeps a part's clock at its edges: a part between two beacons, an end behind a beacon, a resumption after the run-out, each part's late submission, and saves within the grace running out at max-time",
-          () =>
-            Effect.gen(function* holdEveryClockEdge() {
-              yield* Effect.scoped(published);
-              yield* onMovedClock(holdClockEdges);
-            }).pipe(Effect.orDie),
-        );
-
-        it.effect(
-          "refuses the candidate's end of a part below its min-time, unlocks it once the clock reaches the minimum, and admits an expected event's end below it",
-          () =>
-            Effect.gen(function* holdEveryMinimum() {
-              yield* Effect.scoped(published);
-              yield* onMovedClock(holdMinimum);
-            }).pipe(Effect.orDie),
-        );
-
-        it.effect(
-          "refuses each write that breaks one law of the part clock or its limit, so no law stands unwitnessed",
-          () =>
-            Effect.gen(function* holdEveryClockLaw() {
-              yield* Effect.scoped(published);
-              yield* onMovedClock(holdClockLaws);
-            }).pipe(Effect.orDie),
-        );
-
-        it.effect(
-          "keeps one presence window a stretch of beacons, refuses an overlap, and credits each visit from the first beacon to the last",
-          (ctx) =>
-            Effect.gen(function* holdEveryWindowCase() {
-              yield* Effect.scoped(published);
-
-              const runs = yield* Ref.make(0);
-              const explored = yield* onMovedClock(
-                searched(
-                  ctx,
-                  explore(
-                    {
-                      caseHang,
-                      coverage: required<WindowSituation>(windowSituations, {
-                        cases: mostCases,
-                        sense: notesOnly,
-                      }),
-                      draw: drawnBy(windowSpace),
-                      floor: 8,
-                      kept: [],
-                      literal: (c) => JSON.stringify(c),
-                      oracle: {
-                        kind: "specification",
-                        name: "windowExpectedOf: the owner's presence design (2026-11-23), a window grown within 3 s, `[first, last + 1 µs)`, no two overlapping, only an open session's beacon putting one, each visit credited from a window's first beacon to its last within its span, cut at the sitting's next moment",
-                      },
-                      shrink: completeShrink,
-                      steerEvery: 8,
-                      suite: "ledger/results/windows",
-                    },
-                    (row, c) =>
-                      Ref.getAndUpdate(runs, (k) => k + 1).pipe(
-                        Effect.flatMap((k) =>
-                          holdWindow(row, `user_ledgerwin${String(k)}`, (situation) => {
-                            c.note(situation);
-                          }),
-                        ),
-                        Effect.orDie,
-                      ),
-                  ),
-                ),
-              );
-              yield* Effect.log(`the windows held over ${String(explored.cases)} cases`);
-            }).pipe(Effect.orDie),
-        );
-
-        it.effect(
-          "puts the windows the serial reference gives for any run of beacons in the order they commit, a stale reading adding nothing, and credits them by UTC day",
-          (ctx) =>
-            Effect.gen(function* holdEveryBeaconRun() {
-              yield* Effect.scoped(published);
-
-              const runs = yield* Ref.make(0);
-              yield* onMovedClock(
-                searched(
-                  ctx,
-                  explore(
-                    {
-                      caseHang,
-                      coverage: required<BeaconSituation>(beaconSituations, {
-                        cases: mostCases,
-                        sense: notesOnly,
-                      }),
-                      draw: drawnBy(beaconRuns),
-                      floor: 16,
-                      kept: [],
-                      literal: (run) => JSON.stringify(run),
-                      oracle: {
-                        kind: "second-implementation",
-                        name: "windowsOfSigns and creditByDayOf: the entry and the readings in the order they commit, a reading at or before the latest adding nothing, each run whose gaps are within the grace one window, credited first sign to last and split at UTC midnights",
-                      },
-                      shrink: completeShrink,
-                      steerEvery: 16,
-                      suite: "ledger/results/beacons",
-                    },
-                    (run, c) =>
-                      Ref.getAndUpdate(runs, (k) => k + 1).pipe(
-                        Effect.flatMap((k) =>
-                          holdBeacons(run, `user_ledgerrun${String(k)}`, (situation) => {
-                            c.note(situation);
-                          }),
-                        ),
-                        Effect.orDie,
-                      ),
-                  ),
-                ),
-              );
-            }).pipe(Effect.orDie),
-        );
-
-        it.effect(
-          "delivers item-session controls on an individual part's item refs alone, and holds every answer, presentation and end to them",
-          (ctx) =>
-            Effect.gen(function* holdEveryControlsCase() {
-              yield* Effect.scoped(published);
-
-              const { suite } = yield* SuiteLogin;
-              const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-              const delivered = new Set(
-                Arr.fromIterable(
-                  yield* db.workload.deliveredTestsOf.once({
-                    facts: {},
-                    params: { package: PACKAGE },
-                  }),
-                ).map((row) => row.path),
-              );
-              assert.deepStrictEqual<unknown>(
-                [
-                  CONTROLS_TEST,
-                  SIMULTANEOUS_VALIDATED_TEST,
-                  SIMULTANEOUS_UNLIMITED_TEST,
-                  PART_VALIDATED_TEST,
-                ].map((path) => [path, delivered.has(path)]),
-                [
-                  [CONTROLS_TEST, true],
-                  [SIMULTANEOUS_VALIDATED_TEST, false],
-                  [SIMULTANEOUS_UNLIMITED_TEST, false],
-                  [PART_VALIDATED_TEST, false],
-                ],
-                'validate-responses and max-attempts 0 delivered on an individual part\'s item ref alone (Table 7.19.7: "only applicable when the item is in a qti-test-part with individual submission mode")',
-              );
-
-              const runs = yield* Ref.make(0);
-              const explored = yield* searched(
-                ctx,
-                explore(
-                  {
-                    caseHang,
-                    coverage: required<ControlsSituation>(controlsSituations, {
-                      cases: controlsSteered,
-                      sense: notesOnly,
-                    }),
-                    draw: aimed(controlsSpace, controlsAims),
-                    floor: controlsFloor,
                     kept: [],
                     literal: (c) => JSON.stringify(c),
                     oracle: {
                       kind: "specification",
-                      name: "controlsExpectedOf: validate-responses holds the candidate's answer alone to the word minimum its pattern-mask states (Table 7.19.7, §2.2.4), max-attempts 0 takes an attempt after each (Table 7.19.1), the end submits every presented member in progress unvalidated and none never presented (Tables 7.19.6, 5.115)",
+                      name: "responseExpectedOf: inside a candidate session (QTI 3.0.1 §2.2.1), of a member shown (§2.3), arriving, by the database's stamp, within its time and the in-flight grace unless the test allows late submission (Table 7.40.3), the browser's reading deciding nothing",
                     },
                     shrink: completeShrink,
                     steerEvery: 8,
-                    suite: "ledger/results/controls",
+                    suite: "ledger/results/responses",
                   },
                   (row, c) =>
                     Ref.getAndUpdate(runs, (k) => k + 1).pipe(
                       Effect.flatMap((k) =>
-                        holdControls(row, `user_ledgerctl${String(k)}`, (situation) => {
+                        holdResponse(row, `user_ledgerresp${String(k)}`, (situation) => {
                           c.note(situation);
                         }),
                       ),
                       Effect.orDie,
                     ),
                 ),
-              );
-              yield* Effect.log(`the controls held over ${String(explored.cases)} cases`);
-            }).pipe(Effect.orDie),
-        );
+              ),
+            );
+            yield* Effect.log(`the responses held over ${String(explored.cases)} cases`);
+          }).pipe(Effect.orDie),
+      );
 
-        it.effect(
-          "derives each item session's control from its stage or the nearest scope of its test, and what it takes and shows from its state",
-          (ctx) =>
-            Effect.gen(function* holdEveryShowingCase() {
-              yield* Effect.scoped(published);
+      it.effect(
+        "submits the latest save admitted by the database's clock, a later one within the in-flight grace and none past it",
+        (ctx) =>
+          Effect.gen(function* holdEverySupersedeCase() {
+            yield* Effect.scoped(published);
 
-              const { suite } = yield* SuiteLogin;
-              const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-              const delivered = new Set(
-                Arr.fromIterable(
-                  yield* db.workload.deliveredTestsOf.once({
-                    facts: {},
-                    params: { package: PACKAGE },
-                  }),
-                ).map((row) => row.path),
-              );
-              assert.isTrue(
-                delivered.has(SHOWING_TEST),
-                "show-feedback and show-solution at a part, a section and an item ref delivered",
-              );
-
-              const runs = yield* Ref.make(0);
-              const exhausted = yield* searched(
+            const runs = yield* Ref.make(0);
+            const exhausted = yield* onMovedClock(
+              searched(
                 ctx,
                 exhaust(
                   {
-                    box: "every sitting of the showing and untimed tests with any of its members answered in document order, ended or not: 20 cases, each on a fresh child",
+                    box: "an in-time save, then a later one at each microsecond of the deadline's edge and the in-flight grace's edge and every odd second from one to one short of twice the grace past the deadline, 16 cases, each on a fresh child",
                     caseHang,
-                    coverage: requiredInSpace<ShowingSituation>(showingSituations),
-                    generator: showingSpace,
-                    literal: (c: ShowingCase) => c.name,
+                    coverage: requiredInSpace<SupersedeSituation>(supersedeSituations),
+                    generator: supersedeSpace,
+                    literal: (c: SupersedeCase) => c.name,
                     oracle: {
                       kind: "specification",
-                      name: "showingCheckpointsOf and showsOfWant, the showing rule: each setting the nearest scope's, else QTI's default (§7.19); open while attempts remain, closed at an item's last under max-attempts above 0, or at the end, which ends every presented member's attempt (Table 7.19.1, §2.2.4); feedback while open, else show-feedback; marks once feedback shows or closed; the solution once closed under show-solution (Tables 7.19.2, 7.19.4); an individual part's members never withheld (Table 5.159.5)",
+                      name: "supersedeExpectedOf: the database is the clock; what arrives by the deadline and the in-flight grace is admitted, the latest save winning, and the end submits it (Table 7.40.3, §2.2.4)",
                     },
-                    suite: "ledger/results/showing",
+                    suite: "ledger/results/supersede",
                   },
                   (row, c) =>
                     Ref.getAndUpdate(runs, (k) => k + 1).pipe(
                       Effect.flatMap((k) =>
-                        holdShowing(row, `user_ledgershow${String(k)}`, (situation) => {
+                        holdSupersede(row, `user_ledgersup${String(k)}`, (situation) => {
                           c.note(situation);
                         }),
                       ),
                       Effect.orDie,
                     ),
                 ),
-              );
-              yield* Effect.log(`the showings held over ${String(exhausted.cases)} cases`);
-            }).pipe(Effect.orDie),
-        );
+              ),
+            );
+            yield* Effect.log(`the supersedes held over ${String(exhausted.cases)} cases`);
+          }).pipe(Effect.orDie),
+      );
 
-        it.effect(
-          "withholds a simultaneous part's results while a later part runs, never an individual part's or another sitting's, and shows them once the sitting's last part ends",
-          () =>
-            Effect.gen(function* holdResultsAfterTheTest() {
-              yield* Effect.scoped(published);
+      it.effect(
+        "keeps each part's clock, one probe a part, equal to its time on screen up to its limit over every schedule of signs of three parts, beacons, saves, moves, pauses and out-of-order beacons, and ends a timed part by time at its run-out",
+        (ctx) =>
+          Effect.gen(function* holdEveryClockCase() {
+            yield* Effect.scoped(published);
 
-              const { suite } = yield* SuiteLogin;
-              const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-              const calls = yield* gradedCalls;
-              const child = "user_ledgerwithheld";
-              const sitting = { child, stage: toSittingKey(1n) };
-              const accepted = (outcome: { readonly _tag: string }, what: string) => {
-                assert.strictEqual(outcome._tag, "accepted", `${PARTS_FREE_TEST}: ${what}`);
-              };
-              const readStage = (stage: bigint) =>
-                Effect.gen(function* read() {
-                  const rows = Arr.fromIterable(
-                    yield* db.workload.sessionsOf.once({ facts: {}, params: { child } }),
-                  ).filter((row) => row.stage === stage);
-                  const facts = yield* Effect.all(
-                    rows.map((row) =>
-                      sessionFactsOf(row.control).pipe(Effect.map((f) => [row.path, f] as const)),
-                    ),
-                  );
-
-                  return new Map(facts);
-                });
-              const read = readStage(sitting.stage);
-              const ended = { child, stage: toSittingKey(2n) };
-
-              accepted(
-                yield* db.workload.takeSitting.once({
-                  facts: {},
-                  params: { ...ended, package: PACKAGE, path: PARTS_FREE_TEST, seed: DECISION },
-                }),
-                "an earlier sitting of the same child, taken",
-              );
-              accepted(
-                yield* db.workload.startTest.once({
-                  facts: {},
-                  params: { ...ended, item: "part-a" },
-                }),
-                "the earlier sitting, started",
-              );
-              accepted(
-                yield* calls.endPart({ ...ended, by: "candidate", part: "second" }),
-                "the earlier sitting, ended through its last part",
-              );
-              const first = partMembers.find(({ ref }) => ref === "part-a")?.path ?? "";
-
-              accepted(
-                yield* db.workload.takeSitting.once({
-                  facts: {},
-                  params: { ...sitting, package: PACKAGE, path: PARTS_FREE_TEST, seed: DECISION },
-                }),
-                "the take",
-              );
-              accepted(
-                yield* db.workload.startTest.once({
-                  facts: {},
-                  params: { ...sitting, item: "part-a" },
-                }),
-                "the start at part-a",
-              );
-              accepted(
-                yield* db.workload.saveTestItem.once({
-                  facts: {},
-                  params: {
-                    ...sitting,
-                    given: toBrowserReading(1n),
-                    item: "part-a",
-                    ...(yield* cellRowsOf(partTextOf(0, "saved"))),
-                    ...(yield* saveAnchorOf(
-                      db.workload.answerInputs.once({
-                        facts: {},
-                        params: { child, item: "part-a", stage: sitting.stage },
-                      }),
-                    )),
+            const runs = yield* Ref.make(0);
+            const explored = yield* onMovedClock(
+              searched(
+                ctx,
+                explore(
+                  {
+                    caseHang,
+                    coverage: required<ClockSituation>(clockSituations, {
+                      cases: mostCases,
+                      sense: notesOnly,
+                    }),
+                    draw: drawnBy(clockSpace),
+                    floor: 12,
+                    kept: [],
+                    literal: (c) => c.name,
+                    oracle: {
+                      kind: "specification",
+                      name: "referenceClockOf: a part's time is the sitting's presence windows (windowsOfSigns: every sign of presence, a beacon's, a save's, an entry's, a move's and a resumption's alike, in commit order, a stale one adding nothing, a window never across a suspension) cut to the part's span, first sign to last (§2.8.5, spec reading part-time-on-screen), the part's start the first candidate session or the prior part's end (§5.98), its run-out the instant that time reaches its applied limit (Table 7.40.2), an end at or after it the end by time",
+                    },
+                    shrink: completeShrink,
+                    steerEvery: 8,
+                    suite: "ledger/results/clocks",
                   },
-                }),
-                "part-a saved in the simultaneous first part",
-              );
-
-              const open = (yield* read).get(first);
-              assert.isTrue(
-                open?.session.during ?? false,
-                "part-a, open in its simultaneous part, waits for the test's end",
-              );
-              assert.deepStrictEqual(
-                open === undefined ? undefined : reviewShowsOf(open),
-                { feedback: false, marks: false, solution: false },
-                "nothing of part-a's results, not even feedback, while its part is open",
-              );
-              accepted(
-                yield* calls.endPart({ ...sitting, by: "candidate", part: "first" }),
-                "the first part's end",
-              );
-
-              const during = yield* read;
-              assertThat<Iterable<string>>(
-                [...during].filter(([, facts]) => facts.session.during).map(([path]) => path),
-                multisetOf<string>(
-                  partMembers.filter(({ part }) => part === "first").map(({ path }) => path),
+                  (row, c) =>
+                    Ref.getAndUpdate(runs, (k) => k + 1).pipe(
+                      Effect.flatMap((k) =>
+                        holdClock(row, `user_ledgerclock${String(k)}`, (situation) => {
+                          c.note(situation);
+                        }),
+                      ),
+                      Effect.orDie,
+                    ),
                 ),
-                "withheld exactly the members of the simultaneous first part",
-              );
-              for (const [path, facts] of during) {
-                if (facts.session.during) {
-                  assert.isTrue(facts.session.closed, `${path}: closed by its part's end`);
-                  assert.deepStrictEqual(
-                    reviewShowsOf(facts),
-                    { feedback: false, marks: false, solution: false },
-                    `${path}: nothing of its results while the second part is still to come`,
-                  );
-                }
-              }
-              const other = yield* readStage(ended.stage);
-              assert.strictEqual(
-                other.size,
-                partMembers.length,
-                "the other sitting's members read",
-              );
-              for (const [path, facts] of other) {
-                assert.isFalse(
-                  facts.session.during,
-                  `${path}: the child's other sitting has ended, whatever this one does`,
+              ),
+            );
+            yield* Effect.log(`the part clocks held over ${String(explored.cases)} cases`);
+          }).pipe(Effect.orDie),
+      );
+
+      it.effect(
+        "admits a timed part's responses and presentations by its run-out and the in-flight grace, refuses them past it, and starts the next part's clock at its end",
+        () =>
+          Effect.gen(function* holdEveryTimeLimit() {
+            yield* Effect.scoped(published);
+            yield* onMovedClock(
+              Effect.forEach(limitOffsets, (offset, k) =>
+                holdTimeLimit(offset, `user_ledgerlimit${String(k)}`),
+              ),
+            );
+          }).pipe(Effect.orDie),
+      );
+
+      it.effect(
+        "keeps a part's clock at its edges: a part between two beacons, an end behind a beacon, a resumption after the run-out, each part's late submission, and saves within the grace running out at max-time",
+        () =>
+          Effect.gen(function* holdEveryClockEdge() {
+            yield* Effect.scoped(published);
+            yield* onMovedClock(holdClockEdges);
+          }).pipe(Effect.orDie),
+      );
+
+      it.effect(
+        "refuses the candidate's end of a part below its min-time, unlocks it once the clock reaches the minimum, and admits an expected event's end below it",
+        () =>
+          Effect.gen(function* holdEveryMinimum() {
+            yield* Effect.scoped(published);
+            yield* onMovedClock(holdMinimum);
+          }).pipe(Effect.orDie),
+      );
+
+      it.effect(
+        "refuses each write that breaks one law of the part clock or its limit, so no law stands unwitnessed",
+        () =>
+          Effect.gen(function* holdEveryClockLaw() {
+            yield* Effect.scoped(published);
+            yield* onMovedClock(holdClockLaws);
+          }).pipe(Effect.orDie),
+      );
+
+      it.effect(
+        "keeps one presence window a stretch of beacons, refuses an overlap, and credits each visit from the first beacon to the last",
+        (ctx) =>
+          Effect.gen(function* holdEveryWindowCase() {
+            yield* Effect.scoped(published);
+
+            const runs = yield* Ref.make(0);
+            const explored = yield* onMovedClock(
+              searched(
+                ctx,
+                explore(
+                  {
+                    caseHang,
+                    coverage: required<WindowSituation>(windowSituations, {
+                      cases: mostCases,
+                      sense: notesOnly,
+                    }),
+                    draw: drawnBy(windowSpace),
+                    floor: 8,
+                    kept: [],
+                    literal: (c) => JSON.stringify(c),
+                    oracle: {
+                      kind: "specification",
+                      name: "windowExpectedOf: the owner's presence design (2026-11-23), a window grown within 3 s, `[first, last + 1 µs)`, no two overlapping, only an open session's beacon putting one, each visit credited from a window's first beacon to its last within its span, cut at the sitting's next moment",
+                    },
+                    shrink: completeShrink,
+                    steerEvery: 8,
+                    suite: "ledger/results/windows",
+                  },
+                  (row, c) =>
+                    Ref.getAndUpdate(runs, (k) => k + 1).pipe(
+                      Effect.flatMap((k) =>
+                        holdWindow(row, `user_ledgerwin${String(k)}`, (situation) => {
+                          c.note(situation);
+                        }),
+                      ),
+                      Effect.orDie,
+                    ),
+                ),
+              ),
+            );
+            yield* Effect.log(`the windows held over ${String(explored.cases)} cases`);
+          }).pipe(Effect.orDie),
+      );
+
+      it.effect(
+        "puts the windows the serial reference gives for any run of beacons in the order they commit, a stale reading adding nothing, and credits them by UTC day",
+        (ctx) =>
+          Effect.gen(function* holdEveryBeaconRun() {
+            yield* Effect.scoped(published);
+
+            const runs = yield* Ref.make(0);
+            yield* onMovedClock(
+              searched(
+                ctx,
+                explore(
+                  {
+                    caseHang,
+                    coverage: required<BeaconSituation>(beaconSituations, {
+                      cases: mostCases,
+                      sense: notesOnly,
+                    }),
+                    draw: drawnBy(beaconRuns),
+                    floor: 16,
+                    kept: [],
+                    literal: (run) => JSON.stringify(run),
+                    oracle: {
+                      kind: "second-implementation",
+                      name: "windowsOfSigns and creditByDayOf: the entry and the readings in the order they commit, a reading at or before the latest adding nothing, each run whose gaps are within the grace one window, credited first sign to last and split at UTC midnights",
+                    },
+                    shrink: completeShrink,
+                    steerEvery: 16,
+                    suite: "ledger/results/beacons",
+                  },
+                  (run, c) =>
+                    Ref.getAndUpdate(runs, (k) => k + 1).pipe(
+                      Effect.flatMap((k) =>
+                        holdBeacons(run, `user_ledgerrun${String(k)}`, (situation) => {
+                          c.note(situation);
+                        }),
+                      ),
+                      Effect.orDie,
+                    ),
+                ),
+              ),
+            );
+          }).pipe(Effect.orDie),
+      );
+
+      it.effect(
+        "delivers item-session controls on an individual part's item refs alone, and holds every answer, presentation and end to them",
+        (ctx) =>
+          Effect.gen(function* holdEveryControlsCase() {
+            yield* Effect.scoped(published);
+
+            const { suite } = yield* SuiteLogin;
+            const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
+            const delivered = new Set(
+              Arr.fromIterable(
+                yield* db.workload.deliveredTestsOf.once({
+                  facts: {},
+                  params: { package: PACKAGE },
+                }),
+              ).map((row) => row.path),
+            );
+            assert.deepStrictEqual<unknown>(
+              [
+                CONTROLS_TEST,
+                SIMULTANEOUS_VALIDATED_TEST,
+                SIMULTANEOUS_UNLIMITED_TEST,
+                PART_VALIDATED_TEST,
+              ].map((path) => [path, delivered.has(path)]),
+              [
+                [CONTROLS_TEST, true],
+                [SIMULTANEOUS_VALIDATED_TEST, false],
+                [SIMULTANEOUS_UNLIMITED_TEST, false],
+                [PART_VALIDATED_TEST, false],
+              ],
+              'validate-responses and max-attempts 0 delivered on an individual part\'s item ref alone (Table 7.19.7: "only applicable when the item is in a qti-test-part with individual submission mode")',
+            );
+
+            const runs = yield* Ref.make(0);
+            const explored = yield* searched(
+              ctx,
+              explore(
+                {
+                  caseHang,
+                  coverage: required<ControlsSituation>(controlsSituations, {
+                    cases: controlsSteered,
+                    sense: notesOnly,
+                  }),
+                  draw: aimed(controlsSpace, controlsAims),
+                  floor: controlsFloor,
+                  kept: [],
+                  literal: (c) => JSON.stringify(c),
+                  oracle: {
+                    kind: "specification",
+                    name: "controlsExpectedOf: validate-responses holds the candidate's answer alone to the word minimum its pattern-mask states (Table 7.19.7, §2.2.4), max-attempts 0 takes an attempt after each (Table 7.19.1), the end submits every presented member in progress unvalidated and none never presented (Tables 7.19.6, 5.115)",
+                  },
+                  shrink: completeShrink,
+                  steerEvery: 8,
+                  suite: "ledger/results/controls",
+                },
+                (row, c) =>
+                  Ref.getAndUpdate(runs, (k) => k + 1).pipe(
+                    Effect.flatMap((k) =>
+                      holdControls(row, `user_ledgerctl${String(k)}`, (situation) => {
+                        c.note(situation);
+                      }),
+                    ),
+                    Effect.orDie,
+                  ),
+              ),
+            );
+            yield* Effect.log(`the controls held over ${String(explored.cases)} cases`);
+          }).pipe(Effect.orDie),
+      );
+
+      it.effect(
+        "derives each item session's control from its stage or the nearest scope of its test, and what it takes and shows from its state",
+        (ctx) =>
+          Effect.gen(function* holdEveryShowingCase() {
+            yield* Effect.scoped(published);
+
+            const { suite } = yield* SuiteLogin;
+            const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
+            const delivered = new Set(
+              Arr.fromIterable(
+                yield* db.workload.deliveredTestsOf.once({
+                  facts: {},
+                  params: { package: PACKAGE },
+                }),
+              ).map((row) => row.path),
+            );
+            assert.isTrue(
+              delivered.has(SHOWING_TEST),
+              "show-feedback and show-solution at a part, a section and an item ref delivered",
+            );
+
+            const runs = yield* Ref.make(0);
+            const exhausted = yield* searched(
+              ctx,
+              exhaust(
+                {
+                  box: "every sitting of the showing and untimed tests with any of its members answered in document order, ended or not: 20 cases, each on a fresh child",
+                  caseHang,
+                  coverage: requiredInSpace<ShowingSituation>(showingSituations),
+                  generator: showingSpace,
+                  literal: (c: ShowingCase) => c.name,
+                  oracle: {
+                    kind: "specification",
+                    name: "showingCheckpointsOf and showsOfWant, the showing rule: each setting the nearest scope's, else QTI's default (§7.19); open while attempts remain, closed at an item's last under max-attempts above 0, or at the end, which ends every presented member's attempt (Table 7.19.1, §2.2.4); feedback while open, else show-feedback; marks once feedback shows or closed; the solution once closed under show-solution (Tables 7.19.2, 7.19.4); an individual part's members never withheld (Table 5.159.5)",
+                  },
+                  suite: "ledger/results/showing",
+                },
+                (row, c) =>
+                  Ref.getAndUpdate(runs, (k) => k + 1).pipe(
+                    Effect.flatMap((k) =>
+                      holdShowing(row, `user_ledgershow${String(k)}`, (situation) => {
+                        c.note(situation);
+                      }),
+                    ),
+                    Effect.orDie,
+                  ),
+              ),
+            );
+            yield* Effect.log(`the showings held over ${String(exhausted.cases)} cases`);
+          }).pipe(Effect.orDie),
+      );
+
+      it.effect(
+        "withholds a simultaneous part's results while a later part runs, never an individual part's or another sitting's, and shows them once the sitting's last part ends",
+        () =>
+          Effect.gen(function* holdResultsAfterTheTest() {
+            yield* Effect.scoped(published);
+
+            const { suite } = yield* SuiteLogin;
+            const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
+            const calls = yield* gradedCalls;
+            const child = "user_ledgerwithheld";
+            const sitting = { child, stage: toSittingKey(1n) };
+            const accepted = (outcome: { readonly _tag: string }, what: string) => {
+              assert.strictEqual(outcome._tag, "accepted", `${PARTS_FREE_TEST}: ${what}`);
+            };
+            const readStage = (stage: bigint) =>
+              Effect.gen(function* read() {
+                const rows = Arr.fromIterable(
+                  yield* db.workload.sessionsOf.once({ facts: {}, params: { child } }),
+                ).filter((row) => row.stage === stage);
+                const facts = yield* Effect.all(
+                  rows.map((row) =>
+                    sessionFactsOf(row.control).pipe(Effect.map((f) => [row.path, f] as const)),
+                  ),
+                );
+
+                return new Map(facts);
+              });
+            const read = readStage(sitting.stage);
+            const ended = { child, stage: toSittingKey(2n) };
+
+            accepted(
+              yield* db.workload.takeSitting.once({
+                facts: {},
+                params: { ...ended, package: PACKAGE, path: PARTS_FREE_TEST, seed: DECISION },
+              }),
+              "an earlier sitting of the same child, taken",
+            );
+            accepted(
+              yield* db.workload.startTest.once({
+                facts: {},
+                params: { ...ended, item: "part-a" },
+              }),
+              "the earlier sitting, started",
+            );
+            accepted(
+              yield* calls.endPart({ ...ended, by: "candidate", part: "second" }),
+              "the earlier sitting, ended through its last part",
+            );
+            const first = partMembers.find(({ ref }) => ref === "part-a")?.path ?? "";
+
+            accepted(
+              yield* db.workload.takeSitting.once({
+                facts: {},
+                params: { ...sitting, package: PACKAGE, path: PARTS_FREE_TEST, seed: DECISION },
+              }),
+              "the take",
+            );
+            accepted(
+              yield* db.workload.startTest.once({
+                facts: {},
+                params: { ...sitting, item: "part-a" },
+              }),
+              "the start at part-a",
+            );
+            accepted(
+              yield* db.workload.saveTestItem.once({
+                facts: {},
+                params: {
+                  ...sitting,
+                  given: toBrowserReading(1n),
+                  item: "part-a",
+                  ...(yield* cellRowsOf(partTextOf(0, "saved"))),
+                  ...(yield* saveAnchorOf(
+                    db.workload.answerInputs.once({
+                      facts: {},
+                      params: { child, item: "part-a", stage: sitting.stage },
+                    }),
+                  )),
+                },
+              }),
+              "part-a saved in the simultaneous first part",
+            );
+
+            const open = (yield* read).get(first);
+            assert.isTrue(
+              open?.session.during ?? false,
+              "part-a, open in its simultaneous part, waits for the test's end",
+            );
+            assert.deepStrictEqual(
+              open === undefined ? undefined : reviewShowsOf(open),
+              { feedback: false, marks: false, solution: false },
+              "nothing of part-a's results, not even feedback, while its part is open",
+            );
+            accepted(
+              yield* calls.endPart({ ...sitting, by: "candidate", part: "first" }),
+              "the first part's end",
+            );
+
+            const during = yield* read;
+            assertThat<Iterable<string>>(
+              [...during].filter(([, facts]) => facts.session.during).map(([path]) => path),
+              multisetOf<string>(
+                partMembers.filter(({ part }) => part === "first").map(({ path }) => path),
+              ),
+              "withheld exactly the members of the simultaneous first part",
+            );
+            for (const [path, facts] of during) {
+              if (facts.session.during) {
+                assert.isTrue(facts.session.closed, `${path}: closed by its part's end`);
+                assert.deepStrictEqual(
+                  reviewShowsOf(facts),
+                  { feedback: false, marks: false, solution: false },
+                  `${path}: nothing of its results while the second part is still to come`,
                 );
               }
-
-              const item = { child, stage: toSittingKey(3n) };
-              accepted(
-                yield* db.workload.stageFacts.once({
-                  facts: {
-                    insert: {
-                      ItemStage: rowsOf("ItemStage", [
-                        { ...item, package: PACKAGE, path: first, seed: DECISION },
-                      ]),
-                      StageControl: rowsOf("StageControl", [
-                        {
-                          ...item,
-                          maxAttempts: 1n,
-                          showFeedback: false,
-                          showSolution: false,
-                          validateResponses: false,
-                        },
-                      ]),
-                    },
-                  },
-                  params: {},
-                }),
-                "an item stage of part-a's document, begun while the sitting is taken",
-              );
-              const staged = yield* readStage(item.stage);
-              assert.strictEqual(staged.size, 1, "the item stage's one session");
-              assert.isTrue(staged.has(first), "the item stage's session, of part-a's document");
-              const stagedFacts = staged.get(first);
+            }
+            const other = yield* readStage(ended.stage);
+            assert.strictEqual(other.size, partMembers.length, "the other sitting's members read");
+            for (const [path, facts] of other) {
               assert.isFalse(
-                stagedFacts?.session.during ?? true,
-                "an item stage is no test's member, whatever sitting of the same document runs",
+                facts.session.during,
+                `${path}: the child's other sitting has ended, whatever this one does`,
               );
-              assert.deepStrictEqual(
-                stagedFacts === undefined ? undefined : reviewShowsOf(stagedFacts),
-                { feedback: true, marks: true, solution: false },
-                "the item stage, open before its first attempt, shows its feedback and marks as its control says (Table 7.19.1), none withheld",
-              );
+            }
 
-              accepted(
-                yield* calls.endPart({ ...sitting, by: "candidate", part: "second" }),
-                "the last part's end, the sitting's",
-              );
-
-              const after = yield* read;
-              assert.strictEqual(after.size, partMembers.length, "every member read after the end");
-              for (const [path, facts] of after) {
-                assert.isFalse(facts.session.during, `${path}: the sitting has ended`);
-                assert.isTrue(facts.session.closed, `${path}: closed by the end`);
-                assert.isTrue(
-                  reviewShowsOf(facts).marks,
-                  `${path}: its marks show once the sitting's last part has ended`,
-                );
-              }
-              assert.isTrue(
-                after.get(first)?.session.attempts === 1n,
-                "part-a's save submitted at its part's end, its one attempt",
-              );
-            }).pipe(Effect.orDie),
-        );
-
-        it.effect(
-          "refuses a save of a member never shown, and submits and grades every shown member at a simultaneous part's end",
-          (ctx) =>
-            Effect.gen(function* holdEveryShownCase() {
-              yield* Effect.scoped(published);
-
-              const runs = yield* Ref.make(0);
-              const exhausted = yield* searched(
-                ctx,
-                exhaust(
-                  {
-                    box: "every run of none to three presentations and saves of the shown test's open essay, then its end, 15 cases, each on a fresh child",
-                    caseHang,
-                    coverage: requiredInSpace<ShownSituation>(shownSituations),
-                    generator: shownSpace,
-                    literal: (c: ShownCase) => c.name,
-                    oracle: {
-                      kind: "specification",
-                      name: "shownExpectedOf: a save is of a member shown (§2.2.1, §2.3), the end of a simultaneous part submits every shown member and none never shown (Tables 5.159.5, 7.19.6, 5.115), and every attempt the end writes is graded in its write and final (Results Reporting Table 2.7.7), its sitting final and awaiting no evaluation (ended and not final)",
-                    },
-                    suite: "ledger/results/shown",
+            const item = { child, stage: toSittingKey(3n) };
+            accepted(
+              yield* db.workload.stageFacts.once({
+                facts: {
+                  insert: {
+                    ItemStage: rowsOf("ItemStage", [
+                      { ...item, package: PACKAGE, path: first, seed: DECISION },
+                    ]),
+                    StageControl: rowsOf("StageControl", [
+                      {
+                        ...item,
+                        maxAttempts: 1n,
+                        showFeedback: false,
+                        showSolution: false,
+                        validateResponses: false,
+                      },
+                    ]),
                   },
-                  (row, c) =>
-                    Ref.getAndUpdate(runs, (k) => k + 1).pipe(
-                      Effect.flatMap((k) =>
-                        holdShown(row, `user_ledgershown${String(k)}`, (situation) => {
-                          c.note(situation);
-                        }),
-                      ),
-                      Effect.orDie,
-                    ),
-                ),
+                },
+                params: {},
+              }),
+              "an item stage of part-a's document, begun while the sitting is taken",
+            );
+            const staged = yield* readStage(item.stage);
+            assert.strictEqual(staged.size, 1, "the item stage's one session");
+            assert.isTrue(staged.has(first), "the item stage's session, of part-a's document");
+            const stagedFacts = staged.get(first);
+            assert.isFalse(
+              stagedFacts?.session.during ?? true,
+              "an item stage is no test's member, whatever sitting of the same document runs",
+            );
+            assert.deepStrictEqual(
+              stagedFacts === undefined ? undefined : reviewShowsOf(stagedFacts),
+              { feedback: true, marks: true, solution: false },
+              "the item stage, open before its first attempt, shows its feedback and marks as its control says (Table 7.19.1), none withheld",
+            );
+
+            accepted(
+              yield* calls.endPart({ ...sitting, by: "candidate", part: "second" }),
+              "the last part's end, the sitting's",
+            );
+
+            const after = yield* read;
+            assert.strictEqual(after.size, partMembers.length, "every member read after the end");
+            for (const [path, facts] of after) {
+              assert.isFalse(facts.session.during, `${path}: the sitting has ended`);
+              assert.isTrue(facts.session.closed, `${path}: closed by the end`);
+              assert.isTrue(
+                reviewShowsOf(facts).marks,
+                `${path}: its marks show once the sitting's last part has ended`,
               );
-              yield* Effect.log(`the shown members held over ${String(exhausted.cases)} cases`);
-            }).pipe(Effect.orDie),
-        );
+            }
+            assert.isTrue(
+              after.get(first)?.session.attempts === 1n,
+              "part-a's save submitted at its part's end, its one attempt",
+            );
+          }).pipe(Effect.orDie),
+      );
 
-        it.effect(
-          'refuses an end that leaves its sitting settled with no SittingFinal row, naming "Unfinal ended" alone, and stores the graded end\'s',
-          () =>
-            Effect.gen(function* holdUnfinalEnd() {
-              yield* Effect.scoped(published);
+      it.effect(
+        "refuses a save of a member never shown, and submits and grades every shown member at a simultaneous part's end",
+        (ctx) =>
+          Effect.gen(function* holdEveryShownCase() {
+            yield* Effect.scoped(published);
 
-              const { suite } = yield* SuiteLogin;
-              const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-              const programs = storedProgramsOf(db);
-              const sitting = { child: "user_ledgerunfinal", stage: toSittingKey(1n) };
-              const taken = yield* db.workload.takeSitting.once({
-                facts: {},
-                params: { ...sitting, package: PACKAGE, path: SHOWN_TEST, seed: DECISION },
-              });
-              assert.strictEqual(taken._tag, "accepted", "the sitting, as the take writes it");
-              const entered = yield* db.workload.startTest.once({
-                facts: {},
-                params: { ...sitting, item: MEMBER },
-              });
-              assert.strictEqual(entered._tag, "accepted", "the entry");
-
-              const call = { ...sitting, part: "part" };
-              const read = Effect.flatMap(
-                db.workload.endInputs.once({ facts: {}, params: call }),
-                (rows) =>
-                  Option.match(Arr.head(Arr.fromIterable(rows)), {
-                    onNone: () => Effect.die("no sitting of user_ledgerunfinal"),
-                    onSome: (row) => Effect.succeed(Option.some(row)),
-                  }),
-              );
-              const unfinal = yield* Effect.flip(
-                endPartGraded(
-                  {
-                    read,
-                    write: (params) =>
-                      db.workload.endPartUnfinal.once({
-                        facts: {},
-                        params: { ...call, ...params, by: "candidate", next: [] },
+            const runs = yield* Ref.make(0);
+            const exhausted = yield* searched(
+              ctx,
+              exhaust(
+                {
+                  box: "every run of none to three presentations and saves of the shown test's open essay, then its end, 15 cases, each on a fresh child",
+                  caseHang,
+                  coverage: requiredInSpace<ShownSituation>(shownSituations),
+                  generator: shownSpace,
+                  literal: (c: ShownCase) => c.name,
+                  oracle: {
+                    kind: "specification",
+                    name: "shownExpectedOf: a save is of a member shown (§2.2.1, §2.3), the end of a simultaneous part submits every shown member and none never shown (Tables 5.159.5, 7.19.6, 5.115), and every attempt the end writes is graded in its write and final (Results Reporting Table 2.7.7), its sitting final and awaiting no evaluation (ended and not final)",
+                  },
+                  suite: "ledger/results/shown",
+                },
+                (row, c) =>
+                  Ref.getAndUpdate(runs, (k) => k + 1).pipe(
+                    Effect.flatMap((k) =>
+                      holdShown(row, `user_ledgershown${String(k)}`, (situation) => {
+                        c.note(situation);
                       }),
-                  },
-                  programs,
-                ),
-              );
-              assert.isTrue(
-                unfinal._tag === "refused" && refusedAlone(unfinal.refused, "Unfinal ended"),
-                `the end with no final stratum: ${Formatter.format(unfinal)}`,
-              );
+                    ),
+                    Effect.orDie,
+                  ),
+              ),
+            );
+            yield* Effect.log(`the shown members held over ${String(exhausted.cases)} cases`);
+          }).pipe(Effect.orDie),
+      );
 
-              const ended = yield* endPartGraded(
+      it.effect(
+        'refuses an end that leaves its sitting settled with no SittingFinal row, naming "Unfinal ended" alone, and stores the graded end\'s',
+        () =>
+          Effect.gen(function* holdUnfinalEnd() {
+            yield* Effect.scoped(published);
+
+            const { suite } = yield* SuiteLogin;
+            const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
+            const programs = storedProgramsOf(db);
+            const sitting = { child: "user_ledgerunfinal", stage: toSittingKey(1n) };
+            const taken = yield* db.workload.takeSitting.once({
+              facts: {},
+              params: { ...sitting, package: PACKAGE, path: SHOWN_TEST, seed: DECISION },
+            });
+            assert.strictEqual(taken._tag, "accepted", "the sitting, as the take writes it");
+            const entered = yield* db.workload.startTest.once({
+              facts: {},
+              params: { ...sitting, item: MEMBER },
+            });
+            assert.strictEqual(entered._tag, "accepted", "the entry");
+
+            const call = { ...sitting, part: "part" };
+            const read = Effect.flatMap(
+              db.workload.endInputs.once({ facts: {}, params: call }),
+              (rows) =>
+                Option.match(Arr.head(Arr.fromIterable(rows)), {
+                  onNone: () => Effect.die("no sitting of user_ledgerunfinal"),
+                  onSome: (row) => Effect.succeed(Option.some(row)),
+                }),
+            );
+            const unfinal = yield* Effect.flip(
+              endPartGraded(
                 {
                   read,
                   write: (params) =>
-                    db.workload.endPartGraded.once({
+                    db.workload.endPartUnfinal.once({
                       facts: {},
                       params: { ...call, ...params, by: "candidate", next: [] },
                     }),
                 },
                 programs,
-              );
-              assert.strictEqual(
-                ended._tag,
-                "accepted",
-                "the graded end, its final stratum with it",
-              );
-            }).pipe(Effect.orDie),
-        );
+              ),
+            );
+            assert.isTrue(
+              unfinal._tag === "refused" && refusedAlone(unfinal.refused, "Unfinal ended"),
+              `the end with no final stratum: ${Formatter.format(unfinal)}`,
+            );
 
-        it.effect(
-          "presents the member an entry names, any in a nonlinear part and the one the candidate is on in a linear part",
-          (ctx) =>
-            Effect.gen(function* holdEveryEntryCase() {
-              yield* Effect.scoped(published);
-
-              const runs = yield* Ref.make(0);
-              const exhausted = yield* searched(
-                ctx,
-                exhaust(
-                  {
-                    box: "every walk of up to three entries of the shown test and the linear tests, each at one of its members, at no member or where its candidate left it, ending at the first the rule does not accept, a suspension between each two, then a save of the member entered at: 116 cases, each on a fresh child",
-                    caseHang,
-                    coverage: requiredInSpace<EntrySituation>(entrySituations),
-                    generator: entrySpace,
-                    literal: (c: EntryCase) => c.name,
-                    oracle: {
-                      kind: "specification",
-                      name: "entryExpectedOf: an entry presents the member it names, any in a nonlinear part (Table 5.159.4: free to navigate to any item), in a linear part only in member order (Table 5.159.4: each item in turn), moving on submitting in an individual part alone (Table 5.159.5), and a save of it is accepted (§2.2.1, §2.3)",
-                    },
-                    suite: "ledger/results/entries",
-                  },
-                  (row, c) =>
-                    Ref.getAndUpdate(runs, (k) => k + 1).pipe(
-                      Effect.flatMap((k) =>
-                        holdEntry(row, `user_ledgerentry${String(k)}`, (situation) => {
-                          c.note(situation);
-                        }),
-                      ),
-                      Effect.orDie,
-                    ),
-                ),
-              );
-              yield* Effect.log(`the entries held over ${String(exhausted.cases)} cases`);
-            }).pipe(Effect.orDie),
-        );
-
-        it.effect(
-          "delivers a test's and its parts' rubric blocks, refusing a section's and a printed variable, and serves each structure's candidate blocks in document order",
-          () =>
-            Effect.gen(function* holdTestRubrics() {
-              yield* Effect.scoped(published);
-
-              const host = yield* servedHost;
-              const { suite } = yield* SuiteLogin;
-              const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-              const delivered = new Set(
-                Arr.fromIterable(
-                  yield* db.workload.deliveredTestsOf.once({
+            const ended = yield* endPartGraded(
+              {
+                read,
+                write: (params) =>
+                  db.workload.endPartGraded.once({
                     facts: {},
-                    params: { package: PACKAGE },
+                    params: { ...call, ...params, by: "candidate", next: [] },
                   }),
-                ).map((row) => row.path),
-              );
-              assert.deepStrictEqual<unknown>(
-                [
-                  RUBRIC_TEST,
-                  RUBRIC_SCORER_ROOT_TEST,
-                  RUBRIC_ROOT_ONLY_TEST,
-                  RUBRIC_OTHER_VIEWS_TEST,
-                  RUBRIC_SECTION_TEST,
-                  RUBRIC_SECTION_TWIN,
-                  RUBRIC_PRINTED_TEST,
-                  RUBRIC_PRINTED_TWIN,
-                ].map((path) => [path, delivered.has(path)]),
-                [
-                  [RUBRIC_TEST, true],
-                  [RUBRIC_SCORER_ROOT_TEST, true],
-                  [RUBRIC_ROOT_ONLY_TEST, true],
-                  [RUBRIC_OTHER_VIEWS_TEST, true],
-                  [RUBRIC_SECTION_TEST, false],
-                  [RUBRIC_SECTION_TWIN, true],
-                  [RUBRIC_PRINTED_TEST, false],
-                  [RUBRIC_PRINTED_TWIN, true],
-                ],
-                "a test's and a part's rubric delivered; a section's, and a printed test outcome, refused, each twin without it delivered (reading test-rubric-on-entry)",
-              );
+              },
+              programs,
+            );
+            assert.strictEqual(ended._tag, "accepted", "the graded end, its final stratum with it");
+          }).pipe(Effect.orDie),
+      );
 
-              /**
-               * The test the call names as opening its rubric reads it, none where it shows the
-               * candidate no rubric block, and each structure's rubric opened from it.
-               *
-               * @param path - The test's document.
-               * @param readAloud - Whether the candidate reads aloud.
-               */
-              const servedOf = (path: string, readAloud: boolean) =>
-                Effect.gen(function* served() {
-                  const found = yield* db.workload.servedTestOf.once({
-                    facts: {},
-                    params: { package: PACKAGE, path },
-                  });
-                  const rows = Arr.fromIterable(found).flatMap((row) => row.test);
+      it.effect(
+        "presents the member an entry names, any in a nonlinear part and the one the candidate is on in a linear part",
+        (ctx) =>
+          Effect.gen(function* holdEveryEntryCase() {
+            yield* Effect.scoped(published);
 
-                  return {
-                    rows,
-                    rubrics: (yield* Effect.forEach(rows, (row) =>
-                      openTestRubrics(row, { readAloud }, host),
-                    )).flat(),
-                  };
+            const runs = yield* Ref.make(0);
+            const exhausted = yield* searched(
+              ctx,
+              exhaust(
+                {
+                  box: "every walk of up to three entries of the shown test and the linear tests, each at one of its members, at no member or where its candidate left it, ending at the first the rule does not accept, a suspension between each two, then a save of the member entered at: 116 cases, each on a fresh child",
+                  caseHang,
+                  coverage: requiredInSpace<EntrySituation>(entrySituations),
+                  generator: entrySpace,
+                  literal: (c: EntryCase) => c.name,
+                  oracle: {
+                    kind: "specification",
+                    name: "entryExpectedOf: an entry presents the member it names, any in a nonlinear part (Table 5.159.4: free to navigate to any item), in a linear part only in member order (Table 5.159.4: each item in turn), moving on submitting in an individual part alone (Table 5.159.5), and a save of it is accepted (§2.2.1, §2.3)",
+                  },
+                  suite: "ledger/results/entries",
+                },
+                (row, c) =>
+                  Ref.getAndUpdate(runs, (k) => k + 1).pipe(
+                    Effect.flatMap((k) =>
+                      holdEntry(row, `user_ledgerentry${String(k)}`, (situation) => {
+                        c.note(situation);
+                      }),
+                    ),
+                    Effect.orDie,
+                  ),
+              ),
+            );
+            yield* Effect.log(`the entries held over ${String(exhausted.cases)} cases`);
+          }).pipe(Effect.orDie),
+      );
+
+      it.effect(
+        "delivers a test's and its parts' rubric blocks, refusing a section's and a printed variable, and serves each structure's candidate blocks in document order",
+        () =>
+          Effect.gen(function* holdTestRubrics() {
+            yield* Effect.scoped(published);
+
+            const host = yield* servedHost;
+            const { suite } = yield* SuiteLogin;
+            const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
+            const delivered = new Set(
+              Arr.fromIterable(
+                yield* db.workload.deliveredTestsOf.once({
+                  facts: {},
+                  params: { package: PACKAGE },
+                }),
+              ).map((row) => row.path),
+            );
+            assert.deepStrictEqual<unknown>(
+              [
+                RUBRIC_TEST,
+                RUBRIC_SCORER_ROOT_TEST,
+                RUBRIC_ROOT_ONLY_TEST,
+                RUBRIC_OTHER_VIEWS_TEST,
+                RUBRIC_SECTION_TEST,
+                RUBRIC_SECTION_TWIN,
+                RUBRIC_PRINTED_TEST,
+                RUBRIC_PRINTED_TWIN,
+              ].map((path) => [path, delivered.has(path)]),
+              [
+                [RUBRIC_TEST, true],
+                [RUBRIC_SCORER_ROOT_TEST, true],
+                [RUBRIC_ROOT_ONLY_TEST, true],
+                [RUBRIC_OTHER_VIEWS_TEST, true],
+                [RUBRIC_SECTION_TEST, false],
+                [RUBRIC_SECTION_TWIN, true],
+                [RUBRIC_PRINTED_TEST, false],
+                [RUBRIC_PRINTED_TWIN, true],
+              ],
+              "a test's and a part's rubric delivered; a section's, and a printed test outcome, refused, each twin without it delivered (reading test-rubric-on-entry)",
+            );
+
+            /**
+             * The test the call names as opening its rubric reads it, none where it shows the
+             * candidate no rubric block, and each structure's rubric opened from it.
+             *
+             * @param path - The test's document.
+             * @param readAloud - Whether the candidate reads aloud.
+             */
+            const servedOf = (path: string, readAloud: boolean) =>
+              Effect.gen(function* served() {
+                const found = yield* db.workload.servedTestOf.once({
+                  facts: {},
+                  params: { package: PACKAGE, path },
                 });
-              /**
-               * What each served structure is: its instance, its structure, its outcomes and its
-               * document's path.
-               *
-               * @param rubrics - The served rubrics.
-               */
-              const shapeOf = (rubrics: readonly ServedRubric[]) =>
-                rubrics.map(({ instance, outcomes, structure, test }) => ({
-                  instance,
-                  outcomes,
-                  path: test.document,
-                  structure,
-                }));
+                const rows = Arr.fromIterable(found).flatMap((row) => row.test);
 
-              const rubric = yield* servedOf(RUBRIC_TEST, true);
-              assert.deepStrictEqual<unknown>(
-                shapeOf(rubric.rubrics),
-                [
-                  {
-                    instance: "rubric.0",
-                    outcomes: {},
-                    path: RUBRIC_TEST,
-                    structure: { kind: "test" },
-                  },
-                  {
-                    instance: "rubric.1",
-                    outcomes: {},
-                    path: RUBRIC_TEST,
-                    structure: { identifier: "Z", kind: "test-part" },
-                  },
-                  {
-                    instance: "rubric.2",
-                    outcomes: {},
-                    path: RUBRIC_TEST,
-                    structure: { identifier: "A", kind: "test-part" },
-                  },
-                ],
-                "the test, then each part that shows the candidate a block, in document order, Z before A, Z once for its two blocks; M, whose one block is the proctor's, shows the candidate none (implementation guide §4.6.1, information model §5.160.1)",
-              );
-              const pictureAddress = `media/${createHash("sha256").update("the rule's picture").digest("hex")}`;
-              assert.deepStrictEqual<unknown>(
-                rubric.rubrics.map(({ configuration, supports }) => ({
-                  assets: Object.fromEntries(configuration.assets),
-                  catalog: [...supports.catalog],
-                  readAloud: supports.readAloud,
-                })),
-                Array.from({ length: 3 }, () => ({
-                  assets: {
-                    [RUBRIC_PICTURE]: { address: pictureAddress, kind: "served" },
-                    [RUBRIC_WITHHELD]: { kind: "withheld" },
-                  },
-                  catalog: [],
-                  readAloud: Option.some("computer-read-aloud"),
-                })),
-                "the picture the policy serves addressed by the SHA-256 of its bytes, the one it withholds withheld, and a read-aloud candidate's computer-read-aloud reading type alone, no catalog support: read-aloud plays the host's speech of each said sentence, never a spoken card (AfA PNP, information model §5.29)",
-              );
+                return {
+                  rows,
+                  rubrics: (yield* Effect.forEach(rows, (row) =>
+                    openTestRubrics(row, { readAloud }, host),
+                  )).flat(),
+                };
+              });
+            /**
+             * What each served structure is: its instance, its structure, its outcomes and its
+             * document's path.
+             *
+             * @param rubrics - The served rubrics.
+             */
+            const shapeOf = (rubrics: readonly ServedRubric[]) =>
+              rubrics.map(({ instance, outcomes, structure, test }) => ({
+                instance,
+                outcomes,
+                path: test.document,
+                structure,
+              }));
 
-              const scorerRoot = (yield* servedOf(RUBRIC_SCORER_ROOT_TEST, false)).rubrics;
-              assert.deepStrictEqual<unknown>(
-                scorerRoot.map(({ supports }) => ({
-                  catalog: [...supports.catalog],
-                  readAloud: Option.isSome(supports.readAloud),
-                })),
-                Array.from({ length: 2 }, () => ({ catalog: [], readAloud: false })),
-                "a candidate with no read-aloud need is served no spoken support",
-              );
-              assert.deepStrictEqual<unknown>(
-                shapeOf(scorerRoot),
-                [
-                  {
-                    instance: "rubric.0",
-                    outcomes: {},
-                    path: RUBRIC_SCORER_ROOT_TEST,
-                    structure: { identifier: "B", kind: "test-part" },
-                  },
-                  {
-                    instance: "rubric.1",
-                    outcomes: {},
-                    path: RUBRIC_SCORER_ROOT_TEST,
-                    structure: { identifier: "C", kind: "test-part" },
-                  },
-                ],
-                "a root that holds a scorer's block alone shows the candidate no test structure; its parts' candidate blocks are served",
-              );
+            const rubric = yield* servedOf(RUBRIC_TEST, true);
+            assert.deepStrictEqual<unknown>(
+              shapeOf(rubric.rubrics),
+              [
+                {
+                  instance: "rubric.0",
+                  outcomes: {},
+                  path: RUBRIC_TEST,
+                  structure: { kind: "test" },
+                },
+                {
+                  instance: "rubric.1",
+                  outcomes: {},
+                  path: RUBRIC_TEST,
+                  structure: { identifier: "Z", kind: "test-part" },
+                },
+                {
+                  instance: "rubric.2",
+                  outcomes: {},
+                  path: RUBRIC_TEST,
+                  structure: { identifier: "A", kind: "test-part" },
+                },
+              ],
+              "the test, then each part that shows the candidate a block, in document order, Z before A, Z once for its two blocks; M, whose one block is the proctor's, shows the candidate none (implementation guide §4.6.1, information model §5.160.1)",
+            );
+            const pictureAddress = `media/${createHash("sha256").update("the rule's picture").digest("hex")}`;
+            assert.deepStrictEqual<unknown>(
+              rubric.rubrics.map(({ configuration, supports }) => ({
+                assets: Object.fromEntries(configuration.assets),
+                catalog: [...supports.catalog],
+                readAloud: supports.readAloud,
+              })),
+              Array.from({ length: 3 }, () => ({
+                assets: {
+                  [RUBRIC_PICTURE]: { address: pictureAddress, kind: "served" },
+                  [RUBRIC_WITHHELD]: { kind: "withheld" },
+                },
+                catalog: [],
+                readAloud: Option.some("computer-read-aloud"),
+              })),
+              "the picture the policy serves addressed by the SHA-256 of its bytes, the one it withholds withheld, and a read-aloud candidate's computer-read-aloud reading type alone, no catalog support: read-aloud plays the host's speech of each said sentence, never a spoken card (AfA PNP, information model §5.29)",
+            );
 
-              assert.deepStrictEqual<unknown>(
-                shapeOf((yield* servedOf(RUBRIC_ROOT_ONLY_TEST, false)).rubrics),
-                [
-                  {
-                    instance: "rubric.0",
-                    outcomes: {},
-                    path: RUBRIC_ROOT_ONLY_TEST,
-                    structure: { kind: "test" },
-                  },
-                ],
-                "a test whose root alone shows the candidate a block is read and served that block",
-              );
-              const otherViews = yield* servedOf(RUBRIC_OTHER_VIEWS_TEST, false);
-              assert.deepStrictEqual<unknown>(
-                { read: otherViews.rows.length, rubrics: otherViews.rubrics },
-                { read: 0, rubrics: [] },
-                "a test whose blocks are all for other views reads no row of its document and serves nothing",
-              );
-              const none = yield* servedOf(RUBRIC_SECTION_TWIN, false);
-              assert.deepStrictEqual<unknown>(
-                { read: none.rows.length, rubrics: none.rubrics },
-                { read: 0, rubrics: [] },
-                "a delivered test that shows the candidate no rubric block reads no row of its document and serves nothing",
-              );
-            }).pipe(Effect.orDie),
-        );
+            const scorerRoot = (yield* servedOf(RUBRIC_SCORER_ROOT_TEST, false)).rubrics;
+            assert.deepStrictEqual<unknown>(
+              scorerRoot.map(({ supports }) => ({
+                catalog: [...supports.catalog],
+                readAloud: Option.isSome(supports.readAloud),
+              })),
+              Array.from({ length: 2 }, () => ({ catalog: [], readAloud: false })),
+              "a candidate with no read-aloud need is served no spoken support",
+            );
+            assert.deepStrictEqual<unknown>(
+              shapeOf(scorerRoot),
+              [
+                {
+                  instance: "rubric.0",
+                  outcomes: {},
+                  path: RUBRIC_SCORER_ROOT_TEST,
+                  structure: { identifier: "B", kind: "test-part" },
+                },
+                {
+                  instance: "rubric.1",
+                  outcomes: {},
+                  path: RUBRIC_SCORER_ROOT_TEST,
+                  structure: { identifier: "C", kind: "test-part" },
+                },
+              ],
+              "a root that holds a scorer's block alone shows the candidate no test structure; its parts' candidate blocks are served",
+            );
 
-        it.effect(
-          "delivers a shuffling section of item refs in its sitting's own drawn order, the same at every resumption, and no other shuffle",
-          (ctx) =>
-            Effect.gen(function* holdEveryShuffleRun() {
-              yield* Effect.scoped(published);
+            assert.deepStrictEqual<unknown>(
+              shapeOf((yield* servedOf(RUBRIC_ROOT_ONLY_TEST, false)).rubrics),
+              [
+                {
+                  instance: "rubric.0",
+                  outcomes: {},
+                  path: RUBRIC_ROOT_ONLY_TEST,
+                  structure: { kind: "test" },
+                },
+              ],
+              "a test whose root alone shows the candidate a block is read and served that block",
+            );
+            const otherViews = yield* servedOf(RUBRIC_OTHER_VIEWS_TEST, false);
+            assert.deepStrictEqual<unknown>(
+              { read: otherViews.rows.length, rubrics: otherViews.rubrics },
+              { read: 0, rubrics: [] },
+              "a test whose blocks are all for other views reads no row of its document and serves nothing",
+            );
+            const none = yield* servedOf(RUBRIC_SECTION_TWIN, false);
+            assert.deepStrictEqual<unknown>(
+              { read: none.rows.length, rubrics: none.rubrics },
+              { read: 0, rubrics: [] },
+              "a delivered test that shows the candidate no rubric block reads no row of its document and serves nothing",
+            );
+          }).pipe(Effect.orDie),
+      );
 
-              const { suite } = yield* SuiteLogin;
-              const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-              const delivered = new Set(
-                Arr.fromIterable(
-                  yield* db.workload.deliveredTestsOf.once({
-                    facts: {},
-                    params: { package: PACKAGE },
+      it.effect(
+        "delivers a shuffling section of item refs in its sitting's own drawn order, the same at every resumption, and no other shuffle",
+        (ctx) =>
+          Effect.gen(function* holdEveryShuffleRun() {
+            yield* Effect.scoped(published);
+
+            const { suite } = yield* SuiteLogin;
+            const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
+            const delivered = new Set(
+              Arr.fromIterable(
+                yield* db.workload.deliveredTestsOf.once({
+                  facts: {},
+                  params: { package: PACKAGE },
+                }),
+              ).map((row) => row.path),
+            );
+            assert.deepStrictEqual<unknown>(
+              [
+                SHUFFLED_TEST,
+                SHUFFLED_INDIVIDUAL_TEST,
+                SHUFFLED_MIXED_TEST,
+                SHUFFLED_FREE_TEST,
+                SHUFFLED_LOOSE_TEST,
+                SHUFFLED_NESTED_TEST,
+                SHUFFLED_FIXED_TEST,
+                SHUFFLED_EXTENDED_TEST,
+                SHUFFLED_MARKUP_TEST,
+              ].map((path) => [path, delivered.has(path)]),
+              [
+                [SHUFFLED_TEST, true],
+                [SHUFFLED_INDIVIDUAL_TEST, true],
+                [SHUFFLED_MIXED_TEST, true],
+                [SHUFFLED_FREE_TEST, true],
+                [SHUFFLED_LOOSE_TEST, true],
+                [SHUFFLED_NESTED_TEST, false],
+                [SHUFFLED_FIXED_TEST, false],
+                [SHUFFLED_EXTENDED_TEST, false],
+                [SHUFFLED_MARKUP_TEST, false],
+              ],
+              "a shuffle delivered over a section of item refs alone, none fixed, its ordering extended by no element (§5.98)",
+            );
+
+            const runs = yield* Ref.make(0);
+            yield* searched(
+              ctx,
+              explore(
+                {
+                  caseHang,
+                  coverage: required<ShuffleSituation>(shuffleSituations, {
+                    cases: 24,
+                    sense: notesOnly,
                   }),
-                ).map((row) => row.path),
-              );
-              assert.deepStrictEqual<unknown>(
-                [
-                  SHUFFLED_TEST,
-                  SHUFFLED_INDIVIDUAL_TEST,
-                  SHUFFLED_MIXED_TEST,
-                  SHUFFLED_FREE_TEST,
-                  SHUFFLED_LOOSE_TEST,
-                  SHUFFLED_NESTED_TEST,
-                  SHUFFLED_FIXED_TEST,
-                  SHUFFLED_EXTENDED_TEST,
-                  SHUFFLED_MARKUP_TEST,
-                ].map((path) => [path, delivered.has(path)]),
-                [
-                  [SHUFFLED_TEST, true],
-                  [SHUFFLED_INDIVIDUAL_TEST, true],
-                  [SHUFFLED_MIXED_TEST, true],
-                  [SHUFFLED_FREE_TEST, true],
-                  [SHUFFLED_LOOSE_TEST, true],
-                  [SHUFFLED_NESTED_TEST, false],
-                  [SHUFFLED_FIXED_TEST, false],
-                  [SHUFFLED_EXTENDED_TEST, false],
-                  [SHUFFLED_MARKUP_TEST, false],
-                ],
-                "a shuffle delivered over a section of item refs alone, none fixed, its ordering extended by no element (§5.98)",
-              );
-
-              const runs = yield* Ref.make(0);
-              yield* searched(
-                ctx,
-                explore(
-                  {
-                    caseHang,
-                    coverage: required<ShuffleSituation>(shuffleSituations, {
-                      cases: 24,
-                      sense: notesOnly,
-                    }),
-                    draw: drawnBy(shuffleRuns),
-                    floor: 6,
-                    kept: [],
-                    literal: (run) => JSON.stringify(run),
-                    oracle: {
-                      kind: "specification",
-                      name: "shuffledOrderOf: a shuffling section presents its members in ascending HMAC-SHA-256 under the sitting's decision seed over ordering, package and item ref (§5.98.1, plate's keyed digest), in turn and never back (Table 5.159.4, §2.8.2)",
-                    },
-                    shrink: completeShrink,
-                    steerEvery: 8,
-                    suite: "ledger/results/shuffle",
+                  draw: drawnBy(shuffleRuns),
+                  floor: 6,
+                  kept: [],
+                  literal: (run) => JSON.stringify(run),
+                  oracle: {
+                    kind: "specification",
+                    name: "shuffledOrderOf: a shuffling section presents its members in ascending HMAC-SHA-256 under the sitting's decision seed over ordering, package and item ref (§5.98.1, plate's keyed digest), in turn and never back (Table 5.159.4, §2.8.2)",
                   },
-                  (run, c) =>
-                    Ref.getAndUpdate(runs, (k) => k + 1).pipe(
-                      Effect.flatMap((k) =>
-                        holdShuffle(run, `user_ledgershuffle${String(k)}`, (situation) => {
-                          c.note(situation);
-                        }),
-                      ),
-                      Effect.orDie,
+                  shrink: completeShrink,
+                  steerEvery: 8,
+                  suite: "ledger/results/shuffle",
+                },
+                (run, c) =>
+                  Ref.getAndUpdate(runs, (k) => k + 1).pipe(
+                    Effect.flatMap((k) =>
+                      holdShuffle(run, `user_ledgershuffle${String(k)}`, (situation) => {
+                        c.note(situation);
+                      }),
                     ),
-                ),
-              );
-            }).pipe(Effect.orDie),
-        );
+                    Effect.orDie,
+                  ),
+              ),
+            );
+          }).pipe(Effect.orDie),
+      );
 
-        it.effect(
-          "takes a test's sitting whose taken sittings the application guards, every write of it under the guard read once",
-          (ctx) =>
-            Effect.gen(function* holdEveryGuardedTake() {
-              yield* Effect.scoped(published);
+      it.effect(
+        "takes a test's sitting whose taken sittings the application guards, every write of it under the guard read once",
+        (ctx) =>
+          Effect.gen(function* holdEveryGuardedTake() {
+            yield* Effect.scoped(published);
 
-              const runs = yield* Ref.make(0);
-              const exhausted = yield* searched(
-                ctx,
-                exhaust(
-                  {
-                    box: "a guarded take of the untimed test, once, and twice, its guard true and then false, each on a fresh child",
-                    caseHang,
-                    coverage: requiredInSpace<GuardedTakeSituation>(guardedTakeSituations),
-                    generator: guardedTakeSpace,
-                    literal: (c: GuardedTakeCase) => c.name,
-                    oracle: {
-                      kind: "specification",
-                      name: "the take writes what its taken named when it began: an item session in the initial state per member (§2.2.1), each with its start record (Start of every session); the application's guard decides only whether it takes",
-                    },
-                    suite: "ledger/results/guarded-take",
+            const runs = yield* Ref.make(0);
+            const exhausted = yield* searched(
+              ctx,
+              exhaust(
+                {
+                  box: "a guarded take of the untimed test, once, and twice, its guard true and then false, each on a fresh child",
+                  caseHang,
+                  coverage: requiredInSpace<GuardedTakeSituation>(guardedTakeSituations),
+                  generator: guardedTakeSpace,
+                  literal: (c: GuardedTakeCase) => c.name,
+                  oracle: {
+                    kind: "specification",
+                    name: "the take writes what its taken named when it began: an item session in the initial state per member (§2.2.1), each with its start record (Start of every session); the application's guard decides only whether it takes",
                   },
-                  (row, c) =>
-                    Ref.getAndUpdate(runs, (k) => k + 1).pipe(
-                      Effect.flatMap((k) =>
-                        holdGuardedTake(row, `user_ledgerguard${String(k)}`, (situation) => {
-                          c.note(situation);
-                        }),
-                      ),
-                      Effect.orDie,
+                  suite: "ledger/results/guarded-take",
+                },
+                (row, c) =>
+                  Ref.getAndUpdate(runs, (k) => k + 1).pipe(
+                    Effect.flatMap((k) =>
+                      holdGuardedTake(row, `user_ledgerguard${String(k)}`, (situation) => {
+                        c.note(situation);
+                      }),
                     ),
-                ),
-              );
-              yield* Effect.log(`the guarded takes held over ${String(exhausted.cases)} cases`);
-            }).pipe(Effect.orDie),
-        );
+                    Effect.orDie,
+                  ),
+              ),
+            );
+            yield* Effect.log(`the guarded takes held over ${String(exhausted.cases)} cases`);
+          }).pipe(Effect.orDie),
+      );
 
-        it.effect(
-          "refuses a save whose session took an attempt since its admission read it, answered as stale and never admitted again; the save that skips the stale check is killed",
-          () =>
-            Effect.gen(function* holdStaleSave() {
-              yield* Effect.scoped(published);
+      it.effect(
+        "refuses a save whose session took an attempt since its admission read it, answered as stale and never admitted again; the save that skips the stale check is killed",
+        () =>
+          Effect.gen(function* holdStaleSave() {
+            yield* Effect.scoped(published);
 
-              const { suite } = yield* SuiteLogin;
-              const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-              const calls = yield* gradedCalls;
-              const programs = storedProgramsOf(db);
-              const given = toBrowserReading(1n);
+            const { suite } = yield* SuiteLogin;
+            const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
+            const calls = yield* gradedCalls;
+            const programs = storedProgramsOf(db);
+            const given = toBrowserReading(1n);
 
-              /**
-               * A sitting of the controls test on a fresh child, entered at its unlimited member
-               * (`max-attempts` 0), whose session takes an attempt after each.
-               *
-               * @param child - The child.
-               * @returns The sitting.
-               */
-              const sittingOf = (child: string) =>
-                Effect.gen(function* begin() {
-                  const sitting = { child, stage: toSittingKey(1n) };
-                  const taken = yield* db.workload.takeSitting.once({
-                    facts: {},
-                    params: { ...sitting, package: PACKAGE, path: CONTROLS_TEST, seed: DECISION },
-                  });
-                  assert.strictEqual(taken._tag, "accepted", `${child}: taken`);
+            /**
+             * A sitting of the controls test on a fresh child, entered at its unlimited member
+             * (`max-attempts` 0), whose session takes an attempt after each.
+             *
+             * @param child - The child.
+             * @returns The sitting.
+             */
+            const sittingOf = (child: string) =>
+              Effect.gen(function* begin() {
+                const sitting = { child, stage: toSittingKey(1n) };
+                const taken = yield* db.workload.takeSitting.once({
+                  facts: {},
+                  params: { ...sitting, package: PACKAGE, path: CONTROLS_TEST, seed: DECISION },
+                });
+                assert.strictEqual(taken._tag, "accepted", `${child}: taken`);
 
-                  const started = yield* db.workload.startTest.once({
+                const started = yield* db.workload.startTest.once({
+                  facts: {},
+                  params: { ...sitting, item: ESSAY_REF },
+                });
+                assert.strictEqual(
+                  started._tag,
+                  "accepted",
+                  `${child}: started at the unlimited member`,
+                );
+
+                return sitting;
+              });
+
+            /**
+             * A save whose first read is followed by an answer of the same member, as a
+             * concurrent call commits it, and how many reads it took.
+             *
+             * @param child - The child.
+             * @param anchorAtWrite - The mutant: anchor the write on a read made at the write,
+             *   not on the read the admission judged.
+             * @returns The save's outcome and its reads.
+             */
+            const interleaved = (child: string, anchorAtWrite: boolean) =>
+              Effect.gen(function* interleave() {
+                const sitting = yield* sittingOf(child);
+                const reads = yield* Ref.make(0);
+                const answerRead = Effect.map(
+                  db.workload.answerInputs.once({
                     facts: {},
                     params: { ...sitting, item: ESSAY_REF },
-                  });
-                  assert.strictEqual(
-                    started._tag,
-                    "accepted",
-                    `${child}: started at the unlimited member`,
-                  );
-
-                  return sitting;
-                });
-
-              /**
-               * A save whose first read is followed by an answer of the same member, as a
-               * concurrent call commits it, and how many reads it took.
-               *
-               * @param child - The child.
-               * @param anchorAtWrite - The mutant: anchor the write on a read made at the write,
-               *   not on the read the admission judged.
-               * @returns The save's outcome and its reads.
-               */
-              const interleaved = (child: string, anchorAtWrite: boolean) =>
-                Effect.gen(function* interleave() {
-                  const sitting = yield* sittingOf(child);
-                  const reads = yield* Ref.make(0);
-                  const answerRead = Effect.map(
-                    db.workload.answerInputs.once({
-                      facts: {},
-                      params: { ...sitting, item: ESSAY_REF },
-                    }),
-                    (rows) => Arr.head(Arr.fromIterable(rows)),
-                  );
-                  const saved = yield* saveSitting(
-                    {
-                      read: Effect.tap(answerRead, () =>
-                        Effect.flatMap(
-                          Ref.getAndUpdate(reads, (k) => k + 1),
-                          (k) =>
-                            k === 0
-                              ? Effect.map(
-                                  calls.answer(
-                                    { ...sitting, given, item: ESSAY_REF, next: [] },
-                                    {
-                                      kind: "posted",
-                                      values: stringResponse("an answer of three words"),
-                                    },
-                                  ),
-                                  (answered) => {
-                                    assert.strictEqual(
-                                      answered._tag,
-                                      "accepted",
-                                      `${child}: the concurrent answer, past the draft's word minimum`,
-                                    );
-                                  },
-                                )
-                              : Effect.void,
-                        ),
-                      ),
-                      write: (params) =>
-                        Effect.flatMap(
-                          anchorAtWrite
-                            ? saveAnchorOf(
-                                db.workload.answerInputs.once({
-                                  facts: {},
-                                  params: { ...sitting, item: ESSAY_REF },
-                                }),
-                              )
-                            : Effect.succeed({
-                                savedFirst: params.savedFirst,
-                                savedOn: params.savedOn,
-                              }),
-                          (anchor) =>
-                            db.workload.saveTestItem.once({
-                              facts: {},
-                              params: { ...sitting, given, item: ESSAY_REF, ...params, ...anchor },
-                            }),
-                        ),
-                    },
-                    stringResponse("a draft"),
-                    programs,
-                  );
-
-                  return { reads: yield* Ref.get(reads), saved } as const;
-                });
-
-              const expected = {
-                laws: ["Saved on its session's latest attempt"],
-                reads: 1,
-                saved: "stale",
-              };
-              const verdictOf = (outcome: Effect.Success<ReturnType<typeof interleaved>>) => ({
-                laws: outcome.saved._tag === "stale" ? outcome.saved.laws : [],
-                reads: outcome.reads,
-                saved: outcome.saved._tag,
-              });
-              const held = yield* interleaved("user_ledgerstalesave", false);
-              assert.deepStrictEqual<unknown>(
-                verdictOf(held),
-                expected,
-                "the save is refused as stale, answered as such after its one read, and never admitted again",
-              );
-
-              const mutant = yield* interleaved("user_ledgerstalesavemutant", true);
-              assert.notDeepEqual<unknown>(
-                verdictOf(mutant),
-                expected,
-                "the save that skips the stale check stores what its stale read admitted, and is killed",
-              );
-            }).pipe(Effect.orDie),
-        );
-
-        it.effect(
-          "ends a sitting whose shown member was never answered in one write, the one end whoever ends it, and the sitting is final, awaiting no evaluation",
-          () =>
-            Effect.gen(function* holdEndUnanswered() {
-              yield* Effect.scoped(published);
-
-              const { suite } = yield* SuiteLogin;
-              const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-              const calls = yield* gradedCalls;
-              const child = "user_ledgerendunanswered";
-              const sitting = { child, stage: toSittingKey(1n) };
-              const taken = yield* db.workload.takeSitting.once({
-                facts: {},
-                params: { ...sitting, package: PACKAGE, path: SHOWING_TEST, seed: DECISION },
-              });
-              assert.strictEqual(taken._tag, "accepted", "taken");
-
-              const started = yield* db.workload.startTest.once({
-                facts: {},
-                params: { ...sitting, item: MEMBER },
-              });
-              assert.strictEqual(started._tag, "accepted", "started, its member shown");
-
-              const ended = yield* calls.endPart({ ...sitting, by: "candidate", part: "part" });
-              assert.deepStrictEqual(
-                { kind: ended._tag, standing: "reads" in ended ? standingsOf(ended.reads) : [] },
-                { kind: "accepted", standing: ["final"] },
-                "the end and its grade, one write, final",
-              );
-
-              const awaiting = Arr.fromIterable(
-                yield* db.workload.awaitingEvaluationsOf.once({ facts: {}, params: { child } }),
-              );
-              assert.deepStrictEqual(awaiting, [], "nothing awaits evaluation");
-            }).pipe(Effect.orDie),
-        );
-
-        it.effect(
-          "delivers a test of two parts in document order: each part ended in turn by the move out of it, its members closed with it, a linear part never stepped back in, and the calculator served on the second part's items alone",
-          (ctx) =>
-            Effect.gen(function* holdEveryPartsCase() {
-              yield* Effect.scoped(published);
-
-              const { suite } = yield* SuiteLogin;
-              const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-              const delivered = new Set(
-                Arr.fromIterable(
-                  yield* db.workload.deliveredTestsOf.once({
-                    facts: {},
-                    params: { package: PACKAGE },
                   }),
-                ).map((row) => row.path),
-              );
-              assert.deepStrictEqual<unknown>(
-                [PARTS_TEST, PARTS_FREE_TEST].map((path) => [path, delivered.has(path)]),
-                [
-                  [PARTS_TEST, true],
-                  [PARTS_FREE_TEST, true],
-                ],
-                'a test of two parts delivered, its parts in document order (§5.98: "The sequence starts with the first item of the first section of the first test part")',
-              );
-              assert.deepStrictEqual<unknown>(
-                [
-                  PARTS_TIMED_TEST,
-                  PARTS_LATE_TEST,
-                  ROOT_PARTS_TEST,
-                  TIMED_TEST,
-                  ZERO_TEST,
-                  PARTS_ZERO_TEST,
-                  MIN_TEST,
-                  MIN_MAX_TEST,
-                  MIN_OVER_TEST,
-                  MIN_LONG_TEST,
-                  PARTS_MIN_TEST,
-                ].map((path) => [path, delivered.has(path)]),
-                [
-                  [PARTS_TIMED_TEST, true],
-                  [PARTS_LATE_TEST, true],
-                  [ROOT_PARTS_TEST, false],
-                  [TIMED_TEST, true],
-                  [ZERO_TEST, false],
-                  [PARTS_ZERO_TEST, false],
-                  [MIN_TEST, true],
-                  [MIN_MAX_TEST, true],
-                  [MIN_OVER_TEST, false],
-                  [MIN_LONG_TEST, false],
-                  [PARTS_MIN_TEST, true],
-                ],
-                "a multi-part test's limits stand on its parts (Table 7.40, 'Parents: ... TestPart'), so one timed on each part is delivered and one timed at its root is not (spec reading root-limit-multi-part); a one-part test's root limit times its part (§7.40); and a max-time of 0, a limit of no time, on its root or a part, is not delivered (spec reading max-time-zero), and a min-time is, but past its scope's max-time or longestMaxTime (spec reading min-time-floor)",
-              );
-              yield* servedPair;
-
-              const runs = yield* Ref.make(0);
-              yield* searched(
-                ctx,
-                explore(
+                  (rows) => Arr.head(Arr.fromIterable(rows)),
+                );
+                const saved = yield* saveSitting(
                   {
-                    caseHang,
-                    coverage: required<PartsSituation>(partsSituations, {
-                      cases: mostCases,
-                      sense: notesOnly,
-                    }),
-                    draw: aimed(partsRuns, partsAims),
-                    floor: Math.ceil(mostCases / 4),
-                    kept: [],
-                    literal: (run) => JSON.stringify(run),
-                    oracle: {
-                      kind: "specification",
-                      name: "partsModelOf: one sequence of parts in document order (§5.98), each item in turn and never back in a linear part (Table 5.159.4), an individual linear part's item closed at its move on and a skip its one attempt with no response (Tables 7.19.1, 7.19.6, §5.115), a simultaneous part's shown items submitted at its end (Table 5.159.5), nothing of an ended part presented or saved (§5.79, Table 7.19.3), outcome processing once the sitting has ended (§5.102)",
-                    },
-                    shrink: completeShrink,
-                    steerEvery: 16,
-                    suite: "ledger/results/parts",
-                  },
-                  (run, c) =>
-                    Ref.getAndUpdate(runs, (k) => k + 1).pipe(
-                      Effect.flatMap((k) =>
-                        holdParts(run, `user_ledgerparts${String(k)}`, (situation) => {
-                          c.note(situation);
-                        }),
+                    read: Effect.tap(answerRead, () =>
+                      Effect.flatMap(
+                        Ref.getAndUpdate(reads, (k) => k + 1),
+                        (k) =>
+                          k === 0
+                            ? Effect.map(
+                                calls.answer(
+                                  { ...sitting, given, item: ESSAY_REF, next: [] },
+                                  {
+                                    kind: "posted",
+                                    values: stringResponse("an answer of three words"),
+                                  },
+                                ),
+                                (answered) => {
+                                  assert.strictEqual(
+                                    answered._tag,
+                                    "accepted",
+                                    `${child}: the concurrent answer, past the draft's word minimum`,
+                                  );
+                                },
+                              )
+                            : Effect.void,
                       ),
-                      Effect.orDie,
                     ),
-                ),
-              );
-            }).pipe(Effect.orDie),
-        );
-      },
+                    write: (params) =>
+                      Effect.flatMap(
+                        anchorAtWrite
+                          ? saveAnchorOf(
+                              db.workload.answerInputs.once({
+                                facts: {},
+                                params: { ...sitting, item: ESSAY_REF },
+                              }),
+                            )
+                          : Effect.succeed({
+                              savedFirst: params.savedFirst,
+                              savedOn: params.savedOn,
+                            }),
+                        (anchor) =>
+                          db.workload.saveTestItem.once({
+                            facts: {},
+                            params: { ...sitting, given, item: ESSAY_REF, ...params, ...anchor },
+                          }),
+                      ),
+                  },
+                  stringResponse("a draft"),
+                  programs,
+                );
+
+                return { reads: yield* Ref.get(reads), saved } as const;
+              });
+
+            const expected = {
+              laws: ["Saved on its session's latest attempt"],
+              reads: 1,
+              saved: "stale",
+            };
+            const verdictOf = (outcome: Effect.Success<ReturnType<typeof interleaved>>) => ({
+              laws: outcome.saved._tag === "stale" ? outcome.saved.laws : [],
+              reads: outcome.reads,
+              saved: outcome.saved._tag,
+            });
+            const held = yield* interleaved("user_ledgerstalesave", false);
+            assert.deepStrictEqual<unknown>(
+              verdictOf(held),
+              expected,
+              "the save is refused as stale, answered as such after its one read, and never admitted again",
+            );
+
+            const mutant = yield* interleaved("user_ledgerstalesavemutant", true);
+            assert.notDeepEqual<unknown>(
+              verdictOf(mutant),
+              expected,
+              "the save that skips the stale check stores what its stale read admitted, and is killed",
+            );
+          }).pipe(Effect.orDie),
+      );
+
+      it.effect(
+        "ends a sitting whose shown member was never answered in one write, the one end whoever ends it, and the sitting is final, awaiting no evaluation",
+        () =>
+          Effect.gen(function* holdEndUnanswered() {
+            yield* Effect.scoped(published);
+
+            const { suite } = yield* SuiteLogin;
+            const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
+            const calls = yield* gradedCalls;
+            const child = "user_ledgerendunanswered";
+            const sitting = { child, stage: toSittingKey(1n) };
+            const taken = yield* db.workload.takeSitting.once({
+              facts: {},
+              params: { ...sitting, package: PACKAGE, path: SHOWING_TEST, seed: DECISION },
+            });
+            assert.strictEqual(taken._tag, "accepted", "taken");
+
+            const started = yield* db.workload.startTest.once({
+              facts: {},
+              params: { ...sitting, item: MEMBER },
+            });
+            assert.strictEqual(started._tag, "accepted", "started, its member shown");
+
+            const ended = yield* calls.endPart({ ...sitting, by: "candidate", part: "part" });
+            assert.deepStrictEqual(
+              { kind: ended._tag, standing: "reads" in ended ? standingsOf(ended.reads) : [] },
+              { kind: "accepted", standing: ["final"] },
+              "the end and its grade, one write, final",
+            );
+
+            const awaiting = Arr.fromIterable(
+              yield* db.workload.awaitingEvaluationsOf.once({ facts: {}, params: { child } }),
+            );
+            assert.deepStrictEqual(awaiting, [], "nothing awaits evaluation");
+          }).pipe(Effect.orDie),
+      );
+
+      it.effect(
+        "delivers a test of two parts in document order: each part ended in turn by the move out of it, its members closed with it, a linear part never stepped back in, and the calculator served on the second part's items alone",
+        (ctx) =>
+          Effect.gen(function* holdEveryPartsCase() {
+            yield* Effect.scoped(published);
+
+            const { suite } = yield* SuiteLogin;
+            const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
+            const delivered = new Set(
+              Arr.fromIterable(
+                yield* db.workload.deliveredTestsOf.once({
+                  facts: {},
+                  params: { package: PACKAGE },
+                }),
+              ).map((row) => row.path),
+            );
+            assert.deepStrictEqual<unknown>(
+              [PARTS_TEST, PARTS_FREE_TEST].map((path) => [path, delivered.has(path)]),
+              [
+                [PARTS_TEST, true],
+                [PARTS_FREE_TEST, true],
+              ],
+              'a test of two parts delivered, its parts in document order (§5.98: "The sequence starts with the first item of the first section of the first test part")',
+            );
+            assert.deepStrictEqual<unknown>(
+              [
+                PARTS_TIMED_TEST,
+                PARTS_LATE_TEST,
+                ROOT_PARTS_TEST,
+                TIMED_TEST,
+                ZERO_TEST,
+                PARTS_ZERO_TEST,
+                MIN_TEST,
+                MIN_MAX_TEST,
+                MIN_OVER_TEST,
+                MIN_LONG_TEST,
+                PARTS_MIN_TEST,
+              ].map((path) => [path, delivered.has(path)]),
+              [
+                [PARTS_TIMED_TEST, true],
+                [PARTS_LATE_TEST, true],
+                [ROOT_PARTS_TEST, false],
+                [TIMED_TEST, true],
+                [ZERO_TEST, false],
+                [PARTS_ZERO_TEST, false],
+                [MIN_TEST, true],
+                [MIN_MAX_TEST, true],
+                [MIN_OVER_TEST, false],
+                [MIN_LONG_TEST, false],
+                [PARTS_MIN_TEST, true],
+              ],
+              "a multi-part test's limits stand on its parts (Table 7.40, 'Parents: ... TestPart'), so one timed on each part is delivered and one timed at its root is not (spec reading root-limit-multi-part); a one-part test's root limit times its part (§7.40); and a max-time of 0, a limit of no time, on its root or a part, is not delivered (spec reading max-time-zero), and a min-time is, but past its scope's max-time or longestMaxTime (spec reading min-time-floor)",
+            );
+            yield* servedPair;
+
+            const runs = yield* Ref.make(0);
+            yield* searched(
+              ctx,
+              explore(
+                {
+                  caseHang,
+                  coverage: required<PartsSituation>(partsSituations, {
+                    cases: mostCases,
+                    sense: notesOnly,
+                  }),
+                  draw: aimed(partsRuns, partsAims),
+                  floor: Math.ceil(mostCases / 4),
+                  kept: [],
+                  literal: (run) => JSON.stringify(run),
+                  oracle: {
+                    kind: "specification",
+                    name: "partsModelOf: one sequence of parts in document order (§5.98), each item in turn and never back in a linear part (Table 5.159.4), an individual linear part's item closed at its move on and a skip its one attempt with no response (Tables 7.19.1, 7.19.6, §5.115), a simultaneous part's shown items submitted at its end (Table 5.159.5), nothing of an ended part presented or saved (§5.79, Table 7.19.3), outcome processing once the sitting has ended (§5.102)",
+                  },
+                  shrink: completeShrink,
+                  steerEvery: 16,
+                  suite: "ledger/results/parts",
+                },
+                (run, c) =>
+                  Ref.getAndUpdate(runs, (k) => k + 1).pipe(
+                    Effect.flatMap((k) =>
+                      holdParts(run, `user_ledgerparts${String(k)}`, (situation) => {
+                        c.note(situation);
+                      }),
+                    ),
+                    Effect.orDie,
+                  ),
+              ),
+            );
+          }).pipe(Effect.orDie),
+      );
+    },
+  );
+});
+
+describe("the part clock's budget, on a copy of the result database no long-lived session holds", () => {
+  layer(movedSuiteLayer.pipe(Layer.provideMerge(suiteLayerOf("clock_budget"))), {
+    excludeTestServices: true,
+  })("every call on a session of its own, so the measurer is the copy's one backend", (it) => {
+    it.effect(
+      "signs, rolls and resumes in the same tuples however long the sitting's history, however many other children and earlier sittings",
+      () =>
+        Effect.gen(function* holdTheClockBudget() {
+          yield* onSuiteSession(Effect.scoped(published));
+          yield* holdClockBudget;
+        }).pipe(Effect.orDie),
     );
-  },
-);
 
-describe.skipIf(Option.isNone(lease))(
-  "the part clock's budget, on a copy of the result database no long-lived session holds",
-  () => {
-    layer(movedSuiteLayer.pipe(Layer.provideMerge(suiteLayerOf("clock_budget"))), {
-      excludeTestServices: true,
-    })("every call on a session of its own, so the measurer is the copy's one backend", (it) => {
-      it.effect(
-        "signs, rolls and resumes in the same tuples however long the sitting's history, however many other children and earlier sittings",
-        () =>
-          Effect.gen(function* holdTheClockBudget() {
-            yield* onSuiteSession(Effect.scoped(published));
-            yield* holdClockBudget;
-          }).pipe(Effect.orDie),
-      );
+    it.effect(
+      "ends a part of a test with min-times in the same tuples, however long its history, however many earlier sittings",
+      () =>
+        Effect.gen(function* holdTheMinimumBudget() {
+          yield* onSuiteSession(Effect.scoped(published));
+          yield* holdMinimumBudget;
+        }).pipe(Effect.orDie),
+    );
 
-      it.effect(
-        "ends a part of a test with min-times in the same tuples, however long its history, however many earlier sittings",
-        () =>
-          Effect.gen(function* holdTheMinimumBudget() {
-            yield* onSuiteSession(Effect.scoped(published));
-            yield* holdMinimumBudget;
-          }).pipe(Effect.orDie),
-      );
+    it.effect(
+      "probes the clock's head under advice that names one of its indexes at every insert and move of a clocked relation, as the copy's catalog installs each of its twelve guards",
+      () => holdHeadAdvice.pipe(Effect.orDie),
+    );
+  });
+});
 
-      it.effect(
-        "probes the clock's head under advice that names one of its indexes at every insert and move of a clocked relation, as the copy's catalog installs each of its twelve guards",
-        () => holdHeadAdvice.pipe(Effect.orDie),
-      );
-    });
-  },
-);
-
-describe.skipIf(Option.isNone(lease))(
-  "a sign's reads of the windows' key, on a copy of the result database of its own",
-  () => {
-    layer(movedSuiteLayer.pipe(Layer.provideMerge(suiteLayerOf("windows_turn"))), {
-      excludeTestServices: true,
-    })("every call on a session of its own, so the measurer is the copy's one backend", (it) => {
-      it.effect(
-        "hold at a hundred and one windows to their count at five, a moved window's prior probed in one descent of the index its equalities lead",
-        () =>
-          Effect.gen(function* windowsTurn() {
-            yield* onSuiteSession(Effect.scoped(published));
-            yield* holdWindowsTurn;
-          }).pipe(Effect.orDie),
-      );
-    });
-  },
-);
+describe("a sign's reads of the windows' key, on a copy of the result database of its own", () => {
+  layer(movedSuiteLayer.pipe(Layer.provideMerge(suiteLayerOf("windows_turn"))), {
+    excludeTestServices: true,
+  })("every call on a session of its own, so the measurer is the copy's one backend", (it) => {
+    it.effect(
+      "hold at a hundred and one windows to their count at five, a moved window's prior probed in one descent of the index its equalities lead",
+      () =>
+        Effect.gen(function* windowsTurn() {
+          yield* onSuiteSession(Effect.scoped(published));
+          yield* holdWindowsTurn;
+        }).pipe(Effect.orDie),
+    );
+  });
+});

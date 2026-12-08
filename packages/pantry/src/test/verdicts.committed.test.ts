@@ -10,9 +10,9 @@ import {
 import { parseVerdicts, verdictsPath } from "#pantry/test/verdicts.ts";
 
 /**
- * The rows of the committed verdict file. These cases guard that file without a lease or the corpus
- * tarball: they read only the file and the table of zip members, so a plain run notices a missing
- * row or a renamed rule.
+ * The rows of the committed verdict file. These cases guard that file without a database or the
+ * corpus tarball: they read only the file and the table of zip members, so a plain run notices a
+ * missing row or a renamed rule.
  */
 const committedRows = Effect.gen(function* committedRows() {
   const tarball = yield* examplesTarball;
