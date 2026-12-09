@@ -66,7 +66,7 @@ export type UrlContext = "embed" | "link" | "package" | "resource" | "srcset";
  * coordinate a URL attribute is looked up by, so an element of another namespace that shares a
  * body element's local name (an SVG `a`) is never read as that element.
  */
-type ExpandedName = Pick<SourceAttribute | SourceElement, "local" | "namespace">;
+export type ExpandedName = Pick<SourceAttribute | SourceElement, "local" | "namespace">;
 
 /**
  * How an attribute's lexical form is read into its value: the `whiteSpace` facet of its type (XML
@@ -146,9 +146,10 @@ const math = (local: string, attribute: string, context: UrlContext): UrlAttribu
  *   shell writes no element of its own either, and `checkAdmitted` classifies it as it does a
  *   module's location.
  * - **MathML 3's:** `href` on every element (§2.1.6, "Attributes Shared by all MathML Elements"), a
- *   link; `math`'s `altimg` (§2.2.1) and `mglyph`'s and `annotation`'s `src` (§3.2.1.2, §5.2.2),
- *   each a resource; and `share`'s `src`, which names an element of the formula by its `#id`
- *   (§4.2.7), a link. `definitionURL` and `cdbase` name a definition, which no browser fetches.
+ *   link; `math`'s `altimg` (§2.2.1) and `mglyph`'s, `annotation`'s and `annotation-xml`'s `src`
+ *   (§3.2.1.2, §5.2.2, §5.2.3; MathML 3's RNG gives both annotations `annotation.attributes`), each
+ *   a resource; and `share`'s `src`, which names an element of the formula by its `#id` (§4.2.7), a
+ *   link. `definitionURL` and `cdbase` name a definition, which no browser fetches.
  *
  * `checkAdmitted` and the server shell read this table; nothing else lists URL attributes. An
  * XInclude `href` is not here: a document that holds an `include` is left unchecked, so nothing
@@ -179,6 +180,7 @@ const urlAttributes: readonly UrlAttribute[] = [
     names.has("href") ? [math(local, "href", "link")] : [],
   ).flat(),
   math("annotation", "src", "resource"),
+  math("annotation-xml", "src", "resource"),
   math("math", "altimg", "resource"),
   math("mglyph", "src", "resource"),
   math("share", "src", "link"),
@@ -1181,45 +1183,40 @@ export const classifyUrlAt = (
  * two resolutions equal, so a file this names is a file those rows name.
  *
  * @example
- *   assetPaths("items/q1.xml", "img", "src", "media/a%20b.png"); // ["items/media/a b.png"]
- *   assetPaths("items/q1.xml", "img", "src", "../images/a.png"); // ["images/a.png"]
- *   assetPaths("items/q1.xml", "qti-interaction-module", "primary-path", "modules/m.js");
- *   // ["modules/m.js"]: a PCI's module location is a path from the package root
+ *   const img = { local: "img", namespace: qtiNamespace };
+ *   assetPaths("items/q1.xml", img, "src", "media/a%20b.png"); // ["items/media/a b.png"]
+ *   assetPaths("items/q1.xml", img, "src", "../images/a.png"); // ["images/a.png"]
+ *   const module = { local: "qti-interaction-module", namespace: qtiNamespace };
+ *   assetPaths("items/q1.xml", module, "primary-path", "modules/m.js"); // ["modules/m.js"]
+ *   const math = { local: "math", namespace: mathmlNamespace };
+ *   assetPaths("items/q1.xml", math, "altimg", "eq.png"); // ["items/eq.png"]
  *
  * @param location The item's location, its path from the package root.
- * @param element The body element's local name.
- * @param attribute The attribute's local name.
+ * @param element The element's expanded name, a body element's in QTI's namespace, a formula's in
+ *   MathML's.
+ * @param attribute The attribute's local name, in no namespace.
  * @param value The attribute's value as written.
  * @returns Each file's path from the package root, in order; empty when the value names none.
  */
 export const assetPaths = (
   location: PackagePath,
-  element: string,
+  element: ExpandedName,
   attribute: string,
   value: string,
-): readonly PackagePath[] =>
-  Option.match(
-    urlContextOf({ local: element, namespace: qtiNamespace }, { local: attribute, namespace: "" }),
-    {
-      onNone: () => [],
-      onSome: (context) =>
-        packageUrlsOf(
-          classifyUrlAt(
-            location,
-            context,
-            urlValueOf(
-              { local: element, namespace: qtiNamespace },
-              { local: attribute, namespace: "" },
-              value,
-            ),
-          ),
-        ).flatMap((url) =>
+): readonly PackagePath[] => {
+  const name = { local: attribute, namespace: "" };
+
+  return Option.match(urlContextOf(element, name), {
+    onNone: () => [],
+    onSome: (context) =>
+      packageUrlsOf(classifyUrlAt(location, context, urlValueOf(element, name, value))).flatMap(
+        (url) =>
           Option.toArray(
             Option.map(
               Result.getSuccess(assetReferenceOf(location, url)),
               (reference) => reference.path,
             ),
           ),
-        ),
-    },
-  );
+      ),
+  });
+};

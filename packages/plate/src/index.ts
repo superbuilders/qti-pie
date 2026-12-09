@@ -26,10 +26,11 @@
  * `typedEntry` and `takesTyped` say which texts a box takes at all, its `pattern-mask` among what
  * decides it, as a page's boxes refuse the rest. `restore` reads a record's shown values back, and
  * `solution` gives the item's correct responses as its interactions show them. `assetPaths` names
- * the package files an item body's URL attribute names, from the item's location read once by
- * `isPackagePath` into a `PackagePath`, the form `openAdmitted` reads a location in. `<Item>`'s
- * `supports` is `@qti-pie/afa-pnp`'s `Supports`, the accessibility supports a host enables for one
- * candidate (`@qti-pie/afa-pnp/supports.ts`).
+ * the package files a URL attribute names, of an element by its expanded name (`qtiNamespace`,
+ * `mathmlNamespace`), from the item's location read once by `isPackagePath` into a `PackagePath`,
+ * the form `openAdmitted` reads a location in. `<Item>`'s `supports` is `@qti-pie/afa-pnp`'s
+ * `Supports`, the accessibility supports a host enables for one candidate
+ * (`@qti-pie/afa-pnp/supports.ts`).
  *
  * A Portable Custom Interaction runs where the host says: `pciModulesIn` gives each PCI of an item
  * with its module facts as written, `resolvePciModules` resolves them against the package's files
@@ -102,6 +103,8 @@ export type { CompletionStatus, ItemRecord, Showing } from "#plate/model/record.
 export type { PackagePath } from "#plate/model/url.ts";
 
 export { assetPaths, isPackagePath } from "#plate/model/url.ts";
+
+export { mathmlNamespace, qtiNamespace } from "#plate/document/source.ts";
 
 export type {
   Declared,

@@ -29,6 +29,7 @@ import {
   assetPaths,
   configure,
   openAdmitted,
+  qtiNamespace,
 } from "@qti-pie/plate";
 import type {
   Accepted,
@@ -153,7 +154,7 @@ const filesNamed = (document: PackagePath, nodes: readonly StimulusNode[]): read
     node.kind === "element"
       ? [
           ...node.attributes.flatMap(({ name, value }) =>
-            assetPaths(document, node.tag, name, value),
+            assetPaths(document, { local: node.tag, namespace: qtiNamespace }, name, value),
           ),
           ...filesNamed(document, node.children),
         ]

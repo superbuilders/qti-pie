@@ -51,7 +51,8 @@ export interface AsiUrlAttribute {
  * The URL attributes of the ASI XSD an item's content and its interaction modules hold, each typed
  * as the XSD types it: `xs:anyURI` for a link's, a citation's, a long description's, an image's
  * source, a stimulus reference's and an interaction module's; `URLDType`, an `xs:normalizedString`,
- * for a media element's source and a video's poster; and `xs:string` for an object's data.
+ * for a media element's source, a picture source's `srcset` (`SourceDType`, XSD line 32022) and a
+ * video's poster; and `xs:string` for an object's data.
  */
 export const asiUrlAttributes = dictionary<AsiUrlAttribute>([
   { attribute: "href", element: "a", from: "item", type: "xs:anyURI" },
@@ -87,6 +88,7 @@ export const asiUrlAttributes = dictionary<AsiUrlAttribute>([
     type: "xs:anyURI",
   },
   { attribute: "src", element: "source", from: "item", type: "URLDType" },
+  { attribute: "srcset", element: "source", from: "item", type: "URLDType" },
   { attribute: "src", element: "track", from: "item", type: "URLDType" },
   { attribute: "poster", element: "video", from: "item", type: "URLDType" },
   { attribute: "src", element: "video", from: "item", type: "URLDType" },

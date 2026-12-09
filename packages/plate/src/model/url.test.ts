@@ -665,7 +665,7 @@ describe("urlContextOf", () => {
     assert.deepStrictEqual(contextAt(qtiNamespace, "a", "src"), Option.none());
   });
 
-  it("names MathML 3's URL attributes: href on every element, altimg, and mglyph's, annotation's and share's src", () => {
+  it("names MathML 3's URL attributes: href on every element, altimg, and mglyph's, annotation's, annotation-xml's and share's src", () => {
     assert.deepStrictEqual(
       contextAt(mathmlNamespace, "mi", "href"),
       Option.some<UrlContext>("link"),
@@ -685,6 +685,11 @@ describe("urlContextOf", () => {
     assert.deepStrictEqual(
       contextAt(mathmlNamespace, "annotation", "src"),
       Option.some<UrlContext>("resource"),
+    );
+    assert.deepStrictEqual(
+      contextAt(mathmlNamespace, "annotation-xml", "src"),
+      Option.some<UrlContext>("resource"),
+      "MathML 3 §5.2.3 and its RNG's annotation.attributes give annotation-xml a src, which a browser fetches",
     );
     assert.deepStrictEqual(
       contextAt(mathmlNamespace, "share", "src"),
@@ -803,7 +808,11 @@ describe("a package path that names no file", () => {
         dropped("url-invalid"),
         `${JSON.stringify(value)} in items/q1.xml reaches a directory, which no entry of a package is (RFC 3986 section 5.2, reading \`href-resolution\`, "which no entry is"), so the browser would request a directory`,
       );
-      assert.deepStrictEqual(assetPaths(item, "img", "src", value), [], JSON.stringify(value));
+      assert.deepStrictEqual(
+        assetPaths(item, name(qtiNamespace, "img"), "src", value),
+        [],
+        JSON.stringify(value),
+      );
     }
     assert.deepStrictEqual(
       classifyUrlAt(item, "srcset", "a.png 1x, images/ 2x"),
@@ -872,7 +881,7 @@ describe("isPackagePath", () => {
 describe("resolution against the item's location", () => {
   it("names and addresses an entry whose path holds an empty segment, as the package that holds it does", () => {
     assert.deepStrictEqual(
-      assetPaths(packagePathOf("item.xml"), "img", "src", "media//a.png"),
+      assetPaths(packagePathOf("item.xml"), name(qtiNamespace, "img"), "src", "media//a.png"),
       [packagePathOf("media//a.png")],
       "S7's package: `item.xml` writes `<img src=\"media//a.png\">`, and its zip and its manifest's cp:file name the entry `media//a.png`, which pantry stores.",
     );
@@ -963,7 +972,7 @@ describe("resolution against the item's location", () => {
                 c.note(directorySituationOf(targetByRfc3986(location, reference)));
 
                 assert.deepStrictEqual<readonly string[]>(
-                  assetPaths(packagePathOf(location), "img", "src", reference),
+                  assetPaths(packagePathOf(location), name(qtiNamespace, "img"), "src", reference),
                   fileByRfc3986(location, reference),
                   `${reference} in ${location}`,
                 );
@@ -1005,7 +1014,12 @@ describe("resolution against the item's location", () => {
 
                 assert.deepStrictEqual(
                   kept.kind === "package"
-                    ? assetPaths(packagePathOf("items/q1.xml"), "img", "src", formatUrl(kept))
+                    ? assetPaths(
+                        packagePathOf("items/q1.xml"),
+                        name(qtiNamespace, "img"),
+                        "src",
+                        formatUrl(kept),
+                      )
                     : kept,
                   files.map(packagePathOf),
                   JSON.stringify(value),
@@ -1060,7 +1074,7 @@ describe("assetPaths", () => {
                 assert.deepStrictEqual(
                   assetPaths(
                     packagePathOf("items/q1.xml"),
-                    attribute.element,
+                    name(qtiNamespace, attribute.element),
                     attribute.attribute,
                     value,
                   ),
@@ -1072,6 +1086,28 @@ describe("assetPaths", () => {
         ),
       ),
   );
+});
+
+describe("a MathML element's files", () => {
+  it("are named by the element's expanded name, a formula's in MathML's namespace", () => {
+    const item = packagePathOf("items/q1.xml");
+
+    assert.deepStrictEqual(
+      assetPaths(item, name(mathmlNamespace, "math"), "altimg", "eq.png"),
+      [packagePathOf("items/eq.png")],
+      "MathML 3 §2.2.1: math's altimg names an image, resolved against the item's location (RFC 3986 section 5.2)",
+    );
+    assert.deepStrictEqual(
+      assetPaths(item, name(mathmlNamespace, "mglyph"), "src", "glyph.png"),
+      [packagePathOf("items/glyph.png")],
+      "MathML 3 §3.2.1.2: mglyph's src names an image",
+    );
+    assert.deepStrictEqual(
+      assetPaths(item, name(qtiNamespace, "math"), "altimg", "eq.png"),
+      [],
+      "a math element in QTI's namespace is no MathML element",
+    );
+  });
 });
 
 describe("a PCI's module locations", () => {
@@ -1087,14 +1123,19 @@ describe("a PCI's module locations", () => {
     assert.deepStrictEqual(
       assetPaths(
         item,
-        "qti-interaction-modules",
+        name(qtiNamespace, "qti-interaction-modules"),
         "primary-configuration",
         "modules/module_resolution.js",
       ),
       [packagePathOf("modules/module_resolution.js")],
     );
     assert.deepStrictEqual(
-      assetPaths(item, "qti-interaction-module", "primary-path", "modules/counter.js"),
+      assetPaths(
+        item,
+        name(qtiNamespace, "qti-interaction-module"),
+        "primary-path",
+        "modules/counter.js",
+      ),
       [packagePathOf("modules/counter.js")],
     );
     assert.deepStrictEqual(
@@ -1146,7 +1187,12 @@ describe("resolution against the item's location, by RFC 3986", () => {
 
     const disagreements = locations.flatMap((location) =>
       references.flatMap((reference) => {
-        const plate = assetPaths(packagePathOf(location), "img", "src", reference);
+        const plate = assetPaths(
+          packagePathOf(location),
+          name(qtiNamespace, "img"),
+          "src",
+          reference,
+        );
         const rfc = fileByRfc3986(location, reference);
 
         return plate.length === rfc.length && plate.every((file, index) => file === rfc[index])
@@ -1232,18 +1278,32 @@ describe("a URL attribute's value, read by its type's whiteSpace facet", () => {
       return lexicals
         .filter((lexical) => metByPlate(facet, lexical))
         .flatMap((lexical) => {
-          const expected = `${directory}${setAside(facets[facet](lexical))}`;
-          const plate = assetPaths(packagePathOf("items/q1.xml"), element, attribute, lexical);
+          const value = setAside(facets[facet](lexical));
+          /**
+           * HTML splits a srcset at ASCII whitespace: a name with whitespace inside is a URL and a
+           * descriptor no browser reads, so the candidate, the srcset's only one, names no file.
+           */
+          const expected =
+            attribute === "srcset" && regex("[\t\n\r ]", "u").test(value)
+              ? []
+              : [`${directory}${value}`];
+          const plate = assetPaths(
+            packagePathOf("items/q1.xml"),
+            { local: element, namespace: qtiNamespace },
+            attribute,
+            lexical,
+          );
 
-          return plate.length === 1 && plate[0] === expected
+          return plate.length === expected.length &&
+            plate.every((file, index) => file === expected[index])
             ? []
             : [
-                `${element}@${attribute}=${JSON.stringify(lexical)}: plate ${JSON.stringify(plate)}, the ${facet}d value ${JSON.stringify([expected])}`,
+                `${element}@${attribute}=${JSON.stringify(lexical)}: plate ${JSON.stringify(plate)}, the ${facet}d value ${JSON.stringify(expected)}`,
               ];
         });
     });
 
     assert.deepStrictEqual(disagreements, []);
-    assert.strictEqual(asiUrlAttributes.length * lexicals.length, 1440);
+    assert.strictEqual(asiUrlAttributes.length * lexicals.length, 1530);
   });
 });

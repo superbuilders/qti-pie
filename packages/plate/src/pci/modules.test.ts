@@ -25,6 +25,7 @@ import { array, element } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Duration, Effect, Formatter, Option } from "effect";
+import { qtiNamespace } from "#plate/document/source.ts";
 import { assetPaths } from "#plate/model/url.ts";
 import { pciModulesIn } from "#plate/pci/modules.ts";
 import { resolvePciModules } from "#plate/pci/resolve.ts";
@@ -511,7 +512,7 @@ describe("the module facts of an item's Portable Custom Interactions", () => {
                     onSome: (url) =>
                       assetPaths(
                         packagePathOf("items/a.xml"),
-                        "qti-interaction-module",
+                        { local: "qti-interaction-module", namespace: qtiNamespace },
                         "primary-path",
                         url,
                       ),
