@@ -15,7 +15,7 @@ import { loadNow } from "#plan-budget/backend.ts";
 import type { WatchFailed } from "#plan-budget/backend.ts";
 import { ActionPlans, installedActions, measurePlans } from "#plan-budget/plans.ts";
 import type { Connections, MeasureFailed } from "#plan-budget/plans.ts";
-import type { ServedAction, ServedUnreadable } from "#plan-budget/served.ts";
+import type { DeltaUncreated, ServedAction, ServedUnreadable } from "#plan-budget/served.ts";
 import { storeLine } from "#plan-budget/store.ts";
 import type { StoreFailed } from "#plan-budget/store.ts";
 
@@ -208,7 +208,7 @@ export const measureMemory = (
   run: MemoryRun,
 ): Effect.Effect<
   readonly MemoryRecord[],
-  MeasureFailed | ServedUnreadable | StoreFailed | WatchFailed
+  DeltaUncreated | MeasureFailed | ServedUnreadable | StoreFailed | WatchFailed
 > =>
   Effect.gen(function* measureMemoryOf() {
     const served = yield* installedActions(connections, run.migrations, run.logins);

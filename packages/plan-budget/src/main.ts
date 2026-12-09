@@ -62,7 +62,7 @@ import type { CheckSummary } from "#plan-budget/report.ts";
 import { partNames, RecordLine, verdictOf } from "#plan-budget/run-actions.ts";
 import type { ActionVerdict, ScaleVerdict } from "#plan-budget/run-actions.ts";
 import { loginsIn } from "#plan-budget/served.ts";
-import type { ServedUnreadable } from "#plan-budget/served.ts";
+import type { DeltaUncreated, ServedUnreadable } from "#plan-budget/served.ts";
 import { store, storedLinesIn, writeText } from "#plan-budget/store.ts";
 import type { StoreFailed } from "#plan-budget/store.ts";
 import { planTableOf } from "#plan-budget/table.ts";
@@ -339,6 +339,7 @@ const run = (
   void,
   | CalibrationRefused
   | Config.ConfigError
+  | DeltaUncreated
   | InstallFailed
   | MeasureFailed
   | ServedUnreadable

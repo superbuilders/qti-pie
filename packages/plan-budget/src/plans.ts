@@ -42,7 +42,7 @@ import {
   judgeBlocksOf,
   judgeBodiesQuery,
 } from "#plan-budget/served.ts";
-import type { ServedAction, ServedUnreadable } from "#plan-budget/served.ts";
+import type { DeltaUncreated, ServedAction, ServedUnreadable } from "#plan-budget/served.ts";
 import type { StoreFailed } from "#plan-budget/store.ts";
 
 /**
@@ -446,7 +446,10 @@ export const installedActions = (
   connections: Connections,
   migrations: string,
   logins: readonly string[],
-): Effect.Effect<readonly ServedAction[], MeasureFailed | ServedUnreadable | StoreFailed> =>
+): Effect.Effect<
+  readonly ServedAction[],
+  DeltaUncreated | MeasureFailed | ServedUnreadable | StoreFailed
+> =>
   Effect.gen(function* installedActionsOf() {
     const bodies = yield* rowsOf(
       connections.watcher,

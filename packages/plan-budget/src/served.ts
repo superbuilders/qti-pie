@@ -47,6 +47,24 @@ export class ServedUnreadable extends Schema.TaggedError<ServedUnreadable>()("Se
 }
 
 /**
+ * A judge block a program's writes arm reads a session's temporary delta table that no capture
+ * function of the installation creates: its judge and capture functions are not one migration's,
+ * so the block cannot be planned as a call that commits the write meets it.
+ */
+export class DeltaUncreated extends Schema.TaggedError<DeltaUncreated>()("DeltaUncreated", {
+  action: Schema.String,
+  delta: Schema.String,
+  judge: Schema.String,
+}) {
+  /**
+   * The action, the judge block and its delta, and what repairs it.
+   */
+  override get message(): string {
+    return `The judge block ${this.judge}, which ${this.action}'s writes arm, reads the temporary delta table ${this.delta}, which no capture function of the installation creates. Install the scratch installation again from these migrations, so its judge and capture functions are one migration's.`;
+  }
+}
+
+/**
  * One statement a program sends: its prepared name (`grizzle_…`), or `assembled` for a single
  * statement whose text is every unit a call can send, as grizzle's runtime/write/parted.ts
  * assembles it; and its text.
@@ -455,48 +473,55 @@ const servedIn = (file: string) =>
  * @param member - The decoded program.
  * @param judges - The installation's judge blocks.
  * @param deltaTables - The installation's temporary delta tables, by name.
- * @returns The action.
+ * @returns The action; refused where an armed block reads a delta table no capture function
+ *   creates.
  */
 const actionOf = (
   action: string,
   member: ServedMember,
   judges: readonly JudgeBlock[],
   deltaTables: ReadonlyMap<string, string>,
-): ServedAction => {
+): Effect.Effect<ServedAction, DeltaUncreated> => {
   const statements = sentBy(member);
   const written = writtenBy(statements);
   const armed = judges.filter(({ tables }) => [...tables].some((table) => written.has(table)));
-  const deltas = [...new Set(armed.flatMap((block) => [...block.deltas]))].flatMap((delta) =>
-    Option.toArray(Option.fromUndefinedOr(deltaTables.get(delta))),
-  );
 
-  return {
-    action,
-    advice: adviceOf(member),
-    steps: [
-      ...statements.map(({ name, sql }): ActionStep => ({
-        bytes: Buffer.byteLength(sql),
-        kind: Option.exists(headOf(sql), (head) => plannable.has(head)) ? "plan" : "run",
-        name,
-        source: "statement",
-        sql,
-      })),
-      ...deltas.map((sql): ActionStep => ({
-        bytes: Buffer.byteLength(sql),
-        kind: "run",
-        name: "delta table",
-        source: "judge",
-        sql,
-      })),
-      ...armed.map(({ name, sql }): ActionStep => ({
-        bytes: Buffer.byteLength(sql),
-        kind: "plan",
-        name,
-        source: "judge",
-        sql,
-      })),
-    ],
-  };
+  return Effect.map(
+    Effect.forEach(
+      armed.flatMap(({ deltas, name }) => [...deltas].map((delta) => ({ delta, judge: name }))),
+      ({ delta, judge }) =>
+        Effect.fromOption(Option.fromUndefinedOr(deltaTables.get(delta))).pipe(
+          Effect.mapError(() => new DeltaUncreated({ action, delta, judge })),
+        ),
+    ),
+    (created): ServedAction => ({
+      action,
+      advice: adviceOf(member),
+      steps: [
+        ...statements.map(({ name, sql }): ActionStep => ({
+          bytes: Buffer.byteLength(sql),
+          kind: Option.exists(headOf(sql), (head) => plannable.has(head)) ? "plan" : "run",
+          name,
+          source: "statement",
+          sql,
+        })),
+        ...[...new Set(created)].map((sql): ActionStep => ({
+          bytes: Buffer.byteLength(sql),
+          kind: "run",
+          name: "delta table",
+          source: "judge",
+          sql,
+        })),
+        ...armed.map(({ name, sql }): ActionStep => ({
+          bytes: Buffer.byteLength(sql),
+          kind: "plan",
+          name,
+          source: "judge",
+          sql,
+        })),
+      ],
+    }),
+  );
 };
 
 /**
@@ -507,19 +532,21 @@ const actionOf = (
  * @param login - The login, by its served file's name.
  * @param judges - The installation's judge blocks ({@link judgeBlocksOf}).
  * @param deltaTables - The installation's temporary delta tables ({@link deltaTablesOf}).
- * @returns The actions, in the file's order; refused where the file cannot be read, or this
- *   grizzle cannot decode it.
+ * @returns The actions, in the file's order; refused where the file cannot be read, this grizzle
+ *   cannot decode it, or a judge block a program's writes arm reads a delta table no capture
+ *   function creates.
  */
 export const actionsOf = (
   migrations: string,
   login: string,
   judges: readonly JudgeBlock[],
   deltaTables: ReadonlyMap<string, string>,
-): Effect.Effect<readonly ServedAction[], ServedUnreadable | StoreFailed> =>
-  Effect.map(servedIn(path.join(migrations, "served", `${login}.json`)), (served) =>
-    served.roles.flatMap((role) =>
-      role.members.map((member) =>
-        actionOf(`${login}.${role.name}.${member.name}`, member, judges, deltaTables),
+): Effect.Effect<readonly ServedAction[], DeltaUncreated | ServedUnreadable | StoreFailed> =>
+  Effect.flatMap(servedIn(path.join(migrations, "served", `${login}.json`)), (served) =>
+    Effect.forEach(
+      served.roles.flatMap((role) =>
+        role.members.map((member) => ({ action: `${login}.${role.name}.${member.name}`, member })),
       ),
+      ({ action, member }) => actionOf(action, member, judges, deltaTables),
     ),
   );

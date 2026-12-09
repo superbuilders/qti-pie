@@ -1,7 +1,8 @@
 /**
  * What `grizzle generate` wrote, read once: the logins a migrations directory serves are the
- * logins of its served files, and a served file this grizzle cannot read is refused with the rule
- * it breaks, never thrown.
+ * logins of its served files, a served file this grizzle cannot read is refused with the rule it
+ * breaks, never thrown, and a judge block a program's writes arm is measured after the delta
+ * tables it reads, or refused where no capture function creates one.
  *
  * @module
  */
@@ -16,7 +17,7 @@ import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
 import { Duration, Effect, Formatter, Result } from "effect";
-import { actionsOf, loginsIn } from "#plan-budget/served.ts";
+import { actionsOf, deltaTablesOf, judgeBlocksOf, loginsIn } from "#plan-budget/served.ts";
 
 /**
  * A fresh migrations directory of its own, under the test's temporary folder.
@@ -128,6 +129,9 @@ describe("a served file this grizzle cannot read", () => {
             const refused = yield* Effect.flip(actionsOf(migrations, "author_app", [], new Map()));
 
             switch (refused._tag) {
+              case "DeltaUncreated": {
+                assert.fail(refused.message);
+              }
               case "StoreFailed": {
                 c.note("read");
                 assert.deepStrictEqual(
@@ -153,5 +157,105 @@ describe("a served file this grizzle cannot read", () => {
           }),
       ),
     ),
+  );
+});
+
+/**
+ * The checks package's own migrations, whose loader's served file holds `openPull`, the one program
+ * of it that writes the `pull` table.
+ */
+const checksMigrations = path.join(import.meta.dirname, "../../checks/migrations/checks");
+
+/**
+ * A temporary delta table of `pull`, as a capture function creates it and a judge block reads it.
+ */
+const pullDelta = "__delta_news_pull_ab12cd34ef";
+
+describe("a judge block a program's writes arm", () => {
+  it.effect(
+    "is measured after the delta tables it reads, and refused where no capture function creates one",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "the checks loader's programs, with one judge block reading pull's or no written table's delta, its delta table created or not",
+            caseHang: Duration.seconds(30),
+            coverage: requiredInSpace<"created" | "uncreated" | "unarmed">([
+              "created",
+              "uncreated",
+              "unarmed",
+            ] as const),
+            generator: (source) => ({
+              delta: source.draw(element(["created", "uncreated"] as const)),
+              table: source.draw(element(["nowhere", "pull"] as const)),
+            }),
+            literal: Formatter.format,
+            oracle: {
+              kind: "specification",
+              name: "grizzle physical/ddl/rules.ts: a judge block reads a written table's delta, which only the write's capture trigger creates in the session",
+            },
+            suite: "plan-budget/served-judges",
+          },
+          ({ delta, table }, c) =>
+            Effect.gen(function* servedJudges() {
+              const judge = `__judge_${table}_ab12cd34ef`;
+              const blocks = judgeBlocksOf(
+                judge,
+                `BEGIN
+  PERFORM 1 FROM (SELECT "r1"."c1" FROM "checks"."__reader_news_${table}_ab12cd34ef"() AS "r1"("c1") JOIN "pg_temp"."${table === "pull" ? pullDelta : "__delta_news_nowhere_ab12cd34ef"}" AS "r2" ON TRUE) AS "found";
+END`,
+              );
+              const created = `CREATE TEMPORARY TABLE "pg_temp"."${pullDelta}" ("at" bigint) ON COMMIT DROP;`;
+              const outcome = yield* Effect.result(
+                actionsOf(
+                  checksMigrations,
+                  "check_loader",
+                  blocks,
+                  delta === "created" ? deltaTablesOf(`BEGIN ${created} END`) : new Map(),
+                ),
+              );
+              const seen = Result.match(outcome, {
+                onFailure: (failure) => ({
+                  failed:
+                    failure._tag === "DeltaUncreated"
+                      ? { action: failure.action, delta: failure.delta, judge: failure.judge }
+                      : failure._tag,
+                }),
+                onSuccess: (actions) => ({
+                  judged: actions.flatMap(({ action, steps }) =>
+                    steps
+                      .filter(({ source }) => source === "judge")
+                      .map(({ kind, name, sql }) => ({ action, kind, name, sql })),
+                  ),
+                }),
+              });
+              const openPull = "check_loader.loader.openPull";
+
+              if (table === "nowhere") {
+                c.note("unarmed");
+                assert.deepStrictEqual(seen, { judged: [] });
+              } else if (delta === "created") {
+                c.note("created");
+                assert.deepStrictEqual(seen, {
+                  judged: [
+                    { action: openPull, kind: "run", name: "delta table", sql: created },
+                    ...blocks.map(({ name, sql }) => ({
+                      action: openPull,
+                      kind: "plan" as const,
+                      name,
+                      sql,
+                    })),
+                  ],
+                });
+              } else {
+                c.note("uncreated");
+                assert.deepStrictEqual(seen, {
+                  failed: { action: openPull, delta: pullDelta, judge: `${judge}#0` },
+                });
+              }
+            }),
+        ),
+      ),
   );
 });
