@@ -77,6 +77,12 @@ interface StaticImport {
  */
 interface RuntimeLoad {
   /**
+   * How the code asks for the module: by a dynamic `import(…)`, or by a `require` (`require`,
+   * `module.require`, `createRequire(…)(…)`, and `process.getBuiltinModule`, which loads a
+   * built-in).
+   */
+  readonly form: "dynamic import" | "require";
+  /**
    * The line the load is written on, from 1.
    */
   readonly line: number;
@@ -310,9 +316,10 @@ const readImports = (source: string, lang: Language): ModuleImports => {
   const loads: RuntimeLoad[] = [];
   const computed: number[] = [];
   const destructured = new Map<number, readonly string[]>();
-  const load = (specifier: Argument, at: number) => {
+  const load = (form: RuntimeLoad["form"], specifier: Argument, at: number) => {
     if (specifier.type === "Literal" && isText(specifier.value)) {
       loads.push({
+        form,
         line: lineOf(source, at),
         names: Option.fromUndefinedOr(destructured.get(at)),
         specifier: specifier.value,
@@ -341,11 +348,11 @@ const readImports = (source: string, lang: Language): ModuleImports => {
         first !== undefined &&
         (isRequire(callee) || (callee.type === "CallExpression" && isCreateRequire(callee.callee)))
       ) {
-        load(first, node.start);
+        load("require", first, node.start);
       }
     },
     ImportExpression: (node) => {
-      load(node.source, node.start);
+      load("dynamic import", node.source, node.start);
     },
     VariableDeclarator: (node) => {
       const { id, init } = node;
@@ -425,12 +432,36 @@ type Resolution =
 /**
  * One load the walk may follow, by its specifier and its form: a declaration that loads its module
  * at run time; a declaration type-only as a whole (`import type`, `export type`), which loads
- * nothing; or a load the code makes at run time, a dynamic `import()` or a `require`.
+ * nothing; or a load the code makes at run time, a dynamic `import()` or a `require`, which a
+ * resolver resolves under `require`'s conditions, never `import`'s.
  */
 interface Load {
-  readonly form: "declaration" | "run time" | "type";
+  readonly form: "declaration" | "type" | RuntimeLoad["form"];
   readonly specifier: string;
 }
+
+/**
+ * How a load asks a resolver for its module: by `import` (a declaration or a dynamic `import()`)
+ * or by `require`, each under its own export conditions.
+ */
+type Asked = "import" | "require";
+
+/**
+ * Tell how a load asks for its module.
+ *
+ * @param load The load.
+ * @returns `require` for a `require`, `import` for any other.
+ */
+const askedBy = (load: Load): Asked => {
+  switch (load.form) {
+    case "require":
+      return "require";
+    case "declaration":
+    case "dynamic import":
+    case "type":
+      return "import";
+  }
+};
 
 /**
  * A module graph as a walk reads it: each module's source by its name, none for a module the graph
@@ -438,7 +469,7 @@ interface Load {
  */
 interface Graph {
   readonly follows: (load: Load) => boolean;
-  readonly resolve: (specifier: string, from: string) => Resolution;
+  readonly resolve: (load: Load, from: string) => Resolution;
   readonly sourceOf: (module: string) => Option.Option<string>;
 }
 
@@ -490,7 +521,7 @@ const closureOf = (graph: Graph, roots: readonly string[]): Closure => {
         form: declaration.typeOnly ? "type" : "declaration",
         specifier: declaration.specifier,
       })),
-      ...read.loads.map((load): Load => ({ form: "run time", specifier: load.specifier })),
+      ...read.loads.map((load): Load => ({ form: load.form, specifier: load.specifier })),
     ];
 
     for (const line of read.unreadable) {
@@ -498,7 +529,7 @@ const closureOf = (graph: Graph, roots: readonly string[]): Closure => {
     }
 
     for (const load of loads.filter((each) => graph.follows(each))) {
-      const target = graph.resolve(load.specifier, module);
+      const target = graph.resolve(load, module);
 
       if (target.kind === "module") {
         visit(target.module);
@@ -527,7 +558,7 @@ const closureOf = (graph: Graph, roots: readonly string[]): Closure => {
  */
 const plateGraph = (modules: ReadonlyMap<string, string>): Graph => ({
   follows: (load) => load.form === "declaration",
-  resolve: (specifier) =>
+  resolve: ({ specifier }) =>
     specifier.startsWith(plateAlias)
       ? { kind: "module", module: `src/${specifier.slice(plateAlias.length)}` }
       : { kind: "outside" },
@@ -571,6 +602,28 @@ const packageNameOf = (specifier: string): string => {
  * first of an object's keys, in the object's order, that is one of them wins.
  */
 const importConditions: ReadonlySet<string> = new Set(["node", "import", "module-sync", "default"]);
+
+/**
+ * Give the conditions a load is resolved under in a build that resolves an `import` under some: a
+ * `require` under the same with `require` for `import`, as Node (`node`, `require`, `module-sync`,
+ * `default`) and every bundler choose a dual package's branch by how it is asked for.
+ *
+ * @param conditions The build's conditions for an `import`.
+ * @param asked How the load asks for its module.
+ * @returns The conditions.
+ * @see https://nodejs.org/api/packages.html#conditional-exports
+ * @see https://esbuild.github.io/api/#conditions
+ */
+const conditionsAsked = (conditions: ReadonlySet<string>, asked: Asked): ReadonlySet<string> => {
+  switch (asked) {
+    case "import":
+      return conditions;
+    case "require":
+      return new Set(
+        [...conditions].map((condition) => (condition === "import" ? "require" : condition)),
+      );
+  }
+};
 
 /**
  * The export conditions each of a host's builds resolves an `import` under, the walk's model of a
@@ -890,17 +943,22 @@ const mappedIn = (folder: string, target: Option.Option<string>): Resolution =>
   });
 
 /**
- * Resolve a specifier from a module as Node resolves an `import` of it: a Node built-in leads
- * outside; a relative path to its file; a `#` specifier through the module's package's imports; a
- * bare one to its package, the module's own where it names the package by its name, else found in
- * the nearest `node_modules`, through its exports under {@link importConditions}, or its `main`
- * where it states no exports. Each module is its real path.
+ * Resolve a specifier from a module as Node resolves an `import` or a `require` of it: a Node
+ * built-in leads outside; a relative path to its file; a `#` specifier through the module's
+ * package's imports; a bare one to its package, the module's own where it names the package by its
+ * name, else found in the nearest `node_modules`, through its exports, or its `main` where it
+ * states no exports. A map is read under {@link importConditions} for an `import`, and under them
+ * with `require` for `import` for a `require` ({@link conditionsAsked}). Each module is its real
+ * path.
  *
  * @param specifier The specifier.
  * @param from The module's real path.
+ * @param asked How the module asks for it.
  * @returns Where it leads.
  */
-export const nodeResolve = (specifier: string, from: string): Resolution => {
+export const nodeResolve = (specifier: string, from: string, asked: Asked): Resolution => {
+  const conditions = conditionsAsked(importConditions, asked);
+
   if (isBuiltin(specifier)) {
     return { kind: "outside" };
   }
@@ -912,7 +970,7 @@ export const nodeResolve = (specifier: string, from: string): Resolution => {
   if (specifier.startsWith("#")) {
     const folder = packageOf(from);
 
-    return mappedIn(folder, matchedIn(manifestIn(folder).imports, specifier, importConditions));
+    return mappedIn(folder, matchedIn(manifestIn(folder).imports, specifier, conditions));
   }
 
   const name = packageNameOf(specifier);
@@ -929,8 +987,7 @@ export const nodeResolve = (specifier: string, from: string): Resolution => {
 
       return Option.match(exports, {
         onNone: () => fileAt(path.join(folder, subpath === "." ? main : subpath)),
-        onSome: (stated) =>
-          mappedIn(folder, matchedIn(exportsMap(stated), subpath, importConditions)),
+        onSome: (stated) => mappedIn(folder, matchedIn(exportsMap(stated), subpath, conditions)),
       });
     },
   });
@@ -1019,8 +1076,13 @@ const hostGraph = (modules: ReadonlyMap<string, string>, build: Build): Graph =>
 
   return {
     follows: (load) => load.form !== "type",
-    resolve: (specifier, from) => {
-      const target = plateTargetOf(manifest, specifier, from, buildConditions[build]);
+    resolve: (load, from) => {
+      const target = plateTargetOf(
+        manifest,
+        load.specifier,
+        from,
+        conditionsAsked(buildConditions[build], askedBy(load)),
+      );
 
       return target.kind === "module" && !modules.has(target.module)
         ? { kind: "unresolved" }
