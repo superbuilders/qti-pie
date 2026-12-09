@@ -4062,7 +4062,7 @@ vendored at `64da76fa`. qti-pie met it at `69e4d879`, the pin's first target, an
 (`src/qti/expressions.ts`) with the braces as the class `[{}]` until the pin moved to `64da76fa`; `Affix` writes
 `\{|\}` again, and no workaround is left.
 
-## A union of disjoint rules proves no option (grizzle limit; at the pin `ba267d2a`, unchanged on trunk `8cb57481`, lane FX-LEDGER, 2026-12-09)
+## A union of disjoint rules proves no option (grizzle limit; at the pin `ba267d2a`, unchanged on trunk `8cb57481`, lane FX-LEDGER, 2026-12-09; lifted in grizzle `a64458cd`, vendored at `64da76fa`, for a parent read from a stored relation alone, and still refused for the ledger's parents)
 
 Neon round 3, ledger-core a7, asked why three of the ledger's attachments of at most one row are delivered as
 `"array"`. Triaged against grizzle's evidence at the pin:
@@ -4086,3 +4086,35 @@ Neon round 3, ledger-core a7, asked why three of the ledger's attachments of at 
   `match(R, { k: p.k, flag: false }).find({ x: literal(2) })`, attached `"option"`: refused, though `flag` is fixed
   by `R`'s key and the two rules cannot both hold. Asked of grizzle: read two arms that bind one keyed match's field
   to different constants, or one that negates the other's match, as disjoint.
+
+**At `64da76fa` (lane REPIN, 2026-12-09).** grizzle `a64458cd` reads both separations, in the engine and in the
+types: two arms reading one keyed row of a relation at the parent's values with a field fixed to different literals
+(KeyedApart), and an arm drawing a row of a named relation or derived relation beside an arm negating it there
+(AbsentApart, `vendor/grizzle/packages/engine/src/types/evidence/evidence.ts`). The reproduction above, with its
+field fixed apart by roster handles (cells `one` and `two` of the probe below), is an `"option"` now, as grizzle's
+witness `vendor/grizzle/test/types/evidence/disjoint-arms.test.ts` holds. It suffices
+where the parent is one rule over a stored relation. The ledger's parents are not, and its two attachments are
+still refused (TS2719, "an Option needs a child the evidence proves at most one per parent"), with `endedByTime` and
+the session's count named as derived relations of the Delivery level (`EndedByTime`, `AttemptCount`), as
+`a64458cd` asks. Narrowed with `endedBy` alone: its two writer arms, `PartEnd` at the part fixing `by` to
+`candidate` and to `event`, are refused even with no negation and literal heads. `partClockOf`'s parent is a union
+of rules over the query `sittingParts`.
+
+Reproduction, needing nothing of this repository (grizzle `64da76fa`, typecheck alone). Take `By =
+closed.ordered("By", ["candidate", "event"])`, `P2(a, b)` keyed `["a", "b"]` and `End2(a, b, by)` keyed `["a",
+"b"]`, and as the child the two rules `match(End2, { a: p.a, b: p.b, by: By.handle("candidate") }).find({ x: 1 })`
+and the same with `"event"` and `x: 2`, attached `"option"`:
+
+- a parent of one rule over `P2`: an Option;
+- a parent of one rule over a query of `P2` (`match(inner, row).find({ ...row, s: 1 })`): refused;
+- a parent of two rules over `P2`, one under `not(End2, { a, b })` and one matching `End2` there: refused;
+- the same two-rule parent over the query: refused, while a child of one rule of the two is an Option.
+
+So the types' union evidence holds a parent's values as the parent's own only where they are read from a stored
+relation by one rule: a query's head, or a union's, carries no origin the separation reads. That is the limit
+`a64458cd`'s message leaves ("a query's type names no query", `Shown` holding no source), met here at the parent,
+not the child. The file is `~/.cache/qti-pie/REPIN-logs/fx-ledger-arms/probe.ts` (cells `two`, `five`, `six` and
+`three`, with `four`). The ledger keeps `left` and `endedBy` as `"array"` attachments of at most one row, as above,
+and the attempt that named the two relations is `~/.cache/qti-pie/REPIN-logs/fx-ledger-arms/attempted-a.patch`.
+Asked of grizzle: carry a parent's head origins from a query or a union to the child's union evidence, as the
+engine proves the separation at those parents.
