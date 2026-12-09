@@ -2073,11 +2073,13 @@ describe("each rule family", () => {
     says("It is 4. 2 + 2 = 4", "It is four. Two plus two equals four.");
   });
 
-  it("refuses a whole number written with a leading zero", () => {
-    refuses("007", "7");
-    refuses("Go to Room 042.", "42");
+  it("says a whole number written with a leading zero digit by digit, and zero alone and a decimal as before", () => {
+    says("007", "Zero zero seven.");
+    says("Go to Room 042.", "Go to Room zero four two.");
+    says("0101 in binary is 5.", "Zero one zero one in binary is five.");
     says("0", "Zero.");
     says("0.05", "Zero point zero five.");
+    says("0.5", "Zero point five.");
   });
 
   it("reads “in” after a number as the word only before a determiner or “all”", () => {
@@ -5280,4 +5282,71 @@ describe("a range, a gloss, a year and a place's line in prose", () => {
     refuses("Oh, OK.", "OK");
     refuses("Then, OK", "OK");
   });
+});
+
+/**
+ * The name of each digit, the oracle a string of digits is said by.
+ */
+const DIGIT_NAMES: readonly string[] = [
+  "zero",
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+];
+
+/**
+ * Draw a case of the box of numerals with a leading zero: the one to three digits written after
+ * the zero, every string of them.
+ */
+const leadingZeroCase: Gen<readonly number[]> = array(int(0, 9), { max: 3, min: 1 });
+
+/**
+ * How many cases {@link leadingZeroCase} draws: a zero before every string of one, two or three
+ * digits.
+ */
+const LEADING_ZERO_CASES = 10 + 100 + 1000;
+
+describe("a numeral with a leading zero", () => {
+  it.effect(
+    `is said digit by digit, as no cardinal is written with a leading zero: ${String(LEADING_ZERO_CASES)} numerals`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(leadingZeroCase, LEADING_ZERO_CASES),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "a zero before every string of one to three digits",
+              caseHang,
+              concurrency: availableParallelism(),
+              coverage: requiredInSpace<"zeros after" | "no zero after">([
+                "zeros after",
+                "no zero after",
+              ]),
+              generator: leadingZeroCase,
+              literal: (drawn) => `0${drawn.join("")}`,
+              oracle: {
+                kind: "specification",
+                name: "a leading zero is never a cardinal's digit: a numeral written with one is a string of digits, each said by its name",
+              },
+              suite: "plate/speech/read/leading-zero",
+            },
+            (digits, c) =>
+              Effect.sync(() => {
+                c.note(digits.includes(0) ? "zeros after" : "no zero after");
+                const numeral = `0${digits.join("")}`;
+                const words = [0, ...digits].map((digit) => DIGIT_NAMES[digit] ?? "?");
+                const script = words.join(" ");
+                says(numeral, `${script.charAt(0).toUpperCase()}${script.slice(1)}.`);
+              }),
+          ),
+        ),
+      ),
+  );
 });

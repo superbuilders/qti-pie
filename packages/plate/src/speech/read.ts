@@ -176,7 +176,9 @@
  *   place. A word may hold Latin letters with diacritics ("Brontë"), said as written; in capitals
  *   ("CRÈME") it is refused.
  * - **A number whose digit or units the text asks about** ("the 4 in 4,512", "How many tens are in
- *   370?") is said digit by digit wherever it stands, so its words never name the answer.
+ *   370?") is said digit by digit wherever it stands, so its words never name the answer; so is a
+ *   whole number written with a leading zero, which no cardinal is ("0101" "zero one zero one",
+ *   "Room 042"), but "0" alone and a decimal ("0.5").
  * - **The blank** (`__`, `□`, `☐`, `▢`) is "blank".
  * - **Quotation**: quotation marks are passed silently, a single one closing a number or a letter it
  *   opened too ("Pick '7'"); after a number or a letter alone it may be feet or a prime.
@@ -980,8 +982,10 @@ const LEADING_ONE = regex("^one ", "u");
 const WORD_BREAK = regex("[ \\-]", "u");
 
 /**
- * A whole number written with a leading zero and another digit ("007"), which may be a code read
- * digit by digit or a number: refused.
+ * A whole number written with a leading zero and another digit ("0101", "007", "Room 042"): no
+ * cardinal is written with a leading zero, so the numeral is a string of digits, a binary
+ * number's, a code's or a label's, said digit by digit ("zero one zero one"), as a number asked is
+ * ({@link askedOf}). "0" alone and a decimal ("0.5") keep their readings.
  */
 const LEADING_ZERO = regex("^0[0-9]", "u");
 
@@ -7309,7 +7313,7 @@ const isSuffixAfterNumber = ({ after, before }: Around): boolean => {
  * isDegreeBeforeNoun}); a dollar's sign no amount follows but before a blank or its name
  * ("$ __", "the $ sign"); a comma written against numbers on both sides, which is no grouping of
  * the number's thousands (the number takes a true one into itself: "1,000") and may be one or a
- * list ("3/41,000", "2,5"); a whole number with a leading zero ({@link LEADING_ZERO}: "007"); and a
+ * list ("3/41,000", "2,5"); and a
  * word as {@link isWordRefused} says, as is a formula after a number that it does not join
  * ({@link
  * UNJOINED_OPENING}).
@@ -7348,7 +7352,6 @@ const REFUSALS: ByKind<Around, boolean> = {
     ),
   number: (piece, around) =>
     piece.value >= TRILLION ||
-    LEADING_ZERO.test(piece.written) ||
     (isCreditStart(around) && piece.written.length < 4) ||
     isDateYear(around.pieces, around.at - 1),
   optional: () => false,
@@ -7508,7 +7511,13 @@ const BUILDERS: readonly (readonly [PieceName, Builder])[] = [
     (text) => ({ kind: "ordinal", suffix: text.slice(-2), value: valueOf(text.slice(0, -2)) }),
   ],
   ["fraction", fractionOf],
-  ["number", (text) => ({ kind: "number", value: valueOf(text), written: text })],
+  [
+    "number",
+    (text) =>
+      LEADING_ZERO.test(text)
+        ? { kind: "digits", text }
+        : { kind: "number", value: valueOf(text), written: text },
+  ],
   ["blank", () => ({ kind: "blank" })],
   [
     "sign",
