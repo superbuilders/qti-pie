@@ -27,7 +27,7 @@ import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isBuiltin } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { Array as Arr, Option, Order, Record, Schema } from "effect";
+import { Array as Arr, Effect, Option, Order, Record, Schema, String as Str } from "effect";
 import { parseSync, Visitor } from "oxc-parser";
 import type { Argument, Program } from "oxc-parser";
 
@@ -82,7 +82,7 @@ interface RuntimeLoad {
    * (`const { a, b } = await import("…")`); none where it holds the module whole or reads it any
    * other way, so its names are not known.
    */
-  readonly names: readonly string[] | undefined;
+  readonly names: Option.Option<readonly string[]>;
   /**
    * The module specifier, without its quotes.
    */
@@ -259,7 +259,7 @@ const readImports = (source: string, lang: Language): ModuleImports => {
     if (specifier.type === "Literal" && isText(specifier.value)) {
       loads.push({
         line: lineOf(source, at),
-        names: destructured.get(at),
+        names: Option.fromUndefinedOr(destructured.get(at)),
         specifier: specifier.value,
       });
     } else {
@@ -358,23 +358,23 @@ type Resolution =
   | { readonly kind: "unresolved" };
 
 /**
- * One load the walk follows, of any form: a declaration's or a load's specifier, and whether it
- * loads nothing at run time (a type-only declaration).
+ * One load the walk may follow, by its specifier and its form: a declaration that loads its module
+ * at run time; a declaration type-only as a whole (`import type`, `export type`), which loads
+ * nothing; or a load the code makes at run time, a dynamic `import()` or a `require`.
  */
 interface Load {
-  readonly form: "declaration" | "run time";
+  readonly form: "declaration" | "run time" | "type";
   readonly specifier: string;
-  readonly typeOnly: boolean;
 }
 
 /**
  * A module graph as a walk reads it: each module's source by its name, none for a module the graph
  * holds no source of; where a specifier leads from a module; and which loads the walk follows.
  */
-export interface Graph {
+interface Graph {
   readonly follows: (load: Load) => boolean;
   readonly resolve: (specifier: string, from: string) => Resolution;
-  readonly sourceOf: (module: string) => string | undefined;
+  readonly sourceOf: (module: string) => Option.Option<string>;
 }
 
 /**
@@ -398,7 +398,7 @@ export interface Closure {
  *   module the graph holds no source of reached but not read; every specifier it followed outside
  *   the graph; and every specifier and line it could not follow or read.
  */
-export const closureOf = (graph: Graph, roots: readonly string[]): Closure => {
+const closureOf = (graph: Graph, roots: readonly string[]): Closure => {
   const outside: { readonly module: string; readonly specifier: string }[] = [];
   const reached = new Set<string>();
   const unreadable: { readonly line: number; readonly module: string }[] = [];
@@ -416,20 +416,16 @@ export const closureOf = (graph: Graph, roots: readonly string[]): Closure => {
 
     reached.add(module);
 
-    const source = graph.sourceOf(module);
-    const read =
-      source === undefined ? { imports: [], loads: [], unreadable: [] } : importsOf(module, source);
+    const read = Option.match(graph.sourceOf(module), {
+      onNone: (): ModuleImports => ({ imports: [], loads: [], unreadable: [] }),
+      onSome: (source) => importsOf(module, source),
+    });
     const loads: readonly Load[] = [
       ...read.imports.map((declaration): Load => ({
-        form: "declaration",
+        form: declaration.typeOnly ? "type" : "declaration",
         specifier: declaration.specifier,
-        typeOnly: declaration.typeOnly,
       })),
-      ...read.loads.map((load): Load => ({
-        form: "run time",
-        specifier: load.specifier,
-        typeOnly: false,
-      })),
+      ...read.loads.map((load): Load => ({ form: "run time", specifier: load.specifier })),
     ];
 
     for (const line of read.unreadable) {
@@ -465,12 +461,12 @@ export const closureOf = (graph: Graph, roots: readonly string[]): Closure => {
  * @returns The graph.
  */
 const plateGraph = (modules: ReadonlyMap<string, string>): Graph => ({
-  follows: (load) => load.form === "declaration" && !load.typeOnly,
+  follows: (load) => load.form === "declaration",
   resolve: (specifier) =>
     specifier.startsWith(plateAlias)
       ? { kind: "module", module: `src/${specifier.slice(plateAlias.length)}` }
       : { kind: "outside" },
-  sourceOf: (module) => modules.get(module),
+  sourceOf: (module) => Option.fromUndefinedOr(modules.get(module)),
 });
 
 /**
@@ -496,9 +492,9 @@ export const valueClosure = (
  * @returns The package's name.
  */
 const packageNameOf = (specifier: string): string => {
-  const parts = specifier.split("/");
+  const parts = Str.split(specifier, "/");
 
-  return specifier.startsWith("@") ? parts.slice(0, 2).join("/") : (parts[0] ?? "");
+  return specifier.startsWith("@") ? parts.slice(0, 2).join("/") : Arr.headNonEmpty(parts);
 };
 
 /**
@@ -573,13 +569,15 @@ const isFile = (file: string): boolean =>
  * @returns The module, or unresolved where no such file is.
  */
 const fileAt = (file: string): Resolution => {
-  const found = [file, `${file}.js`, path.join(file, "index.js")].find((candidate) =>
-    isFile(candidate),
+  return Option.match(
+    Arr.findFirst([file, `${file}.js`, path.join(file, "index.js")], (candidate) =>
+      isFile(candidate),
+    ),
+    {
+      onNone: (): Resolution => ({ kind: "unresolved" }),
+      onSome: (found): Resolution => ({ kind: "module", module: realpathSync(found) }),
+    },
   );
-
-  return found === undefined
-    ? { kind: "unresolved" }
-    : { kind: "module", module: realpathSync(found) };
 };
 
 /**
@@ -738,14 +736,17 @@ const ManifestTargetSchema = Schema.Union([
 
 /**
  * The part of a package.json the resolution reads, decoded once as it is read: its exports, a map
- * by subpath or the one entry of `.`, its imports map, its main file, and its name, which a module
- * of the package may import it by.
+ * by subpath or the one entry of `.`, none where it states none; its imports map, empty where it
+ * states none; its main file, `index.js` where it names none, as Node takes it; and its name, which
+ * a module of the package may import it by, none where it has none.
  */
 const ManifestSchema = Schema.Struct({
-  exports: Schema.optionalKey(ManifestTargetSchema),
-  imports: Schema.optionalKey(Schema.Record(Schema.String, ManifestTargetSchema)),
-  main: Schema.optionalKey(Schema.String),
-  name: Schema.optionalKey(Schema.String),
+  exports: Schema.OptionFromOptionalKey(ManifestTargetSchema),
+  imports: Schema.Record(Schema.String, ManifestTargetSchema).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed({})),
+  ),
+  main: Schema.String.pipe(Schema.withDecodingDefaultKey(Effect.succeed("index.js"))),
+  name: Schema.OptionFromOptionalKey(Schema.String),
 });
 
 /**
@@ -794,14 +795,16 @@ const packageOf = (file: string): string => {
  * @param folder The folder to look from.
  * @returns The package's folder, or none where no folder above holds it.
  */
-const installedFrom = (name: string, folder: string): string | undefined => {
+const installedFrom = (name: string, folder: string): Option.Option<string> => {
   const candidate = path.join(folder, "node_modules", name);
 
   if (isFile(path.join(candidate, "package.json"))) {
-    return candidate;
+    return Option.some(candidate);
   }
 
-  return folder === path.dirname(folder) ? undefined : installedFrom(name, path.dirname(folder));
+  return folder === path.dirname(folder)
+    ? Option.none()
+    : installedFrom(name, path.dirname(folder));
 };
 
 /**
@@ -840,28 +843,28 @@ export const nodeResolve = (specifier: string, from: string): Resolution => {
   if (specifier.startsWith("#")) {
     const folder = packageOf(from);
 
-    return mappedIn(
-      folder,
-      matchedIn(manifestIn(folder).imports ?? {}, specifier, importConditions),
-    );
+    return mappedIn(folder, matchedIn(manifestIn(folder).imports, specifier, importConditions));
   }
 
   const name = packageNameOf(specifier);
   const own = packageOf(from);
-  const folder = manifestIn(own).name === name ? own : installedFrom(name, path.dirname(from));
+  const found = Option.contains(manifestIn(own).name, name)
+    ? Option.some(own)
+    : installedFrom(name, path.dirname(from));
 
-  if (folder === undefined) {
-    return { kind: "unresolved" };
-  }
+  return Option.match(found, {
+    onNone: (): Resolution => ({ kind: "unresolved" }),
+    onSome: (folder) => {
+      const subpath = `.${specifier.slice(name.length)}`;
+      const { exports, main } = manifestIn(folder);
 
-  const subpath = `.${specifier.slice(name.length)}`;
-  const { exports, main } = manifestIn(folder);
-
-  if (exports === undefined) {
-    return fileAt(path.join(folder, subpath === "." ? (main ?? "index.js") : subpath));
-  }
-
-  return mappedIn(folder, matchedIn(exportsMap(exports), subpath, importConditions));
+      return Option.match(exports, {
+        onNone: () => fileAt(path.join(folder, subpath === "." ? main : subpath)),
+        onSome: (stated) =>
+          mappedIn(folder, matchedIn(exportsMap(stated), subpath, importConditions)),
+      });
+    },
+  });
 };
 
 /**
@@ -906,25 +909,26 @@ const plateTargetOf = (
   from: string,
   conditions: ReadonlySet<string>,
 ): Resolution => {
-  const { name } = manifest;
-
   if (specifier.startsWith("./") || specifier.startsWith("../")) {
     return at(Option.some(path.posix.join(path.posix.dirname(from), specifier)));
   }
 
   if (specifier.startsWith(plateAlias)) {
-    return at(matchedIn(manifest.imports ?? {}, specifier, conditions));
+    return at(matchedIn(manifest.imports, specifier, conditions));
   }
 
-  if (name !== undefined && (specifier === name || specifier.startsWith(`${name}/`))) {
-    return at(
-      manifest.exports === undefined
-        ? Option.none()
-        : matchedIn(exportsMap(manifest.exports), `.${specifier.slice(name.length)}`, conditions),
-    );
-  }
-
-  return { kind: "outside" };
+  return Option.match(
+    Option.filter(manifest.name, (name) => specifier === name || specifier.startsWith(`${name}/`)),
+    {
+      onNone: (): Resolution => ({ kind: "outside" }),
+      onSome: (name) =>
+        at(
+          Option.flatMap(manifest.exports, (exports) =>
+            matchedIn(exportsMap(exports), `.${specifier.slice(name.length)}`, conditions),
+          ),
+        ),
+    },
+  );
 };
 
 /**
@@ -945,7 +949,7 @@ const hostGraph = (modules: ReadonlyMap<string, string>, build: Build): Graph =>
   const manifest = manifestIn(plateFolder);
 
   return {
-    follows: (load) => !load.typeOnly,
+    follows: (load) => load.form !== "type",
     resolve: (specifier, from) => {
       const target = plateTargetOf(manifest, specifier, from, buildConditions[build]);
 
@@ -953,7 +957,7 @@ const hostGraph = (modules: ReadonlyMap<string, string>, build: Build): Graph =>
         ? { kind: "unresolved" }
         : target;
     },
-    sourceOf: (module) => modules.get(module),
+    sourceOf: (module) => Option.fromUndefinedOr(modules.get(module)),
   };
 };
 
@@ -1048,7 +1052,7 @@ export const valueExportsOf = (module: string, source: string): readonly string[
  * What reading a JSON text's keys found: the keys it writes twice in one object, or that the text
  * does not parse, so its keys were not all read.
  */
-export type KeyReading =
+type KeyReading =
   | { readonly kind: "read"; readonly repeated: readonly string[] }
   | { readonly kind: "unread"; readonly lines: readonly number[] };
 
@@ -1108,7 +1112,7 @@ export const repeatedKeysOf = (text: string): KeyReading => {
  * read for the modules below it); both names in any letter case, as a case-insensitive file system
  * resolves them.
  */
-export interface PlateTree {
+interface PlateTree {
   readonly files: readonly string[];
   readonly refused: readonly {
     readonly path: string;
@@ -1178,25 +1182,24 @@ export const plateTree = (): PlateTree => {
  * @param file The file's path under plate's package.
  * @returns The scope's folder, relative to plate's, or none.
  */
-export const scopeOf = (file: string): string | undefined => {
+export const scopeOf = (file: string): Option.Option<string> => {
   /**
    * Find the nearest folder at or above one that holds a package.json.
    *
    * @param folder The folder.
    * @returns It, or the nearest above it, or none.
    */
-  const nearest = (folder: string): string | undefined => {
+  const nearest = (folder: string): Option.Option<string> => {
     if (isFile(path.join(folder, "package.json"))) {
-      return folder;
+      return Option.some(folder);
     }
 
-    return folder === path.dirname(folder) ? undefined : nearest(path.dirname(folder));
+    return folder === path.dirname(folder) ? Option.none() : nearest(path.dirname(folder));
   };
-  const found = nearest(path.dirname(realpathSync(path.join(plateFolder, file))));
 
-  return found === undefined
-    ? undefined
-    : path.relative(realpathSync(plateFolder), found).split(path.sep).join("/");
+  return Option.map(nearest(path.dirname(realpathSync(path.join(plateFolder, file)))), (found) =>
+    path.relative(realpathSync(plateFolder), found).split(path.sep).join("/"),
+  );
 };
 
 /**
@@ -1204,9 +1207,9 @@ export const scopeOf = (file: string): string | undefined => {
  * takes the module whole (`import * as`, `export * from`, a dynamic `import()` it does not
  * destructure at once), so its names are not known.
  */
-export interface NamedImport {
+interface NamedImport {
   readonly module: string;
-  readonly names: readonly string[] | undefined;
+  readonly names: Option.Option<readonly string[]>;
 }
 
 /**
@@ -1230,7 +1233,7 @@ export const importsNaming = (
         .map((declaration): NamedImport => {
           const names = declaration.names.filter((name) => !name.typeOnly).map(({ name }) => name);
 
-          return { module, names: names.includes("*") ? undefined : names };
+          return { module, names: names.includes("*") ? Option.none() : Option.some(names) };
         }),
       ...read.loads
         .filter((load) => load.specifier === specifier)
@@ -1260,7 +1263,7 @@ const useClient = regex(
  * @param sources The modules' sources, by path under the package.
  * @returns Their paths, in the order given.
  */
-export const clientModules = (sources: ReadonlyMap<string, string>): readonly string[] =>
+const clientModules = (sources: ReadonlyMap<string, string>): readonly string[] =>
   [...sources].flatMap(([module, source]) =>
     !regex("\\.test\\.tsx?$", "u").test(module) && useClient.test(source) ? [module] : [],
   );
@@ -1323,7 +1326,7 @@ export const plateClientModulesOf = (modules: ReadonlyMap<string, string>): read
  * no such leaf. A module of this one shape loads nothing and runs nothing at import, however a load
  * would be spelled, since it holds no expression that could make one.
  */
-export type DataLeaf =
+type DataLeaf =
   | {
       readonly kind: "data";
       readonly name: string;
