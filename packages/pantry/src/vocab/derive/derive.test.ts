@@ -19,6 +19,8 @@ import {
 import type { XsdReadingError, XsdSchema } from "#pantry/vocab/derive/derive.ts";
 import { derivationsOf, modelsOf } from "#pantry/vocab/derive/models.ts";
 import type { SchemaView } from "#pantry/vocab/derive/models.ts";
+import { decisionsHeld } from "#pantry/vocab/derive/naming.ts";
+import type { TypedHandle } from "#pantry/vocab/derive/naming.ts";
 import { asiNamespace, mathmlNamespace } from "#pantry/vocab/namespaces.ts";
 
 /**
@@ -683,5 +685,45 @@ describe("the reading refuses what changes validity and no pinned XSD writes (XM
           "##local",
         );
       }),
+  );
+});
+
+describe("decisionsHeld holds the naming table to one decision per key, each read", () => {
+  const decision = (handle: string, type: string): TypedHandle => ({
+    element: "e",
+    handle,
+    namespace: asiNamespace,
+    type,
+  });
+
+  it.effect("a table whose every decision names a kind read is held", () =>
+    Effect.sync(() => {
+      assert.isTrue(
+        Result.isSuccess(
+          decisionsHeld([decision("e.a", "A"), decision("e.b", "B")], new Set(["e.a", "e.b", "f"])),
+        ),
+        "two decisions of two types, both read",
+      );
+    }),
+  );
+
+  it.effect(
+    "two decisions of one element and type, where the lookup keeps the last, are refused",
+    () =>
+      Effect.sync(() => {
+        assertRefused(
+          decisionsHeld([decision("e.a", "A"), decision("e.b", "A")], new Set(["e.a", "e.b"])),
+          "e.a and e.b",
+        );
+      }),
+  );
+
+  it.effect("a decision whose handle no declaration reads is refused", () =>
+    Effect.sync(() => {
+      assertRefused(
+        decisionsHeld([decision("e.a", "A"), decision("e.b", "B")], new Set(["e.a"])),
+        "e.b",
+      );
+    }),
   );
 });
