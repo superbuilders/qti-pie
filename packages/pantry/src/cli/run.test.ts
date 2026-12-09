@@ -87,6 +87,13 @@ describe("describeFailure and exitCodeOf", () => {
     assert.strictEqual(exitCodeOf(Exit.fail(readFailed)), 74);
   });
 
+  it("a bare CredentialError, the role name primedConnection's prefix cannot make, exits 78 as config", () => {
+    const unmade = new g.CredentialError({ cause: "the role name passes PostgreSQL's 63 bytes" });
+
+    assert.strictEqual(describeFailure(unmade).kind, "config");
+    assert.strictEqual(exitCodeOf(Exit.fail(unmade)), 78);
+  });
+
   it("a bare kind property is not a kind: only an error's tag names one", () => {
     assert.deepStrictEqual(describeFailure({ kind: "config" }), {
       exitCode: 70,

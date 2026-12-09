@@ -7,6 +7,7 @@ import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Match, Option, Schema } from "effect";
 import type { Effect } from "effect";
 import { CliError } from "effect/cli";
+import type { Command } from "effect/cli";
 import { BadName, TargetNotEmpty, TargetProtected } from "#pantry/cli/args.ts";
 import { ConflictingOutputModes } from "#pantry/cli/output.ts";
 import type { Kind } from "#pantry/cli/output.ts";
@@ -15,6 +16,9 @@ import type { OverlayConflict } from "#pantry/import/overlays/index.ts";
 import type { importPackage } from "#pantry/import/package.ts";
 import { NoPackageAt } from "#pantry/package/read.ts";
 import { RefusalOrigin } from "#pantry/package/refusal-origin.ts";
+import type { qtiExport } from "#pantry/qti-export.ts";
+import type { qtiImport } from "#pantry/qti-import.ts";
+import type { qtiRoundtrip } from "#pantry/qti-roundtrip.ts";
 
 /**
  * The exit code each kind ({@link Kind}) ends the process with. Interrupts exit 130 and success 0;
@@ -102,12 +106,15 @@ const callErrorHelp = {
 } as const satisfies Readonly<Record<gRuntime.CallErrorKind, string>>;
 
 /**
- * The tags of grizzle's public errors (`adapter/public/errors.ts`), each of kind `database`,
- * written out so the program starts without loading grizzle. `run.test.ts` holds them to grizzle's
- * classes.
+ * The tags of grizzle's public errors (`adapter/public/errors.ts`), written out so the program
+ * starts without loading grizzle. `run.test.ts` holds them to grizzle's classes. `OpenError` and
+ * `TokenRefused` are `database`; a bare `CredentialError` is `config`: grizzle raises none itself
+ * (it is an `OpenError`'s reason), and the only one that reaches the command line is
+ * `primedConnection`'s (`#pantry/db/connection.ts`), a role name the installation's prefix cannot
+ * make, the local set-up's fault, never the server's.
  */
 const grizzleKinds = {
-  CredentialError: "database",
+  CredentialError: "config",
   OpenError: "database",
   TokenRefused: "database",
 } as const satisfies Readonly<Record<string, Kind>>;
@@ -157,9 +164,10 @@ const isCallErrorKind = (tag: string): tag is gRuntime.CallErrorKind =>
 /**
  * The kind of each failure {@link classifyFailure} names by its tag alone, without importing the
  * module that defines it, so the program starts without loading grizzle, the layer or the engine:
- * grizzle's public errors are `database` ({@link grizzleKinds}); the layer's two
- * (`db/connection.ts`'s and `db/served.ts`'s) and Effect's `ConfigError`, which a missing or
- * malformed setting raises, are `config`, the set-up missing or unreadable; an absent package and
+ * grizzle's public errors as {@link grizzleKinds} gives them; the layer's own
+ * (`db/connection.ts`'s cluster settings and the password command's four failures, and
+ * `db/served.ts`'s) and Effect's `ConfigError`, which a missing or malformed setting raises, are
+ * `config`, the set-up missing or unreadable; an absent package and
  * the file system's failure have a kind each. A refused import is not among them: every
  * `ImportRefused` reads as one, with its rules ({@link classifyFailure}).
  */
@@ -168,8 +176,40 @@ const kindByTag = {
   ClusterConfigError: "config",
   ConfigError: "config",
   PackageNotFound: "not-found",
+  PasswordCommandFailed: "config",
+  PasswordCommandNotRun: "config",
+  PasswordCommandSilent: "config",
+  PasswordCommandTimedOut: "config",
   PlatformError: "io",
 } as const satisfies Readonly<Record<string, Kind>>;
+
+/**
+ * The error a program's command fails with, its handler's and its layers' together.
+ */
+type ProgramError<P extends { readonly command: unknown }> = Command.Error<P["command"]>;
+
+/**
+ * The tags the three engine programs (`qti-import`, `qti-export`, `qti-roundtrip`) can fail with,
+ * their layers' failures among them, that no arm of {@link classifyFailure} names: not the
+ * program's own ({@link OwnErrors}), a kinded tag ({@link kindByTag}), an import defect, a refused
+ * import, a media failure or a call error by its kind. It is `never`: {@link ownKinds} is checked
+ * to name each of its tags too, which none of its keys is, so a failure a program gains fails to
+ * compile there, naming its tag, until a table gives it a kind, rather than printing as a defect
+ * of qti.
+ */
+type UnclassifiedTag = Exclude<
+  TagOf<
+    | ProgramError<typeof qtiImport>
+    | ProgramError<typeof qtiExport>
+    | ProgramError<typeof qtiRoundtrip>
+  >,
+  | OwnError["_tag"]
+  | KindedTag
+  | ImportDefectTag
+  | MediaTag
+  | (typeof ImportRefusedFields.Type)["_tag"]
+  | gRuntime.CallErrorKind
+>;
 
 /**
  * The tags of the failures {@link kindByTag} gives a kind of their own.
@@ -352,7 +392,9 @@ const ownKinds = {
   RoundtripDiffers: "roundtrip-differs",
   TargetNotEmpty: "target-not-empty",
   TargetProtected: "cli-bad-argument",
-} as const satisfies Readonly<Record<OwnError["_tag"], Kind>>;
+} as const satisfies Readonly<Record<OwnError["_tag"], Kind>> & {
+  readonly [Tag in UnclassifiedTag]: Kind;
+};
 
 /**
  * What to do next after an error of the program's own, from its tag and its fields: one handler
