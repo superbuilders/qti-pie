@@ -23,12 +23,13 @@
  * response from its boxes' texts as a Text Entry's and an Extended Text's islands do, by
  * `readTyped` and `readRecord`, one box's reading, so server code reads typed text as a page does,
  * a Text Entry's `base` read once by `radixOf` into the `Radix` its integers are typed in, and
- * `typedEntry` and `takesTyped` say which texts a box takes at all, its `pattern-mask` among
- * what decides it, as a page's boxes refuse the rest. `restore` reads a record's shown values
- * back, and `solution` gives the item's correct responses as its interactions show them.
- * `assetPaths` names the package files an item body's URL attribute names. `<Item>`'s `supports`
- * is `@qti-pie/afa-pnp`'s `Supports`, the accessibility supports a host enables for one candidate
- * (`@qti-pie/afa-pnp/supports.ts`).
+ * `typedEntry` and `takesTyped` say which texts a box takes at all, its `pattern-mask` among what
+ * decides it, as a page's boxes refuse the rest. `restore` reads a record's shown values back, and
+ * `solution` gives the item's correct responses as its interactions show them. `assetPaths` names
+ * the package files an item body's URL attribute names, from the item's location read once by
+ * `isPackagePath` into a `PackagePath`, the form `openAdmitted` reads a location in. `<Item>`'s
+ * `supports` is `@qti-pie/afa-pnp`'s `Supports`, the accessibility supports a host enables for one
+ * candidate (`@qti-pie/afa-pnp/supports.ts`).
  *
  * A Portable Custom Interaction runs where the host says: `pciModulesIn` gives each PCI of an item
  * with its module facts as written, `resolvePciModules` resolves them against the package's files
@@ -98,7 +99,9 @@ export type { StructureRubric, TestRubrics, TestStructure } from "#plate/model/i
 
 export type { CompletionStatus, ItemRecord, Showing } from "#plate/model/record.ts";
 
-export { assetPaths } from "#plate/model/url.ts";
+export type { PackagePath } from "#plate/model/url.ts";
+
+export { assetPaths, isPackagePath } from "#plate/model/url.ts";
 
 export type {
   Declared,
@@ -140,6 +143,8 @@ export type { ItemIdentity } from "#plate/seed.ts";
 export { shuffleSeed, stageOrder } from "#plate/seed.ts";
 
 export { solution } from "#plate/solution.ts";
+
+export { LocationNotInPackage } from "#plate/document/read.ts";
 
 export { openAdmitted } from "#plate/validate/admitted.ts";
 

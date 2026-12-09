@@ -10,6 +10,7 @@
  * @module
  */
 import { Option } from "effect";
+import type { PackagePath } from "#plate/model/url.ts";
 
 /**
  * The namespace of QTI's assessment content, whose elements a path names by local name alone.
@@ -59,9 +60,10 @@ export const xincludeNamespace = "http://www.w3.org/2001/XInclude";
  */
 export interface SourceDocument {
   /**
-   * The document's location as the host named it, which every refusal of it carries.
+   * The document's location as the host named it, its path from the package root, which every URL
+   * it holds resolves against and every refusal of it carries.
    */
-  readonly location: string;
+  readonly location: PackagePath;
   readonly root: SourceElement;
 }
 

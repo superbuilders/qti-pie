@@ -19,7 +19,7 @@ import {
   urlContextOf,
 } from "#plate/model/url.ts";
 import { boxHolds } from "#plate/test/box.ts";
-import { assetsOf } from "#plate/test/fixtures.ts";
+import { assetsOf, packagePathOf } from "#plate/test/fixtures.ts";
 import type { KeptUrl, UrlContext } from "#plate/model/url.ts";
 import { asiUrlAttributes, htmlAttributes } from "#plate/model/url.dictionary.ts";
 import type { AsiUrlAttribute, HtmlAttribute } from "#plate/model/url.dictionary.ts";
@@ -55,7 +55,15 @@ const singleContexts = ["link", "resource", "embed"] as const;
  * @param path Its written form below the package directory.
  * @returns The classification.
  */
-const inPackage = (path: string): PackageUrl => ({ kind: "package", path });
+const inPackage = (path: string): PackageUrl => ({ base: "item", kind: "package", path });
+
+/**
+ * Construct a kept path from the package root, a PCI's module location, for a test.
+ *
+ * @param path Its written form below the package root.
+ * @returns The classification.
+ */
+const fromRoot = (path: string): PackageUrl => ({ base: "root", kind: "package", path });
 
 /**
  * Construct a dropped URL for a test.
@@ -557,9 +565,10 @@ const oracleRoot = "http://host/package-root/";
  *
  * @param location The item's path from the package root.
  * @param reference The reference, a relative path with no query or fragment.
- * @returns The file's path from the package root, or none when it leaves the package.
+ * @returns The path it reaches from the package root, a directory's with its slash and the root's
+ *   empty, or none when it leaves the package.
  */
-const fileByRfc3986 = (location: string, reference: string): readonly string[] => {
+const targetByRfc3986 = (location: string, reference: string): readonly string[] => {
   const unreserved = reference.replaceAll(
     regex("%(?<hex>[\\dA-Fa-f]{2})", "gu"),
     (escape, hex: string) => {
@@ -574,6 +583,18 @@ const fileByRfc3986 = (location: string, reference: string): readonly string[] =
     ? [target.slice(oracleRoot.length).split("/").map(decodeURIComponent).join("/")]
     : [];
 };
+
+/**
+ * Give the file a relative reference in an item names, by RFC 3986 ({@link targetByRfc3986}): none
+ * where it reaches a directory or the package root, which no entry of a package is (reading
+ * `href-resolution`, "which no entry is").
+ *
+ * @param location The item's path from the package root.
+ * @param reference The reference, a relative path with no query or fragment.
+ * @returns The file's path from the package root, or none when it names no file of the package.
+ */
+const fileByRfc3986 = (location: string, reference: string): readonly string[] =>
+  targetByRfc3986(location, reference).filter((path) => path !== "" && !path.endsWith("/"));
 
 /**
  * Whether a value is a relative path: no scheme (RFC 3986 section 3.1: a letter, then letters,
@@ -748,6 +769,50 @@ describe("classifyUrl", () => {
   );
 });
 
+/**
+ * A case of the no-file box: a path and what follows it.
+ */
+interface NoFileCase {
+  readonly path: string;
+  readonly suffix: string;
+}
+
+/**
+ * Draw a case of the no-file box: a path that names the item's own document (empty), a directory
+ * (`.`, `./`, `..`, `../`, `images/`), one above the package root (`../../`) or a file (`a.png`,
+ * `images/a.png`), then nothing, a query or a fragment.
+ */
+const noFileCase: Gen<NoFileCase> = (source) => ({
+  path: source.draw(
+    member(["", ".", "./", "..", "../", "../../", "images/", "a.png", "images/a.png"] as const),
+  ),
+  suffix: source.draw(member(["", "?a=1", "#x"] as const)),
+});
+
+/**
+ * How many cases {@link noFileCase} draws.
+ */
+const NO_FILE_CASES = 9 * 3;
+
+describe("a package path that names no file", () => {
+  it("is dropped as url-invalid where it reaches a directory, the item's own included, and names no file", () => {
+    const item = packagePathOf("items/q1.xml");
+    for (const value of [".", "./", "images/", "?a=1", "./#x", "..", "../"]) {
+      assert.deepStrictEqual(
+        classifyUrlAt(item, "resource", value),
+        dropped("url-invalid"),
+        `${JSON.stringify(value)} in items/q1.xml reaches a directory, which no entry of a package is (RFC 3986 section 5.2, reading \`href-resolution\`, "which no entry is"), so the browser would request a directory`,
+      );
+      assert.deepStrictEqual(assetPaths(item, "img", "src", value), [], JSON.stringify(value));
+    }
+    assert.deepStrictEqual(
+      classifyUrlAt(item, "srcset", "a.png 1x, images/ 2x"),
+      dropped("url-invalid"),
+      "a srcset is kept or dropped whole, and its candidate images/ names no file",
+    );
+  });
+});
+
 describe("a srcset's density descriptors", () => {
   it("skips a candidate whose density rounds to infinity, and keeps the one beside it", () => {
     assert.deepStrictEqual(
@@ -807,14 +872,14 @@ describe("isPackagePath", () => {
 describe("resolution against the item's location", () => {
   it("names and addresses an entry whose path holds an empty segment, as the package that holds it does", () => {
     assert.deepStrictEqual(
-      assetPaths("item.xml", "img", "src", "media//a.png"),
-      ["media//a.png"],
+      assetPaths(packagePathOf("item.xml"), "img", "src", "media//a.png"),
+      [packagePathOf("media//a.png")],
       "S7's package: `item.xml` writes `<img src=\"media//a.png\">`, and its zip and its manifest's cp:file name the entry `media//a.png`, which pantry stores.",
     );
     assert.deepStrictEqual(
       addressUrl(
         inPackage("media//a.png"),
-        "item.xml",
+        packagePathOf("item.xml"),
         assetsOf([["media//a.png", "https://cdn.example/sha256/7"]]),
       ),
       Result.succeed("https://cdn.example/sha256/7"),
@@ -852,7 +917,7 @@ describe("resolution against the item's location", () => {
                 assert.deepStrictEqual(
                   addressUrl(
                     inPackage(`${path}${params}`),
-                    location,
+                    packagePathOf(location),
                     assetsOf(files.map((file) => [file, "https://cdn.example/f"])),
                   ),
                   files.length === 0
@@ -870,7 +935,7 @@ describe("resolution against the item's location", () => {
   );
 
   it.effect(
-    `names the directory a path that ends in one names, the file one that names a file names, and no file for one that climbs above the package root, over every reference of the directory box in an item at each depth: ${String(DIRECTORY_CASES)} cases`,
+    `names the file a path that names a file names, and no file for one that reaches a directory or climbs above the package root, over every reference of the directory box in an item at each depth: ${String(DIRECTORY_CASES)} cases`,
     (ctx) =>
       Effect.andThen(
         boxHolds(directoryCase, DIRECTORY_CASES),
@@ -889,18 +954,17 @@ describe("resolution against the item's location", () => {
               literal: Formatter.format,
               oracle: {
                 kind: "specification",
-                name: "RFC 3986, by the suite's transcription (fileByRfc3986): the reference resolved against the item's location (section 5.2), so a path that ends in a slash or a dot segment names its directory, written with its slash, and one that climbs above the package root names no file of it (reading `href-resolution`)",
+                name: "RFC 3986, by the suite's transcription (fileByRfc3986): the reference resolved against the item's location (section 5.2), so a path that ends in a slash or a dot segment reaches its directory, which no entry of a package is, and one that climbs above the package root leaves it: neither names a file of the package (reading `href-resolution`)",
               },
               suite: "plate/url/directories",
             },
             ({ location, reference }, c) =>
               Effect.sync(() => {
-                const files = fileByRfc3986(location, reference);
-                c.note(directorySituationOf(files));
+                c.note(directorySituationOf(targetByRfc3986(location, reference)));
 
-                assert.deepStrictEqual(
-                  assetPaths(location, "img", "src", reference),
-                  files,
+                assert.deepStrictEqual<readonly string[]>(
+                  assetPaths(packagePathOf(location), "img", "src", reference),
+                  fileByRfc3986(location, reference),
                   `${reference} in ${location}`,
                 );
               }),
@@ -941,9 +1005,9 @@ describe("resolution against the item's location", () => {
 
                 assert.deepStrictEqual(
                   kept.kind === "package"
-                    ? assetPaths("items/q1.xml", "img", "src", formatUrl(kept))
+                    ? assetPaths(packagePathOf("items/q1.xml"), "img", "src", formatUrl(kept))
                     : kept,
-                  files,
+                  files.map(packagePathOf),
                   JSON.stringify(value),
                 );
               }),
@@ -957,11 +1021,11 @@ describe("addressUrl", () => {
   it("writes a path that climbs above the item's directory as the address of the file it names", () => {
     const beside = assetsOf([["images/a.png", "https://cdn.example/sha256/6"]]);
     assert.deepStrictEqual(
-      addressUrl(inPackage("../images/a.png#x"), "items/q1.xml", beside),
+      addressUrl(inPackage("../images/a.png#x"), packagePathOf("items/q1.xml"), beside),
       Result.succeed("https://cdn.example/sha256/6#x"),
     );
     assert.deepStrictEqual(
-      addressUrl(inPackage("../../images/a.png"), "items/q1.xml", beside),
+      addressUrl(inPackage("../../images/a.png"), packagePathOf("items/q1.xml"), beside),
       Result.fail({ kind: "missing", path: "items/../../images/a.png" }),
     );
   });
@@ -994,7 +1058,12 @@ describe("assetPaths", () => {
                 c.note(files.length === 0 ? "no file" : "files");
 
                 assert.deepStrictEqual(
-                  assetPaths("items/q1.xml", attribute.element, attribute.attribute, value),
+                  assetPaths(
+                    packagePathOf("items/q1.xml"),
+                    attribute.element,
+                    attribute.attribute,
+                    value,
+                  ),
                   files,
                   `${attribute.element}@${attribute.attribute}="${value}"`,
                 );
@@ -1013,7 +1082,7 @@ describe("a PCI's module locations", () => {
      * href>/modules/module_resolution.js". Information model §5.77.1: "Relative URLs indicate
      * relative paths in the QTI content package".
      */
-    const item = "items/counter.xml";
+    const item = packagePathOf("items/counter.xml");
 
     assert.deepStrictEqual(
       assetPaths(
@@ -1022,19 +1091,33 @@ describe("a PCI's module locations", () => {
         "primary-configuration",
         "modules/module_resolution.js",
       ),
-      ["modules/module_resolution.js"],
+      [packagePathOf("modules/module_resolution.js")],
     );
     assert.deepStrictEqual(
       assetPaths(item, "qti-interaction-module", "primary-path", "modules/counter.js"),
-      ["modules/counter.js"],
+      [packagePathOf("modules/counter.js")],
     );
     assert.deepStrictEqual(
       classifyUrlAt(item, "package", "modules/counter"),
-      inPackage("modules/counter"),
+      fromRoot("modules/counter"),
     );
     assert.deepStrictEqual(
       classifyUrlAt(item, "package", "../modules/counter"),
       dropped(outsidePackageFeature),
+    );
+
+    assert.deepStrictEqual(
+      classifyUrl("package", "modules/counter.js"),
+      fromRoot("modules/counter.js"),
+    );
+    assert.deepStrictEqual(
+      addressUrl(
+        fromRoot("modules/counter.js"),
+        item,
+        assetsOf([["modules/counter.js", "https://cdn.example/counter"]]),
+      ),
+      Result.succeed("https://cdn.example/counter"),
+      "the shell's classification carries the package root as the module location's base, so it is addressed from the root, never from the item's directory",
     );
   });
 });
@@ -1063,7 +1146,7 @@ describe("resolution against the item's location, by RFC 3986", () => {
 
     const disagreements = locations.flatMap((location) =>
       references.flatMap((reference) => {
-        const plate = assetPaths(location, "img", "src", reference);
+        const plate = assetPaths(packagePathOf(location), "img", "src", reference);
         const rfc = fileByRfc3986(location, reference);
 
         return plate.length === rfc.length && plate.every((file, index) => file === rfc[index])
@@ -1150,7 +1233,7 @@ describe("a URL attribute's value, read by its type's whiteSpace facet", () => {
         .filter((lexical) => metByPlate(facet, lexical))
         .flatMap((lexical) => {
           const expected = `${directory}${setAside(facets[facet](lexical))}`;
-          const plate = assetPaths("items/q1.xml", element, attribute, lexical);
+          const plate = assetPaths(packagePathOf("items/q1.xml"), element, attribute, lexical);
 
           return plate.length === 1 && plate[0] === expected
             ? []

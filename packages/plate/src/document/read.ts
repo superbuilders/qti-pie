@@ -12,7 +12,8 @@
 import type { ReaderRefusal, WellFormednessError } from "@qti-pie/crust/errors.ts";
 import { readXml } from "@qti-pie/crust/read.ts";
 import type { Attribute, Child, Element } from "@qti-pie/crust/tree.ts";
-import { Effect } from "effect";
+import { Data, Effect } from "effect";
+import { isPackagePath } from "#plate/model/url.ts";
 import type {
   SourceAttribute,
   SourceChild,
@@ -74,6 +75,25 @@ const toElement = (element: Element): SourceElement => ({
 });
 
 /**
+ * A document's location that is no path from its package's root to a file (`PackagePath`): empty,
+ * starting or ending with `/`, or holding a `.` or `..` segment. Every URL the document holds is
+ * resolved against its location, so a document is read only at one.
+ */
+export class LocationNotInPackage extends Data.TaggedError("LocationNotInPackage")<{
+  /**
+   * The location as the host named it.
+   */
+  readonly location: string;
+}> {
+  /**
+   * The location and what to name the document by, in one line.
+   */
+  override get message(): string {
+    return `The document's location ${JSON.stringify(this.location)} is no path from the package root to a file; name it by the path its package holds it at, such as "items/q1.xml".`;
+  }
+}
+
+/**
  * Read a document's bytes into the renderer's source view.
  *
  * The shared reader decodes and parses the bytes; its tree then becomes a {@link SourceDocument}
@@ -81,17 +101,23 @@ const toElement = (element: Element): SourceElement => ({
  * included. An undeclared entity the reader keeps stays a `SourceEntity`, which leaves the document
  * unchecked.
  *
- * @param location The document's location as the host named it, which the source carries.
+ * @param location The document's location as the host named it, which the source carries once it
+ *   is read as a `PackagePath`.
  * @param bytes The document as read from storage.
- * @returns The source document; the reader's `WellFormednessError` or `ReaderRefusal` when it cannot
- *   build a tree.
+ * @returns The source document; {@link LocationNotInPackage} when the location names no file of a
+ *   package, and the reader's `WellFormednessError` or `ReaderRefusal` when it cannot build a tree.
  */
 export const readSource = Effect.fn("plate.readSource")(function* readSource(
-  location: string,
+  written: string,
   bytes: Uint8Array,
-): Effect.fn.Return<SourceDocument, WellFormednessError | ReaderRefusal> {
-  yield* Effect.annotateCurrentSpan("document.location", location);
+): Effect.fn.Return<SourceDocument, LocationNotInPackage | WellFormednessError | ReaderRefusal> {
+  yield* Effect.annotateCurrentSpan("document.location", written);
 
+  if (!isPackagePath(written)) {
+    return yield* new LocationNotInPackage({ location: written });
+  }
+
+  const location = written;
   const document = yield* readXml(bytes);
 
   return { location, root: toElement(document.root) };

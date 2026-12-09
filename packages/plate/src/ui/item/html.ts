@@ -373,7 +373,7 @@ const admits = (declared: ReadonlySet<string>, name: string): boolean =>
  */
 export interface Addressing {
   readonly assets: ReadonlyMap<PackagePath, Asset>;
-  readonly document: string;
+  readonly document: PackagePath;
   readonly instance: string;
   /**
    * Which writing of the content the walk makes: `original`, which writes each of the author's

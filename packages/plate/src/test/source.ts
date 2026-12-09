@@ -6,6 +6,7 @@
  * @module
  */
 import { qtiNamespace } from "#plate/document/source.ts";
+import { packagePathOf } from "#plate/test/fixtures.ts";
 import type {
   SourceAttribute,
   SourceChild,
@@ -22,7 +23,10 @@ import type {
  * @param root The root element.
  * @returns The document holding `root` at `location`.
  */
-export const doc = (location: string, root: SourceElement): SourceDocument => ({ location, root });
+export const doc = (location: string, root: SourceElement): SourceDocument => ({
+  location: packagePathOf(location),
+  root,
+});
 
 /**
  * Construct a source element in another namespace than QTI's.

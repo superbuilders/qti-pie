@@ -32,6 +32,7 @@ import { chipName, choiceText, formulaText, shownText } from "#plate/content/tex
 import { optionName } from "#plate/interactions/option-names.ts";
 import { content } from "#plate/ui/item/contents/mathml.tsx";
 import { authorsNameOf, promptAt } from "#plate/ui/item/interactions/labels.ts";
+import { packagePathOf } from "#plate/test/fixtures.ts";
 
 /**
  * A formula of the suite: the `math` element's tree, as the redacted body holds it.
@@ -53,7 +54,7 @@ const body: ContentWalk = {
   walk: {
     addressing: {
       assets: new Map(),
-      document: "items/formula.xml",
+      document: packagePathOf("items/formula.xml"),
       instance: "formula",
       writing: "original",
     },

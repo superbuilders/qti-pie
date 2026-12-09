@@ -70,6 +70,7 @@ import {
   unheldDeclaration,
 } from "#plate/model/declarations.ts";
 import type { IntegerOrRef } from "#plate/model/integer-ref.ts";
+import type { PackagePath } from "#plate/model/url.ts";
 import type { ModuleModel } from "#plate/model/interactions.ts";
 import type { Layout } from "#plate/model/print-format.ts";
 import type { DeliveredBaseType } from "#plate/model/values.ts";
@@ -706,7 +707,7 @@ export interface Item {
   /**
    * The document's location as the host named it.
    */
-  readonly document: string;
+  readonly document: PackagePath;
   readonly identifier: string;
   /**
    * The root's `xml:lang`.
@@ -800,7 +801,7 @@ export interface Stimulus {
    * The document's location as the host named it, its path from the package root, which a URL of
    * the stimulus resolves against.
    */
-  readonly document: string;
+  readonly document: PackagePath;
   /**
    * The root's `identifier`, its outer XML whitespace removed.
    */
@@ -932,7 +933,7 @@ export interface TestRubrics {
   /**
    * The document's location as the host named it, its path from the package root.
    */
-  readonly document: string;
+  readonly document: PackagePath;
   /**
    * The root's `identifier`, its outer XML whitespace removed.
    */

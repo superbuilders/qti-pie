@@ -33,6 +33,20 @@ export const jsonField = <A>(_key: string, field: A): A | string | readonly unkn
 };
 
 /**
+ * Read a test's literal path from the package root as a `PackagePath`, as a host reads the
+ * locations it names documents by.
+ *
+ * @param text The path, a literal of the test.
+ * @returns The path, branded.
+ * @throws {Error} When the literal is no `PackagePath`: the test is written wrong.
+ */
+export const packagePathOf = (text: string): PackagePath =>
+  Option.getOrThrowWith(
+    Option.liftPredicate(text, isPackagePath),
+    () => new Error(`The test's location ${JSON.stringify(text)} is no PackagePath.`),
+  );
+
+/**
  * Build what a configuration's `assets` holds, as `configure` would decode it from the same
  * entries, for a test that builds a configuration by hand.
  *
@@ -105,7 +119,7 @@ export const bg007Item: Item = {
     "qti-companion-materials-info": [],
   },
   contexts: new Map(),
-  document: "items/BG007.xml",
+  document: packagePathOf("items/BG007.xml"),
   identifier: "beginnersguide007",
   lang: Option.none(),
   modalFeedback: [],
