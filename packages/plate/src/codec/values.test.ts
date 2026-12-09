@@ -927,7 +927,7 @@ const posted: Value = recordOf([
 
 /**
  * Encoded records {@link ValueSchema} refuses, by what is wrong with each: a field name that is not
- * an NCName, a name written twice, fields out of code-point order, a field holding the empty
+ * an NCName, a name written twice, fields out of UTF-16 code-unit order, a field holding the empty
  * string, which is NULL, and a NULL field is no field, a field of base type `file`, and no field at
  * all.
  */
@@ -951,7 +951,7 @@ const malformedRecords = {
     ],
     kind: "record",
   },
-  "fields out of code-point order": {
+  "fields out of code-unit order": {
     fields: [
       { name: "stringValue", value: { base: "string", kind: "single", value: "a" } },
       { name: "floatValue", value: { base: "float", kind: "single", value: 1 } },
