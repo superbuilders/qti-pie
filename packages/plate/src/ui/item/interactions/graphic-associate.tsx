@@ -20,7 +20,6 @@ import { countsOf } from "#plate/interactions/counts.ts";
 import type { Paired } from "#plate/payload.ts";
 import { flag } from "#plate/ui/attributes.ts";
 import { GraphicAssociate } from "#plate/ui/graphic-associate/graphic-associate.tsx";
-import type { GraphicAssociateArea } from "#plate/ui/graphic-associate/graphic-associate.tsx";
 import { graphicAssociateKeys } from "#plate/ui/graphic-associate/labels.ts";
 import { GraphicMark, PairLine } from "#plate/ui/graphic/drawn.tsx";
 import { StageFrame, reviewStageOf } from "#plate/ui/graphic/frame.tsx";
@@ -30,7 +29,6 @@ import type { IslandContext, ReviewContext } from "#plate/ui/item/context.ts";
 import { contentOf } from "#plate/ui/item/interactions/answering.tsx";
 import { namedAreasOf } from "#plate/interactions/area-names.ts";
 import { spokenAreasOf } from "#plate/ui/item/interactions/areas.ts";
-import { limitOf } from "#plate/placement/limit.ts";
 import { groupNameOf, labelsOf, promptAt, rootOf } from "#plate/ui/item/interactions/labels.ts";
 import { markingOf } from "#plate/ui/item/interactions/marks.ts";
 import { boxesShown } from "#plate/ui/item/interactions/pair-boxes.ts";
@@ -38,22 +36,6 @@ import { halfName } from "#plate/ui/placement/associable.ts";
 import { bankChipPart, bankedOf } from "#plate/ui/item/interactions/chips.tsx";
 import { markPart, wordsOfMark } from "#plate/ui/item/interactions/words.tsx";
 import { PromptPart } from "#plate/ui/prompt.tsx";
-
-/**
- * Give the hotspots as the island and the review show them, in document order: each one named, by
- * {@link namedAreasOf}, or by {@link spokenAreasOf} with its read-aloud for the island, with its
- * `match-group` and its `match-max`, 0 being no limit.
- *
- * @param hotspots The hotspots, each named.
- * @returns The hotspots.
- */
-const areasOf = (
-  hotspots: readonly (Omit<GraphicAssociateArea, "matchMax"> & { readonly matchMax: bigint })[],
-): readonly GraphicAssociateArea[] =>
-  hotspots.map((hotspot) => ({
-    ...hotspot,
-    matchMax: limitOf(hotspot.matchMax),
-  }));
 
 /**
  * Render a Graphic Associate's island.
@@ -77,10 +59,10 @@ export const island = (
 
   return (
     <GraphicAssociate
-      areas={areasOf(spokenAreasOf(node.hotspots, context))}
+      areas={spokenAreasOf(node.hotspots, context)}
       image={contentOf(node.image, "flow", context)}
       labels={labelsOf(graphicAssociateKeys, context.locale, {})}
-      maxAssociations={limitOf(node.maxAssociations)}
+      maxAssociations={node.maxAssociations}
       naming={groupNameOf(prompt, node, context)}
       prompt={prompt}
       response={node.declared}
@@ -126,7 +108,7 @@ export const review = (
   const labels = labelsOf(graphicAssociateKeys, locale, {});
   const prompt = promptAt(node.prompt, node.response, context);
   const names = groupNameOf(prompt, node, context);
-  const areas = areasOf(namedAreasOf(node.hotspots, locale));
+  const areas = namedAreasOf(node.hotspots, locale);
   const byIdentifier = new Map(areas.map((area) => [area.identifier, area]));
   const given = node.pairs;
   const boxes = boxesShown(given, markingOf(node.response, context));
@@ -172,7 +154,7 @@ export const review = (
                 byIdentifier.get(hotspot.identifier)?.label,
                 bankedOf(
                   hotspot.matchMax,
-                  uses.get(hotspot.identifier) ?? 0n,
+                  uses(hotspot.identifier),
                   missed.has(hotspot.identifier),
                 ),
                 hotspot.identifier,

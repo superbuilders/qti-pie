@@ -151,13 +151,14 @@ interface GraphicOrderPayload {
   readonly hotspots: readonly GraphicOrderHotspot[];
   readonly image: Nodes<RedactedLevel>;
   /**
-   * The effective `max-choices` ({@link boundsOf}): the most hotspots the order holds.
+   * The effective `max-choices` ({@link boundsOf}): the most hotspots the order holds, as the
+   * number the island counts its positions with, as an Order's payload holds it.
    */
-  readonly maxChoices: bigint;
+  readonly maxChoices: number;
   /**
-   * The effective `min-choices` ({@link boundsOf}).
+   * The effective `min-choices` ({@link boundsOf}), as a number.
    */
-  readonly minChoices: bigint;
+  readonly minChoices: number;
   /**
    * The identifiers of the ordered hotspots, in order, each naming a hotspot once and at most
    * `maxChoices` of them ({@link keptOf}).
@@ -333,8 +334,8 @@ const redactGraphicOrder = (
     declared: { baseType: "identifier", cardinality: "ordered", identifier: interaction.response },
     hotspots: interaction.hotspots,
     image: interaction.image,
-    maxChoices: max,
-    minChoices: min,
+    maxChoices: Number(max),
+    minChoices: Number(min),
     ordered: keptOf(
       { hotspots: interaction.hotspots, max },
       kit.shown(interaction.response).map(writeValue),

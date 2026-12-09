@@ -29,6 +29,8 @@
  * @module
  */
 import { Option } from "effect";
+import { limitOf } from "#plate/placement/limit.ts";
+import type { Limit } from "#plate/placement/limit.ts";
 import type { SourceChild, SourceElement } from "#plate/document/source.ts";
 import {
   boundIn,
@@ -204,7 +206,10 @@ interface GapMatchPayloadChoice extends ReferencingChoice {
    * The gaps the choice may fill, none listed when it may fill any.
    */
   readonly matchGroup: readonly string[];
-  readonly matchMax: bigint;
+  /**
+   * `match-max`, read once: none for its 0, which QTI reads as no limit.
+   */
+  readonly matchMax: Limit;
 }
 
 /**
@@ -230,6 +235,11 @@ interface GapMatchPayload {
    * The gaps the gapped content shows, in document order.
    */
   readonly gaps: readonly GapElement[];
+  /**
+   * `max-associations`, written or defaulted, read once: none for its 0, which QTI reads as no
+   * limit.
+   */
+  readonly maxAssociations: Limit;
   readonly prompt: Option.Option<Nodes<RedactedLevel>>;
   /**
    * The identifier of the response it binds.
@@ -490,7 +500,7 @@ export const gapMatchModule: InteractionModule<"gap-match", GapMatchByLevel, Gap
       identifier: choice.identifier,
       label: choice.label,
       matchGroup: listedIn(choice.matchGroup),
-      matchMax: choice.matchMax,
+      matchMax: limitOf(choice.matchMax),
     })),
     class: interaction.class,
     content: interaction.gapped,
@@ -503,6 +513,7 @@ export const gapMatchModule: InteractionModule<"gap-match", GapMatchByLevel, Gap
       ...gap,
       matchGroup: listedIn(gap.matchGroup),
     })),
+    maxAssociations: limitOf(interaction.maxAssociations),
     pairs: pairsOf(kit.shown(interaction.response)),
     prompt: interaction.prompt,
     response: interaction.response,

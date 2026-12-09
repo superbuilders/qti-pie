@@ -35,7 +35,6 @@ import {
   pairsByTarget,
 } from "#plate/ui/item/interactions/chips.tsx";
 import type { Shown } from "#plate/ui/item/interactions/chips.tsx";
-import { limitOf } from "#plate/placement/limit.ts";
 import { groupNameOf, labelsOf, promptAt, rootOf } from "#plate/ui/item/interactions/labels.ts";
 import { markingOf } from "#plate/ui/item/interactions/marks.ts";
 import type { Marking } from "#plate/ui/item/interactions/marks.ts";
@@ -74,7 +73,7 @@ const targetOf = (
     content: contentOf(target.content, "flow", context),
     identifier: target.identifier,
     matchGroup: target.matchGroup,
-    matchMax: limitOf(target.matchMax),
+    matchMax: target.matchMax,
     name:
       label === undefined
         ? { by: "label-part", text: shownText(target.content, context.locale) }
@@ -149,7 +148,7 @@ const headerAt = (
     identifier: choice.identifier,
     label,
     matchGroup: choice.matchGroup,
-    matchMax: limitOf(choice.matchMax),
+    matchMax: choice.matchMax,
     name: label ?? shownText(choice.content, context.locale),
     ...spokenOf(choice, side === "row" ? "readAloudRow" : "readAloudColumn", context),
   };
@@ -176,7 +175,7 @@ export const island = (
       <MatchTable
         header={headerOf(node, context)}
         labels={labelsOf(matchTableKeys, context.locale, { totalReached: model.messages.max })}
-        maxAssociations={limitOf(node.maxAssociations)}
+        maxAssociations={node.maxAssociations}
         naming={groupNameOf(prompt, node, context)}
         prompt={prompt}
         response={node.declared}
@@ -207,7 +206,7 @@ export const island = (
     <Match
       header={headerOf(node, context)}
       labels={labelsOf(matchKeys, context.locale, { totalReached: model.messages.max })}
-      maxAssociations={limitOf(node.maxAssociations)}
+      maxAssociations={node.maxAssociations}
       naming={groupNameOf(prompt, node, context)}
       prompt={prompt}
       response={node.declared}
@@ -382,11 +381,7 @@ const reviewBank = (
             {node.sources.map((source) =>
               bankChipPart(
                 sources.get(source.identifier),
-                bankedOf(
-                  source.matchMax,
-                  uses.get(source.identifier) ?? 0n,
-                  unplaced.has(source.identifier),
-                ),
+                bankedOf(source.matchMax, uses(source.identifier), unplaced.has(source.identifier)),
                 source.identifier,
                 locale,
               ),

@@ -34,6 +34,8 @@
  * @see https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html
  */
 import { Option } from "effect";
+import { limitOf } from "#plate/placement/limit.ts";
+import type { Limit } from "#plate/placement/limit.ts";
 import type { SourceElement } from "#plate/document/source.ts";
 import {
   boundIn,
@@ -163,7 +165,10 @@ interface AssociatePayloadChoice extends ReferencingChoice {
    * The choices this one may pair with, none listed when it may pair with any.
    */
   readonly matchGroup: readonly string[];
-  readonly matchMax: bigint;
+  /**
+   * `match-max`, read once: none for its 0, which QTI reads as no limit.
+   */
+  readonly matchMax: Limit;
 }
 
 /**
@@ -184,9 +189,10 @@ interface AssociatePayload {
    */
   readonly declared: Declared<"pair", "multiple" | "single">;
   /**
-   * `max-associations`, written or defaulted (0 is no limit).
+   * `max-associations`, written or defaulted, read once: none for its 0, which QTI reads as no
+   * limit.
    */
-  readonly maxAssociations: bigint;
+  readonly maxAssociations: Limit;
   readonly prompt: Option.Option<Nodes<RedactedLevel>>;
   /**
    * The identifier of the response it binds.
@@ -345,7 +351,7 @@ export const associateModule: InteractionModule<"associate", AssociateByLevel, A
       content: choice.content,
       identifier: choice.identifier,
       matchGroup: listedIn(choice.matchGroup),
-      matchMax: choice.matchMax,
+      matchMax: limitOf(choice.matchMax),
     })),
     class: interaction.class,
     declared: {
@@ -353,7 +359,7 @@ export const associateModule: InteractionModule<"associate", AssociateByLevel, A
       cardinality: interaction.cardinality,
       identifier: interaction.response,
     },
-    maxAssociations: interaction.maxAssociations,
+    maxAssociations: limitOf(interaction.maxAssociations),
     pairs: shownPairs(interaction.choices, kit.shown(interaction.response)),
     prompt: interaction.prompt,
     response: interaction.response,

@@ -446,7 +446,7 @@ const entryReadings = {
  * The UI's data entry, the module a case plants a load in, and the module the load names, a leaf
  * the entry does not reach.
  */
-const plantedEntry = { module: "src/ui/props.ts", target: "placement/limit.ts" } as const;
+const plantedEntry = { module: "src/ui/props.ts", target: "interactions/eliminated.ts" } as const;
 
 describe("the modules the UI's data entry reaches, derived from its closure", () => {
   it("are every module the exports map's ./ui/props reaches through every load, a type-only import among them, the UI's item context, its reach and the custom interaction's frame protocol among them, and no rendering module", () => {

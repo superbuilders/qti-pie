@@ -43,13 +43,11 @@ import type { ContainerWalk } from "#plate/ui/item/content.tsx";
 import type { IslandContext, ReviewContext } from "#plate/ui/item/context.ts";
 import { UnrenderedNode } from "#plate/ui/item/errors.ts";
 import type { Addressing } from "#plate/ui/item/html.ts";
-import { limitOf } from "#plate/placement/limit.ts";
 import { controlNameOf, labelsOf, ownName, rootOf } from "#plate/ui/item/interactions/labels.ts";
 import { imageText, shownText } from "#plate/content/text.ts";
 import { markingOf, pointMarksOf } from "#plate/ui/item/interactions/marks.ts";
 import { markPart, wordsOfMark } from "#plate/ui/item/interactions/words.tsx";
 import { fillLabel } from "#plate/ui/labels.ts";
-import type { Limit } from "#plate/placement/limit.ts";
 import { positionObjectKeys } from "#plate/ui/position-object/labels.ts";
 import { PositionObject, PositionObjectStage } from "#plate/ui/position-object/position-object.tsx";
 import type { StagedObject } from "#plate/ui/position-object/position-object.tsx";
@@ -117,17 +115,6 @@ const objectNameOf = (
     })
   );
 };
-
-/**
- * Read how many copies of a Position Object's object the child may place: one for a `single`
- * response, which holds one point; for a `multiple` one, the effective `max-choices`, its XSD
- * default of 1 where the author wrote none, and 0 no limit (5.107.3).
- *
- * @param node The Position Object's payload.
- * @returns The limit.
- */
-const limitOfObject = (node: PayloadOf<"position-object">): Limit =>
-  node.cardinality === "single" ? { kind: "at-most", n: 1 } : limitOf(node.maxChoices);
 
 /**
  * Find the element an image's address is written on: the first `img` at any depth, a `picture`'s
@@ -310,7 +297,7 @@ export const review = (
  */
 const stagedOf = (node: PayloadOf<"position-object">, addressing: Addressing): StagedObject => ({
   ...drawingOf(node, addressing),
-  limit: limitOfObject(node),
+  limit: node.limit,
   response: node.declared,
 });
 

@@ -45,6 +45,8 @@
  * @module
  */
 import { Option } from "effect";
+import { limitOf } from "#plate/placement/limit.ts";
+import type { Limit } from "#plate/placement/limit.ts";
 import type { SourceElement } from "#plate/document/source.ts";
 import { areaLabel, arrowOf, coordinatesOf } from "#plate/interactions/area.ts";
 import type { AreaCoordinate, ArrowDirection } from "#plate/interactions/area.ts";
@@ -264,7 +266,10 @@ interface GraphicGapMatchPayloadChoice extends ReferencingChoice {
    * The hotspots the choice may go to, none listed when it may go to any.
    */
   readonly matchGroup: readonly string[];
-  readonly matchMax: bigint;
+  /**
+   * `match-max`, read once: none for its 0, which QTI reads as no limit.
+   */
+  readonly matchMax: Limit;
   readonly point: Option.Option<PointStyle>;
   readonly size: AuthoredSize;
   readonly statistic: Option.Option<Statistic>;
@@ -284,7 +289,10 @@ interface GraphicGapMatchPayloadHotspot extends ReferencingChoice {
    * The choices the hotspot accepts, none listed when it accepts any.
    */
   readonly matchGroup: readonly string[];
-  readonly matchMax: bigint;
+  /**
+   * `match-max`, read once: none for its 0, which QTI reads as no limit.
+   */
+  readonly matchMax: Limit;
 }
 
 /**
@@ -308,9 +316,10 @@ interface GraphicGapMatchPayload {
   readonly hotspots: readonly GraphicGapMatchPayloadHotspot[];
   readonly image: Nodes<RedactedLevel>;
   /**
-   * `max-associations` as the item reads it: 0 is no limit.
+   * `max-associations`, written or defaulted, read once: none for its 0, which QTI reads as no
+   * limit.
    */
-  readonly maxAssociations: bigint;
+  readonly maxAssociations: Limit;
   readonly prompt: Option.Option<Nodes<RedactedLevel>>;
   /**
    * The identifier of the response it binds.
@@ -527,7 +536,7 @@ export const graphicGapMatchModule: InteractionModule<
       identifier: choice.identifier,
       label: choice.label,
       matchGroup: listedIn(choice.matchGroup),
-      matchMax: choice.matchMax,
+      matchMax: limitOf(choice.matchMax),
       point: choice.point,
       size: choice.size,
       statistic: choice.statistic,
@@ -546,11 +555,11 @@ export const graphicGapMatchModule: InteractionModule<
       identifier: hotspot.identifier,
       label: hotspot.label,
       matchGroup: listedIn(hotspot.matchGroup),
-      matchMax: hotspot.matchMax,
+      matchMax: limitOf(hotspot.matchMax),
       statistic: hotspot.statistic,
     })),
     image: interaction.image,
-    maxAssociations: interaction.maxAssociations,
+    maxAssociations: limitOf(interaction.maxAssociations),
     pairs: pairsOf(kit.shown(interaction.response)),
     prompt: interaction.prompt,
     response: interaction.response,

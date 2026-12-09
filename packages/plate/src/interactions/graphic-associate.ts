@@ -41,6 +41,8 @@
  * @see https://html.spec.whatwg.org/multipage/image-maps.html#image-map-processing-model
  */
 import { Option } from "effect";
+import { limitOf } from "#plate/placement/limit.ts";
+import type { Limit } from "#plate/placement/limit.ts";
 import type { SourceElement } from "#plate/document/source.ts";
 import { areaLabel, coordinatesOf } from "#plate/interactions/area.ts";
 import type { AreaCoordinate } from "#plate/interactions/area.ts";
@@ -183,7 +185,10 @@ interface GraphicAssociatePayloadHotspot extends ReferencingChoice {
    * The hotspots this one may pair with, none listed when it may pair with any.
    */
   readonly matchGroup: readonly string[];
-  readonly matchMax: bigint;
+  /**
+   * `match-max`, read once: none for its 0, which QTI reads as no limit.
+   */
+  readonly matchMax: Limit;
 }
 
 /**
@@ -203,11 +208,15 @@ interface GraphicAssociatePayload {
   readonly declared: Declared<"pair", "multiple" | "single">;
   readonly hotspots: readonly GraphicAssociatePayloadHotspot[];
   readonly image: Nodes<RedactedLevel>;
-  readonly maxAssociations: bigint;
+  /**
+   * `max-associations`, written or defaulted, read once: none for its 0, which QTI reads as no
+   * limit.
+   */
+  readonly maxAssociations: Limit;
   /**
    * The pairs to show, each two hotspot identifiers in the order the view gave them, each naming
-   * two different hotspots, no pair twice in either order, and at most `maxAssociations` of them
-   * when that is above 0.
+   * two different hotspots, no pair twice in either order, and no more than `maxAssociations`
+   * allows.
    */
   readonly pairs: readonly UnorderedPair[];
   readonly prompt: Option.Option<Nodes<RedactedLevel>>;
@@ -363,10 +372,10 @@ const redactGraphicAssociate = (
     identifier: hotspot.identifier,
     label: hotspot.label,
     matchGroup: listedIn(hotspot.matchGroup),
-    matchMax: hotspot.matchMax,
+    matchMax: limitOf(hotspot.matchMax),
   })),
   image: interaction.image,
-  maxAssociations: interaction.maxAssociations,
+  maxAssociations: limitOf(interaction.maxAssociations),
   pairs: keptPairs(interaction, unorderedPairsOf(kit.shown(interaction.response))),
   prompt: interaction.prompt,
   response: interaction.response,

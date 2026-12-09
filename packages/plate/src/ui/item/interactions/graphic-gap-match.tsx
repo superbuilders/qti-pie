@@ -51,7 +51,6 @@ import type { IslandContext, ReviewContext } from "#plate/ui/item/context.ts";
 import { associableOf, contentOf } from "#plate/ui/item/interactions/answering.tsx";
 import { namedAreasOf } from "#plate/interactions/area-names.ts";
 import { spokenAreasOf } from "#plate/ui/item/interactions/areas.ts";
-import { limitOf } from "#plate/placement/limit.ts";
 import {
   bankCaptionOf,
   groupNameOf,
@@ -75,22 +74,20 @@ import type { Paired } from "#plate/payload.ts";
 /**
  * Give the hotspots as the island and the review show them, in document order: each one named, by
  * {@link namedAreasOf}, or by {@link spokenAreasOf} with its read-aloud for the island, with its
- * `match-group`, its `match-max`, 0 being no limit, and the arrow its author asks for.
+ * `match-group`, its `match-max`, and the arrow its author asks for.
  *
  * @param hotspots The hotspots, each named.
  * @returns The hotspots.
  */
 const hotspotsOf = (
-  hotspots: readonly (Omit<GraphicGapHotspot, "arrow" | "matchMax" | "statistic"> & {
+  hotspots: readonly (Omit<GraphicGapHotspot, "arrow" | "statistic"> & {
     readonly arrow: Option.Option<ArrowDirection>;
-    readonly matchMax: bigint;
     readonly statistic: Option.Option<Statistic>;
   })[],
 ): readonly GraphicGapHotspot[] =>
   hotspots.map((hotspot) => ({
     ...hotspot,
     arrow: Option.getOrUndefined(hotspot.arrow),
-    matchMax: limitOf(hotspot.matchMax),
     statistic: Option.getOrUndefined(hotspot.statistic),
   }));
 
@@ -206,7 +203,7 @@ export const island = (
       image={contentOf(node.image, "flow", context)}
       floor={floorOf(context.className)}
       labels={labelsOf(graphicGapMatchKeys, context.locale, { totalReached: model.messages.max })}
-      maxAssociations={limitOf(node.maxAssociations)}
+      maxAssociations={node.maxAssociations}
       naming={groupNameOf(prompt, node, context)}
       plot={plotKindOf(context.className)}
       prompt={prompt}
@@ -293,11 +290,7 @@ export const review = (
             {node.choices.map((choice) =>
               bankChipPart(
                 contents.get(choice.identifier),
-                bankedOf(
-                  choice.matchMax,
-                  uses.get(choice.identifier) ?? 0n,
-                  unplaced.has(choice.identifier),
-                ),
+                bankedOf(choice.matchMax, uses(choice.identifier), unplaced.has(choice.identifier)),
                 choice.identifier,
                 locale,
               ),

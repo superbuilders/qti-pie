@@ -56,6 +56,8 @@
  */
 import { regex } from "arkregex";
 import { Array as Arr, Option } from "effect";
+import { limitOf } from "#plate/placement/limit.ts";
+import type { Limit } from "#plate/placement/limit.ts";
 import { attributePath } from "#plate/document/source.ts";
 import type { SourceElement } from "#plate/document/source.ts";
 import { boundIn, contentRegion, noReferencingChoices } from "#plate/interactions/contract.ts";
@@ -171,14 +173,13 @@ interface ShownPosition {
 
 /**
  * A Position Object as the page may know it (Q-17, `position-object`): what the model node holds
- * of the object, the effective bounds, the stage's size, the declaration of the response its points
- * write, and the positions the view shows. It holds no correct response: `positions` is the stored
- * or solution value the view gave.
+ * of the object, how many copies of it the child may place, the stage's size, the declaration of
+ * the response its points write, and the positions the view shows. It holds no correct response:
+ * `positions` is the stored or solution value the view gave.
  */
 interface PositionObjectPayload {
   readonly ariaLabel: Option.Option<string>;
   readonly ariaLabelledby: Option.Option<string>;
-  readonly cardinality: (typeof binding.cardinalities)[number];
   readonly centerPoint: readonly [x: number, y: number];
   readonly class: Option.Option<string>;
   /**
@@ -186,8 +187,12 @@ interface PositionObjectPayload {
    * interaction's cardinality, one value per placed copy.
    */
   readonly declared: Declared<"point", (typeof binding.cardinalities)[number]>;
-  readonly maxChoices: bigint;
-  readonly minChoices: bigint;
+  /**
+   * How many copies of the object the child may place: one for a `single` response, which holds
+   * one point; for a `multiple` one, the effective `max-choices`, its XSD default of 1 where the
+   * author wrote none, read once: none for its 0, no limit (5.107.3).
+   */
+  readonly limit: Limit;
   readonly object: Nodes<RedactedLevel>;
   readonly objectSize: AuthoredSize;
   /**
@@ -249,8 +254,8 @@ const ownRegions = <L extends Level>(
 ];
 
 /**
- * Copy a Position Object's model node into its payload node: its object through the kit, the
- * effective bounds, the response's declaration, and the positions the view shows.
+ * Copy a Position Object's model node into its payload node: its object through the kit, how many
+ * copies the child may place, the response's declaration, and the positions the view shows.
  *
  * The positions are the values the view shows ({@link RedactKit.shown}) as coordinates
  * ({@link shownOf}).
@@ -265,7 +270,6 @@ const redactPositionObject = (
 ): PositionObjectPayload => ({
   ariaLabel: interaction.ariaLabel,
   ariaLabelledby: interaction.ariaLabelledby,
-  cardinality: interaction.cardinality,
   centerPoint: interaction.centerPoint,
   class: interaction.class,
   declared: {
@@ -273,8 +277,10 @@ const redactPositionObject = (
     cardinality: interaction.cardinality,
     identifier: interaction.response,
   },
-  maxChoices: interaction.maxChoices,
-  minChoices: interaction.minChoices,
+  limit:
+    interaction.cardinality === "single"
+      ? { kind: "at-most", n: 1 }
+      : limitOf(interaction.maxChoices),
   object: interaction.object,
   objectSize: interaction.objectSize,
   positions: shownOf(kit.shown(interaction.response)),

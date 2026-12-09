@@ -18,7 +18,6 @@ import { Associate } from "#plate/ui/associate/associate.tsx";
 import { associateKeys } from "#plate/ui/associate/labels.ts";
 import type { IslandContext, ReviewContext } from "#plate/ui/item/context.ts";
 import { contentOf, spokenOf } from "#plate/ui/item/interactions/answering.tsx";
-import { limitOf } from "#plate/placement/limit.ts";
 import { groupNameOf, labelsOf, promptAt, rootOf } from "#plate/ui/item/interactions/labels.ts";
 import { bankChipPart, bankedOf } from "#plate/ui/item/interactions/chips.tsx";
 import { markingOf } from "#plate/ui/item/interactions/marks.ts";
@@ -58,7 +57,7 @@ const choicesOf = (
       context.locale,
     ),
     matchGroup: choice.matchGroup,
-    matchMax: limitOf(choice.matchMax),
+    matchMax: choice.matchMax,
     ...spokenOf(choice, "readAloudChoice", context),
   }));
 
@@ -81,7 +80,7 @@ export const island = (
     <Associate
       choices={choicesOf(node, context)}
       labels={labelsOf(associateKeys, context.locale, {})}
-      maxAssociations={limitOf(node.maxAssociations)}
+      maxAssociations={node.maxAssociations}
       naming={groupNameOf(prompt, node, context)}
       prompt={prompt}
       response={node.declared}
@@ -143,11 +142,7 @@ export const review = (
             {node.choices.map((choice) =>
               bankChipPart(
                 contents.get(choice.identifier),
-                bankedOf(
-                  choice.matchMax,
-                  uses.get(choice.identifier) ?? 0n,
-                  missed.has(choice.identifier),
-                ),
+                bankedOf(choice.matchMax, uses(choice.identifier), missed.has(choice.identifier)),
                 choice.identifier,
                 locale,
               ),

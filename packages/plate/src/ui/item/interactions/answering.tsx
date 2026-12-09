@@ -17,7 +17,7 @@ import type { ReactNode } from "react";
 import type { RedactedNode, ReferencingChoice } from "#plate/model/item.ts";
 import type { SpokenPart } from "#plate/read-aloud/naming.ts";
 import type { IslandContext, Position } from "#plate/ui/item/context.ts";
-import { limitOf } from "#plate/placement/limit.ts";
+import type { Limit } from "#plate/placement/limit.ts";
 import { chipName } from "#plate/content/text.ts";
 import type { Place } from "#plate/content/text.ts";
 import type { AssociableChoice } from "#plate/ui/placement/associable.ts";
@@ -93,7 +93,7 @@ export const associableOf = (
     readonly content: readonly RedactedNode[];
     readonly label: Option.Option<string>;
     readonly matchGroup: readonly string[];
-    readonly matchMax: bigint;
+    readonly matchMax: Limit;
   },
   place: Place,
   position: Position,
@@ -103,6 +103,6 @@ export const associableOf = (
   identifier: choice.identifier,
   label: chipName(choice.content, choice.label, place, context.locale),
   matchGroup: choice.matchGroup,
-  matchMax: limitOf(choice.matchMax),
+  matchMax: choice.matchMax,
   ...spokenOf(choice, "readAloudChoice", context),
 });

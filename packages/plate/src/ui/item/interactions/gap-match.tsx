@@ -30,7 +30,6 @@ import {
   missedOf,
   pairsByTarget,
 } from "#plate/ui/item/interactions/chips.tsx";
-import { limitOf } from "#plate/placement/limit.ts";
 import {
   bankCaptionOf,
   groupNameOf,
@@ -95,7 +94,7 @@ export const island = (
       )}
       gaps={node.gaps.map(({ identifier, matchGroup }) => ({ identifier, matchGroup }))}
       labels={labelsOf(gapMatchKeys, context.locale, { totalReached: model.messages.max })}
-      maxAssociations={limitOf(model.maxAssociations)}
+      maxAssociations={node.maxAssociations}
       naming={groupNameOf(prompt, node, context)}
       prompt={prompt}
       response={node.declared}
@@ -180,11 +179,7 @@ export const review = (
             {node.choices.map((choice) =>
               bankChipPart(
                 texts.get(choice.identifier),
-                bankedOf(
-                  choice.matchMax,
-                  uses.get(choice.identifier) ?? 0n,
-                  unplaced.has(choice.identifier),
-                ),
+                bankedOf(choice.matchMax, uses(choice.identifier), unplaced.has(choice.identifier)),
                 choice.identifier,
                 locale,
               ),

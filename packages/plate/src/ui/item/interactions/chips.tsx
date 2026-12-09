@@ -10,6 +10,8 @@ import type { ReactNode } from "react";
 import { pairsOf, pairText } from "#plate/interactions/pair.ts";
 import type { Pair } from "#plate/interactions/pair.ts";
 import type { Locale } from "#plate/messages.ts";
+import { isOne, reached } from "#plate/placement/limit.ts";
+import type { Limit } from "#plate/placement/limit.ts";
 import { flag } from "#plate/ui/attributes.ts";
 import { bagMarks } from "#plate/ui/item/interactions/marks.ts";
 import type { AnswerMark, Marking } from "#plate/ui/item/interactions/marks.ts";
@@ -52,21 +54,20 @@ export const chipPart = (
 
 /**
  * Tell whether a choice has no uses left once placed so often, as the island's bank shows a chip
- * used up: its `match-max` reached, 0 being no limit.
+ * used up: its `match-max` reached.
  *
  * @param matchMax The choice's `match-max`.
  * @param uses How often it is placed, as `countsOf` in `#plate/interactions/counts.ts` counts it.
  * @returns Whether it is used up.
  */
-export const usedUp = (matchMax: bigint, uses: bigint): boolean =>
-  matchMax !== 0n && uses >= matchMax;
+export const usedUp = (matchMax: Limit, uses: number): boolean => reached(matchMax, uses);
 
 /**
- * One chip as a review shows it in the bank: `copies` while its `match-max` is 0 or above 1, as the
- * island's bank shows a stack, and where it stands. A `rest` chip has a use left; a `left` one has
- * a use left while the review shows it missing where it belongs, so it says so where the candidate
- * left it; a `used` one has no use left, a placeholder, and a chip that is used up says nothing of
- * being missed.
+ * One chip as a review shows it in the bank: `copies` while its `match-max` is no limit or above
+ * 1, as the island's bank shows a stack, and where it stands. A `rest` chip has a use left; a
+ * `left` one has a use left while the review shows it missing where it belongs, so it says so where
+ * the candidate left it; a `used` one has no use left, a placeholder, and a chip that is used up
+ * says nothing of being missed.
  */
 export interface Banked {
   readonly copies: boolean;
@@ -76,15 +77,15 @@ export interface Banked {
 /**
  * Give a choice's chip as a review's bank shows it.
  *
- * @param matchMax The choice's `match-max`, 0 being no limit.
+ * @param matchMax The choice's `match-max`.
  * @param uses How often the response places it, as `countsOf` in `#plate/interactions/counts.ts`
  *   counts it.
  * @param missed Whether the review shows it in a place the candidate did not put it
  *   ({@link missedOf}).
  * @returns The chip.
  */
-export const bankedOf = (matchMax: bigint, uses: bigint, missed: boolean): Banked => {
-  const copies = matchMax !== 1n;
+export const bankedOf = (matchMax: Limit, uses: number, missed: boolean): Banked => {
+  const copies = !isOne(matchMax);
 
   if (usedUp(matchMax, uses)) {
     return { copies, state: "used" };

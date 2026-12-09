@@ -21,6 +21,8 @@
  * @module
  */
 import { Option } from "effect";
+import { limitOf } from "#plate/placement/limit.ts";
+import type { Limit } from "#plate/placement/limit.ts";
 import type { SourceElement } from "#plate/document/source.ts";
 import {
   boundIn,
@@ -177,7 +179,10 @@ interface MatchPayloadChoice extends ReferencingChoice {
    * The choices of the other set it may pair with, none listed when it may pair with any.
    */
   readonly matchGroup: readonly string[];
-  readonly matchMax: bigint;
+  /**
+   * `match-max`, read once: none for its 0, which QTI reads as no limit.
+   */
+  readonly matchMax: Limit;
 }
 
 /**
@@ -199,9 +204,10 @@ interface MatchPayload {
   readonly declared: Declared<"directedPair", "multiple" | "single">;
   readonly firstColumnHeader: Option.Option<string>;
   /**
-   * `max-associations`, which the page holds the response to; 0 is no limit.
+   * `max-associations`, which the page holds the response to, read once: none for its 0, which QTI
+   * reads as no limit.
    */
-  readonly maxAssociations: bigint;
+  readonly maxAssociations: Limit;
   readonly prompt: Option.Option<Nodes<RedactedLevel>>;
   /**
    * The identifier of the response it binds.
@@ -354,7 +360,7 @@ const redactSet = (choices: readonly MatchChoice<RedactedLevel>[]): readonly Mat
     content: choice.content,
     identifier: choice.identifier,
     matchGroup: listedIn(choice.matchGroup),
-    matchMax: choice.matchMax,
+    matchMax: limitOf(choice.matchMax),
   }));
 
 /**
@@ -432,7 +438,7 @@ export const matchModule: MatchModule = {
       identifier: interaction.response,
     },
     firstColumnHeader: interaction.firstColumnHeader,
-    maxAssociations: interaction.maxAssociations,
+    maxAssociations: limitOf(interaction.maxAssociations),
     pairs: pairsOf(kit.shown(interaction.response)),
     prompt: interaction.prompt,
     response: interaction.response,
