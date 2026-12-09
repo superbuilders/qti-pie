@@ -27,13 +27,20 @@
  * test holds each copy to the fragment byte for byte, so the modules share one implementation of
  * a tap, a drag, a flick and a lost release, and none follows a pointer anywhere else.
  *
+ * **Why each reader is written from its entry.** A module's properties are read by the reader the
+ * generator writes between its source's `/// <properties>` marks from its entry's record
+ * (`#plate/alpha/pci-properties.ts`), and the test holds each source to it byte for byte: so the
+ * record is the one statement of what a module reads, every module refuses a property outside it
+ * in the same words, and the compiler holds what the reader returns to the record's own type
+ * ({@link PropertiesReadOf}). The module keeps only its rules tying one property to another.
+ *
  * **Why the floor.** A module file runs as written, in the learner's browser, with no polyfill: so
  * it uses only what the hosts' browser floor (`#plate/browser-floor.ts`) fully supports, which
  * the test holds in each file, and specimen's suites where it runs, in Chrome.
  *
- * **Adding a module.** Its source in `pci-modules/` and its entry here, written with
- * {@link alphaPciModule} and listed in {@link alphaPciModules}; the generator writes its file and
- * pin.
+ * **Adding a module.** Its source in `pci-modules/`, holding the `/// <properties>` marks, and its
+ * entry here, written with {@link alphaPciModule} and listed in {@link alphaPciModules}; the
+ * generator writes its reader, its file and its pin.
  *
  * **Why a leaf.** This module imports nothing, so a host outside qti-pie (AlphaTest's player,
  * through its qti-pie submodule) imports it as TypeScript from its path, with none of plate's
@@ -86,7 +93,7 @@ export type AlphaPciPresence =
 /**
  * One property a module reads: its value's grammar and whether an item writes it.
  */
-export interface AlphaPciProperty {
+interface AlphaPciProperty {
   readonly grammar: AlphaPciGrammar;
   readonly presence: AlphaPciPresence;
 }
@@ -120,8 +127,8 @@ export interface AlphaPciModule<
    */
   readonly path: `modules/${Id}.js`;
   /**
-   * Every property the module reads ({@link AlphaPciProperties}). The module file cannot import
-   * this record, so its source holds the same names, and its suite holds the module to the record.
+   * Every property the module reads ({@link AlphaPciProperties}), from which the generator writes
+   * the reader in its source.
    */
   readonly properties: Properties;
   /**
@@ -394,22 +401,22 @@ export const alphaPciBoardStyle =
 /**
  * The record of properties of one of Alpha's PCI modules, by its id.
  */
-export type PropertiesRecordOf<Id extends AlphaPciModuleId> = Extract<
+type PropertiesRecordOf<Id extends AlphaPciModuleId> = Extract<
   (typeof alphaPciModules)[number],
   { readonly id: Id }
 >["properties"];
 
 /**
- * The text an item writes for a property of a grammar: one of an enumeration's values, an
- * integer's digits, or a text.
+ * The value of a property of a grammar, an integer's as `Integer`: one of an enumeration's values,
+ * an integer, or a text.
  */
-type ValueOf<Grammar extends AlphaPciGrammar> = Grammar extends {
+type ValueOf<Grammar extends AlphaPciGrammar, Integer> = Grammar extends {
   readonly kind: "enumeration";
   readonly values: readonly (infer Value)[];
 }
   ? Value
   : Grammar extends { readonly kind: "integer" }
-    ? `${bigint}`
+    ? Integer
     : string;
 
 /**
@@ -471,14 +478,14 @@ type Nothing = { readonly [Name in never]: never };
 
 /**
  * The properties of a record a form always writes, where the deciding property `Decider`, if any,
- * has the value `Decided`.
+ * has the value `Decided`, an integer's value as `Integer`.
  */
-type RequiredOf<Record extends AlphaPciProperties, Decider, Decided> = {
+type RequiredOf<Record extends AlphaPciProperties, Decider, Decided, Integer> = {
   readonly [
     Name in keyof Record as WrittenOf<Record[Name]["presence"], Decided> extends "required"
       ? Name
       : never
-  ]: Name extends Decider ? Decided : ValueOf<Record[Name]["grammar"]>;
+  ]: Name extends Decider ? Decided : ValueOf<Record[Name]["grammar"], Integer>;
 };
 
 /**
@@ -493,29 +500,30 @@ type GroupsOf<Record extends AlphaPciProperties, Decided> = {
 }[keyof Record];
 
 /**
- * The properties of one group a form writes, each a member, written together.
+ * The properties of one group a form writes, each a member, written together, an integer's value as
+ * `Integer`.
  */
-type GroupOf<Record extends AlphaPciProperties, Decided, Group> = {
+type GroupOf<Record extends AlphaPciProperties, Decided, Group, Integer> = {
   readonly [
     Name in keyof Record as WrittenOf<Record[Name]["presence"], Decided> extends "optional"
       ? Record[Name]["presence"] extends { readonly group: Group }
         ? Name
         : never
       : never
-  ]: ValueOf<Record[Name]["grammar"]>;
+  ]: ValueOf<Record[Name]["grammar"], Integer>;
 };
 
 /**
  * What a form writes of its groups: for each, none of its properties or all of them, the choices
  * of every group together, as a union of intersections.
  */
-type ChoicesOf<Record extends AlphaPciProperties, Decided> = [GroupsOf<Record, Decided>] extends [
-  never,
-]
+type ChoicesOf<Record extends AlphaPciProperties, Decided, Integer> = [
+  GroupsOf<Record, Decided>,
+] extends [never]
   ? Nothing
   : {
         readonly [Group in GroupsOf<Record, Decided> & string]: (
-          choice: GroupOf<Record, Decided, Group> | Nothing,
+          choice: GroupOf<Record, Decided, Group, Integer> | Nothing,
         ) => void;
       }[GroupsOf<Record, Decided> & string] extends (choice: infer Chosen) => void
     ? Chosen
@@ -536,23 +544,25 @@ type Closed<Record extends AlphaPciProperties, Fields> = Fields extends unknown
 /**
  * The property sets of a record an item writes, where the deciding property `Decider`, if any,
  * has the value `Decided`: each property always written a member, each group written as the item
- * likes either wholly members or wholly absent, and every other property of the record absent.
+ * likes either wholly members or wholly absent, and every other property of the record absent;
+ * an integer's value as `Integer`.
  */
-type FormOf<Record extends AlphaPciProperties, Decider, Decided> = Closed<
+type FormOf<Record extends AlphaPciProperties, Decider, Decided, Integer> = Closed<
   Record,
-  RequiredOf<Record, Decider, Decided> & ChoicesOf<Record, Decided>
+  RequiredOf<Record, Decider, Decided, Integer> & ChoicesOf<Record, Decided, Integer>
 >;
 
 /**
- * Every property set a record admits, as exact structs: one struct where no property decides
- * another's presence, and otherwise one for each value of the deciding property.
+ * Every property set a record admits, as exact structs, an integer's value as `Integer`: one struct
+ * where no property decides another's presence, and otherwise one for each value of the deciding
+ * property.
  */
-type FormsOf<Record extends AlphaPciProperties> = [DeciderOf<Record>] extends [never]
-  ? FormOf<Record, never, never>
+type FormsOf<Record extends AlphaPciProperties, Integer> = [DeciderOf<Record>] extends [never]
+  ? FormOf<Record, never, never, Integer>
   : DeciderOf<Record> extends infer Decider extends keyof Record & string
-    ? ValueOf<Record[Decider]["grammar"]> extends infer Decided
+    ? ValueOf<Record[Decider]["grammar"], Integer> extends infer Decided
       ? Decided extends unknown
-        ? FormOf<Record, Decider, Decided>
+        ? FormOf<Record, Decider, Decided, Integer>
         : never
       : never
     : never;
@@ -567,4 +577,15 @@ type FormsOf<Record extends AlphaPciProperties> = [DeciderOf<Record>] extends [n
  * host's union of every module with its properties is `{ [Id in AlphaPciModuleId]: { module: Id;
  * properties: PropertiesOf<Id> } }[AlphaPciModuleId]`.
  */
-export type PropertiesOf<Id extends AlphaPciModuleId> = FormsOf<PropertiesRecordOf<Id>>;
+export type PropertiesOf<Id extends AlphaPciModuleId> = FormsOf<
+  PropertiesRecordOf<Id>,
+  `${bigint}`
+>;
+
+/**
+ * The properties one of Alpha's PCI modules reads, by the module's id: the sets
+ * {@link PropertiesOf} writes, each integer read as its number. A module's source types the reader
+ * the generator writes into it (`generate-pci-modules.ts`) with it, so the module takes its
+ * properties from its entry here, read once.
+ */
+export type PropertiesReadOf<Id extends AlphaPciModuleId> = FormsOf<PropertiesRecordOf<Id>, number>;

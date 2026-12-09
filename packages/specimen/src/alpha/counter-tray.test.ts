@@ -2131,7 +2131,6 @@ const reviewedUnrun: readonly string[] = [
   "s.pressable(event, at);\n\n        if (pressed === undefined)  ⟨{\n          return;\n        }⟩",
   "ndlers.onCarry(under.pressed, under.newest);\n            })  ⟨?? 0⟩",
   "r = press;\n\n        if (under?.pointer !== event.pointerId)  ⟨{\n          return;\n        }⟩",
-  's                   )         =>\n    names.length < 2\n       ⟨? names.join("")⟩',
   ", supply        ) => {\n    if (bound === undefined)  ⟨{\n      return { count: 0, unreadable: false };\n    }⟩",
   'e) => node.nodeType === Node.TEXT_NODE && (node.textContent  ⟨?? ""⟩',
   ');\n    }\n\n    const width = img.getAttribute("width")  ⟨?? ""⟩',
@@ -2476,7 +2475,7 @@ layer(TraysLayer)("the counter tray", (it) => {
         })),
         {
           bound: empty,
-          names: ['data-supply is ""'],
+          names: ["data-supply is absent"],
           played: openMat,
           properties: withoutKey("supply"),
         },
@@ -2510,7 +2509,7 @@ layer(TraysLayer)("the counter tray", (it) => {
         })),
         {
           bound: empty,
-          names: ['data-mat is ""'],
+          names: ["data-mat is absent"],
           played: openMat,
           properties: withoutKey("mat"),
         },

@@ -8,8 +8,7 @@
  *   file is generated from typed TypeScript), which the generator writes with the files, so a
  *   change to the bytes an item's package holds changes a pin in the same commit, and a file edited
  *   by hand fails here.
- * - Each module's entry is the one {@link alphaPciModule} writes from its id, a kebab-case name, so
- *   its id, path and type identifier agree.
+ * - Each module's id is a kebab-case name.
  * - Each module file writes the board style every module shares ({@link alphaPciBoardStyle}).
  * - Each module's properties are a well-formed record: each grammar admits a value, and at most one
  *   property, an enumeration always written, decides the others' presence, by its own values. The
@@ -19,6 +18,11 @@
  *   written in part (TS2322), assigned to a module's `PropertiesOf` or to a host's union, while
  *   each whole set compiles. The module holds to its record in its suite (`@qti-pie/specimen`'s
  *   `src/alpha/`), which boots it on the record's sets.
+ * - Each module's source holds the reader of its properties written from its entry
+ *   (`#plate/alpha/pci-properties.ts`), byte for byte between its marks, so a record changed
+ *   without `generate:alpha-pci-modules` fails here; and each module, run as the frame's loader
+ *   runs it, refuses an item that leaves out a property its set needs, saying the property is
+ *   absent, in the words every module's refusal starts with.
  * - The modules that drag, build-with-blocks and count-placements, each hold the one press
  *   recognizer, `pci-press.part`, byte for byte between its marks, and no module follows a pointer
  *   (its moves, its release, or HTML's drag and drop) anywhere else.
@@ -39,7 +43,7 @@ import { stripTypeScriptTypes } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
-import { alphaPciBoardStyle, alphaPciModule, alphaPciModules } from "#plate/alpha/pci-modules.ts";
+import { alphaPciBoardStyle, alphaPciModules } from "#plate/alpha/pci-modules.ts";
 import type {
   AlphaPciGrammar,
   AlphaPciModuleId,
@@ -47,6 +51,8 @@ import type {
   PropertiesOf,
 } from "#plate/alpha/pci-modules.ts";
 import { pinned } from "#plate/alpha/pci-module-pins.generated.ts";
+import { propertiesBlockOf } from "#plate/alpha/pci-properties.ts";
+import { pressMarks, propertiesMarks, writtenBetween } from "#plate/alpha/pci-sources.ts";
 import { lackedIn } from "#plate/test/browser-floor.ts";
 import { refusedCalls } from "#plate/test/refusals.ts";
 
@@ -147,10 +153,11 @@ const admitsAValue = (grammar: AlphaPciGrammar): boolean =>
       grammar.least <= grammar.most;
 
 /**
- * A factory as a module registers it with the bridge, as far as this suite reads one.
+ * A factory as a module registers it with the bridge, as far as this suite reads and calls one:
+ * with an element and a configuration, and no state.
  */
 interface Registration {
-  readonly getInstance: unknown;
+  readonly getInstance: (dom: object, configuration: Readonly<Record<string, unknown>>) => unknown;
   readonly typeIdentifier: unknown;
 }
 
@@ -207,11 +214,58 @@ const registeredBy = ({ factory }: Defined): readonly Registration[] => {
   return registered;
 };
 
+/**
+ * Each module's whole sets, by attribute as an item writes it, each written with every group of
+ * two or more properties its form has and no group of one, so that each property is one the set
+ * needs: one its form always writes, or one of a group it writes, which it writes all together.
+ */
+const needing: Readonly<Record<AlphaPciModuleId, readonly Readonly<Record<string, string>>[]>> = {
+  "build-with-blocks": [{ "data-supply-cubes": "9", "data-supply-rods": "9" }],
+  "count-placements": [{ "data-mat": "open", "data-supply": "5" }],
+  "enter-numbers": [{ "data-digits": "2", "data-entry": "whole" }],
+  "mark-objects": [
+    { "data-layout": "rows", "data-objects": "6", "data-per-row": "3" },
+    { "data-layout": "scatter", "data-objects": "6" },
+  ],
+  "shade-parts": [
+    {
+      "data-parts": "4",
+      "data-shown-parts": "2",
+      "data-shown-shaded": "1",
+      "data-whole": "circle",
+    },
+    {
+      "data-parts": "4",
+      "data-rows": "2",
+      "data-shown-parts": "2",
+      "data-shown-rows": "1",
+      "data-shown-shaded": "1",
+      "data-whole": "rectangle",
+    },
+    { "data-parts": "4", "data-whole": "set" },
+  ],
+  "tap-point": [
+    { "data-end": "5", "data-kind": "line", "data-parts": "5", "data-start": "0" },
+    { "data-kind": "grid", "data-size": "5", "data-x-title": "x", "data-y-title": "y" },
+  ],
+};
+
+/**
+ * An attribute's name as HTML's `dataset` gives it: `data-` dropped, and each hyphen before a
+ * lowercase letter dropped with the letter raised.
+ *
+ * @param attribute The attribute's name.
+ * @returns Its dataset name.
+ */
+const datasetNameOf = (attribute: string): string =>
+  attribute
+    .slice("data-".length)
+    .replaceAll(regex("-([a-z])", "gu"), (_hyphen, letter: string) => letter.toUpperCase());
+
 describe("Alpha's PCI modules", () => {
   it("are each written from their id, a kebab-case name", () => {
     for (const entry of alphaPciModules) {
       assert.match(entry.id, regex("^[a-z][a-z\\d]*(?:-[a-z\\d]+)*$", "u"));
-      assert.deepStrictEqual(entry, alphaPciModule(entry.id, entry.script, entry.properties));
     }
   });
 
@@ -452,6 +506,57 @@ describe("Alpha's PCI modules", () => {
     }
   });
 
+  it("each hold the reader of their properties written from their entry, byte for byte", () => {
+    const part = readFileSync(path.join(import.meta.dirname, "pci-properties.part"), "utf-8");
+
+    for (const entry of alphaPciModules) {
+      const file = sourceOf(fileURLToPath(entry.script));
+      const source = readFileSync(file, "utf-8");
+
+      assert.strictEqual(
+        writtenBetween(
+          path.relative(folder, file),
+          source,
+          propertiesMarks,
+          propertiesBlockOf(entry, part),
+          "every",
+        ),
+        source,
+        `${entry.id}'s reader is not the one its entry writes: run \`pnpm run generate:alpha-pci-modules\` in packages/plate.`,
+      );
+    }
+  });
+
+  it("each refuse an item that leaves out a property its set needs, saying it is absent", () => {
+    for (const { id, script, typeIdentifier } of alphaPciModules) {
+      const registered = definedBy(readFileSync(script, "utf-8")).flatMap(registeredBy);
+
+      assert.lengthOf(registered, 1);
+
+      for (const [{ getInstance }, set] of registered.flatMap((registration) =>
+        needing[id].map((needed) => [registration, needed] as const),
+      )) {
+        for (const left of Object.keys(set)) {
+          const properties = Object.fromEntries(
+            Object.entries(set)
+              .filter(([attribute]) => attribute !== left)
+              .map(([attribute, value]) => [datasetNameOf(attribute), value]),
+          );
+
+          assert.throws(
+            () =>
+              getInstance(
+                {},
+                { boundTo: {}, properties, responseIdentifier: "RESPONSE", status: "interacting" },
+              ),
+            `The ${id} PCI (${typeIdentifier}) cannot run: its property ${left} is absent`,
+            `${id} without ${left}`,
+          );
+        }
+      }
+    }
+  });
+
   it("each hash to their pin", () => {
     assert.deepStrictEqual(
       Object.fromEntries(alphaPciModules.map(({ id, script }) => [id, pinOf(script)])),
@@ -462,13 +567,14 @@ describe("Alpha's PCI modules", () => {
 
   it("that drag each hold the one press recognizer, byte for byte, and follow a pointer nowhere else", () => {
     const shared = readFileSync(path.join(import.meta.dirname, "pci-press.part"), "utf-8");
-    const marks = { close: "  /// </shared press>\n", open: "  /// <shared press>\n" };
     const held = alphaPciModules.flatMap(({ id, script }) => {
       const source = readFileSync(sourceOf(fileURLToPath(script)), "utf-8");
-      const open = source.indexOf(marks.open);
-      const close = source.indexOf(marks.close);
+      const open = source.indexOf(pressMarks.open);
+      const close = source.indexOf(pressMarks.close);
       const outside =
-        open === -1 ? source : source.slice(0, open) + source.slice(close + marks.close.length);
+        open === -1
+          ? source
+          : source.slice(0, open) + source.slice(close + pressMarks.close.length);
 
       assert.notMatch(
         outside,
@@ -484,7 +590,7 @@ describe("Alpha's PCI modules", () => {
       }
 
       assert.strictEqual(
-        source.slice(open + marks.open.length, close),
+        source.slice(open + pressMarks.open.length, close),
         shared,
         `${id}'s press recognizer is not pci-press.part's: run \`pnpm run generate:alpha-pci-modules\` in packages/plate.`,
       );

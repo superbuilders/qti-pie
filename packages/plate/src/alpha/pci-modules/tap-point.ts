@@ -43,9 +43,9 @@
  * and one absent or malformed. The markup is empty: anything in it refuses.
  *
  * They are the properties its entry in `#plate/alpha/pci-modules.ts` records
- * (`tapPoint.properties`), which this script cannot import, so its reader holds the same names, and
- * its suite holds the module to the record: a property outside it is refused naming it and every
- * name the module reads.
+ * (`tapPoint.properties`), which `generate-pci-modules.ts` writes the module's reader of
+ * (`propertiesOf`) from: a property outside the record is refused naming it and every name the
+ * module reads. The module holds the rule tying two of them: a line's end past its start.
  *
  * **Why a script.** This file is the module file with types (`#plate/alpha/pci-modules.ts` says
  * why): it imports no value and exports nothing, its one statement is the AMD `define` the frame's
@@ -56,6 +56,7 @@
  * @see https://github.com/amdjs/amdjs-api/blob/master/AMD.md
  * @see https://www.w3.org/TR/WCAG22/#target-size-enhanced
  */
+import type { PropertiesReadOf } from "#plate/alpha/pci-modules.ts";
 import type { PciFrameConfiguration } from "#plate/pci/frame-protocol.ts";
 
 /**
@@ -183,10 +184,267 @@ declare function define(
 define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
   "use strict";
 
+  /// <properties>
+  /**
+   * The module's id, its entry's in `#plate/alpha/pci-modules.ts`, which a refusal names it by.
+   */
+  const moduleId = "tap-point";
+
   /**
    * The type identifier the factory serves, the items' `custom-interaction-type-identifier`.
    */
   const typeIdentifier = "urn:fdc:alpha.school:2026:tap-point";
+
+  /**
+   * The properties an item writes on the PCI's element, its `data-*` attributes, by the name HTML's
+   * `dataset` gives each, as the bridge hands them.
+   */
+  type Written = Readonly<Record<string, string>>;
+
+  /**
+   * The item's configuration of the PCI refused: a property, the markup, or the state or the
+   * response the PCI is handed, is none it reads. `getInstance` throwing is the PCI contract's one
+   * failure: the frame's boot reports the PCI `failed`, with the message as its reason where the
+   * browser shares the module script's errors with the frame (a frame of opaque origin sees a
+   * cross-origin script's error as "Script error.").
+   */
+  class AlphaPciRefusedError extends Error {
+    override readonly name = "AlphaPciRefusedError";
+  }
+
+  /**
+   * Refuse the item's configuration: throw {@link AlphaPciRefusedError}, its message the PCI's
+   * name, what breaks the rule, and the repair.
+   *
+   * @param detail What breaks the rule, and the repair.
+   * @returns Never.
+   * @throws {AlphaPciRefusedError} Always.
+   */
+  const refuse = (detail: string): never => {
+    throw new AlphaPciRefusedError(`The ${moduleId} PCI (${typeIdentifier}) cannot run: ${detail}`);
+  };
+
+  /**
+   * The properties QTI 3.0.1's schema declares on the element itself, by dataset name
+   * (`data-catalog-idref`, `data-qti-suppress-tts`): the delivery system's, never the PCI's, so it
+   * passes them over.
+   */
+  const qtiOwn: ReadonlySet<string> = new Set(["catalogIdref", "qtiSuppressTts"]);
+
+  /**
+   * Write a property's dataset name as the attribute an item writes, `perRow` as `data-per-row`.
+   *
+   * @param name The dataset name.
+   * @returns The attribute's name.
+   */
+  const attributeOf = (name: string): string =>
+    `data-${Array.from(name, (character) =>
+      character >= "A" && character <= "Z" ? `-${character.toLowerCase()}` : character,
+    ).join("")}`;
+
+  /**
+   * List names as a sentence writes them: `a`, `a and b`, `a, b and c`, or with `or`.
+   *
+   * @param names The names.
+   * @param last The word before the last.
+   * @returns The list.
+   */
+  const listOf = (names: readonly string[], last: "and" | "or"): string =>
+    names.length < 2
+      ? names.join("")
+      : `${names.slice(0, -1).join(", ")} ${last} ${names.slice(-1).join("")}`;
+
+  /**
+   * Name a property's text as a refusal names it: `absent`, or the text in quotes.
+   *
+   * @param text The text, `undefined` when the item writes none.
+   * @returns Its name.
+   */
+  const writingOf = (text: string | undefined): string =>
+    text === undefined ? "absent" : `"${text}"`;
+
+  /**
+   * Read a whole number written as decimal digits, with no sign, no leading zero and no grouping.
+   *
+   * @param text The text.
+   * @returns The number, `undefined` for a text that writes none.
+   */
+  const wholeIn = (text: string): number | undefined =>
+    text !== "" &&
+    (text === "0" || !text.startsWith("0")) &&
+    Array.from(text).every((character) => character >= "0" && character <= "9")
+      ? Number(text)
+      : undefined;
+
+  /**
+   * Refuse the properties outside the module's record and QTI's own in one refusal, which names
+   * each of them and every property the record holds.
+   *
+   * @param written The PCI's properties.
+   * @param reads Every property the record holds.
+   * @throws {AlphaPciRefusedError} When any is outside them.
+   */
+  const straysIn = (written: Written, reads: readonly string[]): void => {
+    const strays = Object.keys(written).filter(
+      (name) => !reads.includes(name) && !qtiOwn.has(name),
+    );
+
+    if (strays.length > 0) {
+      refuse(
+        `it writes ${listOf(strays.map(attributeOf), "and")}, which the PCI does not read: it reads ${listOf(reads.map(attributeOf), "and")} alone; remove each, or correct its name.`,
+      );
+    }
+  };
+
+  /**
+   * Read a property that writes one of an enumeration's values.
+   *
+   * @param written The PCI's properties.
+   * @param name The property's dataset name.
+   * @param values The enumeration's values.
+   * @returns The value.
+   * @throws {AlphaPciRefusedError} When it is absent or none of the values.
+   */
+  const enumerationIn = <Value extends string>(
+    written: Written,
+    name: string,
+    values: readonly Value[],
+  ): Value => {
+    const text = written[name];
+
+    return (
+      values.find((value) => value === text) ??
+      refuse(
+        `its property ${attributeOf(name)} is ${writingOf(text)}; write ${listOf(values, "or")}.`,
+      )
+    );
+  };
+
+  /**
+   * Read a property that writes an integer from `least` to `most`: decimal digits with no sign,
+   * no leading zero and no grouping.
+   *
+   * @param written The PCI's properties.
+   * @param name The property's dataset name.
+   * @param least Its least value.
+   * @param most Its greatest value.
+   * @returns The integer.
+   * @throws {AlphaPciRefusedError} When it is absent, malformed or out of range.
+   */
+  const integerIn = (written: Written, name: string, least: number, most: number): number => {
+    const text = written[name];
+    const value = text === undefined ? undefined : wholeIn(text);
+
+    return value !== undefined && value >= least && value <= most
+      ? value
+      : refuse(
+          `its property ${attributeOf(name)} is ${writingOf(text)}; write a whole number from ${String(least)} to ${String(most)}, with no sign, no leading zero and no grouping.`,
+        );
+  };
+
+  /**
+   * Read a property that writes a text of `least` to `most` characters with no space at either end.
+   *
+   * @param written The PCI's properties.
+   * @param name The property's dataset name.
+   * @param least Its least length.
+   * @param most Its greatest length.
+   * @returns The text.
+   * @throws {AlphaPciRefusedError} When it is absent, padded, too short or too long.
+   */
+  const textIn = (written: Written, name: string, least: number, most: number): string => {
+    const text = written[name];
+
+    return text !== undefined && text.length >= least && text.length <= most && text.trim() === text
+      ? text
+      : refuse(
+          `its property ${attributeOf(name)} is ${writingOf(text)}; write ${String(least)} to ${String(most)} characters, with no space at either end.`,
+        );
+  };
+
+  /**
+   * Refuse a property of the record that the form the deciding property names does not read.
+   *
+   * @param written The PCI's properties, none outside the record.
+   * @param decider The deciding property's dataset name.
+   * @param decided Its value.
+   * @param reads The properties the form reads.
+   * @throws {AlphaPciRefusedError} When another form's property is written.
+   */
+  const formIn = (
+    written: Written,
+    decider: string,
+    decided: string,
+    reads: readonly string[],
+  ): void => {
+    const other = Object.keys(written).find((name) => !reads.includes(name) && !qtiOwn.has(name));
+
+    if (other !== undefined) {
+      refuse(
+        `its property ${attributeOf(other)} belongs to another ${decider} than ${decided}; remove it.`,
+      );
+    }
+  };
+
+  /**
+   * Whether an item writes a group of properties, which it writes all together or not at all.
+   *
+   * @param written The PCI's properties.
+   * @param members The group's properties.
+   * @returns Whether it writes them.
+   * @throws {AlphaPciRefusedError} When it writes some of them and not the rest.
+   */
+  const groupIn = (written: Written, members: readonly string[]): boolean => {
+    const left = members.find((name) => written[name] === undefined);
+
+    if (left === undefined || members.every((name) => written[name] === undefined)) {
+      return left === undefined;
+    }
+
+    return refuse(
+      `its property ${attributeOf(left)} is absent; write ${listOf(members.map(attributeOf), "and")} together, or none of them.`,
+    );
+  };
+
+  /**
+   * Read the PCI's properties: each set its entry's record admits, and no other, each refusal
+   * naming a property; written from the record by `generate-pci-modules.ts`. The module's rules
+   * tying one property to another are its own.
+   *
+   * @param written The PCI's properties.
+   * @returns The properties, each integer read as its number.
+   * @throws {AlphaPciRefusedError} When they are no set the record admits.
+   */
+  const propertiesOf = (written: Written): PropertiesReadOf<"tap-point"> => {
+    straysIn(written, ["end", "kind", "parts", "size", "start", "xTitle", "yTitle"]);
+
+    const decided = enumerationIn(written, "kind", ["line", "grid"]);
+
+    if (decided === "line") {
+      formIn(written, "kind", decided, ["end", "kind", "parts", "start"]);
+
+      return {
+        end: integerIn(written, "end", 1, 1_000_000),
+        kind: decided,
+        parts: integerIn(written, "parts", 2, 12),
+        start: integerIn(written, "start", 0, 999_999),
+      };
+    }
+
+    formIn(written, "kind", decided, ["kind", "size", "xTitle", "yTitle"]);
+
+    if (!groupIn(written, ["xTitle", "yTitle"])) {
+      return { kind: decided, size: integerIn(written, "size", 1, 10) };
+    }
+
+    return {
+      kind: decided,
+      size: integerIn(written, "size", 1, 10),
+      xTitle: textIn(written, "xTitle", 1, 40),
+      yTitle: textIn(written, "yTitle", 1, 40),
+    };
+  };
+  /// </properties>
 
   /**
    * The look: the line, its ticks and the grid's axes `#333` at 3 px, the grid's lines `#9ca3af` at
@@ -237,33 +495,6 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
   const untitled = { bottom: 44, left: 48, right: 28, top: 24 };
 
   /**
-   * The most a line's end may be (the elementary grades' whole numbers, CCSS Grade 4 Number and
-   * Operations in Base Ten: "limited to whole numbers less than or equal to 1,000,000"; its
-   * numeral, the widest, still leaves the line inside a 700 px frame), and its parts and a grid's
-   * size.
-   */
-  const most = { end: 1_000_000, parts: 12, size: 10, title: 40 };
-
-  /**
-   * Whether a text is one or more of the digits 0 to 9 and nothing else.
-   *
-   * @param text The text.
-   * @returns Whether it is digits alone.
-   */
-  const isDigits = (text: string): boolean =>
-    text !== "" && text.split("").every((character) => character >= "0" && character <= "9");
-
-  /**
-   * Whether a text writes a whole number as a property writes it: 0, or a number from 1 with no
-   * leading zero.
-   *
-   * @param text The text.
-   * @returns Whether it writes such a number.
-   */
-  const isWhole = (text: string): boolean =>
-    text === "0" || (isDigits(text) && !text.startsWith("0"));
-
-  /**
    * A whole number's numeral as a stem writes it: its digits, grouped in threes with a comma from
    * 1,000 up.
    *
@@ -288,159 +519,29 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
   const svgNamespace = "http://www.w3.org/2000/svg";
 
   /**
-   * The properties each kind reads, by dataset name: a property of the other kind's is refused.
-   */
-  const reads = {
-    grid: ["kind", "size", "xTitle", "yTitle"],
-    line: ["end", "kind", "parts", "start"],
-  } as const;
-
-  /**
-   * The properties QTI 3.0.1's schema declares on the element itself, by dataset name
-   * (`data-catalog-idref`, `data-qti-suppress-tts`): passed over, never read.
-   */
-  const qtiOwn: ReadonlySet<string> = new Set(["catalogIdref", "qtiSuppressTts"]);
-
-  /**
-   * The item's configuration of the PCI refused: a property it reads is absent, malformed or out of
-   * range, written for the other kind, the markup is not empty, or the state or bound response it
-   * is handed is no point of the figure. `getInstance` throwing is the PCI contract's one failure.
-   */
-  class TapPointRefusedError extends Error {
-    override readonly name = "TapPointRefusedError";
-  }
-
-  /**
-   * Refuse the configuration: throw {@link TapPointRefusedError}, its message the PCI's name, what
-   * breaks the rule, and the repair.
-   *
-   * @param detail What breaks the rule, and the repair.
-   * @returns Never.
-   * @throws {TapPointRefusedError} Always.
-   */
-  const refuse = (detail: string): never => {
-    throw new TapPointRefusedError(`The tap-point PCI (${typeIdentifier}) cannot run: ${detail}`);
-  };
-
-  /**
-   * Give a property's attribute, as an item writes it: `data-` and its dataset name with each
-   * upper-case letter lowered after a `-`.
-   *
-   * @param name The dataset name.
-   * @returns The attribute's name.
-   */
-  const attributeOf = (name: string): string =>
-    `data-${Array.from(name, (character) =>
-      character >= "A" && character <= "Z" ? `-${character.toLowerCase()}` : character,
-    ).join("")}`;
-
-  /**
-   * List attributes as a sentence writes them: `a`, `a and b`, `a, b and c`.
-   *
-   * @param names The attributes.
-   * @returns The list.
-   */
-  const listOf = (names: readonly string[]): string =>
-    names.length < 2
-      ? names.join("")
-      : `${names.slice(0, -1).join(", ")} and ${names.slice(-1).join("")}`;
-
-  /**
-   * Read a property that writes a whole number within a range.
-   *
-   * @param properties The PCI's properties.
-   * @param name The property's dataset name.
-   * @param least Its least value.
-   * @param greatest Its greatest value.
-   * @returns The number.
-   * @throws {TapPointRefusedError} When it is absent, malformed or out of range.
-   */
-  const wholeOf = (
-    properties: Readonly<Record<string, string>>,
-    name: string,
-    least: number,
-    greatest: number,
-  ): number => {
-    const written = properties[name];
-
-    return written !== undefined &&
-      isWhole(written) &&
-      Number(written) >= least &&
-      Number(written) <= greatest
-      ? Number(written)
-      : refuse(
-          `its property ${attributeOf(name)} is ${written === undefined ? "absent" : `"${written}"`}; write a whole number from ${String(least)} to ${String(greatest)} with no leading zero.`,
-        );
-  };
-
-  /**
-   * Read a property that writes an axis's title.
-   *
-   * @param properties The PCI's properties.
-   * @param name The property's dataset name.
-   * @returns The title.
-   * @throws {TapPointRefusedError} When it is absent, empty, padded or too long.
-   */
-  const titleOf = (properties: Readonly<Record<string, string>>, name: string): string => {
-    const written = properties[name];
-
-    return written !== undefined &&
-      written !== "" &&
-      written.trim() === written &&
-      written.length <= most.title
-      ? written
-      : refuse(
-          `its property ${attributeOf(name)} is ${written === undefined ? "absent" : `"${written}"`}; write the axis's title, 1 to ${String(most.title)} characters with no space at either end, or neither axis's title.`,
-        );
-  };
-
-  /**
-   * Read the figure, and refuse a property the kind does not read.
+   * Read the figure from the PCI's properties, holding a line's end past its start.
    *
    * @param properties The PCI's properties.
    * @returns The figure.
-   * @throws {TapPointRefusedError} When the properties write none.
+   * @throws {AlphaPciRefusedError} When a line's end is not past its start.
    */
-  const figureOf = (properties: Readonly<Record<string, string>>): Figure => {
-    const { kind } = properties;
-
-    if (kind !== "line" && kind !== "grid") {
-      return refuse(
-        `its property data-kind is ${kind === undefined ? "absent" : `"${kind}"`}; write line or grid.`,
-      );
-    }
-
-    const own: ReadonlySet<string> = new Set(reads[kind]);
-    const known: ReadonlySet<string> = new Set([...reads.grid, ...reads.line]);
-    const other = Object.keys(properties).find((name) => !own.has(name) && !qtiOwn.has(name));
-
-    if (other !== undefined) {
-      return refuse(
-        known.has(other)
-          ? `its property ${attributeOf(other)} belongs to the other kind than ${kind}; remove it.`
-          : `its property ${attributeOf(other)} is none the PCI reads: it reads ${listOf([...known].map(attributeOf))} alone; remove it, or correct its name.`,
-      );
-    }
-
-    if (kind === "grid") {
+  const figureOf = (properties: PropertiesReadOf<"tap-point">): Figure => {
+    if (properties.kind === "grid") {
       return {
-        kind,
-        size: wholeOf(properties, "size", 1, most.size),
+        kind: "grid",
+        size: properties.size,
         titles:
-          properties["xTitle"] === undefined && properties["yTitle"] === undefined
+          properties.xTitle === undefined
             ? { kind: "none" }
-            : { kind: "drawn", x: titleOf(properties, "xTitle"), y: titleOf(properties, "yTitle") },
+            : { kind: "drawn", x: properties.xTitle, y: properties.yTitle },
       };
     }
 
-    const start = wholeOf(properties, "start", 0, most.end - 1);
-
-    return {
-      end: wholeOf(properties, "end", start + 1, most.end),
-      kind,
-      parts: wholeOf(properties, "parts", 2, most.parts),
-      start,
-    };
+    return properties.end > properties.start
+      ? { end: properties.end, kind: "line", parts: properties.parts, start: properties.start }
+      : refuse(
+          `its property data-end is ${String(properties.end)}, not past its data-start, ${String(properties.start)}; write an end past the start.`,
+        );
   };
 
   /**
@@ -508,7 +609,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
    * @param figure The figure.
    * @param given The JSON.
    * @returns The mark.
-   * @throws {TapPointRefusedError} When the JSON is no point of the figure.
+   * @throws {AlphaPciRefusedError} When the JSON is no point of the figure.
    */
   const markOf = (figure: Figure, given: unknown): Mark => {
     const point = pointOfJson(figure, given);
@@ -923,15 +1024,15 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
    *   the bound response and `onready`.
    * @param state The state to restore, `undefined` (or `null`) for none.
    * @returns The PCI object.
-   * @throws {TapPointRefusedError} When the configuration does not fit the PCI.
+   * @throws {AlphaPciRefusedError} When the configuration does not fit the PCI.
    */
   const getInstance = (
     dom: HTMLElement,
     configuration: TapPointConfiguration,
     state: unknown,
   ): TapPointInstance => {
-    const { properties, responseIdentifier } = configuration;
-    const figure = figureOf(properties);
+    const { responseIdentifier } = configuration;
+    const figure = figureOf(propertiesOf(configuration.properties));
     const loose = [...dom.childNodes].some(
       (node) => node.nodeType !== node.TEXT_NODE || (node.textContent ?? "").trim() !== "",
     );

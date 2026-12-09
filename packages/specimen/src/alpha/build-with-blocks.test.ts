@@ -832,7 +832,6 @@ const reviewedUnrun: readonly string[] = [
   "s.pressable(event, at);\n\n        if (pressed === undefined)  ⟨{\n          return;\n        }⟩",
   "return;\n        }\n\n        if (event.buttons === 0)  ⟨{\n          abandon();\n\n          return;\n        }⟩",
   "ndlers.onCarry(under.pressed, under.newest);\n            })  ⟨?? 0⟩",
-  ')         =>\n    attributes.length < 2\n       ⟨? attributes.join("")⟩',
   "ind) => [kind, 0]         ));\n\n    if (bound === undefined)  ⟨{\n      return empty;\n    }⟩",
   "ned) {\n      return empty;\n    }\n\n    if (!isRecord(bound))  ⟨{\n      return undefined;\n    }⟩",
   'onst list = Object.keys(bound).length === 1 ? bound["list"]  ⟨: undefined⟩',

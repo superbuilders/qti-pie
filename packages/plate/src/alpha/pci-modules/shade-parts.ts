@@ -67,9 +67,11 @@
  * silently.
  *
  * They are the properties its entry in `#plate/alpha/pci-modules.ts` records
- * (`shadeParts.properties`), which this script cannot import, so its reader holds the same names,
- * and its suite holds the module to the record: a property outside it is refused naming it and
- * every name the module reads.
+ * (`shadeParts.properties`), which `generate-pci-modules.ts` writes the module's reader of
+ * (`propertiesOf`) from: a property outside the record is refused naming it and every name the
+ * module reads. The module holds the rules tying one to another: a rectangle's rows divide its
+ * parts, and the shown model's parts are a proper divisor of the shaded model's, not all shaded,
+ * its rows aligned with the shaded model's and both rectangles cut along their length.
  *
  * **Why a script.** This file is the module file with types (`#plate/alpha/pci-modules.ts` says
  * why): it imports no value and exports nothing, its one statement is the AMD `define` the frame's
@@ -82,6 +84,7 @@
  * @see https://github.com/amdjs/amdjs-api/blob/master/AMD.md
  * @see https://www.w3.org/TR/WCAG22/#target-size-enhanced
  */
+import type { PropertiesReadOf } from "#plate/alpha/pci-modules.ts";
 import type { PciFrameConfiguration } from "#plate/pci/frame-protocol.ts";
 
 /**
@@ -199,10 +202,264 @@ declare function define(
 define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
   "use strict";
 
+  /// <properties>
+  /**
+   * The module's id, its entry's in `#plate/alpha/pci-modules.ts`, which a refusal names it by.
+   */
+  const moduleId = "shade-parts";
+
   /**
    * The type identifier the factory serves, the items' `custom-interaction-type-identifier`.
    */
   const typeIdentifier = "urn:fdc:alpha.school:2026:shade-parts";
+
+  /**
+   * The properties an item writes on the PCI's element, its `data-*` attributes, by the name HTML's
+   * `dataset` gives each, as the bridge hands them.
+   */
+  type Written = Readonly<Record<string, string>>;
+
+  /**
+   * The item's configuration of the PCI refused: a property, the markup, or the state or the
+   * response the PCI is handed, is none it reads. `getInstance` throwing is the PCI contract's one
+   * failure: the frame's boot reports the PCI `failed`, with the message as its reason where the
+   * browser shares the module script's errors with the frame (a frame of opaque origin sees a
+   * cross-origin script's error as "Script error.").
+   */
+  class AlphaPciRefusedError extends Error {
+    override readonly name = "AlphaPciRefusedError";
+  }
+
+  /**
+   * Refuse the item's configuration: throw {@link AlphaPciRefusedError}, its message the PCI's
+   * name, what breaks the rule, and the repair.
+   *
+   * @param detail What breaks the rule, and the repair.
+   * @returns Never.
+   * @throws {AlphaPciRefusedError} Always.
+   */
+  const refuse = (detail: string): never => {
+    throw new AlphaPciRefusedError(`The ${moduleId} PCI (${typeIdentifier}) cannot run: ${detail}`);
+  };
+
+  /**
+   * The properties QTI 3.0.1's schema declares on the element itself, by dataset name
+   * (`data-catalog-idref`, `data-qti-suppress-tts`): the delivery system's, never the PCI's, so it
+   * passes them over.
+   */
+  const qtiOwn: ReadonlySet<string> = new Set(["catalogIdref", "qtiSuppressTts"]);
+
+  /**
+   * Write a property's dataset name as the attribute an item writes, `perRow` as `data-per-row`.
+   *
+   * @param name The dataset name.
+   * @returns The attribute's name.
+   */
+  const attributeOf = (name: string): string =>
+    `data-${Array.from(name, (character) =>
+      character >= "A" && character <= "Z" ? `-${character.toLowerCase()}` : character,
+    ).join("")}`;
+
+  /**
+   * List names as a sentence writes them: `a`, `a and b`, `a, b and c`, or with `or`.
+   *
+   * @param names The names.
+   * @param last The word before the last.
+   * @returns The list.
+   */
+  const listOf = (names: readonly string[], last: "and" | "or"): string =>
+    names.length < 2
+      ? names.join("")
+      : `${names.slice(0, -1).join(", ")} ${last} ${names.slice(-1).join("")}`;
+
+  /**
+   * Name a property's text as a refusal names it: `absent`, or the text in quotes.
+   *
+   * @param text The text, `undefined` when the item writes none.
+   * @returns Its name.
+   */
+  const writingOf = (text: string | undefined): string =>
+    text === undefined ? "absent" : `"${text}"`;
+
+  /**
+   * Read a whole number written as decimal digits, with no sign, no leading zero and no grouping.
+   *
+   * @param text The text.
+   * @returns The number, `undefined` for a text that writes none.
+   */
+  const wholeIn = (text: string): number | undefined =>
+    text !== "" &&
+    (text === "0" || !text.startsWith("0")) &&
+    Array.from(text).every((character) => character >= "0" && character <= "9")
+      ? Number(text)
+      : undefined;
+
+  /**
+   * Refuse the properties outside the module's record and QTI's own in one refusal, which names
+   * each of them and every property the record holds.
+   *
+   * @param written The PCI's properties.
+   * @param reads Every property the record holds.
+   * @throws {AlphaPciRefusedError} When any is outside them.
+   */
+  const straysIn = (written: Written, reads: readonly string[]): void => {
+    const strays = Object.keys(written).filter(
+      (name) => !reads.includes(name) && !qtiOwn.has(name),
+    );
+
+    if (strays.length > 0) {
+      refuse(
+        `it writes ${listOf(strays.map(attributeOf), "and")}, which the PCI does not read: it reads ${listOf(reads.map(attributeOf), "and")} alone; remove each, or correct its name.`,
+      );
+    }
+  };
+
+  /**
+   * Read a property that writes one of an enumeration's values.
+   *
+   * @param written The PCI's properties.
+   * @param name The property's dataset name.
+   * @param values The enumeration's values.
+   * @returns The value.
+   * @throws {AlphaPciRefusedError} When it is absent or none of the values.
+   */
+  const enumerationIn = <Value extends string>(
+    written: Written,
+    name: string,
+    values: readonly Value[],
+  ): Value => {
+    const text = written[name];
+
+    return (
+      values.find((value) => value === text) ??
+      refuse(
+        `its property ${attributeOf(name)} is ${writingOf(text)}; write ${listOf(values, "or")}.`,
+      )
+    );
+  };
+
+  /**
+   * Read a property that writes an integer from `least` to `most`: decimal digits with no sign,
+   * no leading zero and no grouping.
+   *
+   * @param written The PCI's properties.
+   * @param name The property's dataset name.
+   * @param least Its least value.
+   * @param most Its greatest value.
+   * @returns The integer.
+   * @throws {AlphaPciRefusedError} When it is absent, malformed or out of range.
+   */
+  const integerIn = (written: Written, name: string, least: number, most: number): number => {
+    const text = written[name];
+    const value = text === undefined ? undefined : wholeIn(text);
+
+    return value !== undefined && value >= least && value <= most
+      ? value
+      : refuse(
+          `its property ${attributeOf(name)} is ${writingOf(text)}; write a whole number from ${String(least)} to ${String(most)}, with no sign, no leading zero and no grouping.`,
+        );
+  };
+
+  /**
+   * Refuse a property of the record that the form the deciding property names does not read.
+   *
+   * @param written The PCI's properties, none outside the record.
+   * @param decider The deciding property's dataset name.
+   * @param decided Its value.
+   * @param reads The properties the form reads.
+   * @throws {AlphaPciRefusedError} When another form's property is written.
+   */
+  const formIn = (
+    written: Written,
+    decider: string,
+    decided: string,
+    reads: readonly string[],
+  ): void => {
+    const other = Object.keys(written).find((name) => !reads.includes(name) && !qtiOwn.has(name));
+
+    if (other !== undefined) {
+      refuse(
+        `its property ${attributeOf(other)} belongs to another ${decider} than ${decided}; remove it.`,
+      );
+    }
+  };
+
+  /**
+   * Whether an item writes a group of properties, which it writes all together or not at all.
+   *
+   * @param written The PCI's properties.
+   * @param members The group's properties.
+   * @returns Whether it writes them.
+   * @throws {AlphaPciRefusedError} When it writes some of them and not the rest.
+   */
+  const groupIn = (written: Written, members: readonly string[]): boolean => {
+    const left = members.find((name) => written[name] === undefined);
+
+    if (left === undefined || members.every((name) => written[name] === undefined)) {
+      return left === undefined;
+    }
+
+    return refuse(
+      `its property ${attributeOf(left)} is absent; write ${listOf(members.map(attributeOf), "and")} together, or none of them.`,
+    );
+  };
+
+  /**
+   * Read the PCI's properties: each set its entry's record admits, and no other, each refusal
+   * naming a property; written from the record by `generate-pci-modules.ts`. The module's rules
+   * tying one property to another are its own.
+   *
+   * @param written The PCI's properties.
+   * @returns The properties, each integer read as its number.
+   * @throws {AlphaPciRefusedError} When they are no set the record admits.
+   */
+  const propertiesOf = (written: Written): PropertiesReadOf<"shade-parts"> => {
+    straysIn(written, ["parts", "rows", "shownParts", "shownRows", "shownShaded", "whole"]);
+
+    const decided = enumerationIn(written, "whole", ["rectangle", "circle", "set"]);
+
+    if (decided === "rectangle") {
+      if (!groupIn(written, ["shownParts", "shownRows", "shownShaded"])) {
+        return {
+          parts: enumerationIn(written, "parts", ["2", "3", "4", "6", "8"]),
+          rows: enumerationIn(written, "rows", ["1", "2", "3", "4", "6", "8"]),
+          whole: decided,
+        };
+      }
+
+      return {
+        parts: enumerationIn(written, "parts", ["2", "3", "4", "6", "8"]),
+        rows: enumerationIn(written, "rows", ["1", "2", "3", "4", "6", "8"]),
+        shownParts: enumerationIn(written, "shownParts", ["2", "3", "4"]),
+        shownRows: integerIn(written, "shownRows", 1, 2),
+        shownShaded: integerIn(written, "shownShaded", 1, 3),
+        whole: decided,
+      };
+    }
+
+    if (decided === "circle") {
+      formIn(written, "whole", decided, ["parts", "shownParts", "shownShaded", "whole"]);
+
+      if (!groupIn(written, ["shownParts", "shownShaded"])) {
+        return {
+          parts: enumerationIn(written, "parts", ["2", "3", "4", "6", "8"]),
+          whole: decided,
+        };
+      }
+
+      return {
+        parts: enumerationIn(written, "parts", ["2", "3", "4", "6", "8"]),
+        shownParts: enumerationIn(written, "shownParts", ["2", "3", "4"]),
+        shownShaded: integerIn(written, "shownShaded", 1, 3),
+        whole: decided,
+      };
+    }
+
+    formIn(written, "whole", decided, ["parts", "whole"]);
+
+    return { parts: enumerationIn(written, "parts", ["2", "3", "4", "6", "8"]), whole: decided };
+  };
+  /// </properties>
 
   /**
    * The look of a part, the shade form's (FORM-SHADE's specification of it): a `#333` outline 3 px
@@ -280,124 +537,18 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
   const stack = { gap: target / 2 };
 
   /**
-   * The parts a whole is cut into, the specification's denominators: up to 8, every part holds the
-   * target's disc with its outline drawn.
-   */
-  const family: ReadonlySet<number> = new Set([2, 3, 4, 6, 8]);
-
-  /**
    * The objects in a row of a set of so many: up to four in one row, six in rows of three, eight in
    * rows of four.
    *
-   * @param parts The objects, one of {@link family}.
+   * @param parts The objects, one of the denominators `data-parts` writes.
    * @returns The objects in a row.
    */
   const perRowOf = (parts: number): number => (parts <= 4 ? parts : parts / 2);
 
   /**
-   * Whether a text is one or more of the digits 0 to 9 and nothing else.
-   *
-   * @param text The text.
-   * @returns Whether it is digits alone.
-   */
-  const isDigits = (text: string): boolean =>
-    text !== "" && text.split("").every((character) => character >= "0" && character <= "9");
-
-  /**
-   * Whether a text writes a count as a property writes it: a whole number from 1, no leading zero.
-   *
-   * @param text The text.
-   * @returns Whether it writes such a number.
-   */
-  const isCounting = (text: string): boolean => isDigits(text) && !text.startsWith("0");
-
-  /**
    * The namespace the drawing is made in.
    */
   const svgNamespace = "http://www.w3.org/2000/svg";
-
-  /**
-   * The properties each figure reads, its shaded model's and its shown model's: a property of
-   * another shape's written is refused.
-   */
-  const reads = {
-    circle: { model: ["parts"], shown: ["shownParts", "shownShaded"] },
-    rectangle: { model: ["parts", "rows"], shown: ["shownParts", "shownShaded", "shownRows"] },
-    set: { model: ["parts"], shown: [] },
-  } as const;
-
-  /**
-   * The properties QTI 3.0.1's schema declares on the element itself, by dataset name
-   * (`data-catalog-idref`, `data-qti-suppress-tts`): passed over, never read.
-   */
-  const qtiOwn: ReadonlySet<string> = new Set(["catalogIdref", "qtiSuppressTts"]);
-
-  /**
-   * Give a property's attribute, as an item writes it: `data-` and its dataset name with each
-   * upper-case letter lowered after a `-`.
-   *
-   * @param name The dataset name.
-   * @returns The attribute's name.
-   */
-  const attributeOf = (name: string): string =>
-    `data-${Array.from(name, (character) =>
-      character >= "A" && character <= "Z" ? `-${character.toLowerCase()}` : character,
-    ).join("")}`;
-
-  /**
-   * List attributes as a sentence writes them: `a`, `a and b`, `a, b and c`.
-   *
-   * @param names The attributes.
-   * @returns The list.
-   */
-  const listOf = (names: readonly string[]): string =>
-    names.length < 2
-      ? names.join("")
-      : `${names.slice(0, -1).join(", ")} and ${names.slice(-1).join("")}`;
-
-  /**
-   * The item's configuration of the PCI refused: a property it reads is absent, malformed or
-   * written for another figure, or the state or bound response it is handed is none of this
-   * whole's. `getInstance` throwing is the PCI contract's one failure: the frame's boot reports the
-   * PCI `failed`, with the message as its reason where the browser shares the module script's
-   * errors with the frame (a frame of opaque origin sees a cross-origin script's error as "Script
-   * error.").
-   */
-  class ShadePartsRefusedError extends Error {
-    override readonly name = "ShadePartsRefusedError";
-  }
-
-  /**
-   * Refuse the configuration: throw {@link ShadePartsRefusedError}, its message the PCI's name, what
-   * in the configuration breaks the rule, and the repair.
-   *
-   * @param detail What breaks the rule, and the repair.
-   * @returns Never.
-   * @throws {ShadePartsRefusedError} Always.
-   */
-  const refuse = (detail: string): never => {
-    throw new ShadePartsRefusedError(
-      `The shade-parts PCI (${typeIdentifier}) cannot run: ${detail}`,
-    );
-  };
-
-  /**
-   * Read a property that writes a count.
-   *
-   * @param properties The PCI's properties.
-   * @param name The property's dataset name.
-   * @returns The count.
-   * @throws {ShadePartsRefusedError} When the property is absent or not a count.
-   */
-  const countOf = (properties: Readonly<Record<string, string>>, name: string): number => {
-    const written = properties[name];
-
-    return written !== undefined && isCounting(written)
-      ? Number(written)
-      : refuse(
-          `its property ${attributeOf(name)} is ${written === undefined ? "absent" : `"${written}"`}; write it as a whole number from 1 with no leading zero.`,
-        );
-  };
 
   /**
    * Give a partition's number of parts.
@@ -409,70 +560,20 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
     partition.kind === "rectangle" ? partition.rows * partition.columns : partition.parts;
 
   /**
-   * Read a property that writes how many parts a whole is cut into.
+   * Hold a rectangle's rows to its parts: they divide the parts into equal rows.
    *
-   * @param properties The PCI's properties.
-   * @param name The property's dataset name.
-   * @returns The parts, one of {@link family}.
-   * @throws {ShadePartsRefusedError} When it is absent, not a count, or not one of the family.
-   */
-  const partsIn = (properties: Readonly<Record<string, string>>, name: string): number => {
-    const parts = countOf(properties, name);
-
-    return family.has(parts)
-      ? parts
-      : refuse(
-          `its property ${attributeOf(name)} cuts the whole into ${String(parts)} parts; cut it into 2, 3, 4, 6 or 8.`,
-        );
-  };
-
-  /**
-   * Read a property that writes a rectangle's rows, which divide its parts into equal rows.
-   *
-   * @param properties The PCI's properties.
-   * @param name The property's dataset name.
+   * @param name The rows' property's dataset name.
+   * @param rows The rows.
    * @param parts The rectangle's parts.
    * @returns The rows.
-   * @throws {ShadePartsRefusedError} When it is absent, not a count, or does not divide the parts.
+   * @throws {AlphaPciRefusedError} When they do not divide the parts.
    */
-  const rowsIn = (
-    properties: Readonly<Record<string, string>>,
-    name: string,
-    parts: number,
-  ): number => {
-    const rows = countOf(properties, name);
-
-    return parts % rows === 0
+  const rowsIn = (name: string, rows: number, parts: number): number =>
+    parts % rows === 0
       ? rows
       : refuse(
           `its property ${attributeOf(name)} is ${String(rows)}, which does not divide ${String(parts)} parts into equal rows; write a divisor of ${String(parts)}.`,
         );
-  };
-
-  /**
-   * Read the partition of the model the child shades.
-   *
-   * @param properties The PCI's properties.
-   * @param figure The figure, as `whole` writes it.
-   * @returns The partition.
-   * @throws {ShadePartsRefusedError} When its properties do not write one.
-   */
-  const partitionOf = (
-    properties: Readonly<Record<string, string>>,
-    figure: keyof typeof reads,
-  ): Partition => {
-    const parts = partsIn(properties, "parts");
-
-    if (figure === "rectangle") {
-      const rows = rowsIn(properties, "rows", parts);
-
-      return { columns: parts / rows, kind: figure, rows };
-    }
-
-    return figure === "circle"
-      ? { kind: figure, parts }
-      : { kind: figure, parts, perRow: perRowOf(parts) };
-  };
 
   /**
    * Name a whole for a screen reader: "a circle in 3 equal parts", "a set of 6".
@@ -486,61 +587,92 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
       : `a ${partition.kind} in ${String(partsOf(partition))} equal parts`;
 
   /**
-   * Read the shown model: its partition and the parts of it shaded, the first by place, or none
-   * when the item writes no `shownShaded`.
+   * The model the child shades, and the shown model above it, where the item names one: its
+   * partition and its parts shaded, the first by place.
+   */
+  interface Models {
+    readonly model: Partition;
+    readonly shown: { readonly partition: Partition; readonly shaded: number } | undefined;
+  }
+
+  /**
+   * Hold the shown model's parts to the parts of the model the child shades, which refines it: a
+   * proper divisor of them, with at least one of its own shaded and not all.
+   *
+   * @param shownParts The shown model's parts.
+   * @param shaded The shown model's parts shaded.
+   * @param modelParts The parts of the model the child shades.
+   * @returns The shown model's parts.
+   * @throws {AlphaPciRefusedError} When they are no proper divisor of the model's, or all shaded.
+   */
+  const shownPartsIn = (shownParts: number, shaded: number, modelParts: number): number => {
+    if (modelParts % shownParts !== 0 || shownParts >= modelParts) {
+      return refuse(
+        `its property data-shown-parts is ${String(shownParts)}, no proper divisor of the shaded model's ${String(modelParts)} parts; the new denominator is a multiple of the shown one, and larger.`,
+      );
+    }
+
+    return shaded < shownParts
+      ? shownParts
+      : refuse(
+          `its property data-shown-shaded shades ${String(shaded)} parts of a shown model of ${String(shownParts)}; shade at least one and not all.`,
+        );
+  };
+
+  /**
+   * Read the models from the PCI's properties, holding them to the module's rules: a rectangle's
+   * rows divide its parts; the shown model's parts are a proper divisor of the shaded model's, not
+   * all shaded; and the equivalence form's two rectangles align, each cut along its length.
    *
    * @param properties The PCI's properties.
-   * @param figure The figure, as `whole` writes it.
-   * @returns The shown model, or `undefined` for none.
-   * @throws {ShadePartsRefusedError} When its properties are partly written, or shade none or more
-   *   parts than it has.
+   * @returns The models.
+   * @throws {AlphaPciRefusedError} When they break a rule.
    */
-  const shownOf = (
-    properties: Readonly<Record<string, string>>,
-    figure: keyof typeof reads,
-    model: Partition,
-  ): { readonly partition: Partition; readonly shaded: number } | undefined => {
-    const names: readonly string[] = reads[figure].shown;
-    const written = names.filter((name) => properties[name] !== undefined);
+  const modelsOf = (properties: PropertiesReadOf<"shade-parts">): Models => {
+    const parts = Number(properties.parts);
 
-    if (written.length === 0) {
-      return undefined;
+    if (properties.whole === "set") {
+      return { model: { kind: "set", parts, perRow: perRowOf(parts) }, shown: undefined };
     }
 
-    const parts = partsIn(properties, "shownParts");
-    const modelParts = partsOf(model);
+    if (properties.whole === "circle") {
+      const model: Partition = { kind: "circle", parts };
 
-    if (modelParts % parts !== 0 || parts >= modelParts) {
+      return properties.shownParts === undefined
+        ? { model, shown: undefined }
+        : {
+            model,
+            shown: {
+              partition: {
+                kind: "circle",
+                parts: shownPartsIn(Number(properties.shownParts), properties.shownShaded, parts),
+              },
+              shaded: properties.shownShaded,
+            },
+          };
+    }
+
+    const rows = rowsIn("rows", Number(properties.rows), parts);
+    const model = { columns: parts / rows, kind: "rectangle", rows } as const;
+
+    if (properties.shownParts === undefined) {
+      return { model, shown: undefined };
+    }
+
+    const shownParts = shownPartsIn(Number(properties.shownParts), properties.shownShaded, parts);
+    const shownRows = rowsIn("shownRows", properties.shownRows, shownParts);
+    const shown = { columns: shownParts / shownRows, kind: "rectangle", rows: shownRows } as const;
+
+    if (model.rows % shown.rows !== 0 || model.columns % shown.columns !== 0) {
       return refuse(
-        `its property data-shown-parts is ${String(parts)}, no proper divisor of the shaded model's ${String(modelParts)} parts; the new denominator is a multiple of the shown one, and larger.`,
+        `its shaded model, ${String(model.rows)} by ${String(model.columns)}, does not align with its shown model, ${String(shown.rows)} by ${String(shown.columns)}; cut each of the shaded model's axes into a multiple of the shown model's.`,
       );
     }
 
-    const shaded = countOf(properties, "shownShaded");
-
-    if (shaded >= parts) {
-      return refuse(
-        `its property data-shown-shaded shades ${String(shaded)} parts of a shown model of ${String(parts)}; shade at least one and not all.`,
-      );
-    }
-
-    if (model.kind !== "rectangle") {
-      return { partition: { kind: "circle", parts }, shaded };
-    }
-
-    const rows = rowsIn(properties, "shownRows", parts);
-    const partition: Partition = { columns: parts / rows, kind: "rectangle", rows };
-
-    if (model.rows % partition.rows !== 0 || model.columns % partition.columns !== 0) {
-      return refuse(
-        `its shaded model, ${String(model.rows)} by ${String(model.columns)}, does not align with its shown model, ${String(partition.rows)} by ${String(partition.columns)}; cut each of the shaded model's axes into a multiple of the shown model's.`,
-      );
-    }
-
-    return model.columns >= model.rows && partition.columns >= partition.rows
-      ? { partition, shaded }
+    return model.columns >= model.rows && shown.columns >= shown.rows
+      ? { model, shown: { partition: shown, shaded: properties.shownShaded } }
       : refuse(
-          `its models are cut into ${String(model.rows)} rows of ${String(model.columns)} and ${String(partition.rows)} rows of ${String(partition.columns)}; in the equivalence form each rectangle is cut along its length, no more rows than columns.`,
+          `its models are cut into ${String(model.rows)} rows of ${String(model.columns)} and ${String(shown.rows)} rows of ${String(shown.columns)}; in the equivalence form each rectangle is cut along its length, no more rows than columns.`,
         );
   };
 
@@ -563,9 +695,12 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
    * @param dom The element holding the markup.
    * @param figure The figure.
    * @returns The set's picture, or `undefined` for a rectangle or a circle.
-   * @throws {ShadePartsRefusedError} When the markup is not what the figure needs.
+   * @throws {AlphaPciRefusedError} When the markup is not what the figure needs.
    */
-  const pictureOf = (dom: HTMLElement, figure: keyof typeof reads): Picture | undefined => {
+  const pictureOf = (
+    dom: HTMLElement,
+    figure: PropertiesReadOf<"shade-parts">["whole"],
+  ): Picture | undefined => {
     const elements = [...dom.children];
     const text = [...dom.childNodes]
       .filter((node) => node.nodeType === node.TEXT_NODE)
@@ -589,55 +724,18 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
 
     const alt = image.getAttribute("alt") ?? "";
     const src = image.getAttribute("src") ?? "";
-    const width = image.getAttribute("width") ?? "";
-    const height = image.getAttribute("height") ?? "";
+    const width = wholeIn(image.getAttribute("width") ?? "");
+    const height = wholeIn(image.getAttribute("height") ?? "");
 
-    return alt.trim() !== "" && src.trim() !== "" && isCounting(width) && isCounting(height)
-      ? {
-          alt: alt.trim(),
-          height: Number(height),
-          href: new URL(src, image.baseURI).href,
-          width: Number(width),
-        }
+    return alt.trim() !== "" &&
+      src.trim() !== "" &&
+      width !== undefined &&
+      width > 0 &&
+      height !== undefined &&
+      height > 0
+      ? { alt: alt.trim(), height, href: new URL(src, image.baseURI).href, width }
       : refuse(
           "its picture lacks a src, an alt naming the object, or a whole width and height; write all four.",
-        );
-  };
-
-  /**
-   * Read the figure, and refuse a property written for another figure than the one the item names.
-   *
-   * @param properties The PCI's properties.
-   * @returns The figure.
-   * @throws {ShadePartsRefusedError} When the figure is unknown or another shape's property is
-   *   written.
-   */
-  const figureOf = (properties: Readonly<Record<string, string>>): keyof typeof reads => {
-    const figure = properties["whole"];
-
-    if (figure !== "rectangle" && figure !== "circle" && figure !== "set") {
-      return refuse(
-        `its property data-whole is ${figure === undefined ? "absent" : `"${figure}"`}; write rectangle, circle or set.`,
-      );
-    }
-
-    const own: ReadonlySet<string> = new Set([
-      "whole",
-      ...reads[figure].model,
-      ...reads[figure].shown,
-    ]);
-    const known: ReadonlySet<string> = new Set([
-      "whole",
-      ...Object.values(reads).flatMap((each): readonly string[] => [...each.model, ...each.shown]),
-    ]);
-    const other = Object.keys(properties).find((name) => !own.has(name) && !qtiOwn.has(name));
-
-    return other === undefined
-      ? figure
-      : refuse(
-          known.has(other)
-            ? `its property ${attributeOf(other)} belongs to another figure than ${figure}; remove it.`
-            : `its property ${attributeOf(other)} is none the PCI reads: it reads ${listOf([...known].map(attributeOf))} alone; remove it, or correct its name.`,
         );
   };
 
@@ -771,7 +869,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
    * @param state The state, as the host hands it, never `undefined` or `null`.
    * @param parts The parts.
    * @returns The parts shaded.
-   * @throws {ShadePartsRefusedError} When the state names no list of the whole's parts.
+   * @throws {AlphaPciRefusedError} When the state names no list of the whole's parts.
    */
   const shadedOfState = (state: unknown, parts: number): readonly number[] => {
     const read: unknown = typeof state === "string" ? JSON.parse(state) : state;
@@ -797,7 +895,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
    * @param bound The bound value, the Appendix C JSON of the response, `undefined` for none.
    * @param parts The parts.
    * @returns The parts shaded.
-   * @throws {ShadePartsRefusedError} When the value is no count of the whole's parts.
+   * @throws {AlphaPciRefusedError} When the value is no count of the whole's parts.
    */
   const shadedOfBound = (bound: unknown, parts: number): readonly number[] => {
     const base: unknown =
@@ -940,17 +1038,16 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
    *   the bound response and `onready`.
    * @param state The state to restore, `undefined` (or `null`) for none.
    * @returns The PCI object.
-   * @throws {ShadePartsRefusedError} When the configuration does not fit the PCI.
+   * @throws {AlphaPciRefusedError} When the configuration does not fit the PCI.
    */
   const getInstance = (
     dom: HTMLElement,
     configuration: ShadePartsConfiguration,
     state: unknown,
   ): ShadePartsInstance => {
-    const { properties, responseIdentifier } = configuration;
-    const figure = figureOf(properties);
-    const partition = partitionOf(properties, figure);
-    const shown = shownOf(properties, figure, partition);
+    const { responseIdentifier } = configuration;
+    const properties = propertiesOf(configuration.properties);
+    const { model: partition, shown } = modelsOf(properties);
     const parts = partsOf(partition);
     const partitions = shown === undefined ? [partition] : [shown.partition, partition];
     const box = rectangleBox(
@@ -958,7 +1055,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
     );
     const radius = greatest(partitions.map((each) => radiusOf(partsOf(each))));
     const document = dom.ownerDocument;
-    const member = pictureOf(dom, figure);
+    const member = pictureOf(dom, properties.whole);
     const bound: unknown = configuration.boundTo[responseIdentifier];
     const boundShaded = shadedOfBound(bound, parts);
     const stateShaded =

@@ -10,10 +10,10 @@ import type { AlphaPciModuleId } from "#plate/alpha/pci-modules.ts";
  * Each module file's pin, by its id.
  */
 export const pinned: Readonly<Record<AlphaPciModuleId, string>> = {
-  "build-with-blocks": "sha256-e/m0xud039vQPKhQe82ZEI/aVuJKLlcnaFAdx4YmlMU=",
-  "count-placements": "sha256-i0hMOt5NDegce4thwovzF9eoYETwbtbDNTUFqGW1iAA=",
-  "enter-numbers": "sha256-T93P+5Sv+hSICfuY93xmWs2O3NXGrhDEaTmuNO2C5BQ=",
-  "mark-objects": "sha256-tyf8Y3egCLn19O7NSE2jMGdwiHv+imS+32bxvzUec1Y=",
-  "shade-parts": "sha256-TEfO3abaY3KqsurNkszWnnNVma/xYBSUc2bTsa/O+II=",
-  "tap-point": "sha256-YtEMMcQhc6ofaxSigtQ/Ns5lvqDUcuF1wNdCBII6pPs=",
+  "build-with-blocks": "sha256-MruA7Rtqk26/4tTy5BXZAPA8D+b0BI/JSOd3HUrA6XE=",
+  "count-placements": "sha256-yRAqgYMnKm14S+6VEaceGwjJWKVdwg9p/GsNeD8fQZk=",
+  "enter-numbers": "sha256-BB5EERHJ7kVz71qql80bbO9dXmg6yJ+fks8j+d0qx3A=",
+  "mark-objects": "sha256-WSUWwMG1qi4TWFiwvpXVTn7dUi0sH38aICWVldQCdxk=",
+  "shade-parts": "sha256-OIs8FknaN+2CBgd2/54Nutb/zHGLOO2A+TwdCpQbQLE=",
+  "tap-point": "sha256-yTcZViuvQuOTiUr5F9Qp99/zgnv9PtRAr38bdDseK/4=",
 };

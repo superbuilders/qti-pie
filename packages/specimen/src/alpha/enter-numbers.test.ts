@@ -516,7 +516,6 @@ const withProperties = (
  * (97d0637e) deleted, and no case of the suite reaches it.
  */
 const reviewedUnrun: readonly string[] = [
-  's                   )         =>\n    names.length < 2\n       ⟨? names.join("")⟩',
   'e) => node.nodeType === node.TEXT_NODE && (node.textContent  ⟨?? ""⟩',
   `s") !== markClass,\n    );\n\n    if (malformed !== undefined)  ⟨{\n      return refuse(\n        \`a span of its markup is not the entry's mark; a mark is an empty span whose only attribute is class="\${markClass}".\`,\n      );\n    }⟩`,
   '= (index        )          =>\n      isAdmitted(texts[index]  ⟨?? ""⟩',

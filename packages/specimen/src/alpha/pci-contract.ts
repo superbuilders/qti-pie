@@ -456,17 +456,21 @@ const names = (message: string, attribute: string): boolean =>
   message.split(regex("[^a-z-]+", "u")).some((word) => word === attribute);
 
 /**
- * The name of a module's refusal, as its file names the error it throws for a configuration it
- * cannot run: its id in Pascal case, then `RefusedError` (`ShadePartsRefusedError`).
+ * How a module's refusal of its properties opens: the error its generated properties reader throws,
+ * `AlphaPciRefusedError` (`#plate/alpha/pci-properties.part`), naming the module and its type
+ * identifier, or, for a rule across its properties the module keeps itself, its own error, its id
+ * in Pascal case then `RefusedError` (`ShadePartsRefusedError`).
  *
  * @param module The module.
- * @returns The error's name.
+ * @returns The openings.
  */
-const refusalOf = (module: AlphaPciModule<string>): string =>
+const refusalsOf = (module: AlphaPciModule<string>): readonly string[] => [
+  `AlphaPciRefusedError: The ${module.id} PCI (${module.typeIdentifier}) cannot run: `,
   `${module.id
     .split("-")
     .map((word) => `${word.slice(0, 1).toUpperCase()}${word.slice(1)}`)
-    .join("")}RefusedError`;
+    .join("")}RefusedError: `,
+];
 
 /**
  * The attributes a refusal says the module reads: those its `it reads … alone` lists.
@@ -508,9 +512,10 @@ export const judge = (
   assert.strictEqual(started, "failed", `${name} is refused`);
 
   const attribute = attributeOf(contractCase.name);
-  const refusal = `${refusalOf(module)}: `;
+  const refusals = refusalsOf(module);
   const naming = thrown.filter(
-    (message) => message.startsWith(refusal) && names(message, attribute),
+    (message) =>
+      refusals.some((refusal) => message.startsWith(refusal)) && names(message, attribute),
   );
 
   assert.isNotEmpty(

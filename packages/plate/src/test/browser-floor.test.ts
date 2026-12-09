@@ -280,7 +280,6 @@ const reviewedPartialReach: readonly string[] = [
   "mark-objects.js: WakeLockSentinel.type",
   "shade-parts.js: FontFaceSet.entries",
   "shade-parts.js: FontFaceSet.keys",
-  "shade-parts.js: FontFaceSet.values",
   "shade-parts.js: KeyboardEvent.repeat",
   "shade-parts.js: SourceBufferList.length",
   "tap-point.js: FontFaceSet.entries",

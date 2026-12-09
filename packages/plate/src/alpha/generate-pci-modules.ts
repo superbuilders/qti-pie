@@ -1,84 +1,73 @@
 /**
- * Generate Alpha's PCI modules: each module file, `pci-modules/<id>.js`, its typed source
- * `pci-modules/<id>.ts` with the types stripped by the machine's Node (`stripTypeScriptTypes`,
- * strip mode), as `#plate/alpha/pci-modules.ts` says why, after the shared press recognizer
- * (`pci-press.part`) is written between the marks of each source that holds them;
- * and `pci-module-pins.generated.ts`, each file's SHA-256 as Subresource Integrity writes it, which
- * `#plate/alpha/pci-modules.test.ts` holds every file to. Both are generated, so a car that changes
- * a module never edits a pin by hand, and two cars that change different modules regenerate the
- * table rather than conflict on it.
+ * Generate Alpha's PCI modules: for each module's entry in `#plate/alpha/pci-modules.ts`, its
+ * typed source `pci-modules/<id>.ts`, with the reader of its properties written from the entry
+ * between its `/// <properties>` marks (`#plate/alpha/pci-properties.ts`) and, in each source that
+ * holds the marks, the shared press recognizer (`pci-press.part`) written between its
+ * `/// <shared press>` marks; its file `pci-modules/<id>.js`, the source with the types stripped by
+ * the machine's Node (`stripTypeScriptTypes`, strip mode), as `#plate/alpha/pci-modules.ts` says
+ * why; and `pci-module-pins.generated.ts`, each file's SHA-256 as Subresource Integrity writes it,
+ * which `#plate/alpha/pci-modules.test.ts` holds every file to. All are generated, so a car that
+ * changes a module or its record never edits a reader or a pin by hand, and two cars that change
+ * different modules regenerate the table rather than conflict on it. A source that holds one mark
+ * of a pair without the other, or no properties marks, fails the run, naming it.
  *
  * Run from plate's directory: `pnpm run generate:alpha-pci-modules`.
  *
  * @module
  */
-import { regex } from "arkregex";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
-import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { alphaPciModules } from "#plate/alpha/pci-modules.ts";
+import { propertiesBlockOf } from "#plate/alpha/pci-properties.ts";
+import { pressMarks, propertiesMarks, writtenBetween } from "#plate/alpha/pci-sources.ts";
 
 /**
- * Each module source, by its path in `alpha/`: the entries of `alpha/` in `pci-modules/` that are
- * TypeScript, so a folder that holds no module yet generates nothing.
+ * The shared press recognizer, `pci-press.part`: a fragment of the factory's body, not a module,
+ * which every module that drags holds between {@link pressMarks}, written there by this script, so
+ * the modules that drag share one recognizer though no module file can import.
  */
-const sources = readdirSync(import.meta.dirname, { recursive: true })
-  .map(String)
-  .filter((entry) => path.dirname(entry) === "pci-modules" && path.extname(entry) === ".ts")
-  .toSorted();
+const sharedPress = readFileSync(new URL("pci-press.part", import.meta.url), "utf-8");
 
 /**
- * The shared press recognizer, `pci-press.part`: a fragment of the factory's body,
- * not a module, which every module that drags holds between {@link sharedMarks}, written there by
- * this script, so the modules that drag share one recognizer though no module file can import.
+ * The readers `pci-properties.part` holds, which the reader of each module's properties takes
+ * those of its record needs from.
  */
-const sharedPress = readFileSync(path.join(import.meta.dirname, "pci-press.part"), "utf-8");
+const propertiesPart = readFileSync(new URL("pci-properties.part", import.meta.url), "utf-8");
 
 /**
- * The lines that open and close the shared press recognizer in a module's source.
+ * Each module's pin, by its id, in the modules' order.
  */
-const sharedMarks = { close: "  /// </shared press>\n", open: "  /// <shared press>\n" } as const;
-
-/**
- * Write the shared press recognizer between a module source's marks, in place of whatever stood
- * there; a source without the marks is returned as it is.
- *
- * @param source The module's typed source.
- * @returns The source with the recognizer between its marks.
- */
-const sharedInto = (source: string): string => {
-  const open = source.indexOf(sharedMarks.open);
-  const close = source.indexOf(sharedMarks.close, open);
-
-  return open === -1 || close === -1
-    ? source
-    : source.slice(0, open + sharedMarks.open.length) + sharedPress + source.slice(close);
-};
-
-/**
- * Each module's pin, by its id, in the sources' order.
- */
-const pins = sources.map((source) => {
-  const typed = path.join(import.meta.dirname, source);
-  const written = sharedInto(readFileSync(typed, "utf-8"));
+const pins = alphaPciModules.map((module) => {
+  const script = fileURLToPath(module.script);
+  const typed = fileURLToPath(new URL(`${module.id}.ts`, module.script));
+  const file = `pci-modules/${module.id}.ts`;
+  const written = writtenBetween(
+    file,
+    writtenBetween(
+      file,
+      readFileSync(typed, "utf-8"),
+      propertiesMarks,
+      propertiesBlockOf(module, propertiesPart),
+      "every",
+    ),
+    pressMarks,
+    sharedPress,
+    "some",
+  );
 
   writeFileSync(typed, written);
 
-  const script = stripTypeScriptTypes(written);
+  const stripped = stripTypeScriptTypes(written);
 
-  writeFileSync(
-    path.join(import.meta.dirname, source.replace(regex("\\.ts$", "u"), ".js")),
-    script,
-  );
+  writeFileSync(script, stripped);
 
-  return [
-    path.basename(source, ".ts"),
-    `sha256-${createHash("sha256").update(script).digest("base64")}`,
-  ] as const;
+  return [module.id, `sha256-${createHash("sha256").update(stripped).digest("base64")}`] as const;
 });
 
 writeFileSync(
-  path.join(import.meta.dirname, "pci-module-pins.generated.ts"),
+  new URL("pci-module-pins.generated.ts", import.meta.url),
   [
     "/**",
     " * Each Alpha PCI module file's SHA-256, base64, as Subresource Integrity writes it, by the module's",

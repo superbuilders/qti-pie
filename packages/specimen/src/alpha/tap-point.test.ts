@@ -563,7 +563,6 @@ const lineNames = (page: HostedPage) =>
  * (97d0637e) deleted, and no case of the suite reaches it.
  */
 const reviewedUnrun: readonly string[] = [
-  's                   )         =>\n    names.length < 2\n       ⟨? names.join("")⟩',
   '"number" ? member : Number.NaN));\n\n    return written ? [x  ⟨?? Number.NaN⟩',
   "r : Number.NaN));\n\n    return written ? [x ?? Number.NaN, y  ⟨?? Number.NaN⟩",
   ");\n\n    return written ? [x ?? Number.NaN, y ?? Number.NaN]  ⟨: [Number.NaN, Number.NaN]⟩",
@@ -930,7 +929,8 @@ layer(HostedLayer)("the tap-point PCI", (it) => {
         ["an unknown kind", withProperties(line, { kind: "circle" }), {}],
         ["one part", withProperties(line, { parts: "1" }), {}],
         ["thirteen parts", withProperties(line, { parts: "13" }), {}],
-        ["an end before the start", withProperties(line, { end: "0", start: "1" }), {}],
+        ["an end before the start", withProperties(line, { end: "1", start: "2" }), {}],
+        ["an end at the start", withProperties(line, { end: "1", start: "1" }), {}],
         ["a grid's property on a line", withProperties(line, { size: "10" }), {}],
         ["a grid of eleven", withProperties(grid, { size: "11" }), {}],
         ["an empty title", withProperties(grid, { xTitle: "" }), {}],

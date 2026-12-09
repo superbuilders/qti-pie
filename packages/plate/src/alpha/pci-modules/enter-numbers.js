@@ -63,9 +63,10 @@
  * other, and one absent, malformed or out of range, when the PCI is made.
  *
  * They are the properties its entry in `#plate/alpha/pci-modules.ts` records
- * (`enterNumbers.properties`), which this script cannot import, so its reader holds the same names,
- * and its suite holds the module to the record: a property outside it is refused naming it and
- * every name the module reads.
+ * (`enterNumbers.properties`), which `generate-pci-modules.ts` writes the module's reader of
+ * (`propertiesOf`) from: a property outside the record is refused naming it and every name the
+ * module reads. The module holds the rule tying the two: a fraction's or a mixed number's boxes
+ * hold 4 digits at most.
  *
  * **Markup.** One or more `p` elements and nothing else; each holds text, `math` elements (the
  * MathML of a fraction in the line, drawn by the browser) and the entry's marks, each an empty
@@ -81,6 +82,7 @@
  * @see https://github.com/amdjs/amdjs-api/blob/master/AMD.md
  * @see https://www.w3.org/TR/WCAG22/#target-size-enhanced
  */
+                                                                    
                                                                           
 
 /**
@@ -175,10 +177,182 @@
 define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
   "use strict";
 
+  /// <properties>
+  /**
+   * The module's id, its entry's in `#plate/alpha/pci-modules.ts`, which a refusal names it by.
+   */
+  const moduleId = "enter-numbers";
+
   /**
    * The type identifier the factory serves, the items' `custom-interaction-type-identifier`.
    */
   const typeIdentifier = "urn:fdc:alpha.school:2026:enter-numbers";
+
+  /**
+   * The properties an item writes on the PCI's element, its `data-*` attributes, by the name HTML's
+   * `dataset` gives each, as the bridge hands them.
+   */
+                                                  
+
+  /**
+   * The item's configuration of the PCI refused: a property, the markup, or the state or the
+   * response the PCI is handed, is none it reads. `getInstance` throwing is the PCI contract's one
+   * failure: the frame's boot reports the PCI `failed`, with the message as its reason where the
+   * browser shares the module script's errors with the frame (a frame of opaque origin sees a
+   * cross-origin script's error as "Script error.").
+   */
+  class AlphaPciRefusedError extends Error {
+                      name = "AlphaPciRefusedError";
+  }
+
+  /**
+   * Refuse the item's configuration: throw {@link AlphaPciRefusedError}, its message the PCI's
+   * name, what breaks the rule, and the repair.
+   *
+   * @param detail What breaks the rule, and the repair.
+   * @returns Never.
+   * @throws {AlphaPciRefusedError} Always.
+   */
+  const refuse = (detail        )        => {
+    throw new AlphaPciRefusedError(`The ${moduleId} PCI (${typeIdentifier}) cannot run: ${detail}`);
+  };
+
+  /**
+   * The properties QTI 3.0.1's schema declares on the element itself, by dataset name
+   * (`data-catalog-idref`, `data-qti-suppress-tts`): the delivery system's, never the PCI's, so it
+   * passes them over.
+   */
+  const qtiOwn                      = new Set(["catalogIdref", "qtiSuppressTts"]);
+
+  /**
+   * Write a property's dataset name as the attribute an item writes, `perRow` as `data-per-row`.
+   *
+   * @param name The dataset name.
+   * @returns The attribute's name.
+   */
+  const attributeOf = (name        )         =>
+    `data-${Array.from(name, (character) =>
+      character >= "A" && character <= "Z" ? `-${character.toLowerCase()}` : character,
+    ).join("")}`;
+
+  /**
+   * List names as a sentence writes them: `a`, `a and b`, `a, b and c`, or with `or`.
+   *
+   * @param names The names.
+   * @param last The word before the last.
+   * @returns The list.
+   */
+  const listOf = (names                   , last              )         =>
+    names.length < 2
+      ? names.join("")
+      : `${names.slice(0, -1).join(", ")} ${last} ${names.slice(-1).join("")}`;
+
+  /**
+   * Name a property's text as a refusal names it: `absent`, or the text in quotes.
+   *
+   * @param text The text, `undefined` when the item writes none.
+   * @returns Its name.
+   */
+  const writingOf = (text                    )         =>
+    text === undefined ? "absent" : `"${text}"`;
+
+  /**
+   * Read a whole number written as decimal digits, with no sign, no leading zero and no grouping.
+   *
+   * @param text The text.
+   * @returns The number, `undefined` for a text that writes none.
+   */
+  const wholeIn = (text        )                     =>
+    text !== "" &&
+    (text === "0" || !text.startsWith("0")) &&
+    Array.from(text).every((character) => character >= "0" && character <= "9")
+      ? Number(text)
+      : undefined;
+
+  /**
+   * Refuse the properties outside the module's record and QTI's own in one refusal, which names
+   * each of them and every property the record holds.
+   *
+   * @param written The PCI's properties.
+   * @param reads Every property the record holds.
+   * @throws {AlphaPciRefusedError} When any is outside them.
+   */
+  const straysIn = (written         , reads                   )       => {
+    const strays = Object.keys(written).filter(
+      (name) => !reads.includes(name) && !qtiOwn.has(name),
+    );
+
+    if (strays.length > 0) {
+      refuse(
+        `it writes ${listOf(strays.map(attributeOf), "and")}, which the PCI does not read: it reads ${listOf(reads.map(attributeOf), "and")} alone; remove each, or correct its name.`,
+      );
+    }
+  };
+
+  /**
+   * Read a property that writes one of an enumeration's values.
+   *
+   * @param written The PCI's properties.
+   * @param name The property's dataset name.
+   * @param values The enumeration's values.
+   * @returns The value.
+   * @throws {AlphaPciRefusedError} When it is absent or none of the values.
+   */
+  const enumerationIn =                       (
+    written         ,
+    name        ,
+    values                  ,
+  )        => {
+    const text = written[name];
+
+    return (
+      values.find((value) => value === text) ??
+      refuse(
+        `its property ${attributeOf(name)} is ${writingOf(text)}; write ${listOf(values, "or")}.`,
+      )
+    );
+  };
+
+  /**
+   * Read a property that writes an integer from `least` to `most`: decimal digits with no sign,
+   * no leading zero and no grouping.
+   *
+   * @param written The PCI's properties.
+   * @param name The property's dataset name.
+   * @param least Its least value.
+   * @param most Its greatest value.
+   * @returns The integer.
+   * @throws {AlphaPciRefusedError} When it is absent, malformed or out of range.
+   */
+  const integerIn = (written         , name        , least        , most        )         => {
+    const text = written[name];
+    const value = text === undefined ? undefined : wholeIn(text);
+
+    return value !== undefined && value >= least && value <= most
+      ? value
+      : refuse(
+          `its property ${attributeOf(name)} is ${writingOf(text)}; write a whole number from ${String(least)} to ${String(most)}, with no sign, no leading zero and no grouping.`,
+        );
+  };
+
+  /**
+   * Read the PCI's properties: each set its entry's record admits, and no other, each refusal
+   * naming a property; written from the record by `generate-pci-modules.ts`. The module's rules
+   * tying one property to another are its own.
+   *
+   * @param written The PCI's properties.
+   * @returns The properties, each integer read as its number.
+   * @throws {AlphaPciRefusedError} When they are no set the record admits.
+   */
+  const propertiesOf = (written         )                                    => {
+    straysIn(written, ["digits", "entry"]);
+
+    return {
+      digits: integerIn(written, "digits", 1, 9),
+      entry: enumerationIn(written, "entry", ["whole", "fraction", "mixed", "decimal"]),
+    };
+  };
+  /// </properties>
 
   /**
    * The look, AlphaTest's keypad's and its boxes': keys and boxes outlined in `#1f2937` at 2 px
@@ -248,7 +422,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
    * @param text The text.
    * @returns Whether it writes such a number.
    */
-  const isCounting = (text        )          => isDigits(text) && !text.startsWith("0");
+  const isCounting = (text        )          => text !== "0" && wholeIn(text) !== undefined;
 
   /**
    * Whether a text writes a whole number with no leading zero: 0, or a number from 1.
@@ -256,7 +430,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
    * @param text The text.
    * @returns Whether it writes such a number.
    */
-  const isWhole = (text        )          => text === "0" || isCounting(text);
+  const isWhole = (text        )          => wholeIn(text) !== undefined;
 
   /**
    * Whether a text writes a decimal: a whole number, then any point followed by one or more
@@ -284,115 +458,18 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
   const mathNamespace = "http://www.w3.org/1998/Math/MathML";
 
   /**
-   * The properties QTI 3.0.1's schema declares on the element itself, by dataset name
-   * (`data-catalog-idref`, `data-qti-suppress-tts`): passed over, never read.
-   */
-  const qtiOwn                      = new Set(["catalogIdref", "qtiSuppressTts"]);
-
-  /**
-   * The properties the PCI reads, by dataset name.
-   */
-  const reads                      = new Set(["digits", "entry"]);
-
-  /**
-   * The item's configuration of the PCI refused: a property it reads is absent, malformed or out of
-   * range, its markup is not lines with the entry's marks, or the state or bound response it is
-   * handed is none the entry could write. `getInstance` throwing is the PCI contract's one failure:
-   * the frame's boot reports the PCI `failed`, with the message as its reason.
-   */
-  class EnterNumbersRefusedError extends Error {
-                      name = "EnterNumbersRefusedError";
-  }
-
-  /**
-   * Refuse the configuration: throw {@link EnterNumbersRefusedError}, its message the PCI's name,
-   * what breaks the rule, and the repair.
-   *
-   * @param detail What breaks the rule, and the repair.
-   * @returns Never.
-   * @throws {EnterNumbersRefusedError} Always.
-   */
-  const refuse = (detail        )        => {
-    throw new EnterNumbersRefusedError(
-      `The enter-numbers PCI (${typeIdentifier}) cannot run: ${detail}`,
-    );
-  };
-
-  /**
-   * Give a property's attribute, as an item writes it: `data-` and its dataset name with each
-   * upper-case letter lowered after a `-`.
-   *
-   * @param name The dataset name.
-   * @returns The attribute's name.
-   */
-  const attributeOf = (name        )         =>
-    `data-${Array.from(name, (character) =>
-      character >= "A" && character <= "Z" ? `-${character.toLowerCase()}` : character,
-    ).join("")}`;
-
-  /**
-   * List attributes as a sentence writes them: `a`, `a and b`, `a, b and c`.
-   *
-   * @param names The attributes.
-   * @returns The list.
-   */
-  const listOf = (names                   )         =>
-    names.length < 2
-      ? names.join("")
-      : `${names.slice(0, -1).join(", ")} and ${names.slice(-1).join("")}`;
-
-  /**
-   * Read the entry's kind, and refuse a property the PCI does not read.
+   * Read the most digits a box holds, held to the entry's most: 4 for a fraction or a mixed number.
    *
    * @param properties The PCI's properties.
-   * @returns The kind.
-   * @throws {EnterNumbersRefusedError} When the kind is unknown or another property is written.
-   */
-  const entryOf = (properties                                  )                          => {
-    const other = Object.keys(properties).find((name) => !reads.has(name) && !qtiOwn.has(name));
-
-    if (other !== undefined) {
-      return refuse(
-        `its property ${attributeOf(other)} is none the PCI reads: it reads ${listOf([...reads].map(attributeOf))} alone; remove it, or correct its name.`,
-      );
-    }
-
-    const { entry } = properties;
-
-    return entry === "whole" || entry === "fraction" || entry === "mixed" || entry === "decimal"
-      ? entry
-      : refuse(
-          `its property data-entry is ${entry === undefined ? "absent" : `"${entry}"`}; write whole, fraction, mixed or decimal.`,
-        );
-  };
-
-  /**
-   * Read the most digits a box holds.
-   *
-   * @param properties The PCI's properties.
-   * @param entry The entry's kind.
    * @returns The digits.
-   * @throws {EnterNumbersRefusedError} When the property is absent, no count, or past the kind's
-   *   most.
+   * @throws {AlphaPciRefusedError} When they are past the entry's most.
    */
-  const digitsOf = (
-    properties                                  ,
-    entry                         ,
-  )         => {
-    const written = properties["digits"];
-
-    if (written === undefined || !isCounting(written)) {
-      return refuse(
-        `its property data-digits is ${written === undefined ? "absent" : `"${written}"`}; write it as a whole number from 1 with no leading zero.`,
-      );
-    }
-
-    return Number(written) <= mostDigits[entry]
-      ? Number(written)
+  const digitsOf = ({ digits, entry }                                   )         =>
+    digits <= mostDigits[entry]
+      ? digits
       : refuse(
-          `its property data-digits is ${written}, more than a ${entry} entry's box holds; write 1 to ${String(mostDigits[entry])}.`,
+          `its property data-digits is ${String(digits)}, more than a ${entry} entry's box holds; write 1 to ${String(mostDigits[entry])}.`,
         );
-  };
 
   /**
    * Read the markup: its lines, each a `p` of text, `math` and marks, and its marks, in document
@@ -401,7 +478,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
    * @param dom The element holding the markup.
    * @param entry The entry's kind.
    * @returns The lines and the marks.
-   * @throws {EnterNumbersRefusedError} When the markup is not such lines, or holds another number
+   * @throws {AlphaPciRefusedError} When the markup is not such lines, or holds another number
    *   of marks than the kind takes.
    */
   const markupOf = (
@@ -715,7 +792,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
    * @param plans The boxes.
    * @param digits The most digits.
    * @returns The boxes' texts.
-   * @throws {EnterNumbersRefusedError} When the state names no texts the boxes could hold.
+   * @throws {AlphaPciRefusedError} When the state names no texts the boxes could hold.
    */
   const textsOfState = (
     state         ,
@@ -745,7 +822,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
    *
    * @param bound The bound value.
    * @returns What the PCI is bound to.
-   * @throws {EnterNumbersRefusedError} When the JSON is no ordered integer value.
+   * @throws {AlphaPciRefusedError} When the JSON is no ordered integer value.
    */
   const valueOfBound = (bound         )        => {
     if (bound === undefined) {
@@ -834,16 +911,17 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
    *   the bound response and `onready`.
    * @param state The state to restore, `undefined` (or `null`) for none.
    * @returns The PCI object.
-   * @throws {EnterNumbersRefusedError} When the configuration does not fit the PCI.
+   * @throws {AlphaPciRefusedError} When the configuration does not fit the PCI.
    */
   const getInstance = (
     dom             ,
     configuration                           ,
     state         ,
   )                       => {
-    const { properties, responseIdentifier } = configuration;
-    const entry = entryOf(properties);
-    const digits = digitsOf(properties, entry);
+    const { responseIdentifier } = configuration;
+    const properties = propertiesOf(configuration.properties);
+    const { entry } = properties;
+    const digits = digitsOf(properties);
     const { lines, marks } = markupOf(dom, entry);
     const plans = plansOf(entry, marks.length);
     const document = dom.ownerDocument;

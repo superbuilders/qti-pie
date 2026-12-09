@@ -1180,10 +1180,12 @@ const readableOf = (
  * (`JSON.parse(state)`, its `shaded`, a bound count beside a state), SP5's "the stored response
  * decides between it and a state". No case has reached the rest: a text node's empty content, a
  * circle's part past half a turn, and a held key's repeat, which SP7's presses never send (a press
- * is one keydown and one keyup).
+ * is one keydown and one keyup). Unreachable: the generated reader's integer left out, since the
+ * module's only integers, `data-shown-rows` and `data-shown-shaded`, are read only once their
+ * group is written whole.
  */
 const reviewedUnrun: readonly string[] = [
-  's                   )         =>\n    names.length < 2\n       ⟨? names.join("")⟩',
+  "text = written[name];\n    const value = text === undefined  ⟨? undefined⟩",
   'e === node.TEXT_NODE)\n      .map((node) => node.textContent  ⟨?? ""⟩',
   `A\${String(radius)} \${String(radius)} 0 \${end - start > 0.5  ⟨? "1"⟩`,
   '=> {\n    const read          = typeof state === "string"  ⟨? JSON.parse(state)⟩',

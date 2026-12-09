@@ -54,9 +54,10 @@
  * absent, malformed or written for another layout is refused when the PCI is made.
  *
  * They are the properties its entry in `#plate/alpha/pci-modules.ts` records
- * (`markObjects.properties`), which this script cannot import, so its reader holds the same names,
- * and its suite holds the module to the record: a property outside it is refused naming it and
- * every name the module reads.
+ * (`markObjects.properties`), which `generate-pci-modules.ts` writes the module's reader of
+ * (`propertiesOf`) from: a property outside the record is refused naming it and every name the
+ * module reads. The module holds the rules tying one to another: a scattered set of at most ten
+ * objects, and a row no longer than the count.
  *
  * **Why a script.** This file is the module file with types (`#plate/alpha/pci-modules.ts` says
  * why): it imports no value and exports nothing, its one statement is the AMD `define` the frame's
@@ -68,6 +69,7 @@
  * @see https://www.imsglobal.org/spec/qti/v3p0/impl
  * @see https://github.com/amdjs/amdjs-api/blob/master/AMD.md
  */
+import type { PropertiesReadOf } from "#plate/alpha/pci-modules.ts";
 import type { PciFrameConfiguration } from "#plate/pci/frame-protocol.ts";
 
 /**
@@ -169,10 +171,215 @@ declare function define(
 define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
   "use strict";
 
+  /// <properties>
   /**
-   * The type identifier the factory serves, its items' `custom-interaction-type-identifier`.
+   * The module's id, its entry's in `#plate/alpha/pci-modules.ts`, which a refusal names it by.
+   */
+  const moduleId = "mark-objects";
+
+  /**
+   * The type identifier the factory serves, the items' `custom-interaction-type-identifier`.
    */
   const typeIdentifier = "urn:fdc:alpha.school:2026:mark-objects";
+
+  /**
+   * The properties an item writes on the PCI's element, its `data-*` attributes, by the name HTML's
+   * `dataset` gives each, as the bridge hands them.
+   */
+  type Written = Readonly<Record<string, string>>;
+
+  /**
+   * The item's configuration of the PCI refused: a property, the markup, or the state or the
+   * response the PCI is handed, is none it reads. `getInstance` throwing is the PCI contract's one
+   * failure: the frame's boot reports the PCI `failed`, with the message as its reason where the
+   * browser shares the module script's errors with the frame (a frame of opaque origin sees a
+   * cross-origin script's error as "Script error.").
+   */
+  class AlphaPciRefusedError extends Error {
+    override readonly name = "AlphaPciRefusedError";
+  }
+
+  /**
+   * Refuse the item's configuration: throw {@link AlphaPciRefusedError}, its message the PCI's
+   * name, what breaks the rule, and the repair.
+   *
+   * @param detail What breaks the rule, and the repair.
+   * @returns Never.
+   * @throws {AlphaPciRefusedError} Always.
+   */
+  const refuse = (detail: string): never => {
+    throw new AlphaPciRefusedError(`The ${moduleId} PCI (${typeIdentifier}) cannot run: ${detail}`);
+  };
+
+  /**
+   * The properties QTI 3.0.1's schema declares on the element itself, by dataset name
+   * (`data-catalog-idref`, `data-qti-suppress-tts`): the delivery system's, never the PCI's, so it
+   * passes them over.
+   */
+  const qtiOwn: ReadonlySet<string> = new Set(["catalogIdref", "qtiSuppressTts"]);
+
+  /**
+   * Write a property's dataset name as the attribute an item writes, `perRow` as `data-per-row`.
+   *
+   * @param name The dataset name.
+   * @returns The attribute's name.
+   */
+  const attributeOf = (name: string): string =>
+    `data-${Array.from(name, (character) =>
+      character >= "A" && character <= "Z" ? `-${character.toLowerCase()}` : character,
+    ).join("")}`;
+
+  /**
+   * List names as a sentence writes them: `a`, `a and b`, `a, b and c`, or with `or`.
+   *
+   * @param names The names.
+   * @param last The word before the last.
+   * @returns The list.
+   */
+  const listOf = (names: readonly string[], last: "and" | "or"): string =>
+    names.length < 2
+      ? names.join("")
+      : `${names.slice(0, -1).join(", ")} ${last} ${names.slice(-1).join("")}`;
+
+  /**
+   * Name a property's text as a refusal names it: `absent`, or the text in quotes.
+   *
+   * @param text The text, `undefined` when the item writes none.
+   * @returns Its name.
+   */
+  const writingOf = (text: string | undefined): string =>
+    text === undefined ? "absent" : `"${text}"`;
+
+  /**
+   * Read a whole number written as decimal digits, with no sign, no leading zero and no grouping.
+   *
+   * @param text The text.
+   * @returns The number, `undefined` for a text that writes none.
+   */
+  const wholeIn = (text: string): number | undefined =>
+    text !== "" &&
+    (text === "0" || !text.startsWith("0")) &&
+    Array.from(text).every((character) => character >= "0" && character <= "9")
+      ? Number(text)
+      : undefined;
+
+  /**
+   * Refuse the properties outside the module's record and QTI's own in one refusal, which names
+   * each of them and every property the record holds.
+   *
+   * @param written The PCI's properties.
+   * @param reads Every property the record holds.
+   * @throws {AlphaPciRefusedError} When any is outside them.
+   */
+  const straysIn = (written: Written, reads: readonly string[]): void => {
+    const strays = Object.keys(written).filter(
+      (name) => !reads.includes(name) && !qtiOwn.has(name),
+    );
+
+    if (strays.length > 0) {
+      refuse(
+        `it writes ${listOf(strays.map(attributeOf), "and")}, which the PCI does not read: it reads ${listOf(reads.map(attributeOf), "and")} alone; remove each, or correct its name.`,
+      );
+    }
+  };
+
+  /**
+   * Read a property that writes one of an enumeration's values.
+   *
+   * @param written The PCI's properties.
+   * @param name The property's dataset name.
+   * @param values The enumeration's values.
+   * @returns The value.
+   * @throws {AlphaPciRefusedError} When it is absent or none of the values.
+   */
+  const enumerationIn = <Value extends string>(
+    written: Written,
+    name: string,
+    values: readonly Value[],
+  ): Value => {
+    const text = written[name];
+
+    return (
+      values.find((value) => value === text) ??
+      refuse(
+        `its property ${attributeOf(name)} is ${writingOf(text)}; write ${listOf(values, "or")}.`,
+      )
+    );
+  };
+
+  /**
+   * Read a property that writes an integer from `least` to `most`: decimal digits with no sign,
+   * no leading zero and no grouping.
+   *
+   * @param written The PCI's properties.
+   * @param name The property's dataset name.
+   * @param least Its least value.
+   * @param most Its greatest value.
+   * @returns The integer.
+   * @throws {AlphaPciRefusedError} When it is absent, malformed or out of range.
+   */
+  const integerIn = (written: Written, name: string, least: number, most: number): number => {
+    const text = written[name];
+    const value = text === undefined ? undefined : wholeIn(text);
+
+    return value !== undefined && value >= least && value <= most
+      ? value
+      : refuse(
+          `its property ${attributeOf(name)} is ${writingOf(text)}; write a whole number from ${String(least)} to ${String(most)}, with no sign, no leading zero and no grouping.`,
+        );
+  };
+
+  /**
+   * Refuse a property of the record that the form the deciding property names does not read.
+   *
+   * @param written The PCI's properties, none outside the record.
+   * @param decider The deciding property's dataset name.
+   * @param decided Its value.
+   * @param reads The properties the form reads.
+   * @throws {AlphaPciRefusedError} When another form's property is written.
+   */
+  const formIn = (
+    written: Written,
+    decider: string,
+    decided: string,
+    reads: readonly string[],
+  ): void => {
+    const other = Object.keys(written).find((name) => !reads.includes(name) && !qtiOwn.has(name));
+
+    if (other !== undefined) {
+      refuse(
+        `its property ${attributeOf(other)} belongs to another ${decider} than ${decided}; remove it.`,
+      );
+    }
+  };
+
+  /**
+   * Read the PCI's properties: each set its entry's record admits, and no other, each refusal
+   * naming a property; written from the record by `generate-pci-modules.ts`. The module's rules
+   * tying one property to another are its own.
+   *
+   * @param written The PCI's properties.
+   * @returns The properties, each integer read as its number.
+   * @throws {AlphaPciRefusedError} When they are no set the record admits.
+   */
+  const propertiesOf = (written: Written): PropertiesReadOf<"mark-objects"> => {
+    straysIn(written, ["layout", "objects", "perRow"]);
+
+    const decided = enumerationIn(written, "layout", ["rows", "scatter"]);
+
+    if (decided === "rows") {
+      return {
+        layout: decided,
+        objects: integerIn(written, "objects", 1, 20),
+        perRow: integerIn(written, "perRow", 1, 10),
+      };
+    }
+
+    formIn(written, "layout", decided, ["layout", "objects"]);
+
+    return { layout: decided, objects: integerIn(written, "objects", 1, 20) };
+  };
+  /// </properties>
 
   /**
    * The ring's colour: a strong blue that stands out on white and on the pictures, so a ringed
@@ -228,40 +435,13 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
   const scatter = { apart: 1.6, turn: Math.PI * (3 - Math.sqrt(5)) };
 
   /**
-   * The most objects a set holds, twenty in rows and ten scattered (a scattered count a
-   * kindergartner counts goes to ten), and the most a row holds, ten, so that the widest set fits a
+   * The most objects a scattered set holds, ten (a scattered count a kindergartner counts goes to
+   * ten), where rows hold the twenty the record admits: twenty, in rows of at most ten, fit a
    * tablet's width at the least tap target.
    *
    * @formatConstant
    */
-  const most = { perRow: 10, rows: 20, scatter: 10 };
-
-  /**
-   * Whether a text is one or more of the digits 0 to 9 and nothing else.
-   *
-   * @param text The text.
-   * @returns Whether it is digits alone.
-   */
-  const isDigits = (text: string): boolean =>
-    text !== "" && text.split("").every((character) => character >= "0" && character <= "9");
-
-  /**
-   * Whether a text writes a count or a row length as a property writes it: a whole number from 1,
-   * no leading zero.
-   *
-   * @param text The text.
-   * @returns Whether it writes such a number.
-   */
-  const isCounting = (text: string): boolean => isDigits(text) && !text.startsWith("0");
-
-  /**
-   * Whether a text writes a place as the state writes it: 0, or a number from 1 with no leading
-   * zero.
-   *
-   * @param text The text.
-   * @returns Whether it writes such a number.
-   */
-  const isWhole = (text: string): boolean => text === "0" || isCounting(text);
+  const mostScattered = 10;
 
   /**
    * The namespace the ring is drawn in.
@@ -269,152 +449,26 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
   const svgNamespace = "http://www.w3.org/2000/svg";
 
   /**
-   * The item's configuration of the PCI refused: a property it reads is absent, malformed or
-   * written for another layout, or the markup holds no one picture to repeat. `getInstance`
-   * throwing is the PCI contract's one failure: the frame's boot reports the PCI `failed`, with
-   * the message as its reason where the browser shares the module script's errors with the frame
-   * (a frame of opaque origin sees a cross-origin script's error as "Script error.").
-   */
-  class MarkObjectsRefusedError extends Error {
-    override readonly name = "MarkObjectsRefusedError";
-  }
-
-  /**
-   * The properties the PCI reads, by dataset name: its whole contract.
-   *
-   * @formatConstant
-   */
-  const contract = new Set(["layout", "objects", "perRow"]);
-
-  /**
-   * The `data-*` attributes QTI 3.0.1's schema declares on `qti-portable-custom-interaction`, by
-   * dataset name: the delivery engine's, never the PCI's, so it passes them over.
-   *
-   * @formatConstant
-   */
-  const qtiOwn = new Set(["catalogIdref", "qtiSuppressTts"]);
-
-  /**
-   * Write a property's dataset name as the attribute an item writes, `perRow` as `data-per-row`:
-   * `data-` and the name with a `-` before each upper-case letter but its first character, all
-   * lowered.
-   *
-   * @param name The dataset name.
-   * @returns The attribute's name.
-   */
-  const attributeOf = (name: string): string =>
-    `data-${Array.from(name, (character, at) =>
-      at > 0 && character >= "A" && character <= "Z" ? `-${character}` : character,
-    ).join("")}`.toLowerCase();
-
-  /**
-   * List attributes as a sentence writes them: `a`, `a and b`, `a, b and c`.
-   *
-   * @param names The attributes.
-   * @returns The list.
-   */
-  const listOf = (names: readonly string[]): string =>
-    names.length < 2
-      ? names.join("")
-      : `${names.slice(0, -1).join(", ")} and ${names.slice(-1).join("")}`;
-
-  /**
-   * Refuse the configuration: throw {@link MarkObjectsRefusedError}, its message the PCI's name,
-   * what in the configuration breaks the rule, and the repair.
-   *
-   * @param detail What breaks the rule, and the repair.
-   * @returns Never.
-   * @throws {MarkObjectsRefusedError} Always.
-   */
-  const refuse = (detail: string): never => {
-    throw new MarkObjectsRefusedError(
-      `The mark-objects PCI (${typeIdentifier}) cannot run: ${detail}`,
-    );
-  };
-
-  /**
-   * Read a property that writes a count or a row length: a whole number from 1, no leading zero.
+   * Read the layout from the properties, holding the count to it: a scattered set of at most
+   * {@link mostScattered} objects, and rows no longer than the count.
    *
    * @param properties The PCI's properties.
-   * @param name The property's dataset name.
-   * @returns The number.
-   * @throws {MarkObjectsRefusedError} When the property is absent or not of that form.
-   */
-  const numberOf = (properties: Readonly<Record<string, string>>, name: string): number => {
-    const written = properties[name];
-
-    return written !== undefined && isCounting(written)
-      ? Number(written)
-      : refuse(
-          `its property ${attributeOf(name)} is ${written === undefined ? "absent" : `"${written}"`}; write it as a whole number from 1 with no leading zero.`,
-        );
-  };
-
-  /**
-   * Refuse a property written for another layout than the one the item names.
-   *
-   * @param properties The PCI's properties.
-   * @param names The properties the layout does not read.
-   * @param kind The layout.
-   * @throws {MarkObjectsRefusedError} When one of them is written.
-   */
-  const refuseOthers = (
-    properties: Readonly<Record<string, string>>,
-    names: readonly string[],
-    kind: string,
-  ): void => {
-    const written = names.find((name) => properties[name] !== undefined);
-
-    if (written !== undefined) {
-      refuse(
-        `its property ${attributeOf(written)} belongs to another layout than ${kind}; remove it.`,
-      );
-    }
-  };
-
-  /**
-   * Read the layout from the properties: `layout`, with `perRow` for rows and not for a scatter,
-   * and the count within the layout's most.
-   *
-   * @param properties The PCI's properties.
-   * @param count The objects.
    * @returns The layout.
-   * @throws {MarkObjectsRefusedError} When the layout is unknown, its properties do not fit it, or
-   *   it holds too many objects.
+   * @throws {AlphaPciRefusedError} When the count does not fit the layout.
    */
-  const layoutOf = (properties: Readonly<Record<string, string>>, count: number): Layout => {
-    const kind = properties["layout"];
-
-    if (kind !== "rows" && kind !== "scatter") {
-      return refuse(
-        `its property data-layout is ${kind === undefined ? "absent" : `"${kind}"`}; write rows or scatter.`,
-      );
+  const layoutOf = (properties: PropertiesReadOf<"mark-objects">): Layout => {
+    if (properties.layout === "scatter") {
+      return properties.objects <= mostScattered
+        ? { kind: "scatter" }
+        : refuse(
+            `its property data-objects is ${String(properties.objects)}, more than the ${String(mostScattered)} a set laid out as scatter holds.`,
+          );
     }
 
-    if (count > most[kind]) {
-      refuse(
-        `its property data-objects is ${String(count)}, more than the ${String(most[kind])} a set laid out as ${kind} holds.`,
-      );
-    }
-
-    if (kind === "scatter") {
-      refuseOthers(properties, ["perRow"], kind);
-
-      return { kind };
-    }
-
-    const perRow = numberOf(properties, "perRow");
-
-    if (perRow > most.perRow) {
-      refuse(
-        `its property data-per-row is ${String(perRow)}, more than the ${String(most.perRow)} a row holds.`,
-      );
-    }
-
-    return perRow <= count
-      ? { kind, perRow }
+    return properties.perRow <= properties.objects
+      ? { kind: "rows", perRow: properties.perRow }
       : refuse(
-          `its property data-per-row is ${String(perRow)}, more than its ${String(count)} objects; one row is data-per-row equal to data-objects.`,
+          `its property data-per-row is ${String(properties.perRow)}, more than its ${String(properties.objects)} objects; one row is data-per-row equal to data-objects.`,
         );
   };
 
@@ -502,7 +556,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
 
   /**
    * Whether a text is the state as `getState` writes it: {@link stateStart}, its places, each as
-   * {@link isWhole} reads one, separated by commas, then {@link stateEnd}.
+   * {@link wholeIn} reads one, separated by commas, then {@link stateEnd}.
    *
    * @param text The text.
    * @returns Whether it is such a state.
@@ -514,7 +568,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
 
     const listed = text.slice(stateStart.length, -stateEnd.length);
 
-    return listed === "" || listed.split(",").every((place) => isWhole(place));
+    return listed === "" || listed.split(",").every((place) => wholeIn(place) !== undefined);
   };
 
   /**
@@ -574,7 +628,7 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
    *
    * @param shown The markup's `img`.
    * @returns Its size.
-   * @throws {MarkObjectsRefusedError} When a size is absent, out of range or not square, or the alt
+   * @throws {AlphaPciRefusedError} When a size is absent, out of range or not square, or the alt
    *   is empty.
    */
   const pictureOf = (shown: HTMLImageElement): Picture => {
@@ -584,9 +638,9 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
 
     const size = (name: "height" | "width"): number => {
       const written = shown.getAttribute(name);
-      const pixels = written !== null && isCounting(written) ? Number(written) : 0;
+      const pixels = written === null ? undefined : wholeIn(written);
 
-      return pixels >= pictureSide.least && pixels <= pictureSide.largest
+      return pixels !== undefined && pixels >= pictureSide.least && pixels <= pictureSide.largest
         ? pixels
         : refuse(
             `its picture's ${name} is ${written === null ? "absent" : `"${written}"`}; write it as a whole number of CSS pixels from ${String(pictureSide.least)} to ${String(pictureSide.largest)}.`,
@@ -792,24 +846,17 @@ define(["qtiCustomInteractionContext"], (qtiCustomInteractionContext) => {
    *   the bound response and `onready`.
    * @param state The state to restore, `undefined` (or `null`) for none.
    * @returns The PCI object.
-   * @throws {MarkObjectsRefusedError} When the configuration does not fit the PCI.
+   * @throws {AlphaPciRefusedError} When the configuration does not fit the PCI.
    */
   const getInstance = (
     dom: HTMLElement,
     configuration: MarkObjectsConfiguration,
     state: unknown,
   ): MarkObjectsInstance => {
-    const { properties, responseIdentifier } = configuration;
-    const stray = Object.keys(properties).find((name) => !contract.has(name) && !qtiOwn.has(name));
-
-    if (stray !== undefined) {
-      refuse(
-        `its property ${attributeOf(stray)} is none of the PCI's: it reads ${listOf([...contract].map(attributeOf))} alone; remove it.`,
-      );
-    }
-
-    const count = numberOf(properties, "objects");
-    const layout = layoutOf(properties, count);
+    const { responseIdentifier } = configuration;
+    const properties = propertiesOf(configuration.properties);
+    const count = properties.objects;
+    const layout = layoutOf(properties);
     const [picture, ...others] = dom.children;
 
     if (

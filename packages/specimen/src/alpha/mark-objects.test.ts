@@ -968,70 +968,72 @@ const attributeOf = (name: string): string =>
   ).join("")}`;
 
 /**
- * Give the refusal MO6 names for a property that writes a count or a row length, none when it is
- * written as the form writes one.
+ * Read a count or a row length as the PCI reads one at all: written as the form writes one, and
+ * at most `atMost`, twenty objects or ten in a row.
+ *
+ * @param text The property as written, `undefined` when left out.
+ * @param atMost The most the property writes.
+ * @returns The number, none when it is not so written.
+ */
+const countedOf = (text: string | undefined, atMost: number): Option.Option<number> =>
+  Option.filter(countingOf(text), (counted) => counted <= atMost);
+
+/**
+ * Give the refusal MO6 names for a property that writes a count or a row length, none when the
+ * PCI reads it at all ({@link countedOf}).
  *
  * @param name The property's dataset name.
  * @param text The property as written, `undefined` when left out.
+ * @param atMost The most the property writes.
  * @returns The refusal, or none.
  */
-const countingRefusals = (name: string, text: string | undefined): readonly string[] =>
-  Option.isSome(countingOf(text))
+const countingRefusals = (
+  name: string,
+  text: string | undefined,
+  atMost: number,
+): readonly string[] =>
+  Option.isSome(countedOf(text, atMost))
     ? []
     : [`its property ${attributeOf(name)} is ${writingOf(text)}`];
 
 /**
- * Give the refusals MO6 names for a layout's properties: a layout other than rows and scatter; a
- * count beyond the layout's most; for rows, a row length not written as the form writes one, or
- * longer than ten or than the count; for a scatter, a row length written at all.
+ * Give the refusals MO6 names for a layout's properties: a layout other than rows and scatter; for
+ * rows, a row length not written as the form writes one, or longer than ten or than the count; for
+ * a scatter, a count beyond the ten a scatter holds, and a row length written at all.
  *
  * @param properties The PCI's properties.
  * @returns The refusals, none when the layout's properties fit it.
  */
 const layoutRefusals = (properties: Readonly<Record<string, string>>): readonly string[] => {
-  const { layout } = properties;
-  const count = countingOf(properties["objects"]);
-  const { perRow } = properties;
-  const beyond = (kind: "rows" | "scatter"): readonly string[] =>
-    Option.match(count, {
-      onNone: () => [],
-      onSome: (objects) =>
-        objects > most[kind]
-          ? [
-              `its property data-objects is ${String(objects)}, more than the ${String(most[kind])} a set laid out as ${kind} holds`,
-            ]
-          : [],
-    });
+  const { layout, perRow } = properties;
+  const count = countedOf(properties["objects"], most.rows);
 
   if (layout === "rows") {
     return [
-      ...beyond("rows"),
-      ...countingRefusals("perRow", perRow),
-      ...Option.match(countingOf(perRow), {
+      ...countingRefusals("perRow", perRow, most.perRow),
+      ...Option.match(Option.all([countedOf(perRow, most.perRow), count]), {
         onNone: () => [],
-        onSome: (row) => [
-          ...(row > most.perRow
+        onSome: ([row, objects]) =>
+          row > objects
             ? [
-                `its property data-per-row is ${String(row)}, more than the ${String(most.perRow)} a row holds`,
+                `its property data-per-row is ${String(row)}, more than its ${String(objects)} objects`,
               ]
-            : []),
-          ...Option.match(count, {
-            onNone: () => [],
-            onSome: (objects) =>
-              row > objects
-                ? [
-                    `its property data-per-row is ${String(row)}, more than its ${String(objects)} objects`,
-                  ]
-                : [],
-          }),
-        ],
+            : [],
       }),
     ];
   }
 
   if (layout === "scatter") {
     return [
-      ...beyond("scatter"),
+      ...Option.match(count, {
+        onNone: () => [],
+        onSome: (objects) =>
+          objects > most.scatter
+            ? [
+                `its property data-objects is ${String(objects)}, more than the ${String(most.scatter)} a set laid out as scatter holds`,
+              ]
+            : [],
+      }),
       ...(perRow === undefined
         ? []
         : ["its property data-per-row belongs to another layout than scatter"]),
@@ -1095,8 +1097,8 @@ const refusalsOf = (
 ): readonly string[] => [
   ...Object.keys(properties)
     .filter((name) => !contract.has(name) && !qtiOwn.has(name))
-    .map((name) => `its property ${attributeOf(name)} is none of the PCI's`),
-  ...countingRefusals("objects", properties["objects"]),
+    .map((name) => `it writes ${attributeOf(name)}, which the PCI does not read`),
+  ...countingRefusals("objects", properties["objects"], most.rows),
   ...layoutRefusals(properties),
   ...(markup.elements === 1 && !markup.text
     ? pictureRefusals(markup.picture)
@@ -1438,7 +1440,6 @@ const propertyContract = contractOf(
  * (97d0637e) deleted, and no case of the suite reaches it.
  */
 const reviewedUnrun: readonly string[] = [
-  's                   )         =>\n    names.length < 2\n       ⟨? names.join("")⟩',
   "centres: xs.map((x, place) => ({ x: x - left, y: (ys[place]  ⟨?? 0⟩",
   ') {\n      drawn.setAttribute(name, shown.getAttribute(name)  ⟨?? ""⟩',
 ];
@@ -1607,7 +1608,7 @@ layer(RingLayer)("the mark-objects PCI", (it) => {
                   );
                 } else {
                   const thrown = yield* Effect.orDie(page.thrown);
-                  const opening = `MarkObjectsRefusedError: The mark-objects PCI (${item.typeIdentifier}) cannot run: `;
+                  const opening = `AlphaPciRefusedError: The mark-objects PCI (${item.typeIdentifier}) cannot run: `;
 
                   assert.strictEqual(
                     outcome.kind,
