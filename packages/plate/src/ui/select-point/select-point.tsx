@@ -27,7 +27,6 @@ import type { PartProps } from "@ui-sdk/react/primitive";
 import { useId, useMemo } from "react";
 import type { ReactNode } from "react";
 import type { AuthoredSize, ImageSize } from "#plate/interactions/image-size.ts";
-import type { Declared } from "#plate/model/values.ts";
 import type { Authored, NameAttributes, Named } from "#plate/ui/attributes.ts";
 
 import { Pin } from "#plate/ui/graphic/frame.tsx";
@@ -40,7 +39,7 @@ import { pointSingles, useResponse } from "#plate/ui/responses.tsx";
 import type { SelectPointLabels } from "#plate/ui/select-point/labels.ts";
 import { CrossLines, Marker, selectPointScaleOf } from "#plate/ui/select-point/marker.tsx";
 import { pixelsOf, valuesOf } from "#plate/ui/graphic/pixels.ts";
-import type { Picks } from "#plate/interactions/picks.ts";
+import type { Picked } from "#plate/interactions/picks.ts";
 import type { Pixel } from "#plate/ui/graphic/pixels.ts";
 import { selectPoint } from "#plate/ui/select-point/primitive.ts";
 import type { Dragged, SelectPointBoardState } from "#plate/ui/select-point/primitive.ts";
@@ -64,17 +63,13 @@ export interface SelectPointProps extends Authored<NameAttributes> {
    */
   readonly labels: SelectPointLabels;
   /**
-   * The response the points write, as its declaration types it: a `point` response, one value per
-   * point.
+   * The response the points write, as its declaration types it, a `point` response, one value per
+   * point, with how many points the child marks ({@link Picked}), which the server reads from the
+   * response's cardinality and `max-choices`, one always for a `single` response. `min-choices` is
+   * not a prop: it decides whether a submitted response is valid (5.128.1), which the server
+   * judges, and a child is never stopped short of it.
    */
-  readonly response: Declared<"point", "multiple" | "single">;
-  /**
-   * How many points the child marks ({@link Picks}), which the server reads from the response's
-   * cardinality and `max-choices`. `min-choices` is not a prop: it decides whether a submitted
-   * response is valid (5.128.1), which the server judges, and a child is never stopped short of
-   * it.
-   */
-  readonly picks: Picks;
+  readonly picked: Picked<"point">;
   /**
    * The `qti-prompt`, server-rendered; none where the interaction has none.
    */
@@ -238,7 +233,8 @@ const Board = (props: {
  * @returns The Select Point, its points bound to the response.
  */
 export const SelectPoint = (props: SelectPointProps) => {
-  const { image, labels, naming, picks, prompt, response, root, size, stageNaming } = props;
+  const { image, labels, naming, picked, prompt, root, size, stageNaming } = props;
+  const { picks, response } = picked;
   const [values, set] = useResponse(response, pointSingles);
   const points = useMemo(() => pixelsOf(values), [values]);
   const keysId = useId();

@@ -24,27 +24,19 @@ export type Picks =
   | { readonly kind: "one" };
 
 /**
- * Read how many options a child picks, the one rule every picks group follows: one for a `single`
- * response, or a `multiple` one whose `max-choices` is 1, the XSD's default where the author wrote
- * none; any number for a `max-choices` of 0, which QTI writes for no limit; else at most
- * `max-choices`.
+ * Read how many options a child picks of a `multiple` response, the one rule every picks group
+ * follows: one for a `max-choices` of 1, the XSD's default where the author wrote none; any number
+ * for a `max-choices` of 0, which QTI writes for no limit; else at most `max-choices`.
  *
- * @param binding The interaction's bound cardinality and `max-choices`, its default written.
- * @param binding.cardinality The bound response's cardinality.
- * @param binding.maxChoices `max-choices`, held exactly.
+ * @param maxChoices `max-choices`, its default written, held exactly.
  * @returns The picks.
  */
-export const picksOf = (binding: {
-  readonly cardinality: "multiple" | "single";
-  readonly maxChoices: bigint;
-}): Picks => {
-  if (binding.cardinality === "single" || binding.maxChoices === 1n) {
+const picksOf = (maxChoices: bigint): Picks => {
+  if (maxChoices === 1n) {
     return { kind: "one" };
   }
 
-  return binding.maxChoices === 0n
-    ? { kind: "any" }
-    : { kind: "at-most", n: Number(binding.maxChoices) };
+  return maxChoices === 0n ? { kind: "any" } : { kind: "at-most", n: Number(maxChoices) };
 };
 
 /**
@@ -75,7 +67,7 @@ export const pickedOf = <B extends DeliveredBaseType>(
   return cardinality === "single"
     ? { picks: { kind: "one" }, response: { baseType, cardinality, identifier } }
     : {
-        picks: picksOf({ cardinality, maxChoices }),
+        picks: picksOf(maxChoices),
         response: { baseType, cardinality, identifier },
       };
 };

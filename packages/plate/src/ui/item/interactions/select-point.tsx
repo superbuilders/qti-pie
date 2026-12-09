@@ -59,9 +59,8 @@ export const island = (
       labels={labelsOf(selectPointKeys, context.locale, {})}
       naming={groupNameOf(prompt, node, context)}
       stageNaming={stageNameOf(prompt, node, node.image, context)}
-      picks={node.picks}
+      picked={node.picked}
       prompt={prompt}
-      response={node.declared}
       root={rootOf(model, context)}
       size={{ height: node.height, width: node.width }}
     />

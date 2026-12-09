@@ -53,9 +53,8 @@ import { authoredSizeOf, requiredImageOf, sizeCarrierOf } from "#plate/interacti
 import type { BodyNode, Level, ModelLevel, Nodes, RedactedLevel } from "#plate/model/item.ts";
 import type { ImagePoint } from "#plate/graphic/geometry.ts";
 import type { Single } from "@qti-pie/processing/value.ts";
-import type { Declared } from "#plate/model/values.ts";
-import { picksOf } from "#plate/interactions/picks.ts";
-import type { Picks } from "#plate/interactions/picks.ts";
+import { pickedOf } from "#plate/interactions/picks.ts";
+import type { Picked } from "#plate/interactions/picks.ts";
 
 /**
  * Select Point's identifier in the QTI 3.0 conformance list, Appendix A.
@@ -124,19 +123,16 @@ interface SelectPointPayload {
   readonly ariaLabel: Option.Option<string>;
   readonly ariaLabelledby: Option.Option<string>;
   readonly class: Option.Option<string>;
-  /**
-   * The response its points write, as its declaration types it: a `point` response of the
-   * interaction's cardinality, each point two coordinates, x then y.
-   */
-  readonly declared: Declared<"point", SelectPointCardinality>;
   readonly height: number;
   readonly image: Nodes<RedactedLevel>;
   /**
-   * How many points the child marks: one for a `single` response, or a `multiple` one whose
-   * `max-choices` is 1; any other up to `max-choices`, whose 0, the XSD's default (5.128.2), is no
-   * limit (`picksOf` in `#plate/interactions/picks.ts`).
+   * The response its points write, as its declaration types it, a `point` response of the
+   * interaction's cardinality, each point two coordinates, x then y, with how many points the child
+   * marks: one for a `single` response, or a `multiple` one whose `max-choices` is 1; any other up
+   * to `max-choices`, whose 0, the XSD's default (5.128.2), is no limit (`pickedOf` in
+   * `#plate/interactions/picks.ts`).
    */
-  readonly picks: Picks;
+  readonly picked: Picked<"point">;
   /**
    * The points the view shows, in order.
    */
@@ -198,14 +194,12 @@ const redactSelectPoint = (
     ariaLabel: interaction.ariaLabel,
     ariaLabelledby: interaction.ariaLabelledby,
     class: interaction.class,
-    declared: {
-      baseType: "point",
-      cardinality: interaction.cardinality,
-      identifier: interaction.response,
-    },
     height: interaction.height,
     image: interaction.image,
-    picks: picksOf(interaction),
+    picked: pickedOf(
+      { baseType: "point", cardinality: interaction.cardinality, identifier: interaction.response },
+      interaction.maxChoices,
+    ),
     points: shownPoints(kit.shown(interaction.response)),
     prompt: interaction.prompt,
     response: interaction.response,
