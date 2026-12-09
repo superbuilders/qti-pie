@@ -22,7 +22,8 @@
  */
 import { Option } from "effect";
 import type { Kind, Name } from "#pantry/grammar/compose.ts";
-import { Enters, GoverningOf, interactionKinds, nonElementKinds } from "#pantry/grammar/install.ts";
+import { nonElementKinds } from "#pantry/grammar/kinds.ts";
+import { Enters, GoverningOf, interactionKinds } from "#pantry/grammar/install.ts";
 import type { Flag } from "#pantry/grammar/install.ts";
 import { keyTextOf } from "#pantry/import/key-text.ts";
 import type { Composed } from "#pantry/model/composed.ts";

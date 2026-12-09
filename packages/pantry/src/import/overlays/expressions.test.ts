@@ -24,13 +24,13 @@ import { Effect, Formatter, Option } from "effect";
 import { readXml } from "@qti-pie/crust/read.ts";
 import { collapsed } from "@qti-pie/crust/text.ts";
 import { integerMathOperators, referencedTables, valueBases } from "#pantry/grammar/expression.ts";
+import { nonElementKinds } from "#pantry/grammar/kinds.ts";
 import {
   BaseTypeLexical,
   BuiltInVariable,
   CardinalityLexical,
   DeclarationKind,
   grammar,
-  nonElementKinds,
   OperatorArity,
   OperatorMax,
   VariableReference,

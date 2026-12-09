@@ -146,20 +146,6 @@ const charsPattern = "^[\\t\\n\\r\\u{20}-\\u{D7FF}\\u{E000}-\\u{FFFD}\\u{10000}-
 export const Chars = g.law(entryOf("XML production"), g.str.regex(charsPattern));
 
 /**
- * The kinds that are no element: the document node, character data, comments, instructions,
- * entity references and the doctype. `¬in(kind, nonElementKinds)` is an element (C8).
- */
-export const nonElementKinds = [
-  "document",
-  "text",
-  "ws",
-  "comment",
-  "pi",
-  "entityRef",
-  "doctype",
-] as const satisfies readonly Kind[];
-
-/**
  * The interaction kinds: a node whose parent is one takes that parent as its nearest interaction
  * (N8), `in(parentKind, interactionKinds)`.
  */

@@ -4,7 +4,7 @@
  * (N8) and element counts they read from the host fold, and an element's attributes from its view's
  * index (`#pantry/import/fold.ts`).
  */
-import { nonElementKinds } from "#pantry/grammar/install.ts";
+import { nonElementKinds } from "#pantry/grammar/kinds.ts";
 
 /**
  * The kinds that are no element: the document node and character data.

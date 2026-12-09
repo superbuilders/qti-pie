@@ -18,10 +18,10 @@
  */
 import { codePointOrder } from "@qti-pie/crust/charset.ts";
 import { Option, Order } from "effect";
-import { isForeignKind } from "#pantry/grammar/kinds.ts";
+import { isForeignKind, isNonElementKind } from "#pantry/grammar/kinds.ts";
 import type { Composed } from "#pantry/model/composed.ts";
 import { names } from "#pantry/model/names.ts";
-import { flatten, isFixedKind } from "#pantry/model/xdm.ts";
+import { flatten } from "#pantry/model/xdm.ts";
 import type { FlatRows, XdmDocument } from "#pantry/model/xdm.ts";
 
 /**
@@ -166,7 +166,7 @@ export const xmlElementOf = (rows: ElementRows): RowElement => {
       continue;
     }
 
-    if (isFixedKind(kind)) {
+    if (isNonElementKind(kind)) {
       childrenOf(parent).push({ kind });
       continue;
     }

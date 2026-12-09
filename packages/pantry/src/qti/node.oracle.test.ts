@@ -23,6 +23,7 @@ import { Array as Arr, Effect, Equal, Formatter, Option, Record as Rec, Result }
 import { readXml } from "@qti-pie/crust/read.ts";
 import { followPairsOf, placedStep, placementOf, stepOf } from "#pantry/grammar/content.ts";
 import * as install from "#pantry/grammar/install.ts";
+import { nonElementKinds } from "#pantry/grammar/kinds.ts";
 import { readProgram } from "#pantry/import/program.ts";
 import { foldGrammarOf, shredGrammarOf } from "#pantry/model/composed.ts";
 import type { Composed } from "#pantry/model/composed.ts";
@@ -411,7 +412,7 @@ const symbol: ReadonlyMap<string, readonly string[]> = (() => {
 /**
  * The kinds that are no element, as a set.
  */
-const nonElements: ReadonlySet<string> = new Set(install.nonElementKinds);
+const nonElements: ReadonlySet<string> = new Set(nonElementKinds);
 
 /**
  * List the states `node.ts`'s N5 statements admit for a member: the states `s` with `N5_admitted`

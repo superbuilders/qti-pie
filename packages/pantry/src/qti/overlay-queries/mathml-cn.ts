@@ -13,6 +13,7 @@
  * text past another (`r.rest`), so no row restates it.
  */
 import * as g from "@bjornpagen/grizzle";
+import { nonElementKinds } from "#pantry/grammar/kinds.ts";
 import {
   CnBase,
   CnBaseSpelling,
@@ -21,7 +22,6 @@ import {
   CnPattern,
   CnType,
   CnTypeLexical,
-  nonElementKinds,
 } from "#pantry/grammar/install.ts";
 import { Attribute } from "#pantry/qti/attributes.ts";
 import { QtiBase } from "#pantry/qti/base.ts";

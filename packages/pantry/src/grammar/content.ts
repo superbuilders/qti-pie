@@ -63,7 +63,7 @@ import type {
   Sourced,
   ValueField,
 } from "#pantry/grammar/closed.ts";
-import { foreignKinds } from "#pantry/grammar/kinds.ts";
+import { characterKinds, foreignKinds } from "#pantry/grammar/kinds.ts";
 import { contentParticle } from "#pantry/vocab/inventory/types.ts";
 import type {
   ContentModel,
@@ -381,13 +381,6 @@ export class DuplicateModel extends Schema.TaggedError<DuplicateModel>()("Duplic
  * The ways the content models have no content grammar.
  */
 export type ContentError = DuplicateModel | UncountedCap;
-
-/**
- * The kinds of character data, comments, instructions and entity references: the XDM's nodes
- * between elements, none of them an element. Every composition's `NodeKind` holds them first,
- * after the fixed kinds.
- */
-export const characterKinds = ["text", "ws", "comment", "pi", "entityRef"] as const;
 
 /**
  * The character data, comments and instructions each content type admits between its children

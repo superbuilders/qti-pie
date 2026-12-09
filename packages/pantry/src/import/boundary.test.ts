@@ -98,8 +98,9 @@ const databaseSide = [
  * database layer the command line provides (`db/layer.ts`), which `package.json`'s `"exports"` map
  * does not list: a module is private by that map, not by its folder. S10 adds `ingest` when it
  * splits it out of `import/package.ts`. The terms the schema and the row builders both read
- * (`vocab/terms/`) and the representation's stated limits (`qti/limits.ts`) are here too: each
- * builds no relation, so the row builders read them without evaluating the schema.
+ * (`vocab/terms/`), the representation's stated limits (`qti/limits.ts`) and the node kinds'
+ * rosters (`grammar/kinds.ts`) are here too: each builds no relation, so the row builders read them
+ * without evaluating the schema.
  *
  * `vocab/open.ts` is not here: S10 splits it into its generator and the reader that shred runs.
  * Nor is `vocab/derive/`, which runs offline.
@@ -108,6 +109,7 @@ const handoff = [
   "db/layer.ts",
   "export/scan.ts",
   "grammar/install.ts",
+  "grammar/kinds.ts",
   "qti/limits.ts",
   "qti/schema.ts",
   "vocab/inventory/*.ts",
@@ -167,8 +169,8 @@ const unsided: ByStep = [];
  *   assembly or `qti/attributes.ts`'s `handlePrefixes` yet: S10 owes each a side.
  * - **S11** moves the XML side into filling, which then reaches pantry only through its `exports`:
  *   each read of a schema module other than `qti/schema.ts`, or of a grammar module other than
- *   `grammar/install.ts`, goes through one of them. S10's split of `grammar/content.ts`,
- *   `grammar/domains.ts`, `grammar/kinds.ts` and `vocab/open.ts` takes some of them out sooner,
+ *   `grammar/install.ts` and `grammar/kinds.ts`, goes through one of them. S10's split of
+ *   `grammar/content.ts`, `grammar/domains.ts` and `vocab/open.ts` takes some of them out sooner,
  *   where only shred's readers were read, and so would a split of `vocab/data-ssml.ts`, whose JSON
  *   reader only the data-ssml overlay runs beside the schema's table of members.
  */
@@ -196,7 +198,6 @@ const crossings: ByStep = [
   [
     "S11",
     [
-      "export/element.ts: #pantry/grammar/kinds.ts",
       "import/context.ts: #pantry/grammar/compose.ts",
       "import/fold.ts: #pantry/grammar/compose.ts",
       "import/names.ts: #pantry/grammar/domains.ts",
@@ -223,20 +224,16 @@ const crossings: ByStep = [
       "import/record.ts: #pantry/qti/package.ts",
       "import/write.ts: #pantry/qti/chardata.ts",
       "import/write.ts: #pantry/qti/node.ts",
-      "model/assemble.ts: #pantry/grammar/kinds.ts",
       "model/assemble.ts: #pantry/vocab/open.ts",
       "model/composed.ts: #pantry/grammar/attributes.ts",
       "model/composed.ts: #pantry/grammar/compose.ts",
       "model/composed.ts: #pantry/grammar/content.ts",
       "model/composed.ts: #pantry/grammar/domains.ts",
-      "model/composed.ts: #pantry/grammar/kinds.ts",
       "model/composed.ts: #pantry/grammar/names.ts",
       "model/composed.ts: #pantry/grammar/xsi.ts",
       "model/folds.ts: #pantry/grammar/ancestry.ts",
       "model/shred.ts: #pantry/grammar/domains.ts",
-      "model/shred.ts: #pantry/grammar/kinds.ts",
       "model/shred.ts: #pantry/vocab/open.ts",
-      "model/xdm.ts: #pantry/grammar/kinds.ts",
       "model/xdm.ts: #pantry/vocab/open.ts",
     ],
   ],

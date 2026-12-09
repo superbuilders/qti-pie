@@ -55,6 +55,40 @@ export const fixedKinds = [
 ] as const;
 
 /**
+ * The kinds of character data, comments, instructions and entity references: the XDM's nodes
+ * between elements, none of them an element, each the `_tag` of its tree node. Every composition's
+ * `NodeKind` holds them first, after the fixed kinds ({@link fixedKinds}), as the character-data
+ * layer (`compose.ts`).
+ */
+export const characterKinds = ["text", "ws", "comment", "pi", "entityRef"] as const;
+
+/**
+ * The kinds that are no element: the document node, the five kinds of character data
+ * ({@link characterKinds}) and the doctype. `¬in(kind, nonElementKinds)` is an element (C8); every
+ * other `NodeKind` handle, the foreign kinds ({@link foreignKinds}) among them, is one.
+ */
+export const nonElementKinds = ["document", ...characterKinds, "doctype"] as const;
+
+/**
+ * One of {@link nonElementKinds}.
+ */
+export type NonElementKind = (typeof nonElementKinds)[number];
+
+/**
+ * {@link nonElementKinds}, for membership.
+ */
+const nonElementKindSet: ReadonlySet<string> = new Set(nonElementKinds);
+
+/**
+ * Whether a `NodeKind` handle names no element.
+ *
+ * @param kind - The handle.
+ * @returns Whether it is one of {@link nonElementKinds}.
+ */
+export const isNonElementKind = (kind: string): kind is NonElementKind =>
+  nonElementKindSet.has(kind);
+
+/**
  * The `AttributeName` handles that each stand for a class of open names rather than one name
  * (fin.md, D2): `data-*` for an HTML custom data attribute, `foreign` for an attribute in a
  * namespace no vocabulary models, `no-namespace` for an undeclared attribute in no namespace, and

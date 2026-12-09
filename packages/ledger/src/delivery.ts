@@ -79,7 +79,7 @@
  */
 import * as g from "@bjornpagen/grizzle";
 import { booleanTrue } from "@qti-pie/pantry/grammar/domains.ts";
-import { nonElementKinds } from "@qti-pie/pantry/grammar/install.ts";
+import { nonElementKinds } from "@qti-pie/pantry/grammar/kinds.ts";
 import { gradedLawsOf } from "#ledger/graded-laws.ts";
 import { itemSessionsOf } from "#ledger/item-sessions.ts";
 import { named } from "#ledger/laws.ts";

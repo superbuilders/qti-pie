@@ -27,6 +27,7 @@
  */
 import * as g from "@bjornpagen/grizzle";
 import { uriReference } from "@qti-pie/crust/uri.ts";
+import { nonElementKinds } from "#pantry/grammar/kinds.ts";
 import {
   Chars,
   DocumentType,
@@ -36,7 +37,6 @@ import {
   TypeName,
   interactionKinds,
   natural,
-  nonElementKinds,
   openElementClasses,
 } from "#pantry/grammar/install.ts";
 import { EntryPath, foreignNameBytes, PackageName } from "#pantry/qti/limits.ts";
