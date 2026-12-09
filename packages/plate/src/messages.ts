@@ -183,6 +183,27 @@ export const numeral = (locale: Locale, n: bigint | number): string =>
   numberFormats[locale].format(n);
 
 /**
+ * The decimal format of every locale, built once: a number's shortest decimal digits, every one of
+ * them, where {@link numberFormats} rounds a fraction to three.
+ */
+const decimalFormats: Readonly<Record<Locale, Intl.NumberFormat>> = {
+  en: new Intl.NumberFormat("en", { maximumFractionDigits: 20 }),
+};
+
+/**
+ * Write a measured number, a slider's bound or a stage's size, as a locale writes numbers, to every
+ * digit of its shortest decimal, so a bound of 0.0625 is never said as 0.063.
+ *
+ * @example
+ *   decimal("en", 1000.0625); // "1,000.0625"
+ *
+ * @param locale The locale of the renderer's own text.
+ * @param n The number.
+ * @returns The number, formatted for `locale`.
+ */
+export const decimal = (locale: Locale, n: number): string => decimalFormats[locale].format(n);
+
+/**
  * Give the text of a key in a locale with its placeholders as written: a label an island fills
  * itself, with values only the client knows, such as the visible text of the chip a child just
  * placed (`fillLabel` in `#plate/ui/labels.ts`). Text the server can complete it writes with

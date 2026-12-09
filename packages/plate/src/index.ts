@@ -71,6 +71,8 @@ export type {
 
 export { refusalMessages } from "#plate/admission.ts";
 
+export type { Locale } from "#plate/messages.ts";
+
 export type { Configuration, ConfigurationInput } from "#plate/configuration.ts";
 
 export { configure, InvalidConfiguration } from "#plate/configuration.ts";
@@ -136,7 +138,7 @@ export { shownResponses, startingResponses } from "#plate/starting.ts";
 
 export { redact } from "#plate/redact.ts";
 
-export type { Redacted, Unprinted } from "#plate/redact/walk.ts";
+export type { Redacted, RedactOptions, Unprinted } from "#plate/redact/walk.ts";
 
 export type { Restored } from "#plate/restore.ts";
 

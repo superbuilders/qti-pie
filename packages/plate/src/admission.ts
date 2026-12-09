@@ -13,7 +13,7 @@
 import type { Admission } from "@qti-pie/processing";
 import { Array as Arr, Data, Option, Order } from "effect";
 import { areaNames } from "#plate/interactions/area.ts";
-import { counted, message, numeral } from "#plate/messages.ts";
+import { counted, decimal, message, numeral } from "#plate/messages.ts";
 import type { Locale } from "#plate/messages.ts";
 import { interactionsIn } from "#plate/model/interactions.ts";
 import type { Interaction, Item } from "#plate/model/item.ts";
@@ -133,8 +133,8 @@ const authored = (said: Said, which: "max" | "min" | "pattern"): Option.Option<s
   );
 
 /**
- * An area's name as the page gives it: its graphic interaction's label or place, else its
- * identifier.
+ * An area's name as the page gives it: its graphic interaction's label or place (a Graphic
+ * Associate's, a Graphic Gap Match's or a Graphic Order's), else its identifier.
  *
  * @param said The reason's attributes and interaction.
  * @param identifier The area's identifier.
@@ -144,7 +144,9 @@ const areaName = (said: Said, identifier: string): string =>
   Option.match(said.interaction, {
     onNone: () => identifier,
     onSome: (interaction) =>
-      interaction.kind === "graphic-associate" || interaction.kind === "graphic-order"
+      interaction.kind === "graphic-associate" ||
+      interaction.kind === "graphic-gap-match" ||
+      interaction.kind === "graphic-order"
         ? (areaNames(interaction.hotspots, said.locale).get(identifier) ?? identifier)
         : identifier,
   });
@@ -274,14 +276,14 @@ const wordings = {
       said.locale,
       said.count("n"),
       { many: "graphicGapMatchHotspotAtLeast", one: "graphicGapMatchHotspotAtLeastOne" },
-      { area: said.word("subject") },
+      { area: areaName(said, said.word("subject")) },
     ),
   graphicGapMatchAreaAtMost: (said: Said) =>
     counted(
       said.locale,
       said.count("n"),
       { many: "graphicGapMatchHotspotAtMost", one: "graphicGapMatchHotspotAtMostOne" },
-      { area: said.word("subject") },
+      { area: areaName(said, said.word("subject")) },
     ),
   graphicGapMatchChoiceAtLeast: (said: Said) =>
     counted(
@@ -299,15 +301,18 @@ const wordings = {
     ),
   graphicGapMatchNotInAreaGroup: (said: Said) =>
     message(said.locale, "graphicGapMatchNotInHotspotGroup", {
-      area: said.word("other"),
+      area: areaName(said, said.word("other")),
       choice: said.word("subject"),
       group: said.group().join(", "),
     }),
   graphicGapMatchNotInChoiceGroup: (said: Said) =>
     message(said.locale, "graphicGapMatchNotInChoiceGroup", {
-      area: said.word("other"),
+      area: areaName(said, said.word("other")),
       choice: said.word("subject"),
-      group: said.group().join(", "),
+      group: said
+        .group()
+        .map((member) => areaName(said, member))
+        .join(", "),
     }),
   graphicOrderAtLeast: (said: Said) =>
     counted(said.locale, said.count("n"), {
@@ -391,8 +396,8 @@ const wordings = {
     }),
   positionObjectOffStage: (said: Said) =>
     message(said.locale, "positionObjectOffStage", {
-      height: String(said.number("height")),
-      width: String(said.number("width")),
+      height: decimal(said.locale, said.number("height")),
+      width: decimal(said.locale, said.number("width")),
     }),
   selectPointAtLeast: (said: Said) =>
     counted(said.locale, said.count("n"), {
@@ -417,13 +422,13 @@ const wordings = {
       n: numeral(said.locale, said.count("at")),
     }),
   sliderAbove: (said: Said) =>
-    message(said.locale, "sliderAbove", { bound: String(said.number("bound")) }),
+    message(said.locale, "sliderAbove", { bound: decimal(said.locale, said.number("bound")) }),
   sliderBelow: (said: Said) =>
-    message(said.locale, "sliderBelow", { bound: String(said.number("bound")) }),
+    message(said.locale, "sliderBelow", { bound: decimal(said.locale, said.number("bound")) }),
   sliderOffStep: (said: Said) =>
     message(said.locale, "sliderOffStep", {
-      from: String(said.number("bound")),
-      step: String(said.number("step")),
+      from: decimal(said.locale, said.number("bound")),
+      step: decimal(said.locale, said.number("step")),
     }),
   unknownChoice: (said: Said) => message(said.locale, "unknownChoice"),
 } as const satisfies Readonly<Record<AdmissionCode, (said: Said) => string>>;
