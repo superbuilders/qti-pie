@@ -129,8 +129,7 @@ interface Placement {
 }
 
 /**
- * List an element and every element below it, each with its parent, in document order, the order
- * {@link Placed}'s lines are in.
+ * List an element and every element below it, each with its parent, in document order.
  *
  * @param node - The element.
  * @param parent - Its parent, `None` for the root.
@@ -156,21 +155,14 @@ const isSchematron = (node: Element, local: string): boolean =>
 /**
  * Read the elements the extension rules cover, each once, in the order the rules first name them.
  *
- * @param placed - The ASI XSD, read with its start-tag lines.
+ * @param placed - The ASI XSD, placed.
  * @returns The covered elements, or an {@link XsdReadingError} for a rule whose context is not
- *   `//<prefix>:<local>`, a prefix no `sch:ns` declares or one bound to the namespace of no
- *   vocabulary, or a tree and file that hold different numbers of elements.
+ *   `//<prefix>:<local>`, or a prefix no `sch:ns` declares or one bound to the namespace of no
+ *   vocabulary.
  */
 export const coveredIn = (placed: Placed): Result.Result<readonly CoveredRule[], XsdReadingError> =>
   Result.gen(function* coveredInBody() {
     const elements = inDocumentOrder(placed.document.root, Option.none());
-    if (elements.length !== placed.lines.length) {
-      return yield* refuse(
-        `${placed.file} holds ${elements.length} elements in its tree but ${placed.lines.length} start tags`,
-      );
-    }
-
-    const lined = Arr.zip(elements, placed.lines);
     const prefixes = new Map(
       elements.flatMap(({ node }) =>
         isSchematron(node, "ns")
@@ -182,8 +174,8 @@ export const coveredIn = (placed: Placed): Result.Result<readonly CoveredRule[],
     /**
      * A data-extension rule is an `sch:rule` child of an `sch:pattern` whose id names a rule set.
      */
-    const rules = lined.filter(
-      ([{ node, parent }]) =>
+    const rules = elements.filter(
+      ({ node, parent }) =>
         isSchematron(node, "rule") &&
         Option.exists(
           parent,
@@ -193,7 +185,11 @@ export const coveredIn = (placed: Placed): Result.Result<readonly CoveredRule[],
         ),
     );
     const covered = new Map<string, CoveredRule>();
-    for (const [{ node: rule }, line] of rules) {
+    for (const { node: rule } of rules) {
+      const { line } = yield* Option.match(placed.sourceOf(rule), {
+        onNone: () => refuse(`a data-extension rule that ${placed.file}'s tree does not hold`),
+        onSome: (place) => Result.succeed(place),
+      });
       const context = attributeOf(rule, "context");
       if (Option.isNone(context)) {
         return yield* refuse(
