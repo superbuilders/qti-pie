@@ -12,13 +12,14 @@
  * file's length. `w3/XInclude.xsd` is published in UTF-16 with a byte-order mark; crust's `readXml`
  * decodes it as any other file.
  */
-import { Config, Effect, FileSystem, Schema } from "effect";
+import { Array as Arr, Config, Effect, FileSystem, Option, Result, Schema } from "effect";
 import { SaxesParser } from "saxes";
 import type { PlatformError } from "effect";
 import { Digest } from "effect/crypto";
 import { readXml } from "@qti-pie/crust/read.ts";
 import type { ReaderRefusal, WellFormednessError } from "@qti-pie/crust/errors.ts";
-import type { XmlDocument } from "@qti-pie/crust/tree.ts";
+import type { Element, XmlDocument } from "@qti-pie/crust/tree.ts";
+import type { Source } from "#pantry/vocab/inventory/types.ts";
 
 /**
  * One pinned XSD: where it was published and the SHA-256 of its bytes, as 64 lower-case hex digits.
@@ -245,8 +246,8 @@ export const verifySource = Effect.fn("vocab.verifySource")(function* verifySour
 });
 
 /**
- * A pinned XSD's start tags could not be counted, though crust read the same bytes as well-formed
- * XML: the line reader and crust's reader disagree on the file.
+ * A pinned XSD's start tags could not be counted, or not one per element of its tree, though crust
+ * read the same bytes as well-formed XML: the line reader and crust's reader disagree on the file.
  *
  * `path` is the pinned file and `reason` the line reader's message.
  */
@@ -263,18 +264,39 @@ class XsdLinesUnread extends Schema.TaggedError<XsdLinesUnread>()("XsdLinesUnrea
 }
 
 /**
- * A pinned XSD read: its tree, the file it was read from, and the line each element's start tag
- * begins on, in the order the elements' start tags stand in the file, which is the tree's
- * document order.
+ * Where a pinned XSD states a construct: the file and the line its start tag begins on.
+ */
+export type XsdPlace = Extract<Source, { readonly _tag: "xsd" }>;
+
+/**
+ * A pinned XSD read: its tree, the file it was read from, and where each element of the tree is
+ * stated in that file.
  *
- * Crust's tree keeps no positions, so the lines are counted in a second pass over the same bytes,
- * and an element's line is the one at its index in document order.
+ * Crust's tree keeps no positions, so the lines are counted in a second pass over the same bytes
+ * and joined to the tree's elements by document order, once, where the file is read: a tree and a
+ * file that hold different numbers of elements are refused there ({@link XsdLinesUnread}), so a
+ * `Placed` holds no element it cannot place.
  */
 export interface Placed {
   readonly document: XmlDocument;
   readonly file: SourcePath;
-  readonly lines: readonly number[];
+  /**
+   * Where an element of the tree is stated: the file and the line its start tag begins on; `None`
+   * for an element of another tree.
+   */
+  readonly sourceOf: (node: Element) => Option.Option<XsdPlace>;
 }
+
+/**
+ * Every element of a tree, in document order: the order their start tags stand in the file.
+ *
+ * @param node - The tree's root.
+ * @returns The elements.
+ */
+const inDocumentOrder = (node: Element): readonly Element[] => [
+  node,
+  ...node.children.flatMap((child) => (child.kind === "element" ? inDocumentOrder(child) : [])),
+];
 
 /**
  * Count the line each start tag of a document begins on, in document order: saxes' line at the
@@ -297,15 +319,54 @@ const startLinesOf = (text: string): readonly number[] => {
 };
 
 /**
- * Read a pinned XSD from the cache into its XML tree and the lines of its start tags.
+ * Join a tree's elements to its file's start-tag lines, by document order.
+ *
+ * @param path - The file.
+ * @param document - Its tree.
+ * @param lines - Its start tags' lines, in file order.
+ * @returns The tree, placed, or an {@link XsdLinesUnread} when the tree and the file hold different
+ *   numbers of elements, which no join by order can place.
+ */
+const placedOf = (
+  path: SourcePath,
+  document: XmlDocument,
+  lines: readonly number[],
+): Result.Result<Placed, XsdLinesUnread> => {
+  const elements = inDocumentOrder(document.root);
+
+  if (elements.length !== lines.length) {
+    return Result.fail(
+      new XsdLinesUnread({
+        path,
+        reason: `the tree holds ${elements.length} elements but the file ${lines.length} start tags`,
+      }),
+    );
+  }
+
+  const located = new WeakMap<Element, XsdPlace>();
+
+  for (const [element, line] of Arr.zip(elements, lines)) {
+    located.set(element, { _tag: "xsd", file: path, line });
+  }
+
+  return Result.succeed({
+    document,
+    file: path,
+    sourceOf: (node: Element) => Option.fromNullishOr(located.get(node)),
+  });
+};
+
+/**
+ * Read a pinned XSD from the cache into its XML tree, each element placed at its start tag's line.
  *
  * The bytes are hashed before they are parsed, so a file that differs from its pin is never read
  * as a schema.
  *
  * @param path - The pinned file to read.
- * @returns The document's tree and lines; an {@link XsdSourceMissing} when the file is absent, an
+ * @returns The document's tree, placed; an {@link XsdSourceMissing} when the file is absent, an
  *   {@link XsdSourceMismatch} when its bytes differ from the pin, crust's refusal when it is not
- *   well-formed XML, or an {@link XsdLinesUnread} when its start tags cannot be counted.
+ *   well-formed XML, or an {@link XsdLinesUnread} when its start tags cannot be counted or are not
+ *   one per element of the tree.
  */
 export const readPlaced = Effect.fn("vocab.readPlaced")(function* readPlaced(
   path: SourcePath,
@@ -339,7 +400,7 @@ export const readPlaced = Effect.fn("vocab.readPlaced")(function* readPlaced(
     try: () => startLinesOf(new TextDecoder(document.charset).decode(verified)),
   });
 
-  return { document, file: path, lines } satisfies Placed;
+  return yield* Effect.fromResult(placedOf(path, document, lines));
 });
 
 /**

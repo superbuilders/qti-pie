@@ -1165,37 +1165,21 @@ const loadWorldDocuments = Effect.fn("vocab.loadWorldDocuments")(function* loadW
 });
 
 /**
- * Index where every element of some documents is stated, joining each tree's elements to its
- * file's start-tag lines by document order.
+ * Find where an element of some documents is stated: in the one document that holds it.
  *
- * @param placed - The documents, each with its file and lines.
- * @returns The lookup, or an {@link XsdReadingError} for a document whose tree and file hold
- *   different numbers of elements, which no join by order can place.
+ * @param placed - The documents, each placed.
+ * @returns The lookup, which refuses an element no document of them holds.
  */
-const sourcesIn = (placed: readonly Placed[]): Result.Result<SourceOf, XsdReadingError> =>
-  Result.gen(function* sourcesInBody() {
-    const located = new WeakMap<Element, Source>();
-
-    for (const { document, file, lines } of placed) {
-      const elements = inDocumentOrder(document.root);
-
-      if (elements.length !== lines.length) {
-        return yield* refuse(
-          `${file} holds ${elements.length} elements in its tree but ${lines.length} start tags`,
-        );
-      }
-
-      for (const [element, line] of Arr.zip(elements, lines)) {
-        located.set(element, { _tag: "xsd", file, line });
-      }
-    }
-
-    return (node: Element) =>
-      Option.match(Option.fromNullishOr(located.get(node)), {
+const sourcesIn =
+  (placed: readonly Placed[]): SourceOf =>
+  (node: Element) =>
+    Option.match(
+      Arr.findFirst(placed, (each) => each.sourceOf(node)),
+      {
         onNone: () => refuse(`an ${node.qname} that no document of the schemas holds`),
         onSome: (source) => Result.succeed(source),
-      });
-  });
+      },
+    );
 
 /**
  * Index the schemas from their documents: each set as one schema, and SSML's
@@ -1216,7 +1200,7 @@ const worldOf = (
   XsdReadingError
 > =>
   Result.gen(function* worldOfBody() {
-    const sourceOf = yield* sourcesIn([
+    const sourceOf = sourcesIn([
       ...read.sets.flatMap(([, { placed }]) => [...placed.values()]),
       read.ssml[0],
       read.ssml[1],
