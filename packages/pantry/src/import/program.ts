@@ -196,12 +196,12 @@ const treeSizeOf = (roots: Iterable<Nested>): number => {
 
 /**
  * Count the rows a program writes, relation by relation, each nested member under its own
- * relation: a tree's nodes, an attribute's IDREF tokens, an identity text's IDREF tokens, a cell's
- * `headers` tokens, a table cell's leaves, a `tolerance`'s values, a reference's segments, a
- * `srcset`'s image candidates, an assembly's instances.
+ * relation: the three the inputs nest, a tree's nodes (`Node`), an assembly's instances
+ * (`Instance`) and a `srcset`'s image candidates (`SrcsetCandidate`); every other relation is
+ * flat, its rows its keyed set's.
  *
  * @param program - The program.
- * @returns Each relation's number of rows, zero for a relation whose keyed set is empty.
+ * @returns Each relation's number of rows, every relation present, zero for one with no row.
  */
 export const rowCountsOf = (program: ImportProgram): ReadonlyMap<string, number> => {
   const counted: (readonly [relation: string, n: number])[] = [];
@@ -214,6 +214,7 @@ export const rowCountsOf = (program: ImportProgram): ReadonlyMap<string, number>
     add(relation, rows.size);
   }
 
+  add("SrcsetCandidate", 0);
   for (const srcset of flat.Srcset.values()) {
     add("SrcsetCandidate", srcset.tokens.length);
   }

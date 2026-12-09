@@ -70,6 +70,12 @@ export interface QtiPackage {
 }
 
 /**
+ * The grammar shred reads every document by, built once for the module: its maps and compiled
+ * patterns, never again per document.
+ */
+const shredGrammar = shredGrammarOf(grammar);
+
+/**
  * Read and shred one document of the package, a refusal of either naming the document.
  *
  * @param file - Its entry.
@@ -77,7 +83,7 @@ export interface QtiPackage {
  *   (`codecRefusalOf`).
  */
 const shredFile = (file: PackageFile) =>
-  Effect.flatMap(readXml(file.bytes), (xml) => shred(xml, shredGrammarOf(grammar))).pipe(
+  Effect.flatMap(readXml(file.bytes), (xml) => shred(xml, shredGrammar)).pipe(
     Effect.mapError((refused) => codecRefusalOf(refused, file.path)),
   );
 
@@ -142,29 +148,28 @@ const listDocuments = Effect.fn("import.listDocuments")(function* listDocuments(
    * the manifest's path's included, then names no document of its type, which "Document entry"
    * refuses, and the document is read once and judged where its sites place it.
    */
-  const pairs = [...named.values()];
+  const typesByPath = Map.groupBy(named.values(), ({ path }) => path);
   const manifest: ListedDocument = {
     documentType: "manifest",
     path: manifestEntry.path,
     tree: manifestTree,
   };
-  const documents = new Map<PackagePath, ListedDocument>();
-  for (const [at, { path, type }] of pairs.entries()) {
+  const documents: ListedDocument[] = [];
+  for (const [path, [first, ...others]] of typesByPath) {
     const entry = byPath.get(path);
-    if (!(entry !== undefined && entry.path !== manifest.path && !documents.has(entry.path))) {
+    if (first === undefined || entry === undefined || entry.path === manifest.path) {
       continue;
     }
 
     const tree = yield* shredFile(entry);
-    const others = pairs.slice(at + 1).flatMap((pair) => (pair.path === path ? [pair.type] : []));
-    documents.set(entry.path, {
-      documentType: documentTypeOf([type, ...others], tree.root.kind),
+    documents.push({
+      documentType: documentTypeOf([first.type, ...others.map(({ type }) => type)], tree.root.kind),
       path: entry.path,
       tree,
     });
   }
 
-  return { documents: [...documents.values()], entries, manifest };
+  return { documents, entries, manifest };
 });
 
 /**

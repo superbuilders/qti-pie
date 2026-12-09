@@ -18,7 +18,7 @@ import type { StoredName } from "#pantry/qti/limits.ts";
  * How much a package holds: the rows it would write and the relations they fall in, and that no
  * law of the database judged them.
  */
-interface Preview {
+export interface Preview {
   /**
    * Always false: a dry run opens no database, so none of its laws ran.
    */

@@ -29,7 +29,8 @@
  * `164aeb06`), so no transport bound splits the write.
  */
 import type * as gRuntime from "@bjornpagen/grizzle/runtime";
-import { Context, Duration, Effect } from "effect";
+import { availableParallelism } from "node:os";
+import { Duration, Effect } from "effect";
 import { importRowsOf } from "#pantry/import/program.ts";
 import type { QtiPackage } from "#pantry/import/read.ts";
 import { lawsOfRefusal, refusalOf } from "#pantry/import/refusal.ts";
@@ -39,14 +40,15 @@ import type { MediaUnstored } from "#pantry/package/media.ts";
 import type { insertWrite } from "#pantry/qti/logins.ts";
 
 /**
- * What runs each attempt of the import's apply: by default the attempt as it is, so a caller
- * provides nothing. A test provides a wrap through `Effect.provideService` to inject a failure the
- * cluster will not raise on demand (a `transient` call error, a `commitUnknown` before or after the
- * apply ran), and the import then meets that failure as it would meet the database's.
+ * How many media files the import puts in the store at once: one for each CPU the machine reports,
+ * never a number of its own.
  */
-export const WrapApply = Context.Reference<
-  <A>(apply: Effect.Effect<A, gRuntime.CallError>) => Effect.Effect<A, gRuntime.CallError>
->("pantry/import/package/WrapApply", { defaultValue: () => (apply) => apply });
+const PUT_CONCURRENCY = availableParallelism();
+
+/**
+ * Grizzle's call errors but the `refused` one, which the import names as an `ImportRefused`.
+ */
+export type UnrefusedCallError = Exclude<gRuntime.CallError, { readonly _tag: "refused" }>;
 
 /**
  * The refusal a `refused` call error names, read from it alone (`refusalOf`): how grizzle decided
@@ -109,8 +111,8 @@ export interface Imported {
  * package again is the caller's, and answers `unchanged` where that commit landed, since the write
  * only inserts. Its member is grizzle's `MemberHandle` of the program the login serves, so the
  * handle of either uploader login is one, `UploaderApp`'s over `Qti` and `MediaUploaderApp`'s over
- * `QtiMedia`. Each attempt of the apply runs through {@link WrapApply}, a reference whose default is
- * the live one, so a caller provides nothing.
+ * `QtiMedia`. The media files' bytes are put once per digest, as many at once as the machine has
+ * CPUs: the store is content-addressed, so two files of one digest are one put.
  *
  * @param workload - The uploader `Db`'s workload: its `insertWrite` member.
  * @param pkg - The package, as `readPackage` read it under its name.
@@ -122,25 +124,25 @@ export interface Imported {
 export const importPackage = Effect.fn("import.importPackage")(function* importPackage(
   workload: { readonly insertWrite: gRuntime.MemberHandle<typeof insertWrite> },
   pkg: QtiPackage,
-): Effect.fn.Return<Imported, ImportRefused | gRuntime.CallError | MediaUnstored, MediaStore> {
-  const wrap = yield* WrapApply;
+): Effect.fn.Return<Imported, ImportRefused | UnrefusedCallError | MediaUnstored, MediaStore> {
   const store = yield* MediaStore;
   const rows = yield* importRowsOf(pkg);
   const name = rows.package;
+  const distinct = new Map(rows.media.map((file) => [file.digest.toHex(), file.bytes] as const));
 
-  yield* Effect.forEach(rows.media, ({ bytes }) => store.put(bytes), {
-    concurrency: "unbounded",
+  yield* Effect.forEach(distinct.values(), (bytes) => store.put(bytes), {
+    concurrency: PUT_CONCURRENCY,
     discard: true,
   });
 
-  const [elapsed, outcome] = yield* wrap(
-    workload.insertWrite.once({ facts: { insert: rows.insert }, params: { package: name } }),
-  ).pipe(
-    Effect.catch((error): Effect.Effect<never, ImportRefused | gRuntime.CallError> =>
-      error._tag === "refused" ? nameRefusal(error) : Effect.fail(error),
-    ),
-    Effect.timed,
-  );
+  const [elapsed, outcome] = yield* workload.insertWrite
+    .once({ facts: { insert: rows.insert }, params: { package: name } })
+    .pipe(
+      Effect.catch((error): Effect.Effect<never, ImportRefused | UnrefusedCallError> =>
+        error._tag === "refused" ? nameRefusal(error) : Effect.fail(error),
+      ),
+      Effect.timed,
+    );
 
   yield* Effect.annotateCurrentSpan({
     applyMillis: Duration.toMillis(elapsed),
