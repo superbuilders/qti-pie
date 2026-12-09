@@ -32,6 +32,7 @@ import {
   contextVariable,
   declarationKinds,
   itemSessionVariables,
+  testSessionVariables,
   valueSetKinds,
 } from "#pantry/qti/declarations.ts";
 import { BaseTypePattern, unjudgedBaseTypes } from "#pantry/qti/expression-types.ts";
@@ -46,7 +47,7 @@ import type { HeldRow } from "#pantry/test/host-judge.ts";
 import { nodePlacesOf, placeKey } from "#pantry/test/places.ts";
 import { brokenIn } from "#pantry/test/row-evaluation.ts";
 import { normalMinimumDefault } from "#pantry/vocab/terms/declarations.ts";
-import { itemKind } from "#pantry/vocab/terms/tests.ts";
+import { itemKind, testKind } from "#pantry/vocab/terms/tests.ts";
 
 /**
  * The text of a document, `(package, path)`, each value's text as grizzle's `codecText` of
@@ -752,14 +753,31 @@ const declarationKeyHolds = (index: Index): boolean => {
 };
 
 /**
- * State "Declaration not reserved" over a query: no declared name is one of an item's built-in
- * session variables.
+ * State "Declaration not reserved" over a query, as `RootedDeclaration`'s check splits it on its
+ * document's root kind (readings `completion-status-name` and `test-reserved-names`): no name a
+ * test declares is one of a test's built-in session variables, and no name any other document
+ * declares is one of an item's.
  *
  * @param index - The index.
  * @returns Whether it holds.
  */
-const notReservedHolds = (index: Index): boolean =>
-  declaredNamesOf(index).every(({ name }) => !itemSessionVariables.includes(name));
+const notReservedHolds = (index: Index): boolean => {
+  const tests = new Set(
+    index
+      .all("Document")
+      .filter((document) => document["rootKind"] === testKind)
+      .map((document) => documentKeyOf(document["package"], document["path"])),
+  );
+
+  return declaredNamesOf(index).every(
+    ({ name, node }) =>
+      !(
+        tests.has(documentKeyOf(node["package"], node["path"]))
+          ? testSessionVariables
+          : itemSessionVariables
+      ).includes(name),
+  );
+};
 
 /**
  * Grizzle's `doubleText` as the host reads it: a decimal mantissa with an optional exponent, or
