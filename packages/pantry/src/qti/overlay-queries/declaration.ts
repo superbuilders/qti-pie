@@ -27,13 +27,7 @@ import {
 import { Document } from "#pantry/qti/chardata.ts";
 import { testKind } from "#pantry/vocab/terms/tests.ts";
 import { placedTableReaders } from "#pantry/qti/overlay-queries/reference.ts";
-import {
-  lookupEntryKinds,
-  lookupTableKinds,
-  LookupValue,
-  MapKey,
-  TableKeyText,
-} from "#pantry/qti/mapping.ts";
+import { lookupEntryKinds, lookupTableKinds, TableKeyText } from "#pantry/qti/mapping.ts";
 import {
   attributeCodes,
   attributeValues,
@@ -47,7 +41,7 @@ import {
   NormalMinimum,
   QtiViews,
 } from "#pantry/qti/names.ts";
-import { identifierBytes, keyedIdentifier, literalTextBytes } from "#pantry/qti/limits.ts";
+import { identifierBytes, keyedIdentifier, keyedLiteral, literalTextBytes } from "#pantry/qti/limits.ts";
 import { Node } from "#pantry/qti/node.ts";
 import { declared } from "#pantry/qti/law-entries.ts";
 
@@ -298,7 +292,10 @@ const AreaMappingBaseType = g.derived(
 
 /**
  * Each map key beside the base type it is read in, by its `qti-map-entry` node's place, where its
- * mapping's declaration has one: `key`, its {@link MapKey}'s, and `baseType`, the declaration's
+ * mapping's declaration has one: `key`, its text ({@link TableKeyText}'s) where it is within
+ * `literalTextBytes`, cast as `MapKey` (`#pantry/qti/mapping.ts`) casts it, a longer key no row, so
+ * it breaks "Key text bound" alone and never this view's law through the cast's empty arm; and
+ * `baseType`, the declaration's
  * {@link DeclarationBaseType}'s, the mapping its node's parent and the declaration the mapping's.
  * "Typed attribute value" holds the key to the type's lexical forms. A record's mapping reads its
  * keys in no base type, and they have no row.
@@ -306,13 +303,13 @@ const AreaMappingBaseType = g.derived(
 const MapKeyType = g.derived(
   "MapKeyType",
   g.query(QtiViews).rule((r) => {
-    const { key: text, package: pkg, path, start } = g.v(MapKey, "key");
+    const { package: pkg, path, start, text } = g.v(TableKeyText, "key");
     const { parent: mapping } = g.v(Node, "entry");
     const { parent: declaration } = g.v(Node, "mapping");
     const { code: baseType } = g.v(DeclarationBaseType, "base");
 
     return r
-      .match(MapKey, { key: text, package: pkg, path, start })
+      .match(TableKeyText, { name: "map-key", package: pkg, path, start, text })
       .match(Node, { package: pkg, parent: mapping, path, start })
       .match(Node, {
         kind: "qti-mapping",
@@ -322,13 +319,15 @@ const MapKeyType = g.derived(
         start: mapping,
       })
       .match(DeclarationBaseType, { code: baseType, package: pkg, path, start: declaration })
-      .find({ baseType, key: text, package: pkg, path, start });
+      .where(g.Num.within(g.Text.octetLength(text), 0, literalTextBytes))
+      .find({ baseType, key: keyedLiteral(text), package: pkg, path, start });
   }),
 );
 
 /**
  * Each lookup value beside the base type it is read in, by the place of the element that carries
- * it, where its table's outcome declaration has one: `value`, its {@link LookupValue}'s, and
+ * it, where its table's outcome declaration has one: `value`, its text ({@link TableKeyText}'s)
+ * within `literalTextBytes`, cast as {@link MapKeyType} casts a key, a longer one no row; and
  * `baseType`, the declaration's {@link DeclarationBaseType}'s. A table entry's target's table is
  * its node's parent, and a table's default value's table its own node; the declaration is the
  * table's node's parent. "Typed attribute value" holds the value to the type's lexical forms.
@@ -338,31 +337,33 @@ const LookupValueType = g.derived(
   g
     .query(QtiViews)
     .rule((r) => {
-      const { package: pkg, path, start, value } = g.v(LookupValue, "value");
+      const { package: pkg, path, start, text: value } = g.v(TableKeyText, "value");
       const { kind, parent: table } = g.v(Node, "entry");
       const { kind: tableKind, parent: declaration } = g.v(Node, "table");
       const { code: baseType } = g.v(DeclarationBaseType, "base");
 
       return r
-        .match(LookupValue, { package: pkg, path, start, value })
+        .match(TableKeyText, { name: "target-value", package: pkg, path, start, text: value })
         .match(Node, { kind, package: pkg, parent: table, path, start })
         .match(Node, { kind: tableKind, package: pkg, parent: declaration, path, start: table })
         .match(DeclarationBaseType, { code: baseType, package: pkg, path, start: declaration })
         .where(r.in(kind, lookupEntryKinds))
         .where(r.in(tableKind, lookupTableKinds))
-        .find({ baseType, package: pkg, path, start, value });
+        .where(g.Num.within(g.Text.octetLength(value), 0, literalTextBytes))
+        .find({ baseType, package: pkg, path, start, value: keyedLiteral(value) });
     })
     .rule((r) => {
-      const { package: pkg, path, start, value } = g.v(LookupValue, "value");
+      const { package: pkg, path, start, text: value } = g.v(TableKeyText, "value");
       const { kind, parent: declaration } = g.v(Node, "table");
       const { code: baseType } = g.v(DeclarationBaseType, "base");
 
       return r
-        .match(LookupValue, { package: pkg, path, start, value })
+        .match(TableKeyText, { name: "default-value", package: pkg, path, start, text: value })
         .match(Node, { kind, package: pkg, parent: declaration, path, start })
         .match(DeclarationBaseType, { code: baseType, package: pkg, path, start: declaration })
         .where(r.in(kind, lookupTableKinds))
-        .find({ baseType, package: pkg, path, start, value });
+        .where(g.Num.within(g.Text.octetLength(value), 0, literalTextBytes))
+        .find({ baseType, package: pkg, path, start, value: keyedLiteral(value) });
     }),
 );
 
