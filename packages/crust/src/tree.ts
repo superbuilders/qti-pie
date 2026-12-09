@@ -40,12 +40,24 @@ export interface XmlDocument {
 }
 
 /**
- * An XML declaration whose pseudo-attributes are kept as written, each absent one as `None`.
+ * An XML 1.0 `VersionNum` ([26]): `1.` and digits, as written.
+ */
+export type XmlVersion = `1.${number}`;
+
+/**
+ * An XML declaration's `standalone` value ([32] SDDecl).
+ */
+export type Standalone = "yes" | "no";
+
+/**
+ * An XML declaration whose pseudo-attributes are kept as written, each absent one as `None`, each
+ * present one held to its production by the reader: `encoding` to [81] EncName, `standalone` to
+ * {@link Standalone} and `version` to {@link XmlVersion}.
  */
 export interface XmlDeclaration {
   readonly encoding: Option.Option<string>;
-  readonly standalone: Option.Option<string>;
-  readonly version: string;
+  readonly standalone: Option.Option<Standalone>;
+  readonly version: XmlVersion;
 }
 
 /**

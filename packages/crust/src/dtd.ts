@@ -6,7 +6,7 @@ import { isReservedTarget, NAME, NAME_CHAR, productionViolation } from "#crust/n
 import type { Production } from "#crust/names.ts";
 import { LINE_BREAK, positionOf } from "#crust/position.ts";
 import type { Position } from "#crust/position.ts";
-import type { XmlDeclaration } from "#crust/tree.ts";
+import type { Standalone, XmlDeclaration, XmlVersion } from "#crust/tree.ts";
 
 /**
  * The most replacement texts a document may hold open at once, one inside another. crust's DTD
@@ -321,6 +321,16 @@ const spaceStart = regex("^[ \t\r\n]", "u");
  * A text that opens an XML declaration: `<?xml` and white space.
  */
 const xmlDeclarationStart = regex("^<\\?xml[ \t\r\n]", "u");
+
+/**
+ * A whole `VersionNum` ([26]): `1.` and digits.
+ */
+const versionNum = regex("^1\\.[0-9]+$", "u");
+
+/**
+ * A whole `EncName` ([81]): a Latin letter, then Latin letters, digits, `.`, `_` and `-`.
+ */
+const encName = regex("^[A-Za-z][A-Za-z0-9._-]*$", "u");
 
 /**
  * Each construct that can appear inside an entity value: a hexadecimal or decimal character
@@ -1695,13 +1705,13 @@ const lexDoctype = Effect.fnUntraced(function* lexDoctypeDeclaration(
  *
  * @param cursor - The read position, after the previous pseudo-attribute.
  * @param name - The pseudo-attribute's name.
- * @returns The value as written, or `None` when the pseudo-attribute is absent; fails when it
- *   starts but is malformed.
+ * @returns The quoted value and its offset, or `None` when the pseudo-attribute is absent; fails
+ *   when it starts but is malformed.
  */
 const lexPseudoAttribute = Effect.fnUntraced(function* lexPseudoAttributeDeclaration(
   cursor: Cursor,
-  name: string,
-): Effect.fn.Return<Option.Option<string>, WellFormednessError> {
+  name: "encoding" | "standalone" | "version",
+): Effect.fn.Return<Option.Option<Literal>, WellFormednessError> {
   const context = "XML declaration";
   const before = cursor.offset;
   const spaced = skipSpace(cursor);
@@ -1724,26 +1734,74 @@ const lexPseudoAttribute = Effect.fnUntraced(function* lexPseudoAttributeDeclara
   yield* expect(cursor, "=", context);
   skipSpace(cursor);
 
-  const value = yield* readQuoted(cursor, `${context}, ${name}`);
-  if (name === "standalone" && value.content !== "yes" && value.content !== "no") {
-    return yield* failure(
-      cursor,
-      `${context}: standalone must be "yes" or "no", found ${JSON.stringify(value.content)}.`,
-      value.start,
-    );
-  }
-
-  return Option.some(value.content);
+  return Option.some(yield* readQuoted(cursor, `${context}, ${name}`));
 });
 
 /**
- * Read the XML declaration when the text starts with one.
+ * Hold a pseudo-attribute's value to its production, refusing it at its offset.
+ *
+ * @param cursor - The read position, for the failure.
+ * @param literal - The value as read.
+ * @param parse - The production's parser, `None` for a value it does not admit.
+ * @param production - The production, worded for the failure.
+ * @returns The parsed value; fails when the production does not admit it.
+ */
+const heldTo = <A>(
+  cursor: Cursor,
+  literal: Literal,
+  parse: (content: string) => Option.Option<A>,
+  production: string,
+): Effect.Effect<A, WellFormednessError> =>
+  Option.match(parse(literal.content), {
+    onNone: () =>
+      failure(
+        cursor,
+        `XML declaration: ${JSON.stringify(literal.content)} is no ${production}.`,
+        literal.start,
+      ),
+    onSome: Effect.succeed,
+  });
+
+/**
+ * Parse a `VersionNum` ([26]).
+ *
+ * @param content - The version as written.
+ * @returns The version; `None` when it is not `1.` and digits.
+ */
+const versionOf = (content: string): Option.Option<XmlVersion> => {
+  const isVersion = (value: string): value is XmlVersion => versionNum.test(value);
+
+  return isVersion(content) ? Option.some(content) : Option.none();
+};
+
+/**
+ * Parse a `standalone` value ([32] SDDecl).
+ *
+ * @param content - The value as written.
+ * @returns `yes` or `no`; `None` for any other.
+ */
+const standaloneOf = (content: string): Option.Option<Standalone> =>
+  content === "yes" || content === "no" ? Option.some(content) : Option.none();
+
+/**
+ * Parse an `EncName` ([81]).
+ *
+ * @param content - The encoding as written.
+ * @returns The name as written; `None` when it is no `EncName`.
+ */
+const encodingOf = (content: string): Option.Option<string> =>
+  encName.test(content) ? Option.some(content) : Option.none();
+
+/**
+ * Read the XML declaration when the text starts with one, each pseudo-attribute held to its
+ * production: `version` to [26] VersionNum, `encoding` to [81] EncName and `standalone` to `yes` or
+ * `no` ([32] SDDecl).
  *
  * `<?xml-stylesheet ...?>` and a declaration that is not first are processing instructions, not
  * declarations, and are left for the parser that follows.
  *
  * @param cursor - The read position, at the start of the text.
- * @returns The declaration's three fields as written, or `None`; fails when it is malformed.
+ * @returns The declaration, or `None`; fails when it is malformed or a value breaks its production.
  */
 const lexDeclaration = Effect.fnUntraced(function* lexXmlDeclaration(
   cursor: Cursor,
@@ -1767,7 +1825,33 @@ const lexDeclaration = Effect.fnUntraced(function* lexXmlDeclaration(
   skipSpace(cursor);
   yield* expect(cursor, "?>", "XML declaration");
 
-  return Option.some({ encoding, standalone, version: version.value });
+  const heldVersion = yield* heldTo(
+    cursor,
+    version.value,
+    versionOf,
+    'VersionNum ([26]): write "1.0"',
+  );
+  const heldEncoding = yield* Effect.transposeOption(
+    Option.map(encoding, (literal) =>
+      heldTo(
+        cursor,
+        literal,
+        encodingOf,
+        'EncName ([81]): a Latin letter, then Latin letters, digits, ".", "_" or "-"',
+      ),
+    ),
+  );
+  const heldStandalone = yield* Effect.transposeOption(
+    Option.map(standalone, (literal) =>
+      heldTo(cursor, literal, standaloneOf, 'standalone value ([32] SDDecl): write "yes" or "no"'),
+    ),
+  );
+
+  return Option.some({
+    encoding: heldEncoding,
+    standalone: heldStandalone,
+    version: heldVersion,
+  });
 });
 
 /**
