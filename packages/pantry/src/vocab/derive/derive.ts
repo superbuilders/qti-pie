@@ -1,12 +1,9 @@
 /**
  * The XSD reading the vocabulary derivations share: it reads the pinned QTI XSDs through crust's
- * `readXml`, for `models.ts`, `declarations.ts`, `domains.ts`, `ssml.ts` and `extensions.ts`, and
- * reads the operator arity table.
- *
- * Run it from `packages/pantry` as `node src/vocab/derive/derive.ts arity`. It reads only the files
- * {@link sources} pins, from the shared cache, and touches no database. It prints to standard
- * output the child-expression multiplicity of the 64 expression kinds from the ASI 3.0.1 XSD: the
- * table `OperatorArity` holds (`src/grammar/expression.ts`).
+ * `readXml`, for `models.ts`, `declarations.ts`, `domains.ts`, `ssml.ts` and `extensions.ts`. It
+ * reads only the files {@link sources} pins, from the shared cache, and touches no database. It
+ * derives no leaf of its own: an expression kind's arity is read from the content-model IR
+ * (`src/grammar/expression.ts`'s `aritiesOf`), never from the XSD a second way.
  *
  * Reading rules, stated once for every reading:
  *
@@ -41,11 +38,7 @@
  *   extends, through the simple content of a complex base ({@link textTypeOf}).
  */
 import { regex } from "arkregex";
-import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
-import * as NodeServices from "@effect/platform-node/NodeServices";
-import { Array as Arr, Console, Effect, Layer, Match, Option, pipe, Result, Schema } from "effect";
-import { Argument, Command } from "effect/cli";
-import { Digest } from "effect/crypto";
+import { Array as Arr, Effect, Match, Option, pipe, Result, Schema } from "effect";
 import type { Element, XmlDocument } from "@qti-pie/crust/tree.ts";
 import { XML_NAMESPACE as XML, XMLNS_NAMESPACE as XMLNS } from "@qti-pie/crust/tree.ts";
 import { booleanOf } from "#pantry/grammar/domains.ts";
@@ -57,6 +50,7 @@ import type {
   FacetName,
   InlineType,
   NamespaceConstraint,
+  Occurs,
   Processing,
   TypeReading,
   UseDefault,
@@ -272,8 +266,7 @@ const resolveIn = (
  * The component maps hold the top-level named components by local name, `elements` the top-level
  * element declarations and `attributes` the top-level attribute declarations. A valid schema names
  * each component once per kind, and the pinned files hold no named component below the top level.
- * `declarations` holds, per element name, the distinct `type` of its declarations at any depth, in
- * document order; a declaration with an anonymous type adds nothing. `substitutions` holds, for
+ * `substitutions` holds, for
  * every top-level element, the top-level elements whose `substitutionGroup` names it, in document
  * order, none for an element that heads no group.
  * `namespaces` maps each prefix the `xs:schema` element declares, `""` for the default namespace,
@@ -285,7 +278,6 @@ export interface XsdSchema {
   readonly attributeGroups: ReadonlyMap<string, Element>;
   readonly attributes: ReadonlyMap<string, Element>;
   readonly complexTypes: ReadonlyMap<string, Element>;
-  readonly declarations: ReadonlyMap<string, Arr.NonEmptyReadonlyArray<string>>;
   readonly elements: ReadonlyMap<string, Element>;
   readonly groups: ReadonlyMap<string, Element>;
   readonly namespaces: ReadonlyMap<string, string>;
@@ -319,43 +311,6 @@ const componentsOf = (
       ),
     ),
     (named) => new Map(named),
-  );
-
-/**
- * Every element declaration below a node, the node included, that states its name and its type, as
- * the pair of the two, in document order.
- *
- * @param node - The node.
- * @returns The pairs.
- */
-const typedDeclarationsIn = (node: Element): readonly (readonly [string, string])[] => [
-  ...(isXs(node, "element")
-    ? Option.toArray(Option.all([attributeOf(node, "name"), attributeOf(node, "type")]))
-    : []),
-  ...elementsOf(node).flatMap(typedDeclarationsIn),
-];
-
-/**
- * Each element name with the distinct `type` values of its declarations, first-seen first.
- *
- * @param pairs - The declarations as name and type pairs, in document order.
- * @returns The names in the order they are first declared.
- */
-const typesByName = (
-  pairs: Iterable<readonly [string, string]>,
-): ReadonlyMap<string, Arr.NonEmptyReadonlyArray<string>> =>
-  new Map(
-    [...groupedBy(pairs, ([name]) => name)].map(
-      ([name, declared]) =>
-        [
-          name,
-          pipe(
-            declared,
-            Arr.map(([, type]) => type),
-            Arr.dedupe,
-          ),
-        ] as const,
-    ),
   );
 
 /**
@@ -489,7 +444,6 @@ const indexDocument = (document: XmlDocument): Result.Result<DocumentIndex, XsdR
       attributeGroups: yield* componentsOf(root, "attributeGroup"),
       attributes: yield* componentsOf(root, "attribute"),
       complexTypes: yield* componentsOf(root, "complexType"),
-      declarations: typesByName(typedDeclarationsIn(root)),
       elements: yield* componentsOf(root, "element"),
       groups: yield* componentsOf(root, "group"),
       namespaces,
@@ -588,8 +542,7 @@ const sameBindings = (
  *
  * Every document must have the first one's target namespace, bind the same prefixes and have the
  * same `elementFormDefault`, so one set of bindings resolves every QName of the schema; the
- * components are the union of the documents', `declarations` lists each name's types over the
- * documents in reading order, and the substitution groups are read over the union.
+ * components are the union of the documents', and the substitution groups are read over the union.
  *
  * @param documents - The schema documents as crust read them, the including document first.
  * @returns The index, or an {@link XsdReadingError} for a root that is not `xs:schema`, documents
@@ -638,13 +591,6 @@ const indexSchemas = (
       complexTypes: yield* mergeComponents(
         "complexType",
         parts.map((part) => part.complexTypes),
-      ),
-      declarations: typesByName(
-        parts.flatMap((part) =>
-          [...part.declarations].flatMap(([name, types]) =>
-            types.map((type) => [name, type] as const),
-          ),
-        ),
       ),
       elements,
       groups: yield* mergeComponents(
@@ -1568,45 +1514,10 @@ export const textTypeOf = (
   });
 
 /**
- * The occurrence a particle allows: the least count and the greatest, `None` when unbounded.
- */
-export interface Occurs {
-  readonly max: Option.Option<number>;
-  readonly min: number;
-}
-
-/**
  * A particle's `minOccurs` and `maxOccurs` when it states neither (XML Schema 1.0 Part 1, §3.9.2,
  * `maxOccurs = (nonNegativeInteger | unbounded) : 1` and `minOccurs = nonNegativeInteger : 1`).
  */
 const occursDefault = 1;
-
-/**
- * Exactly one occurrence, the default bounds of a particle.
- */
-const once: Occurs = { max: Option.some(occursDefault), min: occursDefault };
-
-/**
- * No occurrence: what a particle that holds nothing counted contributes.
- */
-const none: Occurs = { max: Option.some(0), min: 0 };
-
-/**
- * Multiply two occurrences, as a particle's own bounds compose with its enclosing particle's.
- *
- * A bound of zero on either side makes the product's maximum zero, unbounded or not.
- *
- * @param outer - The enclosing particle's occurrence.
- * @param inner - The particle's own.
- * @returns The product.
- */
-const times = (outer: Occurs, inner: Occurs): Occurs => ({
-  max:
-    Option.contains(outer.max, 0) || Option.contains(inner.max, 0)
-      ? Option.some(0)
-      : Option.zipWith(outer.max, inner.max, (a, b) => a * b),
-  min: outer.min * inner.min,
-});
 
 /**
  * Read an occurrence bound.
@@ -1724,27 +1635,6 @@ export const contentParticles = (
   });
 
 /**
- * The one type an element is declared with.
- *
- * Public: the operator arity reading ({@link arityOf}) finds each expression kind's type with it.
- *
- * @param schema - The schema the element is declared in.
- * @param element - The element name.
- * @returns The type, or an {@link XsdReadingError} when the element is declared with no type or
- *   several, which a dotted handle must then choose between.
- */
-const soleTypeOf = (schema: XsdSchema, element: string): Result.Result<string, XsdReadingError> =>
-  Option.match(Option.fromNullishOr(schema.declarations.get(element)), {
-    onNone: () => refuse(`the element ${element} has no declaration that states its type`),
-    onSome: ([type, ...others]) =>
-      others.length === 0
-        ? Result.succeed(type)
-        : refuse(
-            `the element ${element} is declared with ${others.length + 1} types (${[type, ...others].join(", ")}), not one`,
-          ),
-  });
-
-/**
  * A schema read from a pinned XSD and the pinned XSDs it includes: every document, by its path in
  * reading order, and the schema they make together.
  */
@@ -1752,262 +1642,6 @@ export interface SchemaSet {
   readonly placed: ReadonlyMap<SourcePath, Placed>;
   readonly schema: XsdSchema;
 }
-
-/**
- * The 64 expression kinds, in the order of the arity table: the 18 leaves, then the 46 operators.
- */
-export const expressionKinds = [
-  "qti-base-value",
-  "qti-variable",
-  "qti-default",
-  "qti-correct",
-  "qti-map-response",
-  "qti-map-response-point",
-  "qti-math-constant",
-  "qti-null",
-  "qti-random-integer",
-  "qti-random-float",
-  "qti-number-correct",
-  "qti-number-incorrect",
-  "qti-number-presented",
-  "qti-number-responded",
-  "qti-number-selected",
-  "qti-outcome-minimum",
-  "qti-outcome-maximum",
-  "qti-test-variables",
-  "qti-and",
-  "qti-or",
-  "qti-not",
-  "qti-any-n",
-  "qti-match",
-  "qti-equal",
-  "qti-equal-rounded",
-  "qti-gt",
-  "qti-gte",
-  "qti-lt",
-  "qti-lte",
-  "qti-duration-lt",
-  "qti-duration-gte",
-  "qti-member",
-  "qti-contains",
-  "qti-delete",
-  "qti-substring",
-  "qti-string-match",
-  "qti-pattern-match",
-  "qti-inside",
-  "qti-multiple",
-  "qti-ordered",
-  "qti-repeat",
-  "qti-container-size",
-  "qti-is-null",
-  "qti-random",
-  "qti-index",
-  "qti-field-value",
-  "qti-sum",
-  "qti-product",
-  "qti-subtract",
-  "qti-divide",
-  "qti-power",
-  "qti-integer-divide",
-  "qti-integer-modulus",
-  "qti-integer-to-float",
-  "qti-round",
-  "qti-truncate",
-  "qti-round-to",
-  "qti-min",
-  "qti-max",
-  "qti-gcd",
-  "qti-lcm",
-  "qti-math-operator",
-  "qti-stats-operator",
-  "qti-custom-operator",
-] as const;
-
-/**
- * One expression kind's child-expression multiplicity: the fewest and the most child expressions
- * its content admits, `max` `None` when unbounded.
- */
-export interface ArityRow extends Occurs {
-  readonly kind: (typeof expressionKinds)[number];
-}
-
-/**
- * Add counts, as consecutive particles add.
- *
- * @param counts - The counts.
- * @returns Their sum, unbounded when any is, and no occurrence for none.
- */
-const sumOf = (counts: readonly Occurs[]): Occurs => {
-  let total = none;
-
-  for (const count of counts) {
-    total = {
-      max: Option.zipWith(total.max, count.max, (sum, max) => sum + max),
-      min: total.min + count.min,
-    };
-  }
-
-  return total;
-};
-
-/**
- * Combine the counts of a choice's branches: the least minimum and the greatest maximum.
- *
- * @param counts - The branches' counts.
- * @returns The choice's count, unbounded when any branch is, and no occurrence for no branch.
- */
-const eitherOf = (counts: readonly Occurs[]): Occurs =>
-  counts.length === 0
-    ? none
-    : {
-        max: Option.map(Option.all(counts.map((count) => count.max)), (maxes) =>
-          Arr.reduce(maxes, Number.NEGATIVE_INFINITY, (most, each) => Math.max(most, each)),
-        ),
-        min: Arr.reduce(
-          counts.map((count) => count.min),
-          Number.POSITIVE_INFINITY,
-          (least, each) => Math.min(least, each),
-        ),
-      };
-
-/**
- * The name an element particle writes: its `name`, or the QName its `ref` names as written, of
- * which it carries exactly one (XML Schema 1.0 Part 1, §3.3.3, Schema Representation Constraint:
- * Element Declaration Representation OK, clause 2.1).
- *
- * @param particle - The `xs:element` particle.
- * @returns The name, or an {@link XsdReadingError} for a particle with neither or both.
- */
-const elementNameOf = (particle: Element): Result.Result<string, XsdReadingError> =>
-  Option.match(attributeOf(particle, "name"), {
-    onNone: () => requireAttribute(particle, "ref"),
-    onSome: (name) =>
-      Option.isSome(attributeOf(particle, "ref"))
-        ? refuse(`an ${particle.qname} particle carries both name and ref`)
-        : Result.succeed(name),
-  });
-
-/**
- * Count the child expressions consecutive particles admit.
- *
- * An element counts once when it is an expression kind and not at all otherwise; a sequence or an
- * `all` adds its particles' counts, a choice takes the least minimum and the greatest maximum of
- * its branches, a group reference counts its group's particles, and a wildcard counts nothing. Each
- * count is multiplied by its particle's own occurrence.
- *
- * @param schema - The schema the particles are in.
- * @param particles - The particles.
- * @param kinds - The expression kinds.
- * @returns One count per particle, in order, or an {@link XsdReadingError} for a construct that is
- *   no particle.
- */
-const countParticles = (
-  schema: XsdSchema,
-  particles: readonly Element[],
-  kinds: ReadonlySet<string>,
-): Result.Result<readonly Occurs[], XsdReadingError> =>
-  Result.gen(function* countParticlesBody() {
-    const counts: Occurs[] = [];
-
-    for (const particle of particles) {
-      const occurs = yield* occursOf(particle);
-
-      if (isXs(particle, "element")) {
-        const name = yield* elementNameOf(particle);
-
-        counts.push(times(kinds.has(name) ? once : none, occurs));
-      } else if (isXs(particle, "group")) {
-        const group = yield* requireComponent(
-          schema,
-          schema.groups,
-          "group",
-          yield* requireAttribute(particle, "ref"),
-        );
-
-        counts.push(times(sumOf(yield* countParticles(schema, particlesOf(group), kinds)), occurs));
-      } else if (isCompositor(particle)) {
-        const inner = yield* countParticles(schema, particlesOf(particle), kinds);
-
-        counts.push(times(isXs(particle, "choice") ? eitherOf(inner) : sumOf(inner), occurs));
-      } else if (isXs(particle, "any")) {
-        counts.push(none);
-      } else {
-        return yield* refuse(`an ${particle.qname} stands where a particle is counted`);
-      }
-    }
-
-    return counts;
-  });
-
-/**
- * Read the child-expression multiplicity of every expression kind.
- *
- * @param schema - The ASI 3.0 schema.
- * @returns One row per kind of {@link expressionKinds}, in its order.
- */
-export const arityOf = (schema: XsdSchema): Result.Result<readonly ArityRow[], XsdReadingError> =>
-  Result.gen(function* arityOfBody() {
-    const kinds: ReadonlySet<string> = new Set(expressionKinds);
-    const rows: ArityRow[] = [];
-
-    for (const kind of expressionKinds) {
-      const complexType = yield* requireComponent(
-        schema,
-        schema.complexTypes,
-        "complexType",
-        yield* soleTypeOf(schema, kind),
-      );
-      const particles = yield* contentParticles(schema, complexType);
-
-      rows.push({ ...sumOf(yield* countParticles(schema, particles, kinds)), kind });
-    }
-
-    return rows;
-  });
-
-/**
- * Write the arity rows as the `arity` target prints them, one kind per line, such as
- * `qti-not                  min=1 max=1`, with `*` for an unbounded maximum.
- *
- * @param rows - The rows.
- * @returns The text, without a final line break.
- */
-const printArity = (rows: readonly ArityRow[]): string =>
-  rows
-    .map((row) => {
-      const max = Option.match(row.max, { onNone: () => "*", onSome: String });
-
-      return `${row.kind.padEnd(24)} min=${row.min} max=${max}`;
-    })
-    .join("\n");
-
-/**
- * The targets the deriver prints, in the order its help lists them.
- */
-const targetNames = ["arity"] as const;
-
-/**
- * The name of a target the deriver prints.
- */
-export type Target = (typeof targetNames)[number];
-
-/**
- * What a target derives: the pinned XSD it reads, and the text it prints from that schema.
- */
-interface TargetSpec {
-  readonly print: (set: SchemaSet) => Result.Result<string, XsdReadingError>;
-  readonly source: SourcePath;
-}
-
-/**
- * Every target's spec.
- */
-const targets = {
-  arity: {
-    print: ({ schema }) => Result.map(arityOf(schema), printArity),
-    source: "imsqti_asiv3p0p1_v1p0.xsd",
-  },
-} as const satisfies { readonly [Name in Target]: TargetSpec };
 
 /**
  * The pinned XSDs a schema document includes, in the order its `xs:include` elements name them.
@@ -2114,38 +1748,3 @@ export const loadSchemaSet = Effect.fn("vocab.loadSchemaSet")(function* loadSche
 export const loadSchema = Effect.fn("vocab.loadSchema")(function* loadSchema(path: SourcePath) {
   return (yield* loadSchemaSet(path)).schema;
 });
-
-/**
- * Derive one target's text from its pinned XSD.
- *
- * @param target - What to derive.
- * @returns The text the command prints for it, without a final line break.
- */
-export const derive = Effect.fn("vocab.derive")(function* derive(target: Target) {
-  const { print, source } = targets[target];
-
-  return yield* Effect.fromResult(print(yield* loadSchemaSet(source)));
-});
-
-/**
- * The command line: `derive <target>` prints one target to standard output.
- */
-const command = Command.make(
-  "derive",
-  { target: Argument.Literals("target", targetNames) },
-  Effect.fn("vocab.deriveCommand")(function* deriveCommand({ target }) {
-    yield* Console.log(yield* derive(target));
-  }),
-).pipe(
-  Command.withDescription(
-    "Print the expression kinds' arity table, read from the pinned ASI 3.0 XSD in ~/.cache/qti-pie/qti3/xsd.",
-  ),
-);
-
-if (import.meta.main) {
-  NodeRuntime.runMain(
-    Command.run(command, { version: "0.0.0" }).pipe(
-      Effect.provide(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto)),
-    ),
-  );
-}
