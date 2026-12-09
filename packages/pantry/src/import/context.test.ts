@@ -10,7 +10,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
 import { readXml } from "@qti-pie/crust/read.ts";
-import { grammar } from "#pantry/grammar/install.ts";
+import { grammar } from "#pantry/grammar/production.ts";
 import { contextsOf } from "#pantry/import/context.ts";
 import { flatDocumentOf } from "#pantry/import/fold.ts";
 import { shredGrammarOf } from "#pantry/model/composed.ts";

@@ -607,13 +607,19 @@ describe("qti/declarations.ts, Declaration not reserved", () => {
                   ],
                 ]),
               );
-              const judgment = yield* judgeOracle(yield* readEntries(dir), grammar, oracleLaws);
+              const judgment = yield* judgeOracle(
+                yield* readEntries(PackageLocation.Directory({ path: dir })),
+                grammar,
+                oracleLaws,
+              );
               assert.strictEqual(judgment._tag, "Judged", JSON.stringify(drawn));
 
               const oracle =
                 judgment._tag === "Judged" &&
                 judgment.breaches.some(({ law }) => law === "Declaration not reserved");
-              const rows = previewRowsOf((yield* readProgram(dir, nameOf(dir))).inputs);
+              const rows = previewRowsOf(
+                (yield* readProgram(PackageLocation.Directory({ path: dir }), nameOf(dir))).inputs,
+              );
 
               assert.strictEqual(oracle, drawn.refused, `${JSON.stringify(drawn)}: the law oracle`);
               assert.strictEqual(

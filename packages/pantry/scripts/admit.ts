@@ -48,7 +48,7 @@ import {
 } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 import { ImportLive, uploaderDb } from "#pantry/db/layer.ts";
-import { nonElementKinds } from "#pantry/grammar/install.ts";
+import { nonElementKinds } from "#pantry/grammar/kinds.ts";
 import { grammar } from "#pantry/grammar/production.ts";
 import { asiRootOf, writeAdmissionPackage } from "#pantry/package/admission.ts";
 import type { AdmissionDocument } from "#pantry/package/admission.ts";

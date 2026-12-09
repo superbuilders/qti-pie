@@ -1,6 +1,6 @@
 /**
- * A `data-ssml` value whose decoded strings no text of the store holds, on the lease, PostgreSQL
- * the judge: RFC 8259 §7 decodes `\u0000` as U+0000 and a lone `\uD800` as an unpaired surrogate,
+ * A `data-ssml` value whose decoded strings no text of the store holds, in the run's database,
+ * PostgreSQL the judge: RFC 8259 §7 decodes `\u0000` as U+0000 and a lone `\uD800` as an unpaired surrogate,
  * and Data-SSML 1.0 §3.4 refuses neither (`sub`'s `alias` is any string), but PostgreSQL's text
  * holds no U+0000 and UTF-8 encodes no surrogate. Each is refused under the stated limit "Data
  * SSML text" (rule `data-ssml-text`, `#pantry/qti/data-ssml.ts`), as the law oracle refuses it
@@ -13,12 +13,11 @@ import { describe } from "vitest";
 import { UploaderAppLayer } from "#pantry/db/layer.ts";
 import { ImportRefused } from "#pantry/import/rules.ts";
 import { memoryMediaStore } from "#pantry/package/media.ts";
-import { readEntries } from "#pantry/package/read.ts";
+import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import { importDir } from "#pantry/test/import-dir.ts";
 import { oracleVerdict } from "#pantry/test/oracle-verdict.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
-import { hasLease } from "#pantry/test/settings.ts";
 import { fileDatabaseOf } from "#pantry/test/writing-files.ts";
 
 /**
@@ -52,7 +51,7 @@ const packageOf = (value: string): ReadonlyMap<string, Uint8Array> =>
     ],
   ]);
 
-describe.skipIf(!hasLease)("qti/data-ssml.db.test.ts, on the lease", () => {
+describe("qti/data-ssml.db.test.ts, on the run's database", () => {
   layer(
     Layer.mergeAll(UploaderAppLayer, NodeServices.layer, memoryMediaStore).pipe(
       Layer.provideMerge(fileDatabaseOf("data_ssml")),
@@ -63,7 +62,7 @@ describe.skipIf(!hasLease)("qti/data-ssml.db.test.ts, on the lease", () => {
       it.effect(`refuses a sub alias decoding to ${what} under data-ssml-text alone`, () =>
         Effect.gen(function* oneValue() {
           const dir = yield* scopedPackage(packageOf(value));
-          const verdict = yield* oracleVerdict(yield* readEntries(dir));
+          const verdict = yield* oracleVerdict(yield* readEntries(PackageLocation.Directory({ path: dir })));
           const refused = yield* Effect.flip(importDir(dir, nameOf(dir)));
           const rules: readonly string[] =
             refused instanceof ImportRefused ? refused.rules : [refused._tag];
