@@ -102,7 +102,7 @@ export type StoppedPart = typeof StoppedPart.Type;
  * makes goes through `read`, `accepted`, `acceptedOrHeld` or `wrote` (#plan-budget/calls.ts), which
  * take it, so each is watched as one call, never statement by statement.
  */
-export type CallWatcher = <A, E, R>(
+type CallWatcher = <A, E, R>(
   call: string,
   effect: Effect.Effect<A, E, R>,
 ) => Effect.Effect<A, E, R>;
@@ -134,7 +134,7 @@ export interface StudentAction<R> {
  * the same child's write before it (its answer to the member before, its attempt of another item).
  * None for an action measured cold, the first thing its connection does.
  */
-export interface Readied<R> {
+interface Readied<R> {
   readonly act: Effect.Effect<void, StudentCallFailed, R>;
   readonly warmedBy: Option.Option<Effect.Effect<void, StudentCallFailed, R>>;
 }

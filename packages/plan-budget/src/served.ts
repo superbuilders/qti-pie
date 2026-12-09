@@ -63,7 +63,7 @@ interface SentStatement {
  * before the readers), and those temporary tables; named by its judge function and its place in the
  * function's body (`__judge_attempt_x4…#12`), so a measurement's every block is found again.
  */
-export interface JudgeBlock {
+interface JudgeBlock {
   readonly name: string;
   readonly sql: string;
   readonly tables: ReadonlySet<string>;
@@ -75,7 +75,7 @@ export interface JudgeBlock {
  * stands, a statement with no plan (a carrier's `DO` stand-up, a `LOCK TABLE`), so the statements
  * after it plan against what it makes.
  */
-export interface ActionStep {
+interface ActionStep {
   readonly kind: "plan" | "run";
   readonly source: "judge" | "statement";
   readonly name: string;

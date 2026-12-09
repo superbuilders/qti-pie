@@ -34,7 +34,7 @@ export interface Bar {
  * A student action a composition declares that its programs do not hold yet: it is listed, and
  * fails, until they do.
  */
-export interface PendingAction {
+interface PendingAction {
   readonly name: string;
   readonly barMs: number;
   readonly reason: string;
@@ -44,7 +44,7 @@ export interface PendingAction {
  * A composition as the second check measures it: where, its unit, its seed, its population at 1x,
  * its actions, and the actions it declares but does not hold yet.
  */
-export interface ActionsComposition<R, E> {
+interface ActionsComposition<R, E> {
   readonly composition: string;
   readonly subject: ActionsSubject<R, E>;
   /**

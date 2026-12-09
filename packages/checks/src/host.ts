@@ -16,7 +16,7 @@ import type { PageRecord } from "#checks/pull.ts";
  * A stored test record as its store holds it: its document (`rawXml`), its metadata where it holds
  * any, and every other field.
  */
-export interface StoredRecord {
+interface StoredRecord {
   readonly [field: string]: Schema.Json;
   readonly rawXml: string;
 }
@@ -25,7 +25,7 @@ export interface StoredRecord {
  * A plan's entry for one test: the document it writes, and the metadata it writes, where it writes
  * any.
  */
-export interface PlanEntry {
+interface PlanEntry {
   readonly after: { readonly metadata?: Schema.Json };
   readonly xml: string;
 }

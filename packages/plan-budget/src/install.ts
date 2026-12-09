@@ -56,7 +56,7 @@ export interface Extension {
 /**
  * Where and what to install.
  */
-export interface Installation {
+interface Installation {
   /**
    * The database, which is also its installation's role prefix.
    */
@@ -287,11 +287,6 @@ export const installFresh = (install: Installation) =>
             env: {
               ...process.env,
               ...install.env,
-              PLAN_BUDGET_CA: install.ca,
-              PLAN_BUDGET_DATABASE: install.database,
-              PLAN_BUDGET_OWNER: owner,
-              PLAN_BUDGET_PASSWORD: password,
-              PLAN_BUDGET_PORT: String(install.port),
               QTI_PIE_PG_CA: install.ca,
               QTI_PIE_PG_DATABASE: install.database,
               QTI_PIE_PG_HOST: "localhost",

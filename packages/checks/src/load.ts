@@ -1,10 +1,11 @@
 /**
  * The Checks level's logins as a host runs them: the loader's layer and its three writes, a pull
  * opened, each of its pages loaded and the pull closed, each its own call, so a host's steps
- * (den's) share the pull by its name; and the reader's layer and the current state it reads, every
- * count the database's, never recomputed here. Each layer is built on the server pantry's
- * `QTI_PIE_PG_*` settings name, its login's password where `scripts/db.sh migrate` gave it; a host
- * with settings of its own builds its `DbLayer` over the served modules as these do.
+ * (den's) share the pull by its name; and the reader's layer and its `Db`, whose programs read the
+ * current state, every count the database's, never recomputed here. Each layer is built on the
+ * server pantry's `QTI_PIE_PG_*` settings name, its login's password where `scripts/db.sh migrate`
+ * gave it; a host with settings of its own builds its `DbLayer` over the served modules as these
+ * do.
  *
  * @module
  */
@@ -159,19 +160,4 @@ export const closePull = (facts: CloseFacts) =>
  */
 export const readerDb = Effect.gen(function* readerDb() {
   return yield* gRuntime.Db.open((yield* ReaderServed).roles.reader, {});
-});
-
-/**
- * The current state, as the database counts it: each store's newest done pull's tests, and per
- * check its tests passed and refused, in the database's order.
- */
-export const currentSummary = Effect.gen(function* currentSummary() {
-  const db = yield* readerDb;
-  const input = { facts: {}, params: {} };
-
-  return {
-    passed: yield* db.workload.currentPassCounts.once(input),
-    refused: yield* db.workload.currentRefusedCounts.once(input),
-    tests: yield* db.workload.currentTestCounts.once(input),
-  };
 });

@@ -69,7 +69,7 @@ const pullName = Brand.nominal<PullName>();
 /**
  * Why a pull's name is refused: nothing of the pull is written.
  */
-export type NameRefusal =
+type NameRefusal =
   | { readonly code: "source-negative"; readonly source: bigint }
   | { readonly code: "store-unadmitted"; readonly store: string };
 
@@ -94,7 +94,7 @@ export interface PageRecord extends RecordRead {
  * A gate the host's publish record declares: its test, and its grade, metis's name or the store's
  * code for it.
  */
-export interface PageGate {
+interface PageGate {
   readonly grade: string;
   readonly test: string;
 }
@@ -111,7 +111,7 @@ export interface Page {
 /**
  * Why a page is refused, as data: nothing of it is written.
  */
-export type PageRefusal =
+type PageRefusal =
   | { readonly code: "duplicate-gate"; readonly test: string }
   | { readonly code: "duplicate-line"; readonly line: bigint }
   | { readonly code: "duplicate-test"; readonly test: string }
@@ -157,7 +157,7 @@ export interface PageFacts {
 /**
  * A page's facts, or the page refused with every reason.
  */
-export type LoadedPage =
+type LoadedPage =
   | { readonly facts: PageFacts; readonly kind: "admitted" }
   | { readonly kind: "refused"; readonly reasons: readonly PageRefusal[] };
 
@@ -231,10 +231,7 @@ export const pullOf = ({ kind, name }: PullStatement) => ({
  * facts as {@link loadOf} gave them ({@link countedWith}), never a number a host states. The level
  * holds a close to them (`CheckPulls`).
  */
-export type PullCounts = Brand.Branded<
-  { readonly refused: bigint; readonly tests: bigint },
-  "PullCounts"
->;
+type PullCounts = Brand.Branded<{ readonly refused: bigint; readonly tests: bigint }, "PullCounts">;
 
 /**
  * Brands counts {@link countedWith} summed.
