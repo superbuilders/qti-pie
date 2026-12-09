@@ -400,7 +400,7 @@ const item: Item = {
 /**
  * The item as the page may know it.
  */
-const redacted = redactItem(item, shownToCandidate, feedbackHidden);
+const redacted = redactItem(acceptForTest(item), shownToCandidate, feedbackHidden);
 
 /**
  * The view of a first render: no values.
@@ -609,7 +609,10 @@ const textFor = (
  */
 const presentedOf = (interaction: ChoiceInteraction, view: View): readonly string[] =>
   choiceFor(
-    pageFor(redactItem({ ...item, body: [interaction] }, shownToCandidate, feedbackHidden), view),
+    pageFor(
+      redactItem(acceptForTest({ ...item, body: [interaction] }), shownToCandidate, feedbackHidden),
+      view,
+    ),
     interaction.response,
   ).choices.map((entry) => entry.identifier);
 
@@ -718,7 +721,7 @@ const riverItem: Item = {
 /**
  * {@link riverItem}, redacted.
  */
-const riverRedacted = redactItem(riverItem, shownToCandidate, feedbackHidden);
+const riverRedacted = redactItem(acceptForTest(riverItem), shownToCandidate, feedbackHidden);
 
 /**
  * Find the Text Entry payload bound to a response.
@@ -745,7 +748,7 @@ const textEntryFor = (built: Built, response: string): TextEntryPayload => {
  */
 const listOf = (maxStrings: Option.Option<bigint>, minStrings: bigint): Redacted =>
   redactItem(
-    {
+    acceptForTest({
       ...item,
       body: [
         {
@@ -772,7 +775,7 @@ const listOf = (maxStrings: Option.Option<bigint>, minStrings: bigint): Redacted
         ],
       ]),
       unsupported: [],
-    },
+    }),
     shownToCandidate,
     feedbackHidden,
   );
@@ -833,7 +836,7 @@ describe("redactItem", () => {
         ]),
       ),
     };
-    const copied = redactItem(widened, shownToCandidate, feedbackHidden);
+    const copied = redactItem(acceptForTest(widened), shownToCandidate, feedbackHidden);
 
     assert.notInclude(json(copied), extra);
     assertThat(
@@ -1027,9 +1030,12 @@ describe("redactItem on printed variables", () => {
         ...printing.unsupported.slice(1),
       ],
     };
-    const withheld = redactItem(printing, shownToCandidate, feedbackHidden);
+    const withheld = redactItem(acceptForTest(printing), shownToCandidate, feedbackHidden);
 
-    assert.deepStrictEqual(withheld, redactItem(asNotices, shownToCandidate, feedbackHidden));
+    assert.deepStrictEqual(
+      withheld,
+      redactItem(acceptForTest(asNotices), shownToCandidate, feedbackHidden),
+    );
   });
 
   it("withholds a printed variable the record holds no value of behind its notice inside the link a URL was dropped from", () => {
@@ -1293,7 +1299,7 @@ const printedNoticeAt = (n: number): Unsupported => noticeOf("qti-printed-variab
 
 describe("redactItem with a record", () => {
   it("prints each printed variable from the record as text: a template value and an outcome value, through a format and in the default form, with an index and a base written as names read from the record", () => {
-    const printedOut = redactItem(templated, shownToCandidate, underRecord(drawn));
+    const printedOut = redactItem(acceptForTest(templated), shownToCandidate, underRecord(drawn));
 
     assert.deepStrictEqual(
       paragraphOf(printedOut),
@@ -1303,7 +1309,7 @@ describe("redactItem with a record", () => {
 
   it("prints nothing for a NULL value", () => {
     const empty = redactItem(
-      templated,
+      acceptForTest(templated),
       shownToCandidate,
       underRecord({
         ...drawn,
@@ -1319,7 +1325,7 @@ describe("redactItem with a record", () => {
 
   it("leaves the notice where the record holds no value of the variable, or of the name its base or index names", () => {
     const gaps = redactItem(
-      templated,
+      acceptForTest(templated),
       shownToCandidate,
       underRecord({
         ...drawn,
@@ -1338,7 +1344,11 @@ describe("redactItem with a record", () => {
 
   it("reads only the record's own entries, never a name an object inherits", () => {
     const inherited = redactItem(
-      { ...templated, body: [{ ...printed("constructor", printedAt(1)) }], unsupported: [] },
+      acceptForTest({
+        ...templated,
+        body: [{ ...printed("constructor", printedAt(1)) }],
+        unsupported: [],
+      }),
       shownToCandidate,
       underRecord(drawn),
     );
@@ -1347,7 +1357,7 @@ describe("redactItem with a record", () => {
   });
 
   it("with no record, withholds every printed variable of an item whose template processing runs", () => {
-    const withheld = redactItem(templated, shownToCandidate, feedbackHidden);
+    const withheld = redactItem(acceptForTest(templated), shownToCandidate, feedbackHidden);
 
     assert.deepStrictEqual(paragraphOf(withheld), [
       text("N "),
@@ -1365,8 +1375,8 @@ describe("redactItem with a record", () => {
 
   it("with no record, prints no template or outcome value, as an item with template processing does: each printed variable is its notice", () => {
     assert.deepStrictEqual(
-      paragraphOf(redactItem(untemplated, shownToCandidate, feedbackHidden)),
-      paragraphOf(redactItem(templated, shownToCandidate, feedbackHidden)),
+      paragraphOf(redactItem(acceptForTest(untemplated), shownToCandidate, feedbackHidden)),
+      paragraphOf(redactItem(acceptForTest(templated), shownToCandidate, feedbackHidden)),
     );
   });
 });
@@ -1836,7 +1846,7 @@ describe("redactItem on template blocks, inlines and choices", () => {
                   unsupported: [],
                 };
                 const redaction = redactItem(
-                  parts,
+                  acceptForTest(parts),
                   shownToCandidate,
                   underRecord(holding({ VISIBLE: value })),
                 );
@@ -1855,7 +1865,7 @@ describe("redactItem on template blocks, inlines and choices", () => {
     assert.deepStrictEqual(
       choicesShown(
         redactItem(
-          visibility,
+          acceptForTest(visibility),
           shownToCandidate,
           underRecord(holding({ VISIBLE: multipleOf("X") })),
         ),
@@ -1865,7 +1875,7 @@ describe("redactItem on template blocks, inlines and choices", () => {
     assert.deepStrictEqual(
       choicesShown(
         redactItem(
-          visibility,
+          acceptForTest(visibility),
           shownToCandidate,
           underRecord(holding({ VISIBLE: multipleOf("X", "Z") })),
         ),
@@ -1875,7 +1885,7 @@ describe("redactItem on template blocks, inlines and choices", () => {
     assert.deepStrictEqual(
       choicesShown(
         redactItem(
-          visibility,
+          acceptForTest(visibility),
           shownToCandidate,
           underRecord(holding({ VISIBLE: multipleOf("Z") })),
         ),
@@ -1885,7 +1895,7 @@ describe("redactItem on template blocks, inlines and choices", () => {
     assert.deepStrictEqual(
       choicesShown(
         redactItem(
-          visibility,
+          acceptForTest(visibility),
           shownToCandidate,
           underRecord(holding({ VISIBLE: multipleOf("W") })),
         ),
@@ -1903,7 +1913,7 @@ describe("redactItem on template blocks, inlines and choices", () => {
         unsupported: [],
       };
       const redaction = redactItem(
-        shuffled,
+        acceptForTest(shuffled),
         shownToCandidate,
         underRecord(holding({ VISIBLE: identifierValue("P1") })),
       );
@@ -1946,7 +1956,7 @@ describe("redactItem on template blocks, inlines and choices", () => {
   );
 
   it("with no record, withholds a templated item's template block and inline behind their notices and leaves out each choice with a template visibility", () => {
-    const withheld = redactItem(visibility, shownToCandidate, feedbackHidden);
+    const withheld = redactItem(acceptForTest(visibility), shownToCandidate, feedbackHidden);
 
     assert.deepStrictEqual<readonly BodyNode[]>(withheld.body, [
       noticeOf("qti-template-block", blockPath),
@@ -1958,12 +1968,16 @@ describe("redactItem on template blocks, inlines and choices", () => {
 
   it("withholds a template block, inline or choice whose template variable the record holds no value of, as with no record", () => {
     assert.deepStrictEqual(
-      redactItem(visibility, shownToCandidate, underRecord(holding({}))),
-      redactItem(visibility, shownToCandidate, feedbackHidden),
+      redactItem(acceptForTest(visibility), shownToCandidate, underRecord(holding({}))),
+      redactItem(acceptForTest(visibility), shownToCandidate, feedbackHidden),
     );
     assert.deepStrictEqual(
-      redactItem(visibility, shownToCandidate, underRecord(holding({ OTHER: multipleOf("X") }))),
-      redactItem(visibility, shownToCandidate, feedbackHidden),
+      redactItem(
+        acceptForTest(visibility),
+        shownToCandidate,
+        underRecord(holding({ OTHER: multipleOf("X") })),
+      ),
+      redactItem(acceptForTest(visibility), shownToCandidate, feedbackHidden),
     );
   });
 
@@ -1971,8 +1985,8 @@ describe("redactItem on template blocks, inlines and choices", () => {
     const untemplatedParts: Item = { ...visibility, templated: false };
 
     assert.deepStrictEqual(
-      redactItem(untemplatedParts, shownToCandidate, feedbackHidden),
-      redactItem(visibility, shownToCandidate, feedbackHidden),
+      redactItem(acceptForTest(untemplatedParts), shownToCandidate, feedbackHidden),
+      redactItem(acceptForTest(visibility), shownToCandidate, feedbackHidden),
     );
   });
 
@@ -1995,12 +2009,12 @@ describe("redactItem on template blocks, inlines and choices", () => {
       ],
     };
     const shown = redactItem(
-      holdingNotice,
+      acceptForTest(holdingNotice),
       shownToCandidate,
       underRecord(holding({ VISIBLE: multipleOf("X") })),
     );
     const hidden = redactItem(
-      holdingNotice,
+      acceptForTest(holdingNotice),
       shownToCandidate,
       underRecord(holding({ VISIBLE: multipleOf("W") })),
     );
@@ -2169,7 +2183,7 @@ describe("redactItem on responses only hidden content binds", () => {
       },
     ]);
     assert.deepStrictEqual(
-      [...redactStructure(accepted.item, underRecord(showingA)).hiddenOnly],
+      [...redactStructure(accepted, underRecord(showingA)).hiddenOnly],
       ["HIDDEN_ANSWER"],
     );
     assert.deepStrictEqual(shownResponses(accepted, underRecord(showingA)), ["SHOWN_ANSWER"]);
@@ -2180,7 +2194,7 @@ describe("redactItem on responses only hidden content binds", () => {
       "HIDDEN_ANSWER",
     ]);
     assert.deepStrictEqual(
-      [...redactStructure(accepted.item, underRecord(showingB)).hiddenOnly],
+      [...redactStructure(accepted, underRecord(showingB)).hiddenOnly],
       ["SHOWN_ANSWER"],
     );
   });
@@ -2199,16 +2213,19 @@ describe("redactItem on responses only hidden content binds", () => {
     const showing = holding({ VISIBLE: multipleOf("X") });
 
     assert.deepStrictEqual(
-      [...redactStructure(holdingOrder, underRecord(hiding)).hiddenOnly],
+      [...redactStructure(acceptForTest(holdingOrder), underRecord(hiding)).hiddenOnly],
       ["R2"],
     );
     assert.deepStrictEqual(
-      respondedTo(redactItem(holdingOrder, shownToCandidate, underRecord(hiding))),
+      respondedTo(redactItem(acceptForTest(holdingOrder), shownToCandidate, underRecord(hiding))),
       [],
     );
-    assert.deepStrictEqual([...redactStructure(holdingOrder, underRecord(showing)).hiddenOnly], []);
     assert.deepStrictEqual(
-      respondedTo(redactItem(holdingOrder, shownToCandidate, underRecord(showing))),
+      [...redactStructure(acceptForTest(holdingOrder), underRecord(showing)).hiddenOnly],
+      [],
+    );
+    assert.deepStrictEqual(
+      respondedTo(redactItem(acceptForTest(holdingOrder), shownToCandidate, underRecord(showing))),
       ["R2"],
     );
   });
@@ -2240,10 +2257,14 @@ describe("redactItem on responses only hidden content binds", () => {
               Effect.sync(() => {
                 const showing: Showing = { record, showFeedback: false };
 
-                assert.deepStrictEqual([...redactStructure(loose, showing).hiddenOnly], []);
-                assert.deepStrictEqual(respondedTo(redactItem(loose, shownToCandidate, showing)), [
-                  "R2",
-                ]);
+                assert.deepStrictEqual(
+                  [...redactStructure(acceptForTest(loose), showing).hiddenOnly],
+                  [],
+                );
+                assert.deepStrictEqual(
+                  respondedTo(redactItem(acceptForTest(loose), shownToCandidate, showing)),
+                  ["R2"],
+                );
               }),
           ),
         ),
@@ -2289,10 +2310,14 @@ describe("redactItem on responses only hidden content binds", () => {
               Effect.sync(() => {
                 const showing: Showing = { record, showFeedback: false };
 
-                assert.deepStrictEqual([...redactStructure(twice, showing).hiddenOnly], []);
-                assert.deepStrictEqual(respondedTo(redactItem(twice, shownToCandidate, showing)), [
-                  "R1",
-                ]);
+                assert.deepStrictEqual(
+                  [...redactStructure(acceptForTest(twice), showing).hiddenOnly],
+                  [],
+                );
+                assert.deepStrictEqual(
+                  respondedTo(redactItem(acceptForTest(twice), shownToCandidate, showing)),
+                  ["R1"],
+                );
               }),
           ),
         ),
@@ -2313,11 +2338,14 @@ describe("redactItem on responses only hidden content binds", () => {
       [],
     );
 
-    assert.deepStrictEqual([...redactStructure(inside, feedbackHidden).hiddenOnly], ["R1", "R3"]);
-    assert.deepStrictEqual(respondedTo(redactItem(inside, shownToCandidate, feedbackHidden)), [
-      "R2",
-      "R4",
-    ]);
+    assert.deepStrictEqual(
+      [...redactStructure(acceptForTest(inside), feedbackHidden).hiddenOnly],
+      ["R1", "R3"],
+    );
+    assert.deepStrictEqual(
+      respondedTo(redactItem(acceptForTest(inside), shownToCandidate, feedbackHidden)),
+      ["R2", "R4"],
+    );
   });
 });
 
@@ -2638,10 +2666,10 @@ describe("payload", () => {
                 const capital = choiceFor(
                   pageFor(
                     redactItem(
-                      {
+                      acceptForTest({
                         ...item,
                         body: [idParagraph("intro"), { ...choice, ariaLabel, ariaLabelledby }],
-                      },
+                      }),
                       shownToCandidate,
                       feedbackHidden,
                     ),
@@ -2715,8 +2743,10 @@ describe("payload", () => {
     };
 
     assert.strictEqual(
-      textEntryFor(pageFor(redactItem(hexItem, shownToCandidate, feedbackHidden), view), "HEX")
-        .restore,
+      textEntryFor(
+        pageFor(redactItem(acceptForTest(hexItem), shownToCandidate, feedbackHidden), view),
+        "HEX",
+      ).restore,
       "ff",
     );
   });
@@ -2729,7 +2759,7 @@ describe("payload", () => {
       ),
     };
     const essayPayload = textFor(
-      pageFor(redactItem(xhtml, shownToCandidate, feedbackHidden), answering),
+      pageFor(redactItem(acceptForTest(xhtml), shownToCandidate, feedbackHidden), answering),
       "ESSAY",
     );
 
@@ -3243,7 +3273,7 @@ describe("startingResponses", () => {
         ["UNBOUND", { ...answer, identifier: "UNBOUND" }],
       ]),
     };
-    const shown = redactItem(recorded, shownToCandidate, feedbackHidden);
+    const shown = redactItem(acceptForTest(recorded), shownToCandidate, feedbackHidden);
 
     assert.deepStrictEqual(
       shown.responses.filter((binding) => binding.cardinality === "record"),
@@ -3686,14 +3716,20 @@ describe("redactItem on param-variable parameters", () => {
         assert.deepStrictEqual(
           parametersOf(
             objectChildren(
-              redactItem({ ...accepted.item, templated: false }, shownToCandidate, feedbackHidden)
-                .body,
+              redactItem(
+                acceptForTest({ ...accepted.item, templated: false }),
+                shownToCandidate,
+                feedbackHidden,
+              ).body,
             ),
           ),
           parametersOf(
             objectChildren(
-              redactItem({ ...accepted.item, templated: true }, shownToCandidate, feedbackHidden)
-                .body,
+              redactItem(
+                acceptForTest({ ...accepted.item, templated: true }),
+                shownToCandidate,
+                feedbackHidden,
+              ).body,
             ),
           ),
         );
@@ -3864,7 +3900,7 @@ describe("redactItem on a printed variable whose text passes 1,000,000 character
                 const [document, value] = printingOf(printCase);
                 const accepted = yield* Effect.fromOption(acceptedItem(admittedSource(document)));
                 const redaction = redactItem(
-                  accepted.item,
+                  accepted,
                   shownToCandidate,
                   underRecord(holding({ S: value })),
                 );
@@ -3908,7 +3944,7 @@ describe("redactItem on a printed variable whose text passes 1,000,000 character
         const document = repeatedDocument("integer", "5", 1, [attr("format", "%1000001i")]);
         const accepted = yield* Effect.fromOption(acceptedItem(admittedSource(document)));
         const emptied = redactItem(
-          accepted.item,
+          accepted,
           shownToCandidate,
           underRecord(holding({ S: orderedIntegers([5n]) })),
         );
@@ -3928,7 +3964,7 @@ describe("redactItem on a printed variable whose text passes 1,000,000 character
         const document = repeatedDocument("integer", "1", 3, [attr("format", "%2i")]);
         const accepted = yield* Effect.fromOption(acceptedItem(admittedSource(document)));
         const shown = redactItem(
-          accepted.item,
+          accepted,
           shownToCandidate,
           underRecord(holding({ S: orderedIntegers([1n, 1n, 1n]) })),
         );
@@ -4143,8 +4179,8 @@ describe("redactStructure", () => {
 
                 const subjectItem = subjects[subject];
                 const showing: Showing = { record, showFeedback: false };
-                const full = redactItem(subjectItem, shownToCandidate, showing);
-                const structure = redactStructure(subjectItem, showing);
+                const full = redactItem(acceptForTest(subjectItem), shownToCandidate, showing);
+                const structure = redactStructure(acceptForTest(subjectItem), showing);
 
                 assert.deepStrictEqual(shownParts(structure.body), shownParts(full.body));
                 assert.deepStrictEqual(structure.responses, full.responses);
@@ -4156,8 +4192,8 @@ describe("redactStructure", () => {
   );
 
   it("holds no printed text: a printed variable the record covers leaves nothing in its place, one it does not cover keeps its notice, and a param-variable parameter keeps its value as written", () => {
-    const [paragraph] = redactStructure(templated, underRecord(drawn)).body;
-    const [uncovered] = redactStructure(templated, feedbackHidden).body;
+    const [paragraph] = redactStructure(acceptForTest(templated), underRecord(drawn)).body;
+    const [uncovered] = redactStructure(acceptForTest(templated), feedbackHidden).body;
     const parameters = acceptedFrom(parameterDocument);
 
     assert.deepStrictEqual(
@@ -4166,10 +4202,14 @@ describe("redactStructure", () => {
     );
     assert.deepStrictEqual(
       uncovered?.kind === "element" ? uncovered.children : assert.fail("No paragraph."),
-      paragraphOf(redactItem(templated, shownToCandidate, feedbackHidden)),
+      paragraphOf(redactItem(acceptForTest(templated), shownToCandidate, feedbackHidden)),
     );
     assert.deepStrictEqual(
-      parametersOf(objectChildren(redactStructure(parameters, underRecord(parameterValues)).body)),
+      parametersOf(
+        objectChildren(
+          redactStructure(acceptForTest(parameters), underRecord(parameterValues)).body,
+        ),
+      ),
       writtenParameters,
     );
   });
@@ -4183,13 +4223,13 @@ describe("redactStructure", () => {
       templates: { ...drawn.templates, LIST: list.value },
     };
     const passing = holding({ ...parameterValues.templates, N: count.value });
-    redactStructure(templated, underRecord(covering));
-    redactStructure(parameters, underRecord(passing));
+    redactStructure(acceptForTest(templated), underRecord(covering));
+    redactStructure(acceptForTest(parameters), underRecord(passing));
 
     assert.deepStrictEqual([list.reads(), count.reads()], [0, 0]);
 
-    redactItem(templated, shownToCandidate, underRecord(covering));
-    redactItem(parameters, shownToCandidate, underRecord(passing));
+    redactItem(acceptForTest(templated), shownToCandidate, underRecord(covering));
+    redactItem(acceptForTest(parameters), shownToCandidate, underRecord(passing));
 
     assert.isAbove(list.reads(), 0);
     assert.isAbove(count.reads(), 0);
@@ -4200,7 +4240,7 @@ describe("redactItem records the first text past its bound on content the page s
   it("records only the first printed variable past the bound, in the order the walk meets them: the Choice's Prompt before its choices", () => {
     const huge = textValue("string", "y".repeat(1_000_001));
     const emptied = redactItem(
-      printing,
+      acceptForTest(printing),
       shownToCandidate,
       underRecord(holding({ ROUND: huge, SCORE: floatValue(1.5), TOTAL: huge })),
     );
@@ -4221,7 +4261,7 @@ describe("redactItem records the first text past its bound on content the page s
     const containers = acceptedFrom(containerParameterDocument);
     const [, setParameter] = objectChildren(containers.body);
     const emptied = redactItem(
-      containers,
+      acceptForTest(containers),
       shownToCandidate,
       underRecord(
         holding({ ...containerParameterValues.templates, SET: multipleOf("y".repeat(1_000_001)) }),
@@ -4247,7 +4287,11 @@ describe("redactItem records the first text past its bound on content the page s
     );
     assert.isTrue(
       Option.isNone(
-        redactItem(containers, shownToCandidate, underRecord(containerParameterValues)).unprinted,
+        redactItem(
+          acceptForTest(containers),
+          shownToCandidate,
+          underRecord(containerParameterValues),
+        ).unprinted,
       ),
       "within the bound",
     );
@@ -4267,7 +4311,7 @@ describe("redactItem records the first text past its bound on content the page s
       ],
     };
     const redaction = redactItem(
-      hidden,
+      acceptForTest(hidden),
       shownToCandidate,
       underRecord(holding({ S: lengthy.value, VISIBLE: identifierValue("OTHER") })),
     );
@@ -4277,7 +4321,7 @@ describe("redactItem records the first text past its bound on content the page s
     assert.strictEqual(lengthy.reads(), 0);
     assert.deepStrictEqual(
       redactItem(
-        hidden,
+        acceptForTest(hidden),
         shownToCandidate,
         underRecord(holding({ S: lengthy.value, VISIBLE: identifierValue("X") })),
       ).unprinted,
@@ -4334,7 +4378,7 @@ describe("redactItem under an output budget", () => {
   it("stops formatting once the printed text passes the budget: 4,500 slots of 100 characters under { outputBudget: 10_000 } format at most 101, print the first 100, and record S with the bound 10,000", () => {
     const value = counted(textValue("string", slotText));
     const redaction = redactItem(
-      slotted(4500),
+      acceptForTest(slotted(4500)),
       { ...shownToCandidate, configuration: { outputBudget: 10_000 } },
       underRecord(holding({ S: value.value })),
     );
@@ -4354,12 +4398,12 @@ describe("redactItem under an output budget", () => {
     const whole = 4500 * slotText.length;
     const value = textValue("string", slotText);
     const exact = redactItem(
-      slotted(4500),
+      acceptForTest(slotted(4500)),
       { ...shownToCandidate, configuration: { outputBudget: whole } },
       underRecord(holding({ S: value })),
     );
     const under = redactItem(
-      slotted(4500),
+      acceptForTest(slotted(4500)),
       { ...shownToCandidate, configuration: { outputBudget: whole - 1 } },
       underRecord(holding({ S: value })),
     );
@@ -4380,7 +4424,7 @@ describe("redactItem under an output budget", () => {
       body: [templatePart("template-block", byVisible("show"), [slots(4500)], []), slots(50)],
     };
     const redaction = redactItem(
-      hidden,
+      acceptForTest(hidden),
       { ...shownToCandidate, configuration: { outputBudget: 10_000 } },
       underRecord(holding({ S: value.value, VISIBLE: identifierValue("OTHER") })),
     );
@@ -4396,7 +4440,7 @@ describe("redactItem under an output budget", () => {
   it("runs under the default budget, 16,777,216, when given none: 17 slots of 1,000,000 characters print 16 and record the 17th with that bound", () => {
     const value = counted(textValue("string", "y".repeat(1_000_000)));
     const redaction = redactItem(
-      slotted(17),
+      acceptForTest(slotted(17)),
       shownToCandidate,
       underRecord(holding({ S: value.value })),
     );
@@ -4413,12 +4457,12 @@ describe("redactItem under an output budget", () => {
     const containers = acceptedFrom(containerParameterDocument);
     const [, setParameter] = objectChildren(containers.body);
     const spent = redactItem(
-      containers,
+      acceptForTest(containers),
       { ...shownToCandidate, configuration: { outputBudget: 7 } },
       underRecord(containerParameterValues),
     );
     const fits = redactItem(
-      containers,
+      acceptForTest(containers),
       { ...shownToCandidate, configuration: { outputBudget: 8 } },
       underRecord(containerParameterValues),
     );
@@ -4452,7 +4496,7 @@ describe("redactItem under an output budget", () => {
 describe("redactItem names which limit a text passed", () => {
   it("records which limit, the budget, when a budget of exactly 1,000,000 runs out across several variables: three slots of 300,000 characters print and the fourth is recorded with the bound 1,000,000 and the limit budget", () => {
     const redaction = redactItem(
-      slotted(4),
+      acceptForTest(slotted(4)),
       { ...shownToCandidate, configuration: { outputBudget: 1_000_000 } },
       underRecord(holding({ S: textValue("string", "y".repeat(300_000)) })),
     );
@@ -4481,15 +4525,18 @@ describe("redactItem names which limit a text passed", () => {
     };
 
     assert.deepStrictEqual(
-      redactItem(widened, shownToCandidate, underRecord(holding({ N: integerValue(5n) })))
-        .unprinted,
+      redactItem(
+        acceptForTest(widened),
+        shownToCandidate,
+        underRecord(holding({ N: integerValue(5n) })),
+      ).unprinted,
       Option.some({ bound: 1_000_000, identifier: "N", limit: "text", path: slotPath(1) }),
     );
   });
 
   it("records which limit, the text, under the default budget for a whole text longer than 1,000,000 characters", () => {
     const redaction = redactItem(
-      slotted(1),
+      acceptForTest(slotted(1)),
       shownToCandidate,
       underRecord(holding({ S: textValue("string", "y".repeat(1_000_001)) })),
     );
@@ -4553,7 +4600,7 @@ const recordBound: SourceDocument = doc(
 describe("a record-bound control", () => {
   it("gives a record-bound control the string control's payload with no notice, its response's record declaration, and starts each at the NULL record", () => {
     const recordItem = acceptedFrom(recordBound);
-    const shown = redactItem(recordItem, shownToCandidate, feedbackHidden);
+    const shown = redactItem(acceptForTest(recordItem), shownToCandidate, feedbackHidden);
     const built = pageFor(shown, answering);
     const entry = textEntryFor(built, "NUMBER");
     const working = extendedTextFor(built, "WORKING");
@@ -4617,7 +4664,7 @@ describe("an author's data-* on a module interaction's root (decision D24)", () 
   it("reaches the interaction's paired model node in document order, and a name plate reserves does not", () => {
     const accepted = Option.getOrThrow(acceptedItem(admittedSource(authorDataItem)));
     const [slider] = redactedInteractionsIn(
-      redactItem(accepted.item, shownToCandidate, feedbackHidden).body,
+      redactItem(accepted, shownToCandidate, feedbackHidden).body,
     );
     const node =
       slider === undefined

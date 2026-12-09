@@ -131,7 +131,7 @@ export const shownStimuli = (
       });
     }
 
-    const redacted = redactStimulus(accepted.stimulus, options, showFeedback);
+    const redacted = redactStimulus(accepted, options, showFeedback);
 
     return {
       catalogs: copyItemContent({

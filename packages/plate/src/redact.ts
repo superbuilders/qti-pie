@@ -88,4 +88,4 @@ import type { Accepted } from "#plate/validate/verdict.ts";
  * @returns The redacted item.
  */
 export const redact = (document: Accepted, options: RedactOptions, showing: Showing): Redacted =>
-  redactItem(document.item, options, showing);
+  redactItem(document, options, showing);

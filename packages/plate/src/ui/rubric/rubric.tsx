@@ -140,7 +140,7 @@ export const Rubric = (props: RubricProps & { readonly namer: Namer }): ReactNod
 
   const supports = props.supports ?? noSupports;
   const redacted = redactTestRubric(
-    test,
+    props.test,
     rubric,
     { configuration, supports, view: defaultView },
     props.outcomes,

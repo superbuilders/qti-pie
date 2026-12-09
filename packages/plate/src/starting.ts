@@ -76,7 +76,7 @@ const startOf = (binding: ResponseBinding, interaction: Interaction): Value =>
  * @returns The responses' identifiers; none for an item that asks nothing, as a video and its text.
  */
 export const shownResponses = (accepted: Accepted, showing: Showing): readonly string[] => {
-  const structure = redactStructure(accepted.item, showing);
+  const structure = redactStructure(accepted, showing);
   const first = firstBinding(structure.body);
 
   return structure.responses.flatMap(({ identifier }) =>
@@ -105,7 +105,7 @@ export const shownResponses = (accepted: Accepted, showing: Showing): readonly s
  * @returns The responses, by identifier.
  */
 export const startingResponses = (accepted: Accepted, showing: Showing): Responses => {
-  const structure = redactStructure(accepted.item, showing);
+  const structure = redactStructure(accepted, showing);
   const first = firstBinding(structure.body);
   const shown = structure.responses.flatMap((binding) =>
     Option.match(Option.fromUndefinedOr(first.get(binding.identifier)), {
