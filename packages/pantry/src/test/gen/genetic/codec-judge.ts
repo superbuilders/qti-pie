@@ -745,41 +745,46 @@ const codecFeatures = (read: XmlDocument): readonly string[] =>
   ]);
 
 /**
- * Name an element's attributes, or its namespace declarations, in order.
+ * Name an element's attributes, its namespace declarations among them, in order.
  *
- * @param element - The element, none past the end of a tree.
- * @param declarations - Whether to name its declarations rather than its attributes.
+ * @param attributes - The element's attributes.
  * @returns The names, space-separated.
  */
-const familyNames = (element: Element | undefined, declarations: boolean): string =>
-  (element?.attributes ?? [])
-    .filter((attribute) => isDeclaration(attribute) === declarations)
-    .map(({ qname }) => qname)
-    .join(" ");
+const attributeNames = (attributes: readonly Attribute[]): string =>
+  attributes.map(({ qname }) => qname).join(" ");
 
 /**
- * Canonical XML 1.0's order, which unshred writes the sets in: each element of the tree read back
- * holds its namespace declarations, and its attributes, in {@link canonicalOrder}, whatever order
- * the tree read first held them in.
+ * Canonical XML 1.0's order, which unshred writes an element's attributes in: each element of the
+ * tree read back holds its whole sequence of attributes in {@link canonicalOrder}, its namespace
+ * declarations first and then its attributes, each family sorted, whatever order the tree read
+ * first held them in. The sequence is held whole, so an attribute written before a declaration is
+ * out of order, which no comparison of the two families apart sees.
  *
  * @param reread - The tree read back.
- * @returns A disagreement for each family out of that order.
+ * @returns A disagreement for each element out of that order, named by the family that leads it
+ *   out of order: declarations where a declaration stands after an attribute, attributes where
+ *   either family is out of its own order.
  */
 const orderDisagreements = (reread: XmlDocument): readonly CodecDisagreement[] =>
-  elementsIn(reread.root).flatMap((element) => {
-    const canonical = { ...element, attributes: element.attributes.toSorted(canonicalOrder) };
+  elementsIn(reread.root).flatMap((element): readonly CodecDisagreement[] => {
+    const canonical = element.attributes.toSorted(canonicalOrder);
+    if (attributeNames(element.attributes) === attributeNames(canonical)) {
+      return [];
+    }
 
-    return [true, false].flatMap((declarations): readonly CodecDisagreement[] =>
-      familyNames(element, declarations) === familyNames(canonical, declarations)
-        ? []
-        : [
-            {
-              detail: `<${element.qname}> ${declarations ? "declarations" : "attributes"} come back as ${familyNames(element, declarations)}, where Canonical XML's order is ${familyNames(canonical, declarations)}`,
-              oracle: "O4",
-              signature: `O4 order ${declarations ? "declarations" : "attributes"}`,
-            },
-          ],
+    const declarationsLate = element.attributes.some(
+      (attribute, at) =>
+        isDeclaration(attribute) &&
+        element.attributes.slice(0, at).some((before) => !isDeclaration(before)),
     );
+
+    return [
+      {
+        detail: `<${element.qname}>'s attributes come back as ${attributeNames(element.attributes)}, where Canonical XML's order is ${attributeNames(canonical)}`,
+        oracle: "O4",
+        signature: `O4 order ${declarationsLate ? "declarations" : "attributes"}`,
+      },
+    ];
   });
 
 /**
@@ -864,10 +869,25 @@ const codecRoundTrip = Effect.fnUntraced(function* codecRoundTrip(
     } satisfies Found;
   }
 
-  const canonical = bytesDifference(
-    Result.getOrThrow(canonicalize(reread.success)),
-    Result.getOrThrow(canonicalize(read)),
-  );
+  const canonicalRead = canonicalize(read);
+  const canonicalReread = canonicalize(reread.success);
+  if (Result.isFailure(canonicalRead) || Result.isFailure(canonicalReread)) {
+    return {
+      disagreements:
+        Result.isFailure(canonicalRead) === Result.isFailure(canonicalReread)
+          ? []
+          : [
+              {
+                detail: `crust canonicalizes ${Result.isFailure(canonicalRead) ? "the tree read back but refuses the tree read first" : "the tree read first but refuses the tree read back"}: ${Result.isFailure(canonicalRead) ? canonicalRead.failure.message : Result.isFailure(canonicalReread) ? canonicalReread.failure.message : ""}`,
+                oracle: "O4",
+                signature: `${prefix} canonical refusal`,
+              },
+            ],
+      features,
+    } satisfies Found;
+  }
+
+  const canonical = bytesDifference(canonicalReread.success, canonicalRead.success);
 
   return {
     disagreements: Option.match(canonical, {
@@ -1182,6 +1202,76 @@ const namespaceValuesEscaped = (bytes: Uint8Array): Uint8Array =>
   );
 
 /**
+ * A URI's scheme and its colon (RFC 3986 §3.1): a namespace name that begins with none is a
+ * relative reference.
+ */
+const uriScheme = regex("^[A-Za-z][A-Za-z0-9+.-]*:", "u");
+
+/**
+ * The verdict of O3 or O6 where either side refuses to canonicalize: Canonical XML 1.0 has a
+ * processor fail on a document it cannot canonicalize (one declaring a relative namespace URI
+ * among them), so both refusing is agreement, a feature of the class libxml2 refuses under, and
+ * one refusing alone is a disagreement.
+ *
+ * @param oracle - The oracle, O3 or O6.
+ * @param canonical - `xmllint --c14n`'s run.
+ * @param crust - Crust's canonical form, or its refusal.
+ * @returns What the oracle found.
+ */
+const canonicalRefusals = (
+  oracle: "O3" | "O6",
+  tree: XmlDocument,
+  canonical: { readonly code: number; readonly stderr: string },
+  crust: Result.Result<Uint8Array, { readonly message: string }>,
+): Found => {
+  const feature = oracle.toLowerCase();
+  if (canonical.code !== 0 && Result.isFailure(crust)) {
+    return {
+      disagreements: [],
+      features: [`${feature} both-refused ${libxml2Class(canonical.stderr, canonical.code)}`],
+    };
+  }
+
+  if (canonical.code === 0) {
+    return {
+      disagreements: [
+        {
+          detail: `crust refuses to canonicalize what xmllint --c14n canonicalizes: ${Result.isFailure(crust) ? crust.failure.message : ""}`,
+          oracle,
+          signature: `${oracle} crust refuses alone`,
+        },
+      ],
+      features: [`${feature} crust-refused`],
+    };
+  }
+
+  /**
+   * Canonical XML 1.0 (§2, its data model's treatment of relative namespace URIs) has a processor
+   * fail on a document that declares one, as libxml2 does: a class of its own, apart from any
+   * other refusal of libxml2's alone.
+   */
+  const relative = elementsIn(tree.root).some(({ attributes }) =>
+    attributes.some(
+      (attribute) =>
+        isDeclaration(attribute) && attribute.value !== "" && !uriScheme.test(attribute.value),
+    ),
+  );
+
+  return {
+    disagreements: [
+      {
+        detail: `crust canonicalizes what xmllint --c14n refuses (${libxml2Class(canonical.stderr, canonical.code)})`,
+        oracle,
+        signature: relative
+          ? `${oracle} crust canonicalizes a relative namespace URI`
+          : `${oracle} libxml2 refuses alone`,
+      },
+    ],
+    features: [`${feature} libxml2-refused`],
+  };
+};
+
+/**
  * O3: crust's canonical form against libxml2's, for a document libxml2 accepts and can expand.
  * Libxml2's namespace values are escaped first ({@link namespaceValuesEscaped}), so crust's form
  * is held to the specification, and a document whose forms differ only there shows libxml2's
@@ -1206,14 +1296,12 @@ const canonicalDifferential = Effect.fnUntraced(function* canonicalDifferential(
   }
 
   const canonical = yield* xmllint(["--c14n", "--nonet", file]);
-  if (canonical.code !== 0) {
-    return {
-      disagreements: [],
-      features: [`o3 c14n-refused ${libxml2Class(canonical.stderr, canonical.code)}`],
-    } satisfies Found;
+  const crust = canonicalize(tree);
+  if (canonical.code !== 0 || Result.isFailure(crust)) {
+    return canonicalRefusals("O3", tree, canonical, crust);
   }
 
-  const ours = Result.getOrThrow(canonicalize(tree));
+  const ours = crust.success;
 
   return Option.match(bytesDifference(ours, namespaceValuesEscaped(canonical.stdout)), {
     onNone: (): Found =>
@@ -1713,32 +1801,24 @@ const referenceDifferential = Effect.fnUntraced(function* referenceDifferential(
   yield* fs.writeFile(file, rendered({ ...genome, doctype }));
 
   const canonical = yield* xmllint(["--c14n", "--nonet", file]);
-  if (canonical.code !== 0) {
-    return {
-      disagreements: [],
-      features: [`o6 c14n-refused ${libxml2Class(canonical.stderr, canonical.code)}`],
-    } satisfies Found;
+  const crust = canonicalize({ ...read, root: markedTree(read.root) });
+  if (canonical.code !== 0 || Result.isFailure(crust)) {
+    return canonicalRefusals("O6", read, canonical, crust);
   }
 
-  return Option.match(
-    bytesDifference(
-      Result.getOrThrow(canonicalize({ ...read, root: markedTree(read.root) })),
-      canonical.stdout,
-    ),
-    {
-      onNone: (): Found => ({ disagreements: [], features: ["o6 equal"] }),
-      onSome: ({ detail, what }): Found => ({
-        disagreements: [
-          {
-            detail: `crust's kept references against libxml2's, each a marker: ${detail}`,
-            oracle: "O6",
-            signature: `O6 references: ${what}`,
-          },
-        ],
-        features: [`o6 differs ${what}`],
-      }),
-    },
-  );
+  return Option.match(bytesDifference(crust.success, canonical.stdout), {
+    onNone: (): Found => ({ disagreements: [], features: ["o6 equal"] }),
+    onSome: ({ detail, what }): Found => ({
+      disagreements: [
+        {
+          detail: `crust's kept references against libxml2's, each a marker: ${detail}`,
+          oracle: "O6",
+          signature: `O6 references: ${what}`,
+        },
+      ],
+      features: [`o6 differs ${what}`],
+    }),
+  });
 });
 
 /**
