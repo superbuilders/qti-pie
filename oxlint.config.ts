@@ -1,5 +1,6 @@
 import { globSync } from "node:fs";
 import { builtinModules } from "node:module";
+import { dirname, join } from "node:path";
 import { ownPlugin, standard } from "@bjornpagen/devtools/preset";
 import type {
   RestrictedGlobal,
@@ -9,8 +10,9 @@ import type {
 } from "@bjornpagen/devtools/preset";
 import { CASE_LISTS } from "@bjornpagen/testing/oxlint";
 import { defineConfig } from "oxlint";
-import { Result } from "effect";
+import { Option, Result } from "effect";
 import {
+  packageNameIn,
   plateClientModulesOf,
   plateDataEntryModulesOf,
   plateModules,
@@ -517,22 +519,11 @@ const processingTests: ReadonlyArray<string> = [
  * Alpha's check registry and keeps the server's UI ban, and last the places inside them, each
  * restating its package's lists: processing's leaves keep the effect-free globals, plate's core
  * leaves keep the `alpha/` ban, and Alpha's modules a page loads keep a page's lists, the math
- * field's page module loading MathLive beside them. The UI's data entry's ban on rendering modules
- * is joined after them all ({@link refusingRendering}).
+ * field's page module loading MathLive beside them. Each package's own name and the UI's data
+ * entry's ban on rendering modules are joined after them all ({@link restrictions}).
  */
 const placed: ReadonlyArray<Restriction> = [
   importsOn(["./"], coreRefusesAlpha),
-  importsOn(
-    ["packages/crust/"],
-    joined(
-      coreRefusesAlpha,
-      modulesBanned(
-        ["@qti-pie/crust"],
-        "Import crust's own files through the `#crust/*` alias, not through the package name.",
-        false,
-      ),
-    ),
-  ),
   {
     ...importsOn(["packages/specimen/"], coreRefusesAlpha),
     restrictedProperties: specimenChromeProperties,
@@ -672,40 +663,131 @@ const pathNames = (restrictionPath: string, file: string): boolean =>
   (restrictionPath.endsWith("/") ? file.startsWith(restrictionPath) : file === restrictionPath);
 
 /**
- * The restrictions that hold every module the UI's data entry reaches ({@link dataEntryModules}) to
- * refusing a rendering module, after every other: each module keeps the lists of the last
- * restriction that names it, its place's, with {@link entryRefusesRendering} joined, so a narrower
- * place a module joins, a page's or a leaf's, keeps the ban.
+ * Restate, after every restriction, the lists some files keep: each file the lists of the last
+ * restriction that names it, its place's, changed, so a narrower place a file joins keeps the
+ * change.
  *
- * @param restrictions The restrictions in order, every module named by the root's at least.
- * @returns One restriction per restriction that is the last to name some such module, on those
- *   modules, in order.
+ * @param restrictions The restrictions in order, every file named by the root's at least.
+ * @param files The files.
+ * @param change What becomes of a place's import lists for its files among them.
+ * @returns One restriction per restriction that is the last to name some of the files, on those
+ *   files, in order.
  */
-const refusingRendering = (restrictions: ReadonlyArray<Restriction>): ReadonlyArray<Restriction> =>
+const restatedOn = (
+  restrictions: ReadonlyArray<Restriction>,
+  files: ReadonlyArray<string>,
+  change: (imports: RestrictedImports) => RestrictedImports,
+): ReadonlyArray<Restriction> =>
   restrictions.flatMap((restriction, index) => {
-    const modules = [...dataEntryModules].filter(
-      (module) =>
-        restrictions.findLastIndex((named) =>
-          named.paths.some((restrictionPath) => pathNames(restrictionPath, module)),
+    const named = files.filter(
+      (file) =>
+        restrictions.findLastIndex((naming) =>
+          naming.paths.some((restrictionPath) => pathNames(restrictionPath, file)),
         ) === index,
     );
 
-    return modules.length === 0
+    return named.length === 0
       ? []
       : [
           {
             ...restriction,
-            paths: modules,
-            restrictedImports: joined(restriction.restrictedImports, entryRefusesRendering),
+            paths: named,
+            restrictedImports: change(restriction.restrictedImports),
           },
         ];
   });
 
 /**
- * Qti-pie's restrictions: those of each place ({@link placed}), then the UI's data entry's ban
- * joined to the lists of each module it reaches ({@link refusingRendering}).
+ * Each package of the workspace, by its folder and the name its manifest gives it, the name a file
+ * of the package never imports it by.
  */
-const restrictions: ReadonlyArray<Restriction> = [...placed, ...refusingRendering(placed)];
+const ownNames: ReadonlyArray<{ readonly folder: string; readonly name: string }> = pathsOf(
+  "packages/*/package.json",
+).flatMap((manifest) => {
+  const folder = `${dirname(manifest)}/`;
+
+  return Option.match(packageNameIn(join(root, folder)), {
+    onNone: () => [],
+    onSome: (name) => [{ folder, name }],
+  });
+});
+
+/**
+ * Hold each package's files to refusing its own name: a restriction's paths in a package, and the
+ * package's folder where a path holds the whole of it (the root's `./`), keep the restriction's
+ * lists with the package's name banned, a type-only import too: a package's files import each other
+ * through its imports map's alias (`#crust/*`), and its name reads its exports map, as a host's
+ * import does. Its paths in no package keep its lists alone, before its packages' restatements.
+ *
+ * @param restrictions The restrictions in order.
+ * @returns Each restriction split into its paths in no package and its paths in each package, in
+ *   order.
+ */
+const refusingOwnName = (restrictions: ReadonlyArray<Restriction>): ReadonlyArray<Restriction> =>
+  restrictions.flatMap((restriction) => {
+    const outside = restriction.paths.filter(
+      (restrictionPath) => !ownNames.some(({ folder }) => restrictionPath.startsWith(folder)),
+    );
+    const inPackages = ownNames.flatMap(({ folder, name }) => {
+      const paths = restriction.paths.flatMap((restrictionPath) => {
+        if (restrictionPath.startsWith(folder)) {
+          return [restrictionPath];
+        }
+
+        return pathNames(restrictionPath, folder) ? [folder] : [];
+      });
+
+      return paths.length === 0
+        ? []
+        : [
+            {
+              ...restriction,
+              paths,
+              restrictedImports: joined(
+                restriction.restrictedImports,
+                modulesBanned(
+                  [name],
+                  `Import ${name}'s own files through its imports map's alias (#…/*), not through its own name, which reads its exports map as a host does.`,
+                  false,
+                ),
+              ),
+            },
+          ];
+    });
+
+    return [...(outside.length === 0 ? [] : [{ ...restriction, paths: outside }]), ...inPackages];
+  });
+
+/**
+ * The files of a package that import it by its own name, on purpose: plate's generated tables of
+ * its modules import each script entry of its exports map through the package's name, as a host
+ * loads it (`src/test/emit-modules.ts` writes both).
+ */
+const selfImporting: ReadonlyArray<string> = [
+  "packages/plate/src/alpha/modules.js",
+  "packages/plate/src/test/modules.js",
+];
+
+/**
+ * Qti-pie's restrictions of each place ({@link placed}), each package's files refusing its own name
+ * ({@link refusingOwnName}) but the files that import it so on purpose ({@link selfImporting}),
+ * which keep their place's lists after every other.
+ */
+const owned: ReadonlyArray<Restriction> = [
+  ...refusingOwnName(placed),
+  ...restatedOn(placed, selfImporting, (imports) => imports),
+];
+
+/**
+ * Qti-pie's restrictions: those of each place, each package's refusing its own name
+ * ({@link owned}), then the UI's data entry's ban on rendering modules joined to the lists of each
+ * module it reaches ({@link dataEntryModules}), after every other, so a narrower place a module
+ * joins, a page's or a leaf's, keeps the ban.
+ */
+const restrictions: ReadonlyArray<Restriction> = [
+  ...owned,
+  ...restatedOn(owned, [...dataEntryModules], (imports) => joined(imports, entryRefusesRendering)),
+];
 
 /**
  * Plate's UI and Alpha's renderers, whose look is plate's separate stylesheets: they write no class
