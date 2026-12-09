@@ -22,7 +22,7 @@ import { outcomeRulesOf, responseRulesOf, templateRulesOf } from "#processing/co
 import { testLawsOf } from "#processing/compile/test-laws.ts";
 import { scoreReadMappings } from "#processing/compile/score-reads.ts";
 import type { RulesContext } from "#processing/compile/rules.ts";
-import { readBoolean, readDouble } from "#processing/lexical.ts";
+import { readBoolean, readDouble, readSingle } from "#processing/lexical.ts";
 import { markingOf } from "#processing/marking.ts";
 import { checked, refused } from "#processing/operators/operator.ts";
 import type {
@@ -42,8 +42,8 @@ import type {
 import type { CustomOperator, OperatorNames } from "#processing/operator.ts";
 import type { Demand, OperatorSite } from "#processing/run.ts";
 import { customOperatorOf } from "#processing/registry.ts";
-import { noRubrics } from "#processing/rubric.ts";
-import type { Rubrics } from "#processing/rubric.ts";
+import { maximumOf, noRubrics, rubricKey, rubricMisfit } from "#processing/rubric.ts";
+import type { Rubric, Rubrics } from "#processing/rubric.ts";
 import { publishedTemplates } from "#processing/templates.generated.ts";
 import { optionalName } from "#processing/operators/attributes.ts";
 import { documentMatchers } from "#processing/operators/strings.ts";
@@ -524,6 +524,175 @@ const partialMaximumOf = (
 };
 
 /**
+ * A rubric-graded call as the rubric law reads it: its element, the rubric version its literals
+ * name where the compile holds it, and the response its essay operand reads.
+ */
+interface GradedCall {
+  readonly element: XmlElement;
+  readonly response: string | undefined;
+  readonly rubric: Rubric | undefined;
+}
+
+/**
+ * The rubric law (car C5 R10-QTIPIE, Andy's second email and the rubric design of 2026-12-09: no
+ * dummy processing on rubric items; one try): an item whose response processing asks a grader for
+ * an essay's judgment against a rubric version (`rubric-score`, a recorded operator that grades
+ * against one) is scored by that judgment alone, so its rules are exactly:
+ *
+ * - One call for each rubric-scored response (the response its essay operand reads): two calls of one
+ *   response are refused, so no rule keeps the better of two;
+ * - Each call the whole expression of a top-level `qti-set-outcome-value` of a record outcome that no
+ *   other rule sets, so the judgment is set once, on every path, never under a condition;
+ * - SCORE set by exactly one rule, at the top level: the `score` field (`qti-field-value`) of that
+ *   outcome, or, where several responses are rubric-scored, the `qti-sum` of each one's; no
+ *   constant, no lookup and no other rule sets it, so no `match_correct` 1 or 0, no dummy 0 and no
+ *   blank essay's 0 stands beside the grader (a blank essay is the operator's own zero-check, which
+ *   scores 0 with no request);
+ * - SCORE's `normal-maximum` the sum of the maximums its rubric versions derive
+ *   (`#processing/rubric.ts` maximumOf), which the item declares (§5.108): the rubric's top is full
+ *   credit, and no judgment lies outside the credit's range.
+ *
+ * A published template writes no rules, so it holds no grader to be judged here. An Extended Text
+ * interaction no grader is asked of (an outside grader's, answered from the item whole; a keyed
+ * one, scored as a text entry is) is outside the law. A call whose version the compile does not
+ * hold, or whose version does not fit, is refused where the call compiles, so the law leaves it.
+ *
+ * @param processing - The item's `qti-response-processing`.
+ * @param written - Its rules, as written or as its template writes them.
+ * @param declarations - The item's declarations.
+ * @param graded - The call an element is, where it is a rubric-graded one.
+ * @returns The refusal, or `undefined` where the item keeps the law.
+ */
+const rubricScoringOf = (
+  processing: XmlElement | undefined,
+  written: readonly XmlElement[],
+  declarations: ReadonlyMap<string, Declaration>,
+  graded: (element: XmlElement) => GradedCall | undefined,
+): Checked<never> | undefined => {
+  const calls: GradedCall[] = [];
+  const pending = [...written];
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    const call = graded(next);
+    if (call !== undefined) {
+      calls.push(call);
+    }
+
+    for (const child of qtiChildren(next)) {
+      pending.push(child);
+    }
+  }
+
+  const unresolved = calls.some(
+    ({ rubric }) => rubric === undefined || rubricMisfit(rubric) !== undefined,
+  );
+  if (processing === undefined || calls.length === 0 || unresolved) {
+    return undefined;
+  }
+
+  const refusal = (place: number, detail: string): Checked<never> =>
+    refused("undeclared-scoring", place, `score the essay by its rubric alone: ${detail}`);
+  const responses = calls.map((call) => call.response);
+  const twice = responses.find((response, index) => responses.indexOf(response) !== index);
+  if (twice !== undefined) {
+    return refusal(
+      processing.start,
+      `ask its grader once for ${twice}: the response processing calls rubric-score for it more than once`,
+    );
+  }
+
+  const target = (rule: XmlElement): string => collapsed(attributeOf(rule, "identifier") ?? "");
+  const setters = (identifier: string): readonly XmlElement[] => {
+    const found: XmlElement[] = [];
+    const walk = [...written];
+    for (let next = walk.pop(); next !== undefined; next = walk.pop()) {
+      if (
+        (next.local === "qti-set-outcome-value" || next.local === "qti-lookup-outcome-value") &&
+        target(next) === identifier
+      ) {
+        found.push(next);
+      }
+
+      for (const child of qtiChildren(next)) {
+        walk.push(child);
+      }
+    }
+
+    return found;
+  };
+  const judgments: string[] = [];
+  for (const call of calls) {
+    const rule = written.find(
+      (each) =>
+        each.local === "qti-set-outcome-value" &&
+        qtiChildren(each).length === 1 &&
+        qtiChildren(each)[0] === call.element,
+    );
+    const outcome = rule === undefined ? undefined : target(rule);
+    const declared = outcome === undefined ? undefined : declarations.get(outcome);
+    if (
+      outcome === undefined ||
+      declared?.role !== "outcome" ||
+      declared.type.cardinality !== "record" ||
+      setters(outcome).length !== 1
+    ) {
+      return refusal(
+        call.element.start,
+        "set each rubric-score call, whole, into a record outcome by a rule of its own at the top level of the response processing, which no other rule sets",
+      );
+    }
+
+    judgments.push(outcome);
+  }
+
+  const scoreSetters = setters("SCORE");
+  const [scoreRule] = scoreSetters;
+  const scoreRead = (expression: XmlElement | undefined): string | undefined => {
+    const [read, ...rest] = expression === undefined ? [] : qtiChildren(expression);
+
+    return expression?.local === "qti-field-value" &&
+      collapsed(attributeOf(expression, "field-identifier") ?? "") === "score" &&
+      read?.local === "qti-variable" &&
+      rest.length === 0
+      ? collapsed(attributeOf(read, "identifier") ?? "")
+      : undefined;
+  };
+  const [expression, ...more] = scoreRule === undefined ? [] : qtiChildren(scoreRule);
+  const summed =
+    judgments.length === 1
+      ? [expression]
+      : expression?.local === "qti-sum"
+        ? qtiChildren(expression)
+        : [];
+  const read = summed.map(scoreRead);
+  if (
+    scoreSetters.length !== 1 ||
+    scoreRule?.local !== "qti-set-outcome-value" ||
+    !written.includes(scoreRule) ||
+    more.length > 0 ||
+    read.length !== judgments.length ||
+    !judgments.every((judgment) => read.includes(judgment))
+  ) {
+    return refusal(
+      processing.start,
+      `set SCORE once, at the top level, to the score field of ${judgments.join(" and ")}${judgments.length > 1 ? ", summed" : ""}, and by no other rule: no constant, no condition, no lookup`,
+    );
+  }
+
+  const normalMaximum = declarationOf(declarations, "SCORE", "outcome")?.normalMaximum;
+  const derived = calls.reduce(
+    (sum, call) => sum + (call.rubric === undefined ? 0 : maximumOf(call.rubric)),
+    0,
+  );
+
+  return normalMaximum === derived
+    ? undefined
+    : refusal(
+        processing.start,
+        `declare SCORE's normal-maximum as the ${String(derived)} its rubric versions derive; it is ${normalMaximum === undefined ? "undeclared" : String(normalMaximum)} (QTI 3.0.1 §5.108)`,
+      );
+};
+
+/**
  * The scoring law (the ruling of 2026-11-28: partial credit is kept, and is declared by the item
  * alone; the grader infers, defaults and patches none), and the maximum it fixes, the one source of
  * the item's credit:
@@ -535,7 +704,10 @@ const partialMaximumOf = (
  *   states none: an item that needs it is refused, any other takes no maximum from it.
  * - A writing item, one with an Extended Text interaction, is scored outside the rules of its
  *   response processing (an essay's verdict is an input, D8), so the rest of the law does not judge
- *   it. Its maximum is its declared maximum, where it declares one (GC-PARTIAL's PARTIAL-1).
+ *   it; where it asks a grader for the essay's judgment against a rubric version, the rubric law
+ *   does ({@link rubricScoringOf}): one call a response, set once, SCORE its score once, and
+ *   SCORE's `normal-maximum` the rubric's derived maximum. Its maximum is its declared maximum,
+ *   where it declares one (GC-PARTIAL's PARTIAL-1).
  * - An item that scores a response declares its response processing (§5.113,
  *   `qti-response-processing`: "the process by which the values of response variables are used to
  *   assign values to outcome variables"): rules written inline or a published template. Without one
@@ -566,6 +738,7 @@ const partialMaximumOf = (
  * @param interactions - Its interactions.
  * @param declarations - Its declarations.
  * @param wholeItem - Whether an element is an operator answered from the item whole.
+ * @param graded - The rubric-graded call an element is, where it is one.
  * @returns Its maximum (none for an item that scores no response), or the refusal.
  */
 const scoringOf = (
@@ -576,11 +749,15 @@ const scoringOf = (
   interactions: readonly Interaction[],
   declarations: ReadonlyMap<string, Declaration>,
   wholeItem: (element: XmlElement) => boolean,
+  graded: (element: XmlElement) => GradedCall | undefined,
 ): Checked<number | undefined> => {
   const written = template === undefined ? rules : qtiChildren(template);
   const declared = declaredMaximumOf(declarations, written);
   if (interactions.some((interaction) => interaction.kind === "extended-text")) {
-    return checked(declaredOrNone(declared));
+    return (
+      rubricScoringOf(processing, written, declarations, graded) ??
+      checked(declaredOrNone(declared))
+    );
   }
 
   const parts = [
@@ -973,6 +1150,36 @@ export const compileItemOver = <K extends ExpressionKind>(
 
     return entry?.kind === "recorded" && entry.operands.length === 0;
   };
+  const graded = (element: XmlElement): GradedCall | undefined => {
+    if (element.local !== "qti-custom-operator") {
+      return undefined;
+    }
+
+    const entry = customOperator({
+      class: optionalName(element, "class"),
+      definition: optionalName(element, "definition"),
+    });
+    if (entry?.kind !== "recorded" || entry.rubric === undefined) {
+      return undefined;
+    }
+
+    const operands = qtiChildren(element);
+    const literal = (at: number): string => collapsed(textOf(operands[at] ?? element));
+    const version = readSingle("integer", literal(entry.rubric.version));
+    const essay = entry.essay.kind === "operand" ? operands[entry.essay.at] : undefined;
+
+    return {
+      element,
+      response:
+        essay?.local === "qti-variable"
+          ? collapsed(attributeOf(essay, "identifier") ?? "")
+          : undefined,
+      rubric:
+        version?.kind === "single" && version.base === "integer"
+          ? rubrics.get(rubricKey(literal(entry.rubric.family), version.value))
+          : undefined,
+    };
+  };
   const scoring = scoringOf(
     root,
     processing,
@@ -981,6 +1188,7 @@ export const compileItemOver = <K extends ExpressionKind>(
     interactions.value,
     declared,
     wholeItem,
+    graded,
   );
   if (!scoring.ok) {
     return scoring;

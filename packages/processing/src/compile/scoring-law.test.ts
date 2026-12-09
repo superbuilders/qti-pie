@@ -19,7 +19,15 @@ import { everyMember } from "#processing/test/exhausted.ts";
 import { element, floatReply, text } from "#processing/test/run.ts";
 import { textValue } from "#processing/value.ts";
 import type { Value } from "#processing/value.ts";
-import { noRubrics } from "#processing/rubric.ts";
+import { noRubrics, rubricsOf } from "#processing/rubric.ts";
+import type { Rubric, Rubrics } from "#processing/rubric.ts";
+import {
+  essayRubric,
+  essayRubrics,
+  rubricCall,
+  rubricItemXml,
+} from "#processing/test/rubric-item.ts";
+import { compiledAgainst } from "#processing/test/xml.ts";
 import type { XmlElement } from "#processing/xml.ts";
 
 /**
@@ -1421,4 +1429,147 @@ describe("the scoring law", () => {
     assert.include(portable("-0.5"), "nothing limits how many values the response holds");
     assert.include(portable("0.5"), "nothing limits how many values the response holds");
   });
+});
+
+/**
+ * The rubric law's cases: the rules of the essay item (`#processing/test/rubric-item.ts`), SCORE's
+ * `normal-maximum`, the rubric versions its publication carries, and the compile's maximum or
+ * refusal code the law gives.
+ */
+const rubricLawCases: readonly (readonly [
+  string,
+  string,
+  string | undefined,
+  Rubrics,
+  number | string,
+])[] = (() => {
+  const grade = (outcome: string, graded: string) =>
+    `<qti-set-outcome-value identifier="${outcome}">${rubricCall(graded, undefined, "1")}</qti-set-outcome-value>`;
+  const scoreOf = (outcome: string) =>
+    `<qti-field-value field-identifier="score"><qti-variable identifier="${outcome}"/></qti-field-value>`;
+  const scoreSet = (expression: string) =>
+    `<qti-set-outcome-value identifier="SCORE">${expression}</qti-set-outcome-value>`;
+  const constant = (value: string) =>
+    scoreSet(`<qti-base-value base-type="float">${value}</qti-base-value>`);
+  const graded = `${grade("GRADE", "RESPONSE")}${scoreSet(scoreOf("GRADE"))}`;
+  const blank = `<qti-response-condition><qti-response-if><qti-is-null><qti-variable identifier="RESPONSE"/></qti-is-null>${constant("0")}</qti-response-if></qti-response-condition>`;
+  const matchCorrect = `<qti-response-condition><qti-response-if><qti-match><qti-variable identifier="RESPONSE"/><qti-correct identifier="RESPONSE"/></qti-match>${constant("1")}</qti-response-if><qti-response-else>${constant("0")}</qti-response-else></qti-response-condition>`;
+  const misfit: Rubric = {
+    ...essayRubric,
+    combine: { kind: "weighted", weights: new Map([["ideas", 1]]) },
+  };
+
+  return [
+    ["the one form: the call into GRADE, SCORE its score", graded, "4", essayRubrics, 4],
+    [
+      "one call for each of two rubric-scored responses, SCORE the sum of their scores",
+      `${grade("GRADE", "RESPONSE")}${grade("SECOND", "OTHER")}${scoreSet(`<qti-sum>${scoreOf("GRADE")}${scoreOf("SECOND")}</qti-sum>`)}`,
+      "8",
+      essayRubrics,
+      8,
+    ],
+    [
+      "match_correct's rules beside the call",
+      `${grade("GRADE", "RESPONSE")}${matchCorrect}`,
+      "4",
+      essayRubrics,
+      "undeclared-scoring",
+    ],
+    [
+      "SCORE = 0, then its score",
+      `${grade("GRADE", "RESPONSE")}${constant("0")}${scoreSet(scoreOf("GRADE"))}`,
+      "4",
+      essayRubrics,
+      "undeclared-scoring",
+    ],
+    [
+      "SCORE = 0 alone beside the call",
+      `${grade("GRADE", "RESPONSE")}${constant("0")}`,
+      "4",
+      essayRubrics,
+      "undeclared-scoring",
+    ],
+    [
+      "a blank essay's 0 before the one form",
+      `${blank}${graded}`,
+      "4",
+      essayRubrics,
+      "undeclared-scoring",
+    ],
+    [
+      "two calls for one response, SCORE the better",
+      `${grade("GRADE", "RESPONSE")}${grade("SECOND", "RESPONSE")}${scoreSet(`<qti-max><qti-multiple>${scoreOf("GRADE")}${scoreOf("SECOND")}</qti-multiple></qti-max>`)}`,
+      "4",
+      essayRubrics,
+      "undeclared-scoring",
+    ],
+    [
+      "the call under a condition",
+      `<qti-response-condition><qti-response-if><qti-not><qti-is-null><qti-variable identifier="RESPONSE"/></qti-is-null></qti-not>${graded}</qti-response-if></qti-response-condition>`,
+      "4",
+      essayRubrics,
+      "undeclared-scoring",
+    ],
+    [
+      "GRADE set by a second rule too",
+      `${graded}<qti-set-outcome-value identifier="GRADE"><qti-variable identifier="SECOND"/></qti-set-outcome-value>`,
+      "4",
+      essayRubrics,
+      "undeclared-scoring",
+    ],
+    [
+      "SCORE a criterion's level, not the score",
+      `${grade("GRADE", "RESPONSE")}${scoreSet(`<qti-field-value field-identifier="ideas"><qti-variable identifier="GRADE"/></qti-field-value>`)}`,
+      "4",
+      essayRubrics,
+      "undeclared-scoring",
+    ],
+    ["a normal-maximum below the rubric's", graded, "2", essayRubrics, "undeclared-scoring"],
+    ["a normal-maximum above the rubric's", graded, "5", essayRubrics, "undeclared-scoring"],
+    ["no normal-maximum", graded, undefined, essayRubrics, "undeclared-scoring"],
+    [
+      "a rubric version its publication does not carry",
+      graded,
+      "4",
+      noRubrics,
+      "unknown-identifier",
+    ],
+    [
+      "a rubric version whose parts do not fit",
+      graded,
+      "4",
+      rubricsOf([misfit]),
+      "unknown-identifier",
+    ],
+  ];
+})();
+
+describe("the rubric law", () => {
+  it.effect(
+    "compiles an essay whose rules are one rubric-score call a response, set once, and SCORE its score once against the rubric's derived maximum, and refuses any other",
+    (ctx) => {
+      const [first, ...rest] = rubricLawCases.map(([name]) => name);
+
+      return everyMember(
+        ctx,
+        {
+          box: "the one form, for one response and for two, and each planted violation: match_correct, a constant SCORE, a blank essay's guard, two calls for one response, a condition, a second setter, another field, three maximums, an unpublished and a misfit rubric version",
+          members: [first ?? assert.fail("a case"), ...rest],
+          oracle:
+            "the brief of car C5 R10-QTIPIE and the rubric design of 2026-12-09: no dummy processing, one try, the rubric's maximum the outcome's normal-maximum",
+          suite: "processing/compile/rubric-law",
+        },
+        (name) => {
+          const [, rules, normalMaximum, rubrics, expected] =
+            rubricLawCases.find(([each]) => each === name) ?? assert.fail(name);
+          const compiled = compiledAgainst(rubricItemXml(rules, normalMaximum), rubrics);
+          assert.strictEqual(
+            compiled.ok ? (compiled.value.maximum ?? "none") : compiled.refusal.code,
+            expected,
+            name,
+          );
+        },
+      );
+    },
+  );
 });
