@@ -39,12 +39,14 @@ import {
 import { enumAttribute } from "#processing/operators/attributes.ts";
 import {
   checked,
+  floatType,
+  integerType,
   noOperand,
   oneOperand,
   operandsTaken,
   refused,
+  singleNumber,
   someOperands,
-  typed,
 } from "#processing/operators/operator.ts";
 import type { Checked, OperandRule, OperatorTable } from "#processing/operators/operator.ts";
 import type { Value } from "#processing/value.ts";
@@ -270,22 +272,12 @@ export const statisticOf = (name: StatsOperatorName, value: Value): Value => {
 };
 
 /**
- * A single numeric operand.
- */
-const singleNumber: OperandRule = { bases: ["float", "integer"], cardinalities: ["single"] };
-
-/**
  * A container of numbers.
  */
 const numericContainer: OperandRule = {
   bases: ["float", "integer"],
   cardinalities: ["multiple", "ordered"],
 };
-
-/**
- * The single float static type.
- */
-const floatType: StaticType = typed({ base: "float", cardinality: "single" });
 
 /**
  * The functions family's operators.
@@ -325,9 +317,7 @@ export const functionsOperators: OperatorTable<
         operands,
         singleNumber,
         place,
-        name === "ceil" || name === "floor" || name === "signum"
-          ? typed({ base: "integer", cardinality: "single" })
-          : floatType,
+        integerResult(name) ? integerType : floatType,
       );
     },
   },

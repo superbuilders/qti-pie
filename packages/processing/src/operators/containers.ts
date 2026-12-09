@@ -17,6 +17,7 @@ import {
   booleanNull,
   checked,
   dynamicOf,
+  integerType,
   noAttributes,
   oneOperand,
   operandsTaken,
@@ -821,12 +822,7 @@ export const containersOperators: OperatorTable<
     evaluate: (node, run) => containerSizeOf(run.evaluate(node.operands[0])),
     read: noAttributes,
     typing: (operands, _attributes, place) =>
-      operandsTaken(
-        operands,
-        anyContainer,
-        place,
-        typed({ base: "integer", cardinality: "single" }),
-      ),
+      operandsTaken(operands, anyContainer, place, integerType),
   },
   contains: {
     arity: twoOperands,

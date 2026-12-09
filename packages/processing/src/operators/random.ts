@@ -11,13 +11,15 @@
  * @module
  */
 import { drawBelow, drawFloat } from "#processing/draws.ts";
-import type { LiteralOr, StaticType } from "#processing/ir.ts";
+import type { LiteralOr } from "#processing/ir.ts";
 import { boundAt, floatValue, integerValue, nullAt } from "#processing/operators/arithmetic.ts";
 import { floatOrVariable, integerOrVariable } from "#processing/operators/attributes.ts";
 import { membersOf, ofBase } from "#processing/operators/containers.ts";
 import {
   checked,
   dynamicOf,
+  floatType,
+  integerType,
   noAttributes,
   noOperand,
   oneOperand,
@@ -141,13 +143,6 @@ const floatOrVariableAttribute = (
     ? refused("attribute", place, `write the required attribute ${name}`)
     : checked({ kind: "literal", value: fallback });
 };
-
-/**
- * The single integer and single float static types.
- */
-const integerType: StaticType = typed({ base: "integer", cardinality: "single" });
-
-const floatType: StaticType = typed({ base: "float", cardinality: "single" });
 
 /**
  * The random family's operators.

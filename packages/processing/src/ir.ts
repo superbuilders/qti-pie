@@ -516,7 +516,7 @@ export interface AttributesOf {
 }
 
 /**
- * The 27 names of `qti-math-operator` (§8.25), sorted.
+ * The 28 names of `qti-math-operator` (§8.25), sorted.
  */
 export const mathOperatorNames = [
   "abs",

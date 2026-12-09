@@ -41,6 +41,7 @@ import {
   operandsTaken,
   refused,
   singleBoolean,
+  singleNumber,
   truth,
   twoOperands,
 } from "#processing/operators/operator.ts";
@@ -430,11 +431,6 @@ const matchTyping = (
     ? refused("operand-type", place, "write two operands of one type other than duration")
     : checked(singleBoolean);
 };
-
-/**
- * A single numeric operand.
- */
-const singleNumber: OperandRule = { bases: ["float", "integer"], cardinalities: ["single"] };
 
 /**
  * A single duration operand.

@@ -263,6 +263,16 @@ export const dynamicOf = (cause: DynamicCause): StaticType => ({ cause, kind: "d
 export const singleBoolean: StaticType = typed({ base: "boolean", cardinality: "single" });
 
 /**
+ * The single integer static type.
+ */
+export const integerType: StaticType = typed({ base: "integer", cardinality: "single" });
+
+/**
+ * The single float static type.
+ */
+export const floatType: StaticType = typed({ base: "float", cardinality: "single" });
+
+/**
  * The single boolean NULL: a comparison's, a logic operator's or a text test's value where it
  * cannot decide.
  */
@@ -283,6 +293,11 @@ export interface OperandRule {
   readonly bases: readonly BaseType[] | "any";
   readonly cardinalities: readonly ValueType["cardinality"][];
 }
+
+/**
+ * A single numeric operand.
+ */
+export const singleNumber: OperandRule = { bases: ["float", "integer"], cardinalities: ["single"] };
 
 /**
  * Whether an operand's static type is one an operator takes. A dynamic operand is taken: its value

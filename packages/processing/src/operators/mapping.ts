@@ -15,26 +15,19 @@
  * @module
  */
 import { inside } from "#processing/area.ts";
-import type {
-  Area,
-  AreaMapping,
-  AttributesOf,
-  Mapping,
-  MapEntry,
-  StaticType,
-} from "#processing/ir.ts";
+import type { Area, AreaMapping, AttributesOf, Mapping, MapEntry } from "#processing/ir.ts";
 import { exactSum } from "#processing/numbers.ts";
 import { floatValue } from "#processing/operators/arithmetic.ts";
 import { membersOf } from "#processing/operators/containers.ts";
 import { nameAttribute } from "#processing/operators/attributes.ts";
 import {
   checked,
+  floatType,
   noOperand,
   oneOperand,
   operandsTaken,
   refused,
   singleBoolean,
-  typed,
 } from "#processing/operators/operator.ts";
 import type {
   Checked,
@@ -46,11 +39,6 @@ import { foldCase } from "#processing/operators/strings.ts";
 import { isText, nullOf, sameScalar, single } from "#processing/value.ts";
 import type { BaseType, Point, Scalars, Value } from "#processing/value.ts";
 import type { XmlElement } from "#processing/xml.ts";
-
-/**
- * The single float static type, every mapping's.
- */
-const floatType: StaticType = typed({ base: "float", cardinality: "single" });
 
 /**
  * A response's distinct members: each value once, in the order it first appears, as `qti-match`

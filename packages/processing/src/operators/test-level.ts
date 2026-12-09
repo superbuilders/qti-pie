@@ -17,7 +17,14 @@ import { nullAt } from "#processing/operators/arithmetic.ts";
 import { listAttribute, nameAttribute, optionalName } from "#processing/operators/attributes.ts";
 import { matchOf } from "#processing/operators/comparison.ts";
 import { membersOf, ofBase } from "#processing/operators/containers.ts";
-import { checked, dynamicOf, noOperand, refused, typed } from "#processing/operators/operator.ts";
+import {
+  checked,
+  dynamicOf,
+  integerType,
+  noOperand,
+  refused,
+  typed,
+} from "#processing/operators/operator.ts";
 import type {
   Checked,
   CompileContext,
@@ -386,11 +393,6 @@ const gatheredOf = (
 
   return base === "float" ? { kind: "weighted-floats", weight } : undefined;
 };
-
-/**
- * The single integer static type.
- */
-const integerType: StaticType = typed({ base: "integer", cardinality: "single" });
 
 /**
  * The multiple float static type.

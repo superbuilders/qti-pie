@@ -31,13 +31,15 @@ import { enumAttribute, integerOrVariable } from "#processing/operators/attribut
 import {
   checked,
   dynamicOf,
+  floatType,
+  integerType,
   noAttributes,
   oneOperand,
   operandsTaken,
   refused,
+  singleNumber,
   someOperands,
   twoOperands,
-  typed,
 } from "#processing/operators/operator.ts";
 import type {
   Checked,
@@ -639,11 +641,6 @@ const numbers: OperandRule = {
 };
 
 /**
- * A single numeric operand.
- */
-const singleNumber: OperandRule = { bases: ["float", "integer"], cardinalities: ["single"] };
-
-/**
  * An integer operand of any cardinality but record: `qti-gcd` and `qti-lcm` take containers.
  */
 const integers: OperandRule = {
@@ -655,16 +652,6 @@ const integers: OperandRule = {
  * A single integer operand.
  */
 const singleInteger: OperandRule = { bases: ["integer"], cardinalities: ["single"] };
-
-/**
- * The single float static type.
- */
-const floatType: StaticType = typed({ base: "float", cardinality: "single" });
-
-/**
- * The single integer static type.
- */
-const integerType: StaticType = typed({ base: "integer", cardinality: "single" });
 
 /**
  * The static type of an operator that is integer over integers alone, else float: float where an
