@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Schema, Struct } from "effect";
 import type { Effect } from "effect";
 import { Argument, Command } from "effect/cli";
 import { dryRunFlag } from "#pantry/cli/args.ts";
@@ -15,7 +15,7 @@ type ImportOutcome = Effect.Success<ReturnType<typeof importPackage>>["outcome"]
 /**
  * The text each outcome prints after the package's name, checked against the importer's
  * outcomes both ways: an outcome it gains fails to compile here until it is named, and one it loses
- * until its row goes.
+ * until its row goes. Its keys are the literals `--output json` prints.
  */
 const outcomeText = {
   accepted: "imported",
@@ -23,17 +23,12 @@ const outcomeText = {
 } as const satisfies Readonly<Record<ImportOutcome, string>>;
 
 /**
- * The importer's outcomes, {@link outcomeText}'s keys, as the literals `--output json` prints.
- */
-const importOutcomes = ["accepted", "unchanged"] as const satisfies readonly ImportOutcome[];
-
-/**
  * What `import` returns under `--output json` when the database holds the package: its name, which
  * names it to `export`, and whether this import stored it (`accepted`) or found it stored already
  * (`unchanged`).
  */
 const ImportStored = Schema.Struct({
-  outcome: Schema.Literals(importOutcomes),
+  outcome: Schema.Literals(Struct.keys(outcomeText)),
   package: Schema.String,
 });
 

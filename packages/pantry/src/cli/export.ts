@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 import { Argument, Command } from "effect/cli";
-import { dryRunFlag, yesFlag, zipFlag } from "#pantry/cli/args.ts";
+import { dryRunFlag, TargetAction, yesFlag, zipFlag } from "#pantry/cli/args.ts";
 import { emitSuccess } from "#pantry/cli/output.ts";
 import type { OutputMode } from "#pantry/cli/output.ts";
 import type { ZipEntry } from "#pantry/package/zip.ts";
@@ -30,7 +30,7 @@ const ExportPlanned = Schema.Struct({
   entries: Schema.Array(ExportEntry),
   package: Schema.String,
   target: Schema.String,
-  target_action: Schema.Literals(["create", "replace"]),
+  target_action: TargetAction,
 });
 
 /**

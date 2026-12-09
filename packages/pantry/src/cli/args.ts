@@ -183,9 +183,14 @@ const contentOf = Effect.fn("cli.contentOf")(function* contentOf(target: string)
 
 /**
  * What a write does to its target: `create` it where nothing is, or `replace` what is there, an
- * empty directory, a file or a symlink included.
+ * empty directory, a file or a symlink included. A dry run prints it under `--output json`.
  */
-type TargetAction = "create" | "replace";
+export const TargetAction = Schema.Literals(["create", "replace"]);
+
+/**
+ * What a write does to its target, {@link TargetAction}'s literals.
+ */
+export type TargetAction = typeof TargetAction.Type;
 
 /**
  * What a dry run says about the database.
