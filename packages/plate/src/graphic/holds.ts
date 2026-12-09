@@ -1,26 +1,24 @@
 /**
- * The areas of a `qti-area-map-entry` and whether each holds a point ({@link areaHolds}), a leaf
- * that `qti-map-response-point` and `qti-inside` read, and the graphic islands' hit test
- * (`#plate/graphic/geometry.ts`) with them.
+ * Whether an area's figure, in the image's pixels, holds a point, its boundary included (reading
+ * `area-mapping`): the graphic islands' hit test (`#plate/graphic/geometry.ts`), the test the QTI
+ * database's scoring states too.
  *
- * Every test is decided exactly, at any size: `rect` only compares floats, and `circle`, `ellipse`
- * and `poly` compute on exact integers ({@link onIntegers}), so no test rounds or overflows. A page
- * loads it through the hit test, so it takes only `Array` from `effect`, as qti-pie's lint holds a
- * client module to.
+ * Every test is decided exactly, at any size: a `rect` only compares floats, and a `circle`, an
+ * `ellipse` and a `poly` compute on exact integers ({@link onIntegers}), so no test rounds or
+ * overflows. A page loads it through the hit test, so it takes nothing from `effect`, as qti-pie's
+ * lint holds a client module to.
  *
  * @module
+ * @see https://html.spec.whatwg.org/multipage/image-maps.html#image-map-processing-model
  */
-import { Array as Arr } from "effect";
-import type { AreaMapEntry } from "#plate/model/item.ts";
 
 /**
- * A test of an area's coordinates against a point, each a number in its own place.
+ * A point in the image's pixels.
  */
-type AreaTest<Coordinate> = (
-  coords: readonly Coordinate[],
-  x: Coordinate,
-  y: Coordinate,
-) => boolean;
+interface Point {
+  readonly x: number;
+  readonly y: number;
+}
 
 /**
  * A finite float as an integer over a power of two: `[integer, bits]` is `integer / 2^bits`.
@@ -47,37 +45,39 @@ const dyadicOf = (value: number): Dyadic => {
 };
 
 /**
- * Decide an area test on exact integers: every coordinate and the point, each multiplied by one
- * power of two, the least that makes all of them integers (1 when they are, as QTI's always are:
+ * Decide a test on exact integers: every number it reads, each multiplied by one power of two, the
+ * least that makes all of them integers (1 when they are, as QTI's pixel coordinates always are:
  * `coords` are digits and a point is two integers). Each test below is homogeneous, its two sides
  * of one degree in the numbers, so multiplying every number by one positive factor keeps its
  * answer, and the integer arithmetic then decides it exactly at any size.
  *
- * A coordinate or point that is not finite holds no point. Neither reaches here: a `coords` beyond
- * the largest float reads as that float, and `toFloat` clamps a point's coordinate.
+ * A number that is not finite holds no point. None reaches here: a `coords` beyond the largest
+ * float reads as that float, and `toFloat` clamps a point's coordinate.
  *
- * @param test The test on integers.
- * @returns The test on floats.
+ * @param numbers Every number the test reads, the figure's and the point's.
+ * @param test The test, given each number's integer, `exact`, which it reads of those numbers
+ *   alone.
+ * @returns The test's answer.
  */
-const onIntegers =
-  (test: AreaTest<bigint>): AreaTest<number> =>
-  (coords, x, y) => {
-    if (![x, y, ...coords].every(Number.isFinite)) {
-      return false;
-    }
+const onIntegers = (
+  numbers: readonly number[],
+  test: (exact: (value: number) => bigint) => boolean,
+): boolean => {
+  if (!numbers.every(Number.isFinite)) {
+    return false;
+  }
 
-    const pointX = dyadicOf(x);
-    const pointY = dyadicOf(y);
-    const area = coords.map(dyadicOf);
-    let scale = Math.max(pointX[1], pointY[1]);
-    for (const [, bits] of area) {
-      scale = Math.max(scale, bits);
-    }
+  let scale = 0;
+  for (const value of numbers) {
+    scale = Math.max(scale, dyadicOf(value)[1]);
+  }
 
-    const exact = ([integer, bits]: Dyadic): bigint => integer * 2n ** BigInt(scale - bits);
+  return test((value) => {
+    const [integer, bits] = dyadicOf(value);
 
-    return test(area.map(exact), exact(pointX), exact(pointY));
-  };
+    return integer * 2n ** BigInt(scale - bits);
+  });
+};
 
 /**
  * Report whether an integer lies between two ends, in either order, the ends included.
@@ -113,8 +113,9 @@ const onSegment = (
 };
 
 /**
- * Report whether a polygon holds a point: on an edge, or inside by the even-odd rule, as HTML's
- * polygon area is. The last vertex joins the first, so a polygon that is not closed is closed.
+ * Report whether a polygon of integer vertices holds an integer point: on an edge, or inside by the
+ * even-odd rule, as HTML's polygon area is. The last vertex joins the first, so a polygon that is
+ * not closed is closed.
  *
  * An edge that spans the point's y crosses the ray to the point's right when the point is left of
  * the edge, `x - x1 < (x2 - x1)(y - y1) / (y2 - y1)`; multiplied through by `y2 - y1`, whose sign
@@ -126,7 +127,7 @@ const onSegment = (
  * @returns Whether the polygon holds the point.
  * @see https://html.spec.whatwg.org/multipage/image-maps.html#attr-area-shape-poly
  */
-const polygonHolds = (
+const evenOddHolds = (
   vertices: readonly (readonly [bigint, bigint])[],
   x: bigint,
   y: bigint,
@@ -152,59 +153,81 @@ const polygonHolds = (
 };
 
 /**
- * Report whether an area of each shape holds a point, its boundary included (reading
- * `area-mapping`), from the area's coordinates and the point's, as floats.
+ * Report whether a `rect` holds a point: between its edges, each included.
  *
- * The coordinates are QTI's, which are HTML's: `rect` is left-x, top-y, right-x, bottom-y;
- * `circle` is center-x, center-y, radius; `ellipse` is center-x, center-y, h-radius, v-radius;
- * `poly` is x1, y1, …, xN, yN; `default` holds every point. Where QTI says nothing, HTML's
- * image-map rules decide: an area with fewer coordinates than its shape needs holds no point,
- * coordinates beyond them are ignored (a `poly`'s odd last one too), a `rect`'s corners may come
- * in either order, and a radius of zero or less holds no point.
- *
- * Every test is exact, a boundary point's included, at any size: `rect` only compares, and
- * `circle`, `ellipse` and `poly` compare products of integers ({@link onIntegers}), never a
- * quotient, so nothing rounds and nothing overflows.
- *
- * (dx / across)² + (dy / down)² <= 1, multiplied through by (across · down)² so nothing divides: in
- * floats (12 / 13)² + (5 / 13)² is 1.0000000000000002, though 12,5 is on the boundary.
- *
- * @see https://html.spec.whatwg.org/multipage/image-maps.html#image-map-processing-model
+ * @param box The rect's edges, ordered: `left` at most `right`, `top` at most `bottom`.
+ * @param point The point.
+ * @returns Whether the rect holds the point.
  */
-export const areaHolds: Readonly<Record<AreaMapEntry["shape"], AreaTest<number>>> = {
-  circle: onIntegers(
-    ([centerX, centerY, radius], x, y) =>
-      centerX !== undefined &&
-      centerY !== undefined &&
-      radius !== undefined &&
-      radius > 0n &&
-      (x - centerX) ** 2n + (y - centerY) ** 2n <= radius ** 2n,
-  ),
-  default: () => true,
-  ellipse: onIntegers(
-    ([centerX, centerY, across, down], x, y) =>
-      centerX !== undefined &&
-      centerY !== undefined &&
-      across !== undefined &&
-      down !== undefined &&
-      across > 0n &&
-      down > 0n &&
-      ((x - centerX) * down) ** 2n + ((y - centerY) * across) ** 2n <= (across * down) ** 2n,
-  ),
-  poly: onIntegers((coords, x, y) => {
-    const vertices = Arr.chunksOf(coords, 2).flatMap(([vertexX, vertexY]) =>
-      vertexY === undefined ? [] : [[vertexX, vertexY] as const],
-    );
+export const rectHolds = (
+  box: {
+    readonly bottom: number;
+    readonly left: number;
+    readonly right: number;
+    readonly top: number;
+  },
+  point: Point,
+): boolean =>
+  box.left <= point.x && point.x <= box.right && box.top <= point.y && point.y <= box.bottom;
 
-    return vertices.length >= 3 && polygonHolds(vertices, x, y);
-  }),
-  rect: ([left, top, right, bottom], x, y) =>
-    left !== undefined &&
-    top !== undefined &&
-    right !== undefined &&
-    bottom !== undefined &&
-    Math.min(left, right) <= x &&
-    x <= Math.max(left, right) &&
-    Math.min(top, bottom) <= y &&
-    y <= Math.max(top, bottom),
-};
+/**
+ * Report whether a `circle` holds a point: (x - cx)² + (y - cy)² <= r².
+ *
+ * @param circle The circle's centre and radius.
+ * @param point The point.
+ * @returns Whether the circle holds the point.
+ */
+export const circleHolds = (
+  circle: { readonly cx: number; readonly cy: number; readonly r: number },
+  point: Point,
+): boolean =>
+  onIntegers(
+    [circle.cx, circle.cy, circle.r, point.x, point.y],
+    (exact) =>
+      (exact(point.x) - exact(circle.cx)) ** 2n + (exact(point.y) - exact(circle.cy)) ** 2n <=
+      exact(circle.r) ** 2n,
+  );
+
+/**
+ * Report whether an `ellipse` holds a point: (dx / rx)² + (dy / ry)² <= 1, multiplied through by
+ * (rx · ry)² so nothing divides, since in floats (12 / 13)² + (5 / 13)² is 1.0000000000000002,
+ * though 12,5 is on the boundary.
+ *
+ * @param ellipse The ellipse's centre and its radii, across and down.
+ * @param point The point.
+ * @returns Whether the ellipse holds the point.
+ */
+export const ellipseHolds = (
+  ellipse: { readonly cx: number; readonly cy: number; readonly rx: number; readonly ry: number },
+  point: Point,
+): boolean =>
+  onIntegers([ellipse.cx, ellipse.cy, ellipse.rx, ellipse.ry, point.x, point.y], (exact) => {
+    const across = exact(ellipse.rx);
+    const down = exact(ellipse.ry);
+
+    return (
+      ((exact(point.x) - exact(ellipse.cx)) * down) ** 2n +
+        ((exact(point.y) - exact(ellipse.cy)) * across) ** 2n <=
+      (across * down) ** 2n
+    );
+  });
+
+/**
+ * Report whether a `poly` holds a point: on an edge, or inside by the even-odd rule
+ * ({@link evenOddHolds}).
+ *
+ * @param vertices The polygon's vertices, in order.
+ * @param point The point.
+ * @returns Whether the polygon holds the point.
+ */
+export const polygonHolds = (
+  vertices: readonly (readonly [number, number])[],
+  point: Point,
+): boolean =>
+  onIntegers([...vertices.flat(), point.x, point.y], (exact) =>
+    evenOddHolds(
+      vertices.map(([x, y]) => [exact(x), exact(y)] as const),
+      exact(point.x),
+      exact(point.y),
+    ),
+  );

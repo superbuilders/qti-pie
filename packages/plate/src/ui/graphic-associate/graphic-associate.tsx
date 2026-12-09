@@ -61,10 +61,10 @@ import { spokenBeside } from "#plate/ui/read-aloud/spoken.tsx";
 import type { Spoken } from "#plate/ui/read-aloud/spoken.tsx";
 
 /**
- * One `qti-associable-hotspot` as the island takes it: its area, `shape` and `coords` as written,
- * which the stage resolves once it knows the image's size; its identifier, which a pair holds; its
- * name; the limits on the pairs it may be in; and its read-aloud, which stands beside its chip in
- * the bank.
+ * One `qti-associable-hotspot` as the island takes it: its area's shape, as the core read its
+ * `shape` and `coords`, which the stage draws once it knows the image's size; its identifier, which
+ * a pair holds; its name; the limits on the pairs it may be in; and its read-aloud, which stands
+ * beside its chip in the bank.
  */
 export interface GraphicAssociateArea extends StageArea, Spoken {
   /**
@@ -350,13 +350,12 @@ export const GraphicAssociate = (props: GraphicAssociateProps) => {
                   kind: "areas",
                   renderArea: (area, drawing) => (
                     <GraphicMark
-                      area={area}
                       data-focus-visible={flag(focused === area.identifier)}
                       data-placed={flag(paired.has(area.identifier))}
                       data-selected={flag(selected.includes(area.identifier))}
                       drawing={drawing}
                     >
-                      <DrawnArea area={area} drawing={drawing} />
+                      <DrawnArea drawing={drawing} />
                     </GraphicMark>
                   ),
                   selected,

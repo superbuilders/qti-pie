@@ -12,7 +12,7 @@
  *
  * @module
  */
-import { Array as Arr } from "effect";
+import { Array as Arr, Option } from "effect";
 import type {
   PlotKind,
   PointStyle,
@@ -23,7 +23,7 @@ import type { ImageSize } from "#plate/interactions/image-size.ts";
 import type { Limit } from "#plate/placement/limit.ts";
 import type { Pairs } from "#plate/placement/machine.ts";
 import { boundsOf, drawingOf, interiorOf } from "#plate/graphic/geometry.ts";
-import type { Box, GraphicArea, ImagePoint } from "#plate/graphic/geometry.ts";
+import type { Box, Drawing, GraphicArea, ImagePoint } from "#plate/graphic/geometry.ts";
 import type { Declared } from "#plate/model/values.ts";
 
 /**
@@ -132,13 +132,14 @@ interface Stand {
  */
 const standsOf = (spots: readonly PlotSpot[], size: ImageSize): ReadonlyMap<string, Stand> =>
   new Map(
-    spots.flatMap((spot) => {
-      const drawing = drawingOf(spot, size);
-
-      return drawing === undefined
-        ? []
-        : [[spot.identifier, { box: boundsOf(drawing), middle: interiorOf(drawing) }] as const];
-    }),
+    spots.flatMap((spot) =>
+      Option.match(drawingOf(spot, size), {
+        onNone: () => [],
+        onSome: (drawing) => [
+          [spot.identifier, { box: boundsOf(drawing), middle: interiorOf(drawing) }] as const,
+        ],
+      }),
+    ),
   );
 
 /**
@@ -456,31 +457,22 @@ export const figuresOf = (
  * choice placed first; the island and the review draw each choice in its own step as they draw a
  * hotspot's choices in its area (`#plate/ui/graphic-gap-match/placed.tsx`).
  *
- * @param column The column's area.
+ * @param column The column's drawing.
  * @param capacity The column's `match-max`.
  * @param held How many choices it holds.
- * @param size The image's size, the pixel space of the column's coordinates.
- * @returns A step for each choice it holds, bottom first; none for a column that holds no point.
+ * @returns A step for each choice it holds, bottom first.
  */
-export const stepsOf = (
-  column: GraphicArea,
-  capacity: Limit,
-  held: number,
-  size: ImageSize,
-): readonly GraphicArea[] => {
-  const drawing = drawingOf(column, size);
-
-  if (drawing === undefined) {
-    return [];
-  }
-
-  const box = boundsOf(drawing);
+export const stepsOf = (column: Drawing, capacity: Limit, held: number): readonly Drawing[] => {
+  const box = boundsOf(column);
   const step = (box.bottom - box.top) / (capacity.kind === "at-most" ? capacity.n : held);
 
-  return Array.from({ length: held }, (_, at): GraphicArea => ({
-    coords: [box.left, box.bottom - (at + 1) * step, box.right, box.bottom - at * step].map(
-      (value) => ({ percent: false, value }),
-    ),
+  return Array.from({ length: held }, (_, at): Drawing => ({
+    box: {
+      bottom: box.bottom - at * step,
+      left: box.left,
+      right: box.right,
+      top: box.bottom - (at + 1) * step,
+    },
     geometry: "rect",
   }));
 };

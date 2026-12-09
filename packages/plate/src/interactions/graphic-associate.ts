@@ -17,11 +17,12 @@
  *   interaction's `qti-associable-hotspot`, so here a `default` hotspot may stand anywhere, and it
  *   is offered in document order like any other.
  * - "An area's `coords` that do not fit its shape are read as the HTML Standard's image-map
- *   processing reads an `area`'s." The module keeps each hotspot's coordinates as written, and the
- *   server shell's geometry reads them so (`#plate/graphic/geometry.ts`).
+ *   processing reads an `area`'s." The module reads each hotspot's `shape` and `coords` so, once
+ *   ({@link shapeOf}), each coordinate kept as written: a hotspot whose coordinates hold no point
+ *   has no shape, and nothing draws it and no tap falls in it.
  * - "A `default` shape carries `coords`, as every shape does, and they are a `CoordsDType`." A
- *   default hotspot's coordinates are read and kept as written; its area is the whole image,
- *   whatever they say.
+ *   default hotspot's coordinates are read as one, and its area is the whole image, whatever they
+ *   say.
  *
  * Two defaults of this interaction, in tier (a) of the QTI database's admission: a hotspot never
  * pairs with itself, and one pair given twice, in either order, is refused. An unwritten
@@ -45,8 +46,8 @@ import { limitOf } from "#plate/placement/limit.ts";
 import type { Limit } from "#plate/placement/limit.ts";
 import type { SourceElement } from "#plate/document/source.ts";
 import { matchMaxOf, matchMinOf } from "#plate/interactions/counts.ts";
-import { areaLabel, coordinatesOf } from "#plate/interactions/area.ts";
-import type { AreaCoordinate } from "#plate/interactions/area.ts";
+import { areaLabel, shapeOf } from "#plate/interactions/area.ts";
+import type { AreaShape } from "#plate/interactions/area.ts";
 import {
   bindingOf,
   boundRead,
@@ -80,8 +81,6 @@ import { single } from "@qti-pie/processing/value.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import { fromSingles, singlesIn } from "#plate/model/values.ts";
 import type { Declared } from "#plate/model/values.ts";
-import { areaGeometries } from "#plate/vocabulary.ts";
-import type { AreaGeometry } from "#plate/vocabulary.ts";
 
 /**
  * Graphic Associate's identifier in the QTI 3.0 conformance list, Appendix A.
@@ -101,15 +100,15 @@ const binding = bindingOf({ baseTypes: ["pair"], cardinalities: ["single", "mult
 
 /**
  * One `qti-associable-hotspot` of a Graphic Associate (Q-7): its identifier and the catalog it
- * references, the geometry of its area and the coordinates that geometry reads, its name ({@link
- * areaLabel}), and the limits on the pairs it may be in.
+ * references, the shape of its area, its name ({@link areaLabel}), and the limits on the pairs it
+ * may be in.
  */
 interface GraphicAssociateHotspot extends ReferencingChoice {
-  readonly coords: readonly AreaCoordinate[];
   /**
-   * The area's geometry, its `shape`.
+   * The area's shape, its `shape` and `coords` read once, none where its coordinates hold no
+   * point ({@link shapeOf}).
    */
-  readonly geometry: AreaGeometry;
+  readonly shape: Option.Option<AreaShape>;
   readonly label: Option.Option<string>;
   /**
    * `match-group`: the hotspots this one may pair with.
@@ -176,11 +175,11 @@ interface GraphicAssociateByLevel extends ByLevel {
  * references among it.
  */
 interface GraphicAssociatePayloadHotspot extends ReferencingChoice {
-  readonly coords: readonly AreaCoordinate[];
   /**
-   * The area's geometry, its `shape`.
+   * The area's shape, its `shape` and `coords` read once, none where its coordinates hold no
+   * point ({@link shapeOf}).
    */
-  readonly geometry: AreaGeometry;
+  readonly shape: Option.Option<AreaShape>;
   readonly label: Option.Option<string>;
   /**
    * The hotspots this one may pair with, none listed when it may pair with any.
@@ -288,9 +287,9 @@ const shownValue = (interaction: GraphicAssociateInteraction, stored: Value): Va
 };
 
 /**
- * Read one `qti-associable-hotspot`: its identifier, the catalog it references, its geometry and
- * coordinates, its name ({@link areaLabel}) and its limits. A `template-identifier` is a mark,
- * since no template value reaches a module's `parse`.
+ * Read one `qti-associable-hotspot`: its identifier, the catalog it references, its shape, its
+ * name ({@link areaLabel}) and its limits. A `template-identifier` is a mark, since no template
+ * value reaches a module's `parse`.
  *
  * @param read The reader kit.
  * @param choice The `qti-associable-hotspot` element.
@@ -300,9 +299,7 @@ const hotspotOf = (read: ReaderKit, choice: SourceElement): GraphicAssociateHots
   read.markElement(choice);
 
   const identifier = read.identifierAttribute(choice, "identifier");
-  const written = read.requiredAttribute(choice, "shape");
-  const geometry = read.listed(choice, "shape", written, areaGeometries);
-  const coords = coordinatesOf(read, choice);
+  const shape = shapeOf(read, choice);
   const label = areaLabel(read, choice);
   const catalog = read.catalog(choice);
 
@@ -312,13 +309,12 @@ const hotspotOf = (read: ReaderKit, choice: SourceElement): GraphicAssociateHots
 
   return {
     catalog,
-    coords,
-    geometry,
     identifier,
     label,
     matchGroup: matchGroupOf(read.valueOf(choice, "match-group")),
     matchMax,
     matchMin,
+    shape,
   };
 };
 
@@ -369,12 +365,11 @@ const redactGraphicAssociate = (
   },
   hotspots: interaction.hotspots.map((hotspot) => ({
     catalog: hotspot.catalog,
-    coords: hotspot.coords,
-    geometry: hotspot.geometry,
     identifier: hotspot.identifier,
     label: hotspot.label,
     matchGroup: listedIn(hotspot.matchGroup),
     matchMax: limitOf(hotspot.matchMax),
+    shape: hotspot.shape,
   })),
   image: interaction.image,
   maxAssociations: limitOf(interaction.maxAssociations),

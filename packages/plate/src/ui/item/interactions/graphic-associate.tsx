@@ -127,7 +127,6 @@ export const review = (
             {paintedOf(areas, size).map(({ area, drawing }) => (
               <GraphicMark
                 key={area.identifier}
-                area={area}
                 data-placed={flag(placed.has(area.identifier))}
                 drawing={drawing}
               />

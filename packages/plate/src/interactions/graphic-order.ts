@@ -20,11 +20,12 @@
  *   interaction has none." the database refuses one that is not last; a default hotspot is ordered
  *   like any other.
  * - "An area's `coords` that do not fit its shape are read as the HTML Standard's image-map
- *   processing reads an `area`'s." The module keeps each hotspot's coordinates as written, and the
- *   server shell's geometry reads them so (`#plate/graphic/geometry.ts`).
+ *   processing reads an `area`'s." The module reads each hotspot's `shape` and `coords` so, once
+ *   ({@link shapeOf}), each coordinate kept as written: a hotspot whose coordinates hold no point
+ *   has no shape, and nothing draws it and no tap falls in it.
  * - "A `default` shape carries `coords`, as every shape does, and they are a `CoordsDType`." A
- *   default hotspot's coordinates are read and kept as written; its area is the whole image,
- *   whatever they say.
+ *   default hotspot's coordinates are read as one, and its area is the whole image, whatever they
+ *   say.
  *
  * A coordinate written with `%` is kept as written, a percentage of the image, whose size is the
  * `width` and `height` the payload's image nodes carry (a circle's radius of the smaller of the
@@ -37,8 +38,8 @@
  */
 import { Option } from "effect";
 import type { SourceElement } from "#plate/document/source.ts";
-import { areaLabel, coordinatesOf } from "#plate/interactions/area.ts";
-import type { AreaCoordinate } from "#plate/interactions/area.ts";
+import { areaLabel, shapeOf } from "#plate/interactions/area.ts";
+import type { AreaShape } from "#plate/interactions/area.ts";
 import {
   bindingOf,
   boundRead,
@@ -71,8 +72,6 @@ import { writeValue } from "@qti-pie/processing/lexical.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import { fromSingles } from "#plate/model/values.ts";
 import type { Declared } from "#plate/model/values.ts";
-import { areaGeometries } from "#plate/vocabulary.ts";
-import type { AreaGeometry } from "#plate/vocabulary.ts";
 
 /**
  * Graphic Order's identifier in the QTI 3.0 conformance list, Appendix A.
@@ -92,15 +91,15 @@ const binding = bindingOf({ baseTypes: ["identifier"], cardinalities: ["ordered"
 
 /**
  * One `qti-hotspot-choice` of a Graphic Order (Q-9): its identifier and the catalog it references,
- * the geometry of its area and the coordinates that area's geometry reads, and its name: its
- * `hotspot-label`, else its `aria-label`, none when the author wrote neither ({@link areaLabel}).
+ * the shape of its area, and its name: its `hotspot-label`, else its `aria-label`, none when the
+ * author wrote neither ({@link areaLabel}).
  */
 interface GraphicOrderHotspot extends ReferencingChoice {
-  readonly coords: readonly AreaCoordinate[];
   /**
-   * The area's geometry, its `shape`.
+   * The area's shape, its `shape` and `coords` read once, none where its coordinates hold no
+   * point ({@link shapeOf}).
    */
-  readonly geometry: AreaGeometry;
+  readonly shape: Option.Option<AreaShape>;
   readonly label: Option.Option<string>;
 }
 
@@ -223,9 +222,9 @@ const shownValue = (interaction: GraphicOrderInteraction, stored: Value): Value 
 };
 
 /**
- * Read one `qti-hotspot-choice`: its identifier, the catalog it references, its geometry and
- * coordinates, and its name ({@link areaLabel}). A `template-identifier` is a mark, since no
- * template value reaches a module's `parse`.
+ * Read one `qti-hotspot-choice`: its identifier, the catalog it references, its shape, and its
+ * name ({@link areaLabel}). A `template-identifier` is a mark, since no template value reaches a
+ * module's `parse`.
  *
  * @param read The reader kit.
  * @param choice The `qti-hotspot-choice` element.
@@ -235,9 +234,7 @@ const hotspotOf = (read: ReaderKit, choice: SourceElement): GraphicOrderHotspot 
   read.markElement(choice);
 
   const identifier = read.identifierAttribute(choice, "identifier");
-  const written = read.requiredAttribute(choice, "shape");
-  const geometry = read.listed(choice, "shape", written, areaGeometries);
-  const coords = coordinatesOf(read, choice);
+  const shape = shapeOf(read, choice);
   const label = areaLabel(read, choice);
   const catalog = read.catalog(choice);
 
@@ -245,10 +242,9 @@ const hotspotOf = (read: ReaderKit, choice: SourceElement): GraphicOrderHotspot 
 
   return {
     catalog,
-    coords,
-    geometry,
     identifier,
     label,
+    shape,
   };
 };
 

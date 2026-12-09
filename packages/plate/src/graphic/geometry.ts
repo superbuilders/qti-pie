@@ -3,30 +3,29 @@
  * graphic associate draw their areas with it, place their badges and chips with it, and say which
  * area a point falls in with it. Pure, and safe to import on the server and the client.
  *
- * An area is its geometry, QTI's `shape`, and its `coords` (QTI 3.0 information model 7.9, Coords,
- * and 8.29, ShapeEnum), as the core reads them (`#plate/interactions/area.ts`), and its coordinates
- * are in the image's own pixels, the space the stage's overlay draws in. A coordinate written with
- * `%` is a percentage of the image: an x coordinate of its width, a y coordinate of its height, an
- * `ellipse`'s radii each on its own axis, and a `circle`'s radius of the smaller of the two, since
- * "When the radius value is a percentage value, user agents should calculate the final radius value
- * based on the associated object's width and height. The radius should be the smaller value of the
- * two" (7.9; spec-readings reading `circle-percentage-radius`).
+ * An area is its shape, QTI's `shape` and `coords` (QTI 3.0 information model 7.9, Coords, and
+ * 8.29, ShapeEnum), as the core reads them once (`shapeOf` in `#plate/interactions/area.ts`),
+ * undefined for coordinates that hold no point, and it is drawn in the image's own pixels, the
+ * space the stage's overlay draws in. A coordinate written with `%` is a percentage of the image:
+ * an x coordinate of its width, a y coordinate of its height, an `ellipse`'s radii each on its own
+ * axis, and a `circle`'s radius of the smaller of the two, since "When the radius value is a
+ * percentage value, user agents should calculate the final radius value based on the associated
+ * object's width and height. The radius should be the smaller value of the two" (7.9; spec-readings
+ * reading `circle-percentage-radius`).
  *
- * Which points an area holds is `areaHolds` (`#plate/graphic/holds.ts`), the exact test the QTI
- * database's scoring states too: its boundary included (reading `area-mapping`), and coordinates
- * that do not fit the shape read as HTML's image-map processing reads them (reading
- * `area-coords-fit`). Where areas overlap, the one listed first holds the point, since "If hotspots
- * overlap then those listed first hide overlapping hotspots that appear later" (5.67), and a
- * `default` area holds only what no other area holds, wherever it is listed.
+ * Which points an area holds is the exact test of `#plate/graphic/holds.ts`, the test the QTI
+ * database's scoring states too, its boundary included (reading `area-mapping`). Where areas
+ * overlap, the one listed first holds the point, since "If hotspots overlap then those listed
+ * first hide overlapping hotspots that appear later" (5.67), and a `default` area holds only what
+ * no other area holds, wherever it is listed.
  *
  * @module
  * @see https://www.imsglobal.org/spec/qti/v3p0/info#Derived_Coords
  */
-import { Array as Arr } from "effect";
-import { areaHolds } from "#plate/graphic/holds.ts";
-import type { AreaCoordinate } from "#plate/interactions/area.ts";
+import { Array as Arr, Option } from "effect";
+import { circleHolds, ellipseHolds, polygonHolds, rectHolds } from "#plate/graphic/holds.ts";
+import type { AreaCoordinate, AreaPoint, AreaShape } from "#plate/interactions/area.ts";
 import type { ImageSize } from "#plate/interactions/image-size.ts";
-import type { AreaGeometry } from "#plate/vocabulary.ts";
 
 /**
  * A point in an image's own pixels.
@@ -37,51 +36,58 @@ export interface ImagePoint {
 }
 
 /**
- * One area of a graphic interaction, as its hotspot writes it: its `coords`, in written order, and
- * its geometry, its `shape`.
+ * One area of a graphic interaction, as its island holds it: its shape, undefined where its
+ * coordinates hold no point, an area nothing draws and no point falls in. An island's props are
+ * plain data, so the shape the core reads as an `Option` arrives as the shape or undefined
+ * (`spokenAreasOf` in `#plate/ui/item/interactions/areas.ts`).
  */
 export interface GraphicArea {
-  readonly coords: readonly AreaCoordinate[];
-  readonly geometry: AreaGeometry;
+  readonly shape: AreaShape | undefined;
 }
 
 /**
- * The SVG element that draws an area in the image's pixels, and its geometry, which holds exactly
- * the points the area holds: a `rect` from its corners in either order, a `circle`, an `ellipse`,
- * or a `polygon` from its complete vertex pairs, which its drawing fills by the even-odd rule as
- * HTML's polygon area is (SVG's own default, `nonzero`, would fill the inner star of a pentagram
- * that the area leaves out), carrying its coordinates in the image's pixels, which `areaHolds`
- * reads, beside them. A `default` area is the `rect` of the whole image.
+ * A box in the image's pixels: its left, top, right and bottom edges, `left` at most `right` and
+ * `top` at most `bottom`.
+ */
+export interface Box {
+  readonly bottom: number;
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+}
+
+/**
+ * A polygon's vertex, in the image's pixels.
+ */
+type Vertex = readonly [x: number, y: number];
+
+/**
+ * An area's shape in the image's pixels, as the overlay draws it and the hit test reads it, by its
+ * QTI `shape`: a `circle`, an `ellipse`, a `poly` from its vertices, which its drawing fills by the
+ * even-odd rule as HTML's polygon area is (SVG's own default, `nonzero`, would fill the inner star
+ * of a pentagram that the area leaves out), a `rect` by its box, its corners ordered, and a
+ * `default` area by the box of the whole image.
  *
- * A drawing exists only for an area that holds a point ({@link drawingOf}), so what is read from
- * one, its interior, its corner, its region, is there for every drawing.
+ * Every drawing holds a point, as the shape it is drawn from does, so what is read from one, its
+ * interior, its corner, its region, is there for every drawing.
  */
 export type Drawing =
   | {
-      readonly element: "circle";
       readonly cx: number;
       readonly cy: number;
+      readonly geometry: "circle";
       readonly r: number;
     }
+  | { readonly box: Box; readonly geometry: "default" }
   | {
-      readonly element: "ellipse";
       readonly cx: number;
       readonly cy: number;
+      readonly geometry: "ellipse";
       readonly rx: number;
       readonly ry: number;
     }
-  | {
-      readonly element: "polygon";
-      readonly pixels: readonly number[];
-      readonly vertices: Arr.NonEmptyReadonlyArray<Vertex>;
-    }
-  | {
-      readonly element: "rect";
-      readonly height: number;
-      readonly width: number;
-      readonly x: number;
-      readonly y: number;
-    };
+  | { readonly geometry: "poly"; readonly vertices: Arr.NonEmptyReadonlyArray<Vertex> }
+  | { readonly box: Box; readonly geometry: "rect" };
 
 /**
  * A point inside an area where a badge or a placed chip sits, and its clearance: the distance from
@@ -94,128 +100,141 @@ export interface Interior {
 }
 
 /**
- * A polygon's vertex, in the image's pixels.
+ * Resolve one coordinate to the image's pixels: a percentage of the side it is measured along, a
+ * pixel coordinate as written.
+ *
+ * @param coordinate The coordinate.
+ * @param side The side of the image it is measured along, in pixels.
+ * @returns The coordinate, in pixels.
  */
-type Vertex = readonly [x: number, y: number];
+const lengthOf = (coordinate: AreaCoordinate, side: number): number =>
+  coordinate.percent ? (coordinate.value * side) / 100 : coordinate.value;
 
 /**
- * Give the side of the image a percentage coordinate is of: a `circle`'s radius, its third
- * coordinate, is of the smaller side (7.9); every other coordinate alternates x and y,
- * so an even index is of the width and an odd one of the height, an `ellipse`'s two radii
- * included.
+ * Resolve a point of an area's coordinates to the image's pixels, its x along the width and its y
+ * along the height.
  *
- * @param geometry The area's geometry.
- * @param index The coordinate's place in `coords`.
+ * @param point The point.
  * @param size The image's size.
- * @returns The width, the height, or the smaller of the two.
+ * @returns The point, in pixels.
  */
-const sideOf = (geometry: AreaGeometry, index: number, size: ImageSize): number => {
-  if (geometry === "circle" && index === 2) {
-    return Math.min(size.width, size.height);
-  }
-
-  return index % 2 === 0 ? size.width : size.height;
-};
+const vertexOf = (point: AreaPoint, size: ImageSize): Vertex => [
+  lengthOf(point.x, size.width),
+  lengthOf(point.y, size.height),
+];
 
 /**
- * Resolve an area's coordinates to the image's pixels: a percentage scaled by the side its place
- * names ({@link sideOf}), a pixel coordinate as written.
+ * Draw an area's shape in the image's pixels ({@link Drawing}).
  *
- * @param area The area.
+ * @param shape The shape.
  * @param size The image's size.
- * @returns The coordinates as numbers, in written order.
+ * @returns The drawing.
  */
-const pixelsOf = (area: GraphicArea, size: ImageSize): readonly number[] =>
-  area.coords.map((coordinate, index) =>
-    coordinate.percent
-      ? (coordinate.value * sideOf(area.geometry, index, size)) / 100
-      : coordinate.value,
-  );
-
-/**
- * Report whether an area holds any point at all, by testing the point its coordinates name first:
- * a `rect`'s first corner, a `circle`'s or an `ellipse`'s centre, a `poly`'s first vertex. Each
- * lies in its area whenever the coordinates fit the shape, so the test fails exactly for an area
- * HTML reads as holding no point: too few coordinates, or a radius of zero or less.
- *
- * @param geometry The area's geometry.
- * @param pixels Its coordinates, in the image's pixels.
- * @returns Whether the area holds a point.
- */
-const holdsAny = (geometry: AreaGeometry, pixels: readonly number[]): boolean => {
-  const [x = 0, y = 0] = pixels;
-
-  return areaHolds[geometry](pixels, x, y);
-};
-
-/**
- * List a polygon's vertices: its coordinates in complete pairs, an odd last one ignored, as
- * `areaHolds` reads them.
- *
- * @param pixels The polygon's coordinates, in the image's pixels.
- * @returns The vertices, in order.
- */
-const verticesOf = (pixels: readonly number[]): readonly Vertex[] => {
-  const vertices: Vertex[] = [];
-  for (let index = 0; index + 1 < pixels.length; index += 2) {
-    vertices.push([pixels[index] ?? 0, pixels[index + 1] ?? 0]);
-  }
-
-  return vertices;
-};
-
-/**
- * Give the drawing of an area in the image's pixels ({@link Drawing}).
- *
- * A polygon reaches its drawing only once `holdsAny` has held, so it has the vertices `areaHolds`
- * needs; the non-empty test gives the type the first of them.
- *
- * @param area The area.
- * @param size The image's size.
- * @returns The drawing, or none for an area that holds no point, which nothing draws and no point
- *   hits.
- */
-export const drawingOf = (area: GraphicArea, size: ImageSize): Drawing | undefined => {
-  if (area.geometry === "default") {
-    return { element: "rect", height: size.height, width: size.width, x: 0, y: 0 };
-  }
-
-  const pixels = pixelsOf(area, size);
-  if (!holdsAny(area.geometry, pixels)) {
-    return undefined;
-  }
-
-  const [first = 0, second = 0, third = 0, fourth = 0] = pixels;
-  switch (area.geometry) {
+const pixelsOf = (shape: AreaShape, size: ImageSize): Drawing => {
+  switch (shape.geometry) {
     case "circle": {
-      return { cx: first, cy: second, element: "circle", r: third };
+      const [cx, cy] = vertexOf(shape.centre, size);
+
+      return {
+        cx,
+        cy,
+        geometry: "circle",
+        r: lengthOf(shape.radius, Math.min(size.width, size.height)),
+      };
+    }
+    case "default": {
+      return {
+        box: { bottom: size.height, left: 0, right: size.width, top: 0 },
+        geometry: "default",
+      };
     }
     case "ellipse": {
-      return { cx: first, cy: second, element: "ellipse", rx: third, ry: fourth };
+      const [cx, cy] = vertexOf(shape.centre, size);
+      const [rx, ry] = vertexOf(shape.radii, size);
+
+      return { cx, cy, geometry: "ellipse", rx, ry };
     }
     case "poly": {
-      const vertices = verticesOf(pixels);
+      const [first, second, third, ...rest] = shape.vertices;
 
-      return Arr.isReadonlyArrayNonEmpty(vertices)
-        ? { element: "polygon", pixels, vertices }
-        : undefined;
+      return {
+        geometry: "poly",
+        vertices: [
+          vertexOf(first, size),
+          vertexOf(second, size),
+          vertexOf(third, size),
+          ...rest.map((vertex) => vertexOf(vertex, size)),
+        ],
+      };
     }
     case "rect": {
+      const [x1, y1] = vertexOf(shape.corner, size);
+      const [x2, y2] = vertexOf(shape.opposite, size);
+
       return {
-        element: "rect",
-        height: Math.abs(fourth - second),
-        width: Math.abs(third - first),
-        x: Math.min(first, third),
-        y: Math.min(second, fourth),
+        box: {
+          bottom: Math.max(y1, y2),
+          left: Math.min(x1, x2),
+          right: Math.max(x1, x2),
+          top: Math.min(y1, y2),
+        },
+        geometry: "rect",
       };
     }
   }
 };
 
 /**
+ * Give the drawing of an area in the image's pixels ({@link Drawing}).
+ *
+ * @param area The area.
+ * @param size The image's size.
+ * @returns The drawing, none for an area whose coordinates hold no point, which nothing draws and
+ *   no point hits.
+ */
+export const drawingOf = (area: GraphicArea, size: ImageSize): Option.Option<Drawing> =>
+  Option.map(Option.fromUndefinedOr(area.shape), (shape) => pixelsOf(shape, size));
+
+/**
+ * Report whether a drawing holds a point, its boundary included, by the exact test of
+ * `#plate/graphic/holds.ts`: a `default` area holds every point.
+ *
+ * @param drawing The drawing.
+ * @param point The point, in the image's pixels.
+ * @returns Whether it holds the point.
+ */
+const holds = (drawing: Drawing, point: ImagePoint): boolean => {
+  switch (drawing.geometry) {
+    case "circle": {
+      return circleHolds(drawing, point);
+    }
+    case "default": {
+      return true;
+    }
+    case "ellipse": {
+      return ellipseHolds(drawing, point);
+    }
+    case "poly": {
+      return polygonHolds(drawing.vertices, point);
+    }
+    case "rect": {
+      return rectHolds(drawing.box, point);
+    }
+  }
+};
+
+/**
+ * Report whether an area is a `default` area, the whole image.
+ *
+ * @param area The area.
+ * @returns Whether its shape is `default`.
+ */
+const isDefault = (area: GraphicArea): boolean => area.shape?.geometry === "default";
+
+/**
  * An area as the overlay draws it: the area, and its drawing in the image's pixels.
  *
- * @template A The area, with what an interaction holds of it beside its geometry.
+ * @template A The area, with what an interaction holds of it beside its shape.
  */
 interface Painted<A extends GraphicArea> {
   readonly area: A;
@@ -224,7 +243,7 @@ interface Painted<A extends GraphicArea> {
 
 /**
  * Find the area a point falls in: the first one listed, `default` areas aside, that holds it
- * (`areaHolds`, boundary included), so that where areas overlap the first hides the later ones;
+ * ({@link holds}, boundary included), so that where areas overlap the first hides the later ones;
  * else the first `default` area; else none.
  *
  * @template A The areas, with what an interaction holds of each.
@@ -240,17 +259,18 @@ export const hitOf = <A extends GraphicArea>(
 ): A | undefined =>
   areas.find(
     (area) =>
-      area.geometry !== "default" &&
-      areaHolds[area.geometry](pixelsOf(area, size), point.x, point.y),
-  ) ?? areas.find((area) => area.geometry === "default");
+      area.shape !== undefined &&
+      area.shape.geometry !== "default" &&
+      holds(pixelsOf(area.shape, size), point),
+  ) ?? areas.find(isDefault);
 
 /**
  * Give the areas to draw, bottom first, each with its drawing, so that the area a point falls in
  * ({@link hitOf}) is the topmost drawn there: the `default` areas first, then the others, each
  * group from its last listed to its first. A pointer, which reaches the topmost area under it,
  * then reaches the area scoring would name, and the first-listed area's outline is never painted
- * over by a later one. An area that holds no point is left out: nothing draws it and no point
- * hits it.
+ * over by a later one. An area whose coordinates hold no point is left out: nothing draws it and
+ * no point hits it.
  *
  * @template A The areas, with what an interaction holds of each.
  * @param areas The interaction's areas, in document order.
@@ -264,13 +284,14 @@ export const paintedOf = <A extends GraphicArea>(
   const reversed = areas.toReversed();
 
   return [
-    ...reversed.filter((area) => area.geometry === "default"),
-    ...reversed.filter((area) => area.geometry !== "default"),
-  ].flatMap((area) => {
-    const drawing = drawingOf(area, size);
-
-    return drawing === undefined ? [] : [{ area, drawing }];
-  });
+    ...reversed.filter((area) => isDefault(area)),
+    ...reversed.filter((area) => !isDefault(area)),
+  ].flatMap((area) =>
+    Option.match(drawingOf(area, size), {
+      onNone: () => [],
+      onSome: (drawing) => [{ area, drawing }],
+    }),
+  );
 };
 
 /**
@@ -340,16 +361,6 @@ const boundaryDistance = (vertices: readonly Vertex[], x: number, y: number): nu
 
   return nearest;
 };
-
-/**
- * A box in the image's pixels: its left, top, right and bottom edges.
- */
-export interface Box {
-  readonly bottom: number;
-  readonly left: number;
-  readonly right: number;
-  readonly top: number;
-}
 
 /**
  * Find the point of a box where a 1-Lipschitz function is greatest, by a best-first search of
@@ -447,42 +458,41 @@ const boxOfVertices = (vertices: readonly Vertex[]): Box => {
 };
 
 /**
- * Measure a point's signed distance to a polygon's boundary: positive inside, by `areaHolds`'s
- * even-odd reading, negative outside.
+ * Measure a point's signed distance to a polygon's boundary: positive inside, by the hit test's
+ * even-odd reading (`polygonHolds`), negative outside.
  *
- * @param pixels The polygon's coordinates, in the image's pixels.
- * @param vertices Its vertices.
+ * @param vertices The polygon's vertices.
  * @param x The point's x coordinate.
  * @param y The point's y coordinate.
  * @returns The signed distance.
  */
-const polygonDepth = (
-  pixels: readonly number[],
-  vertices: readonly Vertex[],
-  x: number,
-  y: number,
-): number => {
+const polygonDepth = (vertices: readonly Vertex[], x: number, y: number): number => {
   const distance = boundaryDistance(vertices, x, y);
 
-  return areaHolds.poly(pixels, x, y) ? distance : -distance;
+  return polygonHolds(vertices, { x, y }) ? distance : -distance;
 };
+
+/**
+ * A polygon's drawing.
+ */
+type PolygonDrawing = Extract<Drawing, { readonly geometry: "poly" }>;
 
 /**
  * Find a polygon's deepest point, its pole of inaccessibility: the point inside it farthest from
  * its boundary, where the largest chip fits. A concave polygon's bounding-box centre can lie
  * outside it, and its vertex average too, so the search covers the bounding box ({@link
- * deepestBy}). Inside is `areaHolds`'s even-odd reading, so the point is one the area holds.
+ * deepestBy}). Inside is the hit test's even-odd reading, so the point is one the area holds.
  *
- * @param polygon The polygon's drawing: its coordinates, in the image's pixels, and its vertices.
+ * @param polygon The polygon's drawing.
  * @returns The deepest point and its clearance; the first vertex, with no clearance, when the
  *   polygon encloses nothing, its vertices all on one line.
  */
-const deepestOf = (polygon: Extract<Drawing, { readonly element: "polygon" }>): Interior => {
-  const { pixels, vertices } = polygon;
+const deepestOf = (polygon: PolygonDrawing): Interior => {
+  const { vertices } = polygon;
   const [[firstX, firstY]] = vertices;
 
   return (
-    deepestBy((x, y) => polygonDepth(pixels, vertices, x, y), boxOfVertices(vertices)) ?? {
+    deepestBy((x, y) => polygonDepth(vertices, x, y), boxOfVertices(vertices)) ?? {
       clearance: 0,
       x: firstX,
       y: firstY,
@@ -499,21 +509,24 @@ const deepestOf = (polygon: Extract<Drawing, { readonly element: "polygon" }>): 
  * @returns The point and its clearance.
  */
 export const interiorOf = (drawing: Drawing): Interior => {
-  switch (drawing.element) {
+  switch (drawing.geometry) {
     case "circle": {
       return { clearance: drawing.r, x: drawing.cx, y: drawing.cy };
     }
     case "ellipse": {
       return { clearance: Math.min(drawing.rx, drawing.ry), x: drawing.cx, y: drawing.cy };
     }
-    case "polygon": {
+    case "poly": {
       return deepestOf(drawing);
     }
+    case "default":
     case "rect": {
+      const { bottom, left, right, top } = drawing.box;
+
       return {
-        clearance: Math.min(drawing.width, drawing.height) / 2,
-        x: drawing.x + drawing.width / 2,
-        y: drawing.y + drawing.height / 2,
+        clearance: Math.min(right - left, bottom - top) / 2,
+        x: (left + right) / 2,
+        y: (top + bottom) / 2,
       };
     }
   }
@@ -527,7 +540,7 @@ export const interiorOf = (drawing: Drawing): Interior => {
  * @returns Its box.
  */
 export const boundsOf = (drawing: Drawing): Box => {
-  switch (drawing.element) {
+  switch (drawing.geometry) {
     case "circle": {
       return {
         bottom: drawing.cy + drawing.r,
@@ -544,16 +557,12 @@ export const boundsOf = (drawing: Drawing): Box => {
         top: drawing.cy - drawing.ry,
       };
     }
-    case "polygon": {
+    case "poly": {
       return boxOfVertices(drawing.vertices);
     }
+    case "default":
     case "rect": {
-      return {
-        bottom: drawing.y + drawing.height,
-        left: drawing.x,
-        right: drawing.x + drawing.width,
-        top: drawing.y,
-      };
+      return drawing.box;
     }
   }
 };
@@ -586,7 +595,7 @@ export const edgeOf = (drawing: Drawing, side: "bottom" | "top"): ImagePoint => 
  * @returns The point.
  */
 export const cornerOf = (drawing: Drawing): ImagePoint => {
-  switch (drawing.element) {
+  switch (drawing.geometry) {
     case "circle": {
       return { x: drawing.cx + drawing.r / Math.SQRT2, y: drawing.cy - drawing.r / Math.SQRT2 };
     }
@@ -595,7 +604,7 @@ export const cornerOf = (drawing: Drawing): ImagePoint => {
 
       return { x: drawing.cx + drawing.rx ** 2 / reach, y: drawing.cy - drawing.ry ** 2 / reach };
     }
-    case "polygon": {
+    case "poly": {
       const [[firstX, firstY], ...rest] = drawing.vertices;
       let corner: ImagePoint = { x: firstX, y: firstY };
       for (const [x, y] of rest) {
@@ -606,8 +615,9 @@ export const cornerOf = (drawing: Drawing): ImagePoint => {
 
       return corner;
     }
+    case "default":
     case "rect": {
-      return { x: drawing.x + drawing.width, y: drawing.y };
+      return { x: drawing.box.right, y: drawing.box.top };
     }
   }
 };
@@ -627,21 +637,24 @@ export const cornerOf = (drawing: Drawing): ImagePoint => {
  * @see https://www.w3.org/TR/WCAG22/#target-size-minimum
  */
 const inscribedDiameterOf = (drawing: Drawing): number => {
-  switch (drawing.element) {
+  switch (drawing.geometry) {
     case "circle": {
       return 2 * drawing.r;
     }
     case "ellipse": {
       return 2 * Math.min(drawing.rx, drawing.ry);
     }
-    case "polygon": {
+    case "poly": {
       const box = boxOfVertices(drawing.vertices);
       const side = Math.min(box.right - box.left, box.bottom - box.top);
 
       return 2 * Math.max(0, deepestOf(drawing).clearance - side / refinement);
     }
+    case "default":
     case "rect": {
-      return Math.min(drawing.width, drawing.height);
+      const { bottom, left, right, top } = drawing.box;
+
+      return Math.min(right - left, bottom - top);
     }
   }
 };
@@ -653,17 +666,10 @@ const inscribedDiameterOf = (drawing: Drawing): number => {
 const ellipseSides = 64;
 
 /**
- * An area's region as the tap measure reads it: a circle and a rectangle exactly, a polygon by its
- * vertices, and an ellipse as a polygon of {@link ellipseSides} sides.
+ * An area's region as the tap measure reads it: its drawing, but an ellipse's, which is measured
+ * as a polygon of {@link ellipseSides} sides.
  */
-type Region =
-  | { readonly cx: number; readonly cy: number; readonly kind: "circle"; readonly r: number }
-  | { readonly box: Box; readonly kind: "rect" }
-  | {
-      readonly kind: "poly";
-      readonly pixels: readonly number[];
-      readonly vertices: readonly Vertex[];
-    };
+type Region = Exclude<Drawing, { readonly geometry: "ellipse" }>;
 
 /**
  * Give the polygon an ellipse is measured by: one inside it, its vertices on the curve, where the
@@ -676,20 +682,22 @@ type Region =
  * @returns The polygon's region.
  */
 const ellipseRegionOf = (
-  drawing: Extract<Drawing, { readonly element: "ellipse" }>,
+  drawing: Extract<Drawing, { readonly geometry: "ellipse" }>,
   fit: "around" | "inside",
-): Region => {
+): PolygonDrawing => {
   const grow = fit === "around" ? 1 / Math.cos(Math.PI / ellipseSides) : 1;
-  const vertices = Array.from({ length: ellipseSides }, (_, index): Vertex => {
-    const angle = (2 * Math.PI * index) / ellipseSides;
 
-    return [
-      drawing.cx + drawing.rx * grow * Math.cos(angle),
-      drawing.cy + drawing.ry * grow * Math.sin(angle),
-    ];
-  });
+  return {
+    geometry: "poly",
+    vertices: Arr.makeBy(ellipseSides, (index): Vertex => {
+      const angle = (2 * Math.PI * index) / ellipseSides;
 
-  return { kind: "poly", pixels: vertices.flat(), vertices };
+      return [
+        drawing.cx + drawing.rx * grow * Math.cos(angle),
+        drawing.cy + drawing.ry * grow * Math.sin(angle),
+      ];
+    }),
+  };
 };
 
 /**
@@ -700,30 +708,8 @@ const ellipseRegionOf = (
  *   takes points from it.
  * @returns The region.
  */
-const regionOf = (drawing: Drawing, fit: "around" | "inside"): Region => {
-  switch (drawing.element) {
-    case "circle": {
-      return { cx: drawing.cx, cy: drawing.cy, kind: "circle", r: drawing.r };
-    }
-    case "ellipse": {
-      return ellipseRegionOf(drawing, fit);
-    }
-    case "polygon": {
-      return { kind: "poly", pixels: drawing.pixels, vertices: drawing.vertices };
-    }
-    case "rect": {
-      return {
-        box: {
-          bottom: drawing.y + drawing.height,
-          left: drawing.x,
-          right: drawing.x + drawing.width,
-          top: drawing.y,
-        },
-        kind: "rect",
-      };
-    }
-  }
-};
+const regionOf = (drawing: Drawing, fit: "around" | "inside"): Region =>
+  drawing.geometry === "ellipse" ? ellipseRegionOf(drawing, fit) : drawing;
 
 /**
  * Measure a point's signed distance to a box's edge: positive inside, negative outside.
@@ -754,40 +740,16 @@ const boxDepth = (box: Box, x: number, y: number): number => {
  * @returns The signed distance.
  */
 const regionDepth = (region: Region, x: number, y: number): number => {
-  switch (region.kind) {
+  switch (region.geometry) {
     case "circle": {
       return region.r - Math.hypot(x - region.cx, y - region.cy);
     }
     case "poly": {
-      return polygonDepth(region.pixels, region.vertices, x, y);
+      return polygonDepth(region.vertices, x, y);
     }
+    case "default":
     case "rect": {
       return boxDepth(region.box, x, y);
-    }
-  }
-};
-
-/**
- * Give the box a region spans.
- *
- * @param region The region.
- * @returns The box.
- */
-const boxOfRegion = (region: Region): Box => {
-  switch (region.kind) {
-    case "circle": {
-      return {
-        bottom: region.cy + region.r,
-        left: region.cx - region.r,
-        right: region.cx + region.r,
-        top: region.cy - region.r,
-      };
-    }
-    case "poly": {
-      return boxOfVertices(region.vertices);
-    }
-    case "rect": {
-      return region.box;
     }
   }
 };
@@ -836,34 +798,37 @@ export const tapDiameterOf = (
   size: ImageSize,
 ): number | undefined => {
   const area = areas[index];
-  const drawing = area === undefined ? undefined : drawingOf(area, size);
-  if (area === undefined || drawing === undefined) {
+  const drawing = area === undefined ? Option.none() : drawingOf(area, size);
+  if (area === undefined || Option.isNone(drawing)) {
     return undefined;
   }
 
-  const own = regionOf(drawing, "inside");
-  const fallback = area.geometry === "default";
-  if (fallback && areas.findIndex((each) => each.geometry === "default") !== index) {
+  const own = regionOf(drawing.value, "inside");
+  const fallback = isDefault(area);
+  if (fallback && areas.findIndex(isDefault) !== index) {
     return undefined;
   }
 
   const image: Box = { bottom: size.height, left: 0, right: size.width, top: 0 };
-  const reach = boxOfRegion(own);
+  const reach = boundsOf(own);
   const box: Box = {
     bottom: Math.min(reach.bottom, image.bottom),
     left: Math.max(reach.left, image.left),
     right: Math.min(reach.right, image.right),
     top: Math.max(reach.top, image.top),
   };
-  const hiding = areas.flatMap((other, at): readonly Region[] => {
-    const hides =
-      other.geometry === "default" || (fallback ? at === index : at >= index)
-        ? undefined
-        : drawingOf(other, size);
-    const region = hides === undefined ? undefined : regionOf(hides, "around");
+  const hiding = areas.flatMap((other, at): readonly Region[] =>
+    isDefault(other) || (fallback ? at === index : at >= index)
+      ? []
+      : Option.match(drawingOf(other, size), {
+          onNone: () => [],
+          onSome: (hides) => {
+            const region = regionOf(hides, "around");
 
-    return region !== undefined && boxesMeet(boxOfRegion(region), box) ? [region] : [];
-  });
+            return boxesMeet(boundsOf(region), box) ? [region] : [];
+          },
+        }),
+  );
 
   if (
     hiding.length === 0 &&
@@ -872,7 +837,7 @@ export const tapDiameterOf = (
     reach.right <= image.right &&
     reach.bottom <= image.bottom
   ) {
-    return inscribedDiameterOf(drawing);
+    return inscribedDiameterOf(drawing.value);
   }
 
   const found = deepestBy(

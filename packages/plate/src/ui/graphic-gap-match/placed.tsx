@@ -46,7 +46,7 @@
  *
  * @module
  */
-import { Array as Arr } from "effect";
+import { Array as Arr, Option } from "effect";
 import type { ReactNode } from "react";
 import { stepsOf } from "#plate/graphic/plot.ts";
 import type { PlotKind } from "#plate/interactions/plot-roles.ts";
@@ -57,7 +57,8 @@ import { placedBoxOf } from "#plate/ui/graphic-gap-match/box.ts";
 import { bandsOf } from "#plate/ui/graphic-gap-match/fit.ts";
 import type { Band, ChoiceMeasure } from "#plate/ui/graphic-gap-match/fit.ts";
 import { percentOf } from "#plate/ui/graphic/frame.tsx";
-import type { GraphicArea } from "#plate/graphic/geometry.ts";
+import { drawingOf } from "#plate/graphic/geometry.ts";
+import type { Drawing, GraphicArea } from "#plate/graphic/geometry.ts";
 
 /**
  * One choice a hotspot holds, as the image shows it: its content, measured for the fit; its key
@@ -81,9 +82,20 @@ export interface PlacedIn {
 }
 
 /**
+ * Where choices are drawn on the image: the drawing of the area they stand in, a hotspot's or a
+ * step of its column's, and the choices, keyed by their hotspot's identifier.
+ */
+interface PlacedAt {
+  readonly choices: readonly PlacedChoice[];
+  readonly drawing: Drawing;
+  readonly identifier: string;
+}
+
+/**
  * Lay out where the image draws a plot's placed choices: on a dot plot, each alone in its step of
  * its column, bottom first, the first placed lowest (`stepsOf` in `#plate/graphic/plot.ts`); on
- * every other plot, each hotspot's together in its area, as placed.
+ * every other plot, each hotspot's together in its area, as placed. A hotspot whose area holds no
+ * point draws none.
  *
  * @param plot The plot.
  * @param placed The hotspots, the choices each holds and the most it holds, its `match-max`.
@@ -94,16 +106,20 @@ export const placedOnPlot = (
   plot: PlotKind,
   placed: readonly (PlacedIn & { readonly capacity: Limit })[],
   size: ImageSize,
-): readonly PlacedIn[] =>
-  plot === "dot-plot"
-    ? placed.flatMap(({ area, capacity, choices, identifier }) =>
-        Arr.zipWith(stepsOf(area, capacity, choices.length, size), choices, (step, choice) => ({
-          area: step,
-          choices: [choice],
-          identifier: `${identifier} ${choice.key}`,
-        })),
-      )
-    : placed;
+): readonly PlacedAt[] =>
+  placed.flatMap(({ area, capacity, choices, identifier }) =>
+    Option.match(drawingOf(area, size), {
+      onNone: () => [],
+      onSome: (drawing): readonly PlacedAt[] =>
+        plot === "dot-plot"
+          ? Arr.zipWith(stepsOf(drawing, capacity, choices.length), choices, (step, choice) => ({
+              choices: [choice],
+              drawing: step,
+              identifier: `${identifier} ${choice.key}`,
+            }))
+          : [{ choices, drawing, identifier }],
+    }),
+  );
 
 /**
  * Draw a band's cards: the `svg` their layout stands in, at its natural size, the layout's at the
@@ -194,27 +210,29 @@ const Gate = (props: {
 /**
  * Draw the choices each hotspot holds on the image, each hotspot's in its own box, pinned over its
  * area, one gate per band of the widths the box can take ({@link bandsOf}), so the cards a box
- * shows are those its width holds. A hotspot that holds none, whose area holds no point, or whose
- * box can hold none of its choices, draws nothing.
+ * shows are those its width holds. A hotspot that holds none, or whose box can hold none of its
+ * choices, draws nothing.
  *
  * @param props.floor The stage's floor width, in CSS px, the narrowest the image is drawn
  *   (`floorWidthOf` in `#plate/graphic/scale.ts`), of which each box takes its share.
- * @param props.placed The hotspots and the choices each holds.
+ * @param props.placed The areas the choices are drawn in, each with its choices
+ *   ({@link placedOnPlot}).
  * @param props.size The image's size, the pixel space of the areas' coordinates.
  * @returns The drawn choices.
  */
 export const PlacedChoices = (props: {
   readonly floor: number;
-  readonly placed: readonly PlacedIn[];
+  readonly placed: readonly PlacedAt[];
   readonly size: ImageSize;
 }) => {
   const { floor, placed, size } = props;
 
-  return placed.map(({ area, choices, identifier }) => {
-    const box = choices.length === 0 ? undefined : placedBoxOf(area, size);
-    if (box === undefined) {
+  return placed.map(({ choices, drawing, identifier }) => {
+    if (choices.length === 0) {
       return null;
     }
+
+    const box = placedBoxOf(drawing);
 
     const bands = bandsOf(
       choices.map((choice) => ({ marked: choice.mark !== undefined, measure: choice.measure })),

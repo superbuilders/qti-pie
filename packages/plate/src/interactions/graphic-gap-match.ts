@@ -9,10 +9,11 @@
  * - "A default hotspot is the last hotspot choice of its interaction, and a graphic gap match
  *   interaction has none." the database refuses a `default` associable hotspot here before the
  *   model is built, so {@link graphicGapMatchModule}'s `parse` never sees one and reads the four
- *   shapes that draw an area ({@link geometries}).
+ *   shapes that draw a figure ({@link figureOf}).
  * - "An area's `coords` that do not fit its shape are read as the HTML Standard's image-map
- *   processing reads an `area`'s." The module keeps each hotspot's coordinates as written, and the
- *   server shell's geometry reads them so (`#plate/graphic/geometry.ts`).
+ *   processing reads an `area`'s." The module reads each hotspot's `shape` and `coords` so, once
+ *   ({@link figureOf}), each coordinate kept as written: a hotspot whose coordinates hold no point
+ *   has no figure, and nothing draws it and no tap falls in it.
  * - "A `qti-gap` appears only within a gap-match interaction, and a `qti-hottext` may appear in any
  *   flow or inline content." the database refuses a `qti-gap` inside a gap text of this
  *   interaction, so a choice's content never holds one.
@@ -49,8 +50,8 @@ import { limitOf } from "#plate/placement/limit.ts";
 import type { Limit } from "#plate/placement/limit.ts";
 import type { SourceElement } from "#plate/document/source.ts";
 import { matchMaxOf, matchMinOf } from "#plate/interactions/counts.ts";
-import { areaLabel, arrowOf, coordinatesOf } from "#plate/interactions/area.ts";
-import type { AreaCoordinate, ArrowDirection } from "#plate/interactions/area.ts";
+import { areaLabel, arrowOf, figureOf } from "#plate/interactions/area.ts";
+import type { AreaFigure, ArrowDirection } from "#plate/interactions/area.ts";
 import { pointStyleOf, statisticOf } from "#plate/interactions/plot-roles.ts";
 import type { PointStyle, Statistic } from "#plate/interactions/plot-roles.ts";
 import {
@@ -86,7 +87,6 @@ import type {
   ReferencingChoice,
 } from "#plate/model/item.ts";
 import type { Declared } from "#plate/model/values.ts";
-import type { AreaGeometry } from "#plate/vocabulary.ts";
 
 /**
  * Graphic Gap Match's identifier in the QTI 3.0 conformance list, Appendix A.
@@ -108,23 +108,6 @@ const binding = bindingOf({ baseTypes: ["directedPair"], cardinalities: ["multip
  * The declaration {@link binding} parses.
  */
 type Bound = BoundOf<typeof binding>;
-
-/**
- * The shape of an associable hotspot that draws an area: every value of `shape` but `default`,
- * which the database refuses on this interaction (reading `default-hotspot`).
- */
-type HotspotGeometry = Exclude<AreaGeometry, "default">;
-
-/**
- * The values of an associable hotspot's `shape` attribute this module reads: the XSD enumerates
- * `default` too, which never reaches the model here.
- */
-const geometries = [
-  "circle",
-  "ellipse",
-  "poly",
-  "rect",
-] as const satisfies readonly HotspotGeometry[];
 
 /**
  * One `qti-gap-text` or `qti-gap-img` of a Graphic Gap Match (Q-8): a choice of the pair's source
@@ -182,11 +165,11 @@ interface AssociableHotspot extends ReferencingChoice {
    * beside it, none for none ({@link arrowOf}).
    */
   readonly arrow: Option.Option<ArrowDirection>;
-  readonly coords: readonly AreaCoordinate[];
   /**
-   * The area's geometry, its `shape`.
+   * The area's figure, its `shape` and `coords` read once, none where its coordinates hold no
+   * point ({@link figureOf}).
    */
-  readonly geometry: HotspotGeometry;
+  readonly shape: Option.Option<AreaFigure>;
   /**
    * The area's name, which names the gap: its `hotspot-label`, else its `aria-label`; none when the
    * author wrote neither ({@link areaLabel}).
@@ -285,13 +268,11 @@ interface GraphicGapMatchPayloadChoice extends ReferencingChoice {
 
 /**
  * One hotspot as the page may know it: its identifier and the catalog it references, label,
- * geometry and coordinates, and what the server shell reads of its limits.
+ * figure, and what the server shell reads of its limits.
  */
 interface GraphicGapMatchPayloadHotspot extends ReferencingChoice {
   readonly arrow: Option.Option<ArrowDirection>;
   readonly statistic: Option.Option<Statistic>;
-  readonly coords: readonly AreaCoordinate[];
-  readonly geometry: HotspotGeometry;
   readonly label: Option.Option<string>;
   /**
    * The choices the hotspot accepts, none listed when it accepts any.
@@ -301,6 +282,7 @@ interface GraphicGapMatchPayloadHotspot extends ReferencingChoice {
    * `match-max`, read once: none for its 0, which QTI reads as no limit.
    */
   readonly matchMax: Limit;
+  readonly shape: Option.Option<AreaFigure>;
 }
 
 /**
@@ -377,8 +359,7 @@ const readChoice = (read: ReaderKit, choice: SourceElement): GraphicGapMatchChoi
 
 /**
  * Read one `qti-associable-hotspot` into its hotspot: its identifier, the catalog it references,
- * its geometry and coordinates as written, its name, its limits, and the arrow its author's class
- * asks for.
+ * its figure, its name, its limits, and the arrow its author's class asks for.
  *
  * @param read The reader kit.
  * @param hotspot The associable hotspot.
@@ -389,9 +370,7 @@ const readHotspot = (read: ReaderKit, hotspot: SourceElement): AssociableHotspot
   markTemplate(read, hotspot);
 
   const identifier = read.identifierAttribute(hotspot, "identifier");
-  const geometryAttribute = read.requiredAttribute(hotspot, "shape");
-  const geometry = read.listed(hotspot, "shape", geometryAttribute, geometries);
-  const coords = coordinatesOf(read, hotspot);
+  const shape = figureOf(read, hotspot);
   const label = areaLabel(read, hotspot);
   const catalog = read.catalog(hotspot);
 
@@ -403,13 +382,12 @@ const readHotspot = (read: ReaderKit, hotspot: SourceElement): AssociableHotspot
   return {
     arrow: arrowOf(classes),
     catalog,
-    coords,
-    geometry,
     identifier,
     label,
     matchGroup: matchGroupOf(read.valueOf(hotspot, "match-group")),
     matchMax,
     matchMin,
+    shape,
     statistic: statisticOf(classes),
   };
 };
@@ -551,12 +529,11 @@ export const graphicGapMatchModule: InteractionModule<
     hotspots: interaction.hotspots.map((hotspot) => ({
       arrow: hotspot.arrow,
       catalog: hotspot.catalog,
-      coords: hotspot.coords,
-      geometry: hotspot.geometry,
       identifier: hotspot.identifier,
       label: hotspot.label,
       matchGroup: listedIn(hotspot.matchGroup),
       matchMax: limitOf(hotspot.matchMax),
+      shape: hotspot.shape,
       statistic: hotspot.statistic,
     })),
     image: interaction.image,

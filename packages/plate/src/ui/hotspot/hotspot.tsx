@@ -6,15 +6,15 @@
  * picks are the response's identifiers.
  *
  * Two inputs reach one response. On the image, the graphic stage (`#plate/ui/graphic/stage.tsx`)
- * draws each area over the picture and takes a tap as the area it falls in, as scoring's
- * `areaHolds` reads it: where areas overlap the first listed holds the point (QTI 3.0 information
- * model 5.68.6), a `default` area only what no other area holds, and the boundary is the area's
- * own. Below the image, the same areas are the options of a picks group
+ * draws each area over the picture and takes a tap as the area it falls in (`hitOf` in
+ * `#plate/graphic/geometry.ts`): where areas overlap the first listed holds the point (QTI 3.0
+ * information model 5.68.6), a `default` area only what no other area holds, and the boundary is
+ * the area's own. Below the image, the same areas are the options of a picks group
  * (`#plate/ui/picks/picks-group.tsx`), a radio group or checkboxes, one row per area named by its
  * `hotspot-label`: the large-target path a finger, a keyboard and a screen reader use, and the only
- * one where the image's size is unknown, an `object` the author gave no `width` and `height`,
- * which the stage never measures and so draws no area over. A tap on the image presses the area's
- * option and the group's one refusal, and a tap on a picked area takes it back (`pressedOf` in
+ * one where the image's size is unknown, an `object` the author gave no `width` and `height`, which
+ * the stage never measures and so draws no area over. A tap on the image presses the area's option
+ * and the group's one refusal, and a tap on a picked area takes it back (`pressedOf` in
  * `#plate/interactions/picks.ts`), the one pick as one of several, where a radio row, as ARIA's
  * radio group has it, never clears its one checked row.
  *
@@ -44,10 +44,10 @@ import { spokenBeside } from "#plate/ui/read-aloud/spoken.tsx";
 import type { Spoken } from "#plate/ui/read-aloud/spoken.tsx";
 
 /**
- * One hotspot as the island takes it: its area, its geometry and `coords` as written, in the
- * image's pixels or as percentages of the image, which the stage resolves once it knows the image's
- * size; its identifier, which a pick writes; its name in the list; and its read-aloud, which stands
- * beside its row.
+ * One hotspot as the island takes it: its area's shape, as the core read its `shape` and `coords`,
+ * in the image's pixels or as percentages of the image, which the stage draws once it knows the
+ * image's size; its identifier, which a pick writes; its name in the list; and its read-aloud,
+ * which stands beside its row.
  */
 export interface HotspotArea extends StageArea, Spoken {
   /**
@@ -165,12 +165,11 @@ const HotspotStage = (props: {
         kind: "areas",
         renderArea: (area, drawing) => (
           <GraphicMark
-            area={area}
             data-focus-visible={flag(focused === area.identifier)}
             data-selected={flag(picked.has(area.identifier))}
             drawing={drawing}
           >
-            {readOnly ? null : <DrawnArea area={area} drawing={drawing} />}
+            {readOnly ? null : <DrawnArea drawing={drawing} />}
           </GraphicMark>
         ),
         selected: [...picked],

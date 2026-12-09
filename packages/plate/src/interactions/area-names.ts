@@ -7,26 +7,33 @@
  * @module
  */
 import { Option } from "effect";
+import type { AreaShape } from "#plate/interactions/area.ts";
 import { message, numeral } from "#plate/messages.ts";
 import type { Locale } from "#plate/messages.ts";
 import type { ReferencingChoice } from "#plate/model/item.ts";
 
 /**
- * One area as its payload holds it: the catalog it references and its name as the core read it,
- * beside every other fact of it.
+ * One area as its payload holds it: the catalog it references, its name and its shape as the core
+ * read them, beside every other fact of it.
  */
-export type PayloadArea = ReferencingChoice & { readonly label: Option.Option<string> };
+export type PayloadArea = ReferencingChoice & {
+  readonly label: Option.Option<string>;
+  readonly shape: Option.Option<AreaShape>;
+};
 
 /**
  * One area as the island and the review show it: every fact of its payload's but the catalog it
- * references, which no island reads; its name; and `unnamed`, whether that name is plate's "Area n
- * of count" because the author named the area nothing, which the parts that show the name write as
- * `data-unnamed`, so a theme can tell a name the author wrote from one plate made up.
+ * references, which no island reads; its name; `unnamed`, whether that name is plate's "Area n of
+ * count" because the author named the area nothing, which the parts that show the name write as
+ * `data-unnamed`, so a theme can tell a name the author wrote from one plate made up; and its shape
+ * as plain data, as an island's props are, undefined where its coordinates hold no point
+ * (`GraphicArea` in `#plate/graphic/geometry.ts`).
  *
  * @template H The payload's area.
  */
-export type NamedArea<H extends PayloadArea> = Omit<H, "catalog" | "label"> & {
+export type NamedArea<H extends PayloadArea> = Omit<H, "catalog" | "label" | "shape"> & {
   readonly label: string;
+  readonly shape: AreaShape | undefined;
   readonly unnamed: boolean;
 };
 
@@ -35,8 +42,8 @@ export type NamedArea<H extends PayloadArea> = Omit<H, "catalog" | "label"> & {
  * `hotspot-label`, else `aria-label`, as the core read it, which keeps neither where it is blank
  * (`areaLabel` in `#plate/interactions/area.ts`); else "Area n of count", its place among the
  * areas. Every other fact of the area passes as the payload holds it, but the catalog it
- * references, which read-aloud reads on the server alone, and it is `unnamed` exactly where its
- * name is plate's.
+ * references, which read-aloud reads on the server alone, and its shape, which passes as plain
+ * data; and it is `unnamed` exactly where its name is plate's.
  *
  * @template H The payload's area, with its name as the core read it.
  * @param areas The interaction's areas, as its payload holds them.
@@ -47,7 +54,7 @@ export const namedAreasOf = <H extends PayloadArea>(
   areas: readonly H[],
   locale: Locale,
 ): readonly NamedArea<H>[] =>
-  areas.map(({ catalog: _read, label, ...area }, index) => ({
+  areas.map(({ catalog: _read, label, shape, ...area }, index) => ({
     ...area,
     label: Option.getOrElse(label, () =>
       message(locale, "graphicAreaOf", {
@@ -55,5 +62,6 @@ export const namedAreasOf = <H extends PayloadArea>(
         n: numeral(locale, index + 1),
       }),
     ),
+    shape: Option.getOrUndefined(shape),
     unnamed: Option.isNone(label),
   }));

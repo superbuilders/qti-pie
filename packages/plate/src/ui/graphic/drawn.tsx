@@ -14,6 +14,7 @@
  * @module
  * @see https://www.w3.org/TR/WCAG22/#non-text-contrast
  */
+import { Option } from "effect";
 import type { ReactNode, SVGAttributes } from "react";
 import type { ArrowDirection } from "#plate/interactions/area.ts";
 import type { ImageSize } from "#plate/interactions/image-size.ts";
@@ -34,17 +35,17 @@ type DrawnAttributes = SVGAttributes<SVGElement> & {
  *
  * @param drawing The drawing, from `drawingOf`.
  * @param own The element's other attributes.
- * @returns The `circle`, `ellipse`, `polygon` or `rect`.
+ * @returns The `circle`, `ellipse`, `polygon` or `rect`, a `default` area's the whole image's.
  */
 const elementOf = (drawing: Drawing, own: DrawnAttributes): ReactNode => {
-  switch (drawing.element) {
+  switch (drawing.geometry) {
     case "circle": {
       return <circle {...own} cx={drawing.cx} cy={drawing.cy} r={drawing.r} />;
     }
     case "ellipse": {
       return <ellipse {...own} cx={drawing.cx} cy={drawing.cy} rx={drawing.rx} ry={drawing.ry} />;
     }
-    case "polygon": {
+    case "poly": {
       return (
         <polygon
           {...own}
@@ -53,10 +54,11 @@ const elementOf = (drawing: Drawing, own: DrawnAttributes): ReactNode => {
         />
       );
     }
+    case "default":
     case "rect": {
-      return (
-        <rect {...own} height={drawing.height} width={drawing.width} x={drawing.x} y={drawing.y} />
-      );
+      const { bottom, left, right, top } = drawing.box;
+
+      return <rect {...own} height={bottom - top} width={right - left} x={left} y={top} />;
     }
   }
 };
@@ -69,19 +71,16 @@ const elementOf = (drawing: Drawing, own: DrawnAttributes): ReactNode => {
  * topmost area under a pointer is the one `paintedOf` puts there. An island passes it as an
  * area's element, or as a part's `render` element, with its handlers.
  *
- * @param props.area The area, whose `shape` it marks.
- * @param props.drawing Its drawing, from `drawingOf`.
+ * @param props.drawing The area's drawing, from `paintedOf`, whose `shape` it marks.
  * @param props The shape's other SVG attributes: the island's `data-*` state, its handlers.
  * @returns The shape.
  */
-export const DrawnArea = (
-  props: { readonly area: GraphicArea; readonly drawing: Drawing } & SVGAttributes<SVGElement>,
-) => {
-  const { area, drawing, ...rest } = props;
+export const DrawnArea = (props: { readonly drawing: Drawing } & SVGAttributes<SVGElement>) => {
+  const { drawing, ...rest } = props;
 
   return elementOf(drawing, {
     ...rest,
-    "data-area": area.geometry,
+    "data-area": drawing.geometry,
     "data-slot": "plate-graphic-area",
     pointerEvents: "visibleFill",
   });
@@ -94,25 +93,23 @@ export const DrawnArea = (
  * stylesheet strokes the two tones by the state and draws no outline for a `default` area, the
  * whole image.
  *
- * @param props.area The area, whose `shape` it marks.
  * @param props.children What the mark holds above its outline: its hit shape, for an area the
  *   child taps.
- * @param props.drawing Its drawing, from `drawingOf`.
+ * @param props.drawing The area's drawing, from `paintedOf`, whose `shape` it marks.
  * @param props The group's other attributes: the area's state, `data-selected`,
  *   `data-focus-visible`, `data-placed`, and in a review `data-mark`.
  * @returns The mark.
  */
 export const GraphicMark = (
   props: {
-    readonly area: GraphicArea;
     readonly children?: ReactNode;
     readonly drawing: Drawing;
   } & SVGAttributes<SVGGElement>,
 ) => {
-  const { area, children, drawing, ...rest } = props;
+  const { children, drawing, ...rest } = props;
 
   return (
-    <g {...rest} data-area={area.geometry} data-slot="plate-graphic-mark">
+    <g {...rest} data-area={drawing.geometry} data-slot="plate-graphic-mark">
       {elementOf(drawing, { "data-tone": "light", pointerEvents: "none" })}
       {elementOf(drawing, { "data-tone": "ink", pointerEvents: "none" })}
       {children}
@@ -140,13 +137,13 @@ export const PairLine = (props: {
   readonly to: GraphicArea | undefined;
 }) => {
   const { from, mark, size, to } = props;
-  const fromDrawing = from === undefined ? undefined : drawingOf(from, size);
-  const toDrawing = to === undefined ? undefined : drawingOf(to, size);
-  if (fromDrawing === undefined || toDrawing === undefined) {
+  const fromDrawing = from === undefined ? Option.none() : drawingOf(from, size);
+  const toDrawing = to === undefined ? Option.none() : drawingOf(to, size);
+  if (Option.isNone(fromDrawing) || Option.isNone(toDrawing)) {
     return null;
   }
 
-  const [a, b] = [interiorOf(fromDrawing), interiorOf(toDrawing)];
+  const [a, b] = [interiorOf(fromDrawing.value), interiorOf(toDrawing.value)];
 
   return (
     <g aria-hidden="true" data-mark={mark} data-slot="plate-graphic-associate-line">
@@ -186,13 +183,15 @@ export const CornerPin = (props: {
   readonly size: ImageSize;
 }) => {
   const { area, children, size } = props;
-  const drawing = drawingOf(area, size);
 
-  return drawing === undefined ? null : (
-    <Pin at={cornerOf(drawing)} size={size}>
-      <g transform={`translate(${String(-badgeRadius)} ${String(badgeRadius)})`}>{children}</g>
-    </Pin>
-  );
+  return Option.match(drawingOf(area, size), {
+    onNone: () => null,
+    onSome: (drawing) => (
+      <Pin at={cornerOf(drawing)} size={size}>
+        <g transform={`translate(${String(-badgeRadius)} ${String(badgeRadius)})`}>{children}</g>
+      </Pin>
+    ),
+  });
 };
 
 /**

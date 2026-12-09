@@ -14,14 +14,14 @@
  * Two inputs reach the chips. Below the image, each hotspot is a chip named by its `hotspot-label`,
  * in a bank above the positions: a tap picks it up and a tap on a position places it, a drag moves
  * it, and the keyboard and a screen reader work the same chips. On the image, the graphic stage
- * (`#plate/ui/graphic/stage.tsx`) draws each area and takes a tap as the area it falls in, as
- * scoring's `areaHolds` reads it. There one tap orders an area, the classic graphic-order rule
+ * (`#plate/ui/graphic/stage.tsx`) draws each area and takes a tap as the area it falls in (`hitOf`
+ * in `#plate/graphic/geometry.ts`). There one tap orders an area, the classic graphic-order rule
  * (`#plate/ui/graphic-order/taps.ts`): a tap on an area left out of the order puts it in the first
  * empty position, and a tap on an ordered area takes it out, leaving its position empty. Each step
  * is announced, and a tap while every position is taken is refused, announced and shown. The chips
- * stay the way to put an area in a chosen position, and to drag one: an area is not
- * dragged, since a dragged copy of an SVG shape shows nothing. The stage stays a pointer's way in,
- * `aria-hidden`, and the chips say everything it shows (WCAG 2.2, 2.5.7 and 4.1.2).
+ * stay the way to put an area in a chosen position, and to drag one: an area is not dragged, since
+ * a dragged copy of an SVG shape shows nothing. The stage stays a pointer's way in, `aria-hidden`,
+ * and the chips say everything it shows (WCAG 2.2, 2.5.7 and 4.1.2).
  *
  * The stage draws every area, as "the delivery engine must clearly indicate all defined area(s) of
  * the image" (QTI 3.0 information model 5.61), and an ordered area shows its position as a badge,
@@ -66,9 +66,9 @@ import { spokenBeside } from "#plate/ui/read-aloud/spoken.tsx";
 import type { Spoken } from "#plate/ui/read-aloud/spoken.tsx";
 
 /**
- * One hotspot as the island takes it: its area, `shape` and `coords` as written, which the stage
- * resolves once it knows the image's size; its identifier, which the response holds; its name,
- * which its chip shows; and its read-aloud, which stands beside its chip in the bank.
+ * One hotspot as the island takes it: its area's shape, as the core read its `shape` and `coords`,
+ * which the stage draws once it knows the image's size; its identifier, which the response holds;
+ * its name, which its chip shows; and its read-aloud, which stands beside its chip in the bank.
  */
 export interface GraphicOrderArea extends StageArea, Spoken {
   /**
@@ -303,13 +303,12 @@ export const GraphicOrder = (props: GraphicOrderProps) => {
           kind: "areas",
           renderArea: (area, drawing) => (
             <GraphicMark
-              area={area}
               data-focus-visible={flag(focused === area.identifier)}
               data-picked={flag(held?.picked.chip === area.identifier)}
               data-placed={flag(placed.has(area.identifier))}
               drawing={drawing}
             >
-              <DrawnArea area={area} drawing={drawing} />
+              <DrawnArea drawing={drawing} />
             </GraphicMark>
           ),
           selected: [],

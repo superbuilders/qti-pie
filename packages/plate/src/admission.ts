@@ -12,7 +12,7 @@
  */
 import type { Admission } from "@qti-pie/processing";
 import { Array as Arr, Data, Option, Order } from "effect";
-import { areaNames } from "#plate/interactions/area.ts";
+import { namedAreasOf } from "#plate/interactions/area-names.ts";
 import { counted, decimal, message, numeral } from "#plate/messages.ts";
 import type { Locale } from "#plate/messages.ts";
 import { interactionsIn } from "#plate/model/interactions.ts";
@@ -147,7 +147,9 @@ const areaName = (said: Said, identifier: string): string =>
       interaction.kind === "graphic-associate" ||
       interaction.kind === "graphic-gap-match" ||
       interaction.kind === "graphic-order"
-        ? (areaNames(interaction.hotspots, said.locale).get(identifier) ?? identifier)
+        ? (namedAreasOf(interaction.hotspots, said.locale).find(
+            (area) => area.identifier === identifier,
+          )?.label ?? identifier)
         : identifier,
   });
 

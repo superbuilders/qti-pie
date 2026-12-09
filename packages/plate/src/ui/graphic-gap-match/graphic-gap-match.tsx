@@ -95,9 +95,10 @@ export interface GapChoice extends AssociableChoice, Omit<PlotChoice, "identifie
 }
 
 /**
- * One `qti-associable-hotspot` as the island takes it: its area, `shape` and `coords` as written,
- * which the stage resolves once it knows the image's size; its identifier, the target of the pairs
- * that name it; its name; its limits; and its read-aloud, which stands after its name in its row.
+ * One `qti-associable-hotspot` as the island takes it: its area's shape, as the core read its
+ * `shape` and `coords`, which the stage draws once it knows the image's size; its identifier, the
+ * target of the pairs that name it; its name; its limits; and its read-aloud, which stands after
+ * its name in its row.
  */
 export interface GraphicGapHotspot extends StageArea, Spoken {
   /**
@@ -533,7 +534,6 @@ export const GraphicGapMatch = (props: GraphicGapMatchProps) => {
             kind: "areas",
             renderArea: (area, drawing) => (
               <GraphicMark
-                area={area}
                 data-focus-visible={flag(focused === area.identifier)}
                 data-placed={flag(placed.has(area.identifier))}
                 drawing={drawing}
@@ -544,7 +544,7 @@ export const GraphicGapMatch = (props: GraphicGapMatchProps) => {
                   spot={{ id: area.identifier, kind: "target" }}
                   tabIndex={-1}
                 >
-                  <DrawnArea area={area} drawing={drawing} />
+                  <DrawnArea drawing={drawing} />
                 </PlacementTarget>
               </GraphicMark>
             ),

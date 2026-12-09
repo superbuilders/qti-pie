@@ -33,8 +33,8 @@ const patterns = (n: number): readonly (readonly boolean[])[] =>
 
 /**
  * Name the areas of one pattern by the rule: the author's name and not `unnamed` where the author
- * named the area, else the catalog's English "Area n of count" and `unnamed`; the identifier passes
- * and the catalog does not.
+ * named the area, else the catalog's English "Area n of count" and `unnamed`; the identifier
+ * passes, the shape passes as plain data, undefined for none, and the catalog does not pass.
  *
  * @param named The pattern, each place `true` where the author named it.
  * @returns Each area as the rule names it.
@@ -45,6 +45,7 @@ const ruleOf = (named: readonly boolean[]) =>
     label: authored
       ? `Named ${String(at + 1)}`
       : `Area ${String(at + 1)} of ${String(named.length)}`,
+    shape: at % 2 === 0 ? { geometry: "default" } : undefined,
     unnamed: !authored,
   }));
 
@@ -63,6 +64,7 @@ export const walkNames = (subject: Subject): string | undefined =>
         catalog: Option.some(`catalog-${String(at + 1)}`),
         identifier: `H${String(at + 1)}`,
         label: authored ? Option.some(`Named ${String(at + 1)}`) : Option.none(),
+        shape: at % 2 === 0 ? Option.some({ geometry: "default" } as const) : Option.none(),
       }));
       const shown = subject.namedAreasOf(areas, "en");
       const rule = ruleOf(named);

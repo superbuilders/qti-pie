@@ -11,9 +11,8 @@
  * @module
  * @see https://www.imsglobal.org/spec/qti/v3p0/info#Data_GraphicGapMatchInteraction
  */
-import type { ImageSize } from "#plate/interactions/image-size.ts";
-import { drawingOf, interiorOf } from "#plate/graphic/geometry.ts";
-import type { GraphicArea } from "#plate/graphic/geometry.ts";
+import { interiorOf } from "#plate/graphic/geometry.ts";
+import type { Drawing } from "#plate/graphic/geometry.ts";
 
 /**
  * An upright box inside an area, in the image's pixels: its centre, `x` and `y`, and its `width`
@@ -33,17 +32,11 @@ export interface PlacedBox {
  * square inside the largest circle around its deepest point, the circle of the point's clearance,
  * which the polygon holds whatever its concavity.
  *
- * @param area The hotspot's area.
- * @param size The image's size, the pixel space of its coordinates.
- * @returns The box, or none for an area that holds no point, which draws nothing.
+ * @param drawing The hotspot's drawing, or a step of its column's.
+ * @returns The box.
  */
-export const placedBoxOf = (area: GraphicArea, size: ImageSize): PlacedBox | undefined => {
-  const drawing = drawingOf(area, size);
-  if (drawing === undefined) {
-    return undefined;
-  }
-
-  switch (drawing.element) {
+export const placedBoxOf = (drawing: Drawing): PlacedBox => {
+  switch (drawing.geometry) {
     case "circle": {
       const side = drawing.r * Math.SQRT2;
 
@@ -57,18 +50,21 @@ export const placedBoxOf = (area: GraphicArea, size: ImageSize): PlacedBox | und
         y: drawing.cy,
       };
     }
-    case "polygon": {
+    case "poly": {
       const interior = interiorOf(drawing);
       const side = interior.clearance * Math.SQRT2;
 
       return { height: side, width: side, x: interior.x, y: interior.y };
     }
+    case "default":
     case "rect": {
+      const { bottom, left, right, top } = drawing.box;
+
       return {
-        height: drawing.height,
-        width: drawing.width,
-        x: drawing.x + drawing.width / 2,
-        y: drawing.y + drawing.height / 2,
+        height: bottom - top,
+        width: right - left,
+        x: (left + right) / 2,
+        y: (top + bottom) / 2,
       };
     }
   }

@@ -8,11 +8,12 @@
  *   interaction has none." The database refuses a default hotspot that is not last, so the payload
  *   lists it after every other hotspot, in document order.
  * - "An area's `coords` that do not fit its shape are read as the HTML Standard's image-map
- *   processing reads an `area`'s." The module keeps each hotspot's coordinates as written, and the
- *   server shell's geometry reads them so (`#plate/graphic/geometry.ts`).
+ *   processing reads an `area`'s." The module reads each hotspot's `shape` and `coords` so, once
+ *   ({@link shapeOf}), each coordinate kept as written: a hotspot whose coordinates hold no point
+ *   has no shape, and nothing draws it and no tap falls in it.
  * - "A `default` shape carries `coords`, as every shape does, and they are a `CoordsDType`." A
- *   `default` hotspot's coordinates are read and kept as written; its area is the whole image,
- *   whatever they say.
+ *   `default` hotspot's coordinates are read as one, and its area is the whole image, whatever they
+ *   say.
  *
  * A coordinate written with `%` is kept as written, a percentage of the image, and the payload
  * carries the size the author wrote on the image (`authoredSizeOf` in
@@ -32,8 +33,8 @@
  */
 import { Option } from "effect";
 import type { SourceElement } from "#plate/document/source.ts";
-import { areaLabel, coordinatesOf } from "#plate/interactions/area.ts";
-import type { AreaCoordinate } from "#plate/interactions/area.ts";
+import { areaLabel, shapeOf } from "#plate/interactions/area.ts";
+import type { AreaShape } from "#plate/interactions/area.ts";
 import { bindingOf, boundRead, contentRegion, promptRegion } from "#plate/interactions/contract.ts";
 import type {
   ByLevel,
@@ -57,8 +58,6 @@ import { writeValue } from "@qti-pie/processing/lexical.ts";
 import type { Declared } from "#plate/model/values.ts";
 import { picksOf } from "#plate/interactions/picks.ts";
 import type { Picks } from "#plate/interactions/picks.ts";
-import { areaGeometries } from "#plate/vocabulary.ts";
-import type { AreaGeometry } from "#plate/vocabulary.ts";
 
 /**
  * Hotspot's identifier in the QTI 3.0 conformance list, Appendix A.
@@ -78,15 +77,14 @@ const binding = bindingOf({ baseTypes: ["identifier"], cardinalities: ["single",
 
 /**
  * One `qti-hotspot-choice` of a Hotspot (Q-10): its identifier and the catalog it references, its
- * shape and coordinates as written, its name, and its template visibility, none when it has no
- * `template-identifier`.
+ * shape, its name, and its template visibility, none when it has no `template-identifier`.
  */
 interface HotspotChoice extends ReferencingChoice {
-  readonly coords: readonly AreaCoordinate[];
   /**
-   * The area's geometry, its `shape`.
+   * The area's shape, its `shape` and `coords` read once, none where its coordinates hold no
+   * point ({@link shapeOf}).
    */
-  readonly geometry: AreaGeometry;
+  readonly shape: Option.Option<AreaShape>;
   /**
    * The area's name, its `hotspot-label`, else its `aria-label`; none when the author wrote
    * neither ({@link areaLabel}).
@@ -193,9 +191,7 @@ const choiceOf = (read: ReaderKit, choice: SourceElement): HotspotChoice => {
   read.markElement(choice);
 
   const identifier = read.identifierAttribute(choice, "identifier");
-  const geometryAttribute = read.requiredAttribute(choice, "shape");
-  const geometry = read.listed(choice, "shape", geometryAttribute, areaGeometries);
-  const coords = coordinatesOf(read, choice);
+  const shape = shapeOf(read, choice);
   const label = areaLabel(read, choice);
   const catalog = read.catalog(choice);
 
@@ -203,10 +199,9 @@ const choiceOf = (read: ReaderKit, choice: SourceElement): HotspotChoice => {
 
   return {
     catalog,
-    coords,
-    geometry,
     identifier,
     label,
+    shape,
     templateVisibility,
   };
 };

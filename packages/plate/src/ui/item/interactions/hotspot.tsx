@@ -111,7 +111,6 @@ export const review = (
           paintedOf(hotspots, size).map(({ area, drawing }) => (
             <GraphicMark
               key={area.identifier}
-              area={area}
               {...pickParts[reviewOf(area.identifier)].attributes}
               drawing={drawing}
             />

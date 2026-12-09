@@ -8,6 +8,7 @@
  *
  * @module
  */
+import { Option } from "effect";
 import { drawingOf, edgeOf } from "#plate/graphic/geometry.ts";
 import type { GraphicArea, ImagePoint } from "#plate/graphic/geometry.ts";
 import type { ArrowDirection } from "#plate/interactions/area.ts";
@@ -45,11 +46,17 @@ export const pinnedArrowsOf = (
   hotspots: readonly Arrowed[],
   size: ImageSize,
 ): readonly PinnedArrow[] =>
-  hotspots.flatMap((hotspot) => {
-    const { arrow, identifier } = hotspot;
-    const drawing = arrow === undefined ? undefined : drawingOf(hotspot, size);
-
-    return arrow === undefined || drawing === undefined
+  hotspots.flatMap(({ arrow, identifier, ...hotspot }) =>
+    arrow === undefined
       ? []
-      : [{ at: edgeOf(drawing, arrow === "up" ? "top" : "bottom"), direction: arrow, identifier }];
-  });
+      : Option.match(drawingOf(hotspot, size), {
+          onNone: () => [],
+          onSome: (drawing) => [
+            {
+              at: edgeOf(drawing, arrow === "up" ? "top" : "bottom"),
+              direction: arrow,
+              identifier,
+            },
+          ],
+        }),
+  );

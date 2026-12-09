@@ -1,19 +1,29 @@
 /**
  * An area of a graphic interaction's image, as the four kinds whose areas are drawn on an image
- * read it (Hotspot, Graphic Gap Match, Graphic Order and Graphic Associate): its coordinates and
- * its name, each by one rule. A `qti-hotspot-choice` and a `qti-associable-hotspot` are empty
- * elements, so an area's name is an attribute of its own or nothing.
+ * read it (Hotspot, Graphic Gap Match, Graphic Order and Graphic Associate): its shape and its
+ * name, each by one rule. A `qti-hotspot-choice` and a `qti-associable-hotspot` are empty elements,
+ * so an area's name is an attribute of its own or nothing.
+ *
+ * An area's `shape` and `coords` (QTI 3.0 information model 7.9, Coords, and 8.29, ShapeEnum) are
+ * read here once, into the figure they draw, each coordinate kept as written, a number and whether
+ * it is a percentage of the image, whose size only the page knows. Coordinates that do not fit
+ * their shape are read as the HTML Standard's image-map processing reads an `area`'s (reading
+ * `area-coords-fit`): a `circle` without three or with a radius not above 0, a `rect` or an
+ * `ellipse` without four or an `ellipse` with a radius not above 0, and a `poly` under three
+ * vertices hold no point; a `poly`'s odd last coordinate is dropped, and every coordinate past what
+ * a shape takes is ignored. A `default` area is the whole image, whatever its `coords` say, which
+ * are read all the same, as every shape carries a `CoordsDType`.
  *
  * @module
  * @see https://www.w3.org/TR/accname-1.2/#comp_label
+ * @see https://html.spec.whatwg.org/multipage/image-maps.html#image-map-processing-model
  */
-import { Option, pipe } from "effect";
+import { Array as Arr, Option } from "effect";
 import type { SourceElement } from "#plate/document/source.ts";
 import type { ReaderKit } from "#plate/interactions/contract.ts";
-import { message, numeral } from "#plate/messages.ts";
-import type { Locale } from "#plate/messages.ts";
 import { trimmed } from "@qti-pie/crust/text.ts";
-import { carriesRendererClass } from "#plate/vocabulary.ts";
+import { areaGeometries, carriesRendererClass } from "#plate/vocabulary.ts";
+import type { AreaGeometry } from "#plate/vocabulary.ts";
 
 /**
  * One coordinate of an area's `coords`, as written: its number, and whether it was written with
@@ -25,6 +35,44 @@ export interface AreaCoordinate {
 }
 
 /**
+ * Two coordinates of an area's `coords` that name one point, or one extent on each axis: the
+ * first of the image's width when a percentage, the second of its height.
+ */
+export interface AreaPoint {
+  readonly x: AreaCoordinate;
+  readonly y: AreaCoordinate;
+}
+
+/**
+ * The figure an area's coordinates draw, every shape but `default`, each holding a point: a
+ * `circle`'s centre and radius, above 0, which as a percentage is of the smaller of the image's
+ * width and height (7.9; reading `circle-percentage-radius`); an `ellipse`'s centre and its two
+ * radii, each above 0, the one across and the one down; a `poly`'s vertices, three or more; and a
+ * `rect`'s two opposite corners, in either order.
+ */
+export type AreaFigure =
+  | { readonly centre: AreaPoint; readonly geometry: "circle"; readonly radius: AreaCoordinate }
+  | { readonly centre: AreaPoint; readonly geometry: "ellipse"; readonly radii: AreaPoint }
+  | {
+      readonly geometry: "poly";
+      readonly vertices: readonly [AreaPoint, AreaPoint, AreaPoint, ...AreaPoint[]];
+    }
+  | { readonly corner: AreaPoint; readonly geometry: "rect"; readonly opposite: AreaPoint };
+
+/**
+ * The shape of an area: its figure ({@link AreaFigure}), or `default`, the whole image.
+ */
+export type AreaShape = AreaFigure | { readonly geometry: "default" };
+
+/**
+ * The shapes that draw a figure: every value of `shape` but `default`.
+ */
+const figureGeometries = ["circle", "ellipse", "poly", "rect"] as const satisfies readonly Exclude<
+  AreaGeometry,
+  "default"
+>[];
+
+/**
  * The two directions of the arrow an area's author asks the page to draw beside it, by plate's
  * classes `plate-arrow-up` and `plate-arrow-down` (`rendererClasses` in `#plate/vocabulary.ts`),
  * which metis's converter writes on the `qti-associable-hotspot` an AlphaTest drop zone becomes,
@@ -32,7 +80,7 @@ export interface AreaCoordinate {
  * (mastery-track-player 941a86a, `GapMatchInteraction.tsx` 434 and 457). It lays nothing out and
  * answers nothing.
  */
-export const arrowDirections = ["down", "up"] as const;
+const arrowDirections = ["down", "up"] as const;
 
 /**
  * One of {@link arrowDirections}.
@@ -64,9 +112,98 @@ export const arrowOf = (classes: Option.Option<string>): Option.Option<ArrowDire
  * @param area The `qti-hotspot-choice` or `qti-associable-hotspot`.
  * @returns The coordinates.
  */
-export const coordinatesOf = (read: ReaderKit, area: SourceElement): readonly AreaCoordinate[] =>
-  pipe(read.coordsOf(area), (coords) =>
-    coords.map(([value, percent]): AreaCoordinate => ({ percent, value })),
+const coordinatesOf = (read: ReaderKit, area: SourceElement): readonly AreaCoordinate[] =>
+  read.coordsOf(area).map(([value, percent]): AreaCoordinate => ({ percent, value }));
+
+/**
+ * Give the figure a shape's coordinates draw, as the HTML Standard's image map reads them (the
+ * module's account).
+ *
+ * @param geometry The shape.
+ * @param coords Its coordinates, in written order.
+ * @returns The figure, none where the coordinates hold no point.
+ */
+const figureFrom = (
+  geometry: (typeof figureGeometries)[number],
+  coords: readonly AreaCoordinate[],
+): Option.Option<AreaFigure> => {
+  switch (geometry) {
+    case "circle": {
+      const [x, y, radius] = coords;
+
+      return x === undefined || y === undefined || radius === undefined || radius.value <= 0
+        ? Option.none()
+        : Option.some({ centre: { x, y }, geometry, radius });
+    }
+    case "ellipse": {
+      const [x, y, across, down] = coords;
+
+      return x === undefined ||
+        y === undefined ||
+        across === undefined ||
+        down === undefined ||
+        across.value <= 0 ||
+        down.value <= 0
+        ? Option.none()
+        : Option.some({ centre: { x, y }, geometry, radii: { x: across, y: down } });
+    }
+    case "poly": {
+      const [first, second, third, ...rest] = Arr.chunksOf(coords, 2).flatMap(
+        ([x, y]): readonly AreaPoint[] => (y === undefined ? [] : [{ x, y }]),
+      );
+
+      return first === undefined || second === undefined || third === undefined
+        ? Option.none()
+        : Option.some({ geometry, vertices: [first, second, third, ...rest] });
+    }
+    case "rect": {
+      const [left, top, right, bottom] = coords;
+
+      return left === undefined || top === undefined || right === undefined || bottom === undefined
+        ? Option.none()
+        : Option.some({
+            corner: { x: left, y: top },
+            geometry,
+            opposite: { x: right, y: bottom },
+          });
+    }
+  }
+};
+
+/**
+ * Read an area's `shape` and `coords` into its shape ({@link AreaShape}), once, as the module
+ * reads them.
+ *
+ * @param read The reader kit.
+ * @param area The `qti-hotspot-choice` or `qti-associable-hotspot`.
+ * @returns The shape, none for coordinates that hold no point, an area nothing draws and no point
+ *   falls in, which its interaction's list alone offers.
+ */
+export const shapeOf = (read: ReaderKit, area: SourceElement): Option.Option<AreaShape> => {
+  const geometry = read.listed(
+    area,
+    "shape",
+    read.requiredAttribute(area, "shape"),
+    areaGeometries,
+  );
+  const coords = coordinatesOf(read, area);
+
+  return geometry === "default" ? Option.some({ geometry }) : figureFrom(geometry, coords);
+};
+
+/**
+ * Read the `shape` and `coords` of an area whose `shape` is never `default`, a Graphic Gap Match's
+ * `qti-associable-hotspot`, whose `default` the database refuses (reading `default-hotspot`), into
+ * its figure ({@link AreaFigure}), once.
+ *
+ * @param read The reader kit.
+ * @param area The `qti-associable-hotspot`.
+ * @returns The figure, none for coordinates that hold no point.
+ */
+export const figureOf = (read: ReaderKit, area: SourceElement): Option.Option<AreaFigure> =>
+  figureFrom(
+    read.listed(area, "shape", read.requiredAttribute(area, "shape"), figureGeometries),
+    coordinatesOf(read, area),
   );
 
 /**
@@ -98,44 +235,3 @@ export const areaLabel = (read: ReaderKit, area: SourceElement): Option.Option<s
 
   return label;
 };
-
-/**
- * An area as {@link areaNames} names it: its identifier and its label ({@link areaLabel}).
- */
-interface NamedArea {
-  readonly identifier: string;
-  readonly label: Option.Option<string>;
-}
-
-/**
- * Give each area of an interaction its name by its identifier, as a message names an area (Graphic
- * Associate's and Graphic Order's): its label ({@link areaLabel}) where that holds anything but
- * XML white space, else its position among the interaction's areas, "Area 2 of 4". An identifier
- * two areas carry is named by the last of them.
- *
- * @example
- *   areaNames([{ identifier: "A", label: Option.none() }, { identifier: "B", label: Option.some("Barn") }], "en");
- *   // Map { "A" => "Area 1 of 2", "B" => "Barn" }
- *
- * @param areas The interaction's areas, in document order.
- * @param locale The locale of the names.
- * @returns Each identifier with its name.
- */
-export const areaNames = (
-  areas: readonly NamedArea[],
-  locale: Locale,
-): ReadonlyMap<string, string> =>
-  new Map(
-    areas.map((area, index) => [
-      area.identifier,
-      area.label.pipe(
-        Option.filter((written) => trimmed(written) !== ""),
-        Option.getOrElse(() =>
-          message(locale, "graphicAreaOf", {
-            count: numeral(locale, areas.length),
-            n: numeral(locale, index + 1),
-          }),
-        ),
-      ),
-    ]),
-  );

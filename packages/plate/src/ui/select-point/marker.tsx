@@ -27,7 +27,7 @@
 import type { ImageSize } from "#plate/interactions/image-size.ts";
 import { flag } from "#plate/ui/attributes.ts";
 import { DrawnArea, GraphicMark } from "#plate/ui/graphic/drawn.tsx";
-import type { Drawing, GraphicArea } from "#plate/graphic/geometry.ts";
+import type { Drawing } from "#plate/graphic/geometry.ts";
 import { stageScaleOf } from "#plate/graphic/scale.ts";
 import type { StageScale } from "#plate/graphic/scale.ts";
 import type { Reach } from "#plate/ui/select-point/points.ts";
@@ -92,18 +92,10 @@ export const reachOf = (scale: MarkerScale): Reach => ({
 });
 
 /**
- * The ring of a marker as an area, round its pin's origin in CSS pixels, whose mark and hit shape
- * the stage's shared parts draw.
+ * The ring of a marker as it is drawn, round its pin's origin in CSS pixels, whose mark and hit
+ * shape the stage's shared parts draw.
  */
-const ringArea: GraphicArea = {
-  coords: [0, 0, ringRadius].map((value) => ({ percent: false, value })),
-  geometry: "circle",
-};
-
-/**
- * The ring of a marker as it is drawn, round its pin's origin in CSS pixels.
- */
-const ringDrawing: Drawing = { cx: 0, cy: 0, element: "circle", r: ringRadius };
+const ringDrawing: Drawing = { cx: 0, cy: 0, geometry: "circle", r: ringRadius };
 
 /**
  * What a marker is: `shown`, a point a review or a solution draws, which takes no pointer; or
@@ -128,7 +120,6 @@ export const Marker = (props: { readonly index: number; readonly state: MarkerSt
 
   return (
     <GraphicMark
-      area={ringArea}
       data-dragging={flag(answering && state.dragging)}
       data-focus-visible={flag(answering && state.focusVisible)}
       data-index={index}
@@ -145,7 +136,7 @@ export const Marker = (props: { readonly index: number; readonly state: MarkerSt
       >
         {index + 1}
       </text>
-      {answering ? <DrawnArea area={ringArea} drawing={ringDrawing} /> : null}
+      {answering ? <DrawnArea drawing={ringDrawing} /> : null}
     </GraphicMark>
   );
 };

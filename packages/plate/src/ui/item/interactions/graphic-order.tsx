@@ -213,7 +213,6 @@ export const review = (
             paintedOf(hotspots, size).map(({ area, drawing }) => (
               <GraphicMark
                 key={area.identifier}
-                area={area}
                 data-mark={areaMarks.get(area.identifier)}
                 data-placed={flag(placed.has(area.identifier))}
                 drawing={drawing}
