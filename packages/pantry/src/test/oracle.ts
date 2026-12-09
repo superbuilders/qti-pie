@@ -6207,7 +6207,7 @@ const packageBreaches = (
   const listedFiles = new Set(
     resources.flatMap(({ files }) => files.flatMap((file) => Option.toArray(entryPathAt(file)))),
   );
-  const entryPaths = new Set(input.files.map(({ path }) => path));
+  const entryPaths = new Set<string>(input.files.map(({ path }) => path));
   const fileNodes = manifest.members.flatMap((member) =>
     member.kind === "cp:file"
       ? Option.toArray(valueOf(manifest, member.start, "href")).map((href) => ({
@@ -7231,7 +7231,7 @@ export const judge = Effect.fn("oracle.judge")(function* judge(
       onNone: () => [],
       onSome: (view) => documentsOf(resourcesOf(view, grammar), grammar),
     });
-    const byPath = new Map(files.map((file) => [file.path, file]));
+    const byPath = new Map<string, PackageFile>(files.map((file) => [file.path, file]));
     const documents: Listed[] = [];
     const missing: string[] = [];
     /**

@@ -455,6 +455,34 @@ describe.skipIf(!hasLease)("import/program.oracle.db.test.ts, on the lease", () 
         }),
     );
 
+    it.effect(
+      "refuses an Entry row whose path climbs out of the package (../escape.png) by EntryPath's pattern, so no stored path leaves the folder an export writes it under",
+      () =>
+        Effect.gen(function* escapingPath() {
+          const { outcome } = yield* applyEdited(fixtures.simple, (inputs) => {
+            const [key, row] =
+              [...inputs.Entry].find(([, entry]) => entry.kind !== "document") ?? [];
+            if (key === undefined || row === undefined) {
+              return inputs;
+            }
+
+            const escaping = { ...row, path: "../escape.png" };
+
+            return {
+              ...inputs,
+              Entry: new Map([...inputs.Entry, [`${key} escaping`, escaping]]),
+            };
+          });
+
+          assert.isTrue(
+            rejectedBy(outcome, [
+              (law) => law.kind === "pattern" && law.relation === "Entry" && law.field === "path",
+            ]),
+            `${Formatter.format(outcome)}: RFC 3986 section 5.2.4 leaves no .. segment in a resolved path and APPNOTE 6.3.10 section 4.4.17.1 no relative climb in a stored one, so EntryPath's pattern refuses the row as it is cast`,
+          );
+        }),
+    );
+
     it.effect("imports one package twice as one package under its name, the second unchanged", () =>
       Effect.gen(function* twice() {
         const first = yield* importDir(fixtures.simple, nameOf(fixtures.simple));

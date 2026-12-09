@@ -15,6 +15,7 @@
 import { regex } from "arkregex";
 import { assert } from "@effect/vitest";
 import type { PackageFile } from "#pantry/package/read.ts";
+import { PackagePath } from "#pantry/qti/limits.ts";
 
 /**
  * The cycles a case's inclusion graph closes: none, the fragment through itself, or the fragment
@@ -173,7 +174,7 @@ export const cyclePackageOf = (
       .map(({ path, text }) => ({
         bytes: new TextEncoder().encode(text),
         kind: "file" as const,
-        path,
+        path: PackagePath.make(path),
       })),
   ].toSorted((left, right) => (left.path < right.path ? -1 : 1));
 };

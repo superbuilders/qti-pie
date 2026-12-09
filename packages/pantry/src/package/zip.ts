@@ -8,10 +8,11 @@
  * budgets before any entry is inflated, so an archive that expands past them is refused at the cost
  * of reading its directory.
  */
-import { regex } from "arkregex";
 import { crc32, deflateRawSync, inflateRawSync } from "node:zlib";
-import { Array as Arr, Effect, FileSystem, Option, Schema } from "effect";
+import { Array as Arr, Effect, FileSystem, Option, Result, Schema } from "effect";
 import type { PlatformError } from "effect";
+import { parsePackagePath } from "#pantry/qti/limits.ts";
+import type { PackagePath } from "#pantry/qti/limits.ts";
 
 /**
  * The most central records a package's zip may hold, directory entries included. pantry's zip
@@ -132,11 +133,12 @@ export class ZipRefusal extends Schema.TaggedError<ZipRefusal>()("ZipRefusal", {
 }
 
 /**
- * One file of a zip archive: its path and its uncompressed bytes.
+ * One file of a zip archive: its path, parsed where the reader met its name, and its uncompressed
+ * bytes.
  */
 export interface ZipEntry {
   readonly bytes: Uint8Array;
-  readonly path: string;
+  readonly path: PackagePath;
 }
 
 /**
@@ -303,14 +305,14 @@ const cp437Of = (byte: number): string =>
   byte < 0x80 ? String.fromCodePoint(byte) : CP437_HIGH.charAt(byte - 0x80);
 
 /**
- * What the central directory says about one entry.
+ * What the central directory says about one file, its name parsed as its path. A directory entry
+ * is none: the reader drops it once its name is judged ({@link readRecord}).
  */
 interface CentralRecord {
   readonly compression: "deflated" | "stored";
   readonly crc: number;
-  readonly directory: boolean;
-  readonly name: string;
   readonly offset: number;
+  readonly path: PackagePath;
   readonly size: number;
   readonly storedSize: number;
 }
@@ -350,49 +352,24 @@ interface Placed {
 const hasFlag = (flags: number, bit: number): boolean => Math.floor(flags / bit) % 2 === 1;
 
 /**
- * Decode an entry's name: UTF-8 when general-purpose bit 11 is set, otherwise code page 437, which
- * has a character for each of the 256 byte values.
+ * The UTF-8 decoder of a name that sets general-purpose bit 11: fatal, so bytes that spell no UTF-8
+ * are refused rather than read as U+FFFD, which would give two names one spelling.
+ */
+const utf8Names = new TextDecoder("utf-8", { fatal: true });
+
+/**
+ * Decode an entry's name: UTF-8 when general-purpose bit 11 is set (APPNOTE 6.3.10, section
+ * 4.4.4 and Appendix D.2), otherwise code page 437, which has a character for each of the 256 byte
+ * values.
  *
  * @param bytes - The name's bytes.
  * @param flags - The entry's general-purpose flags.
- * @returns The name.
+ * @returns The name, or none where bit 11 is set and the bytes spell no UTF-8.
  */
-const decodeName = (bytes: Uint8Array, flags: number): string =>
+const decodeName = (bytes: Uint8Array, flags: number): Option.Option<string> =>
   hasFlag(flags, FLAG_UTF8)
-    ? new TextDecoder("utf-8").decode(bytes)
-    : Array.from(bytes, (byte) => cp437Of(byte)).join("");
-
-/**
- * Why a path cannot be a package entry's path, or none when it can: the one rule a zip's entry
- * names and a package directory's file paths are both held to (reading `entry-path-backslash`).
- *
- * The ZIP format's stored path "MUST NOT contain a drive or device letter, or a leading slash", and
- * its slashes "MUST be forward slashes" (APPNOTE 6.3.10, section 4.4.17.1); a manifest names an
- * entry by an RFC 3986 URI reference, which holds no `\` and in which a leading `C:` is a scheme.
- * So a path that is absolute, begins with a drive prefix, holds a backslash or a `..` segment names
- * no entry, whichever form the package takes.
- *
- * @param name - A decoded entry name, or a file's path relative to the package directory.
- * @returns The refused feature, as a sentence fragment, or none.
- * @see {@link https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT | APPNOTE 6.3.10, section 4.4.17.1}
- */
-export const unsafeEntryPath = (name: string): Option.Option<string> => {
-  if (name.startsWith("/") || regex("^[A-Za-z]:", "u").test(name)) {
-    return Option.some(
-      "the name is an absolute path, and a package entry's path is relative to the package root",
-    );
-  }
-
-  if (name.includes("\\")) {
-    return Option.some(
-      "the name holds a backslash, which a package path does not use as a separator",
-    );
-  }
-
-  return name.split("/").includes("..")
-    ? Option.some("the name holds a .. segment, which would leave the package root")
-    : Option.none();
-};
+    ? Result.getSuccess(Result.try(() => utf8Names.decode(bytes)))
+    : Option.some(Array.from(bytes, (byte) => cp437Of(byte)).join(""));
 
 /**
  * Fail with a {@link ZipRefusal}.
@@ -520,9 +497,13 @@ const locateDirectory = Effect.fn("package.locateDirectory")(function* locateDir
  * @param archive - The zip file's path, naming refusals.
  * @param bytes - The whole file.
  * @param view - The same bytes.
- * @param at - Where the header starts.
+ * @param at - Where the header starts. A file's name is parsed as its path there
+ *   (`parsePackagePath` of `#pantry/qti/limits.ts`), and a directory entry's, its one trailing `/`
+ *   taken off, as a directory's: a name that is no path is refused under `href-path` whatever the
+ *   entry is, before anything reads it.
  * @param limit - Where the central directory ends.
- * @returns The record and the offset after the header, or a {@link ZipRefusal}.
+ * @returns The file's record, none for a directory entry, and the offset after the header, or a
+ *   {@link ZipRefusal}.
  */
 const readRecord = Effect.fn("package.readRecord")(function* readRecord(
   archive: string,
@@ -530,7 +511,10 @@ const readRecord = Effect.fn("package.readRecord")(function* readRecord(
   view: DataView,
   at: number,
   limit: number,
-): Effect.fn.Return<{ readonly next: number; readonly record: CentralRecord }, ZipRefusal> {
+): Effect.fn.Return<
+  { readonly next: number; readonly record: Option.Option<CentralRecord> },
+  ZipRefusal
+> {
   if (at + CENTRAL_LENGTH > limit || view.getUint32(at, true) !== CENTRAL_SIGNATURE) {
     return yield* refuse(
       "zip-format",
@@ -556,10 +540,20 @@ const readRecord = Effect.fn("package.readRecord")(function* readRecord(
     );
   }
 
-  const name = decodeName(
+  const decoded = decodeName(
     bytes.subarray(at + CENTRAL_LENGTH, at + CENTRAL_LENGTH + nameLength),
     flags,
   );
+
+  if (Option.isNone(decoded)) {
+    return yield* refuse(
+      "zip-format",
+      archive,
+      "an entry's name sets the UTF-8 flag (general-purpose bit 11), and its bytes spell no UTF-8",
+    );
+  }
+
+  const name = decoded.value;
   const storedSize = view.getUint32(at + 20, true);
   const size = view.getUint32(at + 24, true);
   const offset = view.getUint32(at + 42, true);
@@ -590,23 +584,25 @@ const readRecord = Effect.fn("package.readRecord")(function* readRecord(
     );
   }
 
-  const unsafe = unsafeEntryPath(name);
+  const directory = isDirectory(name, view.getUint16(at + 4, true), view.getUint32(at + 38, true));
+  const parsed = parsePackagePath(directory && name.endsWith("/") ? name.slice(0, -1) : name);
 
-  if (Option.isSome(unsafe)) {
-    return yield* refuse("href-path", name, unsafe.value);
+  if (Result.isFailure(parsed)) {
+    return yield* refuse("href-path", name, parsed.failure);
   }
 
   return {
     next,
-    record: {
-      compression,
-      crc: view.getUint32(at + 16, true),
-      directory: isDirectory(name, view.getUint16(at + 4, true), view.getUint32(at + 38, true)),
-      name,
-      offset,
-      size,
-      storedSize,
-    },
+    record: directory
+      ? Option.none()
+      : Option.some({
+          compression,
+          crc: view.getUint32(at + 16, true),
+          offset,
+          path: parsed.success,
+          size,
+          storedSize,
+        }),
   };
 });
 
@@ -618,11 +614,11 @@ const readRecord = Effect.fn("package.readRecord")(function* readRecord(
  * @returns A negative number, zero or a positive number.
  */
 const byName = (left: CentralRecord, right: CentralRecord): number => {
-  if (left.name === right.name) {
+  if (left.path === right.path) {
     return 0;
   }
 
-  return left.name < right.name ? -1 : 1;
+  return left.path < right.path ? -1 : 1;
 };
 
 /**
@@ -635,18 +631,18 @@ const checkListing = Effect.fn("package.checkListing")(function* checkListing(
   files: readonly CentralRecord[],
 ): Effect.fn.Return<void, ZipRefusal> {
   const duplicate = files.find(
-    (record, index) => index > 0 && files[index - 1]?.name === record.name,
+    (record, index) => index > 0 && files[index - 1]?.path === record.path,
   );
 
-  if (duplicate?.name === MANIFEST) {
+  if (duplicate?.path === MANIFEST) {
     yield* refuse("manifest-root", MANIFEST, "the archive has more than one imsmanifest.xml");
   }
 
   if (duplicate !== undefined) {
-    yield* refuse("zip-format", duplicate.name, "the archive holds two entries with this name");
+    yield* refuse("zip-format", duplicate.path, "the archive holds two entries with this name");
   }
 
-  if (!files.some((record) => record.name === MANIFEST)) {
+  if (!files.some((record) => record.path === MANIFEST)) {
     yield* refuse(
       "manifest-root",
       MANIFEST,
@@ -668,7 +664,7 @@ const dataSpan = Effect.fn("package.dataSpan")(function* dataSpan(
   record: CentralRecord,
   limit: number,
 ): Effect.fn.Return<Span, ZipRefusal> {
-  const broken = (feature: string) => refuse("zip-format", record.name, feature);
+  const broken = (feature: string) => refuse("zip-format", record.path, feature);
 
   if (
     record.offset + LOCAL_LENGTH > limit ||
@@ -711,7 +707,7 @@ const checkBudget = Effect.fn("package.checkBudget")(function* checkBudget(
   if (large !== undefined) {
     yield* refuse(
       "zip-format",
-      large.name,
+      large.path,
       `it declares ${large.size} bytes for one entry, past the limit of ${budget.entryBytes}`,
     );
   }
@@ -723,7 +719,7 @@ const checkBudget = Effect.fn("package.checkBudget")(function* checkBudget(
   if (ratio !== undefined) {
     yield* refuse(
       "zip-format",
-      ratio.name,
+      ratio.path,
       `it declares ${ratio.size} bytes from ${ratio.storedSize} stored, more than ${budget.ratio} times its stored size and past ${budget.ratioAllowance} bytes`,
     );
   }
@@ -776,8 +772,8 @@ const checkSpans = Effect.fn("package.checkSpans")(function* checkSpans(
 
     yield* refuse(
       "zip-format",
-      record.name,
-      `its range overlaps the data of ${previous.record.name}, so two entries would share bytes`,
+      record.path,
+      `its range overlaps the data of ${previous.record.path}, so two entries would share bytes`,
     );
   }
 
@@ -799,7 +795,7 @@ const readData = Effect.fn("package.readData")(function* readData(
   span: Span,
   remaining: number,
 ): Effect.fn.Return<Uint8Array, ZipRefusal> {
-  const broken = (feature: string) => refuse("zip-format", record.name, feature);
+  const broken = (feature: string) => refuse("zip-format", record.path, feature);
 
   const stored = bytes.subarray(span.start, span.end);
 
@@ -813,7 +809,7 @@ const readData = Effect.fn("package.readData")(function* readData(
       : yield* Effect.try({
           catch: () =>
             new ZipRefusal({
-              entry: record.name,
+              entry: record.path,
               feature: "its deflated data does not inflate",
               rule: "zip-format",
             }),
@@ -866,11 +862,14 @@ const parseZip = Effect.fn("package.parseZip")(function* parseZip(
   for (let index = 0; index < count; index += 1) {
     const read = yield* readRecord(archive, bytes, view, at, end);
 
-    records.push(read.record);
+    if (Option.isSome(read.record)) {
+      records.push(read.record.value);
+    }
+
     at = read.next;
   }
 
-  const files = records.filter((record) => !record.directory).toSorted(byName);
+  const files = records.toSorted(byName);
 
   yield* checkListing(files);
 
@@ -884,7 +883,7 @@ const parseZip = Effect.fn("package.parseZip")(function* parseZip(
     const data = yield* readData(bytes, record, span, remaining);
 
     remaining -= data.length;
-    entries.push({ bytes: data, path: record.name });
+    entries.push({ bytes: data, path: record.path });
   }
 
   return entries;
@@ -903,9 +902,11 @@ const parseZip = Effect.fn("package.parseZip")(function* parseZip(
  *   feature: `zip-format` for another method, encryption, ZIP64, an archive that does not parse, a
  *   CRC-32 mismatch, more records than the budget's `entries`, a file declaring more than its
  *   `entryBytes` or more than `ratio` times its stored size past `ratioAllowance`, files declaring
- *   more than `packageBytes` between them, or two files whose stored ranges overlap; `href-path`
- *   for an absolute name or one with a `..` segment or a backslash; `manifest-root` for no
- *   `imsmanifest.xml` at the root or two of them. A missing file is a `PlatformError`.
+ *   more than `packageBytes` between them, two files whose stored ranges overlap, or a name flagged
+ *   UTF-8 whose bytes spell none; `href-path` for a name that is no entry path (`entryPathFault` of
+ *   `#pantry/qti/limits.ts`: absolute, with a drive prefix, a backslash, U+0000, or an empty, `.`
+ *   or `..` segment); `manifest-root` for no `imsmanifest.xml` at the root or two of them. A
+ *   missing file is a `PlatformError`.
  */
 export const readZip = Effect.fn("package.readZip")(function* readZip(
   path: string,

@@ -5,6 +5,7 @@ import { judge, shownBreach } from "#pantry/test/oracle.ts";
 import type { Breach, Judgment, LawName } from "#pantry/test/oracle.ts";
 import { grammar } from "#pantry/grammar/install.ts";
 import { laws } from "#pantry/test/installed-laws.ts";
+import { PackagePath } from "#pantry/qti/limits.ts";
 
 /**
  * The QTI 3 ASI namespace, of every item and test element.
@@ -78,7 +79,7 @@ export const packageOf = (files: Readonly<Record<string, string>>): readonly Pac
     .map(([path, text]): PackageFile => ({
       bytes: new TextEncoder().encode(text),
       kind: path === "imsmanifest.xml" ? "manifest" : "file",
-      path,
+      path: PackagePath.make(path),
     }))
     .toSorted((left, right) => (left.path < right.path ? -1 : 1));
 

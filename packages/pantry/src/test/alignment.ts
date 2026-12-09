@@ -398,12 +398,12 @@ const readingEntries = {
   },
   "entry-path-backslash": {
     owner:
-      "the package reader: `unsafeEntryPath` (`src/package/zip.ts`), which a zip's entry names and a package directory's file paths both meet (`readZip` under `href-path`, `readDirectoryEntry` under `entry-path`, which the import names `href-path`)",
+      "the package reader: `entryPathFault` and `parsePackagePath` (`src/qti/limits.ts`), which a zip's entry names and a package directory's file paths both meet (`readZip` under `href-path`, `listDirectory` under `entry-path`, which the import names `href-path`), and `EntryPath`'s pattern, the same language, over every stored path",
     status: "G",
   },
   "entry-path-names": {
     owner:
-      "plate's `packageFiles` refuses a rooted key and one holding a `..` segment `package-path-outside` (`outsideKey`, `#plate/package/store.ts`) and keys every other file by its name as written, which `checkFiles` compares with the manifest's resolved paths; pantry's `unsafeEntryPath` (`src/package/zip.ts`) refuses the same names under `href-path`",
+      "plate's `packageFiles` refuses a rooted key and one holding a `..` segment `package-path-outside` (`outsideKey`, `#plate/package/store.ts`) and keys every other file by its name as written, which `checkFiles` compares with the manifest's resolved paths; pantry's `entryPathFault` (`src/qti/limits.ts`) refuses the same names under `href-path`, and a name with a `.` or an empty segment besides",
     status: "G",
   },
   "exact-comparison": {

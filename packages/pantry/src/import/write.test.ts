@@ -65,7 +65,7 @@ import type { XdmFeature } from "#pantry/test/gen/xdm.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
 import { rowSetOf } from "#pantry/test/row-sets.ts";
 import { searchWidth } from "#pantry/test/settings.ts";
-import { StoredName } from "#pantry/qti/limits.ts";
+import { PackagePath, StoredName } from "#pantry/qti/limits.ts";
 import { PackageLocation } from "#pantry/package/read.ts";
 
 const fixtures = inject("fixtures");
@@ -84,7 +84,7 @@ const packageIdentifier = StoredName.make("MANIFEST-generated");
 /**
  * The path the rows of one generated document are written under.
  */
-const generatedPath = "item.xml";
+const generatedPath = PackagePath.make("item.xml");
 
 /**
  * A relation's insert row as `insertAll` takes it over `Qti`, its sequences nested.

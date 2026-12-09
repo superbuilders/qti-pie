@@ -5140,8 +5140,14 @@ C2: the oracle's own reader.)
      c). A name rooted at `/`, which APPNOTE forbids, or holding a `..` segment, which would name a file outside the
      folder it stands in whether or not it climbs above the root, is no entry path and is refused `package-path-outside`
      at the whole package, its detail the name as written, in a zip and in a directory alike, as reading `entry-path-backslash` refuses a
-     backslash and a drive prefix; pantry refuses the same names under `href-path` (`unsafeEntryPath`,
-     `src/package/zip.ts`). Since no name is rewritten, two entries never stand for one file. Before, plate removed an
+     backslash and a drive prefix; pantry refuses the same names under `href-path` (`entryPathFault`,
+     `src/qti/limits.ts`). Since no name is rewritten, two entries never stand for one file. pantry refuses more at
+     its reader, under `href-path`: a name with a `.` segment or an empty segment, and one holding U+0000, which no
+     `href` resolves to, so a package holding one is refused either way, and which a stored path may not spell, since
+     a directory export joins `a//b` and `a/./b` into the one file `a/b`; its stored `EntryPath` holds that one
+     language, so no row's path leaves the folder an export writes it under (lane FX-PANTRY-IO, from Neon round 3's
+     pantry-edges 4a and pantry-qti-1 10a, 2026-12-08). plate still names such a package by the files it does not
+     hold and does not list. Before, plate removed an
      entry name's dot segments, so `items/sub/../a.xml` named `items/a.xml`, a `..` was refused only where it climbed
      above the root, and of two names of one normal form the first was read and the second dropped unread. No package
      of the 1EdTech corpus writes such a name, so no corpus verdict moves. This binds plate, and agrees with pantry.

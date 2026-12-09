@@ -1,8 +1,10 @@
 import { availableParallelism } from "node:os";
-import { Data, Effect, FileSystem, Option, Schema } from "effect";
+import { Data, Effect, FileSystem, Result, Schema } from "effect";
 import type { PlatformError } from "effect";
-import { packageBudget, readZip, unsafeEntryPath } from "#pantry/package/zip.ts";
+import { packageBudget, readZip } from "#pantry/package/zip.ts";
 import type { ZipRefusal } from "#pantry/package/zip.ts";
+import { parsePackagePath } from "#pantry/qti/limits.ts";
+import type { PackagePath } from "#pantry/qti/limits.ts";
 
 /**
  * The file name that marks a directory as a QTI package, looked for at the directory's root only.
@@ -53,8 +55,9 @@ export class NoPackageAt extends Schema.TaggedError<NoPackageAt>()("NoPackageAt"
  * The directory or an entry path cannot be read as part of a package, under the named rule.
  *
  * `manifest-root` is a package that has no `imsmanifest.xml` at its root. `entry-path` is a path
- * that is no entry path by the rule a zip's entry names meet too (`unsafeEntryPath`, reading
- * `entry-path-backslash`), or not a regular file inside the package directory. `dir` is the
+ * that is no entry path by the rule a zip's entry names meet too (`entryPathFault` of
+ * `#pantry/qti/limits.ts`, reading `entry-path-backslash`), or not a regular file inside the
+ * package directory. `dir` is the
  * package's path and `path` the entry path concerned, `imsmanifest.xml` for `manifest-root`.
  */
 export class PackageReadError extends Schema.TaggedError<PackageReadError>()("PackageReadError", {
@@ -68,7 +71,7 @@ export class PackageReadError extends Schema.TaggedError<PackageReadError>()("Pa
   override get message(): string {
     return this.rule === "manifest-root"
       ? `${this.dir} has no ${MANIFEST} at its root. A package keeps its manifest in its top directory, so pass the directory that holds ${MANIFEST}.`
-      : `${this.path} is not an entry of the package at ${this.dir} (an entry path is relative, begins with no drive prefix, holds no backslash and no .. segment, resolves inside the package directory and names a regular file). Rename the file, or fix the href that names it.`;
+      : `${this.path} is not an entry of the package at ${this.dir} (an entry path is relative, begins with no drive prefix, holds no backslash and no empty, . or .. segment, resolves inside the package directory and names a regular file). Rename the file, or fix the href that names it.`;
   }
 }
 
@@ -82,7 +85,7 @@ export class PackageReadError extends Schema.TaggedError<PackageReadError>()("Pa
 export interface PackageFile {
   readonly bytes: Uint8Array;
   readonly kind: "manifest" | "file";
-  readonly path: string;
+  readonly path: PackagePath;
 }
 
 /**
@@ -92,7 +95,7 @@ export interface PackageFile {
  * @param bytes - Its bytes.
  * @returns The entry: `manifest` for the root `imsmanifest.xml`, `file` for any other path.
  */
-const packageFileOf = (path: string, bytes: Uint8Array): PackageFile => ({
+const packageFileOf = (path: PackagePath, bytes: Uint8Array): PackageFile => ({
   bytes,
   kind: path === MANIFEST ? "manifest" : "file",
   path,
@@ -159,14 +162,18 @@ const readZipPackage = Effect.fn("package.readZipPackage")(function* readZipPack
  * Node's recursive `readdir` descends through a symbolic link to a directory, so a path listed here
  * can lead outside the package; {@link readDirectoryEntry} refuses such a path when it is read.
  *
+ * Each listed path is parsed as an entry path where it is listed (`parsePackagePath` of
+ * `#pantry/qti/limits.ts`), the rule a zip's entry names meet too.
+ *
  * @param dir - The package directory.
- * @returns The paths relative to `dir`, `/`-separated, or a {@link PackageReadError} with rule
- *   `manifest-root` when `dir` has no `imsmanifest.xml` at its root.
+ * @returns The paths relative to `dir`, `/`-separated, or a {@link PackageReadError}: rule
+ *   `manifest-root` when `dir` has no `imsmanifest.xml` at its root, `entry-path` for a file whose
+ *   path is no entry path.
  */
 const listDirectory = Effect.fn("package.listDirectory")(function* listDirectory(
   dir: string,
 ): Effect.fn.Return<
-  readonly string[],
+  readonly PackagePath[],
   PackageReadError | PlatformError.PlatformError,
   FileSystem.FileSystem
 > {
@@ -182,7 +189,12 @@ const listDirectory = Effect.fn("package.listDirectory")(function* listDirectory
     return yield* new PackageReadError({ dir, path: MANIFEST, rule: "manifest-root" });
   }
 
-  return files.toSorted();
+  return yield* Effect.forEach(files.toSorted(), (path) =>
+    Result.match(parsePackagePath(path), {
+      onFailure: () => Effect.fail(new PackageReadError({ dir, path, rule: "entry-path" })),
+      onSuccess: Effect.succeed,
+    }),
+  );
 });
 
 /**
@@ -190,14 +202,13 @@ const listDirectory = Effect.fn("package.listDirectory")(function* listDirectory
  *
  * @param dir - The package directory.
  * @param path - The file's path relative to `dir`.
- * @returns The file's bytes, or a {@link PackageReadError} with rule `entry-path` when `path` is no
- *   entry path ({@link unsafeEntryPath}, the rule a zip's names meet too), does not name a regular
- *   file, or resolves, links in its directories included, outside `dir`. A missing file is a
- *   `PlatformError`.
+ * @returns The file's bytes, or a {@link PackageReadError} with rule `entry-path` when `path` does
+ *   not name a regular file, or resolves, links in its directories included, outside `dir`. A
+ *   missing file is a `PlatformError`.
  */
 const readDirectoryEntry = Effect.fn("package.readDirectoryEntry")(function* readDirectoryEntry(
   dir: string,
-  path: string,
+  path: PackagePath,
 ): Effect.fn.Return<
   Uint8Array,
   PackageReadError | PlatformError.PlatformError,
@@ -206,11 +217,6 @@ const readDirectoryEntry = Effect.fn("package.readDirectoryEntry")(function* rea
   const fs = yield* FileSystem.FileSystem;
   const refused = new PackageReadError({ dir, path, rule: "entry-path" });
   const target = `${dir}/${path}`;
-
-  if (Option.isSome(unsafeEntryPath(path))) {
-    return yield* refused;
-  }
-
   const info = yield* fs.lstat(target);
 
   if (info.type !== "File") {
