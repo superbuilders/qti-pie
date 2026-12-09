@@ -47,7 +47,7 @@ import {
 } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 import { ImportLive, uploaderDb } from "#pantry/db/layer.ts";
-import { grammar } from "#pantry/grammar/install.ts";
+import { grammar, nonElementKinds } from "#pantry/grammar/install.ts";
 import {
   admitPackage,
   AdmissionVerdict,
@@ -64,7 +64,12 @@ import { localMediaStore } from "#pantry/package/media.ts";
  * a free suite or a harness reads; `snapshot`, a local file beside the QTI database snapshot the
  * render diff renders, never the repository.
  */
-type Scope = "snapshot" | "suite";
+const Scope = Schema.Literals(["snapshot", "suite"]);
+
+/**
+ * A place an admitted document's digest goes, one {@link Scope} lists.
+ */
+type Scope = typeof Scope.Type;
 
 /**
  * One document to admit: its digest, its bytes, its path in its package, the folder its package's
@@ -86,6 +91,26 @@ interface Candidate extends AdmissionDocument {
 const digestOf = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
 /**
+ * Decode one JSON Lines file of a run, a line a value of a struct.
+ *
+ * @param file The file.
+ * @param schema The Schema of a line.
+ * @returns Its values.
+ */
+const linesOf = Effect.fn("admit.lines")(function* linesOf<A>(
+  file: string,
+  schema: Schema.Codec<A, unknown>,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const decodeLine = Schema.decodeUnknownEffect(Schema.fromJsonString(schema));
+
+  return yield* Effect.forEach(
+    (yield* fs.readFileString(file)).split("\n").filter((line) => line !== ""),
+    (line) => decodeLine(line),
+  );
+});
+
+/**
  * One line of a collection's `opens.jsonl`: a document a suite opened, where and in which test.
  */
 const Opened = Schema.Struct({
@@ -104,12 +129,7 @@ const Opened = Schema.Struct({
 const collectedIn = Effect.fn("admit.collected")(function* collectedIn(directory: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const lines = (yield* fs.readFileString(path.join(directory, "opens.jsonl")))
-    .split("\n")
-    .filter((line) => line !== "");
-  const opens = yield* Effect.forEach(lines, (line) =>
-    Schema.decodeUnknownEffect(Schema.fromJsonString(Opened))(line),
-  );
+  const opens = yield* linesOf(path.join(directory, "opens.jsonl"), Opened);
   const byDigest = pipe(
     opens,
     Arr.groupBy(({ digest }) => digest),
@@ -204,51 +224,23 @@ const packageFolder = (path: Path.Path, directory: string, digest: string) =>
   path.join(directory, "packages", digest);
 
 /**
- * One document of an admission package: its path in the package, its digest, and where a suite or
- * a tree opened it.
- */
-const PackagedDocument = Schema.Struct({
-  digest: Schema.String,
-  opened: Schema.Array(Schema.String),
-  path: Schema.String,
-});
-
-/**
  * One package the run imports, one line of `packages.jsonl`: a candidate written as a one-document
- * package, its name, its folder, its one document, and where that document's digest goes when the
- * database admits it.
+ * package, its name, its folder, its one document's digest and path in the package, where a suite
+ * or a tree opened that document, and where its digest goes when the database admits it.
  */
 const Packaged = Schema.Struct({
-  documents: Schema.Array(PackagedDocument),
+  digest: Schema.String,
   folder: Schema.String,
   name: StoredName,
-  scopes: Schema.Array(Schema.Literals(["snapshot", "suite"])),
-});
-
-/**
- * Decode one JSON Lines file of a run, a line a value of a struct.
- *
- * @param file The file.
- * @param schema The Schema of a line.
- * @returns Its values.
- */
-const linesOf = Effect.fn("admit.lines")(function* linesOf<A>(
-  file: string,
-  schema: Schema.Codec<A, unknown>,
-) {
-  const fs = yield* FileSystem.FileSystem;
-  const decodeLine = Schema.decodeUnknownEffect(Schema.fromJsonString(schema));
-
-  return yield* Effect.forEach(
-    (yield* fs.readFileString(file)).split("\n").filter((line) => line !== ""),
-    (line) => decodeLine(line),
-  );
+  opened: Schema.Array(Schema.String),
+  path: Schema.String,
+  scopes: Schema.Array(Scope),
 });
 
 /**
  * Write every candidate's package under a run's directory, the collected documents and each
  * tree's, each digest once, a tree's place first, since it holds the files the document names; and
- * list them, with every package imported as it is, in `packages.jsonl`.
+ * list them in `packages.jsonl`.
  */
 const packagesCommand = Command.make(
   "packages",
@@ -297,9 +289,11 @@ const packagesCommand = Command.make(
       candidates
         .map(({ at, digest, opened, scopes }) =>
           Packaged.make({
-            documents: [{ digest, opened, path: at }],
+            digest,
             folder: packageFolder(path, directory, digest),
             name: StoredName.make(`a-${digest}`),
+            opened,
+            path: at,
             scopes,
           }),
         )
@@ -390,18 +384,10 @@ const SrcsetRow = Schema.Struct({
 });
 
 /**
- * The node kinds that are no element: a document's, a doctype's, character data's, a comment's, a
- * processing instruction's, an entity reference's (pantry's `nonElementKinds`).
+ * The node kinds that are no element, pantry's `nonElementKinds`, which a `Node` row names by its
+ * roster's name.
  */
-const nonElementKinds: ReadonlySet<string> = new Set([
-  "comment",
-  "doctype",
-  "document",
-  "entityRef",
-  "pi",
-  "text",
-  "ws",
-]);
+const nonElements: ReadonlySet<string> = new Set(nonElementKinds);
 
 /**
  * An open attribute of a document, as plate's securing reads it: the 0-based pre-order index of
@@ -446,7 +432,7 @@ const marksOf = (
   attributes: readonly (typeof OpenAttributeRow.Type)[],
 ): ReadonlyMap<string, readonly OpenMark[]> => {
   const ordinals = new Map<string, Map<number, number>>();
-  for (const row of nodes.filter(({ kind }) => !nonElementKinds.has(kind))) {
+  for (const row of nodes.filter(({ kind }) => !nonElements.has(kind))) {
     const held = ordinals.get(keyOf(row)) ?? new Map<number, number>();
     held.set(row.start, held.size);
     ordinals.set(keyOf(row), held);
@@ -497,14 +483,12 @@ const writeCommand = Command.make(
     const documentsOf = (scope: Scope) =>
       packages
         .filter((packaged) => packaged.scopes.includes(scope) && admittedNames.has(packaged.name))
-        .flatMap(({ documents, name }) =>
-          documents.map(({ digest, path: at }) => ({
-            at,
-            digest,
-            marks: marks.get(`${name}\0${at}`) ?? [],
-            name,
-          })),
-        );
+        .map(({ digest, name, path: at }) => ({
+          at,
+          digest,
+          marks: marks.get(keyOf({ package: name, path: at })) ?? [],
+          name,
+        }));
     const admitted = documentsOf("suite").toSorted((left, right) =>
       compareText(left.digest, right.digest),
     );
@@ -538,7 +522,20 @@ ${admitted.map(({ digest, marks: held }) => `  ["${digest}", ${JSON.stringify(he
 ]);
 `;
     const target = path.join(import.meta.dirname, "../../plate/src/test/admitted-digests.ts");
-    const scoped = new Set<string>(admitted.map(({ name }) => name));
+    const digestByName = new Map<string, string>(
+      admitted.map(({ digest, name }) => [name, digest]),
+    );
+    /**
+     * The rows of the admitted documents in `plate`'s set, each with its document's digest, read
+     * from the roster by its package's name.
+     */
+    const admittedRows = <Row extends { readonly package: string }>(rows: readonly Row[]) =>
+      rows.flatMap((row) =>
+        Option.match(Option.fromUndefinedOr(digestByName.get(row.package)), {
+          onNone: () => [],
+          onSome: (digest) => [{ ...row, digest }],
+        }),
+      );
     const dumps = [
       {
         file: "documents.jsonl",
@@ -546,27 +543,21 @@ ${admitted.map(({ digest, marks: held }) => `  ["${digest}", ${JSON.stringify(he
       },
       {
         file: "nodes.jsonl",
-        lines: nodes
-          .filter((row) => scoped.has(row.package))
-          .map(({ kind, package: name, path: at, start }) =>
-            JSON.stringify({ digest: name.slice(2), kind, path: at, start }),
-          ),
+        lines: admittedRows(nodes).map(({ digest, kind, path: at, start }) =>
+          JSON.stringify({ digest, kind, path: at, start }),
+        ),
       },
       {
         file: "references.jsonl",
-        lines: references
-          .filter((row) => scoped.has(row.package))
-          .map(({ kind, name, package: named, path: at, scope, start }) =>
-            JSON.stringify({ digest: named.slice(2), kind, name, path: at, scope, start }),
-          ),
+        lines: admittedRows(references).map(({ digest, kind, name, path: at, scope, start }) =>
+          JSON.stringify({ digest, kind, name, path: at, scope, start }),
+        ),
       },
       {
         file: "srcsets.jsonl",
-        lines: srcsets
-          .filter((row) => scoped.has(row.package))
-          .map(({ kind, package: named, path: at, start }) =>
-            JSON.stringify({ digest: named.slice(2), kind, path: at, start }),
-          ),
+        lines: admittedRows(srcsets).map(({ digest, kind, path: at, start }) =>
+          JSON.stringify({ digest, kind, path: at, start }),
+        ),
       },
       {
         file: "reference-attributes.jsonl",
@@ -576,18 +567,16 @@ ${admitted.map(({ digest, marks: held }) => `  ["${digest}", ${JSON.stringify(he
       },
       {
         file: "open-attributes.jsonl",
-        lines: attributes
-          .filter((row) => scoped.has(row.package))
-          .map((row) =>
-            JSON.stringify({
-              class: row.class,
-              digest: row.package.slice(2),
-              local: row.local,
-              path: row.path,
-              start: row.start,
-              uri: row.uri,
-            }),
-          ),
+        lines: admittedRows(attributes).map((row) =>
+          JSON.stringify({
+            class: row.class,
+            digest: row.digest,
+            local: row.local,
+            path: row.path,
+            start: row.start,
+            uri: row.uri,
+          }),
+        ),
       },
     ];
     const home = yield* Config.String("HOME").pipe(Config.withDefault(homedir()));
