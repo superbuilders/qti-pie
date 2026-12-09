@@ -39,7 +39,7 @@ export const AlignDirectionLexical = g.closed.relation(
  * `mfenced`, `mphantom`, `semantics`), `directed` where it changes no direction (`mrow`, `mstyle`),
  * and `other`, never.
  */
-export const AlignClass = g.closed.ordered("AlignClass", ["directed", "let", "other"]);
+const AlignClass = g.closed.ordered("AlignClass", ["directed", "let", "other"]);
 
 /**
  * The `AlignTurn` roster: whether an element's direction is the one it inherits (`kept`) or

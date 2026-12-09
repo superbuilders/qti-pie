@@ -172,10 +172,7 @@ export const OpenLocal = g.law(
  * colon (Namespaces in XML 1.0, §7).
  * Exported for `src/import/refusal.ts`, which names its pattern law.
  */
-export const EntityName = g.law(
-  entryOf("XML production"),
-  g.str.regex(`^[${ncStart}][${ncChar}]*$`),
-);
+const EntityName = g.law(entryOf("XML production"), g.str.regex(`^[${ncStart}][${ncChar}]*$`));
 
 /**
  * One attribute of a closed name on an element, keyed by its element and its name: its expanded

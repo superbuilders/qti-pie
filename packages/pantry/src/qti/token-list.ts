@@ -1,41 +1,28 @@
 /**
- * The parse proof of a list the import writes in pieces (C3, C50; spec readings `file-references`,
- * `tolerance` and `cell-headers`), stated once for every list the schema holds. The host splits a
- * list's lexical form (`#pantry/import/pieces.ts`): `tokensOf` splits a whitespace-separated list,
- * and `srcsetCandidatesOf` a `srcset`. Each piece is a member row of an ordered family of its
- * owner, in the form's order. The members' `piece`s concatenate, by grizzle's `Monoid.concat` fold,
- * to the owner's `tokenText`, and the owner's own law holds that text to its form. So a wrong split
- * is refused, never stored. The running texts and the end are of any length, so each rides the
+ * The parse proof of a list the import writes in pieces (spec reading `file-references`): a
+ * `srcset`, which the host splits into its image candidates (`srcsetCandidatesOf` of
+ * `#pantry/import/pieces.ts`). Each piece is a member row of an ordered family of its owner, in the
+ * form's order. The members' `piece`s concatenate, by grizzle's `Monoid.concat` fold, to the
+ * owner's `tokenText`, and the owner's own law holds that text to its form. So a wrong split is
+ * refused, never stored. The running texts and the end are of any length, so each rides the
  * family's axes by its SHA-256 digest, a generated field beside it ({@link piecesDigests},
  * {@link tokenTextDigest}).
  *
- * A whitespace list's token (`Idref`, `TextIdref` and `ToleranceToken`) is a run of no XML
- * whitespace, each but the first after whitespace ({@link whitespaceTokens}). That check proves
- * the split alone. What a token may be is its list's datatype: an IDREF item's NCName, or a
- * tolerance's number or variable reference. The datatype is judged once,
- * by the value domain of the whole form: AL1's lexical half for an attribute, and TextDomain for an
- * element's text (both `#pantry/qti/attributes.ts`). It is never judged a second time on each
- * token. A `srcset`'s candidates are another grammar, HTML's image candidate strings, and their
- * check is `#pantry/qti/package.ts`'s.
+ * A whitespace-separated list stores no pieces: its tokens are grizzle's whitespace list split of
+ * the form in a query (`r.tokens`; `Idref` and `TextIdref` of `#pantry/qti/names.ts`,
+ * `ToleranceToken` of `#pantry/qti/overlay-queries/expression.ts`), true by definition.
  *
  * {@link tokenList} states one family, its fold and its member check for a list whose owner is keyed
- * by its element, `(package, path, start)`. `Idref` cannot go through it. Its owner is a closed
- * attribute, keyed `(package, path, start, name)`, and grizzle types a family only over terms
- * written where it is built, never over a generic list of them. So `#pantry/qti/attributes.ts`
- * states its family and fold over these same fields, piece and check.
- *
- * @see {@link https://www.w3.org/TR/xml/#NT-S | XML 1.0, S}
- * @see {@link https://www.w3.org/TR/xmlschema-2/#IDREFS | XML Schema Part 2, §3.3.10 IDREFS}
+ * by its element, `(package, path, start)`.
  */
 import * as g from "@bjornpagen/grizzle";
-import { EntryPath, matchedText, PackageName } from "#pantry/qti/limits.ts";
+import { EntryPath, PackageName } from "#pantry/qti/limits.ts";
 import { anyText, natural } from "#pantry/grammar/install.ts";
 import { entryOf } from "#pantry/vocab/laws.ts";
 
 /**
- * XML whitespace `S`, possibly none. A lexical form holds it around its token or value: every
- * token's affixes and every other lead and trail of the schema are this one type. Exported for
- * `src/import/refusal.ts`, which names its pattern law.
+ * XML whitespace `S`, possibly none. A lexical form holds it around its value: every lead and
+ * trail of the schema is this one type (a reference's, `#pantry/qti/package.ts`).
  *
  * @see {@link https://www.w3.org/TR/xml/#NT-S | XML 1.0, S}
  */
@@ -50,32 +37,19 @@ export const Space = g.law(entryOf("E1 derived"), g.str.regex("^[\\t\\n\\r ]*$")
 export const spacePattern = g.Text.pattern("^[\\t\\n\\r ]*$");
 
 /**
- * A token: one or more characters, none of them XML whitespace. It is a whitespace list's token,
- * and a value collapsed from its lexical form: an assessment object's identifier
- * (`#pantry/qti/metadata.ts` `ObjectIdentifier`). That the value is an NCName, and a list token of
- * its list's datatype, is its form's value domain's.
- */
-export const tokenPattern = g.Text.pattern("^[^\\t\\n\\r ]+$");
-
-/**
- * A whitespace list's token's own fields, beside its owner's key: `before`, `token` and `after`,
- * the host's split, with the whitespace written before the token and, for the last, after it;
- * `at`, its drawn place; and `piecesWas` and `piecesAfter`, the concatenation before and after it.
- * The running values are of any length: they ride the family's predecessor and last axes by their
- * digests ({@link piecesDigests}), so no list is refused for its length.
+ * A list piece's own fields, beside its owner's key: `at`, its drawn place, and `piecesWas` and
+ * `piecesAfter`, the concatenation before and after it. The running values are of any length: they
+ * ride the family's predecessor and last axes by their digests ({@link piecesDigests}), so no list
+ * is refused for its length.
  */
 export const tokenFields = {
-  after: Space,
   at: g.drawn(natural),
-  before: Space,
   piecesAfter: g.accumulated(anyText, ""),
   piecesWas: g.accumulated(anyText, ""),
-  token: matchedText,
 } as const;
 
 /**
- * A whitespace list's token's row, as a generated field reads it: its own fields, whatever its
- * owner's key.
+ * A list piece's row, as a generated field reads it: its own fields, whatever its owner's key.
  */
 type TokenRow = g.RowScalars<g.Relation<string, typeof tokenFields, readonly ["at"]>>;
 
@@ -127,51 +101,6 @@ export const tokenTextDigest = (o: OwnerRow) => ({
 });
 
 /**
- * A token's generated fields: its piece, its token with the whitespace written around it, `before ‖
- * token ‖ after`, and its running texts' {@link piecesDigests}.
- *
- * @param t - The token's row.
- * @returns Its generated `piece`, `piecesAfterDigest` and `piecesWasDigest`.
- */
-export const tokenPiece = (
-  t: Pick<TokenRow, "after" | "before" | "piecesAfter" | "piecesWas" | "token">,
-) => ({
-  piece: g.law(
-    entryOf("E1 derived"),
-    g.generated(anyText, g.Text.concat(g.Text.concat(t.before, t.token), t.after)),
-  ),
-  ...piecesDigests(t),
-  tokenDigest: g.law(entryOf("E1 derived"), g.generated(g.sha256, g.Crypto.sha256(t.token))),
-});
-
-/**
- * Construct a whitespace list's token relation whose owner is keyed by its element, `(package,
- * path, start)`: {@link tokenFields} beside the owner's key, in the order of their names, which is
- * the order of its columns. Its `piece` is generated, `before ‖ token ‖ after`, the concatenation's
- * step, any text, and so are its running texts' digests ({@link tokenPiece}).
- *
- * @param name - The relation's name.
- * @returns The relation, keyed by its owner's key and its place.
- */
-export const listTokens = <const Name extends string>(name: g.RelationName<Name>) =>
-  g.relation.generated(
-    name,
-    {
-      after: tokenFields.after,
-      at: tokenFields.at,
-      before: tokenFields.before,
-      package: PackageName,
-      path: EntryPath,
-      piecesAfter: tokenFields.piecesAfter,
-      piecesWas: tokenFields.piecesWas,
-      start: natural,
-      token: tokenFields.token,
-    },
-    ["package", "path", "start", "at"],
-    (t) => tokenPiece(t),
-  );
-
-/**
  * A relation of a list's pieces whose owner is keyed by its element: each piece's place, its
  * generated `piece`, the concatenation's running values and their generated digests.
  */
@@ -209,32 +138,9 @@ type ListOwner = g.Relation<
 >;
 
 /**
- * A whitespace list's token relation, whatever its owner's key: a relation that shows the token
- * list's fields, as a check reads its source (grizzle's `Shows`).
- */
-type WhitespaceTokens = g.AnyRelation & {
-  readonly heading: typeof tokenFields & { readonly piece: g.GeneratedField<typeof anyText> };
-  readonly name: string;
-};
-
-/**
- * State the split of a whitespace list (`E1_derived`): each token is a run of no whitespace, and
- * each but the first follows whitespace. With the concatenation, that makes the tokens exactly the
- * form's whitespace-separated tokens.
- *
- * @param tokens - The list's token relation.
- * @returns The check.
- */
-export const whitespaceTokens = <T extends WhitespaceTokens>(tokens: T) =>
-  g.check("E1_derived", tokens, (t) =>
-    t.and([g.Text.matches(t.token, tokenPattern), t.or([t.eq(t.at, 0n), t.ne(t.before, "")])]),
-  );
-
-/**
  * State a list whose owner is keyed by its element: its pieces an ordered family of the owner,
  * counted by `tokens`; their concatenation folded into `tokenText`, its running texts and end
- * named by their digests; and the check on each piece,
- * {@link whitespaceTokens} for a whitespace list, or the list's own grammar's.
+ * named by their digests; and the check on each piece, the list's own grammar's.
  *
  * @param pieces - The list's piece relation.
  * @param owner - Its owner.

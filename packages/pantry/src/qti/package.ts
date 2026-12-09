@@ -187,7 +187,7 @@ export const hrefPathPattern = g.Text.pattern("^[^?#]*$");
  * and no law compares but "Include fragment identifier", written beside the reference's target it
  * follows so the pieces concatenate to the lexical form.
  */
-export const HrefParams = g.law(entryOf("E1 derived"), g.str.regex(hrefParamsPattern, "su"));
+const HrefParams = g.law(entryOf("E1 derived"), g.str.regex(hrefParamsPattern, "su"));
 
 /**
  * An external href, which names no package entry and is never resolved: a URI with a scheme
@@ -225,7 +225,7 @@ export const SrcsetUrl = g.str.regex(srcsetUrlPattern);
  * reads it by `Text.matches`), the bound of `#pantry/qti/limits.ts` (the `srcset`'s stated
  * limit).
  */
-export const SrcsetCandidateUrl = g.law(
+const SrcsetCandidateUrl = g.law(
   entryOf("Key text bound"),
   g.str.bytes(matchedTextBytes, SrcsetUrl),
 );

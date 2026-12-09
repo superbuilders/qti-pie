@@ -232,21 +232,6 @@ export const anyTypeKinds: readonly Kind[] = interactionKinds.filter(
 );
 
 /**
- * The kinds whose counts `ChoiceBound` pairs, in its row order.
- */
-export const boundKinds: readonly Kind[] = ChoiceBound.rows.map(({ kind }) => kind);
-
-/**
- * The attributes of the least counts `ChoiceBound` names, each once.
- */
-export const minNames: readonly Name[] = [...new Set(ChoiceBound.rows.map(({ min }) => min))];
-
-/**
- * The attributes of the most counts `ChoiceBound` names, each once.
- */
-export const maxNames: readonly Name[] = [...new Set(ChoiceBound.rows.map(({ max }) => max))];
-
-/**
  * The kinds whose choices bound both of their counts (reading `order-min-choices`), `ChoiceCount`'s
  * keys.
  */
@@ -984,24 +969,6 @@ export const bigintForm = g.lexicalForm(g.int8);
  * law oracle by its own (`integerOf` in `#pantry/test/oracle-view.ts`).
  */
 export const countSign = g.Text.pattern("^(?:[^-]|-0+$)");
-
-/**
- * Select the read count attributes of some names, on the kinds whose counts `ChoiceBound` pairs,
- * that write an integer: each is its bound's {@link LeastCount} or {@link MostCount} value, and a
- * count written as no integer has none.
- *
- * @param names - The counts' attributes.
- * @returns The selection of `InteractionAttribute`.
- */
-export const integerReadOf = (names: readonly Name[]) =>
-  g.select(InteractionAttribute, (v) =>
-    v.and([
-      v.in(v.name, names),
-      v.in(v.kind, boundKinds),
-      g.Text.matches(v.value, countSign),
-      g.Text.matches(v.value, bigintForm),
-    ]),
-  );
 
 /**
  * The read `response-identifier` of each interaction, one per interaction, keyed by its place: the

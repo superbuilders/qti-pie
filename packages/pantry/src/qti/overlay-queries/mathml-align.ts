@@ -787,8 +787,3 @@ export const mathmlAlignLawsByName = {
     ),
   ]),
 } as const;
-
-/**
- * The rules of this module, {@link mathmlAlignLawsByName} flattened.
- */
-export const mathmlAlignLaws = Object.values(mathmlAlignLawsByName).flat();
