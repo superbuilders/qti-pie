@@ -39,7 +39,7 @@
  * installs it.
  */
 import { Array as Arr, Option, Result, Schema } from "effect";
-import type { Admission, AdmissionKey, AdmittedChild } from "#pantry/grammar/admission.ts";
+import type { Admission, AdmittedChild } from "#pantry/grammar/admission.ts";
 import {
   closed,
   dependentField,
@@ -1442,7 +1442,7 @@ export const contentOf = (input: {
     const statedSources = new Map(
       input.stated.map(({ child, parent, source }) => [tupleKey([parent, child]), source]),
     );
-    const lookup = (key: AdmissionKey) =>
+    const lookup = (key: AdmittedChild) =>
       Option.flatMap(contentModelOf.lookup(key), ({ admission }) =>
         admissionIn.lookup({ child: key.child, map: admission }),
       );

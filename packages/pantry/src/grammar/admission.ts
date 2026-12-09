@@ -13,17 +13,10 @@ import type { Option } from "effect";
 import type { Source } from "#pantry/vocab/inventory/types.ts";
 
 /**
- * One admitted (parent, child) pair, as a vocabulary states it.
+ * One (parent, child) pair, a handle of each: an admitted pair as a vocabulary states it, and the
+ * key `Admission` is read at.
  */
 export interface AdmittedChild {
-  readonly child: string;
-  readonly parent: string;
-}
-
-/**
- * A (parent, child) as `Admission` is read at: a handle of each.
- */
-export interface AdmissionKey {
   readonly child: string;
   readonly parent: string;
 }
@@ -41,7 +34,7 @@ export interface Admission {
    * @returns The position, or none where the parent does not admit the child there, as for a
    *   handle outside its roster.
    */
-  readonly lookup: (key: AdmissionKey) => Option.Option<{ readonly position: string }>;
+  readonly lookup: (key: AdmittedChild) => Option.Option<{ readonly position: string }>;
   /**
    * Find where an admitted child's admission comes from: its position's particle, or its parent's
    * model at position 0, or the source a vocabulary states a triple with beside its models.
@@ -49,7 +42,7 @@ export interface Admission {
    * @param key - The parent's kind and the child's.
    * @returns The source, or none where the parent does not admit the child there.
    */
-  readonly sourceOf: (key: AdmissionKey) => Option.Option<Source>;
+  readonly sourceOf: (key: AdmittedChild) => Option.Option<Source>;
 }
 
 /**

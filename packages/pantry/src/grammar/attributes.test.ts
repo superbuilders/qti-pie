@@ -57,10 +57,10 @@ import {
   mediaUrls,
   minChoicesFloored,
   mglyphOptional,
-  readingFortySixCounts,
-  readingFortySixFigures,
-  readingFourteenReferences,
-  readingSevenDoubles,
+  countRangeCounts,
+  countRangeFigures,
+  textEntryIdrefsReferences,
+  typedValueWhitespaceDoubles,
   xsdUseSchemas,
 } from "#pantry/grammar/attributes.dictionary.ts";
 import { boxHolds } from "#pantry/test/box.ts";
@@ -1240,7 +1240,7 @@ describe("The spec readings", () => {
         )
         .filter(isDeclared);
       const doubles = nonEmpty(
-        readingSevenDoubles.filter(isDeclared),
+        typedValueWhitespaceDoubles.filter(isDeclared),
         "the xs:double attributes reading `typed-value-whitespace` lists that the leaf declares",
       );
       const stringTargets = new Set(strings.map(({ kind, name }) => `${kind}@${name}`));
@@ -1288,7 +1288,7 @@ describe("The spec readings", () => {
   );
 
   it("read 14, restated: a text-entry interaction's response-identifier and string-identifier are IDREFs, as the XSD types them", () => {
-    for (const name of readingFourteenReferences) {
+    for (const name of textEntryIdrefsReferences) {
       assert.deepStrictEqual(
         Option.getOrThrow(domainAt("qti-text-entry-interaction", name)).identity,
         Option.some("IDREF"),
@@ -1494,10 +1494,7 @@ describe("The spec readings", () => {
           "reading `count-range`: a count, xs:nonNegativeInteger by the XSD, held to the signed 64-bit range read exactly: XML Schema Part 2 §4.3.6's collapse, then §3.3.13's integer lexical representation and a value from 0 to 2^63 − 1, or from 1 for the min-choices of a kind readings `order-min-choices` and `binding-and-count-sentences` floor",
         reaches: ["accepted", "refused"],
         suite: "grammar/attributes/reading-46-counts",
-        targets: nonEmpty(
-          readingFortySixCounts.flatMap(targetsOf),
-          "reading `count-range`'s counts",
-        ),
+        targets: nonEmpty(countRangeCounts.flatMap(targetsOf), "reading `count-range`'s counts"),
       }),
   );
 
@@ -1514,7 +1511,7 @@ describe("The spec readings", () => {
           "reading `count-range`: figures, xs:integer by the XSD, held to the signed 64-bit range read exactly (§4.3.6's collapse, then §3.3.13's integer lexical representation from −2^63 to 2^63 − 1), beside the XSD's union member, a variable's identifier, an NCName as written",
         reaches: ["accepted", "refused"],
         suite: "grammar/attributes/reading-46-figures",
-        targets: Arr.map(readingFortySixFigures, (kind) => ({ kind, name: "figures" })),
+        targets: Arr.map(countRangeFigures, (kind) => ({ kind, name: "figures" })),
       }),
   );
 
