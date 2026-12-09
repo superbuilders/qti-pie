@@ -77,7 +77,9 @@ interface ActionsComposition<R, E> {
   readonly callBarMs: number;
   readonly pending: readonly PendingAction[];
   /**
-   * Where the population's state is kept between runs: the seed written and the copies made.
+   * Where the population's state is kept between runs: the seed written and the copies made. It
+   * is a file of the installation's secrets folder, which a fresh installation makes anew
+   * (#plan-budget/install.ts), so no state outlives the installation whose population it counted.
    */
   readonly state: string;
 }

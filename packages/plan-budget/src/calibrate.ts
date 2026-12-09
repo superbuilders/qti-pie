@@ -7,11 +7,14 @@
  * least (its memory is the same every time, which the calibration checks). Over the actions no
  * watchdog stopped, the cold planning CPU an action spends is fitted by least squares as a power of
  * the planner memory its cold plans use, both summed over the action, so the fit is of the very
- * sums the verdict reads: a line in log CPU on log memory. A line in CPU on memory fits worse
- * (r2 0.78 against 0.97 in the first calibration, 2026-11-23): a small action's cold CPU is mostly
- * its catalog's loading, a large one's its planner's allocations, and the power holds both. The
- * ceiling is the memory at which the power reaches the bar. The record keeps the corpus, the fit,
- * its residuals and the machine's load, so the ceiling is re-derived, never set by hand.
+ * sums the verdict reads: a line in log CPU on log memory. Records in which an action's memory
+ * differs between its runs are refused, since an exact count differs only where the runs planned
+ * different plans, as is a power that does not grow, since no memory then reaches the bar. A line
+ * in CPU on memory fits worse (r2 0.78 against 0.97 in the first calibration, 2026-11-23): a small
+ * action's cold CPU is mostly its catalog's loading, a large one's its planner's allocations, and
+ * the power holds both. The ceiling is the memory at which the power reaches the bar. The record
+ * keeps the corpus, the fit, its residuals and the machine's load, so the ceiling is re-derived,
+ * never set by hand.
  *
  * @module
  */
@@ -21,7 +24,8 @@ import { sumsOf } from "#plan-budget/memory.ts";
 import type { MemoryRecord } from "#plan-budget/memory.ts";
 
 /**
- * One action's point of the fit: its cold planner memory and the least cold CPU of its runs.
+ * One action's point of the fit: its cold planner memory, every run's, and the least cold CPU of
+ * its runs.
  */
 const CalibrationPoint = Schema.Struct({
   action: Schema.String,
@@ -69,10 +73,6 @@ export const Calibration = Schema.Struct({
    * The residuals' quantiles (5 %, 50 %, 95 %), as factors of measured over fitted CPU.
    */
   residualFactor: Schema.Struct({ p05: Schema.Number, p50: Schema.Number, p95: Schema.Number }),
-  /**
-   * Actions whose memory differed between runs, which an exact count never does.
-   */
-  unequalMemory: Schema.Array(Schema.String),
 });
 
 /**
@@ -81,23 +81,40 @@ export const Calibration = Schema.Struct({
 export type Calibration = typeof Calibration.Type;
 
 /**
- * Records no power can be fitted over: fewer than two actions of distinct cold planner memory, each
- * of some memory and some CPU, ended complete (`points`), so no one line is the least; or every
- * such action's cold CPU the same (`spread`), so the fit explains no spread and its r2 is
- * undefined.
+ * What repairs each way a calibration is refused.
+ */
+const calibrationRepairs = {
+  growth:
+    "Calibrate from the records of first checks over compositions whose actions plan in more than one size, on a cluster no other client uses, so the larger plans' cold CPU shows.",
+  points:
+    "Calibrate from the records of first checks over compositions whose actions plan in more than one size, each run to its end.",
+  spread:
+    "Calibrate from the records of first checks over compositions whose actions plan in more than one size, each run to its end.",
+  unequal:
+    "Measure every run the calibration reads over the same migrations on the same server, so each action plans the same plans each time, then calibrate again.",
+} as const;
+
+/**
+ * Records no ceiling can be calibrated from: an action whose cold planner memory differed between
+ * its runs (`unequal`), which an exact count does only where the runs planned different plans;
+ * fewer than two actions of distinct cold planner memory, each of some memory and some CPU, ended
+ * complete (`points`), so no one line is the least; every such action's cold CPU the same
+ * (`spread`), so the fit explains no spread and its r2 is undefined; or a fitted power whose
+ * exponent is not positive (`growth`), cold CPU not growing with memory, so no memory reaches the
+ * bar.
  */
 export class CalibrationRefused extends Schema.TaggedError<CalibrationRefused>()(
   "CalibrationRefused",
   {
     detail: Schema.String,
-    rule: Schema.Literals(["points", "spread"]),
+    rule: Schema.Literals(["growth", "points", "spread", "unequal"]),
   },
 ) {
   /**
    * What the records hold, and what repairs it.
    */
   override get message(): string {
-    return `The ceiling cannot be calibrated from these records (${this.rule}): ${this.detail}. Calibrate from the records of first checks over compositions whose actions plan in more than one size, each run to its end.`;
+    return `The ceiling cannot be calibrated from these records (${this.rule}): ${this.detail}. ${calibrationRepairs[this.rule]}`;
   }
 }
 
@@ -139,16 +156,26 @@ const calibrationOfSome = (
       ({ action }) => action,
     ),
   );
+  const unequal = byAction.flatMap(([action, runs]) =>
+    new Set(runs.map(({ coldKb }) => coldKb)).size > 1 ? [action] : [],
+  );
+
+  if (Arr.isReadonlyArrayNonEmpty(unequal)) {
+    return Result.fail(
+      new CalibrationRefused({
+        detail: `the cold planner memory of ${unequal.join(", ")} differed between runs`,
+        rule: "unequal",
+      }),
+    );
+  }
+
   const points = byAction.map(([action, runs]): CalibrationPoint => ({
     action,
     coldCpuMs: Arr.min(
       Arr.map(runs, ({ coldCpuMs }) => coldCpuMs),
       Order.Number,
     ),
-    coldKb: Arr.min(
-      Arr.map(runs, ({ coldKb }) => coldKb),
-      Order.Number,
-    ),
+    coldKb: Arr.headNonEmpty(runs).coldKb,
     runs: runs.length,
   }));
   const logs = points
@@ -170,11 +197,20 @@ const calibrationOfSome = (
       const sorted = Arr.sort(residuals, Order.Number);
       const loads = Arr.map(records, ({ load }) => load);
 
-      return ssTot === 0
+      if (ssTot === 0) {
+        return Result.fail(
+          new CalibrationRefused({
+            detail: `every one of the ${String(logs.length)} fitted actions spent ${Math.exp(meanY).toFixed(3)} ms of cold CPU`,
+            rule: "spread",
+          }),
+        );
+      }
+
+      return slope <= 0
         ? Result.fail(
             new CalibrationRefused({
-              detail: `every one of the ${String(logs.length)} fitted actions spent ${Math.exp(meanY).toFixed(3)} ms of cold CPU`,
-              rule: "spread",
+              detail: `the power fitted over ${String(logs.length)} actions has exponent ${String(slope)}, its cold CPU not growing with memory`,
+              rule: "growth",
             }),
           )
         : Result.succeed({
@@ -191,9 +227,6 @@ const calibrationOfSome = (
               p50: Math.exp(quantile(sorted, 0.5)),
               p95: Math.exp(quantile(sorted, 0.95)),
             },
-            unequalMemory: byAction.flatMap(([action, runs]) =>
-              new Set(runs.map(({ coldKb }) => coldKb)).size > 1 ? [action] : [],
-            ),
           });
     },
   });

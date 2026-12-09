@@ -2,8 +2,9 @@
  * The ceiling's calibration, held to its record and to the least-squares line it fits: the records
  * of calibration.json's corpus calibrate to calibration.json (its floating sums to within 1e-12,
  * the order its points are summed in moving their last digits), however the runs' records are
- * arranged; a corpus with no power to fit is refused by the rule it breaks; and every power fitted
- * is the line a second, textbook implementation of least squares fits.
+ * arranged; a corpus in which an action's memory differs between runs, or with no growing power
+ * to fit, is refused by the rule it breaks; and every power fitted is the line a second, textbook
+ * implementation of least squares fits.
  *
  * @module
  */
@@ -155,49 +156,65 @@ describe("the ceiling's calibration", () => {
   );
 
   it.effect(
-    "is refused where no power can be fitted, and is otherwise the textbook least-squares power",
+    "is refused where an action's memory differs between runs or no growing power can be fitted, and is otherwise the textbook least-squares power",
     (ctx) =>
       searched(
         ctx,
         exhaust(
           {
-            box: "up to three actions, each complete or stopped, of equal or distinct cold memory and CPU",
+            box: "up to four actions, each run once or twice, complete or stopped, of equal or distinct cold memory and CPU",
             caseHang: Duration.seconds(30),
-            coverage: requiredInSpace<"fitted" | "points" | "spread">([
+            coverage: requiredInSpace<"fitted" | "growth" | "points" | "spread" | "unequal">([
               "fitted",
+              "growth",
               "points",
               "spread",
+              "unequal",
             ] as const),
             generator: (source) => ({
-              actions: source.draw(
+              runs: source.draw(
                 element([
                   [],
-                  [{ coldCpuMs: 10, coldKb: 2048, end: "complete" }],
+                  [{ action: "a", coldCpuMs: 10, coldKb: 2048, end: "complete" }],
                   [
-                    { coldCpuMs: 10, coldKb: 2048, end: "complete" },
-                    { coldCpuMs: 30, coldKb: 2048, end: "complete" },
+                    { action: "a", coldCpuMs: 10, coldKb: 2048, end: "complete" },
+                    { action: "b", coldCpuMs: 30, coldKb: 2048, end: "complete" },
                   ],
                   [
-                    { coldCpuMs: 10, coldKb: 2048, end: "overBudget" },
-                    { coldCpuMs: 30, coldKb: 8192, end: "refused" },
+                    { action: "a", coldCpuMs: 10, coldKb: 2048, end: "overBudget" },
+                    { action: "b", coldCpuMs: 30, coldKb: 8192, end: "refused" },
                   ],
                   [
-                    { coldCpuMs: 10, coldKb: 2048, end: "complete" },
-                    { coldCpuMs: 30, coldKb: 8192, end: "refused" },
+                    { action: "a", coldCpuMs: 10, coldKb: 2048, end: "complete" },
+                    { action: "b", coldCpuMs: 30, coldKb: 8192, end: "refused" },
                   ],
                   [
-                    { coldCpuMs: 10, coldKb: 2048, end: "complete" },
-                    { coldCpuMs: 10, coldKb: 8192, end: "complete" },
+                    { action: "a", coldCpuMs: 10, coldKb: 2048, end: "complete" },
+                    { action: "b", coldCpuMs: 10, coldKb: 8192, end: "complete" },
                   ],
                   [
-                    { coldCpuMs: 7.65, coldKb: 1024, end: "complete" },
-                    { coldCpuMs: 30, coldKb: 8192, end: "complete" },
+                    { action: "a", coldCpuMs: 7.65, coldKb: 1024, end: "complete" },
+                    { action: "b", coldCpuMs: 30, coldKb: 8192, end: "complete" },
                   ],
                   [
-                    { coldCpuMs: 2, coldKb: 64, end: "complete" },
-                    { coldCpuMs: 12, coldKb: 3000, end: "complete" },
-                    { coldCpuMs: 40, coldKb: 20_000, end: "overBudget" },
-                    { coldCpuMs: 90, coldKb: 50_000, end: "complete" },
+                    { action: "a", coldCpuMs: 9, coldKb: 1024, end: "complete" },
+                    { action: "a", coldCpuMs: 7.65, coldKb: 1024, end: "complete" },
+                    { action: "b", coldCpuMs: 30, coldKb: 8192, end: "complete" },
+                  ],
+                  [
+                    { action: "a", coldCpuMs: 10, coldKb: 2048, end: "complete" },
+                    { action: "a", coldCpuMs: 10, coldKb: 4096, end: "complete" },
+                    { action: "b", coldCpuMs: 30, coldKb: 8192, end: "complete" },
+                  ],
+                  [
+                    { action: "a", coldCpuMs: 30, coldKb: 1024, end: "complete" },
+                    { action: "b", coldCpuMs: 10, coldKb: 8192, end: "complete" },
+                  ],
+                  [
+                    { action: "a", coldCpuMs: 2, coldKb: 64, end: "complete" },
+                    { action: "b", coldCpuMs: 12, coldKb: 3000, end: "complete" },
+                    { action: "c", coldCpuMs: 40, coldKb: 20_000, end: "overBudget" },
+                    { action: "d", coldCpuMs: 90, coldKb: 50_000, end: "complete" },
                   ],
                 ] as const),
               ),
@@ -205,48 +222,86 @@ describe("the ceiling's calibration", () => {
             literal: Formatter.format,
             oracle: {
               kind: "second-implementation",
-              name: "least squares by its normal equations: slope (nΣxy − ΣxΣy) / (nΣx² − (Σx)²), defined where two x differ; r2 where two y differ",
+              name: "least squares by its normal equations over each action's memory and least CPU: slope (nΣxy − ΣxΣy) / (nΣx² − (Σx)²), defined where two x differ; r2 where two y differ; a ceiling where the slope is positive",
             },
             suite: "plan-budget/calibration-fit",
           },
-          ({ actions }, c) =>
+          ({ runs }, c) =>
             Effect.sync(() => {
-              const records = actions.map((action, at) =>
+              const records = runs.map((run) =>
                 recordOf(
-                  `a${String(at)}`,
-                  action,
-                  action.end === "complete" ? { kind: "complete" } : stops[action.end],
+                  run.action,
+                  run,
+                  run.end === "complete" ? { kind: "complete" } : stops[run.end],
                   1,
                 ),
               );
-              const logs = actions
-                .filter(({ end }) => end === "complete")
-                .map(({ coldCpuMs, coldKb }) => ({
-                  x: Math.log(coldKb / kbPerMb),
-                  y: Math.log(coldCpuMs),
-                }));
+              const complete = runs.filter(({ end }) => end === "complete");
+              const actions = [...new Set(complete.map(({ action }) => action))];
+              const runsOf = (action: string) => complete.filter((run) => run.action === action);
+              const unequal = actions.filter(
+                (action) => new Set(runsOf(action).map(({ coldKb }) => coldKb)).size > 1,
+              );
+              const logs = actions.map((action) => ({
+                x: Math.log(
+                  runsOf(action).reduce(
+                    (least, { coldKb }) => Math.min(least, coldKb),
+                    Number.POSITIVE_INFINITY,
+                  ) / kbPerMb,
+                ),
+                y: Math.log(
+                  runsOf(action).reduce(
+                    (least, { coldCpuMs }) => Math.min(least, coldCpuMs),
+                    Number.POSITIVE_INFINITY,
+                  ),
+                ),
+              }));
+              const n = logs.length;
+              const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
+              const sx = sum(logs.map(({ x }) => x));
+              const sy = sum(logs.map(({ y }) => y));
+              const slope =
+                (n * sum(logs.map(({ x, y }) => x * y)) - sx * sy) /
+                (n * sum(logs.map(({ x }) => x * x)) - sx * sx);
               const calibrated = calibrationOf(records, 100, "the test's");
 
-              if (Result.isFailure(calibrated)) {
-                const { rule } = calibrated.failure;
-
-                c.note(rule);
-                assert.isBelow(
-                  new Set(logs.map(({ x, y }) => (rule === "points" ? x : y))).size,
-                  2,
-                );
-              } else {
-                const n = logs.length;
-                const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
-                const sx = sum(logs.map(({ x }) => x));
-                const sy = sum(logs.map(({ y }) => y));
-                const slope =
-                  (n * sum(logs.map(({ x, y }) => x * y)) - sx * sy) /
-                  (n * sum(logs.map(({ x }) => x * x)) - sx * sx);
-
+              if (Result.isSuccess(calibrated)) {
                 c.note("fitted");
+                assert.deepStrictEqual(unequal, []);
+                assert.isAbove(slope, 0);
                 assert.closeTo(calibrated.success.exponent, slope, 1e-9);
                 assert.closeTo(Math.log(calibrated.success.msAtOneMb), (sy - slope * sx) / n, 1e-9);
+
+                return;
+              }
+
+              const { rule } = calibrated.failure;
+
+              c.note(rule);
+              switch (rule) {
+                case "unequal": {
+                  assert.isNotEmpty(unequal);
+
+                  return;
+                }
+                case "points": {
+                  assert.deepStrictEqual(unequal, []);
+                  assert.isBelow(new Set(logs.map(({ x }) => x)).size, 2);
+
+                  return;
+                }
+                case "spread": {
+                  assert.deepStrictEqual(unequal, []);
+                  assert.isBelow(new Set(logs.map(({ y }) => y)).size, 2);
+
+                  return;
+                }
+                case "growth": {
+                  assert.deepStrictEqual(unequal, []);
+                  assert.isAtMost(slope, 0);
+
+                  return;
+                }
               }
             }),
         ),
