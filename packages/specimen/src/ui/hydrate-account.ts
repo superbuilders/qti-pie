@@ -62,7 +62,7 @@ export interface Seen {
 /**
  * What the suite reads and does in the page, on `window.account`.
  */
-export interface PageAccount {
+interface PageAccount {
   /**
    * The account's own id for the document it runs in, sent with every word to the harness: a
    * navigation within the document keeps it, and a new document's account has a new one.

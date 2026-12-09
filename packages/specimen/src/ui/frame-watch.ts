@@ -255,7 +255,7 @@ export class FrameWatchFailure extends Data.TaggedError("FrameWatchFailure")<{
 /**
  * A module a suite reads the coverage of: its name, and its file, which the frames ran as served.
  */
-export interface CoveredModule {
+interface CoveredModule {
   readonly id: string;
   readonly script: URL;
 }

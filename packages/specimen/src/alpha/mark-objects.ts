@@ -77,7 +77,7 @@ const { digest: frameDigest } = await Effect.runPromise(
 /**
  * A step of the harness failed: Chrome, the server, a file of the package, or a page's script.
  */
-export class MarkObjectsFailure extends Data.TaggedError("MarkObjectsFailure")<{
+class MarkObjectsFailure extends Data.TaggedError("MarkObjectsFailure")<{
   readonly cause: unknown;
   readonly step: string;
 }> {
@@ -408,7 +408,7 @@ export interface FrameMessage {
  * its circle as the browser renders them (computed, so a stylesheet's rule counts as the markup's
  * attribute does).
  */
-export interface DrawnRing {
+interface DrawnRing {
   readonly elements: readonly string[];
   readonly fill: string;
   /**
@@ -444,7 +444,7 @@ export interface DrawnChild {
 /**
  * A box in the frame, in CSS pixels.
  */
-export interface DrawnBox {
+interface DrawnBox {
   readonly height: number;
   readonly width: number;
   readonly x: number;
@@ -542,12 +542,12 @@ export interface ShownBeforeModule {
  * has the frame post the harness's mark and waits for the frame to take the size the page then
  * lays it out at (`#specimen/alpha/delivered.ts`).
  */
-export type Widening = "at-once" | "late";
+type Widening = "at-once" | "late";
 
 /**
  * An object's state, by its place: its press, whether it takes a tap, and how many rings it holds.
  */
-export interface ObjectState {
+interface ObjectState {
   readonly disabled: boolean;
   readonly pressed: string | null;
   readonly rings: number;
@@ -561,7 +561,7 @@ export interface ObjectState {
  * which a touch the browser took for its own would change only by cancelling its pointer, which
  * every swipe counts.
  */
-export interface HeldState {
+interface HeldState {
   readonly focus: string | null;
   readonly objects: readonly ObjectState[];
   readonly selection: string;

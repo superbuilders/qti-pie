@@ -78,7 +78,7 @@ const { digest: frameDigest } = await Effect.runPromise(
 /**
  * A step of the harness failed: Chrome, the server, a file of the fixture, or a page's script.
  */
-export class ShadePartsFailure extends Data.TaggedError("ShadePartsFailure")<{
+class ShadePartsFailure extends Data.TaggedError("ShadePartsFailure")<{
   readonly cause: unknown;
   readonly step: string;
 }> {
@@ -420,7 +420,7 @@ export interface Point {
  * accessible name, its painted fill and outline, the centre and radius of the largest disc it holds
  * where a tap lands on it, that centre as a point inside its own box, and its area by its fill.
  */
-export interface DrawnPart {
+interface DrawnPart {
   readonly area: number;
   readonly centre: Point;
   readonly disabled: string | null;
@@ -458,7 +458,7 @@ export interface Measured {
  * A model as the frame shows it: its box in the frame's document, its accessible role and name, and
  * its parts by place.
  */
-export interface DrawnModel {
+interface DrawnModel {
   readonly box: {
     readonly height: number;
     readonly width: number;
@@ -486,7 +486,7 @@ export interface Whereabouts {
  * A picture the model draws, a set's object on a disc: its box's centre and size in the frame's
  * viewport, whether it is hidden from a screen reader, its address, and whether it takes a tap.
  */
-export interface DrawnPicture {
+interface DrawnPicture {
   readonly centre: Point;
   readonly height: number;
   readonly hidden: string | null;

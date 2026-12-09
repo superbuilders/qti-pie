@@ -24,7 +24,7 @@ export type Source =
  * the part the id it names is for. UI SDK names a part `ui-sdk-<id>-<part>`
  * (https://github.com/vercel-labs/ui/issues/788).
  */
-export interface PartReference {
+interface PartReference {
   readonly attribute: "aria-describedby" | "aria-labelledby";
   readonly part: "description" | "label";
 }

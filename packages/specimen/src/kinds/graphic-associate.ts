@@ -38,7 +38,7 @@ const rest = { identifier: "ELSEWHERE", name: "Anywhere else" } as const;
 /**
  * A Graphic Associate's settings.
  */
-export interface GraphicAssociateSettings {
+interface GraphicAssociateSettings {
   readonly areas: number;
   readonly pairs: Pairs;
   readonly reach: Reach;

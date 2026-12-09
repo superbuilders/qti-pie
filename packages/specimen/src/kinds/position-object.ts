@@ -44,7 +44,7 @@ const token: Picture = { aspect: "square", scale: "tiny" };
 /**
  * A Position Object's settings.
  */
-export interface PositionObjectSettings {
+interface PositionObjectSettings {
   /**
    * The object's point that lands where it is placed: its centre, which plate derives from the
    * object's size; or its bottom centre, as a pin's tip, written as `center-point`.

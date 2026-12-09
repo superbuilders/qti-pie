@@ -160,7 +160,7 @@ export const blocksItems: readonly BlocksItem[] = readdirSync(folder)
  * A response of the blocks in the Appendix C binding of an ordered list of integers: NULL, or the
  * count of each kind the supply offers, in place order.
  */
-export const BlocksResponse = Schema.Struct({
+const BlocksResponse = Schema.Struct({
   list: Schema.NullOr(Schema.Struct({ integer: Schema.Array(Schema.Number) })),
 });
 
@@ -196,7 +196,7 @@ export interface Box {
 /**
  * A step of the harness that failed: the page, Chrome or the server did not do what it was asked.
  */
-export class BlocksFailure extends Data.TaggedError("BlocksFailure")<{
+class BlocksFailure extends Data.TaggedError("BlocksFailure")<{
   readonly cause: unknown;
   readonly step: string;
 }> {
@@ -214,7 +214,7 @@ export class BlocksFailure extends Data.TaggedError("BlocksFailure")<{
  * every change it posted, reached the window with no change of the response wanted before it. A
  * rule waiting on the response would wait on one never given.
  */
-export class NotRelayed extends Data.TaggedError("NotRelayed")<{
+class NotRelayed extends Data.TaggedError("NotRelayed")<{
   readonly change: string;
   readonly way: "before the mark" | "in the task";
   readonly wanted: string;

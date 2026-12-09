@@ -42,7 +42,7 @@ const points = dimension("Points", [
 /**
  * A Select Point's settings.
  */
-export interface SelectPointSettings {
+interface SelectPointSettings {
   /**
    * `min-choices`: unwritten, or every landmark asked for; none for a single point.
    */

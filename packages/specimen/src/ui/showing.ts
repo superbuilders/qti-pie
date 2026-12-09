@@ -19,7 +19,7 @@ import type { PartMark } from "@qti-pie/plate/ui";
  * response itself; `nothing`, NULL; `part`, part of it right and the rest not ({@link derived});
  * and `away`, a value of the same type with no part right.
  */
-export type Derivation = "away" | "nothing" | "part" | "solution";
+type Derivation = "away" | "nothing" | "part" | "solution";
 
 /**
  * Where a shown response comes from: drawn from the item's correct response by a

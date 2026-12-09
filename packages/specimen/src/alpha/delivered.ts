@@ -158,7 +158,7 @@ export interface ElementMeant {
  * The page beside the PCI's parts, as what a press is meant for: the page's own root or body or the
  * PCI's own background, never one of the parts a selector names, nor an element laid over the PCI.
  */
-export interface BesideMeant {
+interface BesideMeant {
   readonly kind: "beside";
   readonly parts: string;
 }
@@ -166,7 +166,7 @@ export interface BesideMeant {
 /**
  * What a press is meant for.
  */
-export type Meant = BesideMeant | ElementMeant;
+type Meant = BesideMeant | ElementMeant;
 
 /**
  * Where inside its element's box a press lands: a fraction of the box's width and height from its
@@ -189,7 +189,7 @@ export type Target =
  * Outside the PCI's frame, as what a drag's release is meant for: a point of the page below what
  * the frame draws, which no part of the frame covers.
  */
-export interface OutsideMeant {
+interface OutsideMeant {
   readonly kind: "outside";
 }
 
@@ -211,7 +211,7 @@ export type Drop =
  * The pointer a drag's release lifts: a mouse, whose release Chrome gives the document under it,
  * or a finger, whose release Chrome gives the document it went down in, wherever it lifts.
  */
-export type Lifted = "mouse" | "touch";
+type Lifted = "mouse" | "touch";
 
 /**
  * Name the element a press is meant for: the one a selector finds at a place, from 0.
@@ -1349,7 +1349,7 @@ const shownAtMiddle = (owner: Element): string => {
  * @param lost The failure where the page does not show the frame.
  * @returns Nothing, where the page shows it.
  */
-export const shownFor = <F, L>(
+const shownFor = <F, L>(
   frame: Frame,
   attempt: Attempt<F>,
   step: string,
@@ -1935,7 +1935,7 @@ const strokeEnds: readonly Ending[] = ["pointercancel", "pointerup"];
  * of its pointers the browser cancelled, taking the gesture for its own, none where the stroke
  * ended in its own release.
  */
-export interface Stroked {
+interface Stroked {
   readonly cancelled: number;
 }
 

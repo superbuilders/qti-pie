@@ -42,7 +42,7 @@ export type Written = Readonly<Record<string, string>>;
  * property outside the record, one the form or a group it writes holds left out, or one of another
  * form; or one refused for writing `name` just outside its grammar.
  */
-export type ContractCase =
+type ContractCase =
   | { readonly kind: "boots"; readonly properties: Written }
   | {
       readonly kind: "missing" | "other-form" | "outside" | "stray";
@@ -54,7 +54,7 @@ export type ContractCase =
  * A module's contract as a suite runs it: its cases, as a space an exhaustion runs every case of,
  * how many there are, and each grammar value no set the suite accepts writes, by its property.
  */
-export interface Contract {
+interface Contract {
   readonly cases: FiniteSpace<ContractCase>;
   readonly count: number;
   readonly unwritten: readonly string[];

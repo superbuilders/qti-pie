@@ -126,7 +126,7 @@ export const WireSchema: Schema.Codec<Wire> = Schema.Union([
  * the page or of the wire, thrown, so a shell that starts handing one is seen at once rather than
  * shipped wrong.
  */
-export class Unwired extends Data.TaggedError("Unwired")<{
+class Unwired extends Data.TaggedError("Unwired")<{
   /**
    * What the value is.
    */

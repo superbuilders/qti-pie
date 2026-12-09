@@ -42,7 +42,7 @@ const pairs = dimension("Pairs", [
 /**
  * A Graphic Gap Match's settings.
  */
-export interface GraphicGapMatchSettings {
+interface GraphicGapMatchSettings {
   readonly areas: number;
   /**
    * What the chips show: words (`qti-gap-text`) of a length, or small pictures (`qti-gap-img`).

@@ -4,7 +4,7 @@
  * AlphaTest's virtual keyboard, which a key sequence is pressed into on a fresh field, and whose
  * LaTeX is read back once the last key has landed. It is the source of truth for what the field
  * emits for what a child presses: plate's UI suite reads it (`#specimen/alpha/math-entry.test.ts`),
- * and a grader's suite draws key sequences ({@link keySequence}) and asks it the LaTeX a child
+ * and a grader's suite draws key sequences ({@link keySequenceOn}) and asks it the LaTeX a child
  * would have posted, through {@link mathEntryFields} or its command line (`math-entry.cli.ts`).
  *
  * A key is one of three things a child does, each sent as the browser receives it from a person:
@@ -188,7 +188,7 @@ export const pressedKeys = [
  * types nothing, or a tap on one of the squares the field draws, by its place among them from 0,
  * as a key sequence's line of JSON writes it.
  */
-export const MathEntryKeySchema = Schema.Union([
+const MathEntryKeySchema = Schema.Union([
   Schema.Struct({ keycap: Schema.Literals(keycaps) }),
   Schema.Struct({ typed: Schema.Literals(typedCharacters) }),
   Schema.Struct({ pressed: Schema.Literals(pressedKeys) }),
@@ -296,11 +296,6 @@ export const keySequenceOn = (keyboard: Keyboard): Gen<readonly MathEntryKey[]> 
   );
 
 /**
- * Draw a key sequence over every key a child has on plate's keyboard ({@link keySequenceOn}).
- */
-export const keySequence: Gen<readonly MathEntryKey[]> = keySequenceOn("plate");
-
-/**
  * The page could not be served, Chrome could not start or be driven, or the field did not take a
  * key.
  */
@@ -341,7 +336,7 @@ export const speechEngines = ["local", "amazon"] as const;
 /**
  * A speech engine MathLive may speak through, one of {@link speechEngines}.
  */
-export type SpeechEngine = (typeof speechEngines)[number];
+type SpeechEngine = (typeof speechEngines)[number];
 
 /**
  * What a field said and sounded since it was made: the calls of the browser's speech synthesis,

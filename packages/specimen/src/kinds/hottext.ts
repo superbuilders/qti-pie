@@ -43,7 +43,7 @@ const classOf = {
 /**
  * A Hottext's settings.
  */
-export interface HottextSettings {
+interface HottextSettings {
   readonly hottexts: number;
   /**
    * `min-choices`: unwritten, or 1.

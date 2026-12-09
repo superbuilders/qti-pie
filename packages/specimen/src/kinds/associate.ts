@@ -24,7 +24,7 @@ const response = "RESPONSE";
 /**
  * An Associate's settings.
  */
-export interface AssociateSettings {
+interface AssociateSettings {
   readonly choices: number;
   /**
    * `min-associations`: unwritten, or 1.

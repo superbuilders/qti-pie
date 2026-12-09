@@ -36,7 +36,7 @@ const rest = { identifier: "ELSEWHERE", name: "Anywhere else" } as const;
 /**
  * A Graphic Order's settings.
  */
-export interface GraphicOrderSettings {
+interface GraphicOrderSettings {
   readonly areas: number;
   /**
    * How many areas the order holds: every one, the default area too, with no `min-choices` or

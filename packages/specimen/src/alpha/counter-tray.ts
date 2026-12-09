@@ -105,7 +105,7 @@ const { digest: frameDigest } = await Effect.runPromise(
 /**
  * A step of the harness failed: Chrome, the page's server, the page, or plate on the way there.
  */
-export class CounterTrayFailure extends Data.TaggedError("CounterTrayFailure")<{
+class CounterTrayFailure extends Data.TaggedError("CounterTrayFailure")<{
   readonly cause: unknown;
   readonly step: string;
 }> {
@@ -396,7 +396,7 @@ const chrome = launched.browser;
  * `#plate/alpha/pci-modules.test.ts` holds to its source and its pin. The file a child's frame
  * loads is this one.
  */
-export const shippedModule: Effect.Effect<string, CounterTrayFailure> = attempt(
+const shippedModule: Effect.Effect<string, CounterTrayFailure> = attempt(
   "read the module's file",
   () => readFile(countPlacements.script, "utf-8"),
 );

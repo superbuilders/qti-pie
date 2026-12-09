@@ -34,7 +34,7 @@ import { WireSchema, treeFromWire } from "#specimen/ui/wire.ts";
  * in a frame the host renders it into, a page of its own that this page's copy of plate serves. No
  * item of the first scene stands in a frame, which the server's markup cannot hold.
  */
-export const SceneEntry = Schema.Struct({
+const SceneEntry = Schema.Struct({
   frame: Schema.Boolean,
   hidden: Schema.Boolean,
   key: Schema.String,
@@ -44,7 +44,7 @@ export const SceneEntry = Schema.Struct({
 /**
  * A scene: the items the host shows, in order.
  */
-export const SceneSchema = Schema.Array(SceneEntry);
+const SceneSchema = Schema.Array(SceneEntry);
 
 /**
  * A scene, as the page reads it.
@@ -57,7 +57,7 @@ export type Scene = typeof SceneSchema.Type;
  * posts them (plate's `PostedResponses`); each item's responses as they stand, by its key; every
  * error React reported, as text; and the host's move to another scene, once it has hydrated.
  */
-export interface HydratedPage {
+interface HydratedPage {
   readonly changes: (typeof PostedResponses)["Encoded"][];
   readonly errors: string[];
   /**

@@ -38,7 +38,7 @@ const rest = { identifier: "ELSEWHERE", name: "Anywhere else" } as const;
 /**
  * A Hotspot's settings.
  */
-export interface HotspotSettings {
+interface HotspotSettings {
   readonly areas: number;
   /**
    * `min-choices`: unwritten, or 1.

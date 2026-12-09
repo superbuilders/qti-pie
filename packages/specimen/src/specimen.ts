@@ -12,7 +12,6 @@
  */
 import type { Responses } from "@qti-pie/plate";
 import { Option, Result } from "effect";
-import type { Array as Arr } from "effect";
 import { firstBranch, enumerated } from "@bjornpagen/testing/enumerate";
 import type { Branch } from "@bjornpagen/testing/enumerate";
 import { element, map } from "@bjornpagen/testing/gen";
@@ -27,7 +26,6 @@ import type { Listed, Query, Unreadable } from "#specimen/dimension.ts";
 import { described, itemDimensions, unanswered } from "#specimen/description.ts";
 import type { Described, Description } from "#specimen/description.ts";
 import { kindDimension, roster } from "#specimen/kinds/index.ts";
-import type { KindName } from "#specimen/kinds/index.ts";
 import { itemOf } from "#specimen/write.ts";
 import type { Item } from "#specimen/write.ts";
 
@@ -122,21 +120,6 @@ const casesIn =
  * tapes {@link replay} reads under {@link anyQuery}.
  */
 export const everyCase: Space<Case> = casesIn(anyQuery);
-
-/**
- * Every case of the given interaction kinds, every other dimension at any value: the kind drawn
- * first, from `kinds` in their order, then the case {@link everyCase} draws under the query that
- * fixes that kind. A suite whose system serves only some kinds draws only theirs, its generator
- * constructing only the cases it serves, and a failing case shrinks as one of {@link everyCase}
- * does past its kind.
- *
- * @param kinds The kinds, each a name of the `kind` dimension.
- * @returns The space.
- */
-export const casesOfKinds =
-  (kinds: Arr.NonEmptyReadonlyArray<KindName>): Space<Case> =>
-  (source) =>
-    source.draw(casesIn(Result.getOrThrow(queryOf([[kindKey, source.draw(element(kinds))]]))));
 
 /**
  * A case as the lab holds it: its token under its query, and what it drew, every dimension it

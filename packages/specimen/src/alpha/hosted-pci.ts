@@ -97,7 +97,7 @@ const { digest: frameDigest } = await Effect.runPromise(
 /**
  * A step of the harness failed: Chrome, the server, a file of the fixture, or a page's script.
  */
-export class HostedPciFailure extends Data.TaggedError("HostedPciFailure")<{
+class HostedPciFailure extends Data.TaggedError("HostedPciFailure")<{
   readonly cause: unknown;
   readonly step: string;
 }> {

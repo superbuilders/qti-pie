@@ -32,7 +32,7 @@ export type MathHostBaseType = "integer" | "string";
 /**
  * What the page keeps for the harness, on `window.mathHost`.
  */
-export interface MathHost {
+interface MathHost {
   /**
    * The text of the response after each change the island wrote, in order, empty for no answer:
    * what the host would post after each.

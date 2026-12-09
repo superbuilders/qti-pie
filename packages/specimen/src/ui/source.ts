@@ -15,7 +15,7 @@ import type { InteractionKind } from "#specimen/ui/rendered.ts";
 /**
  * What the suite reads of an item's XML.
  */
-export interface ItemFacts {
+interface ItemFacts {
   /**
    * The kind of every interaction the XML holds, in document order.
    */

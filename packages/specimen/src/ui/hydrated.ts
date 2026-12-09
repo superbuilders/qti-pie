@@ -151,7 +151,7 @@ interface Written {
  * scene, every item of it shown, none hidden, as a host's first page shows its items; and whether
  * React renders it under `<StrictMode>`.
  */
-export interface PageSpec {
+interface PageSpec {
   readonly scene: Scene;
   readonly shows: ReadonlyMap<string, Answering>;
   readonly strict: boolean;

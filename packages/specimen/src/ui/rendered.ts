@@ -118,7 +118,7 @@ export interface PageFacts {
  * the part, outside every subtree left out of the accessibility tree; and the part, by its
  * `data-slot`.
  */
-export interface DrawnMark {
+interface DrawnMark {
   readonly mark: string;
   readonly on: "answer" | "choice";
   readonly read: boolean;

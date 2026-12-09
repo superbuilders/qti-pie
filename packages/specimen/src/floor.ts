@@ -42,22 +42,16 @@ export const floorCases: Arr.NonEmptyReadonlyArray<Case> = Arr.makeBy(
 export const floorCase: CaseList<Case> = element(floorCases);
 
 /**
- * The name the floor's cases are published under in the QTI database, one package
- * (`tools/specimen-floor.ts` writes it, and the operator publishes it with
- * `pnpm db qti publish <folder> specimen-floor`), which the QTI app's lab plays and grades
- * through the database as staff (grading proposal, Decision 7).
- */
-export const floorPackage = "specimen-floor";
-
-/**
- * Where a case's item sits in the floor package: `items/` and the SHA-256 of its XML, so the lab
- * finds a drawn case's item by its XML alone, and a case the floor does not hold names a path the
- * package lacks.
+ * Where a case's item sits in the floor package, `specimen-floor` (`tools/specimen-floor.ts`
+ * writes it, and the operator publishes it with `pnpm db qti publish <folder> specimen-floor`),
+ * which the QTI app's lab plays and grades through the database as staff (grading proposal,
+ * Decision 7): `items/` and the SHA-256 of its XML, so the lab finds a drawn case's item by its XML
+ * alone, and a case the floor does not hold names a path the package lacks.
  *
  * @param held The case.
- * @returns The item's path in {@link floorPackage}.
+ * @returns The item's path in the floor package.
  */
-export const floorPathOf = (held: Case): string =>
+const floorPathOf = (held: Case): string =>
   `items/${createHash("sha256").update(held.item.xml).digest("hex")}.xml`;
 
 /**
