@@ -1,17 +1,16 @@
 /**
  * How the program's failures are told apart: the closed roster of kinds a failure may have, the
- * exit code each kind ends the process with, and {@link describeFailure}, which names the kind of
- * any failure a run ends with.
+ * exit code each kind ends the process with, {@link classifyFailure}, which reads what any failure
+ * a run ends with is, once, and {@link describeFailure}, which names its kind and next step.
  */
 import type * as gRuntime from "@bjornpagen/grizzle/runtime";
-import { Match, Option, Predicate, Schema } from "effect";
+import { Match, Option, Schema } from "effect";
 import type { Effect } from "effect";
 import { CliError } from "effect/cli";
 import { BadName, NotADirectory, TargetNotEmpty, TargetProtected } from "#pantry/cli/args.ts";
-import { databaseRefusalOf, refusalFieldsOf } from "#pantry/cli/refused.ts";
-import type { DatabaseRefusal } from "#pantry/cli/refused.ts";
 import type { OverlayConflict } from "#pantry/import/overlays/index.ts";
 import type { importPackage } from "#pantry/import/package.ts";
+import { RefusalOrigin } from "#pantry/package/refusal-origin.ts";
 
 /**
  * Every kind a failure of this program has.
@@ -84,20 +83,35 @@ export const kindHelp: Readonly<Record<Kind, string>> = {
 };
 
 /**
- * The next step after the call errors whose kind is `database` but whose cause is no server that is
- * down or misnamed, so {@link kindHelp}'s check of the server would send the reader to the wrong
- * place: a `transient` refusal, which a concurrent transaction's work met and which changed
+ * The next step after each of grizzle's call errors, by its `kind`: the help of the kind it has
+ * here ({@link callErrorKinds}), except for the two whose kind is `database` but whose cause is no
+ * server that is down or misnamed, so that kind's check of the server would send the reader to the
+ * wrong place: a `transient` refusal, which a concurrent transaction's work met and which changed
  * nothing, and a `commitUnknown`, a COMMIT that got no answer, which may have committed, and which
- * grizzle's README says to read back before running it again ("Errors and outcomes").
+ * grizzle's README says to read back before running it again ("Errors and outcomes"). It is held
+ * total over grizzle's `CallErrorKind`, so a kind grizzle adds fails to compile here until it has
+ * its next step.
  *
  * @see https://github.com/bjornpagen/grizzle/blob/71d2d91b41111cb719715d195d25b5a196040b6f/README.md#L3765-L3766
  */
-const callErrorHelp: Partial<Readonly<Record<gRuntime.CallErrorKind, string>>> = {
+const callErrorHelp = {
   commitUnknown:
     "The commit got no answer, so the outcome is unknown: it may have committed. Read back what you wrote before running it again: look for the package by its name (`qti-export --dry-run <dir> <name>`); the same package imported again under its name is unchanged, never a second copy.",
+  credentialRefused: kindHelp.config,
+  failed: kindHelp.database,
+  input: kindHelp.internal,
+  outsideWorld: kindHelp.internal,
+  paramRejected: kindHelp.internal,
+  refused: kindHelp.internal,
+  route: kindHelp.internal,
+  stale: kindHelp.database,
+  tokenExpired: kindHelp.internal,
+  tokenRefused: kindHelp.internal,
   transient:
     "The database refused this attempt, which changed nothing: a concurrent transaction's work met it. Run the command again.",
-};
+  transport: kindHelp.database,
+  unavailable: kindHelp.database,
+} as const satisfies Readonly<Record<gRuntime.CallErrorKind, string>>;
 
 /**
  * The tags of grizzle's public errors (`adapter/public/errors.ts`), each of kind `database`,
@@ -144,22 +158,27 @@ const callErrorKinds = {
 } as const satisfies Readonly<Record<gRuntime.CallErrorKind, Kind>>;
 
 /**
- * The kind of each failure {@link describeFailure} names by its tag alone, without importing the
+ * Test whether a tag is one of grizzle's call error kinds, a key of {@link callErrorKinds}.
+ *
+ * @param tag - A failure's tag.
+ * @returns Whether it names a call error's kind.
+ */
+const isCallErrorKind = (tag: string): tag is gRuntime.CallErrorKind =>
+  Object.hasOwn(callErrorKinds, tag);
+
+/**
+ * The kind of each failure {@link classifyFailure} names by its tag alone, without importing the
  * module that defines it, so the program starts without loading grizzle, the layer or the engine:
  * grizzle's public errors are `database` ({@link grizzleKinds}); the layer's two
  * (`db/connection.ts`'s and `db/served.ts`'s) and Effect's `ConfigError`, which a missing or
- * malformed setting raises, are `config`, the set-up missing or unreadable; a refused import,
- * an absent package, a media file the media store does not hold, one it could not take, and the
- * file system's failure have a kind each. One of grizzle's errors is another kind by what it
- * carries: a program grizzle refused to compile ({@link isUncompiled}).
+ * malformed setting raises, are `config`, the set-up missing or unreadable; a refused import whose
+ * fields do not read as one, an absent package and the file system's failure have a kind each.
  */
 const kindByTag = {
   ...grizzleKinds,
   ClusterConfigError: "config",
   ConfigError: "config",
   ImportRefused: "import-refused",
-  MediaMissing: "not-found",
-  MediaUnstored: "io",
   PackageNotFound: "not-found",
   PlatformError: "io",
 } as const satisfies Readonly<Record<string, Kind>>;
@@ -178,20 +197,33 @@ type KindedTag = keyof typeof kindByTag;
 const isKindedTag = (tag: string): tag is KindedTag => Object.hasOwn(kindByTag, tag);
 
 /**
- * Whether a failure is one of grizzle's call errors: a record whose `_tag` is one of
- * {@link callErrorKinds}, with a `retry` and a `message`, read by its members, so this module
- * loads no grizzle.
- *
- * @param failure - What a run failed with.
- * @returns Whether it is a call error.
+ * The media store's failures of a package's media (`#pantry/package/media.ts`), each with its
+ * kind and its next step: an export that met a digest the store does not hold, and an import whose
+ * media bytes the store could not take.
  */
-const isCallError = (failure: unknown): failure is gRuntime.CallError =>
-  Predicate.hasProperty(failure, "_tag") &&
-  Predicate.isString(failure._tag) &&
-  Object.hasOwn(callErrorKinds, failure._tag) &&
-  Predicate.hasProperty(failure, "retry") &&
-  Predicate.hasProperty(failure, "message") &&
-  Predicate.isString(failure.message);
+const mediaFailures = {
+  MediaMissing: {
+    help: "The database names a media file the local media store does not hold, so the export cannot write it, and nothing was exported. Set QTI_PIE_MEDIA to the store the package was imported into, or import the package again from its source into this store, then export it again.",
+    kind: "not-found",
+  },
+  MediaUnstored: {
+    help: "Check that the local media store's folder, the one QTI_PIE_MEDIA names, is writable and the disk has room, then import the package again. Nothing was written to the database.",
+    kind: "io",
+  },
+} as const satisfies Readonly<Record<string, { readonly help: string; readonly kind: Kind }>>;
+
+/**
+ * The tags of the media store's failures, {@link mediaFailures}'s keys.
+ */
+type MediaTag = keyof typeof mediaFailures;
+
+/**
+ * Test whether a tag is one {@link mediaFailures} names.
+ *
+ * @param tag - A failure's tag.
+ * @returns Whether it is a media failure's.
+ */
+const isMediaTag = (tag: string): tag is MediaTag => Object.hasOwn(mediaFailures, tag);
 
 /**
  * The tags of the tagged failures among `E`.
@@ -205,7 +237,7 @@ type TagOf<E> = Extract<E, { readonly _tag: string }>["_tag"];
  */
 export type ImportDefectTag = Exclude<
   TagOf<Effect.Error<ReturnType<typeof importPackage>> | OverlayConflict>,
-  KindedTag | gRuntime.CallErrorKind
+  KindedTag | MediaTag | gRuntime.CallErrorKind
 >;
 
 /**
@@ -213,6 +245,48 @@ export type ImportDefectTag = Exclude<
  */
 const importDefectHelp =
   "This is a defect in qti, not in the package, and nothing was written. Report it with the command you ran and everything it printed.";
+
+/**
+ * The help of each import defect, by its tag: every one's is {@link importDefectHelp}. It is checked
+ * against the import's error union both ways, so a failure it gains fails to compile here until it
+ * is named, and one it loses until its row goes. Each such failure's kind is `internal`.
+ */
+const importDefectHelps = {
+  OverlayConflict: importDefectHelp,
+} as const satisfies Readonly<Record<ImportDefectTag, string>>;
+
+/**
+ * Test whether a tag is one {@link importDefectHelps} names.
+ *
+ * @param tag - A failure's tag.
+ * @returns Whether it is an import defect's.
+ */
+const isImportDefectTag = (tag: string): tag is ImportDefectTag =>
+  Object.hasOwn(importDefectHelps, tag);
+
+/**
+ * The fields of an `ImportRefused` (`#pantry/import/refusal.ts`) the command line reads: its rules
+ * and its origin, the reader's, the container's or the codec's, or the database's with how grizzle
+ * decided the laws its `invariant-rejected` outcome named, the laws, where each law is stated, and
+ * the kind of witness that names the row that broke them. They are read from the refusal's fields
+ * and never from its message, so this module imports neither the importer nor the law table: the
+ * refusal carries its origin (`#pantry/package/refusal-origin.ts`), and a database refusal's laws
+ * already parsed into the facts the command line prints.
+ */
+const ImportRefusedFields = Schema.Struct({
+  _tag: Schema.Literal("ImportRefused"),
+  origin: RefusalOrigin,
+  rules: Schema.Array(Schema.String),
+});
+
+/**
+ * The database's account of a refusal it gave: how grizzle decided the laws its outcome named, the
+ * laws, their sources and its witness's kind.
+ */
+export type DatabaseRefusal = Extract<
+  (typeof ImportRefusedFields.Type)["origin"],
+  { readonly _tag: "Database" }
+>;
 
 /**
  * What to do next after a refusal the database gave, by the kind of its witness: it names the law
@@ -230,29 +304,10 @@ const databaseRefusalHelp = {
 } as const satisfies Readonly<Record<DatabaseRefusal["witness"], string>>;
 
 /**
- * The help of each named failure, by its tag: every import defect's is {@link importDefectHelp}.
- * It is checked against the import's error union both ways, so a failure it gains fails to compile
- * here until it is named, and one it loses until its row goes. Each such failure's kind is
- * `internal`, which {@link kindOf} gives any failure no other kind claims, so its exit code is
- * that kind's.
- */
-const namedHelp = {
-  OverlayConflict: importDefectHelp,
-} as const satisfies Readonly<Record<ImportDefectTag, string>>;
-
-/**
- * Test whether a tag is one {@link namedHelp} names.
- *
- * @param tag - A failure's tag.
- * @returns Whether it is a named failure's.
- */
-const isNamedTag = (tag: string): tag is ImportDefectTag => Object.hasOwn(namedHelp, tag);
-
-/**
  * A round trip whose export differs from its source in at least one entry.
  */
 export class RoundtripDiffers extends Schema.TaggedError<RoundtripDiffers>()("RoundtripDiffers", {
-  differing: Schema.Number,
+  differing: Schema.Int,
   exportDir: Schema.String,
 }) {
   /**
@@ -265,7 +320,7 @@ export class RoundtripDiffers extends Schema.TaggedError<RoundtripDiffers>()("Ro
 
 /**
  * Every error this program defines: the command line's (`#pantry/cli/args.ts`) and a round trip's
- * that differs. {@link describeFailure} decodes a failure as one of them first.
+ * that differs.
  */
 const OwnErrors = Schema.Union([
   BadName,
@@ -321,6 +376,130 @@ const ownHelpOf = (error: OwnError): string =>
   });
 
 /**
+ * A failure that carries a string `_tag`, read by its tag alone.
+ */
+const Tagged = Schema.Struct({ _tag: Schema.String });
+
+/**
+ * One of grizzle's call errors, read by its members, so this module loads no grizzle: a record
+ * whose `_tag` is its kind, with a `retry` and a `message`.
+ */
+const CallErrorFields = Schema.Struct({
+  _tag: Schema.String,
+  message: Schema.String,
+  retry: Schema.Unknown,
+});
+
+/**
+ * Grizzle refusing one of qti's programs as uncompiled, before any SQL is sent: an `OpenError` (the
+ * served file `DbLayer.make` loads and the role `Db.open` opens) whose `reason` is a
+ * `CompileError`, such as a program outside the login's served workload, which a served `Db`
+ * refuses. It is read by its tags, so this module imports neither grizzle nor its engine.
+ */
+const UncompiledFields = Schema.Struct({
+  _tag: Schema.Literal("OpenError"),
+  reason: Schema.Struct({ _tag: Schema.Literal("CompileError") }),
+});
+
+const tagOf = Schema.decodeUnknownOption(Tagged);
+const callErrorOf = Schema.decodeUnknownOption(CallErrorFields);
+const uncompiledOf = Schema.decodeUnknownOption(UncompiledFields);
+const refusalOf = Schema.decodeUnknownOption(ImportRefusedFields);
+
+/**
+ * What a failure is, read once, at the one place a run's failure enters the command line's
+ * account of it ({@link classifyFailure}). Each arm carries exactly what its kind, its next step
+ * and its printed facts are read from:
+ *
+ * - `Own`: an error this program defines.
+ * - `Usage`: one of Effect's CLI errors.
+ * - `Call`: one of grizzle's call errors, by its kind.
+ * - `Uncompiled`: grizzle refusing one of qti's programs before any SQL was sent. The cause is qti's
+ *   schema or program, the same for every package, so retrying or checking the cluster cannot
+ *   help.
+ * - `ImportDefect`: one of the import's defects, a defect of qti that it names by its tag.
+ * - `Refused`: a refused import, with the rules it was refused under and the database's account where
+ *   the database gave it.
+ * - `Media`: the media store's failure of a package's media.
+ * - `Tagged`: a failure whose tag alone gives its kind ({@link kindByTag}).
+ * - `Unnamed`: anything else, a defect included.
+ */
+export type Classified =
+  | { readonly _tag: "Call"; readonly kind: gRuntime.CallErrorKind }
+  | { readonly _tag: "ImportDefect"; readonly tag: ImportDefectTag }
+  | { readonly _tag: "Media"; readonly tag: MediaTag }
+  | { readonly _tag: "Own"; readonly error: OwnError }
+  | {
+      readonly _tag: "Refused";
+      readonly database: Option.Option<DatabaseRefusal>;
+      readonly rules: readonly string[];
+    }
+  | { readonly _tag: "Tagged"; readonly tag: KindedTag }
+  | { readonly _tag: "Uncompiled" }
+  | { readonly _tag: "Unnamed" }
+  | { readonly _tag: "Usage" };
+
+/**
+ * Read what a run's failure is, once ({@link Classified}). A run can fail with any value, so the
+ * failure is read through the schemas of the shapes this program names, in order: an error it
+ * defines, a CLI usage error, a call error, an uncompiled program, then by its tag an import
+ * defect, a refused import, a media failure or a kinded tag, else unnamed.
+ *
+ * @param failure - What a run failed or died with: the squashed cause of its exit.
+ * @returns What it is.
+ */
+export const classifyFailure = (failure: unknown): Classified => {
+  if (isOwnError(failure)) {
+    return { _tag: "Own", error: failure };
+  }
+
+  if (CliError.isCliError(failure)) {
+    return { _tag: "Usage" };
+  }
+
+  const call = Option.filter(
+    Option.map(callErrorOf(failure), ({ _tag }) => _tag),
+    isCallErrorKind,
+  );
+  if (Option.isSome(call)) {
+    return { _tag: "Call", kind: call.value };
+  }
+
+  if (Option.isSome(uncompiledOf(failure))) {
+    return { _tag: "Uncompiled" };
+  }
+
+  const refused = refusalOf(failure);
+  if (Option.isSome(refused)) {
+    const { origin, rules } = refused.value;
+
+    return {
+      _tag: "Refused",
+      database: origin._tag === "Database" ? Option.some(origin) : Option.none(),
+      rules,
+    };
+  }
+
+  return Option.match(
+    Option.map(tagOf(failure), ({ _tag }) => _tag),
+    {
+      onNone: (): Classified => ({ _tag: "Unnamed" }),
+      onSome: (tag): Classified => {
+        if (isImportDefectTag(tag)) {
+          return { _tag: "ImportDefect", tag };
+        }
+
+        if (isMediaTag(tag)) {
+          return { _tag: "Media", tag };
+        }
+
+        return isKindedTag(tag) ? { _tag: "Tagged", tag } : { _tag: "Unnamed" };
+      },
+    },
+  );
+};
+
+/**
  * What kind a failure is, the exit code that kind ends the process with, and what to do next.
  */
 export interface FailureDescription {
@@ -330,193 +509,63 @@ export interface FailureDescription {
 }
 
 /**
- * The `_tag` of a failure, none when it carries no string one.
- */
-const tagOf = (failure: unknown): Option.Option<string> =>
-  Predicate.hasProperty(failure, "_tag") && Predicate.isString(failure._tag)
-    ? Option.some(failure._tag)
-    : Option.none();
-
-/**
- * The tag of a failure qti can name though its kind is `internal`: one of the import's defects,
- * which a run prints by that tag and with the help of its own.
- *
- * @param failure - What a run failed or died with.
- * @returns The failure's tag, or none for any other failure.
- */
-export const namedFailureOf = (failure: unknown): Option.Option<ImportDefectTag> =>
-  Option.filter(tagOf(failure), isNamedTag);
-
-/**
- * Whether `failure` is grizzle refusing one of qti's programs as uncompiled, before any SQL is
- * sent: an `OpenError` (the served file `DbLayer.make` loads and the role `Db.open` opens) whose
- * `reason` is a `CompileError`, such as a program outside the
- * login's served workload, which a served `Db` refuses. The cause is qti's schema or program, the
- * same for every package, so retrying or checking the cluster cannot help.
- * It is matched by tag, so this module imports neither grizzle nor its engine.
- */
-const isUncompiled = (failure: unknown): boolean =>
-  Option.exists(tagOf(failure), (tag) => tag === "OpenError") &&
-  Predicate.hasProperty(failure, "reason") &&
-  Option.contains(tagOf(failure.reason), "CompileError");
-
-/**
- * What to do next after grizzle refused to compile one of qti's programs ({@link isUncompiled}).
+ * What to do next after grizzle refused to compile one of qti's programs.
  */
 const uncompiledHelp =
   "This is a defect in qti, not in the package or the database: grizzle refused to compile qti's program before sending any SQL, so the database is as it was. Report it with the command you ran and everything it printed.";
 
 /**
- * What to do next after the media store failed a package's media (`#pantry/package/media.ts`): an
- * export that met a digest the store does not hold, and an import whose media bytes the store
- * could not take, by the failure's tag. Their kinds, `not-found` and `io`, are {@link kindByTag}'s,
- * whose help speaks of packages and paths.
- */
-const mediaHelp = {
-  MediaMissing:
-    "The database names a media file the local media store does not hold, so the export cannot write it, and nothing was exported. Set QTI_PIE_MEDIA to the store the package was imported into, or import the package again from its source into this store, then export it again.",
-  MediaUnstored:
-    "Check that the local media store's folder, the one QTI_PIE_MEDIA names, is writable and the disk has room, then import the package again. Nothing was written to the database.",
-} as const satisfies Readonly<Partial<Record<KindedTag, string>>>;
-
-/**
- * Test whether a tag is one {@link mediaHelp} names.
+ * A description of `kind` with `help` as its next step.
  *
- * @param tag - A failure's tag.
- * @returns Whether it is a media failure's.
+ * @param kind - The failure's kind.
+ * @param help - What to do next.
+ * @returns The description, with the kind's exit code.
  */
-const isMediaTag = (tag: string): tag is keyof typeof mediaHelp => Object.hasOwn(mediaHelp, tag);
-
-/**
- * What {@link describeFailure} reads, once, of a failure that is none of this program's own
- * errors: its tag; whether it is one of Effect's CLI usage errors; a call error's kind; whether it
- * is grizzle refusing to compile one of qti's programs ({@link isUncompiled}); and the witness of a
- * refusal the database gave. Each is read by its own predicate or decoder, and a run can fail with
- * any value, so any of them may hold together.
- */
-interface ReadFailure {
-  readonly call: Option.Option<gRuntime.CallErrorKind>;
-  readonly refusal: Option.Option<DatabaseRefusal["witness"]>;
-  readonly tag: Option.Option<string>;
-  readonly uncompiled: boolean;
-  readonly usage: boolean;
-}
-
-/**
- * Read a failure that is none of this program's own errors, once ({@link ReadFailure}).
- *
- * @param failure - What a run failed with.
- * @returns What {@link kindOf} and {@link helpOf} read of it.
- */
-const readOf = (failure: unknown): ReadFailure => ({
-  call: isCallError(failure) ? Option.some(failure._tag) : Option.none(),
-  refusal: Option.map(
-    Option.flatMap(refusalFieldsOf(failure), databaseRefusalOf),
-    ({ witness }) => witness,
-  ),
-  tag: tagOf(failure),
-  uncompiled: isUncompiled(failure),
-  usage: CliError.isCliError(failure),
+const described = (kind: Kind, help: string): FailureDescription => ({
+  exitCode: kindExitCode[kind],
+  help,
+  kind,
 });
 
 /**
- * Name the kind of a failure by what it is: a CLI usage error, one of grizzle's call errors by its
- * `kind`, one of grizzle's errors that is another kind by what it carries, else the kind its tag
- * has in {@link kindByTag}, else `internal`.
+ * The kind of a classified failure, the exit code of that kind, and what to do next, one handler
+ * per arm of {@link Classified}: an error this program defines has its tag's kind ({@link ownKinds})
+ * and its next step from its tag and fields ({@link ownHelpOf}); Effect's CLI errors are
+ * `cli-usage`; a call error is its kind's ({@link callErrorKinds}, {@link callErrorHelp}); a program
+ * grizzle refused to compile and an import defect are `internal`, each with a help of its own; a
+ * refused import is `import-refused`, its help the database's by its witness where the database
+ * refused it; a media failure is its own ({@link mediaFailures}); a kinded tag is
+ * {@link kindByTag}'s; anything else is `internal`.
  *
- * @param read - What the failure is.
- * @returns Its kind.
+ * @param classified - What the failure is.
+ * @returns Its kind, the exit code of that kind, and what to do next.
  */
-const kindOf = (read: ReadFailure): Kind => {
-  if (read.usage) {
-    return "cli-usage";
-  }
-
-  if (Option.isSome(read.call)) {
-    return callErrorKinds[read.call.value];
-  }
-
-  if (read.uncompiled) {
-    return "internal";
-  }
-
-  return Option.match(read.tag.pipe(Option.filter(isKindedTag)), {
-    onNone: (): Kind => "internal",
-    onSome: (tag) => kindByTag[tag],
+export const describeClassified = (classified: Classified): FailureDescription =>
+  Match.valueTags(classified, {
+    Call: ({ kind }) => described(callErrorKinds[kind], callErrorHelp[kind]),
+    ImportDefect: ({ tag }) => described("internal", importDefectHelps[tag]),
+    Media: ({ tag }) => described(mediaFailures[tag].kind, mediaFailures[tag].help),
+    Own: ({ error }) => described(ownKinds[error._tag], ownHelpOf(error)),
+    Refused: ({ database }) =>
+      described(
+        "import-refused",
+        Option.match(database, {
+          onNone: () => kindHelp["import-refused"],
+          onSome: ({ witness }) => databaseRefusalHelp[witness],
+        }),
+      ),
+    Tagged: ({ tag }) => described(kindByTag[tag], kindHelp[kindByTag[tag]]),
+    Uncompiled: () => described("internal", uncompiledHelp),
+    Unnamed: () => described("internal", kindHelp.internal),
+    Usage: () => described("cli-usage", kindHelp["cli-usage"]),
   });
-};
 
 /**
- * What to do next: for a named failure (`namedFailureOf`) the help of its own; for a program
- * grizzle refused to compile (`isUncompiled`), that a defect of qti left the database as it was;
- * for a media failure, the store's ({@link mediaHelp}); for a transient or commit-unknown call
- * error, the help of its call kind ({@link callErrorHelp}); for a refusal the database gave, the
- * help of a law's refusal by the kind of its witness; else the help of its kind.
- *
- * @param read - What the failure is.
- * @param kind - Its kind.
- * @returns What to do next.
- */
-const helpOf = (read: ReadFailure, kind: Kind): string => {
-  const named = read.tag.pipe(
-    Option.filter(isNamedTag),
-    Option.map((tag) => namedHelp[tag]),
-  );
-  if (Option.isSome(named)) {
-    return named.value;
-  }
-
-  if (read.uncompiled) {
-    return uncompiledHelp;
-  }
-
-  const media = read.tag.pipe(
-    Option.filter(isMediaTag),
-    Option.map((tag) => mediaHelp[tag]),
-  );
-  if (Option.isSome(media)) {
-    return media.value;
-  }
-
-  const call = read.call.pipe(
-    Option.flatMap((callKind) => Option.fromNullishOr(callErrorHelp[callKind])),
-  );
-  if (Option.isSome(call)) {
-    return call.value;
-  }
-
-  return Option.match(read.refusal, {
-    onNone: () => kindHelp[kind],
-    onSome: (witness) => databaseRefusalHelp[witness],
-  });
-};
-
-/**
- * The kind of a failure, the exit code of that kind, and what to do next.
- *
- * The failure is decoded once. An error this program defines ({@link OwnError}) has its tag's kind
- * ({@link ownKinds}) and its next step from its tag and fields ({@link ownHelpOf}). Every other
- * failure is read once ({@link readOf}) and mapped by what it is, without importing the module that
- * defines it, so the program starts without loading the engine: Effect's CLI errors are
- * `cli-usage`, an `ImportRefused` is `import-refused`, a `PackageNotFound` and a `MediaMissing` are
- * `not-found`, a `MediaUnstored` and a `PlatformError` are `io`, a missing or unreadable local
- * set-up is `config`, a program grizzle refused to compile before sending any SQL is `internal`, a
- * call error is its kind's ({@link callErrorKinds}), and grizzle's other errors are `database`.
- * Anything else, a defect included, is `internal`; the import's defects that
- * {@link namedFailureOf} names keep that kind, with a help of their own.
+ * The kind of a failure, the exit code of that kind, and what to do next: the failure read once
+ * ({@link classifyFailure}) and described ({@link describeClassified}).
  *
  * @param failure - What a run failed with: the squashed cause of its exit.
  * @returns The kind, the exit code of that kind, and what to do next.
  */
-export const describeFailure = (failure: unknown): FailureDescription => {
-  if (isOwnError(failure)) {
-    const kind = ownKinds[failure._tag];
-
-    return { exitCode: kindExitCode[kind], help: ownHelpOf(failure), kind };
-  }
-
-  const read = readOf(failure);
-  const kind = kindOf(read);
-
-  return { exitCode: kindExitCode[kind], help: helpOf(read, kind), kind };
-};
+export const describeFailure = (failure: unknown): FailureDescription =>
+  describeClassified(classifyFailure(failure));

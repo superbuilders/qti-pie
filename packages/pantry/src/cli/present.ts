@@ -1,13 +1,16 @@
-import { Array as Arr, Cause, Console, Effect, Option, Predicate, Schema } from "effect";
-import type { Types } from "effect";
+import { Array as Arr, Cause, Console, Effect, Match, Option, Predicate, Schema } from "effect";
 import { CliError, CliOutput } from "effect/cli";
 import type { HelpDoc } from "effect/cli";
-import { describeFailure, kindExitCode, kindHelp, namedFailureOf } from "#pantry/cli/errors.ts";
-import type { FailureDescription } from "#pantry/cli/errors.ts";
+import {
+  classifyFailure,
+  describeClassified,
+  describeFailure,
+  kindExitCode,
+  kindHelp,
+} from "#pantry/cli/errors.ts";
+import type { Classified, DatabaseRefusal, FailureDescription } from "#pantry/cli/errors.ts";
 import { ErrorObject } from "#pantry/cli/output.ts";
 import type { OutputMode } from "#pantry/cli/output.ts";
-import { databaseRefusalOf, refusalFieldsOf } from "#pantry/cli/refused.ts";
-import type { DatabaseRefusal } from "#pantry/cli/refused.ts";
 
 /**
  * Lay a failure out as supdoc does: its kind and what failed on one line, then what to do next.
@@ -153,35 +156,37 @@ type Facts = Pick<
 >;
 
 /**
- * Read the facts of a failure: its tag when {@link namedFailureOf} names it, and a refused
- * import's rules, decision, laws, sources and witness kind from the refusal's fields, never from
- * its message.
+ * The facts of a classified failure: an import defect's tag, and a refused import's rules, with,
+ * when the database refused it, how grizzle decided its laws, the laws, their sources and its
+ * witness kind; none for any other arm.
  *
- * @param failure - What a run failed or died with.
- * @returns The facts; none of them for any other failure.
+ * @param classified - What the failure is.
+ * @returns The facts.
  */
-const factsOf = (failure: unknown): Facts => {
-  const facts: Types.Mutable<Facts> = {};
-  const named = namedFailureOf(failure);
-  if (Option.isSome(named)) {
-    facts.failure = named.value;
-  }
+const factsOf = (classified: Classified): Facts => {
+  const none = (): Facts => ({});
 
-  const fields = refusalFieldsOf(failure);
-  if (Option.isNone(fields)) {
-    return facts;
-  }
-
-  facts.rules = fields.value.rules;
-  const database = databaseRefusalOf(fields.value);
-  if (Option.isSome(database)) {
-    facts.refused_kind = database.value.kind;
-    facts.laws = database.value.laws;
-    facts.sources = database.value.sources;
-    facts.witness = database.value.witness;
-  }
-
-  return facts;
+  return Match.valueTags(classified, {
+    Call: none,
+    ImportDefect: ({ tag }): Facts => ({ failure: tag }),
+    Media: none,
+    Own: none,
+    Refused: ({ database, rules }) =>
+      Option.match(database, {
+        onNone: (): Facts => ({ rules }),
+        onSome: ({ kind, laws, sources, witness }): Facts => ({
+          laws,
+          refused_kind: kind,
+          rules,
+          sources,
+          witness,
+        }),
+      }),
+    Tagged: none,
+    Uncompiled: none,
+    Unnamed: none,
+    Usage: none,
+  });
 };
 
 /**
@@ -302,9 +307,9 @@ export const formatterFor = (shown: Presentation): CliOutput.Formatter => {
 
 /**
  * What to print for a defect: an `error[internal]:` line, then in `text` the defect's pretty
- * cause, the one case a stack is wanted. A defect {@link namedFailureOf} names, such as two of the
- * importer's builders that disagree on a row, prints its own message and help and its tag; any
- * other prints as an unexpected failure, and under `json` its message alone.
+ * cause, the one case a stack is wanted. A defect that is one of the import's defects, such as two
+ * of the importer's builders that disagree on a row, prints its own message and help and its tag;
+ * any other prints as an unexpected failure, and under `json` its message alone.
  *
  * @param shown - The mode and the command's name.
  * @param defect - What the run died with.
@@ -312,34 +317,42 @@ export const formatterFor = (shown: Presentation): CliOutput.Formatter => {
  */
 const renderDefect = (shown: Presentation, defect: unknown): string => {
   const trace = Cause.pretty(Cause.die(defect));
+  const classified = classifyFailure(defect);
 
-  return Option.match(namedFailureOf(defect), {
-    onNone: () => {
-      const internal: FailureDescription = {
-        exitCode: kindExitCode.internal,
-        help: kindHelp.internal,
-        kind: "internal",
-      };
+  if (classified._tag === "ImportDefect") {
+    const description = describeClassified(classified);
+    const facts = factsOf(classified);
 
-      return shown.mode === "text"
-        ? [layOut(internal, "an unexpected failure ended the run.", []), trace].join("\n")
-        : render(
-            shown,
-            internal,
-            `an unexpected failure ended the run: ${messageOf(defect)}`,
-            [],
-            {},
-          );
-    },
-    onSome: (tag) => {
-      const description = describeFailure(defect);
-      const facts: Facts = { failure: tag };
+    return shown.mode === "text"
+      ? [layOut(description, messageOf(defect), factLines(facts)), trace].join("\n")
+      : render(shown, description, messageOf(defect), [], facts);
+  }
 
-      return shown.mode === "text"
-        ? [layOut(description, messageOf(defect), factLines(facts)), trace].join("\n")
-        : render(shown, description, messageOf(defect), [], facts);
-    },
-  });
+  const internal: FailureDescription = {
+    exitCode: kindExitCode.internal,
+    help: kindHelp.internal,
+    kind: "internal",
+  };
+
+  return shown.mode === "text"
+    ? [layOut(internal, "an unexpected failure ended the run.", []), trace].join("\n")
+    : render(shown, internal, `an unexpected failure ended the run: ${messageOf(defect)}`, [], {});
+};
+
+/**
+ * Print a failure that is no CLI usage error: what it is read once ({@link classifyFailure}), then
+ * its kind, next step and facts read from that.
+ *
+ * @param shown - The mode and the command's name.
+ * @param failure - What the run failed with.
+ * @returns Prints it to standard error.
+ */
+const printFailure = (shown: Presentation, failure: unknown) => {
+  const classified = classifyFailure(failure);
+
+  return Console.error(
+    render(shown, describeClassified(classified), messageOf(failure), [], factsOf(classified)),
+  );
 };
 
 /**
@@ -347,7 +360,7 @@ const renderDefect = (shown: Presentation, defect: unknown): string => {
  *
  * A failure prints as `error[<kind>]:` with its message and `= help:` with what to do next, or as
  * one error object under `json` and `jsonl`; `Command.run` has already presented a usage error. A
- * refused import adds where each of its laws is stated, and a named `internal` failure its tag
+ * refused import adds where each of its laws is stated, and an import defect its tag
  * (`factsOf`). A defect prints as {@link renderDefect} lays it out.
  *
  * @param shown - The mode and the command's name.
@@ -359,11 +372,7 @@ export const printFailures =
   <A, E, R>(run: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
     run.pipe(
       Effect.tapError((failure) =>
-        CliError.isCliError(failure)
-          ? Effect.void
-          : Console.error(
-              render(shown, describeFailure(failure), messageOf(failure), [], factsOf(failure)),
-            ),
+        CliError.isCliError(failure) ? Effect.void : printFailure(shown, failure),
       ),
       Effect.tapDefect((defect) => Console.error(renderDefect(shown, defect))),
     );
