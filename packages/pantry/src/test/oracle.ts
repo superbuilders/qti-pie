@@ -10,8 +10,8 @@
  * holds, and Q7.02 deletes it.
  *
  * A package is judged as the importer will read it: its entries once, then each document through
- * shred, the codec, which refuses `unmodeled-vocabulary`, `attribute-admission` (an attribute its
- * kind admits under no name) and `xml-version`, and nothing else ({@link CodecRefusal}): a closed
+ * shred, the codec, which refuses `unmodeled-vocabulary` and `attribute-admission` (an attribute
+ * its kind admits under no name), and nothing else ({@link CodecRefusal}): a closed
  * `data-ssml` value Data-SSML does not admit is the law "Data SSML"'s, over the document's rows
  * (spec reading `data-ssml-judgement`). The documents that shred are folded. A fold that meets a
  * child or an attribute with no cell has no rows, and its refusal is the one breach of its
@@ -328,7 +328,6 @@ export const oracleRules = [
   "version-lesson",
   "weight-key",
   "well-formedness",
-  "xml-version",
   "xsi-type",
   "zip-format",
 ] as const;
@@ -368,7 +367,6 @@ export type CodecRule = Extract<
   | "reader-refusal"
   | "unmodeled-vocabulary"
   | "well-formedness"
-  | "xml-version"
   | "zip-format"
 >;
 
@@ -6482,17 +6480,12 @@ const shredDocument = (
   grammar: ShredGrammar<Composed>,
 ): Effect.Effect<XdmDocument<Composed>, CodecRefusal> =>
   shred(document, grammar).pipe(
-    Effect.mapError((failure): CodecRefusal => {
-      const rule = (): CodecRule => {
-        if (failure._tag === "XmlVersionRefused") {
-          return "xml-version";
-        }
-
-        return failure.reason === "unadmitted" ? "attribute-admission" : "unmodeled-vocabulary";
-      };
-
-      return { _tag: "CodecRefusal", detail: failure.message, document: path, rule: rule() };
-    }),
+    Effect.mapError((failure): CodecRefusal => ({
+      _tag: "CodecRefusal",
+      detail: failure.message,
+      document: path,
+      rule: failure.reason === "unadmitted" ? "attribute-admission" : "unmodeled-vocabulary",
+    })),
   );
 
 /**

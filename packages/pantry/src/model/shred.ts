@@ -3,10 +3,10 @@
  * grammar's kind resolution and admission.
  *
  * Shred is the codec at the model's boundary, where names become handles. It refuses what has no
- * representation to write, under two rules: `xml-version` ({@link XmlVersionRefused}), an XML
- * declaration whose version is no XML 1.x `VersionNum`, and `unmodeled-vocabulary`
- * ({@link UnmodeledVocabulary}), a name no handle stands for or an attribute its kind admits under
- * no name. Every other rule of QTI is a law the database states over the rows `flatten` writes
+ * representation to write, under one rule, `unmodeled-vocabulary` ({@link UnmodeledVocabulary}): a
+ * name no handle stands for or an attribute its kind admits under no name. The XML declaration is
+ * crust's, its version and `standalone` held to their productions as crust's reader read them.
+ * Every other rule of QTI is a law the database states over the rows `flatten` writes
  * (`src/model/xdm.ts`), and shred checks none of them: it keeps each lexical form as read.
  *
  * An element is read through the kind its name resolves to under its parent's kind. Where its
@@ -44,20 +44,17 @@ import type {
   ExpandedName,
   ElementKind,
   OpenClass,
-  Standalone,
   XdmAttribute,
   XdmAttributeName,
   XdmCharacter,
   XdmChild,
   XdmClosedElement,
-  XdmDeclaration,
   XdmDocument,
   XdmElement,
   XdmMisc,
   XdmNamespace,
   XdmPrologNode,
   XdmVocabulary,
-  XmlVersion,
 } from "#pantry/model/xdm.ts";
 import {
   mathmlNamespace,
@@ -319,26 +316,6 @@ export class UnmodeledVocabulary extends Schema.TaggedError<UnmodeledVocabulary>
 }
 
 /**
- * The document's XML declaration states a version that is no XML 1.x `VersionNum`, which crust's
- * reader admits and the model has no {@link XmlVersion} for.
- *
- * `found` is the version as written.
- *
- * @see {@link https://www.w3.org/TR/xml/#NT-VersionNum | XML 1.0, VersionNum}
- */
-export class XmlVersionRefused extends Schema.TaggedError<XmlVersionRefused>()(
-  "XmlVersionRefused",
-  { found: Schema.String },
-) {
-  /**
-   * The version found, the versions the model reads, and the repair.
-   */
-  override get message(): string {
-    return `The document's XML version is ${JSON.stringify(this.found)}, and the model reads XML 1.x documents only. Write the document as XML 1.0.`;
-  }
-}
-
-/**
  * The prefix a closed `AttributeName` handle spells for each namespace a closed name can be in,
  * {@link handlePrefixes}. An attribute in any other namespace has no closed handle, and one in
  * these that no closed handle spells, and no schema declares, is `foreign` (`openClassOf`).
@@ -348,34 +325,11 @@ const prefixOf: ReadonlyMap<string, string> = new Map(
 );
 
 /**
- * The language of an XML declaration's `VersionNum`: `1.`, then one or more digits.
- *
- * @see {@link https://www.w3.org/TR/xml/#NT-VersionNum | XML 1.0, VersionNum}
- */
-const xmlVersionNum = regex("^1\\.[0-9]+$", "u");
-
-/**
  * A run of character data made only of XML whitespace.
  *
  * @see {@link https://www.w3.org/TR/xml/#NT-S | XML 1.0, S}
  */
 const whitespaceRun = regex("^[ \t\r\n]+$", "u");
-
-/**
- * Whether a declaration's version is a `VersionNum`.
- *
- * @param value - The version as written.
- * @returns Whether it matches {@link xmlVersionNum}, `1.` and its digits.
- */
-const isXmlVersion = (value: string): value is XmlVersion => xmlVersionNum.test(value);
-
-/**
- * The `standalone` values crust's reader admits, which are exactly the {@link Standalone} values.
- */
-const standalones: ReadonlyMap<string, Standalone> = new Map([
-  ["no", "no"],
-  ["yes", "yes"],
-]);
 
 /**
  * How an element is read, and so the kind its children are read under: as an element of a kind,
@@ -1136,53 +1090,6 @@ const rootOf = <V extends XdmVocabulary>(
   });
 
 /**
- * Read a `standalone` pseudo-attribute.
- *
- * @param written - The value as written, none when the declaration writes none.
- * @returns The value. Dies on a value other than `yes` or `no`, which crust's reader refuses, so
- *   only a tree built by hand can hold one.
- */
-const standaloneOf = (written: Option.Option<string>): Effect.Effect<Option.Option<Standalone>> =>
-  Option.match(written, {
-    onNone: () => Effect.succeedNone,
-    onSome: (value) => {
-      const read = standalones.get(value);
-
-      return read === undefined
-        ? Effect.die(
-            new Error(
-              `The XML declaration's standalone is ${JSON.stringify(value)}, which crust's reader refuses. Shred a document crust's reader read.`,
-            ),
-          )
-        : Effect.succeedSome(read);
-    },
-  });
-
-/**
- * Read the XML declaration.
- *
- * @param document - The document as crust read it.
- * @returns The declaration with its version, `encoding` and `standalone` as written, none when the
- *   document writes none; `XmlVersionRefused` for a version other than 1.x, which crust's reader
- *   admits.
- *   Dies as {@link standaloneOf} does.
- */
-const declarationOf = Effect.fnUntraced(function* declarationOf(
-  document: XmlDocument,
-): Effect.fn.Return<Option.Option<XdmDeclaration>, XmlVersionRefused> {
-  if (Option.isNone(document.declaration)) {
-    return Option.none();
-  }
-
-  const { encoding, standalone, version } = document.declaration.value;
-  if (!isXmlVersion(version)) {
-    return yield* new XmlVersionRefused({ found: version });
-  }
-
-  return Option.some({ encoding, standalone: yield* standaloneOf(standalone), version });
-});
-
-/**
  * Shred a document crust read into the relational XDM tree.
  *
  * Crust's prolog is the XDM's, node for node in written order, the doctype among its comments and
@@ -1192,20 +1099,19 @@ const declarationOf = Effect.fnUntraced(function* declarationOf(
  *
  * @param document - The document as crust's reader gave it.
  * @param grammar - The grammar it is read through.
- * @returns The tree; `XmlVersionRefused` for an XML version other than 1.x, and
- *   `UnmodeledVocabulary` for the first element or attribute in document order that has no
- *   representation. Dies on a `standalone` crust's reader refuses.
+ * @returns The tree; `UnmodeledVocabulary` for the first element or attribute in document order
+ *   that has no representation.
  */
 export const shred = Effect.fn("model.shred")(function* shred<V extends XdmVocabulary>(
   document: XmlDocument,
   grammar: ShredGrammar<V>,
-): Effect.fn.Return<XdmDocument<V>, UnmodeledVocabulary | XmlVersionRefused> {
+): Effect.fn.Return<XdmDocument<V>, UnmodeledVocabulary> {
   yield* Effect.annotateCurrentSpan({ charset: document.charset });
 
   return {
     _tag: "document",
     charset: document.charset,
-    declaration: yield* declarationOf(document),
+    declaration: document.declaration,
     epilog: document.epilog.map(miscOf),
     exportCharset: exportCharset(document).label,
     prolog: document.prolog.map((node): XdmPrologNode =>

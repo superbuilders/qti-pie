@@ -8,26 +8,21 @@
  */
 import { Match, Option, Order, Schema } from "effect";
 import type { ReaderRefusal, WellFormednessError } from "@qti-pie/crust/errors.ts";
-import type {
-  UnmodeledVocabulary,
-  unmodeledReasons,
-  XmlVersionRefused,
-} from "#pantry/model/shred.ts";
+import type { UnmodeledVocabulary, unmodeledReasons } from "#pantry/model/shred.ts";
 import { readerOriginOf, RefusalOrigin } from "#pantry/package/refusal-origin.ts";
 import type { PackageReadError } from "#pantry/package/read.ts";
 import type { PackageTooLarge, ZipRefusal } from "#pantry/package/zip.ts";
 import { precedence } from "#pantry/vocab/laws.ts";
 
 /**
- * The rules a package is refused under before any row exists, which no law keeps: the codec's
- * `xml-version` (an XML declaration whose version is no XML 1.x `VersionNum`), the reader's
+ * The rules a package is refused under before any row exists, which no law keeps: the reader's
  * `reader-refusal`, the ZIP container's and the package reader's (`src/package/zip.ts`, `read.ts`),
  * and `package-budget`, a package past the budgets either form is read under (`packageBudget`), a
  * stated limit of the importer. The codec's `unmodeled-vocabulary` and `attribute-admission` and
- * the reader's `well-formedness` are laws' rules as well, in {@link precedence}.
+ * the reader's `well-formedness`, which an XML declaration whose version is no `VersionNum` breaks,
+ * are laws' rules as well, in {@link precedence}.
  */
 const codecRules = [
-  "xml-version",
   "reader-refusal",
   "zip-format",
   "manifest-root",
@@ -38,13 +33,7 @@ const codecRules = [
 /**
  * The names {@link codecRules} lists.
  */
-type CodecRule =
-  | "href-path"
-  | "manifest-root"
-  | "package-budget"
-  | "reader-refusal"
-  | "xml-version"
-  | "zip-format";
+type CodecRule = "href-path" | "manifest-root" | "package-budget" | "reader-refusal" | "zip-format";
 
 /**
  * `Rules` where none of them is a law's rule ({@link precedence}), and `never` where one is, so
@@ -148,15 +137,11 @@ export class ImportRefused extends Schema.TaggedError<ImportRefused>()("ImportRe
 export type ContainerRefusal = PackageReadError | PackageTooLarge | ZipRefusal;
 
 /**
- * The errors the codec refuses one document with: crust's reader, its well-formedness, the XML
- * declaration's version and shred's vocabulary. None names the document, so its refusal is built
- * where the document is read ({@link codecRefusalOf}).
+ * The errors the codec refuses one document with: crust's reader, its well-formedness and shred's
+ * vocabulary. None names the document, so its refusal is built where the document is read
+ * ({@link codecRefusalOf}).
  */
-export type CodecRefusal =
-  | ReaderRefusal
-  | UnmodeledVocabulary
-  | WellFormednessError
-  | XmlVersionRefused;
+export type CodecRefusal = ReaderRefusal | UnmodeledVocabulary | WellFormednessError;
 
 /**
  * Every error that refuses a package before the database does.
@@ -260,7 +245,6 @@ export const codecRefusalOf = (e: CodecRefusal, entry: string): ImportRefused =>
           `${refused.message} at line ${String(refused.line)}, column ${String(refused.column)}`,
           "well-formedness",
         ),
-      XmlVersionRefused: (refused) => refusal(refused.message, "xml-version"),
     }),
   );
 };

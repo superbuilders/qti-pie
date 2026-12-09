@@ -801,9 +801,7 @@ const codecRoundTrip = Effect.fnUntraced(function* codecRoundTrip(
 
     return {
       disagreements: [],
-      features: [
-        `o4 ${failure._tag} ${failure._tag === "XmlVersionRefused" ? failure.found : `${failure.kind} ${failure.reason}`}`,
-      ],
+      features: [`o4 ${failure._tag} ${failure.kind} ${failure.reason}`],
     } satisfies Found;
   }
 

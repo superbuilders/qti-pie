@@ -42,6 +42,7 @@ import {
 import { keep, swarm, swarmChoice, weightOf } from "@bjornpagen/testing/swarm";
 import type { Swarm } from "@bjornpagen/testing/swarm";
 import { XML_NAMESPACE } from "@qti-pie/crust/tree.ts";
+import type { XmlDeclaration } from "@qti-pie/crust/tree.ts";
 import { flags } from "#pantry/grammar/ancestry.ts";
 import type { Ancestry } from "#pantry/grammar/ancestry.ts";
 import type { ComposedGrammar, Kind } from "#pantry/grammar/compose.ts";
@@ -67,7 +68,6 @@ import type {
   XdmCharacter,
   XdmChild,
   XdmClosedElement,
-  XdmDeclaration,
   XdmDocument,
   XdmForeignElement,
   XdmMisc,
@@ -1939,7 +1939,7 @@ const doctypeText = '<!DOCTYPE root SYSTEM "root.dtd">';
 /**
  * An XML declaration, or none.
  */
-const declarationGen: Gen<Option.Option<XdmDeclaration>> = weighted([
+const declarationGen: Gen<Option.Option<XmlDeclaration>> = weighted([
   [1, constant(Option.none())],
   [
     2,
