@@ -1,7 +1,8 @@
 /**
  * A student action's calls, as a declaration states them: each a served program's call through the
  * composition's own runtime, its failure the action's (`StudentCallFailed`), named by the call and
- * rendered by Effect.
+ * rendered by Effect. A call's defect or interruption is no failure of the action's: it passes as
+ * it is, so the run ends by it rather than recording it as a call refused.
  *
  * @module
  */
@@ -10,29 +11,26 @@ import { Cause, Effect } from "effect";
 import { CallWatch, StudentCallFailed } from "#plan-budget/actions.ts";
 
 /**
- * A call's every way to fail, as the action's failure: the call and Effect's rendering of the
- * cause.
+ * A call's failure, as the action's: the call and Effect's rendering of the failure.
  *
  * @param call - The call.
- * @returns The cause's mapping.
+ * @returns The failure's mapping.
  */
 const failedAs =
   (call: string) =>
-  <E>(cause: Cause.Cause<E>): StudentCallFailed =>
-    StudentCallFailed.make({ call, outcome: Cause.pretty(cause).slice(0, 400) });
+  (failure: unknown): StudentCallFailed =>
+    StudentCallFailed.make({ call, outcome: Cause.pretty(Cause.fail(failure)).slice(0, 400) });
 
 /**
- * A read: its answer, or the action's failure; inside a measurement, watched as one call
- * (`CallWatch`).
+ * A read: its answer, or its failure as the action's, its defect or interruption passing as it is;
+ * inside a measurement, watched as one call (`CallWatch`).
  *
  * @param call - The program's name.
  * @param effect - The call.
  * @returns The call's answer.
  */
 export const read = <A, E, R>(call: string, effect: Effect.Effect<A, E, R>) =>
-  CallWatch.pipe(
-    Effect.flatMap((watch) => watch(call, Effect.mapError(Effect.sandbox(effect), failedAs(call)))),
-  );
+  CallWatch.pipe(Effect.flatMap((watch) => watch(call, Effect.mapError(effect, failedAs(call)))));
 
 /**
  * A write that must be accepted: its outcome, or the action's failure, a refusal among them, and

@@ -7,7 +7,14 @@
  * @module
  */
 import { Effect, Schema } from "effect";
-import type pg from "pg";
+
+/**
+ * A PostgreSQL session as its statements are sent on it: the driver's client, whose answer's rows
+ * nothing reads but their decoder.
+ */
+export interface Session {
+  readonly query: (sql: string, values: unknown[]) => Promise<{ readonly rows: unknown }>;
+}
 
 /**
  * A statement's rows, decoded by `rows`.
@@ -20,7 +27,7 @@ import type pg from "pg";
  * @returns The rows, decoded.
  */
 export const rowsOf = <A, I, E>(
-  client: pg.Client,
+  client: Session,
   sql: string,
   values: readonly unknown[],
   rows: Schema.Codec<A, I>,

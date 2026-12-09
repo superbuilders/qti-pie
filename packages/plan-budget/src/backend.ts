@@ -3,16 +3,17 @@
  * scheduler's count of nanoseconds it ran, which leaves out the time it waited on a run queue, so a
  * machine shared by many jobs moves it far less than the backend's wall time; and the machine's
  * load. The database is a cluster on this machine, so its backends' processes are readable here.
- * Each file is parsed once, as Linux writes it, where it is read; one that cannot be read or holds
- * another form is refused ({@link WatchFailed}). On those counts, the watchdog that holds a
- * backend's work to a CPU limit and cancels it past the limit ({@link besideWatchdog}).
+ * Each file is parsed once, as Linux writes it, where it is read: a backend that has ended has
+ * none, and one that cannot be read otherwise or holds another form is refused
+ * ({@link WatchFailed}). On those counts, the watchdog that holds a backend's work to a CPU limit
+ * and cancels it past the limit ({@link besideWatchdog}).
  *
  * @module
  */
 import { readFileSync } from "node:fs";
 import { regex } from "arkregex";
-import { Duration, Effect, Fiber, Ref, Result, Schema } from "effect";
-import type pg from "pg";
+import { Duration, Effect, Fiber, Option, Ref, Result, Schema } from "effect";
+import type { Session } from "#plan-budget/rows.ts";
 
 /**
  * Nanoseconds in a millisecond.
@@ -41,13 +42,13 @@ const watchRepairs = {
   connect:
     "The watcher's session is the scratch cluster's superuser over its socket: start the cluster, and set PLAN_BUDGET_SOCKET and PLAN_BUDGET_PORT to its socket folder and port.",
   form: "The planning budget reads Linux's scheduler statistics: run it on Linux, whose kernel writes them in this form.",
-  read: "The planning budget reads its backends' scheduler counts from /proc: run it on the cluster's own machine, as a user who may read the backends' processes, while the measured backend lives.",
+  read: "The planning budget reads its backends' scheduler counts from /proc: run it on the cluster's own machine, as a user who may read the backends' processes.",
 } as const;
 
 /**
- * A watch of the machine or of a backend failed: a file of /proc could not be read (`read`), as of
- * a backend that has ended; it held another form than Linux writes (`form`); the watcher's session
- * could not connect (`connect`); or it could not cancel a backend (`cancel`).
+ * A watch of the machine or of a backend failed: a file of /proc could not be read (`read`), for
+ * another reason than its backend's end; it held another form than Linux writes (`form`); the
+ * watcher's session could not connect (`connect`); or it could not cancel a backend (`cancel`).
  */
 export class WatchFailed extends Schema.TaggedError<WatchFailed>()("WatchFailed", {
   detail: Schema.String,
@@ -83,6 +84,33 @@ const procText = (file: string): Effect.Effect<string, WatchFailed> =>
   });
 
 /**
+ * How a read of a process's file of /proc fails where the process has ended: its entry is gone
+ * (ENOENT), or the process ended between the read's open and its read (ESRCH).
+ */
+const EndedRead = Schema.Struct({ code: Schema.Literals(["ENOENT", "ESRCH"]) });
+
+/**
+ * A process's file of /proc, read whole.
+ *
+ * @param file - The file.
+ * @returns Its text, or none where the process has ended; refused where it cannot be read
+ *   otherwise.
+ */
+const processText = (file: string): Effect.Effect<Option.Option<string>, WatchFailed> =>
+  Effect.matchEffect(
+    Effect.try({ catch: (cause) => cause, try: () => readFileSync(file, "utf-8") }),
+    {
+      onFailure: (cause) =>
+        Option.match(Schema.decodeUnknownOption(EndedRead)(cause), {
+          onNone: () =>
+            Effect.fail(new WatchFailed({ detail: String(cause), rule: "read", source: file })),
+          onSome: () => Effect.succeed(Option.none()),
+        }),
+      onSuccess: (text) => Effect.succeed(Option.some(text)),
+    },
+  );
+
+/**
  * A file of /proc that holds another form than Linux writes.
  *
  * @param file - The file.
@@ -101,18 +129,26 @@ const formRefused = (file: string, text: string, form: string): WatchFailed =>
  * A backend's scheduler counts now.
  *
  * @param pid - The backend's process id.
- * @returns Its counts; refused where its schedstat cannot be read, as of a backend that has ended.
+ * @returns Its counts, or none where it has ended, its entry of /proc gone; refused where its
+ *   schedstat cannot be read otherwise or holds another form.
  */
-export const scheduledOf = (pid: number): Effect.Effect<Scheduled, WatchFailed> => {
+export const scheduledOf = (pid: number): Effect.Effect<Option.Option<Scheduled>, WatchFailed> => {
   const file = `/proc/${String(pid)}/schedstat`;
 
-  return Effect.flatMap(procText(file), (text) => {
-    const line = schedstatLine.exec(text);
+  return Effect.flatMap(processText(file), (read) =>
+    Option.match(read, {
+      onNone: () => Effect.succeed(Option.none<Scheduled>()),
+      onSome: (text) => {
+        const line = schedstatLine.exec(text);
 
-    return line === null
-      ? Effect.fail(formRefused(file, text, "three counts on one line"))
-      : Effect.succeed({ cpuNs: Number(line.groups.cpu), queuedNs: Number(line.groups.queued) });
-  });
+        return line === null
+          ? Effect.fail(formRefused(file, text, "three counts on one line"))
+          : Effect.succeed(
+              Option.some({ cpuNs: Number(line.groups.cpu), queuedNs: Number(line.groups.queued) }),
+            );
+      },
+    }),
+  );
 };
 
 /**
@@ -128,7 +164,8 @@ export const cpuMsBetween = (before: Scheduled, after: Scheduled): number =>
 /**
  * The CPU a backend has run since `since`, once past `limitMs`: read every `everyMs`, the first
  * time one period after the watch starts, so the work it watches has reached the backend. Within
- * the limit it never answers: the work it watches ends it, by interrupting it. Each watchdog
+ * the limit, and once the backend has ended, it never answers: the work it watches ends it, by
+ * interrupting it, a work whose backend ended failing as its connection fails. Each watchdog
  * (#plan-budget/plans.ts, a planning request; #plan-budget/actions.ts, a measured call) reads it.
  *
  * @param pid - The backend.
@@ -145,7 +182,12 @@ export const pastLimit = (
 ): Effect.Effect<number, WatchFailed> =>
   Effect.repeat(
     Effect.delay(
-      Effect.map(scheduledOf(pid), (now) => cpuMsBetween(since, now)),
+      Effect.flatMap(scheduledOf(pid), (now) =>
+        Option.match(now, {
+          onNone: () => Effect.never,
+          onSome: (counts) => Effect.succeed(cpuMsBetween(since, counts)),
+        }),
+      ),
       Duration.millis(everyMs),
     ),
     { until: (ms) => ms > limitMs },
@@ -159,7 +201,7 @@ export const pastLimit = (
  * @param pid - The backend.
  * @returns Completes once the cancel was sent; refused where the watcher's session cannot send it.
  */
-export const cancelled = (watcher: pg.Client, pid: number): Effect.Effect<void, WatchFailed> =>
+export const cancelled = (watcher: Session, pid: number): Effect.Effect<void, WatchFailed> =>
   Effect.asVoid(
     Effect.tryPromise({
       catch: (cause) =>

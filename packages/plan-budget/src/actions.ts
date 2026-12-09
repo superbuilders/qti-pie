@@ -19,7 +19,8 @@
  *   connection is the action's to pay for.
  * - **Pages touched**, the growth's measure: every buffer the action's statements hit or read, shared
  *   and local (pg_stat_statements' top-level statements of the database, the deferred judge's parts
- *   among them, before and after), an exact count no load moves.
+ *   among them, before and after), an exact count no load moves, so a measurement over which
+ *   pg_stat_statements evicted entries, its sums then short of them, is refused.
  * - **Waits**, beside them: the backend's wait events sampled while the action runs (Lock, LWLock, IO
  *   and the rest), which on one client should be none but the client's own reads; a lock on the
  *   child's own unit would show here.
@@ -40,7 +41,6 @@ import {
   Result,
   Schema,
 } from "effect";
-import type pg from "pg";
 import {
   besideWatchdog,
   cancelled,
@@ -53,6 +53,7 @@ import {
 } from "#plan-budget/backend.ts";
 import type { Scheduled, Watch, WatchFailed } from "#plan-budget/backend.ts";
 import { rowsOf } from "#plan-budget/rows.ts";
+import type { Session } from "#plan-budget/rows.ts";
 
 /**
  * How often the wait sampler reads the action's backend's wait event.
@@ -185,21 +186,25 @@ export class StudentCallFailed extends Schema.TaggedError<StudentCallFailed>()(
  */
 const actionMeasureRepairs = {
   call: "Every call a declaration makes must succeed on the child its preparation readied: fix the declaration or the composition's programs, then measure again.",
+  evicted:
+    "Pg_stat_statements must hold every statement the cluster runs while an action is measured: raise pg_stat_statements.max on the scratch cluster, which takes its restart, then measure again.",
   server:
     "The statistics session must be a superuser's on the scratch cluster, which preloads pg_stat_statements, and the action's pool must hold one session: fix the one that does not, then measure again.",
 } as const;
 
 /**
  * A measurement's failure outside its watchdogs' stops: a call of the action's preparation, warming
- * or own that failed otherwise (`call`), a write not accepted with its effect among them; or the
- * server's statistics or the login's backends, which could not be read as one (`server`).
+ * or own that failed otherwise (`call`), a write not accepted with its effect among them; the
+ * server's statistics or the login's backends, which could not be read as one (`server`), a warming
+ * that left no one backend and a backend that ended before its counts were read among them; or
+ * pg_stat_statements' evictions while the action ran, which its sums lost (`evicted`).
  */
 export class ActionMeasureFailed extends Schema.TaggedError<ActionMeasureFailed>()(
   "ActionMeasureFailed",
   {
     action: Schema.String,
     detail: Schema.String,
-    rule: Schema.Literals(["call", "server"]),
+    rule: Schema.Literals(["call", "evicted", "server"]),
   },
 ) {
   /**
@@ -223,16 +228,18 @@ export interface ActionsSubject<R, E> {
    * A superuser's session on the cluster's maintenance database, where pg_stat_statements' view
    * reads every database.
    */
-  readonly statistics: pg.Client;
+  readonly statistics: Session;
 }
 
 /**
- * Pg_stat_statements' sums over a database's top-level statements: one row, as an aggregate with
- * no grouping always answers, its counts numeric, which the driver hands over as text.
+ * Pg_stat_statements' sums over a database's top-level statements, and its count of the entries it
+ * has evicted (pg_stat_statements_info's `dealloc`): one row, as an aggregate with no grouping
+ * always answers, its counts numeric and bigint, which the driver hands over as text.
  */
 const StatementSums = Schema.Tuple([
   Schema.Struct({
     calls: Schema.FiniteFromString,
+    dealloc: Schema.FiniteFromString,
     exec: Schema.Number,
     pages: Schema.FiniteFromString,
     plan: Schema.Number,
@@ -240,7 +247,7 @@ const StatementSums = Schema.Tuple([
 ]);
 
 /**
- * Pg_stat_statements' sums over a database's top-level statements.
+ * Pg_stat_statements' sums over a database's top-level statements, and its evictions.
  */
 type StatementSums = (typeof StatementSums.Type)[0];
 
@@ -361,7 +368,7 @@ export const stoppedRecordOf = (
 });
 
 /**
- * The sums now.
+ * The sums and the evictions now.
  *
  * @param statistics - The statistics session.
  * @param database - The installation's database.
@@ -369,7 +376,7 @@ export const stoppedRecordOf = (
  * @returns The sums.
  */
 const sumsOf = (
-  statistics: pg.Client,
+  statistics: Session,
   database: string,
   failed: (detail: string) => ActionMeasureFailed,
 ): Effect.Effect<StatementSums, ActionMeasureFailed> =>
@@ -378,7 +385,8 @@ const sumsOf = (
       statistics,
       `SELECT coalesce(sum(calls), 0) AS calls,
               coalesce(sum(shared_blks_hit + shared_blks_read + local_blks_hit + local_blks_read), 0) AS pages,
-              coalesce(sum(total_plan_time), 0)::float8 AS plan, coalesce(sum(total_exec_time), 0)::float8 AS exec
+              coalesce(sum(total_plan_time), 0)::float8 AS plan, coalesce(sum(total_exec_time), 0)::float8 AS exec,
+              (SELECT dealloc FROM pg_stat_statements_info) AS dealloc
          FROM pg_stat_statements WHERE toplevel AND dbid = (SELECT oid FROM pg_database WHERE datname = $1)`,
       [database],
       StatementSums,
@@ -466,8 +474,28 @@ const endWatch = (watch: Ref.Ref<PartWatch>, ended: PartWatch): Effect.Effect<vo
   Ref.update(watch, (now) => (now.kind === "watching" ? ended : now));
 
 /**
+ * A backend's scheduler counts now, which a backend just read from pg_stat_activity still holds.
+ *
+ * @param pid - The backend.
+ * @param failed - The measurement's failure.
+ * @returns Its counts; refused where it has ended.
+ */
+const liveCountsOf = (
+  pid: number,
+  failed: (detail: string) => ActionMeasureFailed,
+): Effect.Effect<Scheduled, ActionMeasureFailed | WatchFailed> =>
+  Effect.flatMap(
+    scheduledOf(pid),
+    Effect.fromOption(() =>
+      failed(
+        `the backend ${String(pid)} ended before its scheduler counts were read, its entry of /proc gone`,
+      ),
+    ),
+  );
+
+/**
  * The login's backend present now but `except`, and its counts now: none where the work has not
- * connected one yet.
+ * connected one yet, or the one present has ended since it was read.
  *
  * @param subject - What it measures in.
  * @param except - The backends set apart.
@@ -482,7 +510,11 @@ const watchStartOf = <R, E>(
   Effect.flatMap(backendsOf(subject, except, failed), (backends) =>
     Option.match(Arr.head(backends), {
       onNone: () => Effect.succeed(Option.none()),
-      onSome: ({ pid }) => Effect.map(scheduledOf(pid), (since) => Option.some({ pid, since })),
+      onSome: ({ pid }) =>
+        Effect.map(
+          scheduledOf(pid),
+          Option.map((since) => ({ pid, since })),
+        ),
     }),
   );
 
@@ -619,16 +651,18 @@ type ActEnd = { readonly kind: "done" } | { readonly call: string; readonly kind
  *
  * @param subject - What it measures in.
  * @param backends - The login's backends but the preparation's.
+ * @param ended - What ended before they were read: the warming, or the action.
  * @param failed - The measurement's failure.
  * @returns The one; refused where there are none or several.
  */
 const onlyBackend = <R, E>(
   subject: ActionsSubject<R, E>,
   backends: readonly Backend[],
+  ended: "action" | "warming",
   failed: (detail: string) => ActionMeasureFailed,
 ): Effect.Effect<Backend, ActionMeasureFailed> => {
   const held = failed(
-    `the login role ${subject.loginRole} holds ${String(backends.length)} backends besides the preparation's, where the action's pool of one holds one`,
+    `once the ${ended} ended, the login role ${subject.loginRole} holds ${String(backends.length)} backends besides the preparation's, where the action's pool of one holds one`,
   );
 
   return Arr.match(backends, {
@@ -728,8 +762,10 @@ export const measureAction = <R, E>(
       Effect.gen(function* measuredAt() {
         const context = yield* Layer.build(subject.layer());
         /**
-         * The warming, each call watched, then where the action's watch begins: the backend the
-         * warming connected, read once it ended.
+         * The warming, each call watched, then where the action's watch begins: the one backend
+         * the warming connected, read once it ended, which the action must then run on. A warming
+         * that left none, or several, warmed no backend the action is the second thing of, and is
+         * refused, as an action that then ran on another is.
          */
         const warmedBy = (
           warmer: Effect.Effect<void, StudentCallFailed, R>,
@@ -742,7 +778,17 @@ export const measureAction = <R, E>(
                 return part;
               }
               case "done": {
-                return { kind: "done", value: yield* watchStartOf(subject, preparing, failed) };
+                const { pid } = yield* onlyBackend(
+                  subject,
+                  yield* backendsOf(subject, preparing, failed),
+                  "warming",
+                  failed,
+                );
+
+                return {
+                  kind: "done",
+                  value: Option.some({ pid, since: yield* liveCountsOf(pid, failed) }),
+                };
               }
             }
           });
@@ -798,9 +844,23 @@ export const measureAction = <R, E>(
         const backend = yield* onlyBackend(
           subject,
           yield* backendsOf(subject, preparing, failed),
+          "action",
           failed,
         );
-        const scheduled = yield* scheduledOf(backend.pid);
+
+        yield* Option.match(start, {
+          onNone: () => Effect.void,
+          onSome: (warmed) =>
+            warmed.pid === backend.pid
+              ? Effect.void
+              : Effect.fail(
+                  failed(
+                    `the action ran on the backend ${String(backend.pid)}, not on the backend ${String(warmed.pid)} its warming connected`,
+                  ),
+                ),
+        });
+
+        const scheduled = yield* liveCountsOf(backend.pid, failed);
         const cpuMs = cpuMsBetween(from, scheduled);
 
         switch (end.kind) {
@@ -814,6 +874,16 @@ export const measureAction = <R, E>(
           case "done": {
             const after = yield* sumsOf(subject.statistics, subject.database, failed);
             const samples = yield* Ref.get(observed);
+
+            if (after.dealloc !== before.dealloc) {
+              return yield* Effect.fail(
+                new ActionMeasureFailed({
+                  action: action.name,
+                  detail: `pg_stat_statements evicted entries ${String(after.dealloc - before.dealloc)} times while the action ran (pg_stat_statements_info's dealloc went from ${String(before.dealloc)} to ${String(after.dealloc)}), so its sums are short of the evicted statements'`,
+                  rule: "evicted",
+                }),
+              );
+            }
 
             return {
               action: action.name,
