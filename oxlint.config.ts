@@ -709,8 +709,8 @@ const restrictions: ReadonlyArray<Restriction> = [...placed, ...refusingRenderin
 
 /**
  * Plate's UI and Alpha's renderers, whose look is plate's separate stylesheets: they write no class
- * but the author's, at the sites `passthrough` lists, no style, and import no stylesheet
- * (`workspace/classes-live-in-styles`).
+ * but the author's, as a value the code computes at the sites `passthrough` lists, no style, and
+ * load no stylesheet (`workspace/classes-live-in-styles`).
  */
 const plateUiFiles: ReadonlyArray<string> = [
   "packages/plate/src/ui/**/*.ts",
