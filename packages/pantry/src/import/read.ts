@@ -11,9 +11,8 @@
  * whose type `RootOfType` maps (spec reading `resource-href`, `namedDocuments`), and each path one
  * names that an entry holds is shredded once: the manifest's path is the manifest's alone, no
  * resource's document (reading `manifest-document`). A named href no entry holds is shredded as
- * nothing: the package's laws refuse it in the database (`entry-kind`). Each document's references
- * are then resolved as the import resolves them (`referenceRowsOf`), so the package names every
- * path the import writes a `ReferencePath` or a `TextReferencePath` of.
+ * nothing: the package's laws refuse it in the database (`entry-kind`). Every entry's bytes are
+ * kept, by its path, for the import to digest and store each one no document is.
  *
  * {@link readPackage} judges no law: what it refuses is what the reader, the container and the codec
  * refuse, and every law is the database's, met when `importPackage` (`#pantry/import/package.ts`)
@@ -26,8 +25,6 @@ import { readXml } from "@qti-pie/crust/read.ts";
 import { grammar } from "#pantry/grammar/install.ts";
 import {
   namedDocuments,
-  referenceCensus,
-  referenceRowsOf,
   resourceTypesOf,
   rowsOf as packageRowsOf,
   typedPathsOf,
@@ -79,24 +76,22 @@ const packagePath = Brand.nominal<PackagePath>();
  * - `documents`: every other document its resources name that an entry holds, one per path, in the
  *   manifest's order, each shredded once, of the type its resource names (readings `resource-href`
  *   and `path-document-type`).
- * - `files`: every entry, in listing order (sorted by path), each as a `File` whose `name` is its
- *   path and whose bytes are the entry's, read once: a document's are shredded, and every other
- *   entry's are a media file's, which the import puts in its content-addressed store under their
- *   SHA-256 (`MediaStore` of `#pantry/package/media.ts`) and states that digest as its `Media` row.
- *   No entry's bytes are stored in the database. Its `type` is empty, since the reader knows no
- *   media type; the player's media policy (`MediaType` of `#pantry/qti/media.ts`) gives an
- *   extension's.
- * - `referenced`: every path a reference of a document resolves to in the package, the attributes of
- *   the reference census, each image candidate of a `srcset` and the texts of the text census
- *   alike: exactly the paths of the `ReferencePath`, `CandidatePath` and `TextReferencePath` rows
- *   the import writes.
+ * - `files`: every entry's bytes by its path, in listing order (sorted by path), untouched and read
+ *   once: a document's are shredded, and every other entry's are a media file's, which the import
+ *   puts in its content-addressed store under their SHA-256 (`MediaStore` of
+ *   `#pantry/package/media.ts`) and states that digest as its `Media` row. No entry's bytes are
+ *   stored in the database, and the reader knows no media type: the player's media policy
+ *   (`MediaType` of `#pantry/qti/media.ts`) gives an extension's.
+ *
+ * The paths the documents' references resolve to are the import's rows (`ReferencePath`,
+ * `CandidatePath` and `TextReferencePath` of `programOf`, `#pantry/import/program.ts`), resolved
+ * there once.
  */
 export interface QtiPackage {
   readonly documents: readonly ListedDocument[];
-  readonly files: ReadonlyMap<PackagePath, File>;
+  readonly files: ReadonlyMap<PackagePath, Uint8Array>;
   readonly manifest: ListedDocument;
   readonly name: StoredName;
-  readonly referenced: ReadonlySet<PackagePath>;
 }
 
 /**
@@ -196,19 +191,6 @@ const listDocuments = Effect.fn("import.listDocuments")(function* listDocuments(
 });
 
 /**
- * An entry's bytes as a `File` takes them, a `Uint8Array` over an `ArrayBuffer`: a view of the same
- * bytes where they lie in one, which a file the platform reads always does, and a copy where they
- * lie in a `SharedArrayBuffer`, which a `Blob` refuses.
- *
- * @param bytes - The entry's bytes as read.
- * @returns The same bytes over an `ArrayBuffer`.
- */
-const blobPartOf = (bytes: Uint8Array): Uint8Array<ArrayBuffer> =>
-  bytes.buffer instanceof ArrayBuffer
-    ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-    : new Uint8Array(bytes);
-
-/**
  * Whether an error is a refusal of the package, as opposed to the platform's failure to read it.
  *
  * @param error - The error.
@@ -219,35 +201,9 @@ const isReadRefusal = <E extends { readonly _tag: string }>(
 ): error is Exclude<E, PlatformError.PlatformError> => error._tag !== "PlatformError";
 
 /**
- * Resolve every reference of a package's documents as the import resolves it
- * (`referenceRowsOf`, the one builder of the `ReferencePath` and `TextReferencePath` rows), and
- * keep the paths of those that resolve in the package. A resolved path depends on no context, so
- * each document's own view gives the import's paths.
- *
- * @param name - The package's name.
- * @param documents - The package's documents, the manifest among them.
- * @returns Every path a reference resolves to, each once.
- */
-const referencedOf = (
-  name: StoredName,
-  documents: readonly ListedDocument[],
-): ReadonlySet<PackagePath> =>
-  new Set(
-    documents.flatMap(({ path, tree }) => {
-      const rows = referenceRowsOf(ownViewOf(tree), { package: name, path }, referenceCensus);
-
-      return [
-        ...rows.ReferencePath.values(),
-        ...rows.TextReferencePath.values(),
-        ...rows.CandidatePath.values(),
-      ].map((row) => packagePath(row.target));
-    }),
-  );
-
-/**
  * Read the package at `location` under the name its caller gives it, as the import writes it: every
- * entry read once, the manifest and each document its resources name shredded once, and every
- * reference resolved ({@link QtiPackage}). `importPackage` (`#pantry/import/package.ts`) writes the
+ * entry read once, and the manifest and each document its resources name shredded once
+ * ({@link QtiPackage}). `importPackage` (`#pantry/import/package.ts`) writes the
  * value it returns under that name, and reads nothing of the package again.
  *
  * @param location - The package's directory or `.zip` file, as its boundary parsed it.
@@ -267,18 +223,9 @@ export const readPackage = Effect.fn("import.readPackage")(function* readPackage
   const { documents, entries, manifest } = yield* listDocuments(location, name).pipe(
     Effect.catchIf(isReadRefusal, (refusal) => Effect.fail(ruleOfError(refusal))),
   );
-  const referenced = referencedOf(name, [manifest, ...documents]);
-  const files = new Map(
-    entries.map(
-      ({ bytes, path }) => [packagePath(path), new File([blobPartOf(bytes)], path)] as const,
-    ),
-  );
+  const files = new Map(entries.map(({ bytes, path }) => [packagePath(path), bytes] as const));
 
-  yield* Effect.annotateCurrentSpan({
-    documents: documents.length + 1,
-    entries: files.size,
-    referenced: referenced.size,
-  });
+  yield* Effect.annotateCurrentSpan({ documents: documents.length + 1, entries: files.size });
 
-  return { documents, files, manifest, name, referenced };
+  return { documents, files, manifest, name };
 });
