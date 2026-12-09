@@ -28,13 +28,21 @@ type PullFacts = ReturnType<typeof pullOf>;
 type CloseFacts = ReturnType<typeof closeOf>;
 
 /**
- * A pull the level's laws refused, naming each broken law and the row that broke it.
+ * A pull the level's laws refused, naming each broken law and the row that broke it: grizzle's
+ * account of the refusal (`detail`), the laws (`laws`) and the witness row (`witness`).
  */
 export class LoadRefused extends Schema.TaggedError<LoadRefused>()("LoadRefused", {
+  detail: Schema.String,
   laws: Schema.String,
-  message: Schema.String,
   witness: Schema.String,
-}) {}
+}) {
+  /**
+   * What the level refused, the laws it names, and the repair.
+   */
+  override get message(): string {
+    return `The Checks level refused the write: ${this.detail}: ${this.laws} (witness ${this.witness}). Write each pull's facts as #checks/pull.ts gives them: open it once, load each of its pages once while it is open, and close it once on the counts its pages' facts hold.`;
+  }
+}
 
 /**
  * One session: a host's calls on either login run one after another.
@@ -84,39 +92,19 @@ export const ReaderLayer = Layer.unwrap(
 ).pipe(Layer.provide(NodeFileSystem.layer));
 
 /**
- * A write's law refusal, as {@link LoadRefused}; any other failure as it is.
+ * A write's law refusal, as {@link LoadRefused}; every other failure is left as it is.
  *
- * @param failure - The write's failure, a call's `CallError`.
- * @returns The refusal as LoadRefused, or the failure.
+ * @param failure - The write's refusal, a call's `CallError` of tag `refused`.
+ * @returns The refusal as LoadRefused.
  */
-const namedRefusal = <Failure extends gRuntime.CallError>(
-  failure: Failure,
-): LoadRefused | Failure => {
-  switch (failure._tag) {
-    case "refused": {
-      return new LoadRefused({
-        laws: Formatter.format(failure.refused),
-        message: `${failure.message}: ${Formatter.format(failure.refused)}`,
-        witness: Formatter.format(failure.witness),
-      });
-    }
-    case "commitUnknown":
-    case "credentialRefused":
-    case "failed":
-    case "input":
-    case "outsideWorld":
-    case "paramRejected":
-    case "route":
-    case "stale":
-    case "tokenExpired":
-    case "tokenRefused":
-    case "transient":
-    case "transport":
-    case "unavailable": {
-      return failure;
-    }
-  }
-};
+const lawsRefused = (failure: Extract<gRuntime.CallError, { readonly _tag: "refused" }>) =>
+  Effect.fail(
+    new LoadRefused({
+      detail: failure.message,
+      laws: Formatter.format(failure.refused),
+      witness: Formatter.format(failure.witness),
+    }),
+  );
 
 /**
  * The loader role's `Db`.
@@ -132,7 +120,7 @@ export const openPull = (facts: PullFacts) =>
   Effect.flatMap(loaderDb, (db) =>
     db.workload.openPull
       .once({ facts: { insert: facts }, params: {} })
-      .pipe(Effect.mapError(namedRefusal)),
+      .pipe(Effect.catchTag("refused", lawsRefused)),
   );
 
 /**
@@ -142,7 +130,7 @@ export const loadPullPage = (facts: PageFacts) =>
   Effect.flatMap(loaderDb, (db) =>
     db.workload.loadPullPage
       .once({ facts: { insert: facts }, params: {} })
-      .pipe(Effect.mapError(namedRefusal)),
+      .pipe(Effect.catchTag("refused", lawsRefused)),
   );
 
 /**
@@ -152,7 +140,7 @@ export const closePull = (facts: CloseFacts) =>
   Effect.flatMap(loaderDb, (db) =>
     db.workload.closePull
       .once({ facts: { insert: facts }, params: {} })
-      .pipe(Effect.mapError(namedRefusal)),
+      .pipe(Effect.catchTag("refused", lawsRefused)),
   );
 
 /**
