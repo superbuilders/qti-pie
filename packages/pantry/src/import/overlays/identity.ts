@@ -22,6 +22,7 @@ import { attributeRows, grammar, TextDomain, ValueIdentity } from "#pantry/gramm
 import { keyTextOf, textDigestOf } from "#pantry/import/key-text.ts";
 import { attributeValueOf } from "#pantry/import/names.ts";
 import { stringValuesOf } from "#pantry/import/overlays/string-values.ts";
+import { isAssembled } from "#pantry/import/context.ts";
 import { governorOf } from "#pantry/import/fold.ts";
 import type { AttributeIndex, DocumentView } from "#pantry/import/fold.ts";
 import type { DocumentPlace } from "#pantry/import/write.ts";
@@ -34,11 +35,11 @@ import type { InstanceMember, InstanceRoot } from "#pantry/import/overlays/tests
 
 /**
  * Where a document stands in its package, as this builder reads it: the part of the importer's
- * `DocumentPlace` it needs beside the document's view. `assembled` says whether its IDREFs resolve
- * per instance (spec reading `fragment-placement`); `package` and `path`, its {@link Place}, are
- * every row's.
+ * `DocumentPlace` it needs beside the document's view. `placement` says whether its IDREFs resolve
+ * per instance (`isAssembled`) (spec reading `fragment-placement`); `package` and `path`, its
+ * {@link Place}, are every row's.
  */
-export type IdentityIds = Pick<DocumentPlace, "assembled" | "package" | "path">;
+export type IdentityIds = Pick<DocumentPlace, "package" | "path" | "placement">;
 
 /**
  * A document's identity rows, one keyed set per relation: each map from the text of a row's key to
@@ -361,7 +362,7 @@ export const rowsOf = (view: DocumentView, ids: IdentityIds): IdentityRows => {
   const attributed = attributeRowsOf(tree);
   const texts = textRowsOf(tree);
   const documentIds = new Map([...texts.DocumentId, ...attributed.DocumentId]);
-  const shares = shareFragmentsOf(tree, ids.assembled);
+  const shares = shareFragmentsOf(tree, isAssembled(ids.placement));
 
   return {
     ...attributed,

@@ -29,7 +29,7 @@ import {
   rowsOf as packageRowsOf,
   typedPathsOf,
 } from "#pantry/import/overlays/package.ts";
-import { ownViewOf } from "#pantry/import/fold.ts";
+import { flatDocumentOf, ownContext, viewOf } from "#pantry/import/fold.ts";
 import { codecRefusalOf, containerRefusalOf } from "#pantry/import/rules.ts";
 import type { ImportRefused } from "#pantry/import/rules.ts";
 import type { ListedDocument } from "#pantry/import/write.ts";
@@ -137,7 +137,8 @@ const listDocuments = Effect.fn("import.listDocuments")(function* listDocuments(
 
   const manifestTree = yield* shredFile(manifestEntry);
   const byPath = new Map<string, PackageFile>(entries.map((entry) => [entry.path, entry] as const));
-  const manifestView = ownViewOf(manifestTree);
+  const manifestFlat = flatDocumentOf(manifestTree);
+  const manifestView = viewOf(manifestTree, manifestFlat, ownContext);
   const named = namedDocuments(
     typedPathsOf(packageRowsOf(manifestView, { package: name }), resourceTypesOf(manifestView)),
   );
@@ -151,6 +152,7 @@ const listDocuments = Effect.fn("import.listDocuments")(function* listDocuments(
   const typesByPath = Map.groupBy(named.values(), ({ path }) => path);
   const manifest: ListedDocument = {
     documentType: "manifest",
+    flat: manifestFlat,
     path: manifestEntry.path,
     tree: manifestTree,
   };
@@ -164,6 +166,7 @@ const listDocuments = Effect.fn("import.listDocuments")(function* listDocuments(
     const tree = yield* shredFile(entry);
     documents.push({
       documentType: documentTypeOf([first.type, ...others.map(({ type }) => type)], tree.root.kind),
+      flat: flatDocumentOf(tree),
       path: entry.path,
       tree,
     });

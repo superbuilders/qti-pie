@@ -22,12 +22,12 @@ import { Option } from "effect";
 import * as g from "@bjornpagen/grizzle";
 import type { Kind } from "#pantry/grammar/compose.ts";
 import { Flag, grammar } from "#pantry/grammar/install.ts";
-import { isSite as isReadSite } from "#pantry/import/context.ts";
+import { isAssembled, isSite as isReadSite } from "#pantry/import/context.ts";
 import { contextNearestOf, foldAt } from "#pantry/import/fold.ts";
-import type { AttributeIndex, DocumentView, Folds } from "#pantry/import/fold.ts";
+import type { AttributeIndex, DocumentView, FlagHandle, Folds } from "#pantry/import/fold.ts";
 import { namedBy, valueAt } from "#pantry/import/names.ts";
 import { keyTextOf } from "#pantry/import/key-text.ts";
-import type { FlagHandle, ListedTarget } from "#pantry/import/context.ts";
+import type { ListedTarget, Placement } from "#pantry/import/context.ts";
 import { comparedPathOf, entryPathOf, hrefResolverOf } from "#pantry/import/overlays/package.ts";
 import type { Composed } from "#pantry/model/composed.ts";
 import type { FlatRows, NodeRow } from "#pantry/model/xdm.ts";
@@ -49,11 +49,10 @@ import {
  */
 export interface TestIds {
   /**
-   * Whether the document is in an assembly, as the importer's contexts read it
-   * (`#pantry/import/context.ts` `contextsOf`): a bank, or a document that holds a site or that a
-   * site names.
+   * Where the document stands among its package's assemblies, as the importer's contexts read it
+   * (`#pantry/import/context.ts` `contextsOf`), which `isAssembled` reads.
    */
-  readonly assembled: boolean;
+  readonly placement: Placement;
   /**
    * Whether the package holds an entry at a path.
    */
@@ -299,7 +298,7 @@ export const structureNamesOf = (
 ): readonly StructureName[] => {
   const view = testViewOf(document, ids);
 
-  return ids.assembled
+  return isAssembled(ids.placement)
     ? view.rows.nodes
         .filter(({ kind }) => among(namedKinds, kind))
         .flatMap((node) =>
@@ -553,7 +552,7 @@ export const rowsOf = (document: DocumentView, ids: TestIds): TestRows => {
 
   return {
     AssembledDocument: keptIf(
-      ids.assembled,
+      isAssembled(ids.placement),
       new Map([[keyTextOf(ids.package, ids.path), { package: ids.package, path: ids.path }]]),
     ),
     Inclusion: inclusionsOf(targets),

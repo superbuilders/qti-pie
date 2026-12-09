@@ -236,7 +236,7 @@ const writtenOf = (tree: XdmDocument<Composed>) => {
 
   return {
     flat: documentRowsOf({
-      ids: { assembled: false, package: packageIdentifier },
+      ids: { package: packageIdentifier, placement: "standalone" },
       listed: { documentType: "manifest", path: generatedPath },
       view,
     }),

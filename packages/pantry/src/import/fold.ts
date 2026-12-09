@@ -24,7 +24,6 @@ import { Option } from "effect";
 import type { Kind, Name } from "#pantry/grammar/compose.ts";
 import { Enters, GoverningOf, interactionKinds, nonElementKinds } from "#pantry/grammar/install.ts";
 import type { Flag } from "#pantry/grammar/install.ts";
-import type { DocumentContext } from "#pantry/import/context.ts";
 import { keyTextOf } from "#pantry/import/key-text.ts";
 import type { Composed } from "#pantry/model/composed.ts";
 import { flatten } from "#pantry/model/xdm.ts";
@@ -33,12 +32,13 @@ import type { AttributeRow, FlatRows, NodeRow, XdmDocument } from "#pantry/model
 /**
  * An ancestry flag's handle.
  */
-type FlagHandle = (typeof Flag.handles)[number];
+export type FlagHandle = (typeof Flag.handles)[number];
 
 /**
  * What one node folds to, within its document: `nearest` is its nearest interaction's position
  * there, an ancestor, or its document node, of kind `document`, where none of its ancestors is an
- * interaction; its ancestry the flags its ancestors enter there.
+ * interaction; its ancestry the flags it holds there, its ancestors' and those its own kind enters
+ * (the law's `parentAncestry ∪ Enters(kind)`, `#pantry/qti/node.ts`).
  */
 export interface Folded {
   readonly ancestry: ReadonlySet<FlagHandle>;
@@ -93,8 +93,8 @@ export const governorOf = (kind: string, governs: Option.Option<string>): string
   );
 
 /**
- * The installed `Enters`, the flags each node kind enters for its descendants, by kind: a kind that
- * enters none holds no group.
+ * The installed `Enters`, the flags each node kind enters, which its own ancestry holds and so its
+ * descendants' too, by kind: a kind that enters none holds no group.
  */
 const entersAt: ReadonlyMap<Kind, readonly FlagHandle[]> = new Map(
   [...Map.groupBy(Enters.rows, ({ kind }) => kind)].map(
@@ -103,12 +103,25 @@ const entersAt: ReadonlyMap<Kind, readonly FlagHandle[]> = new Map(
 );
 
 /**
- * Read the flags a node's kind enters for its descendants.
+ * Read the flags a node's kind enters, its own ancestry's beside its parent's.
  *
  * @param kind - The node's kind.
  * @returns Its flags, none for a kind that enters none.
  */
 const flagsEnteredBy = (kind: Kind): readonly FlagHandle[] => entersAt.get(kind) ?? [];
+
+/**
+ * A node's ancestry from its parent's and the flags its kind enters: the parent's own set where its
+ * kind enters none, which no fold writes to, so a subtree that enters no flag shares one set.
+ *
+ * @param parent - The parent's ancestry.
+ * @param entered - The flags the node's kind enters.
+ * @returns The node's ancestry.
+ */
+const ancestryOf = (
+  parent: ReadonlySet<FlagHandle>,
+  entered: readonly FlagHandle[],
+): ReadonlySet<FlagHandle> => (entered.length === 0 ? parent : new Set([...parent, ...entered]));
 
 /**
  * The interaction kinds, whose children take them as their nearest interaction (N8).
@@ -124,6 +137,19 @@ const nonElements: ReadonlySet<string> = new Set(nonElementKinds);
  * The position of a document's document node, `flatten`'s node 0, which is its own parent.
  */
 const documentStart = 0n;
+
+/**
+ * A document's context: the flags its document node's ancestry holds, and `interaction`, the
+ * interaction a site that names it stands in, named by its position (`nearest`) in the document at
+ * `nearestPath`, with its kind. Where no site places it in an interaction there is none, and its
+ * nearest is its own document node, so `Document`'s `contextPath` is its own path and
+ * `contextNearest` the position 0, of kind `document` ({@link contextNearestOf}). The contexts of a
+ * package's documents are judged in `#pantry/import/context.ts`; a view reads them here.
+ */
+export interface DocumentContext {
+  readonly ancestry: ReadonlySet<FlagHandle>;
+  readonly interaction: Option.Option<Nearest>;
+}
 
 /**
  * The context of a document no site names, its fold's seed: no ancestry, and no interaction, so its
@@ -210,7 +236,7 @@ export const foldOf = (nodes: readonly NodeRow<Composed>[]): Folds => {
     under.elements += nonElements.has(kind) ? 0n : 1n;
     folded.set(start, {
       held: {
-        ancestry: new Set([...parent.ancestry, ...flagsEnteredBy(kind)]),
+        ancestry: ancestryOf(parent.ancestry, flagsEnteredBy(kind)),
         elements: under.elements,
         kind,
         nearest: fromInteraction ? node.parent : parent.nearest,
@@ -280,18 +306,19 @@ export const nearestUnder = (folded: Folded, context: DocumentContext, path: str
 export type AttributeIndex = ReadonlyMap<bigint, ReadonlyMap<Name, AttributeRow<Composed>>>;
 
 /**
- * A document flattened: its rows as `flatten` writes them, each node at its position, and its
- * closed attributes by their element and name, indexed once ({@link flatDocumentOf}). The contexts
- * read it before the document is judged (`#pantry/import/context.ts`), and its view holds the same
- * value after.
+ * A document flattened: its rows as `flatten` writes them, each node at its position, its closed
+ * attributes by their element and name, indexed once, and its nodes' folds, which depend on the
+ * document alone, never on its context ({@link flatDocumentOf}). The contexts read it before the
+ * document is judged (`#pantry/import/context.ts`), and its view holds the same value after.
  */
 export interface FlatDocument {
   readonly attributes: AttributeIndex;
+  readonly folds: Folds;
   readonly rows: FlatRows<Composed>;
 }
 
 /**
- * Flatten a document's tree and index its closed attributes, once per document.
+ * Flatten a document's tree, index its closed attributes and fold its nodes, once per document.
  *
  * @param tree - The document's tree, as shred gives it.
  * @returns The document flattened.
@@ -305,6 +332,7 @@ export const flatDocumentOf = (tree: XdmDocument<Composed>): FlatDocument => {
         ([start, held]) => [start, new Map(held.map((row) => [row.name, row]))] as const,
       ),
     ),
+    folds: foldOf(rows.nodes),
     rows,
   };
 };
@@ -317,7 +345,6 @@ export const flatDocumentOf = (tree: XdmDocument<Composed>): FlatDocument => {
  */
 export interface DocumentView extends FlatDocument {
   readonly context: DocumentContext;
-  readonly folds: Folds;
   readonly tree: XdmDocument<Composed>;
 }
 
@@ -354,7 +381,7 @@ export const lexicalOf = (
 ): Option.Option<string> => Option.map(attributeOf(view, start, name), ({ lexical }) => lexical);
 
 /**
- * Fold a flattened document under the context it is judged in.
+ * View a flattened document under the context it is judged in, its folds the flattening's.
  *
  * @param tree - The document's tree, as shred gives it.
  * @param flat - The document flattened ({@link flatDocumentOf} of the tree).
@@ -363,9 +390,9 @@ export const lexicalOf = (
  */
 export const viewOf = (
   tree: XdmDocument<Composed>,
-  { attributes, rows }: FlatDocument,
+  { attributes, folds, rows }: FlatDocument,
   context: DocumentContext,
-): DocumentView => ({ attributes, context, folds: foldOf(rows.nodes), rows, tree });
+): DocumentView => ({ attributes, context, folds, rows, tree });
 
 /**
  * View a document no site names: flattened and judged in its own context ({@link ownContext}), as
