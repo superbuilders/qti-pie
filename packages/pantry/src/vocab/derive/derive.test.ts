@@ -13,6 +13,7 @@ import {
   contentParticles,
   indexSchema,
   mixedOf,
+  spell,
 } from "#pantry/vocab/derive/derive.ts";
 import type { XsdReadingError, XsdSchema } from "#pantry/vocab/derive/derive.ts";
 import { derivationsOf, modelsOf } from "#pantry/vocab/derive/models.ts";
@@ -525,5 +526,26 @@ describe("mixedOf reads a complex type's {content type} variety as XML Schema 1.
         Result.succeed(true),
       );
     }),
+  );
+});
+
+describe("spell writes xs: for XML Schema's built-ins alone", () => {
+  it.effect(
+    "so a schema that binds xs to another namespace is refused, not spelled as a built-in",
+    () =>
+      Effect.gen(function* foreignXs() {
+        const index = yield* indexed(
+          `<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xs="${asiNamespace}" targetNamespace="${asiNamespace}"><xsd:simpleType name="MyType"><xsd:restriction base="xsd:int"/></xsd:simpleType></xsd:schema>`,
+        );
+
+        assertRefused(
+          Result.flatMap(index, (schema) => spell(schema, "xs:MyType")),
+          "xs",
+        );
+        assert.deepStrictEqual(
+          Result.flatMap(index, (schema) => spell(schema, "xsd:int")),
+          Result.succeed("xs:int"),
+        );
+      }),
   );
 });
