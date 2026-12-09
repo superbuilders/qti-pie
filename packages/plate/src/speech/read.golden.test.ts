@@ -20,9 +20,11 @@
 import { assert, describe, it } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
-import { element } from "@bjornpagen/testing/gen";
+import { dictionary, word } from "@bjornpagen/testing/dictionary";
+import { array, boolean, constant, int, oneOf, string } from "@bjornpagen/testing/gen";
+import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Duration, Effect } from "effect";
+import { Array as Arr, Duration, Effect } from "effect";
 import { read } from "#plate/speech/read.ts";
 import { boxHolds } from "#plate/test/box.ts";
 import {
@@ -49,20 +51,41 @@ const ranks = ["right", "refused", "wrong"] as const;
 type Rank = (typeof ranks)[number];
 
 /**
- * Every shape a reading's misses take in the order's box: right; two principled refusals; an
- * unsourced refusal; and wrong readings that miss critical and absent spans, alone and together.
+ * The code points a refusal of the order's box names: U+0031 to U+0041, the digits one to nine and
+ * the signs between them and the capital A.
  */
-const shapes: readonly (readonly string[])[] = [
-  [],
-  ["refused U+0031"],
-  ["refused U+0041"],
-  ["refused U+0031", "unsourced"],
-  ["c0"],
-  ["c1"],
-  ["a0"],
-  ["c0", "c1"],
-  ["c0", "a0"],
-];
+const refusedPoints = { hi: 0x41, lo: 0x31 } as const;
+
+/**
+ * A refusal's misses, as `readingOf` writes them: `refused U+…` by the code point it names, then
+ * `unsourced` where no text holds it.
+ */
+const refusal: Gen<readonly string[]> = (source) => {
+  const point = source.draw(int(refusedPoints.lo, refusedPoints.hi));
+  const refused = `refused U+${point.toString(16).toUpperCase().padStart(4, "0")}`;
+
+  return source.draw(boolean) ? [refused, "unsourced"] : [refused];
+};
+
+/**
+ * A key's misses: each of the critical spans `c0` and `c1` and the absent span `a0` missed or not,
+ * in that order.
+ */
+const keyMisses: Gen<readonly string[]> = (source) =>
+  ["c0", "c1", "a0"].filter(() => source.draw(boolean));
+
+/**
+ * Every shape a reading's misses take in the order's box: right; a refusal of each of
+ * {@link refusedPoints}, principled or unsourced; and key misses of critical and absent spans,
+ * alone and together, none of them among them.
+ */
+const shapes: Gen<readonly string[]> = oneOf<readonly string[]>([constant([]), refusal, keyMisses]);
+
+/**
+ * How many shapes {@link shapes} draws: one right, two refusals of each code point, and each
+ * subset of the three spans.
+ */
+const shapeCount = 1 + 2 * (refusedPoints.hi - refusedPoints.lo + 1) + 2 ** 3;
 
 /**
  * The rank of a reading's misses, stated apart from the order's code: none is right, exactly one
@@ -102,15 +125,9 @@ type Transition = (typeof transitions)[number];
 /**
  * The order's box: today's misses and a floor's, each of {@link shapes}.
  */
-const pairs = element(
-  ((all) => {
-    const [first, ...rest] = all;
-    if (first === undefined) {
-      throw new Error("the order's box is empty");
-    }
-    return [first, ...rest] as const;
-  })(shapes.flatMap((floor) => shapes.map((today) => ({ floor, today })))),
-);
+const pairs: Gen<{ readonly floor: readonly string[]; readonly today: readonly string[] }> = (
+  source,
+) => ({ floor: source.draw(shapes), today: source.draw(shapes) });
 
 /**
  * The pinned cases and their secret, read once.
@@ -119,15 +136,15 @@ const pinned = Effect.runSync(Effect.cached(pinnedCases));
 
 describe("the order of a case's readings", () => {
   it.effect(
-    `is right, then a principled refusal, then wrong, a wrong reading worse by each miss its floor lacks: ${String(shapes.length * shapes.length)} cases`,
+    `is right, then a principled refusal, then wrong, a wrong reading worse by each miss its floor lacks: ${String(shapeCount ** 2)} cases`,
     (ctx) =>
       Effect.andThen(
-        boxHolds(pairs, shapes.length * shapes.length),
+        boxHolds(pairs, shapeCount ** 2),
         searched(
           ctx,
           exhaust(
             {
-              box: "every pair of a floor's misses and today's, each right, a principled or unsourced refusal, or wrong by critical and absent spans alone and together",
+              box: "every pair of a floor's misses and today's, each right, a principled or unsourced refusal of each code point from U+0031 to U+0041, or key misses of two critical spans and an absent one, each subset",
               caseHang: Duration.seconds(30),
               coverage: requiredInSpace<Transition>(transitions),
               generator: pairs,
@@ -201,18 +218,35 @@ const signsApart = (text: string): string =>
   ).join("");
 
 /**
- * The characters a refusal of the sourcing box names: none, each of the eight dash signs (the
- * hyphen-minus, U+2010 to U+2015, the minus sign), a fullwidth hyphen-minus (no dash sign of the
- * fold), the letters "fi" and their ligature, a letter, a subscript two and a circled one.
+ * The characters a refusal of the sourcing box names, the signs the fold branches on: none, each of
+ * the eight dash signs (the hyphen-minus, U+2010 to U+2015, the minus sign), a fullwidth
+ * hyphen-minus (no dash sign of the fold), the letters "fi" and their ligature, a letter, a
+ * subscript two and a circled one.
  */
-const named = ["", "-", "‐", "‑", "‒", "–", "—", "―", "−", "－", "fi", "ﬁ", "x", "₂", "①"] as const;
+const named = dictionary([
+  "",
+  "-",
+  "‐",
+  "‑",
+  "‒",
+  "–",
+  "—",
+  "―",
+  "−",
+  "－",
+  "fi",
+  "ﬁ",
+  "x",
+  "₂",
+  "①",
+] as const);
 
 /**
- * The texts of the sourcing box: with a hyphen, a minus sign, an en dash; with the ligature and
- * the letters; with none of them; empty; with a subscript two; with the digits one and two; with a
- * superscript minus, whose compatibility form is the minus sign.
+ * The texts of the sourcing box written whole: with a hyphen, a minus sign, an en dash; with the
+ * ligature and the letters; with none of them; empty; with a subscript two; with the digits one and
+ * two; with a superscript minus, whose compatibility form is the minus sign.
  */
-const held = [
+const held = dictionary([
   "a-b",
   "a−b",
   "a–b",
@@ -224,7 +258,29 @@ const held = [
   "H₂O",
   "1 or 2",
   "x⁻¹",
-] as const;
+] as const);
+
+/**
+ * The signs a drawn text of the sourcing box is made of: each sign of {@link named} but none, and
+ * the superscript minus and one, whose compatibility forms are the minus sign and the digit one.
+ */
+const signs = dictionary(
+  Arr.appendAll(
+    named.filter((character) => character.length > 0),
+    ["⁻", "¹", "1"] as const,
+  ),
+);
+
+/**
+ * A text of the sourcing box: one of {@link held}, or any text of up to two of {@link signs}.
+ */
+const texts: Gen<string> = oneOf([word(held), string(word(signs), { max: 2, min: 0 })]);
+
+/**
+ * How many texts {@link texts} draws: each of {@link held}, then each text of none, one or two
+ * signs.
+ */
+const textCount = held.length + 1 + signs.length + signs.length ** 2;
 
 /**
  * How a text holds a refused character, each a situation the sourcing box must reach.
@@ -239,27 +295,22 @@ type Holding = (typeof holdings)[number];
 /**
  * The sourcing box: each refused character with each text.
  */
-const sourcings = element(
-  ((all) => {
-    const [first, ...rest] = all;
-    if (first === undefined) {
-      throw new Error("the sourcing box is empty");
-    }
-    return [first, ...rest] as const;
-  })(named.flatMap((character) => held.map((text) => ({ character, text })))),
-);
+const sourcings: Gen<{ readonly character: string; readonly text: string }> = (source) => ({
+  character: source.draw(word(named)),
+  text: source.draw(texts),
+});
 
 describe("a principled refusal", () => {
   it.effect(
-    `names a character its text holds, up to compatibility and with every dash sign one: ${String(named.length * held.length)} cases`,
+    `names a character its text holds, up to compatibility and with every dash sign one: ${String(named.length * textCount)} cases`,
     (ctx) =>
       Effect.andThen(
-        boxHolds(sourcings, named.length * held.length),
+        boxHolds(sourcings, named.length * textCount),
         searched(
           ctx,
           exhaust(
             {
-              box: "each of no character, the eight dash signs, a fullwidth hyphen-minus, the letters fi, their ligature, a letter, a subscript two and a circled one, in each of eleven texts holding them as written, by compatibility, by a dash sign, or not at all",
+              box: "each of no character, the eight dash signs, a fullwidth hyphen-minus, the letters fi, their ligature, a letter, a subscript two and a circled one, in each of eleven texts holding them as written, by compatibility, by a dash sign, or not at all, and in each text of up to two of those signs, a superscript minus, a superscript one and the digit one",
               caseHang: Duration.seconds(30),
               coverage: requiredInSpace<Holding>(holdings),
               generator: sourcings,
@@ -297,9 +348,10 @@ describe("a principled refusal", () => {
 });
 
 /**
- * The kinds of line a cases file's box is made of, each by what it holds.
+ * The kinds of line a cases file's box is made of, each by what it holds, the kinds
+ * {@link lineOf} writes.
  */
-const lineKinds = ["case", "empty", "spaces", "invisible", "no case"] as const;
+const lineKinds = dictionary(["case", "empty", "spaces", "invisible", "no case"] as const);
 
 /**
  * A {@link lineKinds} member.
@@ -329,25 +381,7 @@ const lineOf: Readonly<Record<LineKind, string>> = {
 /**
  * Every file of one to three lines of {@link lineKinds}, each line ended by a newline.
  */
-const files = element(
-  ((all) => {
-    const [first, ...rest] = all;
-    if (first === undefined) {
-      throw new Error("the files' box is empty");
-    }
-    return [first, ...rest] as const;
-  })(
-    [1, 2, 3].flatMap((length) =>
-      Array.from({ length: lineKinds.length ** length }, (_, n) =>
-        Array.from(
-          { length },
-          (__, at) =>
-            lineKinds[Math.floor(n / lineKinds.length ** at) % lineKinds.length] ?? "case",
-        ),
-      ),
-    ),
-  ),
-);
+const files: Gen<readonly LineKind[]> = array(word(lineKinds), { max: 3, min: 1 });
 
 /**
  * What a file of the box holds, each a situation the box must reach.
@@ -367,7 +401,7 @@ type FileSituation = (typeof fileSituations)[number];
 
 describe("a case's reading", () => {
   it.effect(
-    `ranks a refusal wrong when no text holds what it names, through readingOf: ${String(named.length * held.length)} cases`,
+    `ranks a refusal wrong when no text holds what it names, through readingOf: ${String(named.length * textCount)} cases`,
     (ctx) =>
       searched(
         ctx,
@@ -411,7 +445,7 @@ describe("a cases file", () => {
     "is a case on every line, or is refused naming exactly each physical line that is none",
     (ctx) =>
       Effect.andThen(
-        boxHolds(files, 5 + 25 + 125),
+        boxHolds(files, lineKinds.length + lineKinds.length ** 2 + lineKinds.length ** 3),
         searched(
           ctx,
           exhaust(
