@@ -1475,8 +1475,8 @@ const expressionQueryLawsByName = {
 /**
  * The documents that head an assembly, by the document's package and path (spec reading
  * `fragment-placement`): each assembled document (`Document.assembled`, it has its
- * `AssembledDocument`) that no include splices in place, no `SiteTarget` that splices naming it as
- * its `target` (`Inclusion.splices`: an include under one of `splicingParents` that may stand for
+ * `AssembledDocument`) that no include splices in place, no `SiteTarget` whose `placement` is
+ * `spliced` naming it as its `target` (an include under one of `splicingParents` that may stand for
  * its target's root). An included fragment is judged where it is included and not alone, and every
  * other assembled document, a test, a section, an item, a stimulus, a response processing template
  * or a fragment no include splices, is judged as its own merged document.
@@ -1488,7 +1488,7 @@ const HeadDocument = g.derived(
 
     return r
       .match(Document, { assembled: true, package: pkg, path })
-      .where(r.not(SiteTarget, { package: pkg, splices: true, target: path }))
+      .where(r.not(SiteTarget, { package: pkg, placement: "spliced", target: path }))
       .find({ package: pkg, path });
   }),
 );

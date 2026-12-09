@@ -561,7 +561,7 @@ export interface PackageRows {
   readonly manifest: View;
   /**
    * Each listed document's path with the sites of it that place their target in its assemblies
-   * (reading `inclusion-cycles`, the schema's `SiteTarget.places`): a section ref whose target's
+   * (reading `inclusion-cycles`, the schema's `SiteTarget.placement`): a section ref whose target's
    * root is a section, and an include that may stand for its target's root, each with its node's
    * `start` and the path of the document it places, in document order.
    */

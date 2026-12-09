@@ -115,8 +115,8 @@ export const assembledRoots = [testKind, sectionKind] as const satisfies readonl
 /**
  * The include parents whose include splices its fragment in place, the one statement of which
  * documents head an assembly: a document heads its own unless an include under one of these places
- * it and may stand for its root (`IncludeRoot`, `Inclusion.splices`), since an included fragment is
- * judged in place, as its merged document holds it, and not alone (spec reading
+ * it and may stand for its root (`IncludeRoot`, `Inclusion.placement`), since an included fragment
+ * is judged in place, as its merged document holds it, and not alone (spec reading
  * `fragment-placement`). An include that may not stand for its target's root places no fragment
  * there, and the document it names is judged as its own: "Include root" refuses it, unless its root
  * is the name of a kind the composition splits by context whose split kind it may stand for (spec
@@ -129,7 +129,7 @@ export const assembledRoots = [testKind, sectionKind] as const satisfies readonl
  *
  * The schema's heads (the query `HeadDocument`, `#pantry/qti/queries.ts`) and the import's
  * (`#pantry/import/overlays/tests.ts` `assembledRowsOf`) read this list and `IncludeRoot`, through
- * `Inclusion.splices`, and nothing else of them decides a head. The law oracle, the second
+ * `Inclusion.placement`, and nothing else of them decides a head. The law oracle, the second
  * implementation, states its own from the grammar (`#pantry/test/oracle.ts` `splicingParentsOf` and
  * `standsFor`).
  */

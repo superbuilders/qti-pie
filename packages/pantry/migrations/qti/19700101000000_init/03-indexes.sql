@@ -388,7 +388,7 @@ COMMENT ON INDEX "qti"."__share_fragment_ix_assembled_package_path_ctg2qnh64x" I
 
 COMMENT ON INDEX "qti"."__share_target_ix_package_path_target_start_vj2n53ubgi" IS 'btree index ShareTarget(package, path, targetStart)';
 
-COMMENT ON INDEX "qti"."__site_target_ix_package_splices_target_24yg3jerix" IS 'btree index SiteTarget(package, splices, target)';
+COMMENT ON INDEX "qti"."__site_target_ix_package_placement_target_pstoxyiara" IS 'btree index SiteTarget(package, placement, target)';
 
 COMMENT ON INDEX "qti"."__text_reference_path_ix_package_target_zlcnodi5ns" IS 'btree index TextReferencePath(package, target)';
 

@@ -130,41 +130,37 @@ const byElement = <Row extends ElementPlace>(rows: readonly Row[]): ReadonlyMap<
 const among = (kinds: readonly string[], kind: string): boolean => kinds.includes(kind);
 
 /**
- * Decide whether a site places the document it names (`SiteTarget.places`, spec readings
- * `inclusion-cycles` and `fragment-placement`): a section ref whose target's root is a section
- * (information model §7.5: "The only documents that can be refered to by qti-assessment-section-ref
- * are XML documents that contain a single qti-assessment-section as a single root"), or an include
- * that may stand for that document's root (`IncludeRoot`, reading `include-as-information-model`),
- * whatever its parent. A section ref to a document of any other root names it but places nothing,
- * and "Section ref target" refuses it; an include that may not stand for its target's root names it
- * but places nothing, and "Include root" alone refuses it.
+ * Decide how a site places the document it names (`SiteTarget.placement`, spec readings
+ * `inclusion-cycles` and `fragment-placement`). A section ref places it whole where its target's
+ * root is a section (information model §7.5: "The only documents that can be refered to by
+ * qti-assessment-section-ref are XML documents that contain a single qti-assessment-section as a
+ * single root"), and names it but places nothing otherwise, which "Section ref target" refuses. An
+ * include that may stand for that document's root (`IncludeRoot`, reading
+ * `include-as-information-model`) splices it in place under one of `splicingParents` and places it
+ * whole under any other parent, as a section ref places its section document; one that may not
+ * names it but places nothing, and "Include root" alone refuses it.
  *
  * @param site - The site: its kind and its parent's kind.
  * @param root - The root kind of the document its href names.
- * @returns Whether it places it.
+ * @returns Its placement.
  */
-const placesAt = (site: Pick<HostSite, "kind" | "parentKind">, root: string): boolean =>
-  site.kind === sectionRefKind
-    ? root === sectionKind
-    : Option.isSome(
-        Option.flatMap(
-          grammar.include.includeSetOf.lookup({ parent: site.parentKind }),
-          ({ set }) => grammar.include.includeMember.lookup({ kind: root, set }),
-        ),
-      );
-
-/**
- * Decide whether a site splices the document it names in place (`Inclusion.splices`, spec reading
- * `fragment-placement`): it is an include under one of `splicingParents` that places that document,
- * as {@link placesAt} decides. An include under a section places its target whole, as a section ref
- * places its section document (reading `fragment-placement`).
- *
- * @param site - The site: its kind and its parent's kind.
- * @param root - The root kind of the document its href names.
- * @returns Whether it splices it.
- */
-const splicesAt = (site: Pick<HostSite, "kind" | "parentKind">, root: string): boolean =>
-  site.kind === includeKind && among(splicingParents, site.parentKind) && placesAt(site, root);
+const placementAt = (
+  site: Pick<HostSite, "kind" | "parentKind">,
+  root: string,
+): g.Addition<typeof SiteTarget>["placement"] => {
+  if (site.kind === sectionRefKind) {
+    return root === sectionKind ? "placed" : "unplaced";
+  }
+  const standsFor = Option.isSome(
+    Option.flatMap(grammar.include.includeSetOf.lookup({ parent: site.parentKind }), ({ set }) =>
+      grammar.include.includeMember.lookup({ kind: root, set }),
+    ),
+  );
+  if (!standsFor) {
+    return "unplaced";
+  }
+  return among(splicingParents, site.parentKind) ? "spliced" : "placed";
+};
 
 /**
  * One document as the builders read it: its flat rows and the indexes over them, each node by its
@@ -478,8 +474,7 @@ const siteTargetsOf = (
               package: site.package,
               parentKind: site.parentKind,
               path: site.path,
-              places: placesAt(site, target.rootKind),
-              splices: splicesAt(site, target.rootKind),
+              placement: placementAt(site, target.rootKind),
               start: site.start,
               target: href.target,
               targetNearest: nearest.nearest,
@@ -512,9 +507,8 @@ const inclusionsOf = (
               package: site.package,
               parentKind: site.parentKind,
               path: site.path,
-              places: site.places,
+              placement: site.placement,
               root: site.targetRoot,
-              splices: site.splices,
               start: site.start,
             },
           ]
@@ -621,13 +615,13 @@ interface Walk {
 }
 
 /**
- * Place a document and one child per site of it that places its target (`SiteTarget.places`), each
- * the document the site names. A site that names no document of the package places nothing, and its
- * own laws refuse it; nor does an include that may not stand for its target's root, which "Include
- * root" alone refuses; nor does a site that names a document on the chain, the document itself
- * included, which would close an inclusion cycle: its instance holds fewer children than its
- * document has sites that place their target, which "Inclusion cycle" refuses, and no instance
- * repeats a document, whose placements would break the assembly's keys.
+ * Place a document and one child per site of it that places its target (`SiteTarget.placement`
+ * other than `unplaced`), each the document the site names. A site that names no document of the
+ * package places nothing, and its own laws refuse it; nor does an include that may not stand for
+ * its target's root, which "Include root" alone refuses; nor does a site that names a document on
+ * the chain, the document itself included, which would close an inclusion cycle: its instance holds
+ * fewer children than its document has sites that place their target, which "Inclusion cycle"
+ * refuses, and no instance repeats a document, whose placements would break the assembly's keys.
  *
  * @param walk - The assembly's walk.
  * @param chain - The paths of the documents of the instance's ancestors.
@@ -644,7 +638,7 @@ const place = (
   const self: Walked = { document: fields.document, rows: placed.rows };
 
   const sites = [...self.rows.SiteTarget.values()]
-    .filter(({ places }) => places)
+    .filter(({ placement }) => placement !== "unplaced")
     .toSorted((a, b) => (a.start < b.start ? -1 : 1));
   const closing = new Set([...chain, self.document]);
   const children = sites.flatMap((site) =>
@@ -666,10 +660,11 @@ const place = (
 
 /**
  * Build a package's assemblies from its documents' rows: one tree per document that heads one. A
- * document heads an assembly unless an include that splices it names it (`SiteTarget.splices`, spec
- * reading `fragment-placement`): a fragment such an include splices is judged where it is included,
- * in the assemblies of the documents that place it, and never alone. Every instance is named by its
- * assembly's path and its pre-order start, so the build is a function of the documents alone.
+ * document heads an assembly unless an include that splices it names it (`SiteTarget.placement`
+ * `spliced`, spec reading `fragment-placement`): a fragment such an include splices is judged where
+ * it is included, in the assemblies of the documents that place it, and never alone. Every instance
+ * is named by its assembly's path and its pre-order start, so the build is a function of the
+ * documents alone.
  *
  * @param documents - Every document's rows ({@link rowsOf}) of one package, each beside its root's
  *   kind.
@@ -679,7 +674,7 @@ export const assembledRowsOf = (documents: readonly AssemblyInput[]): AssembledR
   const spliced = new Set(
     documents.flatMap(({ rows }) =>
       rows.SiteTarget.values()
-        .filter(({ splices }) => splices)
+        .filter(({ placement }) => placement === "spliced")
         .map(({ target }) => target)
         .toArray(),
     ),

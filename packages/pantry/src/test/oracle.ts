@@ -5760,7 +5760,7 @@ const splicedPathsOf = (
 
 /**
  * Map each listed document to its sites that place their target in its assemblies (reading
- * `inclusion-cycles`, the schema's `SiteTarget.places`): a section ref whose target's root is a
+ * `inclusion-cycles`, the schema's `SiteTarget.placement`): a section ref whose target's root is a
  * section (information model §7.5), and an include that may stand for its target's root ({@link
  * standsFor}), whether it splices it in place or places it whole.
  *
