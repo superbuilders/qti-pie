@@ -373,6 +373,74 @@ const isComponent = (value: unknown): value is ElementType =>
 export const isWireArray = (wire: Wire): wire is readonly Wire[] => Array.isArray(wire);
 
 /**
+ * Tell whether a wired value is a plain object's.
+ *
+ * @param wire The wired value.
+ * @returns Whether it is a wired plain object.
+ */
+export const isWiredObject = (wire: Wire): wire is WiredObject =>
+  wire !== null && typeof wire === "object" && !isWireArray(wire) && wire.kind === "object";
+
+/**
+ * Give the island a wired value is, by its name, none for any other value.
+ *
+ * @param wire The wired value.
+ * @returns The island's name, or none.
+ */
+export const wiredIslandName = (wire: Wire): Option.Option<string> =>
+  wire !== null && typeof wire === "object" && !isWireArray(wire) && wire.kind === "client"
+    ? Option.some(wire.name)
+    : Option.none();
+
+/**
+ * Give every value a wired value holds, itself first, then each it holds in tree order: an array's
+ * members, an object's fields, a map's keys and values, a set's members, and an element's props,
+ * an island's among them, so a value nested anywhere in an island's props is met.
+ *
+ * @param wire The wired value.
+ * @returns It and every value within it, in tree order.
+ */
+export const wireNodes = (wire: Wire): readonly Wire[] => {
+  if (
+    wire === null ||
+    Predicate.isString(wire) ||
+    Predicate.isNumber(wire) ||
+    Predicate.isBoolean(wire)
+  ) {
+    return [wire];
+  }
+
+  if (isWireArray(wire)) {
+    return [wire, ...wire.flatMap(wireNodes)];
+  }
+
+  switch (wire.kind) {
+    case "bigint":
+    case "undefined": {
+      return [wire];
+    }
+    case "map": {
+      return [
+        wire,
+        ...wire.entries.flatMap(([key, each]) => [...wireNodes(key), ...wireNodes(each)]),
+      ];
+    }
+    case "set": {
+      return [wire, ...wire.values.flatMap(wireNodes)];
+    }
+    case "object": {
+      return [wire, ...Object.values(wire.fields).flatMap(wireNodes)];
+    }
+    case "client":
+    case "fragment":
+    case "host":
+    case "suspense": {
+      return [wire, ...wireNodes(wire.props)];
+    }
+  }
+};
+
+/**
  * Read a value back from the wire, each island by its name, as React elements for a page and as
  * data for responses.
  *

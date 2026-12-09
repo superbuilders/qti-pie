@@ -37,9 +37,11 @@
  *   stage's pins hold the placed cards' drawing for each band of widths the stage may take, of
  *   which the stylesheet shows one, so a card stands there once in each band that holds it.
  * - J1: review and solution ship no island but a Media's replay island, which posts nothing. No
- *   client component stands in their element tree but plate's `MediaReplay` in an item that holds a
- *   Media, whose props, as the page receives them (serialized), hold none of the declarations of
- *   the item's responses, the handle an island writes a response by, and the page's HTML posts no
+ *   client component stands in their element tree, nor in any island's props, but plate's
+ *   `MediaReplay` in an item that holds a Media, whose props, as the page receives them
+ *   (serialized, every server element in them expanded), hold no declaration of the item's
+ *   responses, an object naming a response's identifier and cardinality, the handle an island
+ *   writes a response by, read by its fields rather than its text; and the page's HTML posts no
  *   entry (HTML's entry list): an island handed no response's declaration writes none, and a page
  *   with no control that posts posts nothing. A review page also stands in no `<Responses>`, so no
  *   island there can write the host's state. The exception is Bjorn's ruling of 2026-11-18, "replay
@@ -82,9 +84,11 @@ import type { Value } from "@qti-pie/processing/value.ts";
 import type { Writable } from "@qti-pie/processing/lexical.ts";
 import { recordOf } from "@qti-pie/plate/test/records";
 import type { Graded, ItemProps, Reveals } from "@qti-pie/plate/ui";
-import { render } from "#specimen/ui/rendered.ts";
+import { isWalkDefect, render } from "#specimen/ui/rendered.ts";
 import type { InteractionKind, Page, Reference, Showable, Where } from "#specimen/ui/rendered.ts";
 import { classOf, derived, handedMarks, itemClassOf } from "#specimen/ui/showing.ts";
+import { isWiredObject, wireNodes, wiredIslandName } from "#specimen/ui/wire.ts";
+import type { Wire } from "#specimen/ui/wire.ts";
 import type { Drawable, ResponseClass, Showing, SolutionShown } from "#specimen/ui/showing.ts";
 
 /**
@@ -401,7 +405,13 @@ export const see = (
     Result.match(
       Result.try(() => render(showable, clients)),
       {
-        onFailure: (cause): Outcome => ({ kind: "threw", reason: reasonOf(cause) }),
+        onFailure: (cause): Outcome => {
+          if (isWalkDefect(cause)) {
+            throw cause;
+          }
+
+          return { kind: "threw", reason: reasonOf(cause) };
+        },
         onSuccess: (page): Outcome => ({ kind: "rendered", page }),
       },
     );
@@ -526,20 +536,19 @@ const typeText = (value: Value): string => {
 };
 
 /**
- * Give a response's declaration as an island's props name it: its identifier, cardinality and, but
- * for a record, base type.
+ * Tell whether a value an island ships is a response's declaration: a plain object whose
+ * `identifier` is the response's and whose `cardinality` is its, whatever else it holds and in
+ * whatever order, the handle an island writes a response by.
  *
+ * @param node A value the island's props hold, wired.
  * @param identifier The response.
  * @param start The value it starts at, of its declared type.
- * @returns The declaration.
+ * @returns Whether the value declares it.
  */
-const declaredOf = (identifier: string, start: Value) => {
-  const type = valueTypeOf(start);
-
-  return type.cardinality === "record"
-    ? { cardinality: type.cardinality, identifier }
-    : { baseType: type.base, cardinality: type.cardinality, identifier };
-};
+const declares = (node: Wire, identifier: string, start: Value): boolean =>
+  isWiredObject(node) &&
+  node.fields["identifier"] === identifier &&
+  node.fields["cardinality"] === valueTypeOf(start).cardinality;
 
 /**
  * Write a value as the form carries it, so two values compare by their text: its type and values
@@ -734,23 +743,29 @@ export const rules: Readonly<Record<RuleName, Rule>> = {
         return [];
       }
 
-      const names = seen.drawn.map(({ identifier, start }) =>
-        JSON.stringify(declaredOf(identifier, start)),
-      );
-
       return pagesOf(seen).flatMap((page) => [
         ...page.islands.flatMap((island) => {
           /**
-           * The props as the page receives them: React serializes an island's props, its server
-           * elements among them, and a name stands in them as a JSON string.
+           * Every value the island's props hold as the page receives them, every server element in
+           * them expanded, so an island nested in them and a declaration handed to one are met.
            */
-          const shipped = JSON.stringify(island.props);
+          const shipped = wireNodes(island.shipped);
+          const nested = shipped.flatMap((node) => Option.toArray(wiredIslandName(node)));
 
-          return island.name === replayIsland && seen.kinds.includes("media")
-            ? names
-                .filter((name) => shipped.includes(name))
-                .map((name) => inItem(`hands its replay island the response ${name}`))
-            : [inItem(`ships the island ${island.name}`)];
+          return [
+            ...[island.name, ...nested]
+              .filter((name) => !(name === replayIsland && seen.kinds.includes("media")))
+              .map((name) => inItem(`ships the island ${name}`)),
+            ...seen.drawn
+              .filter(({ identifier, start }) =>
+                shipped.some((node) => declares(node, identifier, start)),
+              )
+              .map(({ identifier }) =>
+                inItem(
+                  `hands its island ${island.name} the declaration of the response ${identifier}`,
+                ),
+              ),
+          ];
         }),
         ...page.facts.posted.map(([name, text]) =>
           inItem(`posts the entry ${JSON.stringify(name)}=${JSON.stringify(text)}`),

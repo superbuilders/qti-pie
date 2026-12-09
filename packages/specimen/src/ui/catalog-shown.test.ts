@@ -92,15 +92,16 @@ const page = Effect.fnUntraced(function* page(supports: Supports) {
     showFeedback: false,
     supports,
   };
-  const item = createElement(Item, { ...props, namer: pageNamer(), renderers: standardRenderers });
+  const itemOf = () =>
+    createElement(Item, { ...props, namer: pageNamer(), renderers: standardRenderers });
   const html = renderToStaticMarkup(
-    answeringServed(item, heldOf(startingResponses(accepted, props))),
+    answeringServed(itemOf(), heldOf(startingResponses(accepted, props))),
   );
   /**
-   * The props as the page receives them: React serializes an island's props, its server elements
-   * among them, and a card's text stands in them as a JSON string.
+   * The props as the page receives them: React serializes an island's props, every server element
+   * in them rendered, and a card's text stands in them as a JSON string.
    */
-  const shipped = islandsIn(item, clients).map((island) => JSON.stringify(island.props));
+  const shipped = islandsIn(itemOf(), clients).map((island) => JSON.stringify(island.shipped));
 
   return { html, shipped };
 });

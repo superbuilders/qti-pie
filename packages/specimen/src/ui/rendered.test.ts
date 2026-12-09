@@ -11,8 +11,12 @@
  * - RF2, the tab order: a `tabindex` HTML's rules for parsing integers fail on, as an empty one, puts
  *   no element in the tab order; one they read as 0 or more does (HTML, the `tabindex` attribute).
  * - RF3, a name by reference: an `aria-labelledby` target whose `aria-label` is white space alone is
- *   named by its content (Accessible Name computation 1.2, step 2C: "If ... aria-label ... is not the
- *   empty string, where ... trimming whitespace is applied").
+ *   named by its content (Accessible Name computation 1.2, step 2C: "If ... aria-label ... is not
+ *   the empty string, where ... trimming whitespace is applied").
+ * - RF4, what an island ships: the props of an island as the page receives them hold an island nested
+ *   in a server element among them, and a response's declaration in whatever order of its fields,
+ *   both of which J1 reads (React Server Components serialize a client component's props, rendering
+ *   every server element in them).
  *
  * @module
  * @see https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#constructing-the-form-data-set
@@ -20,7 +24,14 @@
  * @see https://www.w3.org/TR/accname-1.2/#computation-steps
  */
 import { assert, describe, it } from "@effect/vitest";
-import { factsOf } from "#specimen/ui/rendered.ts";
+import { Option } from "effect";
+import { createElement } from "react";
+import type { FunctionComponent, ReactNode } from "react";
+import { nullOf } from "@qti-pie/processing/value.ts";
+import { factsOf, islandsIn } from "#specimen/ui/rendered.ts";
+import type { Page } from "#specimen/ui/rendered.ts";
+import { rules } from "#specimen/ui/rules.ts";
+import type { Seen } from "#specimen/ui/rules.ts";
 
 describe("rendered facts", () => {
   it("RF1: a select posts the options HTML holds selected, and a disabled control nothing", () => {
@@ -75,6 +86,55 @@ describe("rendered facts", () => {
       factsOf(`<input type="text" aria-labelledby="l"><span id="l" aria-label="  ">Name</span>`)
         .controls,
       [{ element: "input", name: "Name", where: "item" }],
+    );
+  });
+
+  it("RF4: J1 reads an island nested in a server element and a declaration in any order", () => {
+    const Replay: FunctionComponent<{ readonly content: ReactNode }> = ({ content }) => content;
+    const Nested: FunctionComponent<{ readonly handle: unknown }> = () => null;
+    const Server: FunctionComponent<{ readonly content: ReactNode }> = ({ content }) =>
+      createElement("div", {}, content);
+    const clients: ReadonlyMap<unknown, string> = new Map<unknown, string>([
+      [Replay, "ui/media/media.tsx#MediaReplay"],
+      [Nested, "ui/nested.tsx#Nested"],
+    ]);
+    const start = nullOf({ base: "identifier", cardinality: "single" });
+    /**
+     * A declaration whose fields stand in another order than the suite's own, and a big integer
+     * beside them, which JSON's text cannot hold.
+     */
+    const handle: Readonly<Record<string, unknown>> = Object.fromEntries<unknown>([
+      ["identifier", "RESPONSE"],
+      ["cardinality", "single"],
+      ["baseType", "identifier"],
+      ["n", 1n],
+    ]);
+    const islands = islandsIn(
+      createElement(Replay, {
+        content: createElement(Server, { content: createElement(Nested, { handle }) }),
+      }),
+      clients,
+    );
+    const page: Page = {
+      facts: factsOf(""),
+      islands,
+    };
+    const seen: Seen = {
+      described: Option.none(),
+      drawn: [{ class: "empty", correct: start, identifier: "RESPONSE", start, value: start }],
+      expectedNotices: [],
+      itemClass: "empty",
+      kinds: ["media", "choice"],
+      outcome: { kind: "rendered", page },
+      showing: { derived: "given", mode: "review", solution: "shown" },
+    };
+
+    assert.deepStrictEqual(
+      rules.J1.check(seen).map((offence) => offence.text),
+      [
+        "ships the island ui/nested.tsx#Nested",
+        "hands its island ui/media/media.tsx#MediaReplay the declaration of the response RESPONSE",
+      ],
     );
   });
 });
