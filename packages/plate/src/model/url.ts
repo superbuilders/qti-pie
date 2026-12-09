@@ -592,7 +592,7 @@ const isAsciiWhitespace = (character: string): boolean =>
 /**
  * One image candidate as the `srcset` parser splits it, before its URL is classified.
  */
-export interface SplitCandidate {
+interface SplitCandidate {
   readonly descriptors: readonly string[];
   readonly url: string;
 }
@@ -659,7 +659,7 @@ const tokenizeDescriptors = (input: string, start: number): Descriptors => {
  * @returns The candidates, in order, with their descriptors unvalidated.
  * @see https://html.spec.whatwg.org/multipage/images.html#parse-a-srcset-attribute
  */
-export const splitSrcset = (input: string): readonly SplitCandidate[] => {
+const splitSrcset = (input: string): readonly SplitCandidate[] => {
   const candidates: SplitCandidate[] = [];
   let position = 0;
   for (;;) {

@@ -70,6 +70,15 @@ export type Showing =
   | { readonly record: Option.Option<RedactRecord>; readonly showFeedback: false };
 
 /**
+ * A value of the built-in outcome `completionStatus`, which `ItemRecord.outcomes` holds among an
+ * item session's outcomes: "There are four permitted values" (the information model's section
+ * 2.2.2.3), `completed`, `incomplete`, `not_attempted` and `unknown`. A rule that sets it to any
+ * other fails its run, and the database refuses a literal outside them (reading
+ * `completion-status-values`).
+ */
+export type CompletionStatus = "completed" | "incomplete" | "not_attempted" | "unknown";
+
+/**
  * The part of an {@link ItemRecord} `solution` reads: the correct responses template processing
  * set. It holds no seed.
  */

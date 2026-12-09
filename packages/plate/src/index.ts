@@ -76,8 +76,6 @@ export { blockElements, textOfXhtml } from "#plate/interactions/xhtml-text.ts";
 
 export { collapseXmlSpace } from "#plate/model/attributes.ts";
 
-export type { CompletionStatus } from "#plate/model/built-ins.ts";
-
 export {
   asTyped,
   readRecord,
@@ -97,7 +95,7 @@ export type {
 
 export type { StructureRubric, TestRubrics, TestStructure } from "#plate/model/item.ts";
 
-export type { ItemRecord, Showing } from "#plate/model/record.ts";
+export type { CompletionStatus, ItemRecord, Showing } from "#plate/model/record.ts";
 
 export { assetPaths } from "#plate/model/url.ts";
 
