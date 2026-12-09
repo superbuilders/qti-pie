@@ -2,7 +2,8 @@
  * A Text Entry's on-screen keypad: the keys a box offers, a function of how its text is read, and
  * what pressing one does to the box's text.
  *
- * The keys follow the box's base type alone. QTI has no word for a box an expression answers, so
+ * The keys follow the box's base type alone, but for a drill's box (`plate-digits`), whose keys
+ * are the digits it takes. QTI has no word for a box an expression answers, so
  * every `string` box offers the operators a mathematical answer is typed with, and none offers
  * letters: a box that asks for a word is typed on the device's own keyboard, which the keypad never
  * replaces. A Text Entry is always bound to a `single` response, so its cardinality chooses
@@ -147,25 +148,36 @@ const keysOf = (reading: TypedReading, entry: TypedEntry): Option.Option<Keypad>
 };
 
 /**
- * Give the keypad a box shows under the host's setting: none under `none`, and under `on-screen`
- * the keys its response holds ({@link keysOf}).
+ * What a box's keys are chosen by: a drill's box (`plate-digits`,
+ * `#plate/ui/text-entry/digits.ts`), which takes the ASCII digits alone whatever its response; or
+ * any other box, by how its text is read and the texts it takes.
+ */
+export type KeyedBox =
+  | { readonly kind: "drill" }
+  | { readonly entry: TypedEntry; readonly kind: "typed"; readonly reading: TypedReading };
+
+/**
+ * A drill's keypad: the digits and `backspace`, laid out as an integer's, typing every text the box
+ * takes, so the box asks the device for no keyboard.
+ */
+const drillKeypad: Keypad = { keys: [...digits, "backspace"], layout: "integer", whole: true };
+
+/**
+ * Give the keypad a box shows under the host's setting: none under `none`; under `on-screen`, a
+ * drill's digits ({@link drillKeypad}), and any other box's the keys its response holds
+ * ({@link keysOf}).
  *
  * @param setting The configuration's `textEntryKeypad`.
- * @param reading How the box's text is read.
- * @param entry The texts the box takes.
+ * @param box What the box's keys are chosen by.
  * @returns The keypad, or none.
  */
-export const keypadOf = (
-  setting: TextEntryKeypad,
-  reading: TypedReading,
-  entry: TypedEntry,
-): Option.Option<Keypad> => {
+export const keypadOf = (setting: TextEntryKeypad, box: KeyedBox): Option.Option<Keypad> => {
   switch (setting) {
     case "none": {
       return Option.none();
     }
     case "on-screen": {
-      return keysOf(reading, entry);
+      return box.kind === "drill" ? Option.some(drillKeypad) : keysOf(box.reading, box.entry);
     }
   }
 };

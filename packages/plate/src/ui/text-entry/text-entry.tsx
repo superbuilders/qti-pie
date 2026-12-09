@@ -17,11 +17,10 @@ import { Option } from "effect";
 import { useCallback, useRef, useState } from "react";
 import type { Authored, Named } from "#plate/ui/attributes.ts";
 import type { Labels } from "#plate/ui/item/interactions/labels.ts";
-import { digitsOf } from "#plate/ui/text-entry/digits.ts";
 import { pressed } from "#plate/ui/text-entry/keypad.ts";
 import type { Key } from "#plate/ui/text-entry/keypad.ts";
 import type { textEntryKeys } from "#plate/ui/text-entry/labels.ts";
-import { asTyped, readingOf } from "#plate/model/typed-text.ts";
+import { asTyped, digitsEntry, readingOf, takesTyped } from "#plate/model/typed-text.ts";
 import type { Radix } from "#plate/model/typed-text.ts";
 import { inputModeOf, useBoxes } from "#plate/ui/typed.ts";
 import type { BoxCounts, TypedDeclared, TypedReading } from "#plate/ui/typed.ts";
@@ -39,10 +38,12 @@ export interface TextEntryProps extends Authored<Named> {
    */
   readonly base: Radix | undefined;
   /**
-   * Whether the author marked the box a drill's (`plate-digits`, `#plate/ui/text-entry/digits.ts`):
-   * it takes digits alone and asks for the device's number keyboard.
+   * Which texts the box takes beside what its response's base type and `pattern-mask` refuse:
+   * `digits` for a box the author marked a drill's (`plate-digits`,
+   * `#plate/ui/text-entry/digits.ts`), the ASCII digits alone (`digitsEntry` in
+   * `#plate/model/typed-text.ts`), asking for the device's number keyboard; `typed` for any other.
    */
-  readonly digits: boolean;
+  readonly entry: "digits" | "typed";
   /**
    * `expected-length`: how many characters the answer is expected to take, which sizes the input
    * (5.162.4). It is a hint, never a limit. Undefined when the author wrote none or 0, which sizes
@@ -59,7 +60,9 @@ export interface TextEntryProps extends Authored<Named> {
   readonly labels: Labels<typeof textEntryKeys>;
   /**
    * The response the box writes, as its declaration types it: a single `string`, `integer` or
-   * `float`, or a record.
+   * `float`, or a record. The box's text is read as its base type, a record's as a `string`, its
+   * `stringValue`, which plate's reading of typed text reads its other fields from
+   * (`typedBaseType`).
    */
   readonly response: TypedDeclared;
   /**
@@ -89,20 +92,20 @@ const oneBox: BoxCounts = { most: 1, shown: 1 };
  * (`plate-digits`); else the keyboard its base type reads by (`inputModeOf`).
  *
  * @param keypadTyped Whether a keypad types every text the box takes.
- * @param digits Whether the box is a drill's.
+ * @param entry Which texts the box takes: a drill's digits, or any other box's.
  * @param reading How the box's text is read.
  * @returns The `inputmode`, undefined for the device's text keyboard.
  */
 const inputModeFor = (
   keypadTyped: boolean,
-  digits: boolean,
+  entry: TextEntryProps["entry"],
   reading: TypedReading,
 ): "decimal" | "none" | "numeric" | undefined => {
   if (keypadTyped) {
     return "none";
   }
 
-  return digits ? "numeric" : inputModeOf(reading);
+  return entry === "digits" ? "numeric" : inputModeOf(reading);
 };
 
 /**
@@ -134,13 +137,13 @@ const inputModeFor = (
  * Every keystroke, a key's or the keyboard's, leaves the box only a text it takes (`typedEntry` in
  * `#plate/model/typed-text.ts`, which `useBoxes` holds it to): an `integer` box refuses one that
  * would leave a leading zero, a `+`, a space or a decimal point, or a text that begins no text its
- * `pattern-mask` matches, a minus or a digit past its most among them, and keeps its
- * text, so it always shows the very integer its response holds. A drill's box keeps the digits of
- * what is typed and drops every other character as it is typed (`digitsOf`), so its response holds
- * digits alone. Every keystroke writes the box's text and the value read from it, and the host
- * paces its saves. An empty input is no answer, NULL, and so is one of XML white space alone, since
- * a Text Entry's text is plain (QTI's `TextFormatEnum`, SV-DESIGN-05). The box shows its text as
- * typed; the value is plate's reading of it, an `integer` read in `base`.
+ * `pattern-mask` matches, a minus or a digit past its most among them, and keeps its text, so it
+ * always shows the very integer its response holds. A drill's box also refuses any keystroke that
+ * would leave a character other than an ASCII digit (`digitsEntry`), so its response holds digits
+ * alone. Every keystroke writes the box's text and the value read from it, and the host paces its
+ * saves. An empty input is no answer, NULL, and so is one of XML white space alone, since a Text
+ * Entry's text is plain (QTI's `TextFormatEnum`, SV-DESIGN-05). The box shows its text as typed;
+ * the value is plate's reading of it, an `integer` read in `base`.
  *
  * The browser offers nothing of its own: no remembered answers, no spelling marks, no
  * correction, and no capital letter at the start, since each would change or judge a child's
@@ -154,7 +157,7 @@ const inputModeFor = (
 export const TextEntry = (props: TextEntryProps) => {
   const {
     base,
-    digits,
+    entry,
     expectedLength,
     keypadTyped,
     labels,
@@ -166,6 +169,7 @@ export const TextEntry = (props: TextEntryProps) => {
   } = props;
   const boxReading = { base: Option.fromUndefinedOr(base), blankIsEmpty: true };
   const reading = readingOf(response, boxReading);
+  const takes = entry === "digits" ? digitsEntry : Option.none();
   const [controller] = useState(createInputController);
   const input = useRef<HTMLInputElement>(null);
   const press = useCallback(
@@ -210,7 +214,7 @@ export const TextEntry = (props: TextEntryProps) => {
           autoComplete="off"
           autoCorrect="off"
           controller={controller}
-          inputMode={inputModeFor(keypadTyped, digits, reading)}
+          inputMode={inputModeFor(keypadTyped, entry, reading)}
           placeholder={placeholder}
           ref={input}
           size={expectedLength}
@@ -218,7 +222,7 @@ export const TextEntry = (props: TextEntryProps) => {
           type="text"
           value={box.text}
           onValueChange={(text, details) => {
-            if (!write(0, digits ? digitsOf(text) : text)) {
+            if (!takesTyped(takes, text) || !write(0, text)) {
               details.cancel();
             }
           }}

@@ -8,7 +8,8 @@
  * how an integer is written, and under a mask against a brute force over every answer the mask's
  * own matcher admits, the K–2 forms' entries among the masks (their product spec: whole numbers,
  * "leading zeros rejected", a lone 0 valid, Kindergarten 0 to 20, Grades 1 and 2 up to three and
- * four digits, raised where a listed wrong answer is longer).
+ * four digits, raised where a listed wrong answer is longer); and the texts a drill's box takes
+ * (`plate-digits`), against AlphaTest's player's rule that it keeps the ASCII digits 0 to 9 alone.
  *
  * @module
  */
@@ -21,7 +22,14 @@ import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { growthFactor, growthLimit, growthRatio } from "@qti-pie/crust/test/growth.ts";
 import { Array as Arr, Duration, Effect, Formatter, Option, Result } from "effect";
-import { radixOf, readRecord, readTyped, takesTyped, typedEntry } from "#plate/model/typed-text.ts";
+import {
+  digitsEntry,
+  radixOf,
+  readRecord,
+  readTyped,
+  takesTyped,
+  typedEntry,
+} from "#plate/model/typed-text.ts";
 import type { TypedReading, UnreadReason } from "#plate/model/typed-text.ts";
 import { nullOf, recordOf, single, textValue } from "@qti-pie/processing/value.ts";
 import type { Null, RecordField, RecordValue, Single, Value } from "@qti-pie/processing/value.ts";
@@ -543,6 +551,67 @@ describe("takesTyped", () => {
                     "",
                   ),
                 );
+              }),
+          ),
+        ),
+      ),
+  );
+});
+
+/**
+ * The characters a drill's box is typed with in its search: two ASCII digits, a letter, the minus
+ * sign, a space, an Arabic-Indic digit and a fullwidth digit, which are digits of Unicode's but no
+ * ASCII digit.
+ */
+const DRILL_CHARACTERS = ["0", "9", "a", "-", " ", "\u0663", "\uFF11"] as const;
+
+/**
+ * Draw a text of a drill's box: every text of up to four of {@link DRILL_CHARACTERS}.
+ */
+const drillText: Gen<string> = map(array(element(DRILL_CHARACTERS), { max: 4, min: 0 }), (each) =>
+  each.join(""),
+);
+
+/**
+ * How many texts {@link drillText} draws: for each length of 0 to 4, every sequence of the
+ * characters.
+ */
+const DRILL_TEXTS = 1 + 7 + 7 ** 2 + 7 ** 3 + 7 ** 4;
+
+/**
+ * What a drill's text reaches: empty, digits alone, or a character no ASCII digit.
+ */
+type DrillSituation = "digits" | "empty" | "other";
+
+describe("digitsEntry", () => {
+  it.effect(
+    `takes a text exactly when it is ASCII digits alone, over every text of up to 4 of ${String(DRILL_CHARACTERS.length)} characters: ${String(DRILL_TEXTS)} texts`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(drillText, DRILL_TEXTS),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "every text of 0 to 4 characters over 0, 9, a, the minus, the space, an Arabic-Indic three and a fullwidth one",
+              caseHang,
+              coverage: requiredInSpace<DrillSituation>(["digits", "empty", "other"]),
+              generator: drillText,
+              literal: (text) => JSON.stringify(text),
+              oracle: {
+                kind: "specification",
+                name: "AlphaTest's player's drill box (mastery-track-player 941a86a, FluencyInteraction.tsx lines 1326–1327): it keeps each of the ASCII digits 0 to 9 (U+0030 to U+0039) and no other character; checked by code unit, every character of the box one",
+              },
+              suite: "plate/typed-text/drill",
+            },
+            (text, c) =>
+              Effect.sync(() => {
+                const digits = Array.from({ length: text.length }, (_, at) =>
+                  text.charCodeAt(at),
+                ).every((unit) => unit >= 0x30 && unit <= 0x39);
+
+                c.note(text === "" ? "empty" : digits ? "digits" : "other");
+                assert.strictEqual(takesTyped(digitsEntry, text), digits, JSON.stringify(text));
               }),
           ),
         ),

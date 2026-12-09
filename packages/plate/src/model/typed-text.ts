@@ -531,6 +531,16 @@ export const typedEntry = (
 };
 
 /**
+ * The texts a drill's box takes (`plate-digits`, `#plate/ui/text-entry/digits.ts`) beside its own
+ * {@link typedEntry}: the ASCII digits 0 to 9 alone, as AlphaTest's player kept in a drill's box
+ * (mastery-track-player 941a86a, `FluencyInteraction.tsx` lines 1326–1327), so a keystroke of any
+ * other character is refused, the keyboard's and a keypad's alike, and the box keeps its text.
+ */
+export const digitsEntry: TypedEntry = Option.some([
+  compileLanguage(new RegexBuilder().repeat(set(runsOf("0-9")), 0, "unbounded")),
+]);
+
+/**
  * Decide whether a box takes the text a keystroke would leave in it, a key of a keypad or of the
  * keyboard ({@link typedEntry}): the empty text always, no answer ({@link typedLexical}), so a
  * child can clear any box, whatever its base or mask; any other text where every one of its

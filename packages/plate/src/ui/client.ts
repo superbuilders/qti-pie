@@ -91,7 +91,7 @@ export {
   Unread,
 } from "#plate/held.ts";
 
-export { digitsClass, digitsOf } from "#plate/ui/text-entry/digits.ts";
+export { digitsClass } from "#plate/ui/text-entry/digits.ts";
 
 export { TextEntryKeypad } from "#plate/ui/text-entry/keys.tsx";
 

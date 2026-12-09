@@ -42,39 +42,45 @@ import { TextEntry } from "#plate/ui/text-entry/text-entry.tsx";
 import { hasClass } from "#plate/vocabulary.ts";
 
 /**
- * Give the keys plate shows for a Text Entry after the item's body: under the host's
- * `textEntryKeypad` `on-screen`, the keys its response holds, and whether they type every text the
- * box takes, its `pattern-mask` among what decides that (`keypadOf` in
- * `#plate/ui/text-entry/keypad.ts`); none under `none`.
- *
- * @param paired The Text Entry.
- * @param paired.model Its model node: its `pattern-mask`.
- * @param paired.payload Its payload: its binding and `base`.
- * @param context What the page may know of the render: the host's `textEntryKeypad`.
- * @returns The keypad, or none.
- */
-const keysOf = (
-  { model, payload: node }: Paired<"text-entry">,
-  context: Pick<IslandContext, "textEntryKeypad">,
-): Option.Option<Keypad> => {
-  const reading = { base: node.base, baseType: node.baseType, blankIsEmpty: true };
-
-  return keypadOf(
-    context.textEntryKeypad,
-    reading,
-    typedEntry(reading, Option.getOrUndefined(model.patternMask)),
-  );
-};
-
-/**
  * Tell whether the author marked a Text Entry a drill's box (`plate-digits`,
- * `#plate/ui/text-entry/digits.ts`), which keeps the digits of what is typed alone.
+ * `#plate/ui/text-entry/digits.ts`), which takes digits alone.
  *
  * @param context What the page may know of the render: the author's class.
  * @returns Whether the box is a drill's.
  */
 const isDrill = (context: Pick<IslandContext, "className">): boolean =>
   hasClass(context.className, digitsClass);
+
+/**
+ * Give the keys plate shows for a Text Entry after the item's body: under the host's
+ * `textEntryKeypad` `on-screen`, a drill's box's digits ({@link isDrill}), and any other box's the
+ * keys its response holds, and whether they type every text the box takes, its `pattern-mask`
+ * among what decides that (`keypadOf` in `#plate/ui/text-entry/keypad.ts`); none under `none`.
+ *
+ * @param paired The Text Entry.
+ * @param paired.model Its model node: its `pattern-mask`.
+ * @param paired.payload Its payload: its binding and `base`.
+ * @param context What the page may know of the render: the host's `textEntryKeypad`, and the
+ *   author's class.
+ * @returns The keypad, or none.
+ */
+const keysOf = (
+  { model, payload: node }: Paired<"text-entry">,
+  context: Pick<IslandContext, "className" | "textEntryKeypad">,
+): Option.Option<Keypad> => {
+  const reading = { base: node.base, baseType: node.baseType, blankIsEmpty: true };
+
+  return keypadOf(
+    context.textEntryKeypad,
+    isDrill(context)
+      ? { kind: "drill" }
+      : {
+          entry: typedEntry(reading, Option.getOrUndefined(model.patternMask)),
+          kind: "typed",
+          reading,
+        },
+  );
+};
 
 /**
  * Render a Text Entry's box, the island, by whether a keypad other than the device's keyboard types
@@ -96,7 +102,7 @@ export const box = (
 ): ReactNode => (
   <TextEntry
     base={Option.getOrUndefined(node.base)}
-    digits={isDrill(context)}
+    entry={isDrill(context) ? "digits" : "typed"}
     expectedLength={hintOf(node.expectedLength)}
     keypadTyped={keypadTyped}
     labels={labelsOf(textEntryKeys, context.locale, { pattern: model.patternMaskMessage })}
@@ -110,8 +116,7 @@ export const box = (
 
 /**
  * Render a Text Entry's island: its {@link box}, which asks the device for no keyboard where plate's
- * keys type every text it takes, a drill's box, which keeps digits alone, under any of plate's
- * keypads.
+ * keys type every text it takes, as a drill's digits always do.
  *
  * @param paired The Text Entry.
  * @param context What the page may know of the render.
@@ -121,7 +126,7 @@ export const island = (paired: Paired<"text-entry">, context: IslandContext): Re
   box(
     paired,
     context,
-    Option.exists(keysOf(paired, context), (keypad) => keypad.whole || isDrill(context)),
+    Option.exists(keysOf(paired, context), (keypad) => keypad.whole),
   );
 
 /**
