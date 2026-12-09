@@ -7,29 +7,30 @@
  * `grizzle.result.config.ts` installs it in a run's own database on the shared test cluster, and
  * nothing else does.
  *
- * The login publishes a package with its compile's verdicts (`#ledger/publication.ts`), and reads
- * each document as it is stored (`storedDocumentOf`), every program a graded call runs compiled
- * from it as an application's grade compiles it; takes a test's sitting through the test runtime's
- * own take (`takeSitting`, and `takeGuarded` under the guard an application states in its `taken`);
- * enters, presents in, saves in and suspends it through the test runtime's own programs
- * (`sittingProgramsOf`); answers it, presents across its parts and ends its parts graded in
- * TypeScript, each a clocked read (`answerInputs` with `moveInputs`, `moveInputs`, `endInputs`) and
- * one graded write (`answerGraded`, `presentGraded`, `endPartGraded`); records an evaluator's
- * replies, feedbacks and declines with the completion of what they answer (`evaluationInputs`, the
- * stored reads a pending grade was computed from, and `evaluationGraded`), each of which
- * `#ledger/test/graded-calls.ts` composes around the pure grade; takes a timed sitting with the
- * applied limits the call gives (`takeTimed`), as an application's level writes them at the take;
- * and reads the Delivery relations the suite holds to its table, its parts' clocks (`partClockOf`)
- * beside their definition (`OnScreenTime`, `OnScreenRunOut`), one child's at a time. Its presence
- * role beacons and pauses on the database's clock, writes a presence window and a part clock as
- * host rows and deletes a sitting's latest window ({@link presenceWorkload}).
+ * A package is published through the ledger's own door, {@link ResultPublisher}
+ * (`#ledger/publication.ts` publisherOf), never through the suite's login, which writes no row of a
+ * package. The suite's login reads each document as it is stored (`storedDocumentOf`), every
+ * program a graded call runs compiled from it as an application's grade compiles it; takes a test's
+ * sitting through the test runtime's own take (`takeSitting`, and `takeGuarded` under the guard an
+ * application states in its `taken`); enters, presents in, saves in and suspends it through the
+ * test runtime's own programs (`sittingProgramsOf`); answers it, presents across its parts and ends
+ * its parts graded in TypeScript, each a clocked read (`answerInputs` with `moveInputs`,
+ * `moveInputs`, `endInputs`) and one graded write (`answerGraded`, `presentGraded`,
+ * `endPartGraded`); records an evaluator's replies, feedbacks and declines with the completion of
+ * what they answer (`evaluationInputs`, the stored reads a pending grade was computed from, and
+ * `evaluationGraded`), each of which `#ledger/test/graded-calls.ts` composes around the pure grade;
+ * takes a timed sitting with the applied limits the call gives (`takeTimed`), as an application's
+ * level writes them at the take; and reads the Delivery relations the suite holds to its table, its
+ * parts' clocks (`partClockOf`) beside their definition (`OnScreenTime`, `OnScreenRunOut`), one
+ * child's at a time. Its presence role beacons and pauses on the database's clock, writes a
+ * presence window and a part clock as host rows and deletes a sitting's latest window
+ * ({@link presenceWorkload}).
  *
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
 import { documentScanOf } from "@qti-pie/pantry/export/scan.ts";
 import { EntryPath, PackageName } from "@qti-pie/pantry/qti/limits.ts";
-import { uploaderWrites } from "@qti-pie/pantry/qti/logins.ts";
 import { QtiLom } from "@qti-pie/pantry/qti/lom.ts";
 import { deliveryOf } from "#ledger/delivery.ts";
 import { evaluationWrites } from "#ledger/evaluation-programs.ts";
@@ -59,7 +60,7 @@ import { registryOf } from "#ledger/registry/levels.ts";
 import { customOperators } from "#ledger/registry/operators.ts";
 import { sessionControlOf } from "#ledger/session-control.ts";
 import { presenceWrites, sittingProgramsOf, sittingWrites } from "#ledger/sitting-programs.ts";
-import { publicationWrites, publishWriteOf } from "#ledger/publication.ts";
+import { publisherOf } from "#ledger/publication.ts";
 import { attemptRowsOf } from "#ledger/attempt-rows.ts";
 import { partClockOf } from "#ledger/part-clock.ts";
 import { savedRowsOf } from "#ledger/saved-rows.ts";
@@ -138,29 +139,31 @@ const {
 
 /**
  * The suite's role: every relation to read, and each family it writes by the mode the ledger
- * exports it in (pantry's `uploaderWrites` and the ledger's `*Writes`): a package's relations with
- * its verdicts, an item session's, the evaluations and a person's value, the take's values,
- * grading's, what settling a sitting writes, and what the test runtime's programs write of a
- * sitting, its signs of presence among them.
+ * exports it in (the ledger's `*Writes`): an item session's, the evaluations and a person's value,
+ * the take's values, grading's, what settling a sitting writes, and what the test runtime's
+ * programs write of a sitting, its signs of presence among them.
  */
 const Suite = g.role(ResultLevel, "result_runner", g.wholeEntriesOf(ResultLevel), {
   insert: [
-    ...uploaderWrites.insert,
-    ...publicationWrites.insert,
     ...sessionWrites.insert,
     ...evaluationWrites.insert,
     ...gradeWrites.insert,
     ...sittingWrites.insert,
   ],
   write: [
-    ...uploaderWrites.write,
-    ...publicationWrites.write,
     ...sessionWrites.write,
     ...evaluationWrites.write,
     ...gradeWrites.write,
     ...sittingWrites.write,
   ],
 });
+
+/**
+ * The composition's publisher, the one door a package and its compile's verdicts are published
+ * through, as every installation of the ledger publishes (`#ledger/publication.ts` publisherOf):
+ * its login, `publisher_app`.
+ */
+export const ResultPublisher = publisherOf(ResultLevel).PublisherApp;
 
 /**
  * The suite's presence role, a role of its own: every relation to read, and the ledger's presence
@@ -1083,7 +1086,6 @@ export const ResultSuite = g.login(ResultLevel, "result_suite", [Suite, Presence
       presentGraded,
       presentTimesOf,
       presentationsOf,
-      publish: publishWriteOf(ResultLevel),
       resumeLastTest: g.clocked(
         lastResume.bind({ sittings: namedSitting }),
         { now: "micros" },

@@ -18,13 +18,13 @@
  *
  * The content is pantry's named fixtures (`@qti-pie/pantry/test/fixtures.ts`), real QTI 3.0.1
  * packages cut and edited from 1EdTech's examples, each published as an application publishes it,
- * through the suite's `publish`: every fixture the result composition admits whole, each manifest's
- * LOM terms written in LOM's own tokens ({@link lomWritten}). They hold every interaction but the
- * slider and the portable custom interaction, a custom interaction, the declared encodings, a
- * document type and an external entity, padded attributes and text, HTML's elements, feedback,
- * rubric and template blocks, response processing and its templates, tests with selection,
- * ordering, branching and adaptive items, shared stimuli, catalogs, companion materials, custom
- * operators and foreign content, SSML and custom `data-*` attributes.
+ * through the publisher's login (`publishedOf`): every fixture the result composition admits whole,
+ * each manifest's LOM terms written in LOM's own tokens ({@link lomWritten}). They hold every
+ * interaction but the slider and the portable custom interaction, a custom interaction, the
+ * declared encodings, a document type and an external entity, padded attributes and text, HTML's
+ * elements, feedback, rubric and template blocks, response processing and its templates, tests with
+ * selection, ordering, branching and adaptive items, shared stimuli, catalogs, companion materials,
+ * custom operators and foreign content, SSML and custom `data-*` attributes.
  *
  * @module
  */
@@ -40,9 +40,8 @@ import { materialize } from "@qti-pie/pantry/test/fixtures.ts";
 import type { FixtureName } from "@qti-pie/pantry/test/fixtures.ts";
 import { Duration, Effect, FileSystem, Option } from "effect";
 import { treeInputOf } from "#ledger/grading/programs.ts";
-import { publicationRowsOf } from "#ledger/publication.ts";
 import { storedInputOf } from "#ledger/test/graded-calls.ts";
-import { lease, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
+import { lease, publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 
 /**
  * The file's copy of the result database (`#ledger/test/result-suite.ts` ResultFile).
@@ -274,11 +273,7 @@ describe.skipIf(Option.isNone(lease))("one program of a document, published and 
                 (name, c) =>
                   Effect.gen(function* holdFixture() {
                     const listed = yield* packageOf(name);
-                    const rows = yield* publicationRowsOf(listed);
-                    const published = yield* db.workload.publish.once({
-                      facts: { insert: rows.insert },
-                      params: { package: rows.package },
-                    });
+                    const published = yield* publishedOf(listed);
                     assert.include(["accepted", "unchanged"], published._tag, `${name}: published`);
 
                     for (const document of listed.documents) {

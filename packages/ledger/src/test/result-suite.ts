@@ -1,12 +1,13 @@
 /**
  * The services the database suites over the result composition (`#ledger/test/result-level.ts`) run
- * on: the lane's lease, where one is named, and the one login, compiled with its workloads from the
- * snapshot `grizzle generate` drew into the run's migrations folder
- * (`#ledger/test/result-database.ts`; `compileServed`, as the served file beside it was), with a
- * database layer of one session on a copy of the lease's result database of the file's own, where
- * the ledger's global setup installs the composition (`#ledger/test/result-install.ts`). A suite
- * over it runs wherever a lane names its lease and is skipped elsewhere, as every database suite
- * is.
+ * on: the lane's lease, where one is named, and the two logins, the suite's and the publisher's,
+ * each compiled with its workloads from the snapshot `grizzle generate` drew into the run's
+ * migrations folder (`#ledger/test/result-database.ts`; `compileServed`, as the served file beside
+ * it was), on a copy of the lease's result database of the file's own, where the ledger's global
+ * setup installs the composition (`#ledger/test/result-install.ts`): the suite's with a database
+ * layer of one session for the file, the publisher's on a session of each publish's own ({@link
+ * onPublisherSession}), so a publish leaves no backend on the copy. A suite over it runs wherever a
+ * lane names its lease and is skipped elsewhere, as every database suite is.
  *
  * Vitest runs a package's database files side by side, and the result runner's writes are
  * serializable with nothing run again, so two files on one database refuse each other's
@@ -21,10 +22,12 @@ import * as gCompile from "@bjornpagen/grizzle/compile";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { clusterDatabase } from "@qti-pie/pantry/db/connection.ts";
+import type { QtiPackage } from "@qti-pie/pantry/import/read.ts";
 import { fileConnections } from "@qti-pie/pantry/test/file-database.ts";
 import { Config, ConfigProvider, Context, Effect, FileSystem, Layer, Option, Schema } from "effect";
 import { resultMigrations, resultSettingsOf } from "#ledger/test/result-database.ts";
-import { ResultSuite } from "#ledger/test/result-level.ts";
+import { publishInputOf } from "#ledger/publication.ts";
+import { ResultPublisher, ResultSuite } from "#ledger/test/result-level.ts";
 
 /**
  * The lane's lease, where one is named: a suite runs on a copy of its result database.
@@ -47,20 +50,22 @@ export type ResultFile =
   | "item_stage"
   | "clock_budget"
   | "windows_turn"
-  | "programs";
+  | "programs"
+  | "publisher";
 
 /**
- * The suite's login, compiled from the run's snapshot, and the file's connection, which every role
- * of it signs in by, which its file compiled for a moved clock connects with too
- * (`#ledger/test/result-clock.ts`).
+ * The suite's login and the publisher's, compiled from the run's snapshot, and the file's
+ * connection, which every role of them signs in by, which its file compiled for a moved clock
+ * connects with too (`#ledger/test/result-clock.ts`).
  */
 type Logins = Readonly<{
   connection: gRuntime.DbConnection;
+  publisher: gRuntime.ServedLogin<typeof ResultPublisher>;
   suite: gRuntime.ServedLogin<typeof ResultSuite>;
 }>;
 
 /**
- * The suite's login, which every case opens its role from.
+ * The suite's login, which every case opens its role from, and the publisher's, which publishes.
  */
 export class SuiteLogin extends Context.Service<SuiteLogin, Logins>()(
   "@qti-pie/ledger/test/result-suite/SuiteLogin",
@@ -72,9 +77,9 @@ export class SuiteLogin extends Context.Service<SuiteLogin, Logins>()(
 export const onePool = { max: 1 } as const;
 
 /**
- * A file's services: its served login, its database layer on its own copy of the lease's result
- * database, and Node's platform. The settings name the result database in place of the lease, so
- * the copy is taken of it and its connections keep its role prefix.
+ * A file's services: its served logins, the suite's database layer on its own copy of the lease's
+ * result database, and Node's platform. The settings name the result database in place of the
+ * lease, so the copy is taken of it and its connections keep its role prefix.
  *
  * @param file - The file, which names its copy.
  * @returns The layer, which drops the copy when it is released.
@@ -87,6 +92,11 @@ export const suiteLayerOf = (file: ResultFile) =>
         yield* fs.readFileString(`${resultMigrations}/qti/snapshot.json`),
       );
       const suite = yield* gCompile.compileServed(ResultSuite, snapshot, ResultSuite.workload);
+      const publisher = yield* gCompile.compileServed(
+        ResultPublisher,
+        snapshot,
+        ResultPublisher.workload,
+      );
       const { connection } = yield* fileConnections(file).pipe(
         Effect.provide(
           ConfigProvider.layer(
@@ -96,7 +106,7 @@ export const suiteLayerOf = (file: ResultFile) =>
       );
 
       return Layer.mergeAll(
-        Layer.succeed(SuiteLogin, { connection, suite }),
+        Layer.succeed(SuiteLogin, { connection, publisher, suite }),
         gRuntime.DbLayer.make({ ...connection, login: suite, pool: onePool }).pipe(
           Layer.provide(gRuntime.LiveSource.layer({ ...connection, login: suite })),
         ),
@@ -124,3 +134,44 @@ export const onSuiteSession = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
       { local: true },
     );
   });
+
+/**
+ * `effect` on a session of the publisher's login of its own, as {@link onSuiteSession} runs the
+ * suite's: a database layer built for it alone, whose one session's backend has exited when
+ * `effect` ends, so no publisher's session outlives its publish, and a measurer that holds itself
+ * the copy's one backend meets none.
+ *
+ * @param effect - The calls, each of which opens the publisher's role.
+ */
+export const onPublisherSession = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.gen(function* publisherSession() {
+    const { connection, publisher } = yield* SuiteLogin;
+
+    return yield* Effect.provide(
+      effect,
+      gRuntime.DbLayer.make({ ...connection, login: publisher, pool: onePool }),
+      { local: true },
+    );
+  });
+
+/**
+ * A package published through the publisher's login, the one door (`#ledger/publication.ts`
+ * publisherOf), on a session of its own ({@link onPublisherSession}): its input built by
+ * `publishInputOf` and applied once. The suites' packages hold no media file the cases read as
+ * bytes, so none is stored.
+ *
+ * @param pkg - The package, as `readPackage` read it under its name.
+ * @returns What the publish did: `accepted`, or `unchanged` where the package is stored already.
+ */
+export const publishedOf = Effect.fn("result-suite.publish")(function* publishedOf(
+  pkg: QtiPackage,
+) {
+  const { publisher } = yield* SuiteLogin;
+  const { input } = yield* publishInputOf(pkg);
+
+  return yield* onPublisherSession(
+    Effect.flatMap(gRuntime.Db.open(publisher.roles.publisher, {}), (db) =>
+      db.workload.publish.once(input),
+    ),
+  );
+});

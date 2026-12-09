@@ -37,10 +37,9 @@ import { answerStageItem } from "#ledger/grading/answer.ts";
 import type { Posted } from "#ledger/grading/answer.ts";
 import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
 import type { LedgerLawName } from "#ledger/laws.ts";
-import { publicationRowsOf } from "#ledger/publication.ts";
 import { gradedCalls, storedProgramsOf } from "#ledger/test/graded-calls.ts";
 import { ResultLevel } from "#ledger/test/result-level.ts";
-import { lease, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
+import { lease, publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 
 /**
  * The file's copy of the result database (`#ledger/test/result-suite.ts` ResultFile).
@@ -149,22 +148,16 @@ const refusedBy = (refused: g.BrokenLaws, names: readonly LedgerLawName[]) =>
   refused.laws.some(({ law }) => names.some((each) => law.entry.name === each));
 
 /**
- * The package, published through the suite's own `publish`, whose stored rows the graded calls
- * compile their programs from.
+ * The package, published through the publisher's login (`publishedOf`), whose stored rows the
+ * graded calls compile their programs from.
  */
 const published = Effect.scoped(
   Effect.gen(function* publish() {
-    const { suite } = yield* SuiteLogin;
     const fs = yield* FileSystem.FileSystem;
     const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${name}-` });
     yield* fs.writeFileString(`${dir}/imsmanifest.xml`, manifestXml);
     yield* fs.writeFileString(`${dir}/${ITEM}`, itemXml);
-    const rows = yield* publicationRowsOf(yield* readPackage(dir, name));
-    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-    const outcome = yield* db.workload.publish.once({
-      facts: { insert: rows.insert },
-      params: { package: rows.package },
-    });
+    const outcome = yield* publishedOf(yield* readPackage(dir, name));
     assert.include(["accepted", "unchanged"], outcome._tag, `${name}: published`);
   }),
 );

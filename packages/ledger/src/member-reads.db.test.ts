@@ -34,7 +34,6 @@
 import { randomBytes } from "node:crypto";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { assert, describe, layer } from "@effect/vitest";
-import { publicationRowsOf } from "#ledger/publication.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import {
   choiceItems,
@@ -48,7 +47,7 @@ import {
 import { Effect, FileSystem, Option } from "effect";
 import { toDecisionSeed, toSittingKey } from "#ledger/keys.ts";
 import { gradedCalls } from "#ledger/test/graded-calls.ts";
-import { lease, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
+import { lease, publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 import { scannedRowsOf as rowsScannedOf } from "#ledger/test/scanned-rows.ts";
 
 /**
@@ -83,22 +82,16 @@ const scannedRowsOf = (read: CountedRead, params: readonly string[]) =>
   rowsScannedOf(file, read, params);
 
 /**
- * The planning budget's package, published through the suite's own `publish`: accepted the first
- * time, and unchanged on a replay.
+ * The planning budget's package, published through the publisher's login (`publishedOf`): accepted
+ * the first time, and unchanged on a replay.
  */
 const publish = Effect.scoped(
   Effect.gen(function* publishPackage() {
-    const { suite } = yield* SuiteLogin;
     const fs = yield* FileSystem.FileSystem;
     const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${choicePackage}-` });
     writeChoicePackage(dir);
 
-    const rows = yield* publicationRowsOf(yield* readPackage(dir, choicePackage));
-    const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-    const published = yield* db.workload.publish.once({
-      facts: { insert: rows.insert },
-      params: { package: rows.package },
-    });
+    const published = yield* publishedOf(yield* readPackage(dir, choicePackage));
 
     assert.include(["accepted", "unchanged"], published._tag, "the package is published");
   }),

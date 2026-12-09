@@ -111,7 +111,6 @@ import { completeShrink } from "@bjornpagen/testing/shrink";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
 import { createHash, createHmac } from "node:crypto";
-import { publicationRowsOf } from "#ledger/publication.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import {
   Array as Arr,
@@ -154,7 +153,13 @@ import {
   onMovedClock,
   onOwnSession,
 } from "#ledger/test/result-clock.ts";
-import { lease, onSuiteSession, SuiteLogin, suiteLayerOf } from "#ledger/test/result-suite.ts";
+import {
+  lease,
+  onSuiteSession,
+  publishedOf,
+  SuiteLogin,
+  suiteLayerOf,
+} from "#ledger/test/result-suite.ts";
 import type { ResultFile } from "#ledger/test/result-suite.ts";
 import { callTuplesOf, clockGuardsOf, scannedRowsOf } from "#ledger/test/scanned-rows.ts";
 import type { Reads } from "#ledger/test/scanned-rows.ts";
@@ -1225,16 +1230,10 @@ const suiteRead = Effect.scoped(
 );
 
 /**
- * The one package's {@link documents}, published through the suite's login.
+ * The one package's {@link documents}, published through the publisher's login (`publishedOf`).
  */
 const published = Effect.gen(function* publish() {
-  const { suite } = yield* SuiteLogin;
-  const rows = yield* publicationRowsOf(yield* suiteRead);
-  const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-  const outcome = yield* db.workload.publish.once({
-    facts: { insert: rows.insert },
-    params: { package: rows.package },
-  });
+  const outcome = yield* publishedOf(yield* suiteRead);
   assert.include(["accepted", "unchanged"], outcome._tag, `${PACKAGE}: published`);
 });
 

@@ -6,15 +6,15 @@
  *
  * The content is one package of twenty choice items, each with its own match-correct response
  * processing, and two tests over them: `std.xml` (nonlinear, simultaneous) and `rate.xml` (linear,
- * individual, the rate test's shape), published through the suite's own `publish`; beside them
- * `drill.xml`, a FastMath drill's shape: one linear, individual part whose one section shuffles
- * 210 items, each sitting in a draw of its own (§5.98.1); and two tests of two parts, `parts.xml`
- * (both parts linear and individual, a Grades 6-8 gate form's shape) and `parts-sim.xml` (its first
- * part nonlinear and simultaneous). A seed child's sitting is a whole path: its take, its entry,
- * each member presented and saved twice (std) or answered (rate, and parts through both its parts),
- * and its finish; one in eight takes the drill instead, starts it and answers its first member, so
- * the ledger holds every scale's drilled sittings, their ranks and places among them, and one in
- * eight the two-part test, so it holds every scale's part ends.
+ * individual, the rate test's shape), published through the publisher's login (`publisher_app`);
+ * beside them `drill.xml`, a FastMath drill's shape: one linear, individual part whose one section
+ * shuffles 210 items, each sitting in a draw of its own (§5.98.1); and two tests of two parts,
+ * `parts.xml` (both parts linear and individual, a Grades 6-8 gate form's shape) and
+ * `parts-sim.xml` (its first part nonlinear and simultaneous). A seed child's sitting is a whole
+ * path: its take, its entry, each member presented and saved twice (std) or answered (rate, and
+ * parts through both its parts), and its finish; one in eight takes the drill instead, starts it
+ * and answers its first member, so the ledger holds every scale's drilled sittings, their ranks and
+ * places among them, and one in eight the two-part test, so it holds every scale's part ends.
  *
  * - `start`: a taken test started (`startTest`).
  * - `present`: a member presented, graded (`moveEnding`, then `presentGraded`): a move that ends no
@@ -65,7 +65,7 @@ import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { clusterDatabase, installationConnection } from "@qti-pie/pantry/db/connection.ts";
-import { publicationRowsOf } from "#ledger/publication.ts";
+import { publishInputOf } from "#ledger/publication.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import type { StudentAction, StudentCallFailed } from "@qti-pie/plan-budget/actions.ts";
 import { cold, warm } from "@qti-pie/plan-budget/actions.ts";
@@ -98,7 +98,7 @@ import { endPartGraded } from "#ledger/grading/end.ts";
 import { rowsOf } from "#ledger/value-cells.ts";
 import { toBrowserReading } from "#ledger/sittings.ts";
 import { resultMigrations } from "#ledger/test/result-database.ts";
-import { ResultSuite } from "#ledger/test/result-level.ts";
+import { ResultPublisher, ResultSuite } from "#ledger/test/result-level.ts";
 
 const { values } = parseArgs({
   options: {
@@ -111,15 +111,24 @@ const { values } = parseArgs({
 });
 
 /**
- * The suite's login, compiled with its workloads from the snapshot the run's `grizzle generate`
- * drew (`compileServed`, as the served file beside it was), once, as the script starts.
+ * The snapshot the run's `grizzle generate` drew.
  */
-const suite = Effect.runSync(
-  gCompile.compileServed(
-    ResultSuite,
-    JSON.parse(readFileSync(path.join(resultMigrations, "qti/snapshot.json"), "utf-8")),
-    ResultSuite.workload,
-  ),
+const snapshot: unknown = JSON.parse(
+  readFileSync(path.join(resultMigrations, "qti/snapshot.json"), "utf-8"),
+);
+
+/**
+ * The suite's login, compiled with its workloads from {@link snapshot} (`compileServed`, as the
+ * served file beside it was), once, as the script starts.
+ */
+const suite = Effect.runSync(gCompile.compileServed(ResultSuite, snapshot, ResultSuite.workload));
+
+/**
+ * The publisher's login, the one door a package is published through (`#ledger/publication.ts`
+ * publisherOf), compiled as {@link suite} is.
+ */
+const publisher = Effect.runSync(
+  gCompile.compileServed(ResultPublisher, snapshot, ResultPublisher.workload),
 );
 
 /**
@@ -609,24 +618,20 @@ const drilled = (child: string) =>
   withDb((db) => Effect.andThen(take(db, child, drillTest), startFirst(db, child)));
 
 /**
- * The package, published through the suite's own `publish`: accepted the first time, and unchanged
+ * The package, published through the publisher's login: accepted the first time, and unchanged
  * after, since a package's content is closed and its facts are already held, so no read of the
  * installation's own tables decides whether to.
  */
 const publish = Effect.scoped(
   Effect.gen(function* publishPackage() {
-    const rows = yield* publicationRowsOf(yield* readPackage(packageDir, choicePackage));
-    const layer = yield* layerOf;
-    const context = yield* Layer.build(layer());
+    const { input } = yield* publishInputOf(yield* readPackage(packageDir, choicePackage));
+    const connection = yield* installationConnection;
+    const context = yield* Layer.build(
+      gRuntime.DbLayer.make({ ...connection, login: publisher, pool: { max: 1 } }),
+    );
 
-    yield* opened(Effect.provide(openDb(), context), (db) =>
-      acceptedOrHeld(
-        "publish",
-        db.workload.publish.once({
-          facts: { insert: rows.insert },
-          params: { package: rows.package },
-        }),
-      ),
+    yield* opened(Effect.provide(gRuntime.Db.open(publisher.roles.publisher, {}), context), (db) =>
+      acceptedOrHeld("publish", db.workload.publish.once(input)),
     );
   }),
 );

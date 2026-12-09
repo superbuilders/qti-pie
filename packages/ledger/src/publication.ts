@@ -14,9 +14,14 @@
  * identifier, which is the ref's (pantry's "Item ref identifier", information model §4.1.1), so a
  * test whose item did not compile is refused at that ref.
  *
- * An application publishes through {@link publishWriteOf}'s ChangeSet, from a role that inserts
- * pantry's `uploaderWrites` and {@link publicationWrites}, applying it to {@link publicationRowsOf}'s
- * rows: `once({ facts: { insert: rows.insert }, params: { package: rows.package } })`.
+ * Wherever the ledger is installed above `Qti`, the one door for publishing a package is the
+ * ledger's login, {@link publisherOf}'s `PublisherApp` (`publisher_app`), whose one program,
+ * `publish`, writes the package's rows and its verdicts in one transaction: an application lists it
+ * in its grizzle config's `logins`, and publishes each package with
+ * `db.workload.publish.once(input)`, `input` {@link publishInputOf}'s, after putting its media in
+ * its store. pantry's `UploaderApp` is the door only for an installation with no ledger: where the
+ * ledger is installed, its `insertWrite` alone founds a package with no verdict, which "Compiled at
+ * publication" refuses as `refused` of kind `above` (`#ledger/publisher.db.test.ts`).
  *
  * @module
  */
@@ -24,7 +29,8 @@ import * as g from "@bjornpagen/grizzle";
 import { importRowsOf } from "@qti-pie/pantry/import/program.ts";
 import type { QtiPackage } from "@qti-pie/pantry/import/read.ts";
 import { PackageName } from "@qti-pie/pantry/qti/limits.ts";
-import { insertWrite } from "@qti-pie/pantry/qti/logins.ts";
+import { insertWrite, uploaderWrites } from "@qti-pie/pantry/qti/logins.ts";
+import { Qti } from "@qti-pie/pantry/qti/schema.ts";
 import { compileItem, compileTest } from "@qti-pie/processing";
 import type { CompiledItem } from "@qti-pie/processing";
 import { Effect } from "effect";
@@ -34,9 +40,9 @@ import type { DeliveryLevel } from "#ledger/sitting-programs.ts";
 
 /**
  * The relations a publication writes beside pantry's, by name and by the mode a role writes each
- * by: the compile's verdicts, closed, so a role's insert list names them.
+ * by: the compile's verdicts, closed, so the publisher's insert list names them.
  */
-export const publicationWrites = {
+const publicationWrites = {
   insert: ["CompileVerdict"],
   write: [],
 } as const;
@@ -108,35 +114,69 @@ export const verdictsOf = Effect.fn("publication.verdicts")(function* verdictsOf
 });
 
 /**
- * The rows a publication writes: pantry's rows of the package (`importRowsOf`) with the compile's
- * verdict on each of its items and tests ({@link verdictsOf}), each keyed by the package's name,
- * which the ChangeSet's `package` parameter states. It opens no database and judges no law.
+ * The input of `publish` ({@link publisherOf}) for one package, and its media files: pantry's rows
+ * of the package (`importRowsOf`) with the compile's verdict on each of its items and tests
+ * ({@link verdictsOf}), each keyed by the package's name, which the `package` parameter states. It
+ * opens no database and judges no law. The media files, each with its digest, go in the
+ * application's store before the call, as pantry's `importPackage` puts them.
  *
  * @param pkg - The package, as `readPackage` read it under its name.
- * @returns The rows, the media files to store first, and the package's name.
+ * @returns `input`, what `db.workload.publish.once` takes, and the media files to store first.
  */
-export const publicationRowsOf = Effect.fn("publication.rows")(function* publicationRowsOf(
+export const publishInputOf = Effect.fn("publication.input")(function* publishInputOf(
   pkg: QtiPackage,
 ) {
   const rows = yield* importRowsOf(pkg);
   const verdicts = yield* verdictsOf(pkg.documents, rows.insert.ItemRefDocument);
 
-  return { ...rows, insert: { ...rows.insert, CompileVerdict: verdicts } };
+  return {
+    input: {
+      facts: { insert: { ...rows.insert, CompileVerdict: verdicts } },
+      params: { package: rows.package },
+    },
+    media: rows.media,
+  };
 });
 
 /**
- * The publish of one package under its name over a delivery level: pantry's `insertWrite` and the
- * compile's verdicts, in one ChangeSet, so a package is founded with its verdicts or not at all
- * ("Compiled at publication").
+ * The publisher over a delivery level: the role `publisher`, which holds `Qti` whole and the
+ * compile's verdicts, and only inserts, pantry's `uploaderWrites` and the verdicts; and its login,
+ * `PublisherApp` (`publisher_app`), whose one program, `publish`, is pantry's `insertWrite` and
+ * the verdicts' insert in one ChangeSet (`ChangeSet.union`), so a package is founded with its
+ * verdicts or not at all ("Compiled at publication"). Whoever holds the login's password publishes
+ * packages and runs no read, update or delete through it: every relation it writes is closed, so
+ * its role holds no UPDATE or DELETE and a package's name is one revision forever.
+ *
+ * The verdicts' insert is written over the role, which holds `CompileVerdict` and no other relation
+ * of the levels above `Qti`, so the role needs none of them whole; `insertWrite` is over `Qti`,
+ * which it holds whole. The login is over the delivery level, a level of every installation that
+ * installs the ledger, so an application lists it in its config's `logins` as it is: grizzle
+ * installs a login over any level of a listed schema, and a law of a level above it refuses its
+ * write as `refused` of kind `above`.
  *
  * @param delivery - The delivery level.
- * @returns The ChangeSet, its facts {@link publicationRowsOf}'s `insert`.
+ * @returns The role and the login.
  */
-export const publishWriteOf = (delivery: DeliveryLevel) =>
-  g.ChangeSet.union(
+export const publisherOf = (delivery: DeliveryLevel) => {
+  const Publisher = g.role(
+    delivery,
+    "publisher",
+    { ...g.wholeEntriesOf(Qti), CompileVerdict: delivery.relations.CompileVerdict },
+    {
+      insert: [...uploaderWrites.insert, ...publicationWrites.insert],
+      write: [...uploaderWrites.write, ...publicationWrites.write],
+    },
+  );
+  const publish = g.ChangeSet.union(
     insertWrite,
-    g.ChangeSet.empty(delivery).insertAllComputed(
+    g.ChangeSet.empty(Publisher).insertAllComputed(
       { CompileVerdict: [] },
       { package: g.param("package", PackageName) },
     ),
   );
+  const PublisherApp = g.login(delivery, "publisher_app", [Publisher], {
+    workload: [g.workload(Publisher, { publish })],
+  });
+
+  return { Publisher, PublisherApp };
+};

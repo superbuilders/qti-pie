@@ -1,0 +1,255 @@
+/**
+ * The publisher's login is the one door a package is published through wherever the ledger is
+ * installed (`#ledger/publication.ts` publisherOf), on the lease's result database, with PostgreSQL
+ * as the oracle: its one call writes a package's rows and its compile's verdicts in one
+ * transaction, so the verdicts the delivery serves by are there; the same package again under its
+ * name is `unchanged`; pantry's `UploaderApp`, installed in the same database, publishes the
+ * package's rows alone through `insertWrite`, which the ledger's "Compiled at publication" refuses
+ * as a law of a level above the uploader's (`refused` of kind `above`), so the rows of a package
+ * never stand without their verdicts; and the publisher's role holds no UPDATE, DELETE or
+ * TRUNCATE on any table or view of the installation, as the server's catalog reports
+ * (`has_table_privilege`), while the suite's role, the control, holds some.
+ *
+ * @module
+ */
+import { randomBytes } from "node:crypto";
+import * as gCompile from "@bjornpagen/grizzle/compile";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
+import { assert, describe, layer } from "@effect/vitest";
+import { importRowsOf } from "@qti-pie/pantry/import/program.ts";
+import { readPackage } from "@qti-pie/pantry/import/read.ts";
+import { UploaderApp } from "@qti-pie/pantry/qti/logins.ts";
+import { migrationClientOf } from "@qti-pie/pantry/test/file-database.ts";
+import { Array as Arr, ConfigProvider, Effect, FileSystem, Option, Result, Schema } from "effect";
+import { publishInputOf } from "#ledger/publication.ts";
+import {
+  resultDatabaseOf,
+  resultMigrations,
+  resultSettingsOf,
+} from "#ledger/test/result-database.ts";
+import { ResultPublisher, ResultSuite } from "#ledger/test/result-level.ts";
+import {
+  lease,
+  onePool,
+  onPublisherSession,
+  suiteLayerOf,
+  SuiteLogin,
+} from "#ledger/test/result-suite.ts";
+
+/**
+ * The file's copy of the result database (`#ledger/test/result-suite.ts` ResultFile).
+ */
+const copy = "publisher";
+
+/**
+ * This run's package name, so a replay of the file meets no package of an earlier run.
+ */
+const name = `publisher-${randomBytes(6).toString("hex")}`;
+
+/**
+ * The item's document, at the package's root.
+ */
+const ITEM = "choice.xml";
+
+/**
+ * A choice whose processing `@qti-pie/processing` compiles: one `CompileVerdict` row, `compiled`.
+ */
+const itemXml = `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="choice" title="Choice" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"><qti-correct-response><qti-value>A</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/><qti-item-body><qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-simple-choice identifier="A">A</qti-simple-choice><qti-simple-choice identifier="B">B</qti-simple-choice></qti-choice-interaction></qti-item-body><qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct"/></qti-assessment-item>`;
+
+/**
+ * The manifest of a package of the one item, under its name.
+ *
+ * @param pkg - The package's name, its manifest's identifier too.
+ * @returns The manifest.
+ */
+const manifestXmlOf = (pkg: string) =>
+  `<?xml version="1.0" encoding="UTF-8"?>
+<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="${pkg}"><metadata><schema>QTI Package</schema><schemaversion>3.0.1</schemaversion></metadata><organizations/><resources><resource identifier="item" type="imsqti_item_xmlv3p0" href="${ITEM}"><file href="${ITEM}"/></resource></resources></manifest>`;
+
+/**
+ * The package of the one item, read under its name from a folder of the scope's.
+ *
+ * @param pkg - The package's name.
+ * @returns The read package.
+ */
+const readOf = (pkg: string) =>
+  Effect.gen(function* readOne() {
+    const fs = yield* FileSystem.FileSystem;
+    const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${pkg}-` });
+    yield* fs.writeFileString(`${dir}/imsmanifest.xml`, manifestXmlOf(pkg));
+    yield* fs.writeFileString(`${dir}/${ITEM}`, itemXml);
+
+    return yield* readPackage(dir, pkg);
+  });
+
+/**
+ * `query` on the file's copy of the result database, as the lane's migration identity, which owns
+ * every schema of the installation: what the server itself holds, read past every login.
+ *
+ * @param query - The statement.
+ * @param params - Its parameters.
+ * @returns Its rows.
+ */
+const asOwner = <Row extends Record<string, unknown>>(query: string, params: readonly unknown[]) =>
+  Effect.acquireUseRelease(
+    migrationClientOf(`${resultDatabaseOf(Option.getOrThrow(lease))}_${copy}`).pipe(
+      Effect.provide(
+        ConfigProvider.layer(
+          ConfigProvider.fromUnknown(resultSettingsOf(process.env, Option.getOrThrow(lease))),
+        ),
+      ),
+      Effect.tap((client) => Effect.promise(() => client.connect())),
+    ),
+    (client) => Effect.promise(() => client.query<Row>(query, [...params])),
+    (client) => Effect.promise(() => client.end()),
+  ).pipe(Effect.map(({ rows }) => rows));
+
+/**
+ * The verdict rows the server holds under a package's name, by path, read from the verdicts' table
+ * of whatever schema holds it.
+ *
+ * @param pkg - The package's name.
+ * @returns Each verdict's path.
+ */
+const storedVerdictsOf = (pkg: string) =>
+  Effect.gen(function* storedVerdicts() {
+    const [table] = yield* asOwner<{ table: string }>(
+      "SELECT format('%I.%I', n.nspname, c.relname) AS table FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind IN ('r', 'p') AND c.relname = $1",
+      ["compile_verdict"],
+    );
+    const found = Option.getOrThrowWith(
+      Option.fromUndefinedOr(table),
+      () => new Error("the installation holds no table compile_verdict"),
+    );
+    const rows = yield* asOwner<{ path: string }>(
+      `SELECT path FROM ${found.table} WHERE package = $1 ORDER BY path`,
+      [pkg],
+    );
+
+    return rows.map(({ path }) => path);
+  });
+
+/**
+ * The installation's tables and views a role holds a privilege on, by `has_table_privilege`, as
+ * `schema.relation`, in order.
+ *
+ * @param role - The PostgreSQL role.
+ * @param privilege - The privileges, comma-separated, any of which counts.
+ * @returns The relations.
+ */
+const privilegedOf = (role: string, privilege: string) =>
+  Effect.map(
+    asOwner<{ relation: string }>(
+      "SELECT format('%s.%s', n.nspname, c.relname) AS relation FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f') AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg\\_%' AND has_table_privilege($1, c.oid, $2) ORDER BY 1",
+      [role, privilege],
+    ),
+    (rows) => rows.map(({ relation }) => relation),
+  );
+
+/**
+ * Pantry's uploader login, compiled from the run's snapshot as the suite's are (`compileServed`).
+ */
+const uploaderServed = Effect.gen(function* uploader() {
+  const fs = yield* FileSystem.FileSystem;
+  const snapshot = yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))(
+    yield* fs.readFileString(`${resultMigrations}/qti/snapshot.json`),
+  );
+
+  return yield* gCompile.compileServed(UploaderApp, snapshot, UploaderApp.workload);
+});
+
+describe.skipIf(Option.isNone(lease))("the publisher's login, the one door", () => {
+  layer(suiteLayerOf(copy), { excludeTestServices: true })((it) => {
+    it.effect(
+      "publishes a package and its verdicts in one call, and the same package again unchanged",
+      () =>
+        Effect.scoped(
+          onPublisherSession(
+            Effect.gen(function* publishTwice() {
+              const { publisher } = yield* SuiteLogin;
+              const pkg = `${name}-door`;
+              const { input } = yield* publishInputOf(yield* readOf(pkg));
+              const db = yield* gRuntime.Db.open(publisher.roles.publisher, {});
+
+              assert.deepStrictEqual(yield* storedVerdictsOf(pkg), [], `${pkg}: no verdict before`);
+
+              const first = yield* db.workload.publish.once(input);
+              assert.strictEqual(first._tag, "accepted", `${pkg}: published`);
+              assert.deepStrictEqual(
+                yield* storedVerdictsOf(pkg),
+                [ITEM],
+                `${pkg}: the item's verdict is stored by the call that founded the package`,
+              );
+
+              const again = yield* db.workload.publish.once(input);
+              assert.strictEqual(again._tag, "unchanged", `${pkg}: the same package again`);
+              assert.deepStrictEqual(yield* storedVerdictsOf(pkg), [ITEM], `${pkg}: still one`);
+            }),
+          ),
+        ),
+    );
+
+    it.effect(
+      "refuses UploaderApp's insertWrite alone under the ledger's Compiled at publication, of kind above",
+      () =>
+        Effect.scoped(
+          Effect.gen(function* uploadAlone() {
+            const { connection } = yield* SuiteLogin;
+            const uploader = yield* uploaderServed;
+            const pkg = `${name}-alone`;
+            const rows = yield* importRowsOf(yield* readOf(pkg));
+            const outcome = yield* Effect.result(
+              Effect.flatMap(gRuntime.Db.open(uploader.roles.uploader, {}), (db) =>
+                db.workload.insertWrite.once({
+                  facts: { insert: rows.insert },
+                  params: { package: rows.package },
+                }),
+              ).pipe(
+                Effect.provide(
+                  gRuntime.DbLayer.make({ ...connection, login: uploader, pool: onePool }),
+                  { local: true },
+                ),
+              ),
+            );
+
+            if (Result.isSuccess(outcome) || outcome.failure._tag !== "refused") {
+              return assert.fail(
+                `${pkg}: the uploader's write is refused, not ${Result.isSuccess(outcome) ? outcome.success._tag : outcome.failure._tag}`,
+              );
+            }
+            const { refused } = outcome.failure;
+            if (refused.kind !== "above") {
+              return assert.fail(`${pkg}: refused by a level above Qti, not ${refused.kind}`);
+            }
+            assert.includeMembers(
+              Arr.dedupe(refused.above.map(({ law }) => `${law.level}: ${law.law.entry.name}`)),
+              ["Ledger: Compiled at publication"],
+              `${pkg}: refused under the ledger's law`,
+            );
+            assert.deepStrictEqual(yield* storedVerdictsOf(pkg), [], `${pkg}: nothing stored`);
+          }),
+        ),
+    );
+
+    it.effect(
+      "holds no UPDATE, DELETE or TRUNCATE on any table or view, as the server reports",
+      () =>
+        Effect.gen(function* privileges() {
+          const { connection, publisher } = yield* SuiteLogin;
+          const role = gRuntime.roleNameOf(ResultPublisher.roles.publisher.role, connection);
+          const login = gRuntime.roleNameOf(publisher, connection);
+          const control = gRuntime.roleNameOf(ResultSuite.roles.result_runner.role, connection);
+          const changes = "UPDATE, DELETE, TRUNCATE";
+
+          assert.isNotEmpty(
+            yield* privilegedOf(control, changes),
+            "the control: the suite's role changes some table, so the probe reads privileges",
+          );
+          assert.isNotEmpty(yield* privilegedOf(role, "INSERT"), "the publisher inserts");
+          assert.deepStrictEqual(yield* privilegedOf(role, changes), [], "the publisher's role");
+          assert.deepStrictEqual(yield* privilegedOf(login, changes), [], "the publisher's login");
+        }),
+    );
+  });
+});

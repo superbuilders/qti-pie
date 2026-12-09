@@ -50,13 +50,12 @@ import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, layer } from "@effect/vitest";
 import { framePage } from "@qti-pie/plate/ui/pci-frame";
 import { Digest as DigestService } from "effect/crypto";
-import { publicationRowsOf } from "#ledger/publication.ts";
 import { readPackage } from "@qti-pie/pantry/import/read.ts";
 import { MediaStore, memoryMediaStore } from "@qti-pie/pantry/package/media.ts";
 import { mediaPolicy } from "@qti-pie/pantry/qti/media-policy.ts";
 import { Array as Arr, Duration, Effect, FileSystem, Formatter, Option, Result } from "effect";
 import { openServedItem, pciFactsOf } from "#ledger/served-item.ts";
-import { lease, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
+import { lease, publishedOf, suiteLayerOf, SuiteLogin } from "#ledger/test/result-suite.ts";
 
 /**
  * This run's own token, in every package name it publishes under, so no run meets a package an
@@ -991,7 +990,6 @@ const publishCase = Effect.fn("module-held.publish")(function* publishCase(
   c: DrawnCase,
   name: string,
 ) {
-  const { suite } = yield* SuiteLogin;
   const fs = yield* FileSystem.FileSystem;
   const dir = yield* fs.makeTempDirectoryScoped({ prefix: `${name}-` });
   yield* fs.makeDirectory(`${dir}/items`, { recursive: true });
@@ -1006,12 +1004,7 @@ const publishCase = Effect.fn("module-held.publish")(function* publishCase(
     yield* fs.writeFileString(`${dir}/${file}`, text);
   }
 
-  const read = yield* readPackage(dir, name);
-  const rows = yield* publicationRowsOf(read);
-  const db = yield* gRuntime.Db.open(suite.roles.result_runner, {});
-  const outcome = yield* Effect.result(
-    db.workload.publish.once({ facts: { insert: rows.insert }, params: { package: rows.package } }),
-  );
+  const outcome = yield* Effect.result(publishedOf(yield* readPackage(dir, name)));
 
   if (Result.isSuccess(outcome)) {
     assert.include(
