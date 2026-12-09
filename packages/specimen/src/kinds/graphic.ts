@@ -40,8 +40,9 @@ const geometry = dimension("Areas' shape", [
 
 /**
  * How big each area is: half its cell; `tiny`, 12 authored pixels across, under the 24 px a
- * target needs, so plate's stage scales the picture up to give it room (`graphic/scale.ts`); or
- * the cell less a margin.
+ * target needs, so plate's stage scales the picture up to give it room (`graphic/scale.ts`), its
+ * coordinates in pixels where a whole percentage of the picture spans more than 12; or the cell
+ * less a margin.
  */
 const extent = dimension("Areas' size", [
   ["normal", "Half a cell", "normal"],
@@ -143,18 +144,39 @@ export const sizedStageOf =
   });
 
 /**
- * Draw a stage whose areas QTI writes as hotspots: every dimension of {@link stageDimensions}.
+ * Whether a stage's percentages can write a tiny area: a whole percentage of the picture's longer
+ * side spans at most {@link tinyAcross} pixels, so an area of the fewest units a percentage writes
+ * stays under the 24 px a target needs. A percentage of a longer side past 1200 px spans more, so a
+ * stage of tiny areas on such a picture writes pixels.
+ *
+ * @param stage The stage, its coordinates not yet drawn.
+ * @returns Whether percentages keep its tiny areas tiny.
+ */
+const percentHoldsTiny = (stage: Stage): boolean => {
+  const size = sizeOf(stage.picture);
+
+  return stage.extent !== "tiny" || Math.max(size.width, size.height) / 100 <= tinyAcross;
+};
+
+/**
+ * Draw a stage whose areas QTI writes as hotspots: every dimension of {@link stageDimensions}, its
+ * coordinates only where percentages keep its areas the size its extent says
+ * ({@link percentHoldsTiny}), pixels otherwise.
  *
  * @param pick The kind's picker, which holds the stage's dimensions.
  * @returns The stage.
  */
 export const stageOf =
   (pick: Picker<StageValues>): Gen<Stage> =>
-  (source) => ({
-    ...source.draw(sizedStageOf(pick)),
-    coordinates: source.draw(pick("stage-coordinates")),
-    sizing: source.draw(pick("stage-sizing")),
-  });
+  (source) => {
+    const sized = source.draw(sizedStageOf(pick));
+
+    return {
+      ...sized,
+      coordinates: percentHoldsTiny(sized) ? source.draw(pick("stage-coordinates")) : "pixels",
+      sizing: source.draw(pick("stage-sizing")),
+    };
+  };
 
 /**
  * An area placed on a stage: its geometry, its coordinates as QTI writes them, each a whole number
