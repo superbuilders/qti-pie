@@ -52,7 +52,7 @@ const testIdentifier = Brand.nominal<TestIdentifier>();
  * A record's metadata, read once at the boundary: none, a JSON object, or a JSON value that is no
  * object, which `record-readable` refuses.
  */
-export type RecordMetadata =
+type RecordMetadata =
   | { readonly kind: "none" }
   | { readonly kind: "not-object"; readonly value: Schema.Json }
   | { readonly kind: "object"; readonly object: Readonly<Record<string, Schema.Json>> };

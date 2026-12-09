@@ -19,7 +19,7 @@ const rulesRoot = "packages/checks/src/check.ts";
 /**
  * The resolver gave no closure of the rules' root.
  */
-export class RulesUnclosed extends Schema.TaggedError<RulesUnclosed>()("RulesUnclosed", {
+class RulesUnclosed extends Schema.TaggedError<RulesUnclosed>()("RulesUnclosed", {
   root: Schema.String,
 }) {
   /**

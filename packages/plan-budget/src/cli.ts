@@ -16,7 +16,7 @@ import type { Bar } from "#plan-budget/run-actions.ts";
  * others, a required option missing, a number that is not a positive one, a pair with no separator
  * or nothing before it, or an option given twice that its line does not repeat, or a name repeated.
  */
-export class UsageRefused extends Schema.TaggedError<UsageRefused>()("UsageRefused", {
+class UsageRefused extends Schema.TaggedError<UsageRefused>()("UsageRefused", {
   detail: Schema.String,
   rule: Schema.Literals(["command", "keep", "missing", "number", "option", "pair", "repeated"]),
 }) {

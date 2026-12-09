@@ -132,7 +132,7 @@ const PlansEnd = Schema.Union([
 /**
  * How an action's measurement ended.
  */
-export type PlansEnd = typeof PlansEnd.Type;
+type PlansEnd = typeof PlansEnd.Type;
 
 /**
  * One action's measurement: every step planned before it ended, how it ended, and its wall time.
