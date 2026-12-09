@@ -316,7 +316,9 @@ const normalizedAs = (
   pieces: readonly ValuePiece[],
   entry: Option.Option<AttlistEntry>,
 ): readonly ValuePiece[] =>
-  Option.exists(entry, ({ type }) => type !== "CDATA") ? collapsed(pieces) : pieces;
+  Option.exists(entry, ({ normalization }) => normalization === "collapsed")
+    ? collapsed(pieces)
+    : pieces;
 
 /**
  * An element's attributes in the finished tree: each written one with its stand-ins restored as
