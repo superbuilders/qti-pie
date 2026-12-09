@@ -16,6 +16,7 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { Array as Arr } from "effect";
 
 /**
  * QTI 3.0.1's assessment namespace.
@@ -137,13 +138,20 @@ const gateControl =
 export const itemPathOf = (item: string): string => `items/${item}.xml`;
 
 /**
- * The item after `item` in both tests, as an answer's `next` names it: none after the last.
+ * Each choice item's successor in both tests: every item but the last, paired with the one after
+ * it.
+ */
+const successors: ReadonlyMap<string, string> = new Map(Arr.zip(choiceItems, choiceItems.slice(1)));
+
+/**
+ * The item after `item` in both tests, as an answer's `next` names it: none after the last, and
+ * none for an item neither test holds.
  *
  * @param item - The item.
  * @returns The one after it, or none.
  */
 export const nextOf = (item: string): readonly { readonly item: string }[] => {
-  const following = choiceItems[choiceItems.indexOf(item) + 1];
+  const following = successors.get(item);
 
   return following === undefined ? [] : [{ item: following }];
 };
