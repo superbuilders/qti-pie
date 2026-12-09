@@ -5,9 +5,14 @@
  * name, and the value bases and cardinalities a declaration reads as. Each is a function of the
  * expression grammar alone, so loading this module builds no relation of the schema.
  */
-import type { BaseTypeHandle } from "#pantry/grammar/attributes.ts";
+import type { BaseTypeHandle } from "#pantry/grammar/base-types.ts";
 import type { Kind, Name } from "#pantry/grammar/compose.ts";
-import { expressionTypings, processingRoots, ruleKinds } from "#pantry/grammar/expression.ts";
+import {
+  expressionTypings,
+  processingName,
+  processingRoots,
+  ruleKinds,
+} from "#pantry/grammar/expression.ts";
 import type {
   ExpressionTyping,
   languages,
@@ -16,7 +21,6 @@ import type {
 } from "#pantry/grammar/expression.ts";
 import { DeclarationKind } from "#pantry/grammar/install.ts";
 import { grammar } from "#pantry/grammar/production.ts";
-import { processingName } from "#pantry/grammar/references.ts";
 import type { CardinalityHandle } from "#pantry/grammar/install.ts";
 
 /**

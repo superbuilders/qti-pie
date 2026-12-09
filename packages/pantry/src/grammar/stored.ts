@@ -20,8 +20,9 @@
  * - An indexed relation (`indexed`) as `{ "$indexed": { key, name, payload, rows } }`, and an indexed
  *   sourced one (`indexedSourced`) as `{ "$indexedSourced": { key, name, payload, sourced } }`: the
  *   decoder indexes each as the generator did, so its lookups are `closed.ts`'s own.
- * - An `Option` as `{ "$option": [] }` or `{ "$option": [value] }`, and a bigint as `{ "$bigint":
- *   "<decimal>" }`.
+ * - An `Option` as `{ "$option": [] }` or `{ "$option": [value] }`, a bigint as `{ "$bigint":
+ *   "<decimal>" }`, and a number JSON has no form of, an unbounded count's `Infinity`, as `{
+ *   "$number": "Infinity" }`, as `String` spells it.
  * - A list of two or more objects of one key list as `{ "$rows": [keys], "of": [[values], ...] }`,
  *   one row to a line, so a regeneration's diff reads row by row.
  *
@@ -69,6 +70,7 @@ type Form =
   | { readonly _tag: "object"; readonly value: Plain }
   | { readonly _tag: "option"; readonly value: Option.Option<unknown> }
   | { readonly _tag: "primitive"; readonly value: boolean | number | string | null }
+  | { readonly _tag: "unbounded"; readonly value: number }
   | { readonly _tag: keyof typeof shapes; readonly value: Plain };
 
 /**
@@ -85,11 +87,7 @@ const formOf = (value: unknown, path: string): Form => {
     return { _tag: "primitive", value };
   }
   if (typeof value === "number") {
-    if (!Number.isFinite(value)) {
-      throw new Error(`The composition holds ${String(value)} at ${path}, which JSON does not.`);
-    }
-
-    return { _tag: "primitive", value };
+    return Number.isFinite(value) ? { _tag: "primitive", value } : { _tag: "unbounded", value };
   }
   if (typeof value === "bigint") {
     return { _tag: "bigint", value };
@@ -142,6 +140,7 @@ const partsOf = (form: Form): readonly (readonly [string, unknown])[] => {
       return form.value.map((value, at) => [String(at), value] as const);
     case "bigint":
     case "primitive":
+    case "unbounded":
       return [];
     case "option":
       return Option.match(form.value, { onNone: () => [], onSome: (value) => [["0", value]] });
@@ -215,6 +214,8 @@ export const encodeStored = (facts: ComposedFacts): string => {
         return JSON.stringify(form.value);
       case "bigint":
         return `{"$bigint":${JSON.stringify(String(form.value))}}`;
+      case "unbounded":
+        return `{"$number":${JSON.stringify(String(form.value))}}`;
       case "option":
         return `{"$option":[${partsOf(form)
           .map(([key, part]) => encode(part, `${path}.${key}`))
@@ -380,6 +381,11 @@ export const decodeStored = (stored: unknown): ComposedFacts => {
     switch (tag) {
       case "$ref":
         return shared[Number(memberOf(value, "$ref"))];
+      case "$number": {
+        const spelled = memberOf(value, "$number");
+
+        return Number(typeof spelled === "string" ? spelled : Number.NaN);
+      }
       case "$bigint": {
         const digits = memberOf(value, "$bigint");
 

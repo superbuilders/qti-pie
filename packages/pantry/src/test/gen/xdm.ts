@@ -50,7 +50,7 @@ import type { ComposedGrammar, Kind } from "#pantry/grammar/compose.ts";
 import { followPairsOf } from "#pantry/grammar/content.ts";
 import { foreignKinds, isForeignKind, openClasses } from "#pantry/grammar/kinds.ts";
 import type { ForeignKind } from "#pantry/grammar/kinds.ts";
-import { expandedNameOf, typeHandle } from "#pantry/grammar/xsi.ts";
+import { expandedNameOf, typeHandle } from "#pantry/grammar/type-names.ts";
 import { shredGrammarOf } from "#pantry/model/composed.ts";
 import type { Composed } from "#pantry/model/composed.ts";
 import type { ShredGrammar } from "#pantry/model/shred.ts";

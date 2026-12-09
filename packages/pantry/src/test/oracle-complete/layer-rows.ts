@@ -12,7 +12,7 @@
 import { element, int } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { Option } from "effect";
-import { admissionOf } from "#pantry/grammar/attributes.ts";
+import { admissionOf } from "#pantry/grammar/views.ts";
 import type { ComposedGrammar } from "#pantry/grammar/compose.ts";
 import type { Composed } from "#pantry/model/composed.ts";
 import type { FoldedAttribute, FoldedRows } from "#pantry/model/folds.ts";

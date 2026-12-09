@@ -33,10 +33,11 @@ import type {
   Roster,
   ValueField,
 } from "#pantry/grammar/closed.ts";
-import type { BaseTypeHandle } from "#pantry/grammar/attributes.ts";
-import type { recordCardinality, typedCardinalities } from "#pantry/grammar/compose.ts";
+import type { BaseTypeHandle } from "#pantry/grammar/base-types.ts";
+import type { recordCardinality, typedCardinalities } from "#pantry/grammar/cardinalities.ts";
 import { attributeDeclarations, textTypes } from "#pantry/vocab/inventory/attributes.ts";
 import { contentModels } from "#pantry/vocab/inventory/models.ts";
+import { processingName } from "#pantry/grammar/expression.ts";
 import { contentParticle } from "#pantry/vocab/inventory/types.ts";
 import type {
   AttributeDeclaration,
@@ -364,7 +365,7 @@ export const asiLeftOut: readonly LeftOutEntry[] = [
  * One element whose text names a file of its package, and the whitespace class its text is read
  * under before it resolves.
  */
-interface TextReferenceKind {
+export interface TextReferenceKind {
   readonly kind: string;
   readonly source: string;
   readonly whiteSpace: Exclude<WhiteSpace, "union">;
@@ -580,14 +581,6 @@ const builtIns: readonly BuiltInRow[] = [
     variable: "QTI_CONTEXT",
   })),
 ];
-
-/**
- * The attribute by which a processing element names the variable it reads or writes: `identifier`,
- * on `qti-variable`, `qti-correct`, `qti-default`, the two mappings, the lookup and the four set
- * rules (information model, each class's `identifier`). Processing declares no variable, so in
- * processing `identifier` always names one; in content it is an element's own name.
- */
-export const processingName = "identifier";
 
 /**
  * The roots of processing: response, outcome and template processing (information model, the

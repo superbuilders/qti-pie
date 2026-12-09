@@ -42,13 +42,13 @@ import { codePointOrder } from "@qti-pie/crust/charset.ts";
 import { XML_NAMESPACE } from "@qti-pie/crust/tree.ts";
 import {
   attributeCounts,
-  baseTypes,
   generate,
   readDeclarations,
   readingRefusals,
   readingUses,
   specReadings,
 } from "#pantry/grammar/attributes.ts";
+import { baseTypes } from "#pantry/grammar/base-types.ts";
 import type { AttributeGrammar, Declared, ValueDomain } from "#pantry/grammar/attributes.ts";
 import { roster } from "#pantry/grammar/closed.ts";
 import { declaredRelation, rowFaultOf } from "#pantry/test/declared.ts";

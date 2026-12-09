@@ -37,7 +37,7 @@ import type { Swarm } from "@bjornpagen/testing/swarm";
 import type { Source } from "@bjornpagen/testing/source";
 import { Option } from "effect";
 import type { Element } from "@qti-pie/crust/tree.ts";
-import { admittedOf } from "#pantry/grammar/attributes.ts";
+import { admittedOf } from "#pantry/grammar/views.ts";
 import { enumerationKept } from "#pantry/grammar/domains.ts";
 import type { ComposedGrammar } from "#pantry/grammar/compose.ts";
 import type { ValueDomain } from "#pantry/grammar/attributes.ts";

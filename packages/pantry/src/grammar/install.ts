@@ -58,17 +58,14 @@
  */
 import * as g from "@bjornpagen/grizzle";
 import { Array as Arr, Option, pipe } from "effect";
-import { attributeCounts, openDomain } from "#pantry/grammar/attributes.ts";
 import type { AttributeCount } from "#pantry/grammar/attributes.ts";
 import { indexed, rowsAt, tupleKey } from "#pantry/grammar/closed.ts";
-import { recordCardinality } from "#pantry/grammar/compose.ts";
+import { recordCardinality } from "#pantry/grammar/cardinalities.ts";
 import type { ComposedGrammar, Kind } from "#pantry/grammar/compose.ts";
 import { cnForms, cnPartForms, cnPatternOf, cnTypes } from "#pantry/grammar/expression.ts";
 import { foreignKinds } from "#pantry/grammar/kinds.ts";
-import { toolLabelKindsOf } from "#pantry/grammar/labels.ts";
 import { patternLiteral } from "#pantry/grammar/names.ts";
 import { grammar } from "#pantry/grammar/production.ts";
-import { typeDerivations } from "#pantry/vocab/inventory/models.ts";
 import { entryOf } from "#pantry/vocab/laws.ts";
 
 /**
@@ -152,17 +149,6 @@ export const openElementClasses = [
   foreignKinds.absent,
   foreignKinds.own,
 ] as const satisfies readonly Kind[];
-
-/**
- * The kinds whose `label` asks for its tool, the item's `tool-name` and `tool-version` (spec
- * reading `label-tool`): those whose declared type takes its `label` from a type whose
- * characteristic states the sentence (`labels.ts`), `in(kind, toolLabelKinds)`.
- */
-export const toolLabelKinds: readonly Kind[] = toolLabelKindsOf({
-  declaredType: grammar.xsi.declaredType,
-  derivations: typeDerivations,
-  kinds: grammar.kinds.nodeKind.handles,
-});
 
 /**
  * The `DocumentType` handle of the package's manifest, the IMS Content Packaging manifest document,
@@ -1095,7 +1081,7 @@ const countedModels = (() => {
   };
   const counts = new Map<string, AttributeCount>();
   for (const row of GoverningOf.rows) {
-    const count = attributeCounts.find(({ kind }) => kind === row.kind);
+    const count = grammar.attributeCounts.find(({ kind }) => kind === row.kind);
     if (count === undefined) {
       continue;
     }
@@ -1114,7 +1100,7 @@ const countedModels = (() => {
   for (const row of GoverningOf.rows) {
     const model = modelOfRow(row);
     const counted = counts.get(model);
-    if (counted !== undefined && !attributeCounts.some(({ kind }) => kind === row.kind)) {
+    if (counted !== undefined && !grammar.attributeCounts.some(({ kind }) => kind === row.kind)) {
       throw new Error(
         `The attribute model ${model} is read by ${row.kind}, which no attribute count names, and by ${counted.kind}, which one does; give the counted kind its own model.`,
       );
@@ -1264,14 +1250,14 @@ export const TextDomain = g.closed.relation(
 
 /**
  * The value domains that check nothing: those whose pattern is the one `xs:anySimpleType` compiles
- * to ({@link openDomain}), every string of XML characters (`xs:anySimpleType`, `xs:string`,
+ * to (`grammar.openDomain`), every string of XML characters (`xs:anySimpleType`, `xs:string`,
  * `xs:normalizedString` and `xs:token` at the pinned grammar). No such domain bounds a typed value,
  * since a bound is a double's or a float's (`DoubleBound`), whose pattern is its lexical space. A
  * text under one of them can fail no TextDomain check, so it is never folded ({@link CheckedText}),
  * and an attribute's value in one is not matched (AL1's lexical half, `#pantry/qti/attributes.ts`).
  */
 export const universalDomains: readonly (typeof ValueDomain.handles)[number][] = ValueDomainOf.rows
-  .filter(({ pattern }) => pattern === openDomain.pattern)
+  .filter(({ pattern }) => pattern === grammar.openDomain.pattern)
   .map(({ domain }) => domain);
 
 /**

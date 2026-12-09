@@ -7,7 +7,7 @@ import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Duration, Effect, FileSystem, Formatter, Option } from "effect";
 import type { Element } from "@qti-pie/crust/tree.ts";
-import { admissionOf } from "#pantry/grammar/attributes.ts";
+import { admissionOf } from "#pantry/grammar/views.ts";
 import type { ValueDomain } from "#pantry/grammar/attributes.ts";
 import { roster } from "#pantry/grammar/closed.ts";
 import { grammar } from "#pantry/grammar/production.ts";

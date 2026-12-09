@@ -35,7 +35,7 @@ import type { Path, PlatformError } from "effect";
 import type { Element } from "@qti-pie/crust/tree.ts";
 import { XML_NAMESPACE } from "@qti-pie/crust/tree.ts";
 import * as g from "@bjornpagen/grizzle";
-import { admissionOf } from "#pantry/grammar/attributes.ts";
+import { admissionOf } from "#pantry/grammar/views.ts";
 import type { ComposedGrammar } from "#pantry/grammar/compose.ts";
 import { readProgram } from "#pantry/import/program.ts";
 import { refusalOf } from "#pantry/import/refusal.ts";

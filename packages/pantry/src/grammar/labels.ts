@@ -17,7 +17,7 @@
  * @see {@link https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_BaseSequence.Attr_label | QTI 3.0 information model, 5.16.5 label}
  */
 import { Option } from "effect";
-import { typeHandle } from "#pantry/grammar/xsi.ts";
+import { typeHandle } from "#pantry/grammar/type-names.ts";
 import type { TypeDerivation } from "#pantry/vocab/inventory/types.ts";
 import { asiNamespace } from "#pantry/vocab/namespaces.ts";
 
