@@ -23,7 +23,7 @@ import path from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it, layer } from "@effect/vitest";
 import { Cause, ConfigProvider, Effect, Exit, FileSystem, Layer } from "effect";
-import { AuthorAppLayer, UploaderAppLayer, authorDb, uploaderDb } from "#pantry/db/layer.ts";
+import { authorDb, RoundtripLive, uploaderDb } from "#pantry/db/layer.ts";
 import { AuthorLogin, UploaderLogin } from "#pantry/db/served.ts";
 import { scratchDirectory } from "#pantry/test/scratch.ts";
 
@@ -77,9 +77,9 @@ const isProduction = (file: string): boolean =>
   !file.endsWith(".test.ts") && !file.startsWith(`test${path.sep}`);
 
 /**
- * The two logins' layers, built together, as the command line's round trip builds them.
+ * The two logins' layers, as the command line's round trip builds them.
  */
-const loginLayers = Layer.merge(UploaderAppLayer, AuthorAppLayer);
+const loginLayers = RoundtripLive;
 
 /**
  * Run `use` over {@link loginLayers}, built from {@link unusedServer} with a CA and a secrets folder
@@ -90,7 +90,10 @@ const loginLayers = Layer.merge(UploaderAppLayer, AuthorAppLayer);
  * @param use - What runs over the layers.
  * @returns What `use` returns; fails as the layers' build or `use` fails.
  */
-const overLoginLayers = <A, E>(use: Effect.Effect<A, E, Layer.Success<typeof loginLayers>>) =>
+const overLoginLayers = <A, E>(
+  use: Effect.Effect<A, E, Layer.Success<typeof loginLayers>>,
+  settings: Readonly<Record<string, string>>,
+) =>
   Effect.gen(function* builtOver() {
     const fs = yield* FileSystem.FileSystem;
     const scratch = yield* scratchDirectory("layer-served-");
@@ -105,6 +108,7 @@ const overLoginLayers = <A, E>(use: Effect.Effect<A, E, Layer.Success<typeof log
         ConfigProvider.layer(
           ConfigProvider.fromUnknown({
             ...unusedServer,
+            ...settings,
             QTI_PIE_PG_CA: ca,
             QTI_PIE_PG_SECRETS: secrets,
           }),
@@ -118,7 +122,7 @@ layer(NodeServices.layer)("db/layer.ts, built from the committed served modules"
     "builds the uploader's and the author login's layers with no database, compiling nothing",
     () =>
       Effect.gen(function* layerBuilds() {
-        const exit = yield* Effect.exit(overLoginLayers(Effect.void));
+        const exit = yield* Effect.exit(overLoginLayers(Effect.void, {}));
 
         assert.isTrue(Exit.isSuccess(exit), Exit.isFailure(exit) ? Cause.pretty(exit.cause) : "");
       }),
@@ -140,6 +144,7 @@ layer(NodeServices.layer)("db/layer.ts, built from the committed served modules"
               uploaderDecoder: (yield* UploaderLogin).decoder.kind,
             };
           }),
+          {},
         );
 
         assert.deepStrictEqual(
@@ -159,6 +164,36 @@ layer(NodeServices.layer)("db/layer.ts, built from the committed served modules"
         );
         assert.strictEqual(opened.authorDecoder, "decoderLogin");
       }),
+  );
+});
+
+layer(NodeServices.layer)("db/layer.ts, the round trip's layers", (test) => {
+  test.effect(
+    "run the password command, which may ask the terminal for a sign-in, for one login at a time, never two at once",
+    () =>
+      Effect.gen(function* oneAtATime() {
+        const fs = yield* FileSystem.FileSystem;
+        const scratch = yield* scratchDirectory("layer-password-");
+        const log = `${scratch}/runs.log`;
+        const command = `${scratch}/password.sh`;
+        yield* fs.writeFileString(
+          command,
+          `#!/bin/sh\necho "start $1" >> '${log}'\nsleep 0.3\necho "end $1" >> '${log}'\nprintf unused\n`,
+        );
+        yield* fs.chmod(command, 0o700);
+
+        const exit = yield* Effect.exit(
+          overLoginLayers(Effect.void, { QTI_PIE_PG_PASSWORD_COMMAND: command }),
+        );
+        const runs = (yield* fs.readFileString(log)).trim().split("\n");
+
+        assert.isTrue(Exit.isSuccess(exit), Exit.isFailure(exit) ? Cause.pretty(exit.cause) : "");
+        assert.isAtLeast(runs.length, 4, runs.join("; "));
+        assert.isTrue(
+          runs.every((line, at) => line.startsWith(at % 2 === 0 ? "start " : "end ")),
+          `each run ends before the next starts, as one terminal's input can serve one sign-in at a time: ${runs.join("; ")}`,
+        );
+      }).pipe(Effect.scoped),
   );
 });
 
