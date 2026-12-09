@@ -257,8 +257,9 @@ const NullSchema = Schema.Struct({
 
 /**
  * Report what is wrong with a record's fields: a name that is not an NCName, or a name not after
- * the one before it in code-point order, which a repeated name never is. A record holds its fields
- * as processing's `recordOf` builds one, sorted and each name once, so a record has one spelling.
+ * the one before it in UTF-16 code-unit order (JavaScript's `<`, as processing's `recordOf` sorts
+ * them), which a repeated name never is. A record holds its fields as `recordOf` builds one, sorted
+ * and each name once, so a record has one spelling.
  *
  * @param fields The fields.
  * @returns Each problem in words that say what to change, with the path to its field.
@@ -281,7 +282,7 @@ const fieldMisfits = (fields: readonly { readonly name: string }[]): Schema.Filt
         ? []
         : [
             {
-              issue: `the field ${named} is not after ${JSON.stringify(before)} in code-point order; keep one field of each name, sorted by name`,
+              issue: `the field ${named} is not after ${JSON.stringify(before)} in UTF-16 code-unit order; keep one field of each name, sorted by name`,
               path: [index, "name"],
             },
           ]),
