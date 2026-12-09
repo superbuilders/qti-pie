@@ -642,6 +642,45 @@ describe("the CSS reader", () => {
     );
   });
 
+  it("reads a block under a negated or alternative `@supports` condition as open, since it applies where a feature is missing too", () => {
+    assert.deepStrictEqual(
+      usesOf(
+        "@supports not (zoom: 1) { a { zoom: 2 } } @supports (inset: 0) or (zoom: 1) { b { zoom: 2 } } @supports (zoom: 1) and (not (inset: 0)) { c { zoom: 2 } }",
+      ),
+      [
+        "open @supports",
+        "open property zoom",
+        "open @supports",
+        "open property zoom",
+        "open @supports",
+        "open property zoom",
+      ],
+      "CSS Conditional 3 §6.1: a `not` condition is true where its feature is unsupported, and an `or` where either is supported",
+    );
+  });
+
+  it("reads a nested statement at-rule as ending at its `;`, so the rule after it is its own", () => {
+    assert.deepStrictEqual(usesOf("a { @layer y; &:hover { zoom: 2 } }"), [
+      "open &",
+      "open @layer",
+      "open :hover",
+      "open property zoom",
+    ]);
+  });
+
+  it("reads an escape of zero, a surrogate or a code point past U+10FFFF as U+FFFD", () => {
+    assert.deepStrictEqual(
+      usesOf("a { \\110000 x: 1; \\0 y: 1; \\d800 z: 1; \\7a oom: 1 }"),
+      [
+        "open property \uFFFDx",
+        "open property \uFFFDy",
+        "open property \uFFFDz",
+        "open property zoom",
+      ],
+      "CSS Syntax 3 §4.3.7: an escape's value of zero, a surrogate or past the maximum allowed code point is U+FFFD",
+    );
+  });
+
   it("reads a value backed by an earlier declaration, and a property beside its prefixed twin, as guarded, a vendor's own feature as none, and a nested rule as `&`", () => {
     assert.deepStrictEqual(
       usesOf(

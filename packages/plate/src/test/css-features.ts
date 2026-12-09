@@ -11,7 +11,8 @@
  * function (`oklch()`) or unit (`lh`). A use is guarded where a browser that lacks the feature
  * keeps what the rule means without it:
  *
- * - Everything inside `@supports`, a block that applies only where the browser has what it asks for;
+ * - Everything inside `@supports` whose condition is a conjunction of positive conditions, a block
+ *   that applies only where the browser has what it asks for (a `not` or an `or` guards nothing);
  * - A value's function or unit where the same block declares the same property before it, a fallback
  *   the browser keeps once it drops the later declaration;
  * - A property whose block also declares it with a vendor's prefix (`-webkit-user-select` beside
@@ -230,14 +231,18 @@ const tokensOf = (text: string): readonly Token[] => {
     }
 
     if (hex.length === 0) {
-      return take();
+      return peek(0) === undefined ? "\uFFFD" : take();
     }
 
     if (space(peek(0))) {
       take();
     }
 
-    return String.fromCodePoint(Number.parseInt(hex.join(""), 16) || 0xff_fd);
+    const point = Number.parseInt(hex.join(""), 16);
+
+    return point === 0 || (point >= 0xd8_00 && point <= 0xdf_ff) || point > 0x10_ff_ff
+      ? "\uFFFD"
+      : String.fromCodePoint(point);
   };
   const name = (): string => {
     const written: string[] = [];
@@ -538,7 +543,8 @@ interface StyleBlock {
 /**
  * Read a style rule's block (CSS Syntax 3, §5.4.5, with CSS Nesting's rules among its
  * declarations): each declaration, and each nested rule, an at-rule or a qualified rule, which a
- * `{}` block in what would be a declaration marks.
+ * `{}` block in what would be a declaration marks, a statement at-rule (`@layer x;`) keeping the
+ * `;` that ends it, so the rule after it is read as its own.
  *
  * @param block The block's contents.
  * @returns Its declarations and its nested rules.
@@ -572,7 +578,10 @@ const blockOf = (block: readonly Component[]): StyleBlock => {
     item.push(component);
 
     if (component.kind === ";" || (component.kind === "block" && component.open === "{")) {
-      if (component.kind === ";") {
+      if (
+        component.kind === ";" &&
+        item.find((each) => each.kind !== "whitespace")?.kind !== "at-keyword"
+      ) {
         item.pop();
       }
 
@@ -688,6 +697,22 @@ const ranged = (component: Component): boolean =>
   component.contents.some((inner) => inner.kind === "delim" && "<=>".includes(inner.value));
 
 /**
+ * Whether an `@supports` condition is a conjunction of positive conditions: it names no `not` and
+ * no `or`, at its top or in a parenthesized group, so a browser applies its block only where it has
+ * every feature the condition asks for. A negated or alternative condition applies its block where
+ * a feature is missing too, so it guards nothing.
+ *
+ * @param prelude The condition, as the at-rule's prelude.
+ * @returns Whether it is.
+ */
+const positive = (prelude: readonly Component[]): boolean =>
+  prelude.every((component) =>
+    component.kind === "ident"
+      ? !["not", "or"].includes(component.value.toLowerCase())
+      : component.kind !== "block" || positive(component.contents),
+  );
+
+/**
  * Give the uses of CSS features in a stylesheet, as {@link CssUse} says each is read and whether it
  * is guarded.
  *
@@ -722,7 +747,10 @@ export const cssUsesIn = (text: string): readonly CssUse[] => {
       }
 
       if (ruleListBlocks.has(rule.name)) {
-        walk.rules(rulesOf(rule.block), gated || rule.name === "supports");
+        walk.rules(
+          rulesOf(rule.block),
+          gated || (rule.name === "supports" && positive(rule.prelude)),
+        );
       } else if (rule.name === "keyframes") {
         for (const keyframe of rulesOf(rule.block)) {
           if (keyframe.kind === "qualified") {
