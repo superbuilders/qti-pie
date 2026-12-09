@@ -44,6 +44,7 @@ import { Option } from "effect";
 import { limitOf } from "#plate/placement/limit.ts";
 import type { Limit } from "#plate/placement/limit.ts";
 import type { SourceElement } from "#plate/document/source.ts";
+import { matchMaxOf, matchMinOf } from "#plate/interactions/counts.ts";
 import { areaLabel, coordinatesOf } from "#plate/interactions/area.ts";
 import type { AreaCoordinate } from "#plate/interactions/area.ts";
 import {
@@ -305,8 +306,8 @@ const hotspotOf = (read: ReaderKit, choice: SourceElement): GraphicAssociateHots
   const label = areaLabel(read, choice);
   const catalog = read.catalog(choice);
 
-  const matchMax = read.countAttribute(choice, "match-max");
-  const matchMin = read.countAttribute(choice, "match-min");
+  const matchMax = matchMaxOf(read, choice);
+  const matchMin = matchMinOf(read, choice);
   markTemplate(read, choice);
 
   return {
@@ -316,8 +317,8 @@ const hotspotOf = (read: ReaderKit, choice: SourceElement): GraphicAssociateHots
     identifier,
     label,
     matchGroup: matchGroupOf(read.valueOf(choice, "match-group")),
-    matchMax: Option.getOrElse(matchMax, () => 0n),
-    matchMin: Option.getOrElse(matchMin, () => 0n),
+    matchMax,
+    matchMin,
   };
 };
 

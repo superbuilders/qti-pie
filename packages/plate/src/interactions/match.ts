@@ -24,6 +24,7 @@ import { Option } from "effect";
 import { limitOf } from "#plate/placement/limit.ts";
 import type { Limit } from "#plate/placement/limit.ts";
 import type { SourceElement } from "#plate/document/source.ts";
+import { matchMaxOf, matchMinOf } from "#plate/interactions/counts.ts";
 import {
   bindingOf,
   boundRead,
@@ -265,13 +266,8 @@ const readChoice = (read: ReaderKit, choice: SourceElement): MatchChoice => {
   read.markElement(choice);
   markTemplate(read, choice);
 
-  const matchMax = Option.getOrElse(read.countAttribute(choice, "match-max"), () =>
-    read.inadmissible("missing-attribute", read.pathOf(choice), {
-      attribute: "match-max",
-      element: read.nameOf(choice),
-    }),
-  );
-  const matchMin = read.countAttribute(choice, "match-min");
+  const matchMax = matchMaxOf(read, choice);
+  const matchMin = matchMinOf(read, choice);
   const catalog = read.catalog(choice);
 
   return {
@@ -281,7 +277,7 @@ const readChoice = (read: ReaderKit, choice: SourceElement): MatchChoice => {
     identifier: read.identifierAttribute(choice, "identifier"),
     matchGroup: matchGroupOf(read.valueOf(choice, "match-group")),
     matchMax,
-    matchMin: Option.getOrElse(matchMin, () => 0n),
+    matchMin,
   };
 };
 

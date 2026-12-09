@@ -48,6 +48,7 @@ import { Option } from "effect";
 import { limitOf } from "#plate/placement/limit.ts";
 import type { Limit } from "#plate/placement/limit.ts";
 import type { SourceElement } from "#plate/document/source.ts";
+import { matchMaxOf, matchMinOf } from "#plate/interactions/counts.ts";
 import { areaLabel, arrowOf, coordinatesOf } from "#plate/interactions/area.ts";
 import type { AreaCoordinate, ArrowDirection } from "#plate/interactions/area.ts";
 import { pointStyleOf, statisticOf } from "#plate/interactions/plot-roles.ts";
@@ -353,8 +354,8 @@ const readChoice = (read: ReaderKit, choice: SourceElement): GraphicGapMatchChoi
   read.markElement(choice);
   markTemplate(read, choice);
 
-  const matchMax = read.countAttribute(choice, "match-max");
-  const matchMin = read.countAttribute(choice, "match-min");
+  const matchMax = matchMaxOf(read, choice);
+  const matchMin = matchMinOf(read, choice);
   const catalog = read.catalog(choice);
   const classes = read.valueOf(choice, "class");
 
@@ -364,8 +365,8 @@ const readChoice = (read: ReaderKit, choice: SourceElement): GraphicGapMatchChoi
     identifier: read.identifierAttribute(choice, "identifier"),
     label: read.valueOf(choice, "object-label"),
     matchGroup: matchGroupOf(read.valueOf(choice, "match-group")),
-    matchMax: Option.getOrElse(matchMax, () => 0n),
-    matchMin: Option.getOrElse(matchMin, () => 0n),
+    matchMax,
+    matchMin,
     point: pointStyleOf(classes),
     size: Option.match(imageElementOf(read, choice), {
       onNone: (): AuthoredSize => ({ kind: "neither" }),
@@ -395,8 +396,8 @@ const readHotspot = (read: ReaderKit, hotspot: SourceElement): AssociableHotspot
   const label = areaLabel(read, hotspot);
   const catalog = read.catalog(hotspot);
 
-  const matchMax = read.countAttribute(hotspot, "match-max");
-  const matchMin = read.countAttribute(hotspot, "match-min");
+  const matchMax = matchMaxOf(read, hotspot);
+  const matchMin = matchMinOf(read, hotspot);
 
   const classes = read.valueOf(hotspot, "class");
 
@@ -408,8 +409,8 @@ const readHotspot = (read: ReaderKit, hotspot: SourceElement): AssociableHotspot
     identifier,
     label,
     matchGroup: matchGroupOf(read.valueOf(hotspot, "match-group")),
-    matchMax: Option.getOrElse(matchMax, () => 0n),
-    matchMin: Option.getOrElse(matchMin, () => 0n),
+    matchMax,
+    matchMin,
     statistic: statisticOf(classes),
   };
 };

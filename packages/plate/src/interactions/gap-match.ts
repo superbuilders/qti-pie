@@ -50,6 +50,7 @@ import type {
   Parsed,
   ReaderKit,
 } from "#plate/interactions/contract.ts";
+import { matchMaxOf, matchMinOf } from "#plate/interactions/counts.ts";
 import { listedIn, matchGroupOf } from "#plate/interactions/match-group.ts";
 import type { MatchGroup } from "#plate/interactions/match-group.ts";
 import { pairsOf } from "#plate/interactions/pair.ts";
@@ -352,13 +353,8 @@ const readChoice = (read: ReaderKit, choice: SourceElement): GapMatchChoice => {
   read.markElement(choice);
   markTemplate(read, choice);
 
-  const matchMax = Option.getOrElse(read.countAttribute(choice, "match-max"), () =>
-    read.inadmissible("missing-attribute", read.pathOf(choice), {
-      attribute: "match-max",
-      element: read.nameOf(choice),
-    }),
-  );
-  const matchMin = read.countAttribute(choice, "match-min");
+  const matchMax = matchMaxOf(read, choice);
+  const matchMin = matchMinOf(read, choice);
   const catalog = read.catalog(choice);
 
   return {
@@ -368,7 +364,7 @@ const readChoice = (read: ReaderKit, choice: SourceElement): GapMatchChoice => {
     label: read.valueOf(choice, "object-label"),
     matchGroup: matchGroupOf(read.valueOf(choice, "match-group")),
     matchMax,
-    matchMin: Option.getOrElse(matchMin, () => 0n),
+    matchMin,
   };
 };
 
