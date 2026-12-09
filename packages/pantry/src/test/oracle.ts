@@ -7617,7 +7617,9 @@ const ownLaws = {
   },
   "AreaMapping base type": {
     explain: (keys) =>
-      `an area mapping of base type ${JSON.stringify(field(keys, "baseType"))}, where an area mapping maps points alone`,
+      keys["cardinality"] === undefined
+        ? `an area mapping of base type ${JSON.stringify(field(keys, "baseType"))}, where an area mapping maps points alone`
+        : `an area mapping of a response of cardinality ${JSON.stringify(field(keys, "cardinality"))}, which declares no base type, where an area mapping maps points alone`,
   },
   "Aria value range": {
     explain: (keys) =>
@@ -7647,7 +7649,7 @@ const ownLaws = {
   },
   "Binding declared": {
     explain: (keys) =>
-      `response-identifier names ${field(keys, "identifier")}, which no qti-response-declaration declares`,
+      `${field(keys, "attribute")} names ${field(keys, "identifier")}, which no qti-response-declaration declares`,
   },
   "Binding unique": {
     explain: (keys) =>
@@ -7727,10 +7729,15 @@ const ownLaws = {
       `${field(keys, "identifier")} is a built-in session variable, which is declared implicitly and must not be declared`,
   },
   "Document entry": {
-    explain: (keys) =>
-      keys["href"] === undefined
+    explain: (keys) => {
+      if (keys["href"] !== undefined) {
+        return `the section ref's href ${JSON.stringify(field(keys, "href"))} names no section document the package lists`;
+      }
+
+      return keys["types"] === undefined
         ? `the listed document ${field(keys, "path")} is no entry of the package`
-        : `the section ref's href ${JSON.stringify(field(keys, "href"))} names no section document the package lists`,
+        : `the path ${field(keys, "path")} is listed as a document of each of the types ${inBraces(membersOf(keys["types"]))}, where one path is one document, of one type`;
+    },
   },
   "Document lang": {
     explain: (keys) =>
@@ -7874,9 +7881,13 @@ const ownLaws = {
   },
   MappableBaseType: {
     explain: (keys, grammar) =>
-      `a mapping of base type ${JSON.stringify(field(keys, "baseType"))}; MappableBaseType holds ${inBraces(
-        grammar.mappableBaseType.rows.map(({ baseType }) => baseType),
-      )}`,
+      keys["cardinality"] === undefined
+        ? `a mapping of base type ${JSON.stringify(field(keys, "baseType"))}; MappableBaseType holds ${inBraces(
+            grammar.mappableBaseType.rows.map(({ baseType }) => baseType),
+          )}`
+        : `a mapping of a response of cardinality ${JSON.stringify(field(keys, "cardinality"))}, which declares no base type; MappableBaseType holds ${inBraces(
+            grammar.mappableBaseType.rows.map(({ baseType }) => baseType),
+          )}`,
   },
   "Mapped response": {
     explain: (keys) =>
