@@ -335,11 +335,11 @@ const tappedOrder = (subject: Subject, script: readonly OrderMove[]): readonly T
 
     const step = subject.place(arrangement, picking.picked, target);
 
-    if (!step.ok || step.arrangement.kind !== "sequence") {
+    if (!step.ok) {
       taps.push({
         first: first.ok ? "ok" : first.refusal.reason,
         held: picking.picked.chip,
-        response: step.ok ? step.arrangement.kind : step.refusal.reason,
+        response: step.refusal.reason,
       });
 
       return taps;

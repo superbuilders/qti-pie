@@ -318,10 +318,6 @@ export const GraphicAssociate = (props: GraphicAssociateProps) => {
       return;
     }
 
-    if (step.arrangement.kind !== "boxes") {
-      return;
-    }
-
     const { move } = step;
     const next = step.arrangement.placements;
     const chip = chipName(move.chip);

@@ -201,6 +201,34 @@ export type BoxesArrangement = BoxesBoard & { readonly placements: Boxes };
 export type Arrangement = SequenceArrangement | PairsArrangement | BoxesArrangement;
 
 /**
+ * Each kind of board, by its `kind`: its arrangement, and the places a chip can be on it, the bank
+ * and the board's own kind of spot. A step typed by a kind takes only its own kind's places and
+ * gives back its own kind's arrangement.
+ */
+interface Boards {
+  readonly boxes: { readonly arrangement: BoxesArrangement; readonly place: Bank | Half };
+  readonly pairs: { readonly arrangement: PairsArrangement; readonly place: Bank | Target };
+  readonly sequence: { readonly arrangement: SequenceArrangement; readonly place: Bank | Position };
+}
+
+/**
+ * The kind of a board: `sequence`, `pairs` or `boxes`.
+ */
+export type BoardKind = keyof Boards;
+
+/**
+ * The arrangement of a kind of board; of every kind, {@link Arrangement}.
+ */
+export type ArrangementOf<K extends BoardKind> = {
+  readonly [P in K]: Boards[P]["arrangement"] & { readonly kind: P };
+}[K];
+
+/**
+ * The places a chip can be on a kind of board: the bank, and the board's own kind of spot.
+ */
+export type PlaceOf<K extends BoardKind> = Boards[K]["place"];
+
+/**
  * A board of pairs' target, as a place a chip can be, by its QTI identifier.
  */
 export interface Target {
@@ -251,11 +279,12 @@ export type Place = Bank | Spot;
 export const bank: Bank = { kind: "bank" };
 
 /**
- * The chip the child holds: its identifier, and the place it was picked up from.
+ * The chip the child holds on a kind of board: its identifier, and the place it was picked up
+ * from.
  */
-export interface Picked {
+export interface Picked<K extends BoardKind = BoardKind> {
   readonly chip: string;
-  readonly from: Place;
+  readonly from: PlaceOf<K>;
 }
 
 /**
@@ -334,24 +363,24 @@ export interface Refused {
 }
 
 /**
- * The result of a pick: the chip held and what happened, or the refusal.
+ * The result of a pick on a kind of board: the chip held and what happened, or the refusal.
  */
-export type Picking =
+export type Picking<K extends BoardKind = BoardKind> =
   | {
       readonly ok: true;
-      readonly picked: Picked;
+      readonly picked: Picked<K>;
       readonly move: Extract<Move, { kind: "picked" }>;
     }
   | Refused;
 
 /**
- * The result of a place: the next arrangement, with nothing held, and what happened, or the
- * refusal, which leaves the chip held.
+ * The result of a place on a kind of board: the next arrangement of that kind, with nothing held,
+ * and what happened, or the refusal, which leaves the chip held.
  */
-export type Step =
+export type Step<K extends BoardKind = BoardKind> =
   | {
       readonly ok: true;
-      readonly arrangement: Arrangement;
+      readonly arrangement: ArrangementOf<K>;
       readonly move: Exclude<Move, { kind: "picked" }>;
     }
   | Refused;
@@ -682,7 +711,7 @@ const targetOf = (id: string): Target => ({ id, kind: "target" });
  * @param picked The chip held.
  * @returns The step.
  */
-const putDown = (arrangement: Arrangement, picked: Picked): Step => ({
+const putDown = <K extends BoardKind>(arrangement: ArrangementOf<K>, picked: Picked): Step<K> => ({
   arrangement,
   move: { chip: picked.chip, from: picked.from, kind: "canceled" },
   ok: true,
@@ -703,7 +732,7 @@ const moves = (step: Step): boolean => step.ok && step.move.kind !== "canceled";
  * @param picked The chip now held.
  * @returns The pick.
  */
-const lifted = (picked: Picked): Picking => ({
+const lifted = <K extends BoardKind>(picked: Picked<K>): Picking<K> => ({
   move: { chip: picked.chip, from: picked.from, kind: "picked" },
   ok: true,
   picked,
@@ -928,7 +957,7 @@ const swapPair = (
   source: Pair | null,
   occupant: Pair,
   to: Target,
-): Step => {
+): Step<"pairs"> => {
   const { chip, from } = picked;
   const { placements } = arrangement;
   const left = source === null ? placements : removeOne(placements, source);
@@ -976,7 +1005,7 @@ const swapPair = (
  * @param to A target, or the bank.
  * @returns The step, or the refusal.
  */
-const placePair = (arrangement: PairsArrangement, picked: Picked, to: Place): Step => {
+const placePair = (arrangement: PairsArrangement, picked: Picked, to: Place): Step<"pairs"> => {
   const { chip, from } = picked;
   const { placements } = arrangement;
   const source = from.kind === "target" ? matching(placements, { chip, target: from.id })[0] : null;
@@ -1052,7 +1081,11 @@ const placePair = (arrangement: PairsArrangement, picked: Picked, to: Place): St
  * @param to A position, or the bank.
  * @returns The step, or the refusal.
  */
-const placeInSequence = (arrangement: SequenceArrangement, picked: Picked, to: Place): Step => {
+const placeInSequence = (
+  arrangement: SequenceArrangement,
+  picked: Picked,
+  to: Place,
+): Step<"sequence"> => {
   const { chip, from } = picked;
   const { placements } = arrangement;
   const at = from.kind === "bank" ? null : positionOf(from);
@@ -1158,7 +1191,7 @@ const pairRefusal = (
  * @param to The half, not the one the chip came from.
  * @returns The step, or the refusal.
  */
-const enterHalf = (arrangement: BoxesArrangement, picked: Picked, to: Half): Step => {
+const enterHalf = (arrangement: BoxesArrangement, picked: Picked, to: Half): Step<"boxes"> => {
   const { chip, from } = picked;
   const boxes = arrangement.placements;
   const occupant = holderOf(boxes, to);
@@ -1208,7 +1241,7 @@ const enterHalf = (arrangement: BoxesArrangement, picked: Picked, to: Half): Ste
  * @param to A half the page shows, or the bank.
  * @returns The step, or the refusal.
  */
-const placeInBoxes = (arrangement: BoxesArrangement, picked: Picked, to: Place): Step => {
+const placeInBoxes = (arrangement: BoxesArrangement, picked: Picked, to: Place): Step<"boxes"> => {
   const { chip, from } = picked;
   const boxes = arrangement.placements;
 
@@ -1253,7 +1286,7 @@ const placeInBoxes = (arrangement: BoxesArrangement, picked: Picked, to: Place):
  * @param picked The chip to hold, and the bank or the half it is picked from.
  * @returns The chip held, or the refusal.
  */
-const pickInBoxes = (arrangement: BoxesArrangement, picked: Picked): Picking => {
+const pickInBoxes = (arrangement: BoxesArrangement, picked: Picked): Picking<"boxes"> => {
   const { chip, from } = picked;
   const boxes = arrangement.placements;
 
@@ -1262,7 +1295,7 @@ const pickInBoxes = (arrangement: BoxesArrangement, picked: Picked): Picking => 
   }
 
   if (from.kind !== "bank") {
-    return from.kind === "half" && holderOf(boxes, from) === chip ? lifted(picked) : stale;
+    return from.kind === "half" && holderOf(boxes, from) === chip ? lifted({ chip, from }) : stale;
   }
 
   if (usedUp(arrangement, chip)) {
@@ -1276,8 +1309,85 @@ const pickInBoxes = (arrangement: BoxesArrangement, picked: Picked): Picking => 
         !moves(placeInBoxes(arrangement, picked, { box, kind: "half", side: 1 })),
     )
     ? refuse({ chip, reason: "totalReached" })
-    : lifted(picked);
+    : lifted({ chip, from });
 };
+
+/**
+ * Pick up a chip on a sequence board (see {@link pick}).
+ *
+ * @param arrangement The arrangement.
+ * @param picked The chip to hold, and the bank or the position it is picked from.
+ * @returns The chip held, or the refusal.
+ */
+const pickInSequence = (arrangement: SequenceArrangement, picked: Picked): Picking<"sequence"> => {
+  const { chip, from } = picked;
+  const at = from.kind === "bank" ? null : positionOf(from);
+
+  if (
+    !arrangement.chips.includes(chip) ||
+    at === undefined ||
+    (at === null && arrangement.bank === "none")
+  ) {
+    return stale;
+  }
+
+  if (at !== null) {
+    return arrangement.placements[at] === chip ? lifted({ chip, from: position(at) }) : stale;
+  }
+
+  return usedUp(arrangement, chip)
+    ? refuse({ chip, reason: "chipUsedUp" })
+    : lifted({ chip, from: bank });
+};
+
+/**
+ * Pick up a chip on a board of pairs (see {@link pick}).
+ *
+ * @param arrangement The arrangement.
+ * @param picked The chip to hold, and the bank or the target it is picked from.
+ * @returns The chip held, or the refusal.
+ */
+const pickPair = (arrangement: PairsArrangement, picked: Picked): Picking<"pairs"> => {
+  const { chip, from } = picked;
+
+  if (chipRule(arrangement, chip) === undefined) {
+    return stale;
+  }
+
+  if (from.kind !== "bank") {
+    return from.kind === "target" &&
+      matching(arrangement.placements, { chip, target: from.id }).length > 0
+      ? lifted({ chip, from })
+      : stale;
+  }
+
+  if (usedUp(arrangement, chip)) {
+    return refuse({ chip, reason: "chipUsedUp" });
+  }
+
+  return reached(arrangement.total, arrangement.placements.length) &&
+    arrangement.targets.every(
+      (rule) => !moves(placePair(arrangement, picked, { id: rule.id, kind: "target" })),
+    )
+    ? refuse({ chip, reason: "totalReached" })
+    : lifted({ chip, from });
+};
+
+/**
+ * Each kind of board's place, by its kind. A place is checked against its own board as it is
+ * made, so a chip or a place of another kind of board, which an island that holds every kind may
+ * pass, is a {@link Stale} step.
+ */
+const placers: {
+  readonly [K in BoardKind]: (arrangement: ArrangementOf<K>, picked: Picked, to: Place) => Step<K>;
+} = { boxes: placeInBoxes, pairs: placePair, sequence: placeInSequence };
+
+/**
+ * Each kind of board's pick, by its kind, checked as {@link placers} are.
+ */
+const pickers: {
+  readonly [K in BoardKind]: (arrangement: ArrangementOf<K>, picked: Picked) => Picking<K>;
+} = { boxes: pickInBoxes, pairs: pickPair, sequence: pickInSequence };
 
 /**
  * Place the held chip into a target, or back into the bank.
@@ -1306,18 +1416,16 @@ const pickInBoxes = (arrangement: BoxesArrangement, picked: Picked): Picking => 
  * @param to A target, a position, a half, or the bank.
  * @returns The next arrangement and what happened, or the refusal.
  */
-export const place = (arrangement: Arrangement, picked: Picked | null, to: Place): Step => {
+export const place = <K extends BoardKind>(
+  arrangement: ArrangementOf<K>,
+  picked: Picked<K> | null,
+  to: PlaceOf<K>,
+): Step<K> => {
   if (picked === null) {
     return refuse({ reason: "pickFirst" });
   }
 
-  if (arrangement.kind === "sequence") {
-    return placeInSequence(arrangement, picked, to);
-  }
-
-  return arrangement.kind === "boxes"
-    ? placeInBoxes(arrangement, picked, to)
-    : placePair(arrangement, picked, to);
+  return placers[arrangement.kind](arrangement, picked, to);
 };
 
 /**
@@ -1335,53 +1443,11 @@ export const place = (arrangement: Arrangement, picked: Picked | null, to: Place
  * @param from The place it sits in.
  * @returns The chip held, or the refusal.
  */
-export const pick = (arrangement: Arrangement, chip: string, from: Place): Picking => {
-  const picked: Picked = { chip, from };
-
-  if (arrangement.kind === "sequence") {
-    const at = from.kind === "bank" ? null : positionOf(from);
-
-    if (
-      !arrangement.chips.includes(chip) ||
-      at === undefined ||
-      (at === null && arrangement.bank === "none")
-    ) {
-      return stale;
-    }
-
-    if (at !== null) {
-      return arrangement.placements[at] === chip ? lifted(picked) : stale;
-    }
-
-    return usedUp(arrangement, chip) ? refuse({ chip, reason: "chipUsedUp" }) : lifted(picked);
-  }
-
-  if (arrangement.kind === "boxes") {
-    return pickInBoxes(arrangement, picked);
-  }
-
-  if (chipRule(arrangement, chip) === undefined) {
-    return stale;
-  }
-
-  if (from.kind !== "bank") {
-    return from.kind === "target" &&
-      matching(arrangement.placements, { chip, target: from.id }).length > 0
-      ? lifted(picked)
-      : stale;
-  }
-
-  if (usedUp(arrangement, chip)) {
-    return refuse({ chip, reason: "chipUsedUp" });
-  }
-
-  return reached(arrangement.total, arrangement.placements.length) &&
-    arrangement.targets.every(
-      (rule) => !moves(placePair(arrangement, picked, { id: rule.id, kind: "target" })),
-    )
-    ? refuse({ chip, reason: "totalReached" })
-    : lifted(picked);
-};
+export const pick = <K extends BoardKind>(
+  arrangement: ArrangementOf<K>,
+  chip: string,
+  from: PlaceOf<K>,
+): Picking<K> => pickers[arrangement.kind](arrangement, { chip, from });
 
 /**
  * Tell whether a board has a bank a chip may go back to: every board but an order laid out as one
@@ -1402,10 +1468,10 @@ export const hasBank = (arrangement: Arrangement): boolean =>
  * @param to A target, or the bank.
  * @returns The refusal, or undefined when the place would go through.
  */
-export const refusalAt = (
-  arrangement: Arrangement,
-  picked: Picked,
-  to: Place,
+export const refusalAt = <K extends BoardKind>(
+  arrangement: ArrangementOf<K>,
+  picked: Picked<K>,
+  to: PlaceOf<K>,
 ): Refusal | Stale | undefined => {
   const step = place(arrangement, picked, to);
 

@@ -34,7 +34,7 @@ const kills: readonly Kill[] = [
   kill({
     file: "packages/plate/src/placement/machine.ts",
     original:
-      '      (rule) => !moves(placePair(arrangement, picked, { id: rule.id, kind: "target" })),\n    )\n    ? refuse({ chip, reason: "totalReached" })\n    : lifted(picked);',
+      '      (rule) => !moves(placePair(arrangement, picked, { id: rule.id, kind: "target" })),\n    )\n    ? refuse({ chip, reason: "totalReached" })\n    : lifted({ chip, from });',
     replacement:
       '      (rule) => !moves(placePair(arrangement, picked, { id: rule.id, kind: "target" })),\n    )\n    ? refuse({ chip, reason: "totalReached" })\n    : refuse({ chip, reason: "chipUsedUp" });',
     why: "a tap on a chip in the bank holds nothing",
@@ -49,7 +49,7 @@ const kills: readonly Kill[] = [
   kill({
     file: "packages/plate/src/placement/machine.ts",
     original:
-      "      matching(arrangement.placements, { chip, target: from.id }).length > 0\n      ? lifted(picked)",
+      "      matching(arrangement.placements, { chip, target: from.id }).length > 0\n      ? lifted({ chip, from })",
     replacement:
       "      matching(arrangement.placements, { chip, target: from.id }).length > 0\n      ? stale",
     why: "a tap on a placed chip holds nothing",
@@ -68,8 +68,8 @@ const kills: readonly Kill[] = [
   }),
   kill({
     file: "packages/plate/src/placement/machine.ts",
-    original: "      return arrangement.placements[at] === chip",
-    replacement: "      return arrangement.placements[at] === null",
+    original: "    return arrangement.placements[at] === chip",
+    replacement: "    return arrangement.placements[at] === null",
     why: "a tap on an order's placed chip holds nothing",
   }),
 ];

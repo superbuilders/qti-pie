@@ -195,10 +195,6 @@ export const MatchTable = (props: MatchTableProps) => {
       return false;
     }
 
-    if (step.arrangement.kind !== "pairs") {
-      return false;
-    }
-
     const { move } = step;
 
     setMessage(undefined);

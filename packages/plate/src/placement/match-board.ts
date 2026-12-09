@@ -16,7 +16,7 @@ import { bank, chipsIn, pick, place } from "#plate/placement/machine.ts";
 import type {
   PairsArrangement,
   PairsBoard,
-  Place,
+  PlaceOf,
   Step,
   Target,
 } from "#plate/placement/machine.ts";
@@ -67,7 +67,7 @@ export interface Cell {
  * @param row The row's source.
  * @returns The row's column, or the bank.
  */
-const sourceOf = (arrangement: PairsArrangement, row: string): Place => {
+const sourceOf = (arrangement: PairsArrangement, row: string): PlaceOf<"pairs"> => {
   const uses = arrangement.chips.find((chip) => chip.id === row)?.uses;
   const ticked = arrangement.placements.find((placement) => placement.chip === row);
 
@@ -93,7 +93,7 @@ const sourceOf = (arrangement: PairsArrangement, row: string): Place => {
  * @param cell The cell pressed.
  * @returns The machine's step: the next placements and what moved, or the refusal.
  */
-export const press = (arrangement: PairsArrangement, cell: Cell): Step => {
+export const press = (arrangement: PairsArrangement, cell: Cell): Step<"pairs"> => {
   const column: Target = { id: cell.column, kind: "target" };
 
   if (chipsIn(arrangement, column).includes(cell.row)) {

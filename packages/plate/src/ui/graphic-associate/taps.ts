@@ -70,7 +70,7 @@ const besideOf = (half: Half): Half => ({ ...half, side: half.side === 0 ? 1 : 0
  * @param chip The tapped area's identifier.
  * @returns The next arrangement and what happened, a `placed` or a `returned` move, or the refusal.
  */
-export const tapStep = (arrangement: BoxesArrangement, chip: string): Step => {
+export const tapStep = (arrangement: BoxesArrangement, chip: string): Step<"boxes"> => {
   const open = openHalf(arrangement);
 
   if (open?.waiting === chip) {
