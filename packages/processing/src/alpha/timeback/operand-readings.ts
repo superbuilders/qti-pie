@@ -47,6 +47,7 @@
  */
 import { regex } from "arkregex";
 import { typedNumber } from "#processing/alpha/timeback-responses.ts";
+import { isQti, mapped, placePast } from "#processing/alpha/timeback/tree.ts";
 import { readValue, writeValue } from "#processing/lexical.ts";
 import { attributeOf, qtiChildren, qtiNamespace, textOf } from "#processing/xml.ts";
 import type { XmlElement, XmlNode } from "#processing/xml.ts";
@@ -101,16 +102,6 @@ const declarationsOf = (root: XmlElement): ReadonlyMap<string, Declared> =>
   );
 
 /**
- * Whether an element is a QTI element of a local name.
- *
- * @param element - The element.
- * @param local - The local name.
- * @returns Whether it is.
- */
-const isQti = (element: XmlElement, local: string): boolean =>
-  element.namespace === qtiNamespace && element.local === local;
-
-/**
  * The type an expression states without being evaluated: a variable read's declaration's, a base
  * value's own (single), a container constructor's cardinality; none for any other expression.
  *
@@ -151,24 +142,6 @@ const isVariableRead = (element: XmlElement): boolean =>
   element.namespace === qtiNamespace && variableReads.has(element.local);
 
 /**
- * The place past every element's of a tree: where a new element stands, as the core places a
- * published template's elements past the document's.
- *
- * @param element - The tree's root.
- * @returns The first place no element of it holds.
- */
-const placePast = (element: XmlElement): number => {
-  let past = element.start + 1;
-  for (const child of element.children) {
-    if (child.kind === "element") {
-      past = Math.max(past, placePast(child));
-    }
-  }
-
-  return past;
-};
-
-/**
  * A maker of new QTI elements, each at its own place past the tree's.
  */
 type Make = (local: string, children: readonly XmlNode[]) => XmlElement;
@@ -188,23 +161,6 @@ const makerFor = (root: XmlElement): Make => {
 
     return { attributes: [], children, kind: "element", local, namespace: qtiNamespace, start };
   };
-};
-
-/**
- * A tree with every element a function maps mapped, children first; the tree itself where the
- * function maps nothing.
- *
- * @param element - The tree's root.
- * @param map - The function: the element (its children mapped) to its reading, or itself.
- * @returns The tree.
- */
-const mapped = (element: XmlElement, map: (element: XmlElement) => XmlElement): XmlElement => {
-  const children = element.children.map((child): XmlNode =>
-    child.kind === "element" ? mapped(child, map) : child,
-  );
-  const changed = children.some((child, index) => child !== element.children[index]);
-
-  return map(changed ? { ...element, children } : element);
 };
 
 /**

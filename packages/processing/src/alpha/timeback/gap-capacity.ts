@@ -22,6 +22,7 @@
  */
 import { regex } from "arkregex";
 import { lastPlace } from "#processing/alpha/timeback/tree.ts";
+import { attributeOf, textOf } from "#processing/xml.ts";
 import type { XmlAttribute, XmlElement, XmlNode } from "#processing/xml.ts";
 
 /**
@@ -138,16 +139,6 @@ export const slotsOf = (gaps: readonly string[]): ReadonlyMap<string, number> =>
 };
 
 /**
- * An element's attribute in no namespace.
- *
- * @param element - The element.
- * @param name - The attribute.
- * @returns Its value, as written.
- */
-const attributeOf = (element: XmlElement, name: string): string | undefined =>
-  element.attributes.find((each) => each.namespace === "" && each.local === name)?.value;
-
-/**
  * An element's QTI children.
  *
  * @param element - The element.
@@ -164,15 +155,6 @@ const elementsIn = (element: XmlElement): readonly XmlElement[] =>
  */
 const descendantsOf = (element: XmlElement): readonly XmlElement[] =>
   elementsIn(element).flatMap((child) => [child, ...descendantsOf(child)]);
-
-/**
- * An element's text.
- *
- * @param element - The element.
- * @returns Its text children, joined.
- */
-const textOf = (element: XmlElement): string =>
-  element.children.map((child) => (child.kind === "text" ? child.value : "")).join("");
 
 /**
  * What a reading of one interaction changes: the response it binds, and its gaps' slots.

@@ -27,24 +27,15 @@
  *
  * @module
  */
-import { lastPlace } from "#processing/alpha/timeback/tree.ts";
-import { qtiChildren, qtiNamespace } from "#processing/xml.ts";
+import { externalApiScoreClass } from "#processing/alpha/operators/outside-graders.ts";
+import { isOperatorOf, lastPlace } from "#processing/alpha/timeback/tree.ts";
+import { attributeOf, qtiChildren, qtiNamespace } from "#processing/xml.ts";
 import type { XmlElement, XmlNode } from "#processing/xml.ts";
 
 /**
- * ExternalApiScore's class.
+ * ExternalApiScore's class, as a set.
  */
-const externalApiScoreClass = "com.alpha-1edtech.ExternalApiScore";
-
-/**
- * The value of an element's attribute in no namespace.
- *
- * @param element - The element.
- * @param name - The attribute's name.
- * @returns Its value, as written.
- */
-const attribute = (element: XmlElement, name: string): string | undefined =>
-  element.attributes.find((each) => each.namespace === "" && each.local === name)?.value;
+const externalApiScoreClasses: ReadonlySet<string> = new Set([externalApiScoreClass]);
 
 /**
  * Whether an element is ExternalApiScore's `qti-custom-operator`.
@@ -53,9 +44,7 @@ const attribute = (element: XmlElement, name: string): string | undefined =>
  * @returns Whether it is.
  */
 const isExternalApiScore = (element: XmlElement): boolean =>
-  element.namespace === qtiNamespace &&
-  element.local === "qti-custom-operator" &&
-  attribute(element, "class") === externalApiScoreClass;
+  isOperatorOf(element, externalApiScoreClasses);
 
 /**
  * Whether a tree holds an ExternalApiScore operator.
@@ -117,7 +106,7 @@ const exits = (element: XmlElement): boolean =>
  */
 const setsSurely = (rule: XmlElement, identifier: string): boolean => {
   if (rule.local === "qti-set-outcome-value") {
-    return attribute(rule, "identifier") === identifier;
+    return attributeOf(rule, "identifier") === identifier;
   }
 
   const branches = qtiChildren(rule);
@@ -137,7 +126,7 @@ const setsSurely = (rule: XmlElement, identifier: string): boolean => {
  * @returns Whether it does.
  */
 const readsDefault = (element: XmlElement, identifier: string): boolean =>
-  (element.local === "qti-default" && attribute(element, "identifier") === identifier) ||
+  (element.local === "qti-default" && attributeOf(element, "identifier") === identifier) ||
   qtiChildren(element).some((child) => readsDefault(child, identifier));
 
 /**
@@ -153,7 +142,7 @@ const readsDefault = (element: XmlElement, identifier: string): boolean =>
 const unreadDefaults = (root: XmlElement, processing: XmlElement): ReadonlySet<string> => {
   const declared = qtiChildren(root)
     .filter((child) => child.local === "qti-outcome-declaration")
-    .flatMap((declaration) => attribute(declaration, "identifier") ?? []);
+    .flatMap((declaration) => attributeOf(declaration, "identifier") ?? []);
   const rules = qtiChildren(processing);
 
   return new Set(
@@ -193,7 +182,7 @@ export const outsideGraderUnreadDefault = (root: XmlElement): XmlElement => {
       child.kind === "element" &&
       child.namespace === qtiNamespace &&
       child.local === "qti-outcome-declaration" &&
-      targets.has(attribute(child, "identifier") ?? "")
+      targets.has(attributeOf(child, "identifier") ?? "")
         ? {
             ...child,
             children: child.children.filter(
@@ -255,9 +244,9 @@ const isNullScoreRule = (rule: XmlElement): boolean => {
     rest.length === 0 &&
     test?.local === "qti-is-null" &&
     variable?.local === "qti-variable" &&
-    attribute(variable, "identifier") === "SCORE" &&
+    attributeOf(variable, "identifier") === "SCORE" &&
     set?.local === "qti-set-outcome-value" &&
-    attribute(set, "identifier") === "SCORE" &&
+    attributeOf(set, "identifier") === "SCORE" &&
     zero?.local === "qti-base-value" &&
     zero.children.map((node) => (node.kind === "text" ? node.value : "")).join("") === "0"
   );
@@ -276,10 +265,11 @@ export const outsideGraderNullScore = (root: XmlElement): XmlElement => {
   const processing = processingOf(root);
   const score = qtiChildren(root).find(
     (child) =>
-      child.local === "qti-outcome-declaration" && attribute(child, "identifier") === "SCORE",
+      child.local === "qti-outcome-declaration" && attributeOf(child, "identifier") === "SCORE",
   );
-  const base = score === undefined ? undefined : attribute(score, "base-type");
-  const single = score !== undefined && (attribute(score, "cardinality") ?? "single") === "single";
+  const base = score === undefined ? undefined : attributeOf(score, "base-type");
+  const single =
+    score !== undefined && (attributeOf(score, "cardinality") ?? "single") === "single";
   if (
     processing === undefined ||
     !single ||
@@ -367,8 +357,8 @@ export const outsideGraderNullScore = (root: XmlElement): XmlElement => {
 const isFieldRead = (element: XmlElement, records: ReadonlySet<string>): boolean =>
   element.namespace === qtiNamespace &&
   element.local === "qti-variable" &&
-  attribute(element, "field") !== undefined &&
-  records.has(attribute(element, "identifier") ?? "");
+  attributeOf(element, "field") !== undefined &&
+  records.has(attributeOf(element, "identifier") ?? "");
 
 /**
  * Fallback `outside-grader-record-field`: in an item an ExternalApiScore operator scores, a
@@ -396,8 +386,8 @@ export const outsideGraderRecordField = (root: XmlElement): XmlElement => {
   );
   const records = new Set(
     declarations
-      .filter((declaration) => attribute(declaration, "cardinality") === "record")
-      .flatMap((declaration) => attribute(declaration, "identifier") ?? []),
+      .filter((declaration) => attributeOf(declaration, "cardinality") === "record")
+      .flatMap((declaration) => attributeOf(declaration, "identifier") ?? []),
   );
   if (processing === undefined || records.size === 0 || !holdsGrader(processing)) {
     return root;
@@ -418,7 +408,7 @@ export const outsideGraderRecordField = (root: XmlElement): XmlElement => {
     }
 
     const [expression, ...rest] = qtiChildren(element);
-    const target = attribute(element, "identifier") ?? "";
+    const target = attributeOf(element, "identifier") ?? "";
     if (
       element.local === "qti-set-outcome-value" &&
       expression !== undefined &&

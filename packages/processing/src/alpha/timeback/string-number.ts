@@ -19,6 +19,7 @@
  * @module
  */
 import { timeBackNumberDefinition } from "#processing/alpha/operators/timeback-number.ts";
+import { placePast } from "#processing/alpha/timeback/tree.ts";
 import { attributeOf, qtiChildren, qtiNamespace } from "#processing/xml.ts";
 import type { XmlElement, XmlNode } from "#processing/xml.ts";
 
@@ -79,24 +80,6 @@ const isSingleString = (element: XmlElement, strings: ReadonlySet<string>): bool
   (variableReads.has(element.local)
     ? strings.has(attributeOf(element, "identifier") ?? "")
     : element.local === "qti-base-value" && attributeOf(element, "base-type") === "string");
-
-/**
- * The place past every element's of a tree: where a new element stands, as the core places a
- * published template's elements past the document's.
- *
- * @param element - The tree's root.
- * @returns The first place no element of it holds.
- */
-const placePast = (element: XmlElement): number => {
-  let past = element.start + 1;
-  for (const child of element.children) {
-    if (child.kind === "element") {
-      past = Math.max(past, placePast(child));
-    }
-  }
-
-  return past;
-};
 
 /**
  * Fallback `string-number-comparison`: every single-string operand of a numeric comparison read

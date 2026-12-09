@@ -11,18 +11,8 @@
  *
  * @module
  */
-import { qtiNamespace } from "#processing/xml.ts";
+import { isQti } from "#processing/alpha/timeback/tree.ts";
 import type { XmlElement, XmlNode } from "#processing/xml.ts";
-
-/**
- * Whether an element is a QTI element of a local name.
- *
- * @param element - The element.
- * @param local - The local name.
- * @returns Whether it is.
- */
-const isQti = (element: XmlElement, local: string): boolean =>
-  element.namespace === qtiNamespace && element.local === local;
 
 /**
  * A response processing's tree, each `qti-value` that writes a `base-type` read as

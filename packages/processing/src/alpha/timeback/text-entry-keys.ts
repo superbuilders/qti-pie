@@ -35,6 +35,7 @@
  */
 import { regex } from "arkregex";
 import { textEntryNormal } from "#processing/alpha/timeback-responses.ts";
+import { mapped } from "#processing/alpha/timeback/tree.ts";
 import { attributeOf, qtiChildren, qtiNamespace, textOf } from "#processing/xml.ts";
 import type { XmlAttribute, XmlElement, XmlNode } from "#processing/xml.ts";
 
@@ -97,21 +98,6 @@ const elementsOf = (element: XmlElement): readonly XmlElement[] => [
   element,
   ...element.children.flatMap((child) => (child.kind === "element" ? elementsOf(child) : [])),
 ];
-
-/**
- * A tree with every element a function maps mapped, children first.
- *
- * @param element - The tree's root.
- * @param map - The function.
- * @returns The tree.
- */
-const mapped = (element: XmlElement, map: (element: XmlElement) => XmlElement): XmlElement =>
-  map({
-    ...element,
-    children: element.children.map((child): XmlNode =>
-      child.kind === "element" ? mapped(child, map) : child,
-    ),
-  });
 
 /**
  * Whether an element is QTI's, of a name.

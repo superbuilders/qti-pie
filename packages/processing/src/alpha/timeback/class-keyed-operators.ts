@@ -12,46 +12,10 @@
 import { regex } from "arkregex";
 import { algebraicEquivalenceClass } from "#processing/alpha/operators/algebraic-equivalence.ts";
 import { asyncScoreClass } from "#processing/alpha/operators/outside-graders.ts";
+import { isOperatorOf, mapped, placePast } from "#processing/alpha/timeback/tree.ts";
 import type { Refusal } from "#processing/operators/operator.ts";
-import { qtiNamespace } from "#processing/xml.ts";
+import { attributeOf, qtiNamespace } from "#processing/xml.ts";
 import type { XmlAttribute, XmlElement, XmlNode } from "#processing/xml.ts";
-
-/**
- * The value of an element's attribute in no namespace.
- *
- * @param element - The element.
- * @param name - The attribute's name.
- * @returns Its value, as written.
- */
-const attribute = (element: XmlElement, name: string): string | undefined =>
-  element.attributes.find((each) => each.namespace === "" && each.local === name)?.value;
-
-/**
- * A tree with every element a function maps mapped, children first.
- *
- * @param element - The tree's root.
- * @param map - The function: the element, its children mapped, or the element as it is.
- * @returns The tree.
- */
-const mapped = (element: XmlElement, map: (element: XmlElement) => XmlElement): XmlElement =>
-  map({
-    ...element,
-    children: element.children.map((child): XmlNode =>
-      child.kind === "element" ? mapped(child, map) : child,
-    ),
-  });
-
-/**
- * Whether an element is a QTI `qti-custom-operator` of one of some classes.
- *
- * @param element - The element.
- * @param classes - The classes.
- * @returns Whether it is.
- */
-const isOperatorOf = (element: XmlElement, classes: ReadonlySet<string>): boolean =>
-  element.namespace === qtiNamespace &&
-  element.local === "qti-custom-operator" &&
-  classes.has(attribute(element, "class") ?? "");
 
 /**
  * Whether a tree holds an element a test passes.
@@ -94,27 +58,6 @@ const firstHeld = (
 interface Places {
   next: number;
 }
-
-/**
- * The places past a tree's last start.
- *
- * @param root - The tree.
- * @returns The places.
- */
-const placesPast = (root: XmlElement): Places => {
-  let last = root.start;
-  const visit = (element: XmlElement): void => {
-    last = Math.max(last, element.start);
-    for (const child of element.children) {
-      if (child.kind === "element") {
-        visit(child);
-      }
-    }
-  };
-  visit(root);
-
-  return { next: last + 1 };
-};
 
 /**
  * A new element in QTI's namespace, at the next place.
@@ -219,7 +162,7 @@ export const handoffRefusal = (root: XmlElement, graderHosts: GraderHosts): Refu
     return undefined;
   }
 
-  const definition = attribute(operator, "definition") ?? "";
+  const definition = attributeOf(operator, "definition") ?? "";
   const written = graderUrl.exec(definition);
   const host = written?.[1]?.toLowerCase();
   const port = written?.[2] === undefined ? 0 : Number(written[2]);
@@ -259,7 +202,7 @@ export const asyncScoreHandoff = (root: XmlElement): XmlElement => {
     return root;
   }
 
-  const places = placesPast(root);
+  const places: Places = { next: placePast(root) };
   const score = newElement(
     places,
     "qti-outcome-declaration",
@@ -304,12 +247,12 @@ export const algebraicEquivalenceOperands = (root: XmlElement): XmlElement => {
     return root;
   }
 
-  const places = placesPast(root);
+  const places: Places = { next: placePast(root) };
 
   return mapped(root, (element) => {
     if (
       !isOperatorOf(element, algebraicEquivalenceClasses) ||
-      attribute(element, "definition") !== undefined
+      attributeOf(element, "definition") !== undefined
     ) {
       return element;
     }

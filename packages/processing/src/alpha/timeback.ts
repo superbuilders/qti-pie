@@ -34,6 +34,12 @@ import type { GraderHosts } from "#processing/alpha/timeback/class-keyed-operato
 import { valueLiterals } from "#processing/alpha/value-literals.ts";
 import { timeBackXml } from "#processing/alpha/timeback-xml.ts";
 import { gapCapacity } from "#processing/alpha/timeback/gap-capacity.ts";
+import { isOperatorOf, mapped } from "#processing/alpha/timeback/tree.ts";
+import {
+  asyncScoreClass,
+  externalApiScoreClass,
+  frqGraderScoreClass,
+} from "#processing/alpha/operators/outside-graders.ts";
 import {
   fractionalPoint,
   laterResponseIf,
@@ -50,8 +56,7 @@ import { customOperatorIn, registered } from "#processing/registry.ts";
 import type { Digest } from "#processing/graded.ts";
 import type { Checked, RefusalCode } from "#processing/operators/operator.ts";
 import type { CompiledItem } from "#processing/program.ts";
-import { qtiNamespace } from "#processing/xml.ts";
-import type { XmlElement, XmlNode } from "#processing/xml.ts";
+import type { XmlElement } from "#processing/xml.ts";
 import { replyFeedback } from "#processing/alpha/operators/grader-replies.ts";
 import type { GraderReply } from "#processing/alpha/operators/grader-replies.ts";
 import type { Refused } from "#processing/grade.ts";
@@ -106,54 +111,12 @@ export const removeLegacyMaximumBy = "2026-12-31";
 export const legacyFallbacksExpired = (today: string): boolean => today >= removeLegacyMaximumBy;
 
 /**
- * ExternalApiScore's class, which its items write beside its URL.
- */
-const externalApiScoreClass = "com.alpha-1edtech.ExternalApiScore";
-
-/**
- * The value of an element's attribute in no namespace.
- *
- * @param element - The element.
- * @param name - The attribute's name.
- * @returns Its value, as written.
- */
-const attribute = (element: XmlElement, name: string): string | undefined =>
-  element.attributes.find((each) => each.namespace === "" && each.local === name)?.value;
-
-/**
- * A tree with every element a function maps mapped, children first.
- *
- * @param element - The tree's root.
- * @param map - The function: the element, its children mapped, or the element as it is.
- * @returns The tree.
- */
-const mapped = (element: XmlElement, map: (element: XmlElement) => XmlElement): XmlElement =>
-  map({
-    ...element,
-    children: element.children.map((child): XmlNode =>
-      child.kind === "element" ? mapped(child, map) : child,
-    ),
-  });
-
-/**
- * Whether an element is a QTI `qti-custom-operator` of one of some classes.
- *
- * @param element - The element.
- * @param classes - The classes.
- * @returns Whether it is.
- */
-const isOperatorOf = (element: XmlElement, classes: ReadonlySet<string>): boolean =>
-  element.namespace === qtiNamespace &&
-  element.local === "qti-custom-operator" &&
-  classes.has(attribute(element, "class") ?? "");
-
-/**
  * The classes of the operators whose value a web service computes.
  */
 const outsideClasses: ReadonlySet<string> = new Set([
   externalApiScoreClass,
-  "com.alpha-1edtech.FRQGraderScore",
-  "com.alpha-1edtech.AsyncScore",
+  frqGraderScoreClass,
+  asyncScoreClass,
 ]);
 
 /**

@@ -1,10 +1,12 @@
 /**
- * Where a dated TimeBack fallback's new elements stand: past every place of the tree it reads, so
- * no place the item names moves or is shared.
+ * What the dated TimeBack fallbacks share of the tree they read: where a fallback's new elements
+ * stand, past every place of the tree, so no place the item names moves or is shared; a tree mapped
+ * element by element; and which elements are an operator of some classes.
  *
  * @module
  */
-import type { XmlElement } from "#processing/xml.ts";
+import { attributeOf, qtiNamespace } from "#processing/xml.ts";
+import type { XmlElement, XmlNode } from "#processing/xml.ts";
 
 /**
  * The last place of a tree's elements: the largest `start` among them, of every namespace (MathML's
@@ -18,6 +20,16 @@ const lastElementPlace = (element: XmlElement): number =>
     (last, child) => Math.max(last, child.kind === "element" ? lastElementPlace(child) : 0),
     element.start,
   );
+
+/**
+ * The first place past every element's of a tree: where the operand readings and
+ * `string-number-comparison` place their new elements, as the core places a published template's
+ * elements past the document's. Only an element holds a place a tree carries, so none is shared.
+ *
+ * @param root - The tree's root.
+ * @returns The place.
+ */
+export const placePast = (root: XmlElement): number => lastElementPlace(root) + 1;
 
 /**
  * The number of a tree's nodes below its root, of every kind: an element's place is its pre-order
@@ -42,3 +54,45 @@ const nodeCount = (element: XmlElement): number =>
  */
 export const lastPlace = (root: XmlElement): number =>
   Math.max(lastElementPlace(root), root.start + nodeCount(root));
+
+/**
+ * A tree with every element a function maps mapped, children first; the tree itself where the
+ * function maps nothing.
+ *
+ * @param element - The tree's root.
+ * @param map - The function: the element (its children mapped) to its reading, or itself.
+ * @returns The tree.
+ */
+export const mapped = (
+  element: XmlElement,
+  map: (element: XmlElement) => XmlElement,
+): XmlElement => {
+  const children = element.children.map((child): XmlNode =>
+    child.kind === "element" ? mapped(child, map) : child,
+  );
+  const changed = children.some((child, index) => child !== element.children[index]);
+
+  return map(changed ? { ...element, children } : element);
+};
+
+/**
+ * Whether an element is a QTI `qti-custom-operator` of one of some classes.
+ *
+ * @param element - The element.
+ * @param classes - The classes.
+ * @returns Whether it is.
+ */
+export const isOperatorOf = (element: XmlElement, classes: ReadonlySet<string>): boolean =>
+  element.namespace === qtiNamespace &&
+  element.local === "qti-custom-operator" &&
+  classes.has(attributeOf(element, "class") ?? "");
+
+/**
+ * Whether an element is QTI's, of a name.
+ *
+ * @param element - The element.
+ * @param local - The name.
+ * @returns Whether it is.
+ */
+export const isQti = (element: XmlElement, local: string): boolean =>
+  element.namespace === qtiNamespace && element.local === local;
