@@ -130,7 +130,9 @@ CREATE TABLE "qti"."data_ssml" (
   "package" "qti"."__text_aqc6inemva" NOT NULL,
   "path" "qti"."__text_tn2inwix7f" NOT NULL,
   "start" "qti"."__domain_azhscbpabj" NOT NULL,
-  CONSTRAINT "__data_ssml_pk_gzjsvobgct" PRIMARY KEY ("package", "path", "start")
+  "text" "qti"."data_ssml_text" NOT NULL,
+  CONSTRAINT "__data_ssml_pk_gzjsvobgct" PRIMARY KEY ("package", "path", "start"),
+  CONSTRAINT "data_ssml_text" CHECK (("text" = 0::smallint) IS TRUE)
 );
 
 CREATE TABLE "qti"."data_ssml_member" (
@@ -7494,8 +7496,6 @@ ALTER TABLE "qti"."choice"
   ADD CONSTRAINT "__choice_fk_package_path_start_kind_wg4x5yucb4" FOREIGN KEY ("package", "path", "start", "kind") REFERENCES "qti"."node" ("package", "path", "start", "kind") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT "__choice_fk_package_path_predecessor_choices_index_36s746j7va" FOREIGN KEY ("package", "path", "__predecessor_choices_bbtgli7ne7", "__index_choices_45u5riytcg") REFERENCES "qti"."choice" ("package", "path", "__index_choices_45u5riytcg", "__next_choices_gepoz7aszj") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
-ALTER TABLE "qti"."data_ssml_member" ADD CONSTRAINT "__data_ssml_member_fk_package_path_start_2dmymllh2h" FOREIGN KEY ("package", "path", "start") REFERENCES "qti"."data_ssml" ("package", "path", "start") MATCH SIMPLE;
-
 ALTER TABLE "qti"."data_ssml_property" ADD CONSTRAINT "__data_ssml_property_fk_package_path_start_member_dzuml2d45r" FOREIGN KEY ("package", "path", "start", "member", "member_name_digest") REFERENCES "qti"."data_ssml_member" ("package", "path", "start", "at", "member_digest") MATCH SIMPLE DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE "qti"."document"
@@ -8557,8 +8557,6 @@ COMMENT ON CONSTRAINT "__choice_fk_package_path_jeuyo2uamy" ON "qti"."choice" IS
 COMMENT ON CONSTRAINT "__choice_fk_package_path_start_kind_wg4x5yucb4" ON "qti"."choice" IS 'foreign key Choice(package, path, start, kind) to Node(package, path, start, kind)';
 
 COMMENT ON CONSTRAINT "__choice_fk_package_path_predecessor_choices_index_36s746j7va" ON "qti"."choice" IS 'foreign key Choice(package, path, the predecessor of the index of the family Document.choices, the index of the family Document.choices) to Choice(package, path, the index of the family Document.choices, the successor of the family Document.choices)';
-
-COMMENT ON CONSTRAINT "__data_ssml_member_fk_package_path_start_2dmymllh2h" ON "qti"."data_ssml_member" IS 'foreign key DataSsmlMember(package, path, start) to DataSsml(package, path, start)';
 
 COMMENT ON CONSTRAINT "__data_ssml_property_fk_package_path_start_member_dzuml2d45r" ON "qti"."data_ssml_property" IS 'foreign key DataSsmlProperty(package, path, start, member, memberNameDigest) to DataSsmlMember(package, path, start, at, memberDigest)';
 

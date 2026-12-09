@@ -444,24 +444,96 @@ const breachInMember = (name: string, definition: Definition, value: Value): str
 };
 
 /**
+ * Whether a decoded string holds a code unit PostgreSQL's text cannot store: U+0000, or a
+ * surrogate not paired with its partner (UTF-8 encodes no surrogate), read unit by unit.
+ */
+const unstorable = (text: string): boolean => {
+  for (let at = 0; at < text.length; at += 1) {
+    const unit = text.charCodeAt(at);
+    const high = unit >= 0xd800 && unit <= 0xdbff;
+    const low = unit >= 0xdc00 && unit <= 0xdfff;
+    const next = text.charCodeAt(at + 1);
+    if (
+      unit === 0 ||
+      (low && !(at > 0 && text.charCodeAt(at - 1) >= 0xd800 && text.charCodeAt(at - 1) <= 0xdbff))
+    ) {
+      return true;
+    }
+
+    if (high) {
+      if (!(next >= 0xdc00 && next <= 0xdfff)) {
+        return true;
+      }
+
+      at += 1;
+    }
+  }
+
+  return false;
+};
+
+/**
+ * Every decoded string of a root object whose every member is an object of strings, the shape the
+ * database stores as rows: each member's name and each of its properties' names and values; none
+ * where the root has another shape.
+ */
+const storedStrings = (root: Value): readonly string[] | undefined => {
+  if (root.kind !== "object") {
+    return undefined;
+  }
+
+  const strings: string[] = [];
+  for (const [name, value] of root.pairs) {
+    if (value.kind !== "object") {
+      return undefined;
+    }
+
+    strings.push(name);
+    for (const [property, written] of value.pairs) {
+      if (written.kind !== "string") {
+        return undefined;
+      }
+
+      strings.push(property, written.text);
+    }
+  }
+
+  return strings;
+};
+
+/**
+ * What a `data-ssml` value breaks: "Data SSML", at the JSON path of what Data-SSML 1.0 does not
+ * admit; or "Data SSML text", a stated limit of the representation, where the value is an object
+ * of objects of strings one of whose decoded strings PostgreSQL's text cannot store, which the
+ * database never judges against the schema.
+ */
+export type DataSsmlBreach =
+  | { readonly law: "Data SSML"; readonly path: string }
+  | { readonly law: "Data SSML text" };
+
+/**
  * Judge a `data-ssml` value as written.
  *
  * @param text - The attribute's lexical form.
- * @returns The JSON path of what Data-SSML 1.0 does not admit (`$` for the root and for text that
- *   is not one JSON object), or none when it admits the value.
+ * @returns What it breaks ({@link DataSsmlBreach}: `$` the path for the root and for text that is
+ *   not one JSON object), or none when it is admitted and stored.
  */
-export const dataSsmlBreachOf = (text: string): Option.Option<string> => {
+export const dataSsmlBreachOf = (text: string): Option.Option<DataSsmlBreach> => {
   const tokens = tokenize(text);
   const root = tokens === undefined ? undefined : valueOf(tokens);
   if (root?.kind !== "object") {
-    return Option.some("$");
+    return Option.some({ law: "Data SSML", path: "$" });
+  }
+
+  if ((storedStrings(root) ?? []).some(unstorable)) {
+    return Option.some({ law: "Data SSML text" });
   }
 
   for (const [name, value] of root.pairs) {
     const definition = members.get(name);
     const breach = definition === undefined ? `$.${name}` : breachInMember(name, definition, value);
     if (breach !== undefined) {
-      return Option.some(breach);
+      return Option.some({ law: "Data SSML", path: breach });
     }
   }
 

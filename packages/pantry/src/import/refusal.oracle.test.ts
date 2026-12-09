@@ -422,6 +422,7 @@ const tiers: readonly (readonly Rule[])[] = [
   [
     "key-text-bound",
     "href-form",
+    "data-ssml-text",
     "well-formedness",
     "unmodeled-vocabulary",
     "derived",
@@ -1168,6 +1169,11 @@ const precedencePairs: readonly (readonly [Rule, Rule, string])[] = [
   ],
   [
     "href-form",
+    "data-ssml-text",
+    "the document layer: its stated limits in limitRules' order, an href's form (reading `href-resolution`) before a data-ssml string's (reading `data-ssml-judgement`)",
+  ],
+  [
+    "data-ssml-text",
     "namespace-name",
     "the document layer: its stated limits before its laws, the first a namespace name (reading `namespace-uri`)",
   ],

@@ -119,6 +119,16 @@ export const contentEdits = {
     dataSsml.replace(`{"say-as":{"interpret-as":"date"}}`, "not json"),
   ]),
   /**
+   * Data SSML text (reading `data-ssml-judgement`, a stated limit): the paragraph's data-ssml given
+   * a `sub` whose `alias` decodes to U+0000, a lone high surrogate or a lone low surrogate (RFC
+   * 8259 §7), which Data-SSML admits and no text of the store holds.
+   */
+  "Data SSML text": passageAt("Data SSML text", item, dataSsml, [
+    dataSsml.replace(`{"say-as":{"interpret-as":"date"}}`, `{"sub":{"alias":"\\u0000"}}`),
+    dataSsml.replace(`{"say-as":{"interpret-as":"date"}}`, `{"sub":{"alias":"a\\uD800"}}`),
+    dataSsml.replace(`{"say-as":{"interpret-as":"date"}}`, `{"sub":{"alias":"\\uDC00b"}}`),
+  ]),
+  /**
    * Foreign simple content (reading `wildcard-xsi-type`): the foreign element given a simple type
    * of XML Schema's own and an element child.
    */

@@ -51,8 +51,10 @@ type DisjointFromLaws<Rules extends string> = [
  * `key-text-bound` is a bound on a text the store holds (`src/qti/limits.ts`), PostgreSQL's: the
  * regex engine's and the decimal parse's on a text a query matches or parses (`matchedText`, a
  * foreign element's names at `foreignNameBytes`, which a query matches as one expanded name, and
- * `parsedNumericBytes`); and `href-form` an href the importer reads no name from (reading
- * `href-resolution`, `overlays/package.ts` `Limit`).
+ * `parsedNumericBytes`); `href-form` an href the importer reads no name from (reading
+ * `href-resolution`, `overlays/package.ts` `Limit`); and `data-ssml-text` a `data-ssml` value one
+ * of whose decoded strings holds U+0000 or an unpaired surrogate, which no text of the store holds
+ * (`DataSsmlText`, `#pantry/qti/data-ssml.ts`).
  *
  * A value over the bound is valid QTI the model cannot hold, so its verdict says so by its rule.
  * The import meets it as the bound's pattern law: grizzle's encoder and its family fill check a
@@ -64,6 +66,7 @@ type DisjointFromLaws<Rules extends string> = [
 export const limitRules = [
   "key-text-bound",
   "href-form",
+  "data-ssml-text",
 ] as const satisfies readonly (typeof precedence)[number][];
 
 /**
