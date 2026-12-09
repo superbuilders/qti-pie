@@ -21,8 +21,8 @@
  * @module
  */
 import { regex } from "arkregex";
-import { lastPlace } from "#processing/alpha/timeback/tree.ts";
-import { attributeOf, textOf } from "#processing/xml.ts";
+import { isQti, lastPlace } from "#processing/alpha/timeback/tree.ts";
+import { attributeOf, qtiChildren, textOf } from "#processing/xml.ts";
 import type { XmlAttribute, XmlElement, XmlNode } from "#processing/xml.ts";
 
 /**
@@ -139,22 +139,16 @@ export const slotsOf = (gaps: readonly string[]): ReadonlyMap<string, number> =>
 };
 
 /**
- * An element's QTI children.
- *
- * @param element - The element.
- * @returns They.
- */
-const elementsIn = (element: XmlElement): readonly XmlElement[] =>
-  element.children.filter((child): child is XmlElement => child.kind === "element");
-
-/**
- * Every element under one, in document order, not itself.
+ * Every element under one, in document order, not itself, of any namespace (an interaction's gaps
+ * sit inside its XHTML content).
  *
  * @param element - The element.
  * @returns Its descendants.
  */
 const descendantsOf = (element: XmlElement): readonly XmlElement[] =>
-  elementsIn(element).flatMap((child) => [child, ...descendantsOf(child)]);
+  element.children.flatMap((child) =>
+    child.kind === "element" ? [child, ...descendantsOf(child)] : [],
+  );
 
 /**
  * What a reading of one interaction changes: the response it binds, and its gaps' slots.
@@ -178,8 +172,9 @@ const capacityOf = (gap: XmlElement, interaction: XmlElement): number | undefine
     return undefined;
   }
 
-  if (written !== "0") {
-    return Number(written);
+  const slots = Number(written);
+  if (slots !== 0) {
+    return slots;
   }
 
   const most = Number(count.exec(attributeOf(interaction, "max-associations") ?? "")?.[1] ?? "0");
@@ -199,9 +194,9 @@ const capacityOf = (gap: XmlElement, interaction: XmlElement): number | undefine
  * @returns Whether it does.
  */
 const exact = (root: XmlElement, interaction: XmlElement): boolean => {
-  const processing = elementsIn(root).find((each) => each.local === "qti-response-processing");
+  const processing = qtiChildren(root).find((each) => each.local === "qti-response-processing");
   const template = processing === undefined ? undefined : attributeOf(processing, "template");
-  const sources = elementsIn(interaction).filter(
+  const sources = qtiChildren(interaction).filter(
     (each) => each.local === "qti-gap-text" || each.local === "qti-gap-img",
   );
   if (template !== undefined) {
@@ -225,13 +220,13 @@ const exact = (root: XmlElement, interaction: XmlElement): boolean => {
  */
 const plansOf = (root: XmlElement): readonly Plan[] => {
   const declarations = new Map(
-    elementsIn(root)
+    qtiChildren(root)
       .filter((each) => each.local === "qti-response-declaration")
       .map((each) => [attributeOf(each, "identifier") ?? "", each]),
   );
 
   return descendantsOf(root)
-    .filter((each) => each.local === "qti-gap-match-interaction")
+    .filter((each) => isQti(each, "qti-gap-match-interaction"))
     .flatMap((interaction) => {
       const response = attributeOf(interaction, "response-identifier") ?? "";
       const declaration = declarations.get(response);
@@ -245,9 +240,9 @@ const plansOf = (root: XmlElement): readonly Plan[] => {
       }
 
       const fills = new Map<string, number>();
-      for (const value of elementsIn(declaration)
+      for (const value of qtiChildren(declaration)
         .filter((each) => each.local === "qti-correct-response")
-        .flatMap(elementsIn)) {
+        .flatMap(qtiChildren)) {
         const target = pairOf(textOf(value))?.target;
         if (target !== undefined) {
           fills.set(target, (fills.get(target) ?? 0) + 1);
@@ -255,7 +250,7 @@ const plansOf = (root: XmlElement): readonly Plan[] => {
       }
 
       const slots = new Map<string, number>();
-      for (const gap of descendantsOf(interaction).filter((each) => each.local === "qti-gap")) {
+      for (const gap of descendantsOf(interaction).filter((each) => isQti(each, "qti-gap"))) {
         const identifier = attributeOf(gap, "identifier") ?? "";
         const capacity = capacityOf(gap, interaction);
         if ((fills.get(identifier) ?? 0) > 1 && capacity !== undefined && capacity > 1) {
@@ -317,7 +312,7 @@ interface Splitting {
  * @returns It.
  */
 const withLiterals = (element: XmlElement, splitting: Splitting): XmlElement => {
-  const pairs = elementsIn(element).filter(
+  const pairs = qtiChildren(element).filter(
     (each) => each.local === "qti-base-value" && attributeOf(each, "base-type") === "directedPair",
   );
   const texts = slotted(pairs.map(textOf), splitting.allSlots);
@@ -420,7 +415,7 @@ const withMapping = (
  * @returns It.
  */
 const withKey = (element: XmlElement, slots: ReadonlyMap<string, number>): XmlElement => {
-  const values = elementsIn(element);
+  const values = qtiChildren(element);
   const texts = slotted(values.map(textOf), slots);
 
   return {
