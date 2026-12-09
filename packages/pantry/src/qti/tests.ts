@@ -44,7 +44,10 @@
  *
  * Beside them: an item's stimulus refs ({@link StimulusRef}), keyed by its element with its law a
  * key, and the item each item ref names ({@link ItemRefHref} and {@link ItemRefDocument}, with the
- * query `ItemRefTarget` of `#pantry/qti/queries.ts`, B2 and B3).
+ * query `ItemRefTarget` of `#pantry/qti/queries.ts`, B2 and B3), or, for an item ref whose `href`
+ * names another package's item, its `PackageItemRef` (`#pantry/qti/package.ts`, spec reading
+ * `package-item-ref`), whose item "Package item ref target" holds to be an item document of another
+ * package the database holds.
  *
  * Every identifier a law compares is its attribute's `value`, read where it stands and copied by no
  * row (C18), its lexical form collapsed, as every QTI identifier type collapses whitespace: a rule
@@ -70,7 +73,7 @@ import { Attribute, namedOn } from "#pantry/qti/attributes.ts";
 import { Document } from "#pantry/qti/chardata.ts";
 import { EntryPath, PackageName } from "#pantry/qti/limits.ts";
 import { Node } from "#pantry/qti/node.ts";
-import { hrefPaths, Reference } from "#pantry/qti/package.ts";
+import { hrefPaths, PackageItemRef, Reference } from "#pantry/qti/package.ts";
 import {
   assembledRoots,
   includeKind,
@@ -449,10 +452,17 @@ export const itemInstances = g.select(Instance, (i) => i.eq(i.assemblyKind, item
  * climb above the root, reading `href-resolution`) names an item no package entry holds: "The URI
  * used to refer to the item's file (e.g., elsewhere in the same content package)" (§5.6.5) gives
  * the package as an example only, so it is stored as written and never fetched, as a stimulus ref's
- * external href is (reading `absolute-hrefs`), and no law reads its item (SV-LAW-02).
+ * external href is (reading `absolute-hrefs`), and no law reads its item (SV-LAW-02). One of the
+ * scheme `qti-package:` names another package's item, its `PackageItemRef` (reading
+ * `package-item-ref`), which "Package item ref target" judges.
  */
 const internalItemRefHrefs = g.select(Reference, (r) =>
-  r.and([r.eq(r.name, "href"), r.eq(r.kind, itemRefKind), r.ne(r.scope, "external")]),
+  r.and([
+    r.eq(r.name, "href"),
+    r.eq(r.kind, itemRefKind),
+    r.ne(r.scope, "external"),
+    r.ne(r.scope, "package"),
+  ]),
 );
 
 /**
@@ -591,6 +601,13 @@ const itemDocuments = g.select(Document, (d) => d.eq(d.rootKind, itemKind));
  * type names, and an item ref names an item exactly where it has its {@link ItemRefDocument}. An
  * item ref that writes no href names nothing, and AL3 alone refuses it (spec reading
  * `item-ref-without-href`), named or not (reading `unidentified-parts`).
+ *
+ * The statements of reading `package-item-ref`'s law, "Package item ref target": each
+ * `PackageItemRef` (`#pantry/qti/package.ts`) names an item document of a package the database
+ * holds, `(itemPackage, itemPath)` an item document's `(package, path)`, and never one of its own
+ * package, which a relative href names. The containment reaches across packages: the named package
+ * is sealed ("Package sealed"), so it was published before the test or in the same transaction,
+ * and stands as it was for as long as the test does.
  */
 export const testLawsByName = {
   "E1 derived": declared("E1 derived", [
@@ -703,6 +720,13 @@ export const testLawsByName = {
       g.on(hrefPaths, "package", "path", "start", "target"),
     ),
     g.contained(g.on(ItemRefDocument, "package", "target"), g.on(itemDocuments, "package", "path")),
+  ]),
+  "Package item ref target": declared("Package item ref target", [
+    g.contained(
+      g.on(PackageItemRef, "itemPackage", "itemPath"),
+      g.on(itemDocuments, "package", "path"),
+    ),
+    g.check("Package_item_ref_target", PackageItemRef, (p) => p.ne(p.itemPackage, p.package)),
   ]),
   "Section ref target": declared("Section ref target", [
     g.check("Section_ref_target", SiteTarget, (s) =>

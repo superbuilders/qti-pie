@@ -4,7 +4,10 @@
  * (`#pantry/test/resolution.ts`), a differential of two implementations of RFC 3986 that share no
  * code: the importer resolves by grizzle-text's resolution within a base (`resolveWithin`) and
  * decodes with the platform's strict UTF-8 decoder, the oracle runs §5.2.4's five rules over text
- * below a sentinel root and decodes with a UTF-8 decoder of its own.
+ * below a sentinel root and decodes with a UTF-8 decoder of its own. Beside it, the two readings of
+ * an item ref's `href` of the scheme `qti-package:` as another package's item (spec reading
+ * `package-item-ref`): the importer's `packageItemRefOf` against the oracle's
+ * `oraclePackageItemOf`.
  *
  * The search is brutal in Bjorn's sense: generated hrefs, bases and documents under a swarm
  * that turns each kind of segment on or off per case, the adversarial cases drawn by name, the
@@ -15,21 +18,28 @@ import { regex } from "arkregex";
 import { assert, describe, it } from "@effect/vitest";
 import { drawn, explore } from "@bjornpagen/testing/explore";
 import { required } from "@bjornpagen/testing/features";
-import { array, element, weighted } from "@bjornpagen/testing/gen";
+import { array, constant, element, weighted } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { notesOnly } from "@bjornpagen/testing/sense";
 import { completeShrink } from "@bjornpagen/testing/shrink";
 import { keep, swarm, swarmChoice } from "@bjornpagen/testing/swarm";
 import type { Swarm } from "@bjornpagen/testing/swarm";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Duration, Effect, Equal, Formatter } from "effect";
+import { Duration, Effect, Equal, Formatter, Option } from "effect";
 import { collapsed } from "@qti-pie/crust/text.ts";
-import { baseIn, documentBase, hrefTextOf, resolveIn } from "#pantry/import/overlays/package.ts";
+import {
+  baseIn,
+  documentBase,
+  hrefTextOf,
+  packageItemRefOf,
+  resolveIn,
+} from "#pantry/import/overlays/package.ts";
 import { normalizedIn } from "#pantry/grammar/domains.ts";
 import type { WhiteSpaceClass } from "#pantry/grammar/domains.ts";
-import type { HrefResolution } from "#pantry/import/overlays/package.ts";
-import { oracleValueOf, resolve } from "#pantry/test/resolution.ts";
-import type { OracleResolution } from "#pantry/test/resolution.ts";
+import type { HrefResolution, PackageItemResolution } from "#pantry/import/overlays/package.ts";
+import { ncNameForm } from "#pantry/test/oracle-laws/typed.ts";
+import { oraclePackageItemOf, oracleValueOf, resolve } from "#pantry/test/resolution.ts";
+import type { OracleHrefResolution, OraclePackageItem } from "#pantry/test/resolution.ts";
 
 /**
  * One href as the importer resolves it: its document's path, the `xml:base` values in scope,
@@ -64,7 +74,7 @@ const importerOf = (input: HrefCase): HrefResolution => {
  * @param input - The case.
  * @returns Its resolution.
  */
-const oracleOf = (input: HrefCase): OracleResolution =>
+const oracleOf = (input: HrefCase): OracleHrefResolution =>
   resolve({
     bases: input.bases,
     document: input.document,
@@ -431,6 +441,7 @@ type Situation =
   | "limit colon"
   | "limit control"
   | "limit octets"
+  | "limit package"
   | "limit percent"
   | "limit separator"
   | "limit srcset";
@@ -520,6 +531,327 @@ describe("import/overlays/package.ts resolveIn against test/resolution.ts", () =
               }
 
               judged(drawnCase.input, (situation) => {
+                c.note(situation);
+              });
+            }),
+        ),
+      ),
+  );
+});
+
+/**
+ * An item ref's `href` read as another package's item by the importer (`packageItemRefOf`): its
+ * value collapsed, as an `xs:anyURI` reads it, and none where it is of another scheme.
+ *
+ * @param lexical - The href as written.
+ * @returns What it names, `undefined` for none.
+ */
+const importerItemOf = (lexical: string): PackageItemResolution | undefined =>
+  Option.getOrUndefined(packageItemRefOf(hrefTextOf(collapsed(lexical))));
+
+/**
+ * An item ref's `href` read as another package's item by the law oracle (`oraclePackageItemOf`).
+ *
+ * @param lexical - The href as written.
+ * @returns What it names, `undefined` for none.
+ */
+const oracleItemOf = (lexical: string): OraclePackageItem | undefined =>
+  oraclePackageItemOf(oracleValueOf(lexical, "collapse"));
+
+/**
+ * A planted bug of the package reading: an importer that slips in one plausible way, which the
+ * search must catch.
+ */
+interface PlantedItem {
+  readonly name: PlantedItemName;
+  readonly readOf: (lexical: string) => PackageItemResolution | undefined;
+}
+
+/**
+ * The package reading's planted bugs' names.
+ */
+type PlantedItemName =
+  | "folds the scheme by Unicode"
+  | "holds the name to XML Schema's NCNames"
+  | "keeps the name encoded"
+  | "keeps the dot segments";
+
+/**
+ * The text after an item ref's `qti-package:` up to its first `?` or `#`, as written.
+ *
+ * @param lexical - The href as written.
+ * @returns The text.
+ */
+const afterSchemeOf = (lexical: string): string =>
+  (regex("^[^?#]*", "su").exec(collapsed(lexical))?.[0] ?? "").slice("qti-package:".length);
+
+/**
+ * The planted bugs: reading the scheme after Unicode compatibility normalization, which makes the
+ * Kelvin sign a `k`; holding the package's name to `xs:NCName`, XML Schema's Second Edition
+ * characters, which refuses a stored name such as `pool€`; storing the package's name as written,
+ * never decoded; and storing the path as written after the name, its dot segments kept.
+ */
+const plantedItems: readonly PlantedItem[] = [
+  {
+    name: "folds the scheme by Unicode",
+    readOf: (lexical) => importerItemOf(lexical.normalize("NFKC")),
+  },
+  {
+    name: "holds the name to XML Schema's NCNames",
+    readOf: (lexical) => {
+      const read = importerItemOf(lexical);
+
+      return read?.scope === "package" && !ncNameForm.test(read.itemPackage)
+        ? { limit: "package", scope: "unresolved" }
+        : read;
+    },
+  },
+  {
+    name: "keeps the name encoded",
+    readOf: (lexical) => {
+      const read = importerItemOf(lexical);
+      const after = afterSchemeOf(lexical);
+
+      return read?.scope === "package"
+        ? { ...read, itemPackage: after.slice(0, after.indexOf("/")) }
+        : read;
+    },
+  },
+  {
+    name: "keeps the dot segments",
+    readOf: (lexical) => {
+      const read = importerItemOf(lexical);
+      const after = afterSchemeOf(lexical);
+
+      return read?.scope === "package"
+        ? { ...read, itemPath: after.slice(after.indexOf("/") + 1) }
+        : read;
+    },
+  },
+];
+
+/**
+ * The adversarial item ref hrefs, each drawn by name: the scheme's case and a look-alike, a name
+ * missing, encoded, of XML 1.0 Fifth Edition's characters alone, outside the NCNames or past its
+ * bound, and a path that is empty, the root itself, absolute, climbing, encoded or under a limit of
+ * its own.
+ */
+const itemAdversarial = [
+  { lexical: "qti-package:pool/items/i.xml", name: "a pool's item" },
+  { lexical: "QTI-Package:pool/items/i.xml", name: "the scheme in capitals" },
+  { lexical: "qti-pacKage:pool/i.xml", name: "a Kelvin sign in the scheme" },
+  { lexical: "qti-package:pool", name: "no path" },
+  { lexical: "qti-package:pool/", name: "an empty path" },
+  { lexical: "qti-package:/items/i.xml", name: "no name" },
+  { lexical: "qti-package://pool/i.xml", name: "an authority" },
+  { lexical: "qti-package:1pool/i.xml", name: "a name that is no NCName" },
+  { lexical: "qti-package:a:b/i.xml", name: "a colon in the name" },
+  { lexical: "qti-package:p%C3%A9t/i.xml", name: "an encoded name" },
+  { lexical: "qti-package:pool€/i.xml", name: "a name of XML 1.0 Fifth Edition's characters" },
+  { lexical: "qti-package:p%zz/i.xml", name: "a stray % in the name" },
+  { lexical: "qti-package:p%FF/i.xml", name: "no UTF-8 in the name" },
+  { lexical: "qti-package:p%2Fq/i.xml", name: "an encoded / in the name" },
+  { lexical: "qti-package:p\\q/i.xml", name: "a backslash in the name" },
+  { lexical: `qti-package:${"p".repeat(256)}/i.xml`, name: "a name past its bound" },
+  { lexical: "qti-package:pool/../i.xml", name: "a climb past the root" },
+  { lexical: "qti-package:pool/a/../i.xml", name: "a climb within" },
+  { lexical: "qti-package:pool/./i.xml", name: "a dot segment" },
+  { lexical: "qti-package:pool/.", name: "the root itself" },
+  { lexical: "qti-package:pool//i.xml", name: "an absolute path" },
+  { lexical: "qti-package:pool/http://h.org/i.xml", name: "a scheme in the path" },
+  { lexical: "qti-package:pool/i%2Fj.xml", name: "an encoded / in the path" },
+  { lexical: "qti-package:pool/1:i.xml", name: "a colon first in the path" },
+  { lexical: "qti-package:pool/a\\b.xml", name: "a backslash in the path" },
+  { lexical: "qti-package:pool/my%20item.xml", name: "an encoded space in the path" },
+  { lexical: "qti-package:pool/i.xml#f", name: "a fragment" },
+  { lexical: "qti-package:pool/i.xml?q", name: "a query" },
+  { lexical: "qti-package:pool?x/i.xml", name: "a query before the path" },
+  { lexical: "  qti-package:pool/i.xml\t", name: "whitespace around" },
+  { lexical: "items/i.xml", name: "a relative href" },
+  { lexical: "https://h.org/i.xml", name: "another scheme" },
+  { lexical: "qti-packages:pool/i.xml", name: "a longer scheme" },
+] as const;
+
+/**
+ * An adversarial item ref href's name.
+ */
+type ItemAdversarialName = (typeof itemAdversarial)[number]["name"];
+
+/**
+ * The schemes a swarmed item ref href starts with: `qti-package:` in three cases, and three that
+ * are not it.
+ */
+const itemSchemes = [
+  "qti-package:",
+  "QTI-PACKAGE:",
+  "Qti-Package:",
+  "qti-packag:",
+  "qti_package:",
+  "",
+] as const;
+
+/**
+ * The names a swarmed item ref href writes: NCNames plain and encoded, and names that are none.
+ */
+const itemNames = [
+  "pool",
+  "p.q-r_s",
+  "é",
+  "pool€",
+  "%C3%A9t",
+  "%70ool",
+  "1p",
+  "",
+  "a:b",
+  "%zz",
+  "%FF",
+  "%2F",
+  "a b",
+  "p".repeat(255),
+  "p".repeat(256),
+] as const;
+
+/**
+ * What a swarmed item ref href writes after its name: a `/` two times in three, so most hrefs name
+ * a path, and none otherwise, so some name no item at all.
+ */
+const itemSeparators: Gen<string> = weighted([
+  [2, constant("/")],
+  [1, constant("")],
+]);
+
+/**
+ * Draw an item ref href: a scheme, a name, a `/` or none, and a path of the swarm's segments.
+ */
+const itemSwarmed: Gen<string> = (source) => {
+  const on = source.draw(swarm(features));
+
+  return `${source.draw(element(itemSchemes))}${source.draw(element(itemNames))}${source.draw(itemSeparators)}${source.draw(lexicalUnder(on))}`;
+};
+
+/**
+ * A case of the package search: a swarmed href, or an adversarial one by name.
+ */
+type ItemDrawn =
+  | { readonly _tag: "adversarial"; readonly lexical: string; readonly name: ItemAdversarialName }
+  | { readonly _tag: "swarmed"; readonly lexical: string };
+
+/**
+ * Draw a case: an adversarial one by name a third of the time, a swarmed one otherwise.
+ */
+const itemCases: Gen<ItemDrawn> = weighted<ItemDrawn>([
+  [
+    1,
+    (source): ItemDrawn => {
+      const { lexical, name } = source.draw(element(itemAdversarial));
+
+      return { _tag: "adversarial", lexical, name };
+    },
+  ],
+  [2, (source): ItemDrawn => ({ _tag: "swarmed", lexical: source.draw(itemSwarmed) })],
+]);
+
+/**
+ * A situation the package search must reach: each reading, and each planted bug caught.
+ */
+type ItemSituation =
+  | `caught: ${PlantedItemName}`
+  | "another scheme"
+  | "limit backslash"
+  | "limit colon"
+  | "limit octets"
+  | "limit package"
+  | "limit percent"
+  | "limit separator"
+  | "package";
+
+/**
+ * Every situation the package search requires.
+ */
+const itemSituations: readonly [ItemSituation, ...ItemSituation[]] = [
+  "package",
+  "another scheme",
+  "limit package",
+  "limit percent",
+  "limit octets",
+  "limit separator",
+  "limit backslash",
+  "limit colon",
+  "caught: folds the scheme by Unicode",
+  "caught: holds the name to XML Schema's NCNames",
+  "caught: keeps the name encoded",
+  "caught: keeps the dot segments",
+];
+
+/**
+ * Judge a case of the package search: the importer reads the href as the oracle does, and each
+ * planted bug that reads it otherwise is caught.
+ *
+ * @param lexical - The href as written.
+ * @param note - Where to note the case's situations.
+ */
+const itemJudged = (lexical: string, note: (situation: ItemSituation) => void): void => {
+  const expected = oracleItemOf(lexical);
+
+  assert.deepStrictEqual(importerItemOf(lexical), expected, Formatter.format(lexical));
+  if (expected === undefined) {
+    note("another scheme");
+  } else if (expected.scope === "package") {
+    note("package");
+  } else if (expected.limit !== "control") {
+    note(`limit ${expected.limit}`);
+  }
+
+  for (const bug of plantedItems) {
+    if (!Equal.equals(bug.readOf(lexical), expected)) {
+      note(`caught: ${bug.name}`);
+    }
+  }
+};
+
+describe("import/overlays/package.ts packageItemRefOf against test/resolution.ts", () => {
+  it.effect(
+    "reads every swarmed and adversarial item ref href as the oracle's reading of package-item-ref does, and catches each planted bug",
+    (ctx) =>
+      searched(
+        ctx,
+        explore(
+          {
+            caseHang: Duration.seconds(10),
+            coverage: required<ItemSituation | ItemAdversarialName>(
+              [...itemSituations, ...itemAdversarial.map(({ name }) => name)],
+              { cases: 600, sense: notesOnly },
+            ),
+            draw: drawn(itemCases),
+            floor: 200,
+            kept: [],
+            literal: Formatter.format,
+            /**
+             * A second implementation, the law oracle's reading of reading `package-item-ref`
+             * (`#pantry/test/resolution.ts` `oraclePackageItemOf`): the scheme compared by its
+             * ASCII letters, the name decoded by the oracle's own UTF-8 decoder and held to its own
+             * statement of XML 1.0 Fifth Edition's NCNames, the path resolved by its own RFC 3986
+             * resolver.
+             */
+            oracle: {
+              kind: "second-implementation",
+              name: "the law oracle's reading of a qti-package: href",
+            },
+            /**
+             * 800 cases, a third the 33 adversarial hrefs by name, the rest a scheme of 6, a name
+             * of 15, a `/` or none, and a path of up to 4 segments of 15 kinds under a swarm.
+             */
+            shrink: completeShrink,
+            steerEvery: 16,
+            suite: "pantry/import/package-item-ref",
+          },
+          (drawnCase, c) =>
+            Effect.sync(() => {
+              if (drawnCase._tag === "adversarial") {
+                c.note(drawnCase.name);
+              }
+
+              itemJudged(drawnCase.lexical, (situation) => {
                 c.note(situation);
               });
             }),

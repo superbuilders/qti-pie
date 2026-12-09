@@ -34,10 +34,12 @@ import { fallbackKind } from "#pantry/grammar/include.ts";
 import { natural } from "#pantry/grammar/install.ts";
 import { Attribute } from "#pantry/qti/attributes.ts";
 import { QtiBase } from "#pantry/qti/base.ts";
+import { Document } from "#pantry/qti/chardata.ts";
 import { EntryPath, identifierBytes, keyedIdentifier, PackageName } from "#pantry/qti/limits.ts";
 import { itemSessionVariables } from "#pantry/qti/declarations.ts";
 import { attributeValues, NamedDeclaration, QtiViews } from "#pantry/qti/names.ts";
 import { Node } from "#pantry/qti/node.ts";
+import { PackageItemRef } from "#pantry/qti/package.ts";
 import { parses, sitePaths, sites, xpointers } from "#pantry/qti/overlay-queries/sites.ts";
 import { Named, namedRows, StimulusRef } from "#pantry/qti/overlay-queries/structure-names.ts";
 import {
@@ -55,6 +57,7 @@ import {
   branchRuleKind,
   exits,
   includeKind,
+  itemKind,
   itemRefKind,
   mappingKind,
   namedKinds,
@@ -2514,13 +2517,47 @@ const namedItemRefRows = g.query(QtiBase).rule((r) => {
 export const NamedItemRef = g.derived("NamedItemRef", namedItemRefRows);
 
 /**
+ * Each named item ref of a test or a bank that names an item document of another package (spec
+ * reading `package-item-ref`), by its place, with its identifier, its SHA-256, `identifierDigest`,
+ * and its item's package and document, `itemPackage` and `itemPath` (its `PackageItemRef`,
+ * `#pantry/qti/package.ts`): what "Item ref identifier" holds to the item's own identifier in its
+ * own package, by its digest, as {@link NamedItemRef} is held in one package. A row only where that
+ * package holds an item document at the path, as {@link NamedItemRef} has one only where its
+ * `ItemRefDocument` does, so an item ref whose item is missing breaks "Package item ref target"
+ * alone. The item's `Document` is read by reference: the containment "Package item ref target"
+ * names it from the item ref's row, in a package sealed at founding.
+ */
+export const NamedPackageItemRef = g.derived(
+  "NamedPackageItemRef",
+  g.query(QtiBase).rule((r) => {
+    const { identifier, package: pkg, path, start } = g.v(structureNodeRows, "ref");
+    const { itemPackage, itemPath } = g.v(PackageItemRef, "item");
+
+    return r
+      .match(structureNodeRows, { identifier, kind: itemRefKind, package: pkg, path, start })
+      .match(PackageItemRef, { itemPackage, itemPath, package: pkg, path, start })
+      .match(Document, { package: itemPackage, path: itemPath, rootKind: itemKind })
+      .find({
+        identifier,
+        identifierDigest: g.Crypto.sha256(identifier),
+        itemPackage,
+        itemPath,
+        package: pkg,
+        path,
+        start,
+      });
+  }),
+);
+
+/**
  * The documents that hold something a delivery of one test document cannot deliver as that one
  * document's item refs in order, by the document: a section ref or an include a section holds,
  * which place structure from another document (§7.5, §2.12); a selection with replacement, whose
  * draws repeat an item ref (§5.129.2); an adaptive selection, whose sequence a CAT engine draws
- * (§4.2.13); and an item ref that names no item document of the package, an LTI link or an href
- * outside the package (§5.6.5). Each is valid QTI, stored as written (conformance §4.4 lets a
- * system leave valid material it does not deliver unaltered).
+ * (§4.2.13); and an item ref that names no item document of the package, an LTI link, an href
+ * outside the package (§5.6.5) or another package's item (spec reading `package-item-ref`), which a
+ * one-document delivery of this package does not serve. Each is valid QTI, stored as written
+ * (conformance §4.4 lets a system leave valid material it does not deliver unaltered).
  */
 const undeliverable = g
   .query(QtiBase)
@@ -2851,6 +2888,7 @@ export const testOverlayRelations = [
   MaxTime,
   MinTime,
   NamedItemRef,
+  NamedPackageItemRef,
   Named,
   PackagedTemplateDefault,
   PlacedIncludePath,

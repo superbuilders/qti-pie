@@ -78,6 +78,7 @@ export const writtenRelations = {
   OpenElementName: { name: "OpenElementName" },
   OpenElementType: { name: "OpenElementType" },
   Package: { name: "Package" },
+  PackageItemRef: { name: "PackageItemRef" },
   PciModuleForm: { name: "PciModuleForm" },
   Pi: { name: "Pi" },
   PlacedBinding: { name: "PlacedBinding" },

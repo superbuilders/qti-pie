@@ -181,6 +181,7 @@ import {
   grouped,
   integerOf,
   isOpenClass,
+  itemRefResolvedAt,
   pathOf,
   resolvedAt,
   slotKey,
@@ -281,6 +282,7 @@ export const oracleRules = [
   "owner-copy",
   "package-budget",
   "package-identity",
+  "package-item-ref-target",
   "package-relation-target",
   "pattern-language",
   "pci-module-source",
@@ -5463,7 +5465,9 @@ const referenceBreaches = (
                 resolution:
                   form === "package" || form === "module"
                     ? rootedResolutionOf(form, href, whiteSpace)
-                    : resolvedAt(view, member.start, href, whiteSpace).resolution,
+                    : member.kind === "qti-assessment-item-ref" && name === "href"
+                      ? itemRefResolvedAt(view, member.start, href).resolution
+                      : resolvedAt(view, member.start, href, whiteSpace).resolution,
               };
             }),
           ),
@@ -5492,6 +5496,18 @@ const referenceBreaches = (
                 bound: String(entryPathBytes),
                 bytes: String(utf8Length(resolution.path)),
                 field: held,
+                node: pathOf(view, member.start),
+              }),
+            ]
+          : [],
+      ),
+      ...resolved.flatMap(({ member, resolution }) =>
+        resolution.scope === "package" && utf8Length(resolution.itemPath) > entryPathBytes
+          ? [
+              breach("Key text bound", {
+                bound: String(entryPathBytes),
+                bytes: String(utf8Length(resolution.itemPath)),
+                field: "PackageItemRef.itemPath",
                 node: pathOf(view, member.start),
               }),
             ]
@@ -8059,6 +8075,10 @@ const ownLaws = {
   "PCI module source": {
     explain: (keys) =>
       `the portable custom interaction ${field(keys, "node")} writes neither a module attribute nor a qti-interaction-modules child, so it names no module`,
+  },
+  "Package item ref target": {
+    explain: (keys) =>
+      `the item ref ${field(keys, "node")} names ${field(keys, "item")} of the package ${field(keys, "package")}, which is no item document of a package published before it, and never of its own (spec reading package-item-ref)`,
   },
   "Pattern language": {
     explain: (keys) =>

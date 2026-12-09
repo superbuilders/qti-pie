@@ -22,7 +22,12 @@ import type {
   FoldedRows,
 } from "#pantry/model/folds.ts";
 import type { ClosedName } from "#pantry/model/xdm.ts";
-import { comparedPath, oracleValueOf, resolveAttribute } from "#pantry/test/resolution.ts";
+import {
+  comparedPath,
+  oracleValueOf,
+  resolveAttribute,
+  resolveItemRef,
+} from "#pantry/test/resolution.ts";
 import type { OracleResolution, OracleWhiteSpace } from "#pantry/test/resolution.ts";
 
 /**
@@ -513,6 +518,23 @@ export const resolvedAt = (
   });
 
   return { path: comparedPath(resolution, oracleValueOf(lexical, whiteSpace)), resolution };
+};
+
+/**
+ * Resolve an item ref's `href` (readings `href-resolution` and `package-item-ref`): its `xs:anyURI`
+ * value collapsed, one of the scheme `qti-package:` read as the name of another package's item, and
+ * any other resolved as {@link resolvedAt} resolves it.
+ *
+ * @param view - The item ref's document.
+ * @param node - The item ref.
+ * @param lexical - Its `href`'s lexical form.
+ * @returns The href resolved.
+ */
+export const itemRefResolvedAt = (view: View, node: bigint, lexical: string): ResolvedHref => {
+  const value = oracleValueOf(lexical, "collapse");
+  const resolution = resolveItemRef({ bases: basesAt(view, node), document: view.path, value });
+
+  return { path: comparedPath(resolution, value), resolution };
 };
 
 /**

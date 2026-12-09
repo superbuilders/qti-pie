@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased: an item ref names an item of another package, and the database holds it published
+
+- An item ref's `href` of the scheme `qti-package:` (`qti-package:<name>/<path>`, spec reading `package-item-ref`)
+  names the item document at `<path>` of the package stored as `<name>`. The importer reads it (`packageItemRefOf` of
+  `import/overlays/package.ts`) as `PackageItemRef (package, path, start) → itemPackage, itemPath`
+  (`qti/package.ts`, exported), beside the href's `Reference` of the new `HrefScope` `package`, the two mirrored
+  ("Reference overlay"); one it reads no item from is refused under "Href form", its limit `package` or the one its
+  name meets.
+- "Package item ref target" (`qti/tests.ts`) holds each `PackageItemRef` to an item document of another package the
+  database holds: one published before the test, sealed, never the test's own. "Item ref identifier" holds the item
+  ref's identifier to the item's in its own package (`NamedPackageItemRef`, `qti/overlay-queries/tests.ts`), so
+  "Structure identifier" keeps two refs of one test from naming one item across packages too. "Item ref target"
+  reads no `package` href, and a test that names another package's item is stored, not delivered as one document
+  (`DeliverableTest`). The export writes the href as written.
+- `src/qti/package-item-ref.db.test.ts` holds the reading on the lease: a published pool's item named, a missing item,
+  an unpublished package and the test's own package refused, and the test package's round trip through the export.
+
 ## Unreleased: a package is published through the uploader login, and the author login only reads
 
 - `Uploader` (`qti/roles.ts`) inserts every stored relation of `Qti`, holding `Qti` whole as grizzle requires of a role

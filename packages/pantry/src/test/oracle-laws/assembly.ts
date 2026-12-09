@@ -31,6 +31,7 @@ import { booleanOf } from "#pantry/grammar/domains.ts";
 import {
   elementsOf,
   integerOf,
+  itemRefResolvedAt,
   pathOf,
   resolvedAt,
   typedOr,
@@ -507,13 +508,15 @@ const resourceTypesByPath = (
  * none where no resource does. A resource whose type is written outside its lexical space names no
  * type a law could read, so where no item or link resource stands beside it, the ref names nothing
  * to judge. An href that resolves outside the package names nothing to judge: it is stored as
- * written and never fetched, as a stimulus ref's is (SV-LAW-02).
+ * written and never fetched, as a stimulus ref's is (SV-LAW-02); and one that names another
+ * package's item names nothing of this package, judged by "Package item ref target" alone (spec
+ * reading `package-item-ref`).
  *
  * @param input - The package.
  * @param referrer - The document that holds the item ref.
  * @param itemRef - The item ref's node.
  * @returns Its path and type, none where it writes no href, its href resolves outside the package
- *   or its target's type is unread.
+ *   or names another package's item, or its target's type is unread.
  */
 export const itemRefTargetOf = (
   input: PackageRows,
@@ -521,8 +524,10 @@ export const itemRefTargetOf = (
   itemRef: Row,
 ): Option.Option<{ readonly path: string; readonly type: Option.Option<string> }> =>
   valueOf(referrer.rows, itemRef.start, "href").pipe(
-    Option.map((lexical) => resolvedAt(referrer.rows, itemRef.start, lexical, "collapse")),
-    Option.filter(({ resolution }) => resolution.scope !== "external"),
+    Option.map((lexical) => itemRefResolvedAt(referrer.rows, itemRef.start, lexical)),
+    Option.filter(
+      ({ resolution }) => resolution.scope !== "external" && resolution.scope !== "package",
+    ),
     Option.flatMap(({ path }) => {
       const held = resourceTypesByPath(input.manifest).get(path) ?? [];
       const types = held.flatMap((type) => Option.toArray(type));

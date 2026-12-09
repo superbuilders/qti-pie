@@ -882,6 +882,11 @@ const readingEntries = {
       "`@qti-pie/processing`'s outside-grader family (`src/alpha/operators/outside-graders.ts`) and its reply decoders (`src/alpha/operators/grader-replies.ts`); pantry stores the definition as written",
     status: "G",
   },
+  "package-item-ref": {
+    owner:
+      'the importer\'s `packageItemRefOf` (`src/import/overlays/package.ts`), an item ref\'s `qti-package:` href read as `PackageItemRef (package, path, start) → itemPackage, itemPath` beside its `Reference` of the scope `package` ("Reference overlay", `src/qti/package.ts`), one it reads no item from under "Href form"; "Package item ref target", the pair an item document of another package the database holds (`src/qti/tests.ts`); "Item ref identifier" over `NamedPackageItemRef` into the item\'s `ObjectIdentifier` (`src/qti/queries.ts`, `src/qti/overlay-queries/tests.ts`); the oracle\'s `oraclePackageItemOf` (`src/test/resolution.ts`) and `itemRefTargetsOf` (`src/test/oracle-laws/tests.ts`); held by `src/test/resolution.oracle.test.ts`, `src/qti/item-ref-href.oracle.test.ts` and `src/qti/package-item-ref.db.test.ts`; the delivery of such a test\'s members from their packages is the ledger\'s',
+    status: "G",
+  },
   "package-name": {
     owner:
       "`Package` keyed by `package` (`PackageName`, `src/qti/limits.ts`), the key every relation's `package` holds and the Package unit's (`PackageUnit`) (`src/qti/package.ts`); the manifest identifier as the package's data, its attribute's `value` (`manifestIdentifiers`, `src/qti/overlay-queries/package.ts`), held by AL3, its value domain and \"DocumentId key\" over the manifest's IDs; `readPackage(location, name)` (`src/import/read.ts`) under a `StoredName` (`src/qti/limits.ts`), `importRowsOf` and `importPackage` under that name, `insertWrite`, which only inserts (`src/qti/logins.ts`), the command line's `import <dir> <name>` (`src/cli/import.ts`); held by `src/import/package.test.ts` and `src/cli/output.db.test.ts`",

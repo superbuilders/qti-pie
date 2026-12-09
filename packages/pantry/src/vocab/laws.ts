@@ -104,6 +104,7 @@ const mappingMetadataTestRules = [
   "weight-key",
   "stimulus-ref-key",
   "item-ref-target",
+  "package-item-ref-target",
   "item-ref-identifier",
   "prefixed-ref",
   "section-ref-target",
@@ -508,7 +509,7 @@ export const lawTable = {
   "Href form": {
     rule: "href-form",
     source:
-      "reading `href-resolution` (overlays/package.ts Limit): every href is resolved before its row is written, its value read by its whitespace class, its path merged with the xml:base in scope or its document's path, its dot segments removed and each segment percent-decoded (RFC 3986 §2.1, §5.2 and §6.2.2.2); a path with a scheme, a leading /, a climb above the package root or an external base is external (reading `absolute-hrefs`), admitted and never resolved where a cp:file or a content reference holds it, and refused where a law needs the href to name an entry; an empty path names its own document (§4.4). What stays refused is a stated limit of the representation, not a law of the specification: a % that starts no percent-encoding, octets that spell no UTF-8, a segment that decodes to / or U+0000, a backslash, a tab, line feed or carriage return a preserving type keeps, and a : in the first segment of a path with no scheme; a srcset's image candidates are each read by its URL, as any href (HTML, 'parse a srcset attribute')",
+      "reading `href-resolution` (overlays/package.ts Limit): every href is resolved before its row is written, its value read by its whitespace class, its path merged with the xml:base in scope or its document's path, its dot segments removed and each segment percent-decoded (RFC 3986 §2.1, §5.2 and §6.2.2.2); a path with a scheme, a leading /, a climb above the package root or an external base is external (reading `absolute-hrefs`), admitted and never resolved where a cp:file or a content reference holds it, and refused where a law needs the href to name an entry; an empty path names its own document (§4.4). What stays refused is a stated limit of the representation, not a law of the specification: a % that starts no percent-encoding, octets that spell no UTF-8, a segment that decodes to / or U+0000, a backslash, a tab, line feed or carriage return a preserving type keeps, and a : in the first segment of a path with no scheme; a srcset's image candidates are each read by its URL, as any href (HTML, 'parse a srcset attribute'); an item ref's href of the scheme qti-package: whose package name, percent-decoded, is no package name or whose path climbs above that package's root or ends in / (reading `package-item-ref`)",
   },
   "Href listed": {
     rule: "href-listed",
@@ -548,7 +549,7 @@ export const lawTable = {
   "Item ref identifier": {
     rule: "item-ref-identifier",
     source:
-      "https://www.imsglobal.org/spec/qti/v3p0/info#Root_AssessmentItem (§4.1.1, info301:6346: 'When an Item is referenced using a 'qti-assesasment-item-ref' the values of the two 'identifier' characteristics MUST be the same') and https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_AssessmentItemRef.Attr_identifier (§5.6.1: 'The identifier of the item being referenced'): a named item ref's identifier, a test's or a bank's, is the identifier of the item it names, both compared collapsed (overlay-queries/tests.ts NamedItemRef into queries.ts ObjectIdentifier); with 'Structure identifier' a test refers to an item once, which §5.6.5's 'each reference must have a unique identifier' then holds of every ref; an item ref that names an LTI link names no item and is not judged (reading `mapping-and-default-names`); so TestMember, a test document's item refs in its parts, is keyed (package, path, document) too (overlay-queries/tests.ts)",
+      "https://www.imsglobal.org/spec/qti/v3p0/info#Root_AssessmentItem (§4.1.1, info301:6346: 'When an Item is referenced using a 'qti-assesasment-item-ref' the values of the two 'identifier' characteristics MUST be the same') and https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_AssessmentItemRef.Attr_identifier (§5.6.1: 'The identifier of the item being referenced'): a named item ref's identifier, a test's or a bank's, is the identifier of the item it names, both compared collapsed (overlay-queries/tests.ts NamedItemRef into queries.ts ObjectIdentifier); with 'Structure identifier' a test refers to an item once, which §5.6.5's 'each reference must have a unique identifier' then holds of every ref; an item ref that names an LTI link names no item and is not judged (reading `mapping-and-default-names`); an item ref that names another package's item (reading `package-item-ref`) is held to the item in its own package where that package holds it (overlay-queries/tests.ts NamedPackageItemRef into queries.ts ObjectIdentifier by the item's package and path; a missing item breaks 'Package item ref target' alone), so a test refers to an item once whichever package holds it; so TestMember, a test document's item refs in its parts, is keyed (package, path, document) too (overlay-queries/tests.ts)",
   },
   "Item ref target": {
     rule: "item-ref-target",
@@ -795,6 +796,11 @@ export const lawTable = {
     source:
       "R10-a: https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_PortableCustomInteraction.Attr_module (§5.106.2: 'If this characteristic is provided the qti-interaction-modules child attribute is not required, if omitted then the modules child element is mandatory'): a portable custom interaction names its module by a module attribute, by a qti-interaction-modules child, or by both (interactions.ts PCI_module_source)",
   },
+  "Package item ref target": {
+    rule: "package-item-ref-target",
+    source:
+      "reading `package-item-ref`: https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_AssessmentItemRef.Attr_href (§5.6.5: 'The URI used to refer to the item's file (e.g., elsewhere in the same content package)', the package an example only) and https://www.rfc-editor.org/rfc/rfc3986#section-3.1 (RFC 3986 §3.1, a scheme is case-insensitive): an item ref's href of the scheme qti-package:, its package's name percent-encoded, a /, then the item document's path from that package's root, names an item document of another package the database holds, published before the test or in the same transaction (package.ts PackageItemRef into tests.ts itemDocuments, by the item's package and path), never one of the test's own package, which a relative href names",
+  },
   "Package key": {
     rule: "reachability",
     source:
@@ -848,7 +854,7 @@ export const lawTable = {
   "Reference overlay": {
     rule: "reachability",
     source:
-      "IMS Content Packaging 1.2 (b) and (d), and readings `href-resolution` and `file-references`: each document's references (Reference) are an attribute's copy keyed by its node and name, and each the importer resolves in the package has its ReferencePath, in its document's package",
+      "IMS Content Packaging 1.2 (b) and (d), and readings `href-resolution` and `file-references`: each document's references (Reference) are an attribute's copy keyed by its node and name, and each the importer resolves in the package has its ReferencePath, in its document's package, and each item ref's href of the scheme qti-package: that names another package's item has its PackageItemRef (reading `package-item-ref`)",
   },
   "Reference type": {
     rule: "reference-type",

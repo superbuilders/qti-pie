@@ -7027,3 +7027,38 @@ C2: the oracle's own reader.)
      the marks it shows; a stated reading (reading `stated-reading-lifts-refusal`) gives it one. This binds plate's
      read-aloud. This is not a case of documents in conflict. (Stated 2026-12-09 by lane SPEECH-READ, on the alphatest
      session's mandate for AlphaTest's G3.22 science form, relayed by the metis coordinator.)
+
+300. [`package-item-ref`] **An item ref's `href` names an item of another package by the scheme `qti-package:`, then the
+     package's name as one percent-encoded segment, `/`, and the item document's path from that package's root; the
+     database holds the pair to an item document of another package it holds, and the export writes the `href` as
+     written.** QTI 3.0.1 says of an item ref's `href` only "The URI used to refer to the item's file (e.g., elsewhere
+     in the same content package)" (information model §5.6.5), which gives the package as an example, and IMS Content
+     Packaging resolves a relative `href` within its own package, so no source names a URI form for another package's
+     item, nor a store's names. A pantry package is stored under its name, a `PackageName` (an NCName of at most 255
+     UTF-8 bytes, `src/qti/limits.ts`), and sealed at founding, so a name is one revision forever ("Package key",
+     "Package sealed"): the stable identity another package can name. This reading states a scheme of pantry's own for
+     it. An item ref's `href` whose scheme, read without regard to ASCII case (RFC 3986 §3.1; the Kelvin sign is no
+     `k`), is `qti-package` names the item of the package whose name is the text after the colon up to the first `/`,
+     percent-decoded as UTF-8 (RFC 3986 §2.1), at the path that follows up to the first `?` or `#`, resolved against
+     that package's root as a `package` value is (its dot segments removed and each segment decoded, reading
+     `pci-module-locations`); a query and a fragment name nothing, as on any item ref. It is an absolute URI, so no
+     `xml:base` in scope changes it, and a relative `href` never reaches another package (reading `href-resolution`).
+     The importer writes the pair on the item ref's row, `PackageItemRef (package, path, start) → itemPackage, itemPath`
+     (`src/qti/package.ts`), beside its `Reference` of the scope `package`, the two mirrored ("Reference overlay"). An
+     `href` of the scheme with no `/` after the name, a name that is no `PackageName`, or a path that is empty,
+     absolute, has a scheme, climbs above the root or is the root itself names no item, and is refused under the stated
+     limit "Href form" (limit `package`, or the limit its name meets as written or decoded), as any `href` this
+     representation reads no name from; it is never `external`, since the scheme is pantry's. The database holds each
+     `PackageItemRef` to an item document of another package it holds ("Package item ref target"): that package was
+     published before the test, or in the same transaction, and is sealed, so the item stands as it was published for as
+     long as the test does; a ref to an unpublished package, a path it lacks, a document that is no item, or the test's
+     own package (whose items a relative `href` names) is refused. An item ref's identifier is its item's (QTI §4.1.1,
+     "Item ref identifier") across packages as within one, read from the item in its own package, so with "Structure
+     identifier" (A4) no two refs of one test name one item, whichever package holds it. The export writes the `href` as
+     written, so the test package round-trips unchanged and names the same item when imported again beside the same
+     store; a store that lacks the named package refuses it. On every other attribute the scheme is an ordinary absolute
+     URI, read as any other (reading `absolute-hrefs`). A test that names another package's item is stored and is not
+     delivered as one document (`DeliverableTest`) until a delivery serves its members from their packages, each item's
+     media and stimuli resolved in the item's own package; the identity a reader joins on is `(itemPackage, itemPath)`.
+     This binds pantry's importer, schema and export, and every reader of a test's members. This is not a case of
+     documents in conflict. (Stated 2026-12-08 by lane QTI-PIE-PKGREF, for SERVE's cross-package test members.)

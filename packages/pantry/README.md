@@ -21,6 +21,7 @@ around them. There is no pantry runtime: the application opens its own connectio
 | `qti/schema.ts` | `Qti`, the one schema constant, every relation public and typed on `Qti.relations` |
 | `qti/media.ts` | `QtiMedia`, the package-media level to stack with `schema.extend`; its policy is `MediaType` rows |
 | `qti/media-policy.ts` | `mediaPolicy`, the player's media policy as data alone (each extension and its media type), importing nothing |
+| `qti/package.ts` | `PackageItemRef`, `(package, path, start) → itemPackage, itemPath`: each item ref of a test or a section document whose `href`, `qti-package:<name>/<path>`, names an item document of another package the database holds (spec reading `package-item-ref`), the pair a reader joins the item on in its own package |
 | `qti/roles.ts`, `qti/logins.ts` | `Uploader` and `UploaderApp`, whose one program is `insertWrite`, the import's insert-only publish (a package is never changed or removed), and `uploaderWrites`; `Author` and `AuthorApp`, which read and write nothing |
 | `package/read.ts` | `locatePackage(path)`: a path parsed once into a `PackageLocation`, a `Directory` or a `Zip`, which the reader and the export take |
 | `import/read.ts` | `readPackage(location, name)`: one read under the name the package is stored by, bytes to documents, and every file's bytes by its path |

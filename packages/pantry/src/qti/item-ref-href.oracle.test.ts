@@ -18,10 +18,16 @@
  * wrote their path as read into the row and broke the entry path's pattern, "Key text bound",
  * beside it.
  *
+ * An href of the scheme `qti-package:` (spec reading `package-item-ref`) names another package's
+ * item, which a package judged alone never holds, so "Package item ref target" alone refuses it,
+ * named or not, mapped or not: no "Item ref identifier" or mapping law reads an item that is
+ * missing. One whose name is no package's names nothing, "Href form" and "Item ref target".
+ *
  * Bound: a test whose part holds two nested sections around one item ref, each of the four
  * identifiers written or not, the href unwritten or naming the package's item, a path no entry
- * holds, an external URI, the empty reference or an absolute path, and the item ref with or without
- * a mapping whose source the item declares nothing under: 192 packages, exhausted.
+ * holds, an external URI, the empty reference, an absolute path, another package's item or a
+ * `qti-package:` href whose name is no NCName, and the item ref with or without a mapping whose
+ * source the item declares nothing under: 256 packages, exhausted.
  */
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
@@ -61,8 +67,9 @@ type Named = (typeof named)[number];
 
 /**
  * What a case's item ref's href is, the kinds {@link hrefOf} writes: unwritten, the package's item,
- * a path no entry holds, an external URI, the empty reference, which names the test itself, or an
- * absolute path.
+ * a path no entry holds, an external URI, the empty reference, which names the test itself, an
+ * absolute path, another package's item (spec reading `package-item-ref`), which no package judged
+ * alone holds, or a `qti-package:` href whose name is no package's.
  */
 const hrefKinds = dictionary([
   "unwritten",
@@ -71,6 +78,8 @@ const hrefKinds = dictionary([
   "external",
   "empty",
   "absolute",
+  "package",
+  "malformed package",
 ] as const);
 
 /**
@@ -86,6 +95,8 @@ const hrefOf: Readonly<Record<Href, Option.Option<string>>> = {
   empty: Option.some(""),
   external: Option.some("https://example.org/item.xml"),
   item: Option.some("item.xml"),
+  "malformed package": Option.some("qti-package:1pool/item.xml"),
+  package: Option.some("qti-package:pool/item.xml"),
   unlisted: Option.some("unlisted.xml"),
   unwritten: Option.none(),
 };
@@ -164,9 +175,11 @@ const packageOf = (input: ItemRefCase): PackageEntries => {
  */
 type Situation =
   | "href absolute"
+  | "href another package's item"
   | "href empty"
   | "href external"
   | "href names nothing"
+  | "href names no package"
   | "href unwritten"
   | "item ref unnamed, href names nothing"
   | "item ref unnamed, mapped"
@@ -184,7 +197,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("an item ref's href", (
 
           return yield* exhaust(
             {
-              box: "a test whose part holds two nested sections around one item ref, each identifier written or not, its href unwritten or naming the item, nothing, an external URI, the empty reference or an absolute path, with or without an undeclared mapping",
+              box: "a test whose part holds two nested sections around one item ref, each identifier written or not, its href unwritten or naming the item, nothing, an external URI, the empty reference, an absolute path, another package's item or a qti-package: href naming no package, with or without an undeclared mapping",
               caseHang: Duration.minutes(5),
               coverage: requiredInSpace<Situation>([
                 "href unwritten",
@@ -192,6 +205,8 @@ layer(NodeServices.layer, { excludeTestServices: true })("an item ref's href", (
                 "href external",
                 "href empty",
                 "href absolute",
+                "href another package's item",
+                "href names no package",
                 "path unnamed, href unwritten",
                 "item ref unnamed, href names nothing",
                 "item ref unnamed, mapped",
@@ -234,6 +249,14 @@ layer(NodeServices.layer, { excludeTestServices: true })("an item ref's href", (
 
                 if (input.href === "absolute") {
                   c.note("href absolute");
+                }
+
+                if (input.href === "package") {
+                  c.note("href another package's item");
+                }
+
+                if (input.href === "malformed package") {
+                  c.note("href names no package");
                 }
 
                 if (refUnnamed && input.mapped) {

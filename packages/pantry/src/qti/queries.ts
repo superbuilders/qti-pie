@@ -89,7 +89,11 @@ import {
   referenceBaseTypeOf,
   referenceCardinalityOf,
 } from "#pantry/qti/overlay-queries/reference.ts";
-import { NamedItemRef, TestMember } from "#pantry/qti/overlay-queries/tests.ts";
+import {
+  NamedItemRef,
+  NamedPackageItemRef,
+  TestMember,
+} from "#pantry/qti/overlay-queries/tests.ts";
 import { namedRows } from "#pantry/qti/overlay-queries/structure-names.ts";
 import {
   Instance,
@@ -1549,7 +1553,10 @@ export const BankMember = g.derived(
  *   it names (`NamedItemRef` of `#pantry/qti/overlay-queries/tests.ts` into `ObjectIdentifier`,
  *   each by its SHA-256, since an item's identifier has no byte bound), so no two members of a test
  *   name one item document, its refs' identifiers unique within it (Table 4.2.1): `TestMember` is
- *   keyed `(package, path, document)` too.
+ *   keyed `(package, path, document)` too. An item ref that names another package's item (spec
+ *   reading `package-item-ref`) is held the same way to the item in its own package
+ *   (`NamedPackageItemRef` into `ObjectIdentifier` by the item's `(package, path)`), so with
+ *   "Structure identifier" no two refs of one test name one item, whichever package holds it.
  */
 const testQueryLawsByName = {
   "E1 derived": declared("E1 derived", [
@@ -1565,6 +1572,10 @@ const testQueryLawsByName = {
   "Item ref identifier": declared("Item ref identifier", [
     g.contained(
       g.on(NamedItemRef, "package", "item", "identifierDigest"),
+      g.on(ObjectIdentifier, "package", "path", "valueDigest"),
+    ),
+    g.contained(
+      g.on(NamedPackageItemRef, "itemPackage", "itemPath", "identifierDigest"),
       g.on(ObjectIdentifier, "package", "path", "valueDigest"),
     ),
     g.key(g.on(TestMember, "package", "path", "document")),

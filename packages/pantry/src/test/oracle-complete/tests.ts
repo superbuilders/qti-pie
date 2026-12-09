@@ -265,6 +265,31 @@ export const testMutations = {
     over: "package",
   },
   /**
+   * Package item ref target (reading `package-item-ref`): a bank member's href names an item of
+   * another package by the scheme `qti-package:`, in either case, its name percent-encoded or not,
+   * which no package judged alone holds, since none is published before it.
+   */
+  "Package item ref target": {
+    law: "Package item ref target",
+    mutate: oneOf(
+      members.map((member) =>
+        drawnIn(bank, (text) => (source) => {
+          const href = source.draw(
+            element([
+              "qti-package:pool/items/item.xml",
+              "QTI-Package:Pool.2/item.xml",
+              "qti-package:_bank-3/a/b%20c.xml",
+              "qti-package:pool%E2%82%AC/items/../item.xml",
+            ]),
+          );
+
+          return replaceOnce(text, refOf(member), refOf({ href, identifier: member.identifier }));
+        }),
+      ),
+    ),
+    over: "package",
+  },
+  /**
    * Prefixed reference (reading `dotted-reference`): the test declares the name a prefixed reading
    * also reads.
    */
