@@ -1081,7 +1081,7 @@ const crustCycle = Effect.fnUntraced(function* crustCycle(tree: XmlDocument) {
       };
   const out = Result.isSuccess(written)
     ? written.success
-    : yield* Effect.orDie(encode(relabelled, "UTF-8"));
+    : yield* Effect.orDie(encode(tree, "UTF-8"));
   const features = [
     Result.isSuccess(written) ? "o2 written" : `o2 relabelled ${written.failure.where}`,
   ];
