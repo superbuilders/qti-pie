@@ -189,9 +189,24 @@ export const answerOf = (
 };
 
 /**
+ * Tell whether two singles are the same entry as the host holds it: a float or a duration by
+ * `Object.is`, so a NaN is the same as itself, as an identity test must be, and −0 is told from 0,
+ * which an operator can tell apart; every other base type by processing's `sameSingle`.
+ *
+ * @param left One single.
+ * @param right The other.
+ * @returns Whether they are the same entry.
+ */
+const sameHeld = (left: Single, right: Single): boolean =>
+  (left.base === "float" && right.base === "float") ||
+  (left.base === "duration" && right.base === "duration")
+    ? Object.is(left.value, right.value)
+    : sameSingle(left, right);
+
+/**
  * Tell whether two equally long lists hold the same entries as multisets, as a `multiple` answer
  * reads: each entry of one pairs with its own entry of the other, repeats counted, each pairing
- * by processing's `sameSingle` (a `pair` in either order, numbers by `===`).
+ * by {@link sameHeld} (a `pair` in either order, a float or a duration by `Object.is`).
  *
  * @param left One list.
  * @param right The other, of the same length.
@@ -201,7 +216,7 @@ const sameBag = (left: readonly Single[], right: readonly Single[]): boolean => 
   const unpaired = [...right];
 
   return left.every((member) => {
-    const index = unpaired.findIndex((other) => sameSingle(member, other));
+    const index = unpaired.findIndex((other) => sameHeld(member, other));
     if (index === -1) {
       return false;
     }
@@ -213,7 +228,7 @@ const sameBag = (left: readonly Single[], right: readonly Single[]): boolean => 
 };
 
 /**
- * Tell whether two lists hold the same entries in order, each by processing's `sameSingle`.
+ * Tell whether two lists hold the same entries in order, each by {@link sameHeld}.
  *
  * @param left One list.
  * @param right The other.
@@ -224,7 +239,7 @@ const sameInOrder = (left: readonly Single[], right: readonly Single[]): boolean
   left.every((member, index) => {
     const other = right[index];
 
-    return other !== undefined && sameSingle(member, other);
+    return other !== undefined && sameHeld(member, other);
   });
 
 /**
@@ -241,7 +256,7 @@ const sameFields = (left: RecordValue, right: RecordValue): boolean =>
   left.fields.every((field, index) => {
     const other = right.fields[index];
 
-    return other !== undefined && other.name === field.name && sameSingle(field.value, other.value);
+    return other !== undefined && other.name === field.name && sameHeld(field.value, other.value);
   });
 
 /**
@@ -266,7 +281,7 @@ const sameMembers = (left: Container, right: Container): boolean => {
 
 /**
  * Report whether two values of a response are the same answer as the host holds it: both NULL, or
- * neither and holding the same entries, a single's by processing's `sameSingle`, a container's
+ * neither and holding the same entries, a single's ({@link sameHeld}), a container's
  * ({@link sameMembers}) or a record's fields ({@link sameFields}). It is the host's test of whether
  * the child changed a response from its start, never a grade: whether an answer matches a correct
  * response is processing's.
@@ -281,7 +296,7 @@ export const sameResponse = (left: Value, right: Value): boolean => {
       return right.kind === "null";
     }
     case "single": {
-      return right.kind === "single" && sameSingle(left, right);
+      return right.kind === "single" && sameHeld(left, right);
     }
     case "record": {
       return right.kind === "record" && sameFields(left, right);
