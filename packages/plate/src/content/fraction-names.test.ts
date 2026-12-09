@@ -21,6 +21,9 @@
  *   mixed number, and as the two operands of each positional schema (`msup`, `mfrac`, `mroot`, a
  *   script) is no mixed number, its 2 said apart: 2 raised to the three fourths power, the three
  *   fourths root of 2.
+ * - FN6, a token's whitespace: an `mn` sheds the space, tab, line feed and carriage return at its
+ *   ends, MathML's whitespace, and nothing else, so one padded with a no-break space is no whole
+ *   number and keeps its tokens (MathML 3 §2.1.7).
  *
  * Kills: a mixed number formed among a schema's operands fails FN5 at `mfrac`; saying a mixed
  * number's whole number by its digits beside its fraction ("2 three fourths")
@@ -582,4 +585,10 @@ describe("the names of common fractions", () => {
         ),
       ),
   );
+
+  it("FN6: an mn sheds MathML's whitespace at its ends and nothing else, so a no-break space keeps its tokens", () => {
+    assert.strictEqual(formulaText(fraction(" \t3\r\n", "\n4 ")), "three fourths");
+    assert.strictEqual(formulaText(fraction("\u00A03", "4")), "\u00A03 4");
+    assert.strictEqual(formulaText(fraction("3", "4\u2003")), "3 4\u2003");
+  });
 });

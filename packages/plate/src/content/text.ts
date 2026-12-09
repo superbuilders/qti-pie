@@ -37,6 +37,7 @@ import { bodyAttributeOf } from "#plate/model/attributes.ts";
 import type { MathChild } from "#plate/content/mathml.ts";
 import type { BodyAttribute, RedactedNode } from "#plate/model/item.ts";
 import { collapsedText } from "#plate/model/whitespace.ts";
+import { trimmed } from "@qti-pie/crust/text.ts";
 
 /**
  * Tell whether an element is hidden from assistive technology, with all below it.
@@ -72,14 +73,14 @@ const wholeOf = (operand: MathChild<unknown> | undefined): number | undefined =>
   }
 
   const inner = operand.children.filter(
-    (child) => !(child.kind === "text" && child.text.trim() === ""),
+    (child) => !(child.kind === "text" && trimmed(child.text) === ""),
   );
 
   if (operand.local === "mrow") {
     return inner.length === 1 ? wholeOf(inner[0]) : undefined;
   }
 
-  const text = inner.length === 1 && inner[0]?.kind === "text" ? inner[0].text.trim() : "";
+  const text = inner.length === 1 && inner[0]?.kind === "text" ? trimmed(inner[0].text) : "";
 
   return operand.local === "mn" && digits.test(text) ? Number(text) : undefined;
 };
@@ -104,7 +105,7 @@ const fractionTerms = (fraction: {
   return operands.length === 2 &&
     numerator !== undefined &&
     denominator !== undefined &&
-    !(thickness !== undefined && noLine.test(thickness.trim()))
+    !(thickness !== undefined && noLine.test(trimmed(thickness)))
     ? [numerator, denominator]
     : undefined;
 };
@@ -136,7 +137,7 @@ const fractionNameOf = (fraction: {
  * @returns Whether it is such text.
  */
 const blank = (child: MathChild<unknown>): boolean =>
-  child.kind === "text" && child.text.trim() === "";
+  child.kind === "text" && trimmed(child.text) === "";
 
 /**
  * Give a mixed number's name where children begin with one: an `mn` of a whole number whose next
@@ -220,7 +221,7 @@ const tokenText = (child: MathChild<unknown> | undefined, local: string): string
 
   const [only, ...rest] = child.children.filter((each) => !blank(each));
 
-  return rest.length === 0 && only?.kind === "text" ? only.text.trim() : "";
+  return rest.length === 0 && only?.kind === "text" ? trimmed(only.text) : "";
 };
 
 /**
