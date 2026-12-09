@@ -289,6 +289,24 @@ interface Reach {
 }
 
 /**
+ * Tell whether one slot in conditional content can be the only slot of its box the page holds:
+ * under the values that show exactly the conditional content it stands in, no other slot stands,
+ * so none stands inside content that holds it. The fewest conditions shown are the best case,
+ * since showing more only adds slots.
+ *
+ * @param slot The conditional content the slot stands in, beyond its box's.
+ * @param slots Every such slot of its box, each as the content it stands in.
+ * @param at The slot's place among them.
+ * @returns Whether some values show it alone.
+ */
+const aloneUnder = (
+  slot: readonly number[],
+  slots: readonly (readonly number[])[],
+  at: number,
+): boolean =>
+  slots.every((other, index) => index === at || !other.every((each) => slot.includes(each)));
+
+/**
  * Decide the slots of a run of content, the one rule every reader of a page reads: a box (in a
  * body, a Text Entry or an Inline Choice that writes an `id`) or a gap (in an interaction's own
  * content, a `qti-gap` that writes one) is drawn in a formula of the run exactly when one slot of
@@ -303,10 +321,12 @@ interface Reach {
  *
  * A source tree holds conditional content, whose slots the page holds only while an attempt's
  * values show it. A slot counts toward a box wherever the page holds the box, so a slot in
- * conditional content counts only where the box stands inside the same content. A box any other
- * slot in conditional content names, and that no two unconditional slots name, is unsettled: it
+ * conditional content counts only where the box stands inside the same content. A box is unsettled
+ * where some values the page holds it under give it exactly one slot and other values do not: it
  * is drawn in a formula for some attempts and where it stands for others, so it is neither drawn
- * nor not. A redacted tree, its conditional content settled, holds none.
+ * nor not. Slots in the same conditional content appear and go together, so two of them in content
+ * that holds no other slot of the box never draw it, and the box stays where it stands. A redacted
+ * tree, its conditional content settled, holds none.
  *
  * @template N The tree's node.
  * @template M The formula's element.
@@ -395,11 +415,16 @@ export const slotRun = <N, M, T>(
   for (const { conditions, id, target } of targets) {
     const naming = slots.get(id) ?? [];
     const held = naming.filter((slot) => slot.every((each) => conditions.includes(each))).length;
-    const varying = naming.length - held;
+    const varying = naming
+      .filter((slot) => !slot.every((each) => conditions.includes(each)))
+      .map((slot) => slot.filter((each) => !conditions.includes(each)));
 
-    if (varying === 0 && held === 1) {
+    if (held === 1 && varying.length === 0) {
       drawn.set(id, target);
-    } else if (varying > 0 && held <= 1) {
+    } else if (
+      (held === 1 && varying.length > 0) ||
+      (held === 0 && varying.some((slot, at) => aloneUnder(slot, varying, at)))
+    ) {
       unsettled.add(id);
     }
   }
