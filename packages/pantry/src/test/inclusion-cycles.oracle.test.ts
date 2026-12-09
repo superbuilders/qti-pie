@@ -204,5 +204,81 @@ layer(NodeServices.layer, { excludeTestServices: true })(
           );
         }),
     );
+
+    /**
+     * Oracle: XML Schema 1.0 Part 2 §3.3.8, an `xs:ID` is an NCName, which `1x` is not, over the
+     * tail fragment, which only the fragment includes, in a cycle no item places: no root places
+     * the tail, so it stands as a document of its own, and its value is judged where it is
+     * written.
+     */
+    const unplacedTail = Effect.gen(function* unplacedTail() {
+      const base = yield* readEntries(yield* materialize("rtest01"));
+      const tail = "rtest01/rtest01-tail.xml";
+      const files = cyclePackageOf(base, { cycle: "pair", includers: 0, tail: true }).map((file) =>
+        file.path === tail
+          ? {
+              ...file,
+              bytes: new TextEncoder().encode(
+                new TextDecoder()
+                  .decode(file.bytes)
+                  .replace("<p>Tail.</p>", '<p id="1x">Tail.</p>'),
+              ),
+            }
+          : file,
+      );
+      const judgment = yield* judge(files, grammar, laws);
+
+      assert.strictEqual(judgment._tag, "Judged", Formatter.format(judgment));
+      assert.isTrue(
+        judgment._tag === "Judged" && judgment.breaches.some(({ document }) => document === tail),
+        `the oracle's breaches: ${judgment._tag === "Judged" ? judgment.breaches.map(({ document, law }) => `${document}: ${law}`).join("; ") : ""}`,
+      );
+    });
+
+    it.effect(
+      "judges a fragment only an unplaced cycle places as a document of its own",
+      () => unplacedTail,
+    );
+
+    /**
+     * Oracle: XInclude 1.0 Second Edition §3.1, an include of `parse="text"` includes its resource
+     * as character information items and one with an `xpointer` names a part of it by an XPointer
+     * pantry does not evaluate, so neither places the fragment's elements (reading
+     * `inclusion-cycles`); a second include of `parse="xml"` places them twice, its control, and
+     * breaks the fragment's binding's uniqueness.
+     */
+    const unreadBeside = Effect.gen(function* unreadBeside() {
+      const base = yield* readEntries(yield* materialize("rtest01"));
+      const placed = '<xi:include href="rtest01-fragment.xml" parse="xml"/>';
+      const seconds = {
+        text: '<xi:include href="rtest01-fragment.xml" parse="text"/>',
+        xml: placed,
+        xpointer: '<xi:include href="rtest01-fragment.xml" xpointer="element(/1)"/>',
+      } as const;
+      for (const [kind, second] of Object.entries(seconds)) {
+        const files = base.map((file) => ({
+          ...file,
+          bytes: new TextEncoder().encode(
+            new TextDecoder().decode(file.bytes).replace(placed, `${placed}${second}`),
+          ),
+        }));
+        const judgment = yield* judge(files, grammar, laws);
+        const breaches =
+          judgment._tag === "Judged"
+            ? [...new Set(judgment.breaches.map(({ law }) => law))]
+            : Formatter.format(judgment);
+
+        if (kind === "xml") {
+          assert.include(breaches, "Binding unique", `a second include of ${kind}`);
+        } else {
+          assert.deepStrictEqual(breaches, [], `a second include of ${kind}`);
+        }
+      }
+    });
+
+    it.effect(
+      "splices no fragment through an include of parse text or of an xpointer beside one it reads",
+      () => unreadBeside,
+    );
   },
 );
