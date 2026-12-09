@@ -33,8 +33,9 @@
  *   cards, breaks the QC level's dialect law, so its page holds no control, nor any card's
  *   recording, under `computer-read-aloud` and the host's speech address.
  * - RA9, unrecorded: a said part whose key the host's speech facts do not hold has no recording, so
- *   it has no control, and the page's namer counts the others alone (WCAG 2.4.6 still holds: no two
- *   names alike, and none for a control that is not there).
+ *   it has no control, and the page's namer counts the others alone: the first choice unrecorded,
+ *   the second is choice 1 (WCAG 2.4.6 still holds: no two names alike, and none for a control that
+ *   is not there).
  *
  * @module
  */
@@ -47,6 +48,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { acceptedItem, configure, startingResponses } from "@qti-pie/plate";
 import type { Accepted, Configuration } from "@qti-pie/plate";
+import { speechFactsOf } from "@qti-pie/plate/speech/facts";
 import { admitted } from "@qti-pie/plate/test/admitted";
 import { Item, pageNamer, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
@@ -54,7 +56,6 @@ import { heldOf } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
 import { clientExports } from "#specimen/ui/clients.ts";
 import { factsOf, islandsIn } from "#specimen/ui/rendered.ts";
-import { recordedSpeechFacts } from "#specimen/ui/speech-facts.ts";
 
 /**
  * The supports a host enables for one candidate, `<Item>`'s `supports`.
@@ -106,14 +107,23 @@ const scripts = {
 const speechAddress = (key: string): string => `https://speech.example.com/${key}.webm`;
 
 /**
- * The source a control of a part plays: the host's address of the lowercase hex SHA-256 of the
- * script's UTF-8 bytes, typed `audio/webm`.
+ * A said part's key as the host's store names it: the lowercase hex SHA-256 of its script's UTF-8
+ * bytes (RFC 6234).
+ *
+ * @param script The part's script.
+ * @returns Its key.
+ */
+const keyOf = (script: string): string => createHash("sha256").update(script, "utf8").digest("hex");
+
+/**
+ * The source a control of a part plays: the host's address of its key ({@link keyOf}), typed
+ * `audio/webm`.
  *
  * @param script The part's script.
  * @returns The source's address and type.
  */
 const recordingOf = (script: string): readonly [string, string] => [
-  speechAddress(createHash("sha256").update(script, "utf8").digest("hex")),
+  speechAddress(keyOf(script)),
   "audio/webm",
 ];
 
@@ -251,10 +261,10 @@ const page = (rendering: Rendering) =>
       ...(rendering.speech
         ? {
             host: {
-              speech: recordedSpeechFacts(
-                [accepted.said],
-                speechAddress,
-                (sentence) => sentence.script !== rendering.unrecorded,
+              speech: speechFactsOf([accepted.said], (key) =>
+                rendering.unrecorded !== undefined && key === keyOf(rendering.unrecorded)
+                  ? Option.none()
+                  : Option.some(speechAddress(key)),
               ),
             },
           }
@@ -417,22 +427,38 @@ describe("read-aloud", () => {
           mode: "answering",
           speech: true,
           supports: Option.some(spokenAt("computer-read-aloud")),
-          unrecorded: scripts.prompt,
+          unrecorded: scripts.optionA,
         });
         const prompt = document.querySelector('[data-slot="plate-prompt"]');
+        const options = [...document.querySelectorAll('[data-slot="plate-choice-option"]')];
 
         assert.deepStrictEqual(
           controlsOf(document).map(sourcesOf),
           [
             [recordingOf(scripts.stem)],
-            [recordingOf(scripts.optionA)],
+            [recordingOf(scripts.prompt)],
             [recordingOf(scripts.optionB)],
           ],
-          "the stem and the two choices, in document order, and nothing for the prompt",
+          "the stem, the prompt and the second choice, in document order, and nothing for the first",
         );
-        assert.isFalse(
-          prompt?.nextElementSibling?.matches(readAloudPart) ?? false,
-          "no control follows the prompt",
+        assert.isNotNull(prompt, "the page shows the prompt");
+        assert.isTrue(
+          prompt.nextElementSibling?.matches(readAloudPart),
+          "the prompt's control follows it",
+        );
+        assert.deepStrictEqual(
+          options.map((option) => [
+            textOf(option),
+            sourcesOf(
+              option.closest('[data-slot="plate-choice-row"]')?.querySelector(readAloudPart) ??
+                option,
+            ),
+          ]),
+          [
+            ["Erie", []],
+            ["Michigan", [recordingOf(scripts.optionB)]],
+          ],
+          "the first choice stands in no row of a control, the second beside its own",
         );
         assert.deepStrictEqual(
           facts.controls
@@ -441,7 +467,8 @@ describe("read-aloud", () => {
                 control.element.startsWith("button") && control.name.startsWith("Listen"),
             )
             .map((control) => control.name),
-          ["Listen to text 1", "Listen to choice 1", "Listen to choice 2"],
+          ["Listen to text 1", "Listen to question 1", "Listen to choice 1"],
+          "the namer counts the recorded choice alone",
         );
       }),
   );

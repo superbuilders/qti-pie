@@ -19,10 +19,11 @@
 import { assertThat, setOf } from "@bjornpagen/testing/matcher";
 import { assert, describe, it } from "@effect/vitest";
 import { regex } from "arkregex";
-import { Effect, Result } from "effect";
+import { Effect, Option, Result } from "effect";
 import { readSource } from "#plate/document/read.ts";
 import type { SourceDocument } from "#plate/document/source.ts";
-import { speechKey } from "#plate/speech/key.ts";
+import { speechFactsOf } from "#plate/speech/facts.ts";
+import { speechKey, speechKeyOfDigest } from "#plate/speech/key.ts";
 import type { SpeechKey } from "#plate/speech/key.ts";
 import vectors from "#plate/speech/key.vectors.json" with { type: "json" };
 import { manifestRefusals, qcOf } from "#plate/speech/qc.ts";
@@ -2687,6 +2688,18 @@ describe("speechKey", () => {
       assert.strictEqual(speechKey(vector.script), vector.key, vector.why);
     }
   });
+
+  it("reads each vector's key back from its 32 bytes, and none from bytes of another length", () => {
+    for (const vector of vectors) {
+      assert.strictEqual(
+        speechKeyOfDigest(Uint8Array.fromHex(vector.key)).pipe(Option.getOrUndefined),
+        speechKey(vector.script),
+        vector.why,
+      );
+    }
+    assert.isTrue(speechKeyOfDigest(new Uint8Array(31)).pipe(Option.isNone), "31 bytes");
+    assert.isTrue(speechKeyOfDigest(new Uint8Array(33)).pipe(Option.isNone), "33 bytes");
+  });
 });
 
 describe("voiced", () => {
@@ -2742,6 +2755,57 @@ describe("voiced", () => {
 
       assertThat(verdict.ok ? [] : lawsOf(verdict.refusals), setOf<string>(["dialect"]));
     }),
+  );
+});
+
+describe("speechFactsOf", () => {
+  it.effect(
+    "asks each key the accepted documents say once, in the order first said, and gives each an entry at the address it is given, none where it is given none, and none for a refused document",
+    () =>
+      Effect.gen(function* once() {
+        const item = saidSentences(
+          yield* sourceOf(
+            itemOf(
+              "<p>Read the question.</p><p>Read the question.</p><p>Choose one.</p>",
+              english,
+              "",
+            ),
+          ),
+        );
+        const passage = saidSentences(
+          yield* sourceOf(itemOf("<p>Look again.</p><p>Read the question.</p>", english, "")),
+        );
+        const refused = saidSentences(
+          yield* sourceOf(itemOf('<p data-tts-text-hash="00">Read.</p>', english, "")),
+        );
+        assert.isTrue(item.ok);
+        assert.isTrue(passage.ok);
+        assert.isFalse(refused.ok);
+
+        const [question, again, choose] = item.sentences.map(({ key }) => key);
+        const [look, repeated] = passage.sentences.map(({ key }) => key);
+        assert.isDefined(question);
+        assert.isDefined(choose);
+        assert.isDefined(look);
+        assert.strictEqual(again, question, "said twice in the item");
+        assert.strictEqual(repeated, question, "said again in the passage");
+
+        const asked: SpeechKey[] = [];
+        const facts = speechFactsOf([refused, item, passage], (key) => {
+          asked.push(key);
+
+          return key === choose ? Option.none() : Option.some(`media/${key}`);
+        });
+
+        assert.deepStrictEqual(asked, [question, choose, look]);
+        assert.deepStrictEqual(
+          [...facts],
+          [
+            [question, `media/${question}`],
+            [look, `media/${look}`],
+          ],
+        );
+      }),
   );
 });
 

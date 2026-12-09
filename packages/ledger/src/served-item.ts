@@ -56,6 +56,8 @@ import type {
 } from "@qti-pie/plate";
 import { noSupports } from "@qti-pie/afa-pnp/supports.ts";
 import type { Supports } from "@qti-pie/afa-pnp/supports.ts";
+import { speechFactsOf } from "@qti-pie/plate/speech/facts";
+import { speechKeyOfDigest } from "@qti-pie/plate/speech/key";
 import type { SpeechKey } from "@qti-pie/plate/speech/key";
 import type { Sentences } from "@qti-pie/plate/speech/voiced";
 import type {
@@ -354,7 +356,8 @@ class StimulusNotRenderable extends Schema.TaggedError<StimulusNotRenderable>()(
  * `@qti-pie/ledger/served-reads.ts` delivers: its package and its path, the files it names that the
  * application serves (pantry's `ServedFile`), each by its path and the SHA-256 of its bytes, the
  * files it names that the install withholds (pantry's `WithheldFile`), each of its said sentences
- * that has a recording, by its key with the SHA-256 of its recording's bytes (`saidOf`), and its
+ * that has a recording, by its key with the SHA-256 of its recording's bytes (`saidOf`), the key
+ * as the 32 bytes the database stores, which {@link speechOf} reads back as plate's key, and its
  * rows, pantry's `documentScanOf`.
  */
 export interface DocumentRead {
@@ -732,10 +735,15 @@ export type ServedRubric = RubricProps & { readonly supports: Supports };
 
 /**
  * The address of each recorded said sentence a page plays, by the sentence's key, plate's
- * `HostFacts.speech`: each said sentence of the documents plate accepted whose key the read
- * delivers a recording of (`saidOf`, `#ledger/served-reads.ts`), at `mediaUrlOf` of the recording's
- * digest, the one address form of every file a page loads, written in memory as the item opens. A
- * sentence with no recording has no entry, so its page draws no control for it.
+ * `HostFacts.speech`, built by plate's one builder (`speechFactsOf`,
+ * `@qti-pie/plate/speech/facts`): each said sentence of the documents plate accepted whose key the
+ * read delivers a recording of (`saidOf`, `#ledger/served-reads.ts`), at `mediaUrlOf` of the
+ * recording's digest, the one address form of every file a page loads, written in memory as the
+ * item opens. A sentence with no recording has no entry, so its page draws no control for it.
+ *
+ * The read delivers each key as the bytes the database stores, and each is read back as plate's
+ * key once (`speechKeyOfDigest`, `@qti-pie/plate/speech/key`), so the join is of one
+ * representation; a stored key is a `sha256` column's, always 32 bytes, so none is dropped.
  *
  * @param host The application's addresses.
  * @param reads The documents' reads, each with its recorded sentences.
@@ -749,22 +757,25 @@ const speechOf = (
 ): ReadonlyMap<SpeechKey, string> => {
   const recordings = new Map(
     reads.flatMap(({ said }) =>
-      said.map(({ key, recording }) => [key.toHex(), recording] as const),
+      said.flatMap(({ key, recording }) =>
+        speechKeyOfDigest(key).pipe(
+          Option.map((read) => [read, recording] as const),
+          Option.toArray,
+        ),
+      ),
     ),
   );
 
-  return new Map(
-    accepted.flatMap((said) =>
-      said.ok
-        ? said.sentences.flatMap(({ key }) => {
-            const recording = recordings.get(key);
-
-            return recording === undefined ? [] : [[key, host.mediaUrlOf(recording)] as const];
-          })
-        : [],
-    ),
+  return speechFactsOf(accepted, (key) =>
+    Option.fromUndefinedOr(recordings.get(key)).pipe(Option.map(host.mediaUrlOf)),
   );
 };
+
+/**
+ * No said sentence's address: the speech map of a page whose session does not read aloud, which
+ * plate draws no control on, so its opening writes no address.
+ */
+const unspoken: ReadonlyMap<SpeechKey, string> = new Map();
 
 /**
  * Open what each structure of a delivered test that shows the candidate a rubric block is shown
@@ -779,7 +790,8 @@ const speechOf = (
  * structure, whose own walk (`acceptedTest`'s `test.rubrics`) lists the structures in document
  * order, so the ledger keeps no second list of them; the configuration every package file the test
  * references is addressed in by the digest of its bytes; the address of each recorded said
- * sentence of its rubric blocks ({@link speechOf}); the supports enabled for the candidate;
+ * sentence of its rubric blocks ({@link speechOf}), none where the candidate does not hear content
+ * read aloud ({@link unspoken}); the supports enabled for the candidate;
  * the instance `rubric.<n>`, the structure's place in that order (no other instance of a page is
  * one, and no two extend each other after a `-`); and the test's outcome values, none.
  *
@@ -818,8 +830,7 @@ export const openTestRubrics = Effect.fn("qti.test.rubrics.open")(function* open
     seed: rubricSeed,
   }).pipe(Effect.orDie);
   const supports = supportsOf(settings.readAloud);
-
-  const speech = speechOf(host, [rows], [test.said]);
+  const speech = settings.readAloud ? speechOf(host, [rows], [test.said]) : unspoken;
 
   return test.test.rubrics.map(({ structure }, place): ServedRubric => ({
     configuration,
@@ -1278,8 +1289,8 @@ export const asksNothing = ({ item }: ServedItem): boolean =>
  * writes the responses the host's `<Responses>` holds, each Portable Custom Interaction run by
  * the host facts `pciFactsOf` gives for the item's rows, and, where the session reads aloud
  * (`supportsOf`), each said part's read-aloud control playing its recording at the address
- * {@link speechOf} writes from the item's read, which only this mode draws. Only this mode reads
- * the PCI facts:
+ * {@link speechOf} writes from the item's read, which only this mode draws; a session that does
+ * not read aloud is given no address ({@link unspoken}). Only this mode reads the PCI facts:
  * plate's review and solution show a PCI's response as text, with no frame, so neither a review nor
  * a solution reads a configuration file.
  *
@@ -1304,11 +1315,13 @@ export const answeringOf = Effect.fn("qti.item.answering")(function* answeringOf
     ...showingOf(served, record),
     host: {
       ...facts,
-      speech: speechOf(
-        host,
-        [rows, ...rows.stimuli],
-        [served.item.said, ...served.stimuli.map(({ said }) => said)],
-      ),
+      speech: Option.isSome(served.supports.readAloud)
+        ? speechOf(
+            host,
+            [rows, ...rows.stimuli],
+            [served.item.said, ...served.stimuli.map(({ said }) => said)],
+          )
+        : unspoken,
     },
     mode: "answering",
   } satisfies SessionProps;

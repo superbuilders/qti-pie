@@ -2,36 +2,30 @@
 
 Lane ASSET-CUT, 2026-12-08: plan 1 of `asset-indirection-audit-2026-12-08.md` (the asset-addressing hard cut), on
 Bjorn's word relayed by the coordinator while he was away ("decide autonomously"). This file covers the qti-pie car.
-The metis car (the bump and the deletions) is in metis's `HANDOFF/ASSET-CUT.md`; the rulings are metis's
+The metis car (metis's relations and the deletions) is in metis's `HANDOFF/ASSET-CUT.md`; the rulings are metis's
 `docs/cutover/plan/14-rulings.md` entry ASSET-CUT. Nothing was deployed: production waits for Bjorn's own word.
 
 ## Done: the qti-pie car (one change, two commits)
 
 `feat(ledger)!: a said sentence is published with its document and read with it; plate's host plays a recording by its digest`
 
-The change is two commits with the same edits:
+The change was made as two commits with the same edits. metis takes the main car:
 
-- **The pin car** sits on main 16fa42ac, the last main before 162f39f3 and edf11bc7. metis vendors it, as branch
-  `pin/<the commit's full 40-hex sha>` on origin, after form-kit's `pin/9b1bede7`. Lane ASSET-CUT pushed the branch,
-  with the qti-pie session's agreement. It never lands on main.
-- **The main car**, this tree, is jj change `tpyorkrn`, with the same subject, on main f4fec908 when it was handed
-  over. The qti-pie session lands it on main. The pin car it copies is `ad013c6aa6ae7cf3adb2b69ea22f959d36a88535`.
-
-Why two: main moved the catalog to `>=` ranges at edf11bc7, and a consumer's catalog agreement compares entries
-literally (main's README since 7e21ca8a). So metis can't vendor a qti-pie past edf11bc7 until the one-move catalog
-bump across every consumer, which is not this lane's.
-
-The pin's end: the joint catalog bump (REPIN's and MONO's) moves metis to qti-pie main again. metis's
-`HANDOFF/ASSET-CUT.md` names the pin's sha.
-
-- The bump's qti-pie must hold the landed main car: `git -C vendor/qti-pie merge-base --is-ancestor <the main car's
-  landed sha> HEAD` exits 0 in metis before it commits.
-- It takes all of main since 16fa42ac, afa-pnp's `Supports` refactors among them. Plate's speech reading did not
-  change there: `speech/read.ts` changed only `groups["ordinal"]` to `groups.ordinal`, so no said key moves.
-- edullm's qti-pie bump is its own; edullm never vendors the pin.
-- Nothing is stacked on the pin. A second qti-pie change metis needs waits for the bump.
-- Then the pin branch is deleted (`git push origin --delete pin/<sha>`) or kept as an archive tag, so that metis's past
-  gitlinks stay fetchable. Which one is open with Bjorn (Neon F9.4).
+- **The main car** is jj change `tpyorkrn`, with the same subject, commit 62b18145 on main 1f571eb5 (train 1 and
+  LEDGER-PUBLISH under it) when it was handed over. The qti-pie session lands it in the repin commit's train, and the
+  follow-up car (below) on it. metis vendors the repin commit, the one that moves the catalog's four strings and
+  repins grizzle, through metis's PIPE-1208 car. So that commit must hold the landed main car, and the follow-up car
+  if it is green before the repin is cut: `git -C vendor/qti-pie merge-base --is-ancestor <the landed sha> HEAD`
+  exits 0 in metis.
+- **The pin car**, `ad013c6aa6ae7cf3adb2b69ea22f959d36a88535` on main 16fa42ac, is dropped. It was made because main
+  moved the catalog to `>=` ranges at edf11bc7, and a consumer's catalog agreement compares entries literally (main's
+  README since 7e21ca8a), so metis could not vendor a qti-pie past edf11bc7 before the repin. Once the main car rode
+  the repin commit (metis's coordinator, 9 Dec), no metis car vendored the pin. Its branch
+  `pin/ad013c6aa6ae7cf3adb2b69ea22f959d36a88535` was deleted from origin on 9 Dec, when no metis commit, remote
+  branch, edullm pin or qti-pie commit named it, so no gitlink is orphaned (Neon F9.4, closed by it).
+- Plate's speech reading did not change from 16fa42ac to 1f571eb5: `speech/read.ts` changed only `groups["ordinal"]`
+  to `groups.ordinal`, and `read.test.ts` one example's number (train 1), so no said key moves. LEDGER-PUBLISH
+  touched no file of plate. edullm's qti-pie bump is its own.
 
 - **`@qti-pie/ledger/speech.ts`** (new), the `QtiSpeech` level over `Qti`:
   - `SaidSentence(package, path, key)` is one row per said sentence of an item, stimulus or test. `key` is the
@@ -84,25 +78,92 @@ fixture packages hold documents the QC refuses (326 `english`: no `xml:lang` rea
 13 `sayable`). So a refused document is published unsaid and named in `readAloudRefused`. Making it refuse waits
 until the content states its language.
 
-## Gate (this tree, the main car on main f4fec908, TEST_SEED=2219874524)
+## Gate (the main car, on main f4fec908, TEST_SEED=2219874524)
+
+Both cars together on main 1f571eb5 are gate12, under "The follow-up car" below. This section is the main car's own
+gate, before train 1 and LEDGER-PUBLISH.
 
 - Typecheck, oxlint, fixtures oxlint and oxfmt pass.
-- Suites, each whole under one of qti-pie's suite slots, on this tree: plate 9569/9582, ledger 47/47 (main 46/46;
-  this tree adds `speech-served.db.test.ts`), tools 50/51. specimen 371/388 (25 skip) ran on it on main 6bc153be;
+- Suites, each whole under one of qti-pie's suite slots, on the main car: plate 9569/9582, ledger 47/47 (main 46/46;
+  the car adds `speech-served.db.test.ts`), tools 50/51. specimen 371/388 (25 skip) ran on it on main 6bc153be;
   main's move to f4fec908 changed no file of plate or specimen (in ledger, `served-item.ts`'s record of an item's
   start and `grading/sitting-input.ts`; else processing, pantry, processing-oracle and the build's dependencies).
 - pantry and processing-oracle load plate's `speech/key.ts`, `speech/voiced.ts` and `pci/host.ts` transitively;
   checks loads none of the changed modules. pantry's, checks', processing-oracle's and the rest of the trunk's suites
-  (crust, processing, afa-pnp, plan-budget) run on this tree after these; the follow-up car's entry in this file
-  records them.
+  (crust, processing, afa-pnp, plan-budget) ran on the main car after these: "The follow-up car" below records them.
 - Every red is main's own or this machine's:
   - plate 13, this machine's: `feedback.test.ts` 11 need `~/.cache/qti-pie/grading-golden/.../corpus.jsonl`, and
     `read.golden` 2 need the read-aloud golden's `SHA256SUMS`. Neither cache is on this machine.
-  - specimen 17, the set main shows here (main 370/412; this tree adds one test, green). 15 and the Hotspot and
+  - specimen 17, the set main shows here (main 370/412; the car adds one test, green). 15 and the Hotspot and
     Position Object setups need the same `corpus.jsonl`, the 3 upstream `@ui-sdk/react` I2 expected failures
     among them. RP1/RP3 2 are main's own (RA-QC fixture), with main's message: +0 controls where 1 and 30 stand.
   - tools 1, main's own: `reading-citations` flags the readings `HANDOFF/ISEE-PARTS.md` cites by number, as on
     main.
+
+## The follow-up car (Neon round 5's proved fixes, on main only)
+
+`fix(ledger,plate,specimen): an opening signs a recording's address once a key and only under read-aloud; a said key is read from its stored digest once`
+
+jj change `xzlylopk`, on the main car. Neon round 5 proved these findings on the qti-pie car
+(`~/Desktop/Blueprint-Builder/research/agent-raw/round5/ASSET-CUT-1208-4` and `-5`). They are a car of their own
+because the main car was gating when they were made (a proved fix goes in a car of its own after the car at the head
+or gating). metis takes them with the repin commit if this car is green before the repin is cut, else at the next
+vendoring.
+
+- **plate `speech/key.ts`:** `speechKeyOfDigest(digest)` is a stored 32-byte digest's `SpeechKey`, and `None` for any
+  other length. It is the one conversion from a row's `g.Sha256` to plate's key. `speech.test.ts` reads every vector
+  back through it and refuses 31 and 33 bytes.
+  - Deviation from F4.3's disposition, which put `SpeechKey` on `DocumentRead.said` with the conversion in `saidOf`:
+    grizzle's query builder has no row map (`query/build/query.ts`: rule, attach, named, bind, orderBy, take). So
+    `said` stays the row as delivered, and `speechOf` converts it.
+- **ledger `served-item.ts`:**
+  - `speechOf` keys a `Map<SpeechKey, Sha256>` by `speechKeyOfDigest`, with no hex round trip, and hands it to plate's
+    one builder of `HostFacts.speech`, `speechFactsOf` (below). That asks `mediaUrlOf` once for each recorded key,
+    however many documents of the page say it (F4.4).
+  - `answeringOf` builds the speech map only where the session reads aloud (its supports' `readAloud`), and
+    `openTestRubrics` only where the test's settings read aloud. Elsewhere the map is empty (`unspoken`) and no
+    recording's address is signed (F4.1).
+- **plate `speech/facts.ts`:** `speechFactsOf(said, addressOf)` is the one builder of `HostFacts.speech`. ledger's
+  `speechOf` and specimen's suites both call it, each with its own address function, so the host facts are built one
+  way. It asks each key once, in the order first said, and gives no entry for a refused document or a key with no
+  address. `speech.test.ts` holds that. It is the exports map's `./speech/facts`, so core's table of plate's modules
+  (`src/test/modules.js`) is generated again (`pnpm run generate`).
+- **specimen:** the read-aloud scenes call `speechFactsOf` with the addresses they hold, and `speechFacts` (every
+  sentence recorded) is it with an address for every key. A sentence with no address is absent from the map, and the
+  read-aloud scenes no longer fill in an `unsaid:` entry for it (F5b.1, F5b.6). RA9 leaves choice A
+  unrecorded and asserts that the prompt stands before checking its control, so the namer is seen to skip an
+  unrecorded sentence (F5b.4, F5b.8).
+- **T2 (`speech-served.db.test.ts`):** the item also says the passage's first sentence, and a sentence that no document
+  says is voiced. The test asserts each read's `said` exactly and that the shared key is addressed once. A session
+  without read-aloud holds no address, over the same files (F4.7, and F4.8 in part).
+- **Deferred,** each with its reason in its slice's `verdicts.md`:
+  - F4.2: one read for every open.
+  - F4.5: a media-digest brand.
+  - The rest of F4.8: tests' rubrics, review and solution, a refused document, and `key.vectors.json` parity. These
+    go to plan 2's T2 extension.
+  - F5a.1, F5a.6 and F5a.8: plate API changes, kept out of the repin commit, whose API metis's cars build on.
+    F5a.2 is plan 2's, with F4.5's brand. F5a.9 part 3 is pre-existing.
+  - F5b.2, F5b.3, F5b.5 and F5b.7: the next specimen car.
+
+### Gate (TEST_SEED=2219874524)
+
+- **gate12, both cars on main 1f571eb5, after the rebase over LEDGER-PUBLISH** (this car's tree; each suite whole, one
+  unit after another with MemoryMax=48G, once, as the coordinator asked): typecheck, oxlint, fixtures oxlint and oxfmt
+  pass. ledger 52 of 52 tests (20 files): T2 publishes through the publisher's `publishedOf`, and LEDGER-PUBLISH's
+  `publisher.db.test.ts` passes with the role holding `SaidSentence` (no UPDATE, DELETE or TRUNCATE). plate 9571 of
+  9584: the main car's 13 reds, this machine's. specimen 373 of 415 (25 skipped; train 1 added two to `graded.test.ts`):
+  the main car's 17 reds, this machine's. Logs: `~/.cache/qti-pie/ASSET-CUT-scratch/gate12/`.
+- The main car's rest of the trunk (gate6, on the main car): pantry's `grizzle:check` passes, pantry's 749 tests pass
+  (22 skipped), and checks 32/32, crust 24/24, processing 517/517 and plan-budget 10/10. processing-oracle fails 9 of
+  11 and afa-pnp 1 of 59, each on this machine's inputs: the grading golden's and the processing oracle's recordings
+  under `~/.cache/qti-pie` are missing, and the local implementation guide copy (`qti301/docs/impl.txt`) is d9349faa,
+  not the pinned a6529af7. The car touches neither package.
+- This car before the rebase (fix11, on main f4fec908, each suite whole, one unit after another with MemoryMax):
+  typecheck, oxlint, fixtures oxlint and oxfmt pass. ledger 47 of 47 tests (17 files, T2 among them). plate 9571 of
+  9584: the main car's 13 reds, this machine's (`read.golden` and `feedback.test.ts` need caches that are not here), and
+  `speechFactsOf`'s laws pass. specimen 371 of 413 with 25 skipped: the main car's 17 reds, this machine's (the corpus's
+  UI suites and the hydrated pages in Chrome), and `read-aloud.test.ts` passes 7 of 7. tools 50 of 51: main's own red
+  (reading-citations on `HANDOFF/ISEE-PARTS.md`).
 
 ## Left
 
@@ -111,4 +172,6 @@ until the content states its language.
 3. A publish law that a said sentence has a recording (ruling 1), and the QC refusal at publication once the content
    states its language (above).
 4. PCI addressing (ruling 5).
-5. The pin's end once metis vendors qti-pie from main again: delete the branch or keep an archive tag (above).
+5. The repin commit holds the main car, and this car if it is green in time: the `merge-base --is-ancestor` check
+   above, in metis at PIPE-1208's car.
+6. Neon round 5's deferred findings ("The follow-up car" above).

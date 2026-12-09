@@ -20,6 +20,7 @@ import type { Scope } from "effect";
 import type { Locator, Page } from "playwright-core";
 import { acceptedItem, acceptedStimulus, configure, startingResponses } from "@qti-pie/plate";
 import type { Accepted } from "@qti-pie/plate";
+import { speechFactsOf } from "@qti-pie/plate/speech/facts";
 import { admitted } from "@qti-pie/plate/test/admitted";
 import { standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
@@ -39,7 +40,6 @@ import type {
   Recordings,
 } from "#specimen/ui/hydrated.ts";
 import type { Synthetic } from "#specimen/ui/read-aloud-items.ts";
-import { speechFacts } from "#specimen/ui/speech-facts.ts";
 
 /**
  * A rule could not drive the page: a control it pressed was not there to press, or a document
@@ -211,7 +211,9 @@ const saidAsNamed = (
 /**
  * Build an item as a host shows it in answering: accepted, its Media recordings' addresses in
  * `assets`, the child hearing content read aloud, and the host serving each said part's recording
- * of the item and its passages at the address the rule gives it, by its sentence's key.
+ * of the item and its passages at the address the rule gives it, by its sentence's key, and none
+ * of a sentence the scene gives no recording, as a host holds none, so no control plays an address
+ * no recording is at.
  *
  * @param show The item.
  * @returns It, in answering.
@@ -248,9 +250,8 @@ const answeringOf = (show: ShowSpec): Effect.Effect<Answering, DrivingFailure> =
     const props: ItemProps = {
       configuration,
       host: {
-        speech: speechFacts(
-          [item.said, ...stimuli.map((stimulus) => stimulus.said)],
-          (key) => addresses.get(key) ?? `unsaid:${key}`,
+        speech: speechFactsOf([item.said, ...stimuli.map((stimulus) => stimulus.said)], (key) =>
+          Option.fromUndefinedOr(addresses.get(key)),
         ),
       },
       instance: show.instance,

@@ -12,12 +12,17 @@
  * file pins the function to the bit, its keys computed apart from it (coreutils `sha256sum`), and
  * every consumer of the key tests against that one file.
  *
+ * A host that stores a key stores its 32 bytes (ledger's `SaidSentence.key` and
+ * `SpeechRecording.key`, `sha256` columns) and reads each back as the key it is through
+ * {@link speechKeyOfDigest}, so what it stored joins what plate keyed in one representation, and
+ * no host spells a key's hex of its own.
+ *
  * The module is synchronous; its hash is `#plate/digest.ts`'s, the one module that loads
  * `node:crypto`, which the server core may load; no `"use client"` module reaches it.
  *
  * @module
  */
-import { Brand } from "effect";
+import { Brand, Option } from "effect";
 import { sha256Hex } from "#plate/digest.ts";
 
 /**
@@ -33,7 +38,8 @@ const utf8 = new TextEncoder();
 export type SpeechKey = Brand.Branded<string, "SpeechKey">;
 
 /**
- * The brand's constructor, kept to this module: a key is only ever a script's digest.
+ * The brand's constructor, kept to this module: a key is only ever a script's digest, or the bytes
+ * a host stored of one read back ({@link speechKeyOfDigest}).
  */
 const keyOf = Brand.nominal<SpeechKey>();
 
@@ -45,3 +51,15 @@ const keyOf = Brand.nominal<SpeechKey>();
  * @see https://www.rfc-editor.org/rfc/rfc6234
  */
 export const speechKey = (script: string): SpeechKey => keyOf(sha256Hex(utf8.encode(script)));
+
+/**
+ * The key a host stored, read back from its bytes: the 32 bytes of the SHA-256 {@link speechKey}
+ * gave as hex, as a host's `sha256` column holds them, given again as that key, their lowercase
+ * hex. Bytes of any other length are no SHA-256, and no key.
+ *
+ * @param digest The key's bytes, as the host stored them.
+ * @returns The key, none for bytes that are not 32.
+ * @see https://www.rfc-editor.org/rfc/rfc6234
+ */
+export const speechKeyOfDigest = (digest: Uint8Array): Option.Option<SpeechKey> =>
+  digest.length === 32 ? Option.some(keyOf(digest.toHex())) : Option.none();
