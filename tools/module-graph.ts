@@ -9,9 +9,11 @@
  * {@link readImports} parses a module with Oxc's parser (`oxc-parser`, a devDependency of the
  * repository's root alone, so no consumer of plate installs it) and reads every top-level `import`
  * declaration and every `export … from`, and the loads its code makes at run time beyond them: a
- * dynamic `import(…)` and a CommonJS `require(…)` of a written specifier. A module that does not
- * parse, a declaration it does not classify, and a load of a specifier its code computes are
- * reported as unreadable, never skipped, so a check that reads a module's imports fails on a form
+ * dynamic `import(…)` and a CommonJS `require(…)` of a written specifier, `module.require(…)`,
+ * `process.getBuiltinModule(…)` and `createRequire(…)(…)` among them. A module that does not
+ * parse, a declaration it does not classify, a load of a specifier its code computes, and a
+ * `require` function `createRequire` makes and the code keeps are reported as unreadable, never
+ * skipped, so a check that reads a module's imports fails on a form
  * of import the reader does not know instead of passing it. Plate's graph follows declarations
  * alone, as a React Server Components bundler cuts a page's graph; crust's run time follows every
  * load.
@@ -70,7 +72,8 @@ interface StaticImport {
 
 /**
  * One load a module's code makes at run time beside its declarations: a dynamic `import(…)` or a
- * CommonJS `require(…)` of a written specifier.
+ * CommonJS `require(…)` of a written specifier, `module.require(…)`, `process.getBuiltinModule(…)`
+ * and `createRequire(…)(…)` among them.
  */
 interface RuntimeLoad {
   /**
@@ -165,7 +168,8 @@ const nameOf = (name: ModuleName): string => (name.type === "Literal" ? name.val
  *
  * @param statement The statement.
  * @returns The declaration it is, nothing for a statement that loads no module, and unreadable for
- *   `import x = require("…")`, which the reader does not classify.
+ *   `import x = require("…")` and `export import x = require("…")`, which the reader does not
+ *   classify.
  */
 const readingOf = (statement: Statement): Reading => {
   if (statement.type === "ImportDeclaration") {
@@ -211,8 +215,11 @@ const readingOf = (statement: Statement): Reading => {
     };
   }
 
-  return statement.type === "TSImportEqualsDeclaration" &&
-    statement.moduleReference.type === "TSExternalModuleReference"
+  const declaration =
+    statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
+
+  return declaration?.type === "TSImportEqualsDeclaration" &&
+    declaration.moduleReference.type === "TSExternalModuleReference"
     ? notRead
     : none;
 };
@@ -227,9 +234,57 @@ const readingOf = (statement: Statement): Reading => {
 const lineOf = (source: string, index: number): number => source.slice(0, index).split("\n").length;
 
 /**
+ * A callee as Oxc's parser gives it.
+ */
+type Callee = Extract<Statement, { type: "ExpressionStatement" }>["expression"];
+
+/**
+ * Whether a member is `object.property`, by the object's identifier and the property's name,
+ * written as a name or a string.
+ *
+ * @param callee The callee.
+ * @param object The object's name.
+ * @param property The property's name.
+ * @returns Whether it is that member.
+ */
+const isMember = (callee: Callee, object: string, property: string): boolean =>
+  callee.type === "MemberExpression" &&
+  callee.object.type === "Identifier" &&
+  callee.object.name === object &&
+  (callee.property.type === "Identifier"
+    ? !callee.computed && callee.property.name === property
+    : callee.property.type === "Literal" && callee.property.value === property);
+
+/**
+ * Whether a callee loads the module its first argument names at run time: `require`,
+ * `module.require`, and `process.getBuiltinModule`, which loads a Node built-in.
+ *
+ * @param callee The callee.
+ * @returns Whether it loads a module.
+ */
+const isRequire = (callee: Callee): boolean =>
+  (callee.type === "Identifier" && callee.name === "require") ||
+  isMember(callee, "module", "require") ||
+  isMember(callee, "process", "getBuiltinModule");
+
+/**
+ * Whether a callee makes a `require` function, `createRequire` of `node:module`, by its name or as
+ * `module.createRequire`.
+ *
+ * @param callee The callee.
+ * @returns Whether it makes one.
+ */
+const isCreateRequire = (callee: Callee): boolean =>
+  (callee.type === "Identifier" && callee.name === "createRequire") ||
+  isMember(callee, "module", "createRequire");
+
+/**
  * Read a module's static imports: every top-level `import` declaration, bare ones included, and
  * every `export … from`, `export *` included, each whether written on one line or several; and its
- * loads at run time beside them, each `import(…)` and `require(…)` of a written specifier.
+ * loads at run time beside them, each `import(…)`, `require(…)`, `module.require(…)`,
+ * `process.getBuiltinModule(…)` and `createRequire(…)(…)` of a written specifier. A `require`
+ * function `createRequire` makes and the code keeps, whose loads the reader cannot follow, is the
+ * line it is made on, unreadable.
  *
  * @param source The module's source.
  * @param lang How to parse it: `"tsx"` for a module that holds JSX, `"ts"` for any other TypeScript,
@@ -267,14 +322,24 @@ const readImports = (source: string, lang: Language): ModuleImports => {
     }
   };
 
+  const invoked = new Set<number>();
+
   new Visitor({
     CallExpression: (node) => {
+      const { callee } = node;
       const [first] = node.arguments;
 
+      if (callee.type === "CallExpression" && isCreateRequire(callee.callee)) {
+        invoked.add(callee.start);
+      }
+
+      if (isCreateRequire(callee) && !invoked.has(node.start)) {
+        computed.push(lineOf(source, node.start));
+      }
+
       if (
-        node.callee.type === "Identifier" &&
-        node.callee.name === "require" &&
-        first !== undefined
+        first !== undefined &&
+        (isRequire(callee) || (callee.type === "CallExpression" && isCreateRequire(callee.callee)))
       ) {
         load(first, node.start);
       }

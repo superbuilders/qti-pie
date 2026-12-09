@@ -7,7 +7,11 @@
  * - `packagesLoaded` names a Node built-in by its own specifier, a subpath of one
  *   (`node:fs/promises`) among them;
  * - `linesNaming` finds an identifier wherever a module names it, a member read by a written string
- *   (`globalThis["Buffer"]`) among them, on the line it stands on.
+ *   (`globalThis["Buffer"]`) among them, on the line it stands on;
+ * - A walk follows every load a module's code makes at run time, `module.require`,
+ *   `process.getBuiltinModule` and `createRequire(…)(…)` among them, and reads as unreadable what
+ *   it cannot follow: `export import x = require(…)`, a `require` function the code keeps, and a
+ *   specifier the code computes.
  *
  * @module
  */
@@ -17,7 +21,7 @@ import { element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
 import { Duration, Effect, Formatter } from "effect";
-import { linesNaming, packagesLoaded, repeatedKeysOf } from "#tools/module-graph.ts";
+import { hostClosure, linesNaming, packagesLoaded, repeatedKeysOf } from "#tools/module-graph.ts";
 
 /**
  * How often a drawn object writes its key, by the feature a case notes.
@@ -98,6 +102,47 @@ const leadingLines = ["none", "one", "two"] as const;
  * How many lines a planted line stands below, by the feature a case notes.
  */
 const leadings = { none: 0, one: 1, two: 2 } as const;
+
+/**
+ * Lines that load Node's buffer at run time, by how they load it: each a load the walk follows, or
+ * one it cannot, and so reads as unreadable.
+ */
+const runTimeLoads = {
+  "a computed built-in": { line: "process.getBuiltinModule(name);", read: "unreadable" },
+  "a kept require function": {
+    line: "const load = createRequire(import.meta.url);",
+    read: "unreadable",
+  },
+  "an exported import of require": {
+    line: 'export import buffer = require("node:buffer");',
+    read: "unreadable",
+  },
+  "an import of require": { line: 'import buffer = require("node:buffer");', read: "unreadable" },
+  "createRequire invoked": {
+    line: 'createRequire(import.meta.url)("node:buffer");',
+    read: "followed",
+  },
+  "module.require": { line: 'module.require("node:buffer");', read: "followed" },
+  "process.getBuiltinModule": {
+    line: 'process.getBuiltinModule("node:buffer");',
+    read: "followed",
+  },
+  require: { line: 'require("node:buffer");', read: "followed" },
+} as const;
+
+/**
+ * The ways a line loads a module at run time.
+ */
+const runTimeForms = [
+  "require",
+  "module.require",
+  "process.getBuiltinModule",
+  "createRequire invoked",
+  "a kept require function",
+  "an import of require",
+  "an exported import of require",
+  "a computed built-in",
+] as const;
 
 describe("a JSON text's repeated keys", () => {
   it.effect("are each named once per object they are repeated in", (ctx) =>
@@ -208,5 +253,49 @@ describe("the lines a module names an identifier on", () => {
           }),
       ),
     ),
+  );
+});
+
+describe("a walk of a module's run-time loads", () => {
+  it.effect(
+    "follows every load of a written specifier and reads as unreadable one it cannot follow",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "one module whose one line loads Node's buffer by require, module.require, process.getBuiltinModule or createRequire, or holds a load the walk cannot follow",
+            caseHang: Duration.seconds(60),
+            coverage: requiredInSpace<(typeof runTimeForms)[number]>(runTimeForms),
+            generator: (source) => ({ form: source.draw(element(runTimeForms)) }),
+            literal: Formatter.format,
+            oracle: {
+              kind: "specification",
+              name: "Node's documentation of a module's loads at run time (require, module.require, process.getBuiltinModule, module.createRequire), and the reader's: a load it cannot follow is unreadable, never skipped",
+            },
+            suite: "tools/module-reading/run-time-loads",
+          },
+          ({ form }, c) =>
+            Effect.sync(() => {
+              const { line, read } = runTimeLoads[form];
+              const closure = hostClosure(
+                new Map([["src/planted.ts", `${line}\n`]]),
+                ["src/planted.ts"],
+                "server",
+              );
+
+              c.note(form);
+              assert.deepStrictEqual(
+                { outside: closure.outside, unreadable: closure.unreadable },
+                read === "followed"
+                  ? {
+                      outside: [{ module: "src/planted.ts", specifier: "node:buffer" }],
+                      unreadable: [],
+                    }
+                  : { outside: [], unreadable: [{ line: 1, module: "src/planted.ts" }] },
+              );
+            }),
+        ),
+      ),
   );
 });
