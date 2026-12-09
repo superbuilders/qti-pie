@@ -114,9 +114,8 @@ export const AuthorAppLayer = Layer.unwrap(
  *
  * It is built from the process's settings, read through Effect `Config`: the cluster's
  * (`QTI_PIE_PG_HOST`, `QTI_PIE_PG_PORT`, `QTI_PIE_PG_DATABASE`, `QTI_PIE_PG_CA`,
- * `QTI_PIE_PG_SECRETS`), and it opens the committed served file. The import's `WrapApply` is a
- * reference whose default is the live one, so the layer provides none.
- * Building it fails as {@link UploaderAppLayer} fails.
+ * `QTI_PIE_PG_SECRETS`), and it opens the committed served file. Building it fails as
+ * {@link UploaderAppLayer} fails.
  */
 export const ImportLive = Layer.merge(UploaderAppLayer, NodeFileSystem.layer);
 
@@ -127,6 +126,16 @@ export const ImportLive = Layer.merge(UploaderAppLayer, NodeFileSystem.layer);
  * fails.
  */
 export const ExportLive = Layer.merge(AuthorAppLayer, NodeFileSystem.layer);
+
+/**
+ * Everything a round trip in this process runs on: {@link ImportLive} and {@link ExportLive}, built
+ * one after the other, never at once. Each build primes its login's connection, which runs the
+ * password command where `QTI_PIE_PG_PASSWORD_COMMAND` names one, on the terminal's standard input
+ * so it can ask the person to sign in; `Layer.merge` builds its two layers concurrently, which
+ * would run two such commands at once on one terminal, so the round trip builds the import's first
+ * and the export's after it. Building it fails as either fails.
+ */
+export const RoundtripLive = ExportLive.pipe(Layer.provideMerge(ImportLive));
 
 /**
  * The uploader role's `Db` over {@link UploaderAppLayer}: the served uploader login's `uploader`

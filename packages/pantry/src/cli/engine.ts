@@ -8,7 +8,7 @@
 import * as NodePath from "@effect/platform-node/NodePath";
 import { Effect, Layer, Schema } from "effect";
 import { BadName } from "#pantry/cli/args.ts";
-import { ExportLive, ImportLive } from "#pantry/db/layer.ts";
+import { ExportLive, ImportLive, RoundtripLive } from "#pantry/db/layer.ts";
 import { localMediaStore } from "#pantry/package/media.ts";
 import { StoredName } from "#pantry/qti/limits.ts";
 
@@ -68,12 +68,12 @@ export const withUploaderApp = <A, E, R>(use: Effect.Effect<A, E, R>) => onPools
 export const withAuthorApp = <A, E, R>(use: Effect.Effect<A, E, R>) => onPools(ExportLive, use);
 
 /**
- * Run `use` on both logins' pools, `ImportLive` and `ExportLive`, beside the local media store:
- * what a round trip runs on, its import through the uploader login and its export through the
- * author login.
+ * Run `use` on both logins' pools, `RoundtripLive`, `ImportLive` then `ExportLive`, beside the
+ * local media store: what a round trip runs on, its import through the uploader login and its
+ * export through the author login.
  *
  * @param use - The round trip to run.
  * @returns What `use` returns. Fails as {@link onPools} fails.
  */
 export const withUploaderAndAuthorApps = <A, E, R>(use: Effect.Effect<A, E, R>) =>
-  onPools(Layer.merge(ImportLive, ExportLive), use);
+  onPools(RoundtripLive, use);
