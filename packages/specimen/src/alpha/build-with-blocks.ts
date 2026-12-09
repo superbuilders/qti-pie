@@ -435,6 +435,7 @@ export const blocksHosted = Effect.fn("specimen.blocks.hosted")(function* blocks
     instance,
     item: accepted,
     mode: "answering",
+    record: Option.none(),
     showFeedback: false,
   };
   const shell = createElement(Item, { ...props, namer: pageNamer(), renderers: standardRenderers });

@@ -240,6 +240,7 @@ const page = (rendering: Rendering) =>
       instance,
       item: accepted,
       mode: rendering.mode,
+      record: Option.none(),
       showFeedback: false,
       ...(rendering.speech ? { host: { speech: speechAddress } } : {}),
       ...Option.match(rendering.supports, {

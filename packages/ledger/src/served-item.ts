@@ -838,11 +838,11 @@ const begunOf = (item: CompiledItem, take: Take): ItemRecord => ({
     ),
     completionStatus: textValue("identifier", "unknown"),
   },
-  records: {},
   responses: Object.fromEntries(
-    declarationsOf(item, "response")
-      .filter((declaration) => declaration.type.cardinality !== "record")
-      .map((declaration) => [declaration.identifier, nullOf(declaration.type)]),
+    declarationsOf(item, "response").map((declaration) => [
+      declaration.identifier,
+      nullOf(declaration.type),
+    ]),
   ),
   templates: Object.fromEntries(
     declarationsOf(item, "template").map((declaration) => [
@@ -944,7 +944,7 @@ export interface ProcessedRows extends ValueRows {
  * The record an item session's page shows after an attempt, and its review shows of that attempt:
  * the record the session began with, its template values, correct responses and defaults, with
  * every response and outcome its rows hold, each of its declared type and NULL where it holds
- * none, a record response's present one among the records, and the built-in `completionStatus` at
+ * none, a record response's among them, and the built-in `completionStatus` at
  * the attempt's. The values are the grade's, written by the write that recorded the attempt;
  * nothing here computes one.
  *
@@ -968,18 +968,7 @@ export const recordAfterOf = Effect.fnUntraced(function* recordAfterOf(
       ...Object.fromEntries(outcomes),
       completionStatus: textValue("identifier", attempt.completionStatus),
     },
-    records: Object.fromEntries(
-      [...responses].flatMap(([identifier, value]) =>
-        value.kind === "record" ? [[identifier, value] as const] : [],
-      ),
-    ),
-    responses: Object.fromEntries(
-      [...responses].filter(
-        ([, value]) =>
-          value.kind !== "record" &&
-          !(value.kind === "null" && value.type.cardinality === "record"),
-      ),
-    ),
+    responses: Object.fromEntries(responses),
   };
 
   return record;
@@ -1097,7 +1086,7 @@ export const judgedOf = Effect.fnUntraced(function* judgedOf(
  * What a page is shown by that has no record: the item as it reads with none, its template content
  * withheld, and no feedback, which only a record's outcomes could show.
  */
-const unrecorded: Showing = { showFeedback: false };
+const unrecorded: Showing = { record: Option.none(), showFeedback: false };
 
 /**
  * Give what an item session's page is shown by while the child answers it, and in its solution:
@@ -1111,7 +1100,9 @@ const unrecorded: Showing = { showFeedback: false };
  * @returns What the page is shown by.
  */
 export const showingOf = (facts: SessionFacts, record: ItemRecord): Showing =>
-  feedbackShows(facts) ? { record, showFeedback: true } : { record, showFeedback: false };
+  feedbackShows(facts)
+    ? { record, showFeedback: true }
+    : { record: Option.some(record), showFeedback: false };
 
 /**
  * Lay values over an attempt's start: each response the start holds, at the value given where one
@@ -1340,7 +1331,7 @@ export const reviewOf = (
     mode: "review",
     ...(shows.feedback
       ? { record: records.after, showFeedback: true }
-      : { record: records.begun, showFeedback: false }),
+      : { record: Option.some(records.begun), showFeedback: false }),
     session: facts.session,
     shows,
     values: restore(served.item, records.after).values,

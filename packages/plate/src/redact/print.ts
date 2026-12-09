@@ -124,11 +124,11 @@ export const printedText = (node: PrintedVariable, record: RedactRecord): Option
  * with no record prints no template or outcome value and shows no outcome-driven content. Plate
  * derives no variable's value.
  *
- * @param record The record, undefined where the showing gives none.
+ * @param showing What the page shows the item by.
  * @returns The values, or none with no record.
  */
-export const printingOf = (record: RedactRecord | undefined): Option.Option<RedactRecord> =>
-  Option.fromUndefinedOr(record);
+export const printingOf = (showing: Showing): Option.Option<RedactRecord> =>
+  showing.showFeedback ? Option.some(showing.record) : showing.record;
 
 /**
  * Decide whether a variable's value shows a part under its `show-hide`, the one rule template

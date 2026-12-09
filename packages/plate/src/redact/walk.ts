@@ -1087,7 +1087,7 @@ export interface RedactOptions {
  * @returns The redacted item.
  */
 export const redactItem = (item: Item, options: RedactOptions, showing: Showing): Redacted => {
-  const printing = printingOf(showing.record);
+  const printing = printingOf(showing);
   const { body, content, hiddenOnly, modalFeedback, shownInPlace, unprinted } = printBody(
     item,
     itemPath,
@@ -1156,7 +1156,7 @@ export interface RedactedStructure {
  * @returns The item's structure as the page is shown it, with no printed text.
  */
 export const redactStructure = (item: Item, showing: Showing): RedactedStructure => {
-  const printing = printingOf(showing.record);
+  const printing = printingOf(showing);
   const { body, hiddenOnly } = printBody(
     item,
     itemPath,
@@ -1200,7 +1200,7 @@ export const hiddenOnlyResponses = (item: Item, showing: Showing): ReadonlySet<s
   printBody(
     item,
     itemPath,
-    printingOf(showing.record),
+    printingOf(showing),
     feedbackValuesOf(showing),
     structureOnly,
     noSupports,

@@ -619,6 +619,7 @@ const hostIn = (
       instance: "tray",
       item: item.accepted,
       mode: "answering",
+      record: Option.none(),
       showFeedback: false,
     };
     const element = createElement(Item, {

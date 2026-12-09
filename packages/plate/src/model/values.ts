@@ -100,19 +100,17 @@ export interface RecordDeclared {
  *
  * The values come from plain objects, which inherit `Object.prototype`, and `constructor` or
  * `toString` is a valid identifier; reading only own keys keeps an inherited member from being
- * read as a value. A map the caller does not carry holds no value by any name.
+ * read as a value.
  *
  * @param values The values, by identifier: a record's template values, outcomes or defaults.
  * @param identifier The identifier.
  * @returns The value, or none when the map holds none by that name.
  */
 export const own = <A extends Value>(
-  values: Readonly<Record<string, A>> | undefined,
+  values: Readonly<Record<string, A>>,
   identifier: string,
 ): Option.Option<A> =>
-  values !== undefined && Object.hasOwn(values, identifier)
-    ? Option.fromUndefinedOr(values[identifier])
-    : Option.none();
+  Object.hasOwn(values, identifier) ? Option.fromUndefinedOr(values[identifier]) : Option.none();
 
 /**
  * The value of a declared type that holds some singles: the first for a `single`, NULL when there

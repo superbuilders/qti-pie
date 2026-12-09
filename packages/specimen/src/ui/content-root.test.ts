@@ -155,6 +155,7 @@ const pageOf = Effect.fnUntraced(function* pageOf(drawn: Rooted) {
     instance: "item",
     item,
     mode: drawn.mode,
+    record: Option.none(),
     showFeedback: false,
     supports,
   };

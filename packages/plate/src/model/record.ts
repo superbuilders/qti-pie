@@ -4,7 +4,8 @@
  *
  * @module
  */
-import type { RecordValue, Value } from "@qti-pie/processing/value.ts";
+import type { Option } from "effect";
+import type { Value } from "@qti-pie/processing/value.ts";
 
 /**
  * One item session's values as the QTI database returned them for the attempt a page shows, each
@@ -13,7 +14,7 @@ import type { RecordValue, Value } from "@qti-pie/processing/value.ts";
  * `attempt` is `none` before any response processing of the attempt shown and `submitted` once the
  * database's has run in it. `responses` and `outcomes` hold the attempt's values (before the first
  * attempt, each at the start the database gives it, the built-in `completionStatus` among the
- * outcomes), and `records` each record response's value beside `responses`. `templates` holds the
+ * outcomes), a record response's record or NULL record among the responses. `templates` holds the
  * item session's template values, and `correct` and `defaults` the correct responses and defaults
  * its template processing set, which the database ran at the take.
  *
@@ -25,7 +26,6 @@ export interface ItemRecord {
   readonly correct: { readonly [identifier: string]: Value };
   readonly defaults: { readonly [identifier: string]: Value };
   readonly outcomes: { readonly [identifier: string]: Value };
-  readonly records: { readonly [identifier: string]: RecordValue };
   readonly responses: { readonly [identifier: string]: Value };
   readonly templates: { readonly [identifier: string]: Value };
 }
@@ -62,12 +62,12 @@ export type RedactRecord = Pick<ItemRecord, "attempt" | "defaults" | "outcomes" 
  * page leaves its feedback undecided.
  *
  * `record` gives the printed variables their text and shows or hides template content and choices
- * by its template values; a page that hides feedback may have none, and then shows the item as it
- * reads with no record.
+ * by its template values; a page that hides feedback may have none (`Option.none()`), and then
+ * shows the item as it reads with no record.
  */
 export type Showing =
   | { readonly record: RedactRecord; readonly showFeedback: true }
-  | { readonly record?: RedactRecord; readonly showFeedback: false };
+  | { readonly record: Option.Option<RedactRecord>; readonly showFeedback: false };
 
 /**
  * The part of an {@link ItemRecord} `solution` reads: the correct responses template processing

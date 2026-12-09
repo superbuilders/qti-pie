@@ -236,6 +236,7 @@ const pageOf = (laid: Laid) =>
       instance: "layout",
       item: accepted,
       mode: laid.mode,
+      record: Option.none(),
       showFeedback: false,
       supports: spoken,
     };

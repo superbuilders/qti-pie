@@ -250,6 +250,7 @@ const answeringOf = (show: ShowSpec): Effect.Effect<Answering, DrivingFailure> =
       instance: show.instance,
       item,
       mode: "answering",
+      record: Option.none(),
       showFeedback: false,
       stimuli,
       supports: spoken,

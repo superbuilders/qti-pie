@@ -25,8 +25,8 @@ export interface Restored {
   readonly record: ItemRecord;
   /**
    * The record's responses by identifier, NULL included, to show as the item's responses: its
-   * `responses`, and each record response's record from its `records`, which the control bound to
-   * it shows as its `stringValue`. A response an interaction module binds holds what the module's
+   * `responses`, a record response's record among them, which the control bound to it shows as its
+   * `stringValue`. A response an interaction module binds holds what the module's
    * `restore` shows for the stored value (`shownThrough` in `#plate/solution.ts`).
    */
   readonly values: Responses;
@@ -55,5 +55,5 @@ export interface Restored {
  */
 export const restore = (document: Accepted, record: ItemRecord): Restored => ({
   record,
-  values: shownThrough(document.item, { ...record.responses, ...record.records }),
+  values: shownThrough(document.item, record.responses),
 });

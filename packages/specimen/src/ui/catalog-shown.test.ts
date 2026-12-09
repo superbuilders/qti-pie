@@ -87,6 +87,7 @@ const page = Effect.fnUntraced(function* page(supports: Supports) {
     instance: "suite",
     item: accepted,
     mode: "answering",
+    record: Option.none(),
     showFeedback: false,
     supports,
   };

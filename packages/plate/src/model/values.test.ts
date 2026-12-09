@@ -137,6 +137,5 @@ describe("own", () => {
     assert.deepStrictEqual(own(values, "A"), Option.some(single("integer", 1n)));
     assert.deepStrictEqual(own(values, "constructor"), Option.none());
     assert.deepStrictEqual(own(values, "toString"), Option.none());
-    assert.deepStrictEqual(own(undefined, "A"), Option.none());
   });
 });

@@ -187,6 +187,7 @@ const pageOf = (item: SourceItem, showing: ShowingName): Document => {
     configuration: item.configuration,
     instance,
     item: item.accepted,
+    record: Option.none(),
     showFeedback: false,
     stimuli: item.stimuli,
     supports,

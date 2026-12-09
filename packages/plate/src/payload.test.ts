@@ -2235,7 +2235,7 @@ describe("redactItem on responses only hidden content binds", () => {
             },
             (record) =>
               Effect.sync(() => {
-                const showing = underRecord(Option.getOrUndefined(record));
+                const showing: Showing = { record, showFeedback: false };
 
                 assert.deepStrictEqual([...hiddenOnlyResponses(loose, showing)], []);
                 assert.deepStrictEqual(respondedTo(redactItem(loose, shownToCandidate, showing)), [
@@ -2284,7 +2284,7 @@ describe("redactItem on responses only hidden content binds", () => {
             },
             (record) =>
               Effect.sync(() => {
-                const showing = underRecord(Option.getOrUndefined(record));
+                const showing: Showing = { record, showFeedback: false };
 
                 assert.deepStrictEqual([...hiddenOnlyResponses(twice, showing)], []);
                 assert.deepStrictEqual(respondedTo(redactItem(twice, shownToCandidate, showing)), [
@@ -3195,7 +3195,9 @@ describe("startingResponses", () => {
             },
             (showing, c) =>
               Effect.sync(() => {
-                const feedback = showing.record?.outcomes["FEEDBACK"];
+                const feedback = showing.showFeedback
+                  ? showing.record.outcomes["FEEDBACK"]
+                  : undefined;
                 const shown =
                   showing.showFeedback &&
                   (feedback === undefined ||
@@ -4129,7 +4131,7 @@ describe("redactStructure", () => {
                 c.note(subject);
 
                 const subjectItem = subjects[subject];
-                const showing = underRecord(Option.getOrUndefined(record));
+                const showing: Showing = { record, showFeedback: false };
                 const full = redactItem(subjectItem, shownToCandidate, showing);
                 const structure = redactStructure(subjectItem, showing);
 

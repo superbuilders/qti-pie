@@ -155,7 +155,6 @@ const begun: ItemRecord = {
     SCORE: single("float", 0),
     completionStatus: identifier("not_attempted"),
   },
-  records: {},
   responses: {},
   templates: {},
 };
@@ -400,7 +399,7 @@ describe("what an item session shows is derived from its control and its state",
                 assert.strictEqual(props.showFeedback, shows.feedback, named);
                 assert.deepStrictEqual(
                   props.record,
-                  shows.feedback ? records.after : records.begun,
+                  shows.feedback ? records.after : Option.some(records.begun),
                   `${named}: the attempt's record where it shows feedback, else the one it began with`,
                 );
                 assert.deepStrictEqual(
@@ -416,7 +415,9 @@ describe("what an item session shows is derived from its control and its state",
 
                 assert.deepStrictEqual(
                   showingOf(facts, records.after),
-                  { record: records.after, showFeedback: shows.feedback },
+                  shows.feedback
+                    ? { record: records.after, showFeedback: true }
+                    : { record: Option.some(records.after), showFeedback: false },
                   `${named}: the page answered and its solution shown by the record, its feedback where the rule shows it`,
                 );
                 const session = { ...served, ...facts };
@@ -495,7 +496,6 @@ describe("an attempt's and a save's rows are read as the item declares them", ()
             SCORE: single("float", 1),
             completionStatus: identifier("completed"),
           },
-          records: {},
           responses: {
             DRAWN: nullOf({ base: "boolean", cardinality: "single" }),
             RESPONSE: container("multiple", "identifier", [textOf("c1")]),

@@ -149,7 +149,7 @@ const identifierValue = (name: string): Value => textValue("identifier", name);
  * `FEEDBACK` is `B` and whose `VARIANT` is `C`, so every part but the scorer's rubric is given.
  */
 const showings: readonly (readonly ["hidden" | "shown", Showing])[] = [
-  ["hidden", { showFeedback: false }],
+  ["hidden", { record: Option.none(), showFeedback: false }],
   [
     "shown",
     {

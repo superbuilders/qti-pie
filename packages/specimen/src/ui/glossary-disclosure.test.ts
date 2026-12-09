@@ -106,6 +106,7 @@ const pageOf = (xml: string) =>
       instance: "suite",
       item: accepted,
       mode: "answering",
+      record: Option.none(),
       showFeedback: false,
       supports: glossary,
     };

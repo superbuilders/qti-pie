@@ -28,10 +28,7 @@ import { goldenDirectory } from "#plate/test/golden.ts";
  * shows, and each map of values by variable.
  */
 export type RecordValues = Partial<
-  Pick<
-    ItemRecord,
-    "attempt" | "correct" | "defaults" | "outcomes" | "records" | "responses" | "templates"
-  >
+  Pick<ItemRecord, "attempt" | "correct" | "defaults" | "outcomes" | "responses" | "templates">
 >;
 
 /**
@@ -46,7 +43,6 @@ export const recordOf = (values: RecordValues): ItemRecord => ({
   correct: {},
   defaults: {},
   outcomes: {},
-  records: {},
   responses: {},
   templates: {},
   ...values,

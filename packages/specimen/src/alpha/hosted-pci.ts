@@ -284,6 +284,7 @@ export const hostedItem = Effect.fn("hostedItem")(function* hostedItem(
     instance: "hosted",
     item: accepted,
     mode: "answering",
+    record: Option.none(),
     showFeedback: false,
   };
   const shell = createElement(Item, { ...props, namer: pageNamer(), renderers: standardRenderers });

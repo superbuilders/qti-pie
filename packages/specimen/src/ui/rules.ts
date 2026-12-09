@@ -289,30 +289,11 @@ const revealed = {
  * @param values The responses drawn, by identifier, a record response's a record.
  * @returns The record.
  */
-const attempted = (before: ItemRecord, values: Readonly<Record<string, Value>>): ItemRecord => {
-  const entries = Object.entries(values);
-
-  return {
-    ...before,
-    attempt: "submitted",
-    records: {
-      ...before.records,
-      ...Object.fromEntries(
-        entries.flatMap(([identifier, value]) =>
-          value.kind === "record" ? [[identifier, value] as const] : [],
-        ),
-      ),
-    },
-    responses: {
-      ...before.responses,
-      ...Object.fromEntries(
-        entries.flatMap(([identifier, value]) =>
-          value.kind === "record" ? [] : [[identifier, value] as const],
-        ),
-      ),
-    },
-  };
-};
+const attempted = (before: ItemRecord, values: Readonly<Record<string, Value>>): ItemRecord => ({
+  ...before,
+  attempt: "submitted",
+  responses: { ...before.responses, ...values },
+});
 
 /**
  * Show an item in one showing, as a host would: draw its responses from its correct ones by the
@@ -474,6 +455,7 @@ export const see = (
             ...propsIn("review"),
             graded,
             record: restored.record,
+            showFeedback: true,
             values: restored.values,
           },
         }),

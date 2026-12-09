@@ -92,6 +92,7 @@ const page = Effect.gen(function* rendered() {
     instance: "suite",
     item: accepted,
     mode: "answering",
+    record: Option.none(),
     showFeedback: false,
     supports: spoken,
   };

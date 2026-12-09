@@ -45,7 +45,7 @@ import type { Redacted } from "#plate/redact/walk.ts";
 import { restore } from "#plate/restore.ts";
 import { readCorpusFile, readCorpusPackage } from "#plate/test/corpus.ts";
 import { float, identifier, identifiers, jsonField } from "#plate/test/fixtures.ts";
-import { showingOf, shownToCandidate, textOf, underRecord } from "#plate/test/page.ts";
+import { showingOf, shownToCandidate, textOf } from "#plate/test/page.ts";
 import { documentDigest, goldenRecords, recordOf } from "#plate/test/records.ts";
 import { admitted } from "#plate/test/admitted.ts";
 import { boxHolds } from "#plate/test/box.ts";
@@ -861,7 +861,11 @@ describe("a page whose test shows no feedback", () => {
       readonly record: ItemRecord;
       readonly showFeedback: true;
     }>().toExtend<Showing>();
-    expectTypeOf<{ readonly showFeedback: false }>().toExtend<Showing>();
+    expectTypeOf<{ readonly showFeedback: false }>().not.toExtend<Showing>();
+    expectTypeOf<{
+      readonly record: Option.Option<ItemRecord>;
+      readonly showFeedback: false;
+    }>().toExtend<Showing>();
   });
 
   it.effect(
@@ -894,11 +898,7 @@ describe("a page whose test shows no feedback", () => {
                   gridXml(drawn.cardinality, Option.none()),
                 );
                 const record = yield* gridRecord(accepted, drawn.page);
-                const shown = pageShown(
-                  accepted,
-                  configuration,
-                  underRecord(Option.getOrUndefined(record)),
-                );
+                const shown = pageShown(accepted, configuration, { record, showFeedback: false });
 
                 assert.deepStrictEqual(gridShown(shown), [], Formatter.format(drawn));
                 assert.deepStrictEqual(shown.notices, []);

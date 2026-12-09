@@ -391,6 +391,7 @@ const reviewHtml = (xhtml: string) =>
         item: accepted,
         mode: "review",
         namer: pageNamer(),
+        record: Option.none(),
         renderers: standardRenderers,
         showFeedback: false,
         values: {

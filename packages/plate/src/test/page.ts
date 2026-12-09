@@ -37,17 +37,19 @@ export const shownToCandidate: RedactOptions = {
  * What a page that shows no feedback and has no record is shown by, as a host whose test states
  * `show-feedback="false"` and that hands no record shows an item.
  */
-export const feedbackHidden: Showing = { showFeedback: false };
+export const feedbackHidden: Showing = { record: Option.none(), showFeedback: false };
 
 /**
  * Give what a page that shows no feedback is shown by under a record: the record's template values
  * and outcome values print and show template content, and no feedback shows.
  *
- * @param record The record; undefined for none ({@link feedbackHidden}).
+ * @param record The record.
  * @returns What the page is shown by.
  */
-export const underRecord = (record: RedactRecord | undefined): Showing =>
-  record === undefined ? feedbackHidden : { record, showFeedback: false };
+export const underRecord = (record: RedactRecord): Showing => ({
+  record: Option.some(record),
+  showFeedback: false,
+});
 
 /**
  * Give what a page is shown by from the record it holds: under a record, its feedback shown as the
