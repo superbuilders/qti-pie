@@ -26,6 +26,7 @@
  * `qti-companion-materials-info`.
  */
 import { regex } from "arkregex";
+import { isNcName } from "@bjornpagen/grizzle-text/regex/xml";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Array as Arr, Context, Effect, FileSystem, Layer, Option, Ref } from "effect";
 import { readXml } from "@qti-pie/crust/read.ts";
@@ -377,12 +378,6 @@ const idTypes = regex(
 );
 
 /**
- * An NCName, as near as a duplicate-ID test needs: a letter or `_`, then letters, digits, `.`,
- * `-` and `_`.
- */
-const ncName = regex("^[\\p{L}_][\\p{L}\\p{N}._-]*$", "u");
-
-/**
  * Decide whether a parser message is libxml2's own `xml:id` check of a value: the xml:id
  * Recommendation's xml:id error (§3: the value must be an NCName), which it calls non-fatal (§6),
  * so it judges the value, not the document's form. libxml2 2.15.2 raises it through `xmlErrId`
@@ -479,7 +474,7 @@ export const classOfMessage = (message: XsdMessage): Option.Option<RefusalClass>
     const value = regex("^'(?<value>[^']*)' is not a valid value", "u").exec(text)?.groups.value;
 
     return Option.some(
-      value !== undefined && ncName.test(value) && idTypes.test(text)
+      value !== undefined && isNcName(value) && idTypes.test(text)
         ? "identity"
         : "attribute-value",
     );
