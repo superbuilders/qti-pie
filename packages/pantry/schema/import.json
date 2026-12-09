@@ -32,7 +32,7 @@
         }
       ]
     },
-    "ok": { "type": "boolean" },
+    "ok": { "type": "boolean", "enum": [true] },
     "schema_version": { "type": "number", "enum": [1] }
   },
   "required": ["command", "data", "ok", "schema_version"],

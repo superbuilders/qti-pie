@@ -4,7 +4,7 @@
  */
 import { Array as Arr, Config, Console, Context, Effect, Option, Ref, Schema } from "effect";
 import { Flag, GlobalFlag } from "effect/cli";
-import { RefusedKind, RefusedLaw, WitnessKind } from "#pantry/package/refusal-origin.ts";
+import { RefusalOrigin } from "#pantry/package/refusal-origin.ts";
 
 /**
  * The modes `--output` names, in the order the help lists them.
@@ -241,21 +241,22 @@ export type Kind = typeof Kind.Type;
  * success envelope's `schema_version`, `command` and `ok`, with `error` true and the failure's
  * kind, message, next step and exit code.
  *
- * - `rules` is present only when an import was refused: the rules it was refused under, each once,
- *   most specific first, none where the database named only laws the law table does not hold.
- *   `refused_kind`, `laws`, `sources` and `witness` are present only when the database refused it,
- *   each as the refusal's origin holds it (`#pantry/package/refusal-origin.ts`): how grizzle
- *   decided the laws its refusal names (`RefusedKind`: `every`, each law is broken; `first`, the
- *   laws of the CHECK PostgreSQL tried first, and the row may break others too; `some`, at least
- *   one law is broken, and nothing says which; `above every`, `above none` and `above unjudged`,
- *   the database named first a law of a level above the importer's login, and then, each own law
- *   the first stated row breaks, that every row written holds them, or nothing of them), the laws
- *   (`RefusedLaw`), where each is stated, and whether the message names the row that broke them
- *   (`WitnessKind`: `key`, grizzle's key witness; `drawn`, the same with the fields the database
- *   draws named by what draws them) or the database named none (`unreported`, for a constraint
- *   PostgreSQL checks by itself or a law no row the ChangeSet states breaks as grizzle judges it;
- *   `unreproduced`, for a deferred foreign key whose row a concurrent commit changed before grizzle
- *   read it).
+ * - `refusal` is present only when an import was refused: its `rules`, the rules it was refused
+ *   under, each once, most specific first, none where the database named only laws the law table
+ *   does not hold; and its `origin` as the refusal holds it (`RefusalOrigin` of
+ *   `#pantry/package/refusal-origin.ts`): the reader's, naming the entry it refused, or the
+ *   database's, with how grizzle decided the laws its refusal names (`RefusedKind`: `every`, each
+ *   law is broken; `first`, the laws of the CHECK PostgreSQL tried first, and the row may break
+ *   others too; `some`, at least one law is broken, and nothing says which; `above every`, `above
+ *   none` and `above unjudged`, the database named first a law of a level above the importer's
+ *   login, and then, each own law the first stated row breaks, that every row written holds them,
+ *   or nothing of them), the laws (`RefusedLaw`), where each is stated, and whether the message
+ *   names the row that broke them (`WitnessKind`: `key`, grizzle's key witness; `drawn`, the same
+ *   with the fields the database draws named by what draws them) or the database named none
+ *   (`unreported`, for a constraint PostgreSQL checks by itself or a law no row the ChangeSet
+ *   states breaks as grizzle judges it; `unreproduced`, for a deferred foreign key whose row a
+ *   concurrent commit changed before grizzle read it). One field holds the refusal whole, so no
+ *   object carries a witness without its laws or a decision without its rules.
  * - `failure` is present only for an `internal` failure qti can name, an import's two builders that
  *   disagree on a row (`OverlayConflict`): the failure's tag.
  */
@@ -266,31 +267,49 @@ export const ErrorObject = Schema.Struct({
   failure: Schema.optionalKey(Schema.String),
   help: Schema.String,
   kind: Kind,
-  laws: Schema.optionalKey(Schema.Array(RefusedLaw)),
   message: Schema.String,
   ok: Schema.Literal(false),
-  refused_kind: Schema.optionalKey(RefusedKind),
-  rules: Schema.optionalKey(Schema.Array(Schema.String)),
+  refusal: Schema.optionalKey(
+    Schema.Struct({ origin: RefusalOrigin, rules: Schema.Array(Schema.String) }),
+  ),
   schema_version: Schema.Literal(1),
-  sources: Schema.optionalKey(Schema.Array(Schema.String)),
-  witness: Schema.optionalKey(WitnessKind),
 });
+
+/**
+ * What each command's envelope says in `ok`: `true` for an import and an export, which print a
+ * success only when they succeeded, and either for a round trip, whose report is printed whether or
+ * not its export matches (`false` where an entry differs).
+ */
+const okOfCommand = {
+  export: Schema.Literal(true),
+  import: Schema.Literal(true),
+  roundtrip: Schema.Boolean,
+} as const;
+
+/**
+ * A command that prints a success envelope.
+ */
+export type EnvelopedCommand = keyof typeof okOfCommand;
 
 /**
  * The envelope every command wraps its data in when it prints `json` or `jsonl`.
  *
  * @param command - The command's name, which the envelope's `command` field must equal.
  * @param data - The schema of the data the command returns.
- * @returns The schema of `{ schema_version: 1, command, ok, data }`.
+ * @returns The schema of `{ schema_version: 1, command, ok, data }`, `ok` as
+ *   {@link okOfCommand} gives the command's.
  */
-export const successEnvelope = <const Name extends string, Data extends Schema.Constraint>(
+export const successEnvelope = <
+  const Name extends EnvelopedCommand,
+  Data extends Schema.Constraint,
+>(
   command: Name,
   data: Data,
 ) =>
   Schema.Struct({
     command: Schema.Literal(command),
     data,
-    ok: Schema.Boolean,
+    ok: okOfCommand[command],
     schema_version: Schema.Literal(1),
   });
 
@@ -327,11 +346,11 @@ const printLine = <S extends Schema.Constraint & { readonly EncodingServices: ne
  * checks the envelope by. `data`, `lines` and `summary` are `NoInfer`, so each value's type is read
  * from its schema alone.
  */
-export interface Emission<Data, Line, Summary> {
+export interface Emission<Name extends EnvelopedCommand, Data, Line, Summary> {
   /**
    * The command's name.
    */
-  readonly command: string;
+  readonly command: Name;
   /**
    * What the command returns, for `json` and for `jsonl` without a `stream`.
    */
@@ -342,9 +361,9 @@ export interface Emission<Data, Line, Summary> {
   readonly dataSchema: Schema.Codec<Data, unknown, unknown>;
   /**
    * False only when the command succeeded in running but its result is a failure to match, as a
-   * round trip whose report holds a differing entry.
+   * round trip whose report holds a differing entry: the command's `ok` ({@link okOfCommand}).
    */
-  readonly ok: boolean;
+  readonly ok: (typeof okOfCommand)[Name]["Type"];
   /**
    * The lines `jsonl` prints before its summary, and the summary.
    */
@@ -362,16 +381,36 @@ export interface Emission<Data, Line, Summary> {
 }
 
 /**
+ * Print one command's success envelope. The command is any that prints one, so its `ok` is a
+ * boolean here: {@link Emission} held it to the command's own (`true` for an import or an export)
+ * where the command gave it.
+ *
+ * @param command - The command's name.
+ * @param dataSchema - The schema of its data.
+ * @param data - Its data.
+ * @param ok - Its `ok`.
+ * @returns Prints the envelope.
+ */
+const printEnvelope = <D>(
+  command: EnvelopedCommand,
+  dataSchema: Schema.Codec<D, unknown, unknown>,
+  data: D,
+  ok: boolean,
+) => printLine(successEnvelope(command, dataSchema), { command, data, ok, schema_version: 1 });
+
+/**
  * Print a command's result in `mode`: the text as the command always printed it, one envelope line
  * under `json`, or under `jsonl` the stream's lines and then the envelope.
  *
  * @param mode - The output mode the run resolved.
  * @param emission - The command's name, its data and the text it prints.
  */
-export const emitSuccess = Effect.fn("cli.emitSuccess")(function* emitSuccess<Data, Line, Summary>(
-  mode: OutputMode,
-  emission: Emission<Data, Line, Summary>,
-) {
+export const emitSuccess = Effect.fn("cli.emitSuccess")(function* emitSuccess<
+  Name extends EnvelopedCommand,
+  Data,
+  Line,
+  Summary,
+>(mode: OutputMode, emission: Emission<Name, Data, Line, Summary>) {
   const { command, data, dataSchema, ok, stream, text } = emission;
 
   if (mode === "text") {
@@ -387,20 +426,10 @@ export const emitSuccess = Effect.fn("cli.emitSuccess")(function* emitSuccess<Da
       yield* printLine(stream.lineSchema, line);
     }
 
-    yield* printLine(successEnvelope(command, stream.summarySchema), {
-      command,
-      data: stream.summary,
-      ok,
-      schema_version: 1,
-    });
+    yield* printEnvelope(command, stream.summarySchema, stream.summary, ok);
 
     return;
   }
 
-  yield* printLine(successEnvelope(command, dataSchema), {
-    command,
-    data,
-    ok,
-    schema_version: 1,
-  });
+  yield* printEnvelope(command, dataSchema, data, ok);
 });

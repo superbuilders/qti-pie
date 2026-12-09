@@ -580,7 +580,7 @@ const printedOf = (origin: OriginCase) =>
   Option.match(origin, {
     onNone: () => ({
       decided: [],
-      expected: {},
+      expected: { _tag: "Reader", entry: "a.xml" } as const,
       help: helpByOrigin.Reader,
       printed: [],
       refusal: readerRefusal,
@@ -588,8 +588,9 @@ const printedOf = (origin: OriginCase) =>
     onSome: ({ kind, witness }) => ({
       decided: [kind],
       expected: {
+        _tag: "Database" as const,
+        kind,
         laws: refusalsByDecision[kind].facts,
-        refused_kind: kind,
         sources: [al1.source],
         witness,
       },
@@ -631,20 +632,14 @@ layer(NodeServices.layer, { excludeTestServices: true })("every origin of a refu
                 const json = yield* captureCli(command, ["--json"], Option.none());
                 const text = yield* captureCli(command, [], Option.none());
                 const error = errorLine(json.stderr);
-                const { laws, refused_kind: refusedKind, sources, witness } = error;
 
                 assert.strictEqual(exitCodeOf(json.exit), 1, label);
                 assert.strictEqual(exitCodeOf(text.exit), 1, label);
                 assert.isTrue(matchesCommittedError(json.stderr), `${label}: ${json.stderr}`);
                 assert.strictEqual(error.kind, "import-refused", label);
-                assert.deepStrictEqual(error.rules, refusal.rules, label);
                 assert.deepStrictEqual(
-                  Object.fromEntries(
-                    Object.entries({ laws, refused_kind: refusedKind, sources, witness }).filter(
-                      ([, value]) => value !== undefined,
-                    ),
-                  ),
-                  expected,
+                  error.refusal,
+                  { origin: expected, rules: refusal.rules },
                   label,
                 );
                 assert.include(error.help, help, label);
