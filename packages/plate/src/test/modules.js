@@ -12,26 +12,25 @@ import * as entry0 from "@qti-pie/plate";
 import * as entry1 from "@qti-pie/plate/browser-floor";
 import * as entry2 from "@qti-pie/plate/codec";
 import * as entry3 from "@qti-pie/plate/rich-text";
-import * as entry4 from "@qti-pie/plate/speech/pictures";
-import * as entry5 from "@qti-pie/plate/speech/qc";
-import * as entry6 from "@qti-pie/plate/speech/said";
-import * as entry7 from "@qti-pie/plate/speech/spoken";
-import * as entry8 from "@qti-pie/plate/speech/voiced";
-import * as entry9 from "@qti-pie/plate/speech/xml";
-import * as entry10 from "@qti-pie/plate/ui";
-import * as entry11 from "@qti-pie/plate/ui/client";
-import * as entry12 from "@qti-pie/plate/ui/hotspot";
-import * as entry13 from "@qti-pie/plate/ui/props";
-import * as entry14 from "@qti-pie/plate/ui/pci-frame";
-import * as entry15 from "@qti-pie/plate/ui/responses";
-import * as entry16 from "@qti-pie/plate/test/admitted";
-import * as entry17 from "@qti-pie/plate/test/browser-floor";
-import * as entry18 from "@qti-pie/plate/test/catalog-shown";
-import * as entry19 from "@qti-pie/plate/test/coverage";
-import * as entry20 from "@qti-pie/plate/test/corpus";
-import * as entry21 from "@qti-pie/plate/test/records";
-import * as entry22 from "@qti-pie/plate/test/refusals";
-import * as entry23 from "@qti-pie/plate/words";
+import * as entry4 from "@qti-pie/plate/speech/qc";
+import * as entry5 from "@qti-pie/plate/speech/said";
+import * as entry6 from "@qti-pie/plate/speech/spoken";
+import * as entry7 from "@qti-pie/plate/speech/voiced";
+import * as entry8 from "@qti-pie/plate/speech/xml";
+import * as entry9 from "@qti-pie/plate/ui";
+import * as entry10 from "@qti-pie/plate/ui/client";
+import * as entry11 from "@qti-pie/plate/ui/hotspot";
+import * as entry12 from "@qti-pie/plate/ui/props";
+import * as entry13 from "@qti-pie/plate/ui/pci-frame";
+import * as entry14 from "@qti-pie/plate/ui/responses";
+import * as entry15 from "@qti-pie/plate/test/admitted";
+import * as entry16 from "@qti-pie/plate/test/browser-floor";
+import * as entry17 from "@qti-pie/plate/test/catalog-shown";
+import * as entry18 from "@qti-pie/plate/test/coverage";
+import * as entry19 from "@qti-pie/plate/test/corpus";
+import * as entry20 from "@qti-pie/plate/test/records";
+import * as entry21 from "@qti-pie/plate/test/refusals";
+import * as entry22 from "@qti-pie/plate/words";
 import * as client0 from "#plate/ui/associate/associate.tsx";
 import * as client1 from "#plate/ui/choice/choice.tsx";
 import * as client2 from "#plate/ui/end-attempt/end-attempt.tsx";
@@ -71,26 +70,25 @@ export const entries = Object.freeze([
   ["./browser-floor", Object.entries(entry1)],
   ["./codec", Object.entries(entry2)],
   ["./rich-text", Object.entries(entry3)],
-  ["./speech/pictures", Object.entries(entry4)],
-  ["./speech/qc", Object.entries(entry5)],
-  ["./speech/said", Object.entries(entry6)],
-  ["./speech/spoken", Object.entries(entry7)],
-  ["./speech/voiced", Object.entries(entry8)],
-  ["./speech/xml", Object.entries(entry9)],
-  ["./ui", Object.entries(entry10)],
-  ["./ui/client", Object.entries(entry11)],
-  ["./ui/hotspot", Object.entries(entry12)],
-  ["./ui/props", Object.entries(entry13)],
-  ["./ui/pci-frame", Object.entries(entry14)],
-  ["./ui/responses", Object.entries(entry15)],
-  ["./test/admitted", Object.entries(entry16)],
-  ["./test/browser-floor", Object.entries(entry17)],
-  ["./test/catalog-shown", Object.entries(entry18)],
-  ["./test/coverage", Object.entries(entry19)],
-  ["./test/corpus", Object.entries(entry20)],
-  ["./test/records", Object.entries(entry21)],
-  ["./test/refusals", Object.entries(entry22)],
-  ["./words", Object.entries(entry23)],
+  ["./speech/qc", Object.entries(entry4)],
+  ["./speech/said", Object.entries(entry5)],
+  ["./speech/spoken", Object.entries(entry6)],
+  ["./speech/voiced", Object.entries(entry7)],
+  ["./speech/xml", Object.entries(entry8)],
+  ["./ui", Object.entries(entry9)],
+  ["./ui/client", Object.entries(entry10)],
+  ["./ui/hotspot", Object.entries(entry11)],
+  ["./ui/props", Object.entries(entry12)],
+  ["./ui/pci-frame", Object.entries(entry13)],
+  ["./ui/responses", Object.entries(entry14)],
+  ["./test/admitted", Object.entries(entry15)],
+  ["./test/browser-floor", Object.entries(entry16)],
+  ["./test/catalog-shown", Object.entries(entry17)],
+  ["./test/coverage", Object.entries(entry18)],
+  ["./test/corpus", Object.entries(entry19)],
+  ["./test/records", Object.entries(entry20)],
+  ["./test/refusals", Object.entries(entry21)],
+  ["./words", Object.entries(entry22)],
 ]);
 
 /**
@@ -107,7 +105,7 @@ export const clients = Object.freeze([
   ["ui/graphic-gap-match/graphic-gap-match.tsx", Object.entries(client7)],
   ["ui/graphic-order/graphic-order.tsx", Object.entries(client8)],
   ["ui/graphic/stage.tsx", Object.entries(client9)],
-  ["ui/hotspot/hotspot.tsx", Object.entries(entry12)],
+  ["ui/hotspot/hotspot.tsx", Object.entries(entry11)],
   ["ui/hottext/hottext.tsx", Object.entries(client11)],
   ["ui/inline-choice/inline-choice.tsx", Object.entries(client12)],
   ["ui/match/match.tsx", Object.entries(client13)],
@@ -124,7 +122,7 @@ export const clients = Object.freeze([
   ["ui/position-object/position-object.tsx", Object.entries(client24)],
   ["ui/presence/beacon.ts", Object.entries(client25)],
   ["ui/read-aloud/session.tsx", Object.entries(client26)],
-  ["ui/responses.tsx", Object.entries(entry15)],
+  ["ui/responses.tsx", Object.entries(entry14)],
   ["ui/select-point/select-point.tsx", Object.entries(client28)],
   ["ui/slider/slider.tsx", Object.entries(client29)],
   ["ui/text-entry/keys.tsx", Object.entries(client30)],

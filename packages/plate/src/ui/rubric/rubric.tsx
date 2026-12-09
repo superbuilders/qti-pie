@@ -26,7 +26,7 @@
  * supports and the host's speech, named by the page's one namer the host hands every `<Item>` and
  * `<Rubric>` of the page, every control in one read-aloud session keyed by the instance, and every
  * other kept card listed after the blocks (`#plate/ui/item/contents/catalog.tsx`). The voicing job
- * and the publish law find the same blocks' said parts (`saidOf`, `#plate/speech/said.ts`). A
+ * finds the same blocks' said parts (`saidOf`, `#plate/speech/said.ts`). A
  * rubric holds no interaction (reading `test-rubric-feedback-content`), so the walk's interaction
  * seams are defects, as a stimulus's are, and it has no review or solution state: what it shows is
  * the same whenever the candidate opens it.

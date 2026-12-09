@@ -3,7 +3,7 @@
  * reads, with the language it is in, in document order, and every fact that keeps a part from
  * being said as the read-aloud QC level requires ({@link Finding}). Pure and synchronous: one walk
  * of the source tree (`#plate/document/source.ts`), so every reader of the same document, the
- * publish law, the voicing job and the page's controls, finds the same parts with the same paths.
+ * voicing job and the page's controls, finds the same parts with the same paths.
  *
  * **Said by default.** QTI 3.0.1's implementation guide, section 5.2.1: "In QTI 3, any text or
  * alternative text (including WAI-ARIA content) is by default expected to be read aloud to spoken

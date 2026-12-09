@@ -35,8 +35,7 @@
  *   `data-ssml`, any other card for speech (`spoken`, `text-to-speech`,
  *   `audio-text-synchronization`, `ssml`), a `data-reading-type` anywhere else, an identifier or id
  *   of a `tts-audio` resource or a `tts-audio` file, the attributes `data-tts-*`, `data-audio-*`,
- *   `delivery-mode` and `data-speech`; and in a package's manifest a PLS lexicon or a `tts-audio`
- *   resource ({@link manifestRefusals}).
+ *   `delivery-mode` and `data-speech`.
  *
  * @module
  */
@@ -366,44 +365,6 @@ export const qcOf = (document: SourceDocument): readonly Refusal[] => {
 
   for (const refusal of mediaRefusals(document)) {
     refusals.push(refusal);
-  }
-
-  return refusals;
-};
-
-/**
- * The refusals of the dialect law on a package's manifest: a resource of type `pls` (a
- * pronunciation lexicon, implementation guide 5.2.1.8), and any element (a resource, a file, a
- * dependency) whose `identifier` or `href` names a `tts-audio` resource or file, each compared
- * case-insensitively.
- *
- * @param manifest The manifest's source.
- * @returns Its refusals.
- */
-export const manifestRefusals = (manifest: SourceDocument): readonly Refusal[] => {
-  const refusals: Refusal[] = [];
-  for (const { element, path } of walk(manifest)) {
-    for (const attribute of element.attributes) {
-      if (attribute.namespace !== "") {
-        continue;
-      }
-
-      const folded = attribute.value.trim().toLowerCase();
-      if (element.local === "resource" && attribute.local === "type" && folded === "pls") {
-        refusals.push({ law: "dialect", path, why: "a pronunciation lexicon (PLS) resource" });
-      }
-
-      if (
-        (attribute.local === "identifier" || attribute.local === "href") &&
-        folded.includes("tts-audio")
-      ) {
-        refusals.push({
-          law: "dialect",
-          path,
-          why: `a tts-audio resource or file, ${attribute.local} "${attribute.value}"`,
-        });
-      }
-    }
   }
 
   return refusals;

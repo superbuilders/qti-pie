@@ -136,8 +136,8 @@ interface ItemFields {
   /**
    * The said sentences of the document as the database holds it, its source before securing
    * (`saidSentences` in `#plate/speech/voiced.ts`), or its QC refusals: the parts the page's
-   * read-aloud controls play, each by the key the publish law held recorded, computed from the
-   * source alone, so the page and the publish law read the same sentences at the same paths.
+   * read-aloud controls play, each by its key, computed from the source alone, so the page and the
+   * voicing job read the same sentences at the same paths.
    */
   readonly said: Sentences;
 }

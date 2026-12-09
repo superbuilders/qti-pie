@@ -29,7 +29,7 @@ import { regex } from "arkregex";
 import { Effect } from "effect";
 import { readSource } from "#plate/document/read.ts";
 import type { SourceDocument } from "#plate/document/source.ts";
-import { manifestRefusals, qcOf } from "#plate/speech/qc.ts";
+import { qcOf } from "#plate/speech/qc.ts";
 import type { Refusal } from "#plate/speech/qc.ts";
 import { isPlaceholder, saidOf } from "#plate/speech/said.ts";
 import { saidSentences } from "#plate/speech/voiced.ts";
@@ -358,20 +358,6 @@ describe("qcOf", () => {
           }
         }
       }),
-  );
-
-  it.effect("names a PLS lexicon and a tts-audio resource in a manifest", () =>
-    Effect.gen(function* manifest() {
-      const xml =
-        '<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="m"><resources>' +
-        '<resource identifier="item" type="imsqti_item_xmlv3p0" href="item.xml"/>' +
-        '<resource identifier="lexicon" type="PLS" href="words.pls"/>' +
-        '<resource identifier="sound" type="webcontent" href="a.mp3"><file href="TTS-AUDIO/a.mp3"/></resource>' +
-        "</resources></manifest>";
-      const source = yield* Effect.orDie(readSource("imsmanifest.xml", utf8.encode(xml)));
-
-      assert.strictEqual(manifestRefusals(source).length, 2);
-    }),
   );
 });
 
