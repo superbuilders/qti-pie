@@ -178,8 +178,8 @@ export const readKeysOf = (record: Pick<SubjectRecord, "fields" | "metadata">): 
 };
 
 /**
- * A metadata value as stored, admitted once: absent, a string, or any other JSON value as its JSON
- * text.
+ * A metadata value as stored, admitted once: absent, a string, or any other JSON value as its
+ * canonical text, the one the subject's digest reads, so two records of one digest store one value.
  */
 const storedValueOf = (
   metadata: Readonly<Record<string, Schema.Json>>,
@@ -193,7 +193,7 @@ const storedValueOf = (
 
   return Schema.is(Schema.String)(value)
     ? { kind: "text", text: value }
-    : { json: JSON.stringify(value), kind: "json" };
+    : { json: canonicalOf(value), kind: "json" };
 };
 
 /**

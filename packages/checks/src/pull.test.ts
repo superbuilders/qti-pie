@@ -33,6 +33,7 @@ import { canonicalOf, declaredGradeOf, identifierOf, metadataOf, utf8 } from "#c
 import { framed } from "#checks/framing.ts";
 import { gateGrades, gateGradeStoreCodes } from "@qti-pie/plate/alpha/mastery-gate";
 import { customKeyPlaces, customRecordKeys } from "@qti-pie/plate/alpha/record-keys";
+import type { CustomKeyPlace } from "@qti-pie/plate/alpha/record-keys";
 import { rulesDigest } from "#checks/registry.generated.ts";
 
 /**
@@ -455,6 +456,95 @@ describe("a page's facts", () => {
           ],
         );
       }),
+  );
+});
+
+/**
+ * A JSON value with every object's keys written in reverse order, the value itself unchanged.
+ *
+ * @param value - The value.
+ * @returns The same value, its keys reversed at every depth.
+ */
+const reversedKeys = (value: Schema.Json): Schema.Json => {
+  if (Schema.is(Schema.Array(Schema.Json))(value)) {
+    return value.map(reversedKeys);
+  }
+
+  return value !== null && Schema.is(Schema.Record(Schema.String, Schema.Json))(value)
+    ? Object.fromEntries(
+        Object.entries(value)
+          .toReversed()
+          .map(([key, member]) => [key, reversedKeys(member)] as const),
+      )
+    : value;
+};
+
+describe("a subject's digest", () => {
+  it.effect(
+    "decides its rows: two records whose custom keys hold one JSON value, its keys written in another order, are one subject refused alike",
+    (ctx) =>
+      searched(
+        ctx,
+        exhaust(
+          {
+            box: "each custom key in each place, holding an object, a nested object or an array of an object, its keys written in order and reversed",
+            caseHang: Duration.seconds(60),
+            coverage: requiredInSpace<CustomKeyPlace>(customKeyPlaces),
+            generator: (source) => ({
+              key: source.draw(element(customRecordKeys)),
+              place: source.draw(element(customKeyPlaces)),
+              value: source.draw(
+                element([
+                  { a: 1, b: 2 },
+                  { calculator: { basic: false, scientific: true }, ruler: "cm" },
+                  [{ y: [1, 2], z: null }],
+                ] as const),
+              ),
+            }),
+            literal: Formatter.format,
+            oracle: {
+              kind: "universal",
+              name: "Refusal's key (digest, check, code, path): a digest keys one subject, so one digest's rows are one set",
+            },
+            suite: "checks/digest-decides-rows",
+          },
+          ({ key, place, value }, c) =>
+            Effect.gen(function* oneSubject() {
+              const factsOf = (held: Schema.Json) =>
+                Effect.map(
+                  loadOf(
+                    pageOf(
+                      [
+                        recordOf(
+                          0n,
+                          "t",
+                          free,
+                          place === "metadata"
+                            ? { metadata: { [key]: held } }
+                            : { fields: { [key]: held } },
+                        ),
+                      ],
+                      [],
+                    ),
+                  ),
+                  (loaded) =>
+                    loaded.kind === "admitted" ? Option.some(loaded.facts) : Option.none(),
+                );
+              const first = Option.getOrThrow(yield* factsOf(value));
+              const second = Option.getOrThrow(yield* factsOf(reversedKeys(value)));
+
+              c.note(place);
+              assert.deepStrictEqual(
+                second.Subject.map(({ digest }) => digest.toHex()),
+                first.Subject.map(({ digest }) => digest.toHex()),
+              );
+              assert.deepStrictEqual(
+                second.Refusal.map(({ check, code, path, why }) => ({ check, code, path, why })),
+                first.Refusal.map(({ check, code, path, why }) => ({ check, code, path, why })),
+              );
+            }),
+        ),
+      ),
   );
 });
 
