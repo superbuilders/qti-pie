@@ -331,10 +331,10 @@ const pciModuleFormsOf = (context: Context) => {
   const { package: pkg, path } = context.place;
   for (const node of context.rows.nodes) {
     if (node.kind === pciKind && Option.isSome(attributeOf(context, node.start, "module"))) {
-      forms.set(keyTextOf(pkg, path, node.start, false), {
-        element: false,
+      forms.set(keyTextOf(pkg, path, node.start, "attribute"), {
         package: pkg,
         path,
+        source: "attribute",
         start: node.start,
       });
     }
@@ -343,10 +343,10 @@ const pciModuleFormsOf = (context: Context) => {
       node.kind === modulesKind &&
       heldAt(context.nodes, node.parent, "the document's nodes").kind === pciKind
     ) {
-      forms.set(keyTextOf(pkg, path, node.parent, true), {
-        element: true,
+      forms.set(keyTextOf(pkg, path, node.parent, "element"), {
         package: pkg,
         path,
+        source: "element",
         start: node.parent,
       });
     }

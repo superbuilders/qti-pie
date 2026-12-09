@@ -453,12 +453,17 @@ export const Choice = g.law(
 );
 
 /**
+ * The `PciModuleSource` roster: the two forms in which a portable custom interaction names its
+ * module, its `module` attribute (`attribute`) and its `qti-interaction-modules` child (`element`).
+ */
+export const PciModuleSource = g.closed.ordered("PciModuleSource", ["attribute", "element"]);
+
+/**
  * One form in which a portable custom interaction names its module, keyed by the interaction's
- * place and the form: `element` is false for the `module` attribute and true for the
- * `qti-interaction-modules` child (information model §5.106.2: "If this characteristic is provided
- * the qti-interaction-modules child attribute is not required, if omitted then the modules child
- * element is mandatory", R10-a). A form a PCI does not write has no row; "PCI module source" counts
- * the rows.
+ * place and its {@link PciModuleSource} `source` (information model §5.106.2: "If this
+ * characteristic is provided the qti-interaction-modules child attribute is not required, if
+ * omitted then the modules child element is mandatory", R10-a). A form a PCI does not write has no
+ * row; "PCI module source" counts the rows.
  *
  * Its rows are copies of the tree, both ways: an attribute form of each `module` attribute of a
  * portable custom interaction, an element form of each `qti-interaction-modules` child of one.
@@ -467,8 +472,8 @@ export const PciModuleForm = g.law(
   entryOf("E1 derived"),
   g.relation(
     "PciModuleForm",
-    { element: g.bool, package: PackageName, path: EntryPath, start: natural },
-    ["package", "path", "start", "element"],
+    { package: PackageName, path: EntryPath, source: g.closedId(PciModuleSource), start: natural },
+    ["package", "path", "start", "source"],
   ),
 );
 
@@ -502,12 +507,12 @@ const hottextNodes = g.select(Node, (n) => n.eq(n.kind, hottextKind));
 /**
  * The attribute forms among the {@link PciModuleForm} rows.
  */
-const attributeForms = g.select(PciModuleForm, (f) => f.not(f.element));
+const attributeForms = g.select(PciModuleForm, (f) => f.eq(f.source, "attribute"));
 
 /**
  * The element forms among the {@link PciModuleForm} rows.
  */
-const elementForms = g.select(PciModuleForm, (f) => f.element);
+const elementForms = g.select(PciModuleForm, (f) => f.eq(f.source, "element"));
 
 /**
  * A hottext, keyed by its place: its identifier collapsed. Its nearest interaction, that
@@ -869,6 +874,7 @@ export const interactionRelations = [
   Interaction,
   InteractionAttribute,
   PciModuleForm,
+  PciModuleSource,
   PlacedBinding,
   PlacedChoice,
   PlacedHottext,
