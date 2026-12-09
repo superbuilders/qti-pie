@@ -867,6 +867,7 @@ export default defineConfig(
           "unicorn/prefer-export-from": "error",
           "workspace/classes-live-in-styles": "off",
           "workspace/no-bare-error": "off",
+          "workspace/one-player": "off",
         }),
       },
       {
@@ -916,6 +917,29 @@ export default defineConfig(
          * script has no tagged error class.
          */
         rules: active({ "workspace/no-bare-error": "off" }),
+      },
+      {
+        files: ["packages/plate/src/**/*.ts", "packages/plate/src/**/*.tsx"],
+        /**
+         * Every sound a page plate serves plays in its one player (Bjorn's ruling of 2026-12-09:
+         * one way to play audio, and video alike), from a package file the one resolver addresses:
+         * no other module of plate names a sounding global or draws a media element.
+         */
+        rules: active({ "workspace/one-player": "error" }),
+      },
+      {
+        files: [
+          "packages/plate/src/ui/player/player.tsx",
+          "packages/plate/src/**/*.test.ts",
+          "packages/plate/src/**/*.test.tsx",
+          "packages/plate/src/test/**",
+        ],
+        /**
+         * The one player draws the page's media elements. A test and its support run in Node or
+         * drive a browser that plays no sound of plate's: the speech counter of specimen's pages
+         * reads the sounding globals to prove none speaks.
+         */
+        rules: active({ "workspace/one-player": "off" }),
       },
       {
         files: ["packages/*/src/**/*.ts", "packages/*/src/**/*.tsx"],
