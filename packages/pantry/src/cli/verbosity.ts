@@ -19,10 +19,12 @@ const quietSetting = GlobalFlag.Setting("quiet")({
 });
 
 /**
- * The `--verbose` setting: log in full, down to debug lines.
+ * The `--verbose` / `-v` setting: log in full, down to debug lines. The alias is the flag's own, so
+ * help and completions list it; `--version` takes `-V` (`builtIns` of `#pantry/cli/config.ts`).
  */
 const verboseSetting = GlobalFlag.Setting("verbose")({
   flag: Flag.Boolean("verbose").pipe(
+    Flag.withAlias("v"),
     Flag.withFallbackConfig(Config.Boolean("QTI_VERBOSE")),
     Flag.withDefault(false),
     Flag.withDescription("Print debug detail as well [env: QTI_VERBOSE] [default: false]"),

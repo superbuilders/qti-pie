@@ -99,10 +99,10 @@ export interface Presentation {
 }
 
 /**
- * The root's global flags that take a value, as the command line spells them. The runner's `-v`
- * rewrite and the command lookup both skip the word after one of these.
+ * The root's global flags that take a value, as the command line spells them. The command lookup
+ * skips the word after one of these.
  */
-export const valuedGlobalFlags: readonly string[] = ["--log-level", "--output"];
+const valuedGlobalFlags: readonly string[] = ["--log-level", "--output"];
 
 /**
  * Test whether the argument at `index` is the value of a valued global flag: the word before it is
@@ -112,7 +112,7 @@ export const valuedGlobalFlags: readonly string[] = ["--log-level", "--output"];
  * @param index - The argument's index.
  * @returns Whether a valued global flag takes it.
  */
-export const followsValuedFlag = (args: readonly string[], index: number): boolean =>
+const followsValuedFlag = (args: readonly string[], index: number): boolean =>
   Option.exists(Arr.get(args, index - 1), (previous) => valuedGlobalFlags.includes(previous));
 
 /**
