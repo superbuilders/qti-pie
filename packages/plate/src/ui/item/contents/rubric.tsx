@@ -21,6 +21,7 @@ import { createElement } from "react";
 import type { ReactNode } from "react";
 import type { ContentPayload } from "#plate/content/modules.ts";
 import type { ContentWalk } from "#plate/ui/item/content.tsx";
+import { authoredId } from "#plate/ui/item/ids.ts";
 
 /**
  * A `qti-rubric-block`'s content node, as the redacted body holds it.
@@ -32,7 +33,8 @@ type RubricContent = Extract<ContentPayload, { readonly element: "qti-rubric-blo
  *
  * @param node The node, as the Rubric Block module's `copy` gives it.
  * @param walk Its key, the walk where it stands and the way to write what it holds.
- * @returns The `plate-rubric` part, holding the block's content.
+ * @returns The `plate-rubric` part, holding the block's content, with the block's `dir` and its
+ *   `id`, scoped by the instance as every author `id` is and left out of a copy, as the body's are.
  */
 export const content = (node: RubricContent, walk: ContentWalk): ReactNode =>
   createElement(
@@ -40,6 +42,13 @@ export const content = (node: RubricContent, walk: ContentWalk): ReactNode =>
     {
       "data-slot": "plate-rubric",
       "data-use": Option.getOrUndefined(node.payload.use),
+      dir: Option.getOrUndefined(node.payload.dir),
+      id:
+        walk.walk.addressing.writing === "copy"
+          ? undefined
+          : Option.getOrUndefined(
+              Option.map(node.payload.id, (id) => authoredId(walk.walk.addressing.instance, id)),
+            ),
       key: walk.key,
       lang: Option.getOrUndefined(node.payload.lang),
     },

@@ -39,7 +39,7 @@ import type { BodyContentModule } from "#plate/content/contract.ts";
 import { namesCandidate, viewsIn } from "#plate/content/view.ts";
 import { qtiNamespace } from "#plate/document/source.ts";
 import type { SourceElement } from "#plate/document/source.ts";
-import { valueOf } from "#plate/model/attributes.ts";
+import { identifierOf, valueOf } from "#plate/model/attributes.ts";
 import type { ByLevel } from "#plate/interactions/contract.ts";
 import type { Level, ModelLevel, Nodes, RedactedLevel } from "#plate/model/item.ts";
 
@@ -47,6 +47,16 @@ import type { Level, ModelLevel, Nodes, RedactedLevel } from "#plate/model/item.
  * The QTI element Rubric Block is read from.
  */
 const element = "qti-rubric-block";
+
+/**
+ * The directions a block's `dir` names, the XSD's enumeration of it.
+ */
+const textDirections = ["auto", "ltr", "rtl"] as const;
+
+/**
+ * A direction a block's `dir` names.
+ */
+type TextDirection = (typeof textDirections)[number];
 
 /**
  * Read the views a rubric block's `view` lists, as written and in order: the one reading of the
@@ -87,6 +97,15 @@ export const candidateSees = (block: SourceElement): boolean =>
  */
 interface RubricBlock<L extends Level = ModelLevel> {
   /**
+   * The block's `dir` (BaseSequenceXBaseDType, one of the XSD's `ltr`, `rtl` and `auto`), none
+   * where it writes none.
+   */
+  readonly dir: Option.Option<TextDirection>;
+  /**
+   * The block's `id` (an `xs:ID`, its outer white space collapsed away), none where it writes none.
+   */
+  readonly id: Option.Option<string>;
+  /**
    * The body nodes of the block's `qti-content-body`, flow content, printed variables and template
    * content, which hold no interaction, then the block's own `qti-printed-variable`, the XSD's last
    * child of a test's block, where it stands.
@@ -122,6 +141,15 @@ interface RubricByLevel extends ByLevel {
  * the server shell writes as it writes the body.
  */
 export interface RubricBlockPayload {
+  /**
+   * The block's `dir`, which the server shell writes on its `div`.
+   */
+  readonly dir: Option.Option<TextDirection>;
+  /**
+   * The block's `id`, which the server shell writes on its `div`, scoped by the instance as every
+   * author `id` is.
+   */
+  readonly id: Option.Option<string>;
   /**
    * The block's `xml:lang`, which the server shell writes as `lang`.
    */
@@ -166,6 +194,8 @@ export const rubricModule: BodyContentModule<typeof element, RubricByLevel, Rubr
    * @returns The block's payload node.
    */
   copy: (node) => ({
+    dir: node.dir,
+    id: node.id,
     lang: node.lang,
     nodes: node.content,
     use: node.use,
@@ -184,10 +214,10 @@ export const rubricModule: BodyContentModule<typeof element, RubricByLevel, Rubr
   normalise: (source) => source,
   /**
    * Read a `qti-rubric-block` into its {@link RubricBlock}: its `use` where it writes one, its
-   * `view`, its `xml:lang`, the children of its `qti-content-body` as body nodes and then
-   * its own `qti-printed-variable`. Its `qti-stylesheet` children are recorded as marks in document
-   * order, as the verdict names them, and its `qti-catalog-info` is read into the document's
-   * catalogs as the root's is (`ReaderKit.itemContent`).
+   * `view`, its `dir`, its `id`, its `xml:lang`, the children of its `qti-content-body` as body
+   * nodes and then its own `qti-printed-variable`. Its `qti-stylesheet` children are recorded as
+   * marks in document order, as the verdict names them, and its `qti-catalog-info` is read into the
+   * document's catalogs as the root's is (`ReaderKit.itemContent`).
    *
    * @param source The `qti-rubric-block` element.
    * @param context The body walk's context, whose reader kit reads the element and records its
@@ -217,6 +247,8 @@ export const rubricModule: BodyContentModule<typeof element, RubricByLevel, Rubr
 
     return {
       content,
+      dir: read.enumerated(source, "dir", textDirections),
+      id: Option.map(read.valueOf(source, "id"), identifierOf),
       lang: read.valueOf(source, "xml:lang"),
       use: read.valueOf(source, "use"),
       views: viewsOf(source),
@@ -238,6 +270,8 @@ export const rubricModule: BodyContentModule<typeof element, RubricByLevel, Rubr
       ? {
           kept: Option.some({
             content: kit.nodes(node.content),
+            dir: node.dir,
+            id: node.id,
             lang: node.lang,
             use: node.use,
             views: node.views,
