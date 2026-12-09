@@ -247,6 +247,7 @@ const keyedPackageOf = (
     ],
   ]);
 };
+
 describe("qti/long-values.db.test.ts, on the run's database", () => {
   layer(
     Layer.mergeAll(UploaderAppLayer, AuthorAppLayer, NodeServices.layer, memoryMediaStore).pipe(
@@ -392,11 +393,15 @@ describe("qti/long-values.db.test.ts, on the run's database", () => {
             imported.outcome,
             'XML Schema\'s regular expressions have no length bound (Part 2, Appendix F), and Xml.isPattern judges a text of any length: "Pattern language" holds over the pattern, and no key holds it',
           );
-          yield* exportPackage(imported.package, target);
+          yield* writePackage(
+            yield* exportEntries(imported.package),
+            PackageLocation.Directory({ path: target }),
+          );
           assert.deepStrictEqual(
-            (yield* comparePackage(dir, target)).filter(
-              ({ outcome }) => outcome.kind === "differs",
-            ),
+            (yield* comparePackage(
+              PackageLocation.Directory({ path: dir }),
+              PackageLocation.Directory({ path: target }),
+            )).filter(({ outcome }) => outcome.kind === "differs"),
             [],
             "the export differs from its source",
           );
