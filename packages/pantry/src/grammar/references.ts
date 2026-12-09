@@ -33,6 +33,7 @@ import type {
   Roster,
   ValueField,
 } from "#pantry/grammar/closed.ts";
+import type { BaseTypeHandle } from "#pantry/grammar/attributes.ts";
 import type { recordCardinality, typedCardinalities } from "#pantry/grammar/compose.ts";
 import { attributeDeclarations, textTypes } from "#pantry/vocab/inventory/attributes.ts";
 import { contentModels } from "#pantry/vocab/inventory/models.ts";
@@ -85,7 +86,7 @@ export interface ReferenceRow {
  * base-type", information model tables 4.5.3 and 5.34.3), so `QTI_CONTEXT`'s is none.
  */
 interface BuiltInRow {
-  readonly baseType: Option.Option<string>;
+  readonly baseType: Option.Option<BaseTypeHandle>;
   readonly cardinality: (typeof typedCardinalities)[number] | typeof recordCardinality;
   readonly declaration: string;
   readonly root: string;
@@ -1091,7 +1092,7 @@ export interface References<K extends string = string, N extends string = string
    */
   readonly builtInBaseType: Closed<
     readonly [IdField<"root", K>, IdField<"variable", string>],
-    readonly [ValueField<"baseType", string>]
+    readonly [ValueField<"baseType", BaseTypeHandle>]
   >;
   /**
    * The `BuiltInVariable` roster: a reference whose identifier is one of its handles names that
