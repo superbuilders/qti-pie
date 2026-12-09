@@ -17,8 +17,10 @@
  * control and its state: every state of a session of a box against QTI 3.0.1's rule (information
  * model Table 7.19.1: feedback "must be shown" while attempts remain, and once the last attempt is
  * made, or an adaptive item completed, "whether or not feedback is shown is controlled by the
- * show-feedback constraint"; Table 7.19.4, the solution once closed under show-solution; the marks
- * where feedback shows or the session closed, edullm-bd 2026-11-23), written apart from the code;
+ * show-feedback constraint"; Table 7.19.4, the solution once closed under show-solution; Table
+ * 7.19.3, no review at all once closed under allow-review false, and the solution still under
+ * show-solution; the marks where feedback shows or the session closed, edullm-bd 2026-11-23),
+ * written apart from the code;
  * edullm's QTI app's own review before the cutover (`feedback = open || showFeedback`, marks where
  * feedback, the solution once closed) held equal to it over every control its `direct` policy can
  * state; and a test member under no control, metis's converted tests, its feedback hidden and its
@@ -121,7 +123,7 @@ const opened = Effect.gen(function* opened() {
  * attempt: no limit of attempts, its completion status limiting them.
  */
 const openAdaptive: SessionFacts = {
-  control: { maxAttempts: 1n, showFeedback: false, showSolution: false },
+  control: { allowReview: true, maxAttempts: 1n, showFeedback: false, showSolution: false },
   session: { attempts: 0n, closed: false, during: false, left: Option.none() },
 };
 
@@ -253,8 +255,8 @@ interface Sitting {
 }
 
 /**
- * Draw a session of the box: a control of max-attempts 0 to 3, each show-feedback and
- * show-solution, and its stage: an item stage, whose session no part ends, or a member of an
+ * Draw a session of the box: a control of max-attempts 0 to 3, each show-feedback, show-solution
+ * and allow-review, and its stage: an item stage, whose session no part ends, or a member of an
  * individual part, its part ended or not, each after one attempt or more, up to four, within its
  * limit (an attempt beyond a limit is never taken), adaptive or not, completed or not where
  * adaptive (only an adaptive item completes); or a member of a simultaneous part, which is never
@@ -264,6 +266,7 @@ interface Sitting {
  */
 const sittings: Gen<Sitting> = (source) => {
   const maxAttempts = BigInt(source.draw(int(0, 3)));
+  const allowReview = source.draw(boolean);
   const showFeedback = source.draw(boolean);
   const showSolution = source.draw(boolean);
   const stage =
@@ -279,10 +282,23 @@ const sittings: Gen<Sitting> = (source) => {
   const completed = adaptive && source.draw(boolean);
 
   return {
-    control: { maxAttempts, showFeedback, showSolution },
+    control: { allowReview, maxAttempts, showFeedback, showSolution },
     state: { adaptive, attempts, completed, ended, stage },
   };
 };
+
+/**
+ * Whether a session's solution shows, written from QTI 3.0.1's rule, not the code: once it closed,
+ * where its show-solution is true (Table 7.19.4), but not for a member of a simultaneous part while
+ * its sitting is taken (Table 5.159.5). The solution state is no review, so allow-review does not
+ * govern it.
+ *
+ * @param control The session's control.
+ * @param state The session's state.
+ * @returns Whether its solution shows.
+ */
+const solutionByRule = (control: SessionControl, state: Attempted): boolean =>
+  state.stage !== "taking" && closedByRule(control, state) && control.showSolution;
 
 /**
  * What a review of a session shows, written from QTI 3.0.1's rule, not the code: its feedback while
@@ -292,22 +308,29 @@ const sittings: Gen<Sitting> = (source) => {
  * (Table 7.19.4); but a member of a simultaneous part shows no feedback, marks, verdict or
  * solution, open or closed, until its sitting's last part ends: "feedback cannot be seen during the
  * test" (Table 5.159.5). A member of an individual part, its processing "subject to the
- * item-session-control settings in force", is shown as an item stage is.
+ * item-session-control settings in force", is shown as an item stage is. And no review at all
+ * once the session closed under allow-review false: "the candidate can not review the
+ * qti-item-body or their responses once they have submitted their last attempt" (Table 7.19.3),
+ * the constraint applying "only after the end of the last attempt".
  *
  * @param control The session's control.
  * @param state The session's state.
- * @returns What its review shows.
+ * @returns What its review shows, none where it serves none.
  */
-const showsByRule = (control: SessionControl, state: Attempted): ReviewShows => {
+const showsByRule = (control: SessionControl, state: Attempted): Option.Option<ReviewShows> => {
   const closed = closedByRule(control, state);
+  if (closed && !control.allowReview) {
+    return Option.none();
+  }
+
   const taking = state.stage === "taking";
   const feedback = !taking && (!closed || control.showFeedback);
 
-  return {
+  return Option.some({
     feedback,
     marks: !taking && (feedback || closed),
-    solution: !taking && closed && control.showSolution,
-  };
+    solution: solutionByRule(control, state),
+  });
 };
 
 /**
@@ -316,6 +339,8 @@ const showsByRule = (control: SessionControl, state: Attempted): ReviewShows => 
  * but one withheld, a member of a test still being taken, which shows no marks.
  */
 type Reached =
+  | "no review"
+  | "no review, solution"
   | "withheld"
   | "feedback and solution"
   | "feedback, no solution"
@@ -362,15 +387,17 @@ describe("what an item session shows is derived from its control and its state",
       Effect.gen(function* everyReview() {
         const served = yield* opened;
         const records = { after: answered, begun: revealed };
-        const { values } = reviewOf(served, records, judged, openAdaptive);
+        const { values } = Option.getOrThrow(reviewOf(served, records, judged, openAdaptive));
 
         yield* searched(
           ctx,
           exhaust(
             {
-              box: "every control of max-attempts 0 to 3, each show-feedback and show-solution, of an item stage or an individual part's member (its part ended or not) after 1 to 4 attempts within its limit, adaptive or not, completed or not where adaptive, and of a simultaneous part's member while its sitting is taken (its part open with no attempt, or ended with its one) or once its sitting ended",
+              box: "every control of max-attempts 0 to 3, each show-feedback, show-solution and allow-review, of an item stage or an individual part's member (its part ended or not) after 1 to 4 attempts within its limit, adaptive or not, completed or not where adaptive, and of a simultaneous part's member while its sitting is taken (its part open with no attempt, or ended with its one) or once its sitting ended",
               caseHang: Duration.seconds(10),
               coverage: requiredInSpace<Reached>([
+                "no review",
+                "no review, solution",
                 "withheld",
                 "feedback and solution",
                 "feedback, no solution",
@@ -381,16 +408,39 @@ describe("what an item session shows is derived from its control and its state",
               literal: (sitting) => Formatter.format(sitting),
               oracle: {
                 kind: "specification",
-                name: "QTI 3.0.1 information model Tables 7.19.1, 7.19.2 and 7.19.4, Table 5.159.5's nothing during the test, and edullm-bd 2026-11-23's marks, by hand (closedByRule, showsByRule)",
+                name: "QTI 3.0.1 information model Tables 7.19.1 to 7.19.4, Table 5.159.5's nothing during the test, and edullm-bd 2026-11-23's marks, by hand (closedByRule, showsByRule)",
               },
               suite: "ledger/served-item/review",
             },
             ({ control, state }, c) =>
               Effect.sync(() => {
                 const facts = factsOf(control, state);
-                const shows = showsByRule(control, state);
                 const named = Formatter.format({ control, state });
-                const props = reviewOf(served, records, judged, facts);
+                const solution = solutionByRule(control, state);
+                const session = { ...served, ...facts };
+                assert.deepStrictEqual(
+                  solutionOf(session, records.after),
+                  solution ? Option.some(staffSolutionOf(session, records.after)) : Option.none(),
+                  `${named}: the candidate's solution mode is the staff one exactly where the rule shows the solution, and none otherwise`,
+                );
+                assert.deepStrictEqual(
+                  correctOf(session, records.after),
+                  solution ? Option.some(staffCorrectOf(session, records.after)) : Option.none(),
+                  `${named}: the candidate's correct responses are the staff ones exactly where the rule shows the solution, and none otherwise`,
+                );
+
+                const review = reviewOf(served, records, judged, facts);
+                if (Option.isNone(showsByRule(control, state))) {
+                  c.note(solution ? "no review, solution" : "no review");
+                  assert.isTrue(
+                    Option.isNone(review),
+                    `${named}: no review once the last attempt is submitted under allow-review false`,
+                  );
+                  return;
+                }
+
+                const shows = Option.getOrThrow(showsByRule(control, state));
+                const props = Option.getOrThrow(review);
 
                 c.note(reachedOf(shows));
                 assert.strictEqual(props.mode, "review", named);
@@ -419,21 +469,6 @@ describe("what an item session shows is derived from its control and its state",
                     ? { record: records.after, showFeedback: true }
                     : { record: Option.some(records.after), showFeedback: false },
                   `${named}: the page answered and its solution shown by the record, its feedback where the rule shows it`,
-                );
-                const session = { ...served, ...facts };
-                assert.deepStrictEqual(
-                  solutionOf(session, records.after),
-                  shows.solution
-                    ? Option.some(staffSolutionOf(session, records.after))
-                    : Option.none(),
-                  `${named}: the candidate's solution mode is the staff one exactly where the rule shows the solution, and none otherwise`,
-                );
-                assert.deepStrictEqual(
-                  correctOf(session, records.after),
-                  shows.solution
-                    ? Option.some(staffCorrectOf(session, records.after))
-                    : Option.none(),
-                  `${named}: the candidate's correct responses are the staff ones exactly where the rule shows the solution, and none otherwise`,
                 );
 
                 const reveals = revealsByRule(shows);

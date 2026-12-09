@@ -6482,10 +6482,20 @@ C2: the oracle's own reader.)
      screen (reading `linear-individual-move-on-closes`); the close's attempt is stamped with the end, in its
      transaction. From the end on, the ledger refuses a presentation of a member of the part ("Ended part never
      presented"), the interacting state a closed session never re-enters, and a response snapshot after it ("Ended
-     part never saved"), and serves no such member as open (`ItemSessionOpen`). Review is a state this runtime does not
-     deliver, so `allow-review="false"` holds by construction. This binds the ledger and every delivery over it. This
-     is not a case of documents in conflict. (Stated 2026-11-28 by lane QP-MULTIPART from G68-BUILD's research,
-     QTI-EXACT (a) 1 and 3.)
+     part never saved"), and serves no such member as open (`ItemSessionOpen`). This binds the ledger and every
+     delivery over it. This is not a case of documents in conflict. (Stated 2026-11-28 by lane QP-MULTIPART from
+     G68-BUILD's research, QTI-EXACT (a) 1 and 3.) Amended 2026-12-08 by lane FX-LEDGER (Neon round 3, spec-readings
+     row 6): the reading said "Review is a state this runtime does not deliver, so `allow-review="false"` holds by
+     construction", but the ledger serves a review of every attempt (`packages/ledger/src/served-item.ts` `reviewOf`)
+     and read `allow-review` nowhere, so a test stating it false still showed the item and the candidate's responses
+     after the last attempt. `allow-review` "applies only after the end of the last attempt. ... If set to 'false' the
+     candidate can not review the qti-item-body or their responses once they have submitted their last attempt. The
+     default is 'true'" (section 7.19.3). So the ledger derives each member's `allow-review` in force by the nearest
+     scope that writes it, else true (`MemberControl`, `packages/ledger/src/member-controls.ts`), an item stage's from
+     the `StageControl` the application's decision states, and serves it in the session's control
+     (`ItemSessionControl`, `sessionControlOf`); `reviewShowsOf` and `reviewOf` give no review of a session closed
+     under false, while one still open is reviewed as under true. The solution state is show-solution's alone (section
+     7.19.4), so `solutionOf` and `correctOf` do not read `allow-review`.
 
 276. [`outcome-once-at-sitting-end`] **A test's outcome processing runs once its sitting has ended, and its run
      there leaves the values a run after each submission would, while a delivered test holds no test feedback,

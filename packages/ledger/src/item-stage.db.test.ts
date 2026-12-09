@@ -191,6 +191,7 @@ const stagedOf = (child: string, maxAttempts: bigint) =>
             decoder.decode("StageControl", [
               {
                 ...stageKey,
+                allowReview: true,
                 maxAttempts,
                 showFeedback: false,
                 showSolution: false,

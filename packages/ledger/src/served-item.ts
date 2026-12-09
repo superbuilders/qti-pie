@@ -129,10 +129,12 @@ export interface ReviewShows {
  * (`#ledger/session-control.ts` ItemSessionControl): a test member's its test's, by the nearest
  * scope, an item stage's the one the application's decision states. `maxAttempts` is QTI's
  * `max-attempts`, 0 no limit; `showFeedback` and `showSolution` are QTI's show-feedback and
- * show-solution, which govern the feedback and the solution once the session closes (information
- * model Tables 7.19.1, 7.19.2 and 7.19.4).
+ * show-solution, which govern the feedback and the solution once the session closes, and
+ * `allowReview` QTI's allow-review, which governs whether a review is served at all once it closes
+ * (information model Tables 7.19.1 to 7.19.4).
  */
 export interface SessionControl {
+  readonly allowReview: boolean;
   readonly maxAttempts: bigint;
   readonly showFeedback: boolean;
   readonly showSolution: boolean;
@@ -190,6 +192,7 @@ export const sessionFactsOf = (rows: readonly SessionRow[]) =>
     Effect.orDie(Effect.fromOption(Option.fromUndefinedOr(rows[0]))),
     (row): SessionFacts => ({
       control: {
+        allowReview: row.allowReview,
         maxAttempts: row.maxAttempts,
         showFeedback: row.showFeedback,
         showSolution: row.showSolution,
@@ -239,29 +242,50 @@ const feedbackShows = ({ control, session }: SessionFacts): boolean =>
 const resultsMayShow = ({ session }: SessionFacts): boolean => !session.during;
 
 /**
- * Give what a review of an item session shows: its feedback where {@link feedbackShows}; its marks
- * and verdict where its results may show ({@link resultsMayShow}) and its feedback shows or the
- * session closed, since
- * QTI's show-feedback and show-solution govern the item's feedback and its solution, not the marks
- * on the candidate's own answers (edullm-bd, 2026-11-23: a test that leaves show-feedback at its
- * default still shows the child's marks after the last attempt); and its solution once the session
- * closed, where its results may show and its show-solution is true.
+ * Tell whether an item session's solution shows: once the session closed, where its results may
+ * show ({@link resultsMayShow}) and its show-solution is true. The solution state is QTI's own,
+ * apart from the review state, so allow-review does not govern it.
  *
  * @param facts The item session's control and state.
- * @returns What the review shows.
+ * @returns Whether its solution shows.
  * @see QTI 3.0.1 information model Table 7.19.4, show-solution: "This constraint controls whether
  *   or not the system may provide the candidate with a way of entering the solution state. The
  *   default is 'false'".
  */
-export const reviewShowsOf = (facts: SessionFacts): ReviewShows => {
-  const feedback = feedbackShows(facts);
-  const results = resultsMayShow(facts);
+const solutionShows = (facts: SessionFacts): boolean =>
+  resultsMayShow(facts) && facts.session.closed && facts.control.showSolution;
 
-  return {
+/**
+ * Give what a review of an item session shows, none where it serves no review: once the session
+ * closed under allow-review false, the candidate "can not review the qti-item-body or their
+ * responses", so nothing of the attempt is shown again, while between attempts, the constraint
+ * applying "only after the end of the last attempt", a review is served as under true. Where it
+ * serves one: its feedback where {@link feedbackShows}; its marks and verdict where its results may
+ * show ({@link resultsMayShow}) and its feedback shows or the session closed, since QTI's
+ * show-feedback and show-solution govern the item's feedback and its solution, not the marks on
+ * the candidate's own answers (edullm-bd, 2026-11-23: a test that leaves show-feedback at its
+ * default still shows the child's marks after the last attempt); and its solution where
+ * {@link solutionShows}.
+ *
+ * @param facts The item session's control and state.
+ * @returns What the review shows, or none where no review is served.
+ * @see QTI 3.0.1 information model Table 7.19.3, allow-review: "This constraint also applies only
+ *   after the end of the last attempt. ... If set to 'false' the candidate can not review the
+ *   qti-item-body or their responses once they have submitted their last attempt. The default is
+ *   'true'".
+ */
+export const reviewShowsOf = (facts: SessionFacts): Option.Option<ReviewShows> => {
+  if (facts.session.closed && !facts.control.allowReview) {
+    return Option.none();
+  }
+
+  const feedback = feedbackShows(facts);
+
+  return Option.some({
     feedback,
-    marks: results && (feedback || facts.session.closed),
-    solution: results && facts.session.closed && facts.control.showSolution,
-  };
+    marks: resultsMayShow(facts) && (feedback || facts.session.closed),
+    solution: solutionShows(facts),
+  });
 };
 
 /**
@@ -301,7 +325,7 @@ export type SessionProps = ItemProps & { readonly session: Session };
 
 /**
  * `<Item>`'s props for a review of an item session's attempt, with the session's state after it and
- * what the review shows ({@link reviewShowsOf}).
+ * what the review shows ({@link reviewShowsOf}), where the session serves one.
  */
 export type Review = SessionProps & { readonly shows: ReviewShows };
 
@@ -1238,37 +1262,37 @@ export const staffSolutionOf = (served: SessionItem, record: ItemRecord): Sessio
 });
 
 /**
- * A staff value as a candidate's page may have it: the value, only where the session's review
- * shows its solution ({@link reviewShowsOf}), so no host can hand a candidate what the rule
- * withholds: none before the session closed, none under show-solution false, and none for a member
- * of a simultaneous part while its test is taken. The one difference between a candidate's
- * solution and a staff page's.
+ * A staff value as a candidate's page may have it: the value, only where the session's solution
+ * shows ({@link solutionShows}), so no host can hand a candidate what the rule withholds: none
+ * before the session closed, none under show-solution false, and none for a member of a
+ * simultaneous part while its test is taken. The one difference between a candidate's solution and
+ * a staff page's.
  *
  * @param served The session's item.
  * @param staff The staff value.
  * @returns The value where the review shows the solution, else none.
  */
 const whereSolutionShows = <A>(served: SessionItem, staff: () => A): Option.Option<A> =>
-  reviewShowsOf(served).solution ? Option.some(staff()) : Option.none();
+  solutionShows(served) ? Option.some(staff()) : Option.none();
 
 /**
  * Give a candidate the responses that answer the item rightly: {@link staffCorrectOf}, only where
- * the session's review shows its solution.
+ * the session's solution shows.
  *
  * @param served The session's item.
  * @param record The database's record of the item session.
- * @returns The responses, or none where the session's review shows no solution.
+ * @returns The responses, or none where the session's solution does not show.
  */
 export const correctOf = (served: SessionItem, record: ItemRecord): Option.Option<Responses> =>
   whereSolutionShows(served, () => staffCorrectOf(served, record));
 
 /**
  * Give a candidate the item in plate's solution mode: {@link staffSolutionOf}, only where the
- * session's review shows its solution.
+ * session's solution shows.
  *
  * @param served The session's item.
  * @param record The database's record of the item session.
- * @returns `<Item>`'s props, or none where the session's review shows no solution.
+ * @returns `<Item>`'s props, or none where the session's solution does not show.
  */
 export const solutionOf = (served: SessionItem, record: ItemRecord): Option.Option<SessionProps> =>
   whereSolutionShows(served, () => staffSolutionOf(served, record));
@@ -1358,7 +1382,8 @@ const gradedOf = (shows: ReviewShows, judged: Judged): Graded => {
 
 /**
  * Give the item as the child answered it, in plate's review mode, as the item session's control and
- * its state after the attempt show it ({@link reviewShowsOf}): every interaction as server markup
+ * its state after the attempt show it ({@link reviewShowsOf}), none where they serve no review,
+ * a session closed under allow-review false: every interaction as server markup
  * showing the responses the attempt ended with, the database's record of it, as plate's `restore`
  * shows each, through its interaction's own reading of a stored value, with what the database
  * judged of it where the review shows marks or the solution ({@link gradedOf}). Where the review
@@ -1374,7 +1399,8 @@ const gradedOf = (shows: ReviewShows, judged: Judged): Graded => {
  * @param judged What the database judged of the attempt ({@link judgedOf}).
  * @param facts The item session's control and its state after the attempt, as the write that
  *   recorded it reads them back ({@link sessionFactsOf}).
- * @returns `<Item>`'s props, with the session's state and what the review shows.
+ * @returns `<Item>`'s props, with the session's state and what the review shows, or none where the
+ *   session serves no review.
  * @see QTI 3.0.1 information model 7.19.2: "feedback is not shown. This includes both Modal Feedback and Integrated
  *   Feedback even if the candidate has access to the review state"; 7.19.3: its absence "is defined to be the version
  *   of the qti-item-body displayed to the candidate at the start of each attempt".
@@ -1384,10 +1410,8 @@ export const reviewOf = (
   records: { readonly after: ItemRecord; readonly begun: ItemRecord },
   judged: Judged,
   facts: SessionFacts,
-): Review => {
-  const shows = reviewShowsOf(facts);
-
-  return {
+): Option.Option<Review> =>
+  Option.map(reviewShowsOf(facts), (shows): Review => ({
     ...served,
     graded: gradedOf(shows, judged),
     mode: "review",
@@ -1397,5 +1421,4 @@ export const reviewOf = (
     session: facts.session,
     shows,
     values: restore(served.item, records.after).values,
-  };
-};
+  }));
