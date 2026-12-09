@@ -126,7 +126,7 @@ export const everyRecord = recordsFile(
       "<spoken><reading-type>computer-read-aloud</reading-type><restriction-type>skip-math-equations</restriction-type><link-indication>none</link-indication><typing-echo>none</typing-echo></spoken>",
       "sis",
     ),
-    record("1000001", [], "<answer-masking/>", "another-sis"),
+    record("1000001", [], "<answer-masking/><note-taking-on-screen/>", "another-sis"),
   ].join(""),
 );
 

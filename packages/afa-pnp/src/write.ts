@@ -25,6 +25,7 @@ import type {
   AccessMode,
   ElementOf,
   Feature,
+  Features,
   ForeignElement,
   LanguageMode,
   Listing,
@@ -312,17 +313,275 @@ type ReplacingFeature = {
 }[Feature];
 
 /**
- * The features whose element is a LanguageMode and that a profile holds at most once (IM §4.1.14,
- * §4.1.17, §4.1.18).
- */
-type LanguageFeature = "item-translation" | "keyword-translation" | "sign-language";
-
-/**
  * The on-screen tools whose element is Empty (IM §4.1.40 to §4.1.48).
  */
 type EmptyFeature = {
   readonly [F in Feature]: ElementOf<F> extends { readonly _tag: "empty" } ? F : never;
 }[Feature];
+
+/**
+ * A support whose element holds only the access modes it replaces.
+ *
+ * @param name The support.
+ * @returns Its writer.
+ */
+const support =
+  (name: ReplacingFeature) =>
+  (listing: Listing<ReplacesAccessMode>): readonly Element[] =>
+    optional(assignedOf(listing), (value) =>
+      element(name, [], replacing(value.replacesAccessModes)),
+    );
+
+/**
+ * A support whose element is one LanguageMode.
+ *
+ * @param name The support.
+ * @returns Its writer.
+ */
+const language =
+  (name: "item-translation" | "keyword-translation" | "sign-language") =>
+  (listing: Listing<LanguageMode>): readonly Element[] =>
+    optional(assignedOf(listing), (value) => languageMode(name, value));
+
+/**
+ * An on-screen tool, whose element is Empty.
+ *
+ * @param name The tool.
+ * @returns Its writer.
+ */
+const tool =
+  (name: EmptyFeature) =>
+  (listing: Listing<unknown>): readonly Element[] =>
+    optional(assignedOf(listing), () => element(name, [], []));
+
+/**
+ * Each feature's writer: its elements from how the profile lists it, none unless it assigns the
+ * feature's element. A feature with no writer is a type error.
+ */
+const featureWriters: { readonly [F in Feature]: (listing: Features[F]) => readonly Element[] } = {
+  "additional-directions": support("additional-directions"),
+  "additional-testing-time": (listing) =>
+    optional(assignedOf(listing), (value) =>
+      element(
+        "additional-testing-time",
+        [],
+        [...replacing(value.replacesAccessModes), allowanceElement(value.allowance)],
+      ),
+    ),
+  "alternative-text": support("alternative-text"),
+  "answer-masking": support("answer-masking"),
+  "audio-description": support("audio-description"),
+  braille: (listing) =>
+    optional(assignedOf(listing), (value) =>
+      element(
+        "braille",
+        Option.match(value.language, { onNone: () => [], onSome: (tag) => [lang(tag)] }),
+        [
+          ...replacing(value.replacesAccessModes),
+          ...optional(value.deliveryMode, (mode) => valued("delivery-mode", mode)),
+          ...optional(value.grade, (grade) => valued("grade", String(grade))),
+          ...optional(value.brailleType, (type) => valued("braille-type", type)),
+          ...optional(value.mathType, (type) => valued("math-type", type)),
+        ],
+      ),
+    ),
+  "calculator-on-screen": (listing) =>
+    optional(assignedOf(listing), (value) =>
+      element(
+        "calculator-on-screen",
+        optionalAttribute("calculator-type", value.calculatorType),
+        [],
+      ),
+    ),
+  captions: support("captions"),
+  "dictionary-on-screen": tool("dictionary-on-screen"),
+  encouragement: support("encouragement"),
+  "glossary-on-screen": tool("glossary-on-screen"),
+  "high-contrast": support("high-contrast"),
+  "homophone-checker-on-screen": tool("homophone-checker-on-screen"),
+  "input-requirements": (listing) =>
+    optional(assignedOf(listing), (value) => valued("input-requirements", value)),
+  "invert-display-polarity": (listing) =>
+    optional(assignedOf(listing), (value) =>
+      element(
+        "invert-display-polarity",
+        [
+          ...optionalAttribute("foreground", value.foreground),
+          ...optionalAttribute("background", value.background),
+        ],
+        replacing(value.replacesAccessModes),
+      ),
+    ),
+  "item-translation": language("item-translation"),
+  "keyboard-directions": support("keyboard-directions"),
+  "keyword-emphasis": support("keyword-emphasis"),
+  "keyword-translation": language("keyword-translation"),
+  "language-of-interface": (listing) =>
+    Option.match(assignedOf(listing), {
+      onNone: () => [],
+      onSome: (modes) => modes.map((mode) => languageMode("language-of-interface", mode)),
+    }),
+  "layout-single-column": support("layout-single-column"),
+  "line-reader": (listing) =>
+    optional(assignedOf(listing), (value) =>
+      element(
+        "line-reader",
+        optionalAttribute("highlight-color", value.highlightColor),
+        replacing(value.replacesAccessModes),
+      ),
+    ),
+  "linguistic-guidance": support("linguistic-guidance"),
+  "long-description": (listing) =>
+    optional(assignedOf(listing), (value) =>
+      element(
+        "long-description",
+        value.hideVisually ? [] : [attribute("hide-visually", "false")],
+        replacing(value.replacesAccessModes),
+      ),
+    ),
+  magnification: (listing) =>
+    optional(assignedOf(listing), (value) =>
+      element(
+        "magnification",
+        [],
+        [
+          ...replacing(value.replacesAccessModes),
+          ...Option.match(value.zoom, { onNone: () => [], onSome: zoomElements }),
+        ],
+      ),
+    ),
+  "note-taking-on-screen": tool("note-taking-on-screen"),
+  "outliner-on-screen": tool("outliner-on-screen"),
+  "peer-interaction-on-screen": tool("peer-interaction-on-screen"),
+  "sign-language": language("sign-language"),
+  "simplified-graphics": support("simplified-graphics"),
+  "simplified-language-portions": support("simplified-language-portions"),
+  "spell-checker-on-screen": tool("spell-checker-on-screen"),
+  spoken: (listing) =>
+    optional(assignedOf(listing), (value) =>
+      element(
+        "spoken",
+        [],
+        [
+          ...replacing(value.replacesAccessModes),
+          valued("reading-type", value.readingType),
+          ...value.restrictionTypes.map((restriction) => valued("restriction-type", restriction)),
+          ...optional(value.speechRate, (rate) => valued("speech-rate", String(rate))),
+          ...optional(value.pitch, (pitch) => valued("pitch", floatText(pitch))),
+          ...optional(value.volume, (volume) => valued("volume", floatText(volume))),
+          valued("link-indication", value.linkIndication),
+          valued("typing-echo", value.typingEcho),
+        ],
+      ),
+    ),
+  tactile: support("tactile"),
+  "text-appearance": (listing) =>
+    optional(assignedOf(listing), (value) =>
+      element(
+        "text-appearance",
+        [],
+        [
+          ...replacing(value.replacesAccessModes),
+          ...optional(value.backgroundColor, (color) => valued("background-color", color)),
+          ...optional(value.fontColor, (color) => valued("font-color", color)),
+          ...optional(value.fontSize, (size) => valued("font-size", floatText(size))),
+          ...optional(value.fontFace, (face) =>
+            element(
+              "font-face",
+              [],
+              [
+                ...face.fontNames.map((name) => valued("font-name", name)),
+                valued("generic-font-face", face.genericFontFace),
+              ],
+            ),
+          ),
+          ...optional(value.lineSpacing, (size) => valued("line-spacing", floatText(size))),
+          ...optional(value.lineHeight, (size) => valued("line-height", floatText(size))),
+          ...optional(value.letterSpacing, (size) => valued("letter-spacing", floatText(size))),
+          ...(value.uniformFontSizing ? [element("uniform-font-sizing", [], [])] : []),
+          ...optional(value.wordSpacing, (size) => valued("word-spacing", floatText(size))),
+          ...(value.wordWrapping ? [element("word-wrapping", [], [])] : []),
+        ],
+      ),
+    ),
+  "thesaurus-on-screen": tool("thesaurus-on-screen"),
+  transcript: support("transcript"),
+  "visual-organizer-on-screen": tool("visual-organizer-on-screen"),
+};
+
+/**
+ * A feature's elements, by its writer.
+ *
+ * @param feature The feature.
+ * @param listing How the profile lists it.
+ * @returns Its elements.
+ */
+const featureElements = <F extends Feature>(feature: F, listing: Features[F]): readonly Element[] =>
+  featureWriters[feature](listing);
+
+/**
+ * A profile's child before its sets: a feature, or `hazard-avoidance` or `environment`, which are
+ * none.
+ */
+type ProfileChild = Feature | "environment" | "hazard-avoidance";
+
+/**
+ * An order of a profile's children that places every feature: one that leaves one out is a type
+ * error.
+ *
+ * @param order The order.
+ * @returns It.
+ */
+const placingEveryFeature = <const Order extends readonly ProfileChild[]>(
+  order: Order & ([Exclude<Feature, Order[number]>] extends [never] ? unknown : never),
+): Order => order;
+
+/**
+ * A profile's children before its sets, in the information model's order (IM §4.1): every feature,
+ * with `hazard-avoidance` and `environment` in their places.
+ */
+const profileOrder = placingEveryFeature([
+  "hazard-avoidance",
+  "input-requirements",
+  "language-of-interface",
+  "linguistic-guidance",
+  "keyword-emphasis",
+  "keyword-translation",
+  "simplified-language-portions",
+  "simplified-graphics",
+  "item-translation",
+  "sign-language",
+  "encouragement",
+  "additional-testing-time",
+  "line-reader",
+  "invert-display-polarity",
+  "magnification",
+  "spoken",
+  "tactile",
+  "braille",
+  "answer-masking",
+  "keyboard-directions",
+  "additional-directions",
+  "long-description",
+  "captions",
+  "environment",
+  "transcript",
+  "alternative-text",
+  "audio-description",
+  "high-contrast",
+  "layout-single-column",
+  "text-appearance",
+  "calculator-on-screen",
+  "dictionary-on-screen",
+  "glossary-on-screen",
+  "thesaurus-on-screen",
+  "homophone-checker-on-screen",
+  "note-taking-on-screen",
+  "visual-organizer-on-screen",
+  "outliner-on-screen",
+  "peer-interaction-on-screen",
+  "spell-checker-on-screen",
+]);
 
 /**
  * A set of a profile, its element when it names a feature or holds an extension: the features it
@@ -359,193 +618,47 @@ const featureSet = (
  * @param pnp The profile.
  * @returns Its children.
  */
-const profileChildren = (pnp: AccessForAllPnp): readonly Element[] => {
-  const held = pnp.features;
-  const support = (name: ReplacingFeature): readonly Element[] =>
-    optional(assignedOf(held[name]), (value) =>
-      element(name, [], replacing(value.replacesAccessModes)),
-    );
-  const language = (name: LanguageFeature): readonly Element[] =>
-    optional(assignedOf(held[name]), (value) => languageMode(name, value));
-  const tool = (name: EmptyFeature): readonly Element[] =>
-    optional(assignedOf(held[name]), () => element(name, [], []));
-
-  return [
-    ...pnp.hazardAvoidance.map((hazard) => valued("hazard-avoidance", hazard)),
-    ...optional(assignedOf(held["input-requirements"]), (value) =>
-      valued("input-requirements", value),
-    ),
-    ...Option.match(assignedOf(held["language-of-interface"]), {
-      onNone: () => [],
-      onSome: (modes) => modes.map((mode) => languageMode("language-of-interface", mode)),
-    }),
-    ...support("linguistic-guidance"),
-    ...support("keyword-emphasis"),
-    ...language("keyword-translation"),
-    ...support("simplified-language-portions"),
-    ...support("simplified-graphics"),
-    ...language("item-translation"),
-    ...language("sign-language"),
-    ...support("encouragement"),
-    ...optional(assignedOf(held["additional-testing-time"]), (value) =>
-      element(
-        "additional-testing-time",
-        [],
-        [...replacing(value.replacesAccessModes), allowanceElement(value.allowance)],
-      ),
-    ),
-    ...optional(assignedOf(held["line-reader"]), (value) =>
-      element(
-        "line-reader",
-        optionalAttribute("highlight-color", value.highlightColor),
-        replacing(value.replacesAccessModes),
-      ),
-    ),
-    ...optional(assignedOf(held["invert-display-polarity"]), (value) =>
-      element(
-        "invert-display-polarity",
-        [
-          ...optionalAttribute("foreground", value.foreground),
-          ...optionalAttribute("background", value.background),
-        ],
-        replacing(value.replacesAccessModes),
-      ),
-    ),
-    ...optional(assignedOf(held.magnification), (value) =>
-      element(
-        "magnification",
-        [],
-        [
-          ...replacing(value.replacesAccessModes),
-          ...Option.match(value.zoom, { onNone: () => [], onSome: zoomElements }),
-        ],
-      ),
-    ),
-    ...optional(assignedOf(held.spoken), (value) =>
-      element(
-        "spoken",
-        [],
-        [
-          ...replacing(value.replacesAccessModes),
-          valued("reading-type", value.readingType),
-          ...value.restrictionTypes.map((restriction) => valued("restriction-type", restriction)),
-          ...optional(value.speechRate, (rate) => valued("speech-rate", String(rate))),
-          ...optional(value.pitch, (pitch) => valued("pitch", floatText(pitch))),
-          ...optional(value.volume, (volume) => valued("volume", floatText(volume))),
-          valued("link-indication", value.linkIndication),
-          valued("typing-echo", value.typingEcho),
-        ],
-      ),
-    ),
-    ...support("tactile"),
-    ...optional(assignedOf(held.braille), (value) =>
-      element(
-        "braille",
-        Option.match(value.language, { onNone: () => [], onSome: (tag) => [lang(tag)] }),
-        [
-          ...replacing(value.replacesAccessModes),
-          ...optional(value.deliveryMode, (mode) => valued("delivery-mode", mode)),
-          ...optional(value.grade, (grade) => valued("grade", String(grade))),
-          ...optional(value.brailleType, (type) => valued("braille-type", type)),
-          ...optional(value.mathType, (type) => valued("math-type", type)),
-        ],
-      ),
-    ),
-    ...support("answer-masking"),
-    ...support("keyboard-directions"),
-    ...support("additional-directions"),
-    ...optional(assignedOf(held["long-description"]), (value) =>
-      element(
-        "long-description",
-        value.hideVisually ? [] : [attribute("hide-visually", "false")],
-        replacing(value.replacesAccessModes),
-      ),
-    ),
-    ...support("captions"),
-    ...optional(pnp.environment, (value) =>
-      element(
-        "environment",
-        [],
-        [
-          ...replacing(value.replacesAccessModes),
-          ...optional(value.description, (written) => valued("description", written)),
-          ...optional(value.medical, (written) => valued("medical", written)),
-          ...optional(value.software, (written) => valued("software", written)),
-          ...optional(value.hardware, (written) => valued("hardware", written)),
-          ...optional(value.breaks, (breaks) => valued("breaks", String(breaks))),
-        ],
-      ),
-    ),
-    ...support("transcript"),
-    ...support("alternative-text"),
-    ...support("audio-description"),
-    ...support("high-contrast"),
-    ...support("layout-single-column"),
-    ...optional(assignedOf(held["text-appearance"]), (value) =>
-      element(
-        "text-appearance",
-        [],
-        [
-          ...replacing(value.replacesAccessModes),
-          ...optional(value.backgroundColor, (color) => valued("background-color", color)),
-          ...optional(value.fontColor, (color) => valued("font-color", color)),
-          ...optional(value.fontSize, (size) => valued("font-size", floatText(size))),
-          ...optional(value.fontFace, (face) =>
+const profileChildren = (pnp: AccessForAllPnp): readonly Element[] => [
+  ...profileOrder.flatMap((child): readonly Element[] =>
+    child === "hazard-avoidance"
+      ? pnp.hazardAvoidance.map((hazard) => valued("hazard-avoidance", hazard))
+      : child === "environment"
+        ? optional(pnp.environment, (value) =>
             element(
-              "font-face",
+              "environment",
               [],
               [
-                ...face.fontNames.map((name) => valued("font-name", name)),
-                valued("generic-font-face", face.genericFontFace),
+                ...replacing(value.replacesAccessModes),
+                ...optional(value.description, (written) => valued("description", written)),
+                ...optional(value.medical, (written) => valued("medical", written)),
+                ...optional(value.software, (written) => valued("software", written)),
+                ...optional(value.hardware, (written) => valued("hardware", written)),
+                ...optional(value.breaks, (breaks) => valued("breaks", String(breaks))),
               ],
             ),
-          ),
-          ...optional(value.lineSpacing, (size) => valued("line-spacing", floatText(size))),
-          ...optional(value.lineHeight, (size) => valued("line-height", floatText(size))),
-          ...optional(value.letterSpacing, (size) => valued("letter-spacing", floatText(size))),
-          ...(value.uniformFontSizing ? [element("uniform-font-sizing", [], [])] : []),
-          ...optional(value.wordSpacing, (size) => valued("word-spacing", floatText(size))),
-          ...(value.wordWrapping ? [element("word-wrapping", [], [])] : []),
-        ],
-      ),
-    ),
-    ...optional(assignedOf(held["calculator-on-screen"]), (value) =>
-      element(
-        "calculator-on-screen",
-        optionalAttribute("calculator-type", value.calculatorType),
-        [],
-      ),
-    ),
-    ...tool("dictionary-on-screen"),
-    ...tool("glossary-on-screen"),
-    ...tool("thesaurus-on-screen"),
-    ...tool("homophone-checker-on-screen"),
-    ...tool("note-taking-on-screen"),
-    ...tool("visual-organizer-on-screen"),
-    ...tool("outliner-on-screen"),
-    ...tool("peer-interaction-on-screen"),
-    ...tool("spell-checker-on-screen"),
-    ...featureSet(
-      "activate-at-initialization-set",
-      (listing) => listing._tag === "permitted" && listing.atInitialization,
-      pnp,
-      pnp.setExtensions.activateAtInitialization,
-    ),
-    ...featureSet(
-      "activate-as-option-set",
-      (listing) => listing._tag === "permitted" && listing.asOption,
-      pnp,
-      pnp.setExtensions.activateAsOption,
-    ),
-    ...featureSet(
-      "prohibit-set",
-      (listing) => listing._tag === "prohibited",
-      pnp,
-      pnp.setExtensions.prohibit,
-    ),
-    ...pnp.extensions.map(foreign),
-  ];
-};
+          )
+        : featureElements(child, pnp.features[child]),
+  ),
+  ...featureSet(
+    "activate-at-initialization-set",
+    (listing) => listing._tag === "permitted" && listing.atInitialization,
+    pnp,
+    pnp.setExtensions.activateAtInitialization,
+  ),
+  ...featureSet(
+    "activate-as-option-set",
+    (listing) => listing._tag === "permitted" && listing.asOption,
+    pnp,
+    pnp.setExtensions.activateAsOption,
+  ),
+  ...featureSet(
+    "prohibit-set",
+    (listing) => listing._tag === "prohibited",
+    pnp,
+    pnp.setExtensions.prohibit,
+  ),
+  ...pnp.extensions.map(foreign),
+];
 
 /**
  * The records of a file, each its person, its appointment ids and its profile, in order.
