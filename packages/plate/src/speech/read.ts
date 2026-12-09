@@ -23,32 +23,40 @@
  *   wrote 1499", "They march 1907 to the coast."), as four digits from 2000 are ("since 2012"
  *   "since two thousand twelve"); a text that reads four digits a year, settled or sent as written,
  *   beside four a count is refused ("The years 1914 to 1918 saw a war.", "The summer of 1912 was
- *   dry. Add 1964 + 1."); a day after a month is said by its ordinal ("May third"), and a year
- *   after a month's day as the text writes it ("June 12, 1907" "June twelfth, 1907"); a trademark's
- *   mark after its name ("®", "™") is unsaid.
+ *   dry. Add 1964 + 1."), but four digits from 2000 a year's place shows are a year in a count's
+ *   words ("August 2021"); a span of years a closed shape writes, a dateline's ("Columbus, OH,
+ *   1991-2020", "1991–2020" opening its text) or one after "from" in a sentence of prose ("from
+ *   1991 to 2020"), is said by its years ("nineteen ninety-one to twenty twenty"); "in" after a
+ *   year is the preposition ("August 2021 in Columbus"); a day after a month is said by its ordinal
+ *   ("May third"), and so both ends of a range of its days ("April 6-10" "April sixth to tenth"),
+ *   and a year after a month's day as the text writes it ("June 12, 1907" "June twelfth, 1907"); a
+ *   trademark's mark after its name ("®", "™") is unsaid; a state's two-letter code after its city
+ *   and a comma is the state's name ("Columbus, OH" "Columbus, Ohio").
  * - **Signs**: `+` is "plus", `−` and `-` "minus" between operands and "negative" on a number that
  *   follows none, `×` "times", and so a middle dot written closed after a digit and before a
  *   letter, pi, a root or an opening group ("3·x"), refused anywhere else, a decimal point between
  *   two digits ("0·25") among them, `÷` "divided by", `=` "equals" ("equal" in a question asked
  *   with "do" or "does"), `<` "is less than", `>` "is greater than", `≤`, `≥` and `≠` in words; a
- *   dash between two numbers after a word that counts a range, or between two years, or in a label
- *   opening a text ("P3-6: Sort" "P three to six: Sort"), is "to", and so is an arrow between two
- *   values ("Start 5 → End" "Start five to End"), "maps to" from a point's two variables to a pair
- *   ("(w, z) → (z, −w)"), "to" between points of numbers or after "As", "When" or "If", but
- *   "approaches" after a letter or a function's argument before infinity or after a limit's opener
- *   and its variable before a number or a fraction ("As t → ∞", "As t → 3" "As T approaches three";
- *   "If p → q" stays "to"), and so after a letter or an argument anywhere in a sentence holding one
- *   ("As t → 3, g(t) → ∞"); after "maps" or "sends" in its clause an arrow is that map's "to" ("The
- *   rule maps w → 2w"); an arrow after any other group before infinity, and "lim" outside a limit's
- *   grammar (`#plate/speech/formula.ts`), are refused, as is an arrow anywhere else ("Next →", "5 →
- *   ∞"); a hyphen-minus written against two numbers is "minus" only in a chain another sign of
- *   operation goes on ("9-4×2"), else refused ("5-3=2"); a comparison after an expression holding a
- *   letter says its clause's "is" once where the comparison ends the clause ("The domain is w ≥ 7."
- *   "The domain is W greater than or equal to seven"), its own after "inequality" and after "of"
- *   only in "solution set of" or "solutions of" ("the inequality 2k + 6 ≤ 9"); `≅` "is congruent
- *   to" between figures, a numbered angle among them ("∠4 ≅ ∠9"), congruences joined by "and" each
- *   with its verb; `∥` "is parallel to" between two lines' names ("r ∥ s", "JK ∥ LM"), refused
- *   beside anything else.
+ *   dash between two numbers, the second greater, after a word that counts a range ("numbered", or
+ *   a noun whose members a number names, singular or plural: "Day 1-3", "pages 4-9"), or after a
+ *   month's day ("April 6-10"), or between two years, or in a label opening a text ("P3-6: Sort" "P
+ *   three to six: Sort"), is "to", and so is an arrow between two values ("Start 5 → End" "Start
+ *   five to End"), "maps to" from a point's two variables to a pair ("(w, z) → (z, −w)"), "to"
+ *   between points of numbers or after "As", "When" or "If", but "approaches" after a letter or a
+ *   function's argument before infinity or after a limit's opener and its variable before a number
+ *   or a fraction ("As t → ∞", "As t → 3" "As T approaches three"; "If p → q" stays "to"), and so
+ *   after a letter or an argument anywhere in a sentence holding one ("As t → 3, g(t) → ∞"); after
+ *   "maps" or "sends" in its clause an arrow is that map's "to" ("The rule maps w → 2w"); an arrow
+ *   after any other group before infinity, and "lim" outside a limit's grammar
+ *   (`#plate/speech/formula.ts`), are refused, as is an arrow anywhere else ("Next →", "5 → ∞"); a
+ *   hyphen-minus written against two numbers is "minus" only in a chain another sign of operation
+ *   goes on ("9-4×2"), else refused ("5-3=2"); a comparison after an expression holding a letter
+ *   says its clause's "is" once where the comparison ends the clause ("The domain is w ≥ 7." "The
+ *   domain is W greater than or equal to seven"), its own after "inequality" and after "of" only in
+ *   "solution set of" or "solutions of" ("the inequality 2k + 6 ≤ 9"); `≅` "is congruent to"
+ *   between figures, a numbered angle among them ("∠4 ≅ ∠9"), congruences joined by "and" each with
+ *   its verb; `∥` "is parallel to" between two lines' names ("r ∥ s", "JK ∥ LM"), refused beside
+ *   anything else.
  * - **Geometry's names**: an angle's sign unsaid after the noun "angle" ("the angle ∠F G H" "the
  *   angle F G H"); a capital delta before a capital alone, no sign or number after it, a triangle
  *   where its sentence carries one such name to another ("Which rotation takes ΔS to ΔT?" "…
@@ -95,9 +103,10 @@
  *   milliliters", "4 cm²" "four square centimeters", "30 sq yd" "thirty square yards", "8 in.²"
  *   "eight square inches", the unit's stop no sentence's end), and a unit's abbreviation in
  *   parentheses after a word by its letters ("length (cm)" "length, C M"), but after the unit's own
- *   words, which it glosses, as nothing ("in yards (yd.)" "in yards", "miles per hour (mph)" "miles
- *   per hour"), its stop no sentence's end; a whole number and a letter a unit may be that alone
- *   fill parentheses written against pi, a number or a letter ("π(5 h)²", "4(5 m)") may be a
+ *   words, which it glosses, as nothing, a rate's and a degree's scale's too ("in yards (yd.)" "in
+ *   yards", "miles per hour (mph)" "miles per hour", "kilometers per hour (km/h)", "degrees
+ *   Fahrenheit (°F)"), its stop no sentence's end; a whole number and a letter a unit may be that
+ *   alone fill parentheses written against pi, a number or a letter ("π(5 h)²", "4(5 m)") may be a
  *   measure or a formula's term, and are refused; "in" is inches only where it ends its sentence or
  *   phrase; a rate by "per" ("5 ft/s" "five feet per second"); any other slash between words is
  *   refused.
@@ -135,14 +144,16 @@
  *   "not including" ("on the interval (−∞, 6)" "… to six, not including six").
  * - **Letters**: a letter standing alone is said by its name, written as its capital so a voice names
  *   it ("Let k be" is "Let K be"), but "a", "A" and "I", which a voice reads right as written; a
- *   lone "a" is the variable "A" only where its place says so ("a + b"), and a text whose "a" is
- *   both is refused; points named by capitals are said letter by letter ("triangle PQR" "triangle P
- *   Q R", "P′" "P prime"); two small letters between two signs of a formula of one relation a
- *   product, said letter by letter ("j ≥ qz − 13" "J is greater than or equal to Q Z minus
- *   thirteen"), but "or" there the word ("7 − or + 3" refused), and between two other signs of one
- *   kind that differ only where the text uses each letter alone; any other run of capitals, which
- *   may be a word, an initialism or an acronym ("SHH", "TV", "NASA"), refused, as is a word of the
- *   closed list said in lower case (the answer words, a direction's shouts, a device's plain
+ *   lone "a" is the variable "A" only where its place says so ("a + b", "(a)"), but the article
+ *   opening a gloss in parentheses before a noun's words ("a log (a dated record)"), and a text
+ *   whose "a" is both is refused; a unit of place value after its count is the word ("1 ten = 10"
+ *   "One ten equals ten"); points named by capitals are said letter by letter ("triangle PQR"
+ *   "triangle P Q R", "P′" "P prime"); two small letters between two signs of a formula of one
+ *   relation a product, said letter by letter ("j ≥ qz − 13" "J is greater than or equal to Q Z
+ *   minus thirteen"), but "or" there the word ("7 − or + 3" refused), and between two other signs
+ *   of one kind that differ only where the text uses each letter alone; any other run of capitals,
+ *   which may be a word, an initialism or an acronym ("SHH", "TV", "NASA"), refused, as is a word
+ *   of the closed list said in lower case (the answer words, a direction's shouts, a device's plain
  *   labels: "TRUE", "Pick TWO", "Tap MEMORY") where a letter of it stands alone in its text ("Find
  *   NO if N is 3"), where it stands beside a formula's piece or set apart after a number ("Choose 1
  *   NOT 2.") or where its letters are points the text shows ("NO" beside "Mark N and O"); a Roman
@@ -193,9 +204,9 @@
  *   refused, or whose marks open no run, is refused as before ({@link statedReadingOf}).
  *
  * Anything else, a character no rule says or a shape the rules read two ways, is refused rather
- * than guessed: a script never holds a sign a voice would read its own way. Every table is a `Map`
- * or a `Set`, so no word is ever read as a property every object has ("constructor"). The reading
- * is total, deterministic and effect-free.
+ * than guessed, a text of marks alone at its marks ("?"): a script never holds a sign a voice would
+ * read its own way. Every table is a `Map` or a `Set`, so no word is ever read as a property every
+ * object has ("constructor"). The reading is total, deterministic and effect-free.
  *
  * @module
  */
@@ -1919,6 +1930,101 @@ const MONTHS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The two-letter codes of the United States' fifty states and the District of Columbia, each and
+ * its name, as a place's line writes them after its city ("Columbus, OH" "Columbus, Ohio"), said
+ * by the name ({@link isStateAt}).
+ *
+ * @formatConstant
+ * @see {@link https://pe.usps.com/text/pub28/28apb.htm | USPS Publication 28, Appendix B: two-letter state and possession abbreviations}
+ */
+const STATES: ReadonlyMap<string, string> = new Map([
+  ["AL", "Alabama"],
+  ["AK", "Alaska"],
+  ["AZ", "Arizona"],
+  ["AR", "Arkansas"],
+  ["CA", "California"],
+  ["CO", "Colorado"],
+  ["CT", "Connecticut"],
+  ["DE", "Delaware"],
+  ["DC", "District of Columbia"],
+  ["FL", "Florida"],
+  ["GA", "Georgia"],
+  ["HI", "Hawaii"],
+  ["ID", "Idaho"],
+  ["IL", "Illinois"],
+  ["IN", "Indiana"],
+  ["IA", "Iowa"],
+  ["KS", "Kansas"],
+  ["KY", "Kentucky"],
+  ["LA", "Louisiana"],
+  ["ME", "Maine"],
+  ["MD", "Maryland"],
+  ["MA", "Massachusetts"],
+  ["MI", "Michigan"],
+  ["MN", "Minnesota"],
+  ["MS", "Mississippi"],
+  ["MO", "Missouri"],
+  ["MT", "Montana"],
+  ["NE", "Nebraska"],
+  ["NV", "Nevada"],
+  ["NH", "New Hampshire"],
+  ["NJ", "New Jersey"],
+  ["NM", "New Mexico"],
+  ["NY", "New York"],
+  ["NC", "North Carolina"],
+  ["ND", "North Dakota"],
+  ["OH", "Ohio"],
+  ["OK", "Oklahoma"],
+  ["OR", "Oregon"],
+  ["PA", "Pennsylvania"],
+  ["RI", "Rhode Island"],
+  ["SC", "South Carolina"],
+  ["SD", "South Dakota"],
+  ["TN", "Tennessee"],
+  ["TX", "Texas"],
+  ["UT", "Utah"],
+  ["VT", "Vermont"],
+  ["VA", "Virginia"],
+  ["WA", "Washington"],
+  ["WV", "West Virginia"],
+  ["WI", "Wisconsin"],
+  ["WY", "Wyoming"],
+]);
+
+/**
+ * The words a reply or an exclamation opens with before a comma ("Sure, OK.", "Oh, OK"), none a
+ * city's name, after which a state's code ({@link STATES}) may be the word its letters spell.
+ */
+const REPLY_WORDS: ReadonlySet<string> = new Set([
+  "ah",
+  "alright",
+  "fine",
+  "good",
+  "great",
+  "hey",
+  "hi",
+  "no",
+  "nope",
+  "now",
+  "oh",
+  "okay",
+  "ok",
+  "please",
+  "right",
+  "so",
+  "sure",
+  "thanks",
+  "then",
+  "uh",
+  "um",
+  "well",
+  "wow",
+  "yeah",
+  "yep",
+  "yes",
+]);
+
+/**
  * The standard abbreviations of the months, each and its month's name: a date's month, written with
  * a capital and with or without its point ("Jun 3", "Sept. 3"), is said as its month's name.
  */
@@ -1988,17 +2094,51 @@ const FIGURES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The words a dash between two numbers after them makes a range ("numbered 2−9" is "numbered two to
- * nine").
+ * The nouns whose members a number names, each in the singular ("Day 3", "page 12", "Grade 4"):
+ * the Roman numeral's nouns ({@link NUMERAL_NOUNS}) and the nouns of a time, a document's or a
+ * lesson's numbered parts and a numbered place. Before a span of two such numbers the noun takes a
+ * numbered range ("Day 1-3", "Days 4–10", "Chapters 2-5"), read "to", in the singular or the
+ * plural alike: English writes either before an inclusive range.
+ *
+ * @see {@link https://www.chicagomanualofstyle.org/book/ed17/part2/ch06/psec078.html | Chicago Manual of Style (17th ed.) 6.78, the en dash as "to"}
+ */
+const NUMBERED_NOUNS: ReadonlySet<string> = new Set([
+  ...NUMERAL_NOUNS,
+  "age",
+  "column",
+  "day",
+  "exercise",
+  "item",
+  "lesson",
+  "line",
+  "month",
+  "page",
+  "problem",
+  "question",
+  "room",
+  "round",
+  "row",
+  "scene",
+  "section",
+  "stage",
+  "step",
+  "trial",
+  "verse",
+  "week",
+  "year",
+]);
+
+/**
+ * The words a dash between two numbers after them makes a range: "numbered" and "labeled"
+ * ("numbered 2−9" is "numbered two to nine"), and a noun whose members a number names, in the
+ * singular or the plural ({@link NUMBERED_NOUNS}: "Day 1-3" "Day one to three", "pages 4-9" "pages
+ * four to nine").
  */
 const RANGES: ReadonlySet<string> = new Set([
   "numbered",
   "labeled",
   "labelled",
-  "years",
-  "ages",
-  "pages",
-  "questions",
+  ...[...NUMBERED_NOUNS].flatMap((noun) => [noun, `${noun}s`]),
 ]);
 
 /**
@@ -3003,8 +3143,11 @@ const isLabelRange = (pieces: readonly Piece[], at: number): boolean => {
 
 /**
  * Tell whether a minus sign stands for "to": between two whole numbers after a word that counts a
- * range, or between two years from 1000 to 2099, the second later ("1990−1995"), or in a label
- * opening a text ({@link isLabelRange}: "P3-6:").
+ * range ({@link RANGES}: "Day 1-3", "pages 4-9"), or between a date's day and a later day of the
+ * month ({@link isDateDay}: "April 6-10" "April sixth to tenth", the second end a day too,
+ * {@link isDayRangeEnd}), or between two years from 1000 to 2099, the second later ("1990−1995"),
+ * or in a label opening a text ({@link isLabelRange}: "P3-6:"). A range runs up: its second end is
+ * past its first.
  *
  * @param pieces The text's pieces.
  * @param at The sign's place.
@@ -3017,7 +3160,8 @@ const isRange = (pieces: readonly Piece[], at: number): boolean => {
   }
 
   return (
-    RANGES.has(lowerOf(pieces[at - 2])) ||
+    (RANGES.has(lowerOf(pieces[at - 2])) && to.value > from.value) ||
+    (isDateDay(pieces, at - 1) && isDayNumber(to) && to.value > from.value) ||
     (from.value >= 1000 && from.value < 2100 && to.value > from.value && to.value < 2100) ||
     isLabelRange(pieces, at)
   );
@@ -3241,8 +3385,11 @@ const spanOfYearsOf = (pieces: readonly Piece[], at: number): number | undefined
  * and before one of {@link YEAR_NOUNS}, straight or after one word with a capital ("a 1907 census",
  * "a 1907 Danish survey"), never before any other word, a hyphen or a unit, where a count may
  * stand; a year after "in" in a shape the text settles ({@link isYearAfterWord}); a year a sign
- * dates a work by ({@link isDated}: "© 1968"); or an end of a span of years after a name
- * ({@link spanOfYearsOf}).
+ * dates a work by ({@link isDated}: "© 1968"); an end of a span of years after a name
+ * ({@link spanOfYearsOf}); or an end of a span of years a closed shape writes in a sentence of
+ * prose ({@link yearSpanOf}: a dateline's, "Columbus, OH, 1991-2020", or one after "from" in a
+ * sentence of prose, {@link isProseAt}: "from 1991 to 2020"), both ends said as years ("nineteen
+ * ninety-one to twenty twenty").
  *
  * @param pieces The text's pieces.
  * @param at The number's place.
@@ -3269,7 +3416,9 @@ const isYear = (pieces: readonly Piece[], at: number): boolean => {
     word === "years" ||
     ((article === "a" || article === "an") && named) ||
     isDated(pieces, at) ||
-    spanOfYearsOf(pieces, at) !== undefined
+    spanOfYearsOf(pieces, at) !== undefined ||
+    yearSpanOf(pieces, at) === "dateline" ||
+    (yearSpanOf(pieces, at) === "from" && isProseAt(pieces, at))
   );
 };
 
@@ -3584,6 +3733,20 @@ const isWrittenYear = (pieces: readonly Piece[], at: number): boolean => {
     return false;
   }
 
+  return isProseAt(pieces, at);
+};
+
+/**
+ * Tell whether four digits stand in a sentence of prose that keeps them a year's ({@link
+ * isWrittenYear}, {@link yearSpanOf}): a sentence with words ({@link WORDED}), every piece of it but
+ * the digits keeping it prose ({@link isProseBeside}), and no count after them whose noun they may
+ * share ({@link countsNoun}).
+ *
+ * @param pieces The text's pieces.
+ * @param at The number's place.
+ * @returns Whether they do.
+ */
+const isProseAt = (pieces: readonly Piece[], at: number): boolean => {
   const facts = factsOf(pieces);
   const sentence = facts.sentenceAt[at];
   const unprose = sentence === undefined ? 0 : (facts.unprose[sentence] ?? 0);
@@ -3653,6 +3816,71 @@ const isYearPlaced = (pieces: readonly Piece[], at: number): boolean => {
     YEAR_NOUNS.has(lowerOf(after)) ||
     (lowerOf(before) === "of" && SEASONS.has(lowerOf(pieces[at - 2])))
   );
+};
+
+/**
+ * Give the shape of a span of years a number is an end of, where a closed shape writes one: two
+ * numbers of four digits from 1000 to 2099 ({@link isYearNumber}), the second later, with no
+ * hyphen, unit or noun it may count after the span ({@link countsNoun}: "from 1200 to 1300 pages"),
+ * either after "from" and joined by "to" or a range's dash ("from 1991 to 2020", "from 1991–2020"),
+ * a span a count may write as well ("Count from 1990 to 2000 by tens"), which a sentence of prose
+ * settles ({@link isProseAt}); or a dateline's, joined by a range's dash ({@link isRange}) opening
+ * its text ("1991–2020", a table's heading or cell) or right after a comma that follows a state's
+ * code ({@link isStateAt}: "Columbus, OH, 1991-2020") or a place's or a name's word, a capitalized
+ * word no weekday's, month's or number's ({@link WEEKDAYS}, {@link MONTHS}, {@link NUMBER_WORDS}: a
+ * time or a count stands there, "Monday, 1100–1200"), the second end after the first by no more
+ * than a life or a reign spans ({@link LIFE_YEARS}): a place's or a name's line dates what it
+ * heads, and a wider span there is a count's ("Score Range, 1200–1600"). A span in parentheses is
+ * read by its own rule ({@link spanOfYearsOf}), and one after a noun whose members a number names
+ * is a count's ({@link RANGES}: "pages 1200-1300").
+ *
+ * @param pieces The text's pieces.
+ * @param at The number's place.
+ * @returns The span's shape, or none.
+ */
+const yearSpanOf = (pieces: readonly Piece[], at: number): "from" | "dateline" | undefined => {
+  const joins = (place: number): boolean => {
+    const piece = pieces[place];
+
+    return lowerOf(piece) === "to" || (piece?.kind === "sign" && isRange(pieces, place));
+  };
+  const start = joins(at + 1) ? at : joins(at - 1) ? at - 2 : undefined;
+  if (start === undefined) {
+    return undefined;
+  }
+
+  const [from, joint, to] = [pieces[start], pieces[start + 1], pieces[start + 2]];
+  const [lead, place, after] = [pieces[start - 1], pieces[start - 2], pieces[start + 3]];
+  if (
+    from?.kind !== "number" ||
+    to?.kind !== "number" ||
+    !isYearNumber(from.written, from.value) ||
+    !isYearNumber(to.written, to.value) ||
+    to.value <= from.value ||
+    after?.kind === "hyphen" ||
+    countsNoun(pieces, start + 2) ||
+    (after?.kind === "word" && isUnitWord(after, to, pieces[start + 4]))
+  ) {
+    return undefined;
+  }
+
+  if (lowerOf(lead) === "from") {
+    return "from";
+  }
+
+  const headed =
+    lead === undefined ||
+    (isCommaPiece(lead) &&
+      place?.kind === "word" &&
+      (isStateAt(pieces, start - 2) ||
+        (NAME_WORD.test(place.text) &&
+          !WEEKDAYS.has(lowerOf(place)) &&
+          !MONTHS.has(lowerOf(place)) &&
+          !NUMBER_WORDS.has(lowerOf(place)))));
+
+  return joint?.kind === "sign" && headed && to.value - from.value <= LIFE_YEARS
+    ? "dateline"
+    : undefined;
 };
 
 /**
@@ -3746,7 +3974,9 @@ const mayCount = (piece: PieceOf<"word">): boolean => {
  * would read alike numbers two ways, and a listener could not tell whether the text meant them
  * alike, so the text is refused, never guessed. A count set off by commas ("1,960") is no year's
  * and reads no other way, and a number a year's words say as a count's do ("2000", "two
- * thousand") reads alike either way. None where every such number reads alike.
+ * thousand") reads alike either way. Four digits from 2000 a year's place shows ({@link
+ * isYearPlaced}: "August 2021") are a year said in a count's words, which say a year as well, never
+ * a count beside the years. None where every such number reads alike.
  *
  * @param pieces The text's pieces.
  * @returns The number read as a count, as written, or none.
@@ -3754,7 +3984,15 @@ const mayCount = (piece: PieceOf<"word">): boolean => {
 const mixedYearOf = (pieces: readonly Piece[]): string | undefined => {
   const yearLike = pieces.flatMap((piece, at) =>
     isTwoWayNumber(piece)
-      ? [{ written: piece.written, year: isYear(pieces, at) || isWrittenYear(pieces, at) }]
+      ? [
+          {
+            written: piece.written,
+            year:
+              isYear(pieces, at) ||
+              isWrittenYear(pieces, at) ||
+              (piece.value >= 2000 && isYearPlaced(pieces, at)),
+          },
+        ]
       : [],
   );
 
@@ -4030,11 +4268,12 @@ const isWordAfter = (piece: Piece | undefined): boolean =>
 /**
  * Tell whether a lone "a" is the variable where it stands, by signals only a variable gives: beside
  * a sign or a structure of mathematics ("a + b", "(a)", "c 2 = a 2"), but for a ratio whose article
- * it is ({@link isRatioArticle}); before a mark or the end (the article never ends a phrase: "the
- * value of a?"), a word the article never precedes ("a by", "a is", "a squared") or another "a"
- * ("Is a a whole number?"); after "let" or "value of". Anywhere else ("a number", "$20 a week") the
- * place does not settle it, and the article it is read as stands only where no other "a" of the
- * text is a variable ({@link isAmbiguousA}).
+ * it is ({@link isRatioArticle}) and a gloss in parentheses it opens ({@link isGlossArticle}: "a
+ * log (a dated record)"); before a mark or the end (the article never ends a phrase: "the value of
+ * a?"), a word the article never precedes ("a by", "a is", "a squared") or another "a" ("Is a a
+ * whole number?"); after "let" or "value of". Anywhere else ("a number", "$20 a week") the place
+ * does not settle it, and the article it is read as stands only where no other "a" of the text is a
+ * variable ({@link isAmbiguousA}).
  *
  * @param pieces The text's pieces.
  * @param at The place of the "a".
@@ -4046,13 +4285,42 @@ const isVariableA = (pieces: readonly Piece[], at: number): boolean => {
   const article = isRatioArticle(pieces, at);
 
   return (
-    (isOf(before, BESIDE_VARIABLE) && !(article && before?.kind === "ratio")) ||
+    (isOf(before, BESIDE_VARIABLE) &&
+      !(article && before?.kind === "ratio") &&
+      !isGlossArticle(pieces, at)) ||
     (isOf(after, BESIDE_VARIABLE) && !(article && after?.kind === "ratio")) ||
     isMarkOrEnd(after) ||
     (AFTER_VARIABLE.has(next) && !(OPERATION_WORDS.has(next) && isWordAfter(pieces[at + 2]))) ||
     (after?.kind === "word" && after.text === "a") ||
     lowerOf(before) === "let" ||
     (lowerOf(before) === "of" && lowerOf(pieces[at - 2]) === "value")
+  );
+};
+
+/**
+ * Tell whether an "a" opening a parenthesis is the article of a noun phrase the parentheses set
+ * apart, a gloss of the words before it ("kept a log (a dated record)", "the apiary (a bee farm)"):
+ * an opening parenthesis written straight before it and a word after it that the article stands
+ * before, of two letters or more ({@link isWordAfter}), none the article never precedes
+ * ({@link NOT_AFTER_ARTICLE}) and none shaped as a plural ({@link isPluralShaped}). A variable
+ * there is followed by a sign, a letter, a close or a word that only a variable precedes ("(a)",
+ * "(a + b)", "(a b)", "(a is 3)"), so the place settles the article: a list's label "(a)" is
+ * closed straight after its letter, and a phrase in parentheses opens with its own article as
+ * the words of English do.
+ *
+ * @param pieces The text's pieces.
+ * @param at The place of the "a".
+ * @returns Whether it is.
+ */
+const isGlossArticle = (pieces: readonly Piece[], at: number): boolean => {
+  const [before, after] = [pieces[at - 1], pieces[at + 1]];
+
+  return (
+    before?.kind === "group" &&
+    before.mark === "(" &&
+    isWordAfter(after) &&
+    !NOT_AFTER_ARTICLE.has(lowerOf(after)) &&
+    !isPluralShaped(pieces, at + 1)
   );
 };
 
@@ -4393,11 +4661,27 @@ const isUnreadAbbreviation = (text: string, before: Piece | undefined): boolean 
 };
 
 /**
+ * Tell whether "in" stands after a year, where it is the preposition: after four digits a year's
+ * shape holds ({@link isYearNumber}) that a month's name dates ({@link isMonthName}: "August 2021
+ * in Columbus") or before a name, a capitalized word ("rain in 2021 in Ohio"). A year is no measure
+ * of inches, and a measure in inches that a word follows describes a thing, never a name, so "in"
+ * there opens a place's phrase.
+ *
+ * @param around The pieces around the "in".
+ * @returns Whether it does.
+ */
+const isYearBeforeIn = (around: Around): boolean =>
+  around.before?.kind === "number" &&
+  isYearNumber(around.before.written, around.before.value) &&
+  (isMonthName(around.beforeBefore) || isCapitalized(around.after));
+
+/**
  * Tell whether "in" may be inches or the word. After a number, a decimal or a fraction it is inches
  * only where it ends its sentence or phrase ({@link unitOf}) or is squared or cubed ("4 in²"), and
  * the word only before a determiner or "all" ({@link IN_LEADS}: "Put 2 in the box.", "3 in all"), a
  * phrase no inches precede ({@link IN_PHRASES}: "0.75 in simplest form", "4 in order") or a number
- * ("the 4 in 4,512"), or, after a number grouped by commas, any word but a dimension
+ * ("the 4 in 4,512"), after a year ({@link isYearBeforeIn}: "August 2021 in Columbus"), or, after a
+ * number grouped by commas, any word but a dimension
  * ({@link DIMENSIONS}: "47,615 in expanded form"); anywhere else there ("2 in tall", "4 in by 6
  * in") it may be either, and so it is before a mark the unit does not read. Elsewhere it may be
  * either only as a text's one word.
@@ -4413,6 +4697,10 @@ const isInchesOrWord = (text: string, around: Around): boolean => {
 
   if (!isOf(around.before, MEASURED) || around.before?.kind === "blank") {
     return around.words === 1;
+  }
+
+  if (isYearBeforeIn(around)) {
+    return false;
   }
 
   const grouped =
@@ -6252,6 +6540,10 @@ const isWordRefused = (piece: PieceOf<"word">, around: Around): boolean => {
   const { text } = piece;
   const { after, before, beforeBefore } = around;
   const abbreviation = isAbbreviationThere(text, after);
+  if (isStateAt(around.pieces, around.at)) {
+    return false;
+  }
+
   if (isFlatPower(piece, before, after) || isUnnumberedLetter(piece, around)) {
     return true;
   }
@@ -7085,11 +7377,12 @@ const REFUSALS: ByKind<Around, boolean> = {
   phrase: () => false,
   prefix: () => false,
   primed: () => false,
-  rate: (piece, { after, before }) =>
+  rate: (piece, around) =>
     !isAndOr(piece) &&
-    (!(before?.kind === "number" || before?.kind === "decimal") ||
+    !isRateLabel(piece, around) &&
+    (!(around.before?.kind === "number" || around.before?.kind === "decimal") ||
       rateUnitsOf(piece) === undefined ||
-      isOf(after, NUMERALS)),
+      isOf(around.after, NUMERALS)),
   ratio: (piece) => piece.terms.some((term) => term >= TRILLION),
   repeating: (piece) => Number(piece.whole) >= TRILLION,
   root: () => false,
@@ -7375,13 +7668,73 @@ const isStrayStop = (pieces: readonly Piece[], at: number): boolean => {
 };
 
 /**
+ * Tell whether a rate of two units read ({@link rateUnitsOf}) stands alone in parentheses after a
+ * word, the unit a heading or a label measures in ("Speed (km/h)" "Speed, kilometers per hour",
+ * "Wind (mi/h)"): a slash between two units' abbreviations is a rate wherever it stands, and in a
+ * label's parentheses it names the unit its quantity is given in, said by its units' words, many,
+ * as a measure's unit with no count is. A rate before anything else with no number before it is
+ * refused ("Speed ft/s", "Find the mph."), a noun or a unit it may be.
+ *
+ * @param piece The rate.
+ * @param around The pieces around it.
+ * @returns Whether it does.
+ */
+const isRateLabel = (piece: PieceOf<"rate">, around: Around): boolean =>
+  rateUnitsOf(piece) !== undefined &&
+  isOpening(around.before) &&
+  around.before?.kind === "group" &&
+  around.before.mark === "(" &&
+  around.beforeBefore?.kind === "word" &&
+  isClosing(around.after);
+
+/**
+ * Give the unit an abbreviation opening a group names, in the words a measure says it, one and
+ * many, with the place of its last piece: a unit's abbreviation with its stop or none
+ * ({@link WORD_UNITS}: "yd.", "mph"), a rate of two such units ({@link rateUnitsOf}: "km/h"
+ * "kilometer per hour", "kilometers per hour"), or a degree's sign and its scale ({@link SCALES}:
+ * "°F" "degree Fahrenheit", "degrees Fahrenheit"). None where the group opens with anything else.
+ *
+ * @param pieces The text's pieces.
+ * @param from The place of the piece after the group's opening.
+ * @returns The unit's words and its last piece's place, or none.
+ */
+const abbreviatedUnitOf = (
+  pieces: readonly Piece[],
+  from: number,
+): { readonly names: readonly string[]; readonly last: number } | undefined => {
+  const [piece, after] = [pieces[from], pieces[from + 1]];
+  if (piece?.kind === "word") {
+    const names = WORD_UNITS.get(piece.text);
+    const stop = after?.kind === "mark" && after.mark === ".";
+
+    return names === undefined ? undefined : { last: stop ? from + 1 : from, names };
+  }
+
+  if (piece?.kind === "rate") {
+    const units = rateUnitsOf(piece);
+
+    return units === undefined
+      ? undefined
+      : { last: from, names: units[0].map((name) => `${name} per ${units[1][0]}`) };
+  }
+
+  const scale = after?.kind === "word" ? SCALES.get(after.text) : undefined;
+
+  return piece?.kind === "symbol" && piece.text === "°" && scale !== undefined
+    ? { last: from + 1, names: ["degree", "degrees"].map((degree) => `${degree} ${scale}`) }
+    : undefined;
+};
+
+/**
  * Give the places of the pieces of each gloss a text writes: parentheses right after a unit's
- * words, one or many ({@link WORD_UNITS}), holding only that unit's abbreviation, with its stop or
- * none ("yards (yd.)", "miles per hour (mph)"). A gloss writes again what its words said, so it is
- * said as nothing, its parentheses with it ("mark yards (yd.), then feet" "mark yards, then feet"),
- * and its stop ends no sentence. An abbreviation no unit's list holds glosses nothing ("Doctor
- * (Dr.)", "total (TT)"): its letters may abbreviate the words or say something else, and no closed
- * list tells which.
+ * words, one or many, holding only that unit's abbreviation ({@link abbreviatedUnitOf}: a unit's,
+ * with its stop or none, a rate's or a degree's sign and its scale: "yards (yd.)", "miles per hour
+ * (mph)", "kilometers per hour (km/h)", "degrees Fahrenheit (°F)"). A gloss writes again what its
+ * words said, so it is said as nothing, its parentheses with it ("mark yards (yd.), then feet"
+ * "mark yards, then feet"), and its stop ends no sentence: a reader says an abbreviation's
+ * expansion once. An abbreviation no unit's list holds glosses nothing ("Doctor (Dr.)", "total
+ * (TT)"): its letters may abbreviate the words or say something else, and no closed list tells
+ * which.
  *
  * @param pieces The text's pieces.
  * @returns The places.
@@ -7389,16 +7742,17 @@ const isStrayStop = (pieces: readonly Piece[], at: number): boolean => {
 const glossedOf = (pieces: readonly Piece[]): ReadonlySet<number> => {
   const glossed = new Set<number>();
   for (const [from, opening] of pieces.entries()) {
-    const unit = pieces[from + 1];
-    if (opening.kind !== "group" || opening.mark !== "(" || unit?.kind !== "word") {
+    const unit =
+      opening.kind === "group" && opening.mark === "("
+        ? abbreviatedUnitOf(pieces, from + 1)
+        : undefined;
+    if (unit === undefined) {
       continue;
     }
 
-    const stop = pieces[from + 2];
-    const to = stop?.kind === "mark" && stop.mark === "." ? from + 3 : from + 2;
-    const close = pieces[to];
-    const glosses = (WORD_UNITS.get(unit.text) ?? []).some((name) => {
-      const names = name.split(" ");
+    const close = pieces[unit.last + 1];
+    const glosses = unit.names.some((name) => {
+      const names = name.toLowerCase().split(" ");
       const words = pieces.slice(Math.max(0, from - names.length), from);
 
       return (
@@ -7407,7 +7761,7 @@ const glossedOf = (pieces: readonly Piece[]): ReadonlySet<number> => {
       );
     });
     if (close?.kind === "group" && close.mark === ")" && glosses) {
-      for (let place = from; place <= to; place += 1) {
+      for (let place = from; place <= unit.last + 1; place += 1) {
         glossed.add(place);
       }
     }
@@ -8802,10 +9156,47 @@ const isLetterProduct = (pieces: readonly Piece[], at: number): boolean => {
 };
 
 /**
+ * The units of place value, one and many, that a numeral counts ("1 ten", "7 hundreds", "4 ones"):
+ * the place-value language of whole numbers, a ten a bundle of ten ones and a hundred of ten tens.
+ *
+ * @see {@link https://www.thecorestandards.org/Math/Content/1/NBT/B/2/ | CCSS 1.NBT.B.2: "10 can be thought of as a bundle of ten ones — called a 'ten'"}
+ */
+const PLACE_VALUE_UNITS: ReadonlySet<string> = new Set([
+  "one",
+  "ones",
+  "ten",
+  "tens",
+  "hundred",
+  "hundreds",
+  "thousand",
+  "thousands",
+]);
+
+/**
+ * Tell whether a word is a unit of place value a numeral or a blank counts
+ * ({@link
+ * PLACE_VALUE_UNITS}: "1 ten = 10", "711 = 7 hundreds + 1 ten + __ ones"): the word, never
+ * a product of letters, as a count's noun stands after its count.
+ *
+ * @param pieces The text's pieces.
+ * @param at The word's place.
+ * @returns Whether it is.
+ */
+const isPlaceValueUnit = (pieces: readonly Piece[], at: number): boolean => {
+  const before = pieces[at - 1];
+
+  return (
+    PLACE_VALUE_UNITS.has(lowerOf(pieces[at])) &&
+    (before?.kind === "number" || before?.kind === "blank")
+  );
+};
+
+/**
  * Tell whether a run of two or three lower-case letters ({@link LOWER_RUN}) stands right beside a
  * sign of an operation or a relation ("ab = 3", "x + yz"), where it may be a product of variables
- * ("A B") or a word: it is refused, but a unit's word or abbreviation read ("5 cm + 2 cm") and "is"
- * before a comparison, its verb ("x is > 3").
+ * ("A B") or a word: it is refused, but a unit's word or abbreviation read ("5 cm + 2 cm"), a unit
+ * of place value after its count ({@link isPlaceValueUnit}: "1 ten = 10") and "is" before a
+ * comparison, its verb ("x is > 3").
  * A product a formula's signs prove ({@link isLetterProduct}) is none.
  *
  * @param pieces The text's pieces.
@@ -8827,7 +9218,8 @@ const isRunBesideSign = (pieces: readonly Piece[], at: number): boolean => {
     !isLetterProduct(pieces, at) &&
     LOWER_RUN.test(piece.text) &&
     !WORD_UNITS.has(piece.text) &&
-    !isUnitName(piece.text)
+    !isUnitName(piece.text) &&
+    !isPlaceValueUnit(pieces, at)
   );
 };
 
@@ -10338,7 +10730,8 @@ const squareOf = (piece: PieceOf<"word">, place: Place): string | undefined => {
 
 /**
  * Give the words said for a rate after a number: its counted unit, one or many, "per" and the unit
- * it is counted per ("5 ft/s" "five feet per second", "1 m/s" "one meter per second").
+ * it is counted per ("5 ft/s" "five feet per second", "1 m/s" "one meter per second"), many in a
+ * label's parentheses ({@link isRateLabel}: "Speed (km/h)" "Speed, kilometers per hour").
  *
  * @param piece The rate.
  * @param place Its place.
@@ -10384,6 +10777,11 @@ const wordSaid = (piece: PieceOf<"word">, place: Place): readonly string[] => {
   const month = MONTH_ABBREVIATIONS.get(text);
   if (month !== undefined && isDateMonth(pieces, at)) {
     return [month];
+  }
+
+  const state = isStateAt(pieces, at) ? STATES.get(text) : undefined;
+  if (state !== undefined) {
+    return [state];
   }
 
   const square = squareOf(piece, place);
@@ -10454,10 +10852,11 @@ const wordSaid = (piece: PieceOf<"word">, place: Place): readonly string[] => {
 /**
  * Give the words said for a whole number: a year by its hundreds ({@link isYear}), a year prose
  * writes as written ({@link isWrittenYear}), a day after a month by its ordinal ("Sept. 3"
- * "September third"), else its words; a comma after it where a number follows, a list, but never
- * after a date's day or year ({@link isDateDay}, {@link isDateYear}): a date is said with the marks
- * its text holds and no other ("July 9 2031" "July ninth two thousand thirty-one"), so an item that
- * asks where a date's comma goes is not answered by its reading.
+ * "September third"), and so the day that ends a range of its days ({@link isDayRangeEnd}: "April
+ * 6-10" "April sixth to tenth"), else its words; a comma after it where a number follows, a list,
+ * but never after a date's day or year ({@link isDateDay}, {@link isDateYear}): a date is said with
+ * the marks its text holds and no other ("July 9 2031" "July ninth two thousand thirty-one"), so an
+ * item that asks where a date's comma goes is not answered by its reading.
  *
  * @param piece The number.
  * @param place Its place.
@@ -10472,7 +10871,10 @@ const numberSaid = (piece: PieceOf<"number">, place: Place): readonly string[] =
     return [yearWords(piece.value), pause("credit", ",")];
   }
 
-  const day = isDayNumber(piece) && isMonthAt(place.pieces, placeBefore(place.pieces, place.at));
+  const day =
+    isDayNumber(piece) &&
+    (isMonthAt(place.pieces, placeBefore(place.pieces, place.at)) ||
+      isDayRangeEnd(place.pieces, place.at));
   const listed =
     !isDateDay(place.pieces, place.at) &&
     !isDateYear(place.pieces, place.at) &&
@@ -11695,6 +12097,33 @@ const isYearDigits = (piece: Piece | undefined): boolean =>
   piece?.kind === "number" && YEAR_DIGITS.test(piece.written);
 
 /**
+ * Tell whether a word is a state's code after its city, said by the state's name ({@link STATES}:
+ * "Columbus, OH" "Columbus, Ohio"): a written comma before it and before that a word written as a
+ * name is ({@link NAME_WORD}), none a sentence or a clause opens with ({@link SENTENCE_OPENERS},
+ * {@link CLAUSE_OPENERS}) nor a reply's ({@link REPLY_WORDS}: "Sure, OK."). A place's line, the
+ * city and its state's code, is how American English writes a city's place, and the code is
+ * read as the state it names.
+ *
+ * @param pieces The text's pieces.
+ * @param at The word's place.
+ * @returns Whether it is.
+ */
+const isStateAt = (pieces: readonly Piece[], at: number): boolean => {
+  const [piece, comma, city] = [pieces[at], pieces[at - 1], pieces[at - 2]];
+
+  return (
+    piece?.kind === "word" &&
+    STATES.has(piece.text) &&
+    isCommaPiece(comma) &&
+    city?.kind === "word" &&
+    NAME_WORD.test(city.text) &&
+    !SENTENCE_OPENERS.has(city.text) &&
+    !CLAUSE_OPENERS.has(city.text) &&
+    !REPLY_WORDS.has(lowerOf(city))
+  );
+};
+
+/**
  * Tell whether a piece is a month's word: its name in any case ({@link MONTHS}), or its standard
  * abbreviation ({@link MONTH_ABBREVIATIONS}), with its point or not, where the date is otherwise
  * proven, as "Jan" or "Jan." may be a name ("Give Jan 3 apples.", "I met Jan. 3 kids came."): "on"
@@ -11781,6 +12210,18 @@ const placeBefore = (pieces: readonly Piece[], at: number): number =>
 const isDateDay = (pieces: readonly Piece[], at: number): boolean =>
   isDayNumber(pieces[at]) &&
   (isMonthAt(pieces, placeBefore(pieces, at)) || isMonthAt(pieces, at + 1));
+
+/**
+ * Tell whether a number ends a range of a month's days that a date's day opens ({@link isRange}:
+ * "April 6-10", "April 6–12"): a day too, said by its ordinal as the first end is ("April sixth to
+ * tenth"), as both ends of the span name days of the month.
+ *
+ * @param pieces The text's pieces.
+ * @param at The number's place.
+ * @returns Whether it does.
+ */
+const isDayRangeEnd = (pieces: readonly Piece[], at: number): boolean =>
+  pieces[at - 1]?.kind === "sign" && isDateDay(pieces, at - 2) && isRange(pieces, at - 1);
 
 /**
  * Tell whether a month's word is a date's: a day after it or before it ({@link isDateDay}), or a
@@ -12091,10 +12532,20 @@ const rowRead = (text: string, document: ReadDocument, lifted: boolean): Reading
   const closed = ENDED.test(said);
   const script = closed ? said : `${said.replace(CLOSING_COLON, "")}${saidOfPart(ROW_END)}`;
 
-  return isScript(script)
-    ? { bare: closed ? bare : `${bare}${bareOfPart(ROW_END)}`, read: { ok: true, script } }
-    : refusedReading(refused(shown, ""));
+  if (isScript(script)) {
+    return { bare: closed ? bare : `${bare}${bareOfPart(ROW_END)}`, read: { ok: true, script } };
+  }
+
+  return refusedReading(refused(shown, SAYS_WORD.test(said) ? "" : shown.trim()));
 };
+
+/**
+ * A letter or a digit: a script holding none says no word. A text whose reading says none, only
+ * marks ("?", "…", "“”"), is refused at what it shows, the marks no rule says alone, so its refusal
+ * names them; a lone "?" may stand for a missing value, a question or the mark itself, read three
+ * ways.
+ */
+const SAYS_WORD = regex("[\\p{L}\\p{N}]", "u");
 
 /**
  * Tell whether a row goes on its sentence: it opens with a word in small letters of two or more

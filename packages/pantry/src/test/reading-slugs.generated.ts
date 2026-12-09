@@ -301,6 +301,7 @@ export const readingSlugs = [
   "max-time-zero",
   "min-time-floor",
   "stated-reading-lifts-refusal",
+  "read-aloud-prose-shapes",
 ] as const;
 
 /**

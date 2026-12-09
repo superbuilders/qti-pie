@@ -6935,3 +6935,33 @@ C2: the oracle's own reader.)
      voicing job read the one spoken text, so both hear it alike. This binds plate's read-aloud. This is not a case of
      documents in conflict. (Stated 2026-12-05 by lane GEO-FORMS, car 2, under the coordinator's rulings on F3-Q15 and
      on its first review.)
+299. [`read-aloud-prose-shapes`] **Read-aloud says these shapes of ordinary English prose by the reading English gives
+     them, each a closed shape of `read` (`src/speech/read.ts`), and refuses only what a shape leaves read two ways.**
+     "In QTI 3, any text or alternative text (including WAI-ARIA content) is by default expected to be read aloud to
+     spoken candidates" (implementation guide section 5.2.1), so a sentence a style guide writes and a reader reads one
+     way is said, never refused. A dash between two numbers, the second greater, is "to" ("The en dash signifies up to
+     and including (or through)", The Chicago Manual of Style, 17th edition, 6.78) after a noun whose members a number
+     names, singular or plural ("Day 1-3" "Day one to three", "Days 4–10", "pages 4-9"), and after a month's day, both
+     ends then said by their ordinals as an American date's day is ("April 6-10" "April sixth to tenth"), with a
+     hyphen-minus or an en dash alike; one that runs down ("Day 5-3") is no range and stays refused. The article "a"
+     opening a phrase in parentheses before a word the article stands before ("kept a log (a dated record)", "the
+     apiary (a bee farm)") is the article, as a gloss is a noun phrase; "(a)", "(a + b)" and "(a is 3)" keep the
+     variable. An abbreviation in parentheses after the words it abbreviates says nothing, a rate's and a degree's
+     scale's as a unit's ("kilometers per hour (km/h)", "degrees Fahrenheit (°F)", "yards (yd.)"): the parentheses
+     introduce the short form of the words just said, and a reader says them once. A rate of two units in a label's
+     parentheses after any other word is its units' words ("Speed (km/h)" "Speed, kilometers per hour"). Four digits
+     a year's shape holds, a month dates or a name follows, then "in", are a year and the preposition ("August 2021
+     in Columbus", "in 2021 in Ohio"); four digits from 2000 a year's place shows are a year said in a count's words,
+     never a count beside the text's years. A span of years a dateline writes (opening its text, or after a place's
+     word or a state's code and a comma: "Columbus, OH, 1991-2020") or one "from" opens in a sentence of prose ("from
+     1991 to 2020") is said by its years ("nineteen ninety-one to twenty twenty"), and a span before a noun it may
+     count, after a noun whose members a number names, after a weekday or wider than a life ("Score Range,
+     1200–1600") keeps a count's words. A state's two-letter code after a city's name and a comma is the state's name
+     ("Columbus, OH" "Columbus, Ohio"; USPS Publication 28, Appendix B), but after a word a reply or an exclamation
+     opens with ("Sure, OK.") it may be the word its letters spell, and is refused. A unit of place value after its
+     count is the word, beside a sign too ("1 ten = 10" "One ten equals ten"; "10 can be thought of as a bundle of ten
+     ones — called a 'ten'", Common Core State Standards, 1.NBT.B.2a). A text of marks alone ("?", "?!") has no reading
+     of its own: a lone "?" may stand for a missing value, a question or the mark, so it is refused, its refusal naming
+     the marks it shows; a stated reading (reading `stated-reading-lifts-refusal`) gives it one. This binds plate's
+     read-aloud. This is not a case of documents in conflict. (Stated 2026-12-09 by lane SPEECH-READ, on the alphatest
+     session's mandate for AlphaTest's G3.22 science form, relayed by the metis coordinator.)

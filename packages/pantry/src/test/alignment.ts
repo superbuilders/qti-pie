@@ -1000,6 +1000,11 @@ const readingEntries = {
       "plate's read-aloud control before a body element at a flow position and an interaction, after a prompt, inside a Gap Match sentence's label and a said element in a table cell, and beside each choice kind's choice, over an active `spoken` card's audio files, every control of the page in one voice (`#plate/ui/voice.ts`); pantry stores the catalog as written",
     status: "G",
   },
+  "read-aloud-prose-shapes": {
+    owner:
+      "plate's read-aloud: `read`'s closed shapes for a numbered range (`RANGES`, `isDayRangeEnd`), a gloss's article (`isGlossArticle`), an abbreviation's gloss (`abbreviatedUnitOf`, `glossedOf`), a rate's label (`isRateLabel`), a year before \"in\" (`isYearBeforeIn`), a span of years (`yearSpanOf`), a state's code (`isStateAt`), a unit of place value (`isPlaceValueUnit`) and a text of marks alone (`#plate/speech/read.ts`); held by `#plate/speech/read.test.ts`",
+    status: "G",
+  },
   "record-number-fields": {
     owner:
       "plate reads a record response's number fields in `readRecord` (`numberFields`, `#plate/model/typed-text.ts`); pantry stores no response",

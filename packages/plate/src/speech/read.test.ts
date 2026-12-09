@@ -2175,11 +2175,13 @@ describe("each rule family", () => {
     says("He waited — then left.", "He waited, then left.");
   });
 
-  it("refuses a text with nothing to say, naming no character", () => {
+  it("refuses a text of marks alone at the marks it shows, and a text that shows nothing naming no character", () => {
     refuses("", "");
-    refuses(".", "");
-    refuses("“”", "");
-    refuses("?!", "");
+    refuses(" ", "");
+    refuses(".", ".");
+    refuses("“”", "“”");
+    refuses("?!", "?!");
+    refuses("?", "?");
   });
 
   it("says a word a direction shouts in capitals as the word in lower case reads", () => {
@@ -4134,7 +4136,7 @@ describe("geometry's and relations' signs where their shape is not settled", () 
     );
     says(
       "From 1914 to 1918, the mill was shut.",
-      "From one thousand nine hundred fourteen to one thousand nine hundred eighteen, the mill was shut.",
+      "From nineteen fourteen to nineteen eighteen, the mill was shut.",
     );
     says("1911 was a busy year.", "One thousand nine hundred eleven was a busy year.");
     says(
@@ -5023,4 +5025,259 @@ describe("a stated reading", () => {
         ),
       ),
   );
+});
+
+/**
+ * The dashes a range of days is written with: the hyphen-minus a keyboard types and the en dash
+ * typesetting sets.
+ */
+const DAY_DASHES = ["-", "–"] as const;
+
+/**
+ * A case of the box of a month's day ranges: a month, two of its days, the second later, and a
+ * dash.
+ */
+interface DayRangeCase {
+  readonly month: string;
+  readonly from: number;
+  readonly to: number;
+  readonly dash: (typeof DAY_DASHES)[number];
+}
+
+/**
+ * Draw a case of the box of a month's day ranges: every month by name ({@link MONTH_NAMES}), every
+ * pair of days from 1 to 31 the second later, and each dash.
+ */
+const dayRangeCase: Gen<DayRangeCase> = (source) => {
+  const from = source.draw(int(1, 30));
+
+  return {
+    dash: source.draw(element(DAY_DASHES)),
+    from,
+    month: MONTH_NAMES[source.draw(int(0, MONTH_NAMES.length - 1))]?.[0] ?? "",
+    to: source.draw(int(from + 1, 31)),
+  };
+};
+
+/**
+ * How many cases {@link dayRangeCase} draws: twelve months, each of the 465 pairs of days from 1
+ * to 31, two dashes.
+ */
+const DAY_RANGE_CASES = 12 * ((31 * 30) / 2) * 2;
+
+/**
+ * The United States Postal Service's two-letter code of each state and of the District of
+ * Columbia, and the name it abbreviates (Publication 28, Appendix B), written here apart from the
+ * reading's own table.
+ */
+const POSTAL_STATES = [
+  ["AK", "Alaska"],
+  ["AL", "Alabama"],
+  ["AR", "Arkansas"],
+  ["AZ", "Arizona"],
+  ["CA", "California"],
+  ["CO", "Colorado"],
+  ["CT", "Connecticut"],
+  ["DC", "District of Columbia"],
+  ["DE", "Delaware"],
+  ["FL", "Florida"],
+  ["GA", "Georgia"],
+  ["HI", "Hawaii"],
+  ["IA", "Iowa"],
+  ["ID", "Idaho"],
+  ["IL", "Illinois"],
+  ["IN", "Indiana"],
+  ["KS", "Kansas"],
+  ["KY", "Kentucky"],
+  ["LA", "Louisiana"],
+  ["MA", "Massachusetts"],
+  ["MD", "Maryland"],
+  ["ME", "Maine"],
+  ["MI", "Michigan"],
+  ["MN", "Minnesota"],
+  ["MO", "Missouri"],
+  ["MS", "Mississippi"],
+  ["MT", "Montana"],
+  ["NC", "North Carolina"],
+  ["ND", "North Dakota"],
+  ["NE", "Nebraska"],
+  ["NH", "New Hampshire"],
+  ["NJ", "New Jersey"],
+  ["NM", "New Mexico"],
+  ["NV", "Nevada"],
+  ["NY", "New York"],
+  ["OH", "Ohio"],
+  ["OK", "Oklahoma"],
+  ["OR", "Oregon"],
+  ["PA", "Pennsylvania"],
+  ["RI", "Rhode Island"],
+  ["SC", "South Carolina"],
+  ["SD", "South Dakota"],
+  ["TN", "Tennessee"],
+  ["TX", "Texas"],
+  ["UT", "Utah"],
+  ["VA", "Virginia"],
+  ["VT", "Vermont"],
+  ["WA", "Washington"],
+  ["WI", "Wisconsin"],
+  ["WV", "West Virginia"],
+  ["WY", "Wyoming"],
+] as const;
+
+/**
+ * Draw a case of the box of state codes: each code of {@link POSTAL_STATES}.
+ */
+const postalStateCase: Gen<(typeof POSTAL_STATES)[number]> = (source) =>
+  source.draw(element(POSTAL_STATES));
+
+describe("a range, a gloss, a year and a place's line in prose", () => {
+  it.effect(
+    `says a dash between a month's day and a later day of it, either dash, as “to”, both ends by their ordinals: ${String(DAY_RANGE_CASES)} cases`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(dayRangeCase, DAY_RANGE_CASES),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "every month by name, every pair of its days from 1 to 31 the second later, with a hyphen-minus and with an en dash",
+              caseHang,
+              concurrency: availableParallelism(),
+              coverage: requiredInSpace<"hyphen-minus" | "en dash">(["hyphen-minus", "en dash"]),
+              generator: dayRangeCase,
+              literal: (drawn) => JSON.stringify(drawn),
+              oracle: {
+                kind: "specification",
+                name: "Chicago Manual of Style 6.78: a dash between two numbers is read “to”; an American date's day is said by its ordinal (“April sixth”), so a span of days names two days: “April sixth to tenth”",
+              },
+              suite: "plate/speech/read/day-ranges",
+            },
+            ({ dash, from, month, to }, c) =>
+              Effect.sync(() => {
+                c.note(dash === "-" ? "hyphen-minus" : "en dash");
+                says(
+                  `${month} ${from}${dash}${to}`,
+                  `${month} ${englishOrdinal(from)} to ${englishOrdinal(to)}.`,
+                );
+              }),
+          ),
+        ),
+      ),
+  );
+
+  it("says a dash between two numbers, the second greater, after a noun whose members a number names, singular or plural, as “to”, and refuses one that runs down", () => {
+    says("Day 1-3", "Day one to three.");
+    says("Day 21-40", "Day twenty-one to forty.");
+    says("Days 1-3", "Days one to three.");
+    says("Read chapters 2-5.", "Read chapters two to five.");
+    says("Pages 4-9", "Pages four to nine.");
+    says("the week of April 6-12.", "The week of April sixth to twelfth.");
+    says("Rain in Asheville, April 6-10", "Rain in Asheville, April sixth to tenth.");
+    refuses("Day 5-3", "-");
+  });
+
+  it("says the article opening a gloss in parentheses before a noun's words, and the variable where only a variable stands", () => {
+    says("kept a log (a dated record) for each.", "Kept a log, a dated record, for each.");
+    says(
+      "a static charge (a charge made by rubbing).",
+      "A static charge, a charge made by rubbing.",
+    );
+    says("the Bluegrass apiary (a bee farm)", "The Bluegrass apiary, a bee farm.");
+    says("(a) red (b) blue", "A, red, B, blue.");
+    says("(a + b)", "Open parenthesis, A plus B, close parenthesis.");
+    says("(a is 3)", "A is three.");
+  });
+
+  it("says nothing for a rate's and a degree's abbreviation that glosses the words before it, says it after a number and in a label's parentheses after any other word, and refuses a rate a number or a label's parentheses do not show", () => {
+    says(
+      "It must stay shut in winds of 250 kilometers per hour (km/h).",
+      "It must stay shut in winds of two hundred fifty kilometers per hour.",
+    );
+    says(
+      "Temperature is measured in degrees Fahrenheit (°F).",
+      "Temperature is measured in degrees Fahrenheit.",
+    );
+    says("Water froze at 0 degrees Celsius (°C).", "Water froze at zero degrees Celsius.");
+    says("Speed is in feet per second (ft/s).", "Speed is in feet per second.");
+    says("Average High Temperature (°F)", "Average High Temperature, degrees Fahrenheit.");
+    says(
+      "Stayed shut up to 275 km/h",
+      "Stayed shut up to two hundred seventy-five kilometers per hour.",
+    );
+    says("Blew open at 1 km/h", "Blew open at one kilometer per hour.");
+    says("Speed (km/h)", "Speed, kilometers per hour.");
+    says("Wind speed (mi/h) at noon", "Wind speed, miles per hour, at noon.");
+    refuses("Speed km/h", "km/h");
+  });
+
+  it("says “in” after a year as the preposition, a year a month dates or a name follows", () => {
+    says(
+      "Which statements describe August 2021 in Columbus?",
+      "Which statements describe August two thousand twenty-one in Columbus?",
+    );
+    says("It rained in 2021 in Ohio.", "It rained in two thousand twenty-one in Ohio.");
+    says("It is 4 in.", "It is four inches.");
+    refuses("Cut 4 in pieces", "in");
+  });
+
+  it("says a span of years a dateline or “from” writes by its years, and keeps a count's span a count's", () => {
+    says("1991-2020", "Nineteen ninety-one to twenty twenty.");
+    says(
+      "Average Monthly Weather for Columbus, OH, 1991-2020",
+      "Average Monthly Weather for Columbus, Ohio, nineteen ninety-one to twenty twenty.",
+    );
+    says(
+      "The months in Columbus, Ohio, from 1991 to 2020.",
+      "The months in Columbus, Ohio, from nineteen ninety-one to twenty twenty.",
+    );
+    says(
+      "from 1200 to 1300 pages",
+      "From one thousand two hundred to one thousand three hundred pages.",
+    );
+    says("pages 1200-1300", "Pages one thousand two hundred to one thousand three hundred.");
+    says("Monday, 1100-1200", "Monday, one thousand one hundred to one thousand two hundred.");
+  });
+
+  it("says a unit of place value after its count as the word, singular or plural, beside a sign", () => {
+    says("1 ten = 10", "One ten equals ten.");
+    says("4 tens + 1 ten = 5 tens", "Four tens plus one ten equals five tens.");
+    says("__ ten + 3 ones", "Blank ten plus three ones.");
+    refuses("ten = 10", "ten");
+  });
+
+  it.effect(
+    `says a state's two-letter code after its city and a comma as the state's name, and refuses a code after a reply's word: ${String(POSTAL_STATES.length)} codes`,
+    (ctx) =>
+      Effect.andThen(
+        boxHolds(postalStateCase, POSTAL_STATES.length),
+        searched(
+          ctx,
+          exhaust(
+            {
+              box: "each two-letter code of the fifty states and the District of Columbia after a city's name and a comma",
+              caseHang,
+              coverage: requiredInSpace<"state">(["state"]),
+              generator: postalStateCase,
+              literal: (drawn) => JSON.stringify(drawn),
+              oracle: {
+                kind: "specification",
+                name: "USPS Publication 28, Appendix B: each two-letter code abbreviates its state's name, which a reader says for it in a city's line (“Columbus, OH” “Columbus, Ohio”)",
+              },
+              suite: "plate/speech/read/state-codes",
+            },
+            ([code, name], c) =>
+              Effect.sync(() => {
+                c.note("state");
+                says(`Columbus, ${code}`, `Columbus, ${name}.`);
+              }),
+          ),
+        ),
+      ),
+  );
+
+  it("refuses a state's code its place leaves a word", () => {
+    refuses("Sure, OK.", "OK");
+    refuses("Oh, OK.", "OK");
+    refuses("Then, OK", "OK");
+  });
 });
