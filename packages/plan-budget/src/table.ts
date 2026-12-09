@@ -8,52 +8,8 @@
  * @module
  */
 import { regex } from "arkregex";
-import { readFileSync, writeFileSync } from "node:fs";
-import { Schema } from "effect";
-
-/**
- * One planning, as a record holds it.
- */
-const PlanningSchema = Schema.Struct({
-  cpuMs: Schema.Number,
-  ms: Schema.Number,
-  usedKb: Schema.Number,
-});
-
-/**
- * What the table reads of a first check's record.
- */
-const RecordSchema = Schema.Struct({
-  action: Schema.String,
-  load: Schema.Number,
-  measured: Schema.Struct({
-    plans: Schema.Array(
-      Schema.Struct({
-        bytes: Schema.Number,
-        cold: PlanningSchema,
-        name: Schema.String,
-        source: Schema.String,
-        warm: PlanningSchema,
-      }),
-    ),
-    stopped: Schema.optional(
-      Schema.Struct({
-        bytes: Schema.Number,
-        detail: Schema.String,
-        kind: Schema.String,
-        name: Schema.String,
-        source: Schema.String,
-        step: Schema.Number,
-      }),
-    ),
-  }),
-  verdict: Schema.String,
-});
-
-/**
- * A record's line, decoded.
- */
-const recordOf = Schema.decodeUnknownSync(Schema.fromJsonString(RecordSchema));
+import { memoryVerdictOf, stopDetailOf } from "#plan-budget/memory.ts";
+import type { MemoryRecord } from "#plan-budget/memory.ts";
 
 /**
  * Kilobytes in a megabyte, as EXPLAIN's MEMORY counts them.
@@ -81,69 +37,75 @@ const columns = [
 ] as const;
 
 /**
- * The table of a run's records, written as tab-separated values.
+ * One action's rows: one for each planned step, and one for the step it stopped at, if any.
  *
- * @param records - The run's record file, one JSON line an action.
- * @param out - The table's file.
- * @returns The rows written.
+ * @param record - The action's record.
+ * @returns Its rows, each its cells.
  */
-export const writePlanTable = (records: string, out: string): number => {
-  const rows = [columns.join("\t")];
+const rowsOf = (record: MemoryRecord): readonly (readonly string[])[] => {
+  const verdict = memoryVerdictOf(record);
+  const load = record.load.toFixed(0);
+  const { end } = record.measured;
+  const planned = record.measured.plans.map((plan) => [
+    record.action,
+    verdict,
+    String(plan.step),
+    plan.source,
+    plan.name,
+    String(plan.bytes),
+    (plan.cold.usedKb / kbPerMb).toFixed(3),
+    plan.cold.cpuMs.toFixed(2),
+    plan.cold.ms.toFixed(2),
+    (plan.warm.usedKb / kbPerMb).toFixed(3),
+    plan.warm.cpuMs.toFixed(2),
+    plan.warm.ms.toFixed(2),
+    "",
+    load,
+  ]);
 
-  for (const line of readFileSync(records, "utf-8").split("\n")) {
-    if (line.trim() === "") {
-      continue;
+  switch (end.kind) {
+    case "complete": {
+      return planned;
     }
-
-    const record = recordOf(line);
-    const load = record.load.toFixed(0);
-
-    for (const [at, plan] of record.measured.plans.entries()) {
-      rows.push(
+    case "overBudget":
+    case "refused": {
+      return [
+        ...planned,
         [
           record.action,
-          record.verdict,
-          String(at),
-          plan.source,
-          plan.name,
-          String(plan.bytes),
-          (plan.cold.usedKb / kbPerMb).toFixed(3),
-          plan.cold.cpuMs.toFixed(2),
-          plan.cold.ms.toFixed(2),
-          (plan.warm.usedKb / kbPerMb).toFixed(3),
-          plan.warm.cpuMs.toFixed(2),
-          plan.warm.ms.toFixed(2),
+          verdict,
+          `stop at ${String(end.step)}`,
+          end.source,
+          end.name,
+          String(end.bytes),
           "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          `${end.kind}: ${stopDetailOf(record, end).replaceAll(regex("\\s+", "gu"), " ").slice(0, 200)}`,
           load,
-        ].join("\t"),
-      );
-    }
-
-    const { stopped } = record.measured;
-
-    if (stopped !== undefined) {
-      rows.push(
-        [
-          record.action,
-          record.verdict,
-          `stop at ${String(stopped.step)}`,
-          stopped.source,
-          stopped.name,
-          String(stopped.bytes),
-          "",
-          "",
-          "",
-          "",
-          "",
-          "",
-          `${stopped.kind}: ${stopped.detail.replaceAll(regex("\\s+", "gu"), " ").slice(0, 200)}`,
-          load,
-        ].join("\t"),
-      );
+        ],
+      ];
     }
   }
+};
 
-  writeFileSync(out, `${rows.join("\n")}\n`);
+/**
+ * A run's records as one table of tab-separated values: its text, and how many rows it holds
+ * under its header.
+ *
+ * @param records - The run's records.
+ * @returns The table.
+ */
+export const planTableOf = (
+  records: readonly MemoryRecord[],
+): { readonly text: string; readonly rows: number } => {
+  const rows = records.flatMap(rowsOf);
 
-  return rows.length - 1;
+  return {
+    rows: rows.length,
+    text: `${[columns, ...rows].map((cells) => cells.join("\t")).join("\n")}\n`,
+  };
 };

@@ -842,7 +842,10 @@ const program = (run: Run) =>
         prefix: `${choicePackage}-`,
       });
       writeChoicePackage(packageDir);
-      const listed = yield* readPackage(PackageLocation.Directory({ path: packageDir }), choiceName);
+      const listed = yield* readPackage(
+        PackageLocation.Directory({ path: packageDir }),
+        choiceName,
+      );
       const fixture = yield* fixtureOf;
       const {
         answer,
@@ -1113,11 +1116,11 @@ const program = (run: Run) =>
 
       for (const verdict of verdicts) {
         yield* Effect.logInfo(
-          `${verdict.verdict === "pass" ? "pass" : "FAIL"} ledger-result.${verdict.action}: ${verdict.reasons.join("; ") || "within the bar at every scale, flat"} ${JSON.stringify(verdict.byScale)}`,
+          `${verdict.kind === "pass" ? "pass" : "FAIL"} ledger-result.${verdict.action}: ${verdict.kind === "fail" ? verdict.reasons.join("; ") : "within the bar at every scale, flat"} ${JSON.stringify(verdict.byScale)}`,
         );
       }
 
-      if (verdicts.some(({ verdict }) => verdict === "fail")) {
+      if (verdicts.some(({ kind }) => kind === "fail")) {
         process.exitCode = 1;
       }
     }),

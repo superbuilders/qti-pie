@@ -15,8 +15,9 @@
  *
  * @module
  */
-import { readFileSync } from "node:fs";
-import { Array as Arr, Schema } from "effect";
+import { Array as Arr } from "effect";
+import { sumsOf } from "#plan-budget/memory.ts";
+import type { MemoryRecord } from "#plan-budget/memory.ts";
 
 /**
  * One action's point of the fit: its cold planner memory and the least cold CPU of its runs.
@@ -69,26 +70,6 @@ export interface Calibration {
 }
 
 /**
- * What the calibration reads of a first check's record: the action, its cold sums, where it stopped
- * and the load.
- */
-const CalibrationRecord = Schema.Struct({
-  action: Schema.String,
-  coldCpuMs: Schema.Number,
-  coldKb: Schema.Number,
-  load: Schema.Number,
-  measured: Schema.Struct({
-    plans: Schema.Array(Schema.Struct({})),
-    stopped: Schema.optional(Schema.Struct({ kind: Schema.String })),
-  }),
-});
-
-/**
- * A record's line, decoded.
- */
-const recordOf = Schema.decodeUnknownSync(Schema.fromJsonString(CalibrationRecord));
-
-/**
  * Kilobytes in a megabyte, as EXPLAIN's MEMORY counts them.
  */
 const kbPerMb = 1024;
@@ -105,25 +86,24 @@ const quantile = (sorted: readonly number[], q: number): number =>
   Number.NaN;
 
 /**
- * The calibration of the first check's records: every JSON line of every file, grouped by action.
+ * The calibration of the first check's records, grouped by action.
  *
- * @param files - The runs' record files, each one full run of the first check.
+ * @param records - The records of every run, each run one full run of the first check.
  * @param budgetMs - The bar.
+ * @param conditions - Where and how the runs were made.
  * @returns The calibration.
  */
 export const calibrationOf = (
-  files: readonly string[],
+  records: readonly MemoryRecord[],
   budgetMs: number,
   conditions: string,
 ): Calibration => {
-  const records = files.flatMap((file) =>
-    readFileSync(file, "utf-8")
-      .split("\n")
-      .filter((line) => line.trim() !== "")
-      .map((line) => recordOf(line)),
-  );
   const byAction = Map.groupBy(
-    records.filter(({ measured }) => measured.stopped === undefined && measured.plans.length > 0),
+    records.flatMap(({ action, measured }) =>
+      measured.end.kind === "complete" && measured.plans.length > 0
+        ? [{ action, ...sumsOf(measured) }]
+        : [],
+    ),
     ({ action }) => action,
   );
   const points: CalibrationPoint[] = [];
