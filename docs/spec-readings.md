@@ -5254,9 +5254,10 @@ against it. A reading that is not an information-model-over-XSD case says which 
      spoken access to all content" (section 5.2.1.2), the only silence written, by `data-qti-suppress-tts` (section
      5.2.1.9). So plate reads each document the page shows, the item and each passage, into its said parts from its
      source (`#plate/speech/said.ts`): a prompt and each choice the page stands a control beside, its whole content one
-     part, and each run of text and phrasing content among a body element's children, an Inline Choice's options and an
-     End Attempt's title words of the run they stand in, and a `details`'s and a Portable Custom Interaction's markup's
-     whole content one part, since no control can stand inside either. A `figure` that references a catalog and holds a
+     part, and each run of text and phrasing content among a body element's children, an End Attempt's title words of
+     the run it stands in and an Inline Choice a blank there, each of its options a part of its own (READ-ALOUD contract
+     67, as amended), and a `details`'s and a Portable Custom Interaction's markup's whole content one part, since no
+     control can stand inside either. A `figure` that references a catalog and holds a
      block is one part too, its whole content read in order, each block a sentence of its own and each row of its table
      its cells' words joined by commas: QTI 3.0's schema documents a figure as content "that is self-contained (like a
      complete sentence) and is typically referenced as a single unit from the main flow of the document"
@@ -5281,7 +5282,8 @@ against it. A reading that is not an information-model-over-XSD case says which 
      (`pageNamer`), made once for the page and handed to every `<Item>` and `<Rubric>` it shows, an item's passages and
      a test's rubric beside the item among them, and whose pressed state
      says whether it plays, over an `audio` element with the recording's one `source`. The control stands before an
-     element of the body at a flow position, at the top of what it reads, one for each run of its own text, but for one
+     element of the body at a flow position, at the top of what it reads, one for each run of its own text and then one
+     for each option of an Inline Choice it holds, whose `option` admits only text, in document order, but for one
      inside a table cell and one whose parent fixes its place (a `figcaption`, a `dt` or `dd`, a `legend`, a
      `summary`, a table's structure), where a `span` before it would break its parent's content model; after its own
      words in every other element that may hold phrasing content and stands inside no element that bars a control (a
