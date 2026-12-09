@@ -6,14 +6,16 @@
  * cache keys each report by the SHA-256 of all of them ({@link verdictKeyText}), so a change to any
  * one is a miss, and a miss runs `xmllint` as an uncached run does. The report is kept as the
  * validator wrote it, not as the oracle read it, so a change to the reader reads the kept report
- * anew. A report names the folder its batch was written in; the cache keeps it with that folder
- * read as a placeholder, so a run in another scratch folder reads it back as its own.
+ * anew. A report names the batch's file and the folder it was written in; the cache keeps it with
+ * each read as a placeholder, so a run that writes the same batch under another name, in another
+ * scratch folder, reads it back as its own.
  *
  * Each suite keeps its reports in a slot of its own ({@link slotOf}), and a run leaves in
  * its slot only the reports it read or wrote ({@link keepOnly}), so the cache holds one generation:
  * the reports of each slot's latest run. A change to the pins, the validator, the driver or a probe
  * writes new reports, and the old ones leave with the run that wrote the new. A slot belongs to one
- * suite, whose file runs in one worker, so no two runs share it at once.
+ * suite, whose file runs in one worker; two runs of it at once, in two processes over one worktree,
+ * may still share it, so a run leaves another's half-written report alone.
  */
 import path from "node:path";
 import { Effect, FileSystem, Option, Random, Schema } from "effect";
@@ -39,9 +41,10 @@ const verdictCacheRoot = path.join(workRoot, "xmllint-verdicts");
 export const slotOf = (suite: string): string => path.join(verdictCacheRoot, suite);
 
 /**
- * Remove every file of a slot but the reports of the given keys, so the slot keeps its latest
- * run's reports alone: a report an earlier run kept, under a key this run did not ask for, and a
- * file a stopped run left half-written.
+ * Remove every report of a slot but those of the given keys, so the slot keeps its latest run's
+ * reports alone: a report an earlier run kept, under a key this run did not ask for. A report still
+ * being written (`*.tmp`, {@link cachedReport}) is left alone, since another run of the suite may
+ * be writing it now; one a stopped run left is no kept report, so a read of its key misses.
  *
  * @param slot - The slot's folder; none is a slot with nothing to remove.
  * @param keys - The keys of the batches the run read or wrote.
@@ -60,7 +63,7 @@ export const keepOnly = Effect.fn("test.verdictCache.keepOnly")(function* keepOn
       () => Effect.succeed(none),
     ),
   );
-  const stale = names.filter((name) => !kept.has(name)).toSorted();
+  const stale = names.filter((name) => !name.endsWith(".tmp") && !kept.has(name)).toSorted();
 
   yield* Effect.forEach(stale, (name) => fs.remove(path.join(slot, name), { force: true }), {
     discard: true,
@@ -157,6 +160,20 @@ export const pinDigestsOf = Effect.fn("test.verdictCache.pinDigestsOf")(function
 const folderMark = "\u0000folder\u0000";
 
 /**
+ * The placeholder a kept report holds where its batch's file stood, a character no report holds.
+ */
+const batchMark = "\u0000batch\u0000";
+
+/**
+ * Where a run writes a batch: its file, and the folder that holds it beside the driver and the
+ * catalog, each of which a report names.
+ */
+export interface BatchFiles {
+  readonly batch: string;
+  readonly folder: string;
+}
+
+/**
  * A kept report, as its file holds it.
  */
 const Kept = Schema.fromJsonString(Schema.Struct({ code: Schema.Int, report: Schema.String }));
@@ -170,14 +187,15 @@ const Kept = Schema.fromJsonString(Schema.Struct({ code: Schema.Int, report: Sch
  *
  * @param root - The cache's folder.
  * @param key - The batch's key, {@link verdictKey}.
- * @param folder - The folder the run writes the batch in, which the report names.
+ * @param files - The batch's file and its folder as this run writes them, which the report names.
  * @param run - The validator's run over the batch, for a miss.
- * @returns The report, the kept one read with `folder` where its run's folder stood.
+ * @returns The report, the kept one read with this run's batch file and folder where its own run's
+ *   stood.
  */
 export const cachedReport = Effect.fn("test.verdictCache.cachedReport")(function* cachedReport<
   E,
   R,
->(root: string, key: string, folder: string, run: Effect.Effect<XmllintReport, E, R>) {
+>(root: string, key: string, files: BatchFiles, run: Effect.Effect<XmllintReport, E, R>) {
   const fs = yield* FileSystem.FileSystem;
   const file = path.join(root, `${key}.json`);
   const kept = (yield* Effect.option(fs.readFileString(file))).pipe(
@@ -185,7 +203,12 @@ export const cachedReport = Effect.fn("test.verdictCache.cachedReport")(function
   );
 
   if (Option.isSome(kept)) {
-    return { code: kept.value.code, report: kept.value.report.replaceAll(folderMark, folder) };
+    return {
+      code: kept.value.code,
+      report: kept.value.report
+        .replaceAll(batchMark, files.batch)
+        .replaceAll(folderMark, files.folder),
+    };
   }
 
   const fresh = yield* run;
@@ -194,7 +217,10 @@ export const cachedReport = Effect.fn("test.verdictCache.cachedReport")(function
   yield* fs.makeDirectory(root, { recursive: true });
   yield* fs.writeFileString(
     written,
-    JSON.stringify({ code: fresh.code, report: fresh.report.replaceAll(folder, folderMark) }),
+    JSON.stringify({
+      code: fresh.code,
+      report: fresh.report.replaceAll(files.batch, batchMark).replaceAll(files.folder, folderMark),
+    }),
   );
   yield* fs.rename(written, file);
 

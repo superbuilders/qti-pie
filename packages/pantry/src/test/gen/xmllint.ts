@@ -339,7 +339,7 @@ export const validate = Effect.fn("vocab.xmllint.validate")(function* validate(
         const report = yield* cachedReport(
           slot,
           key,
-          directory,
+          { batch, folder: directory },
           xmllintReportOf({
             catalog: `${directory}/catalog.xml`,
             paths: [batch],
