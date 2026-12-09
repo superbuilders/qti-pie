@@ -15,15 +15,25 @@ import type {
   Branch,
   Declaration,
   LookupRule,
+  LookupTable,
   OutcomeRule,
   ResponseRule,
   TemplateRule,
 } from "#processing/program.ts";
 import { declarationOf } from "#processing/program.ts";
 import { sameValueType } from "#processing/value.ts";
-import type { ValueType } from "#processing/value.ts";
+import type { BaseType, ValueType } from "#processing/value.ts";
 import { attributeOf, qtiChildren } from "#processing/xml.ts";
 import type { XmlElement } from "#processing/xml.ts";
+
+/**
+ * The base types a lookup's operand may have, by its table's kind (reading `lookup-operand`): a
+ * single integer, float or duration, and an integer for a match table.
+ */
+const lookupOperandBases = {
+  interpolation: ["duration", "float", "integer"],
+  match: ["integer"],
+} as const satisfies Readonly<Record<LookupTable["kind"], readonly BaseType[]>>;
 
 /**
  * What a rules compiler reads with: the document's expression compiler, its declarations and
@@ -192,7 +202,7 @@ const lookupOf = (element: XmlElement, rules: RulesContext): Checked<LookupRule>
     );
   }
 
-  const looked = table.kind === "match" ? ["integer"] : ["duration", "float", "integer"];
+  const looked: readonly BaseType[] = lookupOperandBases[table.kind];
   if (
     type.kind === "typed" &&
     (type.type.cardinality !== "single" || !looked.includes(type.type.base))
