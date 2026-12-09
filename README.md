@@ -38,11 +38,12 @@ part there, as grizzle's do inside qti-pie. They are read only when qti-pie is i
 and in trunk@qti-pie's worktree, whose gate is `pnpm run trunk`.
 
 So qti-pie's catalog is a second copy of its consumers' entries for the 30 packages its workspace names by `catalog:`,
-and no check holds the two equal: the toolchain's workspace gate reads one workspace at a time. The risk is drift, a
-version qti-pie's gate proves that its consumers do not run. Keep them equal by hand: a change to one of those entries in
-a consumer's catalog is made here in the same change, and a bump here only follows the consumers'. grizzle carries the
-same arrangement inside qti-pie, with the same risk. `vendor/toolchain` and grizzle's own `vendor/toolchain` stay at the
-consumers' toolchain commit, which the consumers' `toolchain-pin:check` holds.
+and the toolchain's catalog-agreement check holds them equal: a consumer that vendors qti-pie as a folder reads every
+`pnpm-workspace.yaml` in its tree and compares each shared entry literally, so a consumer cannot take a qti-pie whose
+entries differ from its own. Every entry is a range with no upper end, `>=` the version in force (Bjorn, 2026-12-08: the
+very latest of every dependency, latest TypeScript). A bump is one move across the toolchain, grizzle, qti-pie and its
+consumers, each catalog taking the same strings. `vendor/toolchain` and grizzle's own `vendor/toolchain` stay at the
+toolchain commit grizzle pins.
 
 ## Start
 
