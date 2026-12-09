@@ -13,12 +13,14 @@
  *   model, 5.134). So the slider starts at its response's default, the value the host's
  *   `<Responses>` starts the attempt from (the server's start, spec reading `response-default`),
  *   and with none it shows no value and its response stays NULL until the candidate sets it. A
- *   review shows the value the view gives, its payload node's `start`.
+ *   review shows the value the view gives, its payload node's `start`, a number its thumb has a
+ *   place for.
  * - **Step labels.** `step-label="true"` lists each step when there are at most 21. Past that, or
  *   with no step to list, the request is one the page cannot honour and the item's verdict marks it
  *   (`step-label`).
  * - **Orientation and reverse.** Both are hints. A vertical slider has its low bound at the bottom
- *   unless `reverse` is true, a horizontal one at the left unless it is.
+ *   unless `reverse` is true, a horizontal one at the left unless it is. With no `orientation`,
+ *   which the XSD gives no default, the slider is horizontal.
  * - **Name.** The Prompt names the slider; with none, the author's `aria-labelledby`, then their
  *   `aria-label`, else plate's own name. The shell weighs them
  *   (`#plate/ui/item/interactions/labels.ts`).
@@ -30,8 +32,7 @@
  * @module
  * @see https://www.imsglobal.org/spec/qti/v3p0/info#Root_SliderInteraction
  */
-import { regex } from "arkregex";
-import { Option } from "effect";
+import { Array as Arr, Option } from "effect";
 import { boundIn, noReferencingChoices, promptRegion } from "#plate/interactions/contract.ts";
 import type {
   ByLevel,
@@ -40,8 +41,7 @@ import type {
   Parsed,
 } from "#plate/interactions/contract.ts";
 import type { Level, ModelLevel, Nodes, RedactedLevel } from "#plate/model/item.ts";
-import { writeValue } from "@qti-pie/processing/lexical.ts";
-import { trimmed } from "@qti-pie/crust/text.ts";
+import type { Writable } from "@qti-pie/processing/lexical.ts";
 import type { Declared } from "#plate/model/values.ts";
 
 /**
@@ -81,12 +81,6 @@ const mostLabelledSteps = 21;
  * counted as short: the error a double's own rounding leaves in `(upper - lower) / step`.
  */
 const stepTolerance = 1e-9;
-
-/**
- * A decimal number as a range's `value` may hold it: the digits of an `xs:double` without `INF`
- * and `NaN`, which a range's value would read as no number at all.
- */
-const decimalNumber = regex("^[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[Ee][+-]?\\d+)?$", "u");
 
 /**
  * A Slider as the model holds it: the fields every module's node shares, and the slider's own.
@@ -162,16 +156,19 @@ interface SliderPayload {
    * The lowest value: the lower bound, rounded down under an `integer` binding.
    */
   readonly lower: number;
-  readonly orientation: Option.Option<Orientation>;
+  /**
+   * The orientation it is drawn in: the author's hint, horizontal where they wrote none.
+   */
+  readonly orientation: Orientation;
   readonly prompt: Option.Option<Nodes<RedactedLevel>>;
   readonly response: string;
   readonly reverse: boolean;
   /**
-   * The value a review or a solution shows: the number the view shows, none when it shows none,
-   * since a slider has no initial position of its own. An answering slider shows what its response
-   * holds instead.
+   * The value a review or a solution shows: the first number the view shows that the thumb has a
+   * place for, an integer or a finite float, none when it shows none, since a slider has no initial
+   * position of its own. An answering slider shows what its response holds instead.
    */
-  readonly start: Option.Option<string>;
+  readonly start: Option.Option<number>;
   /**
    * The step, none when the slider moves continuously.
    */
@@ -241,16 +238,21 @@ const stepsOf = (range: Range): readonly number[] =>
   });
 
 /**
- * Pick the text the slider starts at: the first of the candidates that is a decimal number, as a
- * range's `value` reads it, none when no candidate is.
+ * Give the number a slider shows from one value the view shows: an integer's, or a float's where
+ * it is finite, the thumb having no place for NaN or an infinity; none for any other value.
  *
- * @param candidates The numbers the view gives, in order: the values it shows.
- * @returns The value to start at, or none.
+ * @param shown The value.
+ * @returns The number, or none.
  */
-const startOf = (candidates: readonly string[]): Option.Option<string> =>
-  Option.fromUndefinedOr(
-    candidates.map(trimmed).find((candidate) => decimalNumber.test(candidate)),
-  ).pipe(Option.map((found) => String(Number(found))));
+const numberOf = (shown: Writable): Option.Option<number> => {
+  if (shown.base === "integer") {
+    return Option.some(Number(shown.value));
+  }
+
+  return shown.base === "float"
+    ? Option.liftPredicate(shown.value, Number.isFinite)
+    : Option.none();
+};
 
 /**
  * The Slider module.
@@ -330,7 +332,8 @@ export const sliderModule: InteractionModule<"slider", SliderByLevel, SliderPayl
   },
   /**
    * Copy the model node into its payload node: the Prompt through the kit, the range worked out,
-   * the response's declaration, and the number it starts at, the value it shows, else none.
+   * the orientation decided, the response's declaration, and the number it starts at, the first
+   * value it shows that is one ({@link numberOf}), else none.
    */
   redact: (interaction, kit) => {
     const range = rangeOf(interaction);
@@ -345,11 +348,11 @@ export const sliderModule: InteractionModule<"slider", SliderByLevel, SliderPayl
         identifier: interaction.response,
       },
       lower: range.lower,
-      orientation: interaction.orientation,
+      orientation: Option.getOrElse(interaction.orientation, (): Orientation => "horizontal"),
       prompt: interaction.prompt,
       response: interaction.response,
       reverse: interaction.reverse,
-      start: startOf(kit.shown(interaction.response).map(writeValue)),
+      start: Arr.findFirst(kit.shown(interaction.response), numberOf),
       step: range.step,
       steps: interaction.stepLabel ? stepsOf(range) : [],
       upper: range.upper,

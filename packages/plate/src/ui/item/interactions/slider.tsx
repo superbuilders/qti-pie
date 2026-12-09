@@ -68,16 +68,6 @@ const endOf = (node: Pick<SliderNode, "lower" | "step" | "upper">): number =>
   });
 
 /**
- * Give the orientation a Slider is drawn in: the author's hint, horizontal where the author wrote
- * none, since the XSD gives `orientation` no default.
- *
- * @param node The Slider's payload.
- * @returns The orientation.
- */
-const orientationOf = (node: Pick<SliderNode, "orientation">): "horizontal" | "vertical" =>
-  Option.getOrElse(node.orientation, () => "horizontal" as const);
-
-/**
  * Give the scale's `dir`: right to left for a reversed horizontal slider, whose lower bound stands
  * at the right; none otherwise, a vertical one's reverse being drawn by its own scale.
  *
@@ -85,25 +75,25 @@ const orientationOf = (node: Pick<SliderNode, "orientation">): "horizontal" | "v
  * @returns The `dir` attribute, undefined for none.
  */
 const scaleDir = (node: Pick<SliderNode, "orientation" | "reverse">): "rtl" | undefined =>
-  node.reverse && orientationOf(node) === "horizontal" ? "rtl" : undefined;
+  node.reverse && node.orientation === "horizontal" ? "rtl" : undefined;
 
 /**
  * Give where a value stands along the scale: its share of the scale from the lower bound, 0 at the
  * lower bound and 1 at the scale's end, a value past either end at that end; none for a scale of no
  * length, whose end is not above its lower bound.
  *
- * @param value The value, as the payload writes it.
+ * @param value The value.
  * @param node The Slider's payload: its bounds and its step.
  * @returns The share, or none.
  */
 const fractionOf = (
-  value: string,
+  value: number,
   node: Pick<SliderNode, "lower" | "step" | "upper">,
 ): Option.Option<number> => {
   const span = endOf(node) - node.lower;
 
   return span > 0
-    ? Option.some(Math.min(1, Math.max(0, (Number(value) - node.lower) / span)))
+    ? Option.some(Math.min(1, Math.max(0, (value - node.lower) / span)))
     : Option.none();
 };
 
@@ -113,11 +103,11 @@ const fractionOf = (
  * handed `missed`, as the payload writes a number; `unanswered` where the Slider shows no value,
  * a NULL or a value its thumb has no place for, such as NaN.
  *
- * @param given The value shown, as the payload writes it, none for none.
+ * @param given The value shown, none for none.
  * @param marking The marks handed for the Slider's response.
  * @returns The mark.
  */
-const valueMarkOf = (given: Option.Option<string>, marking: Marking): ControlMark =>
+const valueMarkOf = (given: Option.Option<number>, marking: Marking): ControlMark =>
   controlMarkOf(marking, Option.isSome(given), (missed) =>
     Option.map(Arr.head(missed), writeValue),
   );
@@ -188,7 +178,7 @@ export const island = (paired: Paired<"slider">, context: IslandContext): ReactN
       labels={labelsOf(sliderKeys, context.locale, {})}
       lower={node.lower}
       naming={namingOf(paired, prompt, context)}
-      orientation={orientationOf(node)}
+      orientation={node.orientation}
       prompt={prompt}
       response={node.declared}
       reverse={node.reverse}
@@ -235,7 +225,7 @@ export const review = (paired: Paired<"slider">, context: ReviewContext): ReactN
       <div
         {...rootOf(model, context)}
         data-empty={flag(Option.isNone(node.start))}
-        data-orientation={orientationOf(node)}
+        data-orientation={node.orientation}
         data-reverse={flag(node.reverse)}
         data-slot="plate-slider"
       >
@@ -254,7 +244,10 @@ export const review = (paired: Paired<"slider">, context: ReviewContext): ReactN
             data-mark={parts.mark}
             data-slot="slider-value"
           >
-            {Option.getOrElse(node.start, () => messageText(locale, sliderKeys.empty))}
+            {Option.match(node.start, {
+              onNone: () => messageText(locale, sliderKeys.empty),
+              onSome: String,
+            })}
             {markPart(parts.words, locale)}
           </output>
           <span data-bound="upper" data-slot="plate-slider-bound">
