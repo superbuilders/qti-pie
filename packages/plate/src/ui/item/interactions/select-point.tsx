@@ -18,7 +18,6 @@
  */
 import type { ReactNode } from "react";
 import { message, numeral } from "#plate/messages.ts";
-import type { PayloadOf } from "#plate/model/interactions.ts";
 import type { Paired } from "#plate/payload.ts";
 import { Pin, StageFrame } from "#plate/ui/graphic/frame.tsx";
 import { graphicKeys } from "#plate/ui/graphic/labels.ts";
@@ -28,28 +27,10 @@ import { groupNameOf, labelsOf, promptAt, rootOf } from "#plate/ui/item/interact
 import { markingOf, pointMarksOf } from "#plate/ui/item/interactions/marks.ts";
 import { markPart, wordsOfMark } from "#plate/ui/item/interactions/words.tsx";
 import type { Words } from "#plate/ui/item/interactions/words.tsx";
-import { picksOf } from "#plate/interactions/picks.ts";
-import type { Picks } from "#plate/interactions/picks.ts";
 import { selectPointKeys } from "#plate/ui/select-point/labels.ts";
 import { Marker, selectPointScaleOf } from "#plate/ui/select-point/marker.tsx";
-import type { Point } from "#plate/ui/select-point/points.ts";
 import { SelectPoint } from "#plate/ui/select-point/select-point.tsx";
 import { PromptPart } from "#plate/ui/prompt.tsx";
-
-/**
- * Read how many points a Select Point's child marks: one for a `single` response, or a `multiple`
- * one whose `max-choices` is 1; any other up to `max-choices`, which the XSD gives a default of 0,
- * no limit (5.128.2), where the author wrote none.
- *
- * @param node The Select Point's payload: its binding's cardinality and `max-choices`, 0 when the
- *   author wrote none.
- * @returns The island's `picks`.
- */
-const picksOfPoints = (node: PayloadOf<"select-point">): Picks =>
-  picksOf({
-    cardinality: node.cardinality,
-    maxChoices: node.maxChoices,
-  });
 
 /**
  * Render a Select Point's island.
@@ -72,7 +53,7 @@ export const island = (
       image={contentOf(node.image, "flow", context)}
       labels={labelsOf(selectPointKeys, context.locale, {})}
       naming={groupNameOf(prompt, node, context)}
-      picks={picksOfPoints(node)}
+      picks={node.picks}
       prompt={prompt}
       response={node.declared}
       root={rootOf(model, context)}
@@ -80,16 +61,6 @@ export const island = (
     />
   );
 };
-
-/**
- * Read the points a payload shows, each coordinate the decimal digits the core wrote for a point
- * value's (`shownPoints` in `#plate/interactions/select-point.ts`).
- *
- * @param node The Select Point's payload: the points it shows.
- * @returns The points, in order.
- */
-const shownOf = (node: PayloadOf<"select-point">): readonly Point[] =>
-  node.points.map((shown) => ({ x: Number(shown.x), y: Number(shown.y) }));
 
 /**
  * Render a Select Point's review or solution: the stage's frame, its scale the image's, each point
@@ -126,7 +97,7 @@ export const review = (
     return marking.kind === "marked" ? wordsOfMark(marks.given[index]) : "given";
   };
   const size = { height: node.height, width: node.width };
-  const points = shownOf(node);
+  const { points } = node;
 
   return (
     <div {...rootOf(model, context)} {...names} data-slot="plate-select-point" role="group">
@@ -164,8 +135,8 @@ export const review = (
             >
               {message(locale, "selectPointShown", {
                 n: numeral(locale, points.length + index + 1),
-                x: numeral(locale, Number(point.x)),
-                y: numeral(locale, Number(point.y)),
+                x: numeral(locale, point.x),
+                y: numeral(locale, point.y),
               })}
               {markPart(wordsOfMark("missed"), locale)}
             </li>

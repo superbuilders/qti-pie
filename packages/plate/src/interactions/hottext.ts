@@ -58,6 +58,8 @@ import type {
 } from "#plate/model/item.ts";
 import { writeValue } from "@qti-pie/processing/lexical.ts";
 import type { Declared } from "#plate/model/values.ts";
+import { picksOf } from "#plate/interactions/picks.ts";
+import type { Picks } from "#plate/interactions/picks.ts";
 
 /**
  * Hot Text's identifier in the QTI 3.0 conformance list, Appendix A.
@@ -176,9 +178,10 @@ interface HottextPayload {
    */
   readonly hottexts: ReadonlyMap<string, HottextPart>;
   /**
-   * `max-choices` as the model holds it: 0 limits nothing.
+   * How many choices the child picks, read once from the binding's cardinality and `max-choices`
+   * (`picksOf` in `#plate/interactions/picks.ts`).
    */
-  readonly maxChoices: bigint;
+  readonly picks: Picks;
   readonly prompt: Option.Option<Nodes<RedactedLevel>>;
   /**
    * The identifier of the response it binds.
@@ -396,7 +399,7 @@ const redact = (
     identifier: interaction.response,
   },
   hottexts: new Map(partsIn(interaction.content)),
-  maxChoices: interaction.maxChoices,
+  picks: picksOf(interaction),
   prompt: interaction.prompt,
   response: interaction.response,
   restore: kit.shown(interaction.response).map(writeValue),

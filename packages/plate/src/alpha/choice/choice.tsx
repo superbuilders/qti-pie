@@ -10,7 +10,6 @@
  */
 import type { ReactNode } from "react";
 import type { Picks } from "#plate/interactions/picks.ts";
-import { picksOf } from "#plate/interactions/picks.ts";
 import type { Locale } from "#plate/messages.ts";
 import { leadIsland, leadReview } from "#plate/ui/item/interactions/choice.tsx";
 import type { Renderer } from "#plate/ui/registry/contract.ts";
@@ -48,6 +47,6 @@ const line = (words: string): ReactNode => <p data-slot="alpha-choice-instructio
  */
 export const choice: Renderer<"choice"> = {
   island: (paired, context) =>
-    leadIsland(paired, context, line(lineWords[context.locale][lineOf(picksOf(paired.payload))])),
+    leadIsland(paired, context, line(lineWords[context.locale][lineOf(paired.payload.picks)])),
   review: (paired, context) => leadReview(paired, context, line(lineWords[context.locale].review)),
 };

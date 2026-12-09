@@ -2645,8 +2645,12 @@ describe("payload", () => {
       capital.prompt,
       Option.some([{ kind: "text", text: "Which city is the capital of France?" }]),
     );
-    assert.strictEqual(capital.cardinality, "single");
-    assert.strictEqual(capital.maxChoices, 1n);
+    assert.deepStrictEqual(capital.declared, {
+      baseType: "identifier",
+      cardinality: "single",
+      identifier: "CAPITAL",
+    });
+    assert.deepStrictEqual(capital.picks, { kind: "one" });
     assert.deepStrictEqual(capital.class, Option.some("stacked"));
     assert.deepStrictEqual(capital.restore, []);
   });

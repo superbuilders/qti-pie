@@ -49,8 +49,11 @@ import type {
 } from "#plate/interactions/contract.ts";
 import { authoredSizeOf, imageElementOf, sizeCarrierOf } from "#plate/interactions/image-size.ts";
 import type { BodyNode, Level, ModelLevel, Nodes, RedactedLevel } from "#plate/model/item.ts";
+import type { ImagePoint } from "#plate/graphic/geometry.ts";
 import type { Single } from "@qti-pie/processing/value.ts";
 import type { Declared } from "#plate/model/values.ts";
+import { picksOf } from "#plate/interactions/picks.ts";
+import type { Picks } from "#plate/interactions/picks.ts";
 
 /**
  * Select Point's identifier in the QTI 3.0 conformance list, Appendix A.
@@ -79,10 +82,9 @@ type SelectPointCardinality = (typeof binding.cardinalities)[number];
  * wrote.
  *
  * `minChoices` and `maxChoices` are the counts as written, each 0 when absent, the default the XSD
- * gives both (5.128.1, 5.128.2), and 0 constrains nothing; the points the page offers are
- * {@link groupsOf}'s. `image` holds the author's image element (`img`,
- * `picture` or `object`) as body nodes, and `width` and `height` the positive integers its `width`
- * and `height` attributes gave, without which `openAdmitted` gives the notice.
+ * gives both (5.128.1, 5.128.2), and 0 constrains nothing. `image` holds the author's image element
+ * (`img`, `picture` or `object`) as body nodes, and `width` and `height` the positive integers its
+ * `width` and `height` attributes gave, without which `openAdmitted` gives the notice.
  *
  * @template L The level of its content.
  */
@@ -110,42 +112,33 @@ interface SelectPointByLevel extends ByLevel {
 }
 
 /**
- * One point as the page shows it: the text of its x and of its y coordinate, each empty when the
- * point gives none.
- */
-interface PointText {
-  readonly x: string;
-  readonly y: string;
-}
-
-/**
  * A Select Point as the page may know it (Q-18, `select-point`): what the model node holds of the
- * image and the counts, the declaration of the response its points write, how many points the page
- * offers a place for, and the points the view shows. It holds no correct response and no area:
- * `points` is the stored or solution value the view gave, as the texts of its coordinates.
+ * image, the declaration of the response its points write, how many points the child marks, and
+ * the points the view shows. It holds no correct response and no area:
+ * `points` is the stored or solution value the view gave, each point's coordinates in the image's
+ * own pixels.
  */
 interface SelectPointPayload {
   readonly ariaLabel: Option.Option<string>;
   readonly ariaLabelledby: Option.Option<string>;
-  readonly cardinality: SelectPointCardinality;
   readonly class: Option.Option<string>;
   /**
    * The response its points write, as its declaration types it: a `point` response of the
    * interaction's cardinality, each point two coordinates, x then y.
    */
   readonly declared: Declared<"point", SelectPointCardinality>;
-  /**
-   * How many points the page offers a place for ({@link groupsOf}, and one per shown point beyond
-   * that).
-   */
-  readonly groups: number;
   readonly height: number;
   readonly image: Nodes<RedactedLevel>;
-  readonly maxChoices: bigint;
   /**
-   * The points the view shows, in order, at most `groups` of them.
+   * How many points the child marks: one for a `single` response, or a `multiple` one whose
+   * `max-choices` is 1; any other up to `max-choices`, whose 0, the XSD's default (5.128.2), is no
+   * limit (`picksOf` in `#plate/interactions/picks.ts`).
    */
-  readonly points: readonly PointText[];
+  readonly picks: Picks;
+  /**
+   * The points the view shows, in order.
+   */
+  readonly points: readonly ImagePoint[];
   readonly prompt: Option.Option<Nodes<RedactedLevel>>;
   /**
    * The identifier of the response it binds.
@@ -155,48 +148,14 @@ interface SelectPointPayload {
 }
 
 /**
- * Keep a count that constrains something: one above zero.
- *
- * @param count The count, 0 when the author wrote none.
- * @returns The count when it is above 0, else none.
- */
-const aboveZero = (count: bigint): Option.Option<bigint> =>
-  count > 0n ? Option.some(count) : Option.none();
-
-/**
- * Count the points the page offers a place for: one for a `single` binding; else `max-choices`
- * when above 0, else `min-choices` when above 0, else one (issue ei-14's defaults).
- *
- * @param interaction The binding's cardinality and the counts as written.
- * @param interaction.cardinality The response's cardinality.
- * @param interaction.maxChoices The `max-choices`, 0 when absent.
- * @param interaction.minChoices The `min-choices`, 0 when absent.
- * @returns How many points to offer.
- */
-const groupsOf = (
-  interaction: Pick<SelectPointInteraction, "cardinality" | "maxChoices" | "minChoices">,
-): number => {
-  if (interaction.cardinality === "single") {
-    return 1;
-  }
-
-  return Number(
-    Option.getOrElse(
-      Option.orElse(aboveZero(interaction.maxChoices), () => aboveZero(interaction.minChoices)),
-      () => 1n,
-    ),
-  );
-};
-
-/**
- * Give the texts of a shown point value's coordinates.
+ * Give the points the view shows, each point value's coordinates in the image's own pixels.
  *
  * @param singles The values the view shows.
- * @returns One per point among them, its coordinates as decimal digits.
+ * @returns One per point among them.
  */
-const shownPoints = (singles: readonly Single[]): readonly PointText[] =>
+const shownPoints = (singles: readonly Single[]): readonly ImagePoint[] =>
   singles.flatMap((single) =>
-    single.base === "point" ? [{ x: String(single.value.x), y: String(single.value.y) }] : [],
+    single.base === "point" ? [{ x: Number(single.value.x), y: Number(single.value.y) }] : [],
   );
 
 /**
@@ -222,10 +181,8 @@ const ownRegions = <L extends Level>(
 
 /**
  * Copy a Select Point's model node into its payload node: its content through the kit, the
- * response's declaration, how many points the page offers, and the points the view shows.
- *
- * The points are the point values the view shows ({@link shownPoints}). The points offered are
- * {@link groupsOf}'s, and one per shown point beyond them.
+ * response's declaration, how many points the child marks, and the points the view shows
+ * ({@link shownPoints}).
  *
  * @param interaction The model node.
  * @param kit What the payload hands a module's `redact`.
@@ -235,23 +192,19 @@ const redactSelectPoint = (
   interaction: SelectPointInteraction<RedactedLevel>,
   kit: RedactKit,
 ): SelectPointPayload => {
-  const points = shownPoints(kit.shown(interaction.response));
-
   return {
     ariaLabel: interaction.ariaLabel,
     ariaLabelledby: interaction.ariaLabelledby,
-    cardinality: interaction.cardinality,
     class: interaction.class,
     declared: {
       baseType: "point",
       cardinality: interaction.cardinality,
       identifier: interaction.response,
     },
-    groups: Math.max(groupsOf(interaction), points.length),
     height: interaction.height,
     image: interaction.image,
-    maxChoices: interaction.maxChoices,
-    points,
+    picks: picksOf(interaction),
+    points: shownPoints(kit.shown(interaction.response)),
     prompt: interaction.prompt,
     response: interaction.response,
     width: interaction.width,

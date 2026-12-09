@@ -41,6 +41,8 @@ import { shadeOf } from "#plate/interactions/plot-roles.ts";
 import type { ShadeDirection } from "#plate/interactions/plot-roles.ts";
 import { writeValue } from "@qti-pie/processing/lexical.ts";
 import type { Declared } from "#plate/model/values.ts";
+import { picksOf } from "#plate/interactions/picks.ts";
+import type { Picks } from "#plate/interactions/picks.ts";
 import { presentedOrder } from "#plate/shuffle.ts";
 
 /**
@@ -124,7 +126,6 @@ export interface ChoicePayload {
    * The author's `aria-labelledby`, as written, which names the group when there is no Prompt.
    */
   readonly ariaLabelledby: Option.Option<string>;
-  readonly cardinality: "multiple" | "single";
   /**
    * The choices in presented order: for a Choice with `shuffle` true, the order the view's seed,
    * the instance and the response key, each fixed choice at its document position; else document
@@ -140,12 +141,16 @@ export interface ChoicePayload {
    * Choice's cardinality.
    */
   readonly declared: Declared<"identifier", "multiple" | "single">;
-  readonly maxChoices: bigint;
   /**
    * `orientation`, a rendering hint, `vertical` when absent, the XSD's default
    * (`ChoiceInteractionDType`).
    */
   readonly orientation: "horizontal" | "vertical";
+  /**
+   * How many choices the child picks, read once from the binding's cardinality and `max-choices`
+   * (`picksOf` in `#plate/interactions/picks.ts`).
+   */
+  readonly picks: Picks;
   readonly prompt: Option.Option<Nodes<RedactedLevel>>;
   /**
    * The identifier of the response it binds.
@@ -338,7 +343,6 @@ export const choiceModule: InteractionModule<"choice", ChoiceByLevel, ChoicePayl
   redact: (interaction, kit) => ({
     ariaLabel: interaction.ariaLabel,
     ariaLabelledby: interaction.ariaLabelledby,
-    cardinality: interaction.cardinality,
     choices: presented(interaction, kit.seed).map((choice) => ({
       catalog: choice.catalog,
       content: choice.content,
@@ -350,8 +354,8 @@ export const choiceModule: InteractionModule<"choice", ChoiceByLevel, ChoicePayl
       cardinality: interaction.cardinality,
       identifier: interaction.response,
     },
-    maxChoices: interaction.maxChoices,
     orientation: interaction.orientation,
+    picks: picksOf(interaction),
     prompt: interaction.prompt,
     response: interaction.response,
     restore: kit.shown(interaction.response).map(writeValue),

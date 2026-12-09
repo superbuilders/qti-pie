@@ -31,7 +31,7 @@ import { markingOf } from "#plate/ui/item/interactions/marks.ts";
 import { picksKeys } from "#plate/ui/picks/labels.ts";
 import { marksOf } from "#plate/ui/picks/marks.ts";
 import { choiceLabel, optionName } from "#plate/interactions/option-names.ts";
-import { groupSlotOf, picksOf } from "#plate/interactions/picks.ts";
+import { groupSlotOf } from "#plate/interactions/picks.ts";
 import { ReviewedPick } from "#plate/ui/picks/review.tsx";
 import { PromptPart } from "#plate/ui/prompt.tsx";
 
@@ -71,7 +71,7 @@ export const leadIsland = (
       lead={lead}
       naming={controlNameOf(prompt, node, ownName(model, context), context)}
       orientation={node.orientation}
-      picks={picksOf(node)}
+      picks={node.picks}
       prompt={prompt}
       response={node.declared}
       root={rootOf(model, context)}
@@ -118,7 +118,7 @@ export const leadReview = (
       {lead}
       <div
         {...controlNameOf(prompt, node, ownName(model, context), context)}
-        data-slot={groupSlotOf(picksOf(node))}
+        data-slot={groupSlotOf(node.picks)}
         role="group"
       >
         {node.choices.map((choice) => (

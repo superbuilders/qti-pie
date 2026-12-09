@@ -40,7 +40,7 @@ import {
 } from "#plate/ui/item/interactions/labels.ts";
 import { markingOf } from "#plate/ui/item/interactions/marks.ts";
 import { marksOf, pickParts } from "#plate/ui/picks/marks.ts";
-import { groupSlotOf, picksOf } from "#plate/interactions/picks.ts";
+import { groupSlotOf } from "#plate/interactions/picks.ts";
 import { ReviewedPick } from "#plate/ui/picks/review.tsx";
 import { PromptPart } from "#plate/ui/prompt.tsx";
 
@@ -67,7 +67,7 @@ export const island = (
       image={contentOf(node.image, "flow", context)}
       labels={labelsOf(hotspotKeys, context.locale, { limit: model.messages.max })}
       naming={controlNameOf(prompt, node, ownName(model, context), context)}
-      picks={picksOf(node)}
+      picks={node.picks}
       prompt={prompt}
       readOnly={false}
       response={node.declared}
@@ -131,7 +131,7 @@ export const review = (
       />
       <div
         {...controlNameOf(prompt, node, ownName(model, context), context)}
-        data-slot={groupSlotOf(picksOf(node))}
+        data-slot={groupSlotOf(node.picks)}
         role="group"
       >
         {hotspots.map((hotspot) => (

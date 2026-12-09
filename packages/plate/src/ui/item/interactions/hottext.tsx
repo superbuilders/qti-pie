@@ -33,7 +33,7 @@ import { picksKeys } from "#plate/ui/picks/labels.ts";
 import { marksOf } from "#plate/ui/picks/marks.ts";
 import { optionName } from "#plate/interactions/option-names.ts";
 import { PickOption } from "#plate/ui/picks/picks-group.tsx";
-import { groupSlotOf, picksOf } from "#plate/interactions/picks.ts";
+import { groupSlotOf } from "#plate/interactions/picks.ts";
 import { ReviewedPick } from "#plate/ui/picks/review.tsx";
 import { PromptPart } from "#plate/ui/prompt.tsx";
 import { spokenBeside } from "#plate/ui/read-aloud/spoken.tsx";
@@ -155,7 +155,7 @@ export const island = (
     <Hottext
       labels={labelsOf(picksKeys, locale, { limit: model.messages.max })}
       naming={controlNameOf(prompt, node, ownName(model, context), context)}
-      picks={picksOf(model)}
+      picks={node.picks}
       prompt={prompt}
       response={node.declared}
       root={rootOf(model, context)}
@@ -215,7 +215,7 @@ export const review = (
       <PromptPart prompt={prompt} />
       <div
         {...controlNameOf(prompt, node, ownName(model, context), context)}
-        data-slot={groupSlotOf(picksOf(model))}
+        data-slot={groupSlotOf(node.picks)}
         role="group"
       >
         {passageWith(node, placed, context)}

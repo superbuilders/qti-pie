@@ -55,6 +55,8 @@ import type {
 } from "#plate/model/item.ts";
 import { writeValue } from "@qti-pie/processing/lexical.ts";
 import type { Declared } from "#plate/model/values.ts";
+import { picksOf } from "#plate/interactions/picks.ts";
+import type { Picks } from "#plate/interactions/picks.ts";
 import { areaGeometries } from "#plate/vocabulary.ts";
 import type { AreaGeometry } from "#plate/vocabulary.ts";
 
@@ -158,7 +160,6 @@ interface HotspotPayload {
    * The author's `aria-labelledby`, as written; the server shell scopes its ids by the instance.
    */
   readonly ariaLabelledby: Option.Option<string>;
-  readonly cardinality: "multiple" | "single";
   readonly choices: readonly HotspotChoicePayload[];
   readonly class: Option.Option<string>;
   /**
@@ -167,7 +168,11 @@ interface HotspotPayload {
    */
   readonly declared: Declared<"identifier", "multiple" | "single">;
   readonly image: Nodes<RedactedLevel>;
-  readonly maxChoices: bigint;
+  /**
+   * How many choices the child picks, read once from the binding's cardinality and `max-choices`
+   * (`picksOf` in `#plate/interactions/picks.ts`).
+   */
+  readonly picks: Picks;
   readonly prompt: Option.Option<Nodes<RedactedLevel>>;
   readonly response: string;
   /**
@@ -340,7 +345,6 @@ export const hotspotModule: InteractionModule<"hotspot", HotspotByLevel, Hotspot
   redact: (interaction, kit) => ({
     ariaLabel: interaction.ariaLabel,
     ariaLabelledby: interaction.ariaLabelledby,
-    cardinality: interaction.cardinality,
     choices: interaction.choices.map(({ templateVisibility: _settled, ...choice }) => choice),
     class: interaction.class,
     declared: {
@@ -349,7 +353,7 @@ export const hotspotModule: InteractionModule<"hotspot", HotspotByLevel, Hotspot
       identifier: interaction.response,
     },
     image: interaction.image,
-    maxChoices: interaction.maxChoices,
+    picks: picksOf(interaction),
     prompt: interaction.prompt,
     response: interaction.response,
     restore: kit.shown(interaction.response).map(writeValue),

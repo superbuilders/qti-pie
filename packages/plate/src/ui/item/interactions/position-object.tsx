@@ -256,10 +256,7 @@ export const review = (
   const { locale } = context;
   const { position } = labelsOf(positionObjectKeys, locale, {});
   const object = objectNameOf(model, context);
-  const marks = pointMarksOf(
-    node.positions.map((point) => ({ x: String(point.x), y: String(point.y) })),
-    markingOf(node.response, context),
-  );
+  const marks = pointMarksOf(node.positions, markingOf(node.response, context));
 
   return (
     <div
@@ -292,8 +289,8 @@ export const review = (
             {fillLabel(position, {
               n: numeral(locale, node.positions.length + index + 1),
               object,
-              x: numeral(locale, Number(point.x)),
-              y: numeral(locale, Number(point.y)),
+              x: numeral(locale, point.x),
+              y: numeral(locale, point.y),
             })}
             {markPart(wordsOfMark("missed"), locale)}
           </li>

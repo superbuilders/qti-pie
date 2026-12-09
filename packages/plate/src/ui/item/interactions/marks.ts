@@ -12,6 +12,7 @@
  * @module
  */
 import { Array as Arr, Function, Option, Record as Rec } from "effect";
+import type { ImagePoint } from "#plate/graphic/geometry.ts";
 import { writeValue } from "@qti-pie/processing/lexical.ts";
 import type { Single } from "@qti-pie/processing/value.ts";
 import type { Writable } from "@qti-pie/processing/lexical.ts";
@@ -226,42 +227,34 @@ export const bagMarks = <T>(
 };
 
 /**
- * A point a review lists, as its text writes the point's two coordinates.
- */
-interface ListedPoint {
-  readonly x: string;
-  readonly y: string;
-}
-
-/**
  * Lay a point response's handed marks on the points a review lists, a Select Point's or a
  * Position Object's: each point with the mark handed its point, which the database gives by area
  * where an area mapping scores the response (proposal 2026-11-18-grading-in-sql, Decision 6:
  * right in an area mapped above 0 that no point before it reached, else wrong), then the correct
  * points handed `missed`; with no marks, none.
  *
- * @param points The points listed, in order.
+ * @param points The points listed, in order, each its two coordinates in the image's own pixels.
  * @param marking The marks handed for the response.
  * @returns Each listed point's mark, none where the review marks nothing, and the missed points.
  */
 export const pointMarksOf = (
-  points: readonly ListedPoint[],
+  points: readonly ImagePoint[],
   marking: Marking,
 ): {
   readonly given: readonly (Exclude<AnswerMark, "missed"> | undefined)[];
-  readonly missed: readonly ListedPoint[];
+  readonly missed: readonly ImagePoint[];
 } =>
   marking.kind === "marked"
     ? bagMarks(
         points,
         marking,
         (values) =>
-          values.flatMap((single): readonly ListedPoint[] =>
+          values.flatMap((single): readonly ImagePoint[] =>
             single.base === "point"
-              ? [{ x: String(single.value.x), y: String(single.value.y) }]
+              ? [{ x: Number(single.value.x), y: Number(single.value.y) }]
               : [],
           ),
-        (point) => `${point.x} ${point.y}`,
+        (point) => `${String(point.x)} ${String(point.y)}`,
       )
     : { given: points.map(Function.constUndefined), missed: [] };
 
