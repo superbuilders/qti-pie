@@ -4,8 +4,10 @@
  *
  * - `repeatedKeysOf` names a key a JSON text repeats once for each object it repeats it in, however
  *   often it is written there;
- * - `packagesLoaded` names a Node built-in by its own specifier, a subpath of one (`node:fs/promises`)
- *   among them.
+ * - `packagesLoaded` names a Node built-in by its own specifier, a subpath of one
+ *   (`node:fs/promises`) among them;
+ * - `linesNaming` finds an identifier wherever a module names it, a member read by a written string
+ *   (`globalThis["Buffer"]`) among them, on the line it stands on.
  *
  * @module
  */
@@ -15,7 +17,7 @@ import { element } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { assert, describe, it } from "@effect/vitest";
 import { Duration, Effect, Formatter } from "effect";
-import { packagesLoaded, repeatedKeysOf } from "#tools/module-graph.ts";
+import { linesNaming, packagesLoaded, repeatedKeysOf } from "#tools/module-graph.ts";
 
 /**
  * How often a drawn object writes its key, by the feature a case notes.
@@ -62,6 +64,40 @@ const builtinForms = [
   "a prefixed subpath",
   "a prefixed subpath of another",
 ] as const;
+
+/**
+ * Lines that name `Buffer` once each, by how they name it, and one that names it nowhere.
+ */
+const namings = {
+  "a member": 'globalThis.Buffer.from("");',
+  "a member by a string": 'globalThis["Buffer"].from("");',
+  "a member by a template": 'globalThis[`Buffer`].from("");',
+  "a reference": 'Buffer.from("");',
+  "an optional member by a string": 'globalThis?.["Buffer"]?.from("");',
+  "no naming": 'globalThis["Buff"]?.from("");',
+} as const;
+
+/**
+ * The ways a line names `Buffer`, or does not.
+ */
+const namingForms = [
+  "a reference",
+  "a member",
+  "a member by a string",
+  "a member by a template",
+  "an optional member by a string",
+  "no naming",
+] as const;
+
+/**
+ * The lines a planted line stands below.
+ */
+const leadingLines = ["none", "one", "two"] as const;
+
+/**
+ * How many lines a planted line stands below, by the feature a case notes.
+ */
+const leadings = { none: 0, one: 1, two: 2 } as const;
 
 describe("a JSON text's repeated keys", () => {
   it.effect("are each named once per object they are repeated in", (ctx) =>
@@ -133,6 +169,41 @@ describe("the packages a module loads", () => {
                 "src/planted.ts",
               ]),
               [specifier],
+            );
+          }),
+      ),
+    ),
+  );
+});
+
+describe("the lines a module names an identifier on", () => {
+  it.effect("are each line it names it on, a member read by a written string among them", (ctx) =>
+    searched(
+      ctx,
+      exhaust(
+        {
+          box: "one line naming Buffer as a reference, a member, a member by a string or a template, or not at all, below up to two others",
+          caseHang: Duration.seconds(60),
+          coverage: requiredInSpace<(typeof namingForms)[number]>(namingForms),
+          generator: (source) => ({
+            form: source.draw(element(namingForms)),
+            leading: source.draw(element(leadingLines)),
+          }),
+          literal: Formatter.format,
+          oracle: {
+            kind: "specification",
+            name: "linesNaming's documentation: a reference, a binding, a property's or a member's name, a member read by a written string included",
+          },
+          suite: "tools/module-reading/lines-naming",
+        },
+        ({ form, leading }, c) =>
+          Effect.sync(() => {
+            const above = Array.from({ length: leadings[leading] }, () => "export {};\n").join("");
+
+            c.note(form);
+            assert.deepStrictEqual(
+              linesNaming("module.js", `${above}${namings[form]}\n`, "Buffer"),
+              form === "no naming" ? [] : [leadings[leading] + 1],
             );
           }),
       ),
