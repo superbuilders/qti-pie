@@ -142,8 +142,8 @@ export interface PciResolution {
  * JSON object with, when written, a non-negative finite `waitSeconds`. `pci-module-unresolved` (R4)
  * names a module with no location at all. `pci-module-unlisted` (R5) names a module and its
  * package-relative `location`, kept though the manifest does not list it. `pci-module-remote` (R5)
- * names a module and its absolute `location`, dropped since plate loads no script from outside the
- * package.
+ * names a module and its absolute `location` as written, dropped since plate loads no script from
+ * outside the package.
  */
 export type PciNotice =
   | { readonly kind: "pci-configuration-invalid"; readonly file: string }
@@ -277,7 +277,9 @@ export const scriptLocationOf = (location: string): string => {
 };
 
 /**
- * Turn a module's location into the URL the host loads, by R1 and R5.
+ * Turn a module's location into the URL the host loads, by R1 and R5: an absolute location is
+ * dropped and noticed as it is written, before R1 could append `.js` to it, which names a file of
+ * the package alone.
  *
  * @param id The module's id, for the notices.
  * @param location The location, when the module has one.
@@ -292,11 +294,14 @@ const placeLocation = (
   Option.match(location, {
     onNone: () => ({ notices: [], url: Option.none() }),
     onSome: (written) => {
-      const url = scriptLocationOf(written);
-
-      if (schemePrefix.test(url)) {
-        return { notices: [{ id, kind: "pci-module-remote", location: url }], url: Option.none() };
+      if (schemePrefix.test(written)) {
+        return {
+          notices: [{ id, kind: "pci-module-remote", location: written }],
+          url: Option.none(),
+        };
       }
+
+      const url = scriptLocationOf(written);
 
       return {
         notices: listed(url) ? [] : [{ id, kind: "pci-module-unlisted", location: url }],

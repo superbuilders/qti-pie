@@ -29,6 +29,7 @@ import { qtiNamespace } from "#plate/document/source.ts";
 import { assetPaths } from "#plate/model/url.ts";
 import { pciModulesIn } from "#plate/pci/modules.ts";
 import { resolvePciModules } from "#plate/pci/resolve.ts";
+import type { PciNotice } from "#plate/pci/resolve.ts";
 import { boxHolds } from "#plate/test/box.ts";
 import { fixturesDirectory } from "#plate/test/scratch.ts";
 import { admitted } from "#plate/test/admitted.ts";
@@ -455,6 +456,38 @@ describe("the module facts of an item's Portable Custom Interactions", () => {
         ],
       ]),
       "a primary alone holds no wait; one with a fallback holds the primary configuration's, 7 where it states none",
+    );
+  });
+
+  it("notice an absolute location as it is written, dropped before any .js is appended to it", () => {
+    const written = [
+      "https://cdn.example.com",
+      "https://cdn.example.org/modules/a",
+      "https://cdn.example.org/modules/a?v=1#x",
+      "data:text/javascript,define()",
+    ];
+
+    assert.deepStrictEqual(
+      written.map(
+        (location) =>
+          resolvePciModules(
+            {
+              module: Option.some("a"),
+              modules: [
+                { fallbackPath: Option.none(), id: "a", primaryPath: Option.some(location) },
+              ],
+              primaryConfiguration: "modules/module_resolution.js",
+              secondaryConfiguration: "modules/fallback_module_resolution.js",
+            },
+            () => Option.none(),
+            () => true,
+          ).notices,
+      ),
+      written.map((location): readonly PciNotice[] => [
+        { id: "a", kind: "pci-module-remote", location },
+        { id: "a", kind: "pci-module-unresolved" },
+      ]),
+      "R5 names the absolute location the module writes; R1 appends .js only to a package path",
     );
   });
 
