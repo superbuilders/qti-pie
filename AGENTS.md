@@ -109,6 +109,7 @@ folder:
 psql -h localhost -d postgres -Atc "SELECT format('DROP DATABASE %I;', datname) FROM pg_database WHERE starts_with(datname, '${db}_')" \
   | psql -h localhost -d postgres
 scripts/db.sh drop
+psql -h localhost -d postgres -c "REVOKE SET ON PARAMETER session_preload_libraries FROM ${db}_owner"
 psql -h localhost -d postgres -c "DROP ROLE ${db}_owner"
 ```
 
