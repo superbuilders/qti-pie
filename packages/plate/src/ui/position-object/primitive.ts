@@ -29,7 +29,7 @@
  * then its y (`#plate/ui/position-object/points.ts`). A copy past an object's limit is refused
  * before any state changes, announced and shown (WCAG 4.1.3), except where the limit is one, when
  * the tap picks up the copy already placed. Every text comes from the `labels` option, filled with
- * the object's name as its `object` part shows it.
+ * the object's name as the server named it, which its `object` part's props carry.
  *
  * @module
  * @see https://www.imsglobal.org/spec/qti/v3p0/info/index.html#Root_PositionObjectInteraction
@@ -43,7 +43,6 @@ import {
   createChange,
   createFocusRecovery,
   elements,
-  labelOf,
   prepareAnnouncements,
 } from "@ui-sdk/core";
 import type { ChangeDetails, DragPreview } from "@ui-sdk/core";
@@ -77,8 +76,10 @@ type PositionDetails = Readonly<{ event: Event | undefined; reason: PositionReas
 
 /**
  * One interaction of the stage as the primitive holds it: the response it binds, and how many
- * copies of its object the child may place. Its object's name is read from the page, from its
- * `object` part, as announcements say it.
+ * copies of its object the child may place. Its object's name, which announcements say, is its
+ * `object` part's `label`, as the server named it: the stage's container cannot name an object
+ * nothing names, which takes its place among the item's Position Objects, so the interaction's
+ * own part carries it.
  */
 export interface StageObject {
   /**
@@ -118,33 +119,89 @@ interface PositionOptions {
 }
 
 /**
- * The copy the child holds: whose object it is, which placed copy, or a new one, where it would
- * land now, whether a pointer drags it, and whether its object gave it.
+ * Where a held copy is: `waiting` where it was picked up or last moved by a key, `dragged` under a
+ * pointer over the stage, or `off` the stage under a pointer dragging a copy from its object. Where
+ * it is on the stage, `at` is where it lands if it is put down now, on a whole pixel.
  */
-export interface HeldCopy {
-  /**
-   * Where the copy lands if it is put down now, on a whole pixel of the stage; none while a new
-   * copy is dragged off the stage.
-   */
-  readonly at: Pixel | null;
-  readonly dragging: boolean;
-  /**
-   * Whether its object's button gave it: a new copy, or, where the limit is one, the copy placed.
-   * A press on that button again puts such a copy down where it waits, as the press that gave it
-   * started, so the key that picked a copy up is the key that puts it down; a press there while a
-   * copy picked up from the stage or its list is held takes that copy off. The button shows it
-   * pressed while it holds the copy it gave.
-   */
-  readonly given: boolean;
-  /**
-   * The placed copy's place among its object's, none for a new copy.
-   */
-  readonly index: number | null;
-  /**
-   * The identifier of the response of the interaction whose object it is.
-   */
-  readonly name: string;
-}
+export type Carry =
+  | { readonly at: Pixel; readonly kind: "dragged" }
+  | { readonly at: Pixel; readonly kind: "waiting" }
+  | { readonly kind: "off" };
+
+/**
+ * Where a copy picked up from the stage or its list is: always on the stage, which a drag holds it
+ * to.
+ */
+type OnStage = Exclude<Carry, { readonly kind: "off" }>;
+
+/**
+ * The copy the child holds, by the identifier of the response of the interaction whose object it
+ * is, `name`:
+ *
+ * - `new`, a new copy its object's button gave;
+ * - `given`, where the limit is one, the copy placed, which its object's button gave, at `index`
+ *   among its object's copies;
+ * - `picked`, a placed copy picked up from the stage or its list, at `index`.
+ *
+ * A press on the button that gave a `new` or a `given` copy puts it down where it waits, as the
+ * press that gave it started, so the key that picked a copy up is the key that puts it down; a
+ * press there while a `picked` copy is held takes that copy off. The button shows it pressed while
+ * it holds the copy it gave.
+ */
+export type HeldCopy =
+  | { readonly carry: Carry; readonly index: number; readonly kind: "given"; readonly name: string }
+  | { readonly carry: Carry; readonly kind: "new"; readonly name: string }
+  | {
+      readonly carry: OnStage;
+      readonly index: number;
+      readonly kind: "picked";
+      readonly name: string;
+    };
+
+/**
+ * Give where a held copy lands if it is put down now.
+ *
+ * @param held The copy held.
+ * @returns The pixel, none while it is dragged off the stage.
+ */
+export const landingOf = (held: HeldCopy): Pixel | null =>
+  held.carry.kind === "off" ? null : held.carry.at;
+
+/**
+ * Give a held copy's place among its object's copies.
+ *
+ * @param held The copy held.
+ * @returns The place, none for a new copy.
+ */
+export const placeOf = (held: HeldCopy): number | null => (held.kind === "new" ? null : held.index);
+
+/**
+ * Tell whether a held copy is one its object's button gave, a new copy or the one placed.
+ *
+ * @param held The copy held.
+ * @returns Whether it is `new` or `given`.
+ */
+const isGiven = (held: HeldCopy): boolean => held.kind !== "picked";
+
+/**
+ * Tell whether a pointer drags a held copy.
+ *
+ * @param held The copy held.
+ * @returns Whether it is dragged, over the stage or off it.
+ */
+const isDragged = (held: HeldCopy): boolean => held.carry.kind !== "waiting";
+
+/**
+ * Move a held copy, as a pointer or a key moves it, keeping how it is carried.
+ *
+ * @param held The copy held.
+ * @param at Where it lands now.
+ * @returns The copy, moved.
+ */
+const movedTo = (held: HeldCopy, at: Pixel): HeldCopy =>
+  held.kind === "picked"
+    ? { ...held, carry: { at, kind: held.carry.kind } }
+    : { ...held, carry: { at, kind: held.carry.kind === "waiting" ? "waiting" : "dragged" } };
 
 /**
  * A copy of an object, or an object itself, by its interaction's response's identifier and its
@@ -205,6 +262,15 @@ interface State {
 interface ObjectProps {
   readonly id?: string;
   readonly name: string;
+}
+
+/**
+ * An interaction's object's button's props: its interaction's, and the object's name as the server
+ * named it, which every announcement of a copy of it says, so no announcement reads a name from
+ * the page.
+ */
+interface ObjectButtonProps extends ObjectProps {
+  readonly label: string;
 }
 
 /**
@@ -289,7 +355,7 @@ const fullOf = (state: State, object: StageObject): boolean =>
  * @returns Whether it is held.
  */
 const holds = (held: HeldCopy | null, name: string, index: number | null): boolean =>
-  held?.name === name && held.index === index;
+  held?.name === name && placeOf(held) === index;
 
 /**
  * Give every placed copy, by its interaction's response's identifier.
@@ -356,12 +422,30 @@ export const positionObject = definePrimitive({
      * @param name The interaction's response's identifier.
      * @returns The part's element, if one is bound.
      */
-    const objectElement = (name: string): HTMLElement | undefined =>
-      elements<ObjectProps>(context, "object").find((part) => part.props.name === name)?.el;
+    const objectPart = (name: string) =>
+      elements<ObjectButtonProps>(context, "object").find((part) => part.props.name === name);
 
     /**
-     * Fill a label with an interaction's object's name, as its `object` part shows it, its text,
-     * else its `aria-label`, and the values given.
+     * Give an interaction's object's name, as the server named it ({@link ObjectProps.label}).
+     *
+     * @param name The interaction's response's identifier.
+     * @returns The name.
+     * @throws {PositionObjectOffStage} While the interaction's `object` part is not bound: every
+     *   interaction the stage holds renders its part inside the stage's island.
+     */
+    const objectNameOf = (name: string): string => {
+      const part = objectPart(name);
+
+      if (part === undefined) {
+        throw new PositionObjectOffStage({ name });
+      }
+
+      return part.props.label;
+    };
+
+    /**
+     * Fill a label with an interaction's object's name, as the server named it and its `object`
+     * part carries it, and the values given.
      *
      * @param label The label.
      * @param object The interaction.
@@ -373,31 +457,17 @@ export const positionObject = definePrimitive({
       object: StageObject,
       values: Readonly<Record<string, number>>,
     ): string => {
-      const el = objectElement(object.response.identifier);
-
-      return fillLabel(label, { ...values, object: el === undefined ? "" : labelOf(el) });
+      return fillLabel(label, { ...values, object: objectNameOf(object.response.identifier) });
     };
 
     /**
      * Pick a copy up, announcing it.
      *
      * @param object The interaction whose object it is.
-     * @param index The placed copy's place, none for a new copy.
-     * @param at Where it waits.
-     * @param dragging Whether a pointer drags it.
-     * @param given Whether its object's button gave it.
+     * @param held The copy, as it is held.
      */
-    const pickUp = (
-      object: StageObject,
-      index: number | null,
-      at: Pixel | null,
-      dragging: boolean,
-      given: boolean,
-    ) => {
-      store.set({
-        held: { at, dragging, given, index, name: object.response.identifier },
-        message: null,
-      });
+    const pickUp = (object: StageObject, held: HeldCopy) => {
+      store.set({ held, message: null });
       announce(say(store.get().labels.picked, object, {}), { priority: "assertive" });
     };
 
@@ -416,7 +486,11 @@ export const positionObject = definePrimitive({
       const placed = placedOf(state, object);
 
       if (!fullOf(state, object)) {
-        pickUp(object, null, dragging ? null : middleOf(state.size), dragging, true);
+        pickUp(object, {
+          carry: dragging ? { kind: "off" } : { at: middleOf(state.size), kind: "waiting" },
+          kind: "new",
+          name: object.response.identifier,
+        });
 
         return true;
       }
@@ -424,7 +498,12 @@ export const positionObject = definePrimitive({
       const [only] = placed;
 
       if (object.limit.kind === "at-most" && object.limit.n === 1 && only !== undefined) {
-        pickUp(object, 0, dragging ? null : only, dragging, true);
+        pickUp(object, {
+          carry: dragging ? { kind: "off" } : { at: only, kind: "waiting" },
+          index: 0,
+          kind: "given",
+          name: object.response.identifier,
+        });
 
         return true;
       }
@@ -438,6 +517,30 @@ export const positionObject = definePrimitive({
     };
 
     /**
+     * End the running drag, if any: its copy and its scrolling, where it shows them.
+     */
+    const endDrag = () => {
+      drag?.end();
+      drag = undefined;
+    };
+
+    /**
+     * Let go of the held copy, wherever it is: stop the drag that carries it, where one runs, so
+     * the copy a drag shows and its scrolling go with it, and hold none. Every way a copy stops
+     * being held goes through here, so no drag outlives the copy it carries.
+     *
+     * @param patch What else changes with it: the refusal shown, cleared where the step clears it.
+     */
+    const letGo = (patch: Partial<Pick<State, "message">>) => {
+      if (drag !== undefined) {
+        drag.stop();
+        endDrag();
+      }
+
+      store.set({ ...patch, held: null });
+    };
+
+    /**
      * Put the held copy back where it was, announcing it.
      */
     const putDown = () => {
@@ -447,7 +550,7 @@ export const positionObject = definePrimitive({
         return;
       }
 
-      store.set({ held: null, message: null });
+      letGo({ message: null });
       announce(say(store.get().labels.canceled, objectOf(store.get(), held.name), {}), {
         priority: "assertive",
       });
@@ -474,7 +577,7 @@ export const positionObject = definePrimitive({
         return;
       }
 
-      store.set({ held: null, message: null });
+      letGo({ message: null });
       announce(text, { priority: "assertive" });
     };
 
@@ -496,7 +599,7 @@ export const positionObject = definePrimitive({
       const object = objectOf(state, held.name);
       const placed = placedOf(state, object);
 
-      if (held.index === null) {
+      if (held.kind === "new") {
         commit(
           object,
           [...placed, point],
@@ -541,16 +644,8 @@ export const positionObject = definePrimitive({
       );
     };
 
-    /**
-     * End the running drag, if any: its copy and its scrolling, where it shows them.
-     */
-    const endDrag = () => {
-      drag?.end();
-      drag = undefined;
-    };
-
     const recovery = createFocusRecovery<CopyProps>({
-      fallback: (lost) => objectElement(lost.props.name),
+      fallback: (lost) => objectPart(lost.props.name)?.el,
     });
 
     context.onDestroy(() => {
@@ -564,10 +659,10 @@ export const positionObject = definePrimitive({
 
         if (
           held !== null &&
-          held.index !== null &&
+          held.kind !== "new" &&
           placedOf(state, objectOf(state, held.name))[held.index] === undefined
         ) {
-          store.set({ held: null });
+          letGo({});
         }
       }),
     );
@@ -657,13 +752,15 @@ export const positionObject = definePrimitive({
                 return;
               }
 
-              if (canceled || held.at === null) {
+              const at = landingOf(held);
+
+              if (canceled || at === null) {
                 putDown();
 
                 return;
               }
 
-              putAt(held.at, { event: end, reason: "drag" });
+              putAt(at, { event: end, reason: "drag" });
             },
             onMove: ({ x, y }) => {
               const { held, size } = store.get();
@@ -671,16 +768,21 @@ export const positionObject = definePrimitive({
 
               if (held !== null && now !== undefined) {
                 store.set({
-                  held: {
-                    ...held,
-                    at: pixelOn({ x: start.x + now.x - from.x, y: start.y + now.y - from.y }, size),
-                  },
+                  held: movedTo(
+                    held,
+                    pixelOn({ x: start.x + now.x - from.x, y: start.y + now.y - from.y }, size),
+                  ),
                 });
               }
             },
             onStart: () => {
               started = true;
-              pickUp(object, index, start, true, false);
+              pickUp(object, {
+                carry: { at: start, kind: "dragged" },
+                index,
+                kind: "picked",
+                name,
+              });
             },
             threshold: thresholdOf(event.pointerType),
           }),
@@ -718,8 +820,10 @@ export const positionObject = definePrimitive({
 
           carried?.preview.el.toggleAttribute("data-over", at !== null);
 
-          if (held !== null) {
-            store.set({ held: { ...held, at } });
+          if (held !== null && held.kind !== "picked") {
+            store.set({
+              held: { ...held, carry: at === null ? { kind: "off" } : { at, kind: "dragged" } },
+            });
           }
         };
 
@@ -739,13 +843,15 @@ export const positionObject = definePrimitive({
                 return;
               }
 
-              if (canceled || held.at === null) {
+              const at = landingOf(held);
+
+              if (canceled || at === null) {
                 putDown();
 
                 return;
               }
 
-              putAt(held.at, { event: end, reason: "drag" });
+              putAt(at, { event: end, reason: "drag" });
             },
             onMove: ({ x, y }) => {
               last = { x, y };
@@ -811,23 +917,25 @@ export const positionObject = definePrimitive({
           return;
         }
 
+        const from = held === null ? null : landingOf(held);
+
         if (
           held === null ||
           held.name !== name ||
-          held.at === null ||
-          (index === null ? !held.given : held.index !== index)
+          from === null ||
+          (index === null ? !isGiven(held) : placeOf(held) !== index)
         ) {
           return;
         }
 
-        const at = nudge(held.at, event.key, event.shiftKey, state.size);
+        const at = nudge(from, event.key, event.shiftKey, state.size);
 
         if (at === undefined) {
           return;
         }
 
         event.preventDefault();
-        store.set({ held: { ...held, at } });
+        store.set({ held: movedTo(held, at) });
         announce(fillLabel(state.labels.at, coordinates(at)));
       },
 
@@ -867,13 +975,20 @@ export const positionObject = definePrimitive({
           return;
         }
 
-        if (held?.name === name && held.index === index && held.at !== null) {
-          putAt(held.at, { event, reason: "item-press" });
+        const at = held === null ? null : landingOf(held);
+
+        if (holds(held, name, index) && at !== null) {
+          putAt(at, { event, reason: "item-press" });
 
           return;
         }
 
-        pickUp(object, index, point, false, false);
+        pickUp(object, {
+          carry: { at: point, kind: "waiting" },
+          index,
+          kind: "picked",
+          name,
+        });
       },
 
       /**
@@ -890,16 +1005,20 @@ export const positionObject = definePrimitive({
         const { held } = state;
         const object = objectOf(state, name);
 
-        if (held?.name === name && held.given && held.at !== null) {
-          putAt(held.at, { event, reason: "item-press" });
+        if (held?.name === name) {
+          const at = landingOf(held);
 
-          return;
-        }
+          if (held.kind === "picked") {
+            takeOff(object, held.index, { event, reason: "item-press" });
 
-        if (held?.name === name && !held.given && held.index !== null) {
-          takeOff(object, held.index, { event, reason: "item-press" });
+            return;
+          }
 
-          return;
+          if (at !== null) {
+            putAt(at, { event, reason: "item-press" });
+
+            return;
+          }
         }
 
         pickNew(object, false);
@@ -1002,15 +1121,15 @@ export const positionObject = definePrimitive({
       present: (state) => state.message !== null,
       state: (state) => ({ text: state.message ?? "" }),
     }),
-    object: slot<ObjectProps>({
+    object: slot<ObjectButtonProps>({
       attrs: (state, part) => {
         const { held } = state;
         const { name } = part.props;
-        const picked = held?.name === name && held.given;
+        const picked = held?.name === name && isGiven(held);
 
         return {
           "aria-pressed": String(picked),
-          "data-dragging": flag(picked && held.dragging),
+          "data-dragging": flag(picked && isDragged(held)),
           "data-full": flag(fullOf(state, objectOf(state, name))),
           "data-picked": flag(picked),
           type: "button",
@@ -1046,12 +1165,12 @@ export const positionObject = definePrimitive({
       press: ({ api, props }, event) => {
         api.pressObject(props.name, event);
       },
-      props: { id: "id", name: "string" },
+      props: { id: "id", label: "string", name: "string" },
       role: "button",
     }),
     root: slot<object, PositionRootState>({
       attrs: (state) => ({
-        "data-dragging": flag(state.held?.dragging === true),
+        "data-dragging": flag(state.held !== null && isDragged(state.held)),
         "data-picked": flag(state.held !== null),
       }),
       bind: (el, part) => part.api.bindRoot(el),
@@ -1067,7 +1186,7 @@ export const positionObject = definePrimitive({
         const picked = holds(held, part.props.name, part.props.index);
 
         return {
-          "data-dragging": flag(picked && held?.dragging === true),
+          "data-dragging": flag(picked && held !== null && isDragged(held)),
           "data-picked": flag(picked),
         };
       },

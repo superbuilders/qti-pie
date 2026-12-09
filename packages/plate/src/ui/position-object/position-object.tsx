@@ -32,7 +32,7 @@ import type { AuthoredSize, ImageSize } from "#plate/interactions/image-size.ts"
 import type { Authored, Labelled, Named } from "#plate/ui/attributes.ts";
 import { GraphicStage, useGraphicStage } from "#plate/ui/graphic/stage.tsx";
 import type { PositionObjectLabels } from "#plate/ui/position-object/labels.ts";
-import { positionObject } from "#plate/ui/position-object/primitive.ts";
+import { landingOf, placeOf, positionObject } from "#plate/ui/position-object/primitive.ts";
 import type { CopyKey, HeldCopy, StageObject } from "#plate/ui/position-object/primitive.ts";
 import { ObjectCopy, placedAt } from "#plate/ui/position-object/token.tsx";
 import type { ObjectDrawing } from "#plate/ui/position-object/token.tsx";
@@ -124,8 +124,11 @@ const drawnAt = (
   name: string,
   index: number,
   point: ImagePoint,
-): ImagePoint =>
-  held?.name === name && held.index === index && held.at !== null ? held.at : point;
+): ImagePoint => {
+  const at = held === null ? null : landingOf(held);
+
+  return held?.name === name && placeOf(held) === index && at !== null ? at : point;
+};
 
 /**
  * Tell whether a control with keyboard focus stands for a copy.
@@ -156,8 +159,7 @@ const showsFocus = (
   index: number,
 ): boolean =>
   focuses(focused, name, index) ||
-  (held !== null &&
-    held.given &&
+  (held?.kind === "given" &&
     held.name === name &&
     held.index === index &&
     focuses(focused, name, null));
@@ -200,20 +202,20 @@ const Copies = (props: {
               state={{
                 focusVisible: showsFocus(focused, held, identifier, index),
                 placed: true,
-                selected: held?.name === identifier && held.index === index,
+                selected: held?.name === identifier && placeOf(held) === index,
               }}
             />
           </parts.Token>
         )),
       )}
       {objects.flatMap(({ response: { identifier }, ...object }) =>
-        held?.name === identifier && held.index === null && held.at !== null
+        held?.name === identifier && held.kind === "new" && held.carry.kind !== "off"
           ? [
               <g
                 key={identifier}
                 data-slot="plate-position-object-held"
                 pointerEvents="none"
-                transform={placedAt(held.at)}
+                transform={placedAt(held.carry.at)}
               >
                 <ObjectCopy
                   drawing={object}
@@ -400,7 +402,7 @@ export const PositionObject = (props: PositionObjectProps) => {
     >
       {({ placed }) => (
         <>
-          <parts.Object aria-label={objectName} name={name}>
+          <parts.Object aria-label={objectName} label={objectName} name={name}>
             {object}
           </parts.Object>
           <ol data-slot="plate-position-object-copies" role="list">
