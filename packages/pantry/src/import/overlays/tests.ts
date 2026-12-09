@@ -23,7 +23,7 @@ import * as g from "@bjornpagen/grizzle";
 import type { Kind } from "#pantry/grammar/compose.ts";
 import { Flag, grammar } from "#pantry/grammar/install.ts";
 import { isSite as isReadSite } from "#pantry/import/context.ts";
-import { foldAt } from "#pantry/import/fold.ts";
+import { contextNearestOf, foldAt } from "#pantry/import/fold.ts";
 import type { AttributeIndex, DocumentView, Folds } from "#pantry/import/fold.ts";
 import { namedBy, valueAt } from "#pantry/import/names.ts";
 import { keyTextOf } from "#pantry/import/key-text.ts";
@@ -458,11 +458,15 @@ const siteTargetsOf = (
     [...sites.values()].flatMap((site) =>
       Option.match(
         Option.flatMap(Option.fromNullishOr(paths.get(elementKeyOf(site))), (href) =>
-          Option.map(view.ids.targetAt(href.target), (target) => ({ href, target })),
+          Option.map(view.ids.targetAt(href.target), (target) => ({
+            href,
+            nearest: contextNearestOf(target.context, href.target),
+            target,
+          })),
         ),
         {
           onNone: () => [],
-          onSome: ({ href, target }) => [
+          onSome: ({ href, nearest, target }) => [
             {
               ancestry: g.Bit.of(Flag, [
                 ...view.contextAncestry,
@@ -478,9 +482,9 @@ const siteTargetsOf = (
               splices: splicesAt(site, target.rootKind),
               start: site.start,
               target: href.target,
-              targetNearest: target.context.nearest,
-              targetNearestKind: target.context.nearestKind,
-              targetNearestPath: Option.getOrElse(target.context.nearestPath, () => href.target),
+              targetNearest: nearest.nearest,
+              targetNearestKind: nearest.nearestKind,
+              targetNearestPath: nearest.nearestPath,
               targetRoot: target.rootKind,
             },
           ],

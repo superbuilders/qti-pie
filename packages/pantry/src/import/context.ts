@@ -21,7 +21,7 @@
  * through the includer's own context, and a chain that returns to a document on it, which the
  * database refuses as an inclusion cycle, is cut where the walk meets the bound.
  */
-import { Array as Arr, Equal, Option } from "effect";
+import { Array as Arr, Option } from "effect";
 import type { Kind } from "#pantry/grammar/compose.ts";
 import { includeParentKinds } from "#pantry/grammar/install.ts";
 import type { Flag } from "#pantry/grammar/install.ts";
@@ -39,17 +39,16 @@ import { assembledRoots, includeKind, sectionRefKind } from "#pantry/vocab/terms
 export type FlagHandle = (typeof Flag.handles)[number];
 
 /**
- * A document's context: the flags its document node's ancestry holds, and its nearest interaction
- * with that interaction's kind, `document` for the document node itself. The interaction is named
- * by its position (`nearest`) in the document at `nearestPath`, the document's own (none, and the
- * position 0, its document node) where no site places it in an interaction, so `Document`'s
- * `contextPath` is its own path there and `contextNearest` its `nearest`.
+ * A document's context: the flags its document node's ancestry holds, and `interaction`, the
+ * interaction a site that names it stands in, named by its position (`nearest`) in the document at
+ * `nearestPath`, with its kind. Where no site places it in an interaction there is none, and its
+ * nearest is its own document node, so `Document`'s `contextPath` is its own path and
+ * `contextNearest` the position 0, of kind `document` (`contextNearestOf` of
+ * `#pantry/import/fold.ts`).
  */
 export interface DocumentContext {
   readonly ancestry: ReadonlySet<FlagHandle>;
-  readonly nearest: bigint;
-  readonly nearestKind: Kind;
-  readonly nearestPath: Option.Option<string>;
+  readonly interaction: Option.Option<Nearest>;
 }
 
 /**
@@ -232,22 +231,13 @@ const reachOf = (
  * @param reaches - The sites that name it, in listing order.
  * @returns Its context.
  */
-const contextUnder = (reaches: readonly Reach[]): DocumentContext => {
-  const ancestry = new Set(reaches.flatMap((reach) => [...reach.ancestry]));
-
-  return Option.match(
+const contextUnder = (reaches: readonly Reach[]): DocumentContext => ({
+  ancestry: new Set(reaches.flatMap((reach) => [...reach.ancestry])),
+  interaction: Option.map(
     Arr.findFirst(reaches, ({ nearest }) => nearest.nearestKind !== "document"),
-    {
-      onNone: () => ({ ...ownContext, ancestry }),
-      onSome: ({ nearest: { nearest, nearestKind, nearestPath } }) => ({
-        ancestry,
-        nearest,
-        nearestKind,
-        nearestPath: Option.some(nearestPath),
-      }),
-    },
-  );
-};
+    ({ nearest }) => nearest,
+  ),
+});
 
 /**
  * Take one step of the fixpoint: each document's context under every site's, read through its
@@ -285,6 +275,15 @@ const stepOf = <L extends Listed>(
 };
 
 /**
+ * Whether two contexts name one interaction: none in both, or one at the same position, of the same
+ * kind, in the same document.
+ */
+const sameInteraction = Option.makeEquivalence<Nearest>(
+  (a, b) =>
+    a.nearest === b.nearest && a.nearestKind === b.nearestKind && a.nearestPath === b.nearestPath,
+);
+
+/**
  * Decide whether two contexts of one document, at two steps of the fixpoint, agree.
  *
  * An ancestry only grows from one step to the next: the walk starts from none, and each step's is
@@ -297,9 +296,7 @@ const stepOf = <L extends Listed>(
  * @returns Whether they agree.
  */
 const settledOn = (was: DocumentContext, next: DocumentContext): boolean =>
-  Equal.equals(was.nearestPath, next.nearestPath) &&
-  was.nearest === next.nearest &&
-  was.nearestKind === next.nearestKind &&
+  sameInteraction(was.interaction, next.interaction) &&
   [...next.ancestry].every((flag) => was.ancestry.has(flag));
 
 /**
