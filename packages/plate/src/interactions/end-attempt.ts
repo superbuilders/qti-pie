@@ -182,9 +182,9 @@ export const endAttemptModule: InteractionModule<
     response: interaction.response,
     title: interaction.title,
   }),
+  referencingChoices: noReferencingChoices,
   /**
    * No region: End Attempt holds no content.
    */
-  referencingChoices: noReferencingChoices,
   regions: () => [],
 };

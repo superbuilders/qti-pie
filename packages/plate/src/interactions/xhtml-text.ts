@@ -1,4 +1,3 @@
-import { regex } from "arkregex";
 /**
  * The text a child types into an Extended Text of `format="xhtml"`, written as XHTML and read back.
  * QTI 3.0.1's `TextFormatEnum` (information model §8.42): "xhtml - indicates that the text to be
@@ -21,6 +20,7 @@ import { regex } from "arkregex";
  *
  * @module
  */
+import { regex } from "arkregex";
 
 /**
  * Every code point XML 1.0 cannot hold (§2.2, `Char`: "#x9 | #xA | #xD | [#x20-#xD7FF] |

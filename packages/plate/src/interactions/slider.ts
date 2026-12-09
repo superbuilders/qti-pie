@@ -350,9 +350,9 @@ export const sliderModule: InteractionModule<"slider", SliderByLevel, SliderPayl
     steps: interaction.steps,
     upper: interaction.range.upper,
   }),
+  referencingChoices: noReferencingChoices,
   /**
    * The Prompt, the one content a Slider holds.
    */
-  referencingChoices: noReferencingChoices,
   regions: promptRegion,
 };

@@ -365,9 +365,9 @@ export const choiceModule: InteractionModule<"choice", ChoiceByLevel, ChoicePayl
     response: interaction.response,
     restore: kit.shown(interaction.response).map(writeValue),
   }),
+  referencingChoices: (interaction) => interaction.choices,
   /**
    * The regions of the Choice's own content, in document order: its Prompt, then each choice's.
    */
-  referencingChoices: (interaction) => interaction.choices,
   regions: (interaction) => [...promptRegion(interaction), ...simpleChoiceRegions(interaction)],
 };

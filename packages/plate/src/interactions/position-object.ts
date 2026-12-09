@@ -543,9 +543,9 @@ export const positionObjectModule: InteractionModule<
    * Position Object's payload copy: {@link redactPositionObject}.
    */
   redact: redactPositionObject,
+  referencingChoices: noReferencingChoices,
   /**
    * The object's region.
    */
-  referencingChoices: noReferencingChoices,
   regions: ownRegions,
 };

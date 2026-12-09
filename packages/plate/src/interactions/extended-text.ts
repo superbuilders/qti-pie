@@ -331,9 +331,9 @@ export const extendedTextModule: InteractionModule<
       restores: Array.from({ length: n }, (_, index) => entries[index] ?? ""),
     };
   },
+  referencingChoices: noReferencingChoices,
   /**
    * The regions of the Extended Text's own content: its Prompt.
    */
-  referencingChoices: noReferencingChoices,
   regions: promptRegion,
 };

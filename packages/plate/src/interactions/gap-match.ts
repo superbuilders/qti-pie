@@ -544,10 +544,10 @@ export const gapMatchModule: InteractionModule<"gap-match", GapMatchByLevel, Gap
     prompt: interaction.prompt,
     response: interaction.response,
   }),
+  referencingChoices: (interaction) => interaction.choices,
   /**
    * The regions of the node's own content, in document order: its Prompt, each choice's content,
    * and the gapped content.
    */
-  referencingChoices: (interaction) => interaction.choices,
   regions: ownRegions,
 };

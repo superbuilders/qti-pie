@@ -360,10 +360,10 @@ export const graphicOrderModule: InteractionModule<
    * Graphic Order's payload copy: {@link redactGraphicOrder}.
    */
   redact: redactGraphicOrder,
+  referencingChoices: (interaction) => interaction.hotspots,
   /**
    * The Prompt's region, when it has a Prompt, then the image's.
    */
-  referencingChoices: (interaction) => interaction.hotspots,
   regions: ownRegions,
   /**
    * The value the interaction shows for a stored or correct value ({@link shownValue}).

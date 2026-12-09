@@ -26,27 +26,14 @@
  * @module
  */
 import { Option } from "effect";
-import { choiceLabel, labelSuffix } from "#plate/interactions/option-names.ts";
+import { asksForLabels, choiceLabel, labelSuffix } from "#plate/interactions/option-names.ts";
 import { numeral } from "#plate/messages.ts";
 import type { Locale } from "#plate/messages.ts";
-import { classTokensOf } from "#plate/vocabulary.ts";
-
-/**
- * The labeling classes a Choice reads (1.2.1.1), which Order Target Labels reuses (1.2.9.1): a root
- * that carries one of them asks for its positions' labels, and one that carries none is given
- * plate's default.
- */
-const labelingClasses = [
-  "qti-labels-none",
-  "qti-labels-decimal",
-  "qti-labels-lower-alpha",
-  "qti-labels-upper-alpha",
-  "qti-labels-cjk-ideographic",
-] as const;
 
 /**
  * One position of an Order as the island shows it: its name, its number as plate's catalog writes
- * numbers; the label it shows, undefined where the root asks for none; and how the page names it,
+ * numbers; the label it shows, undefined where the root asks for none, since the island is handed
+ * it as a plain prop; and how the page names it,
  * by its label part only where the label shows its name (the primitive's `label-part` names a
  * target by its label's text), else by an `aria-label` of its name, so a position labelled "a." or
  * "1)" is still named "1".
@@ -70,14 +57,11 @@ export const positionsOf = (
   count: number,
   locale: Locale,
 ): readonly Position[] => {
-  const asked = Option.exists(classes, (written) =>
-    classTokensOf(written).some((token) => labelingClasses.some((name) => name === token)),
-  );
+  const asked = asksForLabels(classes);
   const suffix = Option.getOrElse(labelSuffix(classes), () => "");
 
   return Array.from({ length: count }, (_, index): Position => {
     const name = numeral(locale, index + 1);
-
     const label = asked
       ? Option.getOrUndefined(choiceLabel(classes, index + 1))
       : `${name}${suffix}`;

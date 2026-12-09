@@ -284,9 +284,9 @@ export const textEntryModule: InteractionModule<
       onSome: (single) => typedText(single, interaction.base),
     }),
   }),
+  referencingChoices: noReferencingChoices,
   /**
    * No region: a Text Entry holds no content of its own.
    */
-  referencingChoices: noReferencingChoices,
   regions: () => [],
 };

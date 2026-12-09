@@ -322,14 +322,14 @@ export const orderModule: InteractionModule<"order", OrderByLevel, OrderPayload>
    * Read the `qti-order-interaction` element into its model node, or its notice for a binding
    * other than an ordered identifier ({@link parseOrder}).
    */
-  read: boundRead(binding, (source, context) => parseOrder(source, context)),
+  read: boundRead(binding, parseOrder),
   /**
    * Order's payload copy ({@link redactOrder}).
    */
-  redact: (interaction, kit) => redactOrder(interaction, kit),
+  redact: redactOrder,
+  referencingChoices: (interaction) => interaction.choices,
   /**
    * The regions of Order's own content: its Prompt and each choice's content.
    */
-  referencingChoices: (interaction) => interaction.choices,
   regions: regionsOfOrder,
 };

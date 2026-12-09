@@ -6,7 +6,7 @@
  * @module
  */
 import { regex } from "arkregex";
-import { Option } from "effect";
+import { Array as Arr, Option } from "effect";
 import type { Locale } from "#plate/messages.ts";
 import type { RedactedNode } from "#plate/model/item.ts";
 import { choiceText, holdsFormula, namesSomething } from "#plate/content/text.ts";
@@ -34,19 +34,20 @@ const cjkMarkers = ["千", "百", "十", ""] as const;
  * @see https://www.w3.org/TR/css-counter-styles-3/#limited-chinese
  */
 const cjkIdeographic = (n: number): string => {
-  const digits = Array.from(String(n), Number);
-
   if (n >= 10_000) {
-    return digits.map((digit) => (digit === 0 ? "〇" : (cjkDigits[digit] ?? ""))).join("");
+    return Array.from(String(n), (digit) =>
+      digit === "0" ? "〇" : cjkDigits.charAt(Number(digit)),
+    ).join("");
   }
 
-  const places = digits.map((digit, index) => {
-    const marker = cjkMarkers[cjkMarkers.length - digits.length + index] ?? "";
-
-    return digit === 0 ? "零" : `${cjkDigits[digit] ?? ""}${marker}`;
-  });
+  const places = Arr.zipWith(
+    Array.from(String(n).padStart(cjkMarkers.length, "0"), Number),
+    cjkMarkers,
+    (digit, marker) => (digit === 0 ? "零" : `${cjkDigits.charAt(digit)}${marker}`),
+  );
   const written = places
     .join("")
+    .replace(regex("^零+", "u"), "")
     .replace(regex("零+$", "u"), "")
     .replaceAll(regex("零+", "gu"), "零");
 
@@ -96,6 +97,11 @@ const labelSuffixes = [
 ] as const;
 
 /**
+ * The class that asks for no label (1.2.1.1).
+ */
+const noLabels = "qti-labels-none";
+
+/**
  * The class tokens on a root, none where it has no `class`.
  *
  * @param classes The `class` on the root, as the page writes it, none where it has none.
@@ -121,6 +127,19 @@ export const labelSuffix = (classes: Option.Option<string>): Option.Option<strin
 };
 
 /**
+ * Whether a root's classes ask for its options' labels (1.2.1.1), which Order Target Labels
+ * reuses (1.2.9.1): it carries a label class, or `qti-labels-none`.
+ *
+ * @param classes The `class` on the root, as the page writes it, none where it has none.
+ * @returns Whether it asks.
+ */
+export const asksForLabels = (classes: Option.Option<string>): boolean => {
+  const tokens = tokensOf(classes);
+
+  return tokens.includes(noLabels) || labelStyles.some(([name]) => tokens.includes(name));
+};
+
+/**
  * Give the label a Choice's label class numbers a choice with, as plate's theme draws it before the
  * choice's content (`theme.css`'s choice labels): its place in the class's counter style, then its
  * suffix ({@link labelSuffix}, a period where the root carries none); none where the root carries
@@ -135,7 +154,7 @@ export const choiceLabel = (classes: Option.Option<string>, n: number): Option.O
   const style = labelStyles.findLast(([name]) => tokens.includes(name));
   const suffix = Option.getOrElse(labelSuffix(classes), () => ".");
 
-  return style === undefined || tokens.includes("qti-labels-none")
+  return style === undefined || tokens.includes(noLabels)
     ? Option.none()
     : Option.some(`${style[1](n)}${suffix}`);
 };

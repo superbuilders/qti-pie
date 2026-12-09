@@ -276,9 +276,9 @@ export const selectPointModule: InteractionModule<
    * Select Point's payload copy: {@link redactSelectPoint}.
    */
   redact: redactSelectPoint,
+  referencingChoices: noReferencingChoices,
   /**
    * The Prompt's region, when it has a Prompt, then the image's.
    */
-  referencingChoices: noReferencingChoices,
   regions: ownRegions,
 };

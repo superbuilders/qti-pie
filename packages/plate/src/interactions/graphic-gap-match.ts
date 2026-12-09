@@ -566,10 +566,10 @@ export const graphicGapMatchModule: InteractionModule<
     response: interaction.response,
     size: interaction.size,
   }),
+  referencingChoices: (interaction) => [...interaction.choices, ...interaction.hotspots],
   /**
    * The regions of the node's own content, in document order: its Prompt, its image, then each
    * choice's content.
    */
-  referencingChoices: (interaction) => [...interaction.choices, ...interaction.hotspots],
   regions: ownRegions,
 };

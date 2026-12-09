@@ -353,10 +353,10 @@ export const hotspotModule: InteractionModule<"hotspot", HotspotByLevel, Hotspot
     restore: kit.shown(interaction.response).map(writeValue),
     size: interaction.size,
   }),
+  referencingChoices: (interaction) => interaction.choices,
   /**
    * The regions of the node's own content: its Prompt, its image, then one per hotspot with a
    * template visibility ({@link visibilityRegions}).
    */
-  referencingChoices: (interaction) => interaction.choices,
   regions: ownRegions,
 };
