@@ -333,71 +333,94 @@ const otherSingle = (member: Single, offered: readonly string[]): Option.Option<
 };
 
 /**
- * Give a value of the correct response's type of which no part is right: for an `ordered`
- * response of two or more values, its sequence turned by one, so every value leaves its place;
- * for two or more pairs, the pairs' second members turned by one; for a `multiple` response of
- * identifiers, one the interaction offers that it does not hold; and otherwise another value in
- * place of its first ({@link otherSingle}). None for NULL, a record, or a value the suite draws no
- * other of.
+ * Give every turn of a sequence by one place or more, each value moved on by as many: the first
+ * turn by one, the last by one fewer than its length.
  *
- * @param correct The correct response.
- * @param offered The identifiers the interaction that binds it offers, in document order.
- * @returns The value, or none.
+ * @param values The sequence.
+ * @returns Its turns, none for a sequence of fewer than two values.
  */
-const awayFrom = (correct: Value, offered: readonly string[]): Option.Option<Value> => {
-  if (correct.kind === "null" || correct.kind === "record") {
-    return Option.none();
-  }
+const turnsOf = <A>(values: readonly A[]): readonly (readonly A[])[] =>
+  values.slice(1).map((_, index) => [...values.slice(index + 1), ...values.slice(0, index + 1)]);
 
+/**
+ * Give the values of the correct response's type the suite tries, in order, for one of which no
+ * part is right: for an `ordered` response, its sequence turned by each number of places; for two
+ * or more pairs, the pairs' second members turned so; for a `multiple` response of identifiers,
+ * each one the interaction offers that it does not hold; and, last, another value in place of its
+ * first alone ({@link otherSingle}).
+ *
+ * @param correct The correct response, neither NULL nor a record.
+ * @param offered The identifiers the interaction that binds it offers, in document order.
+ * @returns The values tried.
+ */
+const awayCandidates = (
+  correct: Exclude<Value, { readonly kind: "null" | "record" }>,
+  offered: readonly string[],
+): readonly Value[] => {
   const values = singlesIn(correct);
-  const [head, ...rest] = values;
+  const [head] = values;
 
   if (head === undefined) {
-    return Option.none();
-  }
-
-  if (correct.kind === "ordered" && rest.length > 0) {
-    return Option.some(fromSingles(head.base, correct.kind, [...rest, head]));
+    return [];
   }
 
   const pairs = values.flatMap((member) =>
     member.base === "pair" || member.base === "directedPair" ? [member] : [],
   );
-  const [firstPair, ...laterPairs] = pairs;
-
-  if (firstPair !== undefined && laterPairs.length > 0 && pairs.length === values.length) {
-    const turned = [...laterPairs, firstPair].map((pair) =>
-      pair.base === "pair" ? pair.value.second : pair.value.target,
-    );
-
-    return Option.some(
-      fromSingles(
-        head.base,
-        correct.kind,
-        Arr.zipWith(pairs, turned, (pair, second): Writable =>
-          pair.base === "pair"
-            ? single("pair", { first: pair.value.first, second })
-            : single("directedPair", { source: pair.value.source, target: second }),
-        ),
-      ),
-    );
-  }
-
   const identifiers = values.flatMap((member) =>
     member.base === "identifier" ? [member.value] : [],
   );
 
-  if (correct.kind === "multiple" && identifiers.length === values.length) {
-    return Option.map(
-      Arr.findFirst(offered.filter(isText), (identifier) => !identifiers.includes(identifier)),
-      (value) => fromSingles(head.base, correct.kind, [single("identifier", value)]),
-    );
-  }
-
-  return Option.map(otherSingle(head, offered), (other) =>
-    fromSingles(head.base, correct.kind, [other]),
-  );
+  return [
+    ...(correct.kind === "ordered"
+      ? turnsOf(values).map((turned) => fromSingles(head.base, correct.kind, turned))
+      : []),
+    ...(pairs.length === values.length
+      ? turnsOf(
+          pairs.map((pair) => (pair.base === "pair" ? pair.value.second : pair.value.target)),
+        ).map((turned) =>
+          fromSingles(
+            head.base,
+            correct.kind,
+            Arr.zipWith(pairs, turned, (pair, second): Single =>
+              pair.base === "pair"
+                ? single("pair", { first: pair.value.first, second })
+                : single("directedPair", { source: pair.value.source, target: second }),
+            ),
+          ),
+        )
+      : []),
+    ...(correct.kind === "multiple" && identifiers.length === values.length
+      ? offered
+          .filter(isText)
+          .filter((identifier) => !identifiers.includes(identifier))
+          .map((value) => fromSingles(head.base, correct.kind, [single("identifier", value)]))
+      : []),
+    ...Option.toArray(
+      Option.map(otherSingle(head, offered), (other) =>
+        fromSingles(head.base, correct.kind, [other]),
+      ),
+    ),
+  ];
 };
+
+/**
+ * Give a value of the correct response's type of which no part is right: the first the suite tries
+ * ({@link awayCandidates}) that `qti-match`'s reading judges `wrong` against it ({@link classOf}),
+ * so a turn that leaves a repeated value in place, or a pair whose turned member pairs it again, is
+ * passed by. None for NULL, a record, or a response no value tried is wrong against.
+ *
+ * @param correct The correct response.
+ * @param offered The identifiers the interaction that binds it offers, in document order.
+ * @returns The value, or none.
+ */
+const awayFrom = (correct: Value, offered: readonly string[]): Option.Option<Value> =>
+  correct.kind === "null" || correct.kind === "record"
+    ? Option.none()
+    : Arr.findFirst(
+        awayCandidates(correct, offered),
+        (candidate) => classOf(candidate, correct) === "wrong",
+      );
 
 /**
  * Give the first value of the correct response alone, which credits some of it and misses the
