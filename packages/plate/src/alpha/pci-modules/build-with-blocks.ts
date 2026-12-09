@@ -1,8 +1,8 @@
 /**
  * Base-ten blocks, `urn:fdc:alpha.school:2026:build-with-blocks`: the Portable Custom Interaction
  * (Q-16) in which a child builds a number from flats, rods and cubes, as the K–2 mastery forms'
- * interaction specification states it (section 3, "Build a number with base-ten blocks, scored by
- * kind"). This file is, with types, the AMD module script a content package carries at
+ * interaction specification states it (its section 3, by part: the blocks, the build, and scoring
+ * by kind). This file is, with types, the AMD module script a content package carries at
  * `modules/build-with-blocks.js`, which an item names by QTI 3.0.1's own module resolution: the
  * PCI's `module` attribute and a `qti-interaction-module` whose `primary-path` is
  * `modules/build-with-blocks`. Plate's frame host loads it like any PCI's module and chooses its

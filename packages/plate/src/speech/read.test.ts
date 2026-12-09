@@ -1812,8 +1812,8 @@ describe("each rule family", () => {
 
   it("says a number whose digit or units the text asks about digit by digit", () => {
     says(
-      "What is the value of the 4 in 4,512?",
-      "What is the value of the four in four five one two?",
+      "What is the value of the 3 in 3,628?",
+      "What is the value of the three in three six two eight?",
     );
     says(
       "Look at 271. What is the value of the 7?",
