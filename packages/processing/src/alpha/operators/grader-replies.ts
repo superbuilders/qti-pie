@@ -120,7 +120,7 @@ const unscoredReply = (demand: Demand): GraderReply => ({
 
 /**
  * Decode an ExternalApiScore grader's reply: its `outcomes` object's score, the member named for
- * the outcome the operator sets, else `SCORE`, else `score`, a finite number; its feedback
+ * the outcome the operator sets, else `SCORE`, else `score`; its feedback
  * `FEEDBACK` else `feedback` where it is non-empty text. A score that is no JSON number is read as
  * the old service read it, through ECMAScript's Number (external-api-score.ts:186, "A score that is
  * not a number compares as JavaScript compares it with a number"): "0.85" is 0.85, "85" 85, true 1,
@@ -195,10 +195,8 @@ export const frqGraderReply = (reply: unknown, demand: Demand): GraderReply => {
 
   const outcomes = member(reply, "outcomes");
   const rationales =
-    Array.isArray(outcomes) && outcomes.length > 0 && outcomes.every((each) => isObject(each))
-      ? outcomes.map((each: Readonly<Record<string, unknown>>) =>
-          rationaleText(member(each, "rationale")),
-        )
+    Array.isArray(outcomes) && outcomes.length > 0 && outcomes.every(isObject)
+      ? outcomes.map((each) => rationaleText(member(each, "rationale")))
       : undefined;
 
   const said = rationales?.join("\n");
