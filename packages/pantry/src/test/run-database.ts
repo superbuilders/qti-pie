@@ -23,7 +23,7 @@ import { randomBytes } from "node:crypto";
 import { userInfo } from "node:os";
 import path from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { Config, Console, Effect, FileSystem, Result, Schema } from "effect";
+import { Config, Console, Effect, FileSystem, Function, Result, Schema } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { Client, escapeIdentifier, escapeLiteral } from "pg";
 import type { QueryResultRow } from "pg";
@@ -32,6 +32,18 @@ import type { QueryResultRow } from "pg";
  * The shared server's host and port, which its certificate names.
  */
 const server = { host: "localhost", port: 5432 } as const;
+
+/**
+ * Take a pg client's `error` event, which it emits when its session ends between statements (a
+ * backend the server terminates, a dropped connection): an `error` no listener takes ends the
+ * process, and the session's end already reaches the client's next statement as its refusal, so
+ * the event itself is taken and nothing more.
+ *
+ * @param client - The client, before it connects.
+ * @returns The client.
+ */
+export const sessionErrorsTaken = (client: Client): Client =>
+  client.on("error", Function.constVoid);
 
 /**
  * PostgreSQL's maintenance database, which initdb makes on every server: where roles and databases
@@ -198,6 +210,7 @@ const asSuperuser = <A, E, R>(
         ssl: { ca: authority },
         user: superuser,
       });
+      sessionErrorsTaken(client);
 
       yield* Effect.tryPromise({
         catch: (cause) =>
