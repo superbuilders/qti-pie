@@ -16,14 +16,14 @@
  * image that names the first and before the second, never inside either, where no control could
  * be seen.
  *
- * Kills: a host that names a choice by its own path, which no reference of the redacted body
- * holds, places no Choice's choice; one that places nothing at an interaction's root, as the
- * catalog's placement placed only a catalog its root named, leaves every Hotspot's picture unsaid;
- * a `said.ts` that makes an Inline Choice's option a part of its own leaves it unplaced, since its
- * `option` admits no control, and so does one that makes an End Attempt's title a part of its own,
- * at a phrasing position no control stands beside; a references walk that drops a shown feedback
- * block's or inline's path leaves its part unplaced, and a placement that places a hidden one gives
- * an unshown part a control.
+ * Kills: a host that names a choice by its own path, which no reference of the redacted body holds,
+ * places no Choice's choice; one that places nothing at an interaction's root, as the catalog's
+ * placement placed only a catalog its root named, leaves every Hotspot's picture unsaid; a
+ * `said.ts` that makes an End Attempt's title a part of its own leaves it unplaced, at a phrasing
+ * position no control stands beside, while an Inline Choice's option is a part of its own
+ * (READ-ALOUD contract 67, as amended), held at the nearest seat above, since its `option` admits
+ * no control; a references walk that drops a shown feedback block's or inline's path leaves its
+ * part unplaced, and a placement that places a hidden one gives an unshown part a control.
  *
  * @module
  */
