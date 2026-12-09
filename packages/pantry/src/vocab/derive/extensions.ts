@@ -156,21 +156,48 @@ const isSchematron = (node: Element, local: string): boolean =>
  * Read the elements the extension rules cover, each once, in the order the rules first name them.
  *
  * @param placed - The ASI XSD, placed.
- * @returns The covered elements, or an {@link XsdReadingError} for a rule whose context is not
- *   `//<prefix>:<local>`, or a prefix no `sch:ns` declares or one bound to the namespace of no
+ * @returns The covered elements, or an {@link XsdReadingError} for a rule set missing, an `sch:ns`
+ *   without its prefix or uri or binding a prefix another binds otherwise, a rule whose context is
+ *   not `//<prefix>:<local>`, or a prefix no `sch:ns` declares or one bound to the namespace of no
  *   vocabulary.
  */
 export const coveredIn = (placed: Placed): Result.Result<readonly CoveredRule[], XsdReadingError> =>
   Result.gen(function* coveredInBody() {
     const elements = inDocumentOrder(placed.document.root, Option.none());
-    const prefixes = new Map(
+    const prefixes = new Map<string, string>();
+
+    for (const { node } of elements.filter((each) => isSchematron(each.node, "ns"))) {
+      const binding = Option.all([attributeOf(node, "prefix"), attributeOf(node, "uri")]);
+
+      if (Option.isNone(binding)) {
+        return yield* refuse(`an sch:ns of ${placed.file} lacks its prefix or its uri`);
+      }
+
+      const [prefix, uri] = binding.value;
+      const bound = Option.fromNullishOr(prefixes.get(prefix));
+
+      if (Option.isSome(bound) && bound.value !== uri) {
+        return yield* refuse(
+          `the sch:ns elements of ${placed.file} bind the prefix ${prefix} to both ${bound.value} and ${uri}, which one reading of the rules cannot resolve`,
+        );
+      }
+
+      prefixes.set(prefix, uri);
+    }
+
+    const patterns = new Set<string>(extensionPatterns);
+    const written = new Set(
       elements.flatMap(({ node }) =>
-        isSchematron(node, "ns")
-          ? Option.toArray(Option.all([attributeOf(node, "prefix"), attributeOf(node, "uri")]))
-          : [],
+        isSchematron(node, "pattern") ? Option.toArray(attributeOf(node, "id")) : [],
       ),
     );
-    const patterns = new Set<string>(extensionPatterns);
+    const missing = extensionPatterns.filter((id) => !written.has(id));
+
+    if (missing.length > 0) {
+      return yield* refuse(
+        `${placed.file} holds no sch:pattern ${missing.join(", ")}, a rule set of the extension rules`,
+      );
+    }
     /**
      * A data-extension rule is an `sch:rule` child of an `sch:pattern` whose id names a rule set.
      */
