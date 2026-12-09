@@ -112,6 +112,7 @@ const roundTripSituations = [
   "bare root",
   "declaration",
   "deep",
+  "escaped declaration",
   "wild",
 ] as const satisfies readonly TreeSituation[];
 

@@ -1127,7 +1127,57 @@ const crustCycle = Effect.fnUntraced(function* crustCycle(tree: XmlDocument) {
 });
 
 /**
+ * One token of a canonical form: a processing instruction to its first `?>`, a comment to its
+ * `-->`, an end tag, a start tag, which is its name and then each namespace declaration and
+ * attribute as ` name="value"` with no `"` in the value, or a run of character data, which holds
+ * no `<`.
+ */
+const canonicalToken = regex(
+  '<\\?[\\s\\S]*?\\?>|<!--[\\s\\S]*?-->|</[^>]*>|<[^\\s>]+(?: [^\\s="]+="[^"]*")*>|[^<]+',
+  "gu",
+);
+
+/**
+ * One namespace declaration or attribute of a start tag in canonical form, its name and value.
+ */
+const canonicalAttribute = regex(' ([^\\s="]+)="([^"]*)"', "gu");
+
+/**
+ * Whether a token of a canonical form is a start tag.
+ */
+const startTag = regex("^<[^?!/]", "u");
+
+/**
+ * Libxml2's canonical form with each namespace declaration's value escaped as Canonical XML 1.0
+ * section 2.3 escapes it, the same way as an attribute's. Libxml2 2.15.2 writes the value through
+ * `xmlOutputBufferWriteQuotedString` (c14n.c, `xmlC14NPrintNamespaces`), which only quotes. A
+ * namespace name is a URI reference, or an IRI reference in XML 1.1, so `&` is the one character
+ * that escaping changes. A token that does not read as canonical form is left as it is, so the
+ * comparison finds the difference there.
+ *
+ * @param bytes - Libxml2's canonical form.
+ * @returns The form with each namespace declaration's `&` written `&amp;`.
+ */
+const namespaceValuesEscaped = (bytes: Uint8Array): Uint8Array =>
+  new TextEncoder().encode(
+    new TextDecoder()
+      .decode(bytes)
+      .replaceAll(canonicalToken, (token) =>
+        startTag.test(token)
+          ? token.replaceAll(canonicalAttribute, (attribute, name: string, value: string) =>
+              name === "xmlns" || name.startsWith("xmlns:")
+                ? ` ${name}="${value.replaceAll("&", "&amp;")}"`
+                : attribute,
+            )
+          : token,
+      ),
+  );
+
+/**
  * O3: crust's canonical form against libxml2's, for a document libxml2 accepts and can expand.
+ * Libxml2's namespace values are escaped first ({@link namespaceValuesEscaped}), so crust's form
+ * is held to the specification, and a document whose forms differ only there shows libxml2's
+ * departure as its own class.
  *
  * @param tree - The tree crust read.
  * @param file - Where the document's bytes are written.
@@ -1155,12 +1205,27 @@ const canonicalDifferential = Effect.fnUntraced(function* canonicalDifferential(
     } satisfies Found;
   }
 
-  return Option.match(bytesDifference(Result.getOrThrow(canonicalize(tree)), canonical.stdout), {
-    onNone: (): Found => ({ disagreements: [], features: ["o3 equal"] }),
+  const ours = Result.getOrThrow(canonicalize(tree));
+
+  return Option.match(bytesDifference(ours, namespaceValuesEscaped(canonical.stdout)), {
+    onNone: (): Found =>
+      Option.match(bytesDifference(ours, canonical.stdout), {
+        onNone: (): Found => ({ disagreements: [], features: ["o3 equal"] }),
+        onSome: ({ detail }): Found => ({
+          disagreements: [
+            {
+              detail: `xmllint --c14n leaves a namespace value unescaped: ${detail}`,
+              oracle: "O3",
+              signature: "O3 namespace value unescaped by libxml2",
+            },
+          ],
+          features: ["o3 departs namespace value"],
+        }),
+      }),
     onSome: ({ detail, what }): Found => ({
       disagreements: [
         {
-          detail: `crust's canonical form against xmllint --c14n: ${detail}`,
+          detail: `crust's canonical form against xmllint --c14n, its namespace values escaped: ${detail}`,
           oracle: "O3",
           signature: `O3 ${what}`,
         },

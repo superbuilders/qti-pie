@@ -9,9 +9,12 @@ import { XML_NAMESPACE, XMLNS_NAMESPACE } from "#crust/tree.ts";
 import type { Attribute, Element, XmlDocument } from "#crust/tree.ts";
 
 /**
- * The namespace declarations in scope, from prefix to namespace name; the default namespace is the
- * empty prefix. A prefix that is absent is not declared, and an empty name is only ever the
- * default.
+ * The namespace declarations in scope, from prefix to the declaration's value as Canonical XML 1.0
+ * section 2.3 writes a namespace node, escaped as an attribute's ({@link attributeValue}), so a
+ * namespace name that holds `&`, or a recorded reference's `&name;`, is written as it reads back;
+ * the default namespace is the empty prefix. A prefix that is absent is not declared, and an empty
+ * value is only ever the default's. Two values are one text exactly when their declarations are
+ * one value with one set of references.
  */
 type Scope = ReadonlyMap<string, string>;
 
@@ -33,7 +36,10 @@ const scopeOf = (element: Element, parent: Scope): Scope => {
 
   for (const attribute of element.attributes) {
     if (attribute.namespace === XMLNS_NAMESPACE) {
-      declared.set(attribute.prefix === "xmlns" ? attribute.local : "", attribute.value);
+      declared.set(
+        attribute.prefix === "xmlns" ? attribute.local : "",
+        attributeValue(attribute, Number.POSITIVE_INFINITY),
+      );
     }
   }
 
