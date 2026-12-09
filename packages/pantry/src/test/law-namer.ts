@@ -7,7 +7,7 @@
  */
 import * as g from "@bjornpagen/grizzle";
 import * as gCompile from "@bjornpagen/grizzle/compile";
-import { Array as Arr, Function as Fn, Match, Option } from "effect";
+import { Array as Arr, Function as Fn, Option } from "effect";
 import { attributeLawsByName } from "#pantry/qti/attributes.ts";
 import { expressionLawsByName } from "#pantry/qti/expressions.ts";
 import { chardataLawsByName } from "#pantry/qti/chardata.ts";
@@ -26,50 +26,6 @@ import { Qti } from "#pantry/qti/schema.ts";
 import { lawNameOf, lawNames } from "#pantry/import/refusal.ts";
 import { readsDerived } from "#pantry/test/predicates.ts";
 import type { LawName, RefusalLaw } from "#pantry/import/refusal.ts";
-
-/**
- * The relation each side of a law reads, in the order the law names its sides: the part of a law
- * {@link bucketOf} files it under beside its kind. A domain reads no relation, a unit's seal is
- * filed under its unit's name, every relation of the unit its side, and a law of a level above the
- * schema reads its own law's relations: `Qti` is one level, which no level extends,
- * so no outcome names one (grizzle `999facc6`'s `above`), and none is in the table.
- *
- * @param law - A law as grizzle names it.
- * @returns Its sides' relations.
- */
-export const relationsOf = (law: g.Law): readonly string[] =>
-  Match.value(law).pipe(
-    Match.discriminatorsExhaustive("kind")({
-      above: ({ law: stated }) => relationsOf(stated),
-      check: ({ relation }) => [relation],
-      contained: ({ from, to }) => [from.relation, to.relation],
-      coverage: ({ from, to }) => [from.relation, to.relation],
-      domain: () => [],
-      family: ({ member, slots }) => [member.relation, slots.owner],
-      fold: ({ end, family, step }) => [family.owner, step.relation, end.relation],
-      generated: ({ relation }) => [relation],
-      key: ({ side }) => [side.relation],
-      pattern: ({ relation }) => [relation],
-      primaryKey: ({ relation }) => [relation],
-      sealed: ({ unit }) => [unit],
-      tree: ({ member, slots }) => [member.relation, slots.owner],
-      variant: ({ relation }) => [relation],
-    }),
-  );
-
-/**
- * File a law by its kind and its sides' relations, so {@link lawIdOf} holds a law to the few stated
- * laws of that kind over those relations, never every law of Qti.
- *
- * This is no identity of the law: grizzle's `sameLaw` decides whether two laws are one, comparing
- * them whole, and two laws one bucket holds may still differ in their terms or selections. The
- * bucket only needs one law's two descriptions to fall in it together, which they do, since
- * `sameLaw` holds only of laws of one kind whose sides read the same relations.
- *
- * @param law - A law as grizzle names it.
- * @returns Its bucket.
- */
-export const bucketOf = (law: g.Law): string => [law.kind, ...relationsOf(law)].join(" ");
 
 /**
  * The law of a given kind.
@@ -209,63 +165,24 @@ export const schemaLawOf = (spelled: g.StatedLaw): Option.Option<g.Law> =>
   );
 
 /**
- * A law no statement of `Qti` states, planted by a test, with an entry of grizzle's derived kind,
- * as a law no author names carries: named as grizzle names one (grizzle's `runtime/law-entry.ts`
- * `derivedEntry`), a check and a domain by their own names and any other law here by its kind,
- * and sourced by what the test plants it for.
+ * Build a law as a refusal of it carries it: the law, and its id, the one `lawIdOf(Qti)` gives the
+ * law by what it states, empty for a law `Qti` does not state.
  *
- * @param spelled - The law as its sides spell it.
- * @param source - What the test plants it for.
- * @returns The law.
- */
-export const plantedLaw = (spelled: g.StatedLaw, source: string): g.Law => ({
-  ...spelled,
-  entry: {
-    kind: "derived",
-    name: Match.value(spelled).pipe(
-      Match.discriminators("kind")({
-        check: ({ name }) => name,
-        domain: ({ domain }) => domain,
-      }),
-      Match.orElse(({ kind }) => kind),
-    ),
-    source,
-  },
-});
-
-/**
- * The laws of `lawsOf(Qti)`, each with its id, grouped by bucket ({@link bucketOf}) for the search
- * {@link lawIdOf} makes. Built at its first read, which compiles Qti's law model once with
- * {@link schemaLawsOf}'s list (grizzle's `lawsOf`).
- *
- * GRIZZLE-PENDING: Q3. lawKeyOf would key a law's id by its law; until then the id is found by
- * `sameLaw` within the law's bucket.
- */
-const identifiedByBucket = Fn.memoize((schema: typeof Qti) =>
-  Arr.groupBy(gCompile.lawsOf(schema), ({ law }) => bucketOf(law)),
-);
-
-/**
- * Find a law's id, the one a refusal of it carries: the id `lawsOf(Qti)` lists beside the law
- * grizzle's `sameLaw` holds it to be, so a law pantry's own model builds finds its id too.
- *
- * @param law - A law of `lawsOf(Qti)`, or one pantry's own model builds.
- * @returns Its id, or none for a law `Qti` does not state.
- */
-const lawIdOf = (law: g.Law): Option.Option<string> =>
-  Option.map(
-    Arr.findFirst(identifiedByBucket(Qti)[bucketOf(law)] ?? [], (held) => g.sameLaw(held.law, law)),
-    ({ id }) => id,
-  );
-
-/**
- * Build a law of `lawsOf(Qti)` as a refusal of it carries it, by a statement: the law, and its id
- * ({@link lawIdOf}), empty for a law `Qti` does not state.
- *
- * @param law - A law of `lawsOf(Qti)`.
+ * @param law - A law of `lawsOf(Qti)`, or one a test plants.
  * @returns The refused law.
  */
 export const refusedOf = (law: g.Law): RefusalLaw => ({
-  id: Option.getOrElse(lawIdOf(law), () => ""),
+  id: law.kind === "above" ? "" : (qtiLawIdOf(law) ?? ""),
   law,
 });
+
+/**
+ * `Qti`'s law ids by what each law states (grizzle's `lawIdOf`), its law model compiled at the
+ * first read.
+ */
+const qtiLawIdOf = (law: g.StatedLaw) => lawIdIn(Qti)(law);
+
+/**
+ * {@link qtiLawIdOf}'s lookup, compiled once a schema.
+ */
+const lawIdIn = Fn.memoize((schema: typeof Qti) => gCompile.lawIdOf(schema));

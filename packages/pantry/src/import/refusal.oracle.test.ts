@@ -1,5 +1,6 @@
 import { allOf, assertThat, isSortedBy, multisetOf } from "@bjornpagen/testing/matcher";
 import * as g from "@bjornpagen/grizzle";
+import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import * as gCompile from "@bjornpagen/grizzle/compile";
 import { assert, describe, it } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
@@ -26,7 +27,7 @@ import {
   limitRules,
 } from "#pantry/import/rules.ts";
 import type { ReadRefusal, Rule } from "#pantry/import/rules.ts";
-import { plantedLaw, refusedOf, schemaLawsOf, statedLaws } from "#pantry/test/law-namer.ts";
+import { refusedOf, schemaLawsOf, statedLaws } from "#pantry/test/law-namer.ts";
 import { searchWidth } from "#pantry/test/settings.ts";
 import { boxHolds } from "#pantry/test/box.ts";
 import { readerRules } from "#pantry/import/refusal.dictionary.ts";
@@ -715,10 +716,11 @@ describe("the merged axes and the laws no row states", () => {
      * Oracle: the outcome itself, read back field by field: its decision, the law's display text
      * with no name or rule, no source, the witness's kind, and no rule.
      */
-    const law = plantedLaw(
-      { from: sideOf("Nowhere", "x"), kind: "contained", to: sideOf("Node", "path", "start") },
-      "a containment from a relation Qti does not hold",
-    );
+    const law = gRuntime.derivedLaw({
+      from: sideOf("Nowhere", "x"),
+      kind: "contained",
+      to: sideOf("Node", "path", "start"),
+    });
     const refused = refusalOf({ kind: "every", laws: [refusedOf(law)] }, { kind: "unreported" });
 
     assert.deepStrictEqual(refused.rules, []);
