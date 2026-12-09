@@ -14,7 +14,7 @@
  * @see https://www.w3.org/TR/wai-aria-1.2/#namefromcontent
  */
 import { regex } from "arkregex";
-import { Data, Option, Record as Rec } from "effect";
+import { Data, Option, Predicate, Record as Rec } from "effect";
 import { parseHTML } from "linkedom";
 import { Children, Component, Fragment, Suspense, createElement, isValidElement } from "react";
 import type { JSXElementConstructor, ReactElement, ReactNode } from "react";
@@ -24,6 +24,8 @@ import { Item, pageNamer, standardRenderers } from "@qti-pie/plate/ui";
 import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
+import { toWire } from "#specimen/ui/wire.ts";
+import type { Wire } from "#specimen/ui/wire.ts";
 
 /**
  * An element the island walk cannot expand: a class component, an async component, or a built-in
@@ -38,6 +40,17 @@ class UnwalkedElement extends Data.TaggedError("UnwalkedElement")<{ readonly ele
     return `The island walk met ${this.element}, which it cannot expand; teach it this element type.`;
   }
 }
+
+/**
+ * Tell whether a failure of {@link render} is a defect of the suite's own walk, an
+ * {@link UnwalkedElement} or the wire's `Unwired`, rather than what `<Item>` or an island threw:
+ * the walk's defect is the harness's to fix, never a page's to answer for, so it is no R1 finding.
+ *
+ * @param cause What `render` threw.
+ * @returns Whether it is the walk's defect.
+ */
+export const isWalkDefect = (cause: unknown): boolean =>
+  Predicate.isTagged(cause, "UnwalkedElement") || Predicate.isTagged(cause, "Unwired");
 
 /**
  * A kind of interaction plate renders, as its item model names it: read from the public type of an
@@ -61,6 +74,12 @@ export type Where = InteractionKind | "item";
 export interface Island {
   readonly name: string;
   readonly props: unknown;
+  /**
+   * The props as the page receives them: wired as React Server Components ship them, every server
+   * element in them expanded where it stands (`toWire`), so an island nested in them, inside a
+   * server element or not, stands in them as a `client` element.
+   */
+  readonly shipped: Wire;
 }
 
 /**
@@ -163,12 +182,14 @@ const isHostType = <P>(type: string | JSXElementConstructor<P>): type is string 
  * Find the client components in an element tree as React Server Components would ship them: the
  * walk expands every server component, a function of its props, by calling it as an RSC renderer
  * does, enters host elements, fragments and Suspense boundaries through their children, and stops
- * at a component a `"use client"` module exports, whose code a page loads.
+ * at a component a `"use client"` module exports, whose code a page loads, whose props it wires
+ * as the page receives them ({@link Island}).
  *
  * @param node The tree.
  * @param clients Every export of plate's `"use client"` modules, by value, with its name.
  * @returns Each client component met, its name and its props, in tree order.
  * @throws {UnwalkedElement} At an element of a type it cannot expand.
+ * @throws {Unwired} At an island's prop the wire cannot hold.
  */
 export const islandsIn = (
   node: ReactNode,
@@ -183,7 +204,7 @@ export const islandsIn = (
     const island = clients.get(type);
 
     if (island !== undefined) {
-      return [{ name: island, props }];
+      return [{ name: island, props, shipped: toWire(props, clients, `<${island}>`) }];
     }
 
     if (isHostType(type) || type === Fragment || type === Suspense) {
@@ -903,12 +924,15 @@ export type Showable =
  *   and whatever `<Item>` or an island throws while rendering.
  */
 export const render = (showable: Showable, clients: ReadonlyMap<unknown, string>): Page => {
-  const item: ReactElement = createElement(Item, {
-    ...showable.props,
-    namer: pageNamer(),
-    renderers: standardRenderers,
-  });
-  const islands = islandsIn(item, clients);
+  /**
+   * `<Item>`, each time with a namer of its own: the namer counts the read-aloud places a render
+   * gives out, so the walk and the markup each expand a tree of their own, as a server renders a
+   * page once, and the markup's places start where a page's do.
+   */
+  const itemOf = (): ReactElement =>
+    createElement(Item, { ...showable.props, namer: pageNamer(), renderers: standardRenderers });
+  const islands = islandsIn(itemOf(), clients);
+  const item = itemOf();
   const page =
     showable.mode === "answering" ? answeringServed(item, heldOf(showable.responses)) : item;
 

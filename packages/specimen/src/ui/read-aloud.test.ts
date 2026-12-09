@@ -29,6 +29,9 @@
  *   reads the page, so it holds no read-aloud control.
  * - RA7, review: a review ships no island but a Media's replay (the suite's J1), so it holds no
  *   control and lists no recording.
+ * - RA9, named once: the suite's own render of a page (`render`, `#specimen/ui/rendered.ts`), which
+ *   both walks the page's islands and writes its markup, names the controls as the page does, from
+ *   1 in each part (spec reading `read-aloud-controls`), its walk counting none of the markup's.
  * - RA8, refused: the item as an earlier read-aloud wrote it, its parts naming `spoken` catalog
  *   cards, breaks the QC level's dialect law, so its page holds no control, nor any card's
  *   recording, under `computer-read-aloud` and the host's speech address.
@@ -55,7 +58,8 @@ import type { ItemProps } from "@qti-pie/plate/ui";
 import { heldOf } from "@qti-pie/plate/ui/client";
 import { answeringServed } from "#specimen/ui/answering.tsx";
 import { clientExports } from "#specimen/ui/clients.ts";
-import { factsOf, islandsIn } from "#specimen/ui/rendered.ts";
+import { factsOf, islandsIn, render } from "#specimen/ui/rendered.ts";
+import type { Page } from "#specimen/ui/rendered.ts";
 import { previewSeed } from "@qti-pie/plate";
 
 /**
@@ -275,11 +279,13 @@ const page = (rendering: Rendering) =>
         onSome: (enabled) => ({ supports: enabled }),
       }),
     };
-    const item = createElement(Item, {
-      ...props,
-      namer: pageNamer(),
-      renderers: standardRenderers,
-    });
+    /**
+     * `<Item>`, each time with a namer of its own, so the markup and the island walk each name
+     * their controls from 1, as a page rendered once does.
+     */
+    const itemOf = () =>
+      createElement(Item, { ...props, namer: pageNamer(), renderers: standardRenderers });
+    const item = itemOf();
     const html = renderToStaticMarkup(
       rendering.mode === "answering"
         ? answeringServed(item, heldOf(startingResponses(accepted, props)))
@@ -287,7 +293,13 @@ const page = (rendering: Rendering) =>
     );
     const { document } = parseHTML(`<!doctype html><html><body>${html}</body></html>`);
 
-    return { document, facts: factsOf(html), islands: islandsIn(item, clients) };
+    return {
+      document,
+      facts: factsOf(html),
+      islands: islandsIn(itemOf(), clients),
+      props,
+      responses: startingResponses(accepted, props),
+    };
   });
 
 /**
@@ -485,6 +497,30 @@ describe("read-aloud", () => {
       assert.deepStrictEqual(controlsOf(document), []);
       assert.strictEqual(document.querySelectorAll("audio").length, 0);
     }),
+  );
+
+  it.effect(
+    "RA9: the suite's render names the page's controls from 1 in each part, as the page does",
+    () =>
+      Effect.gen(function* namedOnce() {
+        const shown = yield* page({
+          mode: "answering",
+          speech: true,
+          supports: Option.some(spokenAt("computer-read-aloud")),
+        });
+        const namesOf = (controls: Page["facts"]["controls"]) =>
+          controls.filter((control) => control.name.startsWith("Listen")).map(({ name }) => name);
+        const rendered = render(
+          { mode: "answering", props: shown.props, responses: shown.responses },
+          yield* clientExports,
+        );
+
+        assert.deepStrictEqual(namesOf(rendered.facts.controls), namesOf(shown.facts.controls));
+        assert.isTrue(
+          namesOf(rendered.facts.controls).every((name) => regex("\\b[12]$", "u").test(name)),
+          `the namer counts from 1 in each part: ${namesOf(rendered.facts.controls).join(", ")}`,
+        );
+      }),
   );
 
   it.effect("RA7: a review holds no control and ships no island", () =>
