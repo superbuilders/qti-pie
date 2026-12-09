@@ -40,9 +40,10 @@ export interface XmlDocument {
 }
 
 /**
- * An XML 1.0 `VersionNum` ([26]): `1.` and digits, as written.
+ * An XML 1.0 `VersionNum` ([26]): `1.` and digits, as written, which the reader holds it to; the
+ * type states its `1.` alone, as a store's text column of that pattern gives it back.
  */
-export type XmlVersion = `1.${number}`;
+export type XmlVersion = `1.${string}`;
 
 /**
  * An XML declaration's `standalone` value ([32] SDDecl).
