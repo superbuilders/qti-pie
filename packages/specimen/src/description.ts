@@ -1,8 +1,8 @@
 /**
  * The description of an item a specimen draws: its interaction and that interaction's own
- * settings, the stimulus before it and how the author laid it out, the prompt, the feedback, the
- * session control, and the child's response. Every fact is a dimension of {@link itemDimensions} or
- * of its kind, so the lab can fix any of them.
+ * settings, the stimulus before it and how the author laid it out, the prompt, the feedback, and
+ * the child's response. Every fact is a dimension of {@link itemDimensions} or of its kind, so the
+ * lab can fix any of them.
  *
  * @module
  */
@@ -33,8 +33,8 @@ const yesNo = (label: string) =>
   ]);
 
 /**
- * The item's own dimensions. A case draws its interaction first, then its stimulus, prompt,
- * feedback and session control, and the child's response last.
+ * The item's own dimensions. A case draws its interaction first, then its stimulus, prompt and
+ * feedback, and the child's response last.
  */
 export const itemDimensions = {
   answer,
@@ -71,7 +71,6 @@ export const itemDimensions = {
   "stimulus.rows": counted("Table rows", 1, 8),
   "stimulus.text": length,
   "stimulus.well": yesNo("Stimulus in a qti-well"),
-  "validate-responses": yesNo("Session validates responses"),
 } as const;
 
 /**
@@ -118,13 +117,6 @@ export type Prompt =
 type Feedback = (typeof itemDimensions)["feedback"]["values"][number]["value"];
 
 /**
- * The item session control a host renders the item under.
- */
-interface Session {
-  readonly validateResponses: boolean;
-}
-
-/**
  * A description of an item.
  */
 export interface Description {
@@ -132,7 +124,6 @@ export interface Description {
   readonly feedback: Feedback;
   readonly interaction: Interaction;
   readonly prompt: Prompt;
-  readonly session: Session;
   readonly stimulus: Stimulus;
 }
 
@@ -252,13 +243,10 @@ export const unanswered =
     const stimulus = source.draw(stimulusOf(pick));
     const prompt = source.draw(promptOf(pick));
     const feedback = source.draw(pick("feedback"));
-    const session = {
-      validateResponses: source.draw(pick("validate-responses")),
-    };
 
     return {
       answers: answersOf(interaction),
-      rest: { feedback, interaction, prompt, session, stimulus },
+      rest: { feedback, interaction, prompt, stimulus },
     };
   };
 

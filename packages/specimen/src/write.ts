@@ -1,10 +1,10 @@
-import type { HostFacts } from "@qti-pie/plate";
 /**
- * The writer: a description as a QTI 3 item, its configuration's assets and session control, and
- * what the host must know to render it.
+ * The writer: a description as a QTI 3 item, its configuration's assets, and what the host must
+ * know to render it.
  *
  * @module
  */
+import type { HostFacts } from "@qti-pie/plate";
 import { Option } from "effect";
 import { float } from "#specimen/credit.ts";
 import type { Content, Description, Layout, Prompt, Stimulus } from "#specimen/description.ts";
@@ -23,8 +23,7 @@ const caseSeed = "specimen";
 
 /**
  * What plate's `configure` takes for a case: the address of each file the item names, and the
- * case's own shuffle seed, which a host may replace with its own. Whether the description's session
- * validates responses is the QTI database's to judge by, so it is no part of plate's configuration.
+ * case's own shuffle seed, which a host may replace with its own.
  */
 export interface ConfigurationInput {
   readonly assets: readonly Asset[];

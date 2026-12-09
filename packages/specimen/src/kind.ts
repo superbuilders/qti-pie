@@ -2,7 +2,7 @@
  * What a kind is to the specimen: its own dimensions, the settings it draws from them, the markup
  * it writes for them, and the responses they admit. Each kind is one file under `src/kinds/` and
  * one entry of the record in `src/kinds/index.ts`; the item around it (stimulus, prompt, layout,
- * feedback, session control) is the specimen's, never a kind's.
+ * feedback) is the specimen's, never a kind's.
  *
  * @module
  */
