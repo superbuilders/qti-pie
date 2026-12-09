@@ -25,6 +25,7 @@ import {
   installationConnection,
   migrationConnection,
 } from "#pantry/db/connection.ts";
+import { sessionErrorsTaken } from "#pantry/test/run-database.ts";
 
 /**
  * PostgreSQL's maintenance database, which initdb makes on every server: where a file's database is
@@ -126,13 +127,15 @@ const onMaintenance = <A, E, R>(
 ) =>
   Effect.acquireUseRelease(
     migrationClientOf(maintenanceDatabase).pipe(
-      Effect.tap((client) =>
-        Effect.tryPromise({
+      Effect.tap((client) => {
+        sessionErrorsTaken(client);
+
+        return Effect.tryPromise({
           catch: (cause) =>
             FileDatabaseRefused.make({ cause, connected: [], statement: "connect" }),
           try: () => client.connect(),
-        }),
-      ),
+        });
+      }),
     ),
     (client) =>
       use(<Row extends QueryResultRow>(statement: string, values: readonly unknown[]) =>
