@@ -674,6 +674,7 @@ const assertMissingCa = (built: Result.Result<unknown, unknown>, scratch: Scratc
   assert.instanceOf(failure, ClusterConfigError);
   assert.strictEqual(failure.path, `${scratch.caFile}.missing`);
   assert.include(failure.message, "QTI_PIE_PG_CA");
+  assert.include(failure.reason, "NotFound", "the file system's reason the CA could not be read");
 };
 
 /**
