@@ -374,7 +374,7 @@ interface Searched {
  */
 const searched = Effect.fnUntraced(function* searched(label: string, seed: number) {
   const world: CodecWorld = {
-    concurrency: 8,
+    concurrency: searchWidth,
     directory: `${scratch}/${label}`,
     grammar: shredGrammarOf(grammar),
     names,
