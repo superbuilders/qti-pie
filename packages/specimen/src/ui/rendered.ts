@@ -14,7 +14,7 @@
  * @see https://www.w3.org/TR/wai-aria-1.2/#namefromcontent
  */
 import { regex } from "arkregex";
-import { Data, Record as Rec } from "effect";
+import { Data, Option, Record as Rec } from "effect";
 import { parseHTML } from "linkedom";
 import { Children, Component, Fragment, Suspense, createElement, isValidElement } from "react";
 import type { JSXElementConstructor, ReactElement, ReactNode } from "react";
@@ -486,6 +486,25 @@ const contentText = (element: Element): string =>
     .trim();
 
 /**
+ * An integer as HTML's rules for parsing integers read one: after leading ASCII white space, an
+ * optional sign and at least one ASCII digit, whatever follows them ignored.
+ */
+const htmlIntegerText = regex("^[\\t\\n\\f\\r ]*(?<sign>[+-]?)(?<digits>[0-9]+)", "u");
+
+/**
+ * Parse an attribute's value by HTML's rules for parsing integers, as `tabindex` is read: none for
+ * a value those rules fail on, as an empty one, which leaves the attribute's default in force.
+ *
+ * @param text The attribute's value.
+ * @returns The integer, or none.
+ * @see https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#rules-for-parsing-integers
+ */
+const htmlInteger = (text: string): Option.Option<number> =>
+  Option.map(Option.fromNullOr(htmlIntegerText.exec(text)), ({ groups }) =>
+    Number(`${groups.sign}${groups.digits}`),
+  );
+
+/**
  * Give an element's role: its first `role` token that the tables know, else its implicit role from
  * HTML-AAM, else `focusable` for an element in the tab order with none, else none.
  *
@@ -519,9 +538,9 @@ const roleOf = (element: Element): string | undefined => {
       return "textbox";
     }
     default: {
-      const tabIndex = element.getAttribute("tabindex");
+      const tabIndex = htmlInteger(element.getAttribute("tabindex") ?? "");
 
-      return tabIndex !== null && Number(tabIndex) >= 0 ? "focusable" : undefined;
+      return Option.isSome(tabIndex) && tabIndex.value >= 0 ? "focusable" : undefined;
     }
   }
 };
@@ -550,9 +569,13 @@ const labelledByText = (element: Element): string =>
     .map((id) => {
       const target = byId(element.ownerDocument, id);
 
-      return target === null
-        ? ""
-        : (target.getAttribute("aria-label")?.trim() ?? contentText(target));
+      if (target === null) {
+        return "";
+      }
+
+      const label = target.getAttribute("aria-label")?.trim() ?? "";
+
+      return label === "" ? contentText(target) : label;
     })
     .join(" ")
     .trim();
@@ -650,10 +673,72 @@ const nameOf = (element: Element, role: string): string => {
 type FormEntry = readonly [name: string, text: string];
 
 /**
+ * Tell whether a form control is disabled, as HTML defines it: it carries `disabled`, or it stands
+ * in a `fieldset` that carries it, outside that fieldset's first `legend`.
+ *
+ * @param control The control.
+ * @returns Whether it is disabled.
+ * @see https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#concept-fe-disabled
+ */
+const isDisabledControl = (control: Element): boolean =>
+  control.hasAttribute("disabled") ||
+  [...control.ownerDocument.querySelectorAll("fieldset[disabled]")].some((fieldset) => {
+    const legend = [...fieldset.children].find((child) => child.localName === "legend");
+
+    return fieldset.contains(control) && (legend === undefined || !legend.contains(control));
+  });
+
+/**
+ * Tell whether an option is disabled: it carries `disabled`, or its parent is an `optgroup` that
+ * does.
+ *
+ * @param option The option.
+ * @returns Whether it is disabled.
+ * @see https://html.spec.whatwg.org/multipage/form-elements.html#concept-option-disabled
+ */
+const isDisabledOption = (option: Element): boolean =>
+  option.hasAttribute("disabled") ||
+  (option.parentElement?.localName === "optgroup" && option.parentElement.hasAttribute("disabled"));
+
+/**
+ * Give the options a `select` holds selected once its markup is parsed, by HTML's selectedness
+ * setting algorithm: each option carrying `selected`; where it allows one option alone (no
+ * `multiple`) and more than one carries it, the last of them; and where it shows one option at a
+ * time (no `multiple` and a display size of 1) and none carries it, its first option not disabled.
+ *
+ * @param select The `select`.
+ * @returns The options selected, in tree order.
+ * @see https://html.spec.whatwg.org/multipage/form-elements.html#selectedness-setting-algorithm
+ */
+const selectedOptions = (select: Element): readonly Element[] => {
+  const options = [...select.querySelectorAll("option")];
+  const marked = options.filter((option) => option.hasAttribute("selected"));
+
+  if (select.hasAttribute("multiple")) {
+    return marked;
+  }
+
+  const last = marked.at(-1);
+
+  if (last !== undefined) {
+    return [last];
+  }
+
+  const size = Option.getOrElse(
+    Option.filter(htmlInteger(select.getAttribute("size") ?? ""), (each) => each > 0),
+    () => 1,
+  );
+
+  return size === 1 ? options.filter((option) => !isDisabledOption(option)).slice(0, 1) : [];
+};
+
+/**
  * Give the entries one form control posts, as HTML's entry list builds them: none for a control
- * with no name or that is disabled; a `select` each selected option's value; a `textarea` its text;
- * a checkbox or radio button its `value`, else `on`, only when checked; a button-type, image or
- * file input nothing; and any other input its `value`.
+ * with no name or that is disabled, itself or by a `fieldset` around it; a `select` the value of
+ * each option it holds selected that is not disabled ({@link selectedOptions}), an option's value
+ * its `value`, else its text; a `textarea` its text; a checkbox or radio button its `value`, else
+ * `on`, only when checked; a button-type, image or file input nothing; and any other input its
+ * `value`.
  *
  * @param control The control.
  * @returns Its entries.
@@ -663,16 +748,19 @@ const entriesOf = (control: Element): readonly FormEntry[] => {
   const name = control.getAttribute("name") ?? "";
   const type = control.getAttribute("type")?.toLowerCase() ?? "text";
 
-  if (name === "" || control.hasAttribute("disabled")) {
+  if (name === "" || isDisabledControl(control)) {
     return [];
   }
 
   switch (control.localName) {
     case "select": {
-      return [...control.querySelectorAll("option[selected]")].map((option): FormEntry => [
-        name,
-        option.getAttribute("value") ?? contentText(option),
-      ]);
+      return selectedOptions(control)
+        .filter((option) => !isDisabledOption(option))
+        .map((option): FormEntry => [
+          name,
+          option.getAttribute("value") ??
+            option.textContent.replaceAll(regex("[\\t\\n\\f\\r ]+", "gu"), " ").trim(),
+        ]);
     }
     case "textarea": {
       return [[name, control.textContent]];
