@@ -9,8 +9,9 @@
  * template run side by side.
  *
  * The one implementation for pantry's suites and the QTI database's: each package names its own
- * writing files, a closed union of suffixes of at most 18 bytes, so a copy's name, the run's (at
- * most 43 bytes), `_` and the suffix, stays within PostgreSQL's 63.
+ * writing files, a closed union of suffixes of at most 18 bytes, so a copy's name, the run's (a
+ * role prefix, at most grizzle's `maxRolePrefixBytes`, 43), `_` and the suffix, stays within
+ * PostgreSQL's 63 (`DatabaseCopyName`).
  *
  * @module
  */
@@ -19,7 +20,7 @@ import { Array as Arr, Effect, Layer, Option, Redacted, Result, Schema } from "e
 import { Client, escapeIdentifier } from "pg";
 import type { QueryResult, QueryResultRow } from "pg";
 import {
-  DatabaseName,
+  DatabaseCopyName,
   FileDatabase,
   clusterDatabase,
   installationConnection,
@@ -234,7 +235,7 @@ export const databaseDropped = (database: string) =>
 export const fileDatabase = (file: string) =>
   Effect.gen(function* fileDatabaseOf() {
     const lane = yield* clusterDatabase;
-    const database = yield* Schema.decodeUnknownEffect(DatabaseName)(`${lane}_${file}`);
+    const database = yield* Schema.decodeUnknownEffect(DatabaseCopyName)(`${lane}_${file}`);
 
     yield* databaseDropped(database);
     yield* Effect.acquireRelease(
