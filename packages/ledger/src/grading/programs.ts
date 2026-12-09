@@ -8,7 +8,7 @@
  *
  * @module
  */
-import { createHash } from "node:crypto";
+import * as g from "@bjornpagen/grizzle";
 import type { EncodeError } from "@qti-pie/crust/errors.ts";
 import { treeElementOf, xmlElementOf } from "@qti-pie/pantry/export/element.ts";
 import { addRow, emptyScan } from "@qti-pie/pantry/export/pages.ts";
@@ -66,7 +66,7 @@ const cacheKeyOf = (key: DocumentKey) => `${key.package}\u001F${key.path}`;
  * @returns The digest.
  */
 export const digestOf = (bytes: Uint8Array): Digest => ({
-  sha256: createHash("sha256").update(bytes).digest("hex"),
+  sha256: g.Sha256.toHex(g.Sha256.ofBytes(bytes)),
 });
 
 /**
