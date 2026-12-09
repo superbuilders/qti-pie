@@ -1,4 +1,5 @@
-import type { Context, Expression, Visitor } from "@bjornpagen/devtools/oxlint/rule";
+import { Option } from "effect";
+import type { Context, Expression, NodeOf, Visitor } from "@bjornpagen/devtools/oxlint/rule";
 
 /**
  * The rule summary exposed by Oxlint configuration and editor tooling.
@@ -27,10 +28,59 @@ const bareErrors: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The global objects a built-in error constructor is also read from, as a member.
+ */
+const globalObjects: ReadonlySet<string> = new Set(["global", "globalThis", "self", "window"]);
+
+/**
+ * Name the member a member expression reads where it is written: its name, or a written string.
+ *
+ * @param node The member expression.
+ * @returns The member's name, or none where the code computes it.
+ */
+const memberNameOf = (node: NodeOf<"MemberExpression">): Option.Option<string> => {
+  if (!node.computed) {
+    return node.property.type === "Identifier" ? Option.some(node.property.name) : Option.none();
+  }
+
+  return node.property.type === "Literal" && typeof node.property.value === "string"
+    ? Option.some(node.property.value)
+    : Option.none();
+};
+
+/**
+ * Name the built-in error constructor an expression reads: an identifier naming one, or a global
+ * object's member naming one, by its name or a written string (`globalThis.Error`,
+ * `window["TypeError"]`).
+ *
+ * @param node The expression.
+ * @returns The constructor as the expression writes it, or none where it reads no built-in error.
+ */
+const bareErrorOf = (node: Expression): Option.Option<string> => {
+  if (node.type === "Identifier") {
+    return bareErrors.has(node.name) ? Option.some(node.name) : Option.none();
+  }
+
+  if (node.type !== "MemberExpression" || node.object.type !== "Identifier") {
+    return Option.none();
+  }
+
+  const global = node.object.name;
+
+  return globalObjects.has(global)
+    ? memberNameOf(node).pipe(
+        Option.filter((name) => bareErrors.has(name)),
+        Option.map((name) => `${global}.${name}`),
+      )
+    : Option.none();
+};
+
+/**
  * Reports `new Error(…)`, or `new` of any other built-in error constructor, and a class that
- * extends one. A failure a caller can tell apart is a tagged error: its `_tag` is what
- * `Effect.catchTag` and a `Match` read, and a bare error carries none. Its nodes are oxlint's own,
- * typed by the toolchain's rule types, so the plugin is the preset's `Plugin`.
+ * extends one, the constructor read by its name or from a global object (`new globalThis.Error`).
+ * A failure a caller can tell apart is a tagged error: its `_tag` is what `Effect.catchTag` and a
+ * `Match` read, and a bare error carries none. Its nodes are oxlint's own, typed by the toolchain's
+ * rule types, so the plugin is the preset's `Plugin`.
  */
 const noBareError = {
   /**
@@ -40,12 +90,18 @@ const noBareError = {
   create(context: Context): Visitor {
     /**
      * @param node What a `new` constructs, or what a class, declared or written as an expression,
-     *   extends, none where it extends nothing: reported where it is an identifier naming a
-     *   built-in error.
+     *   extends, none where it extends nothing: reported where it reads a built-in error
+     *   ({@link bareErrorOf}).
      */
     const reportBare = (node: Expression | null): void => {
-      if (node?.type === "Identifier" && bareErrors.has(node.name)) {
-        context.report({ data: { name: node.name }, messageId: "noBareError", node });
+      if (node === null) {
+        return;
+      }
+
+      const bare = bareErrorOf(node);
+
+      if (Option.isSome(bare)) {
+        context.report({ data: { name: bare.value }, messageId: "noBareError", node });
       }
     };
 
