@@ -38,16 +38,17 @@ const literalsRead = (element: XmlElement): XmlElement => {
 
 /**
  * An item whose response processing writes `qti-value` where an expression stands, each read as
- * the `qti-base-value` it spells; any other item as it is.
+ * the `qti-base-value` it spells; any other item as it is, the same object.
  *
  * @param root - The item.
  * @returns The item.
  */
-export const valueLiterals = (root: XmlElement): XmlElement => ({
-  ...root,
-  children: root.children.map((child): XmlNode =>
+export const valueLiterals = (root: XmlElement): XmlElement => {
+  const children = root.children.map((child): XmlNode =>
     child.kind === "element" && isQti(child, "qti-response-processing")
       ? literalsRead(child)
       : child,
-  ),
-});
+  );
+
+  return children.every((child, at) => child === root.children[at]) ? root : { ...root, children };
+};

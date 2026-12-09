@@ -404,6 +404,13 @@ describe("the dated TimeBack fallbacks", () => {
     );
     assert.strictEqual(declared.split('"local":"qti-value"').length, 2);
     assert.strictEqual(declared.split('"local":"qti-base-value"').length, 2);
+
+    const plain = rootOf(legacyItem);
+    assert.strictEqual(
+      valueLiterals(plain),
+      plain,
+      "an item with no value literal is shared whole",
+    );
   });
 
   it("drop an ExternalApiScore's operands and declare its item's SCORE out of 1, its graders' scale", () => {
