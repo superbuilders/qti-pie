@@ -5,19 +5,26 @@
  * the trust boundary (whoever holds its password opens any of its roles), so a process that uploads
  * content holds no author read and a process that reads content can write nothing.
  *
- * An application composes pantry as a level of its own installation, its schema extending `Qti`
- * (`Qti` below its own levels, each `schema.extend` over the one beneath), in one of two ways:
+ * Which login publishes a package depends on what is installed above `Qti`:
  *
- * - Its grizzle config's `logins` lists {@link UploaderApp}, and {@link AuthorApp} if it serves the
- *   author reads, beside its own logins over its top level: grizzle installs a login over any level
- *   of a listed schema, and its PostgreSQL role carries its level (`qti__uploader_app`), so its
- *   process serves the committed `served/uploader_app.json` and compiles nothing of the levels
- *   above `Qti`, whose laws over a `Qti` write refuse it as `refused` of kind `above`; or
- * - It declares a role of its own over its own level, holding `Qti` whole (`wholeEntriesOf(Qti)`
- *   spread beside its own entries, or `wholeEntriesOf` of its level) and spreading
- *   {@link uploaderWrites} into its insert and write lists beside its own relations, and puts
- *   {@link insertWrite}, or its union with a ChangeSet of its own level (`ChangeSet.union`), in
- *   that role's workload, so a package's rows and its own are written in one transaction.
+ * - **Where the ledger is installed** (`@qti-pie/ledger`, whose levels stand above `Qti` in every
+ *   installation that grades), the one door is the ledger's login, `PublisherApp` (`publisher_app`,
+ *   `publisherOf` of `@qti-pie/ledger/publication.ts`), whose one program, `publish`, writes a
+ *   package's rows ({@link insertWrite}) and its compile's verdicts in one transaction.
+ *   {@link UploaderApp} is no door there: its write founds a package with no verdict, which the
+ *   ledger's "Compiled at publication" refuses as `refused` of kind `above`, and no application
+ *   composes {@link insertWrite} with the verdicts' insert by hand.
+ * - **Where no ledger is installed** (pantry's own tests and command line), {@link UploaderApp} is
+ *   the door: its grizzle config's `logins` lists it, and {@link AuthorApp} if it serves the author
+ *   reads, beside its own logins over its top level. grizzle installs a login over any level of a
+ *   listed schema, and its PostgreSQL role carries its level (`qti__uploader_app`), so its process
+ *   serves the committed `served/uploader_app.json` and compiles nothing of the levels above `Qti`,
+ *   whose laws over a `Qti` write refuse it as `refused` of kind `above`.
+ *
+ * A login that writes rows of its own level beside a package's, as the ledger's publisher writes
+ * the verdicts, holds a role over that level that holds `Qti` whole and spreads
+ * {@link uploaderWrites} into its insert and write lists beside its own relations, and puts the
+ * union of {@link insertWrite} and its own ChangeSet (`ChangeSet.union`) in that role's workload.
  *
  * Login and role names are unique across an installation, so the application names none of its own
  * `uploader_app`, `author_app`, `uploader` or `author` where it lists pantry's.
@@ -82,10 +89,9 @@ const packageInserts = writtenFactsOf(
  * packages that share a manifest identifier under two names are two packages.
  *
  * It is over the schema, so a workload of any role that holds `Qti` whole and inserts every
- * relation of it holds it: the uploader role's ({@link UploaderApp}) or an application's own. An
- * application that writes rows of its own in the same transaction applies the union of this and its
- * own ChangeSet (`ChangeSet.union(insertWrite, its own)`), through a role that writes
- * {@link uploaderWrites}.
+ * relation of it holds it: the uploader role's ({@link UploaderApp}), where no ledger is installed,
+ * and the ledger's publisher's, which unions it with the compile's verdicts
+ * (`@qti-pie/ledger/publication.ts` publisherOf), where one is.
  */
 export const insertWrite = g.ChangeSet.empty(Qti).insertAllComputed(packageInserts, {
   package: g.param("package", PackageName),
@@ -94,9 +100,9 @@ export const insertWrite = g.ChangeSet.empty(Qti).insertAllComputed(packageInser
 /**
  * The relations the uploader role writes, by name and by the mode it writes each by
  * ({@link Uploader}): every stored relation of `Qti`, each closed, so under `insert`, only inserted
- * into, never updated or deleted from. An application whose own role over its level writes content
- * beside rows of its own, in one transaction and under one login ({@link insertWrite}), spreads
- * each list into its role's list of the same mode beside its own relations.
+ * into, never updated or deleted from. A role over a higher level that writes a package beside rows
+ * of its own, in one transaction ({@link insertWrite}), spreads each list into its list of the
+ * same mode beside its own relations, as the ledger's publisher does.
  */
 export const uploaderWrites = { insert: Uploader.insert, write: Uploader.write } as const;
 
@@ -165,9 +171,13 @@ export const cnPartsOf = g.answered(
  * (`#pantry/qti/roles.ts` `Uploader`), but the login serves none of the author's reads: a `Db` of
  * it has `insertWrite` as its one workload member.
  *
+ * It is the door only where no ledger is installed above `Qti`: where one is, the ledger's
+ * "Compiled at publication" refuses its write, a package with no compile's verdict, as `refused` of
+ * kind `above`, and packages are published through the ledger's `PublisherApp`
+ * (`@qti-pie/ledger/publication.ts` publisherOf) instead.
+ *
  * Where it is installed, its PostgreSQL role is the one grizzle's `roleNameOf` gives it. A login
- * over `Qti` is a login of any installation whose levels include `Qti`, so an application that
- * stacks levels over `Qti` lists it as it is.
+ * over `Qti` is a login of any installation whose levels include `Qti`.
  *
  * @see https://github.com/bjornpagen/grizzle/blob/ba267d2a60aa526167e00b2395cbe17d9dc12b68/docs/access.md#security-model
  */
@@ -193,7 +203,8 @@ export type UploaderAppLogin = typeof UploaderApp;
  * - **the views suite's read**: {@link cnPartsOf}, each part of one document's judged `m:cn`s, in the
  *   workload only so that the installation holds the index its plan reads through.
  *
- * Packages are published through {@link UploaderApp}, never through this login.
+ * Packages are published through {@link UploaderApp}, or the ledger's `PublisherApp` where the
+ * ledger is installed, never through this login.
  *
  * Where it is installed, its PostgreSQL role is the one grizzle's `roleNameOf` gives it. A login
  * over `Qti` is a login of any installation whose levels include `Qti`, so an application that

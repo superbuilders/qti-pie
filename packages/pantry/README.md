@@ -34,15 +34,21 @@ around them. There is no pantry runtime: the application opens its own connectio
 
 Uploading and reading are two logins, each a trust boundary of its own: `UploaderApp` (`uploader_app`) runs
 `insertWrite` and nothing else, and `AuthorApp` (`author_app`) runs the export's reads and writes nothing. An
-application whose schema stacks levels over `Qti` lists `UploaderApp`, and `AuthorApp` where it serves the reads, in its
-grizzle config's `logins` beside its own, since grizzle installs a login over any level of a listed schema; or it
-declares a role of its own over its level, holding `Qti` whole and spreading `uploaderWrites` into its insert and write
-lists, and puts `insertWrite`, or its `ChangeSet.union` with a write of its own level, in that role's workload.
+application whose schema stacks levels over `Qti` lists `AuthorApp`, where it serves the reads, in its grizzle config's
+`logins` beside its own, since grizzle installs a login over any level of a listed schema. Which login publishes depends
+on what is installed above `Qti`:
+
+- **Where the ledger is installed** (`@qti-pie/ledger`), the one door is the ledger's `PublisherApp` (`publisher_app`,
+  `publisherOf(delivery)` in `@qti-pie/ledger/publication.ts`), whose one program, `publish`, writes the package's
+  rows and its compile's verdicts in one transaction, its input built by `publishInputOf(pkg)`. `UploaderApp` is no
+  door there: its write founds a package with no verdict, which the ledger's "Compiled at publication" refuses as
+  `refused` of kind `above`.
+- **Where no ledger is installed** (pantry's own tests and command line), `UploaderApp` is the door.
 
 The database holds no file's bytes. A document is its tree alone, which the export writes back as canonical XML, and a
 media file is its `Media` row, the SHA-256 of its bytes, which a content-addressed store holds: the application's own
-(the QTI install's media CDN), which it fills before it writes the rows. An application writes its import through
-`insertWrite`, in its own transaction:
+(the QTI install's media CDN), which it fills before it writes the rows. An installation with no ledger writes its
+import through `insertWrite`, in its own transaction:
 
 ```ts
 const pkg = yield* readPackage(dir, "g3-science")
