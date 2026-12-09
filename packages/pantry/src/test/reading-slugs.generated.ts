@@ -302,6 +302,16 @@ export const readingSlugs = [
   "min-time-floor",
   "stated-reading-lifts-refusal",
   "read-aloud-prose-shapes",
+  "package-item-ref",
+  "mathml-hexdouble",
+  "mathml-head-qualifiers",
+  "braced-pattern-string",
+  "template-identifier-type",
+  "catalog-sentences",
+  "card-file-references",
+  "catalog-lang-uncounted",
+  "pci-module-naming",
+  "data-ssml-value",
 ] as const;
 
 /**
