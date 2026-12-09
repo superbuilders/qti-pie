@@ -6,26 +6,16 @@
  */
 import { Option } from "effect";
 import type { Kind, Name } from "#pantry/grammar/compose.ts";
-import { attributeDeclarations } from "#pantry/vocab/inventory/attributes.ts";
+import { attributeDefaults } from "#pantry/vocab/inventory/attributes.ts";
 
 /**
  * The XSD default of each attribute a kind declares with one, by kind, then name: the inventory
- * leaf's, the one statement of the XSD's defaults.
+ * leaf's {@link attributeDefaults}, the one statement of the XSD's defaults, read by any handle.
  */
 const xsdDefaults: ReadonlyMap<string, ReadonlyMap<string, string>> = new Map(
-  Map.groupBy(attributeDeclarations, ({ kind }) => kind)
-    .entries()
-    .map(
-      ([kind, declared]) =>
-        [
-          kind,
-          new Map(
-            declared.flatMap(({ default: stated, name }) =>
-              Option.toArray(stated).map((value) => [name, value] as const),
-            ),
-          ),
-        ] as const,
-    ),
+  Object.entries(attributeDefaults).map(
+    ([kind, defaults]) => [kind, new Map(Object.entries(defaults))] as const,
+  ),
 );
 
 /**
@@ -41,15 +31,10 @@ export const xsdDefaultOf = (kind: Kind, name: Name): Option.Option<string> =>
 /**
  * The `normal-minimum` an outcome declaration has where it writes none (spec reading
  * `normal-minimum-default`): QTI 3.0.1's `default="0.0"` (`imsqti_asiv3p0p1_v1p0.xsd` line 30137;
- * information model §4.5.8, "Default = "0.0"" and "It is set to 0 by default"), read through
- * {@link xsdDefaultOf}. The pinned XSD states it, so an inventory that holds none is a defect of
- * the inventory, thrown where this module loads: the laws that judge an unwritten minimum by it
- * read it as present, and never lapse with it.
+ * information model §4.5.8, "Default = "0.0"" and "It is set to 0 by default"), as the inventory
+ * leaf states it. The leaf states each default as a literal type, so an inventory that held none
+ * would fail to typecheck here: the laws that judge an unwritten minimum by it read it as present,
+ * and never lapse with it.
  */
-export const normalMinimumDefault: string = Option.getOrThrowWith(
-  xsdDefaultOf("qti-outcome-declaration", "normal-minimum"),
-  () =>
-    new Error(
-      "The attribute inventory states no default of qti-outcome-declaration's normal-minimum, which the pinned XSD gives as 0.0 and the normal-minimum laws read.",
-    ),
-);
+export const normalMinimumDefault: string =
+  attributeDefaults["qti-outcome-declaration"]["normal-minimum"];

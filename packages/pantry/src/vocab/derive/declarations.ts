@@ -1231,6 +1231,23 @@ export const renderAttributes = (
     ({ domain, owner, type }) =>
       `  typeText(${JSON.stringify(owner)}, ${typeOf(type, type.type)}, ${domainOfRow(domain, type.type)}),`,
   );
+  /**
+   * The defaults by kind, then name, each in code-unit order, the order the lint's `sort-keys`
+   * holds an object's keys to.
+   */
+  const defaultRows = Arr.sort(
+    [...groupedBy(declarations, ({ kind }) => kind)],
+    Order.mapInput(Order.String, ([kind]: readonly [string, unknown]) => kind),
+  ).flatMap(([kind, rows]) => {
+    const stated = Arr.sort(
+      rows.flatMap(({ default: value, name }) =>
+        Option.toArray(value).map((held) => [name, held] as const),
+      ),
+      Order.mapInput(Order.String, ([name]: readonly [string, string]) => name),
+    ).map(([name, held]) => `    ${JSON.stringify(name)}: ${JSON.stringify(held)},`);
+
+    return stated.length === 0 ? [] : [`  ${JSON.stringify(kind)}: {`, ...stated, "  },"];
+  });
   const imports = Arr.sort(
     Arr.dedupe([
       "AttributeDeclaration",
@@ -1536,6 +1553,15 @@ export const renderAttributes = (
     "export const typeTexts: readonly TypeText[] = [",
     ...typeTextRows,
     "];",
+    "",
+    ...commentOf([
+      [
+        "Every attribute's XSD default, by kind, then name, as literal types: the defaults `attributeDeclarations` states, so a reading of one default the XSD gives typechecks and one of a default it does not give fails to.",
+      ],
+    ]),
+    "export const attributeDefaults = {",
+    ...defaultRows,
+    "} as const;",
   ].join("\n");
 };
 
