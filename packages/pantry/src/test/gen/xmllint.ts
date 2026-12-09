@@ -528,10 +528,22 @@ export const probeWorldOf = (leaves: {
   const costs = costsOf(models);
 
   return {
-    cost: (letter) => (letter._tag === "kind" ? (costs.get(letter.kind) ?? 1) : 1),
+    /**
+     * A kind {@link costsOf} gives no finite cost has no finite tree, so no word that holds it is
+     * ever finished: it costs more than any other, and a minimal word never prefers it.
+     */
+    cost: (letter) =>
+      letter._tag === "kind" ? (costs.get(letter.kind) ?? Number.POSITIVE_INFINITY) : 1,
     elementOf: (kind) => Option.fromNullishOr(elements.get(kind)),
     modelOf: (kind) => Option.fromNullishOr(models.get(kind)),
-    prefixOf: (namespace) => probePrefixes.get(namespace) ?? "unbound",
+    prefixOf: (namespace) =>
+      Option.getOrThrowWith(
+        Option.fromNullishOr(probePrefixes.get(namespace)),
+        () =>
+          new Error(
+            `the probe batch binds no prefix to ${namespace}: add it to probePrefixes, or the probe is written under a prefix no batch declares`,
+          ),
+      ),
     requiredOf: (kind) => required.get(kind) ?? [],
   };
 };
