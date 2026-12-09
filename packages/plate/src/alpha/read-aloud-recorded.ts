@@ -230,7 +230,7 @@
 import { regex } from "arkregex";
 import type {
   CardRecording,
-  MarkupPieces,
+  ShownPieces,
   Piece,
   SpokenFile,
   TagPiece,
@@ -240,6 +240,7 @@ import {
   cardRecordings,
   documentPieces,
   flowInline,
+  markupDocument,
   markupPieces,
   ownKey,
   stemCatalog,
@@ -625,7 +626,45 @@ const whole = (
  * Why markup is unreadable.
  */
 const notXml =
-  "its markup is not well-formed XML as Alpha's one reader reads it: a broken tag or reference, a passage that never ends, or tags that do not nest";
+  "its markup is not well-formed XML of one root element as Alpha's one reader reads it: a broken tag or reference, a passage that never ends, tags that do not nest, or an element or text beside the root";
+
+/**
+ * Why a document whose root is another kind's is unreadable as the kind it was given as.
+ *
+ * @param root - Its root element's name.
+ * @param kind - The root the kind of document has.
+ * @returns Why, in words.
+ */
+const rootWhy = (root: string, kind: string): string => `its root element is ${root}, not ${kind}`;
+
+/**
+ * The references a test reaches documents by, each of which names its document by `identifier`.
+ */
+const testReferences: ReadonlySet<string> = new Set([
+  "qti-assessment-item-ref",
+  "qti-assessment-section-ref",
+]);
+
+/**
+ * The first item or section reference of a test that writes no `identifier`, which the check
+ * cannot follow and so refuses rather than passes over; `undefined` where every one writes one.
+ *
+ * @param work - The check's work.
+ * @param pieces - The test's pieces.
+ * @returns The offence, or `undefined`.
+ */
+const unidentifiedReference = (work: Work, pieces: ReadonlyArray<Piece>): Offence | undefined => {
+  for (const piece of pieces) {
+    count(work, 1);
+    if (opens(piece) && testReferences.has(piece.local) && !piece.attributes.has("identifier")) {
+      return {
+        at: piece.at,
+        why: `a ${piece.local} with no identifier, which names no document the check can read: ${quoted(piece.written)}`,
+      };
+    }
+  }
+  return undefined;
+};
 
 /**
  * Markup in the one form both readers read alike: plain text whose only references are XML's five
@@ -982,6 +1021,15 @@ const bodyBound = (local: string): boolean =>
 const plainElementName = regex("^[A-Za-z][A-Za-z0-9_.-]*$");
 
 /**
+ * The attribute names in camel case the player's HTML reading keeps as written (the HTML standard's
+ * "adjust MathML attributes"), so every predicate here reads them as it does: MathML's
+ * `definitionURL`, the one such name QTI 3.0.1's content admits.
+ *
+ * @see https://html.spec.whatwg.org/multipage/parsing.html#adjust-mathml-attributes
+ */
+const camelAttributes: ReadonlySet<string> = new Set(["definitionURL"]);
+
+/**
  * An attribute name the player's HTML reading and the deployed reader's text matchers read as this
  * reader does: an ASCII letter or `_`, then ASCII letters, digits, `_`, `.`, `:` and `-`.
  */
@@ -990,15 +1038,16 @@ const plainAttributeName = regex("^[A-Za-z_][A-Za-z0-9_.:-]*$");
 /**
  * How a tag leaves the form the deployed reader's text matchers read as this reader does, or
  * `undefined` where it keeps it: no tag's name prefixed, every element name a
- * {@link plainElementName} and every attribute name a {@link plainAttributeName}, none a
- * `data-catalog-idref` in another case, which the player's HTML reading takes for it while the
- * deployed reader's text matchers do not; a tag they read attribute by attribute
- * ({@link readByMatchers}) {@link doubleQuotedTag}; the start tag of {@link bareStarts} exactly
- * `<name>`; the end tag of {@link exactEnds} exactly `</name>`, and none written as one
- * empty-element tag; the attribute of {@link firstAttributes} first; a feedback, rubric or template
- * tag no `/` or `>` in a value as XML decodes it (a `&#47;` is refused on purpose, the deployed
- * serve reading the value decoded); and an interaction's tag no `>` in a value. Any other tag may
- * be written with any white space XML admits.
+ * {@link plainElementName} and every attribute name a {@link plainAttributeName}, each in lower
+ * case but the {@link camelAttributes}, as the player's HTML reading reads every name, so no check
+ * here compares a name the player reads otherwise (a prefixed name, `xsi:schemaLocation` on a
+ * document's root among them, is XML's own, which no check here reads); a tag they read attribute
+ * by attribute ({@link readByMatchers}) {@link doubleQuotedTag}; the start tag of
+ * {@link bareStarts} exactly `<name>`; the end tag of {@link exactEnds} exactly `</name>`, and none
+ * written as one empty-element tag; the attribute of {@link firstAttributes} first; a feedback,
+ * rubric or template tag no `/` or `>` in a value as XML decodes it (a `&#47;` is refused on
+ * purpose, the deployed serve reading the value decoded); and an interaction's tag no `>` in a
+ * value. Any other tag may be written with any white space XML admits.
  *
  * @param tag - The tag.
  * @returns How, or `undefined`.
@@ -1010,12 +1059,15 @@ function tagOffence(tag: TagPiece): string | undefined {
   if (!plainElementName.test(tag.name)) {
     return "an element name not an ASCII letter followed by ASCII letters, digits, _, . and -";
   }
+  if (tag.name !== tag.name.toLowerCase()) {
+    return "an element name not in lower case, which the player's HTML reading lowercases";
+  }
   for (const name of tag.attributes.keys()) {
     if (!plainAttributeName.test(name)) {
       return "an attribute name not an ASCII letter or _ followed by ASCII letters, digits, _, ., : and -";
     }
-    if (name !== "data-catalog-idref" && name.toLowerCase() === "data-catalog-idref") {
-      return "a data-catalog-idref written in another case, which the player's HTML reading takes for it";
+    if (name !== name.toLowerCase() && !camelAttributes.has(name) && !name.includes(":")) {
+      return "an attribute name not in lower case, which the player's HTML reading lowercases";
     }
   }
   const matched = readByMatchers(tag);
@@ -1139,6 +1191,7 @@ function plainForm(
   const bodies: Array<readonly [number, number]> = [];
   const candidate: ReadonlySet<Piece> = new Set(candidatePieces(work, pieces));
   let bodyFrom = 0;
+  let bodyDepth = 0;
   for (const piece of pieces) {
     count(work, 1);
     if (
@@ -1148,9 +1201,15 @@ function plainForm(
         piece.local === "qti-modal-feedback")
     ) {
       if (piece.kind === "start") {
-        bodyFrom = piece.at + piece.written.length;
+        if (bodyDepth === 0) {
+          bodyFrom = piece.at + piece.written.length;
+        }
+        bodyDepth += 1;
       } else if (piece.kind === "end") {
-        bodies.push([bodyFrom, piece.at]);
+        bodyDepth -= 1;
+        if (bodyDepth === 0) {
+          bodies.push([bodyFrom, piece.at]);
+        }
       }
     }
     const cause =
@@ -2924,10 +2983,15 @@ interface PassagePlays {
 }
 
 /**
- * How a passage is reached: whether an item reaching it reaches another passage too, and whether
- * the host's player plays its title and content for every item reaching it.
+ * How a passage is reached: whether an item reaches it alone, whether an item reaching it reaches
+ * another passage too (both may hold, for two items of a test), and whether the host's player
+ * plays its title and content for every item reaching it.
  */
 interface PassageReach extends PassagePlays {
+  /**
+   * Whether an item reaching it reaches no other passage.
+   */
+  readonly alone: boolean;
   /**
    * Whether an item reaching it reaches another passage too.
    */
@@ -3026,10 +3090,17 @@ function itemRead<H>(
   const xml = item.xml;
   const read = documentPieces(xml, "qti-item-body");
   count(work, read?.work ?? xml.length);
-  if (read === undefined) {
+  if (read?.root !== "qti-assessment-item") {
     return {
       passages: noPassageParts,
-      refusals: [whole("item-unreadable", "item", identifier, notXml)],
+      refusals: [
+        whole(
+          "item-unreadable",
+          "item",
+          identifier,
+          read === undefined ? notXml : rootWhy(read.root, "qti-assessment-item"),
+        ),
+      ],
       stimuli: [],
     };
   }
@@ -3049,14 +3120,14 @@ function itemRead<H>(
   if (offence !== undefined) {
     return { passages, refusals: [ambiguousRefusal("item", identifier, offence)], stimuli };
   }
-  const shown = read.shown;
-  if (shown === undefined) {
+  if (read.shown === undefined) {
     return {
       passages,
       refusals: [whole("item-unreadable", "item", identifier, "it has no qti-item-body")],
       stimuli,
     };
   }
+  const shown = read.shown.pieces;
   const flow = flowInline(xml);
   count(work, flow.work);
   const kinded = partKindsIn(
@@ -3158,18 +3229,19 @@ const titleOwner = 1;
 
 /**
  * A passage's refusals: refused whole when unreadable or ambiguous, else its title and its content,
- * each said without a recording the player plays; beside another passage, its title is said in its
- * content's take. The title's recording is the spoken card its element, the body's first `h1`-`h6`,
- * names by `data-catalog-idref`; the content's is the card the `qti-stimulus-body` itself names,
- * one take of every other said part, the one form AlphaTest's passage reader plays. Each card is
- * read as an item's is ({@link recordingOf}, {@link catalogJudge}).
+ * each said without a recording the player plays. Reached alone, its title is said by its own
+ * recording; beside another passage, in its content's take; reached both ways, both are demanded.
+ * The title's recording is the spoken card its element, the body's first `h1`-`h6`, names by
+ * `data-catalog-idref`; the content's is the card the `qti-stimulus-body` itself names, one take of
+ * every other said part, the one form AlphaTest's passage reader plays. Each card is read as an
+ * item's is ({@link recordingOf}, {@link catalogJudge}).
  *
  * @param work - The check's work.
  * @param identifier - The stimulus's identifier.
  * @param stimulus - Its record.
- * @param reach - How items reach it: whether one reaches another passage too, where the player
- *   plays only each passage's content, whose take holds its title's words, and whether the host's
- *   player plays its title and content for every item reaching it.
+ * @param reach - How items reach it: whether one reaches it alone, whether one reaches another
+ *   passage too, where the player plays only each passage's content, whose take holds its title's
+ *   words, and whether the host's player plays its title and content for every item reaching it.
  * @returns Its refusals.
  */
 function passageRefusals(
@@ -3178,11 +3250,18 @@ function passageRefusals(
   stimulus: StimulusRecord,
   reach: PassageReach,
 ): ReadonlyArray<ReadAloudRefusal> {
-  const beside = reach.beside;
+  const { alone, beside } = reach;
   const read = documentPieces(stimulus.xml, "qti-stimulus-body");
   count(work, read?.work ?? stimulus.xml.length);
-  if (read === undefined) {
-    return [whole("stimulus-unreadable", "stimulus", identifier, notXml)];
+  if (read?.root !== "qti-assessment-stimulus") {
+    return [
+      whole(
+        "stimulus-unreadable",
+        "stimulus",
+        identifier,
+        read === undefined ? notXml : rootWhy(read.root, "qti-assessment-stimulus"),
+      ),
+    ];
   }
   const ssml = ssmlWritten(work, read.pieces);
   if (ssml !== undefined) {
@@ -3199,7 +3278,7 @@ function passageRefusals(
   let title: TagPiece | undefined;
   const said = saidParts(
     work,
-    read.shown,
+    read.shown.pieces,
     (tag, enclosing) => {
       if (title !== undefined || !headingName.test(tag.local)) {
         return enclosing;
@@ -3230,7 +3309,7 @@ function passageRefusals(
   const judge = catalogJudge(work, stimulus.xml, reading.recordings);
   const demanded = (part: PassagePart): boolean =>
     part === "title"
-      ? !beside && said.has(titleOwner)
+      ? alone && said.has(titleOwner)
       : said.has(0) || (beside && said.has(titleOwner));
   return passageParts.flatMap((part): ReadonlyArray<ReadAloudRefusal> => {
     if (!demanded(part)) {
@@ -3281,10 +3360,17 @@ function refusalsOf<H>(
   input: ReadAloudInput<H>,
   played: PlayedParts<H>,
 ): ReadonlyArray<ReadAloudRefusal> {
-  const test = markupPieces(input.test);
+  const test = markupDocument(input.test);
   count(work, test?.work ?? input.test.length);
-  if (test === undefined) {
-    return [whole("test-unreadable", "test", "", notXml)];
+  if (test?.root !== "qti-assessment-test") {
+    return [
+      whole(
+        "test-unreadable",
+        "test",
+        "",
+        test === undefined ? notXml : rootWhy(test.root, "qti-assessment-test"),
+      ),
+    ];
   }
   const root = test.pieces.find(opens);
   const testIdentifier = root?.attributes.get("identifier") ?? "";
@@ -3292,7 +3378,8 @@ function refusalsOf<H>(
   if (ssml !== undefined) {
     return [ssmlRefusal("test", testIdentifier, ssml)];
   }
-  const offence = plainForm(work, test.pieces, test.unread, "test");
+  const offence =
+    plainForm(work, test.pieces, test.unread, "test") ?? unidentifiedReference(work, test.pieces);
   if (offence !== undefined) {
     return [ambiguousRefusal("test", testIdentifier, offence)];
   }
@@ -3332,6 +3419,7 @@ function refusalsOf<H>(
     for (const stimulus of item.stimuli) {
       const reach = stimuli.get(stimulus);
       stimuli.set(stimulus, {
+        alone: (reach?.alone ?? false) || item.stimuli.length === 1,
         beside: (reach?.beside ?? false) || item.stimuli.length > 1,
         content: (reach?.content ?? true) && item.passages.content,
         title: (reach?.title ?? true) && item.passages.title,
@@ -3441,6 +3529,13 @@ export interface Standing {
    * element of it is a label, as no element inside a card is; `false` where left out.
    */
   readonly passage?: boolean;
+  /**
+   * Whether the fragment is the whole item document (the served `rawXml` the player rebuilds its
+   * shown body from), read as a document: its shown `qti-item-body` is walked, and nothing outside
+   * it (an XML declaration, the item's own elements, its feedback) is read as shown markup;
+   * `false` where left out. route.ts's `servedFragmentsOf` sets it on that fragment.
+   */
+  readonly item?: boolean;
 }
 
 /**
@@ -3564,6 +3659,20 @@ export const saidPartsWork = (fragments: ReadonlyArray<ServedFragment>): number 
 };
 
 /**
+ * The shown body of a whole item document, read as {@link itemRead} reads one, its pieces' offsets
+ * the document's; `undefined` where it is no item or has no body.
+ *
+ * @param markup - The item.
+ * @returns The pieces and passages inside its shown body, with the read's work.
+ */
+const shownItemOf = (markup: string): (ShownPieces & { readonly work: number }) | undefined => {
+  const read = documentPieces(markup, "qti-item-body");
+  return read?.root === "qti-assessment-item" && read.shown !== undefined
+    ? { ...read.shown, work: read.work }
+    : undefined;
+};
+
+/**
  * {@link saidPartsIn}, counting its work.
  *
  * @param work - Its work.
@@ -3574,9 +3683,9 @@ function saidOf(
   work: Work,
   fragments: ReadonlyArray<ServedFragment>,
 ): ReadonlyArray<SaidElement> | undefined {
-  const reads: Array<readonly [MarkupPieces, Standing]> = [];
+  const reads: Array<readonly [ShownPieces, Standing]> = [];
   for (const { markup, within } of fragments) {
-    const read = markupPieces(markup);
+    const read = within.item === true ? shownItemOf(markup) : markupPieces(markup);
     if (read === undefined) {
       return undefined;
     }

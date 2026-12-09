@@ -1031,7 +1031,7 @@ export const servedFragmentsOf = (
       : []),
     ...passages,
     ...((rebuilt || fallback) && text(rawXml)
-      ? [{ markup: rawXml, source: ["rawXml"] as const, within: {} }]
+      ? [{ markup: rawXml, source: ["rawXml"] as const, within: { item: true } }]
       : []),
   ];
 };

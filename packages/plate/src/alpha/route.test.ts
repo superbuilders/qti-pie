@@ -2106,7 +2106,7 @@ describe("a served question's fragments hold every markup field the player draws
             markup:
               "<qti-assessment-item><qti-item-body><p>Made up</p></qti-item-body></qti-assessment-item>",
             source: ["rawXml"],
-            within: {},
+            within: { item: true },
           },
         ],
       ],

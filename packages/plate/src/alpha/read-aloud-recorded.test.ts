@@ -1166,12 +1166,6 @@ const hiddenBy = (name: string): string =>
   `it carries, or stands inside an element carrying, the attribute ${name}, under which the player draws no play control or may hide it`;
 
 /**
- * Why a label under a mark is unplayable.
- */
-const underMark =
-  "the player draws no play control for a label carrying, or standing inside an element carrying, a data-qti-suppress-tts mark";
-
-/**
  * A label element in each form it is written, its catalog's attribute given, and why the player
  * draws it no play control in a body and in a gap match's content (`undefined` where it draws one).
  */
@@ -1351,12 +1345,6 @@ const labelHosts: Readonly<Record<string, LabelHost>> = {
     element: "span",
     gap: insideOf("a"),
     markup: (c) => `<a href="x.html"><span${c}>A dog</span></a>`,
-  },
-  "a span inside a mark named in upper case": {
-    body: underMark,
-    element: "span",
-    gap: underMark,
-    markup: (c) => `<span DATA-QTI-SUPPRESS-TTS="screen-reader"><span${c}>A dog</span></span>`,
   },
   "a span inside an inert div": {
     body: hiddenBy("inert"),
@@ -4539,5 +4527,285 @@ describe("every class of QTI's shared vocabulary either keeps a label's play con
       classedLabel("truncate")[0]?.why ?? "",
       "not one of QTI's shared vocabulary classes",
     );
+  });
+});
+
+/**
+ * Hold a property over every case of a finite list, each a case of its own.
+ *
+ * @param ctx - The test's context.
+ * @param cases - The cases.
+ * @param box - The cases, in words.
+ * @param oracle - The rule each case is held to.
+ * @param suite - The suite's name.
+ * @param check - The property.
+ * @returns The search.
+ */
+const everyCase = <A>(
+  ctx: Parameters<typeof searched>[0],
+  cases: readonly [A, ...A[]],
+  box: string,
+  oracle: string,
+  suite: string,
+  check: (each: A) => void,
+) =>
+  searched(
+    ctx,
+    exhaust(
+      {
+        box,
+        caseHang: Duration.seconds(30),
+        coverage: requiredInSpace<"held">(["held"] as const),
+        generator: (source) => source.draw(element(cases)),
+        literal: Formatter.format,
+        oracle: { kind: "specification", name: oracle },
+        suite,
+      },
+      (each, c) =>
+        Effect.sync(() => {
+          c.note("held");
+          check(each);
+        }),
+    ),
+  );
+
+/**
+ * A test's references written with no identifier: a section's and an item's.
+ */
+const unidentifiedReferences = [
+  '<qti-assessment-section-ref href="sections/s.xml"/>',
+  '<qti-assessment-item-ref href="items/b.xml"/>',
+] as const;
+
+/**
+ * Item bodies opening with an instruction: before the stem, and before a modal feedback inside the
+ * body.
+ */
+const instructionBodies = [
+  `<?pi x?>${recordedStem}${recordedChoice.body}`,
+  `<?pi x?><qti-modal-feedback outcome-identifier="F" identifier="x" show-hide="show">Well done.</qti-modal-feedback>${recordedStem}${recordedChoice.body}`,
+] as const;
+
+/**
+ * Elements and attributes named in upper case, each of a kind a check here reads by name.
+ */
+const upperCaseNamed = [
+  '<IMG src="d.png" alt="A dog"/>',
+  '<p><INPUT value="Shown"/></p>',
+  '<span DATA-LATEX="x+1"></span>',
+  '<span DATA-QTI-SUPPRESS-TTS="screen-reader"><span>A dog</span></span>',
+] as const;
+
+/**
+ * A recorded item reaching the passages named, identified as given.
+ *
+ * @param identifier - Its identifier.
+ * @param passages - The passages it reaches.
+ * @returns The item.
+ */
+const reachingItem = (identifier: string, passages: ReadonlyArray<string>): string =>
+  itemOf(
+    identifier,
+    `${recordedStem}${recordedChoice.body}`,
+    `${stemCatalog}${recordedChoice.catalog}`,
+    passages
+      .map(
+        (passage) =>
+          `<qti-assessment-stimulus-ref identifier="${passage}" href="stimuli/${passage}.xml"/>`,
+      )
+      .join(""),
+  );
+
+describe("a passage reached alone by one item and beside another by a second is held to both", () => {
+  it("demands its title's own recording, which the item reaching it alone plays", () => {
+    const titled = cardedStimulusOf("S1", "<h2>The Fox</h2><p>A fox ran home.</p>", {
+      content: "digest",
+      title: "absent",
+    });
+    const other = cardedStimulusOf("S2", "<p>A hen sat.</p>", {
+      content: "digest",
+      title: "absent",
+    });
+
+    assert.deepStrictEqual(
+      keysOf(
+        inputOf(
+          testOf(["a", "b"]),
+          [
+            ["a", reachingItem("a", ["S1"])],
+            ["b", reachingItem("b", ["S1", "S2"])],
+          ],
+          [
+            ["S1", { xml: titled }],
+            ["S2", { xml: other }],
+          ],
+        ),
+      ),
+      ["title-unrecorded S1 title"],
+    );
+  });
+});
+
+describe("a test, item or passage is read as the document its kind is", () => {
+  const item = itemOf(
+    "i",
+    `${recordedStem}${recordedChoice.body}`,
+    `${stemCatalog}${recordedChoice.catalog}`,
+    "",
+  );
+
+  it("refuses a test whose root is no qti-assessment-test", () => {
+    assert.deepStrictEqual(
+      keysOf(
+        inputOf(
+          testOf(["i"])
+            .replace("<qti-assessment-test ", "<qti-assessment-item ")
+            .replace("</qti-assessment-test>", "</qti-assessment-item>"),
+          [["i", item]],
+          [],
+        ),
+      ),
+      ["test-unreadable  markup"],
+    );
+  });
+
+  it("refuses an item whose root is no qti-assessment-item, and one with an element beside its root", () => {
+    const stimulusRooted = item
+      .replace("<qti-assessment-item ", "<qti-assessment-stimulus ")
+      .replace("</qti-assessment-item>", "</qti-assessment-stimulus>");
+
+    assert.deepStrictEqual(keysOf(oneItem(stimulusRooted)), ["item-unreadable i markup"]);
+    assert.deepStrictEqual(keysOf(oneItem(`${item}<p/>`)), ["item-unreadable i markup"]);
+  });
+
+  it("refuses a passage whose root is no qti-assessment-stimulus", () => {
+    const xml = cardedStimulusOf("S", "<p>A fox ran home.</p>", {
+      content: "digest",
+      title: "absent",
+    });
+
+    assert.deepStrictEqual(
+      keysOf(
+        passagesInput([
+          [
+            "S",
+            xml
+              .replace("<qti-assessment-stimulus ", "<qti-assessment-item ")
+              .replace("</qti-assessment-stimulus>", "</qti-assessment-item>"),
+          ],
+        ]),
+      ),
+      ["stimulus-unreadable S markup"],
+    );
+  });
+
+  it.effect(
+    "refuses a test reaching a section or an item by a reference with no identifier",
+    (ctx) =>
+      everyCase(
+        ctx,
+        unidentifiedReferences,
+        "a section reference and an item reference, each with an href and no identifier",
+        "QTI 3.0.1: a test's section and item references are identified (identifier required)",
+        "plate/alpha/read-aloud-recorded/unidentified-references",
+        (reference) => {
+          assert.deepStrictEqual(
+            keysOf(
+              inputOf(
+                testOf(["i"]).replace(
+                  "</qti-assessment-section>",
+                  `${reference}</qti-assessment-section>`,
+                ),
+                [["i", item]],
+                [],
+              ),
+            ),
+            ["form-ambiguous t"],
+          );
+        },
+      ),
+  );
+});
+
+describe("an instruction in an item's body is refused before a modal feedback inside it too", () => {
+  it.effect("refuses the instruction alone and before the feedback alike", (ctx) =>
+    everyCase(
+      ctx,
+      instructionBodies,
+      "an item body opening with an instruction, then its stem and choice, with a modal feedback between or none",
+      "the plain form: no instruction in an item's body, whatever stands inside the body after it",
+      "plate/alpha/read-aloud-recorded/instruction-in-body",
+      (body) => {
+        assert.deepStrictEqual(
+          keysOf(oneItem(itemOf("i", body, `${stemCatalog}${recordedChoice.catalog}`, ""))),
+          ["form-ambiguous i"],
+        );
+      },
+    ),
+  );
+});
+
+describe("an element or attribute named other than in lower case refuses its document, as the player's HTML reading lowercases it", () => {
+  it.effect("refuses every name written in upper case", (ctx) =>
+    everyCase(
+      ctx,
+      upperCaseNamed,
+      "an img, an input, a data-latex and a data-qti-suppress-tts mark, each named in upper case",
+      "HTML's parser lowercases every element and attribute name of an HTML element",
+      "plate/alpha/read-aloud-recorded/upper-case-names",
+      (named) => {
+        assert.deepStrictEqual(
+          keysOf(
+            oneItem(
+              itemOf(
+                "i",
+                `${recordedStem}${named}${recordedChoice.body}`,
+                `${stemCatalog}${recordedChoice.catalog}`,
+                "",
+              ),
+            ),
+          ),
+          ["form-ambiguous i"],
+        );
+      },
+    ),
+  );
+
+  it("keeps MathML's definitionURL, which the player's HTML reading keeps as written", () => {
+    assert.deepStrictEqual(
+      keysOf(
+        oneItem(
+          itemOf(
+            "i",
+            `${recordedStem}<p><math xmlns="http://www.w3.org/1998/Math/MathML" alttext="x"><ci definitionURL="https://example.test/x">x</ci></math></p>${recordedChoice.body}`,
+            `${stemCatalog}${recordedChoice.catalog}`,
+            "",
+          ),
+        ),
+      ),
+      [],
+    );
+  });
+});
+
+describe("saidPartsIn reads the item's whole markup as the document it is", () => {
+  it("walks its shown body alone, an XML declaration and the item's own elements outside it, as the same body's inside says", () => {
+    const body = `${recordedStem}<p data-catalog-idref="audio-L">A dog.</p>${recordedChoice.body}`;
+    const whole = itemOf("i", body, `${stemCatalog}${recordedChoice.catalog}`, "");
+
+    assert.deepStrictEqual(
+      saidOf(saidPartsIn([{ markup: whole, within: { item: true } }])),
+      saidOf(saidPartsIn([{ markup: body, within: {} }])),
+    );
+    const said = saidPartsIn([{ markup: whole, within: { item: true } }]) ?? [];
+
+    assert.isNotEmpty(said);
+    for (const { catalog, offset } of said) {
+      assert.strictEqual(
+        offset,
+        whole.lastIndexOf("<", whole.indexOf(`data-catalog-idref="${catalog}"`)),
+        catalog,
+      );
+    }
   });
 });

@@ -1431,16 +1431,31 @@ export interface RootedPieces extends MarkupPieces {
 }
 
 /**
+ * The body of a document as the candidate is shown it, read into pieces by the one reader.
+ */
+export interface ShownPieces {
+  /**
+   * The pieces inside it, in order.
+   */
+  readonly pieces: ReadonlyArray<Piece>;
+  /**
+   * The passages inside it no tag reader reads as tags here, as written, in order.
+   */
+  readonly unread: ReadonlyArray<UnreadPassage>;
+}
+
+/**
  * A document read into pieces by the one reader: all of it, its root, and the body the candidate
  * is shown.
  */
 export interface DocumentPieces extends RootedPieces {
   /**
-   * The pieces inside the document's first body element as the candidate is shown it (its feedback
-   * and the rubric blocks of other views removed, {@link shownItemBody}), or `undefined` when it has
-   * no body.
+   * The document's first body element as the candidate is shown it (its feedback and the rubric
+   * blocks of other views removed, {@link shownItemBody}): the pieces inside it and the passages
+   * inside it read as no tags, each at its offset in the document; or `undefined` when it has no
+   * body.
    */
-  readonly shown: ReadonlyArray<Piece> | undefined;
+  readonly shown: ShownPieces | undefined;
 }
 
 /**
@@ -1631,6 +1646,35 @@ function rootedOf(
 }
 
 /**
+ * The passages of a document inside its shown body, outside every span the candidate is not shown:
+ * one walk of the passages beside the spans, both in order.
+ */
+function shownPassages(
+  work: Work,
+  unread: ReadonlyArray<UnreadPassage>,
+  shown: Shown,
+): ReadonlyArray<UnreadPassage> {
+  const kept: Array<UnreadPassage> = [];
+  let next = 0;
+  for (const passage of unread) {
+    step(work);
+    while ((shown.unshown[next]?.end ?? Number.POSITIVE_INFINITY) <= passage.at) {
+      step(work);
+      next += 1;
+    }
+    const span = shown.unshown[next];
+    if (
+      passage.at >= shown.start &&
+      passage.at < shown.end &&
+      (span === undefined || passage.at < span.start)
+    ) {
+      kept.push(passage);
+    }
+  }
+  return kept;
+}
+
+/**
  * {@link markupDocument}, and the pieces of the document's first `body` element as the candidate is
  * shown it.
  *
@@ -1663,13 +1707,16 @@ function piecesOf(
     shown:
       shown === undefined
         ? undefined
-        : piecesBetween(
-            work,
-            rawXml,
-            read.tokens,
-            { end: shown.end, first: shown.open + 1, last: shown.close, start: shown.start },
-            shown.unshown,
-          ),
+        : {
+            pieces: piecesBetween(
+              work,
+              rawXml,
+              read.tokens,
+              { end: shown.end, first: shown.open + 1, last: shown.close, start: shown.start },
+              shown.unshown,
+            ),
+            unread: shownPassages(work, read.unread, shown),
+          },
     unread: read.unread,
   };
 }
