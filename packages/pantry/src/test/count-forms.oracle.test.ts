@@ -1,16 +1,19 @@
 /**
- * A count's value, read by XML Schema 1.1 Part 2's lexical mapping on both sides (lane NIL's NS5):
- * each form of the box written as the every-relation item's choice interaction's `max-choices` or
- * `min-choices`, its response single or multiple. `0`, `+0`, `-0` and `00` all read 0 (§3.3.13's
- * lexical space and §3.3.20: nonNegativeInteger admits a `-` before a zero), `+1` and ` 1` read 1,
- * and `-1` reads none, which the value domain refuses alone.
+ * A count's value, read by XML Schema 1.1 Part 2's lexical mapping on every side (lane NIL's NS5):
+ * each form of the box written as the every-relation item's choice interaction's `max-choices`, its
+ * response single. `0`, `+0`, `-0` and `00` all read 0 (§3.3.13's lexical space and §3.3.20:
+ * nonNegativeInteger admits a `-` before a zero), `+1` and ` 1` read 1, and `-1` reads none, which
+ * the value domain refuses alone.
  *
- * Oracle: the specification as a checker, §3.3.20's map by hand (`expected`), against both
- * implementations of it: the law oracle's (`integerOf` after `typedValueOf`, its verdict), and the
- * import's (`countValueOf`, its LeastCount and MostCount rows, and the laws its rows break on the
- * host). A most of 0 under a single response is refused by "Binding cardinality" (reading
- * `binding-and-count-sentences`: a most of 0 binds no limit, so the response must be multiple), and
- * a most of 1 is accepted.
+ * Oracle: the specification as a checker, §3.3.20's map by hand (`expected`), against each
+ * implementation of it: the law oracle's (`integerOf` after `typedValueOf`, its verdict); the
+ * restatement of the database's `MostCount` over the import's rows
+ * (`#pantry/test/count-values.ts`), which the import's preview holds no row of, being derived, and
+ * which the binding-fit suite reads the most of a gap match by; and the laws the import's rows
+ * break on the host. A most of 0 under a single response is refused by "Binding cardinality"
+ * (reading `binding-and-count-sentences`: a most of 0 binds no limit, so the response must be
+ * multiple), and a most of 1 is accepted. The database's own `MostCount` over a written form is
+ * `#pantry/qti/attribute-views.db.test.ts`'s.
  */
 import { assertThat, multisetOf } from "@bjornpagen/testing/matcher";
 import { exhaust } from "@bjornpagen/testing/explore";
@@ -26,8 +29,9 @@ import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { Qti } from "#pantry/qti/schema.ts";
 import { everyRelationPackage, scopedPackage } from "#pantry/test/gen/every-relation.ts";
 import type { PackageEntries } from "#pantry/test/gen/every-relation.ts";
-import { previewRowsOf, judge, judgedLaws } from "#pantry/test/host-judge.ts";
+import { brokenOver, judgedLaws, previewRowsOf } from "#pantry/test/host-judge.ts";
 import { rulesOf } from "#pantry/import/refusal.ts";
+import { countValueOf } from "#pantry/test/count-values.ts";
 import { oracleVerdict } from "#pantry/test/oracle-verdict.ts";
 import { nameOf } from "#pantry/test/package-name.ts";
 
@@ -51,11 +55,9 @@ const valued = [
 const expected: ReadonlyMap<string, bigint | undefined> = new Map(valued);
 
 /**
- * One case: a form, the count it is written as, and the response's cardinality.
+ * One case: a form, written as the most choices under a single response.
  */
 interface FormCase {
-  readonly cardinality: "multiple" | "single";
-  readonly count: "max-choices" | "min-choices";
   readonly form: string;
 }
 
@@ -66,8 +68,6 @@ interface FormCase {
  * a signed zero, no value, and a binding the count does not fit.
  */
 const formCases: Gen<FormCase> = (source) => ({
-  cardinality: source.draw(element(["single"] as const)),
-  count: source.draw(element(["max-choices"] as const)),
   form: source.draw(
     element(
       pipe(
@@ -79,12 +79,17 @@ const formCases: Gen<FormCase> = (source) => ({
 });
 
 /**
- * The every-relation item's choice interaction's counts, and its response's declaration.
+ * The every-relation item's choice interaction's counts, and its response's declaration, single.
  */
 const written = {
   counts: 'max-choices="1" min-choices="0"',
   response: '<qti-response-declaration identifier="RESPONSE" cardinality="single"',
 } as const;
+
+/**
+ * The interaction whose most the case writes.
+ */
+const interactionKind = "qti-choice-interaction";
 
 /**
  * The every-relation item.
@@ -93,8 +98,7 @@ const itemPath = "items/item.xml";
 
 /**
  * Write a case's package: the every-relation package with the case's form as the item's choice
- * interaction's count, the other count as written there, and its response of the case's
- * cardinality.
+ * interaction's most choices, its least as written there.
  *
  * @param drawn - The case.
  * @returns The package's entries.
@@ -105,15 +109,7 @@ const packageOf = (drawn: FormCase): PackageEntries => {
   assert.lengthOf(text.split(written.counts), 2, "the choice interaction's counts");
   assert.lengthOf(text.split(written.response), 2, "the bound response's declaration");
 
-  const counts =
-    drawn.count === "max-choices"
-      ? `max-choices="${drawn.form}" min-choices="0"`
-      : `max-choices="1" min-choices="${drawn.form}"`;
-  const edited = text
-    .replace(written.counts, () => counts)
-    .replace(written.response, () =>
-      written.response.replace('cardinality="single"', `cardinality="${drawn.cardinality}"`),
-    );
+  const edited = text.replace(written.counts, () => `max-choices="${drawn.form}" min-choices="0"`);
 
   return new Map([...entries, [itemPath, new TextEncoder().encode(edited)]]);
 };
@@ -132,9 +128,7 @@ const expectedRules = (drawn: FormCase): ReadonlySet<string> => {
     return new Set(["attribute-lexical"]);
   }
 
-  return drawn.count === "max-choices" && value === 0n && drawn.cardinality === "single"
-    ? new Set(["binding-fit"])
-    : new Set();
+  return value === 0n ? new Set(["binding-fit"]) : new Set();
 };
 
 /**
@@ -194,9 +188,12 @@ layer(NodeServices.layer, { excludeTestServices: true })("a count's value", (it)
             Effect.scoped(
               Effect.gen(function* oneCase() {
                 const rules = expectedRules(drawn);
-                c.note(rules.has("binding-fit") ? "binding cardinality" : "accepted");
-                if (expected.get(drawn.form) === undefined) {
+                if (rules.has("binding-fit")) {
+                  c.note("binding cardinality");
+                } else if (expected.get(drawn.form) === undefined) {
                   c.note("no value");
+                } else {
+                  c.note("accepted");
                 }
 
                 if (drawn.form === "-0" || drawn.form === "+0") {
@@ -219,7 +216,25 @@ layer(NodeServices.layer, { excludeTestServices: true })("a count's value", (it)
                   `${label}: the law oracle`,
                 );
 
-                const { broken } = judge(previewRowsOf(program.inputs), laws);
+                const interactions = new Set(
+                  [...program.inputs.InteractionAttribute.values()]
+                    .filter((row) => row.path === itemPath && row.kind === interactionKind)
+                    .map((row) => row.start),
+                );
+                assert.strictEqual(interactions.size, 1, `${label}: the item's choice interaction`);
+                const [start = 0n] = interactions;
+                assert.strictEqual(
+                  countValueOf(program.inputs, {
+                    kind: interactionKind,
+                    name: "max-choices",
+                    path: itemPath,
+                    start,
+                  }),
+                  expected.get(drawn.form),
+                  `${label}: MostCount over the import's rows`,
+                );
+
+                const broken = brokenOver(previewRowsOf(program.inputs), laws);
                 const [first, ...rest] = broken.map(({ law }) => law);
                 const rule =
                   first === undefined
