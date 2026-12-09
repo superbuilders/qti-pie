@@ -28,7 +28,7 @@
  * @see https://www.imsglobal.org/spec/qti/v3p0/info#Derived_PrintedVariable
  */
 import { regex } from "arkregex";
-import { Function, Option } from "effect";
+import { Function, Option, Result } from "effect";
 import { writeValue } from "@qti-pie/processing/lexical.ts";
 import type { Single, Value } from "@qti-pie/processing/value.ts";
 import type { Writable } from "@qti-pie/processing/lexical.ts";
@@ -723,15 +723,17 @@ const shownOf = (value: Value, index: Option.Option<bigint>): Members => {
  * @param members The members to print, in order.
  * @param print The printer of one member.
  * @param delimiter The text between two members.
- * @param bound The most characters the joined text may hold, at most {@link textBound}.
- * @returns The joined text, or none as soon as it would pass `bound`.
+ * @param bound The most characters the joined text may hold: the caller's, or {@link textBound}.
+ * @param limit Which bound `bound` is.
+ * @returns The joined text, or the bound it would pass, as soon as it would pass it.
  */
 const joinedWithin = (
   members: Members,
   print: (single: Writable) => string,
   delimiter: string,
   bound: number,
-): Option.Option<string> => {
+  limit: Unformatted,
+): Result.Result<string, Unformatted> => {
   const texts: string[] = [];
   let length = 0;
   let at = 0;
@@ -740,7 +742,7 @@ const joinedWithin = (
     const text = print(member);
     length += (texts.length === 0 ? 0 : delimiter.length) + text.length;
     if (length > bound) {
-      return Option.none();
+      return Result.fail(limit);
     }
 
     texts.push(text);
@@ -748,8 +750,15 @@ const joinedWithin = (
     member = members(at);
   }
 
-  return Option.some(texts.join(delimiter));
+  return Result.succeed(texts.join(delimiter));
 };
+
+/**
+ * Why {@link formatPrinted} printed no text: `text`, a conversion wider than {@link textBound}
+ * (an `oversized` layout) or a whole text longer than it, the most one text may hold; or `bound`,
+ * a text longer than the caller's smaller bound, such as what remains of `redact`'s output budget.
+ */
+export type Unformatted = "bound" | "text";
 
 /**
  * Write the text a `qti-printed-variable` shows for a value: each member printed, through `format`
@@ -757,41 +766,44 @@ const joinedWithin = (
  * `delimiter`. NULL prints nothing, whatever the format. It never throws and never builds a text
  * past an engine's longest string: a value under an `oversized` layout, whose conversion is wider
  * than 1,000,000 characters, or whose whole text would pass {@link textBound}, 1,000,000
- * characters, is not printed, and it gives none, so the caller can tell that from NULL's empty
- * text and fail rather than show a blank slot (`<Item>` throws `OutputTooLarge`, naming the bound
- * and the printed variable).
+ * characters, is not printed, and it fails with `text`, so the caller can tell that from NULL's
+ * empty text and fail rather than show a blank slot (`<Item>` throws `OutputTooLarge`, naming the
+ * bound and the printed variable).
  *
  * A caller that holds the text to fewer characters passes `bound`: the text is then held to the
  * smaller of `bound` and {@link textBound}, the members are printed one by one only while the text
- * so far stays within it, and none is given as soon as it would pass it, so no more than one
- * member is printed past what fits. `redactItem` passes what remains of its output budget. A
- * `bound` that is not a number below {@link textBound}, `NaN` included, holds the text to
- * {@link textBound}.
+ * so far stays within it, and it fails as soon as it would pass it, with `bound` where the caller's
+ * bound is the smaller, so no more than one member is printed past what fits. `redactItem` passes
+ * what remains of its output budget. A `bound` that is not a number below {@link textBound}, `NaN`
+ * included, holds the text to {@link textBound}. An `oversized` conversion fails with `text`
+ * whatever `bound` is: no budget would print it.
  *
  * @example
  *   const scored = { ...plainPrinting, format: Option.some(layoutOf("Score: %.2f")) };
- *   formatPrinted(floatValue(2.675), scored, textBound); // Option.some("Score: 2.67")
- *   formatPrinted(orderedIntegers([10n, 20n, 30n]), plainPrinting, 5); // Option.none(): "10;20;30" is 8
+ *   formatPrinted(floatValue(2.675), scored, textBound); // Result.succeed("Score: 2.67")
+ *   formatPrinted(orderedIntegers([10n, 20n, 30n]), plainPrinting, 5); // Result.fail("bound"): "10;20;30" is 8
  *
  * @param value The variable's value.
  * @param options The printed variable's resolved attributes.
  * @param bound The most characters the text may hold, held to {@link textBound} when larger.
- * @returns Some text, empty for NULL; or none for a value under a conversion wider than
- *   1,000,000 characters, and for one whose text, delimiters included, would be longer than
- *   `bound` or 1,000,000 characters, whichever is fewer.
+ * @returns The text, empty for NULL; or the bound it would pass ({@link Unformatted}).
  */
 export const formatPrinted = (
   value: Value,
   options: PrintOptions,
   bound: number,
-): Option.Option<string> => {
+): Result.Result<string, Unformatted> => {
   const shown = shownOf(value, options.index);
   const first = shown(0);
   if (first === undefined) {
-    return Option.some("");
+    return Result.succeed("");
   }
 
-  return Option.flatMap(printerOf(first.base, options), (print) =>
-    joinedWithin(shown, print, options.delimiter, bound < textBound ? bound : textBound),
-  );
+  return Option.match(printerOf(first.base, options), {
+    onNone: () => Result.fail("text"),
+    onSome: (print) =>
+      bound < textBound
+        ? joinedWithin(shown, print, options.delimiter, bound, "bound")
+        : joinedWithin(shown, print, options.delimiter, textBound, "text"),
+  });
 };

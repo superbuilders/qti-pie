@@ -24,7 +24,7 @@ import path from "node:path";
  * @module
  */
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Option } from "effect";
+import { Effect, Option, Result } from "effect";
 import { interactionsIn } from "#plate/model/interactions.ts";
 import { recordOf } from "#plate/test/records.ts";
 import { nullOf, single, textValue } from "@qti-pie/processing/value.ts";
@@ -196,7 +196,7 @@ const holdsStart = (
   starts: ReadonlyMap<string, Start>,
   where: string,
 ): void => {
-  const redacted = redact(accepted, shownToCandidate, feedbackHidden);
+  const redacted = Result.getOrThrow(redact(accepted, shownToCandidate, feedbackHidden));
   const started = startingResponses(accepted, feedbackHidden);
 
   for (const [response, start] of starts) {

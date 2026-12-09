@@ -29,7 +29,7 @@ import { requiredInSpace } from "@bjornpagen/testing/features";
 import { array, constant, element, map, oneOf } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Duration, Effect, Formatter, Option } from "effect";
+import { Duration, Effect, Formatter, Option, Result } from "effect";
 import { configure } from "#plate/configuration.ts";
 import type { Configuration } from "#plate/configuration.ts";
 import { qtiNamespace } from "#plate/document/source.ts";
@@ -225,7 +225,9 @@ const isInlineChoiceIn = (node: BodyNode): boolean =>
  * @returns What the page shows.
  */
 const pageShown = (accepted: Accepted, configuration: Configuration, showing: Showing): Shown => {
-  const redacted = redact(accepted, { ...shownToCandidate, configuration }, showing);
+  const redacted = Result.getOrThrow(
+    redact(accepted, { ...shownToCandidate, configuration }, showing),
+  );
   const modal = redacted.modalFeedback.map((feedback) => feedback.content);
 
   return {
@@ -412,10 +414,12 @@ describe("the BPIG feedback examples", () => {
           { RESPONSE: identifier("true") },
           { FEEDBACK: identifier("correct") },
         );
-        const redacted = redact(
-          accepted,
-          { ...shownToCandidate, configuration },
-          { record: right.record, showFeedback: true },
+        const redacted = Result.getOrThrow(
+          redact(
+            accepted,
+            { ...shownToCandidate, configuration },
+            { record: right.record, showFeedback: true },
+          ),
         );
         const answering = redacted;
         const reviewed = shownBy(accepted, configuration, Option.some(right.record));

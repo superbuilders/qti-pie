@@ -8,8 +8,9 @@
  * @module
  */
 import { Option } from "effect";
+import type { Result } from "effect";
 import { formatPrinted, plainPrinting } from "#plate/redact/format.ts";
-import type { PrintOptions } from "#plate/redact/format.ts";
+import type { PrintOptions, Unformatted } from "#plate/redact/format.ts";
 import type { IntegerOrRef } from "#plate/model/integer-ref.ts";
 import type { Code, Layout } from "#plate/model/print-format.ts";
 import type {
@@ -27,10 +28,10 @@ import { bodyAttributeOf } from "#plate/model/attributes.ts";
 
 /**
  * The text of one printed variable or `param-variable` parameter, not yet formatted: given the most
- * characters it may hold, `formatPrinted`'s text, none when it would pass that or `textBound`
- * (`#plate/redact/format.ts`).
+ * characters it may hold, `formatPrinted`'s text, or the bound it would pass, that one or
+ * `textBound` (`#plate/redact/format.ts`).
  */
-export type Printer = (bound: number) => Option.Option<string>;
+export type Printer = (bound: number) => Result.Result<string, Unformatted>;
 
 /**
  * Give the value a record holds for a variable: its template value, else its outcome value (an
@@ -256,9 +257,9 @@ export const mathValueOf = (
  *
  * @param value The template variable's value.
  * @param bound The most characters the text may hold, as `formatPrinted` takes it.
- * @returns The text, or none when it would pass `bound` or `formatPrinted`'s bound.
+ * @returns The text, or the bound it would pass, `bound` or `formatPrinted`'s.
  */
-export const mathText = (value: Value, bound: number): Option.Option<string> =>
+export const mathText = (value: Value, bound: number): Result.Result<string, Unformatted> =>
   formatPrinted(value, plainPrinting, bound);
 
 /**
@@ -308,10 +309,10 @@ const conversionAlone = (code: Code): Layout => ({
  *
  * @param value The template variable's value.
  * @param bound The most characters the text may hold, as `formatPrinted` takes it.
- * @returns The text the parameter passes, or none when it would pass `bound` or `formatPrinted`'s
- *   bound (`textBound` (`#plate/redact/format.ts`)), so it is not passed.
+ * @returns The text the parameter passes, or the bound it would pass, `bound` or `formatPrinted`'s
+ *   (`textBound` in `#plate/redact/format.ts`), so it is not passed.
  */
-export const parameterText = (value: Value, bound: number): Option.Option<string> =>
+export const parameterText = (value: Value, bound: number): Result.Result<string, Unformatted> =>
   formatPrinted(
     value,
     {

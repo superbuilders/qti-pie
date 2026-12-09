@@ -30,7 +30,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Option } from "effect";
+import { Effect, Option, Result } from "effect";
 import { readSource } from "#plate/document/read.ts";
 import { walk } from "#plate/document/source.ts";
 import { describedKey, planOf } from "#plate/read-aloud/placement.ts";
@@ -144,7 +144,9 @@ describe("planOf over referencesIn", () => {
 
         const source = yield* Effect.orDie(readSource(describedFixture, bytes));
         const sentences = sentencesOf(source);
-        const redacted = redact(accepted.value, shownToCandidate, feedbackHidden);
+        const redacted = Result.getOrThrow(
+          redact(accepted.value, shownToCandidate, feedbackHidden),
+        );
         const plan = planOf(referencesIn(redacted.body), sentences, redacted.shownInPlace);
         const visit = (id: string): string =>
           [...walk(source)].find(({ element }) => attributeOf(element, "id") === id)?.path ?? "";

@@ -26,7 +26,7 @@ import { requiredInSpace } from "@bjornpagen/testing/features";
 import { array, element, int, subset } from "@bjornpagen/testing/gen";
 import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Duration, Effect, Formatter, Option } from "effect";
+import { Duration, Effect, Formatter, Option, Result } from "effect";
 import { configure } from "#plate/configuration.ts";
 import { walk } from "#plate/document/source.ts";
 import type { SourceChild, SourceDocument, SourceElement } from "#plate/document/source.ts";
@@ -343,7 +343,9 @@ describe("a test's rubric for the candidate", () => {
                 assert.deepStrictEqual(
                   accepted.test.rubrics.map((rubric) => ({
                     structure: rubric.structure,
-                    texts: blockTexts(redactTestRubric(accepted, rubric, options, {}).body),
+                    texts: blockTexts(
+                      Result.getOrThrow(redactTestRubric(accepted, rubric, options, {})).body,
+                    ),
                   })),
                   shown ? [{ structure, texts: [directions] }] : [],
                   label,
@@ -457,7 +459,9 @@ describe("a test's rubric for the candidate", () => {
                 assert.deepStrictEqual(
                   accepted.test.rubrics.map((rubric) => ({
                     structure: rubric.structure,
-                    texts: blockTexts(redactTestRubric(accepted, rubric, options, {}).body),
+                    texts: blockTexts(
+                      Result.getOrThrow(redactTestRubric(accepted, rubric, options, {})).body,
+                    ),
                   })),
                   expected,
                 );
@@ -524,17 +528,20 @@ describe("a test's rubric for the candidate", () => {
                   return assert.fail("the test lists no rubric for the candidate");
                 }
 
-                const unprinted = redactTestRubric(accepted, rubric, options, {});
+                const unprinted = Result.getOrThrow(
+                  redactTestRubric(accepted, rubric, options, {}),
+                );
                 assert.deepStrictEqual(noticesIn(unprinted.body), ["qti-printed-variable"]);
 
-                const shown = redactTestRubric(accepted, rubric, options, {
-                  SCORE: integer(BigInt(drawn.value)),
-                });
+                const shown = Result.getOrThrow(
+                  redactTestRubric(accepted, rubric, options, {
+                    SCORE: integer(BigInt(drawn.value)),
+                  }),
+                );
                 assert.deepStrictEqual(blockTexts(shown.body), [
                   `Your score: ${drawn.format.printed(drawn.value)}`,
                 ]);
                 assert.deepStrictEqual(noticesIn(shown.body), []);
-                assert.deepStrictEqual(shown.unprinted, Option.none());
               }),
           ),
         );

@@ -20,7 +20,7 @@
  *
  * @module
  */
-import { Option } from "effect";
+import { Option, Result } from "effect";
 import { qtiNamespace, walk } from "#plate/document/source.ts";
 import type { SourceDocument, SourceElement } from "#plate/document/source.ts";
 import { isInteraction } from "#plate/model/interactions.ts";
@@ -240,7 +240,7 @@ export const pagesOf = (
     const showing: Showing = shows
       ? { record: recordOf({ attempt: "submitted", outcomes }), showFeedback: true }
       : feedbackHidden;
-    const redacted = redact(accepted, shownToCandidate, showing);
+    const redacted = Result.getOrThrow(redact(accepted, shownToCandidate, showing));
     const unshown = [
       ...unshownIn(source, shows ? Option.some(outcomes) : Option.none()),
       ...noticedIn(redacted.body),

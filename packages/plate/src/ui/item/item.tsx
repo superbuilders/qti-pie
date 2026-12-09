@@ -13,7 +13,7 @@
  *
  * @module
  */
-import { Option } from "effect";
+import { Option, Result } from "effect";
 import type { Key, ReactNode } from "react";
 import { defaultView } from "#plate/content/contract.ts";
 import { copyItemContent, itemContentNodes } from "#plate/content/modules.ts";
@@ -118,8 +118,6 @@ const showsOf = (props: Pick<ItemProps, "graded" | "mode">): Shows =>
  * @param content The payload nodes of its item-placed content, each module's `copy` of a node
  *   the redaction kept.
  * @param stimuli The stimuli it shows, each of whose files is looked up against its own location.
- * @throws {InvalidInstance} When the instance breaks a requirement of `checkInstance`.
- * @throws {OutputTooLarge} When a printed variable on content the page shows printed nothing.
  * @throws {AssetMissing} When a package URL in what the page shows names a file `assets` gives no
  *   address: in the body, an interaction's content, a modal feedback, a content module's node, a
  *   MathML formula's own URLs among them, a catalog card's content or files, a companion
@@ -131,18 +129,6 @@ const refuse = (
   content: ItemPayloadsHeld,
   stimuli: readonly ShownStimulus[],
 ): void => {
-  const breach = checkInstance(props.instance);
-
-  if (Option.isSome(breach)) {
-    throw new InvalidInstance({ breach: breach.value, token: props.instance });
-  }
-
-  if (Option.isSome(redacted.unprinted)) {
-    const { bound, identifier, limit } = redacted.unprinted.value;
-
-    throw new OutputTooLarge({ bound, identifier, item: redacted.identifier, limit });
-  }
-
   const { document } = redacted;
   const addressing = { assets: props.configuration.assets, document };
   const path =
@@ -269,10 +255,17 @@ export const Item = (
 ): ReactNode => {
   const { configuration, instance, item, mode, renderers } = props;
   const supports = props.supports ?? noSupports;
-  const redacted = redact(
-    item,
-    { configuration, supports, view: props.view ?? defaultView },
-    props,
+  const breach = checkInstance(instance);
+
+  if (Option.isSome(breach)) {
+    throw new InvalidInstance({ breach: breach.value, token: instance });
+  }
+
+  const redacted = Result.getOrElse(
+    redact(item, { configuration, supports, view: props.view ?? defaultView }, props),
+    ({ bound, identifier, limit }) => {
+      throw new OutputTooLarge({ bound, identifier, item: item.item.identifier, limit });
+    },
   );
   const credit = Option.fromUndefinedOr(props.graded?.credit);
   const itemContent = copyItemContent(redacted.content);

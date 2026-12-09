@@ -40,7 +40,7 @@
  *
  * @module
  */
-import { Option } from "effect";
+import { Option, Result } from "effect";
 import type { ReactNode } from "react";
 import { defaultView } from "#plate/content/contract.ts";
 import { copyItemContent, itemContentNodes } from "#plate/content/modules.ts";
@@ -139,18 +139,17 @@ export const Rubric = (props: RubricProps & { readonly namer: Namer }): ReactNod
   }
 
   const supports = props.supports ?? noSupports;
-  const redacted = redactTestRubric(
-    props.test,
-    rubric,
-    { configuration, supports, view: defaultView },
-    props.outcomes,
+  const redacted = Result.getOrElse(
+    redactTestRubric(
+      props.test,
+      rubric,
+      { configuration, supports, view: defaultView },
+      props.outcomes,
+    ),
+    ({ bound, identifier, limit }) => {
+      throw new RubricOutputTooLarge({ bound, identifier, limit, test: test.identifier });
+    },
   );
-
-  if (Option.isSome(redacted.unprinted)) {
-    const { bound, identifier, limit } = redacted.unprinted.value;
-
-    throw new RubricOutputTooLarge({ bound, identifier, limit, test: test.identifier });
-  }
 
   const catalogs = copyItemContent({
     "qti-assessment-stimulus-ref": [],

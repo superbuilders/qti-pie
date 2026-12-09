@@ -112,8 +112,8 @@ export class StimulusMissing extends Data.TaggedError("StimulusMissing")<{
 
 /**
  * An item a printed variable of which, or a `param-variable` parameter, on content the page
- * shows, printed nothing because its text passed a bound: the redacted item's `unprinted`. The
- * page would show the slot blank, so it shows none of the item.
+ * shows, printed nothing because its text passed a bound: the `Unprinted` its redaction failed
+ * with. The page would show the slot blank, so it shows none of the item.
  *
  * `limit` `"text"` is the most one text may hold, 1,000,000 characters; `"budget"` is the
  * configuration's `outputBudget`, which the redaction held the item's printed text to.
