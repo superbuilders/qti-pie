@@ -29,7 +29,7 @@
  * @module
  */
 import { Option, Result } from "effect";
-import { createElement } from "react";
+import { createElement, Fragment } from "react";
 import type { Key, ReactNode } from "react";
 import type { MathAttribute, MathChild, MathElement } from "#plate/content/mathml.ts";
 import { elementAttributes } from "#plate/content/mathml-attributes.ts";
@@ -294,7 +294,8 @@ const drawnNodes = (nodes: readonly Drawn[]): readonly ReactNode[] =>
 
 /**
  * Write one child of a MathML element, as {@link childrenOf} writes them: text as itself, an
- * element with its own children, an `annotation-xml` with its content written through the walk.
+ * element with its own children, an `annotation-xml` with its MathML expressions as elements and
+ * its other content written through the walk.
  *
  * @param child The child.
  * @param index Its place among its siblings, its key.
@@ -307,7 +308,11 @@ const childOf = (child: MathChild<RedactedNode>, index: number, walk: ContentWal
       return createElement(
         "annotation-xml",
         { ...propsOf("annotation-xml", child.attributes, walk.walk.addressing), key: index },
-        walk.nodes(child.content),
+        child.children.map((inner, at) =>
+          inner.kind === "content"
+            ? createElement(Fragment, { key: at }, walk.nodes(inner.content))
+            : childOf(inner, at, walk),
+        ),
       );
     }
     case "element": {
@@ -480,8 +485,8 @@ export const authored = (node: MathContent, walk: ContentWalk): ReactNode =>
 
 /**
  * Give the element a child of a tree is for the URL check: an element as itself, an
- * `annotation-xml` as an element of its attributes alone, since its content is body content, which
- * the shell checks as it checks the body; text is none.
+ * `annotation-xml` as an element of its attributes and its MathML expressions, since its other
+ * content is body content, which the shell checks as it checks the body; text is none.
  *
  * @param child The child.
  * @returns The element, none for text.
@@ -489,7 +494,14 @@ export const authored = (node: MathContent, walk: ContentWalk): ReactNode =>
 const checkedElements = (child: MathChild<RedactedNode>): readonly MathElement<RedactedNode>[] => {
   switch (child.kind) {
     case "annotation-xml": {
-      return [{ attributes: child.attributes, children: [], kind: "element", local: child.kind }];
+      return [
+        {
+          attributes: child.attributes,
+          children: child.children.flatMap((inner) => (inner.kind === "element" ? [inner] : [])),
+          kind: "element",
+          local: child.kind,
+        },
+      ];
     }
     case "element": {
       return [child];

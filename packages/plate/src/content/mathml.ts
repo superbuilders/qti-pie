@@ -85,17 +85,37 @@ export interface MathElement<C> {
 }
 
 /**
- * An `annotation-xml` of a `semantics` element: the one place beneath MathML where QTI elements
- * are admitted (the reading "QTI elements are admitted inside `m:annotation-xml`, and nowhere else
- * beneath MathML"), so its children are read as the body walk reads the item body, a
- * `qti-printed-variable` or an HTML `p` among them as it reads them anywhere, and written the same
- * way.
+ * A run of an `annotation-xml`'s children outside MathML, read as body content: the one place
+ * beneath MathML where QTI elements are admitted (the reading "QTI elements are admitted inside
+ * `m:annotation-xml`, and nowhere else beneath MathML"), so they are read as the body walk reads
+ * the item body, a `qti-printed-variable` or an HTML `p` among them as it reads them anywhere, and
+ * written the same way.
  *
  * @template C The node the content is held as.
  */
+export interface AnnotationContent<C> {
+  readonly content: readonly C[];
+  readonly kind: "content";
+}
+
+/**
+ * A child of an `annotation-xml`: a MathML expression, read as the tree reads MathML (Content
+ * MathML's `apply` or Presentation MathML's `mrow`, `annotation-xml.model = (MathExpression |
+ * anyElement)*`, MathML 3 section 5.2.3), or a run of its other children as body content.
+ *
+ * @template C The node body content is held as.
+ */
+export type AnnotationChild<C> = AnnotationContent<C> | MathElement<C>;
+
+/**
+ * An `annotation-xml` of a `semantics` element: its MathML expressions as MathML and its other
+ * elements as body content, in document order ({@link AnnotationChild}).
+ *
+ * @template C The node body content is held as.
+ */
 export interface MathAnnotationXml<C> {
   readonly attributes: readonly MathAttribute[];
-  readonly content: readonly C[];
+  readonly children: readonly AnnotationChild<C>[];
   readonly kind: "annotation-xml";
 }
 
@@ -327,11 +347,109 @@ const selectedOf = (source: SourceElement, context: ParseContext): MathChild<Bod
 };
 
 /**
- * Read the children of a MathML element into the tree: text as itself, an `annotation-xml` with
- * its content read as body nodes through the kit, any other element with its own children read
+ * Read one child of a MathML element into the tree: text as itself, an `maction` as its selected
+ * child, an `annotation-xml` by {@link annotationOf}, any other element with its own children read
  * the same way. An entity reference the reader kept unexpanded has no place in the tree and is
  * dropped; the verdict leaves a document holding one unchecked, so no item built from an accepted
  * document holds one.
+ *
+ * @param child The child.
+ * @param context The parse context of the `math` element.
+ * @returns The child as the tree holds it, none for an entity reference.
+ */
+const readChild = (child: SourceChild, context: ParseContext): readonly MathChild<BodyNode>[] => {
+  if (child.kind === "text") {
+    return [{ kind: "text", text: child.text }];
+  }
+
+  if (child.kind === "entity") {
+    return [];
+  }
+
+  if (isMathml(child, "maction")) {
+    return [selectedOf(child, context)];
+  }
+
+  if (isMathml(child, "annotation-xml")) {
+    return [annotationOf(child, context)];
+  }
+
+  return [elementOf(child, context)];
+};
+
+/**
+ * Read a MathML element other than an `maction` or an `annotation-xml`, with its children.
+ *
+ * @param source The element.
+ * @param context The parse context of the `math` element.
+ * @returns The element as the tree holds it.
+ */
+const elementOf = (source: SourceElement, context: ParseContext): MathElement<BodyNode> => ({
+  attributes: attributesOf(source.attributes),
+  children: readChildren(source, context),
+  kind: "element",
+  local: source.local,
+});
+
+/**
+ * Read an `annotation-xml`: each MathML element child a MathML expression, read as the tree reads
+ * MathML ({@link readChild}); each run of its other children, between them, as body content
+ * through the kit, so a `p` or a `qti-printed-variable` is read as the body reads it. A run that
+ * holds no element, the white space between expressions, is no content: the element holds no text
+ * (`annotation-xml.model`, MathML 3 section 5.2.3).
+ *
+ * @param source The `annotation-xml`.
+ * @param context The parse context of the `math` element.
+ * @returns The annotation as the tree holds it.
+ */
+const annotationOf = (
+  source: SourceElement,
+  context: ParseContext,
+): MathAnnotationXml<BodyNode> => {
+  const runs: SourceChild[][] = [];
+  for (const child of source.children) {
+    const last = runs.at(-1);
+    const first = last?.[0];
+    if (
+      last !== undefined &&
+      first !== undefined &&
+      !isMathmlExpression(first) &&
+      !isMathmlExpression(child)
+    ) {
+      last.push(child);
+    } else {
+      runs.push([child]);
+    }
+  }
+
+  return {
+    attributes: attributesOf(source.attributes),
+    children: runs.flatMap((run): readonly AnnotationChild<BodyNode>[] => {
+      const [first] = run;
+      if (first !== undefined && isMathmlExpression(first)) {
+        return [elementOf(first, context)];
+      }
+
+      return run.some(isElement)
+        ? [{ content: context.read.nodes(source, { children: run }), kind: "content" }]
+        : [];
+    }),
+    kind: "annotation-xml",
+  };
+};
+
+/**
+ * Tell whether a child of an `annotation-xml` is a MathML expression: an element in MathML's
+ * namespace.
+ *
+ * @param child The child.
+ * @returns Whether it is.
+ */
+const isMathmlExpression = (child: SourceChild): child is SourceElement =>
+  child.kind === "element" && child.namespace === mathmlNamespace;
+
+/**
+ * Read the children of a MathML element into the tree, each by {@link readChild}.
  *
  * @param source The element whose children are read.
  * @param context The parse context of the `math` element.
@@ -340,39 +458,7 @@ const selectedOf = (source: SourceElement, context: ParseContext): MathChild<Bod
 const readChildren = (
   source: SourceElement,
   context: ParseContext,
-): readonly MathChild<BodyNode>[] =>
-  source.children.flatMap((child): readonly MathChild<BodyNode>[] => {
-    if (child.kind === "text") {
-      return [{ kind: "text", text: child.text }];
-    }
-
-    if (child.kind === "entity") {
-      return [];
-    }
-
-    if (isMathml(child, "maction")) {
-      return [selectedOf(child, context)];
-    }
-
-    if (isMathml(child, "annotation-xml")) {
-      return [
-        {
-          attributes: attributesOf(child.attributes),
-          content: context.read.nodes(child, {}),
-          kind: "annotation-xml",
-        },
-      ];
-    }
-
-    return [
-      {
-        attributes: attributesOf(child.attributes),
-        children: readChildren(child, context),
-        kind: "element",
-        local: child.local,
-      },
-    ];
-  });
+): readonly MathChild<BodyNode>[] => source.children.flatMap((child) => readChild(child, context));
 
 /**
  * The MathML token elements a `math-variable` template variable replaces, each keyed to the element
@@ -418,7 +504,14 @@ const mapChildContent = <A, B>(
 ): MathChild<B> => {
   switch (child.kind) {
     case "annotation-xml": {
-      return { ...child, content: content(child.content) };
+      return {
+        ...child,
+        children: child.children.map((inner): AnnotationChild<B> =>
+          inner.kind === "content"
+            ? { content: content(inner.content), kind: "content" }
+            : mapContent(inner, content),
+        ),
+      };
     }
     case "element": {
       return mapContent(child, content);
@@ -459,7 +552,14 @@ const redactedChild = (
 ): MathChild<RedactedNode> => {
   switch (child.kind) {
     case "annotation-xml": {
-      return { ...child, content: kit.nodes(child.content) };
+      return {
+        ...child,
+        children: child.children.map((inner): AnnotationChild<RedactedNode> =>
+          inner.kind === "content"
+            ? { content: kit.nodes(inner.content), kind: "content" }
+            : redacted(inner, kit),
+        ),
+      };
     }
     case "element": {
       return redacted(child, kit);
@@ -517,7 +617,9 @@ const redacted = (
 const childContentOf = <C>(child: MathChild<C>): readonly C[] => {
   switch (child.kind) {
     case "annotation-xml": {
-      return child.content;
+      return child.children.flatMap((inner) =>
+        inner.kind === "content" ? inner.content : contentOf(inner),
+      );
     }
     case "element": {
       return contentOf(child);

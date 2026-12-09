@@ -4740,7 +4740,7 @@ const inFormula: Item = {
                   },
                   {
                     attributes: [],
-                    content: [printed("Y", annotatedPath)],
+                    children: [{ content: [printed("Y", annotatedPath)], kind: "content" }],
                     kind: "annotation-xml",
                   },
                 ],
