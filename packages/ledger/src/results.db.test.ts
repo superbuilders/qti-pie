@@ -1636,6 +1636,15 @@ const holdEssay = (c: EssayCase, child: string, note: (situation: EssaySituation
     );
     const demanded = yield* pendingNow;
     const operatorOf = new Map(demanded.map((row, k) => [k + 1, row] as const));
+    const operands = Arr.sort(
+      Arr.fromIterable(yield* db.workload.operandsOf.once({ facts: {}, params: { child } })),
+      Order.mapInput(Order.BigInt, (row: Readonly<{ operator: bigint }>) => row.operator),
+    );
+    assert.deepStrictEqual(
+      operands.map((row) => [row.operator, row.at, row.response]),
+      demanded.map((row) => [row.operator, row.at, c.response]),
+      `${c.name}: each demanded draw's request carries the essay as the child gave it, answered or saved and submitted by the end`,
+    );
     if (demanded.length > 0) {
       note("an essay waiting on its draws");
     }
