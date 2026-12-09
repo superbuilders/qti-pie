@@ -1758,7 +1758,9 @@ const boundsText = (min: number, max: Option.Option<number>): string =>
 
 /**
  * The census of one model: its admission, its character content, its automaton and its counted
- * particles.
+ * particles. A particle in a repeated group is bounded per repeat of the group, which bounds no
+ * total, so no `Counted` row states it, and a row stated at its position is
+ * {@link countsBeyond}'s.
  *
  * @param index - The grammar's index.
  * @param model - The model.
@@ -1839,9 +1841,9 @@ const modelRules = (index: Index, model: ContentModel): readonly Rule[] => {
         owner: "Follow, Last (Glushkov)",
         status: automaton ? "G" : "P",
       },
-      ...positionsOf(found).flatMap(([at, position]): readonly Rule[] => {
+      ...positionsOf(found).flatMap(([at, position, repeated]): readonly Rule[] => {
         const max = Option.getOrElse(at.occurs.max, () => Number.POSITIVE_INFINITY);
-        if (at.occurs.min < 2 && !(max >= 2 && Number.isFinite(max))) {
+        if (repeated || (at.occurs.min < 2 && !(max >= 2 && Number.isFinite(max)))) {
           return [];
         }
 
@@ -1881,10 +1883,10 @@ const readingCounts = (
   namespaces: ReadonlyMap<string, string>,
   parent: string,
   kinds: readonly string[],
-): Option.Option<number> =>
+): Option.Option<ReadingSlug> =>
   parent === "figure" && kinds.length === 1 && kinds[0] === "figcaption"
-    ? Option.some(241)
-    : Option.liftPredicate(130, () =>
+    ? Option.some("single-figcaption")
+    : Option.liftPredicate("lom-repetition" as const, () =>
         [parent, ...kinds].every(
           (kind) => namespaces.get(kind) === vocabularyNamespaces.lom.namespace,
         ),
