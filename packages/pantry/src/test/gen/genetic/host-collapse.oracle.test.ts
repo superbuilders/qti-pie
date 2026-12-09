@@ -10,18 +10,21 @@
  * Oracle: a second implementation, the law oracle (`#pantry/test/oracle.ts` `judge`), against the
  * laws the import's rows break on the host (`#pantry/test/gen/genetic/judge.ts` `judgeOne`).
  *
- * Bound: GEN-A's two reduced packages, an item whose `adaptive` is one U+00A0 and a resource whose
- * identifier is one, and each with an ASCII space in its place (the controls): 4 cases,
- * exhausted. None shows a disagreement.
+ * Bound: GEN-A's two reduced packages, an item's `adaptive` and a resource's identifier, each
+ * holding every value of one or two characters of {@link spaces}, the characters either collapse
+ * reads as whitespace: GEN-A's one U+00A0 among them, and one ASCII space, the control.
+ * 2 × (23 + 23²) = 1,104 cases, exhausted ({@link collapseCase}). None shows a disagreement.
  */
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { noCoverage } from "@bjornpagen/testing/features";
-import { int } from "@bjornpagen/testing/gen";
+import { array, characterOf, element } from "@bjornpagen/testing/gen";
+import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Duration, Effect } from "effect";
+import { Array as Arr, Duration, Effect } from "effect";
 import { grammar } from "#pantry/grammar/install.ts";
+import { boxHolds } from "#pantry/test/box.ts";
 import { genomeOf } from "#pantry/test/gen/genetic/genome.ts";
 import { judgeOne, shownDisagreement } from "#pantry/test/gen/genetic/judge.ts";
 import { scratchDirectory } from "#pantry/test/scratch.ts";
@@ -38,12 +41,62 @@ const declaration = '<?xml version="1.0" encoding="UTF-8"?>';
 const manifestHead = `${declaration}<manifest identifier="MANIFEST" xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1"><metadata><schemaversion>3.0.1</schemaversion></metadata>`;
 
 /**
- * The value written where GEN-A wrote one U+00A0: that character, or an ASCII space.
+ * The characters either collapse reads as whitespace, as the code points they are: XML's `S`
+ * (tab, line feed, carriage return and space; XML 1.0 §2.3), which the database's collapse runs
+ * and trims, and every other character ECMAScript's `String.prototype.trim` strips (ECMA-262
+ * §12.2 WhiteSpace and §12.3 LineTerminator: U+00A0, U+1680, U+2000 to U+200A, U+2028, U+2029,
+ * U+202F, U+205F, U+3000 and U+FEFF), which it keeps, but U+000B and U+000C, which XML 1.0's
+ * `Char` excludes.
  */
-const values = [
-  { name: "one no-break space", text: "&#xA0;" },
-  { name: "one ASCII space", text: " " },
-] as const;
+const spaces: Arr.NonEmptyReadonlyArray<string> = Arr.map(
+  [
+    0x20,
+    0x09,
+    0x0a,
+    0x0d,
+    0xa0,
+    0x16_80,
+    ...Arr.range(0x20_00, 0x20_0a),
+    0x20_28,
+    0x20_29,
+    0x20_2f,
+    0x20_5f,
+    0x30_00,
+    0xfe_ff,
+  ] satisfies Arr.NonEmptyReadonlyArray<number>,
+  (point) => String.fromCodePoint(point),
+);
+
+/**
+ * Write a value as an attribute's text: a printable ASCII character as itself, any other as its
+ * hexadecimal character reference, so a tab, a line feed or a carriage return reaches the value
+ * past attribute-value normalization (XML 1.0 §3.3.3).
+ *
+ * @param value - The value, its characters in order.
+ * @returns Its text.
+ */
+const attributeText = (value: readonly string[]): string =>
+  value
+    .map((character) => {
+      const point = character.codePointAt(0) ?? 0;
+
+      return point >= 0x20 && point < 0x7f ? character : `&#x${point.toString(16).toUpperCase()};`;
+    })
+    .join("");
+
+/**
+ * Name a value by its code points.
+ *
+ * @param value - The value, its characters in order.
+ * @returns Its name.
+ */
+const valueName = (value: readonly string[]): string =>
+  value
+    .map(
+      (character) =>
+        `U+${(character.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, "0")}`,
+    )
+    .join(" ");
 
 /**
  * Where the value is written: an item's `adaptive` (O14) or a resource's identifier (O29).
@@ -76,19 +129,26 @@ const places = [
 ] as const;
 
 /**
- * One case of the bound.
+ * One case of the bound: where its value is written, and the value.
  */
 interface Case {
   readonly place: (typeof places)[number];
-  readonly value: (typeof values)[number];
+  readonly value: readonly string[];
 }
 
 /**
- * Every case of the bound.
+ * Draw a case: one of the two places, and a value of one or two characters of {@link spaces}.
  */
-const cases: readonly Case[] = places.flatMap((place) =>
-  values.map((value): Case => ({ place, value })),
-);
+const collapseCase: Gen<Case> = (source) => ({
+  place: source.draw(element(places)),
+  value: source.draw(array(characterOf(spaces), { max: 2, min: 1 })),
+});
+
+/**
+ * How many cases {@link collapseCase} draws: for each place, each value of one character and of
+ * two.
+ */
+const COLLAPSE_CASES = places.length * (spaces.length + spaces.length ** 2);
 
 /**
  * Build a case's package.
@@ -100,7 +160,9 @@ const packageOf = (of: Case): ReadonlyMap<string, Uint8Array> => {
   const text = new TextEncoder();
 
   return new Map(
-    [...of.place.entries(of.value.text)].map(([path, body]) => [path, text.encode(body)] as const),
+    [...of.place.entries(attributeText(of.value))].map(
+      ([path, body]) => [path, text.encode(body)] as const,
+    ),
   );
 };
 
@@ -110,7 +172,7 @@ const packageOf = (of: Case): ReadonlyMap<string, Uint8Array> => {
  * @param of - The case.
  * @returns Its name.
  */
-const nameOf = (of: Case): string => `${of.place.name} of ${of.value.name}`;
+const nameOf = (of: Case): string => `${of.place.name} of ${valueName(of.value)}`;
 
 layer(NodeServices.layer, { excludeTestServices: true })(
   "the host's collapse, against the database's",
@@ -124,31 +186,26 @@ layer(NodeServices.layer, { excludeTestServices: true })(
             const directory = yield* scratchDirectory("host-collapse-");
             const bench = { directory, grammar, laws };
 
-            assert.strictEqual(cases.length, 4);
+            yield* boxHolds(collapseCase, COLLAPSE_CASES);
+            let index = 0;
 
             return yield* exhaust(
               {
-                box: "2 places (an item's adaptive, a resource's identifier) and 2 values (one U+00A0, one ASCII space)",
+                box: "2 places (an item's adaptive, a resource's identifier) and every value of one or two of the 23 characters either collapse reads as whitespace",
                 caseHang: Duration.minutes(5),
                 coverage: noCoverage,
-                generator: int(0, cases.length - 1),
-                literal: (at) => {
-                  const of = cases[at];
-
-                  return of === undefined ? String(at) : nameOf(of);
-                },
+                generator: collapseCase,
+                literal: nameOf,
                 oracle: {
                   kind: "second-implementation",
                   name: "the law oracle, against the laws the import's rows break on the host",
                 },
                 suite: "pantry/host-collapse",
               },
-              (at) =>
+              (of: Case) =>
                 Effect.gen(function* hostCollapseCase() {
-                  const of = cases[at];
-                  assert.isDefined(of, `no case ${String(at)}`);
-
-                  const judged = yield* judgeOne(yield* genomeOf(packageOf(of)), bench, at);
+                  index += 1;
+                  const judged = yield* judgeOne(yield* genomeOf(packageOf(of)), bench, index);
                   const said = `${nameOf(of)}: the oracle ${judged.summary.oracle}; the import ${judged.summary.import}`;
                   const derived = judged.disagreements.filter(
                     (disagreement) =>

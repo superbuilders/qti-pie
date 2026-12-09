@@ -11,17 +11,20 @@
  * case shows a disagreement but a class a lane's open fix owns (`known`).
  *
  * Bound: an item's map response, map response point and lookup naming a declaration that holds
- * each of {@link heldTables}' five table states, a built-in variable or nothing, the lookup of an
- * integer or a float: 28 packages, exhausted.
+ * each subset of {@link tables} (16), each built-in variable an item's processing holds (the
+ * grammar's `BuiltInVariable` roster under `qti-assessment-item`) or nothing, the lookup of an
+ * integer or a float: (16 + 4 + 1) × (1 + 1 + 2) = 84 packages, exhausted ({@link claimCase}).
  */
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
-import { int } from "@bjornpagen/testing/gen";
+import { element, int, subarray } from "@bjornpagen/testing/gen";
+import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Duration, Effect, pipe } from "effect";
 import { grammar } from "#pantry/grammar/install.ts";
+import { boxHolds } from "#pantry/test/box.ts";
 import type { PackageEntries } from "#pantry/test/gen/every-relation.ts";
 import { genomeOf } from "#pantry/test/gen/genetic/genome.ts";
 import { judgeOne, recordsClassOf, shownDisagreement } from "#pantry/test/gen/genetic/judge.ts";
@@ -52,11 +55,10 @@ const asi = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
 const itemType = "imsqti_item_xmlv3p0";
 
 /**
- * What a declaration an item's reference names holds: none of its tables, a mapping, an area
- * mapping, a match table or an interpolation table.
+ * The tables a declaration an item's reference names may hold, in the order a declaration writes
+ * them: a mapping, an area mapping, a match table and an interpolation table.
  */
-const heldTables = [
-  { held: "no table", text: "" },
+const tables = [
   {
     held: "a mapping",
     text: `<qti-mapping default-value="0"><qti-map-entry map-key="A" mapped-value="1"/></qti-mapping>`,
@@ -74,6 +76,11 @@ const heldTables = [
     text: `<qti-interpolation-table><qti-interpolation-table-entry source-value="1" target-value="2"/></qti-interpolation-table>`,
   },
 ] as const;
+
+/**
+ * A table of {@link tables}.
+ */
+type Table = (typeof tables)[number];
 
 /**
  * The item references that claim a table: a map response, of a response's mapping; a map response
@@ -108,30 +115,91 @@ const claimers = [
 ] as const;
 
 /**
- * What an item's claiming reference names: its declaration `V`, holding each table state; the
- * built-in `numAttempts`; or `NOPE`, which nothing declares.
+ * The built-in variables an item's processing holds, which it names without declaring them: the
+ * grammar's `BuiltInVariable` roster under `qti-assessment-item`.
  */
-const targets = [
-  ...heldTables.map(({ held, text }) => ({
-    name: "V",
-    table: text,
-    target: `V holding ${held}` as const,
-  })),
-  { name: "numAttempts", table: "", target: "the built-in numAttempts" },
-  { name: "NOPE", table: "", target: "nothing" },
-] as const;
+const builtIns = grammar.references.builtIn.rows
+  .filter(({ root }) => root === "qti-assessment-item")
+  .map(({ variable }) => variable);
 
 /**
- * Every case of the box: an item's table claim.
+ * What an item's claiming reference names: its declaration `V`, holding some of the tables; a
+ * built-in variable; or `NOPE`, which nothing declares.
  */
-const cases = claimers.flatMap((claimer) =>
-  targets.flatMap((target) => claimer.held.map((held) => ({ claimer, held, target }))),
-);
+type Target =
+  | { readonly kind: "built-in"; readonly name: string }
+  | { readonly kind: "declaration"; readonly tables: readonly Table[] }
+  | { readonly kind: "nothing" };
 
 /**
- * A case of the box.
+ * One case of the box: an item's table claim, what it names, and the base type of the value a
+ * lookup looks up.
  */
-type Case = (typeof cases)[number];
+interface Case {
+  readonly claimer: (typeof claimers)[number];
+  readonly held: (typeof claimers)[number]["held"][number];
+  readonly target: Target;
+}
+
+/**
+ * Draw a target: `V` holding a subset of {@link tables}, one of {@link builtIns}, or `NOPE`.
+ */
+const targetCase: Gen<Target> = (source) => {
+  const kind = source.draw(element(["declaration", "built-in", "nothing"] as const));
+  if (kind === "declaration") {
+    return { kind, tables: source.draw(subarray(tables)) };
+  }
+
+  return kind === "built-in"
+    ? { kind, name: Arr.getUnsafe(builtIns, source.draw(int(0, builtIns.length - 1))) }
+    : { kind };
+};
+
+/**
+ * Draw a case: a claiming reference, what it names, and, for a lookup, the base type of its value.
+ */
+const claimCase: Gen<Case> = (source) => {
+  const claimer = source.draw(element(claimers));
+  const target = source.draw(targetCase);
+
+  return { claimer, held: source.draw(element(claimer.held)), target };
+};
+
+/**
+ * How many cases {@link claimCase} draws: each claimer's held types, by each subset of the tables,
+ * each built-in and nothing.
+ */
+const CLAIM_CASES =
+  claimers.reduce((sum, { held }) => sum + held.length, 0) *
+  (2 ** tables.length + builtIns.length + 1);
+
+/**
+ * The name a reference writes for its target.
+ *
+ * @param target - The target.
+ * @returns The identifier.
+ */
+const identifierOf = (target: Target): string => {
+  if (target.kind === "declaration") {
+    return "V";
+  }
+
+  return target.kind === "built-in" ? target.name : "NOPE";
+};
+
+/**
+ * Name a target.
+ *
+ * @param target - The target.
+ * @returns Its name.
+ */
+const targetName = (target: Target): string => {
+  if (target.kind === "declaration") {
+    return `V holding ${target.tables.map(({ held }) => held).join(" and ") || "no table"}`;
+  }
+
+  return target.kind === "built-in" ? `the built-in ${target.name}` : "nothing";
+};
 
 /**
  * Name a case.
@@ -140,7 +208,7 @@ type Case = (typeof cases)[number];
  * @returns Its name.
  */
 const nameOf = (held: Case): string =>
-  `a ${held.claimer.reader} naming ${held.target.target}${held.claimer.held.length > 1 ? `, of a ${held.held}` : ""}`;
+  `a ${held.claimer.reader} naming ${targetName(held.target)}${held.claimer.held.length > 1 ? `, of a ${held.held}` : ""}`;
 
 /**
  * Write an XML document: its declaration, then its text.
@@ -191,8 +259,8 @@ const packageOf = ({ claimer, held, target }: Case): PackageEntries =>
     [
       "item.xml",
       itemOf(
-        `${claimer.declaration}${target.table}${claimer.end}<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>`,
-        claimer.rule(target.name, held),
+        `${claimer.declaration}${target.kind === "declaration" ? target.tables.map(({ text }) => text).join("") : ""}${claimer.end}<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>`,
+        claimer.rule(identifierOf(target), held),
       ),
     ],
   ]);
@@ -202,7 +270,28 @@ const packageOf = ({ claimer, held, target }: Case): PackageEntries =>
  */
 type Noted =
   | `claim ${(typeof claimers)[number]["reader"]}`
-  | `target ${(typeof targets)[number]["target"]}`;
+  | `target ${"a built-in" | "nothing" | "V holding no table"}`
+  | `target V holding ${Table["held"]}`;
+
+/**
+ * The features a case notes: its claim, and what it names, each table its declaration holds.
+ *
+ * @param held - The case.
+ * @returns Its features.
+ */
+const notedOf = ({ claimer, target }: Case): readonly Noted[] => {
+  const claim: Noted = `claim ${claimer.reader}`;
+  if (target.kind === "declaration") {
+    return [
+      claim,
+      ...(target.tables.length === 0
+        ? ["target V holding no table" as const]
+        : target.tables.map(({ held }): Noted => `target V holding ${held}`)),
+    ];
+  }
+
+  return [claim, target.kind === "built-in" ? "target a built-in" : "target nothing"];
+};
 
 layer(NodeServices.layer, { excludeTestServices: true })(
   "a reference that claims no table",
@@ -215,38 +304,39 @@ layer(NodeServices.layer, { excludeTestServices: true })(
           Effect.gen(function* tableClaimRuns() {
             const directory = yield* scratchDirectory("table-claims-");
             const bench = { directory, grammar, laws };
+            yield* boxHolds(claimCase, CLAIM_CASES);
+            let index = 0;
 
             return yield* exhaust(
               {
-                box: "an item's map response, map response point or lookup naming a declaration that holds no table, a mapping, an area mapping, a match table or an interpolation table, a built-in, or nothing",
+                box: "an item's map response, map response point or lookup naming a declaration that holds any subset of a mapping, an area mapping, a match table and an interpolation table, each built-in an item holds, or nothing",
                 caseHang: Duration.minutes(5),
                 coverage: requiredInSpace<Noted>(
                   pipe(
                     claimers,
                     Arr.map(({ reader }): Noted => `claim ${reader}`),
-                    Arr.appendAll(targets.map(({ target }): Noted => `target ${target}`)),
+                    Arr.appendAll([
+                      "target V holding no table",
+                      ...tables.map(({ held }): Noted => `target V holding ${held}`),
+                      "target a built-in",
+                      "target nothing",
+                    ] satisfies readonly Noted[]),
                   ),
                 ),
-                generator: int(0, cases.length - 1),
-                literal: (at) => {
-                  const held = cases[at];
-
-                  return held === undefined ? String(at) : nameOf(held);
-                },
+                generator: claimCase,
+                literal: nameOf,
                 oracle: {
                   kind: "second-implementation",
                   name: "the law oracle against the laws the import's rows break on the host",
                 },
                 suite: "pantry/table-claims",
               },
-              (at: number, c) =>
+              (held: Case, c) =>
                 Effect.gen(function* tableClaimCase() {
-                  const held = cases[at];
-                  assert.isDefined(held, `no case ${String(at)}`);
-                  c.note(`claim ${held.claimer.reader}`);
-                  c.note(`target ${held.target.target}`);
+                  c.noteAll(notedOf(held));
 
-                  const judged = yield* judgeOne(yield* genomeOf(packageOf(held)), bench, at);
+                  index += 1;
+                  const judged = yield* judgeOne(yield* genomeOf(packageOf(held)), bench, index);
 
                   assert.deepStrictEqual(
                     judged.disagreements

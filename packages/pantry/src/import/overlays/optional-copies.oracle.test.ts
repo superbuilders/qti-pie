@@ -19,20 +19,22 @@
  * not written, every other row it touches made to agree as a writer would, newly breaks exactly one
  * statement, the way back, named by its law: without the way back, nothing refuses it.
  *
- * Bound: an item resource beside two `webcontent` resources, each writing an `href` or not and
- * listing its own file: 4 packages, exhausted, with a row planted on every resource of each that
- * writes none.
+ * Bound: an item resource beside none to three `webcontent` resources, each writing an `href` or
+ * not and listing its own file: 1 + 2 + 4 + 8 = 15 packages, exhausted ({@link optionalCase}), with
+ * a row planted on every resource of each that writes none.
  */
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as g from "@bjornpagen/grizzle";
 import { assert, layer } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
-import { int } from "@bjornpagen/testing/gen";
+import { array, boolean } from "@bjornpagen/testing/gen";
+import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Array as Arr, Duration, Effect, FileSystem, Option } from "effect";
 import { readProgram } from "#pantry/import/program.ts";
 import type { PackageInputs } from "#pantry/import/write.ts";
+import { boxHolds } from "#pantry/test/box.ts";
 import { writePackage } from "#pantry/test/gen/every-relation.ts";
 import type { PackageEntries } from "#pantry/test/gen/every-relation.ts";
 import { hostVerdictOf } from "#pantry/test/gen/genetic/host-laws.ts";
@@ -51,29 +53,28 @@ interface WebResource {
 }
 
 /**
- * One case of the box: the two `webcontent` resources.
+ * One case of the box: its `webcontent` resources.
  */
 interface OptionalCase {
   readonly resources: readonly WebResource[];
 }
 
 /**
- * Both values of a flag.
+ * Draw a case: none to three `webcontent` resources, the `n`th `Wn` listing `pagen.html`, each
+ * writing its file as its `href` or not.
  */
-const flags = [false, true] as const;
+const optionalCase: Gen<OptionalCase> = (source) => ({
+  resources: source.draw(array(boolean, { max: 3, min: 0 })).map((writesHref, at) => ({
+    file: `page${String(at + 1)}.html`,
+    identifier: `W${String(at + 1)}`,
+    writesHref,
+  })),
+});
 
 /**
- * Every case of the box: `W1` and `W2`, listing `page1.html` and `page2.html`, each writing its
- * file as its `href` or not.
+ * How many cases {@link optionalCase} draws: each list of none to three flags.
  */
-const cases: readonly OptionalCase[] = flags.flatMap((h1) =>
-  flags.map((h2): OptionalCase => ({
-    resources: [
-      { file: "page1.html", identifier: "W1", writesHref: h1 },
-      { file: "page2.html", identifier: "W2", writesHref: h2 },
-    ],
-  })),
-);
+const OPTIONAL_CASES = 1 + 2 + 4 + 8;
 
 /**
  * A situation the box must reach.
@@ -120,8 +121,8 @@ const writtenHrefs = (of: OptionalCase): readonly string[] => [
 ];
 
 /**
- * Build a case's package: an item named by its resource's `href`, and the two `webcontent`
- * resources, each listing its own page.
+ * Build a case's package: an item named by its resource's `href`, and the `webcontent` resources,
+ * each listing its own page.
  *
  * @param of - The case.
  * @returns The package's entries.
@@ -203,32 +204,33 @@ layer(NodeServices.layer, { excludeTestServices: true })(
           Effect.gen(function* optionalCopiesRuns() {
             const fs = yield* FileSystem.FileSystem;
             const directory = yield* scratchDirectory("optional-copies-");
+            let index = 0;
 
-            assert.strictEqual(cases.length, 4);
+            yield* boxHolds(optionalCase, OPTIONAL_CASES);
 
             return yield* exhaust(
               {
-                box: "an item resource beside two webcontent resources, each writing an href or not",
+                box: "an item resource beside none to three webcontent resources, each writing an href or not",
                 caseHang: Duration.minutes(2),
                 coverage: requiredInSpace<Situation>([
                   "a resource with no href",
                   "every attribute written",
                 ]),
-                generator: int(0, cases.length - 1),
-                literal: (at) => nameOf(Arr.getUnsafe(cases, at)),
+                generator: optionalCase,
+                literal: nameOf,
                 oracle: {
                   kind: "specification",
                   name: "IMS Content Packaging 1.2's optional resource href, a row exactly where it is written",
                 },
                 suite: "import/overlays/optional-copies",
               },
-              (at, c) =>
+              (of: OptionalCase, c) =>
                 Effect.gen(function* optionalCopiesCase() {
-                  const of = Arr.getUnsafe(cases, at);
                   const said = nameOf(of);
                   c.note(situationOf(of));
 
-                  const dir = `${directory}/c${String(at)}`;
+                  index += 1;
+                  const dir = `${directory}/c${String(index)}`;
                   yield* writePackage(packageOf(of), dir);
 
                   const { documents, inputs } = yield* Effect.orDie(

@@ -13,18 +13,25 @@
  * laws the import's rows break on the host (`#pantry/test/gen/genetic/judge.ts` `judgeOne`): no
  * case shows a disagreement but a class a lane's open fix owns (`known`).
  *
- * Bound: an item with one response declaration, its cardinality each of {@link cardinalities}, its
- * base type each of {@link baseTypes}, and its children each of {@link contents}: 7 × 7 × 5 = 245
- * packages, exhausted, one cardinality's 35 to a case.
+ * Bound: an item with one response declaration, its cardinality and its base type each unwritten,
+ * each code of its roster as itself or padded, empty, or a word of no enumeration
+ * ({@link writtenCase}), and its children a correct response or none beside a mapping of a key `A`
+ * or `1`, alone, repeated or beside its zero-padded form, or no mapping ({@link contentCase}):
+ * (1 + 2 × 4 + 2) × (1 + 2 × 11 + 2) × 2 × (1 + 2 × 3) = 3,850 packages, exhausted
+ * ({@link untypedCase}).
  */
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
 import { exhaust } from "@bjornpagen/testing/explore";
 import { requiredInSpace } from "@bjornpagen/testing/features";
-import { int } from "@bjornpagen/testing/gen";
+import { boolean, element, option } from "@bjornpagen/testing/gen";
+import type { Gen } from "@bjornpagen/testing/gen";
 import { searched } from "@bjornpagen/testing/vitest";
-import { Duration, Effect } from "effect";
+import { Array as Arr, Duration, Effect, Option } from "effect";
+import { baseTypes } from "#pantry/grammar/attributes.ts";
+import { recordCardinality, typedCardinalities } from "#pantry/grammar/compose.ts";
 import { grammar } from "#pantry/grammar/install.ts";
+import { boxHolds } from "#pantry/test/box.ts";
 import type { PackageEntries } from "#pantry/test/gen/every-relation.ts";
 import { genomeOf } from "#pantry/test/gen/genetic/genome.ts";
 import { judgeOne, recordsClassOf, shownDisagreement } from "#pantry/test/gen/genetic/judge.ts";
@@ -59,44 +66,50 @@ interface Written {
 }
 
 /**
- * Write an attribute's values: none, then each that spells no code, then each code.
+ * Draw a value of an attribute: none; a code of its roster, as itself or padded with a space,
+ * which spells no code, since the enumeration restricts `xs:string`; the empty one; or a word that
+ * is no code of it.
  *
  * @param name - The attribute's name.
- * @param none - The values that spell no code.
- * @param codes - The codes.
- * @returns The values.
+ * @param codes - The codes, its roster.
+ * @param word - A word no code of the roster spells.
+ * @returns The generator.
  */
-const writtenOf = (
-  name: string,
-  none: readonly string[],
-  codes: readonly string[],
-): readonly Written[] => [
-  { attribute: "", typing: "unwritten" },
-  ...none.map((value) => ({ attribute: ` ${name}="${value}"`, typing: "no code" as const })),
-  ...codes.map((value) => ({ attribute: ` ${name}="${value}"`, typing: "a code" as const })),
-];
+const writtenCase =
+  (name: string, codes: Arr.NonEmptyReadonlyArray<string>, word: string): Gen<Written> =>
+  (source) => {
+    const form = source.draw(element(["unwritten", "code", "empty", "word"] as const));
+    if (form === "unwritten") {
+      return { attribute: "", typing: "unwritten" };
+    }
+
+    if (form === "code") {
+      const code = source.draw(element(codes));
+
+      return source.draw(boolean)
+        ? { attribute: ` ${name}="${code} "`, typing: "no code" }
+        : { attribute: ` ${name}="${code}"`, typing: "a code" };
+    }
+
+    return { attribute: ` ${name}="${form === "empty" ? "" : word}"`, typing: "no code" };
+  };
 
 /**
- * The cardinalities the declaration writes: none; the empty one, `many` and a padded `single`,
- * which spell no code, since the enumeration restricts `xs:string`; and `single`, `multiple` and
- * `record`.
+ * Draw a cardinality: of the `Cardinality` roster, `single`, `multiple`, `ordered` and `record`,
+ * or `many`, which spells none of them.
  */
-const cardinalities = writtenOf(
+const cardinalityCase = writtenCase(
   "cardinality",
-  ["", "many", "single "],
-  ["single", "multiple", "record"],
+  [...typedCardinalities, recordCardinality],
+  "many",
 );
 
 /**
- * The base types the declaration writes: none; the empty one, `bogus` and a padded `identifier`,
- * which spell no code; `identifier` and `integer`, which a mapping takes; and `file`, which it does
- * not (`MappableBaseType`).
+ * Draw a base type: of the `BaseType` roster ({@link baseTypes}), which holds `identifier` and
+ * `integer`, which a mapping takes, and `file`, which it does not (`MappableBaseType`), or `bogus`,
+ * which spells none of them.
  */
-const baseTypes = writtenOf(
-  "base-type",
-  ["", "bogus", "identifier "],
-  ["identifier", "integer", "file"],
-);
+const baseTypeCase = writtenCase("base-type", baseTypes, "bogus");
 
 /**
  * Write a mapping of some keys.
@@ -108,33 +121,75 @@ const mappingOf = (keys: readonly string[]): string =>
   `<qti-mapping default-value="0">${keys.map((key) => `<qti-map-entry map-key="${key}" mapped-value="1"/>`).join("")}</qti-mapping>`;
 
 /**
- * The children the declaration holds: none; a mapping with one key; one with a key written twice
- * and one with two forms of one integer, each lawful (spec reading `string-map-key-case`); and a
- * correct response with one value beside a mapping, which `Value cardinality` and `Typed value`
- * read beside the declaration's cardinality and base type.
+ * The declaration's children, and their name.
  */
-const contents: readonly { readonly children: string; readonly name: string }[] = [
-  { children: "", name: "no children" },
-  { children: mappingOf(["A"]), name: "a mapping" },
-  { children: mappingOf(["A", "A"]), name: "a mapping repeating a key" },
-  { children: mappingOf(["1", "01"]), name: "a mapping of one integer twice" },
-  {
-    children: `<qti-correct-response><qti-value>A</qti-value></qti-correct-response>${mappingOf(["A"])}`,
-    name: "a correct response and a mapping",
-  },
-];
+interface Content {
+  readonly children: string;
+  readonly name: string;
+}
 
 /**
- * Every case: a cardinality, a base type and the declaration's children.
+ * Draw the declaration's children: a correct response with one value or none, beside a mapping or
+ * none, its key `A` or `1`, alone, written twice, or beside its form with a leading zero, each
+ * lawful (spec reading `string-map-key-case`), which `Value cardinality` and `Typed value` read
+ * beside the declaration's cardinality and base type.
  */
-const cases = cardinalities.flatMap((cardinality) =>
-  baseTypes.flatMap((baseType) => contents.map((content) => ({ baseType, cardinality, content }))),
-);
+const contentCase: Gen<Content> = (source) => {
+  const correct = source.draw(boolean);
+  const keys = Option.map(
+    source.draw(
+      option((inner) => ({
+        key: inner.draw(element(["A", "1"] as const)),
+        second: inner.draw(element(["none", "same", "zero-padded"] as const)),
+      })),
+    ),
+    ({ key, second }) => {
+      if (second === "none") {
+        return [key];
+      }
+
+      return second === "same" ? [key, key] : [key, `0${key}`];
+    },
+  );
+  const mapping = Option.match(keys, { onNone: () => "", onSome: mappingOf });
+  const response = correct
+    ? "<qti-correct-response><qti-value>A</qti-value></qti-correct-response>"
+    : "";
+
+  return {
+    children: `${response}${mapping}`,
+    name: `${correct ? "a correct response" : "no correct response"}, ${Option.match(keys, {
+      onNone: () => "no mapping",
+      onSome: (written) => `a mapping of ${written.join(" and ")}`,
+    })}`,
+  };
+};
 
 /**
- * A case of the box.
+ * One case: a cardinality, a base type and the declaration's children.
  */
-type Case = (typeof cases)[number];
+interface Case {
+  readonly baseType: Written;
+  readonly cardinality: Written;
+  readonly content: Content;
+}
+
+/**
+ * Draw a case: a cardinality, a base type and the declaration's children.
+ */
+const untypedCase: Gen<Case> = (source) => ({
+  baseType: source.draw(baseTypeCase),
+  cardinality: source.draw(cardinalityCase),
+  content: source.draw(contentCase),
+});
+
+/**
+ * How many cases {@link untypedCase} draws: each cardinality (none, four codes as themselves or
+ * padded, the empty one and a word), each base type (none, eleven codes as themselves or padded,
+ * the empty one and a word), and each content (a correct response or none, beside no mapping or one
+ * of two keys alone, repeated or beside its padded form).
+ */
+const UNTYPED_CASES = (1 + 2 * 4 + 2) * (1 + 2 * 11 + 2) * 2 * (1 + 2 * 3);
 
 /**
  * Name a case.
@@ -168,78 +223,47 @@ const packageOf = ({ baseType, cardinality, content }: Case): PackageEntries => 
  */
 type Noted = `base type ${Typing}` | `cardinality ${Typing}`;
 
-/**
- * Name a cardinality as its case's title and suite do: `no cardinality` where it is unwritten, its
- * attribute as written otherwise.
- *
- * @param cardinality - The cardinality.
- * @returns The name.
- */
-const cardinalityName = ({ attribute }: Written): string => attribute.trim() || "no cardinality";
-
-/**
- * The name a cardinality's search is reported and replayed under: the box's suite, then the
- * cardinality's value, `unwritten`, `empty` or the value with `-padded` where whitespace pads it.
- *
- * @param cardinality - The cardinality.
- * @returns The suite.
- */
-const suiteOf = ({ attribute, typing }: Written): string => {
-  const value = attribute.slice(attribute.indexOf('"') + 1, -1);
-  if (typing === "unwritten") {
-    return "pantry/untyped-declarations/cardinality-unwritten";
-  }
-
-  if (value === "") {
-    return "pantry/untyped-declarations/cardinality-empty";
-  }
-
-  return `pantry/untyped-declarations/cardinality-${value === value.trim() ? value : `${value.trim()}-padded`}`;
-};
-
 layer(NodeServices.layer, { excludeTestServices: true })(
-  "a declaration whose cardinality or base type spells nothing keeps its row, its values, its mapping and its map keys, and is judged alike on the import's rows and in the law oracle",
+  "a declaration whose cardinality or base type spells nothing",
   (it) => {
-    for (const cardinality of cardinalities) {
-      const ofCardinality = cases.filter((held) => held.cardinality === cardinality);
-
-      it.effect(`with ${cardinalityName(cardinality)}`, (ctx) =>
+    it.effect(
+      "keeps its row, its values, its mapping and its map keys, and is judged alike on the import's rows and in the law oracle",
+      (ctx) =>
         searched(
           ctx,
           Effect.gen(function* untypedDeclarationRuns() {
             const directory = yield* scratchDirectory("untyped-declarations-");
             const bench = { directory, grammar, laws };
+            yield* boxHolds(untypedCase, UNTYPED_CASES);
+            let index = 0;
 
             return yield* exhaust(
               {
-                box: `an item's response declaration, its cardinality ${cardinalityName(cardinality)}, its base type unwritten, spelling no code or a code, holding nothing, a mapping of one key, of a repeated key or of one integer twice, or a correct response and a mapping`,
+                box: "an item's response declaration, its cardinality and its base type each unwritten, a code of its roster as itself or padded, empty, or a word of no enumeration, holding a correct response or none beside no mapping or a mapping of A or 1, alone, repeated or beside its zero-padded form",
                 caseHang: Duration.minutes(5),
                 coverage: requiredInSpace<Noted>([
                   "base type a code",
                   "base type no code",
                   "base type unwritten",
-                  `cardinality ${cardinality.typing}`,
+                  "cardinality a code",
+                  "cardinality no code",
+                  "cardinality unwritten",
                 ]),
-                generator: int(0, ofCardinality.length - 1),
-                literal: (at) => {
-                  const held = ofCardinality[at];
-
-                  return held === undefined ? String(at) : nameOf(held);
-                },
+                generator: untypedCase,
+                literal: nameOf,
                 oracle: {
                   kind: "second-implementation",
                   name: "the law oracle against the laws the import's rows break on the host",
                 },
-                suite: suiteOf(cardinality),
+                suite: "pantry/untyped-declarations",
               },
-              (at: number, c) =>
+              (held: Case, c) =>
                 Effect.gen(function* untypedDeclarationCase() {
-                  const held = ofCardinality[at];
-                  assert.isDefined(held, `no case ${String(at)}`);
                   c.note(`cardinality ${held.cardinality.typing}`);
                   c.note(`base type ${held.baseType.typing}`);
 
-                  const judged = yield* judgeOne(yield* genomeOf(packageOf(held)), bench, at);
+                  index += 1;
+                  const judged = yield* judgeOne(yield* genomeOf(packageOf(held)), bench, index);
 
                   assert.deepStrictEqual(
                     judged.disagreements
@@ -252,7 +276,6 @@ layer(NodeServices.layer, { excludeTestServices: true })(
             );
           }).pipe(Effect.scoped),
         ),
-      );
-    }
+    );
   },
 );
