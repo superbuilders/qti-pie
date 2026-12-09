@@ -576,6 +576,30 @@ const filePassword = (
   }).pipe(Effect.mapError((cause) => new gRuntime.CredentialError({ cause })));
 
 /**
+ * The installation's connection ({@link installationConnection}) from settings already read, so a
+ * caller that reads the password source itself reads each setting once. The server's settings are
+ * read before the password source, so a malformed server setting is the one a failure names.
+ *
+ * @param settings - The server's settings ({@link clusterSettings}).
+ * @param passwords - The logins' password source.
+ * @returns The connection.
+ */
+const connectionWith = Effect.fnUntraced(function* connectionWith(
+  settings: Config.Success<typeof clusterSettings>,
+  passwords: LoginPasswords,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const connection = yield* connectionAt(settings);
+  const password: gRuntime.ConnectionPassword = (role) =>
+    passwords._tag === "files"
+      ? filePassword(fs, passwords.secrets, role)
+      : attemptPassword(passwords.command, role);
+  const result: gRuntime.PasswordConnection = { ...connection, password };
+
+  return result;
+});
+
+/**
  * The installation's connection: the server's, with each role's password at each connection
  * attempt, for whichever role grizzle signs in as (a login's role, its installation's decoder
  * login's, or any role a caller names): from the password command where
@@ -595,17 +619,9 @@ const filePassword = (
  * @see https://github.com/bjornpagen/grizzle/blob/d7a6603283540029309ec4c9d0b60352f125b243/packages/grizzle/src/adapter/types/layer.ts#L100
  */
 export const installationConnection = Effect.gen(function* installationConnection() {
-  const fs = yield* FileSystem.FileSystem;
   const settings = yield* clusterSettings;
-  const passwords = yield* loginPasswordsSetting;
-  const connection = yield* connectionAt(settings);
-  const password: gRuntime.ConnectionPassword = (role) =>
-    passwords._tag === "files"
-      ? filePassword(fs, passwords.secrets, role)
-      : attemptPassword(passwords.command, role);
-  const result: gRuntime.PasswordConnection = { ...connection, password };
 
-  return result;
+  return yield* connectionWith(settings, yield* loginPasswordsSetting);
 }).pipe(Effect.withSpan("db.installationConnection"));
 
 /**
@@ -629,8 +645,9 @@ export const installationConnection = Effect.gen(function* installationConnectio
  */
 export const primedConnection = <L>(login: g.AnyLogin | gRuntime.ServedLogin<L>) =>
   Effect.gen(function* primedConnectionOf() {
+    const settings = yield* clusterSettings;
     const passwords = yield* loginPasswordsSetting;
-    const connection = yield* installationConnection;
+    const connection = yield* connectionWith(settings, passwords);
 
     if (passwords._tag === "files") {
       return connection;

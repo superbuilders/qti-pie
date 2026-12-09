@@ -1,7 +1,7 @@
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Effect, Layer } from "effect";
-import { installationConnection, primedConnection } from "#pantry/db/connection.ts";
+import { primedConnection } from "#pantry/db/connection.ts";
 import { AuthorLogin, UploaderLogin } from "#pantry/db/served.ts";
 import authorLogin from "#migrations/qti/served/author_app.ts";
 import uploaderLogin from "#migrations/qti/served/uploader_app.ts";
@@ -79,19 +79,18 @@ export const UploaderAppLayer = Layer.unwrap(
  * It provides the login's `DbLayer`, for the author role, and {@link AuthorLogin}, the served login
  * itself, whose `roles.author` every export's `Db.open` takes: grizzle opens a `Db` only on a role
  * of the served login its layer was built over. The login serves reads, so its `DbLayer` needs its
- * installation's live source (grizzle's `LiveSource.layer`), which logs in as the decoder login the
- * served file names, with the password `scripts/db.sh migrate` gave it. It connects nothing until a
- * `Db` watches a read, which pantry never does, so that password is read at no other time.
+ * installation's live source (grizzle's `LiveSource.layer`), over the login's own connection, which
+ * logs in as the decoder login the served file names, with the password `scripts/db.sh migrate`
+ * gave it, or a run of the password command of its own where one is set ({@link primedConnection}
+ * primes only the author's role). It connects nothing until a `Db` watches a read, which pantry
+ * never does, so that password is read at no other time.
  *
  * Building the layer fails as {@link UploaderAppLayer}'s build fails.
  */
 export const AuthorAppLayer = Layer.unwrap(
   Effect.gen(function* AuthorAppLayer() {
     const connection = yield* primedConnection(authorLogin);
-    const live = gRuntime.LiveSource.layer({
-      ...(yield* installationConnection),
-      login: authorLogin,
-    });
+    const live = gRuntime.LiveSource.layer({ ...connection, login: authorLogin });
 
     return Layer.merge(
       gRuntime.DbLayer.make({ ...connection, login: authorLogin, pool: pantryPool }).pipe(
