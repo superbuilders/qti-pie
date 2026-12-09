@@ -1556,6 +1556,57 @@ describe("a data- attribute on the gap match interaction refuses the gap label i
   }
 });
 
+describe("a gap match's choices position and Alpha's open number line keep its gap labels drawn", () => {
+  const ends = (attribute: string): string =>
+    `${recordedStem}<qti-gap-match-interaction ${attribute} response-identifier="R" shuffle="false" max-associations="2"><qti-gap-text identifier="n35" match-max="1" data-qti-suppress-tts="computer-read-aloud">35</qti-gap-text><qti-gap-text identifier="n53" match-max="1" data-qti-suppress-tts="computer-read-aloud">53</qti-gap-text><p><span data-catalog-idref="audio-least">least</span> <qti-gap identifier="position-1"/> <qti-gap identifier="position-2"/> <span data-catalog-idref="audio-greatest">greatest</span></p></qti-gap-match-interaction>`;
+  for (const [attribute, recorded] of pairs(
+    [
+      'class="qti-choices-top alpha-open-number-line"',
+      'class="alpha-open-number-line qti-choices-bottom"',
+      'class="qti-choices-left"',
+      'class="qti-choices-right"',
+      'class="qti-choices-top alpha-number-strip"',
+    ],
+    booleans,
+  )) {
+    it(`${attribute} on the interaction, its end labels ${recorded ? "recorded" : "unrecorded"}`, () => {
+      const refused = attribute.includes("alpha-number-strip");
+
+      assert.deepStrictEqual(
+        readAloudRefusals(
+          oneItem(
+            itemOf(
+              "i",
+              ends(attribute),
+              `${stemCatalog}${recorded ? `${catalogOf("audio-least", referenceOf.https)}${catalogOf("audio-greatest", referenceOf.https)}` : ""}`,
+              "",
+            ),
+          ),
+          hostPlays,
+        ).map((refusal): readonly [string, string] => [keyOf(refusal), refusal.why]),
+        ["audio-least", "audio-greatest"].flatMap(
+          (catalog): ReadonlyArray<readonly [string, string]> =>
+            refused
+              ? [
+                  [
+                    `part-unplayable i ${catalog}`,
+                    "the span label is said, and it carries, or stands inside an element carrying, the class alpha-number-strip, which is not one of QTI's shared vocabulary classes that leave the play control the player draws in sight",
+                  ],
+                ]
+              : recorded
+                ? []
+                : [
+                    [
+                      `part-unrecorded i ${catalog}`,
+                      `the span label is said, and catalog "${catalog}" holds no spoken card with an absolute http(s) recording`,
+                    ],
+                  ],
+        ),
+      );
+    });
+  }
+});
+
 describe("a gap match's content the player reads apart refuses every gap label", () => {
   for (const [name, recorded] of pairs(Object.keys(gapContents), booleans)) {
     it(`${name} before a span label, ${recorded ? "recorded" : "unrecorded"}`, () => {
