@@ -720,15 +720,19 @@ const illItemOf = (ill: Ill): string => {
 };
 
 /**
- * A delivered `"body-flow"` no reader writes: no object, an array, a part that is no string, a
- * `spoken` that is an array, maps a card to no string or to a reference that is no URI reference,
- * or a part only the field's prototype holds; and an item body that is no object.
+ * A delivered `"body-flow"` no reader writes: no object, an array, a part that is no string, an
+ * empty part, both `inline` and `holder`, a `spoken` that is an array, empty, maps a card to no
+ * string or to a reference that is no URI reference, or a part only the field's prototype holds;
+ * and an item body that is no object.
  */
 const refusedDeliveries = [
   "no item body",
   "no object",
   "an array",
   "a part no string",
+  "a part empty",
+  "inline and holder",
+  "spoken empty",
   "spoken an array",
   "spoken no string",
   "spoken no URI",
@@ -741,11 +745,14 @@ const refusedDeliveries = [
 const refusalOf: Readonly<
   Record<Exclude<(typeof refusedDeliveries)[number], "a part on the prototype">, FlowRefusal>
 > = {
+  "a part empty": "a part empty",
   "a part no string": "a part no string",
   "an array": "no flow object",
+  "inline and holder": "inline and holder both",
   "no item body": "no item body",
   "no object": "no flow object",
   "spoken an array": "spoken no map of references",
+  "spoken empty": "spoken empty",
   "spoken no URI": "a reference no URI",
   "spoken no string": "spoken no map of references",
 };
@@ -778,13 +785,19 @@ const refusedOf = (delivery: (typeof refusedDeliveries)[number]): unknown =>
               ? ["<p>stem</p>"]
               : delivery === "a part no string"
                 ? { before: 1 }
-                : delivery === "spoken an array"
-                  ? { spoken: [recording(stemCatalog)] }
-                  : delivery === "spoken no string"
-                    ? { spoken: { [stemCatalog]: 1 } }
-                    : delivery === "spoken no URI"
-                      ? { spoken: { [stemCatalog]: "https://[" } }
-                      : inherited,
+                : delivery === "a part empty"
+                  ? { before: "", inline: "<p>stem</p>" }
+                  : delivery === "inline and holder"
+                    ? { holder: "<div>x</div>", inline: "<p>stem</p>" }
+                    : delivery === "spoken empty"
+                      ? { inline: "<p>stem</p>", spoken: {} }
+                      : delivery === "spoken an array"
+                        ? { spoken: [recording(stemCatalog)] }
+                        : delivery === "spoken no string"
+                          ? { spoken: { [stemCatalog]: 1 } }
+                          : delivery === "spoken no URI"
+                            ? { spoken: { [stemCatalog]: "https://[" } }
+                            : inherited,
       };
 
 /**
@@ -1177,7 +1190,7 @@ describe("Alpha's body flow", () => {
         ctx,
         exhaust(
           {
-            box: "an item body that is no object, a delivered body-flow that is no object or an array, has a part that is no string or only on its prototype, or a spoken that is an array, maps a card to no string or to a reference that is no URI reference",
+            box: "an item body that is no object, a delivered body-flow that is no object or an array, has a part that is no string, empty or only on its prototype, both inline and holder, or a spoken that is an array, empty, maps a card to no string or to a reference that is no URI reference",
             caseHang: Duration.seconds(30),
             coverage: requiredInSpace<"refused" | "prototype ignored">([
               "refused",

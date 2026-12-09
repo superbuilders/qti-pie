@@ -148,19 +148,12 @@ const trimOf = (work: Work, text: string): string => {
 
 /**
  * The body around an item's one interaction, each part as authored; a part with nothing in it is
- * absent.
+ * absent. A flow is of one shape ({@link BodyFlow}): around a block interaction that is a child of
+ * the body, around the blocks holding its text entries (`inline`), or around the block holding its
+ * one block interaction (`holder`), never both of the last two.
  */
-export interface BodyFlow {
+interface FlowAround {
   readonly before?: string;
-  /**
-   * The blocks holding a body's text entries, when its interactions are all text entries.
-   */
-  readonly inline?: string;
-  /**
-   * The block of the body holding its one block interaction, the interaction's element replaced by
-   * {@link interactionSlot}.
-   */
-  readonly holder?: string;
   readonly after?: string;
   /**
    * Each read-aloud card the parts name (QTI `data-catalog-idref` in `before`, `inline`, `holder`
@@ -171,6 +164,43 @@ export interface BodyFlow {
    */
   readonly spoken?: Readonly<Record<string, URL>>;
 }
+
+/**
+ * A flow around a block interaction that is a child of the body.
+ */
+interface DirectFlow extends FlowAround {
+  readonly inline?: never;
+  readonly holder?: never;
+}
+
+/**
+ * A flow around the blocks holding a body's text entries, when its interactions are all text
+ * entries.
+ */
+interface InlineFlow extends FlowAround {
+  /**
+   * The blocks holding the body's text entries.
+   */
+  readonly inline: string;
+  readonly holder?: never;
+}
+
+/**
+ * A flow around the block of the body holding its one block interaction.
+ */
+interface HolderFlow extends FlowAround {
+  /**
+   * The block, the interaction's element replaced by {@link interactionSlot}.
+   */
+  readonly holder: string;
+  readonly inline?: never;
+}
+
+/**
+ * The body around an item's one interaction, by its shape: its parts as authored, each absent
+ * where nothing is in it, `inline` and `holder` never both.
+ */
+export type BodyFlow = DirectFlow | HolderFlow | InlineFlow;
 
 /**
  * The catalog every stem of Alpha's forms names (metis's audio.md): its said stem's card.
@@ -1085,7 +1115,7 @@ const acceptedOf = <R>(
  * The elements QTI 3 keeps from the candidate while they answer: the feedback kinds, the modal, the
  * block and the inline, until their outcome shows them, and a rubric block, unless its `view` names
  * the candidate ("The views in which the rubric block's content are to be shown", information model
- * 5.120.2). The rubric block is last.
+ * 5.120.2).
  */
 const unshownKinds: ReadonlyArray<string> = [
   "qti-modal-feedback",
@@ -1093,11 +1123,6 @@ const unshownKinds: ReadonlyArray<string> = [
   "qti-feedback-inline",
   "qti-rubric-block",
 ];
-
-/**
- * The index of the rubric block among {@link unshownKinds}.
- */
-const rubricKind = unshownKinds.length - 1;
 
 /**
  * A stretch of the item's markup, by its offsets.
@@ -1113,14 +1138,8 @@ interface Span {
  * candidate, a block that writes none or an ill-formed one among them (the attribute is required,
  * so such a block is shown to no view).
  */
-const keptFromCandidate = (
-  work: Work,
-  xml: string,
-  tokens: Tokens,
-  i: number,
-  kind: number,
-): boolean => {
-  if (kind !== rubricKind) {
+const keptFromCandidate = (work: Work, xml: string, tokens: Tokens, i: number): boolean => {
+  if (!nameIs(xml, tokens, i, "qti-rubric-block")) {
     return true;
   }
   const view = attributeOf(work, xml, tokens, i, "view");
@@ -1181,11 +1200,11 @@ function unshownOf(
       }
       spans.push({ end, start: partner });
     } else if (tokenKind === emptyTag) {
-      if (keptFromCandidate(work, xml, tokens, i, kind)) {
+      if (keptFromCandidate(work, xml, tokens, i)) {
         spans.push({ end, start });
       }
     } else {
-      if (!keptFromCandidate(work, xml, tokens, i, kind)) {
+      if (!keptFromCandidate(work, xml, tokens, i)) {
         shownRubrics.add(start);
       }
       starts.push(start);
@@ -1913,13 +1932,16 @@ function flowOf(work: Work, rawXml: string, base: URL): BodyFlow | undefined {
       resolvedAt(counted, file.reference, base),
     ),
   );
-  return {
+  const parts: FlowAround = {
     ...(before === "" ? {} : { before }),
-    ...(inlineText === "" ? {} : { inline: inlineText }),
-    ...(holderText === "" ? {} : { holder: holderText }),
     ...(after === "" ? {} : { after }),
     ...(Object.keys(spoken).length > 0 ? { spoken } : {}),
   };
+  return inlineText !== ""
+    ? { ...parts, inline: inlineText }
+    : holderText !== ""
+      ? { ...parts, holder: holderText }
+      : parts;
 }
 
 /**
@@ -1938,7 +1960,10 @@ export const flowRefusals = [
   "no item body",
   "no flow object",
   "a part no string",
+  "a part empty",
+  "inline and holder both",
   "spoken no map of references",
+  "spoken empty",
   "a reference no URI",
 ] as const;
 
@@ -1968,9 +1993,10 @@ const refused = (refusal: FlowRefusal): DeliveredFlow => ({ kind: "refused", ref
 /**
  * The body flow a delivered item body carries (its `"body-flow"` field, which delivery writes from
  * {@link bodyFlow}): none where the body has no such field of its own, the flow where the field is
- * an object whose own parts are each absent or a string and whose own `spoken` is absent or maps
- * each card to a URI reference, each resolved against `base`, the base of the document the item
- * body came in; otherwise a refusal. The flow is read into an object of its own, so nothing its
+ * an object whose own parts are each absent or a string not empty, not `inline` and `holder` both,
+ * and whose own `spoken` is absent or maps at least one card to a URI reference, each resolved
+ * against `base`, the base of the document the item body came in; otherwise a refusal, as for every
+ * flow {@link bodyFlow} does not write. The flow is read into an object of its own, so nothing its
  * prototype holds reaches a host.
  */
 export function deliveredBodyFlow(itemBody: unknown, base: URL): DeliveredFlow {
@@ -1999,6 +2025,12 @@ function deliveredFlowOf(work: Work, itemBody: unknown, base: URL): DeliveredFlo
   ) {
     return refused("a part no string");
   }
+  if ([before, inline, holder, after].includes("")) {
+    return refused("a part empty");
+  }
+  if (inline !== undefined && holder !== undefined) {
+    return refused("inline and holder both");
+  }
   const spoken = own("spoken");
   if (
     spoken !== undefined &&
@@ -2023,14 +2055,21 @@ function deliveredFlowOf(work: Work, itemBody: unknown, base: URL): DeliveredFlo
       writable: true,
     });
   }
+  if (spoken !== undefined && Object.keys(recordings).length === 0) {
+    return refused("spoken empty");
+  }
+  const around: FlowAround = {
+    ...(typeof before === "string" ? { before } : {}),
+    ...(typeof after === "string" ? { after } : {}),
+    ...(spoken === undefined ? {} : { spoken: recordings }),
+  };
   return {
-    flow: {
-      ...(typeof before === "string" ? { before } : {}),
-      ...(typeof inline === "string" ? { inline } : {}),
-      ...(typeof holder === "string" ? { holder } : {}),
-      ...(typeof after === "string" ? { after } : {}),
-      ...(spoken === undefined ? {} : { spoken: recordings }),
-    },
+    flow:
+      typeof inline === "string"
+        ? { ...around, inline }
+        : typeof holder === "string"
+          ? { ...around, holder }
+          : around,
     kind: "flow",
   };
 }
