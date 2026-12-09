@@ -42,6 +42,7 @@ import type {
 import type { Matcher } from "@bjornpagen/grizzle-text/regex/match";
 import type { CustomOperator, OperatorNames } from "#processing/operator.ts";
 import type { OperatorSite, Run } from "#processing/run.ts";
+import { nullOf, single } from "#processing/value.ts";
 import type { BaseType, Value, ValueType } from "#processing/value.ts";
 import type { XmlElement } from "#processing/xml.ts";
 
@@ -260,6 +261,20 @@ export const dynamicOf = (cause: DynamicCause): StaticType => ({ cause, kind: "d
  * The single boolean static type, of every comparison, logic and text test.
  */
 export const singleBoolean: StaticType = typed({ base: "boolean", cardinality: "single" });
+
+/**
+ * The single boolean NULL: a comparison's, a logic operator's or a text test's value where it
+ * cannot decide.
+ */
+export const booleanNull: Value = nullOf({ base: "boolean", cardinality: "single" });
+
+/**
+ * A single boolean.
+ *
+ * @param holds - The truth.
+ * @returns The value.
+ */
+export const truth = (holds: boolean): Value => single("boolean", holds);
 
 /**
  * What an operand may be: the cardinalities and base types an operator takes there.

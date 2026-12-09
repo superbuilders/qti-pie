@@ -7,37 +7,25 @@
  */
 import type { Expression, Node } from "#processing/ir.ts";
 import {
+  booleanNull,
   checked,
   noAttributes,
   oneOperand,
   operandsTaken,
   singleBoolean,
   someOperands,
+  truth,
 } from "#processing/operators/operator.ts";
 import type { OperandRule, OperatorTable } from "#processing/operators/operator.ts";
 import { integerOrVariable } from "#processing/operators/attributes.ts";
 import { integerAttribute } from "#processing/run.ts";
 import type { Run } from "#processing/run.ts";
-import { nullOf, single } from "#processing/value.ts";
 import type { Value } from "#processing/value.ts";
 
 /**
  * What every logic operand is: a single boolean.
  */
 const boolean: OperandRule = { bases: ["boolean"], cardinalities: ["single"] };
-
-/**
- * The single boolean NULL.
- */
-const unknown = nullOf({ base: "boolean", cardinality: "single" });
-
-/**
- * A single boolean.
- *
- * @param holds - The boolean.
- * @returns The value.
- */
-const truth = (holds: boolean): Value => single("boolean", holds);
 
 /**
  * How many operands are true, false and unknown (NULL, or not a single boolean).
@@ -93,7 +81,7 @@ const anyNOf = ({ trues, unknowns }: Tally, min: bigint, max: bigint): Value => 
     return truth(false);
   }
 
-  return least >= min && most <= max ? truth(true) : unknown;
+  return least >= min && most <= max ? truth(true) : booleanNull;
 };
 
 /**
@@ -109,7 +97,7 @@ const evaluateAnd = (node: Node<"and">, run: Run): Value => {
     return truth(false);
   }
 
-  return unknowns > 0 ? unknown : truth(true);
+  return unknowns > 0 ? booleanNull : truth(true);
 };
 
 /**
@@ -125,7 +113,7 @@ const evaluateOr = (node: Node<"or">, run: Run): Value => {
     return truth(true);
   }
 
-  return unknowns > 0 ? unknown : truth(false);
+  return unknowns > 0 ? booleanNull : truth(false);
 };
 
 /**
@@ -138,7 +126,7 @@ const evaluateOr = (node: Node<"or">, run: Run): Value => {
 const evaluateNot = (node: Node<"not">, run: Run): Value => {
   const value = run.evaluate(node.operands[0]);
 
-  return value.kind === "single" && value.base === "boolean" ? truth(!value.value) : unknown;
+  return value.kind === "single" && value.base === "boolean" ? truth(!value.value) : booleanNull;
 };
 
 /**
@@ -154,7 +142,7 @@ const evaluateAnyN = (node: Node<"any-n">, run: Run): Value => {
   const max = integerAttribute(run, node.max);
   const tally = tallyOf(node.operands, run);
 
-  return min === undefined || max === undefined ? unknown : anyNOf(tally, min, max);
+  return min === undefined || max === undefined ? booleanNull : anyNOf(tally, min, max);
 };
 
 /**

@@ -35,11 +35,13 @@ import {
   listAttribute,
 } from "#processing/operators/attributes.ts";
 import {
+  booleanNull,
   checked,
   noAttributes,
   operandsTaken,
   refused,
   singleBoolean,
+  truth,
   twoOperands,
 } from "#processing/operators/operator.ts";
 import type {
@@ -51,22 +53,9 @@ import type {
 } from "#processing/operators/operator.ts";
 import { floatAttribute, integerAttribute } from "#processing/run.ts";
 import type { Run } from "#processing/run.ts";
-import { nullOf, sameScalar, sameValueType, single, valueTypeOf } from "#processing/value.ts";
+import { sameScalar, sameValueType, valueTypeOf } from "#processing/value.ts";
 import type { BaseType, Present, RecordValue, Scalars, Value } from "#processing/value.ts";
 import type { XmlElement } from "#processing/xml.ts";
-
-/**
- * The single boolean NULL.
- */
-export const booleanNull: Value = nullOf({ base: "boolean", cardinality: "single" });
-
-/**
- * A single boolean.
- *
- * @param holds - The truth.
- * @returns The value.
- */
-export const truth = (holds: boolean): Value => single("boolean", holds);
 
 /**
  * Which order a comparison holds for.

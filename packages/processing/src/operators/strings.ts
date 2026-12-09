@@ -16,6 +16,7 @@ import { xsdPattern } from "@bjornpagen/grizzle-text/regex/xsd";
 import type { LiteralOr } from "#processing/ir.ts";
 import { booleanAttribute, stringOrVariable } from "#processing/operators/attributes.ts";
 import {
+  booleanNull,
   checked,
   oneOperand,
   operandsTaken,
@@ -31,15 +32,10 @@ import type {
 } from "#processing/operators/operator.ts";
 import { stringAttribute } from "#processing/run.ts";
 import type { Run } from "#processing/run.ts";
-import { nullOf, single } from "#processing/value.ts";
+import { single } from "#processing/value.ts";
 import type { Value } from "#processing/value.ts";
 import { attributeOf } from "#processing/xml.ts";
 import type { XmlElement } from "#processing/xml.ts";
-
-/**
- * The single boolean NULL.
- */
-const booleanNull: Value = nullOf({ base: "boolean", cardinality: "single" });
 
 /**
  * A single string operand.

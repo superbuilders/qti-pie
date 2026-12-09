@@ -14,6 +14,7 @@ import { nullAt, valuesOf } from "#processing/operators/arithmetic.ts";
 import { integerOrVariable, nameAttribute } from "#processing/operators/attributes.ts";
 import {
   anyOperands,
+  booleanNull,
   checked,
   dynamicOf,
   noAttributes,
@@ -347,11 +348,6 @@ const containerSizeOf = (value: Value): Value => {
     }
   }
 };
-
-/**
- * The single boolean NULL.
- */
-const booleanNull: Value = nullOf({ base: "boolean", cardinality: "single" });
 
 /**
  * Whether a multiset holds another: every member of the part matched by a member of its own
