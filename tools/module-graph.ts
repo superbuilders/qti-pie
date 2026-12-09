@@ -27,7 +27,7 @@ import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isBuiltin } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { Schema } from "effect";
+import { Array as Arr, Option, Order, Record, Schema } from "effect";
 import { parseSync, Visitor } from "oxc-parser";
 import type { Argument, Program } from "oxc-parser";
 
@@ -627,52 +627,88 @@ const resolvedTarget = (target: ManifestTarget, conditions: ReadonlySet<string>)
  * @param conditions The conditions.
  * @returns The path, or none where the entry withholds the subpath or no condition applies.
  */
-const targetOf = (target: ManifestTarget, conditions: ReadonlySet<string>): string | undefined => {
+const targetOf = (
+  target: ManifestTarget,
+  conditions: ReadonlySet<string>,
+): Option.Option<string> => {
   const resolved = resolvedTarget(target, conditions);
 
-  return resolved.kind === "path" ? resolved.path : undefined;
+  return resolved.kind === "path" ? Option.some(resolved.path) : Option.none();
 };
 
 /**
- * Match a subpath against a package's exports or imports map: its own key, or a key with one `*`
- * whose text around the star the subpath begins and ends with, the star's match put in the
- * target's, under some conditions.
+ * Node's order of a map's patterns, PATTERN_KEY_COMPARE: the longer a key's text before its star,
+ * the sooner, then the longer the key; two keys alike in both keep the map's order. So
+ * `./internal/*` is tried before `./*`, and of two keys of one base the longer first, whatever
+ * order the map writes them in.
+ *
+ * @see https://nodejs.org/api/esm.html#resolution-algorithm-specification
+ */
+const patternOrder: Order.Order<readonly [string, ManifestTarget]> = Order.mapInput(
+  Order.combine(
+    Order.flip(Order.mapInput(Order.Number, (key: string) => key.indexOf("*"))),
+    Order.flip(Order.mapInput(Order.Number, (key: string) => key.length)),
+  ),
+  ([key]: readonly [string, ManifestTarget]) => key,
+);
+
+/**
+ * Give what a pattern key's star matches in a subpath, as Node matches it: the subpath begins with
+ * the key's text before the star and is longer than it, ends with the text after it, and leaves the
+ * star one character at least.
+ *
+ * @param key The key, holding one star.
+ * @param subpath The subpath.
+ * @returns The star's match, or none where the key does not match the subpath.
+ */
+const starMatchOf = (key: string, subpath: string): Option.Option<string> => {
+  const star = key.indexOf("*");
+  const base = key.slice(0, star);
+  const trailer = key.slice(star + 1);
+
+  return subpath.startsWith(base) && subpath.endsWith(trailer) && subpath.length >= key.length
+    ? Option.some(subpath.slice(base.length, subpath.length - trailer.length))
+    : Option.none();
+};
+
+/**
+ * Match a subpath against a package's exports or imports map as Node's
+ * PACKAGE_IMPORTS_EXPORTS_RESOLVE does, under some conditions: its own key, where the subpath holds
+ * no star; else the first key of one star, in Node's order ({@link patternOrder}), whose star
+ * matches it ({@link starMatchOf}), every star of that key's target replaced by the match. The
+ * first key that matches ends the search, whether its target gives a path or withholds the
+ * subpath.
  *
  * @param map The map.
  * @param subpath The subpath (`.`, `./x`, `#x`).
  * @param conditions The conditions a condition object's entry is chosen under.
- * @returns The target path, or none where no key matches.
+ * @returns The target path, or none where no key matches or the one that matches gives none.
+ * @see https://nodejs.org/api/esm.html#resolution-algorithm-specification
  */
 const matchedIn = (
   map: ManifestMap,
   subpath: string,
   conditions: ReadonlySet<string>,
-): string | undefined => {
-  const exact = map[subpath];
-
-  if (exact !== undefined) {
-    return targetOf(exact, conditions);
-  }
-
-  for (const [key, target] of Object.entries(map)) {
-    const [head, tail] = key.split("*");
-
-    if (
-      tail !== undefined &&
-      head !== undefined &&
-      subpath.startsWith(head) &&
-      subpath.endsWith(tail) &&
-      subpath.length >= head.length + tail.length
-    ) {
-      return targetOf(target, conditions)?.replace(
-        "*",
-        subpath.slice(head.length, subpath.length - tail.length),
-      );
-    }
-  }
-
-  return undefined;
-};
+): Option.Option<string> =>
+  Option.match(
+    subpath.includes("*") ? Option.none() : Record.get<string, ManifestTarget>(map, subpath),
+    {
+      onNone: () =>
+        Option.flatMap(
+          Arr.findFirst(
+            Arr.sort(
+              Arr.filter(Record.toEntries(map), ([key]) => key.split("*").length === 2),
+              patternOrder,
+            ),
+            ([key, target]) =>
+              Option.map(starMatchOf(key, subpath), (match) => [target, match] as const),
+          ),
+          ([target, match]) =>
+            Option.map(targetOf(target, conditions), (found) => found.replaceAll("*", match)),
+        ),
+      onSome: (exact) => targetOf(exact, conditions),
+    },
+  );
 
 /**
  * An exports or imports entry of package.json: a path, null for a subpath it withholds, or a
@@ -769,6 +805,19 @@ const installedFrom = (name: string, folder: string): string | undefined => {
 };
 
 /**
+ * Give the file a package's exports or imports map names, by its path in the package's folder.
+ *
+ * @param folder The package's folder.
+ * @param target The path the map gives ({@link matchedIn}).
+ * @returns The module, or unresolved where the map gives no path or no file is there.
+ */
+const mappedIn = (folder: string, target: Option.Option<string>): Resolution =>
+  Option.match(target, {
+    onNone: (): Resolution => ({ kind: "unresolved" }),
+    onSome: (found) => fileAt(path.join(folder, found)),
+  });
+
+/**
  * Resolve a specifier from a module as Node resolves an `import` of it: a Node built-in leads
  * outside; a relative path to its file; a `#` specifier through the module's package's imports; a
  * bare one to its package, the module's own where it names the package by its name, else found in
@@ -790,9 +839,11 @@ export const nodeResolve = (specifier: string, from: string): Resolution => {
 
   if (specifier.startsWith("#")) {
     const folder = packageOf(from);
-    const target = matchedIn(manifestIn(folder).imports ?? {}, specifier, importConditions);
 
-    return target === undefined ? { kind: "unresolved" } : fileAt(path.join(folder, target));
+    return mappedIn(
+      folder,
+      matchedIn(manifestIn(folder).imports ?? {}, specifier, importConditions),
+    );
   }
 
   const name = packageNameOf(specifier);
@@ -810,9 +861,7 @@ export const nodeResolve = (specifier: string, from: string): Resolution => {
     return fileAt(path.join(folder, subpath === "." ? (main ?? "index.js") : subpath));
   }
 
-  const target = matchedIn(exportsMap(exports), subpath, importConditions);
-
-  return target === undefined ? { kind: "unresolved" } : fileAt(path.join(folder, target));
+  return mappedIn(folder, matchedIn(exportsMap(exports), subpath, importConditions));
 };
 
 /**
@@ -833,10 +882,11 @@ const plateFolder = fileURLToPath(new URL("../packages/plate/", import.meta.url)
  * @param target The path, `./src/<x>` as a map writes it or a joined relative path.
  * @returns The resolution.
  */
-const at = (target: string | undefined): Resolution =>
-  target === undefined
-    ? { kind: "unresolved" }
-    : { kind: "module", module: path.posix.normalize(target) };
+const at = (target: Option.Option<string>): Resolution =>
+  Option.match(target, {
+    onNone: (): Resolution => ({ kind: "unresolved" }),
+    onSome: (found): Resolution => ({ kind: "module", module: path.posix.normalize(found) }),
+  });
 
 /**
  * Give the module a specifier leads to from one of plate's modules in a build, by path under the
@@ -859,7 +909,7 @@ const plateTargetOf = (
   const { name } = manifest;
 
   if (specifier.startsWith("./") || specifier.startsWith("../")) {
-    return at(path.posix.join(path.posix.dirname(from), specifier));
+    return at(Option.some(path.posix.join(path.posix.dirname(from), specifier)));
   }
 
   if (specifier.startsWith(plateAlias)) {
@@ -869,7 +919,7 @@ const plateTargetOf = (
   if (name !== undefined && (specifier === name || specifier.startsWith(`${name}/`))) {
     return at(
       manifest.exports === undefined
-        ? undefined
+        ? Option.none()
         : matchedIn(exportsMap(manifest.exports), `.${specifier.slice(name.length)}`, conditions),
     );
   }
