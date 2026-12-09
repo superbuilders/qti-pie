@@ -15,7 +15,8 @@
  * is as wide as AlphaTest made it: 150 px for an expected length of four characters or fewer, about
  * 7 em at the 18 px text it drew at, and otherwise a zero's width (0.5 em) for each character it
  * expects, with the input's padding beside them (1.5 em); none stated is AlphaTest's floor of 8.
- * An Inline Choice is as wide as its longest choice's text at about half an em a character, with
+ * An Inline Choice is as wide as its longest choice's text at about half an em a character, a
+ * formula's drawn characters among it, with
  * its trigger's padding and chevron (2.5 em), and at least as wide as a Text Entry's input
  * (`min-inline-size: 6rem` in the base sheet, about 4.5 em). A gap is as wide as five em, room for
  * a short gap text's chip.
@@ -43,6 +44,7 @@
 import { Array as Arr, Option } from "effect";
 import type { BodyElement, Interaction, RedactedLevel, RedactedNode } from "#plate/model/item.ts";
 import { trimmed } from "@qti-pie/crust/text.ts";
+import type { MathChild } from "#plate/content/mathml.ts";
 
 /**
  * A slot's size in MathJax's em: its width, and how far it reaches above and below the baseline.
@@ -132,8 +134,32 @@ export type SlotTarget =
 export type SlotScope = "body" | "owned";
 
 /**
+ * Count the characters a formula draws: the text of its tokens, each trimmed as MathML trims a
+ * token's content (MathML 3, section 2.1.7), at any depth; an `annotation`'s and an
+ * `annotation-xml`'s, another encoding MathJax never draws, left out.
+ *
+ * @param children The formula's children.
+ * @returns How many characters it draws.
+ */
+const formulaLengthOf = (children: readonly MathChild<RedactedNode>[]): number => {
+  let length = 0;
+
+  for (const child of children) {
+    if (child.kind === "text") {
+      length += trimmed(child.text).length;
+    } else if (child.kind === "element" && child.local !== "annotation") {
+      length += formulaLengthOf(child.children);
+    }
+  }
+
+  return length;
+};
+
+/**
  * Count the characters of body nodes' text, at any depth below elements, each text's XML white
- * space trimmed at its ends, so a no-break space, which takes room, is counted.
+ * space trimmed at its ends, so a no-break space, which takes room, is counted, and each formula's
+ * drawn characters ({@link formulaLengthOf}), so a choice that is a formula alone is as wide as the
+ * formula it shows.
  *
  * @param nodes The nodes.
  * @returns How many characters their text holds.
@@ -146,6 +172,8 @@ const textLengthOf = (nodes: readonly RedactedNode[]): number => {
       length += trimmed(node.text).length;
     } else if (node.kind === "element") {
       length += textLengthOf(node.children);
+    } else if (node.kind === "content" && node.element === "math") {
+      length += formulaLengthOf(node.node.children);
     }
   }
 

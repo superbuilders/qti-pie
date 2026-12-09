@@ -230,4 +230,36 @@ describe("an Inline Choice's slot in a formula", () => {
 
     assert.strictEqual(width, inlineChoiceSlot(7).width);
   });
+
+  it("sizes a choice that is a formula alone by the characters it draws, as a choice of the same text is sized", () => {
+    /**
+     * The slot is "as wide as its longest choice's text at about half an em a character"
+     * (`#plate/content/math-slots.ts`): a choice showing 12345 as a formula shows five characters,
+     * as one showing it as text does.
+     */
+    const width = slotWidthOf([
+      [
+        {
+          element: "math",
+          kind: "content",
+          node: {
+            attributes: [],
+            children: [
+              {
+                attributes: [],
+                children: [{ kind: "text", text: "12345" }],
+                kind: "element",
+                local: "mn",
+              },
+            ],
+            kind: "element",
+            local: "math",
+          },
+          path: "qti-assessment-item/qti-item-body/p/qti-inline-choice-interaction/qti-inline-choice/m:math",
+        },
+      ],
+    ]);
+
+    assert.strictEqual(width, slotWidthOf([[{ kind: "text", text: "12345" }]]));
+  });
 });
