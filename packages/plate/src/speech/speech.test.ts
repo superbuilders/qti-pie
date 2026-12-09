@@ -1132,11 +1132,21 @@ const cardConstructs: readonly CardConstruct[] = [
     name: "a recording inside another",
   },
   {
-    catalogs: recordedCatalog("r5", webm("media/r5.webm")),
-    laws: ["recorded"],
+    catalogs:
+      recordedCatalog("r5", webm("media/r5.webm")) +
+      recordedCatalog("r6", webm("media/r6.webm")) +
+      recordedCatalog("r7", webm("media/r7.webm")),
+    laws: [],
     markup:
-      '<p data-catalog-idref="r5">Pip lost <qti-inline-choice-interaction response-identifier="RESPONSE"><qti-inline-choice identifier="A">a hat</qti-inline-choice><qti-inline-choice identifier="B">a cap</qti-inline-choice></qti-inline-choice-interaction>.</p>',
-    name: "a recording over a drop-down whose options are parts of their own",
+      '<p data-catalog-idref="r5">Pip lost <qti-inline-choice-interaction response-identifier="RESPONSE"><qti-inline-choice identifier="A" data-catalog-idref="r6">a hat</qti-inline-choice><qti-inline-choice identifier="B" data-catalog-idref="r7">a cap</qti-inline-choice></qti-inline-choice-interaction>.</p>',
+    name: "a recorded sentence holding a drop-down whose options are recorded each",
+  },
+  {
+    catalogs: recordedCatalog("r8", webm("media/r8.webm")),
+    laws: ["recorded", "sayable"],
+    markup:
+      '<div data-catalog-idref="r8"><p>Pip ran.</p><qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-simple-choice identifier="A">Pip</qti-simple-choice></qti-choice-interaction></div>',
+    name: "a recording read whole over an interaction, whose choice is a part of its own",
   },
 ];
 

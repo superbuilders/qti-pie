@@ -252,9 +252,10 @@ export type SaidPart = RecordedPart | VoicedPart;
  *   finding refuses it;
  * - `portion`: an element that references a catalog holding a recording (`Recording` in
  *   `#plate/speech/spoken.ts`) does not say exactly one part: it stands inside a part said whole or
- *   in a run of other words, or holds more than one part, so its recording is not the reading of
- *   one control's part;
- * - `twice`: such an element stands inside another, so two recordings stand for one part.
+ *   in a run of other words, or leaves more than one part under it that no recording inside it
+ *   reads, so its recording is not the reading of one control's part;
+ * - `twice`: every part under such an element is read by a recording inside it already, so two
+ *   recordings stand for one part.
  */
 export interface Finding {
   /**
@@ -4774,13 +4775,15 @@ interface Portion {
 }
 
 /**
- * Give each part its reading ({@link saidOf}): a part that is exactly the said content of a portion
- * ({@link Portion}) is that portion's recording's (`RecordedPart`), the one part at or under the
- * portion's element and inside no part beside it; every other part is voiced (`VoicedPart`). A
- * portion that says more than one part, or stands inside a part said whole or a run of other
- * words, is a `portion` finding, and one inside another that claims the same part a `twice`
- * finding: its parts stay voiced, and the finding refuses the document. A portion silenced, or
- * never shown, says nothing and is no finding.
+ * Give each part its reading ({@link saidOf}): the portions ({@link Portion}) are taken deepest
+ * first, and each claims the one part at or under its element that no deeper portion claimed,
+ * which is that portion's recording's (`RecordedPart`); every other part is voiced
+ * (`VoicedPart`). So a choice, an option or a prompt inside a recorded paragraph reads by its own
+ * recording, and the paragraph's by its own. A portion that stands inside a part said whole or a
+ * run of other words (but inside a part of its own there, as an option is in its sentence's run),
+ * or leaves more than one part unclaimed under it, is a `portion` finding,
+ * and one whose every part a deeper portion claimed already a `twice` finding: two recordings
+ * stand for one part. A portion silenced, or never shown, says nothing and is no finding.
  *
  * @param document The document's source.
  * @param walked The walk's parts, in document order.
@@ -4823,22 +4826,31 @@ const readingsOf = (
   };
   const findings: Finding[] = [];
   const claimed = new Map<WalkedPart, Recording>();
-  const doubled = new Set<WalkedPart>();
-  for (const portion of portions) {
+  const depth = (path: string): number => path.split("/").length;
+  for (const portion of portions.toSorted((left, right) => depth(right.path) - depth(left.path))) {
     const under = walked.filter(
       (part) => part.path === portion.path || part.path.startsWith(`${portion.path}/`),
     );
-    const over = walked.filter((part) => holds(part, portion.path));
-    const [only] = under;
-    if (over.length > 0 || under.length > 1) {
+    const open = under.filter((part) => !claimed.has(part));
+    const over = walked.filter(
+      (part) =>
+        holds(part, portion.path) &&
+        !walked.some(
+          (inner) =>
+            inner !== part &&
+            inner.path.startsWith(`${part.path}/`) &&
+            (portion.path === inner.path || portion.path.startsWith(`${inner.path}/`)),
+        ),
+    );
+    const [only] = open;
+    if (over.length > 0 || open.length > 1) {
       findings.push({ kind: "portion", path: portion.path });
-    } else if (only !== undefined) {
-      if (claimed.has(only)) {
+    } else if (only === undefined) {
+      if (under.length > 0) {
         findings.push({ kind: "twice", path: portion.path });
-        doubled.add(only);
-      } else {
-        claimed.set(only, portion.recording);
       }
+    } else {
+      claimed.set(only, portion.recording);
     }
   }
 
@@ -4846,7 +4858,7 @@ const readingsOf = (
     findings,
     parts: walked.map((part): SaidPart => {
       const recording = claimed.get(part);
-      if (recording === undefined || doubled.has(part)) {
+      if (recording === undefined) {
         return { ...part, reading: "voiced" };
       }
 

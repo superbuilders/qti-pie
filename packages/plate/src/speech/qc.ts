@@ -470,7 +470,7 @@ export const qcOf = (document: SourceDocument): readonly Refusal[] => {
         refusals.push({
           law: "recorded",
           path: finding.path,
-          why: "an element whose catalog holds a recording does not say exactly one part: it stands inside a part said whole or a run of other words, or holds more than one part",
+          why: "an element whose catalog holds a recording does not say exactly one part: it stands inside a part said whole or a run of other words, or leaves more than one part under it that no recording inside it reads",
         });
         break;
       }
@@ -478,7 +478,7 @@ export const qcOf = (document: SourceDocument): readonly Refusal[] => {
         refusals.push({
           law: "recorded",
           path: finding.path,
-          why: "an element whose catalog holds a recording stands inside another, so two recordings stand for one part",
+          why: "every part under an element whose catalog holds a recording is read by a recording inside it already, so two recordings stand for one part",
         });
         break;
       }
