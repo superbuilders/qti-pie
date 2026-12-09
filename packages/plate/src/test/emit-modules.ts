@@ -130,6 +130,18 @@ const tables: readonly Table[] = [
 ];
 
 /**
+ * The JSDoc of a table's `sourceRoot`: plate's `src/`, the folder each client module's path is
+ * under, which each table, written under `src/test/` or `src/alpha/`, names one folder above
+ * itself.
+ */
+const sourceRootLines = [
+  "/**",
+  " * Plate's `src/` folder, as a `file:` URL: the folder every client module's path in `clients` is",
+  " * under.",
+  " */",
+] as const;
+
+/**
  * A table's module JSDoc.
  *
  * @param table The table.
@@ -183,6 +195,9 @@ const moduleOf = (table: Table): string => {
     ),
     "]);",
     "",
+    ...sourceRootLines,
+    'export const sourceRoot = new URL("../", import.meta.url).href;',
+    "",
   ].join("\n");
 };
 
@@ -211,6 +226,9 @@ const declarationOf = (table: Table): string =>
     "  file: string,",
     "  exports: readonly (readonly [name: string, value: unknown])[],",
     "])[];",
+    "",
+    ...sourceRootLines,
+    "export declare const sourceRoot: string;",
     "",
   ].join("\n");
 

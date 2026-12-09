@@ -11,18 +11,15 @@
  *
  * @module
  */
-import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { clients } from "@qti-pie/plate/test/modules";
+import { clients, sourceRoot } from "@qti-pie/plate/test/modules";
 import { Effect } from "effect";
 
 /**
- * Plate's `src/`, the folder two above the module its `./ui` entry names, which every client
- * module's name in {@link clientExports} is relative to.
+ * Plate's `src/`, as its table of modules names it (`sourceRoot`), which every client module's name
+ * in {@link clientExports} is relative to.
  */
-export const plateSource = path.dirname(
-  path.dirname(fileURLToPath(import.meta.resolve("@qti-pie/plate/ui"))),
-);
+export const plateSource = fileURLToPath(sourceRoot);
 
 /**
  * Every export of plate's `"use client"` modules, by value, with its module and name: the client

@@ -24,3 +24,9 @@ export declare const clients: readonly (readonly [
   file: string,
   exports: readonly (readonly [name: string, value: unknown])[],
 ])[];
+
+/**
+ * Plate's `src/` folder, as a `file:` URL: the folder every client module's path in `clients` is
+ * under.
+ */
+export declare const sourceRoot: string;

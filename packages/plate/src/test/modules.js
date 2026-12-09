@@ -138,3 +138,9 @@ export const clients = Object.freeze([
   ["ui/text-entry/keys.tsx", Object.entries(client31)],
   ["ui/text-entry/text-entry.tsx", Object.entries(client32)],
 ]);
+
+/**
+ * Plate's `src/` folder, as a `file:` URL: the folder every client module's path in `clients` is
+ * under.
+ */
+export const sourceRoot = new URL("../", import.meta.url).href;
