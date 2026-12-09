@@ -83,7 +83,10 @@
  * their picture's package path restated off the banned item builder's, collected alone with the
  * suites' other documents, were admitted by one run at qti-pie
  * 6e17b3aae59040987ee088fa81a810014308d46f's laws: 48 judged, 48 admitted, the three replacing
- * their earlier digests.
+ * their earlier digests. The specimen floor's three Graphic Orders of every area with a default
+ * area (`#specimen/floor.ts`), their correct order ending in the default area, collected alone,
+ * were admitted by one run at qti-pie 3e60f8cd01433bbcdec885e6ed1743fa65ed1b01's laws: 3 judged, 3
+ * admitted, replacing their earlier digests.
  *
  * @module
  */
@@ -1989,6 +1992,7 @@ export const admittedDocuments: ReadonlyMap<
   ["27709f741cb40458362ed1a3a162a938d3b6e2b8465cdad07f7c14fa1049446f", []],
   ["27736215bb4e10549ac5a1b6e533e129eba6c6fd024b4885390759ad90f8fe1d", []],
   ["277664fbd10bb6ef85f3fc42ea5b5a774ced53d4c9bf2e81f8d401af9cc2d656", []],
+  ["2789c6c612ebe3d45e35e7179ed2228697fb917ed22c38def88b6b87afebfedb", []],
   ["279ba649959fa5f7d34f9dabeafbe9aeec481b9d867d4fa8db33688063d638bf", []],
   ["27c54a957523abf62dbab7652d24cb1531f44f6ef2b76faad1db655acf4d8b59", []],
   ["27c5602e9280b4176479c0908a6c8991848cec4549848767e752ac91d817b083", []],
@@ -4602,6 +4606,7 @@ export const admittedDocuments: ReadonlyMap<
   ["539d25ef73b8f2356a166150a136749f163da925791432eff9f074a2dabaeaf8", []],
   ["53ab24be6b286c149142218a4f043c7c241b13e103f8afe5a8792cac90b603a7", []],
   ["53cf020ad4b2164f08c5222bd5fe01c35553853b4a3b2f594d6bd2333f52232a", []],
+  ["53d914670599d1145fd129a80d78c1706e3ab8e0899ab9d7b3fe3b0868867547", []],
   ["53dcd0c3b9b01d94fee4495af9354e424a39efb6abc3b70c77b1eeee8e116280", []],
   ["53e71ba900a9b70d88c38fce8cb5adab23ee820d2a0a5d941707dc90cd808802", []],
   [
@@ -5456,7 +5461,6 @@ export const admittedDocuments: ReadonlyMap<
   ["66168aa072d3a1830d630466bddbf6f36de276a6b9dba1fe2ab8f1afbbcc7430", []],
   ["662170d34d608306315f6f0e5a9a15e22d994b815649df6029bd25a5312822de", []],
   ["664da035dfdba25cf7ff10ee08d9f081017ee1ab84bb0074026bf4ef6db8634f", []],
-  ["6651a2ca2126949732bb44458bed375937c9f9dd0bcdee0baea47378cc69cd33", []],
   ["66692f1f7548190639f3fc783cc194b10a4d61ad4f91ddf25ea72667093981d5", []],
   ["667069174477d0986b3bb1fe03eb4579c2a8174a1d939ee43b5e0a23e3426076", []],
   ["667c33ffd7106a1555d2580ee470bb300fc947b0c444c40f30868dc74593941d", []],
@@ -8246,7 +8250,6 @@ export const admittedDocuments: ReadonlyMap<
   ],
   ["988d093ec6dd0ba5e7bfb5eedb08ec0ed4b7b4296d2bb40b3b286663cbca0ed1", []],
   ["989e4ef90fa28bfb230cec97c4f54d64a45e9483d9f22f73bd0c0bf474667a30", []],
-  ["98b7a7845b067c954889e6ff71c2598771bccf773ca03a011c6c4bef634585cd", []],
   ["98cf43bbdb89f7dbd9d2a52976b2bb55c63af7bf20ae61f1c2fcecadc47a7741", []],
   ["98dec74ad1f0e6143cc5e08b1f2d94e456f80a4dd309d8b5fbdc3b31b755ebcf", []],
   [
@@ -10475,7 +10478,6 @@ export const admittedDocuments: ReadonlyMap<
   ["c215022ec357c21665c446d494a4366f0bc65a21336911b0e156ad97e64d30c6", []],
   ["c244efc2557680eef115567e816032f1975ce61ed07d4e1598316812ccfe5ff4", []],
   ["c24dfbe0f4307d4000a1b2435de4d0ee0fd9a1860a8d3a613e36bcdf061028e2", []],
-  ["c28496b720cd4a10a9a39810c80f9746fb005f68ae0046e9a2293a8d54fa6436", []],
   ["c28ae6ff9f1f8a06f2aad6ff4bf284bddbeb5ed00144e585e51e6fd70285d90b", []],
   ["c2a20d50edb30e182927242095feafe39da10415f271dac2eb3d1270c00c2612", []],
   ["c2a4e0a4e79a4abcbe00be6dcadbe79695e5c559152bd02becab3e12bf6a433d", []],
@@ -11028,6 +11030,7 @@ export const admittedDocuments: ReadonlyMap<
   ["cd04fd2addc42aaeacb46301020a26ac5c29d2ff0937778a73e191477a686a24", []],
   ["cd1a899702e8cf522be62e9baacfa4c4469fbda479129f981c712741f075edc9", []],
   ["cd2243a3be3f7ddc10ba9cb75352a3922270dfe17c9aacff31078230c1d5c2d3", []],
+  ["cd33bb1fb772d3ae548b772a1e2e0b65bd3b3cbdcb600db06b8229c5d76c8cf0", []],
   ["cd34b0110b205b65b7d2a6db2a7dcef3fd9d49c5f64a82c361bdc1ebe00bf698", []],
   ["cd57462b7b92c06f5bd823fdabef86dca9a001865bf86561d50b43eb0246174f", []],
   ["cd5c04c4bb9c35c65f63cd374a3112eb6729753261c3e1fa6f2fbc3eaa0811ad", []],

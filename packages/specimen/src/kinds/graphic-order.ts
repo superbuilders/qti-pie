@@ -39,8 +39,9 @@ const rest = { identifier: "ELSEWHERE", name: "Anywhere else" } as const;
 export interface GraphicOrderSettings {
   readonly areas: number;
   /**
-   * How many areas the order holds: every one, with no `min-choices` or `max-choices`; or the
-   * first half of them, from `min-choices="1"` to `max-choices` that many.
+   * How many areas the order holds: every one, the default area too, with no `min-choices` or
+   * `max-choices`; or the first half of the drawn ones, from `min-choices="1"` to `max-choices`
+   * that many.
    */
   readonly counts: "all" | "some";
   /**
@@ -51,7 +52,7 @@ export interface GraphicOrderSettings {
 }
 
 /**
- * How many areas the right order holds: every drawn one, or half of them, at least one.
+ * How many of the drawn areas the right order holds: every one, or half of them, at least one.
  *
  * @param settings The settings.
  * @returns The count.
@@ -69,13 +70,37 @@ const idOf = (at: number): string => `H${String(at + 1)}`;
 
 /**
  * The right order: the drawn areas from the last back, so it is never the document's order, as
- * many as it holds.
+ * many as it holds; then, where every area is ordered, the default area too, since with no
+ * `min-choices` the child orders every hotspot (QTI 3.0.1 information model,
+ * GraphicOrderInteraction: "If minChoices is not specified, all of the choices must be ordered").
  *
  * @param settings The settings.
  * @returns The areas' identifiers, first to last.
  */
-const rightOrder = (settings: GraphicOrderSettings): readonly string[] =>
-  Array.from({ length: orderedCount(settings) }, (_, at) => idOf(settings.areas - 1 - at));
+const rightOrder = (settings: GraphicOrderSettings): readonly string[] => [
+  ...Array.from({ length: orderedCount(settings) }, (_, at) => idOf(settings.areas - 1 - at)),
+  ...(settings.counts === "all" && settings.rest === "rest" ? [rest.identifier] : []),
+];
+
+/**
+ * A partly right order of the right one, as many areas as the child may post: where every area is
+ * ordered, every one, the last two swapped, none for two, which swapped are wholly wrong; where
+ * some are, the first half of the right order.
+ *
+ * @param settings The settings.
+ * @param order The right order.
+ * @returns The order, none where the right one has no part to leave.
+ */
+const partialOrders = (
+  settings: GraphicOrderSettings,
+  order: readonly string[],
+): readonly (readonly string[])[] => {
+  if (settings.counts === "some") {
+    return order.length < 2 ? [] : [order.slice(0, Math.floor(order.length / 2))];
+  }
+
+  return order.length < 3 ? [] : [[...order.slice(0, -2), ...order.slice(-2).toReversed()]];
+};
 
 /**
  * The response an order gives: an `ordered` of the areas' identifiers, first to last.
@@ -89,27 +114,19 @@ const posted = (areas: readonly string[]): Answered["posted"] =>
 export const graphicOrder = kind("graphic-order", {
   answers: (settings: GraphicOrderSettings) => {
     const order = rightOrder(settings);
-    const several: readonly Answered[] =
+    const wrong =
       order.length < 2
-        ? [
-            {
-              answer: "wrong",
-              posted: posted([settings.rest === "rest" ? rest.identifier : idOf(0)]),
-              score: 0,
-            },
-          ]
-        : [
-            {
-              answer: "partial",
-              posted: posted(order.slice(0, Math.floor(order.length / 2))),
-              score: 0,
-            },
-            { answer: "wrong", posted: posted(order.toReversed()), score: 0 },
-          ];
+        ? [settings.rest === "rest" ? rest.identifier : idOf(0)]
+        : order.toReversed();
 
     return [
       { answer: "right", posted: posted(order), score: 1 },
-      ...several,
+      ...partialOrders(settings, order).map((partial): Answered => ({
+        answer: "partial",
+        posted: posted(partial),
+        score: 0,
+      })),
+      { answer: "wrong", posted: posted(wrong), score: 0 },
       { answer: "empty", posted: {}, score: 0 },
     ];
   },
