@@ -490,11 +490,12 @@ export const documentScanOf = (document: DocumentInput) =>
 /**
  * A package's entries: every entry's path and kind, a set keyed by path, delivered in no order (IMS
  * Content Packaging gives a package's entries none, so no index orders by a path, which a key holds
- * as itself, within `entryPathBytes`; the export orders them on the host), each media entry with
- * its `Media` row's digest, the name its bytes have in the content-addressed store, attached at the
- * entry's key, at most one, since Media's key is Entry's, and one exactly where its kind is `media`
- * ("Entry kind": Media mirrors the media entries). A `document` entry is the
- * `Document` at its package and path, the parameter of its {@link documentScan}.
+ * as itself, within `entryPathBytes`; the export orders them on the host, by path in UTF-16 code
+ * units, as the package readers list them: `exportEntries` of `#pantry/export/package.ts`), each
+ * media entry with its `Media` row's digest, the name its bytes have in the content-addressed
+ * store, attached at the entry's key, at most one, since Media's key is Entry's, and one exactly
+ * where its kind is `media` ("Entry kind": Media mirrors the media entries). A `document` entry is
+ * the `Document` at its package and path, the parameter of its {@link documentScan}.
  *
  * `package` is in the head, fixed by its parameter, so the attachment correlates to it, as
  * {@link documentScan}'s `package` is.

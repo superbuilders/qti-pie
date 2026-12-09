@@ -15,6 +15,7 @@
 import * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { Effect, FileSystem, Option, Path, Result, Schema } from "effect";
 import type { PlatformError } from "effect";
+import { pantryPool } from "#pantry/db/layer.ts";
 import { AuthorLogin } from "#pantry/db/served.ts";
 
 import { addRow, emptyScan } from "#pantry/export/pages.ts";
@@ -111,27 +112,40 @@ export const exportEntries = Effect.fn("export.exportEntries")(function* exportE
   }
 
   /**
-   * The package's entries, which the database delivers in their key's order, by path in code point
-   * order (grizzle orders every served read by its result key, a text under C.UTF-8), which is the
-   * zip's: an export of one package is one zip, byte for byte.
+   * The package's entries, a set the database delivers in no order it promises (`entriesOf`),
+   * ordered here by path in UTF-16 code units, the order the package readers list a package in
+   * (`readEntries` of `#pantry/package/read.ts`), so an export of one package is one zip, byte for
+   * byte, and a package read back lists its entries in the order they were written.
    */
-  const listed = [...(yield* db.workload.entriesOf.once({ facts: {}, params: { package: name } }))];
-  const entries = yield* Effect.all(
-    listed.map((entry): Effect.Effect<ZipEntry, EntriesError> => {
-      const { media } = entry;
+  const listed = [
+    ...(yield* db.workload.entriesOf.once({ facts: {}, params: { package: name } })),
+  ].toSorted((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
+  const entries = yield* Effect.forEach(
+    listed,
+    (entry): Effect.Effect<ZipEntry, EntriesError> => {
       const path = storedPathOf(entry.path);
 
-      if (Option.isSome(media)) {
-        return Effect.map(store.get(media.value.digest), (bytes) => ({ bytes, path }));
+      switch (entry.kind) {
+        case "media":
+          return Option.match(entry.media, {
+            onNone: () =>
+              Effect.die(
+                new Error(
+                  `The store holds the media entry ${path} of ${name} with no Media row, which "Entry kind" refuses: Media mirrors the media entries.`,
+                ),
+              ),
+            onSome: ({ digest }) => Effect.map(store.get(digest), (bytes) => ({ bytes, path })),
+          });
+        case "document":
+          return db.workload.documentScan.once({ facts: {}, params: { package: name, path } }).pipe(
+            Effect.map((rows) => [...rows].reduce(addRow, emptyScan<Composed>())),
+            Effect.flatMap((scan) => scanXml({ package: name, path }, scan)),
+            Effect.map((bytes) => ({ bytes, path })),
+            Effect.withSpan("export.scanDocument", { attributes: { package: name, path } }),
+          );
       }
-
-      return db.workload.documentScan.once({ facts: {}, params: { package: name, path } }).pipe(
-        Effect.map((rows) => [...rows].reduce(addRow, emptyScan<Composed>())),
-        Effect.flatMap((scan) => scanXml({ package: name, path }, scan)),
-        Effect.map((bytes) => ({ bytes, path })),
-        Effect.withSpan("export.scanDocument", { attributes: { package: name, path } }),
-      );
-    }),
+    },
+    { concurrency: pantryPool.max },
   );
   yield* Effect.annotateCurrentSpan({
     documents: listed.filter(({ kind }) => kind === "document").length,

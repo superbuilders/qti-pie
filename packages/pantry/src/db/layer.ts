@@ -28,10 +28,10 @@ const pgPoolMaxDefault = 10;
  * no session for being idle.
  *
  * Grizzle chooses no size: `DbLayer.make` takes the caller's `PoolBounds`, and pantry takes
- * node-postgres's own. Pantry's calls on a `Db` run one after another: the import
- * opens one `Db` and applies one ChangeSet, the export reads its documents' pages in order, and
- * each database test file, in a worker process of its own with its own pools, imports one package
- * at a time, so a pool never needs a second session, and no measurement asks for numbers of
+ * node-postgres's own. The import opens one `Db` and applies one ChangeSet, and each database test
+ * file, in a worker process of its own with its own pools, imports one package at a time; the
+ * export scans as many documents at once as the pool holds sessions (`exportEntries` of
+ * `#pantry/export/package.ts`), so its width is this bound, and no measurement asks for numbers of
  * pantry's own. A call takes the idle session released last, so the one session serves a process's
  * next call, such as a test file's next import through the same layer, without a new connection
  * attempt, and a process between calls holds one session of the server for each login it used.
@@ -39,7 +39,7 @@ const pgPoolMaxDefault = 10;
  * @see https://github.com/bjornpagen/grizzle/blob/fd4d93011825d9a9e00f99791bea52c131371212/packages/grizzle/src/adapter/types/layer.ts#L104-L107
  * @see https://github.com/bjornpagen/grizzle/blob/fd4d93011825d9a9e00f99791bea52c131371212/README.md#connecting
  */
-const pantryPool: gRuntime.PoolBounds = { max: pgPoolMaxDefault };
+export const pantryPool: gRuntime.PoolBounds = { max: pgPoolMaxDefault };
 
 /**
  * The uploader application's pool on the server its `QTI_PIE_PG_*` settings name: the
