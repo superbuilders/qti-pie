@@ -677,11 +677,15 @@ const routesOf = (origin: string, item: ShadeItem) =>
 
 /**
  * Read what the frame shows, in the frame's document. A part's disc is measured, never read from
- * the PCI: its fill is sampled at the centre of every pixel of its box and a pixel beyond
- * (`isPointInFill`), the exact Euclidean distance from each pixel inside to the nearest outside
- * taken (Felzenszwalb and Huttenlocher's two passes), and the farthest inside pixel is the disc's
- * centre, its radius that distance less half a pixel; the centre is a point a tap lands on the part
- * (`elementFromPoint`), else the radius counts as 0. Its area is the count of pixels inside.
+ * the PCI: its fill is sampled at the centre of every unit of its box and a unit beyond, in the
+ * part's own user units (`isPointInFill`), the exact Euclidean distance from each unit inside to
+ * the nearest outside taken (Felzenszwalb and Huttenlocher's two passes), and the farthest inside
+ * unit is the disc's centre, its radius that distance less half a unit; the centre is a point a tap
+ * lands on the part (`elementFromPoint`), else the radius counts as 0. Its area is the count of
+ * units inside. Each is carried to the screen by the part's own screen transform (`getScreenCTM`,
+ * its every ancestor's `viewBox` and `transform` with it): the centre mapped, the radius and the
+ * area scaled to CSS pixels, so a model drawn at another scale than its user units, or a part moved
+ * by a transform of its own, measures where and as large as the screen draws it.
  *
  * @returns The models, their parts, and the text.
  * @see https://doi.org/10.4086/toc.2012.v008a019
@@ -783,11 +787,20 @@ const readDrawn = (): Drawn => {
       }
     }
 
-    const point = new DOMPoint(left + best.x + 0.5, top + best.y + 0.5).matrixTransform(
-      geometry.ownerSVGElement?.getScreenCTM() ?? new DOMMatrix(),
-    );
+    const toScreen = geometry.getScreenCTM();
 
-    return { area, centre: { x: point.x, y: point.y }, radius: Math.max(0, best.distance - 0.5) };
+    if (toScreen === null) {
+      throw new Error("A part of the shade model is not rendered, so it has no screen transform.");
+    }
+
+    const point = new DOMPoint(left + best.x + 0.5, top + best.y + 0.5).matrixTransform(toScreen);
+    const scale = Math.sqrt(Math.abs(toScreen.a * toScreen.d - toScreen.b * toScreen.c));
+
+    return {
+      area: area * scale * scale,
+      centre: { x: point.x, y: point.y },
+      radius: Math.max(0, best.distance - 0.5) * scale,
+    };
   };
   const modelOf = (element: Element | undefined): DrawnModel | undefined => {
     if (element === undefined) {
