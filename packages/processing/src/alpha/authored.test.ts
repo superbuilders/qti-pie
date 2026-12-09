@@ -133,10 +133,12 @@ const armedCases: readonly [readonly [string, string], ...(readonly [string, str
   ["number decimal 0.01", "3.14"],
   ["number fraction 0", "3/4"],
   ["number mixed-number 0", "3\\frac{1}{2}"],
-  ["expression", "2x+1"],
-  ["equation B|b either optional", "B=100\\left(2\\right)^{\\frac{t}{30}}"],
-  ["equation y as-keyed required", "y=2x-5"],
-  ["equation y either required", "2x-5=y"],
+  ["expression e-variable", "2x+1"],
+  ["expression e-euler", "Pe^{rt}"],
+  ["equation A either required e-euler", "A=P\\exp\\left(rt\\right)"],
+  ["equation B|b either optional e-variable", "B=100\\left(2\\right)^{\\frac{t}{30}}"],
+  ["equation y as-keyed required e-variable", "y=2x-5"],
+  ["equation y either required e-variable", "2x-5=y"],
   ["tuple", "(3,-2)"],
   ["interval", "[1,5)"],
   ["quantity 0", "5 cm"],
@@ -176,7 +178,7 @@ describe("the grading proof", () => {
   );
 
   it("probes an equation with a wrong base, a wrong variable, the sides swapped where its arm keeps them, and a blank", () => {
-    const probed = probesOf(arm("equation y as-keyed required"), "y=2x-5")
+    const probed = probesOf(arm("equation y as-keyed required e-variable"), "y=2x-5")
       .filter(({ credit }) => !credit)
       .map(({ probes }) => probes);
     assert.includeMembers(probed, [
@@ -190,7 +192,7 @@ describe("the grading proof", () => {
   it("refuses an item whose processing credits a wrong form beside its arm", () => {
     const xml = itemXml({
       keys: ["2x+1"],
-      processing: `<qti-response-processing>${armedProcessingXml([{ domain: arm("expression"), response: "RESPONSE" }], "SCORE").slice("<qti-response-processing>".length, -"</qti-response-processing>".length)}<qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-processing>`,
+      processing: `<qti-response-processing>${armedProcessingXml([{ domain: arm("expression e-variable"), response: "RESPONSE" }], "SCORE").slice("<qti-response-processing>".length, -"</qti-response-processing>".length)}<qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-processing>`,
     });
     const refused = refusalsOf(xml).filter(
       (refusal) => refusal.law === "grading-proof" && refusal.why === "credited",
@@ -198,9 +200,26 @@ describe("the grading proof", () => {
     assert.isNotEmpty(refused);
   });
 
+  it("refuses an item that declares e wrongly: its own key earns nothing", () => {
+    assert.include(lawsOf(armedItem("Pe^{rt}", "expression e-variable")), "uncompiled");
+    assert.include(lawsOf(armedItem("2e+1", "expression e-euler")), "uncompiled");
+  });
+
+  it("probes an arm reading e as Euler's number with e's other spelling, and with e read as a variable", () => {
+    const probes = probesOf(arm("expression e-euler"), "Pe^{rt}");
+    assert.includeMembers(
+      probes.filter(({ credit }) => credit).map(({ probes: probed }) => probed),
+      ["e's powers written as \\exp", "\\exp written as e's powers"],
+    );
+    assert.includeMembers(
+      probes.filter(({ credit }) => !credit).map(({ probes: probed }) => probed),
+      ["e read as a variable", "e as a decimal"],
+    );
+  });
+
   it("refuses an equation item whose key is no equation of its dependent variable", () => {
     assert.include(
-      lawsOf(armedItem("100(2)^{t/30}", "equation B|b either optional")),
+      lawsOf(armedItem("100(2)^{t/30}", "equation B|b either optional e-variable")),
       "uncompiled",
     );
   });
@@ -209,7 +228,10 @@ describe("the grading proof", () => {
 /**
  * Regents Q21, re-expressed as its plan states: one canonical key and the equation arm.
  */
-const q21 = armedItem("B=100\\left(2\\right)^{\\frac{t}{30}}", "equation B|b either optional");
+const q21 = armedItem(
+  "B=100\\left(2\\right)^{\\frac{t}{30}}",
+  "equation B|b either optional e-variable",
+);
 
 /**
  * The nine forms production refused on 2026-12-09.
@@ -320,7 +342,7 @@ describe("the authored laws", () => {
   it("exposes each entry's arm, by its response, as the item states it", () => {
     assert.deepStrictEqual(
       [...responseDomainsOf(rootOf(q21))],
-      [["RESPONSE", arm("equation B|b either optional")]],
+      [["RESPONSE", arm("equation B|b either optional e-variable")]],
     );
   });
 
@@ -351,7 +373,7 @@ describe("the authored laws", () => {
   });
 
   it("refuses an arm not of its response, its key and its domain, and a response two arms name", () => {
-    const domain = '<qti-base-value base-type="string">expression</qti-base-value>';
+    const domain = '<qti-base-value base-type="string">expression e-variable</qti-base-value>';
     const shapes = (xml: string): readonly string[] =>
       refusalsOf(xml).flatMap((refusal) => (refusal.law === "arm-shape" ? [refusal.shape] : []));
     assert.deepStrictEqual(
@@ -388,7 +410,7 @@ describe("the authored laws", () => {
       ),
       ["declaration"],
     );
-    const call = armOperatorXml({ domain: arm("expression"), response: "RESPONSE" });
+    const call = armOperatorXml({ domain: arm("expression e-variable"), response: "RESPONSE" });
     assert.deepStrictEqual(
       shapes(
         itemXml({
@@ -406,7 +428,7 @@ describe("the authored laws", () => {
         refusal.law === "math-string-list" ? [refusal.list] : [],
       );
     const processing = armedProcessingXml(
-      [{ domain: arm("expression"), response: "RESPONSE" }],
+      [{ domain: arm("expression e-variable"), response: "RESPONSE" }],
       "SCORE",
     );
     assert.deepStrictEqual(
@@ -421,7 +443,7 @@ describe("the authored laws", () => {
       ["mapping"],
     );
     assert.deepStrictEqual(lists(itemXml({ keys: ["2x", "x+x"], processing })), ["values"]);
-    const call = armOperatorXml({ domain: arm("expression"), response: "RESPONSE" });
+    const call = armOperatorXml({ domain: arm("expression e-variable"), response: "RESPONSE" });
     assert.deepStrictEqual(
       lists(
         itemXml({

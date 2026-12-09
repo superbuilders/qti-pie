@@ -10,6 +10,7 @@ import {
   domainOf,
   equationLefts,
   equationSides,
+  letterEs,
   numberForms,
   textCases,
 } from "#processing/alpha/response-domain.ts";
@@ -24,19 +25,31 @@ const tolerances: readonly number[] = [0, 0.01, 0.5, 2, 1e-7, 1e21];
 /**
  * Dependent spellings: one letter, a letter in both cases, two letters.
  */
-const dependents: readonly (readonly [string, ...string[]])[] = [["y"], ["B", "b"], ["x", "y"]];
+const dependents: readonly (readonly [string, ...string[]])[] = [
+  ["y"],
+  ["B", "b"],
+  ["x", "y"],
+  ["e"],
+];
 
 /**
  * Every domain the space crosses.
  */
 const domains: readonly [ResponseDomain, ...ResponseDomain[]] = [
-  { kind: "expression" },
+  { kind: "expression", letterE: "e-euler" },
+  { kind: "expression", letterE: "e-variable" },
   ...numberForms.flatMap((form) =>
     tolerances.map((tolerance): ResponseDomain => ({ form, kind: "number", tolerance })),
   ),
   ...dependents.flatMap((dependent) =>
     equationSides.flatMap((sides) =>
-      equationLefts.map((left): ResponseDomain => ({ dependent, kind: "equation", left, sides })),
+      equationLefts.flatMap((left) =>
+        letterEs.flatMap((letterE): ResponseDomain[] =>
+          letterE === "e-euler" && dependent.includes("e")
+            ? []
+            : [{ dependent, kind: "equation", left, letterE, sides }],
+        ),
+      ),
     ),
   ),
   { kind: "tuple" },
@@ -63,8 +76,14 @@ describe("a response domain's spelling", () => {
 
   it("spells Regents Q21's arm as the reading writes it", () => {
     assert.strictEqual(
-      domainLiteral({ dependent: ["B", "b"], kind: "equation", left: "optional", sides: "either" }),
-      "equation B|b either optional",
+      domainLiteral({
+        dependent: ["B", "b"],
+        kind: "equation",
+        left: "optional",
+        letterE: "e-variable",
+        sides: "either",
+      }),
+      "equation B|b either optional e-variable",
     );
   });
 
@@ -87,7 +106,7 @@ describe("a response domain's spelling", () => {
           "number  any 0",
           " expression",
           "expression ",
-          "expression x",
+          "expression e-variable x",
           "equation b|B either optional",
           "equation B|B either optional",
           "equation AB either optional",
@@ -101,6 +120,10 @@ describe("a response domain's spelling", () => {
           "exact-text case",
           "exact-text case-sensitive extra",
           "Expression",
+          "expression e-maybe",
+          "equation B|b either optional",
+          "equation e either optional e-euler",
+          "equation B either optional e-variable extra",
           "rubric",
         ],
         oracle: "reading response-domain's grammar",

@@ -25,7 +25,7 @@ import {
   formOfTree,
   rationalOf,
 } from "#processing/alpha/exact-math.ts";
-import type { Rational } from "#processing/alpha/exact-math.ts";
+import type { Rational, Reading } from "#processing/alpha/exact-math.ts";
 import {
   isExpression,
   keyForm,
@@ -38,11 +38,25 @@ import { normalizeSpace } from "#processing/alpha/operators/normalize-space.ts";
 import { quantity } from "#processing/alpha/operators/quantity.ts";
 import { texNormal } from "#processing/alpha/operators/tex-normal.ts";
 import { domainOf, equivalentDefinition } from "#processing/alpha/response-domain.ts";
-import type { NumberForm, ResponseDomain } from "#processing/alpha/response-domain.ts";
+import type { LetterE, NumberForm, ResponseDomain } from "#processing/alpha/response-domain.ts";
 import { folded, lengthOf } from "#processing/alpha/text.ts";
 import { inlineOperator } from "#processing/operator.ts";
 import { single } from "#processing/value.ts";
 import type { Value } from "#processing/value.ts";
+
+/**
+ * The reading of an arm that declares no reading of `e`: a number, a tuple, an interval and a
+ * quantity read it as a variable, so a value naming it is no number.
+ */
+const variableE: Reading = { euler: false };
+
+/**
+ * The reading an expression or equation arm declares.
+ *
+ * @param letterE - Its declaration.
+ * @returns Its reading.
+ */
+const readingOf = (letterE: LetterE): Reading => ({ euler: letterE === "e-euler" });
 
 /**
  * Whether two exact values are within a tolerance, itself read exactly from its one spelling.
@@ -73,12 +87,15 @@ const numberValues = (
   key: string,
 ): { readonly answer: Rational; readonly key: Rational } | undefined => {
   const keyTree = readMath(key);
-  const keyed = keyTree === undefined || namesOf(keyTree).length > 0 ? undefined : keyForm(keyTree);
+  const keyed =
+    keyTree === undefined || namesOf(keyTree, variableE).length > 0
+      ? undefined
+      : keyForm(keyTree, variableE);
   const keyValue = keyed === undefined ? undefined : rationalOf(keyed);
   const answered =
-    keyed === undefined || namesOf(answer).length > 0 || !isExpression(answer)
+    keyed === undefined || namesOf(answer, variableE).length > 0 || !isExpression(answer)
       ? undefined
-      : formOfTree(answer, budgetOf(keyed, length));
+      : formOfTree(answer, budgetOf(keyed, length), variableE);
   const value = answered === undefined ? undefined : rationalOf(answered);
 
   return keyValue === undefined || value === undefined
@@ -147,12 +164,14 @@ const spaces = regex("\\s+", "gu");
  * @param side - The side, as tex-normal writes it.
  * @param dependent - The arm's spellings.
  * @param expression - The expression the side names.
+ * @param reading - What the letter `e` names.
  * @returns Whether it is.
  */
 const isDependentSide = (
   side: string,
   dependent: readonly string[],
   expression: MathTree,
+  reading: Reading,
 ): boolean => {
   const match = dependentSide.exec(side.replace(spaces, ""));
   if (match === null) {
@@ -169,7 +188,7 @@ const isDependentSide = (
   }
 
   const args = written.split(",");
-  const names = namesOf(expression);
+  const names = namesOf(expression, reading);
 
   return (
     names.length > 0 &&
@@ -237,6 +256,7 @@ const equationEquivalent = (
   length: number,
   key: string,
 ): boolean => {
+  const reading = readingOf(domain.letterE);
   const keyed = keyEquationOf(key, domain.dependent);
   const sides = sidesOf(answer);
   if (keyed === undefined || sides === undefined) {
@@ -247,14 +267,16 @@ const equationEquivalent = (
   const equal = (side: string): boolean => {
     const read = readMath(side);
 
-    return read !== undefined && sameFunction(read, length, keyed.expression);
+    return read !== undefined && sameFunction(read, length, keyed.expression, reading);
   };
   if (right === undefined) {
     return domain.left === "optional" && equal(left);
   }
 
-  const dependentLeft = isDependentSide(left, domain.dependent, keyed.expression) && equal(right);
-  const dependentRight = isDependentSide(right, domain.dependent, keyed.expression) && equal(left);
+  const dependentLeft =
+    isDependentSide(left, domain.dependent, keyed.expression, reading) && equal(right);
+  const dependentRight =
+    isDependentSide(right, domain.dependent, keyed.expression, reading) && equal(left);
   const either = domain.sides === "either";
 
   return (
@@ -303,7 +325,7 @@ const tupleEquivalent = (answer: string, length: number, key: string): boolean =
     keyed.members.every((member, at) => {
       const other = answered.members[at];
 
-      return other !== undefined && sameFunction(other, length, member);
+      return other !== undefined && sameFunction(other, length, member, variableE);
     })
   );
 };
@@ -417,7 +439,7 @@ const sameEnd = (keyed: End, answered: End, length: number): boolean => {
     );
   }
 
-  return sameFunction(answered, length, keyed);
+  return sameFunction(answered, length, keyed, variableE);
 };
 
 /**
@@ -485,7 +507,11 @@ export const equivalent = (domain: ResponseDomain, answer: string, key: string):
       const read = readMath(answer);
       const keyed = readMath(key);
 
-      return read !== undefined && keyed !== undefined && sameFunction(read, length, keyed);
+      return (
+        read !== undefined &&
+        keyed !== undefined &&
+        sameFunction(read, length, keyed, readingOf(domain.letterE))
+      );
     }
     case "equation": {
       return equationEquivalent(domain, answer, length, key);

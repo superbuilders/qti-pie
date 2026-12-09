@@ -31,7 +31,7 @@ import { normalizeSpace } from "#processing/alpha/operators/normalize-space.ts";
 import { quantity } from "#processing/alpha/operators/quantity.ts";
 import { texNormal } from "#processing/alpha/operators/tex-normal.ts";
 import { domainOf, equivalentDefinition, isMathDomain } from "#processing/alpha/response-domain.ts";
-import type { Arm, ResponseDomain } from "#processing/alpha/response-domain.ts";
+import type { Arm, LetterE, ResponseDomain } from "#processing/alpha/response-domain.ts";
 import { compileItem, gradeAnswer, takeItem } from "#processing/entries.ts";
 import type { Digest } from "#processing/graded.ts";
 import type { RefusalCode } from "#processing/operators/operator.ts";
@@ -539,27 +539,181 @@ const wrongValues = (
   probes.filter(([, text]) => !equivalent(domain, text, key));
 
 /**
+ * One ASCII letter, the whole text: a character of a command's name.
+ */
+const asciiLetter = regex("^[A-Za-z]$", "u");
+
+/**
+ * How an exponential of Euler's number is respelled: as `\exp(X)`, as `e^{X}`, or as another base's
+ * power `b^{X}`.
+ */
+type Respelling =
+  | { readonly kind: "base"; readonly base: string }
+  | { readonly kind: "exp" }
+  | { readonly kind: "power" };
+
+/**
+ * The place of the bracket that closes the one opening at a place.
+ *
+ * @param characters - The text's characters.
+ * @param at - The opening bracket's place.
+ * @returns The closing bracket's place, or none.
+ */
+const closingAt = (characters: readonly string[], at: number): number | undefined => {
+  const open = characters[at];
+  const close = open === "(" ? ")" : "}";
+  let depth = 0;
+  for (let k = at; k < characters.length; k += 1) {
+    if (characters[k] === open) {
+      depth += 1;
+    } else if (characters[k] === close) {
+      depth -= 1;
+      if (depth === 0) {
+        return k;
+      }
+    }
+  }
+
+  return undefined;
+};
+
+/**
+ * A text, as tex-normal writes it, with every exponential of Euler's number (`\exp(X)`, `e^{X}`,
+ * `e^x`) respelled, and whether it holds one: the letter `e` outside a command is the variable or
+ * the base it is wherever it stands, so `re^{x}` is r·e^x.
+ *
+ * @param text - The text.
+ * @param respelling - The spelling each takes.
+ * @returns The respelled text, and whether any was respelled.
+ */
+const respelled = (
+  text: string,
+  respelling: Respelling,
+): { readonly any: boolean; readonly text: string } => {
+  const characters = Array.from(text);
+  const spell = (inner: string): string => {
+    switch (respelling.kind) {
+      case "exp": {
+        return `\\exp\\left(${inner}\\right)`;
+      }
+      case "power": {
+        return `e^{${inner}}`;
+      }
+      case "base": {
+        return `${respelling.base}^{${inner}}`;
+      }
+    }
+  };
+  let written = "";
+  let any = false;
+  for (let at = 0; at < characters.length; at += 1) {
+    const rest = characters.slice(at, at + 5).join("");
+    const close = rest === "\\exp(" ? closingAt(characters, at + 4) : undefined;
+    if (close !== undefined) {
+      written += spell(characters.slice(at + 5, close).join(""));
+      any = true;
+      at = close;
+    } else if (characters[at] === "\\") {
+      let end = at + 1;
+      while (asciiLetter.test(characters[end] ?? "")) {
+        end += 1;
+      }
+
+      written += characters.slice(at, Math.max(end, at + 2)).join("");
+      at = Math.max(end, at + 2) - 1;
+    } else if (characters[at] === "e" && characters[at + 1] === "^") {
+      const braced = characters[at + 2] === "{" ? closingAt(characters, at + 2) : undefined;
+      const single = characters[at + 2];
+      if (braced !== undefined) {
+        written += spell(characters.slice(at + 3, braced).join(""));
+        at = braced;
+      } else if (single !== undefined) {
+        written += spell(single);
+        at += 2;
+      }
+
+      any = true;
+    } else {
+      written += characters[at] ?? "";
+    }
+  }
+
+  return { any, text: written };
+};
+
+/**
+ * The probes an arm that reads `e` as Euler's number adds for a text: each exponential of `e`
+ * written as `\exp` and as a power of `e`, each due full marks; and the variable reading of `e`
+ * (another letter in its place) and its decimal approximation, neither due them. None for an arm
+ * that reads `e` as a variable, or a text with no exponential of `e`.
+ *
+ * @param letterE - The arm's reading of `e`.
+ * @param text - The text, as tex-normal writes it.
+ * @param spare - A letter the text does not use, none where there is none.
+ * @param framed - The text a respelled text stands in, as a probe writes it.
+ * @returns The credited and the withheld probes.
+ */
+const eulerProbes = (
+  letterE: LetterE,
+  text: string,
+  spare: string | undefined,
+  framed: (inner: string) => string,
+): {
+  readonly credit: readonly (readonly [string, string])[];
+  readonly withheld: readonly (readonly [string, string])[];
+} => {
+  const exp = respelled(text, { kind: "exp" });
+  if (letterE !== "e-euler" || !exp.any) {
+    return { credit: [], withheld: [] };
+  }
+
+  return {
+    credit: [
+      ["e's powers written as \\exp", framed(exp.text)],
+      ["\\exp written as e's powers", framed(respelled(text, { kind: "power" }).text)],
+    ],
+    withheld: [
+      ...(spare === undefined
+        ? []
+        : [
+            [
+              "e read as a variable",
+              framed(respelled(text, { base: spare, kind: "base" }).text),
+            ] as const,
+          ]),
+      ["e as a decimal", framed(respelled(text, { base: "2.718281828", kind: "base" }).text)],
+    ],
+  };
+};
+
+/**
  * The probes of an expression arm.
  *
  * @param domain - The arm.
  * @param key - The key's text.
  * @returns The probes.
  */
-const expressionProbes = (domain: ResponseDomain, key: string): readonly Probe[] => {
+const expressionProbes = (
+  domain: Extract<ResponseDomain, { readonly kind: "expression" }>,
+  key: string,
+): readonly Probe[] => {
   const normal = texNormal(key);
   const read = readMath(key);
-  const names = read === undefined ? [] : namesOf(read);
+  const names = read === undefined ? [] : namesOf(read, { euler: domain.letterE === "e-euler" });
   const [first] = names;
   const spare = spareLetter(normal, names);
+  const euler = eulerProbes(domain.letterE, normal, spare, (inner) => inner);
 
   return probesFrom(
     [
       ["the key", key],
       ["the key in brackets", `\\left(${normal}\\right)`],
       ["the key times 1", `1\\cdot\\left(${normal}\\right)`],
+      ...euler.credit,
     ],
     [
       ["a blank", ""],
+      ...euler.withheld,
       ...wrongValues(domain, key, [
         ["the key plus 1", `\\left(${normal}\\right)+1`],
         ["twice the key", `2\\left(${normal}\\right)`],
@@ -590,7 +744,7 @@ const equationProbes = (
   const dependent = (keyedLeft ? left : right).trim();
   const expression = (keyedLeft ? right : left).trim();
   const read = readMath(expression);
-  const names = read === undefined ? [] : namesOf(read);
+  const names = read === undefined ? [] : namesOf(read, { euler: domain.letterE === "e-euler" });
   const [first] = names;
   const spare = spareLetter(texNormal(key), [...names, ...domain.dependent]);
   const oriented = (side: string, other: string, asKeyed: boolean): string =>
@@ -598,10 +752,14 @@ const equationProbes = (
   const reversed = domain.sides === "either";
   const bare = domain.left === "optional";
   const notation = names.length === 0 ? [] : [`${dependent}(${names.join(",")})`];
+  const euler = eulerProbes(domain.letterE, expression, spare, (inner) =>
+    oriented(dependent, inner, true),
+  );
 
   return probesFrom(
     [
       ["the key", key],
+      ...euler.credit,
       ...domain.dependent.map(
         (spelling) => [`the spelling ${spelling}`, oriented(spelling, expression, true)] as const,
       ),
@@ -614,6 +772,7 @@ const equationProbes = (
     ],
     [
       ["a blank", ""],
+      ...euler.withheld,
       ...wrongValues(domain, key, [
         ["a wrong value", oriented(dependent, `\\left(${expression}\\right)+1`, true)],
         ["a wrong base", oriented(dependent, `2\\left(${expression}\\right)`, true)],
@@ -651,7 +810,7 @@ const numberProbes = (
   key: string,
 ): readonly Probe[] => {
   const tree = readMath(key);
-  const form = tree === undefined ? undefined : keyForm(tree);
+  const form = tree === undefined ? undefined : keyForm(tree, { euler: false });
   const value = form === undefined ? undefined : rationalOf(form);
   const tolerance = decimalOf(String(domain.tolerance));
   const normal = texNormal(key);

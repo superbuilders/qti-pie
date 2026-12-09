@@ -7,12 +7,12 @@
  * constants, in the variables it names. A term is `c · π^k · Π p^(f_p) · Π x^(a_x) · exp(Σ_b E_b(x)
  * · ln b)`: `c` rational, `k` and each `a_x` an integer, `p` a prime and `f_p` a rational in (0, 1)
  * (a radical), and each `E_b` a polynomial of the variables with rational coefficients and no
- * constant term, of a base `b` that is a prime or Euler's number (written `\exp`). Everything
- * else is outside it, and an expression outside it is never an equivalent: a logarithm, a
- * trigonometric function, an absolute value or factorial of anything but a constant, a root or
- * non-integer power of anything but a constant positive term, a variable or π in an exponent's
- * base, π in an exponent, a constant power of Euler's number, and a negative constant under a
- * non-integer power.
+ * constant term, of a base `b` that is a prime or Euler's number (written `\exp`, or `e^{X}` where
+ * the arm reads `e` as Euler's number, {@link Reading}). Everything else is outside it, and an
+ * expression outside it is never an equivalent: a logarithm, a trigonometric function, an absolute
+ * value or factorial of anything but a constant, a root or non-integer power of anything but a
+ * constant positive term, a variable or π in an exponent's base, π in an exponent, a constant power
+ * of Euler's number, and a negative constant under a non-integer power.
  *
  * **Why the form is canonical.** Terms with equal atoms are collected, so a sum is zero exactly
  * where it has no term, by three facts:
@@ -1428,16 +1428,28 @@ const heads: ReadonlyMap<string, HeadForm> = new Map<string, HeadForm>([
 ]);
 
 /**
+ * What a math arm reads the letter `e` as, the arm's declaration (`letterE`): with `euler`, `e` is
+ * Euler's number, so `e^{X}` is `\exp(X)`, its exponent held to `\exp`'s (no constant term), and
+ * `e` anywhere but a power's base is outside the class (a constant power of Euler's number);
+ * otherwise `e` is a variable like any other letter.
+ */
+export interface Reading {
+  readonly euler: boolean;
+}
+
+/**
  * A tree's form, as a descent.
  *
  * @param tree - The tree.
  * @param budget - The budget.
+ * @param reading - What the letter `e` names.
  * @yields {Request} Each argument's descent.
  * @returns Its form, none outside the class.
  */
 const formDescent = function* formDescent(
   tree: MathTree,
   budget: Budget,
+  reading: Reading,
 ): Descent<Form | undefined> {
   switch (tree.kind) {
     case "number": {
@@ -1446,6 +1458,10 @@ const formDescent = function* formDescent(
       return value === undefined ? undefined : constantForm(value);
     }
     case "name": {
+      if (reading.euler && tree.name === "e") {
+        return undefined;
+      }
+
       return formOf(
         sumOf({
           atoms:
@@ -1469,13 +1485,27 @@ const formDescent = function* formDescent(
           : undefined;
       }
 
+      const [base, power] = tree.args;
+      if (
+        reading.euler &&
+        tree.head === "^" &&
+        base?.kind === "name" &&
+        base.name === "e" &&
+        power !== undefined &&
+        tree.args.length === 2
+      ) {
+        const exponent = yield* descend(formDescent(power, budget, reading));
+
+        return exponent === undefined ? undefined : expOf(exponent);
+      }
+
       if (!heads.has(tree.head)) {
         return undefined;
       }
 
       const forms: Form[] = [];
       for (const arg of tree.args) {
-        const form = yield* descend(formDescent(arg, budget));
+        const form = yield* descend(formDescent(arg, budget, reading));
         if (form === undefined) {
           return undefined;
         }
@@ -1493,10 +1523,11 @@ const formDescent = function* formDescent(
  *
  * @param tree - The tree.
  * @param budget - What a power or factorial may cost, {@link unbounded} for a key's own form.
+ * @param reading - What the letter `e` names, as the arm declares it.
  * @returns Its form, none where it is outside the class or past the budget.
  */
-export const formOfTree = (tree: MathTree, budget: Budget): Form | undefined =>
-  settled(formDescent(tree, budget));
+export const formOfTree = (tree: MathTree, budget: Budget, reading: Reading): Form | undefined =>
+  settled(formDescent(tree, budget, reading));
 
 /**
  * Whether two forms are equal as functions, wherever both are defined.

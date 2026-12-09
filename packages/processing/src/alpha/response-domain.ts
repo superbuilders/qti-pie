@@ -54,6 +54,17 @@ export const equationLefts = ["required", "optional"] as const;
 export type EquationLeft = (typeof equationLefts)[number];
 
 /**
+ * What the letter `e` names in an expression or equation arm, key and answer alike: Euler's number
+ * (`e^{rt}` is `\exp(rt)`), or a variable like any other letter.
+ */
+export const letterEs = ["e-euler", "e-variable"] as const;
+
+/**
+ * An arm's reading of the letter `e`.
+ */
+export type LetterE = (typeof letterEs)[number];
+
+/**
  * Whether an exact-text arm compares case, or folds it.
  */
 export const textCases = ["case-sensitive", "case-insensitive"] as const;
@@ -69,7 +80,7 @@ export type TextCase = (typeof textCases)[number];
  */
 export type ResponseDomain =
   | { readonly kind: "number"; readonly form: NumberForm; readonly tolerance: number }
-  | { readonly kind: "expression" }
+  | { readonly kind: "expression"; readonly letterE: LetterE }
   | {
       /**
        * The dependent variable's spellings, each one ASCII letter, in ascending code-point order.
@@ -77,6 +88,7 @@ export type ResponseDomain =
       readonly dependent: readonly [string, ...string[]];
       readonly kind: "equation";
       readonly left: EquationLeft;
+      readonly letterE: LetterE;
       readonly sides: EquationSides;
     }
   | { readonly kind: "tuple" }
@@ -188,7 +200,7 @@ export const domainLiteral = (domain: ResponseDomain): string => {
       return `number ${domain.form} ${String(domain.tolerance)}`;
     }
     case "equation": {
-      return `equation ${domain.dependent.join("|")} ${domain.sides} ${domain.left}`;
+      return `equation ${domain.dependent.join("|")} ${domain.sides} ${domain.left} ${domain.letterE}`;
     }
     case "quantity": {
       return `quantity ${String(domain.tolerance)}`;
@@ -196,7 +208,9 @@ export const domainLiteral = (domain: ResponseDomain): string => {
     case "exact-text": {
       return `exact-text ${domain.letterCase}`;
     }
-    case "expression":
+    case "expression": {
+      return `expression ${domain.letterE}`;
+    }
     case "interval":
     case "tuple": {
       return domain.kind;
@@ -215,13 +229,16 @@ const parameterReaders: {
     const dependent = dependentOf(parameters[0]);
     const sides = memberOf(equationSides, parameters[1]);
     const left = memberOf(equationLefts, parameters[2]);
+    const letterE = memberOf(letterEs, parameters[3]);
 
     return dependent === undefined ||
       sides === undefined ||
       left === undefined ||
-      parameters.length !== 3
+      letterE === undefined ||
+      parameters.length !== 4 ||
+      (letterE === "e-euler" && dependent.includes("e"))
       ? undefined
-      : { dependent, kind: "equation", left, sides };
+      : { dependent, kind: "equation", left, letterE, sides };
   },
   "exact-text": (parameters) => {
     const letterCase = memberOf(textCases, parameters[0]);
@@ -230,7 +247,13 @@ const parameterReaders: {
       ? undefined
       : { kind: "exact-text", letterCase };
   },
-  expression: (parameters) => (parameters.length === 0 ? { kind: "expression" } : undefined),
+  expression: (parameters) => {
+    const letterE = memberOf(letterEs, parameters[0]);
+
+    return letterE === undefined || parameters.length !== 1
+      ? undefined
+      : { kind: "expression", letterE };
+  },
   interval: (parameters) => (parameters.length === 0 ? { kind: "interval" } : undefined),
   number: (parameters) => {
     const form = memberOf(numberForms, parameters[0]);

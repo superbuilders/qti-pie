@@ -60,7 +60,7 @@ const q21Key = "B=100\\left(2\\right)^{\\frac{t}{30}}";
  * Regents Q21's arm: B or b, either side, the expression alone allowed (the item accepted the bare
  * expression among its 34 strings).
  */
-const q21Arm = "equation B|b either optional";
+const q21Arm = "equation B|b either optional e-variable";
 
 describe("equivalent", () => {
   it("credits Regents Q21's nine refused forms and the two the plan names, and refuses a wrong base, a wrong variable and a blank", () => {
@@ -109,43 +109,76 @@ describe("equivalent", () => {
 
   it("holds an equation's sides and left side to its arm", () => {
     verdicts(
-      "equation y as-keyed required",
+      "equation y as-keyed required e-variable",
       "y=2x-5",
       ["y=2x-5", "y(x)=2x-5", "y=-5+2x", "y=2(x-2.5)", "y=\\frac{4x-10}{2}"],
       ["2x-5=y", "2x-5", "Y=2x-5", "y=2x+5", "y(t)=2x-5", "f(x)=2x-5"],
     );
-    verdicts("equation y either required", "y=2x-5", ["2x-5=y", "y=2x-5"], ["2x-5"]);
-    verdicts("equation y as-keyed optional", "2x-5=y", ["2x-5=y", "2x-5"], ["y=2x-5"]);
+    verdicts("equation y either required e-variable", "y=2x-5", ["2x-5=y", "y=2x-5"], ["2x-5"]);
+    verdicts("equation y as-keyed optional e-variable", "2x-5=y", ["2x-5=y", "2x-5"], ["y=2x-5"]);
   });
 
   it("credits an expression that is the key's function exactly, and no other", () => {
     verdicts(
-      "expression",
+      "expression e-variable",
       "(x+1)^2",
       ["x^2+2x+1", "\\left(x+1\\right)^{2}", "(1+x)(x+1)", "x\\cdot x+2x+1"],
       ["x^2+1", "(x+1)^3", "(y+1)^2", "x^2+2x+1=0", "", "\\frac{x}{0}"],
     );
     verdicts(
-      "expression",
+      "expression e-variable",
       "x+1",
       ["\\frac{x^2-1}{x-1}", "\\frac{2x+2}{2}"],
       ["\\frac{x^2+1}{x-1}"],
     );
     verdicts(
-      "expression",
+      "expression e-variable",
       "2\\sqrt{2}",
       ["\\sqrt{8}", "\\frac{4}{\\sqrt{2}}"],
       ["\\sqrt{6}", "2.8284"],
     );
     verdicts(
-      "expression",
+      "expression e-variable",
       "5+2\\sqrt{6}",
       ["\\left(\\sqrt{2}+\\sqrt{3}\\right)^{2}"],
       ["5+\\sqrt{6}"],
     );
-    verdicts("expression", "\\pi r^2", ["r^2\\pi", "\\frac{\\pi r^{3}}{r}"], ["3.14r^2", "\\pi r"]);
-    verdicts("expression", "2^{2x}", ["4^{x}", "\\left(2^{x}\\right)^{2}"], ["2^{x}", "4^{2x}"]);
-    verdicts("expression", "\\exp(2x)", ["\\left(\\exp(x)\\right)^{2}"], ["\\exp(x)", "2\\exp(x)"]);
+    verdicts(
+      "expression e-variable",
+      "\\pi r^2",
+      ["r^2\\pi", "\\frac{\\pi r^{3}}{r}"],
+      ["3.14r^2", "\\pi r"],
+    );
+    verdicts(
+      "expression e-variable",
+      "2^{2x}",
+      ["4^{x}", "\\left(2^{x}\\right)^{2}"],
+      ["2^{x}", "4^{2x}"],
+    );
+    verdicts(
+      "expression e-variable",
+      "\\exp(2x)",
+      ["\\left(\\exp(x)\\right)^{2}"],
+      ["\\exp(x)", "2\\exp(x)"],
+    );
+  });
+
+  it("reads e as the arm declares it, key and answer alike", () => {
+    verdicts(
+      "expression e-euler",
+      "\\exp(rt)",
+      ["e^{rt}", "e^{r t}", "\\exp\\left(rt\\right)", "e^{tr}", "\\left(e^{r}\\right)^{t}"],
+      ["e^{2rt}", "E^{rt}", "2.718281828^{rt}", "e", "e^{2}", "e^{rt+1}", "q^{rt}"],
+    );
+    verdicts("expression e-variable", "\\exp(rt)", ["\\exp\\left(rt\\right)"], ["e^{rt}"]);
+    verdicts("expression e-variable", "2e+1", ["1+2e", "e+e+1"], ["2\\exp(1)+1"]);
+    verdicts("expression e-euler", "2e+1", [], ["2e+1"]);
+    verdicts(
+      "equation A either required e-euler",
+      "A=P\\exp(rt)",
+      ["A=Pe^{rt}", "Pe^{rt}=A", "A(P,r,t)=Pe^{r t}"],
+      ["A=Pe^{r}", "A=e^{rt}"],
+    );
   });
 
   it("credits nothing a polynomial vanishing at every sample point the old test drew would have passed", () => {
@@ -155,8 +188,8 @@ describe("equivalent", () => {
       -6.4846, 17.0161, -2.2332,
     ];
     const vanishing = samples.map((point) => `\\left(x-${String(point)}\\right)`).join("");
-    assert.isFalse(equivalent(arm("expression"), `x+${vanishing}`, "x"));
-    assert.isTrue(equivalent(arm("expression"), `x+0${vanishing}`, "x"));
+    assert.isFalse(equivalent(arm("expression e-variable"), `x+${vanishing}`, "x"));
+    assert.isTrue(equivalent(arm("expression e-variable"), `x+0${vanishing}`, "x"));
   });
 
   it.effect(
@@ -183,13 +216,13 @@ describe("equivalent", () => {
           suite: "processing/alpha/equivalent-outside-class",
         },
         (outside) => {
-          assert.isFalse(equivalent(arm("expression"), outside, outside), outside);
+          assert.isFalse(equivalent(arm("expression e-variable"), outside, outside), outside);
         },
       ),
   );
 
   it("holds an answer to its key's cost: a power past it is refused at once, one within it read exactly", () => {
-    const expression = arm("expression");
+    const expression = arm("expression e-variable");
     assert.isFalse(equivalent(expression, "(x+1)^{1000000}", "x"));
     assert.isFalse(equivalent(expression, "2^{1000000000}", "1"));
     assert.isFalse(equivalent(expression, "1000000000!", "1"));
@@ -245,10 +278,10 @@ describe("equivalent", () => {
   it("reads a text nested past ten thousand brackets, in memory, never the call stack", () => {
     const nested = (open: string, close: string): string =>
       `${open.repeat(20_000)}x${close.repeat(20_000)}`;
-    assert.isTrue(equivalent(arm("expression"), nested("(", ")"), "x"));
-    assert.isTrue(equivalent(arm("expression"), nested("{", "}"), "x"));
-    assert.isTrue(equivalent(arm("expression"), nested("\\left(", "\\right)"), "x"));
-    assert.isFalse(equivalent(arm("expression"), nested("|", "|"), "x"));
+    assert.isTrue(equivalent(arm("expression e-variable"), nested("(", ")"), "x"));
+    assert.isTrue(equivalent(arm("expression e-variable"), nested("{", "}"), "x"));
+    assert.isTrue(equivalent(arm("expression e-variable"), nested("\\left(", "\\right)"), "x"));
+    assert.isFalse(equivalent(arm("expression e-variable"), nested("|", "|"), "x"));
   });
 
   it("is found by its definition, and gives NULL for a NULL response, a blank entry", () => {
@@ -444,7 +477,7 @@ describe("equivalent against AlgebraicEquivalence's oracle table", () => {
         ([a, b, stated]) => {
           assert.strictEqual(algebraicallyEquivalent(a, b), stated, `the table itself: ${a}, ${b}`);
           const verdict = differences.get(`${a}\u0000${b}`)?.verdict ?? stated;
-          const expression = arm("expression");
+          const expression = arm("expression e-variable");
           assert.strictEqual(equivalent(expression, a, b), verdict, `${a} against ${b}`);
           assert.strictEqual(equivalent(expression, b, a), verdict, `${b} against ${a}`);
         },
@@ -469,6 +502,8 @@ describe("equivalent against AlgebraicEquivalence's oracle table", () => {
   );
 
   it("credits the math entry's own spelling of a pair it decides otherwise", () => {
-    assert.isTrue(equivalent(arm("expression"), "2.40\\times10^{-9}", "2.4\\times10^{-9}"));
+    assert.isTrue(
+      equivalent(arm("expression e-variable"), "2.40\\times10^{-9}", "2.4\\times10^{-9}"),
+    );
   });
 });

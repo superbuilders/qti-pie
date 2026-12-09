@@ -18,9 +18,9 @@
 import { regex } from "arkregex";
 import { mathCanonical } from "#processing/alpha/operators/math-canonical.ts";
 import { budgetOf, formOfTree, sameForm, unbounded } from "#processing/alpha/exact-math.ts";
-import type { Form, MathTree } from "#processing/alpha/exact-math.ts";
+import type { Form, MathTree, Reading } from "#processing/alpha/exact-math.ts";
 
-export type { MathTree } from "#processing/alpha/exact-math.ts";
+export type { MathTree, Reading } from "#processing/alpha/exact-math.ts";
 
 /**
  * A numeral as the canonical print writes one: ECMAScript's `String` of a binary64 value.
@@ -180,22 +180,20 @@ export const isExpression = (tree: MathTree): boolean =>
   subtreesOf(tree).every((sub) => sub.kind !== "apply" || !nonExpressionHeads.has(sub.head));
 
 /**
- * The names that are constants: π alone, as G prints `\pi`. Every other name is a variable (`e`
- * among them, as AlgebraicEquivalence reads it; Euler's number is `\exp`).
- */
-const constants: ReadonlySet<string> = new Set(["π"]);
-
-/**
- * The free variables of a tree, in code-point order: its names that are no constants.
+ * The free variables of a tree under a reading, in code-point order: its names but π, as G prints
+ * `\pi`, and `e` where the arm reads it as Euler's number.
  *
  * @param tree - The tree.
+ * @param reading - What the letter `e` names.
  * @returns Its variables.
  */
-export const namesOf = (tree: MathTree): readonly string[] =>
+export const namesOf = (tree: MathTree, reading: Reading): readonly string[] =>
   [
     ...new Set(
       subtreesOf(tree).flatMap((sub) =>
-        sub.kind === "name" && !constants.has(sub.name) ? [sub.name] : [],
+        sub.kind === "name" && sub.name !== "π" && !(reading.euler && sub.name === "e")
+          ? [sub.name]
+          : [],
       ),
     ),
   ].toSorted();
@@ -204,10 +202,11 @@ export const namesOf = (tree: MathTree): readonly string[] =>
  * An expression's exact form, a key's: none where it is outside the class.
  *
  * @param tree - The expression.
+ * @param reading - What the letter `e` names.
  * @returns Its form.
  */
-export const keyForm = (tree: MathTree): Form | undefined =>
-  isExpression(tree) ? formOfTree(tree, unbounded) : undefined;
+export const keyForm = (tree: MathTree, reading: Reading): Form | undefined =>
+  isExpression(tree) ? formOfTree(tree, unbounded, reading) : undefined;
 
 /**
  * Whether an answer is the same function as its key: the same free variables, both in the class,
@@ -216,20 +215,26 @@ export const keyForm = (tree: MathTree): Form | undefined =>
  * @param answer - The answer's expression.
  * @param answerLength - The answer's length in code points.
  * @param key - The key's expression.
+ * @param reading - What the letter `e` names, key and answer alike.
  * @returns Whether it is.
  */
-export const sameFunction = (answer: MathTree, answerLength: number, key: MathTree): boolean => {
-  const names = namesOf(answer);
-  const keyNames = namesOf(key);
+export const sameFunction = (
+  answer: MathTree,
+  answerLength: number,
+  key: MathTree,
+  reading: Reading,
+): boolean => {
+  const names = namesOf(answer, reading);
+  const keyNames = namesOf(key, reading);
   if (names.length !== keyNames.length || names.some((name, at) => keyNames[at] !== name)) {
     return false;
   }
 
-  const keyed = keyForm(key);
+  const keyed = keyForm(key, reading);
   const answered =
     keyed === undefined || !isExpression(answer)
       ? undefined
-      : formOfTree(answer, budgetOf(keyed, answerLength));
+      : formOfTree(answer, budgetOf(keyed, answerLength), reading);
 
   return keyed !== undefined && answered !== undefined && sameForm(answered, keyed);
 };

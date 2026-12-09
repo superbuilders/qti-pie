@@ -7825,7 +7825,7 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
              definition="tag:superbuilders.school,2026:qti/custom-operator/equivalent">
            <qti-variable identifier="RESPONSE"/>
            <qti-correct identifier="RESPONSE"/>
-           <qti-base-value base-type="string">equation B|b either optional</qti-base-value>
+           <qti-base-value base-type="string">equation B|b either optional e-variable</qti-base-value>
          </qti-custom-operator>
          <qti-set-outcome-value identifier="SCORE">
            <qti-sum><qti-variable identifier="SCORE"/><qti-base-value base-type="float">1</qti-base-value></qti-sum>
@@ -7847,13 +7847,18 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
        numeral of an integer value), `decimal` (a numeral), `fraction` (a quotient of two integer numerals) or
        `mixed-number` (a whole number and such a fraction). A value outside the rationals (`\sqrt{2}`, `\pi`) is
        outside the arm;
-     - `expression`: an answer that is the key's function, exactly (below), naming the same free variables, by name
+     - `expression <e>`: an answer that is the key's function, exactly (below), naming the same free variables, by name
        and case;
-     - `equation <dependent> <sides> <left>`: the key is `V = E` (or `E = V`) with `V` one of `dependent`'s spellings,
+     - `equation <dependent> <sides> <left> <e>`: the key is `V = E` (or `E = V`) with `V` one of `dependent`'s spellings,
        one ASCII letter each, joined by `|` (`B|b`); an answer is `V = E'`, with `V` any declared spelling, written as
        a name or in function notation over exactly `E`'s free variables (`B(t)`), and `E'` the function `E` is; its
        sides reversed only where `sides` is `either` (`as-keyed` keeps the key's order), and `E'` alone only where
-       `left` is `optional` (`required` asks for the left side);
+       `left` is `optional` (`required` asks for the left side); `dependent` holds no `e` where `e` is `e-euler`;
+     - `<e>`, of the expression and equation arms: what the letter `e` names, declared once for the entry and read
+       the same way in its key and its answer: `e-euler`, Euler's number, so `e^{rt}`, `e^{r t}` and `\exp(rt)` are one
+       form, as the math entry, whose students type `e^{…}`, needs; or `e-variable`, a letter like any other. No arm
+       reads `e` one way in its key and another in its answer, and a number, tuple, interval or quantity arm reads it as
+       a variable;
      - `tuple`: the key's brackets and member count, each member the function the key's is, in order;
      - `interval`: the key's two brackets, each end the key's (`\infty` and `-\infty` as written), in order;
      - `quantity <tolerance>`: a numeral and a unit, the unit the key's (the `quantity` operator's reading of both,
@@ -7864,7 +7869,7 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
 
      Math is read as the live math entries are graded: tex-normal, then math-canonical's reader
      (`#processing/alpha/math-reading.ts`), so `x^23` is x²·3 there as here; `%` is a hundredth, `π` is the one constant
-     name, Euler's number is `\exp`, and a run of letters G reads as no function word (`sqrt`, `abs`, `mod`) is its
+     name, Euler's number is `\exp` (and `e^{X}` where the arm declares `e-euler`), and a run of letters G reads as no function word (`sqrt`, `abs`, `mod`) is its
      letters' product, as the math entry's TeX never writes it otherwise (`\sqrt{x}`, `\left|x\right|`). A numeral of
      more than 15 significant digits is read as none, since G prints a numeral through binary64, which holds every
      decimal of 15 significant digits exactly (`DBL_DIG`). Every reader and walk keeps its own stack, so a text nested
@@ -7886,7 +7891,8 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
      `100(2^{1/30})^t` and `100\cdot4^{t/60}` are one form). What it cannot decide exactly it refuses, at the arm, as
      no equivalent whoever writes it: a logarithm, a trigonometric function, an absolute value or factorial of
      anything but a constant, a root or non-integer power of a variable (`\sqrt{x}`: its sign), a variable or π in an
-     exponential's base, π in an exponent, a constant power of Euler's number (whether `e^r` and π are algebraically
+     exponential's base, π in an exponent, a constant power of Euler's number (`e` alone, `e^{2}` or `e^{rt+1}` under
+     `e-euler`, `\exp(1)` under either: whether `e^r` and π are algebraically
      independent is open), a negative constant under a non-integer power, and a radical of an integer past
      3,317,044,064,679,887,385,961,981, below which Miller–Rabin with thirteen prime witnesses factors exactly
      (Sorenson and Webster 2017). A key outside the class makes its own key no equivalent, which the grading proof
@@ -7936,6 +7942,9 @@ holds the test back: pantry still stores it as written ([cat/resources.md](cat/r
      - `grading-proof`: the item does not grade its own key and the generated equivalents of it with its full marks,
        or grades a generated wrong form (a wrong value, a wrong variable, a wrong dependent variable, swapped sides
        where `sides` is `as-keyed`, a bare side where `left` is `required`, a wrong bracket or unit, a blank) with
-       them: each entry probed with every other entry at its key, through the item's own compiled processing.
+       them: each entry probed with every other entry at its key, through the item's own compiled processing. Under
+       `e-euler` the equivalents include each power of `e` written as `\exp` and each `\exp` as a power of `e`, and the
+       wrong forms include `e` read as a variable (another letter in its place) and as a decimal; an item that
+       declares `e` wrongly fails sooner, since its own key is then outside the class and earns nothing.
 
      (Stated 2026-12-09 by lane C1-DOMAIN, from the content-cutover plan's L3 and Bjorn's ruling of 2026-11-20.)

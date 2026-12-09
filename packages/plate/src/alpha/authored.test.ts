@@ -50,7 +50,8 @@ describe("an authored item", () => {
     "passes graded by its declared arm, and is refused for its grading mode and unarmed entry",
     () =>
       Effect.gen(function* armedAndLegacy() {
-        const domain = domainOf("equation B|b either optional") ?? assert.fail("Q21's arm");
+        const domain =
+          domainOf("equation B|b either optional e-variable") ?? assert.fail("Q21's arm");
         assert.deepStrictEqual(
           yield* lawsOf(
             itemXml("", armedProcessingXml([{ domain, response: "RESPONSE" }], "SCORE")),
