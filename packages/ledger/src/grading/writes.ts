@@ -134,46 +134,70 @@ export const gradesOf = (delivery: DeliveryLevel) => {
   const f = delivery.relations;
   const processedHeading = {
     completionStatus: f.ProcessedAttempt.fields.completionStatus,
+    package: f.ProcessedAttempt.fields.package,
     path: f.ProcessedAttempt.fields.path,
   } as const;
   const demandHeading = {
     operator: f.ApplicationDemand.fields.operator,
+    package: f.ApplicationDemand.fields.package,
     path: f.ApplicationDemand.fields.path,
   } as const;
   const maximumHeading = {
     maximum: f.ApplicationMaximum.fields.maximum,
     operator: f.ApplicationMaximum.fields.operator,
+    package: f.ApplicationMaximum.fields.package,
     path: f.ApplicationMaximum.fields.path,
   } as const;
-  const { path: pathField } = f.ResponseSnapshot.fields;
+  const { package: packageField, path: pathField } = f.ResponseSnapshot.fields;
   const { variable } = f.SnapshotSingle.fields;
   const cell = f.SnapshotSingle.fields.value;
   const outcomeHeadings = {
-    fields: { field: f.SnapshotRecord.fields.field, path: pathField, value: cell, variable },
-    multiples: { count: f.SnapshotMultiple.fields.count, path: pathField, value: cell, variable },
-    ordereds: { path: pathField, place: f.SnapshotOrdered.fields.place, value: cell, variable },
-    singles: { path: pathField, value: cell, variable },
+    fields: {
+      field: f.SnapshotRecord.fields.field,
+      package: packageField,
+      path: pathField,
+      value: cell,
+      variable,
+    },
+    multiples: {
+      count: f.SnapshotMultiple.fields.count,
+      package: packageField,
+      path: pathField,
+      value: cell,
+      variable,
+    },
+    ordereds: {
+      package: packageField,
+      path: pathField,
+      place: f.SnapshotOrdered.fields.place,
+      value: cell,
+      variable,
+    },
+    singles: { package: packageField, path: pathField, value: cell, variable },
   } as const;
-  const unscoredHeading = { path: pathField } as const;
+  const unscoredHeading = { package: packageField, path: pathField } as const;
   const creditHeading = {
     earned: f.AttemptCredit.fields.earned,
     kind: f.AttemptCredit.fields.kind,
     maximum: f.AttemptCredit.fields.maximum,
+    package: packageField,
     path: pathField,
   } as const;
   const markHeading = {
     copies: f.AttemptMark.fields.copies,
     mark: f.AttemptMark.fields.mark,
+    package: packageField,
     path: pathField,
     place: f.AttemptMark.fields.place,
     value: cell,
     variable,
   } as const;
-  const gradedOnHeading = { path: pathField, prior: g.int8 } as const;
-  const gradedFirstHeading = { path: pathField } as const;
+  const gradedOnHeading = { package: packageField, path: pathField, prior: g.int8 } as const;
+  const gradedFirstHeading = { package: packageField, path: pathField } as const;
   const readHeading = {
     duration: f.GradedRead.fields.duration,
     inputDigest: f.GradedRead.fields.inputDigest,
+    package: packageField,
     path: pathField,
     readAt: f.GradedRead.fields.readAt,
   } as const;
@@ -191,7 +215,7 @@ export const gradesOf = (delivery: DeliveryLevel) => {
     const { at, package: pkg } = g.v(f.ResponseSnapshot, "ungradedAttempt");
 
     return r
-      .match(graded, { path })
+      .match(graded, { package: pkg, path })
       .match(sittings, { child, stage })
       .match(f.ResponseSnapshot, { at, child, kind: "attempt", package: pkg, path, stage })
       .where(
@@ -223,7 +247,7 @@ export const gradesOf = (delivery: DeliveryLevel) => {
 
           return r
             .match(attempt, { at, child, package: pkg, path, stage })
-            .match(processed, { completionStatus, path })
+            .match(processed, { completionStatus, package: pkg, path })
             .find({ at, child, completionStatus, package: pkg, path, stage });
         }),
       )
@@ -239,7 +263,7 @@ export const gradesOf = (delivery: DeliveryLevel) => {
 
           return r
             .match(attempt, { at, child, package: pkg, path: item, stage })
-            .match(unscored, { path: item })
+            .match(unscored, { package: pkg, path: item })
             .find({ at, child, package: pkg, path: item, stage });
         }),
       )
@@ -256,7 +280,7 @@ export const gradesOf = (delivery: DeliveryLevel) => {
 
           return r
             .match(attempt, { at, child, package: pkg, path: item, stage })
-            .match(credits, { earned, kind, maximum, path: item })
+            .match(credits, { earned, kind, maximum, package: pkg, path: item })
             .find({ at, child, earned, kind, maximum, package: pkg, path: item, stage });
         }),
       )
@@ -273,7 +297,7 @@ export const gradesOf = (delivery: DeliveryLevel) => {
 
           return r
             .match(attempt, { at, child, package: pkg, path: item, stage })
-            .match(marks, { copies, mark, path: item, place, value, variable: name })
+            .match(marks, { copies, mark, package: pkg, path: item, place, value, variable: name })
             .find({
               at,
               child,
@@ -301,7 +325,7 @@ export const gradesOf = (delivery: DeliveryLevel) => {
 
           return r
             .match(attempt, { at, child, package: pkg, path: item, stage })
-            .match(values, { path: item, value, variable: name })
+            .match(values, { package: pkg, path: item, value, variable: name })
             .find({ at, child, package: pkg, path: item, stage, value, variable: name });
         }),
       )
@@ -318,7 +342,7 @@ export const gradesOf = (delivery: DeliveryLevel) => {
 
           return r
             .match(attempt, { at, child, package: pkg, path: item, stage })
-            .match(values, { count, path: item, value, variable: name })
+            .match(values, { count, package: pkg, path: item, value, variable: name })
             .find({ at, child, count, package: pkg, path: item, stage, value, variable: name });
         }),
       )
@@ -335,7 +359,7 @@ export const gradesOf = (delivery: DeliveryLevel) => {
 
           return r
             .match(attempt, { at, child, package: pkg, path: item, stage })
-            .match(values, { path: item, place, value, variable: name })
+            .match(values, { package: pkg, path: item, place, value, variable: name })
             .find({ at, child, package: pkg, path: item, place, stage, value, variable: name });
         }),
       )
@@ -352,7 +376,7 @@ export const gradesOf = (delivery: DeliveryLevel) => {
 
           return r
             .match(attempt, { at, child, package: pkg, path: item, stage })
-            .match(values, { field, path: item, value, variable: name })
+            .match(values, { field, package: pkg, path: item, value, variable: name })
             .find({ at, child, field, package: pkg, path: item, stage, value, variable: name });
         }),
       );
@@ -369,7 +393,7 @@ export const gradesOf = (delivery: DeliveryLevel) => {
     const { at, package: pkg } = g.v(f.ResponseSnapshot, "ungradedAttempt");
 
     return r
-      .match(graded, { path })
+      .match(graded, { package: pkg, path })
       .match(sittings, { child, stage })
       .match(f.ResponseSnapshot, { at, child, kind: "attempt", package: pkg, path, stage })
       .match(f.ApplicationDemand, { at, child, package: pkg, path, stage })
@@ -391,7 +415,7 @@ export const gradesOf = (delivery: DeliveryLevel) => {
 
         return r
           .match(attempt, { at, child, package: pkg, path, stage })
-          .match(demands, { operator, path })
+          .match(demands, { operator, package: pkg, path })
           .find({ at, child, operator, package: pkg, path, stage });
       }),
     )
@@ -408,7 +432,7 @@ export const gradesOf = (delivery: DeliveryLevel) => {
 
         return r
           .match(attempt, { at, child, package: pkg, path, stage })
-          .match(maximums, { maximum, operator, path })
+          .match(maximums, { maximum, operator, package: pkg, path })
           .find({ at, child, maximum, operator, package: pkg, path, stage });
       }),
     )
@@ -426,7 +450,7 @@ export const gradesOf = (delivery: DeliveryLevel) => {
 
         return r
           .match(attempt, { at, child, package: pkg, path: item, stage })
-          .match(graded, { path: item, prior: read })
+          .match(graded, { package: pkg, path: item, prior: read })
           .match(f.ProcessedAttempt, { at: prior, child, package: pkg, path: item, stage })
           .where(r.eq(g.Type.base(prior), read))
           .find({ at, child, package: pkg, path: item, prior, stage });
@@ -444,7 +468,7 @@ export const gradesOf = (delivery: DeliveryLevel) => {
 
         return r
           .match(attempt, { at, child, package: pkg, path: item, stage })
-          .match(graded, { path: item })
+          .match(graded, { package: pkg, path: item })
           .find({ at, child, package: pkg, path: item, stage });
       }),
     )
@@ -461,7 +485,7 @@ export const gradesOf = (delivery: DeliveryLevel) => {
 
         return r
           .match(attempt, { at, child, package: pkg, path: item, stage })
-          .match(reads, { duration, inputDigest, path: item, readAt })
+          .match(reads, { duration, inputDigest, package: pkg, path: item, readAt })
           .find({ at, child, duration, inputDigest, package: pkg, path: item, readAt, stage });
       }),
     );
@@ -600,10 +624,12 @@ const endHeadingsOf = (delivery: DeliveryLevel) => {
   return {
     endDurationHeading: {
       micros: f.EndDuration.fields.micros,
+      package: f.EndDuration.fields.package,
       path: f.EndDuration.fields.path,
     },
     endPendingHeading: {
       at: g.int8,
+      package: f.EndPending.fields.package,
       part: f.EndPending.fields.part,
       path: f.EndPending.fields.path,
     },
@@ -681,8 +707,15 @@ const closeOf = (delivery: DeliveryLevel) => {
       sittings,
     });
   };
-  const savedHeading = { path: f.ResponseSnapshot.fields.path, saved: g.int8 } as const;
-  const defaultedHeading = { path: f.ResponseSnapshot.fields.path } as const;
+  const savedHeading = {
+    package: f.ResponseSnapshot.fields.package,
+    path: f.ResponseSnapshot.fields.path,
+    saved: g.int8,
+  } as const;
+  const defaultedHeading = {
+    package: f.ResponseSnapshot.fields.package,
+    path: f.ResponseSnapshot.fields.path,
+  } as const;
   /**
    * Each member an end of one of the call's sittings submits that the grade graded on its save,
    * with that save's instant.
@@ -696,7 +729,7 @@ const closeOf = (delivery: DeliveryLevel) => {
 
     return r
       .match(closingAt, { child, package: pkg, path, stage })
-      .match(graded, { path, saved: read })
+      .match(graded, { package: pkg, path, saved: read })
       .match(f.ResponseSnapshot, { at: saved, child, kind: "save", package: pkg, path, stage })
       .where(r.eq(g.Type.base(saved), read))
       .find({ child, package: pkg, path, saved, stage });
@@ -713,7 +746,7 @@ const closeOf = (delivery: DeliveryLevel) => {
 
     return r
       .match(closingAt, { child, package: pkg, path, stage })
-      .match(graded, { path })
+      .match(graded, { package: pkg, path })
       .find({ child, package: pkg, path, stage });
   });
 
@@ -774,7 +807,7 @@ const closeOf = (delivery: DeliveryLevel) => {
 
         return r
           .match(ends, { child, part, stage })
-          .match(pending, { at: read, part, path: item })
+          .match(pending, { at: read, package: pkg, part, path: item })
           .match(f.ApplicationDemand, { at, child, package: pkg, path: item, stage })
           .where(r.eq(g.Type.base(at), read))
           .find({ at, child, package: pkg, part, path: item, stage });
@@ -841,14 +874,13 @@ const closeOf = (delivery: DeliveryLevel) => {
         const sittings = r.relation("sittings", sittingHeading);
         const durations = r.relation("endDurations", endDurationHeading);
         const { child, stage } = g.v(sittings, "durationSitting");
-        const { package: pkg } = g.v(f.TestSession, "durationTest");
-        const { micros, path: item } = g.v(durations, "endDuration");
+        const { micros, package: pkg, path: item } = g.v(durations, "endDuration");
 
         return r
           .match(sittings, { child, stage })
           .match(f.SittingEnd, { child, stage })
-          .match(f.TestSession, { child, package: pkg, stage })
-          .match(durations, { micros, path: item })
+          .match(f.TestSession, { child, stage })
+          .match(durations, { micros, package: pkg, path: item })
           .find({ child, micros, package: pkg, path: item, stage });
       }),
     );
@@ -889,6 +921,7 @@ const finishEndOf = (delivery: DeliveryLevel) => {
   const { endDurationHeading, endPendingHeading, endReadHeading } = endHeadingsOf(delivery);
   const finishHeading = finishHeadingOf(delivery);
   const finishPendingHeading = {
+    package: f.EndPending.fields.package,
     part: f.EndPending.fields.part,
     path: f.EndPending.fields.path,
   } as const;
@@ -963,7 +996,7 @@ const finishEndOf = (delivery: DeliveryLevel) => {
 
           return r
             .match(ending, { child, package: pkg, part, stage })
-            .match(pending, { at: read, part, path: item })
+            .match(pending, { at: read, package: pkg, part, path: item })
             .match(f.ApplicationDemand, { at, child, package: pkg, path: item, stage })
             .where(r.eq(g.Type.base(at), read))
             .find({ at, child, package: pkg, part, path: item, stage });
@@ -976,7 +1009,7 @@ const finishEndOf = (delivery: DeliveryLevel) => {
 
           return r
             .match(ending, { at, child, package: pkg, part, stage })
-            .match(pending, { part, path: item })
+            .match(pending, { package: pkg, part, path: item })
             .match(f.ApplicationDemand, { at, child, package: pkg, path: item, stage })
             .find({ at, child, package: pkg, part, path: item, stage });
         }),
@@ -986,12 +1019,12 @@ const finishEndOf = (delivery: DeliveryLevel) => {
       g.query(delivery).rule((r) => {
         const ending = finishingIn(r);
         const durations = r.relation("endDurations", endDurationHeading);
-        const { child, package: pkg, stage } = g.v(ending, "finishedDuration");
-        const { micros, path: item } = g.v(durations, "finishDuration");
+        const { child, stage } = g.v(ending, "finishedDuration");
+        const { micros, package: pkg, path: item } = g.v(durations, "finishDuration");
 
         return r
-          .match(ending, { child, package: pkg, stage })
-          .match(durations, { micros, path: item })
+          .match(ending, { child, stage })
+          .match(durations, { micros, package: pkg, path: item })
           .find({ child, micros, package: pkg, path: item, stage });
       }),
     );
@@ -1138,12 +1171,15 @@ const answerStrataOf = (delivery: DeliveryLevel) => {
         item: r.param("item", QtiIdentifier),
         sittings: r.relation("sittings", sittingHeading),
       });
-      const defaulted = r.relation("submittedDefaults", { path: f.ResponseSnapshot.fields.path });
+      const defaulted = r.relation("submittedDefaults", {
+        package: f.ResponseSnapshot.fields.package,
+        path: f.ResponseSnapshot.fields.path,
+      });
       const { child, package: pkg, path, stage } = g.v(response, "defaulted");
 
       return r
         .match(response, { child, package: pkg, path, stage })
-        .match(defaulted, { path })
+        .match(defaulted, { package: pkg, path })
         .find({ child, package: pkg, path, stage });
     }),
   );
@@ -1232,22 +1268,24 @@ export const catStartGradedOf = (delivery: DeliveryLevel) => {
       const { child, stage } = g.v(sittings, "catEntered");
       const { item } = g.v(next, "catEntry");
       const { package: pkg, path: test } = g.v(f.TestSession, "catEntryTest");
-      const { document } = g.v(f.TestMember, "catEntryMember");
+      const { document, itemPackage } = g.v(f.TestMember, "catEntryMember");
 
       return r
         .match(sittings, { child, stage })
         .match(next, { item })
         .match(f.TestSession, { child, package: pkg, path: test, stage })
-        .match(f.TestMember, { document, item, package: pkg, path: test })
-        .find({ child, path: document, stage });
+        .match(f.TestMember, { document, item, itemPackage, package: pkg, path: test })
+        .find({ child, package: itemPackage, path: document, stage });
     })
     .rule((r) => {
       const firsts = programs.firstEntries.bind({
         sittings: r.relation("sittings", sittingHeading),
       });
-      const { child, path, stage } = g.v(firsts, "catFirstEntry");
+      const { child, package: pkg, path, stage } = g.v(firsts, "catFirstEntry");
 
-      return r.match(firsts, { child, path, stage }).find({ child, path, stage });
+      return r
+        .match(firsts, { child, package: pkg, path, stage })
+        .find({ child, package: pkg, path, stage });
     });
 
   const { facts, reports } = catStrataOf(delivery);
@@ -1415,12 +1453,15 @@ export const itemAnswerGradedOf = (delivery: DeliveryLevel) => {
       f.DefaultSubmission,
       g.query(delivery).rule((r) => {
         const session = targetIn(r);
-        const defaulted = r.relation("submittedDefaults", { path: f.ResponseSnapshot.fields.path });
+        const defaulted = r.relation("submittedDefaults", {
+          package: f.ResponseSnapshot.fields.package,
+          path: f.ResponseSnapshot.fields.path,
+        });
         const { child, package: pkg, path, stage } = g.v(session, "defaulted");
 
         return r
           .match(session, { child, package: pkg, path, stage })
-          .match(defaulted, { path })
+          .match(defaulted, { package: pkg, path })
           .find({ child, package: pkg, path, stage });
       }),
     )

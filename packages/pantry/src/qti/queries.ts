@@ -177,7 +177,7 @@ const TypedHref = g.derived("TypedHref", typedHrefs);
  * its {@link ResourceHrefPath}'s `target`, the entry path it names, beside its type's code. An
  * href outside the package names no entry, so it is no item ref's target and no document's
  * listing. It is a query of its own, which {@link TypedPath} names, so the queries over an item
- * ref's target ({@link itemRefTargets}, {@link targetHrefs}) match and negate it, each comparing
+ * ref's target ({@link itemRefResources}, {@link targetHrefs}) match and negate it, each comparing
  * two entry paths, bounded and indexed as themselves.
  */
 const typedPaths = g.query(QtiBase).rule((r) => {
@@ -263,7 +263,7 @@ const targetHrefs = g.query(QtiBase).rule((r) => {
  * its package, which "Item ref target" refuses (`item-ref-target`, the verdict file's rule for
  * it), and testWithLti's two item refs name LTI links, a package refused under another rule.
  */
-const itemRefTargets = g
+const itemRefResources = g
   .query(QtiBase)
   .rule((r) => {
     const { package: pkg, path, start, target } = g.v(ItemRefHref, "href");
@@ -288,15 +288,15 @@ const itemRefTargets = g
   });
 
 /**
- * {@link itemRefTargets} as a relation of the schema, which "Item ref target" reads: the item an
+ * {@link itemRefResources} as a relation of the schema, which "Item ref target" reads: the item an
  * item ref names has its `ItemRefDocument`.
  */
-const ItemRefTarget = g.derived("ItemRefTarget", itemRefTargets);
+const ItemRefResource = g.derived("ItemRefResource", itemRefResources);
 
 /**
  * The item refs that have no target, by the item ref's place: each {@link ItemRefHref} whose
  * target no resource of the item type or an LTI type names ({@link targetHrefs}). Its negation
- * reads those hrefs alone, never {@link itemRefTargets}, whose link rule negates in turn.
+ * reads those hrefs alone, never {@link itemRefResources}, whose link rule negates in turn.
  */
 const UntargetedItemRef = g.derived(
   "UntargetedItemRef",
@@ -313,7 +313,7 @@ const UntargetedItemRef = g.derived(
 /**
  * The item refs that name an item.
  */
-const itemTargets = g.select(ItemRefTarget, (t) => t.eq(t.type, itemResourceType));
+const itemTargets = g.select(ItemRefResource, (t) => t.eq(t.type, itemResourceType));
 
 /**
  * The typed hrefs whose type `RootOfType` maps: each names a document of that type.
@@ -1552,11 +1552,11 @@ export const BankMember = g.derived(
  *   same"): each named item ref's identifier, a test's or a bank's, is the identifier of the item
  *   it names (`NamedItemRef` of `#pantry/qti/overlay-queries/tests.ts` into `ObjectIdentifier`,
  *   each by its SHA-256, since an item's identifier has no byte bound), so no two members of a test
- *   name one item document, its refs' identifiers unique within it (Table 4.2.1): `TestMember` is
- *   keyed `(package, path, document)` too. An item ref that names another package's item (spec
- *   reading `package-item-ref`) is held the same way to the item in its own package
- *   (`NamedPackageItemRef` into `ObjectIdentifier` by the item's `(package, path)`), so with
- *   "Structure identifier" no two refs of one test name one item, whichever package holds it.
+ *   name one item document, its refs' identifiers unique within it (Table 4.2.1). An item ref that
+ *   names another package's item (spec reading `package-item-ref`) is held the same way to the item
+ *   in its own package (`NamedPackageItemRef` into `ObjectIdentifier` by the item's `(package,
+ *   path)`), so with "Structure identifier" no two refs of one test name one item, whichever
+ *   package holds it: `TestMember` is keyed `(package, path, itemPackage, document)` too.
  */
 const testQueryLawsByName = {
   "E1 derived": declared("E1 derived", [
@@ -1578,7 +1578,7 @@ const testQueryLawsByName = {
       g.on(NamedPackageItemRef, "itemPackage", "itemPath", "identifierDigest"),
       g.on(ObjectIdentifier, "package", "path", "valueDigest"),
     ),
-    g.key(g.on(TestMember, "package", "path", "document")),
+    g.key(g.on(TestMember, "package", "path", "itemPackage", "document")),
   ]),
 } as const;
 
@@ -2050,7 +2050,7 @@ export const queryRelations = [
   HeldType,
   InstanceDocument,
   InterpolatedLookup,
-  ItemRefTarget,
+  ItemRefResource,
   ListedIdentifier,
   ListedLang,
   ListedTitle,

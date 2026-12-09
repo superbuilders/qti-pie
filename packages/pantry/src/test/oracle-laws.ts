@@ -238,8 +238,16 @@ export const hostlessLaws = {
     "its rows are the package's entries, a set keyed by path, each contained in its package; two entries of one path never reach a row, since the ZIP reader refuses them under zip-format (src/package/zip.ts, 'the archive holds two entries with this name')",
   "Entry kind":
     "its rows are the package's entries, each of the kind the importer reads its file as (src/import/record.ts): a document where it shreds one, which is that Document row's, and media, with the digest of the bytes it read, everywhere else; the host writes no such row, and a package's text can make no entry's kind disagree with the documents the importer reads from it",
+  "Every trait stated":
+    "its rows (ItemRefTrait) are each item ref's item's traits, which the publish's resolution derives and inserts from the rows the import wrote and, for another package's item, from that sealed package (logins.ts insertWrite); the host writes no such row, and a package's text can make no stored trait disagree with the item it is of",
+  "Foreign item ref resolved":
+    "its rows (ItemRefTarget) are each item ref's item, which the publish's resolution derives and inserts from each PackageItemRef (logins.ts insertWrite); the host writes no such row, and a package's text can make no stored item disagree with the href it resolves; the law a package can break over such an href is the oracle's Package item ref target",
+  "Item ref target named":
+    "its rows (ItemRefTarget) are inserted by the publish's resolution only for an item ref with an ItemRefDocument or a PackageItemRef (logins.ts insertWrite); the host writes no such row, and a package's text can make none stand without its source",
   "Manifest overlay":
     "its rows (ResourceHref, File, each beside the arm its scope names: ResourceHrefPath and FilePath in the package, ResourceHrefOutside and FileOutside outside it) are each href's resolution, at its element's node, and the manifest's identifier is its attribute's value, the query manifestIdentifiers (plan §1.6, C18); the host writes no such row, and a package's text can make no row disagree with the attributes it stands at",
+  "Own item ref resolved":
+    "its rows (ItemRefTarget) are each item ref's item, which the publish's resolution derives and inserts from each ItemRefDocument (logins.ts insertWrite); the host writes no such row, and a package's text can make no stored item disagree with the document its href names; the law a package can break over such an href is the oracle's Item ref target",
   "Package key":
     "its one row per package is keyed by the name its importer's caller gives it, which every row of the package holds; no package's text states it, so no package text can repeat or omit it, and an import of another package under a stored name is refused on the rows the two packages share, whatever their text",
   "Package sealed":
@@ -248,4 +256,7 @@ export const hostlessLaws = {
     "its rows (DocumentDirectory, XmlBase, Reference, ReferencePath, PackageItemRef) are each document's directory and each reference's split, which the importer writes and resolves from the tree (CP 1.2 (b) and (d), readings `href-resolution` and `package-item-ref`); the host writes no such row, and the laws a package can break over its references are the oracle's Href form, File exists, Stimulus ref target and Package item ref target",
   "Test overlay":
     "its rows (AssembledDocument, TestFlag, Named, Section, SectionMember, SectionSelection, SectionOrdering, Site, BranchRule) are copies the importer writes of each test element's node and attributes, collapsed (plan §1.7 O7, C15, C18); the host writes no such row, and a package's text can make no copy disagree with what it copies",
+
+  "Trait of its item":
+    "its rows (ItemRefTrait) are each item ref's item's traits, which the publish's resolution derives and inserts from the item's own rows (logins.ts insertWrite); the host writes no such row, and a package's text can make no stored trait stand without its item holding it",
 } as const satisfies Readonly<Record<string, string>>;

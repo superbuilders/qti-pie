@@ -31,13 +31,13 @@
 import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { availableParallelism } from "node:os";
 import { Duration, Effect } from "effect";
-import { importRowsOf } from "#pantry/import/program.ts";
+import { foreignTraitsOf, importRowsOf } from "#pantry/import/program.ts";
 import type { QtiPackage } from "#pantry/import/read.ts";
 import { lawsOfRefusal, refusalOf } from "#pantry/import/refusal.ts";
 import type { ImportRefused } from "#pantry/import/rules.ts";
 import { MediaStore } from "#pantry/package/media.ts";
 import type { MediaUnstored } from "#pantry/package/media.ts";
-import type { insertWrite } from "#pantry/qti/logins.ts";
+import type { insertWrite, itemTraitsOf } from "#pantry/qti/logins.ts";
 
 /**
  * How many media files the import puts in the store at once: one for each CPU the machine reports,
@@ -101,19 +101,20 @@ export interface Imported {
  *
  * Builds every row from the package's documents and files, reading nothing of its directory and
  * minting nothing, puts every media file's bytes in the store, which holds them under the digest it
- * computes, the one its `Media` row states (`digestOf`), then applies the rows as one ChangeSet
- * through the workload's `insertWrite`. The name is the one `readPackage` was given: a package
- * under a name no package holds is `accepted`; the same package again under its name is
- * `unchanged`; another package under a stored name is refused on the keys the two share,
- * `ImportRefused` naming them, since a name is one revision for as long as it stands. The apply is
- * made once: a transient refusal, which changed nothing, fails the import with grizzle's
- * `transient` `CallError`, and a commit with no answer fails it with `commitUnknown`; importing the
- * package again is the caller's, and answers `unchanged` where that commit landed, since the write
- * only inserts. Its member is grizzle's `MemberHandle` of the program the login serves. The media
- * files' bytes are put once per digest, as many at once as the machine has CPUs: the store is
- * content-addressed, so two files of one digest are one put.
+ * computes, the one its `Media` row states (`digestOf`), reads the traits of every item of another
+ * package its item refs name through the workload's `itemTraitsOf` (`foreignTraitsOf`), then
+ * applies the rows and those traits as one ChangeSet through the workload's `insertWrite`. The name
+ * is the one `readPackage` was given: a package under a name no package holds is `accepted`; the
+ * same package again under its name is `unchanged`; another package under a stored name is refused
+ * on the keys the two share, `ImportRefused` naming them, since a name is one revision for as long
+ * as it stands. The apply is made once: a transient refusal, which changed nothing, fails the
+ * import with grizzle's `transient` `CallError`, and a commit with no answer fails it with
+ * `commitUnknown`; importing the package again is the caller's, and answers `unchanged` where that
+ * commit landed, since the write only inserts. Its member is grizzle's `MemberHandle` of the
+ * program the login serves. The media files' bytes are put once per digest, as many at once as the
+ * machine has CPUs: the store is content-addressed, so two files of one digest are one put.
  *
- * @param workload - The uploader `Db`'s workload: its `insertWrite` member.
+ * @param workload - The uploader `Db`'s workload: its `insertWrite` and `itemTraitsOf` members.
  * @param pkg - The package, as `readPackage` read it under its name.
  * @returns The package's name and what the import did. Fails with `MediaUnstored` when the store
  *   refuses a media file's bytes, before anything is written to the database; with `ImportRefused`
@@ -121,7 +122,10 @@ export interface Imported {
  *   database failed for a reason that is not a refusal.
  */
 export const importPackage = Effect.fn("import.importPackage")(function* importPackage(
-  workload: { readonly insertWrite: gRuntime.MemberHandle<typeof insertWrite> },
+  workload: {
+    readonly insertWrite: gRuntime.MemberHandle<typeof insertWrite>;
+    readonly itemTraitsOf: gRuntime.MemberHandle<typeof itemTraitsOf>;
+  },
   pkg: QtiPackage,
 ): Effect.fn.Return<Imported, ImportRefused | UnrefusedCallError | MediaUnstored, MediaStore> {
   const store = yield* MediaStore;
@@ -134,8 +138,18 @@ export const importPackage = Effect.fn("import.importPackage")(function* importP
     discard: true,
   });
 
+  const foreign = yield* foreignTraitsOf(rows.insert.PackageItemRef, (itemPackage) =>
+    workload.itemTraitsOf.once({ facts: {}, params: { package: itemPackage } }),
+  ).pipe(
+    Effect.catch((error): Effect.Effect<never, ImportRefused | UnrefusedCallError> =>
+      error._tag === "refused" ? nameRefusal(error) : Effect.fail(error),
+    ),
+  );
   const [elapsed, outcome] = yield* workload.insertWrite
-    .once({ facts: { insert: rows.insert }, params: { package: name } })
+    .once({
+      facts: { insert: { ...rows.insert, ItemRefTrait: foreign } },
+      params: { package: name },
+    })
     .pipe(
       Effect.catch((error): Effect.Effect<never, ImportRefused | UnrefusedCallError> =>
         error._tag === "refused" ? nameRefusal(error) : Effect.fail(error),

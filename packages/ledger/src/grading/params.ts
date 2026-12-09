@@ -16,6 +16,7 @@ import type { QtiSingle } from "#ledger/scalars.ts";
 import { builtInStatus } from "#ledger/grading/sitting-input.ts";
 import { rowsOf } from "#ledger/value-cells.ts";
 import type { CellRows } from "#ledger/value-cells.ts";
+import type { ItemOf } from "#ledger/item-of.ts";
 
 /**
  * A grade of a member its sitting's test does not hold, or a completion status outside QTI's
@@ -34,35 +35,35 @@ type Status = (typeof CompletionStatus.handles)[number];
 /**
  * A row of a value list, with the item document of the attempt it is of.
  */
-type AtPath<T> = T & { readonly path: string };
+type AtItem<T> = T & ItemOf;
 
 /**
  * The grade stratum's parameters: each graded attempt's rows, by its item document.
  */
 export interface GradeParams {
-  readonly credits: readonly AtPath<{
+  readonly credits: readonly AtItem<{
     readonly earned: number;
     readonly kind: "full" | "none" | "partial";
     readonly maximum: number;
   }>[];
-  readonly demands: readonly AtPath<{ readonly operator: bigint }>[];
-  readonly gradedFirst: readonly AtPath<object>[];
-  readonly maximums: readonly AtPath<{ readonly maximum: number; readonly operator: bigint }>[];
-  readonly gradedOn: readonly AtPath<{ readonly prior: bigint }>[];
-  readonly marks: readonly AtPath<{
+  readonly demands: readonly AtItem<{ readonly operator: bigint }>[];
+  readonly gradedFirst: readonly AtItem<object>[];
+  readonly maximums: readonly AtItem<{ readonly maximum: number; readonly operator: bigint }>[];
+  readonly gradedOn: readonly AtItem<{ readonly prior: bigint }>[];
+  readonly marks: readonly AtItem<{
     readonly copies: bigint;
     readonly mark: "missed" | "right" | "wrong";
     readonly place: bigint;
     readonly value: QtiSingle;
     readonly variable: string;
   }>[];
-  readonly outcomeFields: readonly AtPath<CellRows["fields"][number]>[];
-  readonly outcomeMultiples: readonly AtPath<CellRows["multiples"][number]>[];
-  readonly outcomeOrdereds: readonly AtPath<CellRows["ordereds"][number]>[];
-  readonly outcomeSingles: readonly AtPath<CellRows["singles"][number]>[];
-  readonly processed: readonly AtPath<{ readonly completionStatus: Status }>[];
-  readonly unscored: readonly AtPath<object>[];
-  readonly reads: readonly AtPath<{
+  readonly outcomeFields: readonly AtItem<CellRows["fields"][number]>[];
+  readonly outcomeMultiples: readonly AtItem<CellRows["multiples"][number]>[];
+  readonly outcomeOrdereds: readonly AtItem<CellRows["ordereds"][number]>[];
+  readonly outcomeSingles: readonly AtItem<CellRows["singles"][number]>[];
+  readonly processed: readonly AtItem<{ readonly completionStatus: Status }>[];
+  readonly unscored: readonly AtItem<object>[];
+  readonly reads: readonly AtItem<{
     readonly duration: bigint;
     readonly inputDigest: g.Sha256;
     readonly readAt: bigint;
@@ -70,7 +71,8 @@ export interface GradeParams {
 }
 
 /**
- * One graded attempt: its item document, the processed attempt its grade followed and its result.
+ * One graded attempt: its item, its package and its document, the processed attempt its grade
+ * followed and its result.
  */
 export interface GradedAttempt {
   /**
@@ -82,6 +84,7 @@ export interface GradedAttempt {
    * The digest of the grade's whole input (its proof's `inputDigest`).
    */
   readonly inputDigest: g.Sha256;
+  readonly package: string;
   readonly path: string;
   readonly prior: MemberGrade["prior"];
   /**
@@ -133,38 +136,41 @@ const statusOf = (identifier: string, status: Value): Effect.Effect<Status> => {
 export const gradeParamsOf = Effect.fnUntraced(function* gradeParamsOf(
   attempts: readonly GradedAttempt[],
 ) {
-  const done = attempts.flatMap(({ identifier, path, result }) =>
-    result.kind === "done" || result.kind === "unscored" ? [{ identifier, path, result }] : [],
+  const itemOf = ({ package: pkg, path }: ItemOf): ItemOf => ({ package: pkg, path });
+  const done = attempts.flatMap((attempt) =>
+    attempt.result.kind === "done" || attempt.result.kind === "unscored"
+      ? [{ identifier: attempt.identifier, item: itemOf(attempt), result: attempt.result }]
+      : [],
   );
   const processed = yield* Effect.all(
-    done.map(({ identifier, path, result }) =>
+    done.map(({ identifier, item, result }) =>
       Effect.map(statusOf(identifier, result.completionStatus), (completionStatus) => ({
         completionStatus,
-        path,
+        ...item,
       })),
     ),
   );
   const outcomes = yield* Effect.all(
-    done.map(({ path, result }) =>
+    done.map(({ item, result }) =>
       Effect.map(
         rowsOf(new Map([...result.outcomes].filter(([variable]) => variable !== builtInStatus))),
-        (rows) => ({ path, rows }),
+        (rows) => ({ item, rows }),
       ),
     ),
   );
   const marks = yield* Effect.all(
     done
-      .flatMap(({ path, result }) =>
+      .flatMap(({ item, result }) =>
         [...result.marks].flatMap(([variable, each]) =>
-          each.map((mark) => ({ mark, path, variable })),
+          each.map((mark) => ({ item, mark, variable })),
         ),
       )
-      .map(({ mark, path, variable }) =>
+      .map(({ item, mark, variable }) =>
         Effect.map(rowsOf(new Map([[variable, mark.value]])), (rows) =>
           rows.singles.map(({ value }) => ({
             copies: BigInt(mark.copies),
             mark: mark.mark,
-            path,
+            ...item,
             place: BigInt(mark.place),
             value,
             variable,
@@ -172,44 +178,51 @@ export const gradeParamsOf = Effect.fnUntraced(function* gradeParamsOf(
         ),
       ),
   );
-  const withPath = <T>(pick: (rows: CellRows) => readonly T[]) =>
-    outcomes.flatMap(({ path, rows }) => pick(rows).map((row) => ({ ...row, path })));
+  const withItem = <T>(pick: (rows: CellRows) => readonly T[]) =>
+    outcomes.flatMap(({ item, rows }) => pick(rows).map((row) => ({ ...row, ...item })));
 
   return {
-    credits: done.flatMap(({ path, result }) =>
-      result.kind === "done" && result.credit !== undefined ? [{ ...result.credit, path }] : [],
+    credits: done.flatMap(({ item, result }) =>
+      result.kind === "done" && result.credit !== undefined ? [{ ...result.credit, ...item }] : [],
     ),
-    demands: attempts.flatMap(({ path, result }) =>
-      result.kind === "pending"
-        ? result.demands.map((demand) => ({ operator: BigInt(demand.place), path }))
+    demands: attempts.flatMap((attempt) =>
+      attempt.result.kind === "pending"
+        ? attempt.result.demands.map((demand) => ({
+            operator: BigInt(demand.place),
+            ...itemOf(attempt),
+          }))
         : [],
     ),
-    gradedFirst: attempts.flatMap(({ path, prior }) => (prior.kind === "none" ? [{ path }] : [])),
-    gradedOn: attempts.flatMap(({ path, prior }) =>
-      prior.kind === "processed" ? [{ path, prior: prior.at.microseconds }] : [],
+    gradedFirst: attempts.flatMap((attempt) =>
+      attempt.prior.kind === "none" ? [itemOf(attempt)] : [],
+    ),
+    gradedOn: attempts.flatMap((attempt) =>
+      attempt.prior.kind === "processed"
+        ? [{ ...itemOf(attempt), prior: attempt.prior.at.microseconds }]
+        : [],
     ),
     marks: marks.flat(),
-    maximums: attempts.flatMap(({ path, result }) =>
-      result.kind === "pending"
-        ? result.demands.flatMap(({ maximum, place }) =>
+    maximums: attempts.flatMap((attempt) =>
+      attempt.result.kind === "pending"
+        ? attempt.result.demands.flatMap(({ maximum, place }) =>
             maximum?.kind === "single" && (maximum.base === "float" || maximum.base === "integer")
-              ? [{ maximum: Number(maximum.value), operator: BigInt(place), path }]
+              ? [{ maximum: Number(maximum.value), operator: BigInt(place), ...itemOf(attempt) }]
               : [],
           )
         : [],
     ),
-    outcomeFields: withPath((rows) => rows.fields),
-    outcomeMultiples: withPath((rows) => rows.multiples),
-    outcomeOrdereds: withPath((rows) => rows.ordereds),
-    outcomeSingles: withPath((rows) => rows.singles),
+    outcomeFields: withItem((rows) => rows.fields),
+    outcomeMultiples: withItem((rows) => rows.multiples),
+    outcomeOrdereds: withItem((rows) => rows.ordereds),
+    outcomeSingles: withItem((rows) => rows.singles),
     processed,
-    reads: attempts.map(({ duration, inputDigest, path, readAt }) => ({
-      duration,
-      inputDigest,
-      path,
-      readAt,
+    reads: attempts.map((attempt) => ({
+      duration: attempt.duration,
+      inputDigest: attempt.inputDigest,
+      ...itemOf(attempt),
+      readAt: attempt.readAt,
     })),
-    unscored: done.flatMap(({ path, result }) => (result.kind === "unscored" ? [{ path }] : [])),
+    unscored: done.flatMap(({ item, result }) => (result.kind === "unscored" ? [item] : [])),
   } satisfies GradeParams;
 });
 

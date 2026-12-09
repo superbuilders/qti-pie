@@ -52,13 +52,15 @@ import {
 import type { Programs, SubmitRows } from "#ledger/grading/sitting-input.ts";
 import { rowsOf, valuesOf } from "#ledger/value-cells.ts";
 import type { CellRows, ValueRows } from "#ledger/value-cells.ts";
+import { sameItem } from "#ledger/item-of.ts";
+import type { ItemOf } from "#ledger/item-of.ts";
 
 /**
  * The answer read's row, as `answerInputsOf` gives it.
  */
 export interface AnswerRows extends Pick<
   SubmitRows,
-  "child" | "contexts" | "members" | "package" | "readAt" | "seed" | "stage" | "test"
+  "child" | "contexts" | "members" | "readAt" | "seed" | "stage" | "test"
 > {
   readonly attempts: readonly (ValueRows & {
     readonly at: bigint;
@@ -68,7 +70,16 @@ export interface AnswerRows extends Pick<
   readonly count: readonly { readonly count: bigint }[];
   readonly duration: readonly { readonly micros: bigint }[];
   readonly item: string;
+  /**
+   * The answered item's package, the test's or the one a `qti-package:` item ref names (spec
+   * reading `package-item-ref`).
+   */
+  readonly package: string;
   readonly path: string;
+  /**
+   * The sitting's test's package.
+   */
+  readonly testPackage: string;
 }
 
 /**
@@ -102,7 +113,7 @@ export type Posted =
  * strata's of the parts its move ends, their grades' beside its own.
  */
 export interface AnswerParams extends EndParams, CellRows {
-  readonly submittedDefaults: readonly { readonly path: string }[];
+  readonly submittedDefaults: readonly ItemOf[];
 }
 
 /**
@@ -125,7 +136,7 @@ export interface CatAnswerParams extends AnswerParams, CatParams {
  * item document where it graded its defaults.
  */
 export interface ItemAnswerParams extends GradeParams, CellRows {
-  readonly submittedDefaults: readonly { readonly path: string }[];
+  readonly submittedDefaults: readonly ItemOf[];
 }
 
 /**
@@ -193,7 +204,10 @@ export const memberSessionOf = Effect.fnUntraced(function* memberSessionOf<E, R>
   rows: AnswerRows,
   programs: Programs<E, R>,
 ) {
-  const { test } = yield* sittingProgramsFor(rows, programs);
+  const { test } = yield* sittingProgramsFor(
+    { members: rows.members, package: rows.testPackage, test: rows.test },
+    programs,
+  );
   const item = yield* programs.item({ package: rows.package, path: rows.path });
   const context = yield* contextOf(test, rows.contexts);
   const seed = processingSeed(rows.seed, rows.package, rows.item);
@@ -322,7 +336,7 @@ export const itemAnswerInputOf = Effect.fnUntraced(function* itemAnswerInputOf<E
 export const attemptParamsOf = Effect.fnUntraced(function* attemptParamsOf(
   grade: Graded<AnswerGrade>,
   result: Exclude<AnswerGrade["result"], Refused>,
-  rows: Pick<AnswerRows, "duration" | "path"> & { readonly identifier: string },
+  rows: Pick<AnswerRows, "duration" | "package" | "path"> & { readonly identifier: string },
 ) {
   const proof = proofOf(grade);
   const graded = yield* gradeParamsOf([
@@ -330,6 +344,7 @@ export const attemptParamsOf = Effect.fnUntraced(function* attemptParamsOf(
       duration: rows.duration[0]?.micros ?? 0n,
       identifier: rows.identifier,
       inputDigest: yield* digestOf(proof.inputDigest),
+      package: rows.package,
       path: rows.path,
       prior: proof.prior,
       readAt: proof.readAt.microseconds,
@@ -342,7 +357,7 @@ export const attemptParamsOf = Effect.fnUntraced(function* attemptParamsOf(
     ...graded,
     ...responses,
     submittedDefaults: proof.responses.some(({ saved }) => saved.kind === "default")
-      ? [{ path: rows.path }]
+      ? [{ package: rows.package, path: rows.path }]
       : [],
   } satisfies ItemAnswerParams;
 });
@@ -360,12 +375,13 @@ export const attemptParamsOf = Effect.fnUntraced(function* attemptParamsOf(
 export const answerParamsOf = Effect.fnUntraced(function* answerParamsOf(
   grade: Graded<AnswerGrade>,
   result: Exclude<AnswerGrade["result"], Refused>,
-  rows: Pick<AnswerRows, "duration" | "item" | "path">,
+  rows: Pick<AnswerRows, "duration" | "item" | "package" | "path">,
   ends: EndParams,
 ) {
   const attempt = yield* attemptParamsOf(grade, result, {
     duration: rows.duration,
     identifier: rows.item,
+    package: rows.package,
     path: rows.path,
   });
 
@@ -393,14 +409,14 @@ export interface Closed {
  * ends its move makes, so no end closes or grades it.
  *
  * @param rows - The move's read's row.
- * @param path - The answered member's item document.
+ * @param answered - The answered member's item.
  * @returns The row, the member left out of its closing, attempts and pending rows.
  */
-const withoutMember = (rows: SubmitRows, path: string): SubmitRows => ({
+const withoutMember = (rows: SubmitRows, answered: ItemOf): SubmitRows => ({
   ...rows,
-  attempts: rows.attempts.filter((each) => each.path !== path),
-  closing: rows.closing.filter((each) => each.path !== path),
-  pending: rows.pending.filter((each) => each.path !== path),
+  attempts: rows.attempts.filter((each) => !sameItem(each, answered)),
+  closing: rows.closing.filter((each) => !sameItem(each, answered)),
+  pending: rows.pending.filter((each) => !sameItem(each, answered)),
 });
 
 /**
@@ -494,6 +510,7 @@ export const answerItem = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>
               ? yield* catAnswerStep(env, cat.value, {
                   duration: rows.duration[0]?.micros ?? 0n,
                   next: call.next,
+                  package: rows.package,
                   path: rows.path,
                   readAt: rows.readAt,
                   responses: grade.responses,
@@ -511,6 +528,7 @@ export const answerItem = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>
                     responses: input.responses,
                     session: input.session,
                   },
+                  package: rows.package,
                   path: rows.path,
                   result,
                 },
@@ -539,9 +557,9 @@ export const answerItem = <Outcome, E, W extends gRuntime.CallError, RR, WR, PR>
               onSome: (rowsMoved) =>
                 endParamsOf(
                   Option.match(step, {
-                    onNone: () => withoutMember(rowsMoved, rows.path),
+                    onNone: () => withoutMember(rowsMoved, rows),
                     onSome: ({ params: stepParams }) =>
-                      withFed(withoutMember(rowsMoved, rows.path), stepParams),
+                      withFed(withoutMember(rowsMoved, rows), stepParams),
                   }),
                   env.programs,
                 ),
@@ -618,6 +636,7 @@ export const answerStageItem = <Outcome, E, W extends gRuntime.CallError, RR, WR
           return yield* attemptParamsOf(grade, result, {
             duration: rows.duration,
             identifier: input.answered.item.identifier,
+            package: rows.package,
             path: rows.path,
           });
         }),

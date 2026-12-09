@@ -228,3 +228,58 @@ export const rowCountsOf = (program: ImportProgram): ReadonlyMap<string, number>
     ),
   );
 };
+
+/**
+ * An item ref that names another package's item, as the import writes it (`PackageItemRef`,
+ * `#pantry/qti/package.ts`, without its `package`): its element, `(path, start)`, and the item's
+ * package and path.
+ */
+interface ForeignItemRef {
+  readonly itemPackage: string;
+  readonly itemPath: string;
+  readonly path: string;
+  readonly start: bigint;
+}
+
+/**
+ * The traits of the items of other packages a package's item refs name, as its publish states them
+ * (`facts.insert.ItemRefTrait` of `insertWrite`, `#pantry/qti/logins.ts`): for each item ref, each
+ * trait `traitsOf` reads of its item in the item's own package, at the item ref's element. A write
+ * that founds a package reads no other package's rows, so the publish's caller reads them before it
+ * (`itemTraitsOf` of the login's workload, the item's package sealed, so they stand as read), and
+ * "Every trait stated" and "Trait of its item" hold what it states equal to the item's traits at
+ * the write's COMMIT: a trait read wrongly refuses the publish, never stands.
+ *
+ * Each package is read once, however many item refs name its items, one after another: a package
+ * names few.
+ *
+ * @param refs - The package's item refs that name another package's item (its `PackageItemRef`
+ *   rows).
+ * @param traitsOf - Read the traits of one package's items, by the package's name: each item's
+ *   path and trait.
+ * @returns Each item ref's traits, at its element.
+ */
+export const foreignTraitsOf = <Ref extends ForeignItemRef, Trait, E, R>(
+  refs: Iterable<Ref>,
+  traitsOf: (
+    itemPackage: Ref["itemPackage"],
+  ) => Effect.Effect<Iterable<{ readonly path: string; readonly trait: Trait }>, E, R>,
+): Effect.Effect<
+  readonly { readonly path: Ref["path"]; readonly start: Ref["start"]; readonly trait: Trait }[],
+  E,
+  R
+> =>
+  Effect.map(
+    Effect.forEach(
+      Map.groupBy(refs, ({ itemPackage }) => itemPackage),
+      ([itemPackage, named]) =>
+        Effect.map(traitsOf(itemPackage), (traits) => {
+          const byItem = Map.groupBy(traits, ({ path }) => path);
+
+          return named.flatMap(({ itemPath, path, start }) =>
+            (byItem.get(itemPath) ?? []).map(({ trait }) => ({ path, start, trait })),
+          );
+        }),
+    ),
+    (each) => each.flat(),
+  );

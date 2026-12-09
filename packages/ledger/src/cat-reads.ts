@@ -42,7 +42,7 @@
  *   the sections whose registration is usable still;
  * - Its candidate sessions' rows, each by its section's place: `requests`, `sessions`, `ends`,
  *   `stages`, `stageItems`, `stageLengths`, `states`, `submissions`, `reported` (each pool item a
- *   submission reported, by item document) and `incidents`;
+ *   submission reported, by its item) and `incidents`;
  * - `attempts`: each item session's latest attempt as it stands, with its values
  *   (`#ledger/attempt-rows.ts`) and the save it submitted or the defaults it took; `counts` and
  *   `durations`: each item session's attempts counted and its presented time; `contexts`, the
@@ -253,17 +253,43 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
       g
         .query(delivery)
         .rule((r) => {
-          const { child, o, path, s, section, stage, target } = g.v(
-            f.CatItemOutcomeLatest,
-            "catKeptItem",
-          );
+          const {
+            child,
+            o,
+            package: pkg,
+            path,
+            s,
+            section,
+            stage,
+            target,
+          } = g.v(f.CatItemOutcomeLatest, "catKeptItem");
           const { cardinality, identifier } = g.v(f.CatOutcome, "catKeptItemOutcome");
 
           return r
-            .match(f.CatItemOutcomeLatest, { child, o, path, s, section, stage, target })
+            .match(f.CatItemOutcomeLatest, {
+              child,
+              o,
+              package: pkg,
+              path,
+              s,
+              section,
+              stage,
+              target,
+            })
             .match(f.CatOutcome, { cardinality, child, identifier, o, s, section, stage })
             .where(r.eq(child, sitting.child), r.eq(stage, sitting.stage))
-            .find({ cardinality, child, identifier, o, path, s, section, stage, target });
+            .find({
+              cardinality,
+              child,
+              identifier,
+              o,
+              package: pkg,
+              path,
+              s,
+              section,
+              stage,
+              target,
+            });
         })
         .attach("baseType", reported.baseType, "option")
         .attach("views", reported.views, "array")
@@ -317,19 +343,23 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
       }),
     members: (sitting: CatSittingTerms) =>
       g.query(delivery).rule((r) => {
-        const { document, item, part, section, start } = g.v(f.TestMember, "catMember");
+        const { document, item, itemPackage, part, section, start } = g.v(
+          f.TestMember,
+          "catMember",
+        );
 
         return r
           .match(f.TestMember, {
             document,
             item,
+            itemPackage,
             package: sitting.package,
             part,
             path: sitting.test,
             section,
             start,
           })
-          .find({ item, part, path: document, section, start });
+          .find({ item, package: itemPackage, part, path: document, section, start });
       }),
     partEnds: (sitting: CatSittingTerms) =>
       g.query(delivery).rule((r) => {
@@ -350,11 +380,17 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
     pending: ended.pending,
     places: (sitting: CatSittingTerms) =>
       g.query(delivery).rule((r) => {
-        const { path, place } = g.v(f.MemberPlace, "catPlaced");
+        const { package: pkg, path, place } = g.v(f.MemberPlace, "catPlaced");
 
         return r
-          .match(f.MemberPlace, { child: sitting.child, path, place, stage: sitting.stage })
-          .find({ path, place });
+          .match(f.MemberPlace, {
+            child: sitting.child,
+            package: pkg,
+            path,
+            place,
+            stage: sitting.stage,
+          })
+          .find({ package: pkg, path, place });
       }),
     priorData: (sitting: CatSittingTerms) =>
       g.query(delivery).rule((r) => {
@@ -367,18 +403,20 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
       }),
     ranks: (sitting: CatSittingTerms) =>
       g.query(delivery).rule((r) => {
-        const { document, item, section } = g.v(f.TestMember, "catRanked");
+        const { document, item, itemPackage, section } = g.v(f.TestMember, "catRanked");
 
         return r
           .match(f.TestMember, {
             document,
             item,
+            itemPackage,
             package: sitting.package,
             path: sitting.test,
             section,
           })
           .match(f.SectionShuffle, { package: sitting.package, path: sitting.test, section })
           .find({
+            package: itemPackage,
             path: document,
             rank: g.Fn.call(orderingRank, {
               decision: g.Type.base(sitting.seed),
@@ -441,16 +479,17 @@ const catAttachmentsOf = (delivery: DeliveryLevel) => {
         }),
     reported: (sitting: CatSittingTerms) =>
       g.query(delivery).rule((r) => {
-        const { path, section } = g.v(f.CatSubmissionAttempt, "catReported");
+        const { package: pkg, path, section } = g.v(f.CatSubmissionAttempt, "catReported");
 
         return r
           .match(f.CatSubmissionAttempt, {
             child: sitting.child,
+            package: pkg,
             path,
             section,
             stage: sitting.stage,
           })
-          .find({ path, section });
+          .find({ package: pkg, path, section });
       }),
     requests: (sitting: CatSittingTerms) =>
       g.query(delivery).rule((r) => {

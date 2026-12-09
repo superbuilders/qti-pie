@@ -233,6 +233,7 @@ export const ledgerOf = (qti: RegistryLevel) => {
     Document,
     Grader,
     GraderVersion,
+    ItemRefTarget,
     NamedDeclaration,
     NormalMaximum,
     ObjectIdentifier,
@@ -436,8 +437,9 @@ export const ledgerOf = (qti: RegistryLevel) => {
    * scope, setting and nearest one of the package's members anew:
    *
    * - **MemberControl**: each member's `max-attempts`, `show-feedback`, `show-solution` and
-   *   `allow-review` in force, beside its item's document, what an item session is delivered under,
-   *   read by its test and that document (`#ledger/session-control.ts` ItemSessionControl).
+   *   `allow-review` in force, beside its item's package and document, what an item session is
+   *   delivered under, read by its test and that item (`#ledger/session-control.ts`
+   *   ItemSessionControl).
    * - **IndividualRef**: each item ref of a part whose submission mode is individual, the only refs
    *   whose own control a delivered test admits (`#ledger/delivery.ts` undeliveredTests).
    * - **ValidatedMember**: each individual ref whose `validate-responses` in force is true, whose
@@ -738,6 +740,61 @@ export const ledgerOf = (qti: RegistryLevel) => {
       ["package", "path"],
     ),
   );
+  /**
+   * Each item ref whose item holds an application of a recorded class (the registry's
+   * `RecordedApplication`), by the item ref's element, `(package, path, start)`, in the item ref's
+   * own package, whichever package holds its item (pantry's `ItemRefTarget`, spec reading
+   * `package-item-ref`). The publish writes it in the transaction that founds the item ref's
+   * package (`#ledger/publication.ts`): of an item of the package itself, by a query over the rows
+   * its first stratum wrote; of one of another package, as the publish's caller read it before the
+   * write (`recordedItemsOf`), since a write that founds a package reads no other's rows. So a
+   * delivery's reading of a test's pool items, "a pool item awaits a recorded value"
+   * (`#ledger/delivery.ts`), reads the test's own package alone. "Recorded at its item" holds every
+   * row to an item ref that names an item here and to its item's application (`RecordedRefItem`,
+   * `#ledger/delivery.ts`, a level above, since a derived relation reads only the levels below its
+   * own), and "Every recorded item stated" every such item ref to a row.
+   */
+  const RecordedItemRef = named(
+    "Recorded at its item",
+    g.relation("RecordedItemRef", { package: PackageName, path: ItemPath, start: g.natural }, [
+      "package",
+      "path",
+      "start",
+    ]),
+  );
+
+  /**
+   * The items that hold an application of a recorded class, by the item's document.
+   */
+  const recordedItems = g.query(qti).rule((r) => {
+    const { package: pkg, path } = g.v(RecordedApplication, "recordedItem");
+
+    return r.match(RecordedApplication, { package: pkg, path }).find({ package: pkg, path });
+  });
+
+  /**
+   * Each item ref whose item holds an application of a recorded class, by the item ref: what
+   * "Every recorded item stated" holds to a {@link RecordedItemRef}. It reads the item's package,
+   * another than the item ref's for a `qti-package:` ref, so it is live.
+   */
+  const RefRecordedItem = g.derived(
+    "RefRecordedItem",
+    g.query(qti).rule((r) => {
+      const { itemPackage, itemPath, package: pkg, path, start } = g.v(ItemRefTarget, "refItem");
+
+      return r
+        .match(ItemRefTarget, { itemPackage, itemPath, package: pkg, path, start })
+        .match(recordedItems, { package: itemPackage, path: itemPath })
+        .find({ package: pkg, path, start });
+    }),
+  );
+
+  /**
+   * {@link recordedItems} as a relation of the ledger level: `RecordedItem (package, path)`, which
+   * "Recorded at its item" holds a {@link RecordedItemRef}'s item to.
+   */
+  const RecordedItem = g.derived("RecordedItem", recordedItems);
+
   const ResponseSnapshot = named(
     "Snapshot instant",
     g.relation(
@@ -1251,6 +1308,9 @@ export const ledgerOf = (qti: RegistryLevel) => {
       CompileOutcome,
       CompiledDocument,
       CompileVerdict,
+      RecordedItemRef,
+      RecordedItem,
+      RefRecordedItem,
       ResponseSnapshot,
       ProcessedAttempt,
       DefaultSubmission,
@@ -1375,6 +1435,20 @@ export const ledgerOf = (qti: RegistryLevel) => {
         g.contained(
           g.on(CompiledDocument, "package", "path"),
           g.on(CompileVerdict, "package", "path"),
+        ),
+      ),
+      named(
+        "Recorded at its item",
+        g.contained(
+          g.on(RecordedItemRef, "package", "path", "start"),
+          g.on(ItemRefTarget, "package", "path", "start"),
+        ),
+      ),
+      named(
+        "Every recorded item stated",
+        g.contained(
+          g.on(RefRecordedItem, "package", "path", "start"),
+          g.on(RecordedItemRef, "package", "path", "start"),
         ),
       ),
       named(

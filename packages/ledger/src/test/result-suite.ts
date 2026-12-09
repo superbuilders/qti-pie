@@ -54,7 +54,8 @@ export type ResultFile =
   | "publisher"
   | "speech_served"
   | "cat_registrations"
-  | "cat_sessions";
+  | "cat_sessions"
+  | "cat_items";
 
 /**
  * The files that measure a call's tuples or rows, each call on a session of its own.
@@ -194,7 +195,8 @@ export const onPublisherSession = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
 /**
  * A package published through the publisher's login, the one door (`#ledger/publication.ts`
  * publisherOf), on a session of its own ({@link onPublisherSession}): its input built by
- * `publishInputOf` and applied once. The suites' packages hold no media file the cases read as
+ * `publishInputOf`, which reads the other packages its item refs name through the same login, and
+ * applied once. The suites' packages hold no media file the cases read as
  * bytes, so none is stored.
  *
  * @param pkg - The package, as `readPackage` read it under its name.
@@ -204,11 +206,13 @@ export const publishedOf = Effect.fn("result-suite.publish")(function* published
   pkg: QtiPackage,
 ) {
   const { publisher } = yield* SuiteLogin;
-  const { input } = yield* publishInputOf(pkg);
 
   return yield* onPublisherSession(
-    Effect.flatMap(gRuntime.Db.open(publisher.roles.publisher, {}), (db) =>
-      db.workload.publish.once(input),
-    ),
+    Effect.gen(function* publishOnce() {
+      const db = yield* gRuntime.Db.open(publisher.roles.publisher, {});
+      const { input } = yield* publishInputOf(pkg, db.workload);
+
+      return yield* db.workload.publish.once(input);
+    }),
   );
 });

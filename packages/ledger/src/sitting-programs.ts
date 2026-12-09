@@ -234,13 +234,19 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     const sittings = r.relation("sittings", sittingHeading);
     const { child, stage } = g.v(sittings, "memberSitting");
     const { package: pkg, path: test } = g.v(f.TestSession, "memberTest");
-    const { document } = g.v(f.TestMember, "member");
+    const { document, itemPackage } = g.v(f.TestMember, "member");
 
     return r
       .match(sittings, { child, stage })
       .match(f.TestSession, { child, package: pkg, path: test, stage })
-      .match(f.TestMember, { document, item: r.param("item", ItemRef), package: pkg, path: test })
-      .find({ child, package: pkg, path: document, stage });
+      .match(f.TestMember, {
+        document,
+        item: r.param("item", ItemRef),
+        itemPackage,
+        package: pkg,
+        path: test,
+      })
+      .find({ child, package: itemPackage, path: document, stage });
   });
 
   /**
@@ -277,15 +283,21 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       sittings: r.relation("sittings", sittingHeading),
     });
     const { child, stage, k, package: pkg, path } = g.v(member, "crossingTo");
-    const { path: test } = g.v(f.TestSession, "crossingTest");
+    const { package: testPackage, path: test } = g.v(f.TestSession, "crossingTest");
     const { part } = g.v(f.TestMember, "crossingMember");
     const { start: before } = g.v(f.TestPart, "crossedPart");
 
     return r
       .match(member, { child, k, package: pkg, path, stage })
-      .match(f.TestSession, { child, package: pkg, path: test, stage })
-      .match(f.TestMember, { document: path, package: pkg, part, path: test })
-      .match(f.TestPart, { package: pkg, path: test, start: before })
+      .match(f.TestSession, { child, package: testPackage, path: test, stage })
+      .match(f.TestMember, {
+        document: path,
+        itemPackage: pkg,
+        package: testPackage,
+        part,
+        path: test,
+      })
+      .match(f.TestPart, { package: testPackage, path: test, start: before })
       .where(r.lt(before, part), r.not(f.PartEnd, { child, part: before, stage }))
       .find({ child, k, part: before, stage });
   });
@@ -399,12 +411,12 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         sittings: r.relation("sittings", sittingHeading),
       });
       const { child, stage, package: pkg, path } = g.v(member, "unlimitedResponse");
-      const { path: test } = g.v(f.TestSession, "unlimitedTest");
+      const { package: testPackage, path: test } = g.v(f.TestSession, "unlimitedTest");
 
       return r
         .match(member, { child, package: pkg, path, stage })
-        .match(f.TestSession, { child, package: pkg, path: test, stage })
-        .match(f.UnlimitedMember, { item, package: pkg, path: test })
+        .match(f.TestSession, { child, package: testPackage, path: test, stage })
+        .match(f.UnlimitedMember, { item, package: testPackage, path: test })
         .find({ child, package: pkg, path, stage });
     });
 
@@ -449,24 +461,33 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   });
 
   /**
-   * The ranks of the take's members in shuffling sections, each with its section's place: each
-   * member's from its decision's seed over the test's package and its item ref's identifier (the
+   * The ranks of the take's members in shuffling sections, by each member's item, its package and
+   * its document, each with its section's place: each member's from its decision's seed over the
+   * test's package and its item ref's identifier (the
    * `#ledger/ordering.ts` orderingRank, keyed as plate's digests are), so its sitting presents the
    * section in a draw of its own, the same at every read of the sitting.
    */
   const takenRanked = g.query(delivery).rule((r) => {
     const taken = r.relation("taken", takenHeading);
     const { child, stage, package: pkg, path: test, seed: decision } = g.v(taken, "rankedSitting");
-    const { document, item, section, start: ref } = g.v(f.TestMember, "rankedMember");
+    const { document, item, itemPackage, section, start: ref } = g.v(f.TestMember, "rankedMember");
 
     return r
       .match(taken, { child, package: pkg, path: test, seed: decision, stage })
-      .match(f.TestMember, { document, item, package: pkg, path: test, section, start: ref })
+      .match(f.TestMember, {
+        document,
+        item,
+        itemPackage,
+        package: pkg,
+        path: test,
+        section,
+        start: ref,
+      })
       .match(f.SectionShuffle, { package: pkg, path: test, section })
       .where(r.not(pastAdaptive, { package: pkg, path: test, start: ref }))
       .find({
         child,
-        package: pkg,
+        package: itemPackage,
         path: document,
         rank: g.Fn.call(orderingRank, {
           decision: g.Type.base(decision),
@@ -492,25 +513,34 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   });
   /**
    * Each member of the take's sittings that its sitting presents at or before a member of a
-   * shuffling section (`predecessor`, by its item document): every member of the test whose place
-   * is before the section's, and every member of the section whose rank ({@link takenRanks}) is at
-   * or below its own, itself among them. A shuffling section holds item refs alone, so its members
-   * are one run of places and no member outside it is placed between two of them.
+   * shuffling section (`predecessorPackage` and `predecessor`, by its item): every member of the
+   * test whose place is before the section's, and every member of the section whose rank ({@link
+   * takenRanks}) is at or below its own, itself among them. A shuffling section holds item refs
+   * alone, so its members are one run of places and no member outside it is placed between two of
+   * them.
    */
   const takenPredecessors = g
     .query(delivery)
     .rule((r) => {
       const taken = r.relation("taken", takenHeading);
       const { child, stage, package: pkg, path: test } = g.v(taken, "precededSitting");
-      const { document, section, start: ref } = g.v(f.TestMember, "precededMember");
+      const { document, itemPackage, section, start: ref } = g.v(f.TestMember, "precededMember");
       const before = g.v(f.TestMember, "beforeSection");
 
       return r
         .match(taken, { child, package: pkg, path: test, stage })
-        .match(f.TestMember, { document, package: pkg, path: test, section, start: ref })
+        .match(f.TestMember, {
+          document,
+          itemPackage,
+          package: pkg,
+          path: test,
+          section,
+          start: ref,
+        })
         .match(f.SectionShuffle, { package: pkg, path: test, section })
         .match(f.TestMember, {
           document: before.document,
+          itemPackage: before.itemPackage,
           package: pkg,
           path: test,
           start: before.start,
@@ -521,9 +551,10 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         )
         .find({
           child,
-          package: pkg,
+          package: itemPackage,
           path: document,
           predecessor: before.document,
+          predecessorPackage: before.itemPackage,
           ref,
           section,
           stage,
@@ -536,9 +567,25 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
 
       return r
         .match(ranked, { child, package: pkg, path, rank, ref, section, stage })
-        .match(ranked, { child, package: pkg, path: lower.path, rank: lower.rank, section, stage })
+        .match(ranked, {
+          child,
+          package: lower.package,
+          path: lower.path,
+          rank: lower.rank,
+          section,
+          stage,
+        })
         .where(r.le(lower.rank, rank))
-        .find({ child, package: pkg, path, predecessor: lower.path, ref, section, stage });
+        .find({
+          child,
+          package: pkg,
+          path,
+          predecessor: lower.path,
+          predecessorPackage: lower.package,
+          ref,
+          section,
+          stage,
+        });
     });
 
   /**
@@ -565,6 +612,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         .match(f.TestMember, {
           document: placed.document,
           item: placed.item,
+          itemPackage: placed.itemPackage,
           package: pkg,
           part: placed.part,
           path: test,
@@ -575,6 +623,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         .match(f.TestMember, {
           document: earlier.document,
           item: earlier.item,
+          itemPackage: earlier.itemPackage,
           package: pkg,
           part: earlier.part,
           path: test,
@@ -589,7 +638,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         )
         .find({
           child,
-          package: pkg,
+          package: placed.itemPackage,
           path: placed.document,
           place: r.count(),
           ref: placed.start,
@@ -605,12 +654,22 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
         package: pkg,
         path,
         predecessor,
+        predecessorPackage,
         ref,
         section,
       } = g.v(predecessors, "placedShuffled");
 
       return r
-        .match(predecessors, { child, package: pkg, path, predecessor, ref, section, stage })
+        .match(predecessors, {
+          child,
+          package: pkg,
+          path,
+          predecessor,
+          predecessorPackage,
+          ref,
+          section,
+          stage,
+        })
         .find({ child, package: pkg, path, place: r.count(), ref, section, stage });
     });
 
@@ -660,12 +719,17 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   /**
    * The entries a call makes, the `entries` relation parameter a start or a resumption reads
    * ({@link startTest}, {@link resumeTest}): each a sitting by its key ({@link sittingHeading}) with
-   * the item document of the member its next candidate session presents, the member as the ledger
-   * names it (`TestPresented`, `MemberPlace`, `ItemSession`). An application binds it to the
-   * entries its call makes: {@link firstEntries} or {@link namedEntries} at a start,
-   * {@link lastEntries} or {@link namedEntries} at a resumption.
+   * the item, its package and its document, of the member its next candidate session presents, the
+   * member as the ledger names it (`TestPresented`, `MemberPlace`, `ItemSession`): the test's
+   * package, or the one a `qti-package:` item ref names (spec reading `package-item-ref`). An
+   * application binds it to the entries its call makes: {@link firstEntries} or {@link namedEntries}
+   * at a start, {@link lastEntries} or {@link namedEntries} at a resumption.
    */
-  const entryHeading = { ...sittingHeading, path: f.TestPresented.fields.path } as const;
+  const entryHeading = {
+    ...sittingHeading,
+    package: f.TestPresented.fields.package,
+    path: f.TestPresented.fields.path,
+  } as const;
 
   /**
    * Each of the call's sittings' member last presented: where {@link lastEntries} resumes it.
@@ -685,12 +749,12 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   const firstEntries = g.query(delivery).rule((r) => {
     const sittings = r.relation("sittings", sittingHeading);
     const { child, stage } = g.v(sittings, "startedAt");
-    const { path } = g.v(f.MemberPlace, "firstPlaced");
+    const { package: pkg, path } = g.v(f.MemberPlace, "firstPlaced");
 
     return r
       .match(sittings, { child, stage })
-      .match(f.MemberPlace, { child, path, place: 1n, stage })
-      .find({ child, path, stage });
+      .match(f.MemberPlace, { child, package: pkg, path, place: 1n, stage })
+      .find({ child, package: pkg, path, stage });
   });
 
   /**
@@ -705,20 +769,26 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     .rule((r) => {
       const shown = lastPresented.bind({ sittings: r.relation("sittings", sittingHeading) });
       const { child, stage, package: pkg, path } = g.v(shown, "resumedAt");
-      const { path: test } = g.v(f.TestSession, "resumedTest");
+      const { package: testPackage, path: test } = g.v(f.TestSession, "resumedTest");
       const { part } = g.v(f.TestMember, "resumedMember");
 
       return r
         .match(shown, { child, package: pkg, path, stage })
-        .match(f.TestSession, { child, package: pkg, path: test, stage })
-        .match(f.TestMember, { document: path, package: pkg, part, path: test })
+        .match(f.TestSession, { child, package: testPackage, path: test, stage })
+        .match(f.TestMember, {
+          document: path,
+          itemPackage: pkg,
+          package: testPackage,
+          part,
+          path: test,
+        })
         .where(r.not(f.PartEnd, { child, part, stage }))
-        .find({ child, path, stage });
+        .find({ child, package: pkg, path, stage });
     })
     .rule((r) => {
       const shown = lastPresented.bind({ sittings: r.relation("sittings", sittingHeading) });
       const { child, stage, package: pkg, path: left } = g.v(shown, "leftEnded");
-      const { path: test } = g.v(f.TestSession, "leftTest");
+      const { package: testPackage, path: test } = g.v(f.TestSession, "leftTest");
       const { part: ended } = g.v(f.TestMember, "leftMember");
       const { part: next } = g.v(f.PriorPart, "nextPart");
       const first = g.v(f.MemberPlace, "firstOfNext");
@@ -726,22 +796,46 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
 
       return r
         .match(shown, { child, package: pkg, path: left, stage })
-        .match(f.TestSession, { child, package: pkg, path: test, stage })
-        .match(f.TestMember, { document: left, package: pkg, part: ended, path: test })
+        .match(f.TestSession, { child, package: testPackage, path: test, stage })
+        .match(f.TestMember, {
+          document: left,
+          itemPackage: pkg,
+          package: testPackage,
+          part: ended,
+          path: test,
+        })
         .match(f.PartEnd, { child, part: ended, stage })
-        .match(f.PriorPart, { package: pkg, part: next, path: test, prior: ended })
-        .match(f.MemberPlace, { child, package: pkg, path: first.path, prior: first.prior, stage })
-        .match(f.TestMember, { document: first.path, package: pkg, part: next, path: test })
+        .match(f.PriorPart, { package: testPackage, part: next, path: test, prior: ended })
         .match(f.MemberPlace, {
           child,
-          package: pkg,
+          package: first.package,
+          path: first.path,
+          prior: first.prior,
+          stage,
+        })
+        .match(f.TestMember, {
+          document: first.path,
+          itemPackage: first.package,
+          package: testPackage,
+          part: next,
+          path: test,
+        })
+        .match(f.MemberPlace, {
+          child,
+          package: before.package,
           path: before.path,
           place: before.place,
           stage,
         })
         .where(r.eq(g.Type.base(before.place), first.prior))
-        .match(f.TestMember, { document: before.path, package: pkg, part: ended, path: test })
-        .find({ child, path: first.path, stage });
+        .match(f.TestMember, {
+          document: before.path,
+          itemPackage: before.package,
+          package: testPackage,
+          part: ended,
+          path: test,
+        })
+        .find({ child, package: first.package, path: first.path, stage });
     });
 
   /**
@@ -754,13 +848,19 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     const sittings = r.relation("sittings", sittingHeading);
     const { child, stage } = g.v(sittings, "namedAt");
     const { package: pkg, path: test } = g.v(f.TestSession, "namedTest");
-    const { document } = g.v(f.TestMember, "namedMember");
+    const { document, itemPackage } = g.v(f.TestMember, "namedMember");
 
     return r
       .match(sittings, { child, stage })
       .match(f.TestSession, { child, package: pkg, path: test, stage })
-      .match(f.TestMember, { document, item: r.param("item", ItemRef), package: pkg, path: test })
-      .find({ child, path: document, stage });
+      .match(f.TestMember, {
+        document,
+        item: r.param("item", ItemRef),
+        itemPackage,
+        package: pkg,
+        path: test,
+      })
+      .find({ child, package: itemPackage, path: document, stage });
   });
 
   /**
@@ -771,13 +871,12 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
     const sittings = r.relation("sittings", sittingHeading);
     const entries = r.relation("entries", entryHeading);
     const { child, stage } = g.v(sittings, "startingSitting");
-    const { package: pkg } = g.v(f.TestSession, "startingTest");
-    const { path } = g.v(entries, "startEntry");
+    const { package: pkg, path } = g.v(entries, "startEntry");
 
     return r
       .match(sittings, { child, stage })
-      .match(f.TestSession, { child, package: pkg, stage })
-      .match(entries, { child, path, stage })
+      .match(f.TestSession, { child, stage })
+      .match(entries, { child, package: pkg, path, stage })
       .where(r.not(f.TestVisit, { child, stage }), r.not(f.SittingEnd, { child, stage }))
       .find({ child, package: pkg, path, stage });
   });
@@ -790,14 +889,14 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
   const resumingSitting = g.query(delivery).rule((r) => {
     const closed = closedSitting.bind({ sittings: r.relation("sittings", sittingHeading) });
     const entries = r.relation("entries", entryHeading);
-    const { child, stage, package: pkg, path: test } = g.v(closed, "resumingTest");
-    const { path } = g.v(entries, "resumeEntry");
+    const { child, stage, package: testPackage, path: test } = g.v(closed, "resumingTest");
+    const { package: pkg, path } = g.v(entries, "resumeEntry");
 
     return r
-      .match(closed, { child, package: pkg, path: test, stage })
+      .match(closed, { child, package: testPackage, path: test, stage })
       .match(f.TestVisit, { child, k: 0n, stage })
-      .match(entries, { child, path, stage })
-      .find({ child, package: pkg, path, stage, test });
+      .match(entries, { child, package: pkg, path, stage })
+      .find({ child, package: pkg, path, stage, test, testPackage });
   });
 
   /**
@@ -850,14 +949,20 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       g.query(delivery).rule((r) => {
         const { child, stage, k, at } = g.v(delta.added(f.TestVisit), "enteredVisit");
         const { package: pkg, path } = g.v(delta.added(f.TestPresented), "enteredMember");
-        const { path: test } = g.v(f.TestSession, "enteredTest");
+        const { package: testPackage, path: test } = g.v(f.TestSession, "enteredTest");
         const { item } = g.v(f.TestMember, "enteredRef");
 
         return r
           .match(delta.added(f.TestVisit), { at, child, k, stage })
           .match(delta.added(f.TestPresented), { at, child, k, package: pkg, path, stage })
-          .match(f.TestSession, { child, package: pkg, path: test, stage })
-          .match(f.TestMember, { document: path, item, package: pkg, path: test })
+          .match(f.TestSession, { child, package: testPackage, path: test, stage })
+          .match(f.TestMember, {
+            document: path,
+            item,
+            itemPackage: pkg,
+            package: testPackage,
+            path: test,
+          })
           .find({ at, child, item, k, stage });
       }),
     )
@@ -890,13 +995,27 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       path: f.TestPresented.fields.path,
       stage: f.TestSession.fields.stage,
       test: f.TestSession.fields.path,
+      testPackage: f.TestSession.fields.package,
     });
-    const { child, stage, package: pkg, path, test } = g.v(resuming, "presentableEntry");
+    const {
+      child,
+      stage,
+      package: pkg,
+      path,
+      test,
+      testPackage,
+    } = g.v(resuming, "presentableEntry");
     const { part } = g.v(f.TestMember, "presentablePart");
 
     return r
-      .match(resuming, { child, package: pkg, path, stage, test })
-      .match(f.TestMember, { document: path, package: pkg, part, path: test })
+      .match(resuming, { child, package: pkg, path, stage, test, testPackage })
+      .match(f.TestMember, {
+        document: path,
+        itemPackage: pkg,
+        package: testPackage,
+        part,
+        path: test,
+      })
       .where(r.not(timedOutParts, { child, part, stage }))
       .find({ child, package: pkg, path, stage });
   });
@@ -932,11 +1051,18 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           entries: r.relation("entries", entryHeading),
           sittings: r.relation("sittings", sittingHeading),
         });
-        const { child, stage, package: pkg, path, test } = g.v(resuming, "resumedVisit");
+        const {
+          child,
+          stage,
+          package: pkg,
+          path,
+          test,
+          testPackage,
+        } = g.v(resuming, "resumedVisit");
         const { k: visited, at } = g.v(f.TestVisit, "visited");
 
         return r
-          .match(resuming, { child, package: pkg, path, stage, test })
+          .match(resuming, { child, package: pkg, path, stage, test, testPackage })
           .match(f.TestVisit, { at, child, k: visited, stage })
           .find({ child, k: r.count(), stage });
       }),
@@ -962,14 +1088,20 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
       g.query(delivery).rule((r) => {
         const { child, stage, k, at } = g.v(delta.added(f.TestVisit), "enteredVisit");
         const { package: pkg, path } = g.v(delta.added(f.TestPresented), "enteredMember");
-        const { path: test } = g.v(f.TestSession, "enteredTest");
+        const { package: testPackage, path: test } = g.v(f.TestSession, "enteredTest");
         const { item } = g.v(f.TestMember, "enteredRef");
 
         return r
           .match(delta.added(f.TestVisit), { at, child, k, stage })
           .match(delta.added(f.TestPresented), { at, child, k, package: pkg, path, stage })
-          .match(f.TestSession, { child, package: pkg, path: test, stage })
-          .match(f.TestMember, { document: path, item, package: pkg, path: test })
+          .match(f.TestSession, { child, package: testPackage, path: test, stage })
+          .match(f.TestMember, {
+            document: path,
+            item,
+            itemPackage: pkg,
+            package: testPackage,
+            path: test,
+          })
           .find({ at, child, item, k, stage });
       }),
     )
@@ -1942,7 +2074,7 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           sittings: r.relation("sittings", sittingHeading),
         });
         const { stage, k, part } = g.v(crossed, "crossedOn");
-        const { path: test } = g.v(f.TestSession, "answeredTest");
+        const { package: testPackage, path: test } = g.v(f.TestSession, "answeredTest");
         const { part: answeredPart } = g.v(f.TestMember, "answeredMember");
         const reaches = endReaches.bind({ sittings: r.relation("sittings", sittingHeading) });
         const { reach, window } = g.v(reaches, "answeredReach");
@@ -1952,10 +2084,16 @@ export const sittingProgramsOf = (delivery: DeliveryLevel) => {
           .match(next, { item: nextItem })
           .match(crossed, { child, k, part, stage })
           .match(reaches, { child, reach, stage, window })
-          .match(f.TestSession, { child, package: pkg, path: test, stage })
-          .match(f.TestMember, { document: path, package: pkg, part: answeredPart, path: test })
+          .match(f.TestSession, { child, package: testPackage, path: test, stage })
+          .match(f.TestMember, {
+            document: path,
+            itemPackage: pkg,
+            package: testPackage,
+            part: answeredPart,
+            path: test,
+          })
           .match(f.TestPart, {
-            package: pkg,
+            package: testPackage,
             path: test,
             start: answeredPart,
             submission: f.SubmissionMode.handle("individual"),

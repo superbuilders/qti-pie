@@ -209,19 +209,19 @@ export const memberControlsOf = (qti: RegistryLevel) => {
 
   /**
    * Each member's `max-attempts`, `show-feedback`, `show-solution` and `allow-review` in force, one
-   * row a member,
-   * with its item's document, the member's name in a sitting (`ItemSession`'s `path`), by which an
-   * item session reads its control.
+   * row a member, with its item's package and document, the member's name in a sitting
+   * (`ItemSession`'s `package` and `path`; the test's package, or the one a `qti-package:` item ref
+   * names, spec reading `package-item-ref`), by which an item session reads its control.
    */
   const memberControls = g.query(qti).rule((r) => {
-    const { document, package: pkg, path, start } = g.v(TestMember, "controlled");
+    const { document, itemPackage, package: pkg, path, start } = g.v(TestMember, "controlled");
     const { maxAttempts } = g.v(attemptsInForce, "memberAttempts");
     const { value: showFeedback } = g.v(feedbackInForce, "memberFeedback");
     const { value: showSolution } = g.v(solutionInForce, "memberSolution");
     const { value: allowReview } = g.v(reviewInForce, "memberReview");
 
     return r
-      .match(TestMember, { document, package: pkg, path, start })
+      .match(TestMember, { document, itemPackage, package: pkg, path, start })
       .match(attemptsInForce, { maxAttempts, package: pkg, path, start })
       .match(feedbackInForce, { package: pkg, path, start, value: showFeedback })
       .match(solutionInForce, { package: pkg, path, start, value: showSolution })
@@ -229,6 +229,7 @@ export const memberControlsOf = (qti: RegistryLevel) => {
       .find({
         allowReview,
         document,
+        itemPackage,
         maxAttempts,
         package: pkg,
         path,

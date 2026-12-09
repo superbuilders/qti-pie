@@ -196,7 +196,7 @@ export type CardinalityHandle = (typeof Cardinality.handles)[number];
  * a resource that carries it is refused. No handle stands for no type: a resource whose `type`
  * spells none has no type code (`resourceTypes` of `#pantry/qti/queries.ts`, a join to
  * `ResourceTypeLexical`), and an item ref whose href names no resource has no row
- * of the query `ItemRefTarget` (a missing value is a row of its own relation, or no row). Nothing
+ * of the query `ItemRefResource` (a missing value is a row of its own relation, or no row). Nothing
  * orders by a resource type, so the roster states no order and lists the types as the XSD does.
  */
 export const ResourceType = g.closed.unordered(

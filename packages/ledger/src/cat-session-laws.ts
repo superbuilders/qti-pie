@@ -238,14 +238,20 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
     "PresentedAfterEnd",
     g.query(ledger).rule((r) => {
       const { at, child, package: pkg, path, stage } = g.v(TestPresented, "poolPresented");
-      const { path: test } = g.v(TestSession, "poolPresentedSitting");
+      const { package: testPackage, path: test } = g.v(TestSession, "poolPresentedSitting");
       const { section } = g.v(AdaptivePoolItem, "presentedPoolItem");
       const { at: ended } = g.v(CatSessionEnd, "presentedEnd");
 
       return r
         .match(TestPresented, { at, child, package: pkg, path, stage })
-        .match(TestSession, { child, package: pkg, path: test, stage })
-        .match(AdaptivePoolItem, { document: path, package: pkg, path: test, section })
+        .match(TestSession, { child, package: testPackage, path: test, stage })
+        .match(AdaptivePoolItem, {
+          document: path,
+          itemPackage: pkg,
+          package: testPackage,
+          path: test,
+          section,
+        })
         .match(CatSessionEnd, { at: ended, child, section, stage })
         .find({ at, child, ended, section, stage });
     }),
@@ -430,12 +436,12 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
         section,
         stage,
       } = g.v(CatSubmissionAttempt, "reportedItem");
-      const { path: test } = g.v(TestSession, "reportedSitting");
+      const { package: testPackage, path: test } = g.v(TestSession, "reportedSitting");
 
       return r
         .match(CatSubmissionAttempt, { child, package: pkg, path, section, stage })
-        .match(TestSession, { child, package: pkg, path: test, stage })
-        .find({ package: pkg, path, section, test });
+        .match(TestSession, { child, package: testPackage, path: test, stage })
+        .find({ package: pkg, path, section, test, testPackage });
     }),
   );
 
@@ -445,13 +451,13 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
   const CatOutcomeScope = g.derived(
     "CatOutcomeScope",
     g.query(ledger).rule((r) => {
-      const { child, path, section, stage } = g.v(CatOutcomeItem, "itemOutcome");
-      const { package: pkg, path: test } = g.v(TestSession, "itemOutcomeSitting");
+      const { child, package: pkg, path, section, stage } = g.v(CatOutcomeItem, "itemOutcome");
+      const { package: testPackage, path: test } = g.v(TestSession, "itemOutcomeSitting");
 
       return r
-        .match(CatOutcomeItem, { child, path, section, stage })
-        .match(TestSession, { child, package: pkg, path: test, stage })
-        .find({ package: pkg, path, section, test });
+        .match(CatOutcomeItem, { child, package: pkg, path, section, stage })
+        .match(TestSession, { child, package: testPackage, path: test, stage })
+        .find({ package: pkg, path, section, test, testPackage });
     }),
   );
 
@@ -559,18 +565,18 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
   );
 
   /**
-   * Each feed of an outcome of an item, by the item's document.
+   * Each feed of an outcome of an item, by the item's package and document.
    */
   const CatItemFeed = g.derived(
     "CatItemFeed",
     g.query(ledger).rule((r) => {
       const { child, o, s, section, stage, target } = g.v(CatOutcomeFeeds, "itemFeed");
-      const { path } = g.v(CatOutcomeItem, "fedItem");
+      const { package: pkg, path } = g.v(CatOutcomeItem, "fedItem");
 
       return r
         .match(CatOutcomeFeeds, { child, o, s, section, stage, target })
-        .match(CatOutcomeItem, { child, o, path, s, section, stage })
-        .find({ child, o, path, s, section, stage, target });
+        .match(CatOutcomeItem, { child, o, package: pkg, path, s, section, stage })
+        .find({ child, o, package: pkg, path, s, section, stage, target });
     }),
   );
 
@@ -623,7 +629,7 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
       })
       .rule((r) => {
         const { child, o, s, section, stage, target } = g.v(CatOutcomeFeeds, "itemFed");
-        const { path } = g.v(CatOutcomeItem, "itemFedItem");
+        const { package: pkg, path } = g.v(CatOutcomeItem, "itemFedItem");
         const {
           o: latestO,
           s: latestS,
@@ -632,10 +638,11 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
 
         return r
           .match(CatOutcomeFeeds, { child, o, s, section, stage, target })
-          .match(CatOutcomeItem, { child, o, path, s, section, stage })
+          .match(CatOutcomeItem, { child, o, package: pkg, path, s, section, stage })
           .match(CatItemOutcomeLatest, {
             child,
             o: latestO,
+            package: pkg,
             path,
             s: latestS,
             section: latestSection,
@@ -762,15 +769,15 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
     named(
       "Reported attempt processed",
       g.contained(
-        g.on(ReportedPoolItem, "package", "test", "section", "path"),
-        g.on(AdaptivePoolItem, "package", "path", "section", "document"),
+        g.on(ReportedPoolItem, "testPackage", "test", "section", "package", "path"),
+        g.on(AdaptivePoolItem, "package", "path", "section", "itemPackage", "document"),
       ),
     ),
     named(
       "Outcome of a pool item",
       g.contained(
-        g.on(CatOutcomeScope, "package", "test", "section", "path"),
-        g.on(AdaptivePoolItem, "package", "path", "section", "document"),
+        g.on(CatOutcomeScope, "testPackage", "test", "section", "package", "path"),
+        g.on(AdaptivePoolItem, "package", "path", "section", "itemPackage", "document"),
       ),
     ),
     named(
@@ -809,8 +816,8 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
     named(
       "One latest engine value",
       g.contained(
-        g.on(CatItemFeed, "child", "stage", "path", "target"),
-        g.on(CatItemOutcomeLatest, "child", "stage", "path", "target"),
+        g.on(CatItemFeed, "child", "stage", "package", "path", "target"),
+        g.on(CatItemOutcomeLatest, "child", "stage", "package", "path", "target"),
       ),
     ),
     named(
@@ -823,8 +830,18 @@ export const catSessionLawsOf = (ledger: LedgerLevel) => {
     named(
       "One latest engine value",
       g.contained(
-        g.on(CatItemOutcomeLatest, "child", "stage", "section", "s", "o", "path", "target"),
-        g.on(CatItemFeed, "child", "stage", "section", "s", "o", "path", "target"),
+        g.on(
+          CatItemOutcomeLatest,
+          "child",
+          "stage",
+          "section",
+          "s",
+          "o",
+          "package",
+          "path",
+          "target",
+        ),
+        g.on(CatItemFeed, "child", "stage", "section", "s", "o", "package", "path", "target"),
       ),
     ),
     named(

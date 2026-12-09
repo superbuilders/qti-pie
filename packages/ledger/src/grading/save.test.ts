@@ -95,13 +95,14 @@ const rows: AnswerRows = {
   count: [],
   duration: [],
   item: "choice",
-  members: [{ item: "choice", path: "choice.xml", start: 1n }],
+  members: [{ item: "choice", package: "package", path: "choice.xml", start: 1n }],
   package: "package",
   path: "choice.xml",
   readAt: 1n,
   seed: "seed",
   stage: toSittingKey(1n),
   test: "test.xml",
+  testPackage: "package",
 };
 
 /**

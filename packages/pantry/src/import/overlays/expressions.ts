@@ -911,7 +911,7 @@ export interface AssembledExpressionInput {
 
 /**
  * A resource of the package as an item ref's target reads it: the two fields of a row of the query
- * `TypedPath` that `ItemRefTarget` joins an item ref's href on, `target`, the entry path the
+ * `TypedPath` that `ItemRefResource` joins an item ref's href on, `target`, the entry path the
  * resource's href names, and its type, as the package builder reads them on the host
  * (`#pantry/import/overlays/package.ts` `typedPathsOf`).
  */
@@ -962,8 +962,8 @@ const instancesIn = (root: InstanceRoot): readonly Placed[] =>
  * resolve), which "Item ref target" refuses through its href's containment in `ItemRefHref`
  * (reading `item-ref-without-href`); for an item, the document there, and none where the package
  * holds no document at that path. Its target's type is read as the database derives it (the query
- * `ItemRefTarget`, `#pantry/qti/queries.ts`): the item type where a resource of it names the path,
- * else the first LTI type one names, and none where neither does.
+ * `ItemRefResource`, `#pantry/qti/queries.ts`): the item type where a resource of it names the
+ * path, else the first LTI type one names, and none where neither does.
  *
  * @param documents - Every document of the package.
  * @param resources - The package's resources of a type the importer reads.

@@ -7,11 +7,14 @@
  *
  * - A sitting's item sessions are exactly its test's members by construction: each is derived from
  *   its test session and its test's members (`#ledger/item-sessions.ts` ItemSession), one per item
- *   ref, each named by the item document its ref names (IMPL-TESTS' `TestMember.document`;
- *   SV-KEY-01: an item is `(package, path)`), its identifier its item's (§4.1.1) and unique within
- *   the test (§4.2.1). "If no selection rules are given it must be assumed that all elements are to
- *   be selected" (Table 5.129, info:42753), and a delivered test selects nothing
- *   (`DeliveredTest`).
+ *   ref, each named by the item its ref names, in the item's own package (IMPL-TESTS'
+ *   `TestMember.itemPackage` and `TestMember.document`; SV-KEY-01: an item is `(package, path)`),
+ *   the test's or the one a `qti-package:` ref names (spec reading `package-item-ref`), its
+ *   identifier its item's (§4.1.1) and unique within the test (§4.2.1). So every row keyed by an
+ *   item session (a place, a rank, a presentation, a snapshot) is keyed by the item's package, and
+ *   every rule that reads the test's rows beside it reads them at its sitting's test session's. "If
+ *   no selection rules are given it must be assumed that all elements are to be selected" (Table
+ *   5.129, info:42753), and a delivered test selects nothing (`DeliveredTest`).
  * - **One attempt**: at most one attempt per member's item session, but an unlimited member's. In a
  *   simultaneous part "By definition the candidate can take one and only one attempt at each item"
  *   (the overview, info:5376, from TestPart's `submission-mode`, Table 5.159.5); in an individual
@@ -93,7 +96,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
     AdaptivePoolItem,
     AdaptiveSection,
     CatSessionEnd,
-    ItemRefDocument,
+    ItemRefTarget,
     MemberPlace,
     NavigationMode,
     Node,
@@ -117,18 +120,19 @@ export const testLawsOf = (ledger: LedgerLevel) => {
   const openPresented = openPresentationsOf(ledger);
 
   /**
-   * Each member of each sitting, by the item document its ref names (IMPL-TESTS'
-   * `TestMember.document`, SV-KEY-01: an item is `(package, path)`): `path` the item's, `test` the
-   * test's, `part` its part's start.
+   * Each member of each sitting, by the item its ref names (IMPL-TESTS' `TestMember.itemPackage`
+   * and `TestMember.document`, SV-KEY-01: an item is `(package, path)`): `package` and `path` the
+   * item's, its own package, the test's or the one a `qti-package:` ref names (spec reading
+   * `package-item-ref`); `testPackage` and `test` the test's; `part` its part's start.
    */
   const sittingMembers = g.query(ledger).rule((r) => {
-    const { child, stage, package: pkg, path: test } = g.v(TestSession, "sitting");
-    const { document, part } = g.v(TestMember, "member");
+    const { child, stage, package: testPackage, path: test } = g.v(TestSession, "sitting");
+    const { document, itemPackage, part } = g.v(TestMember, "member");
 
     return r
-      .match(TestSession, { child, package: pkg, path: test, stage })
-      .match(TestMember, { document, package: pkg, part, path: test })
-      .find({ child, package: pkg, part, path: document, stage, test });
+      .match(TestSession, { child, package: testPackage, path: test, stage })
+      .match(TestMember, { document, itemPackage, package: testPackage, part, path: test })
+      .find({ child, package: itemPackage, part, path: document, stage, test, testPackage });
   });
 
   /**
@@ -156,22 +160,30 @@ export const testLawsOf = (ledger: LedgerLevel) => {
   });
 
   /**
-   * Each member each sitting owes a place in its order, by the item document its ref names: every
-   * member of its test but a pool item (`AdaptivePoolItem`), once no adaptive section before it is
-   * open ({@link pastOpenSection}); `section` its section's place, `test` the test's.
+   * Each member each sitting owes a place in its order, by the item its ref names, its package and
+   * its document: every member of its test but a pool item (`AdaptivePoolItem`), once no adaptive
+   * section before it is open ({@link pastOpenSection}); `section` its section's place,
+   * `testPackage` and `test` the test's.
    */
   const owedMembers = g.query(ledger).rule((r) => {
-    const { child, stage, package: pkg, path: test } = g.v(TestSession, "owingSitting");
-    const { document, section, start } = g.v(TestMember, "owedMember");
+    const { child, stage, package: testPackage, path: test } = g.v(TestSession, "owingSitting");
+    const { document, itemPackage, section, start } = g.v(TestMember, "owedMember");
 
     return r
-      .match(TestSession, { child, package: pkg, path: test, stage })
-      .match(TestMember, { document, package: pkg, path: test, section, start })
+      .match(TestSession, { child, package: testPackage, path: test, stage })
+      .match(TestMember, {
+        document,
+        itemPackage,
+        package: testPackage,
+        path: test,
+        section,
+        start,
+      })
       .where(
-        r.not(AdaptivePoolItem, { package: pkg, path: test, start }),
-        r.not(pastOpenSection, { child, package: pkg, stage, start, test }),
+        r.not(AdaptivePoolItem, { package: testPackage, path: test, start }),
+        r.not(pastOpenSection, { child, package: testPackage, stage, start, test }),
       )
-      .find({ child, package: pkg, path: document, section, stage, test });
+      .find({ child, package: itemPackage, path: document, section, stage, test, testPackage });
   });
   const OwedMember = g.derived("OwedMember", owedMembers);
 
@@ -182,13 +194,13 @@ export const testLawsOf = (ledger: LedgerLevel) => {
   const PlacedStatic = g.derived(
     "PlacedStatic",
     g.query(ledger).rule((r) => {
-      const { child, stage, package: pkg, path: test } = g.v(TestSession, "staticSitting");
-      const { path, ref } = g.v(MemberPlace, "staticPlace");
+      const { child, stage, package: testPackage, path: test } = g.v(TestSession, "staticSitting");
+      const { package: pkg, path, ref } = g.v(MemberPlace, "staticPlace");
 
       return r
-        .match(TestSession, { child, package: pkg, path: test, stage })
+        .match(TestSession, { child, package: testPackage, path: test, stage })
         .match(MemberPlace, { child, package: pkg, path, ref, stage })
-        .where(r.not(AdaptivePoolItem, { package: pkg, path: test, start: ref }))
+        .where(r.not(AdaptivePoolItem, { package: testPackage, path: test, start: ref }))
         .find({ child, package: pkg, path, stage });
     }),
   );
@@ -200,13 +212,19 @@ export const testLawsOf = (ledger: LedgerLevel) => {
   const PoolPlace = g.derived(
     "PoolPlace",
     g.query(ledger).rule((r) => {
-      const { child, stage, package: pkg, path: test } = g.v(TestSession, "poolSitting");
-      const { path, ref } = g.v(MemberPlace, "poolPlace");
+      const { child, stage, package: testPackage, path: test } = g.v(TestSession, "poolSitting");
+      const { package: pkg, path, ref } = g.v(MemberPlace, "poolPlace");
 
       return r
-        .match(TestSession, { child, package: pkg, path: test, stage })
+        .match(TestSession, { child, package: testPackage, path: test, stage })
         .match(MemberPlace, { child, package: pkg, path, ref, stage })
-        .match(AdaptivePoolItem, { document: path, package: pkg, path: test, start: ref })
+        .match(AdaptivePoolItem, {
+          document: path,
+          itemPackage: pkg,
+          package: testPackage,
+          path: test,
+          start: ref,
+        })
         .find({ child, package: pkg, path, stage });
     }),
   );
@@ -218,11 +236,19 @@ export const testLawsOf = (ledger: LedgerLevel) => {
    * its engine's order is never a rank's.
    */
   const shuffledMembers = g.query(ledger).rule((r) => {
-    const { child, stage, package: pkg, path, section, test } = g.v(owedMembers, "shuffledMember");
+    const {
+      child,
+      stage,
+      package: pkg,
+      path,
+      section,
+      test,
+      testPackage,
+    } = g.v(owedMembers, "shuffledMember");
 
     return r
-      .match(owedMembers, { child, package: pkg, path, section, stage, test })
-      .match(SectionShuffle, { package: pkg, path: test, section })
+      .match(owedMembers, { child, package: pkg, path, section, stage, test, testPackage })
+      .match(SectionShuffle, { package: testPackage, path: test, section })
       .find({ child, package: pkg, path, section, stage, test });
   });
   const ShuffledMember = g.derived("ShuffledMember", shuffledMembers);
@@ -247,14 +273,20 @@ export const testLawsOf = (ledger: LedgerLevel) => {
     "LimitedTestAttempt",
     g.query(ledger).rule((r) => {
       const { at, child, package: pkg, path, stage } = g.v(testAttempts, "limitedAttempt");
-      const { path: test } = g.v(TestSession, "limitedSitting");
+      const { package: testPackage, path: test } = g.v(TestSession, "limitedSitting");
       const { start } = g.v(TestMember, "limitedMember");
 
       return r
         .match(testAttempts, { at, child, package: pkg, path, stage })
-        .match(TestSession, { child, package: pkg, path: test, stage })
-        .match(TestMember, { document: path, package: pkg, path: test, start })
-        .where(r.not(UnlimitedMember, { package: pkg, path: test, start }))
+        .match(TestSession, { child, package: testPackage, path: test, stage })
+        .match(TestMember, {
+          document: path,
+          itemPackage: pkg,
+          package: testPackage,
+          path: test,
+          start,
+        })
+        .where(r.not(UnlimitedMember, { package: testPackage, path: test, start }))
         .find({ at, child, package: pkg, path, stage });
     }),
   );
@@ -269,15 +301,21 @@ export const testLawsOf = (ledger: LedgerLevel) => {
     g.query(ledger).rule((r) => {
       const { child, package: pkg, path, stage, at } = g.v(ResponseSnapshot, "closedSnapshot");
       const { at: attempted } = g.v(testAttempts, "closingAttempt");
-      const { path: test } = g.v(TestSession, "closedSitting");
+      const { package: testPackage, path: test } = g.v(TestSession, "closedSitting");
       const { start } = g.v(TestMember, "closedMember");
 
       return r
         .match(ResponseSnapshot, { at, child, package: pkg, path, stage })
         .match(testAttempts, { at: attempted, child, package: pkg, path, stage })
-        .match(TestSession, { child, package: pkg, path: test, stage })
-        .match(TestMember, { document: path, package: pkg, path: test, start })
-        .where(r.not(UnlimitedMember, { package: pkg, path: test, start }))
+        .match(TestSession, { child, package: testPackage, path: test, stage })
+        .match(TestMember, {
+          document: path,
+          itemPackage: pkg,
+          package: testPackage,
+          path: test,
+          start,
+        })
+        .where(r.not(UnlimitedMember, { package: testPackage, path: test, start }))
         .find({
           attempted: g.Type.base(attempted),
           child,
@@ -331,13 +369,13 @@ export const testLawsOf = (ledger: LedgerLevel) => {
    */
   const simultaneousAttempts = g.query(ledger).rule((r) => {
     const { child, stage, package: pkg, path } = g.v(testAttempts, "attempt");
-    const { test, part } = g.v(sittingMembers, "member");
+    const { test, testPackage, part } = g.v(sittingMembers, "member");
 
     return r
       .match(testAttempts, { child, package: pkg, path, stage })
-      .match(sittingMembers, { child, package: pkg, part, path, stage, test })
+      .match(sittingMembers, { child, package: pkg, part, path, stage, test, testPackage })
       .match(TestPart, {
-        package: pkg,
+        package: testPackage,
         path: test,
         start: part,
         submission: SubmissionMode.handle("simultaneous"),
@@ -351,14 +389,14 @@ export const testLawsOf = (ledger: LedgerLevel) => {
    */
   const endedPresentations = g.query(ledger).rule((r) => {
     const { child, stage, package: pkg, path } = g.v(openPresented, "presented");
-    const { test, part } = g.v(sittingMembers, "member");
+    const { test, testPackage, part } = g.v(sittingMembers, "member");
 
     return r
       .match(openPresented, { child, package: pkg, path, stage })
-      .match(sittingMembers, { child, package: pkg, part, path, stage, test })
+      .match(sittingMembers, { child, package: pkg, part, path, stage, test, testPackage })
       .match(PartEnd, { child, part, stage })
       .match(TestPart, {
-        package: pkg,
+        package: testPackage,
         path: test,
         start: part,
         submission: SubmissionMode.handle("simultaneous"),
@@ -376,15 +414,15 @@ export const testLawsOf = (ledger: LedgerLevel) => {
    */
   const closedPresentations = g.query(ledger).rule((r) => {
     const { child, stage, package: pkg, path } = g.v(openPresented, "presentedNonlinear");
-    const { test, part } = g.v(sittingMembers, "nonlinearMember");
+    const { test, testPackage, part } = g.v(sittingMembers, "nonlinearMember");
 
     return r
       .match(openPresented, { child, package: pkg, path, stage })
-      .match(sittingMembers, { child, package: pkg, part, path, stage, test })
+      .match(sittingMembers, { child, package: pkg, part, path, stage, test, testPackage })
       .match(PartEnd, { child, part, stage })
       .match(TestPart, {
         navigation: NavigationMode.handle("nonlinear"),
-        package: pkg,
+        package: testPackage,
         path: test,
         start: part,
         submission: SubmissionMode.handle("individual"),
@@ -401,7 +439,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
   const movesOn = g.query(ledger).rule((r) => {
     const { child, stage, package: pkg, path, at } = g.v(openPresented, "before");
     const later = g.v(openPresented, "later");
-    const { test, part } = g.v(sittingMembers, "member");
+    const { test, testPackage, part } = g.v(sittingMembers, "member");
 
     return r
       .match(openPresented, { at, child, package: pkg, path, stage })
@@ -414,10 +452,10 @@ export const testLawsOf = (ledger: LedgerLevel) => {
       })
       .where(r.lt(at, later.at))
       .where(r.or([r.ne(pkg, later.package), r.ne(path, later.path)]))
-      .match(sittingMembers, { child, package: pkg, part, path, stage, test })
+      .match(sittingMembers, { child, package: pkg, part, path, stage, test, testPackage })
       .match(TestPart, {
         navigation: NavigationMode.handle("linear"),
-        package: pkg,
+        package: testPackage,
         path: test,
         start: part,
         submission: SubmissionMode.handle("individual"),
@@ -440,26 +478,44 @@ export const testLawsOf = (ledger: LedgerLevel) => {
    */
   const linearPreceding = g.query(ledger).rule((r) => {
     const { child, stage, package: pkg, path } = g.v(openPresented, "presentedLater");
-    const { path: test } = g.v(TestSession, "linearSitting");
+    const { package: testPackage, path: test } = g.v(TestSession, "linearSitting");
     const { prior } = g.v(MemberPlace, "shownPlace");
     const before = g.v(MemberPlace, "beforePlace");
     const { part } = g.v(TestMember, "laterPart");
 
     return r
       .match(openPresented, { child, package: pkg, path, stage })
-      .match(TestSession, { child, package: pkg, path: test, stage })
+      .match(TestSession, { child, package: testPackage, path: test, stage })
       .match(MemberPlace, { child, package: pkg, path, prior, stage })
-      .match(MemberPlace, { child, package: pkg, path: before.path, place: before.place, stage })
+      .match(MemberPlace, {
+        child,
+        package: before.package,
+        path: before.path,
+        place: before.place,
+        stage,
+      })
       .where(r.eq(g.Type.base(before.place), prior))
-      .match(TestMember, { document: path, package: pkg, part, path: test })
-      .match(TestMember, { document: before.path, package: pkg, part, path: test })
+      .match(TestMember, {
+        document: path,
+        itemPackage: pkg,
+        package: testPackage,
+        part,
+        path: test,
+      })
+      .match(TestMember, {
+        document: before.path,
+        itemPackage: before.package,
+        package: testPackage,
+        part,
+        path: test,
+      })
       .match(TestPart, {
         navigation: NavigationMode.handle("linear"),
-        package: pkg,
+        package: testPackage,
         path: test,
         start: part,
       })
-      .find({ child, package: pkg, path: before.path, stage });
+      .find({ child, package: before.package, path: before.path, stage });
   });
   const LinearPreceding = g.derived("LinearPreceding", linearPreceding);
 
@@ -471,15 +527,15 @@ export const testLawsOf = (ledger: LedgerLevel) => {
    * document.
    */
   const placeSteps = g.query(ledger).rule((r) => {
-    const { child, stage, package: pkg, path: test } = g.v(TestSession, "steppedSitting");
+    const { child, stage, package: testPackage, path: test } = g.v(TestSession, "steppedSitting");
     const later = g.v(MemberPlace, "laterPlaced");
     const earlier = g.v(MemberPlace, "earlierPlaced");
 
     return r
-      .match(TestSession, { child, package: pkg, path: test, stage })
+      .match(TestSession, { child, package: testPackage, path: test, stage })
       .match(MemberPlace, {
         child,
-        package: pkg,
+        package: later.package,
         path: later.path,
         prior: later.prior,
         ref: later.ref,
@@ -488,7 +544,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
       })
       .match(MemberPlace, {
         child,
-        package: pkg,
+        package: earlier.package,
         path: earlier.path,
         place: earlier.place,
         ref: earlier.ref,
@@ -499,13 +555,15 @@ export const testLawsOf = (ledger: LedgerLevel) => {
       .find({
         child,
         earlier: earlier.path,
+        earlierPackage: earlier.package,
         from: earlier.ref,
         later: later.path,
+        laterPackage: later.package,
         next: later.section,
-        package: pkg,
         section: earlier.section,
         stage,
         test,
+        testPackage,
         to: later.ref,
       });
   });
@@ -523,46 +581,56 @@ export const testLawsOf = (ledger: LedgerLevel) => {
       .query(ledger)
       .rule((r) => {
         const { child, stage, from, to, section, next } = g.v(placeSteps, "crossingStep");
-        const { earlier, later, package: pkg, test } = g.v(placeSteps, "crossingMembers");
+        const { earlier, earlierPackage, later, laterPackage, test, testPackage } = g.v(
+          placeSteps,
+          "crossingMembers",
+        );
 
         return r
           .match(placeSteps, {
             child,
             earlier,
+            earlierPackage,
             from,
             later,
+            laterPackage,
             next,
-            package: pkg,
             section,
             stage,
             test,
+            testPackage,
             to,
           })
           .where(r.ne(section, next))
-          .find({ child, from, later, stage, to });
+          .find({ child, from, later, laterPackage, stage, to });
       })
       .rule((r) => {
         const { child, stage, from, to, section } = g.v(placeSteps, "sectionStep");
-        const { earlier, later, package: pkg, test } = g.v(placeSteps, "sectionMembers");
+        const { earlier, earlierPackage, later, laterPackage, test, testPackage } = g.v(
+          placeSteps,
+          "sectionMembers",
+        );
 
         return r
           .match(placeSteps, {
             child,
             earlier,
+            earlierPackage,
             from,
             later,
+            laterPackage,
             next: section,
-            package: pkg,
             section,
             stage,
             test,
+            testPackage,
             to,
           })
           .where(
-            r.not(SectionShuffle, { package: pkg, path: test, section }),
-            r.not(AdaptiveSection, { package: pkg, path: test, section }),
+            r.not(SectionShuffle, { package: testPackage, path: test, section }),
+            r.not(AdaptiveSection, { package: testPackage, path: test, section }),
           )
-          .find({ child, from, later, stage, to });
+          .find({ child, from, later, laterPackage, stage, to });
       }),
   );
 
@@ -575,7 +643,10 @@ export const testLawsOf = (ledger: LedgerLevel) => {
     "RankSteps",
     g.query(ledger).rule((r) => {
       const { child, stage, section } = g.v(placeSteps, "rankedStep");
-      const { earlier, from, later, package: pkg, test, to } = g.v(placeSteps, "rankedMembers");
+      const { earlier, earlierPackage, from, later, laterPackage, test, testPackage, to } = g.v(
+        placeSteps,
+        "rankedMembers",
+      );
       const fromRank = g.v(ShuffleRank, "earlierRank");
       const toRank = g.v(ShuffleRank, "laterRank");
 
@@ -583,36 +654,45 @@ export const testLawsOf = (ledger: LedgerLevel) => {
         .match(placeSteps, {
           child,
           earlier,
+          earlierPackage,
           from,
           later,
+          laterPackage,
           next: section,
-          package: pkg,
           section,
           stage,
           test,
+          testPackage,
           to,
         })
-        .match(SectionShuffle, { package: pkg, path: test, section })
-        .match(ShuffleRank, { child, package: pkg, path: earlier, rank: fromRank.rank, stage })
-        .match(ShuffleRank, { child, package: pkg, path: later, rank: toRank.rank, stage })
-        .find({ child, from: fromRank.rank, later, stage, to: toRank.rank });
+        .match(SectionShuffle, { package: testPackage, path: test, section })
+        .match(ShuffleRank, {
+          child,
+          package: earlierPackage,
+          path: earlier,
+          rank: fromRank.rank,
+          stage,
+        })
+        .match(ShuffleRank, { child, package: laterPackage, path: later, rank: toRank.rank, stage })
+        .find({ child, from: fromRank.rank, later, laterPackage, stage, to: toRank.rank });
     }),
   );
 
   /**
-   * Each place of a sitting with its sitting's test: `test` the test's path, `ref` and `section`
-   * the place's item ref and section, `path` its item document.
+   * Each place of a sitting with its sitting's test: `testPackage` and `test` the test's package
+   * and path, `ref` and `section` the place's item ref and section, `package` and `path` its item's
+   * package and document.
    */
   const PlacedRef = g.derived(
     "PlacedRef",
     g.query(ledger).rule((r) => {
-      const { child, stage, package: pkg, path: test } = g.v(TestSession, "placedSitting");
-      const { path, ref, section } = g.v(MemberPlace, "placedRef");
+      const { child, stage, package: testPackage, path: test } = g.v(TestSession, "placedSitting");
+      const { package: pkg, path, ref, section } = g.v(MemberPlace, "placedRef");
 
       return r
-        .match(TestSession, { child, package: pkg, path: test, stage })
+        .match(TestSession, { child, package: testPackage, path: test, stage })
         .match(MemberPlace, { child, package: pkg, path, ref, section, stage })
-        .find({ package: pkg, path, ref, section, test });
+        .find({ package: pkg, path, ref, section, test, testPackage });
     }),
   );
 
@@ -628,7 +708,7 @@ export const testLawsOf = (ledger: LedgerLevel) => {
 
       return r
         .match(TestSession, { child, package: pkg, path: test, stage })
-        .match(ShuffleRank, { child, package: pkg, section, stage })
+        .match(ShuffleRank, { child, section, stage })
         .find({ package: pkg, section, test });
     }),
   );
@@ -784,22 +864,23 @@ export const testLawsOf = (ledger: LedgerLevel) => {
   );
 
   /**
-   * Placed at its item ref: a sitting's place is of an item ref of its test, `ref`, whose item
-   * document is the place's and whose section is `section` (pantry's ItemRefDocument and Node, each
-   * by its key, the item ref's element), so a place is of a member of its test, and its `ref` and
-   * `section` are its member's, one key probe each.
+   * Placed at its item ref: a sitting's place is of an item ref of its test, `ref`, whose item, its
+   * package and its document, is the place's and whose section is `section` (pantry's ItemRefTarget
+   * and Node, each by its key, the item ref's element), so a place is of a member of its test, and
+   * its `ref` and `section` are its member's, one key probe each. The item's package is the test's,
+   * or the one a `qti-package:` item ref names (spec reading `package-item-ref`).
    */
   const placedAtRefDocument = named(
     "Placed at its item ref",
     g.contained(
-      g.on(PlacedRef, "package", "test", "ref", "path"),
-      g.on(ItemRefDocument, "package", "path", "start", "target"),
+      g.on(PlacedRef, "testPackage", "test", "ref", "package", "path"),
+      g.on(ItemRefTarget, "package", "path", "start", "itemPackage", "itemPath"),
     ),
   );
   const placedAtRefSection = named(
     "Placed at its item ref",
     g.contained(
-      g.on(PlacedRef, "package", "test", "ref", "section"),
+      g.on(PlacedRef, "testPackage", "test", "ref", "section"),
       g.on(Node, "package", "path", "start", "parent"),
     ),
   );

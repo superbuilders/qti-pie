@@ -232,10 +232,8 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     AdaptivePoolItem,
     AdaptiveSection,
     Attribute,
-    DeclarationBaseType,
     DeliverableTest,
     CatSectionRequest,
-    ItemMode,
     MaxAttempts,
     MaxTime,
     MinTime,
@@ -256,7 +254,10 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     Presence,
     PresenceLatest,
     PresenceSessionLast,
-    RecordedApplication,
+    ItemRefTarget,
+    ItemRefTrait,
+    RecordedItem,
+    RecordedItemRef,
     TestMember,
     TestMoment,
     TestPart,
@@ -271,16 +272,17 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
    * The test documents this runtime does not deliver, by their document: one holds an element of
    * {@link undeliveredKinds}, a time limit on a section or item ref, a `min-time` past
    * {@link longestMaxTime} or past its scope's `max-time` (a minimum no candidate standard time
-   * could reach), a time limit on
-   * the root of a test of more than one part (spec reading `root-limit-multi-part`: a root limit
-   * would cap the total its parts' extended limits add to), a `max-time` of 0 (spec reading
-   * `max-time-zero`) or past {@link longestMaxTime}, an item ref to an adaptive item, to one with
-   * template processing, or to one that holds a `qti-upload-interaction` or declares a variable of
-   * base-type `file` (this runtime's page posts no file, and AlphaTest's served tests hold none, so
-   * no file value ever reaches a delivered item's session; authoring still admits them), a rubric
-   * block of a section (no page shows one: a test's and a part's are served to a renderer by
-   * `openTestRubrics`, reading `section-rubric-display`), a `qti-printed-variable` anywhere in the
-   * test (one stands only in a rubric block or test feedback there, and prints a test outcome
+   * could reach), a time limit on the root of a test of more than one part (spec reading
+   * `root-limit-multi-part`: a root limit would cap the total its parts' extended limits add to), a
+   * `max-time` of 0 (spec reading `max-time-zero`) or past {@link longestMaxTime}, an item ref to an
+   * adaptive item, to one with template processing, or to one that holds a `qti-upload-interaction`
+   * or declares a variable of base-type `file` (this runtime's page posts no file, and AlphaTest's
+   * served tests hold none, so no file value ever reaches a delivered item's session; authoring
+   * still admits them), each read as the member's item ref's trait at the test's own package
+   * (pantry's `ItemRefTrait`, stored at the package's founding, whichever package holds the item),
+   * a rubric block of a section (no page shows one: a test's and a part's are served to a renderer
+   * by `openTestRubrics`, reading `section-rubric-display`), a `qti-printed-variable` anywhere in
+   * the test (one stands only in a rubric block or test feedback there, and prints a test outcome
    * during the test, which outcome processing run once at the sitting's end does not serve: reading
    * `outcome-once-at-sitting-end`), an ordering extended by an element of any namespace or none
    * (§5.98.3: its character data, comments and instructions extend nothing), a shuffling section
@@ -291,12 +293,15 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
    * allows both, CAT 1.0 IG §2.3, §2.4, and qti-pie delivers the recommended form alone), or a pool
    * item of an adaptive section (`AdaptivePoolItem`) whose response processing can await an
    * evaluation: one holding an application of a recorded class (`RecordedApplication`, every
-   * `ApplicationDemand`'s, a handoff's among them). A submission reports an item only once its
-   * attempt is processed, and no write yet claims the submission when the evaluation arrives, so
-   * the candidate would wait at the section for good (reading `cat-processed-before-submit`; the
-   * lift, the evaluation's write taking the engine's step, is docs/cat/open-questions.md's). The
-   * refusal keys on what the processing can await, never on an interaction's kind: a pool item
-   * that is machine-scored by its own processing is delivered whatever it holds.
+   * `ApplicationDemand`'s, a handoff's among them), read as its pool ref's `RecordedItemRef` at the
+   * test's own package. So every clause reads the test's package alone, and `DeliveredTest` is a
+   * stored relation of the sealed Package unit with exactly its test-level meaning. A submission
+   * reports an item only once its attempt is processed, and no write yet claims the submission when
+   * the evaluation arrives, so the candidate would wait at the section for good (reading
+   * `cat-processed-before-submit`; the lift, the evaluation's write taking the engine's step, is
+   * docs/cat/open-questions.md's). The refusal keys on what the processing can await, never on an
+   * interaction's kind: a pool item that is machine-scored by its own processing is delivered
+   * whatever it holds.
    */
   /**
    * The elements a delivered test's time limits may stand on, and the timed parts that allow late
@@ -424,42 +429,42 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     })
     .rule((r) => {
       const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
-      const { document: itemPath } = g.v(TestMember, "undeliveredRef");
+      const { start } = g.v(TestMember, "undeliveredRef");
 
       return r
         .match(TestRoot, { package: pkg, path })
-        .match(TestMember, { document: itemPath, package: pkg, path })
-        .match(ItemMode, { adaptive: true, package: pkg, path: itemPath })
+        .match(TestMember, { package: pkg, path, start })
+        .match(ItemRefTrait, { package: pkg, path, start, trait: "adaptive" })
         .find({ package: pkg, path });
     })
     .rule((r) => {
       const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
-      const { document: itemPath } = g.v(TestMember, "undeliveredRef");
+      const { start } = g.v(TestMember, "undeliveredRef");
 
       return r
         .match(TestRoot, { package: pkg, path })
-        .match(TestMember, { document: itemPath, package: pkg, path })
-        .match(Node, { kind: "qti-template-processing", package: pkg, path: itemPath })
+        .match(TestMember, { package: pkg, path, start })
+        .match(ItemRefTrait, { package: pkg, path, start, trait: "templateProcessing" })
         .find({ package: pkg, path });
     })
     .rule((r) => {
       const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
-      const { document: itemPath } = g.v(TestMember, "uploadRef");
+      const { start } = g.v(TestMember, "uploadRef");
 
       return r
         .match(TestRoot, { package: pkg, path })
-        .match(TestMember, { document: itemPath, package: pkg, path })
-        .match(Node, { kind: "qti-upload-interaction", package: pkg, path: itemPath })
+        .match(TestMember, { package: pkg, path, start })
+        .match(ItemRefTrait, { package: pkg, path, start, trait: "upload" })
         .find({ package: pkg, path });
     })
     .rule((r) => {
       const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
-      const { document: itemPath } = g.v(TestMember, "fileRef");
+      const { start } = g.v(TestMember, "fileRef");
 
       return r
         .match(TestRoot, { package: pkg, path })
-        .match(TestMember, { document: itemPath, package: pkg, path })
-        .match(DeclarationBaseType, { code: "file", package: pkg, path: itemPath })
+        .match(TestMember, { package: pkg, path, start })
+        .match(ItemRefTrait, { package: pkg, path, start, trait: "fileDeclaration" })
         .find({ package: pkg, path });
     })
     .rule((r) => {
@@ -632,14 +637,32 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     })
     .rule((r) => {
       const { package: pkg, path } = g.v(TestRoot, "undeliveredTest");
-      const { document: itemPath } = g.v(AdaptivePoolItem, "awaitingPoolItem");
+      const { start } = g.v(AdaptivePoolItem, "awaitingPoolItem");
 
       return r
         .match(TestRoot, { package: pkg, path })
-        .match(AdaptivePoolItem, { document: itemPath, package: pkg, path })
-        .match(RecordedApplication, { package: pkg, path: itemPath })
+        .match(AdaptivePoolItem, { package: pkg, path, start })
+        .match(RecordedItemRef, { package: pkg, path, start })
         .find({ package: pkg, path });
     });
+
+  /**
+   * Each `RecordedItemRef` (`#ledger/ledger.ts`) with the item its item ref names (pantry's
+   * `ItemRefTarget`): what "Recorded at its item" holds to an item that holds an application of a
+   * recorded class (`RecordedItem`).
+   */
+  const RecordedRefItem = g.derived(
+    "RecordedRefItem",
+    g.query(ledger).rule((r) => {
+      const { package: pkg, path, start } = g.v(RecordedItemRef, "statedRecorded");
+      const { itemPackage, itemPath } = g.v(ItemRefTarget, "statedRecordedItem");
+
+      return r
+        .match(RecordedItemRef, { package: pkg, path, start })
+        .match(ItemRefTarget, { itemPackage, itemPath, package: pkg, path, start })
+        .find({ itemPackage, itemPath, package: pkg, path, start });
+    }),
+  );
 
   const DeliveredTest = g.derived(
     "DeliveredTest",
@@ -775,15 +798,15 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     });
 
   /**
-   * Each member's part, by its test and its item document, as distinct values, which a fold binds
-   * whole: a test names an item document once (pantry's TestMember).
+   * Each member's part, by its test and its item, its package and its document, as distinct values,
+   * which a fold binds whole: a test names an item once (pantry's TestMember).
    */
   const memberParts = g.query(ledger).rule((r) => {
-    const { document, package: pkg, part, path } = g.v(TestMember, "memberPart");
+    const { document, itemPackage, package: pkg, part, path } = g.v(TestMember, "memberPart");
 
     return r
-      .match(TestMember, { document, package: pkg, part, path })
-      .find({ document, package: pkg, part, path });
+      .match(TestMember, { document, itemPackage, package: pkg, part, path })
+      .find({ document, itemPackage, package: pkg, part, path });
   });
 
   /**
@@ -1819,17 +1842,23 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     "TimedResponse",
     g.query(ledger).rule((r) => {
       const { child, stage, package: pkg, path, at } = g.v(testSnapshots, "timed");
-      const { path: test } = g.v(TestSession, "timedSitting");
+      const { package: testPackage, path: test } = g.v(TestSession, "timedSitting");
       const { part } = g.v(TestMember, "timedMember");
       const { at: ranOut } = g.v(clockRunOuts, "timedRunOut");
 
       return r
         .match(testSnapshots, { at, child, package: pkg, path, stage })
         .match(SnapshotGiven, { at, child, package: pkg, path, stage })
-        .match(TestSession, { child, package: pkg, path: test, stage })
-        .match(TestMember, { document: path, package: pkg, part, path: test })
+        .match(TestSession, { child, package: testPackage, path: test, stage })
+        .match(TestMember, {
+          document: path,
+          itemPackage: pkg,
+          package: testPackage,
+          part,
+          path: test,
+        })
         .match(clockRunOuts, { at: ranOut, child, part, stage })
-        .where(r.not(LatePart, { package: pkg, part, path: test }))
+        .where(r.not(LatePart, { package: testPackage, part, path: test }))
         .find({
           arrived: g.Num.numeric(g.Num.sub(g.Type.base(at), inFlightGraceMicros)),
           at,
@@ -1854,16 +1883,22 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
     "TimedPresentation",
     g.query(ledger).rule((r) => {
       const { child, stage, package: pkg, path, at } = g.v(TestPresented, "timedPresented");
-      const { path: test } = g.v(TestSession, "timedPresentedSitting");
+      const { package: testPackage, path: test } = g.v(TestSession, "timedPresentedSitting");
       const { part } = g.v(TestMember, "timedPresentedMember");
       const { at: ranOut } = g.v(clockRunOuts, "timedPresentedRunOut");
 
       return r
         .match(TestPresented, { at, child, package: pkg, path, stage })
-        .match(TestSession, { child, package: pkg, path: test, stage })
-        .match(TestMember, { document: path, package: pkg, part, path: test })
+        .match(TestSession, { child, package: testPackage, path: test, stage })
+        .match(TestMember, {
+          document: path,
+          itemPackage: pkg,
+          package: testPackage,
+          part,
+          path: test,
+        })
         .match(clockRunOuts, { at: ranOut, child, part, stage })
-        .where(r.not(LatePart, { package: pkg, part, path: test }))
+        .where(r.not(LatePart, { package: testPackage, part, path: test }))
         .find({
           arrived: g.Num.numeric(g.Num.sub(g.Type.base(at), inFlightGraceMicros)),
           at,
@@ -1924,7 +1959,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
             path,
             end,
           } = g.v(presentedSpans, "ranOutSpan");
-          const { path: test } = g.v(TestSession, "ranOutSitting");
+          const { package: testPackage, path: test } = g.v(TestSession, "ranOutSitting");
           const { part } = g.v(memberParts, "ranOutMember");
           const { at: out } = g.v(clockRunOuts, "ranOutAt");
           const { at: last } = g.v(lastPresences, "ranOutPresence");
@@ -1933,8 +1968,14 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
 
           return s
             .match(presentedSpans, { at, child, end, k, package: pkg, path, stage })
-            .match(TestSession, { child, package: pkg, path: test, stage })
-            .match(memberParts, { document: path, package: pkg, part, path: test })
+            .match(TestSession, { child, package: testPackage, path: test, stage })
+            .match(memberParts, {
+              document: path,
+              itemPackage: pkg,
+              package: testPackage,
+              part,
+              path: test,
+            })
             .match(clockRunOuts, { at: out, child, part, stage })
             .match(lastPresences, { at: last, child, k, stage })
             .match(partStarts, { at: partStart, child, part, stage })
@@ -1973,7 +2014,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
             path,
             end,
           } = g.v(presentedSpans, "inTimeSpan");
-          const { path: test } = g.v(TestSession, "inTimeSitting");
+          const { package: testPackage, path: test } = g.v(TestSession, "inTimeSitting");
           const { part } = g.v(memberParts, "inTimeMember");
           const { at: last } = g.v(lastPresences, "inTimePresence");
           const { at: partStart } = g.v(partStarts, "inTimePartStart");
@@ -1981,8 +2022,14 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
 
           return s
             .match(presentedSpans, { at, child, end, k, package: pkg, path, stage })
-            .match(TestSession, { child, package: pkg, path: test, stage })
-            .match(memberParts, { document: path, package: pkg, part, path: test })
+            .match(TestSession, { child, package: testPackage, path: test, stage })
+            .match(memberParts, {
+              document: path,
+              itemPackage: pkg,
+              package: testPackage,
+              part,
+              path: test,
+            })
             .match(lastPresences, { at: last, child, k, stage })
             .match(partStarts, { at: partStart, child, part, stage })
             .where(s.not(unlateRunOuts, { child, part, stage }))
@@ -2288,18 +2335,42 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
 
       return r
         .match(TestSession, { child, package: pkg, path, stage })
-        .match(MemberPlace, { child, package: pkg, path: member.path, place, stage })
-        .match(MemberPlace, { child, package: pkg, path: after.path, prior, stage })
-        .match(TestMember, { document: member.path, package: pkg, part, path })
-        .match(TestMember, { document: after.path, package: pkg, part, path })
+        .match(MemberPlace, { child, package: member.package, path: member.path, place, stage })
+        .match(MemberPlace, { child, package: after.package, path: after.path, prior, stage })
+        .match(TestMember, {
+          document: member.path,
+          itemPackage: member.package,
+          package: pkg,
+          part,
+          path,
+        })
+        .match(TestMember, {
+          document: after.path,
+          itemPackage: after.package,
+          package: pkg,
+          part,
+          path,
+        })
         .match(TestPart, {
           navigation: NavigationMode.handle("linear"),
           package: pkg,
           path,
           start: part,
         })
-        .match(openPresented, { at: member.at, child, package: pkg, path: member.path, stage })
-        .match(openPresented, { at: after.at, child, package: pkg, path: after.path, stage })
+        .match(openPresented, {
+          at: member.at,
+          child,
+          package: member.package,
+          path: member.path,
+          stage,
+        })
+        .match(openPresented, {
+          at: after.at,
+          child,
+          package: after.package,
+          path: after.path,
+          stage,
+        })
         .where(r.eq(prior, g.Type.base(place)))
         .find({ after: after.at, child, member: member.at, stage });
     }),
@@ -2345,6 +2416,7 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
 
   const deliveryRelations = [
     DeliveredTest,
+    RecordedRefItem,
     ItemDuration,
     TimedSittingPart,
     PartAllowance,
@@ -2412,6 +2484,13 @@ export const deliveryOf = (stored: ReturnType<typeof ledgerOf>) => {
   );
 
   const deliveryLaws = [
+    named(
+      "Recorded at its item",
+      g.contained(
+        g.on(RecordedRefItem, "itemPackage", "itemPath"),
+        g.on(RecordedItem, "package", "path"),
+      ),
+    ),
     named(
       "Delivered shape",
       g.contained(g.on(TestSession, "package", "path"), g.on(DeliveredTest, "package", "path")),

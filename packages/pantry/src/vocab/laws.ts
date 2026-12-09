@@ -472,6 +472,11 @@ export const lawTable = {
     source:
       "reading `tolerance`: https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_Equal.Attr_tolerance (§5.46.2: 'If the tolerance mode is absolute or relative then the tolerance must be specified. The tolerance consists of two positive numbers, t0 and t1, that define the lower and upper bounds. If only one value is given it is used for both') and #DataModel_ToleranceList (§9.1.5: 'a space separated list of either strings (must not contain a space) or numbers'): a qti-equal whose tolerance-mode is absolute or relative writes tolerance, every tolerance holds one or two values, and each value in xs:double's lexical space is above 0, a string naming a variable read at run time (operators.ts toleranceRequired; overlay-queries/expression.ts ToleranceToken, Equal_tolerance)",
   },
+  "Every trait stated": {
+    rule: "derived",
+    source:
+      "reading `package-item-ref`: every trait of the item an item ref names (overlay-queries/tests.ts ItemTrait at its ItemRefTarget's itemPackage and itemPath, ItemRefItemTrait) is stated at the item ref's own package (tests.ts ItemRefTrait), so a reader of a test reads its members' traits (adaptive, template processing, upload, a file declaration, no SCORE) in the test's package, written by logins.ts insertWrite's resolution",
+  },
   "Feedback outcome type": {
     rule: "feedback-ref",
     source:
@@ -501,6 +506,11 @@ export const lawTable = {
     rule: "unmodeled-vocabulary",
     source:
       "XML Schema 1.0 Part 1 §3.10.4 (Wildcard allows Namespace Name), with Namespaces in XML 1.0 §2 for the absent namespace: a foreign element's class agrees with its stored namespace against its parent's; and Namespaces in XML 1.0 §5 (Namespace constraint: No Prefix Undeclaring) with §6.2, a name in no namespace is unprefixed, so a no-namespace element is written with no prefix (C4)",
+  },
+  "Foreign item ref resolved": {
+    rule: "derived",
+    source:
+      "reading `package-item-ref` and SPEC-AUDIT SV-KEY-01 (an item is (package, path)): https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_AssessmentItemRef.Attr_href (§5.6.5: 'The URI used to refer to the item's file'): the item each item ref names is resolved and stored at its package's founding (tests.ts ItemRefTarget, written by logins.ts insertWrite's resolution), never derived again by a reader: an item ref of the scheme qti-package: has its ItemRefTarget, its item the package and the path its PackageItemRef names (overlay-queries/tests.ts PackageItemRefSource, each PackageItemRef as written, into tests.ts ItemRefTarget on all five fields, judged at the COMMIT since the publish writes ItemRefTarget in its second stratum)",
   },
   "Foreign simple content": {
     rule: "child-set",
@@ -555,12 +565,17 @@ export const lawTable = {
   "Item ref identifier": {
     rule: "item-ref-identifier",
     source:
-      "https://www.imsglobal.org/spec/qti/v3p0/info#Root_AssessmentItem (§4.1.1, info301:6346: 'When an Item is referenced using a 'qti-assesasment-item-ref' the values of the two 'identifier' characteristics MUST be the same') and https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_AssessmentItemRef.Attr_identifier (§5.6.1: 'The identifier of the item being referenced'): a named item ref's identifier, a test's or a bank's, is the identifier of the item it names, both compared collapsed (overlay-queries/tests.ts NamedItemRef into queries.ts ObjectIdentifier); with 'Structure identifier' a test refers to an item once, which §5.6.5's 'each reference must have a unique identifier' then holds of every ref; an item ref that names an LTI link names no item and is not judged (reading `mapping-and-default-names`); an item ref that names another package's item (reading `package-item-ref`) is held to the item in its own package where that package holds it (overlay-queries/tests.ts NamedPackageItemRef into queries.ts ObjectIdentifier by the item's package and path; a missing item breaks 'Package item ref target' alone), so a test refers to an item once whichever package holds it; so TestMember, a test document's item refs in its parts, is keyed (package, path, document) too (overlay-queries/tests.ts)",
+      "https://www.imsglobal.org/spec/qti/v3p0/info#Root_AssessmentItem (§4.1.1, info301:6346: 'When an Item is referenced using a 'qti-assesasment-item-ref' the values of the two 'identifier' characteristics MUST be the same') and https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_AssessmentItemRef.Attr_identifier (§5.6.1: 'The identifier of the item being referenced'): a named item ref's identifier, a test's or a bank's, is the identifier of the item it names, both compared collapsed (overlay-queries/tests.ts NamedItemRef into queries.ts ObjectIdentifier); with 'Structure identifier' a test refers to an item once, which §5.6.5's 'each reference must have a unique identifier' then holds of every ref; an item ref that names an LTI link names no item and is not judged (reading `mapping-and-default-names`); an item ref that names another package's item (reading `package-item-ref`) is held to the item in its own package where that package holds it (overlay-queries/tests.ts NamedPackageItemRef into queries.ts ObjectIdentifier by the item's package and path; a missing item breaks 'Package item ref target' alone), so a test refers to an item once whichever package holds it; so TestMember, a test document's item refs in its parts, each with its item's package and document (tests.ts ItemRefTarget), is keyed (package, path, itemPackage, document) too (overlay-queries/tests.ts)",
   },
   "Item ref target": {
     rule: "item-ref-target",
     source:
-      "the UP audit's B2: https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_AssessmentItemRef.Attr_href (§5.6.5: 'The URI used to refer to the item's file (e.g., elsewhere in the same content package)', info.txt:12356): an item ref's href names a document of the package that a resource of the item type lists, or one of an LTI type (imslti_xmlv1p1, imsltia_xmlv1p0) that no resource of the item type lists (queries.ts ItemRefTarget, UntargetedItemRef)",
+      "the UP audit's B2: https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_AssessmentItemRef.Attr_href (§5.6.5: 'The URI used to refer to the item's file (e.g., elsewhere in the same content package)', info.txt:12356): an item ref's href names a document of the package that a resource of the item type lists, or one of an LTI type (imslti_xmlv1p1, imsltia_xmlv1p0) that no resource of the item type lists (queries.ts ItemRefResource, UntargetedItemRef)",
+  },
+  "Item ref target named": {
+    rule: "derived",
+    source:
+      "reading `package-item-ref` and SPEC-AUDIT SV-KEY-01 (an item is (package, path)): https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_AssessmentItemRef.Attr_href (§5.6.5: 'The URI used to refer to the item's file'): the item each item ref names is resolved and stored at its package's founding (tests.ts ItemRefTarget, written by logins.ts insertWrite's resolution), never derived again by a reader: every ItemRefTarget is of an item ref that names an item, one with an ItemRefDocument or a PackageItemRef (overlay-queries/tests.ts NamingItemRef), the converse of Own item ref resolved and Foreign item ref resolved",
   },
   "Key text bound": {
     rule: "key-text-bound",
@@ -797,6 +812,11 @@ export const lawTable = {
     source:
       "https://www.imsglobal.org/spec/qti/v3p0/info#AbstractAttribute_ExpressionGroup_qti-number-correct (§6.9.58 to §6.9.64 and §6.9.41, normative: qti-number-correct, qti-number-incorrect, qti-number-presented, qti-number-responded, qti-number-selected, qti-outcome-minimum, qti-outcome-maximum and qti-test-variables, each 'which can only be used in outcomes processing'); and a qti-variable that writes weight-identifier, https://www.imsglobal.org/spec/qti/v3p0/info#DerivedCharacteristic_Variable.Attr_weight-identifier (§7.47.2: 'Weights are defined only in the test context (and hence only in outcomes processing)'; spec reading `weight-identifier-placement`) (expressions.ts Outcome_only, its language Processing's; queries.ts Outcome only over WeightedVariable)",
   },
+  "Own item ref resolved": {
+    rule: "derived",
+    source:
+      "reading `package-item-ref` and SPEC-AUDIT SV-KEY-01 (an item is (package, path)): https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_AssessmentItemRef.Attr_href (§5.6.5: 'The URI used to refer to the item's file'): the item each item ref names is resolved and stored at its package's founding (tests.ts ItemRefTarget, written by logins.ts insertWrite's resolution), never derived again by a reader: an item ref that names an item document of its own package has its ItemRefTarget, its itemPackage its own package and its itemPath its ItemRefDocument's target (overlay-queries/tests.ts ItemRefDocumentSource, each ItemRefDocument as written, into the selection of tests.ts ItemRefTarget whose itemPackage is its package, judged at the COMMIT)",
+  },
   "PCI module source": {
     rule: "pci-module-source",
     source:
@@ -1019,6 +1039,11 @@ export const lawTable = {
     rule: "track-srclang",
     source:
       'reading `track-srclang`: https://www.imsglobal.org/spec/qti/v3p0/info#DataCharacteristic_Track.Attr_srclang (§5.163.3: "This attribute must be present if the tag\'s kind attribute is in the subtitles state"); https://html.spec.whatwg.org/multipage/media.html#the-track-element (kind: "The attribute\'s missing value default is the subtitles state"): a track that writes no kind, or writes kind as subtitles, carries srclang (html.ts Track_srclang, subtitleTrackSrclang)',
+  },
+  "Trait of its item": {
+    rule: "derived",
+    source:
+      "reading `package-item-ref`: every trait an item ref states (tests.ts ItemRefTrait) is of an item ref that names an item (its ItemRefTarget) and is a trait of that item in the item's own package (overlay-queries/tests.ts ItemRefTraitItem into ItemTrait), each trait an item document's fact: its mode adaptive, a qti-template-processing, a qti-upload-interaction, a declaration of base type file, or no SCORE outcome of cardinality single and base type float (reading `cat-score-declared`)",
   },
   "Typed attribute value": {
     rule: "attribute-lexical",

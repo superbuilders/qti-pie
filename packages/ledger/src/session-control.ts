@@ -68,7 +68,7 @@ export const sessionControlsOf = (ledger: LedgerLevel) => {
     .query(ledger)
     .rule((r) => {
       const { child, package: pkg, path, stage } = g.v(ItemSession, "memberSession");
-      const { path: test } = g.v(TestSession, "memberSitting");
+      const { package: testPackage, path: test } = g.v(TestSession, "memberSitting");
       const { allowReview, maxAttempts, showFeedback, showSolution } = g.v(
         MemberControl,
         "memberControl",
@@ -76,12 +76,13 @@ export const sessionControlsOf = (ledger: LedgerLevel) => {
 
       return r
         .match(ItemSession, { child, package: pkg, path, stage })
-        .match(TestSession, { child, package: pkg, path: test, stage })
+        .match(TestSession, { child, package: testPackage, path: test, stage })
         .match(MemberControl, {
           allowReview,
           document: path,
+          itemPackage: pkg,
           maxAttempts,
-          package: pkg,
+          package: testPackage,
           path: test,
           showFeedback,
           showSolution,
@@ -307,19 +308,25 @@ export const sessionControlOf = (delivery: DeliveryLevel) => {
    */
   const duringOf = (session: SessionKey) =>
     g.query(delivery).rule((r) => {
-      const { path: test } = g.v(TestSession, "duringSitting");
+      const { package: testPackage, path: test } = g.v(TestSession, "duringSitting");
       const { part } = g.v(TestMember, "duringMember");
 
       return r
         .match(TestSession, {
           child: session.child,
-          package: session.package,
+          package: testPackage,
           path: test,
           stage: session.stage,
         })
-        .match(TestMember, { document: session.path, package: session.package, part, path: test })
+        .match(TestMember, {
+          document: session.path,
+          itemPackage: session.package,
+          package: testPackage,
+          part,
+          path: test,
+        })
         .match(TestPart, {
-          package: session.package,
+          package: testPackage,
           path: test,
           start: part,
           submission: SubmissionMode.handle("simultaneous"),

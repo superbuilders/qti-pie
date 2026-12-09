@@ -3,15 +3,17 @@
  * relations and below the delivery level.
  *
  * - **ItemSession** `(child, stage, package, path)`: an item a sitting serves, QTI's item session: a
- *   test's sitting's (`TestSession`) one per member of its test, by the member's item document
- *   (§2.2.1: "In effect, item sessions are created in the initial state for all items at the start
- *   of the test"), but an adaptive section's pool items (`AdaptivePoolItem`) each only once its
- *   sitting placed it (`MemberPlace`), which the write that first presents it does: an adaptive
- *   section's selected items are the items it presents, so a pool item never presented has no item
- *   session, no snapshot and no attempt (reading `cat-selected-presented`, "Adaptive members are
- *   presented"); and an item stage's (`ItemStage`) its one item. What happens in a session (a
- *   snapshot, an attempt, a value its template processing set, the record it begins with) is
- *   stored, each keyed by it and contained in it.
+ *   test's sitting's (`TestSession`) one per member of its test, by the member's item, its own
+ *   package and its document (`TestMember`'s `itemPackage` and `document`: the test's package, or
+ *   another a `qti-package:` item ref names, spec reading `package-item-ref`; §2.2.1: "In effect,
+ *   item sessions are created in the initial state for all items at the start of the test"), but an
+ *   adaptive section's pool items (`AdaptivePoolItem`) each only once its sitting placed it
+ *   (`MemberPlace`), which the write that first presents it does: an adaptive section's selected
+ *   items are the items it presents, so a pool item never presented has no item session, no
+ *   snapshot and no attempt (reading `cat-selected-presented`, "Adaptive members are presented");
+ *   and an item stage's (`ItemStage`) its one item. What happens in a session (a snapshot, an
+ *   attempt, a value its template processing set, the record it begins with) is stored, each keyed
+ *   by it and contained in it.
  * - **SittingStage** `(child, stage) → test`: whether a stage is a test's sitting or an item stage,
  *   never both ("One sitting a stage").
  * - CAT 1.0's registrations' derived relations (`#ledger/cat/registrations.ts`):
@@ -53,30 +55,44 @@ export const itemSessionsOf = (ledger: StoredLevel) => {
 
   /**
    * Each sitting's item sessions with the decision seed its sitting draws under: a test's
-   * sitting's one per member of its test but a pool item, by the member's item document; one per
-   * pool item its sitting placed; and an item stage's its one item.
+   * sitting's one per member of its test but a pool item, by the member's item, its package and
+   * its document (`TestMember`'s `itemPackage` and `document`, the test's own package or the one
+   * its item ref names, spec reading `package-item-ref`); one per pool item its sitting placed; and
+   * an item stage's its one item.
    */
   const stagedItems = g
     .query(ledger)
     .rule((r) => {
-      const { child, stage, package: pkg, path: test, seed } = g.v(TestSession, "testSitting");
-      const { document, start } = g.v(TestMember, "sittingMember");
+      const {
+        child,
+        stage,
+        package: testPackage,
+        path: test,
+        seed,
+      } = g.v(TestSession, "testSitting");
+      const { document, itemPackage, start } = g.v(TestMember, "sittingMember");
 
       return r
-        .match(TestSession, { child, package: pkg, path: test, seed, stage })
-        .match(TestMember, { document, package: pkg, path: test, start })
-        .where(r.not(AdaptivePoolItem, { package: pkg, path: test, start }))
-        .find({ child, package: pkg, path: document, seed, stage });
+        .match(TestSession, { child, package: testPackage, path: test, seed, stage })
+        .match(TestMember, { document, itemPackage, package: testPackage, path: test, start })
+        .where(r.not(AdaptivePoolItem, { package: testPackage, path: test, start }))
+        .find({ child, package: itemPackage, path: document, seed, stage });
     })
     .rule((r) => {
-      const { child, stage, package: pkg, path: test, seed } = g.v(TestSession, "poolSitting");
-      const { path } = g.v(MemberPlace, "placedPoolItem");
+      const {
+        child,
+        stage,
+        package: testPackage,
+        path: test,
+        seed,
+      } = g.v(TestSession, "poolSitting");
+      const { package: itemPackage, path } = g.v(MemberPlace, "placedPoolItem");
 
       return r
-        .match(TestSession, { child, package: pkg, path: test, seed, stage })
-        .match(MemberPlace, { child, package: pkg, path, stage })
-        .match(AdaptivePoolItem, { document: path, package: pkg, path: test })
-        .find({ child, package: pkg, path, seed, stage });
+        .match(TestSession, { child, package: testPackage, path: test, seed, stage })
+        .match(MemberPlace, { child, package: itemPackage, path, stage })
+        .match(AdaptivePoolItem, { document: path, itemPackage, package: testPackage, path: test })
+        .find({ child, package: itemPackage, path, seed, stage });
     })
     .rule((r) => {
       const { child, stage, package: pkg, path, seed } = g.v(ItemStage, "itemStage");

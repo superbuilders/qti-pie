@@ -68,11 +68,12 @@
  * @module
  */
 import * as g from "@bjornpagen/grizzle";
+import type * as gRuntime from "@bjornpagen/grizzle/runtime";
 import { treeXml } from "@qti-pie/pantry/export/render.ts";
-import { importRowsOf } from "@qti-pie/pantry/import/program.ts";
+import { foreignTraitsOf, importRowsOf } from "@qti-pie/pantry/import/program.ts";
 import type { QtiPackage } from "@qti-pie/pantry/import/read.ts";
 import { PackageName } from "@qti-pie/pantry/qti/limits.ts";
-import { insertWrite, uploaderWrites } from "@qti-pie/pantry/qti/logins.ts";
+import { insertWrite, itemTraitsOf, uploaderWrites } from "@qti-pie/pantry/qti/logins.ts";
 import { Qti } from "@qti-pie/pantry/qti/schema.ts";
 import { compileItem, compileTest } from "@qti-pie/processing";
 import type { CompiledItem } from "@qti-pie/processing";
@@ -85,11 +86,12 @@ import type { SpeechRefused } from "#ledger/speech.ts";
 
 /**
  * The relations a publication writes beside pantry's, by name and by the mode a role writes each
- * by: the compile's verdicts, the documents read-aloud accepted and their said sentences, closed,
- * so the publisher's insert list names them.
+ * by: the compile's verdicts, the item refs whose item holds an application of a recorded class,
+ * the documents read-aloud accepted and their said sentences, closed, so the publisher's insert
+ * list names them.
  */
 const publicationWrites = {
-  insert: ["CompileVerdict", "SaidDocument", "SaidSentence"],
+  insert: ["CompileVerdict", "RecordedItemRef", "SaidDocument", "SaidSentence"],
   write: [],
 } as const;
 
@@ -248,27 +250,96 @@ export const saidOfPackage = Effect.fn("publication.said")(function* saidOfPacka
 });
 
 /**
+ * The reads a publish makes before its write, of the packages its item refs name other than its
+ * own (spec reading `package-item-ref`), each a member of the publisher's own workload
+ * ({@link publisherOf}): the traits of their items (pantry's `itemTraitsOf`) and their items that
+ * hold an application of a recorded class ({@link recordedItemsOf}). A write that founds a package
+ * reads no other package's rows, so its caller reads them; the laws over what it states ("Every
+ * trait stated", "Trait of its item", "Recorded at its item", "Every recorded item stated") hold
+ * it to them at its COMMIT.
+ */
+export interface ForeignReads {
+  readonly itemTraitsOf: Pick<gRuntime.MemberHandle<typeof itemTraitsOf>, "once">;
+  readonly recordedItemsOf: Pick<
+    gRuntime.MemberHandle<ReturnType<typeof publisherOf>["recordedItemsOf"]>,
+    "once"
+  >;
+}
+
+/**
+ * The item refs of a package whose item, in another package, holds an application of a recorded
+ * class (`RecordedItemRef`, `#ledger/ledger.ts`), as its publish states them: for each item ref
+ * that names another package's item (its `PackageItemRef`), its element where `recordedOf` reads
+ * the item among its package's recorded items. Each package is read once, one after another.
+ *
+ * @param refs - The package's item refs that name another package's item.
+ * @param recordedOf - Read one package's items that hold an application of a recorded class, by
+ *   the package's name: each item's path.
+ * @returns Each such item ref's element.
+ */
+export const foreignRecordedOf = <
+  Ref extends {
+    readonly itemPackage: string;
+    readonly itemPath: string;
+    readonly path: string;
+    readonly start: bigint;
+  },
+  E,
+  R,
+>(
+  refs: Iterable<Ref>,
+  recordedOf: (
+    itemPackage: Ref["itemPackage"],
+  ) => Effect.Effect<Iterable<{ readonly path: string }>, E, R>,
+): Effect.Effect<readonly { readonly path: Ref["path"]; readonly start: Ref["start"] }[], E, R> =>
+  Effect.map(
+    Effect.forEach(
+      Map.groupBy(refs, ({ itemPackage }) => itemPackage),
+      ([itemPackage, named]) =>
+        Effect.map(recordedOf(itemPackage), (items) => {
+          const recorded = new Set(Array.from(items, ({ path }) => path));
+
+          return named.flatMap(({ itemPath, path, start }) =>
+            recorded.has(itemPath) ? [{ path, start }] : [],
+          );
+        }),
+    ),
+    (each) => each.flat(),
+  );
+
+/**
  * The input of `publish` ({@link publisherOf}) for one package, its media files and its read-aloud
  * refusals: pantry's rows of the package (`importRowsOf`) with the compile's verdict on each of its
  * items and tests ({@link verdictsOf}), and each of its items, stimuli and tests read-aloud accepts
  * with its said sentences ({@link saidOfPackage}), each keyed by the package's name, which the
  * `package` parameter states; and, beside the input, each document plate's read-aloud refuses
  * (`readAloudRefused`), for the host to report; a host that refuses the package on it states its
- * law over `SaidDocument` instead (the module's doc). It opens no database and judges no law. The
- * media files, each with its digest, go in the application's store before the call, as pantry's
- * `importPackage` puts them.
+ * law over `SaidDocument` instead (the module's doc). It judges no law, and reads the database only
+ * through `reads`, the publisher's own reads of the other packages its item refs name
+ * ({@link ForeignReads}): their items' traits and their items that hold an application of a
+ * recorded class, which the publish states at its own package (`ItemRefTrait`, `RecordedItemRef`).
+ * The media files, each with its digest, go in the application's store before the call, as
+ * pantry's `importPackage` puts them.
  *
  * @param pkg - The package, as `readPackage` read it under its name.
+ * @param reads - The publisher's reads of other packages, `db.workload` of its `PublisherApp`.
  * @returns `input`, what `db.workload.publish.once` takes, the media files to store first, and the
  *   read-aloud refusals, which hold only plate's (`SpeechRefused`); {@link DocumentUnwritten} where
  *   the export cannot write a document, which publishes nothing.
  */
 export const publishInputOf = Effect.fn("publication.input")(function* publishInputOf(
   pkg: QtiPackage,
+  reads: ForeignReads,
 ) {
   const rows = yield* importRowsOf(pkg);
   const verdicts = yield* verdictsOf(rows.package, pkg.documents, rows.insert.ItemRefDocument);
   const said = yield* saidOfPackage(rows.package, pkg.documents);
+  const traits = yield* foreignTraitsOf(rows.insert.PackageItemRef, (itemPackage) =>
+    reads.itemTraitsOf.once({ facts: {}, params: { package: itemPackage } }),
+  );
+  const recorded = yield* foreignRecordedOf(rows.insert.PackageItemRef, (itemPackage) =>
+    reads.recordedItemsOf.once({ facts: {}, params: { package: itemPackage } }),
+  );
 
   return {
     input: {
@@ -276,6 +347,8 @@ export const publishInputOf = Effect.fn("publication.input")(function* publishIn
         insert: {
           ...rows.insert,
           CompileVerdict: verdicts,
+          ItemRefTrait: traits,
+          RecordedItemRef: recorded,
           SaidDocument: said.documents,
           SaidSentence: said.rows,
         },
@@ -289,10 +362,15 @@ export const publishInputOf = Effect.fn("publication.input")(function* publishIn
 
 /**
  * The publisher over a delivery level: the role `publisher`, which holds `Qti` whole, the compile's
- * verdicts, the documents read-aloud accepted and their said sentences, and only inserts, pantry's
- * `uploaderWrites` and those three; and its login, `PublisherApp` (`publisher_app`), whose one
- * program, `publish`, is pantry's `insertWrite` and the insert of the verdicts, the accepted
- * documents and the said sentences in one ChangeSet (`ChangeSet.union`), so a package is founded
+ * verdicts, the item refs whose item holds an application of a recorded class
+ * (`RecordedItemRef`), the documents read-aloud accepted and their said sentences, and only
+ * inserts, pantry's `uploaderWrites` and those four; and its login, `PublisherApp`
+ * (`publisher_app`), whose workload is `publish` and the two reads its input needs of the other
+ * packages a package's item refs name, pantry's `itemTraitsOf` and `recordedItemsOf`
+ * ({@link ForeignReads}). `publish` is pantry's `insertWrite` and, stratum by stratum
+ * (`ChangeSet.union`), the insert of the verdicts, the accepted documents and the said sentences
+ * in its first, and of the `RecordedItemRef` rows in its second: an own item's by a query over the
+ * rows the first wrote, another package's as its caller read them. So a package is founded
  * with its verdicts or not at all ("Compiled at publication"), and its accepted documents and their
  * said sentences are written by the ChangeSet that founds it, each sentence in its accepted
  * document ("Said in its document"); a document plate's read-aloud refuses is no accepted document
@@ -318,6 +396,7 @@ export const publisherOf = (delivery: DeliveryLevel) => {
     {
       ...g.wholeEntriesOf(Qti),
       CompileVerdict: delivery.relations.CompileVerdict,
+      RecordedItemRef: delivery.relations.RecordedItemRef,
       SaidDocument: delivery.relations.SaidDocument,
       SaidSentence: delivery.relations.SaidSentence,
     },
@@ -326,16 +405,49 @@ export const publisherOf = (delivery: DeliveryLevel) => {
       write: [...uploaderWrites.write, ...publicationWrites.write],
     },
   );
+  const { ItemRefDocument, RecordedApplication } = delivery.relations;
+  const written = g.param("package", PackageName);
+
+  /**
+   * The items of one package that hold an application of a recorded class (the registry's
+   * `RecordedApplication`), by the package's name: each item's path. A publish reads it, before
+   * its write, for each other package its item refs name ({@link publishInputOf}).
+   */
+  const recordedItemsOf = g.answered(
+    g.query(Publisher).rule((r) => {
+      const { path } = g.v(RecordedApplication, "recorded");
+
+      return r
+        .match(RecordedApplication, { package: r.param("package", PackageName), path })
+        .find({ path });
+    }),
+  );
   const publish = g.ChangeSet.union(
     insertWrite,
-    g.ChangeSet.empty(Publisher).insertAllComputed(
-      { CompileVerdict: [], SaidDocument: [], SaidSentence: [] },
-      { package: g.param("package", PackageName) },
+    g.ChangeSet.sequence(
+      g.ChangeSet.empty(Publisher).insertAllComputed(
+        { CompileVerdict: [], SaidDocument: [], SaidSentence: [] },
+        { package: written },
+      ),
+      g.ChangeSet.empty(Publisher)
+        .insert(
+          delivery.relations.RecordedItemRef,
+          g.query(Publisher).rule((r) => {
+            const pkg = r.param("package", PackageName);
+            const { path, start, target } = g.v(ItemRefDocument, "ownRecorded");
+
+            return r
+              .match(ItemRefDocument, { package: pkg, path, start, target })
+              .match(RecordedApplication, { package: pkg, path: target })
+              .find({ package: pkg, path, start });
+          }),
+        )
+        .insertAllComputed({ RecordedItemRef: [] }, { package: written }),
     ),
   );
   const PublisherApp = g.login(delivery, "publisher_app", [Publisher], {
-    workload: [g.workload(Publisher, { publish })],
+    workload: [g.workload(Publisher, { itemTraitsOf, publish, recordedItemsOf })],
   });
 
-  return { Publisher, PublisherApp };
+  return { Publisher, PublisherApp, recordedItemsOf };
 };

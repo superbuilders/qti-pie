@@ -100,7 +100,7 @@ member"):
 | §5.6.1                 | `identifier` [1]                       | `AdaptivePoolItem.item`; the item's LUID with the engine: `cat-item-identifiers` |
 | §5.6.2, §5.6.3         | `required`, `fixed`                    | inert: `cat-required-fixed`                                                      |
 | §5.6.4, §5.6.6, §5.6.7 | `class`, `category`, `dataExtension`   | QTI                                                                              |
-| §5.6.5                 | `href` [1]                             | `AdaptivePoolItem.document`; resolved as every href (`file-references`)          |
+| §5.6.5                 | `href` [1]                             | `AdaptivePoolItem.itemPackage`, `.document`; as every href (`file-references`)   |
 | §5.6.8, §5.6.9         | `qti-pre-condition`, `qti-branch-rule` | ignored, never refused: `cat-branch-precondition`; bridge, "What is delivered"   |
 | §5.6.10                | `qti-item-session-control`             | QTI, as the delivery level reads it; a skip as `cat-skipped-item` reports it     |
 | §5.6.11                | `qti-time-limits`                      | not delivered: `DeliveredTest`, no time limit on an item ref                     |

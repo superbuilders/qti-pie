@@ -319,6 +319,11 @@ export const SittingStanding = g.closed.ordered("SittingStanding", [
  *   members of a sitting share a place, nor a prior, so a member's neighbour is one key probe
  *   either way: the member whose place is its `prior`, or whose `prior` is its place; and a law
  *   over two neighbours reads their item refs from their rows, never a test's members by document.
+ *   Its `package` and `path` are its item's (SV-KEY-01): the test's own package, or the one a
+ *   `qti-package:` item ref names (spec reading `package-item-ref`), and "Placed item of its
+ *   package" holds them to a document of that package, a containment of an ordinary Learner
+ *   relation into the sealed Package unit, through which a stored relation of the sitting reaches
+ *   the item's own package.
  *
  * A candidate session is the sitting's next only after the one before it was suspended, so they run
  * gapless from 0 and at most one is open: `pred` of a visit's `k` is a suspension's.
@@ -816,10 +821,11 @@ export const sittingTablesOf = (qti: RegistryLevel) => {
     ),
     named(
       "Place of its test session",
-      g.contained(
-        g.on(MemberPlace, "child", "stage", "package"),
-        g.on(TestSession, "child", "stage", "package"),
-      ),
+      g.contained(g.on(MemberPlace, "child", "stage"), g.on(TestSession, "child", "stage")),
+    ),
+    named(
+      "Placed item of its package",
+      g.contained(g.on(MemberPlace, "package", "path"), g.on(Document, "package", "path")),
     ),
     named("One member a place", g.key(g.on(MemberPlace, "child", "stage", "place"))),
     named("One member a place", g.key(g.on(MemberPlace, "child", "stage", "prior"))),

@@ -76,7 +76,7 @@ export const sittingReadsOf = (delivery: DeliveryLevel) => {
   const membersOf = (sitting: SittingTerms) =>
     g.query(delivery).rule((r) => {
       const { package: pkg, path: test } = g.v(TestSession, "memberTest");
-      const { document, item, start } = g.v(TestMember, "member");
+      const { document, item, itemPackage, start } = g.v(TestMember, "member");
 
       return r
         .match(TestSession, {
@@ -85,8 +85,8 @@ export const sittingReadsOf = (delivery: DeliveryLevel) => {
           path: test,
           stage: sitting.stage,
         })
-        .match(TestMember, { document, item, package: pkg, path: test, start })
-        .find({ item, path: document, start });
+        .match(TestMember, { document, item, itemPackage, package: pkg, path: test, start })
+        .find({ item, package: itemPackage, path: document, start });
     });
 
   /**
@@ -97,7 +97,7 @@ export const sittingReadsOf = (delivery: DeliveryLevel) => {
   const unselectedOf = (sitting: SittingTerms) =>
     g.query(delivery).rule((r) => {
       const { package: pkg, path: test } = g.v(TestSession, "unselectedTest");
-      const { document } = g.v(AdaptivePoolItem, "unselected");
+      const { document, itemPackage } = g.v(AdaptivePoolItem, "unselected");
 
       return r
         .match(TestSession, {
@@ -106,16 +106,16 @@ export const sittingReadsOf = (delivery: DeliveryLevel) => {
           path: test,
           stage: sitting.stage,
         })
-        .match(AdaptivePoolItem, { document, package: pkg, path: test })
+        .match(AdaptivePoolItem, { document, itemPackage, package: pkg, path: test })
         .where(
           r.not(MemberPlace, {
             child: sitting.child,
-            package: pkg,
+            package: itemPackage,
             path: document,
             stage: sitting.stage,
           }),
         )
-        .find({ path: document });
+        .find({ package: itemPackage, path: document });
     });
 
   const sittingAt = g.query(delivery).rule((r) =>
@@ -153,7 +153,7 @@ export const sittingReadsOf = (delivery: DeliveryLevel) => {
           path,
           stage: sitting.stage,
         })
-        .find({ count: r.count(), path });
+        .find({ count: r.count(), package: pkg, path });
     });
 
   const durationsOf = (sitting: SittingTerms) =>
@@ -168,7 +168,7 @@ export const sittingReadsOf = (delivery: DeliveryLevel) => {
           path,
           stage: sitting.stage,
         })
-        .find({ micros, path });
+        .find({ micros, package: pkg, path });
     });
 
   const contextsOf = (sitting: SittingTerms) =>
@@ -247,12 +247,21 @@ export const sittingReadsOf = (delivery: DeliveryLevel) => {
     g
       .query(delivery)
       .rule((r) => {
-        const { child, o, path, s, section, stage, target } = g.v(CatItemOutcomeLatest, "fedItem");
+        const {
+          child,
+          o,
+          package: pkg,
+          path,
+          s,
+          section,
+          stage,
+          target,
+        } = g.v(CatItemOutcomeLatest, "fedItem");
 
         return r
-          .match(CatItemOutcomeLatest, { child, o, path, s, section, stage, target })
+          .match(CatItemOutcomeLatest, { child, o, package: pkg, path, s, section, stage, target })
           .where(r.eq(child, sitting.child), r.eq(stage, sitting.stage))
-          .find({ child, o, path, s, section, stage, target });
+          .find({ child, o, package: pkg, path, s, section, stage, target });
       })
       .attach(
         "values",
@@ -425,13 +434,19 @@ const pendingRowsOf = (delivery: DeliveryLevel) => {
       .rule((r) => {
         const { at, child, stage, part } = g.v(PartEnd, "ending");
         const { package: pkg, path } = g.v(ResponseSnapshot, "endAttempt");
-        const { path: test } = g.v(TestSession, "endTest");
+        const { package: testPackage, path: test } = g.v(TestSession, "endTest");
 
         return r
           .match(PartEnd, { at, child, part, stage })
           .match(ResponseSnapshot, { at, child, kind: "attempt", package: pkg, path, stage })
-          .match(TestSession, { child, package: pkg, path: test, stage })
-          .match(TestMember, { document: path, package: pkg, part, path: test })
+          .match(TestSession, { child, package: testPackage, path: test, stage })
+          .match(TestMember, {
+            document: path,
+            itemPackage: pkg,
+            package: testPackage,
+            part,
+            path: test,
+          })
           .match(ProcessedAttempt, { at, child, package: pkg, path, stage })
           .where(r.eq(child, sitting.child), r.eq(stage, sitting.stage))
           .find({ at, child, package: pkg, path, stage });
@@ -450,7 +465,7 @@ const pendingRowsOf = (delivery: DeliveryLevel) => {
         (pending) =>
           g.query(delivery).rule((r) => {
             const { part } = g.v(PartEnd, "ownEnd");
-            const { path: test } = g.v(TestSession, "ownTest");
+            const { package: testPackage, path: test } = g.v(TestSession, "ownTest");
 
             return r
               .match(PartEnd, {
@@ -461,13 +476,14 @@ const pendingRowsOf = (delivery: DeliveryLevel) => {
               })
               .match(TestSession, {
                 child: pending.child,
-                package: pending.package,
+                package: testPackage,
                 path: test,
                 stage: pending.stage,
               })
               .match(TestMember, {
                 document: pending.path,
-                package: pending.package,
+                itemPackage: pending.package,
+                package: testPackage,
                 part,
                 path: test,
               })
@@ -910,9 +926,11 @@ export const endInputsOf = (delivery: DeliveryLevel) => {
             }),
             sittings: reads.sittingAt.bind({ child: sitting.child, stage: sitting.stage }),
           });
-          const { path } = g.v(now, "closing");
+          const { package: pkg, path } = g.v(now, "closing");
 
-          return r.match(now, { child: sitting.child, path, stage: sitting.stage }).find({ path });
+          return r
+            .match(now, { child: sitting.child, package: pkg, path, stage: sitting.stage })
+            .find({ package: pkg, path });
         }),
       "array",
     )
@@ -990,9 +1008,11 @@ export const moveInputsOf = (delivery: DeliveryLevel) => {
             parts: before.bind({ child: sitting.child, next: sitting.next, stage: sitting.stage }),
             sittings: reads.sittingAt.bind({ child: sitting.child, stage: sitting.stage }),
           });
-          const { path } = g.v(now, "closing");
+          const { package: pkg, path } = g.v(now, "closing");
 
-          return r.match(now, { child: sitting.child, path, stage: sitting.stage }).find({ path });
+          return r
+            .match(now, { child: sitting.child, package: pkg, path, stage: sitting.stage })
+            .find({ package: pkg, path });
         }),
       "array",
     )
@@ -1080,13 +1100,20 @@ export const answerInputsOf = (delivery: DeliveryLevel) => {
         }),
       });
       const { child, stage, package: pkg, path } = g.v(target, "answered");
-      const { path: test, seed } = g.v(TestSession, "answerTest");
+      const { package: testPackage, path: test, seed } = g.v(TestSession, "answerTest");
       const { item, start } = g.v(TestMember, "answeredMember");
 
       return r
         .match(target, { child, package: pkg, path, stage })
-        .match(TestSession, { child, package: pkg, path: test, seed, stage })
-        .match(TestMember, { document: path, item, package: pkg, path: test, start })
+        .match(TestSession, { child, package: testPackage, path: test, seed, stage })
+        .match(TestMember, {
+          document: path,
+          item,
+          itemPackage: pkg,
+          package: testPackage,
+          path: test,
+          start,
+        })
         .where(r.eq(item, r.param("item", QtiIdentifier)))
         .find({
           child,
@@ -1098,6 +1125,7 @@ export const answerInputsOf = (delivery: DeliveryLevel) => {
           stage,
           start,
           test,
+          testPackage,
         });
     })
     .attach("members", membersOf, "array")
@@ -1220,11 +1248,17 @@ export const evaluationInputsOf = (delivery: DeliveryLevel) => {
       "endDurations",
       (sitting) =>
         g.query(delivery).rule((r) => {
-          const { micros, path } = g.v(EndDuration, "endDuration");
+          const { micros, package: pkg, path } = g.v(EndDuration, "endDuration");
 
           return r
-            .match(EndDuration, { child: sitting.child, micros, path, stage: sitting.stage })
-            .find({ micros, path });
+            .match(EndDuration, {
+              child: sitting.child,
+              micros,
+              package: pkg,
+              path,
+              stage: sitting.stage,
+            })
+            .find({ micros, package: pkg, path });
         }),
       "array",
     )

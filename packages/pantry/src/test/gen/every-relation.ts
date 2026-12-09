@@ -3,7 +3,9 @@
  * generator of QTI 3.0 content packages, each valid by construction, whose import writes a row of
  * every stored relation of `Qti` in its one ChangeSet, but `PackageItemRef`, whose item ref names
  * an item of another package (spec reading `package-item-ref`), which no package judged alone
- * holds.
+ * holds. Of those, `ItemRefTarget` and `ItemRefTrait` the publish's resolution derives in the
+ * database, from the bank's and the test's item refs, which name the package's own items, and the
+ * first item's template processing.
  *
  * A package is drawn from its {@link MemberCounts}, the counts of the members its laws count
  * (an interaction's choices, a hottext interaction's hottexts, a hotspot interaction's hotspots),

@@ -159,10 +159,11 @@ export interface CatParams {
     readonly operation: CatOperationTerm;
   })[];
   /**
-   * The last outcome of an answer to feed a variable of an item, by the item's document, the
-   * variable's latest feed (`CatItemOutcomeLatest`, put).
+   * The last outcome of an answer to feed a variable of an item, by the item's package and
+   * document, the variable's latest feed (`CatItemOutcomeLatest`, put).
    */
   readonly catItemOutcomeLatest: readonly (OfOutcome & {
+    readonly package: string;
     readonly path: string;
     readonly target: string;
   })[];
@@ -186,9 +187,12 @@ export interface CatParams {
    */
   readonly catOutcomeInterpretations: readonly (OfOutcome & { readonly text: string })[];
   /**
-   * The pool item an outcome is of, by its item document (`CatOutcomeItem`).
+   * The pool item an outcome is of, by its item's package and document (`CatOutcomeItem`).
    */
-  readonly catOutcomeItems: readonly (OfOutcome & { readonly path: string })[];
+  readonly catOutcomeItems: readonly (OfOutcome & {
+    readonly package: string;
+    readonly path: string;
+  })[];
   /**
    * An outcome's long interpretation (`CatOutcomeLongInterpretation`).
    */
@@ -231,9 +235,10 @@ export interface CatParams {
     readonly identifier: string;
   })[];
   /**
-   * A member placed, by its item document (`MemberPlace`).
+   * A member placed, by its item's package and document (`MemberPlace`).
    */
   readonly catPlaces: readonly {
+    readonly package: string;
     readonly path: string;
     readonly place: bigint;
     readonly prior: bigint;
@@ -260,17 +265,22 @@ export interface CatParams {
     readonly uri: string;
   })[];
   /**
-   * A member of a shuffling section placed, by its item document (`ShuffleRank`).
+   * A member of a shuffling section placed, by its item's package and document (`ShuffleRank`).
    */
   readonly catRanks: readonly {
+    readonly package: string;
     readonly path: string;
     readonly ref: bigint;
     readonly section: bigint;
   }[];
   /**
-   * A pool item a submission first reported, by its item document (`CatSubmissionAttempt`).
+   * A pool item a submission first reported, by its item's package and document
+   * (`CatSubmissionAttempt`).
    */
-  readonly catReported: readonly (OfStage & { readonly path: string })[];
+  readonly catReported: readonly (OfStage & {
+    readonly package: string;
+    readonly path: string;
+  })[];
   /**
    * A request (`CatSessionRequest`, its instant the call's), on the registration `n` of its
    * section, of the sitting's test (`testPackage`, `path`), the one the step's read found usable.
@@ -517,6 +527,7 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
     },
     itemOutcomeLatest: {
       o,
+      package: f.CatItemOutcomeLatest.fields.package,
       path: f.CatItemOutcomeLatest.fields.path,
       s,
       section,
@@ -526,7 +537,13 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
     outcomeFeeds: { o, s, section, target: f.CatOutcomeFeeds.fields.target },
     outcomeIgnored: { cause: f.CatOutcomeIgnored.fields.cause, o, s, section },
     outcomeInterpretations: { o, s, section, text: f.CatOutcomeInterpretation.fields.text },
-    outcomeItems: { o, path: f.CatOutcomeItem.fields.path, s, section },
+    outcomeItems: {
+      o,
+      package: f.CatOutcomeItem.fields.package,
+      path: f.CatOutcomeItem.fields.path,
+      s,
+      section,
+    },
     outcomeLongInterpretations: { o, s, section, uri: f.CatOutcomeLongInterpretation.fields.uri },
     outcomeMasteryValues: { o, s, section, value: f.CatOutcomeMasteryValue.fields.value },
     outcomeNormalMaximums: { o, s, section, value: f.CatOutcomeNormalMaximum.fields.value },
@@ -554,6 +571,7 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
       section,
     },
     places: {
+      package: f.MemberPlace.fields.package,
       path: f.MemberPlace.fields.path,
       place: f.MemberPlace.fields.place,
       prior: f.MemberPlace.fields.prior,
@@ -573,11 +591,17 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
       uri: f.CatPriorDataGlossary.fields.uri,
     },
     ranks: {
+      package: f.ShuffleRank.fields.package,
       path: f.ShuffleRank.fields.path,
       ref: f.ShuffleRank.fields.ref,
       section: f.ShuffleRank.fields.section,
     },
-    reported: { path: f.CatSubmissionAttempt.fields.path, s, section },
+    reported: {
+      package: f.CatSubmissionAttempt.fields.package,
+      path: f.CatSubmissionAttempt.fields.path,
+      s,
+      section,
+    },
     requests: {
       n: f.CatSection.fields.n,
       path: f.CatSection.fields.path,
@@ -874,8 +898,22 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
 
         return r
           .match(sittings, { child, stage })
-          .match(items, { o: of.o, path: of.path, s: of.s, section: of.section })
-          .find({ child, o: of.o, path: of.path, s: of.s, section: of.section, stage });
+          .match(items, {
+            o: of.o,
+            package: of.package,
+            path: of.path,
+            s: of.s,
+            section: of.section,
+          })
+          .find({
+            child,
+            o: of.o,
+            package: of.package,
+            path: of.path,
+            s: of.s,
+            section: of.section,
+            stage,
+          });
       }),
     )
     .insert(
@@ -1285,21 +1323,21 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
         const places = r.relation("catPlaces", headings.places);
         const { child, stage } = g.v(sittings, "placingSitting");
         const placed = g.v(places, "catPlace");
-        const { package: pkg } = g.v(f.TestSession, "placingTest");
 
         return r
           .match(sittings, { child, stage })
           .match(places, {
+            package: placed.package,
             path: placed.path,
             place: placed.place,
             prior: placed.prior,
             ref: placed.ref,
             section: placed.section,
           })
-          .match(f.TestSession, { child, package: pkg, stage })
+          .match(f.TestSession, { child, stage })
           .find({
             child,
-            package: pkg,
+            package: placed.package,
             path: placed.path,
             place: placed.place,
             prior: placed.prior,
@@ -1321,11 +1359,17 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
 
         return r
           .match(sittings, { child, stage })
-          .match(ranks, { path: ranked.path, ref: ranked.ref, section: ranked.section })
+          .match(ranks, {
+            package: ranked.package,
+            path: ranked.path,
+            ref: ranked.ref,
+            section: ranked.section,
+          })
           .match(f.TestSession, { child, package: pkg, path: test, seed: decision, stage })
           .match(f.TestMember, {
             document: ranked.path,
             item,
+            itemPackage: ranked.package,
             package: pkg,
             path: test,
             section: ranked.section,
@@ -1333,7 +1377,7 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
           })
           .find({
             child,
-            package: pkg,
+            package: ranked.package,
             path: ranked.path,
             rank: g.Fn.call(orderingRank, {
               decision: g.Type.base(decision),
@@ -1354,19 +1398,23 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
         const reported = r.relation("catReported", headings.reported);
         const { child, stage } = g.v(sittings, "reportingSitting");
         const item = g.v(reported, "catReportedItem");
-        const { package: pkg } = g.v(f.TestSession, "reportingTest");
         const { at } = g.v(f.LatestAttempt, "reportedAttempt");
 
         return r
           .match(sittings, { child, stage })
-          .match(reported, { path: item.path, s: item.s, section: item.section })
-          .match(f.TestSession, { child, package: pkg, stage })
-          .match(f.LatestAttempt, { at, child, package: pkg, path: item.path, stage })
-          .match(f.ProcessedAttempt, { at, child, package: pkg, path: item.path, stage })
+          .match(reported, {
+            package: item.package,
+            path: item.path,
+            s: item.s,
+            section: item.section,
+          })
+          .match(f.TestSession, { child, stage })
+          .match(f.LatestAttempt, { at, child, package: item.package, path: item.path, stage })
+          .match(f.ProcessedAttempt, { at, child, package: item.package, path: item.path, stage })
           .find({
             at,
             child,
-            package: pkg,
+            package: item.package,
             path: item.path,
             s: item.s,
             section: item.section,
@@ -1407,6 +1455,7 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
           .match(sittings, { child, stage })
           .match(latest, {
             o: last.o,
+            package: last.package,
             path: last.path,
             s: last.s,
             section: last.section,
@@ -1415,6 +1464,7 @@ export const catStrataOf = (delivery: DeliveryLevel) => {
           .find({
             child,
             o: last.o,
+            package: last.package,
             path: last.path,
             s: last.s,
             section: last.section,

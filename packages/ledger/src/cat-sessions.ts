@@ -232,7 +232,11 @@ export const catSessionsOf = (
   );
   const CatOutcomeItem = named(
     "Outcome of an answer",
-    g.relation("CatOutcomeItem", { ...reported, path: Document.fields.path }, reportedKey),
+    g.relation(
+      "CatOutcomeItem",
+      { ...reported, package: Package.fields.package, path: Document.fields.path },
+      reportedKey,
+    ),
   );
   const CatOutcomeBaseType = named(
     "Outcome of an answer",
@@ -318,13 +322,14 @@ export const catSessionsOf = (
       {
         child: LearnerId,
         o: g.natural,
+        package: Package.fields.package,
         path: Document.fields.path,
         s: g.natural,
         section: g.natural,
         stage: SittingKey,
         target: QtiIdentifier,
       },
-      ["child", "stage", "path", "target"],
+      ["child", "stage", "package", "path", "target"],
     ),
   );
   const CatSessionEnd = named(

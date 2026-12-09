@@ -39,7 +39,7 @@ import { contextNearestOf, governorOf, viewOf } from "#pantry/import/fold.ts";
 import type { DocumentView, FlatDocument } from "#pantry/import/fold.ts";
 import type { ListedTarget, Placement } from "#pantry/import/context.ts";
 import { keyTextOf } from "#pantry/import/key-text.ts";
-import type { documentLayer } from "#pantry/import/roster.ts";
+import type { documentLayer, WrittenName } from "#pantry/import/roster.ts";
 import type { Composed } from "#pantry/model/composed.ts";
 import { endsOf } from "#pantry/model/folds.ts";
 import type { FlatRows, NodeRow, XdmDocument } from "#pantry/model/xdm.ts";
@@ -220,14 +220,14 @@ export type DocumentLayerRows = {
 
 /**
  * Every input of one package's ChangeSet, a keyed set of each relation `insertAll` takes over `Qti`
- * (`writtenNames` of `#pantry/import/roster.ts`), its rows typed as grizzle's `InsertAllRowsOf`
- * types that insert's: the `Package` row and its entries, each document's `Node` root with its tree
- * nested, the document layer's flat rows ({@link DocumentLayerRows}), and every overlay's
- * (`OverlayRows`). `readProgram` builds it from those, so each builder's row types are held to
- * grizzle's here.
+ * but those its write derives (`WrittenName` of `#pantry/import/roster.ts`), its rows typed as
+ * grizzle's `InsertAllRowsOf` types that insert's: the `Package` row and its entries, each
+ * document's `Node` root with its tree nested, the document layer's flat rows ({@link
+ * DocumentLayerRows}), and every overlay's (`OverlayRows`). `readProgram` builds it from those, so
+ * each builder's row types are held to grizzle's here.
  */
 export type PackageInputs = {
-  readonly [Name in keyof g.InsertAllRowsOf<typeof Qti>]: ReadonlyMap<string, InsertRow<Name>>;
+  readonly [Name in WrittenName]: ReadonlyMap<string, InsertRow<Name>>;
 };
 
 /**

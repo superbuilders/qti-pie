@@ -46,9 +46,18 @@ admission: a test that breaks CAT is valid QTI 3.0.1, stored as written, and hel
 - **AdaptiveRefTarget** `(package, path, section, role) → target`: the package entry a ref's href resolves to, where it
   resolves inside the package (reading `file-references`), `target` the entry's path. A ref with an `AdaptiveRef` row
   and no target resolves outside the package (reading `absolute-hrefs`).
-- **AdaptivePoolItem** `(package, path, section, item) → document, start`: the section's item pool, its own item refs
-  (IG §2.1), by the ref's identifier, with the item document it names and the ref's place. Each is a `TestMember` of
-  the test.
+- **AdaptivePoolItem** `(package, path, section, item) → itemPackage, document, start`: the section's item pool, its
+  own item refs (IG §2.1), by the ref's identifier, with the item it names, its package and its document (the test's
+  package, or the one a `qti-package:` ref names, spec reading `package-item-ref`), and the ref's place. Each is a
+  `TestMember` of the test, its item read from `ItemRefTarget`, what an item ref names, stored at the founding of the
+  test's package. What a delivery reads of a pool item is stored there too, by the pool ref: its traits
+  (`ItemRefTrait`; `scoreUndeclared` below reads its `unscored`) and, the ledger's, whether it holds an application of
+  a recorded class (`RecordedItemRef`, which `DeliveredTest` reads to refuse a pool item whose processing can await
+  an evaluation, reading `cat-processed-before-submit`). So no fact of the test reads the item's package, and
+  `DeliveredTest` is a stored relation of the test's sealed package, whichever package holds its pool.
+  An item that declares an `externalMachine` outcome is served for credit (`Servable`) wherever it stands: whether its
+  engine scores a session of it is the session's fact, its sitting's pool place, held by "Scored by its engine", which
+  refuses its session anywhere else, an item stage's or a static member's.
 - **AdaptiveRefusal** `(package, path, section, cause)`: why the section's test is not delivered, by
   `AdaptiveRefusalCause`:
 
@@ -61,7 +70,7 @@ admission: a test that breaks CAT is valid QTI 3.0.1, stored as written, and hel
   | `configOutside`          | has a settings, usage data or metadata ref resolving outside the package        | `cat-config-files`     |
   | `usagedataNotUsageData`  | has a usage data ref whose target is no document rooted at `ud:usageData`       | `cat-usagedata`        |
   | `metadataNotQtiMetadata` | has a metadata ref whose target is neither form of one `QTIMetadata`            | `cat-metadata-file`    |
-  | `scoreUndeclared`        | has a pool item that declares no `SCORE` of cardinality single, base type float | `cat-score-declared`   |
+  | `scoreUndeclared`        | has a pool item that declares no `SCORE` of cardinality single, base type float (its ref's `unscored` trait) | `cat-score-declared`   |
 
   `metadataNotQtiMetadata` reads a JSON file's content, which no SQL view parses: publication decides it in
   TypeScript and stores the verdict with the package, as it stores each item's compile verdict, and the view reads
@@ -212,8 +221,8 @@ A candidate session is one sitting's passage through one adaptive section of its
   submission `s` reported, `o` from 1 in the order qti-pie applies them (the `TestResult`'s, then the `ItemResult`s'
   in datestamp order, each in report order, reading `cat-engine-outcomes`), its name as text and its cardinality;
   with, where the engine gave them (IM §7.1.9):
-  - **CatOutcomeItem** `(…, s, o) → path`: the item document whose `ItemResult` held it; an outcome with none is the
-    test's;
+  - **CatOutcomeItem** `(…, s, o) → package, path`: the item, its package and its document, whose `ItemResult` held
+    it; an outcome with none is the test's;
   - **CatOutcomeBaseType** `(…, s, o) → baseType`: present exactly where the cardinality is not `record`
     (IM §7.1.9.3);
   - **CatOutcomeView** `(…, s, o, view)`;
@@ -260,7 +269,7 @@ Derived:
 - **CatTestOutcomeOwner** `(child, stage, target) → engine`: the engine that owns a test-level target, the first, by
   answer instant, whose report fed it.
 - **CatTestOutcomeLatest** `(child, stage, target) → section, s, o` and **CatItemOutcomeLatest**
-  `(child, stage, path, target) → section, s, o`: the engine report that last fed a variable, whose value every
+  `(child, stage, package, path, target) → section, s, o`: the engine report that last fed a variable, whose value every
   processing run starts the variable at, and which is its value in force unless a run since assigned it (reading
   `cat-engine-value-in-force`).
 - **CatAbortOwed** `(child, stage, section)`: an `endSession` qti-pie owes: the session has a `CatSession`, ended

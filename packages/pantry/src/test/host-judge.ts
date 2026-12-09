@@ -23,9 +23,10 @@
  *   field, one text per value under PostgreSQL's equality.
  *
  * A statement over a derived relation, a rule over a query, it leaves unjudged: the preview holds
- * no row of a query, which only the database evaluates. A family's, a tree's and a fold's laws hold
- * of the preview's rows by their drawing: a counted member whose owner the write does not insert
- * is the preview's refusal.
+ * no row of a query, which only the database evaluates; and so is one over a relation the write's
+ * resolution derives in its second stratum (an item ref's `ItemRefTarget` and `ItemRefTrait`). A
+ * family's, a tree's and a fold's laws hold of the preview's rows by their drawing: a counted
+ * member whose owner the write does not insert is the preview's refusal.
  */
 import * as g from "@bjornpagen/grizzle";
 import * as gCompile from "@bjornpagen/grizzle/compile";
@@ -41,6 +42,7 @@ import {
   Schema,
 } from "effect";
 import { AttributeSlot, Flag } from "#pantry/grammar/install.ts";
+import { resolvedNames } from "#pantry/import/roster.ts";
 import type { PackageInputs } from "#pantry/import/write.ts";
 import { packageFactsOf } from "#pantry/import/write.ts";
 import { Qti } from "#pantry/qti/schema.ts";
@@ -79,12 +81,15 @@ const previewFor = Fn.memoize((schema: typeof Qti) => {
 /**
  * Preview a program's write: grizzle's `insertPreview(Qti)` of its facts
  * (`#pantry/import/write.ts` `packageFactsOf`), the rows it stores or the refusal it meets before
- * any SQL.
+ * any SQL. The relations the write's resolution derives in its second stratum
+ * (`resolvedNames` of `#pantry/import/roster.ts`) are the database's, so the preview holds none of
+ * their rows.
  *
  * @param inputs - The program's inputs.
  * @returns The rows, by relation, or the write's refusal.
  */
-export const previewOf = (inputs: PackageInputs) => previewFor(Qti)(packageFactsOf(inputs));
+export const previewOf = (inputs: PackageInputs) =>
+  previewFor(Qti)({ ...packageFactsOf(inputs), ItemRefTarget: [], ItemRefTrait: [] });
 
 /**
  * Read the rows a program's write stores ({@link previewOf}): every writable relation's rows, each
@@ -218,13 +223,23 @@ const lawTermOf = (term: AnyTerm): g.LawSide["terms"][number] =>
   Predicate.isString(term) ? { field: term, kind: "field" } : { field: term.field, kind: "pred" };
 
 /**
+ * The stored relations the write's resolution derives from the rows it wrote
+ * (`resolvedNames` of `#pantry/import/roster.ts`), whose rows only the database computes.
+ */
+const derivedByTheWrite: ReadonlySet<string> = new Set(resolvedNames);
+
+/**
  * The relations whose rows the host holds, by name: each stored relation, whose rows the preview
- * gives, and each closed relation, whose rows the schema fixes. A derived relation's are a query's,
- * the database's alone, so no side over one is judged.
+ * gives, but those the write's resolution derives ({@link derivedByTheWrite}), and each closed
+ * relation, whose rows the schema fixes. A derived relation's are a query's, and a resolved one's
+ * the write's, the database's alone, so no side over one is judged.
  */
 export const heldRelations: ReadonlySet<string> = new Set(
   Object.values(Qti.relations).flatMap((relation) =>
-    relation.kind === "relation" || relation.kind === "closedRelation" ? [relation.name] : [],
+    (relation.kind === "relation" && !derivedByTheWrite.has(relation.name)) ||
+    relation.kind === "closedRelation"
+      ? [relation.name]
+      : [],
   ),
 );
 

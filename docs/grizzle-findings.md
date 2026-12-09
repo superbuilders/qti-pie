@@ -4280,3 +4280,48 @@ shape, not run: `Moment { s: g.natural, at: g.instant }` keyed `["s", "at"]`; `O
 keyed `["s"]`, each `(s, at)` contained in `Moment`'s; and a check over `Opened` joined to `Closed` on `s` that the
 opening is before the closing, with a ChangeSet that inserts a `Moment` and a `Closed`. Generate should refuse it with
 `law`, and generate it under `g.unit("S", { s: g.natural })` over the three.
+
+## A rule that names its unit variable at two head fields delivers its unit at whichever the find states first (grizzle defect; at the pin `64da76fa`, unchanged on trunk `da2606e42`, lane ADAPTIVE-2, 2026-12-09)
+
+A query is unit-local when every rule delivers its facts' unit at the same head fields. `walkedRule`
+(`packages/engine/src/analysis/theory/unit.ts:936-941`) names those fields through `headFieldOf` (`unit.ts:206`), which
+takes the first entry of the rule's head bound to each unit variable, in the order of the keys of the rule's `.find`.
+A rule whose head carries the unit variable at two fields therefore delivers at one of them, chosen by key order, and
+lint's `sort-keys` fixes that order alphabetically. pantry's `ItemRefItem` (`packages/pantry/src/qti/overlay-queries/tests.ts`,
+lane ADAPTIVE's C3) is the union of an item ref's own-package target (`ItemRefDocument`, its head `itemPackage: pkg,
+package: pkg`) and its `PackageItemRef` (`itemPackage` the row's). The first rule delivers at `itemPackage`, the second
+at `package`, so `joinedDelivery` (`unit.ts:1067`) calls the union `hidden`, and `ItemRefItem`, `TestMember` and every
+relation above them (`DeliverableTest`, the ledger's `DeliveredTest`, ...) are live. The same rows with `package` the
+find's first key, or the own package's second field named so it sorts after `package`, are stored. Reproduction, which
+needs only grizzle: a sealed unit `Package`, relations `Own (package, path, start) → target` and `Ref (package, path,
+start) → itemPackage, itemPath`, and a derived union of the two whose first rule finds `{ itemPackage: pkg, itemPath:
+target, package: pkg, path, start }`. `checkedSchema`'s holding of the union is live (`notUnitLocal`, `hidden`); with
+the find's keys reordered so `package` is first, it is stored (lane ADAPTIVE-2's scratch `triage-repro/repro.ts`,
+variants a against d and e). The fix in grizzle is to deliver a unit at every head field that carries its variable,
+two rules alike where some field of each carries it. qti-pie's workaround removes the union: the item an item ref names
+is stored at the founding of its package (`ItemRefTarget`, `packages/pantry/src/qti/tests.ts`), so `TestMember` reads
+`itemPackage` as a column and no head names its unit variable twice; it does not close this finding.
+
+## A reach from a unit's rows to a sealed unit is lost once the relation it lands in is live, and a containment stated on a derived relation is no reach (grizzle defect, beside the documented sealed-reference limit; at the pin `64da76fa`, unchanged on trunk `da2606e42`, lane ADAPTIVE-2, 2026-12-09)
+
+Every Learner-unit relation of the ledger that reads a test's content (`PartMinimum`, `TimedSittingPart`,
+`LimitedTestAttempt`, `ClosedSnapshot` and about thirty more) is stored because its rows reach the sealed `Package`
+unit by a stated containment: "Delivered shape", `TestSession (package, path) ⊆ DeliveredTest (package, path)`
+(`packages/ledger/src/delivery.ts`). `unreachedReference` (`packages/engine/src/analysis/theory/unit.ts:2775`) credits
+the reach only where the relation it lands in is a stored member of the sealed unit (`analysis/schema.ts:1464`). C3
+made `DeliveredTest` read the items of a member's own package, which a Package-unit definition may not
+(`sealedReferences`, `unit.ts:2730`; grizzle's `docs/schema.md`, "Derived tables": the documented limit), so
+`DeliveredTest` went live, every one of those relations lost storage with the reason `reference`, and "Ended past its
+minimum" refused at generate (`UnsupportedLawFamily`: `MinimumEnd` read `PartMinimum`'s aggregate in place, grouped by
+`(child, part, stage)` across Package units). Beside it, `statedOf` (`unit.ts:1480`) keeps a containment only where
+its left side is an ordinary relation, so "Served for credit", `ItemSession (package, path) ⊆ Servable`, reaches
+nothing: a Learner relation whose rows name the item's package through a derived relation is never reached.
+Reproduction, which needs only grizzle: a Learner relation `Sit (child, package, path)`, a derived `S` drawn from it,
+a sealed `Doc (package, path)`, and a stored candidate `D` that reads `Doc` at `S`'s package and path. With
+`S (package, path) ⊆ Doc` stated, `D` is live (`reference`); with `Sit (package, path) ⊆ Doc` stated, it is stored
+(lane ADAPTIVE-2's scratch `triage-repro/repro2.ts`). This is very likely the cause of "A test's deliverability read
+at QtiViews breaks the borrow proof of the part clock's reads" above: anything that takes `DeliveredTest` out of the
+stored Package unit breaks the reach. The fix in grizzle is to honour a containment stated on a derived relation
+whose rows are drawn from an ordinary one (or to credit a reach through a live relation over sealed content). qti-pie
+keeps the reach by construction: no Package definition reads another package, and an ordinary Learner relation states
+the reach to the item's package (`MemberPlace (package, path) ⊆ Document`); neither closes this finding.

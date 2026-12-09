@@ -44,6 +44,8 @@ import {
 import type { Programs, SubmitRows } from "#ledger/grading/sitting-input.ts";
 import { rowsOf } from "#ledger/value-cells.ts";
 import type { CellRows } from "#ledger/value-cells.ts";
+import { itemKeyOf, sameItem } from "#ledger/item-of.ts";
+import type { ItemOf } from "#ledger/item-of.ts";
 
 /**
  * The end strata's parameters: the grades' of each attempt the ends write; the members graded on a
@@ -54,14 +56,13 @@ import type { CellRows } from "#ledger/value-cells.ts";
  * cells.
  */
 export interface EndParams extends GradeParams {
-  readonly closedDefaults: readonly { readonly path: string }[];
-  readonly closedSaves: readonly { readonly path: string; readonly saved: bigint }[];
+  readonly closedDefaults: readonly ItemOf[];
+  readonly closedSaves: readonly (ItemOf & { readonly saved: bigint })[];
   readonly endDurations: SubmitRows["durations"];
-  readonly endPending: readonly {
+  readonly endPending: readonly (ItemOf & {
     readonly at: bigint;
     readonly part: bigint;
-    readonly path: string;
-  }[];
+  })[];
   readonly endReads: readonly {
     readonly inputDigest: g.Sha256;
     readonly part: bigint;
@@ -84,6 +85,7 @@ export interface EndClosed {
   readonly duration: bigint;
   readonly identifier: string;
   readonly item: CompiledItem;
+  readonly package: string;
   readonly path: string;
   readonly readAt: bigint;
   readonly responses: ReadonlyMap<string, Value>;
@@ -223,9 +225,8 @@ const paramsOf = Effect.fnUntraced(function* paramsOf(
  * write inserts, so the end's read holds none of it. Its member as its grade read it, its item
  * document and its result.
  */
-export interface OwnMember {
+export interface OwnMember extends ItemOf {
   readonly member: ClosingMember;
-  readonly path: string;
   readonly result: ItemResult;
 }
 
@@ -253,7 +254,7 @@ export const endGradesWith = Effect.fnUntraced(function* endGradesWith<E, R>(
   }
 
   const read = yield* sittingInputOf(rows, programs);
-  const ownPaths = new Set(own.map(({ path }) => path));
+  const ownItems = new Set(own.map(itemKeyOf));
   const ownRefs = new Set(own.map(({ member }) => member.ref.identifier));
   const elsewhere = (member: { readonly ref: MemberRef }) => !ownRefs.has(member.ref.identifier);
   const input = {
@@ -272,17 +273,22 @@ export const endGradesWith = Effect.fnUntraced(function* endGradesWith<E, R>(
     unpresented: read.unpresented.filter(elsewhere),
   };
   const { context, readAt, test } = input;
-  const documents = new Map(rows.members.map(({ item, path }) => [item, path]));
+  const documents = new Map(
+    rows.members.map((member): [string, ItemOf] => [
+      member.item,
+      { package: member.package, path: member.path },
+    ]),
+  );
   const documentOf = (ref: MemberRef) => {
-    const path = documents.get(ref.identifier);
+    const document = documents.get(ref.identifier);
 
-    return path === undefined
+    return document === undefined
       ? Effect.die(new GradeMismatch({ identifier: ref.identifier, reason: "no member" }))
-      : Effect.succeed(path);
+      : Effect.succeed(document);
   };
-  const latestAt = (path: string) => rows.attempts.find((each) => each.path === path)?.at;
-  const durationOf = (path: string) =>
-    rows.durations.find((duration) => duration.path === path)?.micros ?? 0n;
+  const latestAt = (document: ItemOf) => rows.attempts.find((each) => sameItem(each, document))?.at;
+  const durationOf = (document: ItemOf) =>
+    rows.durations.find((duration) => sameItem(duration, document))?.micros ?? 0n;
   const identifierOf = (start: bigint) =>
     Option.match(Option.fromNullishOr(rows.parts.find((part) => part.start === start)), {
       onNone: () =>
@@ -298,8 +304,8 @@ export const endGradesWith = Effect.fnUntraced(function* endGradesWith<E, R>(
 
   const ending = rows.ending.map(({ part }) => part).toSorted((a, b) => (a < b ? -1 : 1));
   const graded: GradedAttempt[] = [];
-  const gradedPaths = new Set(ownPaths);
-  const ownPending: { readonly part: bigint; readonly path: string }[] = [];
+  const gradedItems = new Set(ownItems);
+  const ownPending: (ItemOf & { readonly part: bigint })[] = [];
   const closedSaves: EndParams["closedSaves"][number][] = [];
   const closedDefaults: EndParams["closedDefaults"][number][] = [];
   const endReads: EndParams["endReads"][number][] = [];
@@ -315,17 +321,18 @@ export const endGradesWith = Effect.fnUntraced(function* endGradesWith<E, R>(
   const endedHere = new Set<string>();
   const closedOf = (attempts: readonly GradedAttempt[]): readonly EndClosed[] =>
     input.closing.flatMap((member): EndClosed[] => {
-      const path = documents.get(member.ref.identifier);
-      const attempt = attempts.find((each) => each.path === path);
+      const document = documents.get(member.ref.identifier);
+      const attempt =
+        document === undefined ? undefined : attempts.find((each) => sameItem(each, document));
 
-      return path === undefined || attempt === undefined
+      return document === undefined || attempt === undefined
         ? []
         : [
             {
               duration: attempt.duration,
               identifier: member.ref.identifier,
               item: member.item,
-              path,
+              ...document,
               readAt: attempt.readAt,
               responses: submittedResponsesOf(member),
               result: attempt.result,
@@ -338,23 +345,23 @@ export const endGradesWith = Effect.fnUntraced(function* endGradesWith<E, R>(
     at: bigint,
   ) {
     for (const member of members) {
-      const path = yield* documentOf(member.ref);
-      if (gradedPaths.has(path)) {
+      const document = yield* documentOf(member.ref);
+      if (gradedItems.has(itemKeyOf(document))) {
         continue;
       }
 
-      gradedPaths.add(path);
+      gradedItems.add(itemKeyOf(document));
       const { saved } = member.read;
       if (saved.kind === "save") {
-        closedSaves.push({ path, saved: saved.at.microseconds });
+        closedSaves.push({ ...document, saved: saved.at.microseconds });
       } else if (saved.kind === "default") {
-        closedDefaults.push({ path });
+        closedDefaults.push(document);
       }
       graded.push({
-        duration: durationOf(path),
+        duration: durationOf(document),
         identifier: member.ref.identifier,
         inputDigest,
-        path,
+        ...document,
         prior: member.prior,
         readAt: at,
         result: member.result,
@@ -366,12 +373,12 @@ export const endGradesWith = Effect.fnUntraced(function* endGradesWith<E, R>(
     part: bigint,
   ) {
     for (const member of members) {
-      const path = yield* documentOf(member.ref);
-      const at = latestAt(path);
-      if (ownPaths.has(path)) {
-        ownPending.push({ part, path });
+      const document = yield* documentOf(member.ref);
+      const at = latestAt(document);
+      if (ownItems.has(itemKeyOf(document))) {
+        ownPending.push({ ...document, part });
       } else if (at !== undefined) {
-        endPending.push({ at, part, path });
+        endPending.push({ ...document, at, part });
       }
     }
   });

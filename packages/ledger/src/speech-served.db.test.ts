@@ -44,7 +44,7 @@ import { Array as Arr, Effect, FileSystem, Option } from "effect";
 import { Digest as DigestService } from "effect/crypto";
 import { speechKey } from "@qti-pie/plate/speech/key";
 import type { SpeechKey } from "@qti-pie/plate/speech/key";
-import { publishInputOf } from "#ledger/publication.ts";
+import { saidOfPackage } from "#ledger/publication.ts";
 import { answeringOf, openServedItem } from "#ledger/served-item.ts";
 import type { ItemRows, SessionItem } from "#ledger/served-item.ts";
 import { keyDigestOf } from "#ledger/speech.ts";
@@ -191,8 +191,8 @@ const begun: ItemRecord = {
  * Publish the package through the publisher's login (`publishedOf`), the one door, under the run's
  * name.
  *
- * @returns The read-aloud refusals beside the publish's input (`#ledger/publication.ts`
- *   publishInputOf).
+ * @returns The read-aloud refusals beside the publish's input, `saidOfPackage`'s, which
+ *   `publishInputOf` hands its host (`#ledger/publication.ts`).
  */
 const published = Effect.fn("speech-served.publish")(function* published() {
   const fs = yield* FileSystem.FileSystem;
@@ -204,7 +204,7 @@ const published = Effect.fn("speech-served.publish")(function* published() {
   yield* fs.writeFileString(`${dir}/${PICTURE}`, pictureText);
 
   const pkg = yield* readPackage(PackageLocation.Directory({ path: dir }), name);
-  const { readAloudRefused } = yield* publishInputOf(pkg);
+  const { refused: readAloudRefused } = yield* saidOfPackage(pkg.name, pkg.documents);
   const outcome = yield* publishedOf(pkg);
   assert.strictEqual(outcome._tag, "accepted", `${name}: published`);
 

@@ -13,8 +13,9 @@
  * refs and its sections' includes extend (reading `inclusion-cycles`); the laws read that assembled
  * test. Each view below reads the test document itself, `(package, path)`, which is the whole of a
  * test that places nothing ({@link DeliverableTest} names those), and nothing is copied: the test's
- * identity ({@link TestRoot}), its item refs in document order ({@link TestMember}), its parts'
- * modes ({@link TestPart}), its scopes' time limits ({@link MaxTime}, {@link MinTime},
+ * identity ({@link TestRoot}), its item refs in document order, each with the item it names, in
+ * the test's package or another (`ItemRefTarget`, stored) ({@link TestMember}), its parts' modes
+ * ({@link TestPart}), its scopes' time limits ({@link MaxTime}, {@link MinTime},
  * {@link LateSubmission}) and item session control ({@link SessionControl}, {@link MaxAttempts}),
  * its sections' selection and ordering ({@link SectionSelection}, {@link SectionReplacement},
  * {@link SectionShuffle}). A scope is the element a `qti-time-limits` or a
@@ -40,11 +41,13 @@ import { itemSessionVariables } from "#pantry/qti/declarations.ts";
 import {
   attributeValues,
   declarationNameRows,
+  declarationBaseTypes,
   NamedDeclaration,
   QtiViews,
   typedDeclarationNameRows,
 } from "#pantry/qti/names.ts";
 import { Node } from "#pantry/qti/node.ts";
+import { itemModes } from "#pantry/qti/overlay-queries/bindings.ts";
 import { PackageItemRef, ReferencePath } from "#pantry/qti/package.ts";
 import { parses, sitePaths, sites, xpointers } from "#pantry/qti/overlay-queries/sites.ts";
 import { Named, namedRows, StimulusRef } from "#pantry/qti/overlay-queries/structure-names.ts";
@@ -55,6 +58,10 @@ import {
   Instance,
   ItemRefDocument,
   ItemRefHref,
+  ItemRefTarget,
+  ItemRefTrait,
+  ItemTraitKind,
+  itemTraitKinds,
   NavigationModeLexical,
   SiteTarget,
   SubmissionModeLexical,
@@ -209,29 +216,90 @@ const TestIdentifierBytes = g.derived(
 export const TestRoot = g.derived("TestRoot", testRootRows);
 
 /**
- * Each item ref of a test document that names an item of the package, by its place: its test,
- * `test` ({@link TestRoot}); its identifier, `item`, which "Item ref identifier" holds equal to the
- * identifier of the item it names (§4.1.1); `document`, the path of that item's document, the
- * item's identity (SV-KEY-01: an item is `(package, path)`), which a ledger's item sessions join
- * on; the section that holds it, `section`, its parent's place; and its test part, `part`, the
- * place of the part whose interval holds it. Its place orders the test: "If no ordering rule is
- * given, assume that the elements are to be ordered in the order in which they are defined"
- * (§5.98), and with no selection rule "all elements are to be selected" (§5.129), so a deliverable
- * test ({@link DeliverableTest}) is delivered in `start` order, every member once. An item ref that
- * names an LTI link, or whose href lies outside the package, names no item document and has no row:
- * its test is not deliverable.
+ * The item refs that name an item, by the item ref's place, `(package, path, start)`: each with an
+ * `ItemRefDocument` (an item document of its own package) or a `PackageItemRef` (one of another
+ * package, spec reading `package-item-ref`), its key alone, so its rows are a set whose whole
+ * heading is its key. "Item ref target named" holds every `ItemRefTarget` to one of them.
+ */
+export const NamingItemRef = g.derived(
+  "NamingItemRef",
+  g
+    .query(QtiBase)
+    .rule((r) => {
+      const { package: pkg, path, start } = g.v(ItemRefDocument, "own");
+
+      return r
+        .match(ItemRefDocument, { package: pkg, path, start })
+        .find({ package: pkg, path, start });
+    })
+    .rule((r) => {
+      const { package: pkg, path, start } = g.v(PackageItemRef, "other");
+
+      return r
+        .match(PackageItemRef, { package: pkg, path, start })
+        .find({ package: pkg, path, start });
+    }),
+);
+
+/**
+ * Each item ref that names another package's item, its `PackageItemRef` as written: the side
+ * "Foreign item ref resolved" reads, a query, so the law is judged at the COMMIT, after the
+ * publish's second stratum writes the `ItemRefTarget` it is held to.
+ */
+export const PackageItemRefSource = g.derived(
+  "PackageItemRefSource",
+  g.query(QtiBase).rule((r) => {
+    const { itemPackage, itemPath, package: pkg, path, start } = g.v(PackageItemRef, "source");
+
+    return r
+      .match(PackageItemRef, { itemPackage, itemPath, package: pkg, path, start })
+      .find({ itemPackage, itemPath, package: pkg, path, start });
+  }),
+);
+
+/**
+ * Each item ref that names an item document of its own package, its `ItemRefDocument` as written:
+ * the side "Own item ref resolved" reads, a query, for the reason {@link PackageItemRefSource}
+ * gives.
+ */
+export const ItemRefDocumentSource = g.derived(
+  "ItemRefDocumentSource",
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start, target } = g.v(ItemRefDocument, "source");
+
+    return r
+      .match(ItemRefDocument, { package: pkg, path, start, target })
+      .find({ package: pkg, path, start, target });
+  }),
+);
+
+/**
+ * Each item ref of a test document that names an item (`ItemRefTarget`, stored at its package's
+ * founding, `#pantry/qti/tests.ts`), by its place: its
+ * test, `test` ({@link TestRoot}); its identifier, `item`, which "Item ref identifier" holds equal
+ * to the identifier of the item it names (§4.1.1); `itemPackage` and `document`, the package and
+ * the path of that item's document, the item's identity (SV-KEY-01: an item is `(package, path)`),
+ * which a ledger's item sessions join on, the test's own package or, for an item ref of the scheme
+ * `qti-package:`, the package it names (spec reading `package-item-ref`); the section that holds
+ * it, `section`, its parent's place; and its test part, `part`, the place of the part whose
+ * interval holds it. Its place orders the test: "If no ordering rule is given, assume that the
+ * elements are to be ordered in the order in which they are defined" (§5.98), and with no selection
+ * rule "all elements are to be selected" (§5.129), so a deliverable test ({@link DeliverableTest})
+ * is delivered in `start` order, every member once. An item ref that names an LTI link, or whose
+ * href lies outside the package, names no item document and has no row: its test is not
+ * deliverable.
  *
- * A test names an item document once, so `(package, path, document)` is a key of {@link TestMember}
- * too, which "Item ref identifier" holds: a ref's identifier is its item's ("When an Item is
- * referenced using a 'qti-assesasment-item-ref' the values of the two 'identifier' characteristics
- * MUST be the same", QTI 3.0.1 Table 4.1.1), and no two refs of a test share one ("The identifier
- * of the section or item reference must be unique within the test", Table 4.2.1). So a member's
- * document names it in its test, as the ledger's item sessions read it.
+ * A test names an item once, so `(package, path, itemPackage, document)` is a key of
+ * {@link TestMember} too, which "Item ref identifier" holds: a ref's identifier is its item's ("When
+ * an Item is referenced using a 'qti-assesasment-item-ref' the values of the two 'identifier'
+ * characteristics MUST be the same", QTI 3.0.1 Table 4.1.1), and no two refs of a test share one
+ * ("The identifier of the section or item reference must be unique within the test", Table 4.2.1).
+ * So a member's item names it in its test, as the ledger's item sessions read it.
  */
 export const testMemberRows = g.query(QtiBase).rule((r) => {
   const { package: pkg, path, test } = g.v(testRootRows, "test");
   const { identifier: item, parent: section, start } = g.v(structureNodeRows, "ref");
-  const { target: document } = g.v(ItemRefDocument, "document");
+  const { itemPackage, itemPath: document } = g.v(ItemRefTarget, "item");
   const { end: partEnd, start: part } = g.v(Node, "part");
 
   return r
@@ -244,10 +312,10 @@ export const testMemberRows = g.query(QtiBase).rule((r) => {
       path,
       start,
     })
-    .match(ItemRefDocument, { package: pkg, path, start, target: document })
+    .match(ItemRefTarget, { itemPackage, itemPath: document, package: pkg, path, start })
     .match(Node, { end: partEnd, kind: partKind, package: pkg, path, start: part })
     .where(r.lt(part, start), r.lt(start, partEnd))
-    .find({ document, item, package: pkg, part, path, section, start, test });
+    .find({ document, item, itemPackage, package: pkg, part, path, section, start, test });
 });
 
 /**
@@ -2719,24 +2787,25 @@ export const AdaptiveRefTarget = g.derived("AdaptiveRefTarget", adaptiveRefTarge
 /**
  * Each adaptive section's item pool, its own item refs (IG §2.1: they "are the items in the 'item
  * pool'"), by the section and the ref's identifier, `item`, the LUID the engine knows the item by
- * (reading `cat-item-identifiers`), with `document`, the item's document, and `start`, the
- * ref's place: each a {@link TestMember} of its test whose section is the adaptive section, so it
- * meets every clause the delivery level holds a member to (laws.md, "Pool item a member", by
- * construction).
+ * (reading `cat-item-identifiers`), with `itemPackage` and `document`, the package and the path of
+ * the item's document (the test's own package, or the one a `qti-package:` ref names, spec reading
+ * `package-item-ref`), and `start`, the ref's place: each a {@link TestMember} of its test whose
+ * section is the adaptive section, so it meets every clause the delivery level holds a member to
+ * (laws.md, "Pool item a member", by construction).
  */
 const adaptivePoolItemRows = g.query(QtiBase).rule((r) => {
   const { package: pkg, path, section } = g.v(adaptiveSectionRows, "poolSection");
-  const { document, item, start } = g.v(testMemberRows, "poolMember");
+  const { document, item, itemPackage, start } = g.v(testMemberRows, "poolMember");
 
   return r
     .match(adaptiveSectionRows, { package: pkg, path, section })
-    .match(testMemberRows, { document, item, package: pkg, path, section, start })
-    .find({ document, item, package: pkg, path, section, start });
+    .match(testMemberRows, { document, item, itemPackage, package: pkg, path, section, start })
+    .find({ document, item, itemPackage, package: pkg, path, section, start });
 });
 
 /**
  * {@link adaptivePoolItemRows} as a relation of `Qti`: `AdaptivePoolItem (package, path, section,
- * item) → document, start` (docs/cat/resources.md).
+ * item) → itemPackage, document, start` (docs/cat/resources.md).
  */
 export const AdaptivePoolItem = g.derived("AdaptivePoolItem", adaptivePoolItemRows);
 
@@ -2767,6 +2836,104 @@ const scoredItemRows = g.query(QtiBase).rule((r) => {
     })
     .find({ package: pkg, path });
 });
+
+/**
+ * The rule of one trait of {@link itemTraitKinds}, each a fact of an item document of its own
+ * package, by the document: `adaptive`, its mode adaptive (`itemModes`); `templateProcessing`, a
+ * `qti-template-processing` it holds; `upload`, a `qti-upload-interaction`; `fileDeclaration`, a
+ * declaration of base type `file` (`declarationBaseTypes`); `unscored`, no {@link scoredItemRows}
+ * row. The switch is exhaustive and states no default, so a trait the roster gains makes the rule
+ * possibly undefined, which `rule` refuses: the build fails until the trait has its rule, and with
+ * it its place in {@link ItemTrait} and in both of its laws, which read every trait alike.
+ *
+ * @param trait - The trait.
+ * @returns Its rule.
+ */
+const itemTraitRule = (trait: (typeof itemTraitKinds)[number]) => (r: g.Rule<typeof QtiBase>) => {
+  const { package: pkg, path } = g.v(Document, "traitItem");
+  const item = r.match(Document, { package: pkg, path, rootKind: itemKind });
+  const found = { package: pkg, path, trait: ItemTraitKind.handle(trait) };
+
+  switch (trait) {
+    case "adaptive":
+      return item.match(itemModes, { adaptive: true, package: pkg, path }).find(found);
+    case "templateProcessing":
+      return item.match(Node, { kind: "qti-template-processing", package: pkg, path }).find(found);
+    case "upload":
+      return item.match(Node, { kind: "qti-upload-interaction", package: pkg, path }).find(found);
+    case "fileDeclaration":
+      return item.match(declarationBaseTypes, { code: "file", package: pkg, path }).find(found);
+    case "unscored":
+      return item.where(r.not(scoredItemRows, { package: pkg, path })).find(found);
+  }
+};
+
+/**
+ * The traits {@link ItemTrait} states a rule of, one each, in the roster's order: the roster
+ * itself, so a trait the roster gains fails the build here until {@link ItemTrait} rules it.
+ */
+const ruledTraits: readonly [
+  "adaptive",
+  "templateProcessing",
+  "upload",
+  "fileDeclaration",
+  "unscored",
+] = itemTraitKinds;
+
+/**
+ * Each trait of each item document, by the document and the trait ({@link itemTraitRule}, one rule
+ * a trait of {@link itemTraitKinds}): what `ItemRefTrait` (`#pantry/qti/tests.ts`) states of
+ * every item ref that names the item, in the item ref's package, so a reader of a test reads its
+ * members' traits in the test's package and none in another.
+ */
+const itemTraitRows = g
+  .query(QtiBase)
+  .rule(itemTraitRule(ruledTraits[0]))
+  .rule(itemTraitRule(ruledTraits[1]))
+  .rule(itemTraitRule(ruledTraits[2]))
+  .rule(itemTraitRule(ruledTraits[3]))
+  .rule(itemTraitRule(ruledTraits[4]));
+
+/**
+ * {@link itemTraitRows} as a relation of `Qti`: `ItemTrait (package, path, trait)`.
+ */
+export const ItemTrait = g.derived("ItemTrait", itemTraitRows);
+
+/**
+ * Each trait an item ref states ({@link ItemRefTrait}), with the item it names
+ * (`ItemRefTarget`): what "Trait of its item" holds to a trait of that item.
+ */
+export const ItemRefTraitItem = g.derived(
+  "ItemRefTraitItem",
+  g.query(QtiBase).rule((r) => {
+    const { package: pkg, path, start, trait } = g.v(ItemRefTrait, "stated");
+    const { itemPackage, itemPath } = g.v(ItemRefTarget, "statedItem");
+
+    return r
+      .match(ItemRefTrait, { package: pkg, path, start, trait })
+      .match(ItemRefTarget, { itemPackage, itemPath, package: pkg, path, start })
+      .find({ itemPackage, itemPath, package: pkg, path, start, trait });
+  }),
+);
+
+/**
+ * Each trait of the item an item ref names, by the item ref and the trait: its `ItemRefTarget`'s
+ * item's {@link ItemTrait}, which "Every trait stated" holds to an {@link ItemRefTrait} of the item
+ * ref. It reads the item's package, another than the item ref's for a `qti-package:` ref, so it is
+ * live, read only by that law, at the COMMIT of the write that founds the item ref's package.
+ */
+export const ItemRefItemTrait = g.derived(
+  "ItemRefItemTrait",
+  g.query(QtiBase).rule((r) => {
+    const { itemPackage, itemPath, package: pkg, path, start } = g.v(ItemRefTarget, "resolved");
+    const { trait } = g.v(itemTraitRows, "itemTrait");
+
+    return r
+      .match(ItemRefTarget, { itemPackage, itemPath, package: pkg, path, start })
+      .match(itemTraitRows, { package: itemPackage, path: itemPath, trait })
+      .find({ package: pkg, path, start, trait });
+  }),
+);
 
 /**
  * The refusal cause `cause`, as a term.
@@ -2849,7 +3016,9 @@ const targetRootRule =
  *   metadata qti-pie cannot hand its engine as the IM's `QTIMetadata` is not delivered (docs/cat
  *   open question, a stated limit);
  * - `scoreUndeclared`: a pool item of it declares no `SCORE` of cardinality `single` and base type
- *   `float` (reading `cat-score-declared`).
+ *   `float` (reading `cat-score-declared`), read as its pool ref's `unscored` trait
+ *   (`ItemRefTrait`, stored at the test's package), so the refusal of a pool item of another
+ *   package is a fact of the test's own package.
  */
 const adaptiveRefusalRows = g
   .query(QtiBase)
@@ -2906,11 +3075,16 @@ const adaptiveRefusalRows = g
   .rule(targetRootRule("usagedata", usageDataRootKind, "usagedataNotUsageData"))
   .rule(targetRootRule("metadata", qtiMetadataRootKind, "metadataNotQtiMetadata"))
   .rule((r) => {
-    const { document, package: pkg, path, section } = g.v(adaptivePoolItemRows, "unscored");
+    const { package: pkg, path, section, start } = g.v(adaptivePoolItemRows, "unscored");
 
     return r
-      .match(adaptivePoolItemRows, { document, package: pkg, path, section })
-      .where(r.not(scoredItemRows, { package: pkg, path: document }))
+      .match(adaptivePoolItemRows, { package: pkg, path, section, start })
+      .match(ItemRefTrait, {
+        package: pkg,
+        path,
+        start,
+        trait: ItemTraitKind.handle("unscored"),
+      })
       .find({ cause: refusedFor("scoreUndeclared"), package: pkg, path, section });
   });
 
@@ -2925,15 +3099,15 @@ export const AdaptiveRefusal = g.derived("AdaptiveRefusal", adaptiveRefusalRows)
  * document's item refs in order, by the document: a section ref or an include a section holds,
  * which place structure from another document (§7.5, §2.12); a selection with replacement, whose
  * draws repeat an item ref (§5.129.2); an adaptive section CAT 1.0 forbids as written
- * ({@link AdaptiveRefusal}); and an item ref that names no item document of the package, an LTI
- * link, an href outside the package (§5.6.5) or another package's item (spec reading
- * `package-item-ref`), which a one-document delivery of this package does not serve. Each is valid
- * QTI, stored as written (conformance §4.4 lets a system leave valid material it does not deliver
- * unaltered). An adaptive section CAT admits is delivered: its members are still the test's item
- * refs, each once, in the order its engine stages them and its candidate is presented them, which
- * no document order states (reading `cat-selected-presented`), and the delivery level holds the
- * rest (reading `cat-linear-individual`, its registration's usability, reading
- * `cat-pool-agreement`).
+ * ({@link AdaptiveRefusal}); and an item ref that names no item (no `ItemRefTarget`), an LTI link
+ * or an href outside the package (§5.6.5). Each is valid QTI, stored as written (conformance §4.4
+ * lets a system leave valid material it does not deliver unaltered). An item ref that names another
+ * package's item (spec reading `package-item-ref`) is delivered: its member is served from the
+ * item's own package ({@link TestMember}'s `itemPackage`), sealed at its founding. An adaptive
+ * section CAT admits is delivered: its members are still the test's item refs, each once, in the
+ * order its engine stages them and its candidate is presented them, which no document order states
+ * (reading `cat-selected-presented`), and the delivery level holds the rest (reading
+ * `cat-linear-individual`, its registration's usability, reading `cat-pool-agreement`).
  */
 const undeliverable = g
   .query(QtiBase)
@@ -2964,18 +3138,19 @@ const undeliverable = g
 
     return r
       .match(Node, { kind: itemRefKind, package: pkg, path, start })
-      .where(r.not(ItemRefDocument, { package: pkg, path, start }))
+      .where(r.not(ItemRefTarget, { package: pkg, path, start }))
       .find({ package: pkg, path });
   });
 
 /**
  * The tests a delivery of their one document delivers exactly as written, by the test's document:
- * every member is an item ref of the test document that names an item document of the package
- * ({@link TestMember}), each once, in document order but for an adaptive section's, which its
- * engine orders; no section of it selects with replacement, and every adaptive section of it is one
- * CAT 1.0 admits (no {@link AdaptiveRefusal}); and no section ref or section include places
- * structure from another document. A test that is not deliverable is still valid QTI and stored:
- * this is a reading of what a one-document delivery serves, never a law (owner, 2026-11-20, J1).
+ * every member is an item ref of the test document that names an item document, of the package or
+ * of another package ({@link TestMember}), each once, in document order but for an adaptive
+ * section's, which its engine orders; no section of it selects with replacement, and every adaptive
+ * section of it is one CAT 1.0 admits (no {@link AdaptiveRefusal}); and no section ref or section
+ * include places structure from another document. A test that is not deliverable is still valid
+ * QTI and stored: this is a reading of what a one-document delivery serves, never a law (owner,
+ * 2026-11-20, J1).
  */
 export const DeliverableTest = g.derived(
   "DeliverableTest",
@@ -3150,6 +3325,18 @@ const PointerParse = g.derived(
  * - **"Template default target"** (§5.152.1, readings `template-default` and
  *   `mapping-and-default-names`): a template default's item ref names an item, and its
  *   `template-identifier` a template declaration of that item.
+ * - **"Foreign item ref resolved"**, **"Own item ref resolved"** and **"Item ref target named"**
+ *   (reading `package-item-ref`): every `PackageItemRef` is an `ItemRefTarget` on all five fields
+ *   ({@link PackageItemRefSource}), every `ItemRefDocument` one at its element whose `itemPackage`
+ *   is its own package and whose `itemPath` is its target ({@link ItemRefDocumentSource}), and
+ *   every stored `ItemRefTarget` is of an item ref that names an item ({@link NamingItemRef}), so
+ *   the stored item of an item ref is exactly the one its own document or its `qti-package:` href
+ *   names. Each is a rule over a query, judged at the COMMIT, since the publish writes the stored
+ *   item in its second stratum, after its sources.
+ * - **"Trait of its item"** and **"Every trait stated"**: an item ref's stored traits
+ *   (`ItemRefTrait`) are exactly the traits of the item it names ({@link ItemTrait}), each way one
+ *   containment: every trait stated is its item's ({@link ItemRefTraitItem}), and every trait of
+ *   its item is stated ({@link ItemRefItemTrait}).
  */
 export const testOverlayLawsByName = {
   "Branch forward": declared("Branch forward", [
@@ -3167,6 +3354,18 @@ export const testOverlayLawsByName = {
   "E1 derived": declared("E1 derived", [
     g.check("E1_derived", StructureNode, (n) => n.in(n.kind, namedKinds)),
   ]),
+  "Every trait stated": declared("Every trait stated", [
+    g.contained(
+      g.on(ItemRefItemTrait, "package", "path", "start", "trait"),
+      g.on(ItemRefTrait, "package", "path", "start", "trait"),
+    ),
+  ]),
+  "Foreign item ref resolved": declared("Foreign item ref resolved", [
+    g.contained(
+      g.on(PackageItemRefSource, "package", "path", "start", "itemPackage", "itemPath"),
+      g.on(ItemRefTarget, "package", "path", "start", "itemPackage", "itemPath"),
+    ),
+  ]),
   "Include parse": declared("Include parse", [
     g.check("Include_parse", PointerParse, (p) => p.ne(p.value, "text")),
   ]),
@@ -3176,10 +3375,28 @@ export const testOverlayLawsByName = {
       g.on(SiteTarget, "package", "path", "start"),
     ),
   ]),
+  "Item ref target named": declared("Item ref target named", [
+    g.contained(
+      g.on(ItemRefTarget, "package", "path", "start"),
+      g.on(NamingItemRef, "package", "path", "start"),
+    ),
+  ]),
   "Key text bound": declared("Key text bound", [
     g.check("Key_text_bound", TestIdentifierBytes, (t) => t.le(t.bytes, identifierBytes)),
     g.check("Key_text_bound", Named, (n) => n.le(n.bytes, identifierBytes)),
     g.check("Key_text_bound", StimulusRef, (n) => n.le(n.bytes, identifierBytes)),
+  ]),
+  "Own item ref resolved": declared("Own item ref resolved", [
+    g.contained(
+      g.on(ItemRefDocumentSource, "package", "path", "start", "target"),
+      g.on(
+        g.select(ItemRefTarget, (t) => t.eq(t.itemPackage, t.package)),
+        "package",
+        "path",
+        "start",
+        "itemPath",
+      ),
+    ),
   ]),
   "Section identifier target": declared("Section identifier target", [
     g.contained(
@@ -3219,6 +3436,12 @@ export const testOverlayLawsByName = {
   "Test name key": declared("Test name key", [
     g.key(g.on(AnchoredName, "package", "assembly", "anchor", "identifier")),
     g.key(g.on(AssembledName, "package", "assembly", "identifier")),
+  ]),
+  "Trait of its item": declared("Trait of its item", [
+    g.contained(
+      g.on(ItemRefTraitItem, "itemPackage", "itemPath", "trait"),
+      g.on(ItemTrait, "package", "path", "trait"),
+    ),
   ]),
   "Variable mapping source": declared("Variable mapping source", [
     g.contained(
@@ -3262,6 +3485,12 @@ export const testOverlayRelations = [
   ItemMapping,
   ItemRefCategory,
   ItemRefSection,
+  ItemTrait,
+  ItemRefTraitItem,
+  ItemRefItemTrait,
+  NamingItemRef,
+  PackageItemRefSource,
+  ItemRefDocumentSource,
   ItemTemplateDefault,
   LateSubmission,
   MaxAttempts,

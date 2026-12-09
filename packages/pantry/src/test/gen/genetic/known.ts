@@ -411,9 +411,9 @@ export const fixed: Arr.NonEmptyReadonlyArray<Known> = [
     fix: 'decision 454: an item ref whose path only a resource of an unread type names has an ItemRefHref and no target (the query UntargetedItemRef), contained in UnreadTypeHref, so "Item ref target" asks it for no target, as the law oracle names none; the package is R-O6, and its type="bogus" twin showed the same class',
     owner: "genetic-repair gr-5b",
     /**
-     * His key, "contained Attribute(node) in ItemRefTarget(node)", is the law this fix split: an
+     * His key, "contained Attribute(node) in ItemRefResource(node)", is the law this fix split: an
      * item ref's href is held to its ItemRefHref, and its ItemRefHref to its targets, which the
-     * database now derives (the query ItemRefTarget). Its class, an item ref href the rows leave
+     * database now derives (the query ItemRefResource). Its class, an item ref href the rows leave
      * unheld, is the href's containment in ItemRefHref, which reads the href's Reference since an
      * href outside the package names no path (SV-LAW-02, `internalItemRefHrefs`), nor one naming
      * another package's item (reading `package-item-ref`).
@@ -524,7 +524,7 @@ export const fixed: Arr.NonEmptyReadonlyArray<Known> = [
 </qti-assessment-test>`,
       ],
     ],
-    fix: "spec reading `item-ref-without-href`: an item ref that writes no href names nothing, so the schema demands no ItemRefTarget, ReferencePath or NameLookup type of it and AL3 alone refuses it, and the law oracle judges an item ref's laws whether or not it, its sections or its part write an identifier",
+    fix: "spec reading `item-ref-without-href`: an item ref that writes no href names nothing, so the schema demands no ItemRefResource, ReferencePath or NameLookup type of it and AL3 alone refuses it, and the law oracle judges an item ref's laws whether or not it, its sections or its part write an identifier",
     owner: "FIX-ITEMREF",
     signature: {
       importRule: "item-ref-target",

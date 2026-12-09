@@ -48,7 +48,10 @@ export const importDirThrough = (dir: string, name: StoredName, through: ApplyTh
     const member: gRuntime.MemberHandle<typeof insertWrite> = db.workload.insertWrite;
 
     return yield* importPackage(
-      { insertWrite: { ...member, once: (input) => through(member.once(input)) } },
+      {
+        insertWrite: { ...member, once: (input) => through(member.once(input)) },
+        itemTraitsOf: db.workload.itemTraitsOf,
+      },
       yield* readPackage(PackageLocation.Directory({ path: dir }), name),
     );
   });

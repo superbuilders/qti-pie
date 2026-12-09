@@ -161,6 +161,7 @@ const rowsOfCase = (each: Case) =>
           at: 5n,
           multiple: cells.multiples,
           ordered: cells.ordereds,
+          package: "package",
           path,
           record: cells.fields,
           single: cells.singles,
@@ -171,7 +172,12 @@ const rowsOfCase = (each: Case) =>
     return {
       attempts: [],
       child: "child",
-      closing: each.forced ? [{ path: "q1.xml" }, { path: "q2.xml" }] : [{ path: "q1.xml" }],
+      closing: each.forced
+        ? [
+            { package: "package", path: "q1.xml" },
+            { package: "package", path: "q2.xml" },
+          ]
+        : [{ package: "package", path: "q1.xml" }],
       contexts: [],
       counts: [],
       durations: [],
@@ -179,8 +185,8 @@ const rowsOfCase = (each: Case) =>
       fedItems: [],
       fedTest: [],
       members: [
-        { item: "q1", path: "q1.xml", start: 10n },
-        { item: "q2", path: "q2.xml", start: 20n },
+        { item: "q1", package: "package", path: "q1.xml", start: 10n },
+        { item: "q2", package: "package", path: "q2.xml", start: 20n },
       ],
       package: "package",
       parts,
@@ -281,7 +287,7 @@ describe("a part's end", () => {
                   rowsOf(
                     new Map([["SCORE", single("float", scoreOf(lefts.get(path) ?? "unsaved"))]]),
                   ),
-                  (cells) => cells.singles.map((row) => ({ ...row, path })),
+                  (cells) => cells.singles.map((row) => ({ ...row, package: "package", path })),
                 ),
               );
               assert.deepStrictEqual(

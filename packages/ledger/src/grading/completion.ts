@@ -56,6 +56,8 @@ import type {
 } from "#ledger/grading/sitting-input.ts";
 import { rowsOf, valuesOf } from "#ledger/value-cells.ts";
 import type { CellRows, ValueRows } from "#ledger/value-cells.ts";
+import { itemKeyOf, sameItem } from "#ledger/item-of.ts";
+import type { ItemOf } from "#ledger/item-of.ts";
 
 /**
  * The completion read's row, as `evaluationInputsOf` gives it.
@@ -81,9 +83,10 @@ export interface CompletionRows extends Pick<
       readonly at: bigint;
       readonly processed: Option.Option<{ readonly completionStatus: string }>;
       readonly count: readonly { readonly count: bigint }[];
+      readonly package: string;
       readonly path: string;
     })[];
-  readonly endDurations: readonly { readonly micros: bigint; readonly path: string }[];
+  readonly endDurations: readonly (ItemOf & { readonly micros: bigint })[];
   readonly ends: readonly {
     readonly at: bigint;
     readonly inputDigest: Uint8Array;
@@ -100,6 +103,7 @@ export interface Reply {
   readonly at: bigint;
   readonly feedback: string;
   readonly operator: bigint;
+  readonly package: string;
   readonly path: string;
   readonly score: number;
 }
@@ -112,6 +116,7 @@ export interface Reply {
 export interface Decline {
   readonly at: bigint;
   readonly operator: bigint;
+  readonly package: string;
   readonly path: string;
 }
 
@@ -143,7 +148,7 @@ export interface CompletionParams extends Pick<
  * and the rebuild disagree, a defect.
  */
 class CompletionDrift extends Schema.TaggedError<CompletionDrift>()("CompletionDrift", {
-  path: Schema.String,
+  scope: Schema.String,
 }) {}
 
 /**
@@ -171,14 +176,11 @@ export const withReplies = (
   declines: readonly Decline[],
 ): PendingRows => {
   const recorded = new Set(pending.evaluations.map(({ operator }) => operator));
-  const ownOf = <
-    T extends { readonly at: bigint; readonly operator: bigint; readonly path: string },
-  >(
+  const ownOf = <T extends ItemOf & { readonly at: bigint; readonly operator: bigint }>(
     rows: readonly T[],
   ) =>
     rows.filter(
-      ({ at, operator, path }) =>
-        path === pending.path && at === pending.at && !recorded.has(operator),
+      (row) => sameItem(row, pending) && row.at === pending.at && !recorded.has(row.operator),
     );
   const own = ownOf(replies);
   let later = 1n;
@@ -215,16 +217,25 @@ const sameBytes = (a: Uint8Array, b: Uint8Array) =>
   a.length === b.length && a.every((byte, index) => byte === b[index]);
 
 /**
+ * An item as a completion's defect names it: its package and its document.
+ *
+ * @param item - The item.
+ * @returns Its name.
+ */
+const scopeOf = (item: ItemOf) => `${item.package} ${item.path}`;
+
+/**
  * Whether a grade's digest is the one the ledger stored of it.
  *
- * @param path - The item document it names, or the sitting's test.
+ * @param scope - What it grades: an item, by its package and document, a part, or the
+ *   sitting's test.
  * @param digest - The rebuilt input's digest.
  * @param stored - The ledger's.
  * @returns Nothing; a mismatch dies ({@link CompletionDrift}).
  */
-const sameDigest = (path: string, digest: { readonly sha256: string }, stored: Uint8Array) =>
+const sameDigest = (scope: string, digest: { readonly sha256: string }, stored: Uint8Array) =>
   Effect.flatMap(digestOf(digest), (rebuilt) =>
-    sameBytes(rebuilt, stored) ? Effect.void : Effect.die(new CompletionDrift({ path })),
+    sameBytes(rebuilt, stored) ? Effect.void : Effect.die(new CompletionDrift({ scope })),
   );
 
 /**
@@ -283,10 +294,11 @@ export const completionOf = Effect.fnUntraced(function* completionOf<E, R>(
   const { items, test } = yield* sittingProgramsFor(rows, programs);
   const context = yield* contextOf(test, rows.contexts);
   const pending = rows.pending.map((each) => withReplies(each, replies, declines));
-  const memberOf = (path: string) =>
-    Option.fromNullishOr(rows.members.find((member) => member.path === path));
-  const sessionOf = (identifier: string) => {
-    const seed = processingSeed(rows.seed, rows.package, identifier);
+  const memberOf = (each: ItemOf) =>
+    Option.fromNullishOr(rows.members.find((member) => sameItem(member, each)));
+  const sessionOf = (member: SubmitRows["members"][number]) => {
+    const identifier = member.item;
+    const seed = processingSeed(rows.seed, member.package, identifier);
     const item = items.get(identifier);
 
     return item === undefined
@@ -298,10 +310,10 @@ export const completionOf = Effect.fnUntraced(function* completionOf<E, R>(
         }));
   };
   const rebuilt = (each: PendingRows) =>
-    Option.match(memberOf(each.path), {
-      onNone: () => Effect.die(new CompletionFailed({ reason: `no member at ${each.path}` })),
+    Option.match(memberOf(each), {
+      onNone: () => Effect.die(new CompletionFailed({ reason: `no member at ${scopeOf(each)}` })),
       onSome: (member) =>
-        Effect.flatMap(sessionOf(member.item), ({ item, seed, take }) => {
+        Effect.flatMap(sessionOf(member), ({ item, seed, take }) => {
           const ref: MemberRef = { identifier: member.item, occurrence: 1n };
 
           return Effect.map(
@@ -329,8 +341,8 @@ export const completionOf = Effect.fnUntraced(function* completionOf<E, R>(
   const endedBy = (each: PendingRows, part: bigint) => each.ends.some((end) => end.part === part);
   const pendingIn = (each: PendingRows, part: bigint) =>
     each.pendingIn.some((end) => end.part === part);
-  const keyOf = (each: { readonly at: bigint; readonly path: string }) =>
-    `${each.path}@${each.at.toString(10)}`;
+  const keyOf = (each: ItemOf & { readonly at: bigint }) =>
+    `${itemKeyOf(each)}@${each.at.toString(10)}`;
   /**
    * The attempts an end's grade closed, each its attempt there, and those it read as pending, as
    * the grade's members: what a rebuild of that grade grades.
@@ -364,7 +376,7 @@ export const completionOf = Effect.fnUntraced(function* completionOf<E, R>(
     const digest = yield* digestOf(inputDigest);
     const graded: GradedAttempt[] = [];
     for (const member of members) {
-      const { path } = yield* Option.match(
+      const { package: pkg, path } = yield* Option.match(
         Option.fromNullishOr(rows.members.find(({ item }) => item === member.ref.identifier)),
         {
           onNone: () =>
@@ -376,6 +388,7 @@ export const completionOf = Effect.fnUntraced(function* completionOf<E, R>(
         duration: 0n,
         identifier: member.ref.identifier,
         inputDigest: digest,
+        package: pkg,
         path,
         prior: member.prior,
         readAt: end.readAt,
@@ -433,7 +446,7 @@ export const completionOf = Effect.fnUntraced(function* completionOf<E, R>(
 
           const { built, ref } = yield* rebuilt(each);
           const read = yield* Option.match(each.read, {
-            onNone: () => Effect.die(new CompletionDrift({ path: each.path })),
+            onNone: () => Effect.die(new CompletionDrift({ scope: scopeOf(each) })),
             onSome: Effect.succeed,
           });
           const grade = gradeAnswer({
@@ -449,12 +462,13 @@ export const completionOf = Effect.fnUntraced(function* completionOf<E, R>(
           }
 
           const proof = proofOf(grade);
-          yield* sameDigest(each.path, proof.inputDigest, read.inputDigest);
+          yield* sameDigest(scopeOf(each), proof.inputDigest, read.inputDigest);
           if (grade.result.kind !== "refused") {
             graded.push({
               duration: read.duration,
               identifier: ref.identifier,
               inputDigest: yield* digestOf(proof.inputDigest),
+              package: each.package,
               path: each.path,
               prior: proof.prior,
               readAt: read.readAt,
@@ -486,24 +500,25 @@ export const completionOf = Effect.fnUntraced(function* completionOf<E, R>(
         for (const each of pending) {
           if (endedBy(each, last) && readBy(each, end)) {
             closing.push((yield* rebuilt(each)).built);
-            placed.add(each.path);
+            placed.add(itemKeyOf(each));
           } else if (pendingIn(each, last) || closedPendingHere(each)) {
             pendingMembers.push((yield* rebuilt(each)).built);
-            placed.add(each.path);
+            placed.add(itemKeyOf(each));
           }
         }
         const carried: CarriedMember[] = [];
-        for (const each of rows.carried.filter(({ path }) => !placed.has(path))) {
-          const member = yield* Option.match(memberOf(each.path), {
-            onNone: () => Effect.die(new CompletionFailed({ reason: `no member at ${each.path}` })),
+        for (const each of rows.carried.filter((one) => !placed.has(itemKeyOf(one)))) {
+          const member = yield* Option.match(memberOf(each), {
+            onNone: () =>
+              Effect.die(new CompletionFailed({ reason: `no member at ${scopeOf(each)}` })),
             onSome: Effect.succeed,
           });
-          const { item, take } = yield* sessionOf(member.item);
+          const { item, take } = yield* sessionOf(member);
           const values = yield* valuesOf(declaredOf(item, ["response", "outcome"]), each);
-          placed.add(each.path);
+          placed.add(itemKeyOf(each));
           carried.push({
             duration:
-              Number(rows.endDurations.find(({ path }) => path === each.path)?.micros ?? 0n) /
+              Number(rows.endDurations.find((one) => sameItem(one, each))?.micros ?? 0n) /
               1_000_000,
             item,
             numAttempts: each.count[0]?.count ?? 0n,
@@ -513,11 +528,13 @@ export const completionOf = Effect.fnUntraced(function* completionOf<E, R>(
             take,
           });
         }
-        const unselected = new Set(rows.unselected.map(({ path }) => path));
+        const unselected = new Set(rows.unselected.map(itemKeyOf));
         const unpresented = rows.members.flatMap((member) => {
           const item = items.get(member.item);
 
-          return placed.has(member.path) || unselected.has(member.path) || item === undefined
+          return placed.has(itemKeyOf(member)) ||
+            unselected.has(itemKeyOf(member)) ||
+            item === undefined
             ? []
             : [{ item, ref: { identifier: member.item, occurrence: 1n } }];
         });

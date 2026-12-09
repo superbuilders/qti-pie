@@ -19,7 +19,7 @@
  *   order, with the test part the chain's site in the test lies in and whether a selection with
  *   replacement above a site of the chain can repeat it; a document already on the chain places
  *   nothing (reading `inclusion-cycles`, which `Inclusion cycle` refuses);
- * - **the item an item ref names** (`ItemRefTarget`, `ItemRefDocument`, the UP audit's B2 and B3):
+ * - **the item an item ref names** (`ItemRefResource`, `ItemRefDocument`, the UP audit's B2 and B3):
  *   its href resolved inside the package, the type of the resource whose href resolves there, and
  *   the document there where that resource is an item. An href that resolves outside the package
  *   names nothing a law reads (SV-LAW-02).

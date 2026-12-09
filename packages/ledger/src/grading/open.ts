@@ -3,7 +3,8 @@
  * seed, with the record its first attempt starts from, its take under the very context values and
  * template defaults the grade's take reads (`#ledger/grading/sitting-input.ts` takeOf), each
  * derived once: the sitting's context by `contextOf` from its rows, the member's defaults by
- * `memberDefaultsOf` under `processingSeed` of the sitting's seed, its package and its item ref. So
+ * `memberDefaultsOf` under `processingSeed` of the sitting's seed, its item's package and its item
+ * ref, as the grade draws it. So
  * an application's begun record and the grade cannot disagree, by construction.
  *
  * An application reads the sitting's rows with the attachments the grade's reads use
@@ -52,7 +53,7 @@ export const openSittingItem = Effect.fnUntraced(function* openSittingItem<E, R>
     test,
     rows.identifier,
     context,
-    processingSeed(sitting.seed, sitting.package, rows.identifier),
+    processingSeed(sitting.seed, rows.package, rows.identifier),
   );
 
   return yield* openSessionItem(

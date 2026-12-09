@@ -115,6 +115,8 @@ import {
 import type { FedRows, Programs, SubmitRows } from "#ledger/grading/sitting-input.ts";
 import type { SittingKeyValue } from "#ledger/keys.ts";
 import { cellOf, valuesOf } from "#ledger/value-cells.ts";
+import { itemKeyOf, sameItem } from "#ledger/item-of.ts";
+import type { ItemOf } from "#ledger/item-of.ts";
 
 /**
  * How a candidate session ended (`CatSessionEndBy`).
@@ -155,32 +157,31 @@ export interface CatRows {
   readonly attempts: SubmitRows["attempts"];
   readonly child: string;
   readonly contexts: SubmitRows["contexts"];
-  readonly counts: readonly { readonly count: bigint; readonly path: string }[];
-  readonly durations: readonly { readonly micros: bigint; readonly path: string }[];
+  readonly counts: SubmitRows["counts"];
+  readonly durations: SubmitRows["durations"];
   readonly ends: readonly { readonly by: EndBy; readonly s: bigint; readonly section: bigint }[];
   readonly incidents: readonly { readonly i: bigint; readonly section: bigint }[];
-  readonly keptItems: readonly (KeptRows & { readonly path: string })[];
+  readonly keptItems: readonly (KeptRows & ItemOf)[];
   readonly keptTest: readonly (KeptRows & { readonly engine: string })[];
   readonly linear: readonly { readonly start: bigint }[];
-  readonly members: readonly {
+  readonly members: readonly (ItemOf & {
     readonly item: string;
     readonly part: bigint;
-    readonly path: string;
     readonly section: bigint;
     readonly start: bigint;
-  }[];
+  })[];
   readonly package: string;
   readonly partEnds: readonly { readonly part: bigint }[];
   readonly parts: SubmitRows["parts"];
   readonly pending: SubmitRows["pending"];
-  readonly places: readonly { readonly path: string; readonly place: bigint }[];
+  readonly places: readonly (ItemOf & { readonly place: bigint })[];
   readonly priorData: readonly {
     readonly k: bigint;
     readonly key: string;
     readonly section: bigint;
     readonly value: string;
   }[];
-  readonly ranks: readonly { readonly path: string; readonly rank: g.Sha256 }[];
+  readonly ranks: readonly (ItemOf & { readonly rank: g.Sha256 })[];
   readonly readAt: bigint;
   readonly registrations: readonly {
     readonly engine: string;
@@ -188,7 +189,7 @@ export interface CatRows {
     readonly n: bigint;
     readonly section: bigint;
   }[];
-  readonly reported: readonly { readonly path: string; readonly section: bigint }[];
+  readonly reported: readonly (ItemOf & { readonly section: bigint })[];
   readonly requests: readonly { readonly section: bigint }[];
   readonly seed: string;
   readonly sessions: readonly {
@@ -255,10 +256,9 @@ export type Admitted = Exclude<AnswerGrade["result"], { readonly kind: "refused"
  * presented time in microseconds, the responses graded and the grade's result, the instant the
  * answer was read, and the member the candidate named next.
  */
-export interface CatAnswered {
+export interface CatAnswered extends ItemOf {
   readonly duration: bigint;
   readonly next: readonly { readonly item: string }[];
-  readonly path: string;
   readonly readAt: bigint;
   readonly responses: ReadonlyMap<string, Value>;
   readonly result: Admitted;
@@ -333,7 +333,7 @@ export type FinishParams = Pick<
   | "runSingles"
 > & {
   readonly finish: readonly { readonly section: bigint }[];
-  readonly finishPending: readonly { readonly part: bigint; readonly path: string }[];
+  readonly finishPending: readonly (ItemOf & { readonly part: bigint })[];
 };
 
 /**
@@ -498,11 +498,12 @@ export const withFed = (rows: SubmitRows, params: CatParams): SubmitRows => {
       ...rows.fedItems.filter(
         (each) =>
           !params.catItemOutcomeLatest.some(
-            (put) => put.path === each.path && put.target === each.target,
+            (put) => sameItem(put, each) && put.target === each.target,
           ),
       ),
       ...params.catItemOutcomeLatest.map((put) => ({
         ...fedRowsOf(put, put.target),
+        package: put.package,
         path: put.path,
       })),
     ],
@@ -547,8 +548,8 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
   const adaptiveSet = new Set(adaptive);
   const shuffled = new Set(rows.shuffled.map(({ section }) => section));
   const usable = new Set(rows.usable.map(({ section }) => section));
-  const ranks = new Map(rows.ranks.map(({ path, rank }) => [path, rank.toHex()]));
-  const placed = new Map(rows.places.map(({ path, place }) => [path, place]));
+  const ranks = new Map(rows.ranks.map((each) => [itemKeyOf(each), each.rank.toHex()]));
+  const placed = new Map(rows.places.map((each) => [itemKeyOf(each), each.place]));
   const entered = new Set([...rows.requests, ...rows.ends].map(({ section }) => section));
   const ended = new Set(rows.ends.map(({ section }) => section));
   const called = new Set<bigint>();
@@ -593,7 +594,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
       shuffled.has(a.section) ? a.section : a.start,
       shuffled.has(b.section) ? b.section : b.start,
     ) ||
-    byText(ranks.get(a.path) ?? "", ranks.get(b.path) ?? "") ||
+    byText(ranks.get(itemKeyOf(a)) ?? "", ranks.get(itemKeyOf(b)) ?? "") ||
     byBig(a.start, b.start);
 
   /**
@@ -604,8 +605,9 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
   const place = (member: Member): void => {
     const prior = last;
     last += 1n;
-    placed.set(member.path, last);
+    placed.set(itemKeyOf(member), last);
     params.catPlaces.push({
+      package: member.package,
       path: member.path,
       place: last,
       prior,
@@ -613,7 +615,12 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
       section: member.section,
     });
     if (shuffled.has(member.section)) {
-      params.catRanks.push({ path: member.path, ref: member.start, section: member.section });
+      params.catRanks.push({
+        package: member.package,
+        path: member.path,
+        ref: member.start,
+        section: member.section,
+      });
     }
   };
 
@@ -808,7 +815,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         .filter(
           (member) =>
             !adaptiveSet.has(member.section) &&
-            !placed.has(member.path) &&
+            !placed.has(itemKeyOf(member)) &&
             member.start > section &&
             (following === undefined || member.start < following),
         )
@@ -929,7 +936,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
     Effect.gen(function* position() {
       const presented = poolOf(section)
         .flatMap((member) => {
-          const at = placed.get(member.path);
+          const at = placed.get(itemKeyOf(member));
 
           return at === undefined ? [] : [{ at, item: member.item }];
         })
@@ -996,7 +1003,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
    */
   const storedOf = (member: Member, at: bigint) =>
     Effect.gen(function* stored() {
-      const attempt = rows.attempts.find((each) => each.path === member.path);
+      const attempt = rows.attempts.find((each) => sameItem(each, member));
       if (attempt === undefined) {
         return yield* broken(`${member.path} was presented and has no attempt`);
       }
@@ -1005,9 +1012,9 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         return yield* broken(`${member.path}'s closing attempt awaits its processing`);
       }
 
-      const item = yield* env.programs.item({ package: rows.package, path: member.path });
+      const item = yield* env.programs.item({ package: member.package, path: member.path });
       const values = yield* valuesOf(declaredOf(item, ["response", "outcome"]), attempt);
-      const micros = rows.durations.find((each) => each.path === member.path)?.micros ?? 0n;
+      const micros = rows.durations.find((each) => sameItem(each, member))?.micros ?? 0n;
 
       return {
         closedAt: attempt.at,
@@ -1015,7 +1022,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         duration: Number(micros) / 1_000_000,
         identifier: member.item,
         item,
-        numAttempts: rows.counts.find((each) => each.path === member.path)?.count ?? 0n,
+        numAttempts: rows.counts.find((each) => sameItem(each, member))?.count ?? 0n,
         place: at,
         undeclared: [],
         values,
@@ -1033,20 +1040,20 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
    * @param at.s - Its submission.
    * @param at.section - Its section's place.
    * @param variable - The outcome variable.
-   * @param path - Its item's document, none for the test's.
+   * @param item - Its item, none for the test's.
    */
   const outcome = (
     at: { readonly o: bigint; readonly s: bigint; readonly section: bigint },
     variable: OutcomeVariable,
-    path: string | undefined,
+    item: ItemOf | undefined,
   ) => {
     params.catOutcomes.push({
       ...at,
       cardinality: variable.cardinality,
       identifier: variable.identifier,
     });
-    if (path !== undefined) {
-      params.catOutcomeItems.push({ ...at, path });
+    if (item !== undefined) {
+      params.catOutcomeItems.push({ ...at, package: item.package, path: item.path });
     }
 
     if (variable.baseType !== undefined) {
@@ -1120,20 +1127,20 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
    * result's item, with whether the session presented it before the submission's claim, or the
    * test, with the answering session's engine and every test-level variable's owner so far.
    *
-   * @param path - The item's document, none for the test's result.
+   * @param of - The item, none for the test's result.
    * @param identifier - The item result's identifier.
    * @param engine - The answering session's engine.
    * @param presented - The pool items the session presented, by identifier.
    * @returns The scope.
    */
   const scopeOf = (
-    path: string | undefined,
+    of: ItemOf | undefined,
     identifier: string,
     engine: string,
     presented: ReadonlySet<string>,
   ) =>
     Effect.gen(function* scope() {
-      if (path === undefined) {
+      if (of === undefined) {
         return {
           declarations: (yield* testOf()).declarations,
           engine,
@@ -1142,7 +1149,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         } satisfies MergeScope;
       }
 
-      const item = yield* env.programs.item({ package: rows.package, path });
+      const item = yield* env.programs.item({ package: of.package, path: of.path });
 
       return {
         declarations: item.declarations,
@@ -1176,8 +1183,8 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
       params.catOutcomeIgnored.push({ cause, o, s, section });
     }
 
-    for (const { o, path, target } of merged.latest) {
-      if (path === undefined) {
+    for (const { item, o, target } of merged.latest) {
+      if (item === undefined) {
         params.catTestOutcomeLatest = [
           ...params.catTestOutcomeLatest.filter((each) => each.target !== target),
           { o, s, section, target },
@@ -1191,9 +1198,9 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
 
       params.catItemOutcomeLatest = [
         ...params.catItemOutcomeLatest.filter(
-          (each) => each.path !== path || each.target !== target,
+          (each) => !sameItem(each, item) || each.target !== target,
         ),
-        { o, path, s, section, target },
+        { o, package: item.package, path: item.path, s, section, target },
       ];
     }
   };
@@ -1228,14 +1235,14 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
       const scoped: {
         readonly datestamp: Datestamp;
         readonly identifier: string;
-        readonly path: string | undefined;
+        readonly item: ItemOf | undefined;
         readonly variables: readonly OutcomeVariable[];
       }[] = [];
       if (result.testResult !== undefined) {
         scoped.push({
           datestamp: result.testResult.datestamp,
           identifier: result.testResult.identifier,
-          path: undefined,
+          item: undefined,
           variables: result.testResult.outcomeVariables ?? [],
         });
       }
@@ -1249,7 +1256,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         scoped.push({
           datestamp: item.datestamp,
           identifier: item.identifier,
-          path: member.path,
+          item: { package: member.package, path: member.path },
           variables: item.outcomeVariables ?? [],
         });
       }
@@ -1260,19 +1267,19 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         compareInstants(a.datestamp.instant, b.datestamp.instant),
       );
       for (const each of inOrder) {
-        const scope = yield* scopeOf(each.path, each.identifier, engine, presented);
+        const scope = yield* scopeOf(each.item, each.identifier, engine, presented);
         for (const variable of each.variables) {
           o += 1n;
-          outcome({ o, s, section }, variable, each.path);
+          outcome({ o, s, section }, variable, each.item);
           const type = reportedTypeOf(variable);
           if (type === undefined) {
             return yield* broken(`${variable.identifier} was reported with no base type`);
           }
 
           merges.push({
+            item: each.item,
             merged: mergedOf(scope, { identifier: variable.identifier, type }),
             o,
-            path: each.path,
           });
         }
       }
@@ -1366,20 +1373,20 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
    * Each variable of an item an engine fed, at its latest feed as the write stands: the read's,
    * but where the step put a later one, the step's.
    *
-   * @param path - The item's document.
+   * @param of - The item.
    * @returns The variables.
    */
-  const keptItemNow = (path: string) =>
+  const keptItemNow = (of: ItemOf) =>
     Effect.gen(function* keptItem() {
       const kept: KeptRows[] = rows.keptItems.filter(
         (each) =>
-          each.path === path &&
+          sameItem(each, of) &&
           !params.catItemOutcomeLatest.some(
-            (put) => put.path === path && put.target === each.target,
+            (put) => sameItem(put, of) && put.target === each.target,
           ),
       );
       for (const put of params.catItemOutcomeLatest) {
-        if (put.path === path) {
+        if (sameItem(put, of)) {
           kept.push(yield* keptAt(put, put.target));
         }
       }
@@ -1447,16 +1454,14 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
    * of, as the engine gave it.
    *
    * @param reported - The item, as its closing attempt holds it.
-   * @param path - Its document.
+   * @param of - Its item, by its package and document.
    * @returns The item.
    */
-  const withKept = (reported: ReportedItem, path: string) =>
+  const withKept = (reported: ReportedItem, of: ItemOf) =>
     Effect.gen(function* kept() {
       const values = new Map(reported.values);
       const undeclared: OutcomeVariable[] = [];
-      for (const each of (yield* keptItemNow(path)).toSorted((a, b) =>
-        byText(a.target, b.target),
-      )) {
+      for (const each of (yield* keptItemNow(of)).toSorted((a, b) => byText(a.target, b.target))) {
         const declaration = reported.item.declarations.get(each.target);
         if (declaration === undefined) {
           undeclared.push(yield* undeclaredOf(each));
@@ -1497,8 +1502,8 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
     started,
     test: rows.test,
     unselected: rows.members
-      .filter((member) => adaptiveSet.has(member.section) && !placed.has(member.path))
-      .map(({ path }) => ({ path })),
+      .filter((member) => adaptiveSet.has(member.section) && !placed.has(itemKeyOf(member)))
+      .map((member) => ({ package: member.package, path: member.path })),
   });
 
   /**
@@ -1532,7 +1537,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
           return { fed: input.fed.test, run: Option.none<ReadonlyMap<string, Value>>() };
         }
 
-        const seed = processingSeed(rows.seed, rows.package, each.identifier);
+        const seed = processingSeed(rows.seed, each.package, each.identifier);
         carried.push({
           duration: Number(each.duration) / 1_000_000,
           item: each.item,
@@ -1650,10 +1655,10 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         params.catClosings.push({ s, section });
       }
 
-      const reported = new Set(rows.reported.map(({ path }) => path));
+      const reported = new Set(rows.reported.map(itemKeyOf));
       for (const each of poolOf(section)) {
-        if (placed.has(each.path) && !reported.has(each.path)) {
-          params.catReported.push({ path: each.path, s, section });
+        if (placed.has(itemKeyOf(each)) && !reported.has(itemKeyOf(each))) {
+          params.catReported.push({ package: each.package, path: each.path, s, section });
         }
       }
 
@@ -1668,7 +1673,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
           return yield* broken(`a report holds ${each.identifier}, none of section ${section}`);
         }
 
-        reportedItems.push(yield* withKept(each, member.path));
+        reportedItems.push(yield* withKept(each, member));
       }
 
       const testResult = yield* testReportOf(session.engine, claim.now);
@@ -1735,7 +1740,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
   const presentedOf = (section: bigint) =>
     poolOf(section)
       .flatMap((each) => {
-        const memberPlace = placed.get(each.path);
+        const memberPlace = placed.get(itemKeyOf(each));
 
         return memberPlace === undefined ? [] : [{ member: each, place: memberPlace }];
       })
@@ -1772,11 +1777,12 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         return yield* broken(`${member.path}'s answer awaits its processing`);
       }
 
-      const item = yield* env.programs.item({ package: rows.package, path: member.path });
+      const item = yield* env.programs.item({ package: member.package, path: member.path });
       own.push({
         duration: answered.duration,
         identifier: member.item,
         item,
+        package: member.package,
         path: member.path,
         readAt: answered.readAt,
         responses: answered.responses,
@@ -1784,7 +1790,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
       });
       const items: ReportedItem[] = [];
       for (const each of presentedOf(section)) {
-        if (each.member.path === member.path) {
+        if (sameItem(each.member, member)) {
           const [completion] = catValuesOf(result.completionStatus);
           if (completion === undefined) {
             return yield* broken(`${member.path}'s grade holds no completion status`);
@@ -1842,8 +1848,8 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         own.push(closed);
       }
 
-      const closedBy = new Map(partEnd.closed.map((each) => [each.path, each]));
-      const reported = new Set(rows.reported.map(({ path }) => path));
+      const closedBy = new Map(partEnd.closed.map((each) => [itemKeyOf(each), each]));
+      const reported = new Set(rows.reported.map(itemKeyOf));
       for (const session of rows.sessions.toSorted((a, b) => byBig(a.section, b.section))) {
         const { section } = session;
         const part = poolOf(section)[0]?.part;
@@ -1863,14 +1869,14 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         }
 
         const presented = presentedOf(section);
-        if (presented.every(({ member }) => reported.has(member.path))) {
+        if (presented.every(({ member }) => reported.has(itemKeyOf(member)))) {
           yield* abort(section, session, "platform", at.s);
           continue;
         }
 
         const items: ReportedItem[] = [];
         for (const each of presented) {
-          const closed = closedBy.get(each.member.path);
+          const closed = closedBy.get(itemKeyOf(each.member));
           if (closed === undefined) {
             items.push(yield* storedOf(each.member, each.place));
             continue;
@@ -1912,7 +1918,7 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
         .filter(
           (member) =>
             !adaptiveSet.has(member.section) &&
-            !placed.has(member.path) &&
+            !placed.has(itemKeyOf(member)) &&
             (open === undefined || member.start < open),
         )
         .toSorted(inTestOrder);
@@ -1933,14 +1939,14 @@ const stepOf = <E, R>(env: CatEnv<E, R>, rows: CatRows) => {
    */
   const answer = (answered: CatAnswered) =>
     Effect.gen(function* answering() {
-      const member = rows.members.find((each) => each.path === answered.path);
+      const member = rows.members.find((each) => sameItem(each, answered));
       if (member === undefined) {
         return yield* broken(`${answered.path} was answered and is no member of the test`);
       }
 
       const stays =
         rows.unlimited.some(({ start }) => start === member.start) && answered.next.length === 0;
-      if (placed.get(member.path) !== last || stays) {
+      if (placed.get(itemKeyOf(member)) !== last || stays) {
         return Option.none<Next>();
       }
 
@@ -2040,8 +2046,8 @@ export const catAnswerStep = <E, R>(env: CatEnv<E, R>, rows: CatRows, answered: 
 
     return Option.map(next, (each): CatMove => ({
       finish: step.finishOf(answered.readAt, [
-        ...rows.durations.filter(({ path }) => path !== answered.path),
-        { micros: answered.duration, path: answered.path },
+        ...rows.durations.filter((duration) => !sameItem(duration, answered)),
+        { micros: answered.duration, package: answered.package, path: answered.path },
       ]),
       next: each,
       params: step.params,

@@ -531,7 +531,7 @@ export const valueBasesOf = (
  * declaration whose `base-type` is unwritten or spells nothing has no row, and its value domain
  * refuses one that spells nothing alone (spec reading `unspelled-declaration`).
  */
-const declarationBaseTypes = valueBasesOf("base-type", declarationKinds);
+export const declarationBaseTypes = valueBasesOf("base-type", declarationKinds);
 
 /**
  * {@link declarationBaseTypes} as a relation of `QtiViews`, the one a law or a rule's query of a

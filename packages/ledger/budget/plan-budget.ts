@@ -762,7 +762,6 @@ const scriptOf = (listed: Listed, fixture: Fixture) => {
    */
   const publish = Effect.scoped(
     Effect.gen(function* publishPackage() {
-      const { input } = yield* publishInputOf(listed);
       const connection = yield* installationConnection;
       const context = yield* Layer.build(
         gRuntime.DbLayer.make({ ...connection, login: publisher, pool: { max: 1 } }),
@@ -770,7 +769,13 @@ const scriptOf = (listed: Listed, fixture: Fixture) => {
 
       yield* opened(
         Effect.provide(gRuntime.Db.open(publisher.roles.publisher, {}), context),
-        (db) => acceptedOrHeld("publish", db.workload.publish.once(input)),
+        (db) =>
+          acceptedOrHeld(
+            "publish",
+            Effect.flatMap(publishInputOf(listed, db.workload), ({ input }) =>
+              db.workload.publish.once(input),
+            ),
+          ),
       );
     }),
   );

@@ -44,7 +44,7 @@
  *
  * Beside them: an item's stimulus refs ({@link StimulusRef}), keyed by its element with its law a
  * key, and the item each item ref names ({@link ItemRefHref} and {@link ItemRefDocument}, with the
- * query `ItemRefTarget` of `#pantry/qti/queries.ts`, B2 and B3), or, for an item ref whose `href`
+ * query `ItemRefResource` of `#pantry/qti/queries.ts`, B2 and B3), or, for an item ref whose `href`
  * names another package's item, its `PackageItemRef` (`#pantry/qti/package.ts`, spec reading
  * `package-item-ref`), whose item "Package item ref target" holds to be an item document of another
  * package the database holds.
@@ -249,11 +249,11 @@ export const Instance = g.law(
 /**
  * The href of an item ref that writes one, keyed by the item ref's element: `target`, the entry
  * path its href resolves to in the ref's own package (its `ReferencePath`, `#pantry/qti/package.ts`
- * `hrefPaths`). What it names is the query `ItemRefTarget` (`#pantry/qti/queries.ts`): the type of
- * a resource of the package whose href's path that is, of the item type or else an LTI type, which
- * "Item ref target" judges. An item ref with no target (`UntargetedItemRef` there) must name a path
- * a resource of an unread type names (`UnreadTypeHref`, spec reading `manifest-profile`): the type
- * of what it names is unread, so the law oracle names it no target to judge (its
+ * `hrefPaths`). What it names is the query `ItemRefResource` (`#pantry/qti/queries.ts`): the type
+ * of a resource of the package whose href's path that is, of the item type or else an LTI type,
+ * which "Item ref target" judges. An item ref with no target (`UntargetedItemRef` there) must name
+ * a path a resource of an unread type names (`UnreadTypeHref`, spec reading `manifest-profile`):
+ * the type of what it names is unread, so the law oracle names it no target to judge (its
  * `itemRefTargetOf`). An unread type is itself a refusal, AL1's value domain, so this narrows the
  * law set, never a verdict. An item ref that writes no href has none, which AL3 alone refuses (spec
  * reading `item-ref-without-href`), and so has one whose href resolves to no entry, an empty one,
@@ -272,8 +272,9 @@ export const ItemRefHref = g.law(
 /**
  * The item document an item ref names, keyed by the item ref's element: `target`, the item
  * document's path, a row only where the package holds a document at the path of an item ref's
- * target of the item type (`ItemRefTarget`, `#pantry/qti/queries.ts`), and none for an LTI link's,
- * so an item resource whose file the package lacks has none, which "Item ref target" refuses.
+ * target of the item type (`ItemRefResource`, `#pantry/qti/queries.ts`), and none for an LTI
+ * link's, so an item resource whose file the package lacks has none, which "Item ref target"
+ * refuses.
  */
 export const ItemRefDocument = g.law(
   entryOf("Test overlay"),
@@ -281,6 +282,89 @@ export const ItemRefDocument = g.law(
     "ItemRefDocument",
     { package: PackageName, path: EntryPath, start: natural, target: EntryPath },
     ["package", "path", "start"],
+  ),
+);
+
+/**
+ * The item each item ref names, resolved and stored at its package's founding, keyed by the item
+ * ref's element, `(package, path, start)`: the item's identity (SV-KEY-01: an item is `(package,
+ * path)`), `itemPackage` and `itemPath`. An item ref names an item document of its own package by
+ * its {@link ItemRefDocument} (`itemPackage` the ref's `package`, `itemPath` its `target`), or one
+ * of another package by its `PackageItemRef` (`#pantry/qti/package.ts`, spec reading
+ * `package-item-ref`); an item ref that names an LTI link, or whose href lies outside the package,
+ * names no item and has no row.
+ *
+ * It is a fact the import derives and stores (`insertWrite`'s resolution, `#pantry/qti/logins.ts`),
+ * never one a reader derives again: every reader of a test's items reads its item here, so an item
+ * is delivered, scored and served from its own package, whichever package holds its test, and a
+ * reader of the test's package reads the item's package as a column of the test's own row. Its
+ * laws hold it to both sources, sound and complete: "Foreign item ref resolved" and "Own item ref
+ * resolved" (every source row has its row, with its item) and "Item ref target named" (every row
+ * is of a source row, `#pantry/qti/overlay-queries/tests.ts`).
+ */
+export const ItemRefTarget = g.law(
+  entryOf("Test overlay"),
+  g.relation(
+    "ItemRefTarget",
+    {
+      itemPackage: PackageName,
+      itemPath: EntryPath,
+      package: PackageName,
+      path: EntryPath,
+      start: natural,
+    },
+    ["package", "path", "start"],
+  ),
+);
+
+/**
+ * The traits of an item that a delivery of a test reads of its members, each a fact of the item's
+ * own document (`ItemTrait`, `#pantry/qti/overlay-queries/tests.ts`):
+ *
+ * - `adaptive`: its `adaptive` read true (`ItemMode`), an item whose response processing runs again
+ *   at each attempt (§4.1.1);
+ * - `templateProcessing`: it holds a `qti-template-processing`;
+ * - `upload`: it holds a `qti-upload-interaction`;
+ * - `fileDeclaration`: it declares a variable of base type `file`;
+ * - `unscored`: it declares no `SCORE` outcome of cardinality `single` and base type `float` (reading
+ *   `cat-score-declared`).
+ *
+ * A later trait appends, since codes are history; a trait the roster lists that `ItemTrait` states
+ * no rule for fails the build (`itemTraitRule`'s exhaustive switch).
+ */
+export const itemTraitKinds = [
+  "adaptive",
+  "templateProcessing",
+  "upload",
+  "fileDeclaration",
+  "unscored",
+] as const;
+
+/**
+ * {@link itemTraitKinds} as a closed roster, the type of {@link ItemRefTrait}'s `trait`.
+ */
+export const ItemTraitKind = g.closed.ordered("ItemTraitKind", itemTraitKinds);
+
+/**
+ * Each trait of the item an item ref names ({@link ItemRefTarget}), by the item ref's element and
+ * the trait ({@link ItemTraitKind}), stored at the founding of the item ref's package beside its
+ * {@link ItemRefTarget}, own-package and foreign item alike (`insertWrite`'s resolution,
+ * `#pantry/qti/logins.ts`). A reader of a test reads its members' traits here, in the test's own
+ * package, so a fact of a test is stated at the test's package alone, never by a read of another
+ * package. "Trait of its item" holds every row to a trait of its item, and "Every trait stated"
+ * every trait of its item to a row (`#pantry/qti/overlay-queries/tests.ts`).
+ */
+export const ItemRefTrait = g.law(
+  entryOf("Trait of its item"),
+  g.relation(
+    "ItemRefTrait",
+    {
+      package: PackageName,
+      path: EntryPath,
+      start: natural,
+      trait: g.closedId(ItemTraitKind),
+    },
+    ["package", "path", "start", "trait"],
   ),
 );
 
@@ -393,6 +477,9 @@ export const testRelations = [
   Instance,
   ItemRefDocument,
   ItemRefHref,
+  ItemTraitKind,
+  ItemRefTarget,
+  ItemRefTrait,
   SiteTarget,
   AssembledDocument,
 ] as const;
@@ -606,7 +693,7 @@ const itemDocuments = g.select(Document, (d) => d.eq(d.rootKind, itemKind));
  * - **the items** ({@link ItemRefHref}, {@link ItemRefDocument}): each item ref's href resolved, and
  *   the item document it names (B2, B3, "Item ref target"); what it names, an item document of the
  *   package or an LTI link unless only a resource of an unread type names it, is a rule over the
- *   query `ItemRefTarget`, stated under the same name in `#pantry/qti/queries.ts`.
+ *   query `ItemRefResource`, stated under the same name in `#pantry/qti/queries.ts`.
  *
  * The statements of reading `inclusion-cycles`'s law, "Inclusion cycle": the instance tree, each
  * instance's copy of its site, one child per site that places its target ({@link sitesFold}), one
@@ -631,7 +718,7 @@ const itemDocuments = g.select(Document, (d) => d.eq(d.rootKind, itemKind));
  * The statements of B2's and B3's law, "Item ref target": each item ref that writes an href has one
  * {@link ItemRefHref}, its href's path, and no other element has one; and each
  * {@link ItemRefDocument} is the document at its path, whose root is an item. Its target, named by
- * a resource of the package of the item type or an LTI type, is the query `ItemRefTarget`, whose
+ * a resource of the package of the item type or an LTI type, is the query `ItemRefResource`, whose
  * rules (`#pantry/qti/queries.ts`) hold an item ref with none to a path a resource of an unread
  * type names, and an item ref names an item exactly where it has its {@link ItemRefDocument}. An
  * item ref that writes no href names nothing, and AL3 alone refuses it (spec reading
@@ -643,6 +730,14 @@ const itemDocuments = g.select(Document, (d) => d.eq(d.rootKind, itemKind));
  * package, which a relative href names. The containment reaches across packages: the named package
  * is sealed ("Package sealed"), so it was published before the test or in the same transaction,
  * and stands as it was for as long as the test does.
+ *
+ * Of "Trait of its item", the statement over stored rows alone: every {@link ItemRefTrait} is of
+ * an item ref that names an item, an {@link ItemRefTarget}, both written in the publish's second
+ * stratum. The laws that hold an {@link ItemRefTarget} to its sources, "Foreign item ref resolved",
+ * "Own item ref resolved" and "Item ref target named", and the rule of "Trait of its item" over
+ * the item's traits, are rules over queries (`#pantry/qti/overlay-queries/tests.ts`), judged at
+ * the COMMIT: a source row is written in the publish's first stratum, before its target, which a
+ * foreign key, checked at the source row's statement, would refuse.
  */
 export const testLawsByName = {
   "E1 derived": declared("E1 derived", [
@@ -790,6 +885,12 @@ export const testLawsByName = {
     g.contained(
       g.on(assembledDocuments, "package", "path"),
       g.on(AssembledDocument, "package", "path"),
+    ),
+  ]),
+  "Trait of its item": declared("Trait of its item", [
+    g.contained(
+      g.on(ItemRefTrait, "package", "path", "start"),
+      g.on(ItemRefTarget, "package", "path", "start"),
     ),
   ]),
   "Variable mapping target": declared("Variable mapping target", [

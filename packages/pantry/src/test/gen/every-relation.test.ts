@@ -2,7 +2,8 @@
  * The every-relation generator (`#pantry/test/gen/every-relation.ts`) against what it claims of
  * every package it draws: its entries are a keyed set by path that a reader reads back whole, its
  * import program writes a row of every stored relation of `Qti` but those whose rows name another
- * package ({@link crossPackage}), and the law oracle accepts it. The list of relations is read from
+ * package ({@link crossPackage}) and those the publish derives in the database
+ * ({@link derivedByThePublish}), and the law oracle accepts it. The list of relations is read from
  * the schema, so a relation that joins `Qti` joins this test.
  */
 import * as g from "@bjornpagen/grizzle";
@@ -13,6 +14,7 @@ import { requiredInSpace } from "@bjornpagen/testing/features";
 import { searched } from "@bjornpagen/testing/vitest";
 import { Duration, Effect } from "effect";
 import { readProgram, rowCountsOf } from "#pantry/import/program.ts";
+import { resolvedNames } from "#pantry/import/roster.ts";
 import { PackageLocation, readEntries } from "#pantry/package/read.ts";
 import { Qti } from "#pantry/qti/schema.ts";
 import {
@@ -32,6 +34,16 @@ import { nameOf } from "#pantry/test/package-name.ts";
  * its item.
  */
 const crossPackage: ReadonlySet<string> = new Set(["PackageItemRef"]);
+
+/**
+ * The stored relations the publish's resolution derives in the database from the rows the import
+ * wrote, never rows the import program holds (`resolvedNames` of `#pantry/import/roster.ts`): each
+ * item ref's item (`ItemRefTarget`) and its traits (`ItemRefTrait`). The generated package's item
+ * refs, the bank's and the test's, name its own items, the first of which holds a template
+ * processing, so its founding stores rows of both: `src/qti/item-ref-target.db.test.ts` imports a
+ * generated package and holds those rows to its documents.
+ */
+const derivedByThePublish: ReadonlySet<string> = new Set(resolvedNames);
 
 /**
  * The situations the box reaches: a count past its least.
@@ -59,8 +71,8 @@ layer(NodeServices.layer, { excludeTestServices: true })("test/gen/every-relatio
              * The specification as a checker. A package's entries are a set by path, read back by
              * `readEntries` as written, each once; the import's program (`readProgram`, the rows
              * its one ChangeSet writes, counted by `rowCountsOf`) holds a row of each stored
-             * relation of `Qti`, grizzle's `writableNamesOf(Qti)`, but {@link crossPackage}'s;
-             * and the law oracle
+             * relation of `Qti`, grizzle's `writableNamesOf(Qti)`, but {@link crossPackage}'s and
+             * {@link derivedByThePublish}'s; and the law oracle
              * (`#pantry/test/oracle.ts`, plan §1.3 to §1.7 on the host) finds no breach.
              */
             oracle: {
@@ -101,13 +113,21 @@ layer(NodeServices.layer, { excludeTestServices: true })("test/gen/every-relatio
               );
               const writable = g.writableNamesOf(Qti);
               const unwritten = writable.filter(
-                (name) => !crossPackage.has(name) && (counts.get(name) ?? 0) === 0,
+                (name) =>
+                  !crossPackage.has(name) &&
+                  !derivedByThePublish.has(name) &&
+                  (counts.get(name) ?? 0) === 0,
               );
 
               assert.includeMembers(
                 [...writable],
                 [...crossPackage],
                 "a relation held apart as naming another package that Qti no longer stores",
+              );
+              assert.includeMembers(
+                [...writable],
+                [...derivedByThePublish],
+                "a relation held apart as the publish's to derive that Qti no longer stores",
               );
               assert.deepStrictEqual(
                 unwritten,

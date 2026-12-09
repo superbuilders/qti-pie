@@ -1,7 +1,9 @@
 /**
  * `UploaderAppLayer` and `AuthorAppLayer` with no database: each built from its committed served
  * module and released at once; a `Db` of each login's role opened on them, the uploader's offering
- * its one program, `insertWrite`, and serving no read, the author's its reads and no write; and the
+ * its publish, `insertWrite`, and the one read the publish needs before it, `itemTraitsOf` (the
+ * traits of the items of another package its item refs name, which a write that founds a package
+ * cannot read itself and so states as facts), the author's its reads and no write; and the
  * only migration artifacts the production path imports are those two modules, by the layer module
  * alone.
  *
@@ -129,7 +131,7 @@ layer(NodeServices.layer)("db/layer.ts, built from the committed served modules"
   );
 
   test.effect(
-    "opens the uploader's Db with insertWrite alone and no read, and the author's with its reads and no write, contacting no database",
+    "opens the uploader's Db with insertWrite and its foreign traits read, and the author's with its reads and no write, contacting no database",
     () =>
       Effect.gen(function* dbsOpen() {
         const opened = yield* overLoginLayers(
@@ -149,8 +151,8 @@ layer(NodeServices.layer)("db/layer.ts, built from the committed served modules"
 
         assert.deepStrictEqual(
           opened.uploader,
-          ["insertWrite"],
-          "the uploader login's one workload member is the publish",
+          ["insertWrite", "itemTraitsOf"],
+          "the uploader login's members are the publish and the read of another package's item traits it states as facts",
         );
         assert.strictEqual(
           opened.uploaderDecoder,

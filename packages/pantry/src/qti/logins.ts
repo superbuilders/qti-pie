@@ -1,6 +1,8 @@
 /**
  * Pantry's two logins over `Qti` and their programs, plain grizzle values: {@link UploaderApp}, the
- * import's, whose one workload is the publish ({@link insertWrite}), and {@link AuthorApp}, the
+ * import's, whose one workload is the publish ({@link insertWrite}) and the one read it needs
+ * before it, the traits of the items of other packages its item refs name ({@link itemTraitsOf}),
+ * and {@link AuthorApp}, the
  * export's, whose workloads are reads alone ({@link authorReads}, {@link cnPartsOf}). A login is
  * the trust boundary (whoever holds its password opens any of its roles), so a process that uploads
  * content holds no author read and a process that reads content can write nothing.
@@ -52,8 +54,21 @@ import { documentScan, entriesOf } from "#pantry/export/scan.ts";
 import { writtenFactsOf } from "#pantry/import/write.ts";
 import { EntryPath, PackageName } from "#pantry/qti/limits.ts";
 import { CnPartText } from "#pantry/qti/overlay-queries/mathml-cn.ts";
+import { ItemTrait } from "#pantry/qti/overlay-queries/tests.ts";
+import { PackageItemRef } from "#pantry/qti/package.ts";
 import { Author, Uploader } from "#pantry/qti/roles.ts";
 import { Qti } from "#pantry/qti/schema.ts";
+import { ItemRefDocument } from "#pantry/qti/tests.ts";
+
+/**
+ * The relations the publish derives and inserts in its second stratum, its resolution, never from
+ * rows the importer builds: each item ref's item ({@link resolvedTargets}) and that item's traits
+ * ({@link resolvedTraits}). The importer's roster names them on the XML side of pantry's split
+ * (`resolvedNames` of `#pantry/import/roster.ts`), which this side does not import
+ * (`import/boundary.test.ts`); `import/roster.test.ts` holds that list to the relations
+ * {@link insertWrite}'s second stratum inserts.
+ */
+const resolvedRelations = ["ItemRefTarget", "ItemRefTrait"] as const;
 
 /**
  * Each relation an import writes (grizzle's `insertableNamesOf`), inserted once by its key with no
@@ -67,9 +82,63 @@ import { Qti } from "#pantry/qti/schema.ts";
 const packageInserts = writtenFactsOf(
   pipe(
     Struct.pick(Qti.relations, g.insertableNamesOf(Qti)),
+    Struct.omit(resolvedRelations),
     Rec.map(() => new Map<string, never>()),
   ),
 );
+
+/**
+ * The package being written, the publish's one parameter.
+ */
+const writtenPackage = g.param("package", PackageName);
+
+/**
+ * The item each item ref of the package names (`ItemRefTarget`, `#pantry/qti/tests.ts`), read
+ * from the rows the publish's first stratum wrote: an item document of the package itself, by the
+ * item ref's `ItemRefDocument`, the item's package the package being written; or one of another
+ * package, by its `PackageItemRef` (spec reading `package-item-ref`).
+ */
+const resolvedTargets = g
+  .query(Qti)
+  .rule((r) => {
+    const pkg = r.param("package", PackageName);
+    const { path, start, target } = g.v(ItemRefDocument, "ownTarget");
+
+    return r.match(ItemRefDocument, { package: pkg, path, start, target }).find({
+      itemPackage: pkg,
+      itemPath: target,
+      package: pkg,
+      path,
+      start,
+    });
+  })
+  .rule((r) => {
+    const pkg = r.param("package", PackageName);
+    const { itemPackage, itemPath, path, start } = g.v(PackageItemRef, "otherTarget");
+
+    return r
+      .match(PackageItemRef, { itemPackage, itemPath, package: pkg, path, start })
+      .find({ itemPackage, itemPath, package: pkg, path, start });
+  });
+
+/**
+ * Each trait of the item each item ref of the package names that is an item document of the
+ * package itself (`ItemRefTrait`, `#pantry/qti/tests.ts`): the item's `ItemTrait`
+ * (`#pantry/qti/overlay-queries/tests.ts`), read from the rows the first stratum wrote. An item of
+ * another package is the caller's to state ({@link itemTraitsOf}): a write that founds a package
+ * reads no other package's rows, whose key it binds to nothing it holds, so a founding it missed
+ * could follow it in no serial order (grizzle's `BorrowRefused`).
+ */
+const resolvedTraits = g.query(Qti).rule((r) => {
+  const pkg = r.param("package", PackageName);
+  const { path, start, target } = g.v(ItemRefDocument, "ownTraits");
+  const { trait } = g.v(ItemTrait, "ownTrait");
+
+  return r
+    .match(ItemRefDocument, { package: pkg, path, start, target })
+    .match(ItemTrait, { package: pkg, path: target, trait })
+    .find({ package: pkg, path, start, trait });
+});
 
 /**
  * The publish of one package under its name, the import's write program, insert-only:
@@ -77,6 +146,19 @@ const packageInserts = writtenFactsOf(
  * `insert` option) runs it, and a package's name is one revision forever. Each import applies it to
  * its own package's rows, `db.workload.insertWrite.once({ facts: { insert: rows.insert }, params:
  * { package: name } })`, the rows `importRowsOf` builds (`#pantry/import/program.ts`).
+ *
+ * It is two strata of one transaction, which founds the package. The first inserts the rows the
+ * importer built; the second, its resolution, inserts what the database derives of them and
+ * stores: each item ref's item ({@link resolvedTargets}), and the traits of an item of the package
+ * itself ({@link resolvedTraits}), each a query over the state the first stratum left; and the
+ * traits of an item of another package, which its caller read before the write through
+ * {@link itemTraitsOf} and states as `facts.insert.ItemRefTrait` (`foreignTraitsOf` of
+ * `#pantry/import/program.ts`), since a write that founds a package reads no other's rows. No
+ * reader derives either again: a reader of a test reads its members' items and traits
+ * at the test's own package, never by a read of another package (grizzle's sealed-reference
+ * limit, `docs/grizzle-findings.md`). Their laws hold the stored rows sound and complete:
+ * "Foreign item ref resolved", "Own item ref resolved", "Item ref target named", "Trait of its
+ * item" and "Every trait stated".
  *
  * Every row is keyed by the package's name, which its caller gives it, and the paths and positions
  * in it, and every relation of `Qti` is closed. A package under a name no package holds is
@@ -92,9 +174,30 @@ const packageInserts = writtenFactsOf(
  * and the ledger's publisher's, which unions it with the compile's verdicts
  * (`@qti-pie/ledger/publication.ts` publisherOf), where one is.
  */
-export const insertWrite = g.ChangeSet.empty(Qti).insertAllComputed(packageInserts, {
-  package: g.param("package", PackageName),
-});
+export const insertWrite = g.ChangeSet.sequence(
+  g.ChangeSet.empty(Qti).insertAllComputed(packageInserts, { package: writtenPackage }),
+  g.ChangeSet.empty(Qti)
+    .insert(Qti.relations.ItemRefTarget, resolvedTargets)
+    .insert(Qti.relations.ItemRefTrait, resolvedTraits)
+    .insertAllComputed({ ItemRefTrait: [] }, { package: writtenPackage }),
+);
+
+/**
+ * The traits of a package's item documents (`ItemTrait`, `#pantry/qti/overlay-queries/tests.ts`),
+ * by the package's name: each item's path and trait. A publish reads them, before its write, for
+ * each other package its item refs name (`foreignTraitsOf` of `#pantry/import/program.ts`), and
+ * states them as its item refs' `ItemRefTrait` facts, which "Every trait stated" and "Trait of its
+ * item" hold equal to these at its COMMIT. The package read is sealed, so they stand as read.
+ */
+export const itemTraitsOf = g.answered(
+  g.query(Qti).rule((r) => {
+    const { path, trait } = g.v(ItemTrait, "trait");
+
+    return r
+      .match(ItemTrait, { package: r.param("package", PackageName), path, trait })
+      .find({ path, trait });
+  }),
+);
 
 /**
  * The relations the uploader role writes, by name and by the mode it writes each by
@@ -156,19 +259,20 @@ export const cnPartsOf = g.answered(
 
 /**
  * The uploader application's login over `Qti`, over its uploader role (`#pantry/qti/roles.ts`
- * `Uploader`), with one workload, the import's write program, {@link insertWrite}, every insert an
- * array member: so whoever holds its password publishes packages and runs no read and no other
- * program through it. grizzle compiles a ChangeSet from its Description, which names each insert
- * and none of its rows, so it is the program every package's import applies, compiled once into
- * the served file (`migrations/qti/served/uploader_app.json`). Compiling it also guards the
- * refusals of the write program itself: the schema's own compile already refuses a column or a
- * relation no write fills, and this one refuses a write outside the uploader role (`OutsideRole`,
- * an update or a delete among them) and a stratum no order of its statements keeps every key at
- * (`UnorderableStratum`).
+ * `Uploader`), with one workload, the import's write program, {@link insertWrite}, every insert of
+ * the importer's rows an array member, and the one read the import makes before it,
+ * {@link itemTraitsOf}, the traits of another package's items its item refs name: so whoever holds
+ * its password publishes packages and reads nothing else through it. grizzle compiles a ChangeSet
+ * from its Description, which names each insert and none of its rows, so it is the program every
+ * package's import applies, compiled once into the served file
+ * (`migrations/qti/served/uploader_app.json`). Compiling it also guards the refusals of the write
+ * program itself: the schema's own compile already refuses a column or a relation no write fills,
+ * and this one refuses a write outside the uploader role (`OutsideRole`, an update or a delete
+ * among them) and a stratum no order of its statements keeps every key at (`UnorderableStratum`).
  *
  * Its role holds `Qti`'s whole views, as grizzle requires of a role that runs a program over `Qti`
  * (`#pantry/qti/roles.ts` `Uploader`), but the login serves none of the author's reads: a `Db` of
- * it has `insertWrite` as its one workload member.
+ * it has `insertWrite` and `itemTraitsOf` as its workload's members.
  *
  * It is the door only where no ledger is installed above `Qti`: where one is, the ledger's
  * "Compiled at publication" refuses its write, a package with no compile's verdict, as `refused` of
@@ -181,7 +285,7 @@ export const cnPartsOf = g.answered(
  * @see https://github.com/bjornpagen/grizzle/blob/ba267d2a60aa526167e00b2395cbe17d9dc12b68/docs/access.md#security-model
  */
 export const UploaderApp = g.login(Qti, "uploader_app", [Uploader], {
-  workload: [g.workload(Uploader, { insertWrite })],
+  workload: [g.workload(Uploader, { insertWrite, itemTraitsOf })],
 });
 
 /**

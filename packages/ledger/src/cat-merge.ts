@@ -35,6 +35,8 @@ import type { Declaration, OutcomeDeclaration } from "@qti-pie/processing";
 import { sameValueType } from "@qti-pie/processing/value.ts";
 import type { ValueType } from "@qti-pie/processing/value.ts";
 import type { CatOutcomeIgnoreCauseTerm } from "#ledger/cat/rosters.ts";
+import { itemKeyOf } from "#ledger/item-of.ts";
+import type { ItemOf } from "#ledger/item-of.ts";
 
 /**
  * An outcome an engine reported, by its name and its type (IM §7.1.9: its cardinality, and its base
@@ -164,17 +166,18 @@ export const mergedOf = (scope: MergeScope, reported: Reported): Merged => {
 };
 
 /**
- * One outcome of an answer, its number `o` and its item's document (none for the test's), merged.
+ * One outcome of an answer, its number `o` and its item, by its package and document (none for the
+ * test's), merged.
  */
 export interface MergedOutcome {
+  readonly item: ItemOf | undefined;
   readonly merged: Merged;
   readonly o: bigint;
-  readonly path: string | undefined;
 }
 
 /**
  * The facts an answer's merges give: each outcome's feeds and causes, and the last of its outcomes
- * to feed each variable, by its item's document (none for the test's) and its identifier, which
+ * to feed each variable, by its item (none for the test's) and its identifier, which
  * the answer's write puts as that variable's latest feed, since no earlier answer's is later.
  */
 export interface MergedRows {
@@ -184,8 +187,8 @@ export interface MergedRows {
     readonly o: bigint;
   }[];
   readonly latest: readonly {
+    readonly item: ItemOf | undefined;
     readonly o: bigint;
-    readonly path: string | undefined;
     readonly target: string;
   }[];
 }
@@ -197,17 +200,21 @@ export interface MergedRows {
  * @returns Their facts.
  */
 export const mergedRowsOf = (outcomes: readonly MergedOutcome[]): MergedRows => {
-  const latest = new Map<string | undefined, Map<string, bigint>>();
+  const latest = new Map<
+    string | undefined,
+    { readonly item: ItemOf | undefined; readonly scope: Map<string, bigint> }
+  >();
   const feeds: { readonly o: bigint; readonly target: string }[] = [];
   const causes: { readonly cause: CatOutcomeIgnoreCauseTerm; readonly o: bigint }[] = [];
-  for (const { merged, o, path } of outcomes) {
+  for (const { item, merged, o } of outcomes) {
     if (merged._tag === "ignored") {
       causes.push({ cause: merged.cause, o });
       continue;
     }
 
-    const scope = latest.get(path) ?? new Map<string, bigint>();
-    latest.set(path, scope);
+    const key = item === undefined ? undefined : itemKeyOf(item);
+    const scope = latest.get(key)?.scope ?? new Map<string, bigint>();
+    latest.set(key, { item, scope });
     for (const target of merged.targets) {
       feeds.push({ o, target });
       const prior = scope.get(target);
@@ -220,8 +227,8 @@ export const mergedRowsOf = (outcomes: readonly MergedOutcome[]): MergedRows => 
   return {
     feeds,
     ignored: causes,
-    latest: [...latest].flatMap(([path, scope]) =>
-      [...scope].map(([target, o]) => ({ o, path, target })),
+    latest: [...latest.values()].flatMap(({ item, scope }) =>
+      [...scope].map(([target, o]) => ({ item, o, target })),
     ),
   };
 };

@@ -4,10 +4,11 @@
  * writer inserts each, and the merge unions each by the one part of a relation it reads, its name.
  *
  * The list is held to the schema both ways. The type checker holds {@link writtenRelations} to
- * grizzle's `InsertAllRowsOf<typeof Qti>`: a name it lacks or one it does not take fails the build.
- * `roster.test.ts` holds it to `insertableNamesOf(Qti)` and to the relations the builders and the
- * writer write with a real package. A relation a module adds to the schema fails both until its
- * name is listed here.
+ * grizzle's `InsertAllRowsOf<typeof Qti>` but the relations the write derives
+ * ({@link resolvedNames}): a name it lacks or one it does not take fails the build.
+ * `roster.test.ts` holds it to `insertableNamesOf(Qti)` without those, and to the relations the
+ * builders and the writer write with a real package. A relation a module adds to the schema fails
+ * both until its name is listed here.
  *
  * Each name is one keyed set of a package's inputs (`PackageInputs` of `#pantry/import/write.ts`):
  * the package's entries, `Package`, `Entry` and `Media` (`#pantry/import/record.ts`); each
@@ -19,12 +20,27 @@ import { Struct } from "effect";
 import type { Qti } from "#pantry/qti/schema.ts";
 
 /**
+ * The relations an import's write derives from the package's rows and inserts in its second
+ * stratum, never from rows the importer builds: each item ref's item (`ItemRefTarget`) and that
+ * item's traits (`ItemRefTrait`, `#pantry/qti/tests.ts`), read by queries over the rows the first
+ * stratum wrote and, for an item of another package, over that sealed package (`insertWrite`'s
+ * resolution, `#pantry/qti/logins.ts`).
+ */
+export const resolvedNames = ["ItemRefTarget", "ItemRefTrait"] as const;
+
+/**
+ * A relation the import's write derives ({@link resolvedNames}).
+ */
+export type ResolvedName = (typeof resolvedNames)[number];
+
+/**
  * A relation an import writes directly: one `insertAll` takes over `Qti` at its top level, every
  * stored relation of `Qti` but a sequence's member (a tree's nodes, an attribute's IDREF tokens and
- * the like), which is written nested at its owner's count field. A counted family's member, an
- * attribute or a namespace declaration, is a row of its own relation, written directly.
+ * the like), which is written nested at its owner's count field, and but the relations its write
+ * derives ({@link resolvedNames}). A counted family's member, an attribute or a namespace
+ * declaration, is a row of its own relation, written directly.
  */
-export type WrittenName = keyof g.InsertAllRowsOf<typeof Qti>;
+export type WrittenName = Exclude<keyof g.InsertAllRowsOf<typeof Qti>, ResolvedName>;
 
 /**
  * Every relation an import writes directly, by its name, each as the name the merge reads

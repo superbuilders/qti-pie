@@ -6950,11 +6950,33 @@ against it. A reading that is not an information-model-over-XSD case says which 
      identifier" (A4) no two refs of one test name one item, whichever package holds it. The export writes the `href` as
      written, so the test package round-trips unchanged and names the same item when imported again beside the same
      store; a store that lacks the named package refuses it. On every other attribute the scheme is an ordinary absolute
-     URI, read as any other (reading `absolute-hrefs`). A test that names another package's item is stored and is not
-     delivered as one document (`DeliverableTest`) until a delivery serves its members from their packages, each item's
-     media and stimuli resolved in the item's own package; the identity a reader joins on is `(itemPackage, itemPath)`.
-     This binds pantry's importer, schema and export, and every reader of a test's members. This is not a case of
-     documents in conflict. (Stated 2026-12-08 by lane QTI-PIE-PKGREF, for SERVE's cross-package test members.)
+     URI, read as any other (reading `absolute-hrefs`). A test that names another package's item is delivered
+     (`DeliverableTest`): each member is served from its item's own package, its media and stimuli resolved there. What
+     an item ref names, and what a test reads of that item, are stored at the founding of the item ref's package, by
+     the publish's second stratum (`insertWrite`, `src/qti/logins.ts`), so no reader derives either again and no fact
+     of a test reads another package: `ItemRefTarget (package, path, start) → itemPackage, itemPath` (`src/qti/tests.ts`),
+     the item of every item ref that names one, its own package's from its `ItemRefDocument` and another's from its
+     `PackageItemRef`; and `ItemRefTrait (package, path, start, trait)`, each trait of that item a delivery reads of a
+     member (`ItemTraitKind`: `adaptive`, `templateProcessing`, `upload`, `fileDeclaration`, `unscored`), each an item
+     document's fact (`ItemTrait`, `src/qti/overlay-queries/tests.ts`). An own item's traits are read by a query over the
+     rows the first stratum wrote; another package's are read by the publish's caller before the write
+     (`itemTraitsOf`, `foreignTraitsOf` of `src/import/program.ts`), since a write that founds a package reads no other
+     package's rows. Laws hold both sound and complete, each a containment, the ones over a query judged at the COMMIT:
+     every `PackageItemRef` an `ItemRefTarget` on all five fields ("Foreign item ref resolved"), every `ItemRefDocument`
+     one whose `itemPackage` is its own package and whose `itemPath` is its target ("Own item ref resolved"), every
+     `ItemRefTarget` of an item ref with one of the two ("Item ref target named"); every `ItemRefTrait` of an item ref
+     that names an item and a trait of that item in its own package ("Trait of its item"), and every trait of the item an
+     item ref names stated ("Every trait stated"). The ledger stores the same way, at the item ref's package, each item
+     ref whose item holds an application of a recorded class (`RecordedItemRef`, "Recorded at its item", "Every recorded
+     item stated"). Every reader of a test's items reads them through `ItemRefTarget` (`TestMember`, the ledger's
+     "Placed at its item ref"), and every test-level fact of a member's item through `ItemRefTrait` or
+     `RecordedItemRef` (pantry's `AdaptiveRefusal` `scoreUndeclared`, the ledger's `DeliveredTest`), so `DeliveredTest`
+     stays a stored relation of the test's sealed package. The identity a reader joins on is `(itemPackage, itemPath)`,
+     which is the ledger's item session's `(package, path)` (`@qti-pie/ledger` ItemSession), so a sitting's places,
+     snapshots, attempts and grades are each the item's own, and a place's item is a document of its own package
+     ("Placed item of its package"). This binds pantry's importer, schema and export, the ledger's publisher, and every
+     reader of a test's members. This is not a case of documents in conflict. (Stated 2026-12-08 by lane QTI-PIE-PKGREF,
+     for SERVE's cross-package test members; the stored target and traits added 2026-12-09 by lane ADAPTIVE-2.)
 
 ## Readings numbered from earlier proposals
 

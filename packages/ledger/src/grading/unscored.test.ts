@@ -97,6 +97,7 @@ const attemptRows = Effect.map(
     maximums: [],
     multiple: cells.multiples,
     ordered: cells.ordereds,
+    package: "package",
     path: "essay.xml",
     pendingIn: [],
     prior: Option.none(),
@@ -212,6 +213,7 @@ describe("an essay every draw of which declined", () => {
           duration: 0n,
           identifier: "essay",
           inputDigest: yield* gradeDigestOf({ sha256: "0".repeat(64) }),
+          package: "package",
           path: "essay.xml",
           prior: { kind: "none" },
           readAt: 10n,
@@ -222,8 +224,8 @@ describe("an essay every draw of which declined", () => {
         { credits: stored.credits, processed: stored.processed, unscored: stored.unscored },
         {
           credits: [],
-          processed: [{ completionStatus: "completed", path: "essay.xml" }],
-          unscored: [{ path: "essay.xml" }],
+          processed: [{ completionStatus: "completed", package: "package", path: "essay.xml" }],
+          unscored: [{ package: "package", path: "essay.xml" }],
         },
         "stored processed and unscored, with no credit",
       );

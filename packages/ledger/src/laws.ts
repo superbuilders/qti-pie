@@ -176,6 +176,10 @@ export const ledgerLaws = {
     source:
       "src/sittings.ts TestMoment: every instant a candidate session's request, submission, call, end or incident carries is a moment of its sitting's clock, so a session's facts are ordered as they were committed beside the sitting's own (src/cat-sessions.ts)",
   },
+  "Every recorded item stated": {
+    source:
+      "src/ledger.ts RecordedItemRef: every item ref whose item, in its own package (pantry's ItemRefTarget, spec reading package-item-ref), holds an application of a recorded class (the registry's RecordedApplication) is stated at the item ref's own package (RefRecordedItem into RecordedItemRef), so the delivery's A8 reads a test's own package alone",
+  },
   "Feeds its scope": {
     source: `${catIg} §4.3.2 (the platform 'must process the result reported by the CAT engine by merging' it with the declared and built-in variables and other engines'): each kept outcome feeds the variables of its scope the merge gives it, each once, or is ignored for one cause, never both, its answer's write storing the merge's answer beside it (spec reading cat-outcome-merge; src/cat-merge.ts mergedOf; src/cat-sessions.ts CatOutcomeFeeds, CatOutcomeIgnored; src/cat-session-laws.ts FedAndIgnored, UnmergedOutcome)`,
   },
@@ -485,11 +489,11 @@ export const ledgerLaws = {
   },
   "Place of its test session": {
     source:
-      "src/sittings.ts MemberPlace: the place a member takes 'in its sitting's order', of a sitting's test session and in its test's package, so every law that reads places beside the sitting's test reads all of them",
+      "src/sittings.ts MemberPlace: the place a member takes 'in its sitting's order', of a sitting's test session, so every law that reads places beside the sitting's test reads all of them; a place is keyed by its item's own package, which a qti-package: item ref names apart from the test's (spec reading package-item-ref), and 'Placed at its item ref' holds it to an item ref of the sitting's test",
   },
   "Placed at its item ref": {
     source:
-      "src/sittings.ts MemberPlace: 'ref and section, its item ref's place in the test and its section's': a sitting's place is of an item ref of its test whose item document is the place's (pantry's ItemRefDocument) and whose section is the place's (pantry's Node), each by its key (src/test-laws.ts PlacedRef)",
+      "src/sittings.ts MemberPlace: 'ref and section, its item ref's place in the test and its section's': a sitting's place is of an item ref of its test whose item, its package and its document, is the place's (pantry's ItemRefTarget, stored at the test package's founding: the test's own package or the one a qti-package: ref names, spec reading package-item-ref) and whose section is the place's (pantry's Node), each by its key (src/test-laws.ts PlacedRef)",
   },
   "Placed from the first": {
     source:
@@ -497,6 +501,10 @@ export const ledgerLaws = {
   },
   "Placed in order": {
     source: `${info}#Data_Ordering (§5.98: 'If no ordering rule is given, assume that the elements are to be ordered in the order in which they are defined'; §5.98.1, Ordering's shuffle: 'If 'true' causes the order of the child elements to be randomized'): a member placed after another in its sitting is after it in the test's order, by its item ref's place, but within one shuffling section by its sitting's rank, and within an adaptive section by presentation, which its engine orders (${catIm} §7.1.5.2; spec reading cat-sequence-index): an adaptive section's members are still after every member before the section and before every member after it (src/sittings.ts MemberPlace, ShuffleRank; src/test-laws.ts RefSteps, RankSteps)`,
+  },
+  "Placed item of its package": {
+    source:
+      "src/sittings.ts MemberPlace and SPEC-AUDIT SV-KEY-01 (an item is (package, path)): a sitting's place is of a document of its item's own package, the test's or the one a qti-package: item ref names (spec reading package-item-ref), MemberPlace (package, path) into pantry's Document",
   },
   "Presence moment": {
     source:
@@ -552,6 +560,10 @@ export const ledgerLaws = {
   "Record declared": {
     source:
       "src/ledger.ts SnapshotRecord: 'a record response's fields in the snapshot', of a recorded variable its item declares of record cardinality",
+  },
+  "Recorded at its item": {
+    source:
+      "src/ledger.ts RecordedItemRef: every item ref stated to name an item that holds an application of a recorded class is an item ref that names an item (pantry's ItemRefTarget) whose item, in its own package, holds one (the registry's RecordedApplication; RecordedRefItem into RecordedItem)",
   },
   "Registered delivered": {
     source: `${catIg} §2, §2.2 ('When a QTI assessment test containing adaptive sections is registered'): a registration is of an adaptive section of a delivered test (spec reading cat-registration; src/delivery.ts)`,
@@ -623,7 +635,7 @@ export const ledgerLaws = {
       "src/graded-laws.ts UnadmittedSave: every save names its admission (SavedOn or SavedFirst), so none is stored that saveSitting did not admit",
   },
   "Scored by its engine": {
-    source: `${catIg} §4.3.2 ('If an outcome variable is to be provided by the CAT engine then the outcome variable should be declared as external-scored ... with a value of externalMachine'): an item whose externalMachine outcome is no bar to service, a pool item's, is served only where its section's engine scores it, so every item session of an item declaring one is its sitting's place of a pool item of its test (spec reading cat-engine-value-in-force; src/servable.ts EngineScoredSession; src/test-laws.ts PoolPlace)`,
+    source: `${catIg} §4.3.2 ('If an outcome variable is to be provided by the CAT engine then the outcome variable should be declared as external-scored ... with a value of externalMachine'): an externalMachine outcome bars no item from Servable, since whether an engine scores it is a fact of a session, not of the item, which tests of any package may pool (spec reading package-item-ref); this law is its one bar, at the session: every item session of an item declaring one is its sitting's place of a pool item of its test, so a take of it alone or a static member's is refused, and the sessions served for credit are those a pool place holds (spec reading cat-engine-value-in-force; src/servable.ts EngineScoredSession; src/test-laws.ts PoolPlace)`,
   },
   "Section LUID unique": {
     source: `${catIm} §7.2.2 (an LUID 'must be unique for the set of Section and Session interactions between the consumer and the CAT Engine'): an engine never hands out one section identifier twice, CatSection (engine, identifier) a key (spec reading cat-luid)`,
@@ -633,7 +645,7 @@ export const ledgerLaws = {
   },
   "Served for credit": {
     source:
-      "src/servable.ts: 'every item session is of an item served for credit, so an item outside the verdict ... is stored as written and never served (Conformance §3)'",
+      "src/servable.ts: 'every item session is of an item served for credit, so an item outside the verdict ... is stored as written and never served (Conformance §3)'; an outcome declared external-scored externalMachine is no item's bar here, its sessions held to a pool place by Scored by its engine alone, a session-level law (CAT 1.0 IG §4.3.2)",
   },
   "Session LUID unique": {
     source: `${catIm} §7.2.2 (an LUID 'must be unique for the set of Section and Session interactions'): an engine never hands out one session identifier twice, CatSession (engine, identifier) a key (spec reading cat-luid)`,

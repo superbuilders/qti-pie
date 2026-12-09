@@ -50,13 +50,19 @@ export const endedMembersOf = (ledger: LedgerLevel) => {
 
   return g.query(ledger).rule((r) => {
     const { child, package: pkg, path, stage } = g.v(ItemSession, "endedSession");
-    const { path: test } = g.v(TestSession, "endedSitting");
+    const { package: testPackage, path: test } = g.v(TestSession, "endedSitting");
     const { part } = g.v(TestMember, "endedMember");
 
     return r
       .match(ItemSession, { child, package: pkg, path, stage })
-      .match(TestSession, { child, package: pkg, path: test, stage })
-      .match(TestMember, { document: path, package: pkg, part, path: test })
+      .match(TestSession, { child, package: testPackage, path: test, stage })
+      .match(TestMember, {
+        document: path,
+        itemPackage: pkg,
+        package: testPackage,
+        part,
+        path: test,
+      })
       .match(PartEnd, { child, part, stage })
       .find({ child, package: pkg, path, stage });
   });
@@ -79,26 +85,38 @@ export const openPresentationsOf = (ledger: LedgerLevel) => {
     .query(ledger)
     .rule((r) => {
       const { child, stage, package: pkg, path, at, k } = g.v(TestPresented, "openUnended");
-      const { path: test } = g.v(TestSession, "openUnendedSitting");
+      const { package: testPackage, path: test } = g.v(TestSession, "openUnendedSitting");
       const { part } = g.v(TestMember, "openUnendedMember");
 
       return r
         .match(TestPresented, { at, child, k, package: pkg, path, stage })
-        .match(TestSession, { child, package: pkg, path: test, stage })
-        .match(TestMember, { document: path, package: pkg, part, path: test })
+        .match(TestSession, { child, package: testPackage, path: test, stage })
+        .match(TestMember, {
+          document: path,
+          itemPackage: pkg,
+          package: testPackage,
+          part,
+          path: test,
+        })
         .where(r.not(PartEnd, { child, part, stage }))
         .find({ at, child, k, package: pkg, path, stage });
     })
     .rule((r) => {
       const { child, stage, package: pkg, path, at, k } = g.v(TestPresented, "openBefore");
-      const { path: test } = g.v(TestSession, "openBeforeSitting");
+      const { package: testPackage, path: test } = g.v(TestSession, "openBeforeSitting");
       const { part } = g.v(TestMember, "openBeforeMember");
       const { at: ended } = g.v(PartEnd, "openBeforeEnd");
 
       return r
         .match(TestPresented, { at, child, k, package: pkg, path, stage })
-        .match(TestSession, { child, package: pkg, path: test, stage })
-        .match(TestMember, { document: path, package: pkg, part, path: test })
+        .match(TestSession, { child, package: testPackage, path: test, stage })
+        .match(TestMember, {
+          document: path,
+          itemPackage: pkg,
+          package: testPackage,
+          part,
+          path: test,
+        })
         .match(PartEnd, { at: ended, child, part, stage })
         .where(r.lt(at, ended))
         .find({ at, child, k, package: pkg, path, stage });
@@ -212,15 +230,21 @@ export const partEndsOf = (ledger: LedgerLevel) => {
     "PresentedPrior",
     g.query(ledger).rule((r) => {
       const { child, stage, package: pkg, path } = g.v(TestPresented, "presentedInPart");
-      const { path: test } = g.v(TestSession, "presentedSitting");
+      const { package: testPackage, path: test } = g.v(TestSession, "presentedSitting");
       const { part } = g.v(TestMember, "presentedMember");
       const { prior } = g.v(priorParts, "presentedPrior");
 
       return r
         .match(TestPresented, { child, package: pkg, path, stage })
-        .match(TestSession, { child, package: pkg, path: test, stage })
-        .match(TestMember, { document: path, package: pkg, part, path: test })
-        .match(priorParts, { package: pkg, part, path: test, prior })
+        .match(TestSession, { child, package: testPackage, path: test, stage })
+        .match(TestMember, {
+          document: path,
+          itemPackage: pkg,
+          package: testPackage,
+          part,
+          path: test,
+        })
+        .match(priorParts, { package: testPackage, part, path: test, prior })
         .find({ child, part: prior, stage });
     }),
   );
@@ -252,14 +276,20 @@ export const partEndsOf = (ledger: LedgerLevel) => {
     "PartPresentation",
     g.query(ledger).rule((r) => {
       const { child, stage, package: pkg, path, at } = g.v(TestPresented, "presentedEnded");
-      const { path: test } = g.v(TestSession, "presentedEndedSitting");
+      const { package: testPackage, path: test } = g.v(TestSession, "presentedEndedSitting");
       const { part } = g.v(TestMember, "presentedEndedMember");
       const { at: ended } = g.v(PartEnd, "presentedEnd");
 
       return r
         .match(TestPresented, { at, child, package: pkg, path, stage })
-        .match(TestSession, { child, package: pkg, path: test, stage })
-        .match(TestMember, { document: path, package: pkg, part, path: test })
+        .match(TestSession, { child, package: testPackage, path: test, stage })
+        .match(TestMember, {
+          document: path,
+          itemPackage: pkg,
+          package: testPackage,
+          part,
+          path: test,
+        })
         .match(PartEnd, { at: ended, child, part, stage })
         .find({ child, ended, presented: at, stage });
     }),
@@ -274,14 +304,20 @@ export const partEndsOf = (ledger: LedgerLevel) => {
     "PartSnapshot",
     g.query(ledger).rule((r) => {
       const { child, package: pkg, path, stage, at } = g.v(ResponseSnapshot, "partSnapshot");
-      const { path: test } = g.v(TestSession, "partSnapshotSitting");
+      const { package: testPackage, path: test } = g.v(TestSession, "partSnapshotSitting");
       const { part } = g.v(TestMember, "partSnapshotMember");
       const { at: ended } = g.v(PartEnd, "partSnapshotEnd");
 
       return r
         .match(ResponseSnapshot, { at, child, package: pkg, path, stage })
-        .match(TestSession, { child, package: pkg, path: test, stage })
-        .match(TestMember, { document: path, package: pkg, part, path: test })
+        .match(TestSession, { child, package: testPackage, path: test, stage })
+        .match(TestMember, {
+          document: path,
+          itemPackage: pkg,
+          package: testPackage,
+          part,
+          path: test,
+        })
         .match(PartEnd, { at: ended, child, part, stage })
         .find({
           child,

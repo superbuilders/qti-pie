@@ -623,17 +623,27 @@ const gradedCallsOver = (
               params: { ...call, ...rows, ...params },
             }),
         },
-        rows.replies.map(({ at, operator, path, score }) => ({
+        rows.replies.map(({ at, operator, package: pkg, path, score }) => ({
           at,
           feedback:
             rows.feedbacks.find(
-              (each) => each.at === at && each.operator === operator && each.path === path,
+              (each) =>
+                each.at === at &&
+                each.operator === operator &&
+                each.package === pkg &&
+                each.path === path,
             )?.feedback ?? "",
           operator,
+          package: pkg,
           path,
           score,
         })),
-        rows.declines.map(({ at, operator, path }) => ({ at, operator, path })),
+        rows.declines.map(({ at, operator, package: pkg, path }) => ({
+          at,
+          operator,
+          package: pkg,
+          path,
+        })),
         programs,
       );
 

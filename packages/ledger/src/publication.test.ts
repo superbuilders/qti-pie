@@ -18,6 +18,7 @@ import { PackageLocation } from "@qti-pie/pantry/package/read.ts";
 import { StoredName } from "@qti-pie/pantry/qti/limits.ts";
 import { Effect, FileSystem, Option } from "effect";
 import { publishInputOf, saidOfPackage } from "#ledger/publication.ts";
+import type { ForeignReads } from "#ledger/publication.ts";
 
 /**
  * The package's one item's path.
@@ -68,6 +69,19 @@ const unwritable = Effect.gen(function* unwritable() {
   };
 });
 
+/**
+ * The publisher's reads of other packages, which a package that names none never makes: each dies
+ * if called, so a case whose package names another package's item fails loudly.
+ */
+const unread: ForeignReads = {
+  itemTraitsOf: {
+    once: () => Effect.die(new Error("this package names no other package's item")),
+  },
+  recordedItemsOf: {
+    once: () => Effect.die(new Error("this package names no other package's item")),
+  },
+};
+
 layer(NodeServices.layer, { excludeTestServices: true })(
   "a document the export cannot write",
   (it) => {
@@ -77,7 +91,11 @@ layer(NodeServices.layer, { excludeTestServices: true })(
         Effect.scoped(
           Effect.gen(function* unwritten() {
             const pkg = yield* unwritable;
-            const input = yield* Effect.flip(publishInputOf(pkg));
+            const failed = yield* Effect.flip(publishInputOf(pkg, unread));
+            const input =
+              failed._tag === "DocumentUnwritten"
+                ? failed
+                : assert.fail(`publishInputOf fails as DocumentUnwritten, not ${failed._tag}`);
             const said = yield* Effect.flip(saidOfPackage(PACKAGE, pkg.documents));
 
             assert.deepStrictEqual(

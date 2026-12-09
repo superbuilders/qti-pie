@@ -322,16 +322,16 @@ const inProgressOf = (delivery: DeliveryLevel, saves: LatestSaves) => {
       const attemptedSinceAt = attemptedSince.bind({ sittings });
       const { child, stage } = g.v(sittings, "resavedSitting");
       const { package: pkg, path: test } = g.v(TestSession, "resavedTest");
-      const { document, item } = g.v(TestMember, "resavedMember");
+      const { document, item, itemPackage } = g.v(TestMember, "resavedMember");
 
       return r
         .match(sittings, { child, stage })
         .match(TestSession, { child, package: pkg, path: test, stage })
-        .match(TestMember, { document, item, package: pkg, path: test })
+        .match(TestMember, { document, item, itemPackage, package: pkg, path: test })
         .match(UnlimitedMember, { item, package: pkg, path: test })
-        .match(savesAt, { child, package: pkg, path: document, stage })
-        .where(r.not(attemptedSinceAt, { child, package: pkg, path: document, stage }))
-        .find({ child, package: pkg, path: document, stage });
+        .match(savesAt, { child, package: itemPackage, path: document, stage })
+        .where(r.not(attemptedSinceAt, { child, package: itemPackage, path: document, stage }))
+        .find({ child, package: itemPackage, path: document, stage });
     });
 };
 
@@ -374,17 +374,17 @@ const closingOf = (delivery: DeliveryLevel, saves: LatestSaves) => {
       const inProgressAt = inProgress.bind({ sittings });
       const { child, stage, part } = g.v(ending, "presentedPart");
       const { package: pkg, path: test } = g.v(TestSession, "presentedTest");
-      const { path: item } = g.v(TestPresented, "presentedShown");
+      const { package: itemPackage, path: item } = g.v(TestPresented, "presentedShown");
 
       return r
         .match(sittings, { child, stage })
         .match(ending, { child, part, stage })
         .match(TestSession, { child, package: pkg, path: test, stage })
         .match(parts.presented, { package: pkg, path: test, start: part })
-        .match(TestPresented, { child, package: pkg, path: item, stage })
-        .match(TestMember, { document: item, package: pkg, part, path: test })
-        .match(inProgressAt, { child, package: pkg, path: item, stage })
-        .find({ child, package: pkg, path: item, stage });
+        .match(TestPresented, { child, package: itemPackage, path: item, stage })
+        .match(TestMember, { document: item, itemPackage, package: pkg, part, path: test })
+        .match(inProgressAt, { child, package: itemPackage, path: item, stage })
+        .find({ child, package: itemPackage, path: item, stage });
     })
     .rule((r) => {
       const sittings = r.relation("sittings", sittingHeading);
@@ -393,17 +393,17 @@ const closingOf = (delivery: DeliveryLevel, saves: LatestSaves) => {
       const inProgressAt = inProgress.bind({ sittings });
       const { child, stage, part } = g.v(ending, "linearPart");
       const { package: pkg, path: test } = g.v(TestSession, "linearTest");
-      const { path: item } = g.v(shownAt, "linearShown");
+      const { package: itemPackage, path: item } = g.v(shownAt, "linearShown");
 
       return r
         .match(sittings, { child, stage })
         .match(ending, { child, part, stage })
         .match(TestSession, { child, package: pkg, path: test, stage })
         .match(parts.linear, { package: pkg, path: test, start: part })
-        .match(shownAt, { child, package: pkg, path: item, stage })
-        .match(TestMember, { document: item, package: pkg, part, path: test })
-        .match(inProgressAt, { child, package: pkg, path: item, stage })
-        .find({ child, package: pkg, path: item, stage });
+        .match(shownAt, { child, package: itemPackage, path: item, stage })
+        .match(TestMember, { document: item, itemPackage, package: pkg, part, path: test })
+        .match(inProgressAt, { child, package: itemPackage, path: item, stage })
+        .find({ child, package: itemPackage, path: item, stage });
     });
 };
 

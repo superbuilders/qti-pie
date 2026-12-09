@@ -6,8 +6,10 @@
  * a pool item its sitting never placed (`unselected`), which is no member of the sitting; each
  * with its item's compiled program, its session's take, attempts, duration and seed, and the values
  * the ledger holds of it, read by the ledger's one cell codec (`#ledger/value-cells.ts` valuesOf).
- * Seeds are `@qti-pie/processing`'s processingSeed of the sitting's decision seed, its package and
- * the member's item ref.
+ * Seeds are `@qti-pie/processing`'s processingSeed of the sitting's decision seed, the member's
+ * item's package (the test's, or the one a `qti-package:` item ref names, spec reading
+ * `package-item-ref`) and its item ref, as its served opening draws it (`#ledger/served-item.ts`
+ * openSessionItem); the test's of the test's package.
  *
  * @module
  */
@@ -43,6 +45,8 @@ import type { DocumentKey } from "#ledger/grading/programs.ts";
 import type { QtiSingle } from "#ledger/scalars.ts";
 import { valueOf, valuesOf } from "#ledger/value-cells.ts";
 import type { ValueRows } from "#ledger/value-cells.ts";
+import { itemKeyOf, sameItem } from "#ledger/item-of.ts";
+import type { ItemOf } from "#ledger/item-of.ts";
 
 /**
  * The submission an attempt names: the save it submitted, with the save's values, or its default
@@ -72,45 +76,45 @@ export interface SubmitRows {
   readonly attempts: readonly (ValueRows &
     SubmissionRows & {
       readonly at: bigint;
+      readonly package: string;
       readonly path: string;
       readonly processed: Option.Option<{ readonly completionStatus: string }>;
     })[];
   readonly child: string;
-  readonly closing: readonly { readonly path: string }[];
+  readonly closing: readonly ItemOf[];
   readonly contexts: readonly {
     readonly identifier: string;
     readonly value: ValueRows["single"][number]["value"];
   }[];
-  readonly counts: readonly { readonly count: bigint; readonly path: string }[];
-  readonly durations: readonly { readonly micros: bigint; readonly path: string }[];
+  readonly counts: readonly (ItemOf & { readonly count: bigint })[];
+  readonly durations: readonly (ItemOf & { readonly micros: bigint })[];
   readonly ending: readonly { readonly part: bigint }[];
   /**
-   * Each item variable a CAT 1.0 engine fed, by its item's document, at its latest feed.
+   * Each item variable a CAT 1.0 engine fed, by its item, at its latest feed.
    */
-  readonly fedItems: readonly (FedRows & { readonly path: string })[];
+  readonly fedItems: readonly (FedRows & ItemOf)[];
   /**
    * Each test variable a CAT 1.0 engine fed, at its latest feed.
    */
   readonly fedTest: readonly FedRows[];
-  readonly members: readonly {
+  readonly members: readonly (ItemOf & {
     readonly item: string;
-    readonly path: string;
     readonly start: bigint;
-  }[];
+  })[];
   readonly parts: readonly { readonly part: string; readonly start: bigint }[];
   readonly pending: readonly PendingRows[];
   readonly package: string;
   readonly readAt: bigint;
-  readonly saves: readonly (ValueRows & { readonly at: bigint; readonly path: string })[];
+  readonly saves: readonly (ValueRows & ItemOf & { readonly at: bigint })[];
   readonly seed: string;
   readonly stage: SittingKeyValue;
   readonly started: bigint;
   readonly test: string;
   /**
-   * The pool items of the test's adaptive sections the sitting never placed, by item document:
-   * none is a member of the sitting, so none is graded (reading `cat-selected-presented`).
+   * The pool items of the test's adaptive sections the sitting never placed, by item: none is a
+   * member of the sitting, so none is graded (reading `cat-selected-presented`).
    */
-  readonly unselected: readonly { readonly path: string }[];
+  readonly unselected: readonly ItemOf[];
 }
 
 /**
@@ -140,6 +144,7 @@ export interface PendingRows extends ValueRows, SubmissionRows {
     readonly maximum: number;
     readonly operator: bigint;
   }[];
+  readonly package: string;
   readonly path: string;
   readonly pendingIn: readonly { readonly part: bigint }[];
   readonly processed: Option.Option<{ readonly completionStatus: string }>;
@@ -161,6 +166,7 @@ export interface PendingRows extends ValueRows, SubmissionRows {
  * on a demand the read did not give: a broken contract ("Graded on a read").
  */
 class UnreadAttempt extends Schema.TaggedError<UnreadAttempt>()("UnreadAttempt", {
+  package: Schema.String,
   path: Schema.String,
 }) {}
 
@@ -240,14 +246,14 @@ export const everyResponse = (
   );
 
 /**
- * The rows of one item session, by its item document.
+ * The rows of one item session, by its item.
  *
  * @param rows - Every session's rows.
- * @param path - The session's item document.
+ * @param item - The session's item.
  * @returns Its row, where it has one.
  */
-const atPath = <T extends { readonly path: string }>(rows: readonly T[], path: string) =>
-  Option.fromNullishOr(rows.find((row) => row.path === path));
+const atItem = <T extends ItemOf>(rows: readonly T[], item: ItemOf) =>
+  Option.fromNullishOr(rows.find((row) => sameItem(row, item)));
 
 /**
  * A pending attempt's replies as its grade reads them: each operator's latest (its greatest
@@ -334,7 +340,7 @@ export const sittingProgramsFor = Effect.fnUntraced(function* sittingProgramsFor
 ) {
   const items = new Map<string, CompiledItem>();
   for (const member of rows.members) {
-    items.set(member.item, yield* programs.item({ package: rows.package, path: member.path }));
+    items.set(member.item, yield* programs.item({ package: member.package, path: member.path }));
   }
   const test = yield* programs.test({ package: rows.package, path: rows.test }, items);
 
@@ -549,7 +555,7 @@ export const pendingMemberOf = Effect.fnUntraced(function* pendingMemberOf(
   scope: { readonly context: ReadonlyMap<string, Value>; readonly test: CompiledTest },
 ) {
   const read = yield* Option.match(pending.read, {
-    onNone: () => Effect.die(new UnreadAttempt({ path: pending.path })),
+    onNone: () => Effect.die(new UnreadAttempt({ package: pending.package, path: pending.path })),
     onSome: Effect.succeed,
   });
   const responsesDeclared = declaredOf(item, ["response"]);
@@ -691,7 +697,7 @@ export const fedOf = Effect.fnUntraced(function* fedOf(
 
   const itemsFed = new Map<string, Map<string, Value>>();
   for (const each of rows.fedItems) {
-    const member = rows.members.find(({ path }) => path === each.path);
+    const member = rows.members.find((one) => sameItem(one, each));
     const item = member === undefined ? undefined : items.get(member.item);
     if (member === undefined || item === undefined) {
       continue;
@@ -721,8 +727,8 @@ export const sittingInputOf = Effect.fnUntraced(function* sittingInputOf<E, R>(
 ) {
   const { items, test } = yield* sittingProgramsFor(rows, programs);
   const context = yield* contextOf(test, rows.contexts);
-  const closing = new Set(rows.closing.map(({ path }) => path));
-  const unselected = new Set(rows.unselected.map(({ path }) => path));
+  const closing = new Set(rows.closing.map(itemKeyOf));
+  const unselected = new Set(rows.unselected.map(itemKeyOf));
   const closingMembers: ClosingMember[] = [];
   const carried: CarriedMember[] = [];
   const unpresented: { item: CompiledItem; ref: { identifier: string; occurrence: bigint } }[] = [];
@@ -730,29 +736,29 @@ export const sittingInputOf = Effect.fnUntraced(function* sittingInputOf<E, R>(
 
   for (const member of rows.members) {
     const item = items.get(member.item);
-    if (item === undefined || unselected.has(member.path)) {
+    if (item === undefined || unselected.has(itemKeyOf(member))) {
       continue;
     }
 
     const ref = { identifier: member.item, occurrence: 1n };
-    const seed = processingSeed(rows.seed, rows.package, member.item);
+    const seed = processingSeed(rows.seed, member.package, member.item);
     const take = yield* takeOf(test, item, member.item, context, seed);
-    const duration = Option.match(atPath(rows.durations, member.path), {
+    const duration = Option.match(atItem(rows.durations, member), {
       onNone: () => 0,
       onSome: ({ micros }) => Number(micros) / 1_000_000,
     });
-    const numAttempts = Option.match(atPath(rows.counts, member.path), {
+    const numAttempts = Option.match(atItem(rows.counts, member), {
       onNone: () => 0n,
       onSome: ({ count }) => count,
     });
-    const latest = atPath(rows.attempts, member.path);
+    const latest = atItem(rows.attempts, member);
     const recorded = declaredOf(item, ["response", "outcome"]);
     const latestValues = yield* Option.match(latest, {
       onNone: () => Effect.succeed(new Map<string, Value>()),
       onSome: (attempt) => valuesOf(recorded, attempt),
     });
 
-    if (closing.has(member.path)) {
+    if (closing.has(itemKeyOf(member))) {
       const prior: Prior = Option.match(latest, {
         onNone: () => ({ kind: "none" }),
         onSome: (attempt) =>
@@ -765,7 +771,7 @@ export const sittingInputOf = Effect.fnUntraced(function* sittingInputOf<E, R>(
             : { kind: "none" },
       });
       const session: ItemSession = { duration, numAttempts, prior, seed, take };
-      const save = atPath(rows.saves, member.path);
+      const save = atItem(rows.saves, member);
       const responses: Submitted = yield* Option.match(save, {
         onNone: () => Effect.succeed<Submitted>({ kind: "default" }),
         onSome: (saved) =>
@@ -797,9 +803,10 @@ export const sittingInputOf = Effect.fnUntraced(function* sittingInputOf<E, R>(
     } else {
       const { at } = latest.value;
       const pending = yield* Option.match(
-        Option.fromNullishOr(rows.pending.find((row) => row.path === member.path && row.at === at)),
+        Option.fromNullishOr(rows.pending.find((row) => sameItem(row, member) && row.at === at)),
         {
-          onNone: () => Effect.die(new UnreadAttempt({ path: member.path })),
+          onNone: () =>
+            Effect.die(new UnreadAttempt({ package: member.package, path: member.path })),
           onSome: Effect.succeed,
         },
       );

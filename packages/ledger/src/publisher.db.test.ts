@@ -171,8 +171,8 @@ describe("the publisher's login, the one door", () => {
             Effect.gen(function* publishTwice() {
               const { publisher } = yield* SuiteLogin;
               const pkg = `${name}-door`;
-              const { input } = yield* publishInputOf(yield* readOf(pkg));
               const db = yield* gRuntime.Db.open(publisher.roles.publisher, {});
+              const { input } = yield* publishInputOf(yield* readOf(pkg), db.workload);
 
               assert.deepStrictEqual(yield* storedVerdictsOf(pkg), [], `${pkg}: no verdict before`);
 

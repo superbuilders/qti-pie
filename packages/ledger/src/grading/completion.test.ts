@@ -43,6 +43,7 @@ const attemptOf = (recorded: readonly Reply[]): PendingRows => ({
   maximums: [],
   multiple: [],
   ordered: [],
+  package: "pkg",
   path: "items/essay.xml",
   pendingIn: [],
   prior: Option.none(),
@@ -61,19 +62,50 @@ const replies: readonly Reply[] = [
     at: 10n,
     feedback: "Named with its direction.",
     operator: 3n,
+    package: "pkg",
     path: "items/essay.xml",
     score: 1,
   },
-  { at: 10n, feedback: "", operator: 7n, path: "items/essay.xml", score: 0.5 },
-  { at: 10n, feedback: "No force named.", operator: 9n, path: "items/essay.xml", score: 0 },
+  { at: 10n, feedback: "", operator: 7n, package: "pkg", path: "items/essay.xml", score: 0.5 },
+  {
+    at: 10n,
+    feedback: "No force named.",
+    operator: 9n,
+    package: "pkg",
+    path: "items/essay.xml",
+    score: 0,
+  },
 ];
 
 /**
- * Replies to another attempt and another document, which no merge reads.
+ * Replies to another attempt, another document and the same document of another package (an item
+ * is its package and its document, SV-KEY-01), which no merge reads.
  */
 const strangers: readonly Reply[] = [
-  { at: 11n, feedback: "Another attempt.", operator: 3n, path: "items/essay.xml", score: 0.25 },
-  { at: 10n, feedback: "Another item.", operator: 3n, path: "items/other.xml", score: 0.75 },
+  {
+    at: 11n,
+    feedback: "Another attempt.",
+    operator: 3n,
+    package: "pkg",
+    path: "items/essay.xml",
+    score: 0.25,
+  },
+  {
+    at: 10n,
+    feedback: "Another item.",
+    operator: 3n,
+    package: "pkg",
+    path: "items/other.xml",
+    score: 0.75,
+  },
+  {
+    at: 10n,
+    feedback: "Another package's item at the same document.",
+    operator: 3n,
+    package: "other",
+    path: "items/essay.xml",
+    score: 0.75,
+  },
 ];
 
 /**
@@ -135,7 +167,7 @@ describe("a completion's replies", () => {
         ctx,
         exhaust(
           {
-            box: "every subset of three replies recorded, the rest passed with the call beside two strangers and each recorded one redelivered",
+            box: "every subset of three replies recorded, the rest passed with the call beside three strangers and each recorded one redelivered",
             caseHang: Duration.minutes(1),
             coverage: requiredInSpace<Situation>([
               "none recorded",
