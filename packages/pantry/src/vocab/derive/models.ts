@@ -1185,6 +1185,10 @@ const sourcesIn =
  * Index the schemas from their documents: each set as one schema, and SSML's
  * no-namespace file as its core profile redefines it.
  *
+ * SSML's documents are both of its schema: the no-namespace file, and the core, whose
+ * `xsd:redefine` holds the redefined types, so every reading over the documents (the declarations,
+ * the `final`s and the blockers) reads the redefinitions too.
+ *
  * @param read - The documents.
  * @returns The schemas by namespace, every document with its schema, and each namespace's entry
  *   document, the one its schema is read from.
@@ -1224,7 +1228,7 @@ const worldOf = (
     const ssmlView: SchemaView = { redefined: ssml.redefined, schema: ssml.schema, sourceOf };
 
     views.set(ssml.schema.targetNamespace, ssmlView);
-    documents.push([ssmlView, base.document]);
+    documents.push([ssmlView, base.document], [ssmlView, core.document]);
     entries.push([ssml.schema.targetNamespace, ssmlSources[1]]);
 
     return { documents, entries, world: views };
