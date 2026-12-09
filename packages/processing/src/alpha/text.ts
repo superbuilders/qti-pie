@@ -136,27 +136,6 @@ export const byFirstCharacter = (
 };
 
 /**
- * The places, from 1, of every match of a global pattern in a text, read left to right without
- * overlap: one pass over the text, each match's place counted on from the last one's.
- *
- * @param text - The text.
- * @param pattern - The pattern, with the `g` flag (`matchAll` refuses one without it).
- * @returns Their places, in order.
- */
-export const matchPlaces = (text: string, pattern: RegExp): readonly number[] => {
-  const places: number[] = [];
-  let index = 0;
-  let place = 1;
-  for (const match of text.matchAll(pattern)) {
-    place += lengthOf(text.slice(index, match.index));
-    index = match.index;
-    places.push(place);
-  }
-
-  return places;
-};
-
-/**
  * QTI's case fold, the one `qti-string-match` reads with `case-sensitive="false"`: each character's
  * full uppercase, then the text's full lowercase, Unicode's default case conversion
  * (SpecialCasing's unconditional mappings and Final_Sigma), as plate folds.
