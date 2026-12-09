@@ -7,13 +7,16 @@
  * fact stating those counts. None reads a file or the database, and none re-checks what the name's
  * or a page's reading proved.
  *
- * A record the boundary cannot read is no refusal of its page. One whose document crust cannot
- * read, or whose metadata is no JSON object, is its subject refused by `record-readable` (plate's
- * `recordReadableRowOf`) with a named reason, and no other check runs on it. One whose identifier
- * the test column cannot hold (`#checks/identifier.ts`) is no subject: the page keeps it apart, a
- * `RefusedRecord` of its place in the pull and its identifier as written, whose SHA-256 and why the
- * database alone computes. An identifier holding U+0000, which no PostgreSQL text holds, or a lone
- * UTF-16 surrogate, which no Unicode text holds, refuses its page, as data, naming its line.
+ * A record the boundary cannot read is no refusal of its page. One whose metadata is no JSON
+ * object, one of whose custom keys holds a text with U+0000, or whose document crust cannot read,
+ * is its subject refused by `record-readable` (plate's `recordReadableRowOf`) with a named reason,
+ * and no other check runs on it. One whose identifier the test column cannot hold
+ * (`#checks/identifier.ts`) is no subject: the page keeps it apart, a `RefusedRecord` of its place
+ * in the pull and its identifier as written, whose SHA-256 and why the database alone computes, and
+ * two such records may write one identifier. An identifier holding U+0000, which no PostgreSQL text
+ * holds, or a lone UTF-16 surrogate, which no Unicode text holds, refuses its page, as data, naming
+ * its line; so do two subjects of one test, and a gate declared of a test no subject of its page
+ * is, none of its records or only records kept apart.
  *
  * **The registry version** (`registryVersion`) is the SHA-256 of the framed rules' closure hash
  * (`#checks/registry.generated.ts`: the toolchain's closure of `#checks/check.ts`, the boundary,
@@ -197,11 +200,12 @@ export const subjectDigestOf = (
 ): g.Sha256 => g.Sha256.ofBytes(framed(subjectFieldsOf(version, record, grade)));
 
 /**
- * Each value of a list met more than once, once each.
+ * Each value of a list met more than once, once each, in the order first met.
  */
-const repeatedOf = <Value>(values: readonly Value[]): readonly Value[] => [
-  ...new Set(values.filter((value, index) => values.indexOf(value) !== index)),
-];
+const repeatedOf = <Value>(values: readonly Value[]): readonly Value[] =>
+  [...Map.groupBy(values, (value) => value)].flatMap(([value, met]) =>
+    met.length > 1 ? [value] : [],
+  );
 
 /**
  * A pull's name, read once: its store and source admitted, or refused with every reason.
@@ -271,7 +275,9 @@ type ReadRecord =
 
 /**
  * A page, read once: its records, each a subject or kept apart, and each declared gate's grade by
- * its test; or refused with every reason.
+ * its test; or refused with every reason. Its subjects' tests are what a repeated test and a gate's
+ * test are read against: a record kept apart is no subject, so it repeats no test and holds no
+ * gate.
  */
 const readPageOf = (
   page: Page,
@@ -282,7 +288,19 @@ const readPageOf = (
   },
   readonly PageRefusal[]
 > => {
-  const tests = new Set(page.records.map(({ test }) => test));
+  const records = page.records.map(({ document, fields, line, metadata, test }) =>
+    Option.match(identifierOf(test), {
+      onNone: (): ReadRecord => ({ identifier: test, kind: "kept-apart", line }),
+      onSome: (identifier): ReadRecord => ({
+        kind: "subject",
+        subject: { document, fields, metadata: metadataOf(metadata), test: identifier },
+      }),
+    }),
+  );
+  const subjectTests = records.flatMap((record): readonly string[] =>
+    record.kind === "subject" ? [record.subject.test] : [],
+  );
+  const tests = new Set(subjectTests);
   const gates = page.gates.map(({ grade, test }) => ({
     declared: declaredGradeOf(grade),
     grade,
@@ -301,9 +319,7 @@ const readPageOf = (
     ...repeatedOf(page.records.map(({ line }) => line)).map(
       (line) => ({ code: "duplicate-line", line }) as const,
     ),
-    ...repeatedOf(page.records.map(({ test }) => test)).map(
-      (test) => ({ code: "duplicate-test", test }) as const,
-    ),
+    ...repeatedOf(subjectTests).map((test) => ({ code: "duplicate-test", test }) as const),
     ...repeatedOf(page.gates.map(({ test }) => test)).map(
       (test) => ({ code: "duplicate-gate", test }) as const,
     ),
@@ -324,15 +340,7 @@ const readPageOf = (
             }),
           ),
         ),
-        records: page.records.map(({ document, fields, line, metadata, test }) =>
-          Option.match(identifierOf(test), {
-            onNone: (): ReadRecord => ({ identifier: test, kind: "kept-apart", line }),
-            onSome: (identifier): ReadRecord => ({
-              kind: "subject",
-              subject: { document, fields, metadata: metadataOf(metadata), test: identifier },
-            }),
-          }),
-        ),
+        records,
       });
 };
 

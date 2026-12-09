@@ -17,10 +17,14 @@ import type {
   RecordCustomKeys,
   StoredValue,
 } from "@qti-pie/plate/alpha/record-keys";
-import { customKeyPlaces, customRecordKeys } from "@qti-pie/plate/alpha/record-keys";
+import {
+  customKeyPlaces,
+  customKeysPresentOf,
+  customRecordKeys,
+} from "@qti-pie/plate/alpha/record-keys";
 import { gateGradeOfStoreCode, gateGrades } from "@qti-pie/plate/alpha/mastery-gate";
 import { regex } from "arkregex";
-import { Brand, Effect, Option, Schema } from "effect";
+import { Array as Arr, Brand, Effect, Option, Schema } from "effect";
 import { identifierMaxBytes, identifierPattern } from "#checks/identifier.ts";
 
 /**
@@ -264,30 +268,49 @@ const metadataObjectOf = (
 ): Readonly<Record<string, Schema.Json>> => (metadata.kind === "object" ? metadata.object : {});
 
 /**
+ * Each custom key whose text holds U+0000, which no row's why can quote, since no PostgreSQL text
+ * holds it, at its place.
+ */
+const nulKeysOf = (keys: RecordCustomKeys): readonly Unreadable[] =>
+  customKeysPresentOf(keys).flatMap(({ key, place, stored }) =>
+    stored.kind === "text" && stored.text.includes("\u0000")
+      ? [{ code: "custom-key-holds-nul", key, place } as const]
+      : [],
+  );
+
+/**
  * A subject checked: its document parsed by crust and plate's checks run; or refused by
- * `record-readable` with its reason, metadata that is no object or a document crust cannot read.
+ * `record-readable` with its reasons: metadata that is no object, each custom key whose text holds
+ * U+0000, or a document crust cannot read.
  */
 export const checkedOf = (record: SubjectRecord, grade: Option.Option<GateGrade>) =>
   Effect.gen(function* checkRecord() {
-    const refusedAs = (unreadable: Unreadable): Checked => ({
+    const refusedAs = (unreadable: Arr.NonEmptyReadonlyArray<Unreadable>): Checked => ({
       ran: ["record-readable"],
-      rows: [recordReadableRowOf(record.test, unreadable)],
+      rows: unreadable.map((reason) => recordReadableRowOf(record.test, reason)),
     });
     const { metadata } = record;
 
     if (metadata.kind === "not-object") {
-      return refusedAs({ code: "metadata-not-object", json: canonicalOf(metadata.value) });
+      return refusedAs([{ code: "metadata-not-object", json: canonicalOf(metadata.value) }]);
+    }
+
+    const keys = recordKeysOf(metadataObjectOf(metadata), record.fields);
+    const nul = nulKeysOf(keys);
+
+    if (Arr.isReadonlyArrayNonEmpty(nul)) {
+      return refusedAs(nul);
     }
 
     const read = yield* Effect.result(readXml(record.document));
 
     if (read._tag === "Failure") {
-      return refusedAs({ code: "document-unreadable", reason: read.failure.message });
+      return refusedAs([{ code: "document-unreadable", reason: read.failure.message }]);
     }
 
     const subject = {
       gate: Option.getOrUndefined(Option.map(grade, (declared) => ({ grade: declared }))),
-      keys: recordKeysOf(metadataObjectOf(metadata), record.fields),
+      keys,
       root: read.success.root,
       test: record.test,
     };
