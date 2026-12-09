@@ -14,7 +14,7 @@ import type {
 import type { Interaction } from "#processing/compile/body.ts";
 import type { Digest } from "#processing/graded.ts";
 import type { Demand } from "#processing/run.ts";
-import type { Single, Value, ValueType } from "#processing/value.ts";
+import type { Null, Single, Value, ValueType } from "#processing/value.ts";
 
 /**
  * A lookup table (§5.78, §5.90): a match table's integer sources, or an interpolation table's
@@ -50,62 +50,182 @@ export type MarkReading =
   | { readonly kind: "none" };
 
 /**
- * A declared variable: its identifier, role and type, and the value it starts at.
- *
- * - A response starts NULL whatever it declares (§2.2.2.1); its declared default is its `default`.
- * - An outcome starts at its default, else a single numeric one at 0 and any other NULL (reading
- *   `numeric-outcome-default`).
- * - A template variable and a context variable start at their defaults, else NULL.
+ * What every declaration holds: its identifier, its role and its type.
  */
-export interface Declaration {
-  /**
-   * The correct response a response declares, NULL where none (and for every other role).
-   */
-  readonly correct: Value;
-  /**
-   * The default the declaration writes, NULL where none.
-   */
-  readonly default: Value;
+interface Declared<R extends VariableRole> {
   readonly identifier: string;
+  readonly role: R;
+  readonly type: ValueType;
+}
+
+/**
+ * A response declaration (§5.142). It starts NULL whatever it declares (§2.2.2.1): its declared
+ * default is its `default`, the value a default submission gives it.
+ */
+export interface ResponseDeclaration extends Declared<"response"> {
   /**
-   * An outcome's `interpretation`, "a human interpretation of the variable's value" (QTI 3.0.1
-   * §4.5.5), as written; none where it writes none.
-   */
-  readonly interpretation: string | undefined;
-  /**
-   * An outcome's lookup table.
-   */
-  readonly lookup: LookupTable | undefined;
-  /**
-   * A response's area mapping.
+   * Its area mapping, none where it writes none.
    */
   readonly areaMapping: AreaMapping | undefined;
   /**
-   * A response's mapping.
+   * The correct response it declares, NULL where none.
+   */
+  readonly correct: Value;
+  /**
+   * The default it writes, NULL where none.
+   */
+  readonly default: Value;
+  /**
+   * Its mapping, none where it writes none.
    */
   readonly mapping: Mapping | undefined;
+}
+
+/**
+ * An outcome declaration (§4.5). It starts at its default, else a single numeric one at 0 and any
+ * other NULL (reading `numeric-outcome-default`).
+ */
+export interface OutcomeDeclaration extends Declared<"outcome"> {
   /**
-   * An outcome's `mastery-value`, the value at or above which its candidate has mastered what it
-   * measures (QTI 3.0.1 §4.5.9, reading `reply-summary`).
+   * The default it writes, NULL where none.
+   */
+  readonly default: Value;
+  /**
+   * Its `interpretation`, "a human interpretation of the variable's value" (QTI 3.0.1 §4.5.5), as
+   * written; none where it writes none.
+   */
+  readonly interpretation: string | undefined;
+  /**
+   * Its lookup table, none where it declares none.
+   */
+  readonly lookup: LookupTable | undefined;
+  /**
+   * Its `mastery-value`, the value at or above which its candidate has mastered what it measures
+   * (QTI 3.0.1 §4.5.9, reading `reply-summary`).
    */
   readonly masteryValue: number | undefined;
   /**
-   * An outcome's `normal-maximum`.
+   * Its `normal-maximum`.
    */
   readonly normalMaximum: number | undefined;
   /**
-   * An outcome's `normal-minimum`.
+   * Its `normal-minimum`.
    */
   readonly normalMinimum: number | undefined;
-  readonly role: VariableRole;
-  readonly type: ValueType;
   /**
-   * Who it is intended for: an outcome's `view`, in QTI 3.0.1's order of its View vocabulary; every
-   * view where it writes none, since "If no view is specified the outcome is treated as relevant to
-   * all views" (§4.5.4), and every view for every other role.
+   * Who it is intended for: its `view`, in QTI 3.0.1's order of its View vocabulary; every view
+   * where it writes none, since "If no view is specified the outcome is treated as relevant to all
+   * views" (§4.5.4).
    */
   readonly views: readonly View[];
 }
+
+/**
+ * A template declaration (§5.155) or a context declaration (§5.34): it starts at its default, else
+ * NULL.
+ */
+export interface DefaultedDeclaration<R extends "context" | "template"> extends Declared<R> {
+  /**
+   * The default it writes, NULL where none.
+   */
+  readonly default: Value;
+}
+
+/**
+ * A built-in session variable (§2.2.2): an item's `numAttempts` and `duration`, a test's
+ * `duration`, which the session sets and no rule may; and an item's `completionStatus`, an outcome
+ * "declared implicitly" (§2.2.2.3) that a rule setting an outcome may set (reading
+ * `processing-identifier-kind`). None writes a default, so its default is NULL.
+ */
+export interface BuiltInDeclaration<
+  R extends "built-in" | "completion-status",
+> extends Declared<R> {
+  readonly default: Null;
+}
+
+/**
+ * A declared variable, by its role: each role's declaration holds exactly what QTI lets its element
+ * write.
+ */
+export type Declaration =
+  | BuiltInDeclaration<"built-in">
+  | BuiltInDeclaration<"completion-status">
+  | DefaultedDeclaration<"context">
+  | DefaultedDeclaration<"template">
+  | OutcomeDeclaration
+  | ResponseDeclaration;
+
+/**
+ * The declaration of one role.
+ */
+export type DeclarationOf<R extends VariableRole> = Extract<Declaration, { readonly role: R }>;
+
+/**
+ * Whether a declaration is of a role.
+ *
+ * @param role - The role.
+ * @returns The test, which narrows the declaration to its role's.
+ */
+const ofRole =
+  <R extends VariableRole>(role: R) =>
+  (declaration: Declaration): declaration is DeclarationOf<R> =>
+    declaration.role === role;
+
+/**
+ * A program's declarations of one role, in declaration order.
+ *
+ * @param declarations - The program's declarations, by identifier.
+ * @param role - The role.
+ * @returns Its declarations of the role.
+ */
+export const declaredAs = <R extends VariableRole>(
+  declarations: ReadonlyMap<string, Declaration>,
+  role: R,
+): readonly DeclarationOf<R>[] => [...declarations.values()].filter(ofRole(role));
+
+/**
+ * A program's declaration of an identifier, where it is of a role.
+ *
+ * @param declarations - The program's declarations, by identifier.
+ * @param identifier - The identifier.
+ * @param role - The role.
+ * @returns Its declaration, or `undefined` where it declares none of the role.
+ */
+export const declarationOf = <R extends VariableRole>(
+  declarations: ReadonlyMap<string, Declaration>,
+  identifier: string,
+  role: R,
+): DeclarationOf<R> | undefined => {
+  const declaration = declarations.get(identifier);
+
+  return declaration !== undefined && ofRole(role)(declaration) ? declaration : undefined;
+};
+
+/**
+ * A declaration's value where a map of values set or bound gives none: its declared default (QTI
+ * 3.0.1 §2.2.2). This is the one place a value set by template processing (a template value, a
+ * default it sets), a context's bound value or a test's template default stands over what the
+ * declaration writes; absence from the map is the declaration standing as written.
+ *
+ * @param values - The values set or bound, by identifier.
+ * @param declaration - The declaration.
+ * @returns The map's value for it, else its default.
+ */
+export const orDeclared = (values: ReadonlyMap<string, Value>, declaration: Declaration): Value =>
+  values.get(declaration.identifier) ?? declaration.default;
+
+/**
+ * A response's correct response where the correct responses template processing set give none:
+ * the one it declares (§5.156).
+ *
+ * @param correct - The correct responses set, by identifier.
+ * @param declaration - The response's declaration.
+ * @returns The set correct response, else the declared one.
+ */
+export const correctOrDeclared = (
+  correct: ReadonlyMap<string, Value>,
+  declaration: ResponseDeclaration,
+): Value => correct.get(declaration.identifier) ?? declaration.correct;
 
 /**
  * The views QTI 3.0.1 names, its View vocabulary (§4.5.4, the XSD's `ViewEnumDType`), in its order:

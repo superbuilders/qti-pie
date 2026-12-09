@@ -58,7 +58,8 @@ import { operatorTable } from "#processing/operators/table.ts";
 import { ownReadsOf } from "#processing/own-reads.ts";
 import { partsOf } from "#processing/parts.ts";
 import type { Earning, Part, Parts, Verdict } from "#processing/parts.ts";
-import type { CompiledItem, Declaration } from "#processing/program.ts";
+import { declaredAs } from "#processing/program.ts";
+import type { CompiledItem, ResponseDeclaration } from "#processing/program.ts";
 import { customOperatorIn, registered } from "#processing/registry.ts";
 import { everyMember } from "#processing/test/exhausted.ts";
 import { floatReply } from "#processing/test/run.ts";
@@ -2913,8 +2914,8 @@ describe("a part is right only where proved and wrong only where a context shows
  * @param item - The item.
  * @returns Its response declarations.
  */
-const responseDeclarations = (item: CompiledItem): readonly Declaration[] =>
-  [...item.declarations.values()].filter((declaration) => declaration.role === "response");
+const responseDeclarations = (item: CompiledItem): readonly ResponseDeclaration[] =>
+  declaredAs(item.declarations, "response");
 
 /**
  * A bound case: k responses of a kind, each given its key or each its wrong value.

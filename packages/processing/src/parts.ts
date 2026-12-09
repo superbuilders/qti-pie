@@ -85,7 +85,7 @@
  */
 import { containerOfSingles } from "#processing/compile/declarations.ts";
 import type { Credit } from "#processing/credit.ts";
-import type { Declaration } from "#processing/program.ts";
+import type { ResponseDeclaration } from "#processing/program.ts";
 import { sameToEveryReader } from "#processing/own-reads.ts";
 import { nullOf, singlesOf } from "#processing/value.ts";
 import type { Single, Value } from "#processing/value.ts";
@@ -148,7 +148,11 @@ export type KeyReading = (typeof keyReadings)[number];
  * @param reading - Which the key takes first.
  * @returns The value.
  */
-export const keyOf = (declaration: Declaration, correct: Value, reading: KeyReading): Value => {
+export const keyOf = (
+  declaration: ResponseDeclaration,
+  correct: Value,
+  reading: KeyReading,
+): Value => {
   const positive = (declaration.mapping?.entries ?? []).filter((entry) => entry.value > 0);
   const { type } = declaration;
   let byMapping: Value = correct;
@@ -178,7 +182,7 @@ export const keyOf = (declaration: Declaration, correct: Value, reading: KeyRead
  */
 export interface JudgedResponse {
   readonly correct: Value;
-  readonly declaration: Declaration;
+  readonly declaration: ResponseDeclaration;
   readonly given: Value;
 }
 
@@ -276,7 +280,7 @@ const readingInForce = (judging: Judging): KeyReading | "unjudged" => {
  * declaration, its key's value and the value given.
  */
 interface Slot {
-  readonly declaration: Declaration;
+  readonly declaration: ResponseDeclaration;
   readonly given: Value;
   readonly index: number;
   readonly keyed: Value;

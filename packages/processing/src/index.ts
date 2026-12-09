@@ -78,11 +78,14 @@ export type {
   CompiledItemRef,
   CompiledTest,
   Declaration,
+  DeclarationOf,
   LookupTable,
+  OutcomeDeclaration,
+  ResponseDeclaration,
   View,
 } from "#processing/program.ts";
 
-export { views } from "#processing/program.ts";
+export { declaredAs, orDeclared, views } from "#processing/program.ts";
 
 export type { DeclaredOutcome, Over } from "#processing/declared-outcomes.ts";
 

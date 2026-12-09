@@ -32,6 +32,7 @@ import type {
   SetRule,
   TemplateRule,
 } from "#processing/program.ts";
+import { correctOrDeclared, declarationOf, orDeclared } from "#processing/program.ts";
 import { memberVariableOf } from "#processing/run.ts";
 import type { Demand, Evaluation, MemberState, ProcessingFailure, Run } from "#processing/run.ts";
 import { toFloat } from "#processing/numbers.ts";
@@ -205,21 +206,31 @@ const runOver = <K extends ExpressionKind>(
       : occurrences.find((each) => each.occurrence === variable.occurrence);
   };
   const run: Run = {
-    correctOf: (variable) =>
-      variable.scope === "member"
-        ? memberValue(member(variable), variable, "correct")
-        : (state.correct.get(variable.identifier) ??
-          declared(variable.identifier)?.correct ??
-          nullOf(variable.type)),
+    correctOf: (variable) => {
+      if (variable.scope === "member") {
+        return memberValue(member(variable), variable, "correct");
+      }
+
+      const declaration = declarationOf(input.declarations, variable.identifier, "response");
+
+      return declaration === undefined
+        ? nullOf(variable.type)
+        : correctOrDeclared(state.correct, declaration);
+    },
     decline: (place) => {
       state.declined.push(place);
     },
-    defaultOf: (variable) =>
-      variable.scope === "member"
-        ? memberValue(member(variable), variable, "default")
-        : (state.defaults.get(variable.identifier) ??
-          declared(variable.identifier)?.default ??
-          nullOf(variable.type)),
+    defaultOf: (variable) => {
+      if (variable.scope === "member") {
+        return memberValue(member(variable), variable, "default");
+      }
+
+      const declaration = declared(variable.identifier);
+
+      return declaration === undefined
+        ? nullOf(variable.type)
+        : orDeclared(state.defaults, declaration);
+    },
     demand: (demand) => {
       state.demands.push(demand);
     },

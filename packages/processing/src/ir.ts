@@ -256,9 +256,17 @@ export type VariableRef =
     };
 
 /**
- * What a variable is declared as.
+ * What a variable is declared as: a response, outcome, template or context declaration's, a
+ * built-in no rule sets (`numAttempts`, `duration`), or the built-in `completionStatus`, which a
+ * rule setting an outcome sets (reading `processing-identifier-kind`).
  */
-export type VariableRole = "built-in" | "context" | "outcome" | "response" | "template";
+export type VariableRole =
+  | "built-in"
+  | "completion-status"
+  | "context"
+  | "outcome"
+  | "response"
+  | "template";
 
 /**
  * One entry of a mapping (§5.88): its key and mapped value, and, for a string key, whether the

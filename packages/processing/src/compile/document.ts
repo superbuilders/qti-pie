@@ -30,6 +30,7 @@ import type {
   DeclaredResponse,
   OperatorTable,
 } from "#processing/operators/operator.ts";
+import { declarationOf, declaredAs } from "#processing/program.ts";
 import type {
   CompiledItem,
   CompiledItemRef,
@@ -421,7 +422,7 @@ const declaredMaximumOf = (
   declarations: ReadonlyMap<string, Declaration>,
   rules: readonly XmlElement[],
 ): DeclaredMaximum => {
-  const normalMaximum = declarations.get("SCORE")?.normalMaximum;
+  const normalMaximum = declarationOf(declarations, "SCORE", "outcome")?.normalMaximum;
 
   return normalMaximum === undefined
     ? maxScoreOf(declarations.get("MAXSCORE"), rules)
@@ -472,9 +473,9 @@ const partialMaximumOf = (
   }
 
   const within = (value: number): boolean => value >= 0 && value <= declared;
-  const unbounded = [...declarations].some(([identifier, declaration]) =>
+  const unbounded = declaredAs(declarations, "response").some((declaration) =>
     [declaration.mapping, declaration.areaMapping].some((mapping) => {
-      if (mapping === undefined || !scored.has(identifier)) {
+      if (mapping === undefined || !scored.has(declaration.identifier)) {
         return false;
       }
 
@@ -585,7 +586,7 @@ const scoringOf = (
   }
 
   const settings = scoreSettings(written);
-  const mapped = [...declarations.values()].some(
+  const mapped = declaredAs(declarations, "response").some(
     (declaration) => declaration.mapping !== undefined || declaration.areaMapping !== undefined,
   );
   const positive = [...new Set(settings.constants.filter((constant) => constant > 0))];
@@ -597,7 +598,11 @@ const scoringOf = (
     settings.constants.every((constant) => constant >= 0);
 
   return allOrNothing
-    ? awardOf(positive[0], declarations.get("SCORE")?.normalMaximum, processing)
+    ? awardOf(
+        positive[0],
+        declarationOf(declarations, "SCORE", "outcome")?.normalMaximum,
+        processing,
+      )
     : partialMaximumOf(
         declared,
         declarations,

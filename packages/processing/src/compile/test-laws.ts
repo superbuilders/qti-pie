@@ -34,6 +34,7 @@ import { collapsed } from "@bjornpagen/grizzle-text/text";
 import { filterOf, keeps } from "#processing/operators/test-level.ts";
 import { checked, refused } from "#processing/operators/operator.ts";
 import type { Checked } from "#processing/operators/operator.ts";
+import { declarationOf } from "#processing/program.ts";
 import type { CompiledItem, CompiledTest, OutcomeRule, TemplateRule } from "#processing/program.ts";
 import { attributeOf, qtiChildren } from "#processing/xml.ts";
 import type { XmlElement } from "#processing/xml.ts";
@@ -269,7 +270,7 @@ const boundRefusal = (
   for (const element of qtiChildren(root).filter(
     (each) => each.local === "qti-outcome-declaration",
   )) {
-    const declaration = test.declarations.get(identifierOf(element));
+    const declaration = declarationOf(test.declarations, identifierOf(element), "outcome");
     const own = setters.filter((each) => each.outcome === declaration?.identifier);
     const filters = own.flatMap(({ setter }) =>
       setter.kind === "set-outcome" &&

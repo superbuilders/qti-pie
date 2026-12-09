@@ -65,8 +65,15 @@ import type {
   PartMark,
   RubricProps,
 } from "@qti-pie/plate/ui/props";
-import { compileItem, processingSeed, startOf, takeItem } from "@qti-pie/processing";
-import type { CompiledItem, Declaration, Take } from "@qti-pie/processing";
+import {
+  compileItem,
+  declaredAs,
+  orDeclared,
+  processingSeed,
+  startOf,
+  takeItem,
+} from "@qti-pie/processing";
+import type { CompiledItem, Take } from "@qti-pie/processing";
 import { nullOf, textValue } from "@qti-pie/processing/value.ts";
 import type { Value } from "@qti-pie/processing/value.ts";
 import { Effect, Option, Schema } from "effect";
@@ -802,16 +809,6 @@ class TakeFailed extends Schema.TaggedError<TakeFailed>()("TakeFailed", {
 }) {}
 
 /**
- * An item's declarations of a role, in the order it declares them.
- *
- * @param item The item's program.
- * @param role The role.
- * @returns Its declarations of that role.
- */
-const declarationsOf = (item: CompiledItem, role: Declaration["role"]): readonly Declaration[] =>
-  [...item.declarations.values()].filter((declaration) => declaration.role === role);
-
-/**
  * The record an item session begins with, from its take: every template variable at what its
  * template processing set, else its declared default; every outcome where an attempt starts it
  * (`startOf`: the default template processing set, else its declared one, else 0 for a single
@@ -831,7 +828,7 @@ const begunOf = (item: CompiledItem, take: Take): ItemRecord => ({
   defaults: Object.fromEntries(take.defaults),
   outcomes: {
     ...Object.fromEntries(
-      declarationsOf(item, "outcome").map((declaration) => [
+      declaredAs(item.declarations, "outcome").map((declaration) => [
         declaration.identifier,
         startOf(declaration, take.defaults),
       ]),
@@ -839,15 +836,15 @@ const begunOf = (item: CompiledItem, take: Take): ItemRecord => ({
     completionStatus: textValue("identifier", "unknown"),
   },
   responses: Object.fromEntries(
-    declarationsOf(item, "response").map((declaration) => [
+    declaredAs(item.declarations, "response").map((declaration) => [
       declaration.identifier,
       nullOf(declaration.type),
     ]),
   ),
   templates: Object.fromEntries(
-    declarationsOf(item, "template").map((declaration) => [
+    declaredAs(item.declarations, "template").map((declaration) => [
       declaration.identifier,
-      take.templates.get(declaration.identifier) ?? declaration.default,
+      orDeclared(take.templates, declaration),
     ]),
   ),
 });

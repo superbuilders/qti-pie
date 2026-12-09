@@ -29,6 +29,7 @@ import { evaluateExpression, runProcessing } from "#processing/engine.ts";
 import type { Digest, GradeProof, Instant, ResponsesRead } from "#processing/graded.ts";
 import type { ExpressionKind } from "#processing/ir.ts";
 import type { OperatorTable } from "#processing/operators/operator.ts";
+import { correctOrDeclared, declaredAs, orDeclared } from "#processing/program.ts";
 import type { CompiledItem, CompiledTest } from "#processing/program.ts";
 import type {
   Demand,
@@ -38,7 +39,7 @@ import type {
   MemberState,
 } from "#processing/run.ts";
 import { contract } from "#processing/invariant.ts";
-import { attemptWith, countsAttempt, startOf } from "#processing/session.ts";
+import { attemptWith, countsAttempt, startOf, valuesInForce } from "#processing/session.ts";
 import type { Attempt, Failed, ItemResult, Prior, Take } from "#processing/session.ts";
 import { drawStream, responseLabel, templateLabel } from "#processing/stream.ts";
 import type { Seed } from "#processing/stream.ts";
@@ -597,30 +598,6 @@ const answerDigest = (input: AnswerInput): Digest =>
   );
 
 /**
- * The values in force an answer's admission reads (the SQL grader's `start_of`): each outcome where
- * the session's last processed attempt left it, its starting value before the first, and the
- * session's template values.
- *
- * @param item - The item.
- * @param session - The session.
- * @returns The values, by identifier.
- */
-const heldOf = (item: CompiledItem, session: ItemSession): ReadonlyMap<string, Value> => {
-  const held = new Map<string, Value>(session.take.templates);
-  for (const declaration of item.declarations.values()) {
-    if (declaration.role === "outcome") {
-      const carried =
-        session.prior.kind === "processed"
-          ? session.prior.outcomes.get(declaration.identifier)
-          : undefined;
-      held.set(declaration.identifier, carried ?? startOf(declaration, session.take.defaults));
-    }
-  }
-
-  return held;
-};
-
-/**
  * The responses an answer is graded on, from where they came: a save's or a post's values with
  * every response admission hides set to NULL, so its proof digests exactly the map the answer
  * write stores, and an answer rebuilt from that map digests alike (admission hides the same
@@ -650,14 +627,12 @@ const responsesOf = (
   take: Take,
   submitted: Submitted,
 ): ReadonlyMap<string, Value> => {
-  const declared = [...item.declarations.values()].filter(
-    (declaration) => declaration.role === "response",
-  );
+  const declared = declaredAs(item.declarations, "response");
   if (submitted.kind === "default") {
     return new Map(
       declared.map((declaration) => [
         declaration.identifier,
-        take.defaults.get(declaration.identifier) ?? declaration.default,
+        orDeclared(take.defaults, declaration),
       ]),
     );
   }
@@ -693,7 +668,7 @@ export const admitSave = (
   admit(
     item,
     responsesOf(item, session.take, { kind: "posted", values }),
-    heldOf(item, session),
+    valuesInForce(item, session.prior, session.take),
     false,
   );
 
@@ -734,7 +709,7 @@ const admitted = (
   const admission = admit(
     item,
     posted,
-    heldOf(item, session),
+    valuesInForce(item, session.prior, session.take),
     validate && countsAttempt(item, posted),
   );
   const shown = new Map(posted);
@@ -762,7 +737,7 @@ const admitted = (
  */
 const atTheEnd = (item: CompiledItem, session: ItemSession, submitted: Submitted): Shown => {
   const shown = new Map(responsesOf(item, session.take, submitted));
-  for (const response of hiddenOf(item, heldOf(item, session))) {
+  for (const response of hiddenOf(item, valuesInForce(item, session.prior, session.take))) {
     const declaration = item.declarations.get(response);
     if (declaration !== undefined) {
       shown.set(response, nullOf(declaration.type));
@@ -847,23 +822,22 @@ const heldResponse = (responses: ReadonlyMap<string, Value>, identifier: string)
 const memberStateOf = (source: MemberSource, test: CompiledTest): MemberState => {
   const { item, numAttempts, outcomes, ref, responses, take } = source;
   const itemRef = test.itemRefs.find((each) => each.identifier === ref.identifier);
-  const declarations = [...item.declarations.values()];
-  const memberResponses: MemberResponse[] = declarations
-    .filter((declaration) => declaration.role === "response")
-    .map((declaration) => ({
-      correct: take.correct.get(declaration.identifier) ?? declaration.correct,
-      default: take.defaults.get(declaration.identifier) ?? declaration.default,
+  const memberResponses: MemberResponse[] = declaredAs(item.declarations, "response").map(
+    (declaration) => ({
+      correct: correctOrDeclared(take.correct, declaration),
+      default: orDeclared(take.defaults, declaration),
       identifier: declaration.identifier,
       value: heldResponse(responses, declaration.identifier),
-    }));
-  const memberOutcomes: MemberOutcome[] = declarations
-    .filter((declaration) => declaration.role === "outcome")
-    .map((declaration) => ({
+    }),
+  );
+  const memberOutcomes: MemberOutcome[] = declaredAs(item.declarations, "outcome").map(
+    (declaration) => ({
       identifier: declaration.identifier,
       normalMaximum: declaration.normalMaximum,
       normalMinimum: declaration.normalMinimum,
       value: outcomes.get(declaration.identifier) ?? nullOf(declaration.type),
-    }));
+    }),
+  );
 
   return {
     categories: itemRef?.categories ?? [],
@@ -903,9 +877,10 @@ const unpresentedSource = (member: UnpresentedMember): MemberSource => ({
   item: member.item,
   numAttempts: 0n,
   outcomes: new Map(
-    [...member.item.declarations.values()]
-      .filter((declaration) => declaration.role === "outcome")
-      .map((declaration) => [declaration.identifier, startOf(declaration, noDefaults)]),
+    declaredAs(member.item.declarations, "outcome").map((declaration) => [
+      declaration.identifier,
+      startOf(declaration, noDefaults),
+    ]),
   ),
   ref: member.ref,
   responses: responsesOf(member.item, noTake, { kind: "default" }),
@@ -936,6 +911,25 @@ const inTestOrder = (states: readonly MemberState[], test: CompiledTest): Member
 };
 
 /**
+ * The values a test's own variables start from, before its outcome processing or a template
+ * default's expression reads them: each outcome at its start (§5.102), each context variable at
+ * its bound value, else its default.
+ *
+ * @param test - The test.
+ * @param context - The context values bound, by identifier.
+ * @returns The values, by identifier, which a run's sets change.
+ */
+const testStartOf = (test: CompiledTest, context: ReadonlyMap<string, Value>): Map<string, Value> =>
+  new Map([
+    ...declaredAs(test.declarations, "outcome").map(
+      (declaration) => [declaration.identifier, startOf(declaration, noDefaults)] as const,
+    ),
+    ...declaredAs(test.declarations, "context").map(
+      (declaration) => [declaration.identifier, orDeclared(context, declaration)] as const,
+    ),
+  ]);
+
+/**
  * The test's outcomes from its defaults, by outcome processing over its members (§5.102).
  *
  * @param table - The standard operators.
@@ -948,18 +942,7 @@ const testOutcomes = <K extends ExpressionKind>(
   input: SittingInput,
   members: readonly MemberState[],
 ): Failed | { readonly kind: "outcomes"; readonly values: ReadonlyMap<string, Value> } => {
-  const values = new Map<string, Value>();
-  for (const declaration of input.test.declarations.values()) {
-    if (declaration.role === "outcome") {
-      values.set(declaration.identifier, startOf(declaration, noDefaults));
-    } else if (declaration.role === "context") {
-      values.set(
-        declaration.identifier,
-        input.context.get(declaration.identifier) ?? declaration.default,
-      );
-    }
-  }
-
+  const values = testStartOf(input.test, input.context);
   values.set(
     "duration",
     single(
@@ -982,8 +965,12 @@ const testOutcomes = <K extends ExpressionKind>(
   return {
     kind: "outcomes",
     values: new Map(
-      [...ran.variables.values].filter(
-        ([identifier]) => input.test.declarations.get(identifier)?.role === "outcome",
+      declaredAs(input.test.declarations, "outcome").map(
+        (declaration) =>
+          [
+            declaration.identifier,
+            ran.variables.values.get(declaration.identifier) ?? nullOf(declaration.type),
+          ] as const,
       ),
     ),
   };
@@ -1334,17 +1321,7 @@ export const templateDefaultsWith = <K extends ExpressionKind>(
   context: ReadonlyMap<string, Value>,
   seed: Seed,
 ): Failed | ReadonlyMap<string, Value> => {
-  const values = new Map<string, Value>();
-  for (const declaration of test.declarations.values()) {
-    if (declaration.role === "outcome") {
-      values.set(declaration.identifier, startOf(declaration, noDefaults));
-    } else if (declaration.role === "context") {
-      values.set(
-        declaration.identifier,
-        context.get(declaration.identifier) ?? declaration.default,
-      );
-    }
-  }
+  const values = testStartOf(test, context);
 
   const defaults = new Map<string, Value>();
   const ref = test.itemRefs.find((each) => each.identifier === identifier);

@@ -12,10 +12,11 @@
  */
 import type { SittingKeyValue } from "#ledger/keys.ts";
 import {
+  declaredAs,
   gradeAnswer,
+  orDeclared,
   processingSeed,
   recordedReply,
-  startOf,
   takeItem,
   templateDefaults,
 } from "@qti-pie/processing";
@@ -169,10 +170,10 @@ export const declaredOf = (item: CompiledItem, roles: readonly string[]) =>
 /**
  * A response map as a grade reads it: every response the item declares, each at the value given,
  * else at its current value, the session's own, never a NULL of the boundary's: its value at its
- * latest attempt, else, at the session's first attempt, its start (`startOf`, its default where it
- * declares one, which template processing may set). The ledger holds no NULL (no row is NULL),
- * so every map a grade reads names every response: the boundary an application's posted values
- * cross, and the shape every read of a snapshot's values has by construction
+ * latest attempt, else, at the session's first attempt, its start (`orDeclared`: its default where
+ * it declares one, which template processing may set, else NULL). The ledger holds no NULL (no row
+ * is NULL), so every map a grade reads names every response: the boundary an application's posted
+ * values cross, and the shape every read of a snapshot's values has by construction
  * (`#ledger/value-cells.ts` valuesOf).
  *
  * @param item - The item's program.
@@ -188,17 +189,15 @@ export const everyResponse = (
   take: Take,
 ): ReadonlyMap<string, Value> =>
   new Map(
-    [...item.declarations.values()]
-      .filter((declaration) => declaration.role === "response")
-      .map((declaration) => [
-        declaration.identifier,
-        values.get(declaration.identifier) ??
-          Option.match(current, {
-            onNone: () => startOf(declaration, take.defaults),
-            onSome: (held) =>
-              held.get(declaration.identifier) ?? startOf(declaration, take.defaults),
-          }),
-      ]),
+    declaredAs(item.declarations, "response").map((declaration) => [
+      declaration.identifier,
+      values.get(declaration.identifier) ??
+        Option.match(current, {
+          onNone: () => orDeclared(take.defaults, declaration),
+          onSome: (held) =>
+            held.get(declaration.identifier) ?? orDeclared(take.defaults, declaration),
+        }),
+    ]),
   );
 
 /**

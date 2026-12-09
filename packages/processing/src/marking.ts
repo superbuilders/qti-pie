@@ -18,6 +18,7 @@
  * @module
  */
 import { scoreReadsOf } from "#processing/compile/score-reads.ts";
+import { declaredAs } from "#processing/program.ts";
 import type { Declaration, MarkReading } from "#processing/program.ts";
 import type { XmlElement } from "#processing/xml.ts";
 
@@ -36,19 +37,17 @@ export const markingOf = (
   const reads = scoreReadsOf(rules);
 
   return new Map(
-    [...declarations.values()]
-      .filter((declaration) => declaration.role === "response")
-      .map((declaration): readonly [string, MarkReading] => {
-        const { areaMapping, identifier, mapping } = declaration;
-        if (areaMapping !== undefined && reads.area.has(identifier)) {
-          return [identifier, { kind: "area", mapping: areaMapping }];
-        }
+    declaredAs(declarations, "response").map((declaration): readonly [string, MarkReading] => {
+      const { areaMapping, identifier, mapping } = declaration;
+      if (areaMapping !== undefined && reads.area.has(identifier)) {
+        return [identifier, { kind: "area", mapping: areaMapping }];
+      }
 
-        if (mapping !== undefined && reads.mapped.has(identifier)) {
-          return [identifier, { kind: "mapped", mapping }];
-        }
+      if (mapping !== undefined && reads.mapped.has(identifier)) {
+        return [identifier, { kind: "mapped", mapping }];
+      }
 
-        return [identifier, { kind: reads.correct.has(identifier) ? "matched" : "none" }];
-      }),
+      return [identifier, { kind: reads.correct.has(identifier) ? "matched" : "none" }];
+    }),
   );
 };

@@ -117,7 +117,8 @@ const referenceReads = (variable: VariableRef, outcomes: Outcomes): Reads => {
         responses: held.responses,
       };
     }
-    case "built-in": {
+    case "built-in":
+    case "completion-status": {
       return changing;
     }
     case "context":

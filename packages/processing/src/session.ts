@@ -28,7 +28,8 @@ import { alikeIn, ownReadsOf } from "#processing/own-reads.ts";
 import type { Walker } from "#processing/own-reads.ts";
 import { partsOf } from "#processing/parts.ts";
 import type { Earning, Parts } from "#processing/parts.ts";
-import type { CompiledItem, Declaration } from "#processing/program.ts";
+import { correctOrDeclared, declaredAs, orDeclared } from "#processing/program.ts";
+import type { CompiledItem, Declaration, OutcomeDeclaration } from "#processing/program.ts";
 import type { Demand, Evaluation, ProcessingFailure } from "#processing/run.ts";
 import { drawStream, responseLabel, templateLabel } from "#processing/stream.ts";
 import type { Seed } from "#processing/stream.ts";
@@ -54,16 +55,19 @@ export interface Failed {
 }
 
 /**
- * The value a declaration of a role starts at, where nothing overrides it.
+ * The value an outcome starts an attempt at, where no earlier attempt carries one.
  *
- * @param declaration - The declaration.
+ * @param declaration - The outcome's declaration.
  * @param defaults - The defaults template processing set.
  * @returns Its starting value: its default, else for a single integer or float outcome 0 (reading
  *   `numeric-outcome-default`), else NULL.
  */
-export const startOf = (declaration: Declaration, defaults: ReadonlyMap<string, Value>): Value => {
-  const declared = defaults.get(declaration.identifier) ?? declaration.default;
-  if (declared.kind !== "null" || declaration.role !== "outcome") {
+export const startOf = (
+  declaration: OutcomeDeclaration,
+  defaults: ReadonlyMap<string, Value>,
+): Value => {
+  const declared = orDeclared(defaults, declaration);
+  if (declared.kind !== "null") {
     return declared;
   }
 
@@ -74,6 +78,37 @@ export const startOf = (declaration: Declaration, defaults: ReadonlyMap<string, 
 
   return type.cardinality === "single" && type.base === "float" ? single("float", 0) : declared;
 };
+
+/**
+ * The values in force between an item session's attempts, which admission's gates read (§5.148,
+ * the SQL grader's `start_of`): each outcome where the session's last processed attempt left it,
+ * else at its start; each template variable at its take's value, else its default. Before the
+ * first attempt of a session with no take yet (an item's key, judged at compile), every outcome
+ * starts and every template variable stands at its default.
+ *
+ * @param item - The item.
+ * @param prior - The processed attempt the session follows, or none.
+ * @param take - What its template processing set.
+ * @returns The values, by identifier.
+ */
+export const valuesInForce = (
+  item: CompiledItem,
+  prior: Prior,
+  take: Take,
+): ReadonlyMap<string, Value> =>
+  new Map([
+    ...declaredAs(item.declarations, "template").map(
+      (declaration) => [declaration.identifier, orDeclared(take.templates, declaration)] as const,
+    ),
+    ...declaredAs(item.declarations, "outcome").map(
+      (declaration) =>
+        [
+          declaration.identifier,
+          (prior.kind === "processed" ? prior.outcomes.get(declaration.identifier) : undefined) ??
+            startOf(declaration, take.defaults),
+        ] as const,
+    ),
+  ]);
 
 /**
  * Run an item's template processing at its take.
@@ -92,20 +127,14 @@ export const takeWith = <K extends ExpressionKind>(
   templateDefaults: ReadonlyMap<string, Value>,
   context: ReadonlyMap<string, Value>,
 ): Failed | Take => {
-  const values = new Map<string, Value>();
-  for (const declaration of item.declarations.values()) {
-    if (declaration.role === "template") {
-      values.set(
-        declaration.identifier,
-        templateDefaults.get(declaration.identifier) ?? declaration.default,
-      );
-    } else if (declaration.role === "context") {
-      values.set(
-        declaration.identifier,
-        context.get(declaration.identifier) ?? declaration.default,
-      );
-    }
-  }
+  const values = new Map<string, Value>([
+    ...declaredAs(item.declarations, "template").map(
+      (declaration) => [declaration.identifier, orDeclared(templateDefaults, declaration)] as const,
+    ),
+    ...declaredAs(item.declarations, "context").map(
+      (declaration) => [declaration.identifier, orDeclared(context, declaration)] as const,
+    ),
+  ]);
 
   const ran = runTemplateProcessing(table, item.templateProcessing, {
     declarations: item.declarations,
@@ -119,8 +148,9 @@ export const takeWith = <K extends ExpressionKind>(
   }
 
   const templates = new Map(
-    [...ran.variables.values].filter(
-      ([identifier]) => item.declarations.get(identifier)?.role === "template",
+    declaredAs(item.declarations, "template").map(
+      (declaration) =>
+        [declaration.identifier, orDeclared(ran.variables.values, declaration)] as const,
     ),
   );
 
@@ -234,14 +264,15 @@ const startingVariables = (attempt: Attempt, numAttempts: bigint): Variables => 
         break;
       }
       case "template": {
-        values.set(identifier, take.templates.get(identifier) ?? declaration.default);
+        values.set(identifier, orDeclared(take.templates, declaration));
         break;
       }
       case "context": {
-        values.set(identifier, attempt.context.get(identifier) ?? declaration.default);
+        values.set(identifier, orDeclared(attempt.context, declaration));
         break;
       }
-      case "built-in": {
+      case "built-in":
+      case "completion-status": {
         break;
       }
     }
@@ -448,30 +479,34 @@ export const processedWith = <K extends ExpressionKind>(
     return { demands: ran.demands, kind: "pending", numAttempts };
   }
 
-  const outcomes = new Map<string, Value>();
-  const marks = new Map<string, readonly Mark[]>();
-  for (const declaration of attempt.item.declarations.values()) {
-    const value = ran.variables.values.get(declaration.identifier) ?? nullOf(declaration.type);
-    if (declaration.role === "outcome") {
-      outcomes.set(declaration.identifier, value);
-    } else if (declaration.role === "response") {
-      marks.set(
-        declaration.identifier,
-        marksOf(
-          value,
-          attempt.take.correct.get(declaration.identifier) ?? declaration.correct,
-          attempt.item.marking.get(declaration.identifier) ?? { kind: "none" },
-        ),
-      );
-    }
-  }
+  const valueOf = (declaration: Declaration): Value =>
+    ran.variables.values.get(declaration.identifier) ?? nullOf(declaration.type);
+  const outcomes = new Map<string, Value>(
+    declaredAs(attempt.item.declarations, "outcome").map(
+      (declaration) => [declaration.identifier, valueOf(declaration)] as const,
+    ),
+  );
+  const marks = new Map<string, readonly Mark[]>(
+    declaredAs(attempt.item.declarations, "response").map(
+      (declaration) =>
+        [
+          declaration.identifier,
+          marksOf(
+            valueOf(declaration),
+            correctOrDeclared(attempt.take.correct, declaration),
+            attempt.item.marking.get(declaration.identifier) ?? { kind: "none" },
+          ),
+        ] as const,
+    ),
+  );
 
   if (ran.declined.length > 0 && ran.answered.length === 0) {
     const completed = textValue("identifier", "completed");
     const unscored = new Map<string, Value>(
-      [...attempt.item.declarations.values()]
-        .filter((declaration) => declaration.role === "outcome")
-        .map((declaration) => [declaration.identifier, nullOf(declaration.type)]),
+      declaredAs(attempt.item.declarations, "outcome").map((declaration) => [
+        declaration.identifier,
+        nullOf(declaration.type),
+      ]),
     );
     unscored.set("completionStatus", completed);
 
@@ -533,18 +568,16 @@ export const attemptWith = <K extends ExpressionKind>(
       alike: alikeIn(reads, walkerOf(table, attempt, numAttempts)),
       credit,
       earns: (responses) => earningOf(table, attempt, numAttempts, responses),
-      responses: [...attempt.item.declarations.values()]
-        .filter((declaration) => declaration.role === "response")
-        .map((declaration) => {
-          const given = attempt.responses.get(declaration.identifier);
-          invariant(given !== undefined, "an attempt's responses name every declared response");
+      responses: declaredAs(attempt.item.declarations, "response").map((declaration) => {
+        const given = attempt.responses.get(declaration.identifier);
+        invariant(given !== undefined, "an attempt's responses name every declared response");
 
-          return {
-            correct: attempt.take.correct.get(declaration.identifier) ?? declaration.correct,
-            declaration,
-            given,
-          };
-        }),
+        return {
+          correct: correctOrDeclared(attempt.take.correct, declaration),
+          declaration,
+          given,
+        };
+      }),
     }),
   };
 };

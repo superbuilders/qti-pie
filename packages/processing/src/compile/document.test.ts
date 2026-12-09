@@ -8,6 +8,7 @@ import { customOperators } from "#processing/operators/custom.ts";
 import { logicOperators } from "#processing/operators/logic.ts";
 import { valuesOperators } from "#processing/operators/values.ts";
 import { operatorTable } from "#processing/operators/table.ts";
+import { declarationOf } from "#processing/program.ts";
 import type { CompiledItem } from "#processing/program.ts";
 import { element, text } from "#processing/test/run.ts";
 import { nullOf, single, textValue } from "#processing/value.ts";
@@ -162,7 +163,7 @@ describe("the document compiler", () => {
 
     const { declarations: declared } = compiled.value;
 
-    const response = declared.get("RESPONSE");
+    const response = declarationOf(declared, "RESPONSE", "response");
     assert.deepStrictEqual(response?.mapping, {
       defaultValue: -1,
       entries: [{ caseSensitive: false, key: identifierOf("A"), value: 2 }],
@@ -174,7 +175,7 @@ describe("the document compiler", () => {
       nullOf({ base: "identifier", cardinality: "multiple" }),
     );
     assert.deepStrictEqual(declared.get("SCORE")?.default, single("float", 0.5));
-    assert.deepStrictEqual(declared.get("GRADE")?.lookup, {
+    assert.deepStrictEqual(declarationOf(declared, "GRADE", "outcome")?.lookup, {
       defaultValue: identifierOf("F"),
       entries: [
         { includeBoundary: true, source: 0.9, target: identifierOf("A") },
@@ -455,7 +456,8 @@ describe("an area mapping's areas", () => {
     const compiled = pointItem({ height: "100", src: "a.png", width: "300" });
     assert.isTrue(compiled.ok, compiled.ok ? "" : compiled.refusal.detail);
     assert.deepStrictEqual(
-      compiled.value.declarations.get("RESPONSE")?.areaMapping?.entries[0]?.area,
+      declarationOf(compiled.value.declarations, "RESPONSE", "response")?.areaMapping?.entries[0]
+        ?.area,
       {
         centre: { x: 150n, y: 50n },
         denominator: 1n,

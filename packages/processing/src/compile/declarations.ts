@@ -15,7 +15,14 @@ import { readBoolean, readDouble, readInteger, readSingle } from "#processing/le
 import { checked, refused } from "#processing/operators/operator.ts";
 import type { Checked } from "#processing/operators/operator.ts";
 import { views } from "#processing/program.ts";
-import type { Declaration, LookupTable, View } from "#processing/program.ts";
+import type {
+  BuiltInDeclaration,
+  Declaration,
+  LookupTable,
+  OutcomeDeclaration,
+  ResponseDeclaration,
+  View,
+} from "#processing/program.ts";
 import { baseTypes, container, nullOf, recordOf, textValue } from "#processing/value.ts";
 import type { BaseType, RecordField, Single, Value, ValueType } from "#processing/value.ts";
 import { attributeOf, qtiChildren, textOf } from "#processing/xml.ts";
@@ -627,49 +634,112 @@ const roles = {
 const isDeclaration = (local: string): local is keyof typeof roles => Object.hasOwn(roles, local);
 
 /**
- * An outcome declaration's bounds, audience and label: its `normal-maximum`, `normal-minimum` and
- * `mastery-value`, each an `xs:double` where written, its views and its `interpretation` (an
- * `xs:string`, kept as written).
+ * What every declaration writes: its identifier, its type and its default.
+ */
+interface Common {
+  readonly default: Value;
+  readonly identifier: string;
+  readonly type: ValueType;
+}
+
+/**
+ * A response declaration: its correct response, its mapping and its area mapping, each where
+ * written.
  *
  * @param element - The declaration.
- * @param place - Its place.
- * @returns The five, or the first refusal.
+ * @param common - Its identifier, type and default.
+ * @param placeOf - Where each element stands.
+ * @param areas - How the pass reads area mappings.
+ * @returns The declaration, or the first refusal.
  */
-const outcomeAttributes = (
+const responseDeclarationOf = (
   element: XmlElement,
+  common: Common,
+  placeOf: (element: XmlElement) => number,
+  areas: AreaReading,
+): Checked<ResponseDeclaration> => {
+  const correct = valuesOf(childNamed(element, "qti-correct-response"), common.type, placeOf);
+  if (!correct.ok) {
+    return correct;
+  }
+
+  const mappingElement = childNamed(element, "qti-mapping");
+  const mapping =
+    mappingElement === undefined || common.type.cardinality === "record"
+      ? absent
+      : mappingOf(mappingElement, common.type.base, placeOf);
+  if (!mapping.ok) {
+    return mapping;
+  }
+
+  const areaMapping = declaredAreaMapping(element, common.identifier, areas, placeOf);
+
+  return areaMapping.ok
+    ? checked({
+        ...common,
+        areaMapping: areaMapping.value,
+        correct: correct.value,
+        mapping: mapping.value,
+        role: "response",
+      })
+    : areaMapping;
+};
+
+/**
+ * An outcome declaration: its lookup table where it declares one, its `normal-maximum`,
+ * `normal-minimum` and `mastery-value`, each an `xs:double` where written, its views and its
+ * `interpretation` (an `xs:string`, kept as written).
+ *
+ * @param element - The declaration.
+ * @param common - Its identifier, type and default.
+ * @param place - Its place.
+ * @param placeOf - Where each element stands.
+ * @returns The declaration, or the first refusal.
+ */
+const outcomeDeclarationOf = (
+  element: XmlElement,
+  common: Common,
   place: number,
-): Checked<
-  Pick<Declaration, "interpretation" | "masteryValue" | "normalMaximum" | "normalMinimum" | "views">
-> => {
+  placeOf: (element: XmlElement) => number,
+): Checked<OutcomeDeclaration> => {
+  const lookup = lookupOf(element, common.type, placeOf);
+  if (!lookup.ok) {
+    return lookup;
+  }
+
   const normalMaximum = doubleAttribute(element, "normal-maximum", noBound, place);
-  const normalMinimum = doubleAttribute(element, "normal-minimum", noBound, place);
-  const masteryValue = doubleAttribute(element, "mastery-value", noBound, place);
-  const viewed = viewsOf(element, place);
   if (!normalMaximum.ok) {
     return normalMaximum;
   }
 
+  const normalMinimum = doubleAttribute(element, "normal-minimum", noBound, place);
   if (!normalMinimum.ok) {
     return normalMinimum;
   }
 
+  const masteryValue = doubleAttribute(element, "mastery-value", noBound, place);
   if (!masteryValue.ok) {
     return masteryValue;
   }
 
+  const viewed = viewsOf(element, place);
+
   return viewed.ok
     ? checked({
+        ...common,
         interpretation: attributeOf(element, "interpretation"),
+        lookup: lookup.value,
         masteryValue: masteryValue.value,
         normalMaximum: normalMaximum.value,
         normalMinimum: normalMinimum.value,
+        role: "outcome",
         views: viewed.value,
       })
     : viewed;
 };
 
 /**
- * One declaration.
+ * One declaration, of the role its element declares, holding what QTI lets that element write.
  *
  * @param element - The declaration element.
  * @param placeOf - Where each element stands.
@@ -698,62 +768,41 @@ const declarationOf = (
   }
 
   const declared = valuesOf(childNamed(element, "qti-default-value"), type.value, placeOf);
-  const correct =
-    role === "response"
-      ? valuesOf(childNamed(element, "qti-correct-response"), type.value, placeOf)
-      : checked(nullOf(type.value));
-  const mappingElement = childNamed(element, "qti-mapping");
-  const base = type.value.cardinality === "record" ? undefined : type.value.base;
-  const mapping =
-    mappingElement === undefined || base === undefined
-      ? absent
-      : mappingOf(mappingElement, base, placeOf);
-  const areaMapping = declaredAreaMapping(element, identifier, areas, placeOf);
-  const lookup = role === "outcome" ? lookupOf(element, type.value, placeOf) : absent;
-  const outcome = outcomeAttributes(element, place);
-  for (const part of [declared, correct, mapping, areaMapping, lookup, outcome]) {
-    if (!part.ok) {
-      return part;
-    }
+  if (!declared.ok) {
+    return declared;
   }
 
-  return declared.ok && correct.ok && mapping.ok && areaMapping.ok && lookup.ok && outcome.ok
-    ? checked({
-        ...outcome.value,
-        areaMapping: areaMapping.value,
-        correct: correct.value,
-        default: declared.value,
-        identifier,
-        lookup: lookup.value,
-        mapping: mapping.value,
-        role,
-        type: type.value,
-      })
-    : refused("attribute", place, "write the declaration as QTI defines it");
+  const common: Common = { default: declared.value, identifier, type: type.value };
+  switch (role) {
+    case "response": {
+      return responseDeclarationOf(element, common, placeOf, areas);
+    }
+    case "outcome": {
+      return outcomeDeclarationOf(element, common, place, placeOf);
+    }
+    case "context": {
+      return checked({ ...common, role });
+    }
+    case "template": {
+      return checked({ ...common, role });
+    }
+  }
 };
 
 /**
- * A built-in variable's declaration (§4.5.1): no default, no correct value.
+ * A built-in variable's declaration (§4.5.1): no default.
  *
  * @param identifier - Its identifier.
+ * @param role - Its role: `completion-status` for `completionStatus`, which a rule may set, and
+ *   `built-in` for every other.
  * @param type - Its type.
  * @returns The declaration.
  */
-const builtIn = (identifier: string, type: ValueType): Declaration => ({
-  areaMapping: undefined,
-  correct: nullOf(type),
-  default: nullOf(type),
-  identifier,
-  interpretation: undefined,
-  lookup: undefined,
-  mapping: undefined,
-  masteryValue: undefined,
-  normalMaximum: undefined,
-  normalMinimum: undefined,
-  role: "built-in",
-  type,
-  views,
-});
+const builtIn = <R extends "built-in" | "completion-status">(
+  identifier: string,
+  role: R,
+  type: ValueType,
+): BuiltInDeclaration<R> => ({ default: nullOf(type), identifier, role, type });
 
 /**
  * Every declaration of a document's root, with the built-ins it holds: an item's `numAttempts`
@@ -777,12 +826,23 @@ export const declarationsOf = (
       ? [
           [
             "completionStatus",
-            builtIn("completionStatus", { base: "identifier", cardinality: "single" }),
+            builtIn("completionStatus", "completion-status", {
+              base: "identifier",
+              cardinality: "single",
+            }),
           ],
-          ["duration", builtIn("duration", { base: "float", cardinality: "single" })],
-          ["numAttempts", builtIn("numAttempts", { base: "integer", cardinality: "single" })],
+          ["duration", builtIn("duration", "built-in", { base: "float", cardinality: "single" })],
+          [
+            "numAttempts",
+            builtIn("numAttempts", "built-in", { base: "integer", cardinality: "single" }),
+          ],
         ]
-      : [["duration", builtIn("duration", { base: "duration", cardinality: "single" })]],
+      : [
+          [
+            "duration",
+            builtIn("duration", "built-in", { base: "duration", cardinality: "single" }),
+          ],
+        ],
   );
   for (const child of qtiChildren(root)) {
     const declaration = declarationOf(child, placeOf, areas);

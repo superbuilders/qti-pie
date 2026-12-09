@@ -8,7 +8,7 @@
  * @module
  */
 import { collapsed } from "@bjornpagen/grizzle-text/text";
-import type { Expression, VariableRef } from "#processing/ir.ts";
+import type { Expression, VariableRef, VariableRole } from "#processing/ir.ts";
 import { checked, refused } from "#processing/operators/operator.ts";
 import type { Checked, CompileContext } from "#processing/operators/operator.ts";
 import type {
@@ -19,6 +19,7 @@ import type {
   ResponseRule,
   TemplateRule,
 } from "#processing/program.ts";
+import { declarationOf } from "#processing/program.ts";
 import { sameValueType } from "#processing/value.ts";
 import type { ValueType } from "#processing/value.ts";
 import { attributeOf, qtiChildren } from "#processing/xml.ts";
@@ -62,23 +63,34 @@ const soleExpression = (element: XmlElement, rules: RulesContext): Checked<Expre
 };
 
 /**
+ * A reference to a variable of the program's own document.
+ */
+type OwnRef = Extract<VariableRef, { readonly scope: "own" }>;
+
+/**
+ * The roles a rule that sets an outcome sets: a declared outcome's, and the built-in
+ * `completionStatus`'s, an outcome "declared implicitly" (§2.2.2.3, reading
+ * `processing-identifier-kind`).
+ */
+const outcomeRoles = ["completion-status", "outcome"] as const satisfies readonly VariableRole[];
+
+/**
  * The variable a rule's `identifier` names, of the roles it may set.
  *
  * @param element - The rule.
  * @param rules - The compiler's context.
- * @param settable - The roles the rule may set, and `completionStatus` where it may set that.
+ * @param settable - The roles the rule may set.
  * @returns The variable.
  */
 const targetOf = (
   element: XmlElement,
   rules: RulesContext,
-  settable: readonly Declaration["role"][],
-): Checked<VariableRef> => {
+  settable: readonly VariableRole[],
+): Checked<OwnRef> => {
   const place = rules.placeOf(element);
   const identifier = collapsed(attributeOf(element, "identifier") ?? "");
   const declaration = rules.declarations.get(identifier);
-  const builtInSet = identifier === "completionStatus" && settable.includes("outcome");
-  if (declaration === undefined || (!settable.includes(declaration.role) && !builtInSet)) {
+  if (declaration === undefined || !settable.includes(declaration.role)) {
     return refused(
       "unknown-identifier",
       place,
@@ -114,7 +126,7 @@ const typeName = (type: ValueType): string =>
 const assignedOf = (
   element: XmlElement,
   rules: RulesContext,
-  settable: readonly Declaration["role"][],
+  settable: readonly VariableRole[],
 ): Checked<{ readonly expression: Expression; readonly target: VariableRef }> => {
   const target = targetOf(element, rules, settable);
   const expression = soleExpression(element, rules);
@@ -157,9 +169,7 @@ const lookupOf = (element: XmlElement, rules: RulesContext): Checked<LookupRule>
     return target;
   }
 
-  const table = rules.declarations.get(
-    target.value.scope === "own" ? target.value.identifier : "",
-  )?.lookup;
+  const table = declarationOf(rules.declarations, target.value.identifier, "outcome")?.lookup;
   if (table === undefined) {
     return refused(
       "unknown-identifier",
@@ -343,7 +353,7 @@ export const responseRulesOf = (
             : condition;
         }
         case "qti-set-outcome-value": {
-          const assigned = assignedOf(child, rules, ["outcome"]);
+          const assigned = assignedOf(child, rules, outcomeRoles);
 
           return assigned.ok
             ? checked({ ...assigned.value, kind: "set-outcome", place })
@@ -396,7 +406,7 @@ export const outcomeRulesOf = (
             : condition;
         }
         case "qti-set-outcome-value": {
-          const assigned = assignedOf(child, rules, ["outcome"]);
+          const assigned = assignedOf(child, rules, outcomeRoles);
 
           return assigned.ok
             ? checked({ ...assigned.value, kind: "set-outcome", place })
@@ -442,7 +452,7 @@ export const templateRulesOf = (
     const place = rules.placeOf(child);
     const set = (
       kind: "set-correct" | "set-default" | "set-template",
-      roles: readonly Declaration["role"][],
+      roles: readonly VariableRole[],
     ): Checked<TemplateRule> => {
       const assigned = assignedOf(child, rules, roles);
 
@@ -466,7 +476,7 @@ export const templateRulesOf = (
           return set("set-correct", ["response"]);
         }
         case "qti-set-default-value": {
-          return set("set-default", ["outcome", "response"]);
+          return set("set-default", [...outcomeRoles, "response"]);
         }
         case "qti-template-constraint": {
           if (!top) {

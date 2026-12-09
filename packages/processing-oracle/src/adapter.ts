@@ -15,10 +15,11 @@ import {
   compileItem,
   compileTest,
   customOperatorOf,
+  declaredAs,
   gradeAnswer,
   gradeSitting,
+  orDeclared,
   processingSeed,
-  startOf,
   takeItem,
 } from "@qti-pie/processing";
 import { numbered } from "@qti-pie/processing/testing.ts";
@@ -166,7 +167,7 @@ const sessionOf = (seed: ItemSeed, take: TakeView, view: SessionView): ItemSessi
 /**
  * Responses as one save at the epoch, total over the item's declared responses as the ledger's
  * boundary builds every saved map: a response the recording does not name holds its start value,
- * processing's own startOf at the take, so the oracle and the boundary share one definition; or
+ * processing's own orDeclared at the take, so the oracle and the boundary share one definition; or
  * the default submission where none was saved.
  *
  * @param item The item.
@@ -184,9 +185,9 @@ const submittedOf = (
   }
 
   const values = new Map(valuesOf(responses));
-  for (const declaration of item.declarations.values()) {
-    if (declaration.role === "response" && !values.has(declaration.identifier)) {
-      values.set(declaration.identifier, startOf(declaration, take.defaults));
+  for (const declaration of declaredAs(item.declarations, "response")) {
+    if (!values.has(declaration.identifier)) {
+      values.set(declaration.identifier, orDeclared(take.defaults, declaration));
     }
   }
 

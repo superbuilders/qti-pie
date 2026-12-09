@@ -24,9 +24,11 @@ import type { Checked, OperatorTable } from "#processing/operators/operator.ts";
 import type { ExpressionKind } from "#processing/ir.ts";
 import { keyOf, keyReadings } from "#processing/parts.ts";
 import type { KeyReading } from "#processing/parts.ts";
-import { processedWith } from "#processing/session.ts";
+import { processedWith, valuesInForce } from "#processing/session.ts";
+import type { Take } from "#processing/session.ts";
 import { processingSeed } from "#processing/stream.ts";
-import type { CompiledItem, Declaration } from "#processing/program.ts";
+import { declaredAs } from "#processing/program.ts";
+import type { CompiledItem, ResponseDeclaration } from "#processing/program.ts";
 import type { Single, Value } from "#processing/value.ts";
 
 /**
@@ -48,7 +50,7 @@ const refusesKey = (code: AdmissionCode): boolean =>
  * @param key - The credited value.
  * @returns The answer, or `undefined` for a record.
  */
-const answerOf = (declaration: Declaration, key: Single): Value | undefined => {
+const answerOf = (declaration: ResponseDeclaration, key: Single): Value | undefined => {
   const { type } = declaration;
   if (type.cardinality === "record") {
     return undefined;
@@ -76,7 +78,7 @@ interface Credited {
  * @param declaration - The response's declaration.
  * @returns The answers.
  */
-const creditedBy = (declaration: Declaration): readonly Credited[] => {
+const creditedBy = (declaration: ResponseDeclaration): readonly Credited[] => {
   const response = declaration.identifier;
   const correct: readonly Credited[] =
     declaration.correct.kind === "null"
@@ -98,23 +100,13 @@ const creditedBy = (declaration: Declaration): readonly Credited[] => {
  * @returns The answers.
  */
 const creditedOf = (item: CompiledItem): readonly Credited[] =>
-  [...item.declarations.values()].flatMap((declaration) =>
-    declaration.role === "response" ? creditedBy(declaration) : [],
-  );
+  declaredAs(item.declarations, "response").flatMap(creditedBy);
 
 /**
- * The values in force before an item's first attempt: each outcome's and template variable's
- * declared default.
- *
- * @param item - The item.
- * @returns The values, by identifier.
+ * The take of a session template processing has not run in: nothing set, so every template
+ * variable, default and correct response stands as declared.
  */
-const heldOf = (item: CompiledItem): ReadonlyMap<string, Value> =>
-  new Map(
-    [...item.declarations.values()]
-      .filter((declaration) => declaration.role !== "response")
-      .map((declaration) => [declaration.identifier, declaration.default] as const),
-  );
+const noTake: Take = { correct: new Map(), defaults: new Map(), templates: new Map() };
 
 /**
  * An item whose every credited answer its interactions admit, or the refusal of the first that is
@@ -124,7 +116,7 @@ const heldOf = (item: CompiledItem): ReadonlyMap<string, Value> =>
  * @returns The item, or `unenterable-key`.
  */
 export const enterableKey = (item: CompiledItem): Checked<CompiledItem> => {
-  const held = heldOf(item);
+  const held = valuesInForce(item, { kind: "none" }, noTake);
   for (const { answer, response, written } of creditedOf(item)) {
     const reason = admit(item, new Map([[response, answer]]), held, true).reasons.find((each) =>
       refusesKey(each.code),
@@ -164,12 +156,10 @@ const keyScoreOf = <K extends ExpressionKind>(
   reading: KeyReading,
 ): KeyScore => {
   const responses = new Map(
-    [...item.declarations.values()]
-      .filter((declaration) => declaration.role === "response")
-      .map(
-        (declaration) =>
-          [declaration.identifier, keyOf(declaration, declaration.correct, reading)] as const,
-      ),
+    declaredAs(item.declarations, "response").map(
+      (declaration) =>
+        [declaration.identifier, keyOf(declaration, declaration.correct, reading)] as const,
+    ),
   );
   const result = processedWith(table, {
     context: new Map(),
@@ -180,7 +170,7 @@ const keyScoreOf = <K extends ExpressionKind>(
     prior: { kind: "none" },
     responses,
     seed: processingSeed("key", "key", item.identifier),
-    take: { correct: new Map(), defaults: new Map(), templates: new Map() },
+    take: noTake,
   });
   if (result.kind !== "done") {
     return { kind: "unjudged" };
@@ -219,11 +209,10 @@ export const earningKey = <K extends ExpressionKind>(
   item: CompiledItem,
 ): Checked<CompiledItem> => {
   const { maximum } = item;
-  const keyed = [...item.declarations.values()].some(
+  const keyed = declaredAs(item.declarations, "response").some(
     (declaration) =>
-      declaration.role === "response" &&
-      (declaration.correct.kind !== "null" ||
-        (declaration.mapping?.entries ?? []).some((entry) => entry.value > 0)),
+      declaration.correct.kind !== "null" ||
+      (declaration.mapping?.entries ?? []).some((entry) => entry.value > 0),
   );
   if (maximum === undefined || !keyed || item.adaptive || item.templateProcessing.length > 0) {
     return checked(item);

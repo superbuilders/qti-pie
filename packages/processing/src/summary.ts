@@ -25,6 +25,7 @@
  */
 import type { Admission } from "#processing/admission.ts";
 import type { Refused } from "#processing/grade.ts";
+import { declarationOf } from "#processing/program.ts";
 import type { CompiledItem } from "#processing/program.ts";
 import type { Demand, ProcessingFailure } from "#processing/run.ts";
 import type { Failed, ItemResult } from "#processing/session.ts";
@@ -164,7 +165,7 @@ export const summaryOf = (
         return { failure, kind: "failed" };
       }
 
-      const mastery = item.declarations.get("SCORE")?.masteryValue;
+      const mastery = declarationOf(item.declarations, "SCORE", "outcome")?.masteryValue;
       const correct = failure.score >= (mastery ?? failure.maximum);
 
       return {
@@ -189,7 +190,7 @@ export const summaryOf = (
     case "done": {
       const score = numberOf(result.outcomes.get("SCORE")) ?? 0;
       const fullMarks = fullMarksOf(item);
-      const mastery = item.declarations.get("SCORE")?.masteryValue;
+      const mastery = declarationOf(item.declarations, "SCORE", "outcome")?.masteryValue;
       const correct =
         mastery === undefined ? fullMarks !== undefined && score >= fullMarks : score >= mastery;
 
