@@ -39,6 +39,7 @@ const xmlSide = [
   "cli/*.ts",
   "export/compare.ts",
   "export/element.ts",
+  "export/outcome.ts",
   "export/package.ts",
   "export/render.ts",
   "import/context.ts",

@@ -80,7 +80,9 @@ const differing = asProgram(
         command: "roundtrip",
         data: {
           differing: 1,
-          entries: [{ outcome: { at: "item.xml", kind: "differs" }, path: "item.xml" }],
+          entries: [
+            { outcome: { difference: { _tag: "missing" }, kind: "differs" }, path: "item.xml" },
+          ],
           export_dir: "work/export/x",
           package: "p",
         },

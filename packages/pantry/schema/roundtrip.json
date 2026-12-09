@@ -37,10 +37,111 @@
                       {
                         "type": "object",
                         "properties": {
-                          "at": { "type": "string" },
+                          "difference": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": { "_tag": { "type": "string", "enum": ["missing"] } },
+                                "required": ["_tag"],
+                                "additionalProperties": true
+                              },
+                              {
+                                "type": "object",
+                                "properties": { "_tag": { "type": "string", "enum": ["extra"] } },
+                                "required": ["_tag"],
+                                "additionalProperties": true
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "_tag": { "type": "string", "enum": ["bytes"] },
+                                  "offset": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": ["_tag", "offset"],
+                                "additionalProperties": true
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "_tag": { "type": "string", "enum": ["export-not-well-formed"] },
+                                  "offset": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": ["_tag", "offset"],
+                                "additionalProperties": true
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "_tag": { "type": "string", "enum": ["canonical"] },
+                                  "export": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "_tag": { "type": "string", "enum": ["Line"] },
+                                          "text": { "type": "string" }
+                                        },
+                                        "required": ["_tag", "text"],
+                                        "additionalProperties": true
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "_tag": { "type": "string", "enum": ["Ended"] }
+                                        },
+                                        "required": ["_tag"],
+                                        "additionalProperties": true
+                                      }
+                                    ]
+                                  },
+                                  "line": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "offset": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "source": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "_tag": { "type": "string", "enum": ["Line"] },
+                                          "text": { "type": "string" }
+                                        },
+                                        "required": ["_tag", "text"],
+                                        "additionalProperties": true
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "_tag": { "type": "string", "enum": ["Ended"] }
+                                        },
+                                        "required": ["_tag"],
+                                        "additionalProperties": true
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": ["_tag", "export", "line", "offset", "source"],
+                                "additionalProperties": true
+                              }
+                            ]
+                          },
                           "kind": { "type": "string", "enum": ["differs"] }
                         },
-                        "required": ["at", "kind"],
+                        "required": ["difference", "kind"],
                         "additionalProperties": true
                       }
                     ]
