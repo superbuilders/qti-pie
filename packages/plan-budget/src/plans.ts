@@ -3,7 +3,9 @@
  *
  * A measurement opens one connection, begins one transaction that is rolled back, and for each step
  * of the action ({@link ServedAction}) either runs it where it stands (a statement with no plan,
- * whose objects the statements after it plan against) or sends `EXPLAIN (GENERIC_PLAN, SUMMARY,
+ * whose objects the statements after it plan against) or sets the plan advice its call's
+ * transaction is planned under, local to the transaction as grizzle's frame sets it
+ * (`set_config('pg_plan_advice.advice', advice, true)`), and sends `EXPLAIN (GENERIC_PLAN, SUMMARY,
  * MEMORY, FORMAT JSON) <statement>` twice as a simple Query: the first plan is the cold one, the
  * backend's first of that statement, which loads every catalog entry it names that no step before
  * it loaded; the second is the warm one, over the caches the first filled. A simple Query binds
@@ -231,6 +233,12 @@ type Requested =
 const overBudget = { kind: "overBudget" } as const satisfies Requested;
 
 /**
+ * The request that sets the plan advice the transaction's later plans are made under, local to it,
+ * as grizzle's frame sets a call's.
+ */
+const adviseQuery = "SELECT set_config('pg_plan_advice.advice', $1, true)";
+
+/**
  * The request that plans a statement generically and reports the planning.
  *
  * @param sql - The statement.
@@ -313,9 +321,90 @@ const planOnce = (
   });
 
 /**
+ * What a measurement does on its action's backend, inside its transaction: set the plan advice the
+ * plans after it are made under, run a step where it stands, and send one planning request watched
+ * to a CPU limit.
+ */
+interface PlanSession<E> {
+  readonly advise: (advice: string) => Effect.Effect<void, E>;
+  readonly plan: (sql: string, limitMs: number) => Effect.Effect<Requested, E>;
+  readonly run: (sql: string, at: number) => Effect.Effect<void, E>;
+}
+
+/**
+ * An action's steps measured on its session, in order: a run step run; a planned step's advice set,
+ * then the step planned cold, held to what is left of the bar after the cold plans before it, then
+ * warm, held to the bar. The first planning the watchdog stops or PostgreSQL refuses ends the
+ * measurement at its step.
+ *
+ * @param steps - The action's steps.
+ * @param budgetMs - The bar, in milliseconds of the backend's CPU.
+ * @param session - The action's session.
+ * @returns Every step planned before it ended, and how it ended.
+ */
+export const stepsMeasured = <E>(
+  steps: ServedAction["steps"],
+  budgetMs: number,
+  session: PlanSession<E>,
+): Effect.Effect<Omit<ActionPlans, "wallMs">, E> =>
+  Effect.gen(function* stepsMeasuredOf() {
+    const plans: PlannedStep[] = [];
+    let coldCpuMs = 0;
+
+    for (const [at, step] of steps.entries()) {
+      const stoppedBy = (ended: Exclude<Requested, { readonly kind: "planned" }>) => {
+        const stopped = { bytes: step.bytes, name: step.name, source: step.source, step: at };
+
+        return {
+          end:
+            ended.kind === "overBudget"
+              ? { ...stopped, kind: "overBudget" }
+              : { ...stopped, detail: ended.detail, kind: "refused" },
+          plans,
+        } satisfies Omit<ActionPlans, "wallMs">;
+      };
+
+      switch (step.kind) {
+        case "run": {
+          yield* session.run(step.sql, at);
+          break;
+        }
+        case "plan": {
+          yield* session.advise(step.advice);
+
+          const cold = yield* session.plan(step.sql, budgetMs - coldCpuMs);
+
+          if (cold.kind !== "planned") {
+            return stoppedBy(cold);
+          }
+
+          const warm = yield* session.plan(step.sql, budgetMs);
+
+          if (warm.kind !== "planned") {
+            return stoppedBy(warm);
+          }
+
+          coldCpuMs += cold.planning.cpuMs;
+          plans.push({
+            bytes: step.bytes,
+            cold: cold.planning,
+            name: step.name,
+            source: step.source,
+            step: at,
+            warm: warm.planning,
+          });
+          break;
+        }
+      }
+    }
+
+    return { end: { kind: "complete" }, plans } satisfies Omit<ActionPlans, "wallMs">;
+  });
+
+/**
  * One action measured in a fresh backend of its own (see the module's header): each step planned
- * cold then warm, or run, in one transaction rolled back, the watchdog holding the action's cold
- * planning to `budgetMs` of CPU.
+ * cold then warm under its advice, or run, in one transaction rolled back, the watchdog holding the
+ * action's cold planning to `budgetMs` of CPU.
  *
  * @param connections - The measurement's connections.
  * @param served - The action.
@@ -358,70 +447,25 @@ export const measurePlans = (
           try: () => client.query("BEGIN"),
         });
 
-        const plans: PlannedStep[] = [];
-        let coldCpuMs = 0;
-
-        for (const [at, step] of served.steps.entries()) {
-          const stoppedBy = (ended: Exclude<Requested, { readonly kind: "planned" }>) => {
-            const stopped = { bytes: step.bytes, name: step.name, source: step.source, step: at };
-
-            return {
-              end:
-                ended.kind === "overBudget"
-                  ? { ...stopped, kind: "overBudget" }
-                  : { ...stopped, detail: ended.detail, kind: "refused" },
-              plans,
-              wallMs: performance.now() - started,
-            } satisfies ActionPlans;
-          };
-
-          switch (step.kind) {
-            case "run": {
-              yield* Effect.tryPromise({
+        const measured = yield* stepsMeasured(served.steps, budgetMs, {
+          advise: (advice) =>
+            Effect.asVoid(
+              Effect.tryPromise({
+                catch: (cause) => failed("the plan advice")(String(cause)),
+                try: () => client.query(adviseQuery, [advice]),
+              }),
+            ),
+          plan: (sql, limitMs) => planOnce(connections, client, pid, sql, limitMs, failed),
+          run: (sql, at) =>
+            Effect.asVoid(
+              Effect.tryPromise({
                 catch: (cause) => failed(`run step ${String(at)}`)(String(cause)),
-                try: () => client.query(step.sql),
-              });
-              break;
-            }
-            case "plan": {
-              const cold = yield* planOnce(
-                connections,
-                client,
-                pid,
-                step.sql,
-                budgetMs - coldCpuMs,
-                failed,
-              );
+                try: () => client.query(sql),
+              }),
+            ),
+        });
 
-              if (cold.kind !== "planned") {
-                return stoppedBy(cold);
-              }
-
-              const warm = yield* planOnce(connections, client, pid, step.sql, budgetMs, failed);
-
-              if (warm.kind !== "planned") {
-                return stoppedBy(warm);
-              }
-
-              coldCpuMs += cold.planning.cpuMs;
-              plans.push({
-                bytes: step.bytes,
-                cold: cold.planning,
-                name: step.name,
-                source: step.source,
-                step: at,
-                warm: warm.planning,
-              });
-              break;
-            }
-          }
-        }
-
-        return {
-          end: { kind: "complete" },
-          plans,
-          wallMs: performance.now() - started,
-        } satisfies ActionPlans;
+        return { ...measured, wallMs: performance.now() - started } satisfies ActionPlans;
       }),
     (client) =>
       Effect.andThen(

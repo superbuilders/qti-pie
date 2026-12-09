@@ -119,7 +119,7 @@ const servedRead = (read: string) =>
       const [step, ...more] = action?.steps ?? [];
 
       assert.isTrue(step?.kind === "plan" && more.length === 0, `${read} is one planned statement`);
-      const advice = action === undefined ? undefined : Option.getOrUndefined(action.advice);
+      const advice = step?.kind === "plan" ? step.advice : undefined;
 
       assert.isDefined(advice, `${read} is served under its own advice`);
 
