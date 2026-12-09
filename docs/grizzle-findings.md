@@ -4268,7 +4268,11 @@ holds "a law's row of that unit at that key". That lock is a declared unit's or,
 its derived unit's (`BorrowLock` `rows`). But `writtenPlaces` (`borrows.ts:219-228`) keeps only a declared unit's
 places (`p.lock.kind === "unit"`), so in `witnessAt` a derived unit's group lock holds no law's row. Either the doc
 means a declared unit only, or the code drops a credit the doc describes. It does not bear here: a registration row's
-group is the moment it references, keyed `(…, at)`, not the registration the laws joined at.
+group is the moment it references, keyed `(…, at)`, not the registration the laws joined at. A member's read is held
+otherwise, and there a derived unit's lock counts: in `memberBorrows`, a read that no unit key, family owner or seal
+holds takes its group's lock from `groupPlaces` itself (`grouped`), not through `writtenPlaces`. CAT's session guard is
+such a read, of its registration's `CatSectionEnd` absent at the row's whole key, which every served write of an end
+borrows exclusive (`docs/cat/open-questions.md`, "The end read absent"; observed by lane ADAPTIVE).
 
 Reproduction: this repository at `xvsovuwz`, the unit removed from `catRegistrationsOf`, then `pnpm run
 result:generate` from `packages/ledger`. With the unit, as committed, it generates. Outside this repository, the

@@ -126,6 +126,8 @@ A registration is one `createSection` of one adaptive section of a delivered tes
 it and the test's package (`testPackage`, the section's `package` in pantry), then `n`, which counts the section's
 registrations from 1. The registrations are in no unit of the ledger (open question 1, decided (a)): two writes of
 one section's registrations take turns at its clock's head, and none waits on a learner's or on another section's.
+A session's engine call reads its registration's end absent under the end row's own lock (open question 1, "The end
+read absent").
 Each call of the engine is one write of its claim and its answer ([engine-seam.md](engine-seam.md), "The writes of a
 call").
 

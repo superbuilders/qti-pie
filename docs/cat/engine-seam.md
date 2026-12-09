@@ -71,8 +71,10 @@ act and then lose its answer, is out of scope (README, "Scope").
 
 A section's registrations' writes take turns at its clock's head (`CatSectionMoment`, in no unit, its scope the
 section's path, place and test package), each numbered within its registration and following one that did not end
-it, and a session's under its sitting's. Sessions and registrations call concurrently (reading
-`cat-one-outstanding`).
+it, and a session's under its sitting's. A session's engine-calling write reads its registration's end absent under
+the end row's own lock, which a write of the end takes exclusive, so no session call is claimed after its
+registration's end commits ([open-questions.md](open-questions.md), "The end read absent"). Sessions and
+registrations call concurrently (reading `cat-one-outstanding`).
 
 ## Validation
 

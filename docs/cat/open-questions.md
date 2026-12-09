@@ -27,6 +27,16 @@ the option the code took, for the operator to confirm, and **Decided** an owner'
   first follows one that did not end the registration, a request, a read, an end and an incident are each at a write
   of their own registration, and a request and an incident each say what their write holds of them, a section or a
   status ([resources.md](resources.md), [laws.md](laws.md)).
+- **The end read absent.** The coordinator's ruling (b) of 2026-12-09, in place of its ruling (2), which had put
+  `CatSectionEnd` in a unit of its own: the registration relations stay wholly in no unit, per (a). A session's
+  engine-calling write (`catOpen`, `catStart`, `catAnswerGraded`, `catEndPartGraded`) guards its claim with a negated
+  read of its registration's `CatSectionEnd` at the row's whole key, `(path, section, testPackage, n)`. A relation in
+  no unit has a derived one, a lock at each key of its primary key (grizzle's `BorrowLock` `rows`), and a read that
+  binds that whole key is held by it (`vendor/grizzle/packages/engine/src/analysis/isolation/borrows.ts`, `groupOf`):
+  the four borrow the end row's lock shared, and every write of an end (the registration's, `catRecord`) borrows it
+  exclusive (`groupPlaces`), so no claim is made after an end commits, and a race surfaces as `Stale` or a named refusal
+  ("Nothing after a registration's end"). A section's writes still take turns at its clock's head, and the answers of
+  its sessions still run in parallel.
 
 ## When the CAT readings join the register
 
