@@ -445,10 +445,13 @@ const created = (name: string): MigrationFile => ({
 
 /**
  * A later migration's file dropping that constant.
+ *
+ * @param name - The roster's name.
+ * @param folder - The migration's folder.
  */
-const dropped = (name: string): MigrationFile => ({
+const dropped = (name: string, folder: string): MigrationFile => ({
   file: "06-publish.sql",
-  folder: "20260101000001_later",
+  folder,
   sql: `DROP FUNCTION "qti"."${name}__names"() RESTRICT;\n`,
 });
 
@@ -470,6 +473,7 @@ describe("census", () => {
               "policy",
               "view",
               "insert",
+              "stored",
             ],
             { cases: 300, sense: notesOnly },
           ),
@@ -500,6 +504,31 @@ describe("census", () => {
   );
 
   it("counts a function a later migration drops no more", () => {
-    assert.strictEqual(census([created("a"), created("b"), dropped("a")]).functions.names, 1);
+    assert.strictEqual(
+      census([created("a"), created("b"), dropped("a", "20260101000001_later")]).functions.names,
+      1,
+    );
   });
+
+  /**
+   * Oracle: the order grizzle applies migrations in, its folders by name: a function a later
+   * folder creates again after an earlier one dropped it is installed, and one dropped after it
+   * was created is not, whatever order the files are handed in.
+   */
+  const lastOfEach = (): void => {
+    const again = { ...created("a"), folder: "20260101000002_again" };
+    assert.strictEqual(
+      census([again, dropped("a", "20260101000001_later"), created("a")]).functions.names,
+      1,
+    );
+    assert.strictEqual(
+      census([dropped("a", "20260101000003_last"), again, created("a")]).functions.names,
+      0,
+    );
+  };
+
+  it(
+    "counts a function by the last of its creations and drops, in the migrations' order",
+    lastOfEach,
+  );
 });

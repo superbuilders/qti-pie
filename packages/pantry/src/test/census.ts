@@ -270,6 +270,37 @@ const droppedFunctionPattern = regex.as(
 );
 
 /**
+ * Order two texts by their UTF-16 code units, as grizzle orders its migration folders by name.
+ *
+ * @param a - A text.
+ * @param b - Another.
+ * @returns Negative, zero or positive as `a` sorts before, with or after `b`.
+ */
+const compareText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * The function heads the migrations leave installed: each `CREATE FUNCTION` no `DROP FUNCTION` of
+ * its name follows, read in the order the statements run, so a function dropped and then created
+ * again by a later migration is installed and one created and then dropped is not.
+ *
+ * @param sql - Every migration's text, joined in the order grizzle applies them.
+ * @returns The heads of the installed functions, in the order they are created.
+ */
+const installedFunctions = (sql: string) => {
+  const drops = [...sql.matchAll(droppedFunctionPattern)].map(({ groups, index }) => ({
+    index,
+    name: groups?.["name"] ?? "",
+  }));
+
+  return sql
+    .matchAll(functionPattern)
+    .filter(
+      ({ groups, index }) =>
+        !drops.some((drop) => drop.name === (groups?.["name"] ?? "") && drop.index > index),
+    );
+};
+
+/**
  * A function's head, with its return type unqualified and unquoted (`"pg_catalog"."trigger"` reads
  * `trigger`).
  */
@@ -566,21 +597,22 @@ const countRows = (sql: string): Omit<Census["seed"], "folders"> => {
 /**
  * Take the census of a schema's migrations.
  *
- * @param files - Every SQL file of every migration folder.
+ * @param files - Every SQL file of every migration folder, in any order: they are read by folder,
+ *   then by file, as grizzle applies them.
  * @returns What those migrations create.
  */
 export const census = (files: readonly MigrationFile[]): Census => {
-  const sql = files.map((file) => file.sql).join("\n");
+  const sql = files
+    .toSorted((a, b) =>
+      a.folder === b.folder ? compareText(a.file, b.file) : compareText(a.folder, b.folder),
+    )
+    .map((file) => file.sql)
+    .join("\n");
   const laws = [...sql.matchAll(lawPattern)].map(({ groups }) => groups?.["law"] ?? "");
   const families = laws.map(
     (law) => lawFamilies.find(([, pattern]) => pattern.test(law))?.[0] ?? "other",
   );
-  const dropped = new Set(
-    [...sql.matchAll(droppedFunctionPattern)].map(({ groups }) => groups?.["name"] ?? ""),
-  );
-  const kinds = sql
-    .matchAll(functionPattern)
-    .filter(({ groups }) => !dropped.has(groups?.["name"] ?? ""))
+  const kinds = installedFunctions(sql)
     .map(({ groups }) => ({
       name: groups?.["name"] ?? "",
       parameters: groups?.["parameters"] ?? "",
